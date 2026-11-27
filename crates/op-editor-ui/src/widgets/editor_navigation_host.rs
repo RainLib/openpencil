@@ -12,6 +12,9 @@ use op_editor_core::{
     toolbar_state::EditorNavigationView as View, EditorState, Tool, ToolbarAction,
 };
 
+#[path = "editor_navigation_host_context.rs"]
+mod context;
+
 fn toggle_inspector(state: &mut EditorState) {
     let ui = &mut state.editor_ui;
     ui.property_panel_collapsed = !ui.property_panel_collapsed;
@@ -21,6 +24,7 @@ fn toggle_inspector(state: &mut EditorState) {
 pub trait NavigationHost {
     fn navigation_state(&mut self) -> &mut EditorState;
     fn navigation_scene(&mut self) -> (&mut EditorState, &LayoutScene);
+    fn navigation_cached_scene(&self) -> (&EditorState, &LayoutScene);
     fn navigation_metrics(&self) -> (f32, f32, u64);
     fn navigation_composer(&self, w: f32, h: f32) -> Option<Rect>;
     fn navigation_input_active(&self) -> bool;
@@ -330,53 +334,7 @@ pub trait NavigationHost {
         w: f32,
         h: f32,
     ) -> press_flow::LayerContextMenuPress {
-        let (_, _, now) = self.navigation_metrics();
-        if super::editor_menus::higher_surface(self.navigation_state(), now) {
-            return press_flow::LayerContextMenuPress::Dismissed;
-        }
-        let row = match &hit {
-            Some(LayerPanelHit::Layer(id)) if !self.navigation_state().editor_ui.touch_chrome() => {
-                Some(id.clone())
-            }
-            _ => None,
-        };
-        let is_canvas = hit.is_none();
-        let target = hit.or_else(|| {
-            let (state, scene) = self.navigation_scene();
-            press_flow::canvas_context_target(state, scene, point, w, h)
-        });
-        // A canvas context menu claims focus, including when the context
-        // target was already selected. Layer rows keep their existing flow.
-        if (is_canvas && target.is_some()) || row.is_some() {
-            self.navigation_blur();
-        }
-        let state = self.navigation_state();
-        if row.is_some() {
-            op_editor_core::host_press_transitions::close_shape_picker(&mut state.editor_ui);
-            let _ = state.rename_commit();
-        }
-        state.editor_ui.editor_menus.layer_row = row;
-        let outcome = press_flow::open_context_menu_in_viewport(state, target, point, w, h);
-        if outcome == press_flow::LayerContextMenuPress::Opened
-            && state.editor_ui.editor_menus.layer_row.is_some()
-        {
-            let (state, scene) = self.navigation_scene();
-            let html = state
-                .editor_ui
-                .editor_menus
-                .layer_row
-                .as_ref()
-                .is_some_and(|id| {
-                    super::editor_menus::can_copy_layer_svg(state, id)
-                        && super::editor_menus::html_available(scene, id)
-                });
-            let ui = &mut state.editor_ui;
-            use op_editor_core::editor_ui_state::editor_menus::MenuKind;
-            ui.editor_menus
-                .begin(MenuKind::Layer, now, ui.reduced_motion);
-            ui.editor_menus.copy_as.html_available = html;
-        }
-        outcome
+        context::open(self, hit, point, w, h)
     }
 
     /// `None` means the editor may keep dispatching. `Some(false)` means
@@ -545,6 +503,15 @@ macro_rules! impl_professional_editor_host {
             ) {
                 self.refresh_layout_scene();
                 (&mut self.editor_state, &self.layout_scene)
+            }
+
+            fn navigation_cached_scene(
+                &self,
+            ) -> (
+                &op_editor_core::EditorState,
+                &$crate::layout_scene::LayoutScene,
+            ) {
+                (&self.editor_state, &self.layout_scene)
             }
 
             fn navigation_metrics(&self) -> (f32, f32, u64) {

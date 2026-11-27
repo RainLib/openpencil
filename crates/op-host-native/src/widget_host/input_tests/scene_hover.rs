@@ -183,6 +183,14 @@ fn layer_right_press_does_not_dirty_canvas_layout_scene() {
     assert_eq!(host.editor_state().selection.anchor, NodeId::new("n1"));
     assert!(host.editor_state().editor_ui.layer_context_menu.is_some());
     assert!(
+        host.editor_state()
+            .editor_ui
+            .editor_menus
+            .copy_as
+            .html_available,
+        "known supported content still exposes HTML"
+    );
+    assert!(
         !host.editor_state_dirty,
         "right-clicking a layer row should not invalidate canvas layout"
     );
