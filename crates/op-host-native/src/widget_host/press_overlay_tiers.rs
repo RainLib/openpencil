@@ -153,6 +153,10 @@ impl WidgetHostNative {
             return Some(true);
         }
 
+        if self.dispatch_copy_as_press(x, y, viewport_width, viewport_height) {
+            return Some(true);
+        }
+
         if let Some(press) = press_flow::press_open_layer_context_menu_at(
             &self.editor_state,
             Point2D::new(x, y),

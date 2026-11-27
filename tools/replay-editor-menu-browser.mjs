@@ -75,7 +75,7 @@ try {
   await cdp('Page.navigate',{url:url.href});
   process.stdout.write('{"result":true}\n');
   let x=0,y=0,held=false;
-  const keycode = {Enter:13,Escape:27,ArrowUp:38,ArrowDown:40,ArrowRight:39,Home:36,End:35};
+  const keycode = {Enter:13,Escape:27,ArrowUp:38,ArrowDown:40,ArrowRight:39,ArrowLeft:37,Home:36,End:35};
   const command = async ({cmd, value}) => {
     switch (cmd) {
       case 'eval': return evalJs(value);
@@ -89,6 +89,19 @@ try {
         held = cmd === 'down';
         return cdp('Input.dispatchMouseEvent',{type:held?'mousePressed':'mouseReleased',
           x,y,button:'left',buttons:held?1:0,clickCount:1});
+      case 'right':
+        for (const type of ['mousePressed','mouseReleased']) {
+          await cdp('Input.dispatchMouseEvent',{type,x,y,button:'right',
+            buttons:type==='mousePressed'?2:0,clickCount:1});
+        }
+        return true;
+      case 'media-motion': return cdp('Emulation.setEmulatedMedia',{features:[
+        {name:'prefers-color-scheme',value:'dark'},
+        {name:'prefers-reduced-motion',value:value?'reduce':'no-preference'},
+      ]});
+      case 'clipboard-read-permission': return cdp('Browser.setPermission',{
+        permission:{name:'clipboard-read'},setting:'granted',origin:url.origin,
+      });
       case 'wheel':
         return cdp('Input.dispatchMouseEvent',{type:'mouseWheel',x,y,deltaX:0,deltaY:value});
       case 'key': {

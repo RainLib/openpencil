@@ -49,26 +49,18 @@ impl WidgetHostNative {
                 return Some(true);
             }
         }
-        if let Some(state) = self
-            .editor_state
-            .editor_ui
-            .layer_context_menu
-            .clone()
-            .filter(|_| !over_topmost)
+        if let Some((over_menu, menu_hover_changed)) = (!over_topmost)
+            .then(|| {
+                op_editor_ui::widgets::editor_menus::hover_layer_menu(
+                    &mut self.editor_state,
+                    Point2D::new(x, y),
+                    (self.last_viewport_w, self.last_viewport_h),
+                    self.now_ms,
+                )
+            })
+            .flatten()
         {
-            use op_editor_ui::widgets::layer_context_menu::LayerContextMenu;
-            let menu = LayerContextMenu::for_state_at(
-                &self.editor_state,
-                state.clone(),
-                Some(self.now_ms),
-            );
-            let over_menu = menu.painted_rect().contains(Point2D::new(x, y));
-            let new_hover = menu.hovered_row_at(Point2D::new(x, y));
-            let menu_hover_changed = new_hover != state.menu.hover;
             if menu_hover_changed {
-                let mut next = state;
-                next.menu.hover = new_hover;
-                self.editor_state.editor_ui.layer_context_menu = Some(next);
                 self.mark_dirty();
             }
             if over_menu {

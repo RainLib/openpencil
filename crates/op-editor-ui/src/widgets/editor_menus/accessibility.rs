@@ -4,8 +4,10 @@ use accesskit::{Action, Node, NodeId, Role, Toggled, TreeUpdate};
 use op_editor_core::editor_ui_state::editor_menus::{MenuFocus, MenuKind};
 use op_editor_core::EditorState;
 
-use super::{higher_surface, layer_open, main_shape, shape_open, toggle_shape, Effect};
-use crate::widgets::layer_context_menu::LayerContextMenu;
+use super::{
+    higher_surface, layer_copy_as, layer_open, main_shape, shape_open, toggle_shape, Effect,
+};
+use crate::widgets::layer_context_menu::{LayerContextAction, LayerContextMenu};
 use crate::widgets::layer_panel_metrics::layer_action_targets;
 use crate::widgets::layer_panel_walkers::visible_row_range;
 use crate::widgets::{
@@ -20,6 +22,8 @@ pub const MAIN_SHAPE_ID: u64 = 71_002;
 pub const LAYER_MENU_ID: u64 = 71_003;
 const PRIMITIVES_ITEM: u64 = 71_100;
 const LAYER_ITEM: u64 = 71_200;
+const COPY_MENU: u64 = 71_270;
+const COPY_SVG: u64 = 71_271;
 
 fn row_id(id: &op_editor_core::NodeId, eye: bool) -> u64 {
     use std::hash::{DefaultHasher, Hash, Hasher};
@@ -210,19 +214,25 @@ pub fn extend_accessibility(
         };
         let menu = LayerContextMenu::for_state_at(state, menu, Some(now));
         let frame = menu.frame();
+        let child = layer_copy_as::CopyAsPopup::resolve(state, &menu, size, now);
+        let copy = &ui.editor_menus.copy_as;
         let rows = menu
             .rows()
             .enumerate()
-            .map(|(index, (_, label, enabled))| {
-                (
-                    NodeId(LAYER_ITEM + index as u64),
-                    node(
-                        Role::MenuItem,
-                        label,
-                        frame.project(menu.row_rect(index)),
-                        enabled,
-                    ),
-                )
+            .map(|(index, (action, label, enabled))| {
+                let mut item = node(
+                    Role::MenuItem,
+                    label,
+                    frame.project(menu.row_rect(index)),
+                    enabled,
+                );
+                if action == LayerContextAction::CopyAs {
+                    item.set_expanded(copy.open && child.is_some());
+                    if child.is_some() {
+                        item.push_controlled(NodeId(COPY_MENU));
+                    }
+                }
+                (NodeId(LAYER_ITEM + index as u64), item)
             })
             .collect();
         add_menu(
@@ -236,6 +246,29 @@ pub fn extend_accessibility(
                 .row_focus
                 .map(|index| NodeId(LAYER_ITEM + index as u64)),
         );
+        if let Some(child) = child {
+            let parent_focus = tree.focus;
+            add_menu(
+                tree,
+                window.0,
+                COPY_MENU,
+                tr(state, "layerMenu.copyAs"),
+                child.bounds(),
+                vec![(
+                    NodeId(COPY_SVG),
+                    node(
+                        Role::MenuItem,
+                        tr(state, "layerMenu.copyAsSvg"),
+                        child.item_bounds(),
+                        copy.open,
+                    ),
+                )],
+                Some(NodeId(COPY_SVG)),
+            );
+            if !copy.open || !copy.item_focused {
+                tree.focus = parent_focus;
+            }
+        }
     } else if shape_open(state) && toolbar.is_some() {
         let frame = host_overlay_geometry::shape_picker_frame(state, w, h, now);
         let picker = ShapePicker::for_editor_ui(ui);
@@ -313,6 +346,17 @@ pub fn action(
     }
     let (w, h) = size;
     if layer_open(state) {
+        if id == COPY_SVG {
+            let copy = &mut state.editor_ui.editor_menus.copy_as;
+            if !copy.open {
+                return Some(Effect::Handled);
+            }
+            if focus {
+                copy.item_focused = true;
+                return Some(Effect::Handled);
+            }
+            return layer_copy_as::svg_effect(state);
+        }
         if !(LAYER_ITEM..LAYER_ITEM + 64).contains(&id) {
             return None;
         }
@@ -329,9 +373,17 @@ pub fn action(
             return Some(Effect::Handled);
         }
         if !focus {
+            if action == LayerContextAction::CopyAs {
+                layer_copy_as::open(state, index, true, now);
+                return Some(Effect::Handled);
+            }
             return Some(Effect::Layer(action, menu.target));
         }
-        state.editor_ui.editor_menus.row_focus = Some(index);
+        let ui = &mut state.editor_ui;
+        if action != LayerContextAction::CopyAs {
+            ui.editor_menus.copy_as.close(now, ui.reduced_motion);
+        }
+        ui.editor_menus.row_focus = Some(index);
         return Some(Effect::Handled);
     }
     if shape_open(state) {

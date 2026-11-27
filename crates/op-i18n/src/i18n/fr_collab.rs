@@ -2,6 +2,8 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "layerMenu.copyAs" => "Copier en tant que",
+        "layerMenu.copyAsSvg" => "Copier en SVG",
         "ai.team.sequential" => "Explorer les variantes une à une",
         "ai.team.sequentialUnavailable" => "Exploration séquentielle indisponible",
         "ai.team.exploreStyle" => "Style",

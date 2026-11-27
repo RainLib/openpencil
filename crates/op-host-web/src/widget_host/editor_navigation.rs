@@ -7,6 +7,10 @@ op_editor_ui::impl_professional_editor_host!(WidgetHost);
 op_editor_ui::impl_rail_menu_pointer!(WidgetHost);
 
 impl WidgetHost {
+    pub(super) fn deliver_layer_copy_text(&mut self, text: String) {
+        self.host_copy_text(&text);
+    }
+
     #[cfg(feature = "canvaskit")]
     pub(crate) fn command_palette_frame_pending(&self) -> bool {
         op_editor_ui::widgets::editor_navigation::next_frame(&self.editor_state, self.now_ms)

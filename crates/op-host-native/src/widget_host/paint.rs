@@ -684,15 +684,12 @@ impl WidgetHostNative {
 
         // 11. Layer context menu — right-click overlay above
         //     everything else.
-        if let Some(state) = self.editor_state.editor_ui.layer_context_menu.clone() {
-            use op_editor_ui::widgets::layer_context_menu::LayerContextMenu;
-            let menu = LayerContextMenu::for_state_at(&self.editor_state, state, Some(self.now_ms));
-            let menu_rect = menu.rect();
-            let mut cx = PaintCx {
-                backend: &mut *frame,
-            };
-            menu.paint(&mut cx, menu_rect);
-        }
+        op_editor_ui::widgets::editor_menus::paint_layer_menu(
+            &mut *frame,
+            &self.editor_state,
+            (viewport_width, viewport_height),
+            self.now_ms,
+        );
 
         // 11a. Path-anchor context menu — Select-tool right-click on
         //      a path anchor / handle (TS `PathAnchorContextMenu`).

@@ -115,6 +115,9 @@ impl WidgetHost {
         if self.dispatch_path_anchor_menu_press(x, y) {
             return Some(true);
         }
+        if self.dispatch_copy_as_press(x, y, viewport_width, viewport_height) {
+            return Some(true);
+        }
         // 0. Layer context menu — top-most overlay when open.
         if let Some(press) = press_flow::press_open_layer_context_menu_at(
             &self.editor_state,

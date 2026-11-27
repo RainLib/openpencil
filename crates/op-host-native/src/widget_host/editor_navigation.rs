@@ -3,6 +3,10 @@
 use super::WidgetHostNative;
 
 impl WidgetHostNative {
+    pub(super) fn deliver_layer_copy_text(&mut self, text: String) {
+        self.editor_state.chat.queue_copy_text(text);
+    }
+
     pub(in crate::widget_host) fn paint_inspector_disclosure(
         &self,
         backend: &mut dyn op_editor_ui::RenderBackend,

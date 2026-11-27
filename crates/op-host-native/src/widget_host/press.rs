@@ -32,6 +32,7 @@ impl WidgetHostNative {
         use op_editor_ui::widgets::layer_context_menu::LayerContextAction as Action;
 
         let mutation = match action {
+            Action::CopyAs => return, // Shared disclosure routing owns this row.
             Action::RenameLayer => Mutation::NodeProperty(Field::Name),
             Action::Duplicate => Mutation::Unsupported(Unsupported::Duplicate),
             Action::Delete => Mutation::NodeDelete,

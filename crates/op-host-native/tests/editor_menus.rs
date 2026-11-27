@@ -236,3 +236,132 @@ fn rail_menus_run_real_skia_hit_and_key_paths_at_both_widths() {
         assert!(bounds(&tree(&mut host, size), PRIMITIVES_MENU_ID).is_none());
     }
 }
+
+#[test]
+fn layers_copy_as_projects_the_child_and_delivers_selected_svg_without_history() {
+    for size in [(1298.0, 1029.0), (820.0, 760.0), (520.0, 760.0)] {
+        let (w, h) = size;
+        let mut host = WidgetHostNative::new();
+        let doc = jian_ops_schema::load_str(FIXTURE).unwrap().value;
+        let mut editor = EditorState::from_document(doc.clone());
+        editor.editor_ui.home.hide();
+        editor.editor_ui.locale = Locale::EnUs;
+        host.install_imported_state(editor);
+        host.editor_state_mut()
+            .editor_ui
+            .set_host_locale_override(Some(Locale::EnUs));
+        frame(&mut host, size, 1000, "copy-as-before");
+        let start = tree(&mut host, size);
+        let (_, layer) = item(&start, Role::TreeItem, |label| label == "Rectangle");
+        let (eye, _) = item(&start, Role::Button, |label| {
+            label.starts_with("Rectangle · ")
+        });
+        let (_, y) = center(layer);
+        assert_eq!(host.editor_state().selection_count(), 0);
+        host.apply_cursor_move(199.0, y);
+        assert!(host.apply_right_press(199.0, y, w, h));
+        let prior = frame(&mut host, size, 1150, "copy-as-parent");
+        let tr = tree(&mut host, size);
+        let root = bounds(&tr, LAYER_MENU_ID).unwrap();
+        let (opener, trigger) = item(&tr, Role::MenuItem, |label| label == "Copy as");
+        let selection = host.editor_state().selection.clone();
+        let camera = host.editor_state().viewport;
+        assert_eq!(selection.set[0].as_str(), "square-card");
+        let (x, y2) = center(trigger);
+        host.apply_cursor_move(x, y2);
+        frame(&mut host, size, 1249, "copy-as-hover-delay");
+        assert!(!host.editor_state().editor_ui.editor_menus.copy_as.open);
+        frame(&mut host, size, 1250, "copy-as-start");
+        let mid = frame(&mut host, size, 1325, "copy-as-mid");
+        let (_, mid_rect) = item(&tree(&mut host, size), Role::Menu, |label| {
+            label == "Copy as"
+        });
+        let open = frame(&mut host, size, 1400, "copy-as-open");
+        let tr = tree(&mut host, size);
+        let (child, rect) = item(&tr, Role::Menu, |label| label == "Copy as");
+        let (svg, svg_rect) = item(&tr, Role::MenuItem, |label| label == "Copy as SVG");
+        assert_eq!(tr.focus.0, opener);
+        assert_eq!(rect.y0, trigger.y0);
+        assert!((rect.width() - 160.445).abs() < 0.001);
+        assert!(mid_rect.width() < rect.width());
+        if w > 520.0 {
+            assert!((rect.x0 - root.x1 - 4.0).abs() < 0.001);
+        } else {
+            assert!(rect.x1 <= root.x0 - 3.99 && rect.x0 >= 8.0);
+        }
+        assert_alpha(&prior, &mid, &open, (rect.x0 + 142.0, rect.y0 + 18.0));
+        let (sx, sy) = center(svg_rect);
+        let gap_x = if rect.x0 > root.x0 {
+            root.x1 + 2.0
+        } else {
+            root.x0 - 2.0
+        };
+        host.apply_cursor_move(gap_x as f32, sy);
+        host.apply_cursor_move(sx, sy);
+        assert_eq!(tree(&mut host, size).focus.0, svg);
+        key(&mut host, "Escape");
+        frame(&mut host, size, 1475, "copy-as-child-exit");
+        assert_eq!(tree(&mut host, size).focus.0, opener);
+        frame(&mut host, size, 1550, "copy-as-child-closed");
+        assert!(bounds(&tree(&mut host, size), child).is_none());
+        key(&mut host, "ArrowRight");
+        assert_eq!(tree(&mut host, size).focus.0, svg);
+        key(&mut host, "ArrowLeft");
+        key(&mut host, "Escape");
+        frame(&mut host, size, 1700, "copy-as-parent-closed");
+        assert_eq!(tree(&mut host, size).focus.0, eye);
+        if w == 520.0 {
+            continue; // The Inspector can cover the source row at this width.
+        }
+
+        // The parent mouse/keyboard semantics above use ordinary motion.
+        // Reduced motion still opens immediately for intentional activation.
+        host.editor_state_mut().editor_ui.reduced_motion = true;
+        for source in ["pointer", "keyboard", "semantic"] {
+            assert!(host.apply_right_press(199.0, y, w, h));
+            if source == "pointer" {
+                click(&mut host, size, trigger);
+            } else if source == "keyboard" {
+                key(&mut host, "ArrowDown");
+                key(&mut host, "ArrowDown");
+                key(&mut host, "ArrowRight");
+            } else {
+                assert!(host.apply_a11y_action(opener, false));
+            }
+            assert_eq!(bounds(&tree(&mut host, size), child), Some(rect));
+            if source == "pointer" {
+                click(&mut host, size, svg_rect);
+            } else if source == "keyboard" {
+                key(&mut host, "Enter");
+            } else {
+                host.editor_state_mut().editor_ui.export_dialog_open = true;
+                assert!(!host.apply_a11y_action(svg, false));
+                assert!(host.editor_state().chat.pending_copy_text.is_none());
+                host.editor_state_mut().editor_ui.export_dialog_open = false;
+                assert!(host.apply_a11y_action(svg, false));
+            }
+            let payload = host
+                .editor_state_mut()
+                .chat
+                .pending_copy_text
+                .take()
+                .unwrap();
+            assert!(payload.starts_with("<svg") || payload.starts_with("<?xml"));
+            assert!(
+                payload.contains("square-card") && payload.contains("viewBox=\"58 80 220 120\""),
+                "{payload}"
+            );
+            assert!(!payload.contains("accent-card") && !payload.contains("board-2"));
+            let state = host.editor_state();
+            assert_eq!(state.doc, doc);
+            assert_eq!(state.selection, selection);
+            assert_eq!(state.viewport, camera);
+            assert!(!state.is_dirty() && !state.history.can_undo());
+            assert_eq!(tree(&mut host, size).focus.0, eye);
+            if let Some(dir) = std::env::var_os("OPENPENCIL_R8_SKIA_DIR") {
+                let path = std::path::PathBuf::from(dir).join(format!("native-{w}-{source}.svg"));
+                std::fs::write(path, payload).unwrap();
+            }
+        }
+    }
+}

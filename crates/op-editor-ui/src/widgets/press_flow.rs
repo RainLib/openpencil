@@ -748,6 +748,7 @@ pub fn press_open_layer_context_menu_at(
     let menu = LayerContextMenu::for_state_at(state, menu_state.clone(), now);
     Some(match menu.hit(point) {
         MenuHit::Row(_) => match menu.hit_test(point) {
+            Some(LayerContextAction::CopyAs) => OpenLayerMenuPress::Swallow,
             Some(action) => OpenLayerMenuPress::Action {
                 action,
                 target: menu_state.target,

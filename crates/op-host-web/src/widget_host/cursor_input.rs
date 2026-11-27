@@ -140,19 +140,13 @@ impl WidgetHost {
                 return true;
             }
         }
-        if let Some(state) = self.editor_state.editor_ui.layer_context_menu.clone() {
-            use op_editor_ui::widgets::layer_context_menu::LayerContextMenu;
-            let menu = LayerContextMenu::for_state_at(
-                &self.editor_state,
-                state.clone(),
-                Some(self.now_ms),
-            );
-            let over_menu = menu.painted_rect().contains(Point2D::new(x, y));
-            let new_hover = menu.hovered_row_at(Point2D::new(x, y));
-            if new_hover != state.menu.hover {
-                let mut next = state;
-                next.menu.hover = new_hover;
-                self.editor_state.editor_ui.layer_context_menu = Some(next);
+        if let Some((over_menu, changed)) = op_editor_ui::widgets::editor_menus::hover_layer_menu(
+            &mut self.editor_state,
+            Point2D::new(x, y),
+            (self.last_viewport_w, self.last_viewport_h),
+            self.now_ms,
+        ) {
+            if changed {
                 self.mark_dirty();
                 if over_menu {
                     self.clear_chat_and_lower_hover();

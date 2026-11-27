@@ -38,6 +38,7 @@ const GROUP_GAP: f32 = 9.0;
 pub enum LayerContextAction {
     // Layer-row actions
     RenameLayer,
+    CopyAs,
     Duplicate,
     Delete,
     GroupSelection,
@@ -82,6 +83,12 @@ const LAYER_ROWS: &[Row] = &[
         icon: Icon::Pencil,
         action: LayerContextAction::RenameLayer,
         label_key: "common.rename",
+        destructive: false,
+    },
+    Row {
+        icon: Icon::ChevronRight,
+        action: LayerContextAction::CopyAs,
+        label_key: "layerMenu.copyAs",
         destructive: false,
     },
     Row {
@@ -187,6 +194,9 @@ pub struct LayerContextMenu {
     rail: bool,
     can_group: bool,
     key_row: Option<usize>,
+    can_copy: bool,
+    copy_open: bool,
+    copy_item_focused: bool,
     alpha: f32,
     /// Active UI locale — drives row-label translation in `paint`.
     locale: op_editor_core::Locale,
@@ -211,6 +221,7 @@ impl LayerContextMenu {
                 .iter()
                 .copied()
                 .filter(|row| match row.action {
+                    LayerContextAction::CopyAs => rail,
                     LayerContextAction::GroupSelection => rail || can_group,
                     // TS `requireBoolean` rows (`layer-context-menu.tsx:35-57`).
                     LayerContextAction::BooleanUnion
@@ -252,6 +263,9 @@ impl LayerContextMenu {
             }
         }
         let theme = theme_for(ui);
+        let can_copy = rail
+            && matches!(&menu.target, LayerContextTarget::Layer(id)
+            if super::editor_menus::can_copy_layer_svg(state, id));
         Self {
             id: WidgetId::new(3000),
             theme: if rail {
@@ -263,6 +277,9 @@ impl LayerContextMenu {
             rows,
             rail,
             can_group,
+            can_copy,
+            copy_open: ui.editor_menus.copy_as.open,
+            copy_item_focused: ui.editor_menus.copy_as.item_focused,
             key_row: if rail {
                 ui.editor_menus.row_focus
             } else {
@@ -336,7 +353,21 @@ impl LayerContextMenu {
     }
 
     fn enabled(&self, action: LayerContextAction) -> bool {
-        !self.rail || action != LayerContextAction::GroupSelection || self.can_group
+        match action {
+            LayerContextAction::CopyAs => self.can_copy,
+            LayerContextAction::GroupSelection => !self.rail || self.can_group,
+            _ => true,
+        }
+    }
+
+    pub(super) fn copy_opener(&self) -> Option<usize> {
+        self.can_copy
+            .then(|| {
+                self.rows
+                    .iter()
+                    .position(|row| row.action == LayerContextAction::CopyAs)
+            })
+            .flatten()
     }
 
     pub fn frame(&self) -> MenuFrame {
@@ -423,7 +454,11 @@ impl LayerContextMenu {
                     1.0,
                 );
             }
-            let selected = self.state.menu.hover == Some(index) || self.key_row == Some(index);
+            let disclosure = row.action == LayerContextAction::CopyAs;
+            let selected = !(disclosure && self.copy_item_focused)
+                && (self.state.menu.hover == Some(index)
+                    || self.key_row == Some(index)
+                    || (disclosure && self.copy_open));
             if selected && self.enabled(row.action) {
                 cx.backend.fill_round_rect(
                     Rect::xywh(
@@ -432,14 +467,20 @@ impl LayerContextMenu {
                         slot.size.x - 8.0,
                         slot.size.y,
                     ),
-                    4.0,
-                    self.theme.button_hover.with_alpha(0.12),
+                    if disclosure { 6.0 } else { 4.0 },
+                    if disclosure {
+                        self.theme.primary
+                    } else {
+                        self.theme.button_hover.with_alpha(0.12)
+                    },
                 );
             }
             let color = if row.destructive {
                 self.theme.destructive
             } else if !self.enabled(row.action) {
                 self.theme.muted_foreground.with_alpha(0.65)
+            } else if disclosure && selected {
+                self.theme.primary_foreground
             } else {
                 self.theme.foreground
             };
@@ -448,7 +489,7 @@ impl LayerContextMenu {
                 cx.backend,
                 name,
                 12.0,
-                slot.size.x - 24.0,
+                slot.size.x - if disclosure { 34.0 } else { 24.0 },
             );
             super::ai_chat_panel_controls::draw_label(
                 cx,
@@ -458,6 +499,20 @@ impl LayerContextMenu {
                 slot.origin.x + 12.0,
                 slot.origin.y + 18.0,
             );
+            if disclosure {
+                draw_icon(
+                    cx.backend,
+                    row.icon,
+                    Point2D::new(slot.origin.x + slot.size.x - 26.0, slot.origin.y + 7.0),
+                    14.0,
+                    if selected && self.enabled(row.action) {
+                        self.theme.primary_foreground.with_alpha(0.7)
+                    } else {
+                        self.theme.muted_foreground
+                    },
+                    1.5,
+                );
+            }
         }
     }
 }

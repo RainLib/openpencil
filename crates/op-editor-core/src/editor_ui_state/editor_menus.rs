@@ -4,6 +4,10 @@ use super::editor_chrome_motion::bezier;
 use super::EditorUiState;
 use crate::NodeId;
 
+#[path = "layer_copy_menu.rs"]
+mod copy_menu;
+pub use copy_menu::{CopyAsMenu, CopyAsPointer};
+
 pub const MENU_DURATION_MS: u64 = 150;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,6 +51,7 @@ pub struct EditorMenus {
     pub shape_shelf: bool,
     /// Only the Layers panel row entry has the R8 appearance and return target.
     pub layer_row: Option<NodeId>,
+    pub copy_as: CopyAsMenu,
     pub row_focus: Option<usize>,
     pub shape_first: usize,
     pub returned_focus: Option<MenuFocus>,
@@ -82,6 +87,7 @@ impl EditorMenus {
                     .min(now.saturating_add(16))
                     .max(now.saturating_add(1))
             })
+            .chain(self.copy_as.deadline(now))
             .min()
     }
 
@@ -99,6 +105,8 @@ impl EditorMenus {
         if kind == MenuKind::Primitives {
             self.shape_shelf = true;
             self.shape_first = 0;
+        } else {
+            self.copy_as = CopyAsMenu::default();
         }
         self.set_motion(
             kind,
@@ -124,6 +132,9 @@ pub fn dismiss(ui: &mut EditorUiState, kind: MenuKind, restore: bool, now: u64) 
         return false;
     }
     let menus = &mut ui.editor_menus;
+    if kind == MenuKind::Layer {
+        menus.copy_as.close(now, ui.reduced_motion);
+    }
     if !menus.closing(kind) {
         let from = menus.amount(kind, now, ui.reduced_motion);
         menus.restore = restore;
@@ -150,6 +161,11 @@ pub fn tick(ui: &mut EditorUiState, now: u64) {
         menus.layer = None;
         menus.layer_row = None;
     }
+    if menus.layer_row.is_none() || ui.layer_context_menu.is_none() {
+        menus.copy_as = CopyAsMenu::default();
+    } else if menus.copy_as.tick(now, ui.reduced_motion) {
+        menus.row_focus = None;
+    }
     for kind in [MenuKind::Primitives, MenuKind::Layer] {
         let Some(track) = menus
             .motion(kind)
@@ -171,6 +187,7 @@ pub fn tick(ui: &mut EditorUiState, now: u64) {
             }
             MenuKind::Layer => {
                 ui.layer_context_menu = None;
+                menus.copy_as = CopyAsMenu::default();
                 menus.layer_row.take().map(MenuFocus::Eye)
             }
         };

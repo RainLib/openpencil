@@ -12,9 +12,13 @@ use super::{PaintCx, ShapeChoice, ShapePicker, Widget};
 use crate::{Point2D, Rect, RenderBackend};
 
 mod accessibility;
+mod layer_copy_as;
 pub use accessibility::{
     action as accessibility_action, extend_accessibility, return_target_contains, LAYER_MENU_ID,
     MAIN_SHAPE_ID, PRIMITIVES_MENU_ID, PRIMITIVES_TRIGGER_ID,
+};
+pub use layer_copy_as::{
+    can_copy_layer_svg, copy_layer_svg, hover_layer_menu, paint_layer_menu, press_copy_as,
 };
 
 pub fn shape_open(state: &EditorState) -> bool {
@@ -34,6 +38,12 @@ pub fn escape(
     kind: MenuKind,
     now: u64,
 ) -> bool {
+    if kind == MenuKind::Layer
+        && ui.editor_menus.layer_row.is_some()
+        && ui.editor_menus.copy_as.close(now, ui.reduced_motion)
+    {
+        return true;
+    }
     motion::dismiss(ui, kind, true, now)
         || match kind {
             MenuKind::Primitives => ui.escape_shape_picker(),
@@ -81,6 +91,26 @@ macro_rules! impl_rail_menu_pointer {
                     $crate::Point2D::new(x, y),
                 );
                 self.finish_shape_picker_press(action)
+            }
+
+            pub(super) fn dispatch_copy_as_press(
+                &mut self,
+                x: f32,
+                y: f32,
+                w: f32,
+                h: f32,
+            ) -> bool {
+                let effect = $crate::widgets::editor_menus::press_copy_as(
+                    &mut self.editor_state,
+                    $crate::Point2D::new(x, y),
+                    (w, h),
+                    self.now_ms,
+                );
+                effect.is_some_and(|effect| {
+                    $crate::widgets::editor_navigation_host::NavigationHost::navigation_menu_effect(
+                        self, effect,
+                    )
+                })
             }
 
             pub(super) fn scroll_rail_menu(
@@ -225,6 +255,7 @@ pub enum Effect {
     Shape(ShapeChoice),
     Tool(Tool),
     Layer(LayerContextAction, LayerContextTarget),
+    CopyAsSvg(NodeId),
     Eye(NodeId),
     Select(NodeId),
 }
@@ -262,12 +293,51 @@ pub fn keyboard(
         return None;
     };
     if key == "Escape" && !modified {
-        motion::dismiss(&mut state.editor_ui, kind, true, now);
+        escape(&mut state.editor_ui, kind, now);
         return Some(Effect::Handled);
     }
     let ui = &state.editor_ui;
     if modified || alt || ui.editor_menus.closing(kind) {
         return Some(Effect::Handled);
+    }
+    if kind == MenuKind::Layer && ui.editor_menus.copy_as.open {
+        let child_key = match key {
+            "ArrowLeft" => {
+                let ui = &mut state.editor_ui;
+                ui.editor_menus.copy_as.close(now, ui.reduced_motion);
+                Some(Effect::Handled)
+            }
+            "Enter" | " " if ui.editor_menus.copy_as.item_focused => {
+                layer_copy_as::svg_effect(state)
+            }
+            "ArrowRight" | "Enter" | " " => {
+                state.editor_ui.editor_menus.copy_as.item_focused = true;
+                Some(Effect::Handled)
+            }
+            "ArrowDown" | "ArrowUp" | "Home" | "End" | "Tab"
+                if ui.editor_menus.copy_as.item_focused =>
+            {
+                Some(Effect::Handled)
+            }
+            "ArrowDown" | "ArrowUp" | "Home" | "End" | "Tab" => {
+                let ui = &mut state.editor_ui;
+                ui.editor_menus.copy_as.close(now, ui.reduced_motion);
+                None
+            }
+            _ => Some(Effect::Handled),
+        };
+        if child_key.is_some() {
+            return child_key;
+        }
+    }
+    let ui = &state.editor_ui;
+    if kind == MenuKind::Layer && matches!(key, "ArrowRight" | "Enter" | " ") {
+        if let Some(opener) =
+            layer_copy_as::opener(state).filter(|i| ui.editor_menus.row_focus == Some(*i))
+        {
+            layer_copy_as::open(state, opener, true, now);
+            return Some(Effect::Handled);
+        }
     }
     let choices: Vec<(usize, Effect)> = match kind {
         MenuKind::Primitives => ShapePicker::for_editor_ui(ui)
