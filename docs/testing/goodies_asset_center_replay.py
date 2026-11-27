@@ -295,7 +295,7 @@ class Replay:
           };
           return true;
         })()""")
-        self.click(65, 20)
+        self.click(*self.args.file_menu)
         self.shot("16-file-menu", WIDE)
         self.click(*self.args.save)
         self.receipts["save"] = until(lambda: self.js("window.__goodiesSave"),
@@ -344,7 +344,8 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--shape", type=float, nargs=2, default=[500, 305])
     parser.add_argument("--uniform", type=float, nargs=2)
-    parser.add_argument("--save", type=float, nargs=2, default=[104, 191])
+    parser.add_argument("--file-menu", type=float, nargs=2, default=[32, 26])
+    parser.add_argument("--save", type=float, nargs=2, default=[80, 196])
     replay = Replay(parser.parse_args())
     try:
         replay.run()
