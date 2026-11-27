@@ -35,12 +35,13 @@ ellipse may have the explicit default 360° sweep and zero inner radius. A
 path must have a preserved `d` containing one explicitly closed straight-line
 contour with a finite, nondegenerate fit on both axes. The existing path
 writer fits that outline first, then its enclosing Gaussian operates in
-layout units. Its ordinary node transform and outer clip remain in place.
+layout units. Its ordinary node transform and any applicable outer clip remain in place.
 An ellipse or path does not go through the PNG patch path.
 
-R39 does not change the R35 selection context. A selected OpenPencil ellipse
-keeps its ancestor clip, unlike the standalone Pen probe above. Arc, donut,
-open, curved, compound, or anchors-only approximated blur outlines remain
+The original R39 capture used the R35 contextual selection. On current code,
+[R42](svg-leaf-isolation.md) isolates this direct blurred ellipse while retaining its world transform.
+Use `--legacy-contextual-ellipse` when checking the saved pre-R42 downloads.
+Arc, donut, open, curved, compound, or anchors-only approximated blur outlines remain
 explicitly unsupported. The R35 rectangle and zero behavior, the original
 Backdrop/Shader/mask/blend diagnostics, PNG placement and project bindings,
 and Copy as SVG retain their separate paths. This is not an
@@ -90,7 +91,7 @@ OPENPENCIL_DEV_PROFILE_DIR="$r39/profile-negative" OPENPENCIL_DEV_INSTANCE_PORT=
    Image → SVG → Export** and keep the real download as `web-page.svg`.
    Select **R39 Shapes Board** in Layers, click the SVG **Inspector → Export
    Layer** button, and keep `web-board.svg`. The desktop test writes the
-   configured File output for page, board, and a clipped ellipse selection.
+   configured File output for page, board, and an ellipse selection.
    It does not invoke the macOS save picker.
 2. Repeat File SVG on the negative workspace. The existing backdrop message
    and no download are required. The desktop test also verifies a positive

@@ -86,7 +86,7 @@ def check_pen(root):
     return report
 
 
-def check_openpencil(root, name):
+def check_openpencil(root, name, legacy_contextual_ellipse=False):
     svg, record = read(root, name)
     parents = {child: parent for parent in svg.iter() for child in parent}
     ids = {node.get("id"): node for node in svg.iter() if "id" in node.attrib}
@@ -109,7 +109,7 @@ def check_openpencil(root, name):
         definition = ids[group.get("filter")[5:-1]]
         f = filter_record(definition)
         assert f["sigma"] == sigma and f["region"] == expected
-        clip = next(p.get("clip-path") for p in ancestors(group) if "clip-path" in p.attrib)
+        clip = next((p.get("clip-path") for p in ancestors(group) if "clip-path" in p.attrib), None)
         transform = next((p.get("transform") for p in ancestors(group) if "transform" in p.attrib), None)
         if shape == "path":
             assert transform.startswith("matrix(") and obj.get("transform").startswith("matrix(")
@@ -118,9 +118,15 @@ def check_openpencil(root, name):
             assert b == c == 0 and abs(sx - 152 / 192) < 1e-6 and abs(sy - 114 / 145) < 1e-6
         effects[id_] = {"filter": f, "source": obj.attrib, "outerTransform": transform, "clip": clip}
     if ellipse_only:
-        assert svg.get("viewBox") == "325 123 145 126"
-        assert "path-blur" not in ids and "ancestor-clip" in effects["ellipse-blur"]["clip"]
+        clip = effects["ellipse-blur"]["clip"]
+        assert "path-blur" not in ids
+        if legacy_contextual_ellipse:
+            assert svg.get("viewBox") == "325 123 145 126"
+            assert clip is not None and "ancestor-clip" in clip
+        else:
+            assert svg.get("viewBox") == "325 123 156 126" and clip is None
     else:
+        assert all(effect["clip"] is not None for effect in effects.values())
         for id_ in ("zero-ellipse", "plain-path", "overlay"):
             assert not any("filter" in p.attrib for p in ancestors(ids[id_])), id_
         assert list(svg.iter()).index(ids["ellipse-blur"]) < list(svg.iter()).index(ids["overlay"])
@@ -132,10 +138,15 @@ def check_openpencil(root, name):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("receipts", type=Path)
-    root = parser.parse_args().receipts
+    parser.add_argument(
+        "--legacy-contextual-ellipse", action="store_true",
+        help="Check the pre-R42 recorded R39 leaf",
+    )
+    args = parser.parse_args()
+    root = args.receipts
     pen = check_pen(root)
     names = ["web-page", "web-board", "desktop-page", "desktop-board", "desktop-ellipse"]
-    op = {name: check_openpencil(root, name) for name in names}
+    op = {name: check_openpencil(root, name, args.legacy_contextual_ellipse) for name in names}
     equal = {s: op[f"web-{s}"]["sha256"] == op[f"desktop-{s}"]["sha256"] for s in ("page", "board")}
     (root / "svg-blur-shapes-xml.json").write_text(json.dumps({"pen": pen, "openpencil": op, "equal": equal}, indent=2) + "\n")
     print(json.dumps(equal))

@@ -137,13 +137,24 @@ fn active_page_svg(scene: &LayoutScene, filters: &LayerBlurs) -> Result<String, 
 
 /// Serialize one active-page node and subtree, tightly cropped to its painted bounds.
 pub fn serialize_node_svg(scene: &LayoutScene, node_id: &str) -> Result<String, SvgExportError> {
-    node_svg(scene, node_id, &LayerBlurs::new())
+    node_svg(
+        scene,
+        node_id,
+        &LayerBlurs::new(),
+        SelectionClip::Contextual,
+    )
+}
+
+enum SelectionClip {
+    Contextual,
+    IsolatedLeaf,
 }
 
 fn node_svg(
     scene: &LayoutScene,
     node_id: &str,
     filters: &LayerBlurs,
+    clip: SelectionClip,
 ) -> Result<String, SvgExportError> {
     let page = scene.active_page().ok_or(SvgExportError::NoActivePage)?;
     let (node, ancestor_xform, ancestor_clips) =
@@ -153,19 +164,25 @@ fn node_svg(
     // An isolated mask node exports as its ordinary shape. Its own children
     // still run the sibling-mask painter, so preflight those recursively.
     reject_sibling_masks(node.visible_children())?;
+    // Isolation drops only the container clip, not the inherited transform
+    // or the selected node's own filter, opacity, and geometry.
+    let clips = match clip {
+        SelectionClip::Contextual => ancestor_clips.as_slice(),
+        SelectionClip::IsolatedLeaf => &[],
+    };
     let mut acc = BoundsAcc::new();
     collect_bounds(node, ancestor_xform, filters, &mut acc);
     let painted_bounds = acc
         .into_rect()
         .ok_or_else(|| SvgExportError::NodePaintsNothing(node_id.to_string()))?;
-    let bounds = apply_ancestor_clip_bounds(painted_bounds, &ancestor_clips)
+    let bounds = apply_ancestor_clip_bounds(painted_bounds, clips)
         .ok_or_else(|| SvgExportError::NodePaintsNothing(node_id.to_string()))?;
     serialize_svg(
         std::slice::from_ref(node),
         bounds,
         0.0,
         ancestor_xform,
-        &ancestor_clips,
+        clips,
         filters,
     )
 }

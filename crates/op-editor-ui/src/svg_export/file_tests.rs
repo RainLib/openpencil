@@ -345,3 +345,93 @@ fn unsupported_reason(id: &str) -> SvgExportError {
         reason: "this Layer Blur outline",
     }
 }
+
+fn clipping_frame(children: Vec<SceneNode>) -> SceneNode {
+    let mut frame = SceneNode::leaf("frame", NodeKind::Frame);
+    frame.bounds = Rect::xywh(0.0, 0.0, 105.0, 80.0);
+    frame.clip_content = true;
+    frame.children = children;
+    frame
+}
+
+#[test]
+fn file_isolates_a_direct_solid_rect_and_blurred_ellipse_but_keeps_frame_clips() {
+    let mut rect = blurred_rect("plain", Rect::xywh(80.0, 12.0, 50.0, 25.0), 0.0);
+    rect.corner_radius = 6.0;
+    let mut oval = blurred_rect("oval", Rect::xywh(85.0, 45.0, 35.0, 20.0), 10.0);
+    oval.kind = NodeKind::Ellipse;
+    let scene = scene(vec![clipping_frame(vec![rect, oval])]);
+    for (id, view) in [("plain", "80 12 50 25"), ("oval", "70 30 65 50")] {
+        let svg = serialize_file_svg(scene.clone(), Some(id), |_| panic!("vector SVG")).unwrap();
+        assert!(svg.contains(&format!("viewBox=\"{view}\"")), "{svg}");
+        assert!(!svg.contains("ancestor-clip"), "{svg}");
+        assert!(svg.contains(if id == "plain" {
+            "rx=\"6\""
+        } else {
+            "<feGaussianBlur"
+        }));
+        assert!(serialize_node_svg(&scene, id)
+            .unwrap()
+            .contains("url(#ancestor-clip-"));
+    }
+    for selected in [None, Some("frame")] {
+        let svg = serialize_file_svg(scene.clone(), selected, |_| panic!("vector SVG")).unwrap();
+        assert!(svg.contains("clip-path=\"url(#clip-") && svg.contains("<feGaussianBlur"));
+    }
+}
+
+#[test]
+fn isolated_file_leaf_keeps_the_parent_rotation() {
+    let leaf = blurred_rect("plain", Rect::xywh(80.0, 12.0, 50.0, 25.0), 0.0);
+    let mut frame = clipping_frame(vec![leaf]);
+    frame.rotation = -25f32.to_radians();
+    let scene = scene(vec![frame]);
+    let svg = serialize_file_svg(scene.clone(), Some("plain"), |_| panic!("vector SVG")).unwrap();
+    let clipboard = serialize_node_svg(&scene, "plain").unwrap();
+    let group = svg
+        .split("<g transform=")
+        .nth(1)
+        .unwrap()
+        .split('>')
+        .next()
+        .unwrap();
+    assert!(
+        clipboard.contains(&format!("<g transform={group}>")),
+        "{svg}"
+    );
+    assert!(!svg.contains("clipPath"));
+    let view = svg
+        .split("viewBox=\"")
+        .nth(1)
+        .unwrap()
+        .split('"')
+        .next()
+        .unwrap();
+    let view: Vec<f32> = view
+        .split_whitespace()
+        .map(|n| n.parse().unwrap())
+        .collect();
+    let (s, c) = 25f32.to_radians().sin_cos();
+    assert!((view[2] - (50.0 * c + 25.0 * s)).abs() < 0.001);
+    assert!((view[3] - (50.0 * s + 25.0 * c)).abs() < 0.001);
+}
+
+#[test]
+fn file_keeps_unmeasured_selection_contexts_and_png_ancestor_clips() {
+    let plain = blurred_rect("nested", Rect::xywh(80.0, 12.0, 50.0, 25.0), 0.0);
+    let mut group = SceneNode::leaf("group", NodeKind::Group);
+    group.children.push(plain.clone());
+    let mut flipped = clipping_frame(vec![plain]);
+    flipped.flip_x = true;
+    for frame in [clipping_frame(vec![group]), flipped] {
+        let svg = serialize_file_svg(scene(vec![frame]), Some("nested"), |_| panic!("vector SVG"))
+            .unwrap();
+        assert!(svg.contains("url(#ancestor-clip-"));
+    }
+
+    let with_image = scene(vec![clipping_frame(vec![image(&src())])]);
+    let svg =
+        serialize_file_svg(with_image, Some("picture"), |patch| Ok(patch.png.to_vec())).unwrap();
+    assert!(svg.contains("viewBox=\"60 20 45 40\""), "{svg}");
+    assert!(svg.contains("url(#ancestor-clip-") && svg.contains("<image id=\"picture\""));
+}

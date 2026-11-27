@@ -42,8 +42,9 @@ fn configured_files_keep_both_vector_sources_and_their_filter_spaces() {
         assert!(svg.contains("x=\"325\" y=\"123\" width=\"156\" height=\"126\""));
         assert!(svg.contains("<ellipse id=\"ellipse-blur\""));
         if effects == 1 {
-            assert!(svg.contains("viewBox=\"325 123 145 126\""), "{svg}");
-            assert!(!svg.contains("<path") && svg.contains("url(#ancestor-clip-"));
+            // R42 isolates this direct blurred ellipse, retaining its full halo.
+            assert!(svg.contains("viewBox=\"325 123 156 126\""), "{svg}");
+            assert!(!svg.contains("<path") && !svg.contains("url(#ancestor-clip-"));
         } else {
             assert!(svg.contains("x=\"52\" y=\"82\" width=\"188\" height=\"150\""));
             assert!(

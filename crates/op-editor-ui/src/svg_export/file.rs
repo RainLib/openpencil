@@ -1,6 +1,8 @@
 //! File/Inspector SVG only. Keep clipboard and code generation on their existing path.
 
-use super::{active_page_svg, layer_blur::LayerBlur, node_svg, LayerBlurs, SvgExportError};
+use super::{
+    active_page_svg, layer_blur::LayerBlur, node_svg, LayerBlurs, SelectionClip, SvgExportError,
+};
 use crate::layout_scene::{
     stable_image_source_id, LayoutScene, NodeKind, SceneFillLayer, SceneFillType, SceneGradient,
     SceneImageFit, SceneNode,
@@ -50,6 +52,9 @@ pub fn serialize_file_svg(
     if let Some(id) = selected {
         let path = selection_path(&page.children, id)
             .ok_or_else(|| SvgExportError::NodeNotFound(id.to_string()))?;
+        let direct_frame =
+            matches!(path.as_slice(), [root, _] if isolation_frame(&page.children[*root]));
+        let mut clip = SelectionClip::Contextual;
         let mut nodes = &mut page.children[..];
         for (depth, &index) in path.iter().enumerate() {
             // Paint order is back-to-front. The nearest mask behind this
@@ -62,6 +67,9 @@ pub fn serialize_file_svg(
             let node = &mut nodes[index];
             if depth + 1 == path.len() {
                 prepare_node(node, &mut plan, &mut rasterize)?;
+                if direct_frame && isolated_vector_leaf(node, plan.filters.contains_key(id)) {
+                    clip = SelectionClip::IsolatedLeaf;
+                }
                 break;
             }
             if validate_operations(node)?.is_some() {
@@ -72,10 +80,49 @@ pub fn serialize_file_svg(
             }
             nodes = visible_children_mut(node);
         }
-        node_svg(&scene, id, &plan.filters)
+        node_svg(&scene, id, &plan.filters, clip)
     } else {
         prepare_nodes(&mut page.children, &mut plan, &mut rasterize)?;
         active_page_svg(&scene, &plan.filters)
+    }
+}
+
+fn isolation_frame(node: &SceneNode) -> bool {
+    matches!(node.kind, NodeKind::Frame)
+        && node.clip_content
+        && node.widget.is_none()
+        && node.corner_radius == 0.0
+        && node.corner_radii.is_none_or(|radii| radii == [0.0; 4])
+        && node.rotation.is_finite()
+        && !node.flip_x
+        && !node.flip_y
+}
+
+fn isolated_vector_leaf(node: &SceneNode, blur: bool) -> bool {
+    if !node.children.is_empty() || node.widget.is_some() || node.flip_x || node.flip_y {
+        return false;
+    }
+    // Pen's observed slice: an unstroked solid rectangle or a whole ellipse
+    // with an admitted Layer Blur. After preparation, a PNG is an image,
+    // not a rectangle candidate, and unsupported effects have failed.
+    match node.kind {
+        NodeKind::Ellipse => blur,
+        NodeKind::Rect => {
+            !blur
+                && node.fill.is_some()
+                && node.gradient.is_none()
+                && node.stroke.is_none()
+                && node.image_src.is_none()
+                && node.fill_type == SceneFillType::Solid
+                && matches!(
+                    node.fill_layers.as_slice(),
+                    [] | [SceneFillLayer::Solid { .. }]
+                )
+                && node
+                    .corner_radii
+                    .is_none_or(|radii| radii.iter().all(|&radius| radius == radii[0]))
+        }
+        _ => false,
     }
 }
 
