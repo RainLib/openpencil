@@ -289,7 +289,7 @@ fn ai_chat_stop_click_keeps_transcript_and_queues_abort() {
 }
 
 #[test]
-fn ai_chat_agent_team_click_sets_team_size_via_parallel_agents_picker() {
+fn ai_chat_run_settings_keeps_count_picker_open_until_escape() {
     // #32: the ⚡ footer chip no longer cycles the team size on click — it
     // opens the Parallel Agents picker, and clicking a row (1x–6x) sets
     // `agent_team_size`. Drive that two-step flow through the real hit-test
@@ -340,7 +340,11 @@ fn ai_chat_agent_team_click_sets_team_size_via_parallel_agents_picker() {
     let row_point = row_point.expect("parallel agents picker row 2 should be hittable");
     assert!(host.apply_click(row_point.x, row_point.y, viewport_w, viewport_h));
     assert_eq!(host.editor_state().chat.agent_team_size, 2);
+    // Run Settings also owns mode selection. Keep it open after a count change.
+    assert!(host.editor_state().editor_ui.parallel_agents_picker_open);
+    assert!(host.apply_escape());
     assert!(!host.editor_state().editor_ui.parallel_agents_picker_open);
+    assert_eq!(host.editor_state().chat.agent_team_size, 2);
 }
 
 #[test]

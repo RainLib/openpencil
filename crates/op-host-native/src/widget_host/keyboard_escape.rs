@@ -73,7 +73,7 @@ impl WidgetHostNative {
                 self.mark_dirty();
                 return true;
             }
-            if self.editor_state.editor_ui.escape_chat_model_picker() {
+            if self.editor_state.editor_ui.escape_chat_pickers() {
                 self.mark_dirty();
                 return true;
             }
@@ -322,7 +322,7 @@ impl WidgetHostNative {
             self.mark_dirty();
             return true;
         }
-        if self.editor_state.editor_ui.escape_chat_model_picker() {
+        if self.editor_state.editor_ui.escape_chat_pickers() {
             self.mark_dirty();
             return true;
         }

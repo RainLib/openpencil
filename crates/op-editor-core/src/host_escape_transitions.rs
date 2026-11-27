@@ -147,13 +147,13 @@ impl EditorUiState {
         self.close_prompt_center()
     }
 
-    /// Close the chat model picker dropdown.
-    pub fn escape_chat_model_picker(&mut self) -> bool {
-        if !self.chat_model_picker.open {
-            return false;
+    /// Escape peels off the model picker or Run Settings before chat focus.
+    pub fn escape_chat_pickers(&mut self) -> bool {
+        if self.chat_model_picker.open {
+            self.close_chat_model_picker();
+            return true;
         }
-        self.close_chat_model_picker();
-        true
+        self.close_parallel_agents_picker()
     }
 
     /// Close the component (UIKit) browser. One layer per press: an

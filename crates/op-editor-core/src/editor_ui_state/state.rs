@@ -352,7 +352,7 @@ pub struct EditorUiState {
     /// Account-scoped model routes; never part of saved provider settings.
     pub hosted_model_catalog: crate::hosted_model_catalog::HostedModelCatalog,
     /// Whether the Parallel Agents picker dropdown is open.
-    /// Set by `toggle_parallel_agents_picker`; cleared on outside-click or row select.
+    /// Remains open while choosing a count or mode, until dismissed.
     pub parallel_agents_picker_open: bool,
     /// Which row (1–6) the cursor is over inside the Parallel Agents picker —
     /// drives the hover-highlight wash. `None` = no hover / picker closed.
@@ -382,9 +382,7 @@ pub struct EditorUiState {
     /// which is why no clear path has to reset it: the next entry
     /// re-stamps it.
     pub topbar_hover_since_ms: Option<u64>,
-    /// Which floating status-bar control the cursor is over — drives
-    /// the `theme.button_hover` wash on the search / zoom-out / zoom-in
-    /// controls.
+    /// Hovered floating status-bar control.
     pub statusbar_hover: Option<crate::statusbar_state::StatusBarButton>,
     /// Window is in fullscreen. macOS hides the native traffic
     /// lights then, so the TopBar drops its left-edge reservation.
