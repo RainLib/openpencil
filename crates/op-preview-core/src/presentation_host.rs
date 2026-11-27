@@ -113,6 +113,17 @@ pub trait PresentationHost {
         self.play_state_mut().editor_ui.preview.deck_handoff = None;
     }
 
+    /// Clamped stage gestures hold the endpoint. Only a successful step
+    /// takes over the current camera and requests a paint for the new board.
+    fn step_play_slideshow(&mut self, delta: i32) -> bool {
+        if self.play_session().is_none() || !self.play_state_mut().step_preview_slideshow(delta) {
+            return false;
+        }
+        self.settle_deck_entry_for_navigation();
+        self.mark_play_dirty();
+        true
+    }
+
     fn paint_deck_scene(
         &self,
         backend: &mut dyn RenderBackend,

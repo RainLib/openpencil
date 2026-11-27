@@ -258,26 +258,9 @@ impl WidgetHost {
         }
     }
 
-    /// Move the presentation one board forward (`1`) or back (`-1`) and
-    /// re-frame. Returns whether the board on screen changed — `false`
-    /// outside a slideshow and at the clamped ends of the deck.
-    ///
-    /// Public so the keyboard handler can reach it for the arrow keys.
+    /// Move one board forward or back, holding at the end of the deck.
     pub fn preview_slideshow_step(&mut self, delta: i32) -> bool {
-        if !self.preview_slideshow_active() {
-            return false;
-        }
-        if !self.editor_state.step_preview_slideshow(delta) {
-            // At either end of the deck the board holds. The press was still
-            // ours — the caller swallows it either way, which is what keeps
-            // the last slide on screen instead of letting the key fall
-            // through to the editor underneath.
-            return false;
-        }
-        // Paint frames the new board against the next frame's viewport.
-        self.settle_deck_entry_for_navigation();
-        self.mark_dirty();
-        true
+        self.step_play_slideshow(delta)
     }
 
     pub(in crate::widget_host) fn paint_play_surface(
