@@ -118,6 +118,7 @@ fn compact_direct_tab_and_codegen_dispatch_cannot_reopen_code() {
         dispatch::PropertyActionContext {
             now_ms: 0,
             resolved_sizing_fallback: None,
+            resolved_text_box: (None, None),
             image_adjustment_drag: &mut image_drag,
             effect_radius_drag: &mut effect_drag,
         },

@@ -138,6 +138,7 @@ pub struct TextSummary {
     pub font_size: f32,
     pub font_weight: u16,
     pub line_height_percent: f32,
+    pub authored_line_height: Option<f64>,
     pub letter_spacing: f32,
     pub align: TextAlignValue,
     pub vertical_align: TextVerticalAlignValue,

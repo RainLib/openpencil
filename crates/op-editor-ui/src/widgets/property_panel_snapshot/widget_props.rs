@@ -149,6 +149,7 @@ pub(super) fn text_summary_of(node: &PenNode) -> Option<TextSummary> {
         font_size: t.font_size_px().unwrap_or(16.0) as f32,
         font_weight: font_weight_value(t.font_weight.as_ref()),
         line_height_percent: (t.line_height.unwrap_or(1.2) * 100.0) as f32,
+        authored_line_height: t.line_height,
         letter_spacing: t.letter_spacing.unwrap_or(0.0) as f32,
         align: match t.text_align.as_ref().unwrap_or(&TextAlign::Left) {
             TextAlign::Left => TextAlignValue::Left,

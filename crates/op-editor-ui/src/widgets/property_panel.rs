@@ -49,6 +49,7 @@ pub(crate) mod shape;
 mod shape_paint;
 pub(crate) mod shape_style;
 pub(crate) mod workspace_text;
+pub(crate) mod workspace_text_fields;
 
 pub use build::ColorVariableOption;
 pub use shape::ShapeAction;

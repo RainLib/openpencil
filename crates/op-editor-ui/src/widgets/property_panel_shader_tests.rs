@@ -37,6 +37,7 @@ fn dispatch(state: &mut EditorState, action: PropertyPanelAction) {
         PropertyActionContext {
             now_ms: 10,
             resolved_sizing_fallback: None,
+            resolved_text_box: (None, None),
             image_adjustment_drag: &mut None,
             effect_radius_drag: &mut None,
         },

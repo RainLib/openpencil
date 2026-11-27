@@ -68,6 +68,16 @@ impl WidgetHostNative {
             }
             _ => None,
         };
+        let resolved_text_box = if matches!(action, A::SetTextGrowth(_))
+            && op_editor_ui::widgets::editor_workspace::active(&self.editor_state)
+        {
+            (
+                self.resolved_selected_sizing_axis(true),
+                self.resolved_selected_sizing_axis(false),
+            )
+        } else {
+            (None, None)
+        };
         // CHOKE POINT (GAP #10): when the anchor is a Ref, swap in
         // the merged display node so every anchor-keyed mutator below
         // writes into it; `finish_instance_write` then routes the
@@ -80,6 +90,7 @@ impl WidgetHostNative {
             dispatch::PropertyActionContext {
                 now_ms: self.now_ms,
                 resolved_sizing_fallback,
+                resolved_text_box,
                 image_adjustment_drag: &mut self.image_adjustment_drag,
                 effect_radius_drag: &mut self.effect_radius_drag,
             },

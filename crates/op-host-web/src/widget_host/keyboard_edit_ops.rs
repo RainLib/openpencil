@@ -258,6 +258,18 @@ impl WidgetHost {
         false
     }
 
+    pub(crate) fn apply_workspace_line_height_step(&mut self, delta: f32) -> bool {
+        let handled = op_editor_ui::widgets::property_panel_commit::step_workspace_line_height(
+            &mut self.editor_state,
+            delta,
+            self.now_ms,
+        );
+        if handled {
+            self.mark_dirty();
+        }
+        handled
+    }
+
     pub fn apply_property_caret(&mut self, forward: bool) -> bool {
         if shared::property_caret_move(&mut self.editor_state, forward, self.now_ms) {
             self.mark_dirty();

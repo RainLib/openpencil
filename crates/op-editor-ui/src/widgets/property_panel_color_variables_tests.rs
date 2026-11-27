@@ -487,6 +487,7 @@ fn dispatch(state: &mut EditorState, action: &PropertyPanelAction) {
         dispatch::PropertyActionContext {
             now_ms: 0,
             resolved_sizing_fallback: None,
+            resolved_text_box: (None, None),
             image_adjustment_drag: &mut image_adjustment_drag,
             effect_radius_drag: &mut effect_radius_drag,
         },

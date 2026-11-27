@@ -87,6 +87,16 @@ impl WidgetHost {
             A::ToggleSizeFillHeight | A::ToggleSizeHugHeight => self.selected_resolved_size(false),
             _ => None,
         };
+        let resolved_text_box = if matches!(action, A::SetTextGrowth(_))
+            && op_editor_ui::widgets::editor_workspace::active(&self.editor_state)
+        {
+            (
+                self.selected_resolved_size(true),
+                self.selected_resolved_size(false),
+            )
+        } else {
+            (None, None)
+        };
         let instance_scope = self.editor_state.begin_instance_write_for_anchor();
         let outcome = dispatch::apply_property_action(
             &mut self.editor_state,
@@ -94,6 +104,7 @@ impl WidgetHost {
             dispatch::PropertyActionContext {
                 now_ms: self.now_ms,
                 resolved_sizing_fallback,
+                resolved_text_box,
                 image_adjustment_drag: &mut self.image_adjustment_drag,
                 effect_radius_drag: &mut self.effect_radius_drag,
             },

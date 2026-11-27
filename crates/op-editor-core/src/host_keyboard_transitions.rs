@@ -278,9 +278,10 @@ pub fn property_focus_accepts(focus: PropertyFocus, input: &TextInputState, c: c
     } else {
         input.caret().min(draft.len())
     };
-    if focus.is_free_text() {
+    if focus.is_free_text() || focus == PropertyFocus::LineHeight {
         // Widget text rows (placeholder / value / label / icon names /
-        // bind key) take any non-control character.
+        // bind key) take any non-control character. Line height validates
+        // the whole unit/Auto token on commit, not a filtered numeric prefix.
         !c.is_control()
     } else if focus.is_hex() {
         // Most colour rows cap at `#RRGGBB`; fill and page background

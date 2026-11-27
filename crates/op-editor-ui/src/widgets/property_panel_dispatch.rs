@@ -1,20 +1,10 @@
 //! Shared PropertyPanel action dispatch.
 //!
-//! `apply_property_action` used to exist as two ~500-line near-verbatim
-//! copies (`op-host-native/src/widget_host/property_dispatch.rs` and its
-//! `op-host-web` twin). Every arm that only writes `EditorState` lives
-//! here now; the hosts keep the platform glue (layout-scene size
-//! resolution, file dialogs, clipboard, font enumeration, crop-edit
-//! entry) and drive it through the returned outcome / follow-up.
-//! Ordering contract the hosts must preserve:
-//!   1. commit the image-fill tile-scale draft,
-//!   2. snapshot for history when [`updates_document`],
-//!   3. [`apply_instance_lifecycle_action`] (acts on the REAL Ref node,
-//!      so it runs BEFORE the instance-write redirect),
-//!   4. resolve the Fill/Hug pixel fallback off the real layout scene,
-//!   5. `begin_instance_write_for_anchor()`,
-//!   6. [`apply_property_action`] + the host's own `HostOwned` match,
-//!   7. `finish_instance_write` / history push / `mark_dirty`.
+//! Hosts commit the tile-scale draft, snapshot for [`updates_document`],
+//! run [`apply_instance_lifecycle_action`] on the real Ref, and capture
+//! layout-scene sizes before redirecting the instance write. After this
+//! dispatch and any host follow-up, they finish the redirect, push a
+//! changed snapshot and mark the view dirty.
 
 use op_editor_core::{EditorState, NodeId};
 
@@ -78,6 +68,8 @@ pub struct PropertyActionContext<'a> {
     /// Fill/Hug pixel size read off the real layout scene BEFORE the
     /// instance-write redirect swapped in a merged display node.
     pub resolved_sizing_fallback: Option<f64>,
+    /// Width and height of the rendered Text before changing its Resize mode.
+    pub resolved_text_box: (Option<f64>, Option<f64>),
     pub image_adjustment_drag: &'a mut Option<op_editor_core::ImageAdjustmentField>,
     pub effect_radius_drag: &'a mut Option<usize>,
 }
@@ -97,6 +89,7 @@ pub fn updates_document(action: &PropertyPanelAction) -> bool {
             | PropertyPanelAction::SetShaderSource { .. }
             | PropertyPanelAction::AddFill
             | PropertyPanelAction::SetImageFillMode(_)
+            | PropertyPanelAction::SetTextGrowth(_)
             | PropertyPanelAction::ClearPageBackground
     )
 }
@@ -423,7 +416,7 @@ pub fn apply_property_action(
             Handled
         }
         A::SetTextGrowth(value) => {
-            layout_ops::set_selected_text_growth(state, *value);
+            layout_ops::set_selected_text_growth(state, *value, ctx.resolved_text_box);
             Handled
         }
         A::ToggleFontFamilyPicker => {

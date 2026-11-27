@@ -29,6 +29,8 @@ use crate::util::{
 use crate::widgets::{property_panel_corner, property_panel_fill, PropertyPanel};
 use crate::Color;
 
+pub use super::property_panel::workspace_text_fields::step_workspace_line_height;
+
 /// Seed the property-input draft from the panel snapshot for the
 /// freshly-focused `PropertyFocus` row.
 pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> String {
@@ -115,7 +117,16 @@ pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> St
             .snapshot
             .text
             .as_ref()
-            .map(|t| format_panel_number(t.line_height_percent))
+            .map(|t| {
+                if panel.uses_workspace_text() {
+                    super::property_panel::workspace_text_fields::line_height_draft(
+                        t.authored_line_height,
+                        panel.locale,
+                    )
+                } else {
+                    format_panel_number(t.line_height_percent)
+                }
+            })
             .unwrap_or_else(|| "120".to_string()),
         F::LetterSpacing => panel
             .snapshot
@@ -643,6 +654,12 @@ pub fn commit_property_focus(
         }
         PropertyFocus::GeneratorParam(index) => {
             crate::widgets::property_panel_generator::commit_param(state, index, &draft);
+        }
+        PropertyFocus::FontSize if super::editor_workspace::active(state) => {
+            super::property_panel::workspace_text_fields::commit_font_size(state, &draft);
+        }
+        PropertyFocus::LineHeight if super::editor_workspace::active(state) => {
+            super::property_panel::workspace_text_fields::commit_line_height(state, &draft);
         }
         _ => {
             if let Ok(value) = draft.trim().parse::<f32>() {

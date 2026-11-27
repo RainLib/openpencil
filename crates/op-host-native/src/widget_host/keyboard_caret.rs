@@ -79,6 +79,14 @@ impl WidgetHostNative {
             self.mark_dirty();
             return true;
         }
+        if op_editor_ui::widgets::property_panel_commit::step_workspace_line_height(
+            &mut self.editor_state,
+            delta,
+            self.now_ms,
+        ) {
+            self.mark_dirty();
+            return true;
+        }
         let current: f32 = self
             .editor_state
             .ui

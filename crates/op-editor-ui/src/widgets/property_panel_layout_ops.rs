@@ -140,13 +140,28 @@ pub fn set_selected_text_vertical_align(state: &mut EditorState, value: TextVert
     set_selected_layout_keyword(state, "textAlignVertical", keyword);
 }
 
-pub fn set_selected_text_growth(state: &mut EditorState, value: TextGrowthValue) {
+pub fn set_selected_text_growth(
+    state: &mut EditorState,
+    value: TextGrowthValue,
+    resolved: (Option<f64>, Option<f64>),
+) {
+    if super::editor_workspace::active(state) {
+        super::property_panel::workspace_text_fields::resize_text(state, value, resolved);
+        return;
+    }
     let keyword = match value {
         TextGrowthValue::Auto => "auto",
         TextGrowthValue::FixedWidth => "fixed-width",
         TextGrowthValue::FixedWidthHeight => "fixed-width-height",
     };
-    set_selected_layout_keyword(state, "textGrowth", keyword);
+    let id = state.selection.anchor.clone();
+    if id.is_real() {
+        let _ = state.apply(op_editor_core::EditorCommand::SetNodeLayoutProp {
+            node_id: id,
+            property: "textGrowth".to_string(),
+            value: op_editor_core::LayoutPropValue::Keyword(keyword.to_string()),
+        });
+    }
 }
 
 /// Commit a family picked in the font dropdown. A blank family is

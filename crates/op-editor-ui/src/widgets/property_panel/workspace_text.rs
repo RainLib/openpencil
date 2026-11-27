@@ -14,6 +14,12 @@ use crate::widgets::{property_panel_typography::display_font_family, PaintCx};
 use crate::Rect;
 use op_editor_core::PropertyFocus as F;
 
+impl PropertyPanel {
+    pub(crate) fn uses_workspace_text(&self) -> bool {
+        self.shape.is_some_and(|shape| shape.text())
+    }
+}
+
 pub(crate) struct TypographyLayout {
     pub panel: Rect,
     pub top: f32,
@@ -136,20 +142,17 @@ impl TypographyLayout {
             );
         }
         for ((focus, bounds), (prefix, value)) in self.inputs().into_iter().zip([
-            ("Aɐ", text.font_size),
-            ("↕", text.line_height_percent),
-            ("↔", text.letter_spacing),
+            ("Aɐ", format_panel_number(text.font_size)),
+            (
+                "↕",
+                super::workspace_text_fields::line_height_label(
+                    text.authored_line_height,
+                    panel.locale,
+                ),
+            ),
+            ("↔", format_panel_number(text.letter_spacing)),
         ]) {
-            paint::compact_field(
-                cx,
-                t,
-                edit,
-                focus,
-                bounds,
-                prefix,
-                &format_panel_number(value),
-                24.0,
-            );
+            paint::compact_field(cx, t, edit, focus, bounds, prefix, &value, 24.0);
         }
         for (rect, key) in [
             (self.line_height, "text.lineHeight"),
