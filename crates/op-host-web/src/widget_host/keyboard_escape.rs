@@ -103,7 +103,11 @@ impl WidgetHost {
             self.mark_dirty();
             return true;
         }
-        if self.editor_state.editor_ui.escape_layer_context_menu() {
+        if op_editor_ui::widgets::editor_menus::escape(
+            &mut self.editor_state.editor_ui,
+            op_editor_core::editor_ui_state::editor_menus::MenuKind::Layer,
+            self.now_ms,
+        ) {
             self.mark_dirty();
             return true;
         }
@@ -180,7 +184,11 @@ impl WidgetHost {
             self.mark_dirty();
             return true;
         }
-        if self.editor_state.editor_ui.escape_shape_picker() {
+        if op_editor_ui::widgets::editor_menus::escape(
+            &mut self.editor_state.editor_ui,
+            op_editor_core::editor_ui_state::editor_menus::MenuKind::Primitives,
+            self.now_ms,
+        ) {
             self.mark_dirty();
             return true;
         }

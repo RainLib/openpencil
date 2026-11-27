@@ -97,6 +97,9 @@ impl WidgetHostNative {
         if let Some(handled) = self.editor_navigation_a11y_action(target, is_focus) {
             return handled;
         }
+        if let Some(result) = self.apply_editor_menu_a11y(target, is_focus) {
+            return result;
+        }
         if op_editor_ui::workspace_accessibility::control_for_id(target).is_some() {
             return self.workspace_control_action(target, is_focus);
         }

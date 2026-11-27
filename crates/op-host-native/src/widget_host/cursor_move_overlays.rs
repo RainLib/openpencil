@@ -57,8 +57,12 @@ impl WidgetHostNative {
             .filter(|_| !over_topmost)
         {
             use op_editor_ui::widgets::layer_context_menu::LayerContextMenu;
-            let menu = LayerContextMenu::for_state(&self.editor_state, state.clone());
-            let over_menu = menu.rect().contains(Point2D::new(x, y));
+            let menu = LayerContextMenu::for_state_at(
+                &self.editor_state,
+                state.clone(),
+                Some(self.now_ms),
+            );
+            let over_menu = menu.painted_rect().contains(Point2D::new(x, y));
             let new_hover = menu.hovered_row_at(Point2D::new(x, y));
             let menu_hover_changed = new_hover != state.menu.hover;
             if menu_hover_changed {

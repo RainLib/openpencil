@@ -12,8 +12,8 @@ use super::WidgetHost;
 use op_editor_ui::widgets::host_canvas_geometry as canvas_geometry;
 use op_editor_ui::widgets::variables_panel::VariablesPanel;
 use op_editor_ui::widgets::{
-    motion_timeline, AIChatPlaceholder, CanvasViewport, PaintCx, PropertyPanel, ShapePicker,
-    StatusBar, Toolbar, Widget,
+    motion_timeline, AIChatPlaceholder, CanvasViewport, PaintCx, PropertyPanel, StatusBar, Toolbar,
+    Widget,
 };
 use op_editor_ui::{Point2D, Rect, RenderBackend};
 
@@ -439,12 +439,13 @@ impl WidgetHost {
         // ShapePicker — anchored to the right of the toolbar shape
         // slot; same z-priority as the locale picker (native §9).
         if ui.shape_picker.open {
-            let picker_rect = self.shape_picker_rect(viewport_width, viewport_height);
-            let picker = ShapePicker::for_editor_ui(&self.editor_state.editor_ui);
-            let mut cx = PaintCx {
-                backend: &mut *backend,
-            };
-            picker.paint(&mut cx, picker_rect);
+            op_editor_ui::widgets::editor_menus::paint_shape(
+                backend,
+                &self.editor_state,
+                viewport_width,
+                viewport_height,
+                self.now_ms,
+            );
         }
 
         if ui.import_menu_open {

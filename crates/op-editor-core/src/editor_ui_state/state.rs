@@ -676,6 +676,7 @@ pub struct EditorUiState {
     pub hovered_page_index: Option<usize>,
     /// Open layer-row context menu, or `None`.
     pub layer_context_menu: Option<LayerContextMenuState>,
+    pub editor_menus: super::editor_menus::EditorMenus,
     /// Node ids whose children are collapsed in the LayerPanel.
     /// Editor-only UI state — the canonical `PenNodeBase` has no
     /// `collapsed` field, so the collapse flag lives here rather than

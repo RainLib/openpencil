@@ -92,6 +92,7 @@ pub fn toggle(state: &mut EditorState, view: View, now: u64) {
     ui.file_menu_open = false;
     ui.import_menu_open = false;
     ui.layer_context_menu = None;
+    ui.editor_menus.returned_focus = None;
     if view != View::Zoom {
         ui.editor_chrome_motion.keyboard_focus = None;
     }

@@ -168,17 +168,17 @@ impl LayerPanel {
             }
             // Match the paint geometry — same 14 px icon boxes with
             // 4 px slop so small mouse offsets still register.
-            let inner = Rect {
-                origin: Point2D::new(row.origin.x + 6.0, y + 2.0),
-                size: Point2D::new(row.size.x - 12.0, self.metrics.layer_row_height - 4.0),
-            };
+            let inner = self.inner_layer_row(rect, y);
             let (eye_target, lock_target) = layer_action_targets(inner, self.metrics);
             let row_hovered = self.is_row_hovered(&item.node_id);
             let actions_visible = self.metrics.touch || row_hovered;
             if actions_visible && !item.renaming && lock_target.contains(point) {
                 return Some(LayerPanelHit::ToggleLocked(item.node_id.clone()));
             }
-            if actions_visible && !item.renaming && eye_target.contains(point) {
+            if (actions_visible || self.focused_eye.as_ref() == Some(&item.node_id))
+                && !item.renaming
+                && eye_target.contains(point)
+            {
                 return Some(LayerPanelHit::ToggleHidden(item.node_id.clone()));
             }
             if item.has_children {
@@ -192,5 +192,14 @@ impl LayerPanel {
             return Some(LayerPanelHit::Layer(item.node_id.clone()));
         }
         None
+    }
+
+    pub(super) fn inner_layer_row(&self, rect: Rect, y: f32) -> Rect {
+        Rect::xywh(
+            rect.origin.x + 6.0,
+            y + 2.0,
+            rect.size.x - 12.0,
+            self.metrics.layer_row_height - 4.0,
+        )
     }
 }

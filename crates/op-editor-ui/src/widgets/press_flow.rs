@@ -720,9 +720,24 @@ pub fn press_open_layer_context_menu(
     state: &EditorState,
     point: Point2D,
 ) -> Option<OpenLayerMenuPress> {
+    press_open_layer_context_menu_at(state, point, None)
+}
+
+pub fn press_open_layer_context_menu_at(
+    state: &EditorState,
+    point: Point2D,
+    now: Option<u64>,
+) -> Option<OpenLayerMenuPress> {
     use crate::widgets::layer_context_menu::{LayerContextMenu, MenuHit};
     let menu_state = state.editor_ui.layer_context_menu.clone()?;
-    let menu = LayerContextMenu::for_state(state, menu_state.clone());
+    if state
+        .editor_ui
+        .editor_menus
+        .closing(op_editor_core::editor_ui_state::editor_menus::MenuKind::Layer)
+    {
+        return Some(OpenLayerMenuPress::Swallow);
+    }
+    let menu = LayerContextMenu::for_state_at(state, menu_state.clone(), now);
     Some(match menu.hit(point) {
         MenuHit::Row(_) => match menu.hit_test(point) {
             Some(action) => OpenLayerMenuPress::Action {

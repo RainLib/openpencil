@@ -9,8 +9,8 @@ use op_editor_ui::widgets::editor_state_ext::theme_for;
 use op_editor_ui::widgets::host_canvas_geometry as canvas_geometry;
 use op_editor_ui::widgets::{
     motion_timeline, variables_panel::VariablesPanel, AIChatPlaceholder, AlignToolbar,
-    CanvasViewport, GitPanel, HomeSurface, PaintCx, PropertyPanel, ShapePicker, StatusBar, Toolbar,
-    TopBar, Widget,
+    CanvasViewport, GitPanel, HomeSurface, PaintCx, PropertyPanel, StatusBar, Toolbar, TopBar,
+    Widget,
 };
 use op_editor_ui::{Point2D, Rect, RenderBackend};
 
@@ -543,15 +543,15 @@ impl WidgetHostNative {
 
         let ui = &self.editor_state.editor_ui;
 
-        // 9. ShapePicker — anchored to the right of the toolbar
-        //    shape slot; same z-priority as the locale picker.
+        // 9. Primitives — same overlay tier as the locale picker.
         if ui.shape_picker.open {
-            let picker_rect = self.shape_picker_rect(viewport_width, viewport_height);
-            let picker = ShapePicker::for_editor_ui(&self.editor_state.editor_ui);
-            let mut cx = PaintCx {
-                backend: &mut *frame,
-            };
-            picker.paint(&mut cx, picker_rect);
+            op_editor_ui::widgets::editor_menus::paint_shape(
+                frame,
+                &self.editor_state,
+                viewport_width,
+                viewport_height,
+                self.now_ms,
+            );
         }
 
         // 9z. Import dropdown — same overlay tier as the locale picker.
@@ -686,7 +686,7 @@ impl WidgetHostNative {
         //     everything else.
         if let Some(state) = self.editor_state.editor_ui.layer_context_menu.clone() {
             use op_editor_ui::widgets::layer_context_menu::LayerContextMenu;
-            let menu = LayerContextMenu::for_state(&self.editor_state, state);
+            let menu = LayerContextMenu::for_state_at(&self.editor_state, state, Some(self.now_ms));
             let menu_rect = menu.rect();
             let mut cx = PaintCx {
                 backend: &mut *frame,

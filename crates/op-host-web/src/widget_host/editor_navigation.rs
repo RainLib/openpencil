@@ -4,6 +4,7 @@ use super::WidgetHost;
 use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 
 op_editor_ui::impl_professional_editor_host!(WidgetHost);
+op_editor_ui::impl_rail_menu_pointer!(WidgetHost);
 
 impl WidgetHost {
     #[cfg(feature = "canvaskit")]

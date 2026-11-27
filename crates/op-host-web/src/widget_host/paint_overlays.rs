@@ -198,7 +198,7 @@ impl WidgetHost {
         // painted so far (native §11).
         if let Some(state) = self.editor_state.editor_ui.layer_context_menu.clone() {
             use op_editor_ui::widgets::layer_context_menu::LayerContextMenu;
-            let menu = LayerContextMenu::for_state(&self.editor_state, state);
+            let menu = LayerContextMenu::for_state_at(&self.editor_state, state, Some(self.now_ms));
             let menu_rect = menu.rect();
             let mut cx = PaintCx {
                 backend: &mut *backend,

@@ -119,6 +119,7 @@ pub fn fold_preview_deadline(
 pub fn sample_editor_chrome(state: &mut EditorState, now: u64) {
     state.editor_ui.sample_editor_chrome(now);
     op_editor_core::editor_ui_state::run_settings::tick(state, now);
+    op_editor_core::editor_ui_state::editor_menus::tick(&mut state.editor_ui, now);
 }
 
 /// The platform-independent part of the next animation wake-up: agent
@@ -138,6 +139,9 @@ pub fn base_animation_deadline_ms(
         next = earliest(next, deadline);
     }
     if let Some(deadline) = state.editor_ui.run_settings.deadline(now_ms) {
+        next = earliest(next, deadline);
+    }
+    if let Some(deadline) = state.editor_ui.editor_menus.deadline(now_ms) {
         next = earliest(next, deadline);
     }
     if let Some(deadline) =

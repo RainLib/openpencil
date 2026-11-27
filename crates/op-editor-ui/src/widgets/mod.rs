@@ -34,6 +34,8 @@ pub mod tree;
 // Step 2 compositions (built on top of the primitives, driven by
 // `op_editor_core::EditorState`).
 mod editor_composer_card;
+pub mod editor_menu_popup;
+pub mod editor_menus;
 pub mod editor_navigation;
 pub mod editor_navigation_host;
 #[cfg(test)]

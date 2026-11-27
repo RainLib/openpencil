@@ -131,12 +131,24 @@ impl<'a> Toolbar<'a> {
             .map(|slot| slot.rect)
     }
 
+    pub fn primitives_disclosure_rect(&self, rect: Rect) -> Rect {
+        self.slots(rect)[3].rect
+    }
+
+    pub fn main_shape_rect(&self, rect: Rect) -> Rect {
+        self.slots(rect)[2].rect
+    }
+
     pub fn sidebar_button_rect(&self, rect: Rect) -> Rect {
         self.slots(rect)[0].rect
     }
 
     pub fn hit_test(&self, rect: Rect, point: Point2D) -> Option<ToolbarHit> {
-        self.slots(rect)
+        let slots = self.slots(rect);
+        if slots[3].rect.contains(point) {
+            return Some(ToolbarHit::ToggleShapePicker);
+        }
+        slots
             .iter()
             .find(|slot| slot.rect.contains(point))
             .map(|slot| slot.hit)
@@ -269,6 +281,20 @@ impl Widget for Toolbar<'_> {
                     radius,
                     hovered && !active,
                     pressed,
+                );
+            }
+            use op_editor_core::editor_ui_state::editor_menus::MenuFocus;
+            let focused = match &self.ui.editor_menus.returned_focus {
+                Some(MenuFocus::Primitives) => slot.hit == ToolbarHit::ToggleShapePicker,
+                Some(MenuFocus::MainShape) => slot.rect == self.main_shape_rect(rect),
+                _ => false,
+            };
+            if focused {
+                crate::workspace_accessibility::paint_focus(
+                    cx.backend,
+                    slot.rect,
+                    radius,
+                    &self.theme,
                 );
             }
             draw_icon(

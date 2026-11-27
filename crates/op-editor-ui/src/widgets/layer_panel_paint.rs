@@ -452,6 +452,7 @@ impl LayerPanel {
             rename_input: None,
             selection: SelectionState::empty(),
             hovered_layer: None,
+            focused_eye: None,
             hovered_page: None,
             pages_scroll: LayerScrollSnapshot::default(),
             layers_scroll: LayerScrollSnapshot::default(),

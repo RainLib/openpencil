@@ -50,13 +50,6 @@ impl WidgetHost {
     /// Shape-picker dropdown rect — anchored to the right of the
     /// toolbar's shape slot. Mirrors the native host so paint, press
     /// dispatch, and hover updates can't drift apart.
-    pub(in crate::widget_host) fn shape_picker_rect(
-        &self,
-        viewport_w: f32,
-        viewport_h: f32,
-    ) -> Rect {
-        overlay_geometry::shape_picker_rect(&self.editor_state, viewport_w, viewport_h)
-    }
 
     /// The open File-menu dropdown rect, or `None` when closed.
     pub(in crate::widget_host) fn file_menu_rect(&self, viewport_w: f32) -> Option<Rect> {

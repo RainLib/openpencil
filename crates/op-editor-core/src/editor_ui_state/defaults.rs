@@ -228,6 +228,7 @@ impl Default for EditorUiState {
             hovered_layer_id: None,
             hovered_page_index: None,
             layer_context_menu: None,
+            editor_menus: Default::default(),
             collapsed_layers: HashSet::new(),
             last_revealed_layer_anchor: None,
             last_layer_click: None,

@@ -320,15 +320,15 @@ try {
           const chooser = await until(() => events.slice(start).find(e => e.method === 'Page.fileChooserOpened'), description);
           await cdp('DOM.setFileInputFiles', {backendNodeId: chooser.params.backendNodeId, files:[file]});
         };
-        // Use the visible rail's primitive disclosure rather than invoking
-        // the importer directly. The popover uses its own 36 px rows.
-        const {bounds:[railX,railY,railRight,railBottom]} = await lookup(3000);
-        const disclosure = railY + (railBottom-railY) * 126/404;
+        // Follow the visible rail and the animated import row's actual bounds
+        // instead of assuming a particular primitive menu's row height.
         const beforeImport = events.length;
-        await click((railX+railRight)/2, disclosure);
-        const popupHeight = 7 * 36 + 12;
-        await click(Math.min(railRight + 6, width - 220 - 4) + 40,
-          Math.min(disclosure, height - popupHeight - 8) + 6 + 5.5 * 36);
+        await click(...await centers(71000));
+        await until(async () => {
+          const bounds = (await lookup(71001))?.bounds;
+          return bounds && bounds[2] - bounds[0] >= 185.8;
+        }, 'Primitives menu reaches its stable bounds');
+        await click(...await centers(71105));
         await pickFile(svgPath, beforeImport, 'SVG import from the primitives rail');
         await until(async () => (await lookup(2000))?.label === 'Group', 'import creates an editable selected group');
         const imported = await until(async () => {

@@ -25,6 +25,7 @@ use crate::workspace_accessibility::{self, ChromeButton};
 use crate::{Point2D, Rect};
 
 pub use crate::widgets::dashboard::{DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID};
+pub use crate::widgets::editor_menus::{LAYER_MENU_ID, PRIMITIVES_MENU_ID};
 pub use crate::widgets::editor_navigation::{EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID};
 
 /// Stable widget ids of the always-present regions, mirrored from each
@@ -220,6 +221,14 @@ pub fn editor_tree_update(
             toolbar_rect,
         );
     }
+    crate::widgets::editor_menus::extend_accessibility(
+        &mut tree,
+        state,
+        layer_panel,
+        toolbar_visible.then_some(toolbar_rect),
+        (viewport_width, viewport_height),
+        now_ms,
+    );
     tree
 }
 

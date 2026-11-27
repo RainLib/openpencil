@@ -120,20 +120,44 @@ pub fn shape_picker_rect(state: &EditorState, viewport_w: f32, viewport_h: f32) 
             size: Point2D::new(SHAPE_PICKER_WIDTH, ShapePicker::panel_height()),
         };
     }
-    let toolbar = Toolbar::for_editor(state);
-    let toolbar_rect = super::host_canvas_geometry::toolbar_rect_for(state, viewport_w, viewport_h);
-    let slot = toolbar
-        .shape_slot_rect(toolbar_rect)
-        .unwrap_or(toolbar_rect);
-    let max_x = viewport_w - SHAPE_PICKER_WIDTH - 4.0;
-    let toolbar_right = toolbar_rect.origin.x + toolbar_rect.size.x;
-    Rect {
-        origin: Point2D::new(
-            (toolbar_right + 6.0).min(max_x).max(4.0),
-            (slot.origin.y + slot.size.y / 2.0)
-                .min((viewport_h - ShapePicker::panel_height() - 8.0).max(4.0)),
-        ),
-        size: Point2D::new(SHAPE_PICKER_WIDTH, ShapePicker::panel_height()),
+    rail_popup(state, viewport_w, viewport_h).0
+}
+
+fn rail_popup(state: &EditorState, w: f32, h: f32) -> (Rect, Point2D) {
+    use super::shape_picker::PRIMITIVES_WIDTH;
+    let rail = super::host_canvas_geometry::toolbar_rect_for(state, w, h);
+    let chevron = Toolbar::for_editor(state).primitives_disclosure_rect(rail);
+    let width = PRIMITIVES_WIDTH.min((w - 8.0).max(1.0));
+    let height = ShapePicker::rail_height().min((h - 12.0).max(1.0));
+    let right = rail.origin.x + rail.size.x + 6.0;
+    let left = rail.origin.x - width - 6.0;
+    let flip = right + width > w - 4.0 && left >= 4.0;
+    let x = if flip { left } else { right }.clamp(4.0, (w - width - 4.0).max(4.0));
+    let y = chevron.origin.y.clamp(4.0, (h - height - 8.0).max(4.0));
+    let pivot_x = chevron.origin.x + if flip { 0.0 } else { chevron.size.x };
+    (Rect::xywh(x, y, width, height), Point2D::new(pivot_x, y))
+}
+
+pub fn shape_picker_frame(
+    state: &EditorState,
+    w: f32,
+    h: f32,
+    now: u64,
+) -> super::editor_menu_popup::MenuFrame {
+    use op_editor_core::editor_ui_state::editor_menus::MenuKind;
+    let ui = &state.editor_ui;
+    let (rect, pivot) = if ui.touch_chrome() {
+        let rect = shape_picker_rect(state, w, h);
+        (rect, rect.origin)
+    } else {
+        rail_popup(state, w, h)
+    };
+    super::editor_menu_popup::MenuFrame {
+        rect,
+        pivot,
+        alpha: ui
+            .editor_menus
+            .amount(MenuKind::Primitives, now, ui.reduced_motion),
     }
 }
 

@@ -12,12 +12,14 @@
 //! boolean-able shapes) and dispatch to the host's skia-backed
 //! `apply_boolean_op`.
 
+use super::editor_menu_popup::MenuFrame;
 use crate::theme::Theme;
 use crate::widgets::editor_state_ext::theme_for;
 use crate::widgets::icons::{draw_icon, Icon};
 use crate::widgets::{LayoutBox, LayoutCx, PaintCx, Widget, WidgetId};
 use crate::{Color, Point2D, Rect, TextLayout};
 pub use jian_widgets::components::menu::MenuHit;
+use op_editor_core::editor_ui_state::editor_menus::MenuKind;
 use op_editor_core::editor_ui_state::{LayerContextMenuState, LayerContextTarget};
 use op_editor_core::EditorState;
 
@@ -26,6 +28,10 @@ const ROW_HEIGHT: f32 = 32.0;
 const PAD_Y: f32 = 6.0;
 const ROW_FONT: f32 = 13.0;
 const ICON_SIZE: f32 = 14.0;
+const RAIL_WIDTH: f32 = 176.4375;
+const RAIL_ROW: f32 = 28.0;
+const RAIL_PAD: f32 = 5.0;
+const GROUP_GAP: f32 = 9.0;
 
 /// All actions either menu can emit. Host dispatches each on click.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -178,19 +184,34 @@ pub struct LayerContextMenu {
     pub theme: Theme,
     pub state: LayerContextMenuState,
     rows: Vec<Row>,
+    rail: bool,
+    can_group: bool,
+    key_row: Option<usize>,
+    alpha: f32,
     /// Active UI locale — drives row-label translation in `paint`.
     locale: op_editor_core::Locale,
 }
 
 impl LayerContextMenu {
     pub fn for_state(state: &EditorState, menu: LayerContextMenuState) -> Self {
+        Self::for_state_at(state, menu, None)
+    }
+
+    pub fn for_state_at(
+        state: &EditorState,
+        menu: LayerContextMenuState,
+        now: Option<u64>,
+    ) -> Self {
+        let ui = &state.editor_ui;
+        let rail = matches!(&menu.target, LayerContextTarget::Layer(id) if ui.editor_menus.layer_row.as_ref() == Some(id));
+        let can_group = state.selection_count() > 1;
         let boolean_ok = super::align_toolbar::can_boolean_op(state);
         let mut rows = match &menu.target {
             LayerContextTarget::Layer(_) => LAYER_ROWS
                 .iter()
                 .copied()
                 .filter(|row| match row.action {
-                    LayerContextAction::GroupSelection => state.selection_count() > 1,
+                    LayerContextAction::GroupSelection => rail || can_group,
                     // TS `requireBoolean` rows (`layer-context-menu.tsx:35-57`).
                     LayerContextAction::BooleanUnion
                     | LayerContextAction::BooleanSubtract
@@ -230,13 +251,105 @@ impl LayerContextMenu {
                 }
             }
         }
+        let theme = theme_for(ui);
         Self {
             id: WidgetId::new(3000),
-            theme: theme_for(&state.editor_ui),
+            theme: if rail {
+                super::editor_menu_popup::palette(theme)
+            } else {
+                theme
+            },
             state: menu,
             rows,
-            locale: state.editor_ui.effective_locale(),
+            rail,
+            can_group,
+            key_row: if rail {
+                ui.editor_menus.row_focus
+            } else {
+                None
+            },
+            alpha: now.filter(|_| rail).map_or(1.0, |now| {
+                ui.editor_menus
+                    .amount(MenuKind::Layer, now, ui.reduced_motion)
+            }),
+            locale: ui.effective_locale(),
         }
+    }
+
+    fn gap_before(&self, row: Row) -> f32 {
+        if self.rail
+            && matches!(
+                row.action,
+                LayerContextAction::GroupSelection
+                    | LayerContextAction::ToggleLock
+                    | LayerContextAction::Delete
+            )
+        {
+            GROUP_GAP
+        } else {
+            0.0
+        }
+    }
+
+    fn height(&self) -> f32 {
+        if self.rail {
+            RAIL_ROW
+        } else {
+            ROW_HEIGHT
+        }
+    }
+
+    fn pad(&self) -> f32 {
+        if self.rail {
+            RAIL_PAD
+        } else {
+            PAD_Y
+        }
+    }
+
+    pub(super) fn row_rect(&self, index: usize) -> Rect {
+        let panel = self.rect();
+        let h = self.height();
+        let y = panel.origin.y
+            + self.pad()
+            + index as f32 * h
+            + self
+                .rows
+                .iter()
+                .take(index + 1)
+                .copied()
+                .map(|row| self.gap_before(row))
+                .sum::<f32>();
+        Rect::xywh(panel.origin.x, y, panel.size.x, h)
+    }
+
+    pub(super) fn rows(
+        &self,
+    ) -> impl Iterator<Item = (LayerContextAction, &'static str, bool)> + '_ {
+        self.rows.iter().map(|row| {
+            (
+                row.action,
+                op_i18n::translate(self.locale, row.label_key),
+                self.enabled(row.action),
+            )
+        })
+    }
+
+    fn enabled(&self, action: LayerContextAction) -> bool {
+        !self.rail || action != LayerContextAction::GroupSelection || self.can_group
+    }
+
+    pub fn frame(&self) -> MenuFrame {
+        let rect = self.rect();
+        MenuFrame {
+            rect,
+            pivot: rect.origin + Point2D::new(0.0, if self.rail { 5.0 } else { 0.0 }),
+            alpha: self.alpha,
+        }
+    }
+
+    pub fn painted_rect(&self) -> Rect {
+        self.frame().project(self.rect())
     }
 
     /// Row index the cursor is currently over. Returns None when
@@ -244,20 +357,9 @@ impl LayerContextMenu {
     /// kept separate so the host can wire it from `cursor_move`
     /// without committing an action.
     pub fn hovered_row_at(&self, point: Point2D) -> Option<usize> {
-        let rect = self.rect();
-        if point.x < rect.origin.x
-            || point.x > rect.origin.x + rect.size.x
-            || point.y < rect.origin.y + PAD_Y
-            || point.y > rect.origin.y + rect.size.y - PAD_Y
-        {
-            return None;
-        }
-        let local = point.y - rect.origin.y - PAD_Y;
-        let idx = (local / ROW_HEIGHT) as usize;
-        if idx < self.rows.len() {
-            Some(idx)
-        } else {
-            None
+        match self.hit(point) {
+            MenuHit::Row(index) if self.enabled(self.rows[index].action) => Some(index),
+            _ => None,
         }
     }
 
@@ -265,8 +367,19 @@ impl LayerContextMenu {
         Rect {
             origin: Point2D::new(self.state.anchor_x, self.state.anchor_y),
             size: Point2D::new(
-                LAYER_CONTEXT_MENU_WIDTH,
-                PAD_Y * 2.0 + self.rows.len() as f32 * ROW_HEIGHT,
+                if self.rail {
+                    RAIL_WIDTH
+                } else {
+                    LAYER_CONTEXT_MENU_WIDTH
+                },
+                self.pad() * 2.0
+                    + self.rows.len() as f32 * self.height()
+                    + self
+                        .rows
+                        .iter()
+                        .copied()
+                        .map(|row| self.gap_before(row))
+                        .sum::<f32>(),
             ),
         }
     }
@@ -275,29 +388,76 @@ impl LayerContextMenu {
     /// (caller closes the menu silently).
     pub fn hit_test(&self, point: Point2D) -> Option<LayerContextAction> {
         match self.hit(point) {
-            MenuHit::Row(idx) => self.rows.get(idx).map(|r| r.action),
+            MenuHit::Row(idx) => self
+                .rows
+                .get(idx)
+                .filter(|row| self.enabled(row.action))
+                .map(|r| r.action),
             MenuHit::Inside | MenuHit::Outside => None,
         }
     }
 
     pub fn hit(&self, point: Point2D) -> MenuHit {
         let rect = self.rect();
-        if point.x < rect.origin.x
-            || point.x > rect.origin.x + rect.size.x
-            || point.y < rect.origin.y + PAD_Y
-            || point.y > rect.origin.y + rect.size.y - PAD_Y
-        {
-            if (rect).contains(point) {
-                return MenuHit::Inside;
-            }
+        let point = self.frame().inverse(point);
+        if !rect.contains(point) {
             return MenuHit::Outside;
         }
-        let local = point.y - rect.origin.y - PAD_Y;
-        let idx = (local / ROW_HEIGHT) as usize;
-        if idx < self.rows.len() {
-            MenuHit::Row(idx)
-        } else {
-            MenuHit::Inside
+        (0..self.rows.len())
+            .find(|&index| self.row_rect(index).contains(point))
+            .map_or(MenuHit::Inside, MenuHit::Row)
+    }
+
+    fn paint_rail(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        cx.backend.fill_round_rect(rect, 8.0, self.theme.popover);
+        cx.backend
+            .stroke_round_rect(rect, 8.0, self.theme.border, 1.0);
+        for (index, row) in self.rows.iter().copied().enumerate() {
+            let slot = self.row_rect(index);
+            if self.gap_before(row) != 0.0 {
+                let y = slot.origin.y - GROUP_GAP * 0.5;
+                cx.backend.stroke_line(
+                    Point2D::new(rect.origin.x + 4.0, y),
+                    Point2D::new(rect.origin.x + rect.size.x - 4.0, y),
+                    self.theme.border,
+                    1.0,
+                );
+            }
+            let selected = self.state.menu.hover == Some(index) || self.key_row == Some(index);
+            if selected && self.enabled(row.action) {
+                cx.backend.fill_round_rect(
+                    Rect::xywh(
+                        slot.origin.x + 4.0,
+                        slot.origin.y,
+                        slot.size.x - 8.0,
+                        slot.size.y,
+                    ),
+                    4.0,
+                    self.theme.button_hover.with_alpha(0.12),
+                );
+            }
+            let color = if row.destructive {
+                self.theme.destructive
+            } else if !self.enabled(row.action) {
+                self.theme.muted_foreground.with_alpha(0.65)
+            } else {
+                self.theme.foreground
+            };
+            let name = op_i18n::translate(self.locale, row.label_key);
+            let label = super::ai_chat_panel_footer::fit_footer_label(
+                cx.backend,
+                name,
+                12.0,
+                slot.size.x - 24.0,
+            );
+            super::ai_chat_panel_controls::draw_label(
+                cx,
+                &label,
+                12.0,
+                color,
+                slot.origin.x + 12.0,
+                slot.origin.y + 18.0,
+            );
         }
     }
 }
@@ -310,6 +470,12 @@ impl Widget for LayerContextMenu {
         LayoutBox { rect: self.rect() }
     }
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        if self.rail {
+            self.frame().paint(cx.backend, |backend| {
+                self.paint_rail(&mut PaintCx { backend }, rect)
+            });
+            return;
+        }
         cx.backend.fill_round_rect(rect, 8.0, self.theme.card);
         cx.backend
             .stroke_round_rect(rect, 8.0, self.theme.border, 1.0);

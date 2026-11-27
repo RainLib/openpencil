@@ -93,6 +93,7 @@ pub(super) fn register_keyboard_listeners(
                 return;
             }
             let dashboard_action = b.host.editor_state().editor_ui.home.dashboard.interactive();
+            let rail_menu_action = b.host.editor_rail_menu_active();
             if let Some(consumed) = b.host.apply_editor_navigation_key(
                 &key,
                 &evt.code(),
@@ -104,7 +105,7 @@ pub(super) fn register_keyboard_listeners(
                     evt.prevent_default();
                     crate::repaint_coalescer::request();
                 }
-                if dashboard_action {
+                if dashboard_action || rail_menu_action {
                     drop(b);
                     crate::dom_io::drain_pending_file_action(&inner);
                 }

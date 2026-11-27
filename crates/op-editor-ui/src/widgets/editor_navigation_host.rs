@@ -29,6 +29,8 @@ pub trait NavigationHost {
     fn navigation_toolbar(&mut self, action: ToolbarAction);
     fn navigation_duplicate(&mut self);
     fn navigation_delete(&mut self);
+    fn navigation_menu_effect(&mut self, effect: super::editor_menus::Effect) -> bool;
+    fn clear_editor_menu_focus_on_press(&mut self, point: Point2D, w: f32, h: f32);
 
     /// Both input hosts keep the real selection and commit an in-flight
     /// field the same way when assistive technology activates chrome.
@@ -73,6 +75,7 @@ pub trait NavigationHost {
     }
 
     fn press_editor_navigation(&mut self, point: Point2D, w: f32, h: f32) -> bool {
+        self.clear_editor_menu_focus_on_press(point, w, h);
         let (_, _, now) = self.navigation_metrics();
         if let Some(changed) = super::dashboard::press(self.navigation_state(), point, w, h, now) {
             if changed {
@@ -204,7 +207,10 @@ pub trait NavigationHost {
                 return Some(changed);
             }
         }
-        let changed = nav::scroll(self.navigation_state(), point, delta, w, h, now)?;
+        let changed =
+            nav::scroll(self.navigation_state(), point, delta, w, h, now).or_else(|| {
+                super::editor_menus::scroll(self.navigation_state(), point, delta, (w, h), now)
+            })?;
         if changed {
             self.navigation_invalidate();
         }
@@ -260,9 +266,15 @@ pub trait NavigationHost {
         h: f32,
     ) -> press_flow::LayerContextMenuPress {
         let (_, _, now) = self.navigation_metrics();
-        if super::dashboard::input_motion(self.navigation_state(), now).is_some() {
+        if super::editor_menus::higher_surface(self.navigation_state(), now) {
             return press_flow::LayerContextMenuPress::Dismissed;
         }
+        let row = match &hit {
+            Some(LayerPanelHit::Layer(id)) if !self.navigation_state().editor_ui.touch_chrome() => {
+                Some(id.clone())
+            }
+            _ => None,
+        };
         let is_canvas = hit.is_none();
         let target = hit.or_else(|| {
             let (state, scene) = self.navigation_scene();
@@ -270,10 +282,25 @@ pub trait NavigationHost {
         });
         // A canvas context menu claims focus, including when the context
         // target was already selected. Layer rows keep their existing flow.
-        if is_canvas && target.is_some() {
+        if (is_canvas && target.is_some()) || row.is_some() {
             self.navigation_blur();
         }
-        press_flow::open_context_menu_in_viewport(self.navigation_state(), target, point, w, h)
+        let state = self.navigation_state();
+        if row.is_some() {
+            op_editor_core::host_press_transitions::close_shape_picker(&mut state.editor_ui);
+            let _ = state.rename_commit();
+        }
+        state.editor_ui.editor_menus.layer_row = row;
+        let outcome = press_flow::open_context_menu_in_viewport(state, target, point, w, h);
+        if outcome == press_flow::LayerContextMenuPress::Opened
+            && state.editor_ui.editor_menus.layer_row.is_some()
+        {
+            let ui = &mut state.editor_ui;
+            use op_editor_core::editor_ui_state::editor_menus::MenuKind;
+            ui.editor_menus
+                .begin(MenuKind::Layer, now, ui.reduced_motion);
+        }
+        outcome
     }
 
     /// `None` means the editor may keep dispatching. `Some(false)` means
@@ -337,6 +364,11 @@ pub trait NavigationHost {
         );
         if let Some(handled) = self.finish_editor_navigation(outcome, w, h) {
             return Some(handled);
+        }
+        if let Some(effect) =
+            super::editor_menus::keyboard(self.navigation_state(), key, modifiers, now)
+        {
+            return Some(self.navigation_menu_effect(effect));
         }
         if self.navigation_input_active() || !nav::search_available(self.navigation_state()) {
             return None;
@@ -444,13 +476,83 @@ macro_rules! impl_professional_editor_host {
                 self.apply_delete();
             }
 
+            fn navigation_menu_effect(
+                &mut self,
+                effect: $crate::widgets::editor_menus::Effect,
+            ) -> bool {
+                use op_editor_core::editor_ui_state::LayerContextTarget;
+                use $crate::widgets::editor_menus::Effect;
+                match effect {
+                    Effect::Handled => {}
+                    Effect::Shape(choice) => {
+                        let action = $crate::widgets::press_flow::apply_shape_picker_choice(
+                            &mut self.editor_state,
+                            Some(choice),
+                        );
+                        return self.finish_shape_picker_press(action);
+                    }
+                    Effect::Tool(tool) => self.apply_set_tool(tool),
+                    Effect::Layer(action, target) => {
+                        self.dispatch_layer_context_action(action, target);
+                        self.editor_state.editor_ui.layer_context_menu = None;
+                    }
+                    Effect::Eye(id) => self.dispatch_layer_context_action(
+                        $crate::widgets::layer_context_menu::LayerContextAction::ToggleVisibility,
+                        LayerContextTarget::Layer(id),
+                    ),
+                    Effect::Select(id) => self.editor_state.set_single_selection(id),
+                }
+                self.mark_dirty();
+                true
+            }
+
             fn navigation_blur(&mut self) {
                 self.blur_text_inputs_on_blank_press();
                 self.set_space_pan(false);
             }
+
+            fn clear_editor_menu_focus_on_press(&mut self, point: $crate::Point2D, w: f32, h: f32) {
+                if self
+                    .editor_state
+                    .editor_ui
+                    .editor_menus
+                    .returned_focus
+                    .is_some()
+                    && !$crate::widgets::editor_menus::return_target_contains(
+                        &self.editor_state,
+                        &self.layer_panel(),
+                        (w, h),
+                        point,
+                    )
+                {
+                    self.editor_state.editor_ui.editor_menus.returned_focus = None;
+                }
+            }
         }
 
         impl $host {
+            pub fn editor_rail_menu_active(&self) -> bool {
+                use $crate::widgets::editor_menus::{layer_open, shape_open};
+                shape_open(&self.editor_state) || layer_open(&self.editor_state)
+            }
+            pub(super) fn apply_editor_menu_a11y(
+                &mut self,
+                target: u64,
+                focus: bool,
+            ) -> Option<bool> {
+                use $crate::widgets::editor_navigation_host::NavigationHost;
+                let panel = self.layer_panel();
+                let (w, h, now) = self.navigation_metrics();
+                let effect = $crate::widgets::editor_menus::accessibility_action(
+                    &mut self.editor_state,
+                    &panel,
+                    (w, h),
+                    target,
+                    focus,
+                    now,
+                )?;
+                Some(self.navigation_menu_effect(effect))
+            }
             pub(super) fn paint_run_settings(
                 &self,
                 backend: &mut dyn $crate::RenderBackend,

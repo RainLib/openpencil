@@ -550,6 +550,15 @@ impl WidgetHost {
         if self
             .editor_state
             .editor_ui
+            .editor_menus
+            .deadline(self.now_ms)
+            .is_some()
+        {
+            return true;
+        }
+        if self
+            .editor_state
+            .editor_ui
             .run_settings
             .deadline(self.now_ms)
             .is_some()

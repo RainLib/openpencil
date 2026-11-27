@@ -97,6 +97,7 @@ pub struct LayerPanel {
     /// hit-test time so they never invalidate the cached row model.
     pub selection: SelectionState,
     pub hovered_layer: Option<NodeId>,
+    pub(super) focused_eye: Option<NodeId>,
     pub hovered_page: Option<usize>,
     /// Scroll state for the bounded Pages / Layers regions.
     pub pages_scroll: LayerScrollSnapshot,
@@ -191,6 +192,12 @@ impl LayerPanel {
             rename_input: state.ui.layer_rename.as_ref().map(|r| r.input.clone()),
             selection: state.selection.clone(),
             hovered_layer: state.editor_ui.hovered_layer_id.clone(),
+            focused_eye: match &state.editor_ui.editor_menus.returned_focus {
+                Some(op_editor_core::editor_ui_state::editor_menus::MenuFocus::Eye(id)) => {
+                    Some(id.clone())
+                }
+                _ => None,
+            },
             hovered_page: state.editor_ui.hovered_page_index,
             pages_scroll: LayerScrollSnapshot::new(
                 state.editor_ui.layer_pages_scroll,
@@ -557,10 +564,7 @@ impl Widget for LayerPanel {
             let selected = self.is_row_selected(&item.node_id);
             let hovered = self.is_row_hovered(&item.node_id);
             y = r.layers_rows_top - r.layers.offset + index as f32 * self.metrics.layer_row_height;
-            let row = Rect {
-                origin: Point2D::new(rect.origin.x + 6.0, y + 2.0),
-                size: Point2D::new(rect.size.x - 12.0, self.metrics.layer_row_height - 4.0),
-            };
+            let row = self.inner_layer_row(rect, y);
             if selected {
                 // TS uses bg-blue-500/15 + primary text + primary
                 // icon for the selected layer row.
@@ -717,7 +721,8 @@ impl Widget for LayerPanel {
             let trailing_stroke = 1.2;
             let eye_glyph = glyph_rect_in(eye_target, trailing_size);
             let lock_glyph = glyph_rect_in(lock_target, trailing_size);
-            let show_eye = (hovered || self.metrics.touch) && !item.renaming;
+            let focused_eye = self.focused_eye.as_ref() == Some(&item.node_id);
+            let show_eye = (hovered || self.metrics.touch || focused_eye) && !item.renaming;
             let show_lock = (hovered || self.metrics.touch) && !item.renaming;
             paint_layer_action_backing(
                 cx,
@@ -730,6 +735,14 @@ impl Widget for LayerPanel {
             );
             paint_layer_drag_handle(cx, drag_target, trailing_default);
             if show_eye {
+                if focused_eye {
+                    crate::workspace_accessibility::paint_focus(
+                        cx.backend,
+                        eye_target,
+                        4.0,
+                        &self.theme,
+                    );
+                }
                 draw_icon(
                     cx.backend,
                     eye_icon,

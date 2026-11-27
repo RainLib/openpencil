@@ -445,14 +445,6 @@ impl WidgetHostNative {
         overlay_geometry::design_md_panel_rect(&self.editor_state, viewport_w, viewport_h)
     }
 
-    pub(in crate::widget_host) fn shape_picker_rect(
-        &self,
-        viewport_w: f32,
-        viewport_h: f32,
-    ) -> Rect {
-        overlay_geometry::shape_picker_rect(&self.editor_state, viewport_w, viewport_h)
-    }
-
     /// `(anchor, viewport)` for the top-bar import dropdown. The
     /// anchor is the import button itself, so the shared `Select`
     /// clamps the popup into the window like every other dropdown.
@@ -495,6 +487,9 @@ impl WidgetHostNative {
     pub(in crate::widget_host) fn layer_context_menu_rect(&self) -> Option<Rect> {
         use op_editor_ui::widgets::layer_context_menu::LayerContextMenu;
         let state = self.editor_state.editor_ui.layer_context_menu.clone()?;
-        Some(LayerContextMenu::for_state(&self.editor_state, state).rect())
+        Some(
+            LayerContextMenu::for_state_at(&self.editor_state, state, Some(self.now_ms))
+                .painted_rect(),
+        )
     }
 }

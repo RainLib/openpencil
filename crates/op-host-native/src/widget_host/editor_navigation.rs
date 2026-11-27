@@ -33,3 +33,4 @@ impl WidgetHostNative {
 }
 
 op_editor_ui::impl_professional_editor_host!(WidgetHostNative);
+op_editor_ui::impl_rail_menu_pointer!(WidgetHostNative);

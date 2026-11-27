@@ -404,6 +404,7 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                     ui.run_settings.visible(ui.parallel_agents_picker_open)
                 };
                 let run_settings_was_active = run_settings_active(&b.host.editor_state().editor_ui);
+                let rail_menu_was_active = b.host.editor_rail_menu_active();
                 let consumed = match action {
                     MousePressAction::PrimaryPress => b.host.apply_press(x, y, w, h),
                     MousePressAction::MiddlePan => {
@@ -417,10 +418,15 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                 // Modal controls own focus, including an ignored press on a
                 // disabled row. Canvas' default mousedown would blur the
                 // semantic option or the search IME without a state change.
-                if matches!(action, MousePressAction::PrimaryPress)
+                let run_settings_owns_press = matches!(action, MousePressAction::PrimaryPress)
                     && (run_settings_was_active
-                        || run_settings_active(&b.host.editor_state().editor_ui))
-                {
+                        || run_settings_active(&b.host.editor_state().editor_ui));
+                let rail_menu_owns_press = matches!(
+                    action,
+                    MousePressAction::PrimaryPress | MousePressAction::ContextPress
+                ) && (rail_menu_was_active
+                    || b.host.editor_rail_menu_active());
+                if run_settings_owns_press || rail_menu_owns_press {
                     evt.prevent_default();
                 }
                 if consumed {

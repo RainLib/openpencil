@@ -153,9 +153,11 @@ impl WidgetHostNative {
             return Some(true);
         }
 
-        if let Some(press) =
-            press_flow::press_open_layer_context_menu(&self.editor_state, Point2D::new(x, y))
-        {
+        if let Some(press) = press_flow::press_open_layer_context_menu_at(
+            &self.editor_state,
+            Point2D::new(x, y),
+            Some(self.now_ms),
+        ) {
             match press {
                 OpenLayerMenuPress::Action { action, target } => {
                     self.dispatch_layer_context_action(action, target);
@@ -167,7 +169,10 @@ impl WidgetHostNative {
                     // Dismissing the menu on a miss is a blank press — blur
                     // every text input along with it.
                     self.blur_text_inputs_on_blank_press();
-                    self.editor_state.editor_ui.layer_context_menu = None;
+                    op_editor_ui::widgets::editor_menus::outside_layer_press(
+                        &mut self.editor_state.editor_ui,
+                        self.now_ms,
+                    );
                     self.mark_dirty();
                 }
             }

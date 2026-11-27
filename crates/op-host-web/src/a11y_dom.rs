@@ -41,7 +41,8 @@ use web_sys::{Document, Element, HtmlElement};
 use crate::ime_input::{SEARCH_COMPOSITION_ATTR, SEARCH_VALUE_ATTR};
 use op_editor_ui::accessibility_regions::{
     DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID, EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID,
-    GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID, RUN_SETTINGS_DIALOG_ID, RUN_SETTINGS_SEARCH_ID,
+    GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID, LAYER_MENU_ID, PRIMITIVES_MENU_ID,
+    RUN_SETTINGS_DIALOG_ID, RUN_SETTINGS_SEARCH_ID,
 };
 
 /// `data-*` attribute holding the stable `accesskit::NodeId` of a mirror
@@ -148,6 +149,9 @@ impl A11yDomMirror {
         if was_search && !is_search {
             self.release_editor_search_input(search_id);
         }
+        let menu = |id: NodeId| matches!(id.0, PRIMITIVES_MENU_ID | LAYER_MENU_ID);
+        let was_rail_menu = self.elements.keys().copied().any(menu);
+        let is_rail_menu = tree.nodes.iter().any(|(id, _)| menu(*id));
         let focused_id = self.document.active_element().and_then(|element| {
             self.container
                 .contains(element.dyn_ref::<web_sys::Node>())
@@ -199,6 +203,7 @@ impl A11yDomMirror {
             && !is_dashboard
             && !run_settings
             && !is_search
+            && !is_rail_menu
             && tree.focus.0 != GOODIES_TRIGGER_ID
         {
             let _ = self.container.focus();
@@ -219,12 +224,15 @@ impl A11yDomMirror {
             || is_dashboard
             || run_settings
             || is_search
+            || is_rail_menu
         {
             self.elements.get(&tree.focus)
         } else if was_search {
             // Leaving search returns to the editor keyboard domain. Do not
             // restore a rail button or focus the outgoing visual shell.
             None
+        } else if was_rail_menu {
+            self.elements.get(&tree.focus)
         } else {
             focused_id.and_then(|id| {
                 self.elements
@@ -493,6 +501,8 @@ fn aria_role_for(role: Role) -> &'static str {
         Role::Search => "search",
         Role::Status => "status",
         Role::Menu => "menu",
+        Role::MenuItem => "menuitem",
+        Role::TreeItem => "treeitem",
         // PropertyPanel / AIChat / StatusBar all advertise `Group`; a plain
         // labelled `group` is the right neutral container.
         Role::Group | Role::GenericContainer => "group",

@@ -32,6 +32,11 @@ impl WidgetHostNative {
             }
             return true;
         }
+        if let Some(changed) =
+            self.scroll_rail_menu(Point2D::new(x, y), dy, (viewport_width, viewport_height))
+        {
+            return changed;
+        }
         let cancelled = self.cancel_native_touch_gestures();
         if let Some(scrolled) = self.scroll_home_surface(x, y, dy, viewport_width, viewport_height)
         {

@@ -140,7 +140,10 @@ impl WidgetHostNative {
                         return Some(acted || rename_committed || text_edit_committed);
                     }
                     op_editor_ui::widgets::ToolbarHit::ToggleShapePicker => {
-                        core_press::toggle_shape_picker(&mut self.editor_state.editor_ui);
+                        op_editor_ui::widgets::editor_menus::toggle_shape(
+                            &mut self.editor_state,
+                            self.now_ms,
+                        );
                         self.mark_dirty();
                         return Some(true);
                     }

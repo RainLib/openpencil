@@ -1,0 +1,331 @@
+//! The two professional rail menus. Keep their keyboard state and effects
+//! here, leaving dashboard, Goodies, Run Settings and navigation routing alone.
+
+use op_editor_core::editor_ui_state::editor_menus::{self as motion, MenuFocus, MenuKind};
+use op_editor_core::editor_ui_state::LayerContextTarget;
+use op_editor_core::{EditorState, NodeId, Tool};
+
+use super::host_overlay_geometry::shape_picker_frame;
+use super::layer_context_menu::{LayerContextAction, LayerContextMenu};
+use super::press_flow::{self, ShapePickerPress};
+use super::{PaintCx, ShapeChoice, ShapePicker, Widget};
+use crate::{Point2D, Rect, RenderBackend};
+
+mod accessibility;
+pub use accessibility::{
+    action as accessibility_action, extend_accessibility, return_target_contains, LAYER_MENU_ID,
+    MAIN_SHAPE_ID, PRIMITIVES_MENU_ID, PRIMITIVES_TRIGGER_ID,
+};
+
+pub fn shape_open(state: &EditorState) -> bool {
+    state.editor_ui.shape_picker.open
+        && state.editor_ui.editor_menus.shape_shelf
+        && !state.editor_ui.touch_chrome()
+}
+
+pub fn layer_open(state: &EditorState) -> bool {
+    let ui = &state.editor_ui;
+    matches!(ui.layer_context_menu.as_ref().map(|menu| &menu.target),
+        Some(LayerContextTarget::Layer(id)) if ui.editor_menus.layer_row.as_ref() == Some(id))
+}
+
+pub fn escape(
+    ui: &mut op_editor_core::editor_ui_state::EditorUiState,
+    kind: MenuKind,
+    now: u64,
+) -> bool {
+    motion::dismiss(ui, kind, true, now)
+        || match kind {
+            MenuKind::Primitives => ui.escape_shape_picker(),
+            MenuKind::Layer => ui.escape_layer_context_menu(),
+        }
+}
+
+pub fn outside_layer_press(ui: &mut op_editor_core::editor_ui_state::EditorUiState, now: u64) {
+    if !motion::dismiss(ui, MenuKind::Layer, false, now) {
+        ui.layer_context_menu = None;
+    }
+}
+
+/// The host's platform effect dispatcher stays local. Routing and geometry
+/// for the rail are shared so the two pointer ladders do not drift.
+#[macro_export]
+macro_rules! impl_rail_menu_pointer {
+    ($host:ty) => {
+        impl $host {
+            pub(super) fn shape_picker_rect(&self, w: f32, h: f32) -> $crate::Rect {
+                $crate::widgets::editor_menus::projected_shape_rect(
+                    &self.editor_state,
+                    w,
+                    h,
+                    self.now_ms,
+                )
+            }
+
+            pub(super) fn dispatch_shape_picker_press(
+                &mut self,
+                x: f32,
+                y: f32,
+                w: f32,
+                h: f32,
+            ) -> bool {
+                if !self.editor_state.editor_ui.shape_picker.open {
+                    return false;
+                }
+                self.refresh_layout_scene();
+                let action = $crate::widgets::editor_menus::press_shape(
+                    &mut self.editor_state,
+                    w,
+                    h,
+                    self.now_ms,
+                    $crate::Point2D::new(x, y),
+                );
+                self.finish_shape_picker_press(action)
+            }
+
+            pub(super) fn scroll_rail_menu(
+                &mut self,
+                point: $crate::Point2D,
+                delta: f32,
+                size: (f32, f32),
+            ) -> Option<bool> {
+                let changed = $crate::widgets::editor_menus::scroll(
+                    &mut self.editor_state,
+                    point,
+                    delta,
+                    size,
+                    self.now_ms,
+                )?;
+                if changed {
+                    self.mark_dirty();
+                }
+                Some(changed)
+            }
+        }
+    };
+}
+
+pub fn higher_surface(state: &EditorState, now: u64) -> bool {
+    let ui = &state.editor_ui;
+    ui.preview.mode
+        || ui.home.visible
+        || ui.agent_settings_open
+        || ui.figma_import_open
+        || ui.export_dialog_open
+        || ui.login_modal_open
+        || ui.scene_template_center.open
+        || super::dashboard::input_motion(state, now).is_some()
+        || super::ai_chat_run_settings::visible(state)
+        || ui.editor_navigation.view.is_some()
+}
+
+pub fn toggle_shape(state: &mut EditorState, now: u64) {
+    if state.editor_ui.touch_chrome() {
+        op_editor_core::host_press_transitions::toggle_shape_picker(&mut state.editor_ui);
+    } else if !higher_surface(state, now) {
+        let ui = &mut state.editor_ui;
+        if ui.shape_picker.open {
+            motion::dismiss(ui, MenuKind::Primitives, false, now);
+        } else {
+            ui.layer_context_menu = None;
+            motion::tick(ui, now);
+            op_editor_core::host_press_transitions::toggle_shape_picker(ui);
+            ui.editor_menus
+                .begin(MenuKind::Primitives, now, ui.reduced_motion);
+        }
+    }
+}
+
+pub fn paint_shape(backend: &mut dyn RenderBackend, state: &EditorState, w: f32, h: f32, now: u64) {
+    let frame = shape_picker_frame(state, w, h, now);
+    let picker = ShapePicker::for_editor_ui(&state.editor_ui);
+    frame.paint(backend, |backend| {
+        picker.paint(&mut PaintCx { backend }, frame.rect)
+    });
+}
+
+pub fn projected_shape_rect(state: &EditorState, w: f32, h: f32, now: u64) -> Rect {
+    let frame = shape_picker_frame(state, w, h, now);
+    frame.project(frame.rect)
+}
+
+pub fn press_shape(
+    state: &mut EditorState,
+    w: f32,
+    h: f32,
+    now: u64,
+    point: Point2D,
+) -> ShapePickerPress {
+    if state.editor_ui.editor_menus.closing(MenuKind::Primitives) {
+        return ShapePickerPress::Swallow;
+    }
+    let frame = shape_picker_frame(state, w, h, now);
+    press_flow::press_shape_picker(state, frame.rect, frame.inverse(point))
+}
+
+pub fn hover_shape(
+    state: &EditorState,
+    w: f32,
+    h: f32,
+    now: u64,
+    point: Point2D,
+) -> (bool, Option<usize>) {
+    let frame = shape_picker_frame(state, w, h, now);
+    use super::shape_picker::SelectHit;
+    match ShapePicker::for_editor_ui(&state.editor_ui).hit_popup(frame.rect, frame.inverse(point)) {
+        SelectHit::Row(i) if !state.editor_ui.editor_menus.closing(MenuKind::Primitives) => {
+            (true, Some(i))
+        }
+        SelectHit::Outside => (false, None),
+        _ => (true, None),
+    }
+}
+
+pub fn scroll(
+    state: &mut EditorState,
+    point: Point2D,
+    delta: f32,
+    size: (f32, f32),
+    now: u64,
+) -> Option<bool> {
+    if higher_surface(state, now) {
+        return None;
+    }
+    if layer_open(state) {
+        return Some(false);
+    }
+    if !shape_open(state) {
+        return None;
+    }
+    let bounds = projected_shape_rect(state, size.0, size.1, now);
+    let ui = &mut state.editor_ui;
+    if !bounds.contains(point) || delta == 0.0 || ui.editor_menus.closing(MenuKind::Primitives) {
+        return Some(false);
+    }
+    let max = ShapePicker::for_editor_ui(ui).max_scroll();
+    let old = ui.editor_menus.shape_first;
+    let first = old
+        .saturating_add_signed(if delta < 0.0 { 1 } else { -1 })
+        .min(max);
+    if first != old {
+        ui.editor_menus.shape_first = first;
+        ui.editor_menus.row_focus = None;
+        ui.shape_picker.hover = None;
+    }
+    Some(first != old)
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Effect {
+    Handled,
+    Shape(ShapeChoice),
+    Tool(Tool),
+    Layer(LayerContextAction, LayerContextTarget),
+    Eye(NodeId),
+    Select(NodeId),
+}
+
+pub fn keyboard(
+    state: &mut EditorState,
+    key: &str,
+    modifiers: (bool, bool, bool),
+    now: u64,
+) -> Option<Effect> {
+    if higher_surface(state, now) {
+        return None;
+    }
+    let (modified, shift, alt) = modifiers;
+    let kind = if layer_open(state) {
+        Some(MenuKind::Layer)
+    } else if shape_open(state) {
+        Some(MenuKind::Primitives)
+    } else {
+        None
+    };
+    let Some(kind) = kind else {
+        if state.active_text_input().is_some() || key == "Tab" {
+            state.editor_ui.editor_menus.returned_focus = None;
+            return None;
+        }
+        if !modified && !alt && matches!(key, "Enter" | " ") {
+            match state.editor_ui.editor_menus.returned_focus.clone()? {
+                MenuFocus::Primitives => toggle_shape(state, now),
+                MenuFocus::MainShape => return Some(Effect::Tool(main_shape(state))),
+                MenuFocus::Eye(node) => return Some(Effect::Eye(node)),
+            }
+            return Some(Effect::Handled);
+        }
+        return None;
+    };
+    if key == "Escape" && !modified {
+        motion::dismiss(&mut state.editor_ui, kind, true, now);
+        return Some(Effect::Handled);
+    }
+    let ui = &state.editor_ui;
+    if modified || alt || ui.editor_menus.closing(kind) {
+        return Some(Effect::Handled);
+    }
+    let choices: Vec<(usize, Effect)> = match kind {
+        MenuKind::Primitives => ShapePicker::for_editor_ui(ui)
+            .rows()
+            .enumerate()
+            .map(|(index, (choice, _))| (index, Effect::Shape(choice)))
+            .collect(),
+        MenuKind::Layer => {
+            let menu = ui.layer_context_menu.clone()?;
+            LayerContextMenu::for_state(state, menu.clone())
+                .rows()
+                .enumerate()
+                .filter(|(_, (_, _, enabled))| *enabled)
+                .map(|(index, (action, _, _))| (index, Effect::Layer(action, menu.target.clone())))
+                .collect()
+        }
+    };
+    if choices.is_empty() {
+        return Some(Effect::Handled);
+    }
+    let selected = ui
+        .editor_menus
+        .row_focus
+        .and_then(|row| choices.iter().position(|(i, _)| *i == row));
+    let last = choices.len() - 1;
+    let initial = if kind == MenuKind::Primitives {
+        ui.editor_menus.shape_first.min(last)
+    } else {
+        0
+    };
+    let index = match key {
+        "ArrowDown" | "Tab" if !(key == "Tab" && shift) => {
+            selected.map_or(initial, |i| (i + 1) % choices.len())
+        }
+        "ArrowUp" | "Tab" => selected.map_or(last, |i| if i == 0 { last } else { i - 1 }),
+        "Home" => 0,
+        "End" => last,
+        "Enter" | " " => {
+            return choices
+                .into_iter()
+                .nth(selected.unwrap_or(initial))
+                .map(|(_, effect)| effect)
+        }
+        _ => return Some(Effect::Handled),
+    };
+    let row = choices[index].0;
+    let menus = &mut state.editor_ui.editor_menus;
+    if kind == MenuKind::Primitives {
+        let visible = super::shape_picker::VISIBLE_ROWS;
+        if row < menus.shape_first {
+            menus.shape_first = row;
+        } else if row >= menus.shape_first + visible {
+            menus.shape_first = row + 1 - visible;
+        }
+    }
+    menus.row_focus = Some(row);
+    Some(Effect::Handled)
+}
+
+fn main_shape(state: &EditorState) -> Tool {
+    match state.editor_ui.shape_tool {
+        t @ (Tool::Rect | Tool::Ellipse | Tool::Polygon | Tool::Line) => t,
+        _ => Tool::Rect,
+    }
+}

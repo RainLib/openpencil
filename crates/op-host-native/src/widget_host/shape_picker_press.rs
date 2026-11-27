@@ -4,7 +4,6 @@
 
 use op_editor_core::host_press_transitions as core_press;
 use op_editor_ui::widgets::press_flow::{self, ShapePickerPress};
-use op_editor_ui::Point2D;
 
 use super::WidgetHostNative;
 
@@ -64,24 +63,10 @@ impl WidgetHostNative {
         self.mark_dirty();
     }
 
-    pub(in crate::widget_host) fn dispatch_shape_picker_press(
+    pub(in crate::widget_host) fn finish_shape_picker_press(
         &mut self,
-        x: f32,
-        y: f32,
-        viewport_width: f32,
-        viewport_height: f32,
+        action: ShapePickerPress,
     ) -> bool {
-        if !self.editor_state.editor_ui.shape_picker.open {
-            return false;
-        }
-        self.refresh_layout_scene();
-        let panel_rect = self.shape_picker_rect(viewport_width, viewport_height);
-        let action =
-            press_flow::press_shape_picker(&mut self.editor_state, panel_rect, Point2D::new(x, y));
-        self.finish_shape_picker_press(action)
-    }
-
-    fn finish_shape_picker_press(&mut self, action: ShapePickerPress) -> bool {
         match action {
             ShapePickerPress::SetTool(tool) => self.apply_set_tool(tool),
             ShapePickerPress::Close => {
@@ -101,6 +86,16 @@ impl WidgetHostNative {
             ShapePickerPress::Outside => {
                 // Miss — the dismissing click is a blank press.
                 self.blur_text_inputs_on_blank_press();
+                use op_editor_core::editor_ui_state::editor_menus::{dismiss, MenuKind};
+                if dismiss(
+                    &mut self.editor_state.editor_ui,
+                    MenuKind::Primitives,
+                    false,
+                    self.now_ms,
+                ) {
+                    self.mark_dirty();
+                    return true;
+                }
             }
         }
         core_press::close_shape_picker(&mut self.editor_state.editor_ui);

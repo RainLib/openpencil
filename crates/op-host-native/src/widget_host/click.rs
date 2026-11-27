@@ -14,7 +14,6 @@
 //! rotation, viewport fits, chat transport) stays here.
 
 use super::WidgetHostNative;
-use op_editor_core::host_press_transitions as core_press;
 use op_editor_ui::widgets::chat_click_flow::{self, ChatClickStep, ChatHostAction};
 use op_editor_ui::widgets::press_flow::{self, LayerPanelClick};
 use op_editor_ui::widgets::{AIChatPlaceholder, Toolbar};
@@ -159,7 +158,10 @@ impl WidgetHostNative {
                         return self.dispatch_toolbar_action(action);
                     }
                     op_editor_ui::widgets::ToolbarHit::ToggleShapePicker => {
-                        core_press::toggle_shape_picker(&mut self.editor_state.editor_ui);
+                        op_editor_ui::widgets::editor_menus::toggle_shape(
+                            &mut self.editor_state,
+                            self.now_ms,
+                        );
                         self.mark_dirty();
                         return true;
                     }
