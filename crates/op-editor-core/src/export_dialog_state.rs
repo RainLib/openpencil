@@ -30,4 +30,6 @@ pub enum ExportDialogButton {
     Cancel,
     /// The Export footer button.
     Export,
+    /// The Web MP4-only secondary export action.
+    LocalMp4,
 }

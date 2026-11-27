@@ -17,6 +17,7 @@ impl ExportDialog {
     pub(super) fn motion_hit_enabled(&self, hit: ExportDialogHit, ui: &EditorUiState) -> bool {
         match hit {
             ExportDialogHit::Export => !self.motion_frame_limit_exceeded(ui),
+            ExportDialogHit::LocalMp4 => self.show_local_mp4_action(ui),
             ExportDialogHit::MotionFormat(MotionExportFormat::Mp4) => {
                 ui.motion_export.mp4_available
             }
@@ -29,6 +30,38 @@ impl ExportDialog {
             }
             _ => true,
         }
+    }
+
+    fn show_local_mp4_action(&self, ui: &EditorUiState) -> bool {
+        cfg!(target_arch = "wasm32")
+            && self.show_motion_settings
+            && ui.motion_export.format == Some(MotionExportFormat::Mp4)
+            && ui.motion_export.mp4_available
+            && !self.motion_frame_limit_exceeded(ui)
+    }
+
+    pub(super) fn confirm_export(&self, ui: &mut EditorUiState, via_local_daemon: bool) {
+        use op_editor_core::editor_ui_state::FileAction;
+
+        let request = ui
+            .motion_export
+            .request(&self.motion_choices, ui.export_scale);
+        if via_local_daemon
+            && !request
+                .as_ref()
+                .is_some_and(|r| r.format == MotionExportFormat::Mp4)
+        {
+            return;
+        }
+        ui.motion_export.pending_via_local_daemon = via_local_daemon;
+        ui.pending_file_action = Some(if request.is_some() {
+            FileAction::ExportMotionConfirm
+        } else {
+            FileAction::ExportImageConfirm
+        });
+        ui.motion_export.pending = request;
+        ui.export_dialog_open = false;
+        ui.export_dialog_hover = None;
     }
 
     pub(super) fn motion_frame_limit_exceeded(&self, ui: &EditorUiState) -> bool {
@@ -55,6 +88,17 @@ impl ExportDialog {
             self.rect.origin.y + FIRST_ROW_Y + SECTION_HEIGHT * row as f32 + 16.0,
             width,
             PILL_HEIGHT,
+        )
+    }
+
+    fn local_mp4_rect(&self) -> Rect {
+        let (cancel, _) = self.button_rects();
+        let x = self.rect.origin.x + PAD;
+        Rect::xywh(
+            x,
+            cancel.origin.y,
+            cancel.origin.x - x - PILL_GAP,
+            BUTTON_HEIGHT,
         )
     }
 
@@ -112,6 +156,7 @@ impl ExportDialog {
                 self.motion_row(3, 172.0, 180.0),
                 ExportDialogHit::ReducedMotion,
             ),
+            (self.local_mp4_rect(), ExportDialogHit::LocalMp4),
         ])
     }
 
@@ -333,6 +378,24 @@ impl ExportDialog {
                         .reduced_motion
                         .unwrap_or(self.document_reduced_motion),
                 ),
+                ExportDialogHit::LocalMp4 if self.show_local_mp4_action(ui) => {
+                    use jian_widgets::components::button::{Button, ButtonVariant};
+                    let button = op_editor_core::ExportDialogButton::LocalMp4;
+                    Button {
+                        label: tr("export.localMp4Action"),
+                        icon_paths: None,
+                        variant: ButtonVariant::Outline,
+                        enabled: true,
+                        hovered: ui.export_dialog_hover == Some(button),
+                        pressed: export_dialog_pressed(ui, button),
+                        font_size: 11.5,
+                    }
+                    .paint(
+                        backend,
+                        rect,
+                        &crate::widgets::button::tokens_from_theme(theme),
+                    );
+                }
                 _ => {}
             }
         }
@@ -427,6 +490,30 @@ mod tests {
             dialog.hit_test_for_ui(export, &state.editor_ui),
             Some(ExportDialogHit::Export)
         );
+    }
+
+    #[test]
+    fn only_an_explicit_mp4_confirmation_queues_the_local_daemon() {
+        let mut state = state();
+        let motion = &mut state.editor_ui.motion_export;
+        motion.mp4_available = true;
+        motion.format = Some(MotionExportFormat::Gif);
+        let dialog = ExportDialog::for_editor(&state, 1200.0, 800.0);
+        dialog.confirm_export(&mut state.editor_ui, true);
+        assert!(state.editor_ui.pending_file_action.is_none());
+        assert!(!state.editor_ui.motion_export.pending_via_local_daemon);
+        state.editor_ui.motion_export.format = Some(MotionExportFormat::Mp4);
+        dialog.confirm_export(&mut state.editor_ui, true);
+        assert_eq!(
+            state.editor_ui.pending_file_action,
+            Some(FileAction::ExportMotionConfirm)
+        );
+        assert!(state.editor_ui.motion_export.pending_via_local_daemon);
+        let request = state.editor_ui.motion_export.pending.as_ref().unwrap();
+        assert_eq!(request.root_id, "board");
+        assert_eq!(request.background, MotionExportBackground::White);
+        dialog.confirm_export(&mut state.editor_ui, false);
+        assert!(!state.editor_ui.motion_export.pending_via_local_daemon);
     }
     #[test]
     fn mp4_requires_an_encoder_and_does_not_offer_transparency_or_repeat() {

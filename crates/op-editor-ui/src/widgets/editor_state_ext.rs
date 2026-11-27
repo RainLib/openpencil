@@ -197,6 +197,7 @@ pub fn export_dialog_button(
         W::ReducedMotion => O::ReducedMotion,
         W::Cancel => O::Cancel,
         W::Export => O::Export,
+        W::LocalMp4 => O::LocalMp4,
     }
 }
 

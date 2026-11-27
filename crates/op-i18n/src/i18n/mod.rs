@@ -301,7 +301,9 @@ pub fn translate(locale: Locale, key: &'static str) -> &'static str {
 /// the importer's warning codes — use this instead and supply their own
 /// fallback text when it returns `None`.
 pub fn translate_dynamic(locale: Locale, key: &str) -> Option<&'static str> {
-    if let Some(copy) = document_io_copy(locale, key).or_else(|| generator_extra_copy(locale, key))
+    if let Some(copy) = document_io_copy(locale, key)
+        .or_else(|| generator_extra_copy(locale, key))
+        .or_else(|| local_mp4_copy(locale, key))
     {
         return Some(copy);
     }
@@ -389,6 +391,38 @@ pub fn translate_dynamic(locale: Locale, key: &str) -> Option<&'static str> {
         | Locale::Id => runtime::lookup(locale, key),
     };
     lookup.or_else(|| en::lookup(key))
+}
+
+fn local_mp4_copy(locale: Locale, key: &str) -> Option<&'static str> {
+    let (en, zh) = match key {
+        "export.localMp4Action" => ("Export via Local Daemon", "通过本机 Daemon 导出"),
+        "export.localMp4Start" => (
+            "Exporting MP4 via the local daemon…",
+            "正在通过本机 Daemon 导出 MP4…",
+        ),
+        "export.localMp4Done" => (
+            "MP4 downloaded from the local daemon",
+            "已下载本机 Daemon 导出的 MP4",
+        ),
+        "export.localMp4NeedLocal" => (
+            "Open the editor from your local daemon to use this MP4 option.",
+            "请从本机 Daemon 打开编辑器，再使用此 MP4 导出方式。",
+        ),
+        "export.localMp4Unavailable" => (
+            "Local daemon unavailable. No MP4 was downloaded.",
+            "本机 Daemon 不可用，未下载 MP4。",
+        ),
+        "export.localMp4NoEncoder" => (
+            "This local daemon has no MP4 encoder.",
+            "此本机 Daemon 未提供 MP4 编码器。",
+        ),
+        "export.localMp4Failed" => (
+            "Local daemon MP4 export failed. No MP4 was downloaded.",
+            "本机 Daemon 导出失败，未下载 MP4。",
+        ),
+        _ => return None,
+    };
+    Some(if locale == Locale::ZhCn { zh } else { en })
 }
 
 fn generator_extra_copy(locale: Locale, key: &str) -> Option<&'static str> {

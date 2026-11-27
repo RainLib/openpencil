@@ -36,6 +36,8 @@ mod html_directory_session;
 mod html_zip_session;
 mod import_generation;
 mod project_images;
+#[cfg(any(target_arch = "wasm32", test))]
+mod unified_mp4;
 
 use browser_files::{html_project_file_path, open_html_project_picker};
 pub(crate) use browser_files::{js_bytes, open_file_picker, read_file, ReadMode};

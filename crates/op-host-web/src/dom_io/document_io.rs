@@ -566,6 +566,15 @@ fn export_motion<C: RepaintContext + 'static>(inner: &InnerRc<C>) {
     };
     let file_name = op_editor_core::export_name::motion_export_file_name(state, &request);
     #[cfg(target_arch = "wasm32")]
+    if std::mem::take(&mut state.editor_ui.motion_export.pending_via_local_daemon) {
+        // Capture the current edited document and exact dialog options before
+        // awaiting the local daemon. Do not enter either default branch.
+        let body = file_actions::export_motion_request_body(state, &request);
+        drop(b);
+        super::unified_mp4::start(inner, body, file_name);
+        return;
+    }
+    #[cfg(target_arch = "wasm32")]
     if request.format == op_editor_core::motion_export::MotionExportFormat::Mp4
         && !op_editor_core::NodeId::new_opt(request.root_id.clone())
             .and_then(|id| op_editor_core::walkers::find_node(state.active_children(), &id))

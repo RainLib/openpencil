@@ -91,6 +91,7 @@ wasm-bindgen = "=0.2.117"
 [dependencies.web-sys]
 version = "0.3"
 features = [
+  "AbortSignal",
   "Blob",
   "BlobPropertyBag",
   "CanvasRenderingContext2d",
@@ -156,6 +157,14 @@ features = [
   "Performance",
   "PointerEvent",
   "ProgressEvent",
+  "Headers",
+  "Request",
+  "RequestCache",
+  "RequestCredentials",
+  "RequestInit",
+  "RequestMode",
+  "RequestRedirect",
+  "Response",
   "Storage",
   "TextMetrics",
   "Url",
