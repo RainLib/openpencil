@@ -16,12 +16,16 @@
 
 use jian_scene::layout_scene::LayoutScene;
 use op_editor_core::scene_vars::VariableTable;
+use std::rc::Rc;
+
+use crate::CanvasTextHeight;
 
 /// The inputs of the last layout-scene build, retained so an unchanged refresh
 /// can skip the (taffy + reshape) rebuild.
 #[derive(Default)]
 pub struct SceneBuildCache {
     last: Option<BuiltInputs>,
+    canvas_text_height: Option<Rc<CanvasTextHeight>>,
 }
 
 /// Every value `editor_state_to_active_page_layout_scene` reads off the
@@ -37,6 +41,7 @@ struct BuiltInputs {
     preserve_authored_geometry: bool,
     normal_table_view: bool,
     normal_presentation: bool,
+    uses_canvas_text_height: bool,
     active_page_index: usize,
     var_table: VariableTable,
     /// Font-registry generation the scene was laid out against. A runtime
@@ -49,7 +54,14 @@ struct BuiltInputs {
 
 impl SceneBuildCache {
     pub fn new() -> Self {
-        Self { last: None }
+        Self::default()
+    }
+
+    /// Supply the professional canvas's own paint measurement. Read-only,
+    /// preview, authored geometry, and export keep their existing layout.
+    pub fn set_canvas_text_height(&mut self, measure: Rc<CanvasTextHeight>) {
+        self.canvas_text_height = Some(measure);
+        self.invalidate();
     }
 
     /// Build a fresh [`LayoutScene`] only if the scene-relevant inputs (doc,
@@ -65,6 +77,10 @@ impl SceneBuildCache {
         let active_page_index = state.ui.active_page_index;
         let normal_table_view = state.editor_ui.workspace.visible;
         let normal_presentation = crate::editor_scene::normal_presentation(state);
+        let canvas_text_height = self.canvas_text_height.as_deref().filter(|_| {
+            !normal_table_view && !state.editor_ui.preview.mode && !preserve_authored_geometry
+        });
+        let uses_canvas_text_height = canvas_text_height.is_some();
         // Resolves the active theme + transient fill/stroke ref caches + the
         // doc-defined variables — every non-doc input the builder consumes.
         // Proportional to variable count, not node count, so cheap to rebuild
@@ -78,6 +94,7 @@ impl SceneBuildCache {
                 && last.preserve_authored_geometry == preserve_authored_geometry
                 && last.normal_table_view == normal_table_view
                 && last.normal_presentation == normal_presentation
+                && last.uses_canvas_text_height == uses_canvas_text_height
                 && last.font_generation == font_generation
                 && last.project_images.same_snapshot(&state.project_images)
                 && last.var_table == var_table
@@ -85,13 +102,14 @@ impl SceneBuildCache {
                 return None;
             }
         }
-        let scene = crate::editor_state_to_active_page_layout_scene(state);
+        let scene = crate::editor_scene::active_canvas_scene(state, canvas_text_height);
         self.last = Some(BuiltInputs {
             document_generation,
             document_revision,
             preserve_authored_geometry,
             normal_table_view,
             normal_presentation,
+            uses_canvas_text_height,
             active_page_index,
             var_table,
             font_generation,
@@ -143,6 +161,75 @@ mod tests {
             cache.maybe_rebuild(&state).is_none(),
             "still skipped on repeat"
         );
+    }
+
+    #[test]
+    fn paint_height_is_only_an_input_to_the_professional_freeform_layout() {
+        let doc = jian_ops_schema::load_str(
+            r#"{"version":"1.0","children":[
+              {"type":"frame","id":"board","layout":"none","width":180,"height":120,"children":[
+                {"type":"text","id":"measured","width":72,"fontSize":16,"textGrowth":"fixed-width","content":"Studio notes"},
+                {"type":"text","id":"fixed","width":72,"height":60,"fontSize":16,"textGrowth":"fixed-width-height","content":"Studio notes"},
+                {"type":"text","id":"explicit","width":72,"lineHeight":1.5,"fontSize":16,"textGrowth":"fixed-width","content":"Studio notes"},
+                {"type":"text","id":"cjk","width":72,"fontSize":16,"textGrowth":"fixed-width","content":"Studio 笔记"},
+                {"type":"text","id":"fraction","width":72.5,"fontSize":16,"textGrowth":"fixed-width","content":"Studio notes"},
+                {"type":"text","id":"styled","width":72,"fontSize":16,"textGrowth":"fixed-width","content":[{"text":"Studio notes"}]}
+              ]},
+              {"type":"frame","id":"flex","layout":"vertical","width":180,"height":120,"children":[
+                {"type":"text","id":"flex-label","width":72,"fontSize":16,"textGrowth":"fixed-width","content":"Studio notes"}
+              ]}
+            ]}"#,
+        )
+        .unwrap()
+        .value;
+        let original = doc.clone();
+        let mut state = EditorState::from_document(doc);
+        state.editor_ui.workspace.visible = false;
+        let mut cache = SceneBuildCache::new();
+        let plain = cache.maybe_rebuild(&state).unwrap();
+        let calls = Rc::new(std::cell::Cell::new(0));
+        let observed = Rc::clone(&calls);
+        cache.set_canvas_text_height(Rc::new(move |text, family, size, width| {
+            observed.set(observed.get() + 1);
+            assert_eq!(
+                (text, family, size, width),
+                ("Studio notes", "", 16.0, 72.0)
+            );
+            Some(57.0)
+        }));
+
+        let measured = cache.maybe_rebuild(&state).unwrap();
+        let plain = plain.active_page().unwrap();
+        let measured = measured.active_page().unwrap();
+        assert_eq!(calls.get(), 1);
+        assert_eq!(measured.find("measured").unwrap().bounds.size.y, 57.0);
+        for id in [
+            "fixed",
+            "explicit",
+            "cjk",
+            "fraction",
+            "styled",
+            "flex-label",
+        ] {
+            assert_eq!(
+                measured.find(id).unwrap().bounds,
+                plain.find(id).unwrap().bounds
+            );
+        }
+        assert_eq!(state.doc, original);
+        assert!(cache.maybe_rebuild(&state).is_none());
+        state.editor_ui.preview.mode = true;
+        let preview = cache.maybe_rebuild(&state).unwrap();
+        assert_eq!(
+            preview
+                .active_page()
+                .unwrap()
+                .find("measured")
+                .unwrap()
+                .bounds,
+            plain.find("measured").unwrap().bounds
+        );
+        assert_eq!(calls.get(), 1);
     }
 
     #[test]

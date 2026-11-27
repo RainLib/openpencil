@@ -252,6 +252,21 @@ impl WidgetHost {
         self.op_ck = Some(op_ck.clone());
         self.editor_state.editor_ui.motion_export.mp4_available = cfg!(target_arch = "wasm32");
     }
+
+    #[cfg(feature = "canvaskit")]
+    pub(crate) fn set_canvas_text_advance(
+        &mut self,
+        advance: impl Fn(&str, &str, f32) -> f32 + 'static,
+    ) {
+        self.scene_cache.set_canvas_text_height(std::rc::Rc::new(
+            move |text, family, size, width| {
+                op_editor_ui::widgets::canvas_text_edit::measure_canvas_auto_wrap_height(
+                    text, family, size, width, &advance,
+                )
+            },
+        ));
+        self.editor_state_dirty = true;
+    }
 }
 
 impl WidgetHost {

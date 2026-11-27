@@ -116,10 +116,18 @@ fn full_scene(state: &op_editor_core::EditorState, paged: bool, full_content: bo
 pub fn editor_state_to_active_page_layout_scene(
     state: &op_editor_core::EditorState,
 ) -> LayoutScene {
+    active_canvas_scene(state, None)
+}
+
+pub(crate) fn active_canvas_scene(
+    state: &op_editor_core::EditorState,
+    canvas_text_height: Option<&crate::CanvasTextHeight>,
+) -> LayoutScene {
     active_scene(
         state,
         state.editor_ui.workspace.visible,
         normal_presentation(state),
+        canvas_text_height,
     )
 }
 pub fn editor_state_to_active_page_export_layout_scene(
@@ -139,7 +147,7 @@ pub fn editor_state_to_active_page_full_content_export_layout_scene(
 }
 
 fn active_export_scene(state: &op_editor_core::EditorState, full_content: bool) -> LayoutScene {
-    let scene = active_scene(state, true, full_content);
+    let scene = active_scene(state, true, full_content, None);
     if state.selection_count() == 1
         && state.selection.anchor.is_real()
         && scene
@@ -147,7 +155,7 @@ fn active_export_scene(state: &op_editor_core::EditorState, full_content: bool) 
             .is_some_and(|page| page.find(state.selection.anchor.as_str()).is_none())
     {
         // A specifically selected record remains exportable outside page one.
-        active_scene(state, false, full_content)
+        active_scene(state, false, full_content, None)
     } else {
         scene
     }
@@ -156,6 +164,7 @@ fn active_scene(
     state: &op_editor_core::EditorState,
     paged: bool,
     full_content: bool,
+    canvas_text_height: Option<&crate::CanvasTextHeight>,
 ) -> LayoutScene {
     let (mut pages, active_page_index, roots): (
         Vec<ScenePage>,
@@ -247,13 +256,25 @@ fn active_scene(
         prepared = std::borrow::Cow::Owned(nodes);
     }
     let active_meta = &pages[active_page_index];
-    let payload = crate::adapter::pen_roots_to_page_payload(
-        &active_meta.id,
-        &active_meta.name,
-        prepared.as_ref(),
-        active_page_index,
-        state.editor_ui.preserve_authored_geometry,
-    );
+    // Measure the authored nodes, not Ref projections or resolved bindings.
+    let heights =
+        canvas_text_height.map(|measure| crate::canvas_text_height::collect(roots, measure));
+    let payload = match heights.as_ref().filter(|heights| !heights.is_empty()) {
+        Some(heights) => crate::adapter::build_page_with_heights(
+            &active_meta.id,
+            &active_meta.name,
+            prepared.as_ref(),
+            crate::adapter::layout_measure_backend(),
+            Some(heights),
+        ),
+        None => crate::adapter::pen_roots_to_page_payload(
+            &active_meta.id,
+            &active_meta.name,
+            prepared.as_ref(),
+            active_page_index,
+            state.editor_ui.preserve_authored_geometry,
+        ),
+    };
     let var_table = editor_state_var_table(state);
     pages[active_page_index].children = payload
         .children

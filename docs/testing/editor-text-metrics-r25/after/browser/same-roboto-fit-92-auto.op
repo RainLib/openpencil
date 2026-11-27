@@ -1,0 +1,77 @@
+{
+  "version": "1.1",
+  "name": "R21 Text sizing",
+  "pages": [
+    {
+      "id": "sizing",
+      "name": "Studio",
+      "children": [
+        {
+          "type": "frame",
+          "id": "board",
+          "name": "Frame 1",
+          "x": 0.0,
+          "y": 0.0,
+          "width": 546.0,
+          "height": 346.0,
+          "layout": "none",
+          "clipContent": true,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#FFFFFF"
+            }
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "measure-text",
+              "name": "Text",
+              "x": 68.0,
+              "y": 97.0,
+              "width": 92.0,
+              "content": "Studio notes",
+              "fontFamily": "Roboto",
+              "fontSize": 16.0,
+              "fontWeight": "400",
+              "textGrowth": "fixed-width",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#000000"
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "untouched-rect",
+              "name": "Rectangle",
+              "x": 287.0,
+              "y": 130.0,
+              "width": 126.0,
+              "height": 105.0,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#B6BDC8"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "backgroundColor": "#18181B"
+    },
+    {
+      "id": "untouched-r21",
+      "name": "Untouched page",
+      "children": [],
+      "backgroundColor": "#20202A"
+    }
+  ],
+  "children": [],
+  "editorMeta": {
+    "activePageIndex": 0,
+    "preserveAuthoredGeometry": false
+  }
+}

@@ -1,0 +1,63 @@
+R25 release CanvasKit · macOS arm64 · Chrome 158.0.8127.37 · Rust 1.94.1 · wasm-bindgen 0.2.117
+
+Exact baseline: d526be3b6
+
+  baseline release WASM (post-bindgen): 96792c64577501ba6f5a5958f48f0a71d5f930e209a1e40abe03cbdc205fb06f
+
+  revised release WASM (post-bindgen):  2e866de585e06404704c9b14c7799b5e83fd6ae503d6691f9daae4978675e983
+
+CanvasKit R25 (verify, real Chrome input, W=92 saved fixed, undone, saved Auto H, reopened & downloaded)
+
+default 38 Studio @109.800 notes@129.000 previewParagraphCalls=0
+same-roboto-auto 38 Studio @111.844 notes@131.044 previewParagraphCalls=0
+same-roboto-explicit-150 48 Studio @114.469 notes@138.469 previewParagraphCalls=0
+same-roboto-fit-92 19 Studio notes@111.844 previewParagraphCalls=0
+
+Original R17/R21 browser replays
+
+1298 text, typography, mixed X/opacity, R12 range, one Undo per edit and reopened copy PASS
+820 text, typography, mixed X/opacity, R12 range, one Undo per edit and reopened copy PASS
+1298 real sizes, Auto/%/px, Tab/Esc, Undo, Save and reopen PASS
+820 real sizes, Auto/%/px, Tab/Esc, Undo, Save and reopen PASS
+
+Native Skia host (R25, bundled-desktop install and real paint/hit/key; no OS window)
+
+test r25_native_wrapping_receipts ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.29s
+
+Original R17/R21 native replays, both viewport sizes
+
+test text_and_batch_use_painted_siblings_focus_scroll_and_one_undo_per_edit ... ok
+test auto_axes_resolve_real_skia_geometry_and_round_trip_through_host_history ... ok
+
+Core / shared editor UI / pen loader (--lib, in that order)
+
+test result: ok. 1561 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.58s
+test result: ok. 2112 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.16s
+test result: ok. 271 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 3.52s
+
+Web host with CanvasKit
+
+test result: ok. 853 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.25s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.82s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+Static checks
+
+PASS: tools/check-widget-boundary.sh
+PASS: tools/check-text-measure.sh
+PASS: tools/check-duplication.py
+PASS: git diff --check
+CanvasKit WebAssembly env imports: 0

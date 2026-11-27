@@ -17,6 +17,8 @@ use crate::layout_scene::{SceneNode, SceneTextAlign};
 use crate::{Point2D, Rect, RenderBackend};
 use jian_core::text_input::prev_char_boundary;
 
+const DEFAULT_CANVAS_LINE_HEIGHT: f32 = 1.2;
+
 /// Resolved line layout of a Text node's content.
 pub struct TextEditLayout {
     /// Painted lines, in paint order. Never empty (empty content
@@ -66,24 +68,17 @@ pub fn text_edit_layout(backend: &mut dyn RenderBackend, node: &SceneNode) -> Te
     let line_height = if node.line_height > 0.0 {
         node.line_height
     } else {
-        1.2
+        DEFAULT_CANVAS_LINE_HEIGHT
     };
-    let wrap_width_doc = if node.text_wrap {
-        // Same tolerance as the painter (TS renderer parity): without
-        // it CJK strings that exactly fit can wrap differently here
-        // than on the painted canvas.
-        let doc_width = node.bounds.size.x;
-        let tolerance = (doc_width * 0.05).ceil().min((font_size * 0.5).ceil());
-        Some(doc_width + tolerance)
-    } else {
-        None
-    };
+    let wrap_width_doc = node
+        .text_wrap
+        .then(|| canvas_wrap_budget(node.bounds.size.x, font_size));
     let mut letter_spacing = if node.letter_spacing.is_finite() {
         node.letter_spacing
     } else {
         0.0
     };
-    let family = painted_family(node);
+    let family = canvas_paint_family(&node.font_family);
     let lines: Vec<String> = if let Some(doc_wrap_width) = wrap_width_doc {
         super::canvas_viewport_overlay::wrap_text_in_family(
             backend,
@@ -144,14 +139,67 @@ pub fn text_edit_layout(backend: &mut dyn RenderBackend, node: &SceneNode) -> Te
     }
 }
 
-/// The family the canvas painter draws `node` in (`paint_text_node`
-/// falls back to `system-ui` for an unauthored family).
-fn painted_family(node: &SceneNode) -> &str {
-    if node.font_family.trim().is_empty() {
+fn canvas_wrap_budget(width: f32, size: f32) -> f32 {
+    // The canvas allows a small spill past the width at a line boundary.
+    width + (width * 0.05).ceil().min((size * 0.5).ceil())
+}
+
+fn canvas_paint_family(family: &str) -> &str {
+    if family.trim().is_empty() {
         "system-ui"
     } else {
-        node.font_family.as_str()
+        family
     }
+}
+
+/// Intrinsic height for a plain, regular fixed-width run with Auto leading.
+/// The caller supplies the same glyph advances as its canvas paint backend.
+/// Returning `None` leaves the loader's intrinsic measurement in charge.
+pub fn measure_canvas_auto_wrap_height(
+    text: &str,
+    family: &str,
+    size: f32,
+    width: f32,
+    mut advance: impl FnMut(&str, &str, f32) -> f32,
+) -> Option<f32> {
+    let budget = canvas_wrap_budget(width, size);
+    let family = canvas_paint_family(family);
+    if !size.is_finite() || size <= 0.0 || !budget.is_finite() || width <= 0.0 {
+        return None;
+    }
+    let mut usable = true;
+    let lines = super::canvas_text_wrap::wrap_lines_with_width(text, budget, |line| {
+        if line.is_empty() {
+            return 0.0;
+        }
+        let width = advance(line, family, size);
+        if width.is_finite() && (width > 0.0 || (width == 0.0 && line.trim().is_empty())) {
+            width
+        } else {
+            usable = false;
+            0.0
+        }
+    });
+    let height = lines.len() as f32 * (size * DEFAULT_CANVAS_LINE_HEIGHT);
+    (usable && height.is_finite()).then_some(height)
+}
+
+#[cfg(test)]
+#[test]
+fn auto_wrap_height_uses_the_paint_advance_and_tolerance() {
+    let height = |width| {
+        measure_canvas_auto_wrap_height("Studio notes", "", 16.0, width, |run, family, size| {
+            assert_eq!((family, size), ("system-ui", 16.0));
+            run.len() as f32 * 7.5
+        })
+        .unwrap()
+    };
+    assert_eq!(height(72.0), 2.0 * (16.0 * DEFAULT_CANVAS_LINE_HEIGHT));
+    assert_eq!(height(87.0), 16.0 * DEFAULT_CANVAS_LINE_HEIGHT);
+    assert_eq!(
+        measure_canvas_auto_wrap_height("Studio notes", "Roboto", 16.0, 72.0, |_, _, _| 0.0),
+        None,
+    );
 }
 
 /// Auto-width text never shrinks below this fraction of its authored

@@ -23,11 +23,26 @@ impl WidgetHostNative {
         // re-derive only when `editor_state_dirty` is set.
         let layout_scene = op_pen_loader::editor_state_to_active_page_layout_scene(&editor_state);
         let last_chat_session_index = editor_state.chat.active_index();
+        let mut scene_cache = op_pen_loader::SceneBuildCache::new();
+        let fonts = std::cell::OnceCell::new();
+        scene_cache.set_canvas_text_height(std::rc::Rc::new(move |text, family, size, width| {
+            op_editor_ui::widgets::canvas_text_edit::measure_canvas_auto_wrap_height(
+                text,
+                family,
+                size,
+                width,
+                |run, family, size| {
+                    fonts
+                        .get_or_init(crate::backend::skia::canvas_font_resolver)
+                        .measure_text(run, size, Some(family), 400, false)
+                },
+            )
+        }));
         Self {
             editor_state,
             layout_scene,
             layout_transition: None,
-            scene_cache: op_pen_loader::SceneBuildCache::new(),
+            scene_cache,
             editor_state_dirty: false,
             document_epoch: 0,
             layout_scene_font_generation,

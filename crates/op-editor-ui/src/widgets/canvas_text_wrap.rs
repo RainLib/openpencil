@@ -55,13 +55,23 @@ pub(super) fn wrap_text_in_family(
     font: &WrapFont<'_>,
     max_w: f32,
 ) -> Vec<String> {
+    wrap_lines_with_width(text, max_w, |line| {
+        measure_text_with_letter_spacing(backend, line, font)
+    })
+}
+
+pub(super) fn wrap_lines_with_width(
+    text: &str,
+    max_w: f32,
+    mut advance: impl FnMut(&str) -> f32,
+) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for segment in text.split('\n') {
-        if max_w <= 0.0 || measure_text_with_letter_spacing(backend, segment, font) <= max_w {
+        if max_w <= 0.0 || advance(segment) <= max_w {
             out.push(segment.to_string());
             continue;
         }
-        wrap_segment(backend, segment, font, max_w, &mut out);
+        wrap_segment(segment, max_w, &mut advance, &mut out);
     }
     if out.is_empty() {
         out.push(String::new());
@@ -71,10 +81,9 @@ pub(super) fn wrap_text_in_family(
 
 /// Wrap a single newline-free segment.
 fn wrap_segment(
-    backend: &mut dyn crate::RenderBackend,
     segment: &str,
-    font: &WrapFont<'_>,
     max_w: f32,
+    advance: &mut impl FnMut(&str) -> f32,
     out: &mut Vec<String>,
 ) {
     let chars: Vec<char> = segment.chars().collect();
@@ -86,9 +95,7 @@ fn wrap_segment(
         if is_cjk(ch) {
             let mut ch_buf = [0; 4];
             build_probe(&mut probe, &current, ch.encode_utf8(&mut ch_buf));
-            if measure_text_with_letter_spacing(backend, &probe, font) > max_w
-                && !current.is_empty()
-            {
+            if advance(&probe) > max_w && !current.is_empty() {
                 let carried = carry_for_line_start(&mut current, ch);
                 out.push(std::mem::take(&mut current));
                 current = carried;
@@ -99,9 +106,7 @@ fn wrap_segment(
             i += 1;
         } else if ch == ' ' {
             build_probe(&mut probe, &current, " ");
-            if measure_text_with_letter_spacing(backend, &probe, font) > max_w
-                && !current.is_empty()
-            {
+            if advance(&probe) > max_w && !current.is_empty() {
                 out.push(std::mem::take(&mut current));
             } else {
                 std::mem::swap(&mut current, &mut probe);
@@ -114,9 +119,7 @@ fn wrap_segment(
                 i += 1;
             }
             build_probe(&mut probe, &current, &word);
-            if measure_text_with_letter_spacing(backend, &probe, font) > max_w
-                && !current.is_empty()
-            {
+            if advance(&probe) > max_w && !current.is_empty() {
                 let carried = word
                     .chars()
                     .next()

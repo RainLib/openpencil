@@ -194,6 +194,15 @@ pub fn decode_raster_capped(encoded: &[u8], max_edge_px: u32) -> Option<(skia_sa
 
 const ROBOTO_TTF: &[u8] = include_bytes!("../../assets/Roboto-Regular.ttf");
 
+pub(crate) fn canvas_font_resolver() -> jian_skia::FontResolver {
+    // DirectWrite on Windows. Serialize with all other font work.
+    jian_skia::with_font_lock(|| {
+        let manager = skia_safe::FontMgr::new();
+        let fallback = manager.new_from_data(ROBOTO_TTF, None);
+        jian_skia::FontResolver::with_default_typeface(manager, fallback)
+    })
+}
+
 /// Union of every CJK codepoint that appears in the editor chrome
 /// and the settings modal. Pre-warmed at `NativeBackend::new` so the
 /// first cross-tab paint doesn't synchronously call
@@ -233,16 +242,7 @@ impl NativeBackend {
     /// image cache. The convenience `with_dpi` covers the common
     /// "fresh backend" path.
     pub fn new(skia: jian_skia::SkiaBackend, dpi: f32) -> Self {
-        // `FontMgr::new()` + `new_from_data` are DirectWrite on Windows.
-        // Serialize with all other font work (reentrant); the prewarm loop
-        // below resolves ~50 glyphs and is likewise locked per call.
-        let (font_mgr, default_typeface) = jian_skia::with_font_lock(|| {
-            let font_mgr = skia_safe::FontMgr::new();
-            let default_typeface = font_mgr.new_from_data(ROBOTO_TTF, None);
-            (font_mgr, default_typeface)
-        });
-        let font_resolver =
-            jian_skia::FontResolver::with_default_typeface(font_mgr, default_typeface);
+        let font_resolver = canvas_font_resolver();
         let paragraph_baseline = jian_skia::ParagraphBaseline::new(&font_resolver);
         let shaped_text = shaped_text::ShapedText::new(&font_resolver);
         let mut this = Self {

@@ -107,6 +107,10 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
     }
     // Set the OpCk for preview text measurement before any paint.
     host.set_op_ck(backend.op_ck());
+    let measure_ck = backend.op_ck().clone();
+    host.set_canvas_text_advance(move |run, family, size| {
+        measure_ck.measure_text_family_styled(run, family, size, 400, false)
+    });
     host.mark_editor_state_dirty();
     let settings_fingerprint = credential_load.initial_settings_fingerprint(host.editor_state());
     let credential_fingerprint = credential_load.initial_fingerprint(host.editor_state());

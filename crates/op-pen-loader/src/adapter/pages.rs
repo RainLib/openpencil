@@ -2,6 +2,7 @@
 //! the taffy layout pass that harvests computed rects.
 
 use super::*;
+use crate::canvas_text_height::{self, CanvasTextHeights};
 
 /// Resolve one page into the paint payload used by the editor scene.
 ///
@@ -33,9 +34,19 @@ pub(super) fn build_page_with_measure(
     roots: &[PenNode],
     measure: Rc<dyn MeasureBackend>,
 ) -> PagePayload {
+    build_page_with_heights(id, name, roots, measure, None)
+}
+
+pub(crate) fn build_page_with_heights(
+    id: &str,
+    name: &str,
+    roots: &[PenNode],
+    measure: Rc<dyn MeasureBackend>,
+    canvas_heights: Option<&CanvasTextHeights<'_>>,
+) -> PagePayload {
     let mut layout_rects: BTreeMap<String, [f32; 4]> = BTreeMap::new();
     for root in roots {
-        compute_layout_with_measure(root, &mut layout_rects, Rc::clone(&measure));
+        compute_layout(root, &mut layout_rects, Rc::clone(&measure), canvas_heights);
     }
     let mut children: Vec<NodePayload> = roots
         .iter()
@@ -102,9 +113,22 @@ pub(super) fn compute_layout_with_measure(
     out: &mut BTreeMap<String, [f32; 4]>,
     measure: Rc<dyn MeasureBackend>,
 ) {
+    compute_layout(root, out, measure, None);
+}
+
+fn compute_layout(
+    root: &PenNode,
+    out: &mut BTreeMap<String, [f32; 4]>,
+    measure: Rc<dyn MeasureBackend>,
+    canvas_heights: Option<&CanvasTextHeights<'_>>,
+) {
     let (root_w, root_h) = root_available_size(root);
     let mut tree = NodeTree::new();
-    tree.insert_subtree(root.clone(), None);
+    let mut layout_node = root.clone();
+    if let Some(heights) = canvas_heights {
+        canvas_text_height::apply(&mut layout_node, heights);
+    }
+    tree.insert_subtree(layout_node, None);
     // Preview must use its injected runtime backend for paint geometry too.
     let mut engine = LayoutEngine::with_backend(measure);
     let Ok(taffy_roots) = engine.build(&tree) else {
