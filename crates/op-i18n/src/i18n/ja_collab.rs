@@ -3,6 +3,7 @@
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "layerMenu.copyAs" => "形式を指定してコピー",
+        "layerMenu.copyAsPng" => "PNG としてコピー",
         "layerMenu.copyAsSvg" => "SVG としてコピー",
         "ai.team.sequential" => "バリエーションを一つずつ探索",
         "ai.team.sequentialUnavailable" => "順次探索は利用できません",

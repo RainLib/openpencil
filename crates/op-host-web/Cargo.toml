@@ -96,6 +96,7 @@ features = [
   "BlobPropertyBag",
   "CanvasRenderingContext2d",
   "Clipboard",
+  "ClipboardItem",
   # `canvas.style.cursor` for the motion timeline's resize grips.
   "CssStyleDeclaration",
   # Browser file-IO P0 (paste / drag-drop / hidden file input): the
@@ -124,6 +125,7 @@ features = [
   "FileList",
   "FileReader",
   "FocusEvent",
+  "Headers",
   "HtmlAnchorElement",
   "HtmlCanvasElement",
   "HtmlElement",
@@ -168,6 +170,7 @@ features = [
   "Storage",
   "TextMetrics",
   "Url",
+  "UserActivation",
   "WheelEvent",
   "Window",
   # Used only by the (opt-in) `live-sync` glue to poll the web-canvas daemon.

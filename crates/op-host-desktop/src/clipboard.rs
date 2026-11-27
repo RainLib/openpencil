@@ -6,6 +6,12 @@
 //! a clipboard that fails to initialise simply yields `None` / a
 //! no-op rather than surfacing an error to the user.
 
+#[cfg(target_os = "macos")]
+#[path = "layer_png_clipboard.rs"]
+mod layer_png;
+#[cfg(target_os = "macos")]
+pub(crate) use layer_png::drain_layer_png;
+
 /// PNG-encoded clipboard bitmap plus its original pixel dimensions.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ClipboardImage {

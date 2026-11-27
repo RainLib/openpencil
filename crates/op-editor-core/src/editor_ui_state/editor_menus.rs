@@ -6,7 +6,9 @@ use crate::NodeId;
 
 #[path = "layer_copy_menu.rs"]
 mod copy_menu;
-pub use copy_menu::{CopyAsMenu, CopyAsPointer};
+pub use copy_menu::{
+    CopyAsFormat, CopyAsMenu, CopyAsPointer, PendingLayerPngCopy, LAYER_PNG_COPY_SCALE,
+};
 
 pub const MENU_DURATION_MS: u64 = 150;
 
@@ -52,6 +54,9 @@ pub struct EditorMenus {
     /// Only the Layers panel row entry has the R8 appearance and return target.
     pub layer_row: Option<NodeId>,
     pub copy_as: CopyAsMenu,
+    /// Set by a host with a real, supported PNG clipboard destination.
+    pub layer_png_copy_available: bool,
+    pub pending_layer_png_copy: Option<PendingLayerPngCopy>,
     pub row_focus: Option<usize>,
     pub shape_first: usize,
     pub returned_focus: Option<MenuFocus>,

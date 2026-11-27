@@ -317,6 +317,7 @@ objc2-app-kit = { version = "0.2", default-features = false, features = [
   # file drag, which winit's drag events do not carry (`src/drag_cursor.rs`).
   "NSEvent",
   "NSImage",
+  "NSPasteboard",
   "NSResponder",
   "NSView",
   "NSWindow",
@@ -327,6 +328,7 @@ objc2-app-kit = { version = "0.2", default-features = false, features = [
 ] }
 objc2-foundation = { version = "0.2", default-features = false, features = [
   "std",
+  "NSArray",
   "NSData",
   "NSString",
   "NSProcessInfo",

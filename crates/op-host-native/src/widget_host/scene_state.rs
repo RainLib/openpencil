@@ -246,11 +246,16 @@ impl WidgetHostNative {
     /// current one, so epoch-guarded async work can detect the swap.
     /// (`install_imported_state` is the import-specific analogue and
     /// bumps the epoch itself.)
-    pub fn replace_editor_state(&mut self, state: op_editor_core::EditorState) -> bool {
+    pub fn replace_editor_state(&mut self, mut state: op_editor_core::EditorState) -> bool {
         if !self.collab_allows_user_action(op_editor_core::CollabGateAction::ReplaceDocument) {
             return false;
         }
         self.drop_preview_runtime();
+        state.editor_ui.editor_menus.layer_png_copy_available = self
+            .editor_state
+            .editor_ui
+            .editor_menus
+            .layer_png_copy_available;
         self.editor_state = state;
         self.editor_state.editor_ui.exit_preview();
         // A New / Open while a Home-launched generation is still running

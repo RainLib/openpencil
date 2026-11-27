@@ -12,7 +12,7 @@ from editor_navigation_replay import all_nodes
 from goodies_asset_center_replay import ROOT, preview_pixels, until
 
 
-PARENT, CHILD, SVG = 71_003, 71_270, 71_271
+PARENT, CHILD, SVG, PNG = 71_003, 71_270, 71_271, 71_272
 OPENER, GOODIES, DIALOG = 71_201, 42_100, 42_101
 FLIP = {**NARROW,"w":520}
 
@@ -24,7 +24,7 @@ PROBE = r"""(() => {
     return b ? [b[0],b[1],b[2]-b[0],b[3]-b[1]] : null;
   };
   const active = () => document.activeElement?.dataset.opA11yId || document.activeElement?.id;
-  const snapshot = () => ({parent:box(71003),child:box(71270),opener:box(71201),svg:box(71271),
+  const snapshot = () => ({parent:box(71003),child:box(71270),opener:box(71201),svg:box(71271),png:box(71272),
     focus:active(),expanded:get(71201)?.getAttribute('aria-expanded')});
   audit.arm = name => {
     const trace = audit.trace = {before:snapshot(),frames:[],done:false,input:null};
@@ -100,6 +100,12 @@ class CopyReplay(MenusReplay):
     def focus(self, ident):
         return until(self.ui,lambda u:u["focusId"]==str(ident),f"focus did not return to {ident}")
 
+    def focus_svg_after_open(self):
+        if box(self.wait_id(SVG),PNG):
+            self.focus(PNG)
+            self.key("ArrowDown")
+        return self.focus(SVG)
+
     def right(self,x,y):
         self.move(x,y)
         self.browser("right")
@@ -162,7 +168,8 @@ class CopyReplay(MenusReplay):
         t0=next(f["at"] for f in opening["frames"] if f["child"] is not None)
         assert 75<=t0<=240, t0
         cp=final["child"]
-        assert abs(cp[2]-160.445)<.025 and cp[3]==36 and abs(cp[1]-box(root,OPENER)[1])<.025,final
+        expected_height=64 if final["png"] else 36
+        assert abs(cp[2]-160.445)<.025 and cp[3]==expected_height and abs(cp[1]-box(root,OPENER)[1])<.025,final
         assert abs(cp[0]-box(root,PARENT)[0]-box(root,PARENT)[2]-4)<.025, final
         assert sum(f["child"] is not None and f["child"][2]<cp[2]-.08 for f in opening["frames"])>=2
         assert final["focus"]==str(OPENER) and final["expanded"]=="true",final
@@ -179,7 +186,7 @@ class CopyReplay(MenusReplay):
         self.shot(f"{w}-child-escape",env)
 
         self.key("ArrowRight")
-        self.focus(SVG)
+        self.focus_svg_after_open()
         self.key("ArrowLeft")
         self.gone(CHILD)
         self.focus(OPENER)
@@ -218,7 +225,7 @@ class CopyReplay(MenusReplay):
         self.key("ArrowDown")
         self.focus(OPENER)
         self.key("ArrowRight")
-        self.focus(SVG)
+        self.focus_svg_after_open()
         self.key("Enter")
         keyboard=self.confirmed_svg(f"{w}-keyboard",count+2)
         assert self.document()==edited
@@ -239,7 +246,7 @@ class CopyReplay(MenusReplay):
         self.key("Escape")
         self.gone(CHILD)
         self.js("(document.querySelector('[data-op-a11y-id=\"71201\"]').click(),true)")
-        self.focus(SVG)
+        self.focus_svg_after_open()
         self.js("(document.querySelector('[data-op-a11y-id=\"71271\"]').click(),true)")
         semantic=self.confirmed_svg(f"{w}-semantic",count+3)
         assert self.document()==edited

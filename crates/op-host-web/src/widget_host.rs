@@ -635,6 +635,11 @@ impl WidgetHost {
     pub(crate) fn replace_editor_state(&mut self, mut state: op_editor_core::EditorState) {
         state.editor_ui.motion_export.mp4_available =
             self.editor_state.editor_ui.motion_export.mp4_available;
+        state.editor_ui.editor_menus.layer_png_copy_available = self
+            .editor_state
+            .editor_ui
+            .editor_menus
+            .layer_png_copy_available;
         self.finish_exit_teardown();
         self.editor_state = state;
         self.editor_state.editor_ui.exit_preview();

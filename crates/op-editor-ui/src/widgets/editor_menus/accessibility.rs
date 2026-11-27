@@ -1,7 +1,7 @@
 //! Semantic rows, popup controls and the exact return target of a menu.
 
 use accesskit::{Action, Node, NodeId, Role, Toggled, TreeUpdate};
-use op_editor_core::editor_ui_state::editor_menus::{MenuFocus, MenuKind};
+use op_editor_core::editor_ui_state::editor_menus::{CopyAsFormat, MenuFocus, MenuKind};
 use op_editor_core::EditorState;
 
 use super::{
@@ -24,6 +24,14 @@ const PRIMITIVES_ITEM: u64 = 71_100;
 const LAYER_ITEM: u64 = 71_200;
 const COPY_MENU: u64 = 71_270;
 const COPY_SVG: u64 = 71_271;
+const COPY_PNG: u64 = 71_272;
+
+fn copy_item_id(format: CopyAsFormat) -> NodeId {
+    NodeId(match format {
+        CopyAsFormat::Png => COPY_PNG,
+        CopyAsFormat::Svg => COPY_SVG,
+    })
+}
 
 fn row_id(id: &op_editor_core::NodeId, eye: bool) -> u64 {
     use std::hash::{DefaultHasher, Hash, Hasher};
@@ -248,24 +256,30 @@ pub fn extend_accessibility(
         );
         if let Some(child) = child {
             let parent_focus = tree.focus;
+            let rows = child
+                .items()
+                .map(|(format, bounds)| {
+                    (
+                        copy_item_id(format),
+                        node(
+                            Role::MenuItem,
+                            tr(state, layer_copy_as::label_key(format)),
+                            bounds,
+                            copy.open && layer_copy_as::effect(state, format).is_some(),
+                        ),
+                    )
+                })
+                .collect();
             add_menu(
                 tree,
                 window.0,
                 COPY_MENU,
                 tr(state, "layerMenu.copyAs"),
                 child.bounds(),
-                vec![(
-                    NodeId(COPY_SVG),
-                    node(
-                        Role::MenuItem,
-                        tr(state, "layerMenu.copyAsSvg"),
-                        child.item_bounds(),
-                        copy.open,
-                    ),
-                )],
-                Some(NodeId(COPY_SVG)),
+                rows,
+                copy.item_focused.map(copy_item_id),
             );
-            if !copy.open || !copy.item_focused {
+            if !copy.open || copy.item_focused.is_none() || tree.focus == NodeId(COPY_MENU) {
                 tree.focus = parent_focus;
             }
         }
@@ -346,16 +360,23 @@ pub fn action(
     }
     let (w, h) = size;
     if layer_open(state) {
-        if id == COPY_SVG {
-            let copy = &mut state.editor_ui.editor_menus.copy_as;
-            if !copy.open {
+        if let Some(format) = match id {
+            COPY_SVG => Some(CopyAsFormat::Svg),
+            COPY_PNG => Some(CopyAsFormat::Png),
+            _ => None,
+        } {
+            let menus = &state.editor_ui.editor_menus;
+            if !menus.copy_as.open || menus.closing(MenuKind::Layer) {
                 return Some(Effect::Handled);
             }
+            let effect = layer_copy_as::effect(state, format);
             if focus {
-                copy.item_focused = true;
+                if effect.is_some() {
+                    state.editor_ui.editor_menus.copy_as.item_focused = Some(format);
+                }
                 return Some(Effect::Handled);
             }
-            return layer_copy_as::svg_effect(state);
+            return effect.or(Some(Effect::Handled));
         }
         if !(LAYER_ITEM..LAYER_ITEM + 64).contains(&id) {
             return None;

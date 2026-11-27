@@ -10,7 +10,9 @@ import {createInterface} from 'node:readline';
 import {setTimeout as wait} from 'node:timers/promises';
 
 const url = new URL(process.argv[2]);
-assert.equal(url.hostname, '127.0.0.1');
+const penReference = process.argv[3] === '--pen-reference';
+if (penReference) assert.equal(url.href, 'https://app.pen.dev/');
+else assert.equal(url.hostname, '127.0.0.1');
 const binary = process.env.OPENPENCIL_CHROME_BIN ?? [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome',
   '/usr/bin/chromium',
@@ -35,7 +37,9 @@ try {
     }
   }
   assert.ok(port, 'Private Chrome did not open');
-  const [tab] = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  const tabs = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  const [tab] = tabs.filter(target => target.type === 'page');
+  assert.equal(tabs.filter(target => target.type === 'page').length, 1, 'Private scratch page only');
   ws = new WebSocket(tab.webSocketDebuggerUrl);
   await new Promise((resolve,reject) => {
     ws.addEventListener('open',resolve,{once:true});
@@ -62,7 +66,7 @@ try {
     if (result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description);
     return result.result.value ?? null;
   };
-  let viewport = {w:1298,h:1029,dpr:2};
+  let viewport = {w:1298,h:1029,dpr:penReference && process.argv[4] === '1' ? 1 : 2};
   const resize = async ({w,h,dpr}) => {
     viewport = {w,h,dpr};
     return cdp('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:dpr,mobile:false});
@@ -76,6 +80,7 @@ try {
   process.stdout.write('{"result":true}\n');
   let x=0,y=0,held=false;
   const keycode = {Enter:13,Escape:27,ArrowUp:38,ArrowDown:40,ArrowRight:39,ArrowLeft:37,Home:36,End:35};
+  const modifierBits = {Alt:1,Control:2,Meta:4,Shift:8};
   const command = async ({cmd, value}) => {
     switch (cmd) {
       case 'eval': return evalJs(value);
@@ -88,7 +93,7 @@ try {
       case 'up':
         held = cmd === 'down';
         return cdp('Input.dispatchMouseEvent',{type:held?'mousePressed':'mouseReleased',
-          x,y,button:'left',buttons:held?1:0,clickCount:1});
+          x,y,button:'left',buttons:held?1:0,clickCount:1,modifiers:value??0});
       case 'right':
         for (const type of ['mousePressed','mouseReleased']) {
           await cdp('Input.dispatchMouseEvent',{type,x,y,button:'right',
@@ -102,11 +107,15 @@ try {
       case 'clipboard-read-permission': return cdp('Browser.setPermission',{
         permission:{name:'clipboard-read'},setting:'granted',origin:url.origin,
       });
+      case 'offline':
+        assert.ok(penReference, 'Only the isolated Pen measurement runs offline');
+        await cdp('Network.enable');
+        return cdp('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
       case 'wheel':
         return cdp('Input.dispatchMouseEvent',{type:'mouseWheel',x,y,deltaX:0,deltaY:value});
       case 'key': {
-        const [prefix,combo] = value.split('+');
-        const key = combo ?? prefix, modifiers = prefix === 'Meta' ? 4 : 0;
+        const parts = value.split('+'), key = parts.pop();
+        const modifiers = parts.reduce((mask,name)=>mask | modifierBits[name],0);
         const code = key.length === 1 ? 'Key'+key.toUpperCase() : key;
         for (const type of ['rawKeyDown','keyUp']) {
           await cdp('Input.dispatchKeyEvent',{type,key,code,modifiers,

@@ -79,6 +79,10 @@ impl DesktopApp {
         host.editor_state_mut()
             .editor_ui
             .batch_frame_export_supported = true;
+        host.editor_state_mut()
+            .editor_ui
+            .editor_menus
+            .layer_png_copy_available = cfg!(target_os = "macos");
         // Desktop owns the user-template registry + durable store, so its
         // in-canvas File menu can expose the same action as the native menu.
         host.editor_state_mut()

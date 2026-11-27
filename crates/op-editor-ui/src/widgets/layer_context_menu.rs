@@ -279,7 +279,7 @@ impl LayerContextMenu {
             can_group,
             can_copy,
             copy_open: ui.editor_menus.copy_as.open,
-            copy_item_focused: ui.editor_menus.copy_as.item_focused,
+            copy_item_focused: ui.editor_menus.copy_as.item_focused.is_some(),
             key_row: if rail {
                 ui.editor_menus.row_focus
             } else {

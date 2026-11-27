@@ -18,7 +18,8 @@ pub use accessibility::{
     MAIN_SHAPE_ID, PRIMITIVES_MENU_ID, PRIMITIVES_TRIGGER_ID,
 };
 pub use layer_copy_as::{
-    can_copy_layer_svg, copy_layer_svg, hover_layer_menu, paint_layer_menu, press_copy_as,
+    can_copy_layer_svg, copy_layer_svg, finish_layer_png_copy, hover_layer_menu, paint_layer_menu,
+    press_copy_as,
 };
 
 pub fn shape_open(state: &EditorState) -> bool {
@@ -255,6 +256,7 @@ pub enum Effect {
     Shape(ShapeChoice),
     Tool(Tool),
     Layer(LayerContextAction, LayerContextTarget),
+    CopyAsPng(NodeId),
     CopyAsSvg(NodeId),
     Eye(NodeId),
     Select(NodeId),
@@ -301,22 +303,43 @@ pub fn keyboard(
         return Some(Effect::Handled);
     }
     if kind == MenuKind::Layer && ui.editor_menus.copy_as.open {
+        let formats = layer_copy_as::formats(state);
+        let focused = ui
+            .editor_menus
+            .copy_as
+            .item_focused
+            .filter(|format| formats.contains(format));
         let child_key = match key {
             "ArrowLeft" => {
                 let ui = &mut state.editor_ui;
                 ui.editor_menus.copy_as.close(now, ui.reduced_motion);
                 Some(Effect::Handled)
             }
-            "Enter" | " " if ui.editor_menus.copy_as.item_focused => {
-                layer_copy_as::svg_effect(state)
-            }
+            "Enter" | " " if focused.is_some() => Some(
+                focused
+                    .and_then(|format| layer_copy_as::effect(state, format))
+                    .unwrap_or(Effect::Handled),
+            ),
             "ArrowRight" | "Enter" | " " => {
-                state.editor_ui.editor_menus.copy_as.item_focused = true;
+                state.editor_ui.editor_menus.copy_as.item_focused = focused.or(Some(formats[0]));
                 Some(Effect::Handled)
             }
-            "ArrowDown" | "ArrowUp" | "Home" | "End" | "Tab"
-                if ui.editor_menus.copy_as.item_focused =>
-            {
+            "ArrowDown" | "ArrowUp" | "Home" | "End" | "Tab" if focused.is_some() => {
+                let index = formats.iter().position(|format| Some(*format) == focused)?;
+                let last = formats.len() - 1;
+                let next = match key {
+                    "Home" => 0,
+                    "End" => last,
+                    "ArrowUp" | "Tab" if key == "ArrowUp" || shift => {
+                        if index == 0 {
+                            last
+                        } else {
+                            index - 1
+                        }
+                    }
+                    _ => (index + 1) % formats.len(),
+                };
+                state.editor_ui.editor_menus.copy_as.item_focused = Some(formats[next]);
                 Some(Effect::Handled)
             }
             "ArrowDown" | "ArrowUp" | "Home" | "End" | "Tab" => {

@@ -1,9 +1,28 @@
 //! Transient state of the Layers-only Copy as disclosure.
 
 use super::{Transition, MENU_DURATION_MS};
+use crate::NodeId;
 
 const HOVER_OPEN_MS: u64 = 100;
 const HOVER_CLOSE_MS: u64 = 40;
+
+/// Two output pixels per document unit, independent of viewport zoom or DPR.
+pub const LAYER_PNG_COPY_SCALE: f32 = 2.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CopyAsFormat {
+    Png,
+    Svg,
+}
+
+/// A deferred native delivery must not export a different page or document.
+#[derive(Clone, Debug)]
+pub struct PendingLayerPngCopy {
+    pub id: NodeId,
+    pub epoch: u64,
+    pub revision: u64,
+    pub page: usize,
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CopyAsPointer {
@@ -12,13 +31,13 @@ pub enum CopyAsPointer {
     Opener,
     Crossing,
     Child,
-    Item,
+    Item(CopyAsFormat),
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct CopyAsMenu {
     pub open: bool,
-    pub item_focused: bool,
+    pub item_focused: Option<CopyAsFormat>,
     track: Option<Transition>,
     pending_open: Option<u64>,
     pending_close: Option<u64>,
@@ -37,7 +56,7 @@ impl CopyAsMenu {
             })
     }
 
-    pub fn open(&mut self, now: u64, reduced: bool, focus_item: bool) {
+    pub fn open(&mut self, now: u64, reduced: bool, focus_item: Option<CopyAsFormat>) {
         self.pending_open = None;
         self.pending_close = None;
         if !self.open {
@@ -55,7 +74,7 @@ impl CopyAsMenu {
     pub fn close(&mut self, now: u64, reduced: bool) -> bool {
         self.pending_open = None;
         self.pending_close = None;
-        self.item_focused = false;
+        self.item_focused = None;
         if !self.open {
             return false;
         }
@@ -70,9 +89,14 @@ impl CopyAsMenu {
     }
 
     pub fn pointer(&mut self, target: CopyAsPointer, now: u64) -> bool {
-        let previous = self.pointer;
-        if previous == target {
-            return false;
+        let focus_changed = self.open
+            && match target {
+                CopyAsPointer::Opener => self.item_focused.take().is_some(),
+                CopyAsPointer::Item(format) => self.item_focused.replace(format) != Some(format),
+                _ => false,
+            };
+        if self.pointer == target {
+            return focus_changed;
         }
         self.pointer = target;
         if target != CopyAsPointer::Opener {
@@ -85,8 +109,6 @@ impl CopyAsMenu {
             CopyAsPointer::Opener if !self.open => {
                 self.pending_open = Some(now.saturating_add(HOVER_OPEN_MS));
             }
-            CopyAsPointer::Opener => self.item_focused = false,
-            CopyAsPointer::Item if self.open => self.item_focused = true,
             CopyAsPointer::Outside if self.open => {
                 self.pending_close = Some(now.saturating_add(HOVER_CLOSE_MS));
             }
@@ -97,7 +119,7 @@ impl CopyAsMenu {
 
     pub(super) fn tick(&mut self, now: u64, reduced: bool) -> bool {
         if self.pending_open.is_some_and(|deadline| deadline <= now) {
-            self.open(now, reduced, false);
+            self.open(now, reduced, None);
         }
         let hovered_out =
             self.pending_close.is_some_and(|deadline| deadline <= now) && self.close(now, reduced);

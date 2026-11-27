@@ -11,6 +11,21 @@ impl WidgetHost {
         self.host_copy_text(&text);
     }
 
+    pub(super) fn deliver_layer_copy_png(&mut self, id: op_editor_core::NodeId) {
+        #[cfg(feature = "canvaskit")]
+        if let Err(cause) = crate::layer_png_clipboard::write(&self.editor_state, &id) {
+            web_sys::console::warn_2(&"Copy layer as PNG failed".into(), &cause);
+            self.editor_state.editor_ui.show_toast(
+                "dialog.exportErrorTitle",
+                Vec::new(),
+                op_editor_core::editor_toast::EditorToastLevel::Warn,
+                self.now_ms,
+            );
+        }
+        #[cfg(not(feature = "canvaskit"))]
+        let _ = id;
+    }
+
     #[cfg(feature = "canvaskit")]
     pub(crate) fn command_palette_frame_pending(&self) -> bool {
         op_editor_ui::widgets::editor_navigation::next_frame(&self.editor_state, self.now_ms)

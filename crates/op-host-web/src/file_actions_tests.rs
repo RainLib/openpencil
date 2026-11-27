@@ -374,6 +374,27 @@ fn parse_raster_download_response_decodes_daemon_payload() {
     assert_eq!(download.bytes, b"\x89PNG\r\n\x1a\n");
 }
 
+#[cfg(feature = "canvaskit")]
+#[test]
+fn layer_png_request_reuses_selected_raster_export_without_changing_file_export_settings() {
+    let fixture = include_str!("../../../docs/testing/fixtures/layer-copy-png.op");
+    let doc = op_pen_loader::load_canonical(fixture).unwrap().value;
+    let mut state = EditorState::from_document(doc.clone());
+    let id = op_editor_core::NodeId::new("png-ellipse");
+    state.set_single_selection(id.clone());
+    state.editor_ui.export_format = ExportFormat::Webp;
+    state.editor_ui.export_scale = 3.0;
+    let body = layer_png_request_body(&state, &id).unwrap();
+    let parsed: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(parsed["selectedNodeId"], "png-ellipse");
+    assert_eq!(parsed["format"], "png");
+    assert_eq!(parsed["scale"], 2.0);
+    assert_eq!(state.doc, doc);
+    assert_eq!(state.editor_ui.export_format, ExportFormat::Webp);
+    assert_eq!(state.editor_ui.export_scale, 3.0);
+    assert!(!state.history.can_undo());
+}
+
 #[test]
 fn parse_raster_download_response_surfaces_daemon_error() {
     let err = parse_raster_download_response(r#"{"ok":false,"error":"nothing to export"}"#)

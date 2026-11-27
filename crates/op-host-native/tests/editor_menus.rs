@@ -365,3 +365,110 @@ fn layers_copy_as_projects_the_child_and_delivers_selected_svg_without_history()
         }
     }
 }
+
+#[test]
+fn layers_png_routes_only_the_open_copy_as_item_to_native_delivery() {
+    use op_editor_core::NodeId;
+
+    for size in [(1298.0, 1029.0), (820.0, 760.0), (520.0, 760.0)] {
+        let (w, h) = size;
+        let fixture = include_str!("../../../docs/testing/fixtures/layer-copy-png.op");
+        let doc = jian_ops_schema::load_str(fixture).unwrap().value;
+        let mut editor = EditorState::from_document(doc.clone());
+        editor.editor_ui.home.hide();
+        let mut host = WidgetHostNative::new();
+        host.install_imported_state(editor);
+        {
+            let ui = &mut host.editor_state_mut().editor_ui;
+            ui.set_host_locale_override(Some(Locale::EnUs));
+            ui.reduced_motion = true;
+            ui.editor_menus.layer_png_copy_available = true;
+        }
+        frame(&mut host, size, 3000, "png-before");
+        let start = tree(&mut host, size);
+        let (_, layer) = item(&start, Role::TreeItem, |label| label == "Copy target");
+        let (eye, _) = item(&start, Role::Button, |label| {
+            label.starts_with("Copy target · ")
+        });
+        let (_, y) = center(layer);
+        let id = NodeId::new("png-ellipse");
+        let camera = host.editor_state().viewport;
+        assert!(host.take_layer_png_copy().is_none());
+        assert!(!host.apply_a11y_action(71_272, false));
+        assert!(host.apply_right_press(199.0, y, w, h));
+        let (opener, trigger) = item(&tree(&mut host, size), Role::MenuItem, |label| {
+            label == "Copy as"
+        });
+        // Closed child and higher-priority modal must never queue a copy.
+        host.apply_a11y_action(71_272, false);
+        assert!(host.take_layer_png_copy().is_none());
+        assert!(host.apply_a11y_action(opener, false));
+        let open = tree(&mut host, size);
+        let (png, _) = item(&open, Role::MenuItem, |label| label == "Copy as PNG");
+        let (svg, _) = item(&open, Role::MenuItem, |label| label == "Copy as SVG");
+        let (_, submenu) = item(&open, Role::Menu, |label| label == "Copy as");
+        assert_eq!(open.focus.0, png);
+        assert_eq!(submenu.height(), 64.0);
+        let parent = bounds(&open, LAYER_MENU_ID).unwrap();
+        if w == 520.0 {
+            assert!(submenu.x1 <= parent.x0 - 3.99 && submenu.x0 >= 8.0);
+        } else {
+            assert!((submenu.x0 - parent.x1 - 4.0).abs() < 0.001);
+        }
+        key(&mut host, "ArrowDown");
+        assert_eq!(tree(&mut host, size).focus.0, svg);
+        key(&mut host, "ArrowUp");
+        assert_eq!(tree(&mut host, size).focus.0, png);
+        host.editor_state_mut().editor_ui.export_dialog_open = true;
+        assert!(!host.apply_a11y_action(png, false));
+        assert!(host.take_layer_png_copy().is_none());
+        host.editor_state_mut().editor_ui.export_dialog_open = false;
+        frame(&mut host, size, 3000, "png-child");
+        key(&mut host, "Escape");
+        assert_eq!(tree(&mut host, size).focus.0, opener);
+        key(&mut host, "Escape");
+        assert_eq!(tree(&mut host, size).focus.0, eye);
+        if w == 520.0 {
+            continue; // The Inspector can cover the source row after it is selected.
+        }
+        let selection = host.editor_state().selection.clone();
+
+        for source in ["keyboard", "semantic", "pointer"] {
+            assert!(host.apply_right_press(199.0, y, w, h));
+            if source == "pointer" {
+                click(&mut host, size, trigger);
+                let (_, png) = item(&tree(&mut host, size), Role::MenuItem, |label| {
+                    label == "Copy as PNG"
+                });
+                click(&mut host, size, png);
+            } else {
+                assert!(host.apply_a11y_action(opener, false));
+                if source == "keyboard" {
+                    key(&mut host, "Enter");
+                } else {
+                    assert!(host.apply_a11y_action(png, false));
+                }
+            }
+            let (request_id, scene) = host.take_layer_png_copy().expect("real host delivery");
+            assert_eq!(request_id, id);
+            assert!(scene.active_page().unwrap().find("png-ellipse").is_some());
+            assert!(host.take_layer_png_copy().is_none());
+            assert!(host.editor_state().chat.pending_copy_text.is_none());
+            assert_eq!(host.editor_state().doc, doc);
+            assert_eq!(host.editor_state().viewport, camera);
+            assert_eq!(host.editor_state().selection, selection);
+            assert!(!host.editor_state().history.can_undo() && !host.editor_state().is_dirty());
+            assert_eq!(tree(&mut host, size).focus.0, eye);
+        }
+
+        assert!(host.apply_right_press(199.0, y, w, h));
+        assert!(host.apply_a11y_action(opener, false));
+        key(&mut host, "Enter");
+        host.editor_state_mut()
+            .set_single_selection(NodeId::new("png-sentinel"));
+        assert!(
+            host.take_layer_png_copy().is_none(),
+            "discard stale selection"
+        );
+    }
+}

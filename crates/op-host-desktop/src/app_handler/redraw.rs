@@ -49,6 +49,8 @@ impl DesktopApp {
         if let Some(text) = self.host.editor_state_mut().chat.pending_copy_text.take() {
             crate::clipboard::set_text(&text);
         }
+        #[cfg(target_os = "macos")]
+        crate::clipboard::drain_layer_png(&mut self.host, now_ms);
         if (self.ctx.is_none() || self.backend.is_none())
             && !self.try_init_render_context(event_loop)
         {

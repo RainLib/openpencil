@@ -203,17 +203,36 @@ pub fn export_raster_request_body(state: &EditorState) -> Result<String, Documen
             return Err(DocumentExportError::RasterFormatUnsupported);
         }
     };
+    let selected = (state.selection_count() == 1 && state.selection.anchor.is_real())
+        .then_some(&state.selection.anchor);
+    raster_request_body(state, format, state.editor_ui.export_scale, selected)
+}
+
+#[cfg(feature = "canvaskit")]
+pub(crate) fn layer_png_request_body(
+    state: &EditorState,
+    id: &op_editor_core::NodeId,
+) -> Result<String, DocumentExportError> {
+    use op_editor_core::editor_ui_state::editor_menus::LAYER_PNG_COPY_SCALE;
+    raster_request_body(state, "png", LAYER_PNG_COPY_SCALE, Some(id))
+}
+
+fn raster_request_body(
+    state: &EditorState,
+    format: &str,
+    scale: f32,
+    selected: Option<&op_editor_core::NodeId>,
+) -> Result<String, DocumentExportError> {
     let document = document_value_with_editor_meta(state)?;
     let mut body = serde_json::json!({
         "document": document,
         "activePageIndex": state.ui.active_page_index,
         "fullContent": state.editor_ui.workspace.visible,
         "format": format,
-        "scale": state.editor_ui.export_scale,
+        "scale": scale,
     });
-    if state.selection_count() == 1 && state.selection.anchor.is_real() {
-        body["selectedNodeId"] =
-            serde_json::Value::String(state.selection.anchor.as_str().to_string());
+    if let Some(id) = selected {
+        body["selectedNodeId"] = serde_json::Value::String(id.as_str().to_owned());
     }
     serialize_export_request(state, body)
 }

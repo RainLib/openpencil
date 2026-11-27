@@ -147,6 +147,10 @@ pub(super) fn probe_serve_mode<C: RepaintContext + 'static>(base: &str, inner: &
             if let Some(target) = target.upgrade() {
                 let mut context = target.borrow_mut();
                 let host = context.host_mut();
+                host.editor_state_mut()
+                    .editor_ui
+                    .editor_menus
+                    .layer_png_copy_available = crate::layer_png_clipboard::available(&body);
                 host.mark_editor_state_dirty();
                 let _ = context.repaint();
             }

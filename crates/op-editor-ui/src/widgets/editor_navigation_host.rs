@@ -584,6 +584,15 @@ macro_rules! impl_professional_editor_host {
                         self.dispatch_layer_context_action(action, target);
                         self.editor_state.editor_ui.layer_context_menu = None;
                     }
+                    Effect::CopyAsPng(id) => {
+                        if $crate::widgets::editor_menus::finish_layer_png_copy(
+                            &mut self.editor_state,
+                            &id,
+                            self.now_ms,
+                        ) {
+                            self.deliver_layer_copy_png(id);
+                        }
+                    }
                     Effect::CopyAsSvg(id) => {
                         if let Some(text) = $crate::widgets::editor_menus::copy_layer_svg(
                             &mut self.editor_state,
