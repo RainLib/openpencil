@@ -3,6 +3,11 @@
 use crate::geometry::{fold_alpha, Color, Point2D, Rect};
 use jian_core::render::{TextAlign, TextRun};
 
+mod texture;
+pub use texture::{
+    TextureBlend, TextureComposite, TextureFilter, TextureInput, TextureLayer, TextureShader,
+};
+
 /// Text layout passed through to a backend-owned text renderer.
 #[derive(Debug, Clone)]
 pub struct TextLayout {
@@ -153,6 +158,26 @@ impl TextLayout {
 pub trait Painter {
     fn begin_frame(&mut self);
     fn end_frame(&mut self);
+
+    /// Paint once into a compatible transparent surface and composite the
+    /// result on return. False means allocation/feature unavailable and the
+    /// callback was not invoked. Nested calls stay on the same device.
+    fn with_texture_layer(
+        &mut self,
+        _layer: TextureLayer,
+        _paint: &mut dyn FnMut(&mut dyn Painter),
+    ) -> bool {
+        false
+    }
+
+    /// Run a runtime shader against captured inputs. A missing texture or
+    /// invalid program returns false without altering the destination.
+    fn draw_texture_shader(&mut self, _shader: &TextureShader<'_>) -> bool {
+        false
+    }
+
+    /// Apply a built-in filter in an ordered texture layer.
+    fn apply_texture_filter(&mut self, _bounds: Rect, _filter: TextureFilter) {}
 
     fn fill_rect(&mut self, rect: Rect, color: Color);
     fn stroke_rect(&mut self, rect: Rect, color: Color, width: f32);

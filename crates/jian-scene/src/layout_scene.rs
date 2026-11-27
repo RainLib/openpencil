@@ -167,21 +167,49 @@ pub struct SceneShaderUniform {
     pub values: Vec<f32>,
 }
 
-/// A native SkSL shader fill (v1), parallel to [`SceneGradient`].
-/// `sksl` is the RAW (untrusted) source; only the native Skia host
-/// compiles + runs it (cached `RuntimeEffect`). Every other painter
-/// degrades to `fallback` solid (documented parity gap, same as mesh).
-/// `opacity` folds into the paint alpha.
+/// Resolved SkSL for a fill or effect. Skia and CanvasKit compile the raw
+/// source through `RuntimeEffect`. Unsupported fill painters use the solid
+/// fallback. `opacity` folds into the paint alpha.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SceneShader {
     /// Timeline-owned time. Absent uses the live host or export clock.
     pub sample_time: Option<f32>,
     pub sksl: String,
     pub uniforms: Vec<SceneShaderUniform>,
+    pub textures: Vec<SceneShaderTexture>,
     pub opacity: f32,
     /// Visible solid colour painted when the backend can't run the
     /// program (first `color` uniform, else mid-gray).
     pub fallback: Color,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct SceneShaderTexture {
+    pub name: String,
+    pub input: jian_ops_schema::style::ShaderTexture,
+    /// Nonzero stable content id for an image source.
+    pub image_id: u64,
+}
+
+/// One stage in the authored execution order of a shader-enabled node.
+/// Documents without an enabled shader keep the legacy `effects` path.
+#[derive(Debug, Clone, PartialEq)]
+pub enum SceneEffectStage {
+    Ordinary(Effect),
+    Shader(SceneShader),
+}
+
+impl SceneEffectStage {
+    pub fn reads_backdrop(&self) -> bool {
+        match self {
+            Self::Shader(shader) => shader
+                .textures
+                .iter()
+                .any(|t| matches!(t.input, jian_ops_schema::style::ShaderTexture::Backdrop)),
+            Self::Ordinary(Effect::BackgroundBlur { .. }) => true,
+            Self::Ordinary(_) => false,
+        }
+    }
 }
 
 /// Gaussian layer blur — blurs the node's own rendered content
@@ -679,6 +707,12 @@ pub struct SceneNode {
     pub image_adjustments: ImageAdjustments,
     /// Drop-shadow / effects painted behind the node's fill.
     pub effects: Vec<Effect>,
+    pub effect_stack: Vec<SceneEffectStage>,
+    /// The subtree needs a clean, sampleable scene backdrop. Baked by the
+    /// scene builder so large ordinary scenes need no extra tree walks.
+    pub needs_shader_backdrop: bool,
+    /// The subtree uses a textured fill or an ordered shader effect.
+    pub uses_shader_textures: bool,
     /// Whether the node (and its subtree) is hidden — the painter
     /// skips hidden nodes entirely.
     pub hidden: bool,
@@ -926,6 +960,9 @@ impl SceneNode {
             image_tile_scale: 1.0,
             image_adjustments: ImageAdjustments::default(),
             effects: Vec::new(),
+            effect_stack: Vec::new(),
+            needs_shader_backdrop: false,
+            uses_shader_textures: false,
             hidden: false,
             locked: false,
             widget: None,

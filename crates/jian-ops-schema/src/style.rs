@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 // --- Blend mode ---
 
@@ -182,6 +183,25 @@ pub enum ShaderUniformValue {
     /// `color` uniform — a `#rgb` / `#rrggbb` / `#rrggbbaa` hex string
     /// the backend expands into a `vec4` before binding.
     Color(String),
+    /// An explicitly named SkSL `uniform shader` child.
+    Texture(ShaderTexture),
+}
+
+/// Logical source of a runtime shader's child texture. These are not GPU
+/// handles and do not change when a document is moved between hosts.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[cfg_attr(feature = "export-ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "export-ts", ts(export, export_to = "ops.ts"))]
+#[serde(tag = "source", rename_all = "camelCase")]
+pub enum ShaderTexture {
+    PreviousFill,
+    Object,
+    Backdrop,
+    Image {
+        #[schemars(with = "String")]
+        #[cfg_attr(feature = "export-ts", ts(as = "String"))]
+        url: crate::node::ImageSrc,
+    },
 }
 
 /// Closed v1 authoring schema for [`ShaderFillBody::preset`]. The stored
@@ -379,6 +399,28 @@ pub enum PenEffect {
     BackgroundBlur(BlurBody),
     #[serde(alias = "drop-shadow")]
     Shadow(ShadowBody),
+    Shader(ShaderEffectBody),
+}
+
+/// Post-process the rendered node and its descendants. In the ordered plan,
+/// an `object` binding reads the output of the previous enabled effect.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[cfg_attr(feature = "export-ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "export-ts", ts(export, export_to = "ops.ts"))]
+#[serde(rename_all = "camelCase")]
+pub struct ShaderEffectBody {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "export-ts", ts(optional = nullable))]
+    pub visible: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "export-ts", ts(optional = nullable))]
+    pub preset: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "export-ts", ts(optional = nullable))]
+    pub sksl: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "export-ts", ts(optional = nullable))]
+    pub uniforms: Option<BTreeMap<String, ShaderUniformValue>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
