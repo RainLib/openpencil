@@ -5,6 +5,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "layerMenu.copyAs" => "形式を指定してコピー",
         "layerMenu.copyAsHtml" => "HTML + CSS としてコピー",
         "layerMenu.copyAsTailwind" => "HTML + Tailwind としてコピー",
+        "layerMenu.copiedAs" => "{format} としてコピーしました",
         "layerMenu.copyAsJson" => "JSON としてコピー",
         "layerMenu.copyAsPng" => "PNG としてコピー",
         "layerMenu.copyAsSvg" => "SVG としてコピー",

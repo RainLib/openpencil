@@ -578,7 +578,7 @@ macro_rules! impl_professional_editor_host {
                             format,
                             self.now_ms,
                         ) {
-                            self.deliver_layer_copy_text(text);
+                            self.deliver_layer_copy_text(format, text);
                         }
                     }
                     Effect::Eye(id) => self.dispatch_layer_context_action(

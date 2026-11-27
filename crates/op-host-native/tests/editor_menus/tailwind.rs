@@ -78,12 +78,7 @@ fn tailwind_copy_uses_the_static_selection_and_native_text_queue() {
                     _ => key(&mut host, " "),
                 }
             }
-            let payload = host
-                .editor_state_mut()
-                .chat
-                .pending_copy_text
-                .take()
-                .unwrap();
+            let payload = host.take_layer_text_copy().unwrap().1;
             assert!(
                 payload.starts_with("<!DOCTYPE html>") && payload.contains("op-tailwind-utilities")
             );
@@ -139,7 +134,7 @@ fn stale_painted_tailwind_offer_is_checked_again_at_activation() {
             .html_available
     );
     assert!(host.apply_a11y_action(TAILWIND, false));
-    assert!(host.editor_state().chat.pending_copy_text.is_none());
+    assert!(host.pending_layer_text_copy().is_none());
     assert!(bounds(&tree(&mut host, size), TAILWIND).is_none());
     assert!(!host.editor_state().history.can_undo());
 }

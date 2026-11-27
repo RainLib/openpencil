@@ -31,6 +31,33 @@ impl WidgetHostNative {
     ) -> Option<bool> {
         let (x, y) = (ctx.x, ctx.y);
         let over_topmost = ctx.over_topmost;
+        let point = Point2D::new(x, y);
+        let size = (self.last_viewport_w, self.last_viewport_h);
+        let feedback_point = if over_topmost {
+            Point2D::splat(-1.0)
+        } else {
+            point
+        };
+        let feedback = op_editor_ui::widgets::layer_copy_feedback::hover(
+            &mut self.editor_state,
+            size,
+            feedback_point,
+            self.now_ms,
+        );
+        if feedback {
+            self.mark_dirty();
+            ctx.upper_hover_changed = true;
+        }
+        if !over_topmost
+            && op_editor_ui::widgets::layer_copy_feedback::contains(
+                &self.editor_state,
+                size,
+                point,
+                self.now_ms,
+            )
+        {
+            return Some(feedback | self.clear_chat_and_lower_hover());
+        }
         let chat_or_picker_owns_point = ctx.chat_or_picker_owns_point;
         // Path-anchor context menu is painted above Git and Chat. An unchanged
         // row still owns the point, so return without falling into the model

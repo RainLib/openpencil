@@ -9,6 +9,8 @@ use op_editor_ui::widgets::editor_menus::{
 use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 use op_host_native::{NativeBackend, NativeFrameBackend, WidgetHostNative};
 
+#[path = "editor_menus/copy_feedback.rs"]
+mod copy_feedback;
 #[path = "editor_menus/tailwind.rs"]
 mod tailwind;
 
@@ -341,16 +343,11 @@ fn layers_copy_as_projects_the_child_and_delivers_selected_svg_without_history()
             } else {
                 host.editor_state_mut().editor_ui.export_dialog_open = true;
                 assert!(!host.apply_a11y_action(svg, false));
-                assert!(host.editor_state().chat.pending_copy_text.is_none());
+                assert!(host.pending_layer_text_copy().is_none());
                 host.editor_state_mut().editor_ui.export_dialog_open = false;
                 assert!(host.apply_a11y_action(svg, false));
             }
-            let payload = host
-                .editor_state_mut()
-                .chat
-                .pending_copy_text
-                .take()
-                .unwrap();
+            let payload = host.take_layer_text_copy().unwrap().1;
             assert!(payload.starts_with("<svg") || payload.starts_with("<?xml"));
             assert!(
                 payload.contains("square-card") && payload.contains("viewBox=\"58 80 220 120\""),
@@ -471,7 +468,7 @@ fn layers_png_routes_only_the_open_copy_as_item_to_native_delivery() {
             assert_eq!(request_id, id);
             assert!(scene.active_page().unwrap().find("png-ellipse").is_some());
             assert!(host.take_layer_png_copy().is_none());
-            assert!(host.editor_state().chat.pending_copy_text.is_none());
+            assert!(host.pending_layer_text_copy().is_none());
             assert_eq!(host.editor_state().doc, doc);
             assert_eq!(host.editor_state().viewport, camera);
             assert_eq!(host.editor_state().selection, selection);
@@ -519,7 +516,7 @@ fn layers_html_delivers_static_selected_markup_through_the_text_queue() {
         for source in ["pointer", "enter", "space", "semantic"] {
             host.apply_cursor_move(199.0, y);
             assert!(host.apply_right_press(199.0, y, w, h));
-            assert!(host.editor_state().chat.pending_copy_text.is_none());
+            assert!(host.pending_layer_text_copy().is_none());
             let (opener, opener_rect) = item(&tree(&mut host, size), Role::MenuItem, |label| {
                 label == "Copy as"
             });
@@ -545,19 +542,14 @@ fn layers_html_delivers_static_selected_markup_through_the_text_queue() {
                 if source == "semantic" {
                     host.editor_state_mut().editor_ui.export_dialog_open = true;
                     assert!(!host.apply_a11y_action(id, false));
-                    assert!(host.editor_state().chat.pending_copy_text.is_none());
+                    assert!(host.pending_layer_text_copy().is_none());
                     host.editor_state_mut().editor_ui.export_dialog_open = false;
                     assert!(host.apply_a11y_action(id, false));
                 } else {
                     key(&mut host, if source == "enter" { "Enter" } else { " " });
                 }
             }
-            let html = host
-                .editor_state_mut()
-                .chat
-                .pending_copy_text
-                .take()
-                .unwrap();
+            let html = host.take_layer_text_copy().unwrap().1;
             assert!(html.contains("data-op-layer=\"html-frame\""));
             assert!(html.contains("HTML &lt;R28&gt; &amp; local"));
             assert!(html.contains("overflow:hidden") && html.contains("font-weight:700"));
@@ -648,19 +640,14 @@ fn layers_json_keeps_selection_and_delivers_only_canonical_safe_data() {
                 if mode == "semantic" {
                     host.editor_state_mut().editor_ui.export_dialog_open = true;
                     assert!(!host.apply_a11y_action(json_target, false));
-                    assert!(host.editor_state().chat.pending_copy_text.is_none());
+                    assert!(host.pending_layer_text_copy().is_none());
                     host.editor_state_mut().editor_ui.export_dialog_open = false;
                     assert!(host.apply_a11y_action(json_target, false));
                 } else {
                     key(&mut host, if mode == "enter" { "Enter" } else { " " });
                 }
             }
-            let payload = host
-                .editor_state_mut()
-                .chat
-                .pending_copy_text
-                .take()
-                .unwrap();
+            let payload = host.take_layer_text_copy().unwrap().1;
             let copy: serde_json::Value = serde_json::from_str(&payload).unwrap();
             assert_eq!(copy["id"], id);
             if id == "json-rect" {

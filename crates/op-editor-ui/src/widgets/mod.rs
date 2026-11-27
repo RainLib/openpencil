@@ -434,6 +434,7 @@ mod html_import_diagnostics_panel_tests;
 pub mod icon_picker_panel;
 pub mod ime_preedit_overlay;
 pub mod import_menu;
+pub mod layer_copy_feedback;
 pub mod locale_picker;
 pub mod login_modal;
 pub mod marquee_flow;

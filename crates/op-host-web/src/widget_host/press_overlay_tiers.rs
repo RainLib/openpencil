@@ -37,6 +37,14 @@ impl WidgetHost {
                 return Some(true);
             }
         }
+        if op_editor_ui::widgets::layer_copy_feedback::contains(
+            &self.editor_state,
+            (viewport_width, viewport_height),
+            Point2D::new(x, y),
+            self.now_ms,
+        ) {
+            return Some(true);
+        }
         // Transient notice banner — painted just under the missing-font modal
         // and above the diagnostics notice, so it hit-tests between the two
         // (hit-test is reverse paint order). Non-modal: only presses on the

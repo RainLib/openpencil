@@ -1,29 +1,73 @@
 //! Platform hooks for the shared editor navigation.
 
 use super::WidgetHost;
+use op_editor_core::editor_ui_state::editor_menus::CopyAsFormat;
 use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 
 op_editor_ui::impl_professional_editor_host!(WidgetHost);
 op_editor_ui::impl_rail_menu_pointer!(WidgetHost);
 
 impl WidgetHost {
-    pub(super) fn deliver_layer_copy_text(&mut self, text: String) {
-        self.host_copy_text(&text);
+    pub(super) fn deliver_layer_copy_text(&mut self, format: CopyAsFormat, text: String) {
+        #[cfg(feature = "canvaskit")]
+        {
+            use crate::{layer_copy_feedback as feedback, web_clipboard};
+            if self.editor_state.editor_ui.embed == op_editor_core::EmbedHost::VsCode {
+                // Preserve the extension relay. Posting a message is not a
+                // clipboard receipt, so the unacknowledged path never toasts.
+                web_clipboard::post_copy_to_parent(&text);
+            }
+            if !text.is_empty() {
+                match feedback::write_text(&text) {
+                    Ok(write) => feedback::watch(
+                        write,
+                        self.layer_copy_receipt.clone(),
+                        self.document_epoch(),
+                        format,
+                    ),
+                    Err(cause) => feedback::failure(&cause),
+                }
+            }
+        }
+        #[cfg(not(feature = "canvaskit"))]
+        {
+            let _ = format;
+            self.host_copy_text(&text);
+        }
     }
 
     pub(super) fn deliver_layer_copy_png(&mut self, id: op_editor_core::NodeId) {
         #[cfg(feature = "canvaskit")]
-        if let Err(cause) = crate::layer_png_clipboard::write(&self.editor_state, &id) {
-            web_sys::console::warn_2(&"Copy layer as PNG failed".into(), &cause);
-            self.editor_state.editor_ui.show_toast(
-                "dialog.exportErrorTitle",
-                Vec::new(),
-                op_editor_core::editor_toast::EditorToastLevel::Warn,
-                self.now_ms,
-            );
+        match crate::layer_png_clipboard::write(&self.editor_state, &id) {
+            Ok(write) => crate::layer_copy_feedback::watch(
+                write,
+                self.layer_copy_receipt.clone(),
+                self.document_epoch(),
+                CopyAsFormat::Png,
+            ),
+            Err(cause) => {
+                crate::layer_copy_feedback::failure(&cause);
+                self.editor_state.editor_ui.show_toast(
+                    "dialog.exportErrorTitle",
+                    Vec::new(),
+                    op_editor_core::editor_toast::EditorToastLevel::Warn,
+                    self.now_ms,
+                );
+            }
         }
         #[cfg(not(feature = "canvaskit"))]
         let _ = id;
+    }
+
+    #[cfg(feature = "canvaskit")]
+    pub(crate) fn schedule_layer_copy_feedback(&self) {
+        let ui = &self.editor_state.editor_ui;
+        self.layer_copy_wake.schedule(
+            self.now_ms,
+            ui.editor_menus
+                .copy_feedback
+                .deadline(self.now_ms, ui.reduced_motion),
+        );
     }
 
     #[cfg(feature = "canvaskit")]

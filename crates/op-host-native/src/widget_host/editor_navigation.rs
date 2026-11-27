@@ -1,13 +1,55 @@
 //! Platform hooks for the shared editor navigation.
 
 use super::WidgetHostNative;
-use op_editor_core::editor_ui_state::editor_menus::PendingLayerPngCopy;
+use op_editor_core::editor_ui_state::editor_menus::{
+    CopyAsFormat, PendingLayerPngCopy, PendingLayerTextCopy,
+};
 use op_editor_core::NodeId;
 use op_editor_ui::layout_scene::LayoutScene;
 
 impl WidgetHostNative {
-    pub(super) fn deliver_layer_copy_text(&mut self, text: String) {
-        self.editor_state.chat.queue_copy_text(text);
+    pub(super) fn deliver_layer_copy_text(&mut self, format: CopyAsFormat, text: String) {
+        self.editor_state
+            .editor_ui
+            .editor_menus
+            .pending_layer_text_copy = Some(PendingLayerTextCopy {
+            format,
+            text,
+            epoch: self.document_epoch(),
+        });
+    }
+
+    pub fn pending_layer_text_copy(&self) -> Option<&str> {
+        let request = self
+            .editor_state
+            .editor_ui
+            .editor_menus
+            .pending_layer_text_copy
+            .as_ref()?;
+        (request.epoch == self.document_epoch()).then_some(request.text.as_str())
+    }
+
+    /// Keep the format and its bytes together without tagging unrelated chat,
+    /// Code, or Preview copy requests.
+    pub fn take_layer_text_copy(&mut self) -> Option<(CopyAsFormat, String)> {
+        let request = self
+            .editor_state
+            .editor_ui
+            .editor_menus
+            .pending_layer_text_copy
+            .take()?;
+        (request.epoch == self.document_epoch()).then_some((request.format, request.text))
+    }
+
+    /// Acknowledge the adapter's actual platform result, not the host queue.
+    pub fn finish_layer_clipboard_write(&mut self, format: CopyAsFormat, written: bool, now: u64) {
+        if written {
+            let ui = &mut self.editor_state.editor_ui;
+            ui.editor_menus
+                .copy_feedback
+                .confirm(format, now, ui.reduced_motion);
+            self.mark_dirty();
+        }
     }
 
     pub(super) fn deliver_layer_copy_png(&mut self, id: NodeId) {

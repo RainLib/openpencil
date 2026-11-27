@@ -129,8 +129,13 @@ pub unsafe extern "C" fn op_editor_take_copy_text(
                 return Err(FfiError::invalid("copy-text required pointer is null"));
             }
             let host = session.editor_mut()?;
-            let chat = &mut host.editor_state_mut().chat;
-            let Some(text) = chat.pending_copy_text.as_deref() else {
+            let Some(text) = host
+                .editor_state()
+                .chat
+                .pending_copy_text
+                .as_deref()
+                .or_else(|| host.pending_layer_text_copy())
+            else {
                 required.write(0);
                 return Err(FfiError::nothing_pending("no copy text is pending"));
             };
@@ -155,7 +160,13 @@ pub unsafe extern "C" fn op_editor_take_copy_text(
                 )));
             }
             // The full payload fits — copy and consume atomically.
-            let text = chat.pending_copy_text.take().expect("checked above");
+            let text = host
+                .editor_state_mut()
+                .chat
+                .pending_copy_text
+                .take()
+                .or_else(|| host.take_layer_text_copy().map(|(_, text)| text))
+                .expect("checked above");
             std::ptr::copy_nonoverlapping(text.as_ptr(), buffer, len);
             Ok(())
         })

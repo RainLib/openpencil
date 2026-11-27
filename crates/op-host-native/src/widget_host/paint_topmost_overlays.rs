@@ -74,6 +74,13 @@ impl WidgetHostNative {
                 self.now_ms,
             )
         };
+        op_editor_ui::widgets::layer_copy_feedback::paint(
+            frame,
+            &self.editor_state,
+            viewport_width,
+            viewport_height,
+            self.now_ms,
+        );
 
         // Missing-font prompt — absolute top-most modal after every other
         // overlay, matching its first-tier press routing.

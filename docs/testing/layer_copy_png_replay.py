@@ -114,9 +114,17 @@ class PngReplay(CopyReplay):
         assert doc==edited, f"{label}: document changed"
         assert selection==[TARGET], (label, selection)
 
+    def clear_copy_receipts(self):
+        # A success card is painted over the camera sample on narrow windows.
+        # Compare the full original region after it leaves, not a smaller mask.
+        self.move(200,130)
+        until(self.ui,lambda u:not labeled(u,"status","Copied as PNG"),
+              "PNG copy feedback did not clear before the camera sample",8)
+
     def scenario(self, env):
         w=env["w"]
         self.resize(env)
+        self.clear_copy_receipts()
         row=labeled(self.ui(),"treeitem","Copy target")
         eye=labeled(self.ui(),"button","Copy target · Toggle Visibility")
         assert row and eye
@@ -142,6 +150,8 @@ class PngReplay(CopyReplay):
         pointer=self.confirmed(f"{w}-pointer")
         self.focus(eye)
         self.unchanged(edited,f"{w}-pointer")
+        self.shot(f"{w}-copy-feedback",env)
+        self.clear_copy_receipts()
         result=self.shot(f"{w}-after-copy",env)
         signature=sentinel_signature(baseline,env)
         assert sentinel_signature(result,env)==signature, "Camera or painted content changed"

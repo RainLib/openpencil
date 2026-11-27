@@ -59,6 +59,10 @@ impl WidgetHost {
             now_ms: 0,
             wall_now_secs: 0,
             toast_rect: None,
+            #[cfg(feature = "canvaskit")]
+            layer_copy_receipt: None,
+            #[cfg(feature = "canvaskit")]
+            layer_copy_wake: Default::default(),
             last_viewport_w: 0.0,
             last_viewport_h: 0.0,
             last_cursor_x: 0.0,

@@ -18,6 +18,14 @@ pub enum CopyAsFormat {
     Svg,
 }
 
+/// The native clipboard adapter acknowledges this only after writing it.
+#[derive(Debug, Clone)]
+pub struct PendingLayerTextCopy {
+    pub format: CopyAsFormat,
+    pub text: String,
+    pub epoch: u64,
+}
+
 /// A deferred native delivery must not export a different page or document.
 #[derive(Clone, Debug)]
 pub struct PendingLayerPngCopy {

@@ -406,6 +406,10 @@ pub struct WidgetHost {
     /// the toast is still live before trusting it (see
     /// `op_editor_ui::widgets::editor_toast_flow::press`).
     pub(in crate::widget_host) toast_rect: Option<op_editor_ui::Rect>,
+    #[cfg(feature = "canvaskit")]
+    pub(crate) layer_copy_receipt: Option<crate::layer_copy_feedback::Receipt>,
+    #[cfg(feature = "canvaskit")]
+    layer_copy_wake: crate::layer_copy_feedback::Wake,
     /// Most recent viewport size seen via `apply_press` etc. — cached
     /// so `apply_cursor_move(x, y)` can rebuild the canvas region
     /// when its signature can't carry viewport dims (mirrors native).

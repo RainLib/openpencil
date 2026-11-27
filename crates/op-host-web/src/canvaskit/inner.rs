@@ -167,6 +167,7 @@ impl CkInner {
         if self.host.layout_transition_active() || self.host.chrome_motion_pending() {
             crate::repaint_coalescer::request();
         }
+        self.host.schedule_layer_copy_feedback();
         if op_editor_ui::image_runtime::has_pending_decodes() {
             crate::repaint_coalescer::request();
         }

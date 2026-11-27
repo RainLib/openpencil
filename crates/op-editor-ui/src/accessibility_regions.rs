@@ -257,6 +257,12 @@ pub fn editor_tree_update(
         (viewport_width, viewport_height),
         now_ms,
     );
+    crate::widgets::layer_copy_feedback::extend_accessibility(
+        &mut tree,
+        state,
+        (viewport_width, viewport_height),
+        now_ms,
+    );
     tree
 }
 

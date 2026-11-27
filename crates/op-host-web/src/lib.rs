@@ -158,6 +158,8 @@ mod vscode_bridge;
 mod web_storage;
 // Pure web_sys clipboard/download — Ctrl+C/X in inputs + Figma/file paste.
 #[cfg(feature = "canvaskit")]
+mod layer_copy_feedback;
+#[cfg(feature = "canvaskit")]
 mod layer_png_clipboard;
 #[cfg(feature = "canvaskit")]
 mod web_clipboard;

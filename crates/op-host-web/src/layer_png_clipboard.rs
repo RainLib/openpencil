@@ -1,9 +1,9 @@
 //! A trusted browser gesture may copy a PNG rendered by the same-origin local daemon.
 
-use js_sys::{Array, Function, Object, Reflect, Uint8Array};
+use js_sys::{Array, Function, Object, Promise, Reflect, Uint8Array};
 use op_editor_core::{EditorState, NodeId};
 use wasm_bindgen::{JsCast, JsValue};
-use wasm_bindgen_futures::{future_to_promise, spawn_local, JsFuture};
+use wasm_bindgen_futures::{future_to_promise, JsFuture};
 use web_sys::{Blob, BlobPropertyBag, ClipboardItem, Request, RequestInit, Response, Window};
 
 const MIME: &str = "image/png";
@@ -70,7 +70,7 @@ fn browser() -> Option<Window> {
     Some(window)
 }
 
-pub(crate) fn write(state: &EditorState, id: &NodeId) -> Result<(), JsValue> {
+pub(crate) fn write(state: &EditorState, id: &NodeId) -> Result<Promise, JsValue> {
     let window = browser()
         .filter(|window| window.navigator().user_activation().is_active())
         .ok_or_else(|| error("A trusted local clipboard action is required"))?;
@@ -97,16 +97,10 @@ pub(crate) fn write(state: &EditorState, id: &NodeId) -> Result<(), JsValue> {
     let formats = Object::new();
     Reflect::set(&formats, &JsValue::from_str(MIME), &blob)?;
     let item = ClipboardItem::new_with_record_from_str_to_blob_promise(&formats)?;
-    let result = window
+    Ok(window
         .navigator()
         .clipboard()
-        .write(&Array::of1(&item).into());
-    spawn_local(async move {
-        if let Err(cause) = JsFuture::from(result).await {
-            web_sys::console::warn_2(&JsValue::from_str("Copy layer as PNG failed"), &cause);
-        }
-    });
-    Ok(())
+        .write(&Array::of1(&item).into()))
 }
 
 async fn fetch_png(window: &Window, request: Request) -> Result<JsValue, JsValue> {

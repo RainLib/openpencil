@@ -98,6 +98,25 @@ impl WidgetHost {
                 });
         let chat_or_picker_surface_owns_point = picker_open || chat_surface_owns_point;
         let mut upper_hover_changed = false;
+        let size = (self.last_viewport_w, self.last_viewport_h);
+        let feedback = op_editor_ui::widgets::layer_copy_feedback::hover(
+            &mut self.editor_state,
+            size,
+            point,
+            self.now_ms,
+        );
+        if feedback {
+            self.mark_dirty();
+            upper_hover_changed = true;
+        }
+        if op_editor_ui::widgets::layer_copy_feedback::contains(
+            &self.editor_state,
+            size,
+            point,
+            self.now_ms,
+        ) {
+            return feedback | self.clear_chat_and_lower_hover();
+        }
         // Property dropdowns are handled by the overlay dispatcher before the
         // base right-rail hover pass. Cache the construction attempt (including
         // a `None` result) so this cursor event never rebuilds the same panel.

@@ -144,6 +144,14 @@ pub fn base_animation_deadline_ms(
     if let Some(deadline) = state.editor_ui.editor_menus.deadline(now_ms) {
         next = earliest(next, deadline);
     }
+    if let Some(deadline) = state
+        .editor_ui
+        .editor_menus
+        .copy_feedback
+        .deadline(now_ms, state.editor_ui.reduced_motion)
+    {
+        next = earliest(next, deadline);
+    }
     if let Some(deadline) =
         op_editor_core::agent_indicators::next_generation_scan_deadline_ms(now_ms)
     {

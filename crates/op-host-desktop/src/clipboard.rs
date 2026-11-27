@@ -184,15 +184,81 @@ pub fn get_html() -> Option<String> {
 /// Write `text` to the system clipboard. Best-effort — an init or
 /// set failure is swallowed.
 pub fn set_text(text: &str) {
-    if let Ok(mut clipboard) = arboard::Clipboard::new() {
-        let _ = clipboard.set_text(text.to_owned());
-    }
+    let _ = write_text(text);
+}
+
+fn write_text(text: &str) -> bool {
+    arboard::Clipboard::new().is_ok_and(|mut clipboard| clipboard.set_text(text.to_owned()).is_ok())
+}
+
+pub(crate) fn drain_layer_text(
+    host: &mut op_host_native::WidgetHostNative,
+    clock: std::time::Instant,
+) {
+    let _ = deliver_layer_text(host, || clock.elapsed().as_millis() as u64, write_text);
+}
+
+fn deliver_layer_text(
+    host: &mut op_host_native::WidgetHostNative,
+    now: impl FnOnce() -> u64,
+    write: impl FnOnce(&str) -> bool,
+) -> Option<bool> {
+    let (format, text) = host.take_layer_text_copy()?;
+    let written = !text.is_empty() && write(&text);
+    host.finish_layer_clipboard_write(format, written, now());
+    Some(written)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::borrow::Cow;
+
+    #[test]
+    fn layer_text_adapter_reports_only_a_completed_success_and_drains_once() {
+        use op_editor_core::editor_ui_state::editor_menus::{CopyAsFormat, PendingLayerTextCopy};
+        for succeeds in [false, true] {
+            let mut host = op_host_native::WidgetHostNative::new();
+            let epoch = host.document_epoch();
+            let state = host.editor_state_mut();
+            state.chat.queue_copy_text("unrelated chat");
+            state.editor_ui.editor_menus.pending_layer_text_copy = Some(PendingLayerTextCopy {
+                format: CopyAsFormat::Json,
+                text: "{\"id\":\"fixture\"}".into(),
+                epoch,
+            });
+            assert_eq!(
+                deliver_layer_text(
+                    &mut host,
+                    || 2_000,
+                    |text| {
+                        assert_eq!(text, "{\"id\":\"fixture\"}");
+                        succeeds
+                    }
+                ),
+                Some(succeeds)
+            );
+            assert_eq!(
+                deliver_layer_text(&mut host, || 2_100, |_| panic!("drained twice")),
+                None
+            );
+            let state = host.editor_state();
+            assert_eq!(
+                state.chat.pending_copy_text.as_deref(),
+                Some("unrelated chat")
+            );
+            assert_eq!(
+                state
+                    .editor_ui
+                    .editor_menus
+                    .copy_feedback
+                    .frames(2_400, false)
+                    .next()
+                    .map(|f| f.format),
+                succeeds.then_some(CopyAsFormat::Json),
+            );
+        }
+    }
 
     #[test]
     fn native_clipboard_rgba_is_encoded_as_png() {

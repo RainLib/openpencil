@@ -143,6 +143,22 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
         video_overlay,
         live_browser: None,
     }));
+    {
+        let owner = Rc::downgrade(&inner);
+        inner.borrow_mut().host.layer_copy_receipt = Some(Rc::new(move |epoch, format| {
+            let Some(inner) = owner.upgrade() else {
+                return;
+            };
+            let mut inner = inner.borrow_mut();
+            if inner.host.document_epoch() == epoch {
+                let ui = &mut inner.host.editor_state_mut().editor_ui;
+                ui.editor_menus
+                    .copy_feedback
+                    .confirm(format, now_ms_perf(), ui.reduced_motion);
+                crate::repaint_coalescer::request();
+            }
+        }));
+    }
     let live_browser = super::live_browser::LiveBrowserOverlay::install(&inner, &canvas);
     inner.borrow_mut().live_browser = live_browser;
     // Reset the credential-sync queue BEFORE the first repaint and before the
