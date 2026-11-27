@@ -229,36 +229,11 @@ fn scalar_or_list(value: Value) -> Option<Value> {
 
 fn scalar(value: Value) -> Option<Value> {
     match value {
-        Value::String(text) => Some(Value::String(redact_url_tokens(&text))),
-        Value::Bool(_) | Value::Number(_) => Some(value),
+        // Preserve the selected layer's literal text and labels. Resource
+        // URLs and link targets are excluded by the field lists above.
+        Value::String(_) | Value::Bool(_) | Value::Number(_) => Some(value),
         _ => None,
     }
-}
-
-/// URL-bearing fields are already omitted. Also remove whole URL-like
-/// tokens embedded in display strings, since user-info, paths, queries
-/// and fragments can each contain credentials.
-fn redact_url_tokens(text: &str) -> String {
-    let mut result = String::with_capacity(text.len());
-    for part in text.split_inclusive(char::is_whitespace) {
-        let token = part.trim_end_matches(char::is_whitespace);
-        let lower = token.to_ascii_lowercase();
-        if lower.contains("//")
-            || lower.contains("\\\\")
-            || [
-                "http:", "https:", "ftp:", "wss:", "ws:", "data:", "file:", "blob:", "mailto:",
-                "www.",
-            ]
-            .iter()
-            .any(|marker| lower.contains(marker))
-        {
-            result.push_str("[URL omitted]");
-            result.push_str(&part[token.len()..]);
-        } else {
-            result.push_str(part);
-        }
-    }
-    result
 }
 
 #[cfg(test)]

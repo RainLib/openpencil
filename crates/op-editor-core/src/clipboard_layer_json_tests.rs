@@ -11,7 +11,7 @@ const SENSITIVE: &[&str] = &[
     "OPACITY_EXPRESSION_ONLY",
     "LINK_USER",
     "LINK_PASS",
-    "LINK_QUERY",
+    "UNEXPORTED_LINK_QUERY",
     "SIGNED_PATH",
     "ASSET_BYTES",
     "STATE_ONLY",
@@ -43,8 +43,8 @@ fn fixture() -> EditorState {
                      "fill":[{"type":"solid","color":"#CCCCCC"}]},
                     {"type":"text","id":"caption","x":56,"y":74,
                      "fontFamily":"Inter","fontSize":16,"fontWeight":600,
-                     "content":[{"text":"Inspect https://example.invalid/?q=LINK_QUERY\nKeep me",
-                         "href":"https://LINK_USER:LINK_PASS@example.invalid/SIGNED_PATH",
+                     "content":[{"text":"Inspect https://example.invalid/guide?section=typography\nKeep me",
+                         "href":"https://LINK_USER:LINK_PASS@example.invalid/SIGNED_PATH?q=UNEXPORTED_LINK_QUERY",
                          "fontWeight":700,"fill":"#111827"}]},
                     {"type":"image","id":"img","width":32,"height":32,
                      "src":"data:image/png;base64,ASSET_BYTES"},
@@ -93,7 +93,7 @@ fn selected_layer_json_is_a_static_canonical_projection_not_document_or_app_clip
     let caption = &node["children"][1];
     assert_eq!(
         caption["content"][0]["text"],
-        "Inspect [URL omitted]\nKeep me"
+        "Inspect https://example.invalid/guide?section=typography\nKeep me"
     );
     assert_eq!(caption["content"][0]["fontWeight"], 700);
     assert!(caption["content"][0].get("href").is_none());

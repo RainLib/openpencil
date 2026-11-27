@@ -9,8 +9,10 @@ The payload is one static projection of the selected canonical node. It
 keeps authored coordinates, ordinary geometry and style, text content,
 and the selected container's visible descendants in authored order. It
 does not include other pages or siblings, resolve component references
-or dynamic values, or include asset sources, links, code, bindings or
-host configuration. There is no document envelope or import contract.
+or dynamic values, or include asset sources, link targets, code, bindings
+or host configuration. Literal displayed text is preserved as authored,
+including URLs written as text. There is no document envelope or import
+contract.
 
 The anonymous Pen comparison opens a new blank draft in a disposable
 Chromium headless profile, checks that it is signed out and goes offline
