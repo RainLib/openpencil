@@ -388,6 +388,8 @@ impl EditorState {
             | PropertyFocus::WidgetBindKey
             | PropertyFocus::VideoSrc
             | PropertyFocus::GeneratorParam(_)
+            | PropertyFocus::ShaderSource(_)
+            | PropertyFocus::ShaderUniform(..)
             | PropertyFocus::InteractionParam(..)
             | PropertyFocus::InteractionTransitionDuration(..)
             | PropertyFocus::MotionField(..)

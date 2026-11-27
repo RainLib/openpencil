@@ -163,13 +163,11 @@ impl PropertyPanel {
         if self.fill_type_picker.open {
             match self.fill_type_picker_hit_logical(panel_rect, point) {
                 SelectHit::Row(idx) => {
-                    if let Some(fill_type) = crate::widgets::property_panel_fill::fill_type_at(idx)
-                    {
-                        return Some(PropertyPanelAction::SetFillType {
-                            index: self.fill_type_picker_index,
-                            fill_type,
-                        });
-                    }
+                    return crate::widgets::property_panel_fill_picker::action_for_row(
+                        self.fill_type_picker_index,
+                        idx,
+                        self.fill_type_picker_shader_sources,
+                    );
                 }
                 SelectHit::Inside => return None,
                 SelectHit::Outside => {}

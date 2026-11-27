@@ -132,6 +132,7 @@ fn batchable(cmd: &EditorCommand) -> bool {
         | C::SetNodeStrokeSideWidth { .. }
         | C::AlignSelected { .. }
         | C::SetNodeFillHex { .. }
+        | C::ReplaceNodeFill { .. }
         | C::SetNodeName { .. }
         | C::SetImageVideoSrc { .. }
         | C::SetImageVideoPlayback { .. }

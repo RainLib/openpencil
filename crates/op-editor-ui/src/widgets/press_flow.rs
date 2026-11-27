@@ -70,12 +70,12 @@ pub fn press_fill_type_picker_in_rect(
     if let Some(panel) = PropertyPanel::for_selection(state) {
         match panel.fill_type_picker_hit(property_rect, point) {
             property_panel_fill::SelectHit::Row(idx) => {
-                if let Some(fill_type) = property_panel_fill::fill_type_at(idx) {
-                    let index = state.editor_ui.fill_type_picker_index;
-                    return PropertyOverlayPress::Action(PropertyPanelAction::SetFillType {
-                        index,
-                        fill_type,
-                    });
+                if let Some(action) = super::property_panel_fill_picker::action_for_row(
+                    state.editor_ui.fill_type_picker_index,
+                    idx,
+                    state.editor_ui.fill_type_picker_shader_sources,
+                ) {
+                    return PropertyOverlayPress::Action(action);
                 }
             }
             property_panel_fill::SelectHit::Inside => return PropertyOverlayPress::Swallow,

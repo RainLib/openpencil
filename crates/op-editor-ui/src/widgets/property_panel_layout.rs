@@ -53,7 +53,7 @@ pub fn fills_section_height(fills: &[FillSummary], primary_stop_count: usize) ->
     let rows: f32 = fills
         .iter()
         .enumerate()
-        .map(|(i, f)| fill_row_height(f.fill_type, i == 0, primary_stop_count))
+        .map(|(i, f)| fill_row_height(f, i == 0, primary_stop_count))
         .sum();
     SECTION_HEADER_HEIGHT + rows + 12.0
 }
@@ -89,9 +89,8 @@ pub fn fill_body_height_with_stops(fill_type: FillType, stop_count: usize) -> f3
         FillType::Solid => INPUT_HEIGHT + 6.0,
         FillType::LinearGradient => INPUT_HEIGHT + 6.0 + stops_block + 6.0,
         FillType::RadialGradient => stops_block + 6.0,
-        // Mesh + Shader show head-row only (per-vertex editing / shader
-        // authoring deferred — shader is render-only in v1) — no body
-        // block, so they contribute nothing past the head row.
+        // The shader body depends on its authored source and parameters,
+        // so only the per-fill summary can size it.
         FillType::MeshGradient | FillType::Shader => 0.0,
         FillType::Image => INPUT_HEIGHT + 6.0,
     }
@@ -152,16 +151,23 @@ pub fn fill_type_toggle_action_rect(
     effects: &[EffectSummary],
     fills: &[FillSummary],
     index: usize,
+    shader_gallery: bool,
 ) -> Option<Rect> {
-    action_button_rects(
+    let actions = action_button_rects(
         panel_rect,
         visible,
         effects,
         fills,
         &InteractionSummary::default(),
-    )
-    .into_iter()
-    .find_map(|(action, rect)| {
+    );
+    if shader_gallery {
+        if let Some((_, rect)) = actions.iter().find(|(action, _)| {
+            matches!(action, PropertyPanelAction::OpenShaderSourcePicker(i) if *i == index)
+        }) {
+            return Some(*rect);
+        }
+    }
+    actions.into_iter().find_map(|(action, rect)| {
         matches!(action, PropertyPanelAction::ToggleFillTypePicker(i) if i == index).then_some(rect)
     })
 }

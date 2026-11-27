@@ -135,6 +135,11 @@ mod property_panel_page;
 #[cfg(test)]
 mod property_panel_press_tests;
 pub mod property_panel_sections;
+mod property_panel_shader_body;
+mod property_panel_shader_gallery;
+pub mod property_panel_shader_model;
+#[cfg(test)]
+mod property_panel_shader_tests;
 pub mod property_panel_snapshot;
 pub mod property_panel_stroke;
 #[cfg(test)]

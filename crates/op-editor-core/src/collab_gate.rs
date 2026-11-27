@@ -238,6 +238,7 @@ impl PropertyFocus {
             P::GradientAngle | P::GradientStopHex(_) | P::GradientStopOffset(_) => {
                 D::Unsupported(U::UnsupportedNodeProperty)
             }
+            P::ShaderSource(_) | P::ShaderUniform(..) => D::Unsupported(U::UnsupportedNodeProperty),
             P::PolygonSides | P::EllipseStart | P::EllipseSweep | P::EllipseInnerRadius => {
                 D::Unsupported(U::UnsupportedNodeProperty)
             }
@@ -500,6 +501,7 @@ impl EditorCommand {
             | C::SetNodeStrokeWidth { .. }
             | C::SetNodeStrokeSideWidth { .. } => A::Document(D::NodeProperty(F::Stroke)),
             C::SetNodeFillHex { .. } => A::Document(D::NodeProperty(F::Fill)),
+            C::ReplaceNodeFill { .. } => A::Document(D::Unsupported(U::UnsupportedNodeProperty)),
             C::SetNodeName { .. } => A::Document(D::NodeProperty(F::Name)),
             C::ImportSvg { .. } => A::Document(D::Unsupported(U::ExternalAssets)),
             C::SetNodeLayoutProp { property, .. } => match property.as_str() {

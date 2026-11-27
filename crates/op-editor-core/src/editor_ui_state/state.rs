@@ -443,6 +443,8 @@ pub struct EditorUiState {
     /// the row whose picker is showing. Meaningless when the picker is
     /// closed; defaults to `0`.
     pub fill_type_picker_index: usize,
+    pub fill_type_picker_shader_sources: bool,
+    pub shader_fill_notice: Option<crate::ui_draft::ShaderFillNotice>,
     /// Shared dropdown interaction state for node blend, node mask, and
     /// per-fill blend-mode options.
     pub compositing_picker: jian_widgets::components::select::SelectState,

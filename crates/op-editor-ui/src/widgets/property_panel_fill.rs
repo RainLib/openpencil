@@ -7,7 +7,7 @@
 
 use crate::theme::Theme;
 use crate::widgets::icons::{draw_icon, Icon};
-use crate::widgets::property_panel::NodeSnapshot;
+use crate::widgets::property_panel::{FillSummary, NodeSnapshot};
 // Per-type body paints live in the sibling `property_panel_fill_body`
 // module (split off for the 800-line cap). `stop_hex_rgb_only` is
 // re-exported so existing `property_panel_fill::stop_hex_rgb_only`
@@ -116,16 +116,13 @@ pub fn fill_type_label(
         // fallback yields the key literal, which is acceptable until the
         // deferred per-vertex mesh editor UI lands.
         FillType::MeshGradient => "fill.mesh",
-        // No dedicated TS-generated `fill.shader` key yet; the translate
-        // fallback yields the key literal, acceptable for the render-only
-        // head-row label (v1 ships no shader authoring UI).
         FillType::Shader => "fill.shader",
         FillType::Image => "fill.image",
     };
     op_i18n::translate(locale, key)
 }
 
-/// Paint the fill-type picker overlay (4 rows). Called by
+/// Paint the fill-type picker overlay. Called by
 /// `PropertyPanel::paint` AFTER all other sections have painted
 /// so the dropdown overlays them.
 #[allow(clippy::too_many_arguments)]
@@ -139,7 +136,7 @@ pub fn paint_fill_type_picker(
     locale: op_editor_core::Locale,
 ) {
     let picker_rect = fill_type_picker_rect(action_rect, viewport);
-    let items: Vec<SelectItem<'static>> = FILL_TYPES
+    let items: Vec<SelectItem<'_>> = FILL_TYPES
         .iter()
         .map(|t| SelectItem {
             label: fill_type_label(locale, *t),
@@ -167,11 +164,11 @@ pub fn paint_fill_type_picker(
 /// editors key off the primary fill), so it contributes no body. A
 /// Solid fill at any index always paints its hex row.
 pub fn fill_row_body_height(
-    fill_type: op_editor_core::FillType,
+    fill: &FillSummary,
     is_primary: bool,
     primary_stop_count: usize,
 ) -> f32 {
-    fill_content_body_height(fill_type, is_primary, primary_stop_count)
+    fill_content_body_height(fill, is_primary, primary_stop_count)
         + crate::widgets::property_panel_compositing::COMPOSITING_ROW_HEIGHT
 }
 
@@ -179,23 +176,23 @@ pub fn fill_row_body_height(
 /// Blend dropdown. Exposed to the action walker so its trigger lands
 /// at exactly the same y as paint.
 pub(crate) fn fill_content_body_height(
-    fill_type: op_editor_core::FillType,
+    fill: &FillSummary,
     is_primary: bool,
     primary_stop_count: usize,
 ) -> f32 {
     use op_editor_core::FillType;
-    match fill_type {
+    match fill.fill_type {
         FillType::Solid => INPUT_HEIGHT + 6.0,
-        // Mesh + Shader join the gradient/image group: head-row only
-        // (mesh's per-vertex editor and shader authoring are both
-        // deferred — shader is render-only in v1), so no body.
+        FillType::Shader => fill
+            .shader
+            .as_ref()
+            .map_or(0.0, super::property_panel_shader_body::body_height),
         FillType::LinearGradient
         | FillType::RadialGradient
         | FillType::MeshGradient
-        | FillType::Shader
         | FillType::Image => {
             if is_primary {
-                fill_body_height_with_stops(fill_type, primary_stop_count)
+                fill_body_height_with_stops(fill.fill_type, primary_stop_count)
             } else {
                 0.0
             }
@@ -205,12 +202,8 @@ pub(crate) fn fill_content_body_height(
 
 /// Total height (px) one fill row consumes — its head row plus its
 /// body. Mirrors the y-walk in `paint_one_fill`.
-pub fn fill_row_height(
-    fill_type: op_editor_core::FillType,
-    is_primary: bool,
-    primary_stop_count: usize,
-) -> f32 {
-    INPUT_HEIGHT + 6.0 + fill_row_body_height(fill_type, is_primary, primary_stop_count)
+pub fn fill_row_height(fill: &FillSummary, is_primary: bool, primary_stop_count: usize) -> f32 {
+    INPUT_HEIGHT + 6.0 + fill_row_body_height(fill, is_primary, primary_stop_count)
 }
 
 /// Vertical offset (px) of fill `index`'s head row relative to the
@@ -226,7 +219,7 @@ pub fn fill_row_offset(
         .iter()
         .take(index)
         .enumerate()
-        .map(|(i, f)| fill_row_height(f.fill_type, i == 0, primary_stop_count))
+        .map(|(i, f)| fill_row_height(f, i == 0, primary_stop_count))
         .sum()
 }
 
@@ -448,9 +441,7 @@ fn paint_one_fill(
                 .stroke_round_rect(swatch_rect, 4.0, theme.border, 1.0);
         }
         FillType::Shader => {
-            // Render-only shader fill: preview as the resolved fallback
-            // colour (the shader's first colour uniform / mid-gray) so the
-            // head row still reads as a fill swatch.
+            // The swatch shows the flat fallback color, not a shader frame.
             cx.backend.fill_round_rect(swatch_rect, 4.0, fill_color);
             cx.backend
                 .stroke_round_rect(swatch_rect, 4.0, theme.border, 1.0);
@@ -635,16 +626,24 @@ fn paint_one_fill(
         FillType::Image if is_primary => {
             paint_fill_image_body(cx, theme, snapshot, locale, x, y, width);
         }
-        // Mesh + Shader have no inline body editor (per-vertex editing /
-        // shader authoring are deferred — shader is render-only in v1);
-        // both show head-row only, same as a non-primary gradient/image.
+        FillType::Shader => {
+            if let Some(shader) = fill.shader.as_ref() {
+                super::property_panel_shader_body::paint(
+                    cx,
+                    theme,
+                    edit,
+                    fill_index,
+                    shader,
+                    Rect::xywh(x, y, width, 0.0),
+                );
+            }
+        }
         FillType::LinearGradient
         | FillType::RadialGradient
         | FillType::MeshGradient
-        | FillType::Shader
         | FillType::Image => {}
     }
-    y += fill_content_body_height(fill_type, is_primary, primary_stop_count);
+    y += fill_content_body_height(fill, is_primary, primary_stop_count);
     crate::widgets::property_panel_compositing::paint_fill_trigger(
         cx,
         theme,

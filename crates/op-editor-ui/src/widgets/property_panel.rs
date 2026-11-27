@@ -120,6 +120,7 @@ pub struct PropertyPanel {
     /// Which fill row the open fill-type dropdown targets (the Fill
     /// section stacks one type dropdown per fill).
     pub fill_type_picker_index: usize,
+    pub(crate) fill_type_picker_shader_sources: bool,
     /// Shared two-column Blend / one-column Mask picker state.
     pub compositing_picker: SelectState,
     pub compositing_picker_target: Option<CompositingTarget>,

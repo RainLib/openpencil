@@ -142,6 +142,8 @@ impl Default for EditorUiState {
             size_toggles: SizeToggleState::default(),
             fill_type_picker: jian_widgets::components::select::SelectState::default(),
             fill_type_picker_index: 0,
+            fill_type_picker_shader_sources: false,
+            shader_fill_notice: None,
             compositing_picker: jian_widgets::components::select::SelectState::default(),
             compositing_picker_target: None,
             instance_component_picker_open: false,

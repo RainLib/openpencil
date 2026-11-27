@@ -11,6 +11,67 @@ use op_editor_ui::{Point2D, Rect};
 const W: f32 = 1280.0;
 const H: f32 = 900.0;
 
+#[test]
+fn web_shader_uniform_undo_redo_and_op_file_round_trip() {
+    use jian_ops_schema::style::ShaderUniformValue;
+    use op_editor_ui::widgets::property_panel_shader_model::ShaderSourceChoice;
+    let mut host = WidgetHost::new();
+    seed(
+        &mut host,
+        r##"{"version":"1.0.0","children":[{
+        "type":"rectangle","id":"rect","x":10,"y":20,"width":240,"height":180,
+        "fill":[{"type":"solid","color":"#5090ff"}]
+    }]}"##,
+    );
+    host.editor_state.set_single_selection(NodeId::new("rect"));
+    host.apply_property_action(PropertyPanelAction::SetShaderSource {
+        index: 0,
+        source: ShaderSourceChoice::IridescentGlass,
+    });
+    let read = |state: &op_editor_core::EditorState| {
+        let fill = &op_editor_core::fills::node_fills(state.selected_node().unwrap()).unwrap()[0];
+        let PenFill::Shader(body) = fill else {
+            panic!("expected shader");
+        };
+        body.clone()
+    };
+    let old = read(&host.editor_state);
+    let (x, y) = point_for_property_action(&host, |action| {
+        matches!(action, PropertyPanelAction::OpenShaderSourcePicker(0))
+    });
+    assert!(host.apply_press(x, y, W, H));
+    assert!(host.editor_state.editor_ui.fill_type_picker_shader_sources);
+    assert!(host.apply_escape());
+    let focus = PropertyFocus::ShaderUniform(0, 0);
+    for draft in ["an invalid vector", "0.5, 0.5, 0.23, 1.2"] {
+        let (x, y) = point_for_property_focus(&host, focus);
+        assert!(host.apply_press(x, y, W, H));
+        assert_eq!(host.editor_state.ui.property_focus, Some(focus));
+        assert!(host.apply_select_all());
+        assert!(host.apply_clipboard_text(draft));
+        assert!(host.apply_send());
+        if draft.starts_with("an") {
+            assert_eq!(read(&host.editor_state), old);
+            assert!(host.editor_state.editor_ui.shader_fill_notice.is_some());
+        }
+    }
+    let edited = read(&host.editor_state);
+    assert_eq!(
+        edited.uniforms.as_ref().unwrap()["sphere"],
+        ShaderUniformValue::Vec(vec![0.5, 0.5, 0.23, 1.2])
+    );
+    assert!(host.apply_undo());
+    assert_eq!(read(&host.editor_state), old);
+    assert!(host.apply_redo());
+    assert_eq!(read(&host.editor_state), edited);
+    let saved = crate::file_actions::serialize_document(&host.editor_state).unwrap();
+    let mut reopened = crate::file_actions::ingest_op_source(&saved, &host.editor_state)
+        .unwrap()
+        .state;
+    reopened.set_single_selection(NodeId::new("rect"));
+    assert_eq!(read(&reopened), edited);
+}
+
 fn seed(host: &mut WidgetHost, json: &str) {
     let doc = jian_ops_schema::load_str(json)
         .expect("fixture JSON parses")

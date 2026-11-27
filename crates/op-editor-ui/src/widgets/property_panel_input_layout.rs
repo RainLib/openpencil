@@ -319,14 +319,20 @@ pub fn editable_input_rects_with_interactions(
                         visible.gradient_stop_count,
                     );
                 }
+                FillType::Shader => {
+                    if let Some(shader) = &fill.shader {
+                        super::property_panel_shader_body::push_inputs(
+                            &mut rects, fi, shader, x0, y, w,
+                        );
+                    }
+                }
                 // Mesh has no editable inputs (per-vertex editing deferred).
                 FillType::LinearGradient
                 | FillType::RadialGradient
                 | FillType::MeshGradient
-                | FillType::Shader
                 | FillType::Image => {}
             }
-            y += fill_row_body_height(fill_type, is_primary, primary_stop_count);
+            y += fill_row_body_height(fill, is_primary, primary_stop_count);
         }
         y += 12.0;
         y += SECTION_GAP;
@@ -578,15 +584,18 @@ pub(crate) fn push_fill_action_rects(
                     stop_y += INPUT_HEIGHT + 4.0;
                 }
             }
+            FillType::Shader => out.push((
+                PropertyPanelAction::OpenShaderSourcePicker(fi),
+                super::property_panel_shader_body::source_trigger_rect(x0, y, w),
+            )),
             // Mesh emits no body action rects (per-vertex editing deferred).
             FillType::LinearGradient
             | FillType::RadialGradient
             | FillType::MeshGradient
-            | FillType::Shader
             | FillType::Image => {}
         }
         let blend_y = y + crate::widgets::property_panel_fill::fill_content_body_height(
-            fill_type,
+            fill,
             is_primary,
             primary_stop_count,
         );
@@ -596,7 +605,7 @@ pub(crate) fn push_fill_action_rects(
             ),
             crate::widgets::property_panel_compositing::fill_trigger_rect(x0, blend_y, w),
         ));
-        y += fill_row_body_height(fill_type, is_primary, primary_stop_count);
+        y += fill_row_body_height(fill, is_primary, primary_stop_count);
     }
     y + 12.0 // trailing gap before the divider
 }

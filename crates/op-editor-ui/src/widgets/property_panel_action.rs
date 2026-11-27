@@ -217,6 +217,13 @@ pub enum PropertyPanelAction {
         index: usize,
         fill_type: op_editor_core::FillType,
     },
+    /// Open the Shader Gallery for one fill layer without changing it.
+    OpenShaderSourcePicker(usize),
+    /// Apply the selected preset or switch this fill to embedded SkSL.
+    SetShaderSource {
+        index: usize,
+        source: super::property_panel_shader_model::ShaderSourceChoice,
+    },
     /// User clicked the Fill section header "+" — appends a new fill.
     AddFill,
     /// User clicked fill `index`'s row remove button — removes that

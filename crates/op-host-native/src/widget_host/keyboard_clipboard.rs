@@ -83,6 +83,16 @@ impl WidgetHostNative {
             }
             return changed;
         }
+        if let Some(changed) = op_editor_ui::widgets::property_panel_commit::paste_shader_source(
+            &mut self.editor_state,
+            text,
+            self.now_ms,
+        ) {
+            if changed {
+                self.mark_dirty();
+            }
+            return true;
+        }
         let mut inserted = false;
         for c in text.chars() {
             if c.is_control() {

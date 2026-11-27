@@ -257,6 +257,40 @@ impl EditorState {
         set_primary_fill_hex(node, hex)
     }
 
+    pub(crate) fn cmd_replace_node_fill(
+        &mut self,
+        node_id: &NodeId,
+        index: usize,
+        fill: jian_ops_schema::style::PenFill,
+    ) -> bool {
+        use crate::fills::{node_fills, node_fills_mut};
+        use jian_ops_schema::style::PenFill;
+        if !node_id.is_real() || !self.is_editable(node_id) {
+            return false;
+        }
+        let Some(node) = find_node_mut(self.active_children_mut(), node_id) else {
+            return false;
+        };
+        // Do not create an empty fill list if the requested layer is absent.
+        let Some(previous) = node_fills(node).and_then(|fills| fills.get(index)) else {
+            return false;
+        };
+        if *previous == fill {
+            return false;
+        }
+        let clear_solid_binding = index == 0
+            && matches!(previous, PenFill::Solid(_))
+            && !matches!(fill, PenFill::Solid(_));
+        if let Some(slot) = node_fills_mut(node).and_then(|fills| fills.get_mut(index)) {
+            *slot = fill;
+            if clear_solid_binding {
+                self.ui.variables.fill_refs.remove(node_id);
+            }
+            return true;
+        }
+        false
+    }
+
     /// `SetNodeName` — rename a node by id. Rejects whitespace-only
     /// names.
     pub(crate) fn cmd_set_node_name(&mut self, node_id: &NodeId, name: &str) -> bool {

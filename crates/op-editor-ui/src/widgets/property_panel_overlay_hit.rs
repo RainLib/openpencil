@@ -273,14 +273,20 @@ impl PropertyPanel {
                 &self.snapshot.effects,
                 &self.snapshot.fills,
                 self.fill_type_picker_index,
+                self.fill_type_picker_shader_sources,
             )
         else {
             return SelectHit::Outside;
         };
+        let viewport = crate::widgets::property_panel_fill::fill_type_picker_viewport(panel_rect);
+        if self.fill_type_picker_shader_sources {
+            use super::property_panel_shader_gallery as gallery;
+            return gallery::hit(gallery::popup_rect(action_rect, viewport), point);
+        }
         crate::widgets::property_panel_fill::fill_type_picker_hit(
             &self.fill_type_picker,
             action_rect,
-            crate::widgets::property_panel_fill::fill_type_picker_viewport(panel_rect),
+            viewport,
             point,
             &self.theme,
         )

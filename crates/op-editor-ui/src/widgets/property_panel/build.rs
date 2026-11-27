@@ -177,6 +177,19 @@ impl PropertyPanel {
                 .iter()
                 .any(|n| n.id_str() == state.selection.anchor.as_str());
             let mut snapshot = NodeSnapshot::from_node(node, is_top_level);
+            if let Some(notice) = &state.editor_ui.shader_fill_notice {
+                if notice.node == state.selection.anchor
+                    && notice.revision == state.document_revision()
+                {
+                    if let Some(shader) = snapshot
+                        .fills
+                        .get_mut(notice.index)
+                        .and_then(|f| f.shader.as_mut())
+                    {
+                        shader.notice = Some(notice.clone());
+                    }
+                }
+            }
             state.fill_motion_summary(&mut snapshot.interactions.motion);
             if !state.editor_ui.agent_settings.experimental_features_enabled {
                 // The Widget section is an experimental surface. Hide it
@@ -353,6 +366,7 @@ impl PropertyPanel {
             size_flags,
             fill_type,
             fill_type_picker: ui.fill_type_picker.clone(),
+            fill_type_picker_shader_sources: ui.fill_type_picker_shader_sources,
             fill_type_picker_index: ui.fill_type_picker_index,
             compositing_picker: ui.compositing_picker.clone(),
             compositing_picker_target: ui.compositing_picker_target,

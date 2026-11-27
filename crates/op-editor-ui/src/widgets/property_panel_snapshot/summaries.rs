@@ -214,6 +214,7 @@ pub struct FillSummary {
     /// primary (index 0) fill today (the variable subsystem keys off
     /// the primary fill); carried per-fill for forward compatibility.
     pub variable_ref: Option<String>,
+    pub(crate) shader: Option<super::super::property_panel_shader_model::ShaderFillSummary>,
 }
 
 /// One gradient stop summary for the Fill section.

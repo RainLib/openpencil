@@ -34,6 +34,7 @@ pub fn collab_gate_action(action: &PropertyPanelAction) -> op_editor_core::Colla
         | A::SetFillBlendMode { .. }
         | A::SetFillRule(_)
         | A::SetFillType { .. }
+        | A::SetShaderSource { .. }
         | A::AddFill
         | A::RemoveFill(_)
         | A::MoveFill { .. }
@@ -80,6 +81,7 @@ pub fn collab_gate_action(action: &PropertyPanelAction) -> op_editor_core::Colla
         | A::GoToComponent
         | A::ToggleInstanceComponentPicker
         | A::ToggleFillTypePicker(_)
+        | A::OpenShaderSourcePicker(_)
         | A::OpenColorPicker(_)
         | A::OpenFillColorPicker(_)
         | A::ToggleColorVariablePicker(_)

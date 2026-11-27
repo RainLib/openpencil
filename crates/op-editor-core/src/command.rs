@@ -506,6 +506,12 @@ pub enum EditorCommand {
     AlignSelected { action: String },
     /// Set the fill color on a node by id.
     SetNodeFillHex { node_id: NodeId, hex: String },
+    /// Replace exactly one authored fill layer without changing its position.
+    ReplaceNodeFill {
+        node_id: NodeId,
+        index: usize,
+        fill: Box<jian_ops_schema::style::PenFill>,
+    },
     /// Rename a node by id.
     SetNodeName { node_id: NodeId, name: String },
     /// Set the URL of an image node's optional video metadata.

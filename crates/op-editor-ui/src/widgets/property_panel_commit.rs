@@ -21,6 +21,7 @@
 use jian_ops_schema::node::PenNode;
 use op_editor_core::{EditorState, PropertyFocus};
 
+use super::property_panel_shader_model::{self as shader, ShaderEditError};
 use crate::util::{
     color_to_hex, color_to_hex_with_alpha, format_panel_number, format_panel_number_roundtrip,
     parse_hex_color,
@@ -173,6 +174,28 @@ pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> St
             .or(panel.snapshot.fill)
             .map(color_to_hex_with_alpha)
             .unwrap_or_else(|| "#FFFFFF".to_string()),
+        F::ShaderSource(index) => panel
+            .snapshot
+            .fills
+            .get(index)
+            .and_then(|fill| fill.shader.as_ref())
+            .map(|shader| {
+                shader
+                    .notice
+                    .as_ref()
+                    .and_then(|n| n.source_draft.as_ref())
+                    .unwrap_or(&shader.source)
+                    .clone()
+            })
+            .unwrap_or_default(),
+        F::ShaderUniform(index, row) => panel
+            .snapshot
+            .fills
+            .get(index)
+            .and_then(|fill| fill.shader.as_ref())
+            .and_then(|shader| shader.parameters.get(row))
+            .map(shader::ShaderParameter::draft)
+            .unwrap_or_default(),
         // Seed the SAME color the stroke swatch paints (the real stroke
         // when set, else the slate placeholder) so clicking the hex input
         // doesn't flip it to #000000.
@@ -299,7 +322,10 @@ fn clear_property_draft(state: &mut EditorState) {
 /// The caller commits the variables-panel header / row drafts and the
 /// effect-param draft first — those live host-side because they route
 /// through host-owned panel state.
-pub fn commit_property_focus(state: &mut EditorState) -> bool {
+pub fn commit_property_focus(
+    state: &mut EditorState,
+    validate_shader: impl FnOnce(&str) -> Result<(), ShaderEditError>,
+) -> bool {
     let Some(focus) = state.ui.property_focus.take() else {
         return false;
     };
@@ -329,6 +355,14 @@ pub fn commit_property_focus(state: &mut EditorState) -> bool {
             if let Ok(value) = draft.trim().parse::<f32>() {
                 let _ = state.set_selected_image_tile_scale(value);
             }
+        }
+        PropertyFocus::ShaderSource(index) => {
+            let result = shader::edit_source(state, index, &draft, validate_shader);
+            store_shader_result(state, index, Some(draft), result);
+        }
+        PropertyFocus::ShaderUniform(index, row) => {
+            let result = shader::edit_parameter(state, index, row, &draft);
+            store_shader_result(state, index, None, result);
         }
         PropertyFocus::FillHex(index) => {
             let stripped = draft.trim().trim_start_matches('#');
@@ -457,6 +491,42 @@ pub fn commit_property_focus(state: &mut EditorState) -> bool {
         state.history_push_past(before);
     }
     true
+}
+
+pub(crate) fn store_shader_result(
+    state: &mut EditorState,
+    index: usize,
+    source_draft: Option<String>,
+    result: Result<(), ShaderEditError>,
+) {
+    state.editor_ui.shader_fill_notice =
+        result
+            .err()
+            .map(|error| op_editor_core::ui_draft::ShaderFillNotice {
+                node: state.selection.anchor.clone(),
+                revision: state.document_revision(),
+                index,
+                message: error.message(),
+                source_draft,
+            });
+}
+
+/// Code can contain line comments, so paste the whole draft without the
+/// single-line clipboard route dropping the newlines after `//`.
+pub fn paste_shader_source(state: &mut EditorState, text: &str, now_ms: u64) -> Option<bool> {
+    if !matches!(
+        state.ui.property_focus,
+        Some(PropertyFocus::ShaderSource(_))
+    ) {
+        return None;
+    }
+    let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
+    if normalized.is_empty() {
+        return Some(false);
+    }
+    state.ui.property_input.insert_str(&normalized, now_ms);
+    op_editor_core::host_keyboard_transitions::mirror_property_input_legacy(state, false, now_ms);
+    Some(true)
 }
 
 /// Read the live alpha of gradient stop `index` on `node`, parsed out

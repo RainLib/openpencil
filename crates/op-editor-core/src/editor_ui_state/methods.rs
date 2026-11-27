@@ -387,6 +387,7 @@ impl EditorUiState {
     pub fn toggle_fill_type_picker_for(&mut self, index: usize) {
         let opening = !(self.fill_type_picker.open && self.fill_type_picker_index == index);
         self.fill_type_picker.open = opening;
+        self.fill_type_picker_shader_sources = false;
         self.fill_type_picker_index = index;
         self.fill_type_picker.hover = None;
         self.fill_type_picker.pressed = None;
@@ -395,12 +396,20 @@ impl EditorUiState {
         }
     }
 
+    pub fn open_shader_source_picker_for(&mut self, index: usize) {
+        self.close_fill_type_picker();
+        self.fill_type_picker.open = true;
+        self.fill_type_picker_index = index;
+        self.fill_type_picker_shader_sources = true;
+    }
+
     pub fn close_fill_type_picker(&mut self) -> bool {
         let changed = self.fill_type_picker.open
             || self.fill_type_picker.hover.is_some()
             || self.fill_type_picker.pressed.is_some()
             || self.fill_type_picker.scroll.offset != 0.0;
         self.fill_type_picker.open = false;
+        self.fill_type_picker_shader_sources = false;
         self.fill_type_picker.hover = None;
         self.fill_type_picker.pressed = None;
         self.fill_type_picker.scroll.offset = 0.0;

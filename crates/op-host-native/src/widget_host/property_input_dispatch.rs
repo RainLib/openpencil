@@ -283,8 +283,20 @@ impl WidgetHostNative {
                 return;
             }
         }
-        if commit::commit_property_focus(&mut self.editor_state) {
+        if commit::commit_property_focus(&mut self.editor_state, validate_shader_source) {
             self.mark_dirty();
         }
     }
+}
+
+fn validate_shader_source(
+    source: &str,
+) -> Result<(), op_editor_ui::widgets::property_panel_shader_model::ShaderEditError> {
+    use op_editor_ui::widgets::property_panel_shader_model::ShaderEditError;
+    let effect = skia_safe::RuntimeEffect::make_for_shader(source, None)
+        .map_err(ShaderEditError::Compile)?;
+    if !effect.children().is_empty() {
+        return Err(ShaderEditError::ChildShader);
+    }
+    Ok(())
 }

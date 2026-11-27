@@ -89,10 +89,27 @@ pub(super) fn fills_of(node: &PenNode) -> Vec<FillSummary> {
             };
             FillSummary {
                 fill_type,
-                color: hex.and_then(color_from_hex).unwrap_or(Color::WHITE),
+                color: hex.and_then(color_from_hex).unwrap_or({
+                    if matches!(fill, PenFill::Shader(_)) {
+                        Color {
+                            r: 0.5,
+                            g: 0.5,
+                            b: 0.5,
+                            a: 1.0,
+                        }
+                    } else {
+                        Color::WHITE
+                    }
+                }),
                 opacity,
                 blend_mode: op_editor_core::fill_blend_mode_at(node, index),
                 variable_ref: None,
+                shader: match fill {
+                    PenFill::Shader(body) => Some(
+                        crate::widgets::property_panel_shader_model::ShaderFillSummary::of(body),
+                    ),
+                    _ => None,
+                },
             }
         })
         .collect()

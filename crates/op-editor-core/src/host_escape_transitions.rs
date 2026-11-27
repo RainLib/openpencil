@@ -293,6 +293,8 @@ impl EditorUiState {
         self.parallel_agents_picker_hover = None;
         self.fill_type_picker = Default::default();
         self.fill_type_picker_index = 0;
+        self.fill_type_picker_shader_sources = false;
+        self.shader_fill_notice = None;
         self.compositing_picker = Default::default();
         self.compositing_picker_target = None;
         self.instance_component_picker_open = false;

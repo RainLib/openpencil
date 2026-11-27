@@ -380,6 +380,11 @@ impl EditorState {
             EditorCommand::SetNodeFillHex { node_id, hex } => {
                 self.cmd_set_node_fill_hex(&node_id, &hex)
             }
+            EditorCommand::ReplaceNodeFill {
+                node_id,
+                index,
+                fill,
+            } => self.cmd_replace_node_fill(&node_id, index, *fill),
             EditorCommand::SetNodeName { node_id, name } => self.cmd_set_node_name(&node_id, &name),
             EditorCommand::SetNodeFlag {
                 node_id,
@@ -519,7 +524,6 @@ impl EditorState {
             }
             EditorCommand::CycleActiveAxisValue { axis } => self.cycle_active_axis_value(&axis),
 
-            // --- Pages ---------------------------------------------
             EditorCommand::SetActivePage { index } => self.set_active_page(index as usize),
             EditorCommand::AddPage { name, children } => self
                 .add_page_with_allocator(name, children, allocator)?
@@ -539,9 +543,7 @@ impl EditorState {
                 true
             }
             EditorCommand::SetSelection { node_id } => {
-                // Scoped to the active page — parity with shell-core,
-                // which rejected off-page ids so later reads stay
-                // consistent.
+                // Reject off-page ids so later reads stay consistent.
                 if !node_id.is_real() || find_node(self.active_children(), &node_id).is_none() {
                     return Ok(false);
                 }
@@ -737,7 +739,6 @@ impl EditorState {
                 self.rename_component(&component_id, &name)
             }
 
-            // --- UIKit element insert -------------------------------
             EditorCommand::InstantiateKitComponent {
                 kit_id,
                 component_id,
@@ -758,7 +759,6 @@ impl EditorState {
                 allocator,
             )?,
 
-            // --- Layout / text property writer ----------------------
             EditorCommand::SetNodeLayoutProp {
                 node_id,
                 property,

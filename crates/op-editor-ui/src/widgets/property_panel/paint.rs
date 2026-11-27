@@ -435,22 +435,39 @@ impl Widget for PropertyPanel {
                 &self.snapshot.effects,
                 &self.snapshot.fills,
                 fi,
+                self.fill_type_picker_shader_sources,
             ) {
+                let viewport = crate::widgets::property_panel_fill::fill_type_picker_viewport(rect);
                 let active = self
                     .snapshot
                     .fills
                     .get(fi)
                     .map(|f| f.fill_type)
                     .unwrap_or(self.fill_type);
-                sections::paint_fill_type_picker(
-                    cx,
-                    &self.theme,
-                    action_rect,
-                    crate::widgets::property_panel_fill::fill_type_picker_viewport(rect),
-                    &self.fill_type_picker,
-                    active,
-                    self.locale,
-                );
+                if self.fill_type_picker_shader_sources {
+                    use crate::widgets::property_panel_shader_gallery as gallery;
+                    gallery::paint(
+                        cx,
+                        &self.theme,
+                        gallery::popup_rect(action_rect, viewport),
+                        self.fill_type_picker.hover,
+                        self.snapshot
+                            .fills
+                            .get(fi)
+                            .and_then(|f| f.shader.as_ref())
+                            .and_then(|s| s.choice),
+                    );
+                } else {
+                    sections::paint_fill_type_picker(
+                        cx,
+                        &self.theme,
+                        action_rect,
+                        viewport,
+                        &self.fill_type_picker,
+                        active,
+                        self.locale,
+                    );
+                }
             }
         }
         if caps.text && self.font_picker.open {

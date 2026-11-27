@@ -25,6 +25,10 @@ impl WidgetHost {
         } else {
             (focus, String::new())
         };
+        #[cfg(target_arch = "wasm32")]
+        if matches!(focus, PropertyFocus::ShaderSource(_)) {
+            self.prepare_shader_source_compiler();
+        }
         self.editor_state.ui.property_focus = Some(focus);
         self.editor_state
             .ui

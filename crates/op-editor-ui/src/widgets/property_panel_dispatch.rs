@@ -94,6 +94,9 @@ pub fn updates_document(action: &PropertyPanelAction) -> bool {
         PropertyPanelAction::SetNodeBlendMode(_)
             | PropertyPanelAction::SetNodeMaskType(_)
             | PropertyPanelAction::SetFillBlendMode { .. }
+            | PropertyPanelAction::SetFillType { .. }
+            | PropertyPanelAction::SetShaderSource { .. }
+            | PropertyPanelAction::AddFill
             | PropertyPanelAction::SetImageFillMode(_)
             | PropertyPanelAction::ClearPageBackground
     )
@@ -310,11 +313,28 @@ pub fn apply_property_action(
             Handled
         }
         A::SetFillType { index, fill_type } => {
+            if *fill_type == op_editor_core::FillType::Shader {
+                return apply_property_action(state, &A::OpenShaderSourcePicker(*index), ctx);
+            }
             state.set_selected_fill_type_at(*index, *fill_type);
             let ui = &mut state.editor_ui;
             ui.close_fill_type_picker();
             ui.image_fill_popover_open = false;
             ui.close_color_variable_picker();
+            Handled
+        }
+        A::OpenShaderSourcePicker(index) => {
+            let ui = &mut state.editor_ui;
+            ui.open_shader_source_picker_for(*index);
+            ui.close_compositing_picker();
+            ui.image_fill_popover_open = false;
+            ui.close_color_variable_picker();
+            Handled
+        }
+        A::SetShaderSource { index, source } => {
+            let result = super::property_panel_shader_model::choose_source(state, *index, *source);
+            super::property_panel_commit::store_shader_result(state, *index, None, result);
+            state.editor_ui.close_fill_type_picker();
             Handled
         }
         A::AddFill => {

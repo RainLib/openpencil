@@ -60,6 +60,10 @@ pub enum PropertyFocus {
     /// One fill's opacity input — percentage (0..100), indexed into
     /// the node's `fill` list (same per-fill scoping as [`FillHex`]).
     FillOpacity(usize),
+    /// Embedded SkSL editor for one authored fill layer.
+    ShaderSource(usize),
+    /// One typed Shader parameter row (fill index, parameter index).
+    ShaderUniform(usize, usize),
     /// Primary image fill's Figma TILE scale.
     ImageTileScale,
     /// LinearGradient angle input — degrees in the canonical `.op`
@@ -173,6 +177,8 @@ impl PropertyFocus {
                 | PropertyFocus::WidgetBindKey
                 | PropertyFocus::VideoSrc
                 | PropertyFocus::GeneratorParam(_)
+                | PropertyFocus::ShaderSource(_)
+                | PropertyFocus::ShaderUniform(..)
                 | PropertyFocus::InteractionParam(..)
                 | PropertyFocus::MotionField(_, crate::motion_summary::MotionField::Id)
                 | PropertyFocus::MotionKeyframeValue(_)
@@ -215,6 +221,16 @@ impl PropertyFocus {
                 | PropertyFocus::MotionField(_, crate::motion_summary::MotionField::Curve(_))
         )
     }
+}
+
+/// Rejected shader edit, scoped to one fill in the current document revision.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShaderFillNotice {
+    pub node: NodeId,
+    pub revision: u64,
+    pub index: usize,
+    pub message: String,
+    pub source_draft: Option<String>,
 }
 
 /// Which colour a draft edit / picker is targeting.
