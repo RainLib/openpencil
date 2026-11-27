@@ -54,4 +54,4 @@ cargo test --locked -p op-host-web --features canvaskit
 
 有 `d89cae81a` 的 CanvasKit bundle 时，`node tools/replay-text-inspector.mjs "$out/before" BASELINE_BUNDLE observe` 重现两宽前测，使用同一个副本起点。Pen 脚本只重放已经量过的匿名窗口，若匿名页面改版或无法建立空稿，不能把产品证据当 Pen 替代品。
 
-[测试摘要](test-results.txt) 包含 Rust、CanvasKit 与 Skia。R5/R7 浏览器烟测通过。完整原生门禁有一项已在未改的 `d89cae81a` 上复现的 Zoom 键盘断言，期望 `0.5` 而实际 `1.1972173`。只过滤这一项的复跑是 1123 通过、4 个既有忽略。R17 保留原测试和 Zoom，不将这个结果写成全量通过。见[两次断言输出](native-zoom-baseline.txt)。
+[独立分支的测试摘要](test-results.txt) 保留最初的 Zoom 断言失败和基线复现。它原本期待打开后按一次 ↓ 即选中 50%，R10 的首项已经是「放大」。合流用实际方向键选中可访问的 50%，Enter 前相机不变，Enter 后仍断言精确 0.5。未改产品菜单或过滤测试。浏览器复跑现在也保留实际保存和重开后的 `.op`，命名为 `1298-saved.op`、`1298-reopened.op` 以及对应的 820 窗宽文件。 [原始断言输出](native-zoom-baseline.txt)
