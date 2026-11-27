@@ -11,6 +11,7 @@ use super::WidgetHost;
 use op_editor_core::host_keyboard_transitions as shared;
 use op_editor_core::host_preset_name_draft as preset_name;
 use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
+use op_preview_core::presentation_host::PresentationHost;
 
 impl WidgetHost {
     /// Push a typed character into the focused chat / settings input.
@@ -542,7 +543,7 @@ impl WidgetHost {
     /// Dispatch a named key to the preview runtime.
     /// Returns `true` when consumed.
     pub fn apply_preview_key(&mut self, key: &str, shift: bool) -> bool {
-        self.preview_dispatch_key(key, shift)
+        self.dispatch_play_key(key, shift)
     }
 
     /// Advance focus in the preview. Returns `true` while in preview.

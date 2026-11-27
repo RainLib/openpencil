@@ -1,56 +1,49 @@
-//! Presenter keys, claimed before the editor's shortcut table.
-//!
-//! While Preview presents a deck (`op_editor_core::preview_slideshow`) the
-//! keyboard belongs to the presentation: the deck is being SHOWN, not
-//! edited, so Backspace steps back through slides rather than deleting a
-//! node, Enter advances instead of sending a chat turn, and Space does not
-//! start a canvas pan.
-//!
-//! This runs ahead of `handle_key_pressed`'s match rather than as arms
-//! inside it, for two reasons. Every one of these keys already has an
-//! earlier arm in that table, so as arms they would have to sit at the very
-//! top and stay there — a silent ordering dependency ninety arms long. And
-//! keeping the whole presenter mapping in one place makes it readable as
-//! what it is: the Keynote conventions, in one list.
-//!
-//! Arrow keys are NOT here. Preview already routes them through
-//! `WidgetHostNative::preview_dispatch_key`, which claims them for the deck
-//! at the same point it would otherwise hand them to the widget runtime.
+//! Map winit's input to the live Play session before the editor shortcut table.
 
 use winit::keyboard::{Key, NamedKey};
 
 use crate::DesktopApp;
 
 impl DesktopApp {
-    /// Handle `logical_key` as a presenter key. Returns whether the key was
-    /// consumed — `false` for every key outside a presentation, so the
-    /// editor's own table sees exactly what it saw before.
-    pub(crate) fn handle_presenting_key(&mut self, logical_key: &Key) -> bool {
-        if !self.host.preview_slideshow_active() {
+    /// Returns false only for the editor, which keeps its existing shortcut ladder.
+    pub(crate) fn handle_presenting_key(&mut self, key: &Key, text: Option<&str>) -> bool {
+        if !self.host.preview_active() {
             return false;
         }
-        let Key::Named(named) = logical_key else {
-            return false;
+        if self.zoom_modifier {
+            return true;
+        }
+        if matches!(key, Key::Named(NamedKey::Escape)) {
+            self.host.exit_preview();
+            return true;
+        }
+        let deck = self.host.preview_slideshow_active();
+        let named = match key {
+            Key::Named(NamedKey::ArrowRight) => "ArrowRight",
+            Key::Named(NamedKey::ArrowDown) => "ArrowDown",
+            Key::Named(NamedKey::ArrowLeft) => "ArrowLeft",
+            Key::Named(NamedKey::ArrowUp) => "ArrowUp",
+            Key::Named(NamedKey::Enter) => "Enter",
+            Key::Named(NamedKey::Backspace) => "Backspace",
+            Key::Named(NamedKey::Delete) => "Delete",
+            Key::Named(NamedKey::Home) => "Home",
+            Key::Named(NamedKey::End) => "End",
+            Key::Named(NamedKey::PageUp) => "PageUp",
+            Key::Named(NamedKey::PageDown) => "PageDown",
+            Key::Named(NamedKey::Space) => " ",
+            Key::Named(NamedKey::Tab) if !deck => {
+                self.host.preview_focus(self.shift_modifier);
+                return true;
+            }
+            Key::Character(value) if deck => value.as_str(),
+            _ => "",
         };
-        match named {
-            // Forward: the keys a remote clicker sends, plus the ones a hand
-            // on the keyboard reaches for.
-            NamedKey::Enter | NamedKey::Space | NamedKey::PageDown => {
-                self.host.preview_slideshow_step(1);
+        if deck || (!named.is_empty() && named != " ") {
+            self.host.preview_dispatch_key(named, self.shift_modifier);
+        } else if let Some(text) = text.or_else(|| key.to_text()) {
+            if text.chars().all(|c| !c.is_control()) {
+                self.host.preview_dispatch_text(text);
             }
-            NamedKey::Backspace | NamedKey::PageUp => {
-                self.host.preview_slideshow_step(-1);
-            }
-            // Jump to the title / closing slide without walking the deck.
-            NamedKey::Home => {
-                self.host.preview_slideshow_to_end(false);
-            }
-            NamedKey::End => {
-                self.host.preview_slideshow_to_end(true);
-            }
-            // Escape is deliberately absent: it exits through the editor's
-            // own escape ladder, which already puts Preview at the top.
-            _ => return false,
         }
         true
     }

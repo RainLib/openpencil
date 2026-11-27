@@ -12,6 +12,8 @@ use op_editor_ui::widgets::press_flow::{
     self, LayerContextMenuPress, LayerContextStep, PropertyOverlayPress,
 };
 use op_editor_ui::{widgets::editor_navigation_host::NavigationHost, Point2D};
+#[cfg(feature = "canvaskit")]
+use op_preview_core::presentation_host::PresentationHost;
 
 /// Pointer id the mouse-driven preview wrappers dispatch under (R4 keeps
 /// real ids available for pointer-event-capable callers through `_id`
@@ -25,6 +27,9 @@ impl WidgetHost {
     /// Right-click handler — opens the LayerPanel context menu on
     /// a layer or page row.
     pub fn apply_right_press(&mut self, x: f32, y: f32, viewport_w: f32, viewport_h: f32) -> bool {
+        if self.is_preview_active() {
+            return true;
+        }
         if self.dismiss_editor_navigation() {
             return true;
         }
@@ -149,6 +154,24 @@ impl WidgetHost {
         self.last_viewport_h = viewport_height;
         self.last_cursor_x = x;
         self.last_cursor_y = y;
+        #[cfg(feature = "canvaskit")]
+        if self.is_preview_active() {
+            if self.slideshow_toolbar_press(x, y, viewport_width, viewport_height) {
+                return true;
+            }
+            if self.preview_slideshow_active() {
+                self.slideshow_board_press(x, y);
+            } else if !self.screen_switcher_press(x, y, viewport_width, viewport_height)
+                && !self.preview_switcher_press(x, y, viewport_width, viewport_height)
+            {
+                // Keep drags on the runtime surface where they started,
+                // even if the pointer crosses a pinned nav/status band.
+                self.capture_device_preview_surface(x, y);
+                self.preview_dispatch_press(x, y, viewport_width, viewport_height);
+            }
+            self.mark_dirty();
+            return true;
+        }
         // Refresh the derived paint doc once up front — every hit-test
         // below reads `&self.layout_scene`, so it must be current.
         self.refresh_layout_scene();
@@ -189,13 +212,6 @@ impl WidgetHost {
         // Tier 1 — top-most overlays / floating panels / context menus.
         if let Some(consumed) = self.press_topmost_overlay_tiers(&ctx) {
             return consumed;
-        }
-        // Match the presentation's paint. Editing chrome hidden while
-        // presenting cannot swallow pointer input meant for the slide.
-        if self.preview_slideshow_active() {
-            return self.press_top_bar_tier(&ctx).unwrap_or_else(|| {
-                self.preview_dispatch_press(x, y, viewport_width, viewport_height)
-            });
         }
         // Tier 2 — import dropdown + locale picker.
         if let Some(consumed) = self.press_import_locale_tiers(&ctx) {
@@ -289,18 +305,6 @@ impl WidgetHost {
     ) -> bool {
         use jian_core::gesture::pointer::PointerPhase;
 
-        // Slideshow presentation: check toolbar and board presses first,
-        // before converting to scene space (slideshow operates in screen space).
-        if self.preview_slideshow_active() {
-            // Toolbar has priority — it must stay clickable above the board.
-            if self.slideshow_toolbar_press(screen_x, screen_y, viewport_w, viewport_h) {
-                return true;
-            }
-            // Board press records the position for swipe detection on release.
-            self.slideshow_board_press(screen_x, screen_y);
-            return true;
-        }
-
         let doc_point =
             match self.preview_screen_to_scene_point(screen_x, screen_y, viewport_w, viewport_h) {
                 Some(p) => p,
@@ -352,13 +356,6 @@ impl WidgetHost {
         viewport_h: f32,
     ) -> bool {
         use jian_core::gesture::pointer::PointerPhase;
-
-        // Slideshow presentation: update toolbar hover and cursor tracking
-        // before the runtime sees the move.
-        if self.preview_slideshow_active() {
-            self.slideshow_toolbar_hover(screen_x, screen_y, viewport_w, viewport_h);
-            return true;
-        }
 
         let Some(_session) = self.preview.as_mut() else {
             return false;
@@ -437,30 +434,6 @@ impl WidgetHost {
     pub(in crate::widget_host) fn preview_dispatch_release(&mut self) -> bool {
         use jian_core::gesture::pointer::PointerPhase;
 
-        // Slideshow presentation: resolve the release through slideshow handlers
-        // (tap/swipe detection, toolbar activation).
-        if self.preview_slideshow_active() {
-            // Update the cursor to the final position before release analysis.
-            if let Some((x, y)) = self
-                .preview_last_doc_by_pid
-                .get(&LEGACY_WEB_PREVIEW_POINTER_ID)
-                .copied()
-            {
-                let _ = self.preview_slideshow_release_point(
-                    x,
-                    y,
-                    self.last_viewport_w,
-                    self.last_viewport_h,
-                );
-            }
-            // Toolbar release handles button activation; board release handles
-            // taps and swipes. Both consume the gesture if they were armed.
-            let handled = self.slideshow_toolbar_release() || self.slideshow_board_release();
-            self.preview_last_doc_by_pid
-                .remove(&LEGACY_WEB_PREVIEW_POINTER_ID);
-            return handled;
-        }
-
         // Mirrors the native host's `preview_dispatch_release`.
         self.preview_surface_capture = None;
         self.disarm_edge_swipe();
@@ -520,14 +493,9 @@ impl WidgetHost {
             // pinned strips and the captured gesture surface.
             return self.device_preview_doc_point(screen_x, screen_y);
         }
-        // Canvas: the editor's own pan/zoom, via the same shared helper
-        // the native host's `preview_doc_point` falls back to.
-        op_editor_ui::widgets::host_canvas_geometry::canvas_doc_point(
-            &self.editor_state,
-            screen_x,
-            screen_y,
-            viewport_w,
-            viewport_h,
-        )
+        let point = Point2D::new(screen_x, screen_y);
+        self.preview_canvas_rect(viewport_w, viewport_h)
+            .contains(point)
+            .then(|| self.preview_canvas_camera().to_document(point))
     }
 }

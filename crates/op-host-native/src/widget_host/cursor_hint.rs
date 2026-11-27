@@ -14,6 +14,7 @@ use op_editor_ui::widgets::{
     AIChatPlaceholder, ChatResizeEdge, PromptCenterPanel,
 };
 use op_editor_ui::{Point2D, Rect};
+use op_preview_core::presentation_host::PresentationHost;
 
 impl WidgetHostNative {
     /// The resize cursor for a chat-panel edge / corner handle.
@@ -27,6 +28,17 @@ impl WidgetHostNative {
     }
 
     pub fn cursor_hint(&self, x: f32, y: f32, viewport_w: f32, viewport_h: f32) -> CursorHint {
+        if self.preview_active() {
+            return if self
+                .presentation_shell(viewport_w, viewport_h)
+                .hit_test(Point2D::new(x, y))
+                .is_some()
+            {
+                CursorHint::Pointer
+            } else {
+                CursorHint::Default
+            };
+        }
         use op_editor_core::Tool;
         // Modal overlays — keep the pointer the OS default.
         if self.editor_state.editor_ui.agent_settings_open

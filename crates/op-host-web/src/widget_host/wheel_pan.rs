@@ -6,6 +6,8 @@
 
 use super::*;
 use op_editor_ui::widgets::{editor_navigation_host::NavigationHost, motion_timeline_flow};
+#[cfg(feature = "canvaskit")]
+use op_preview_core::presentation_host::PresentationHost;
 
 impl WidgetHost {
     /// Scroll the chat transcript message list when a wheel / trackpad
@@ -176,6 +178,17 @@ impl WidgetHost {
         viewport_width: f32,
         viewport_height: f32,
     ) -> bool {
+        #[cfg(feature = "canvaskit")]
+        if self.is_preview_active() {
+            if self.device_mode_active() {
+                self.apply_device_scroll(delta_y);
+            } else if !self.preview_slideshow_active() {
+                let mut camera = self.preview_canvas_camera();
+                camera.zoom_at(Point2D::new(x, y), canvas_delta_y);
+                self.editor_state.editor_ui.preview.canvas_camera = Some(camera);
+            }
+            return true;
+        }
         self.last_viewport_w = viewport_width;
         if let Some(changed) = self.scroll_editor_navigation(
             Point2D::new(x, y),
@@ -188,17 +201,6 @@ impl WidgetHost {
         // Studio Home is a takeover: its overlays and page own every wheel.
         if let Some(scrolled) = self.wheel_home(x, y, delta_y, viewport_width, viewport_height) {
             return scrolled;
-        }
-        // Preview owns the wheel while it is presenting: in a device frame
-        // the gesture scrolls the framed content (the design's own scroll
-        // surface), NOT the editor's canvas pan/zoom underneath it.
-        #[cfg(feature = "canvaskit")]
-        if self.editor_state.editor_ui.preview.mode && self.preview.is_some() {
-            self.last_viewport_h = viewport_height;
-            if self.device_mode_active() {
-                return self.apply_device_scroll(delta_y);
-            }
-            // Canvas segment keeps the ordinary canvas wheel behaviour.
         }
         self.last_viewport_h = viewport_height;
         if self.try_scroll_missing_fonts_picker(x, y, delta_y, viewport_width, viewport_height) {
@@ -283,6 +285,17 @@ impl WidgetHost {
         viewport_width: f32,
         viewport_height: f32,
     ) -> bool {
+        #[cfg(feature = "canvaskit")]
+        if self.is_preview_active() {
+            if self.device_mode_active() {
+                self.apply_device_scroll(dy);
+            } else if !self.preview_slideshow_active() {
+                let mut camera = self.preview_canvas_camera();
+                camera.pan(dx, dy);
+                self.editor_state.editor_ui.preview.canvas_camera = Some(camera);
+            }
+            return true;
+        }
         if let Some(scrolled) = self.wheel_home(x, y, dy, viewport_width, viewport_height) {
             return scrolled;
         }
@@ -357,6 +370,10 @@ impl WidgetHost {
         viewport_width: f32,
         viewport_height: f32,
     ) -> bool {
+        #[cfg(feature = "canvaskit")]
+        if self.is_preview_active() {
+            return false;
+        }
         self.last_viewport_w = viewport_width;
         self.last_viewport_h = viewport_height;
         let ui = &self.editor_state.editor_ui;

@@ -5,6 +5,7 @@
 use super::WidgetHost;
 use op_editor_core::EditorState;
 use op_editor_ui::Point2D;
+use op_preview_core::presentation_host::PresentationHost;
 use std::collections::BTreeMap;
 
 const VIEWPORT_W: f32 = 1000.0;
@@ -26,12 +27,13 @@ fn document() -> jian_ops_schema::PenDocument {
 }
 
 fn screen_at(host: &WidgetHost, doc_x: f32, doc_y: f32) -> Point2D {
-    let (canvas_x, canvas_y, _, _) = host.canvas_region(VIEWPORT_W, VIEWPORT_H);
-    let viewport = host.editor_state.viewport;
-    Point2D::new(
-        canvas_x + viewport.pan_x + doc_x * viewport.zoom,
-        canvas_y + viewport.pan_y + doc_y * viewport.zoom,
-    )
+    let canvas = host.preview_canvas_rect(VIEWPORT_W, VIEWPORT_H);
+    let viewport = host.preview_canvas_camera();
+    canvas.origin
+        + Point2D::new(
+            viewport.pan_x + doc_x * viewport.zoom,
+            viewport.pan_y + doc_y * viewport.zoom,
+        )
 }
 
 #[test]

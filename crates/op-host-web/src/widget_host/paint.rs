@@ -132,6 +132,12 @@ impl WidgetHost {
                 }
             }
         }
+        #[cfg(feature = "canvaskit")]
+        if self.is_preview_active() {
+            self.paint_play_surface(backend, viewport_width, viewport_height);
+            self.request_next_play_frame();
+            return;
+        }
         backend.fill_rect(
             Rect {
                 origin: Point2D::new(0.0, 0.0),
@@ -183,8 +189,7 @@ impl WidgetHost {
         // and the pinned chat paint through the ordinary sections below at
         // the docked `canvas_region`, and the strip / banners / report paint
         // over them after the chat (native `paint.rs` §8.1).
-        let presenting = self.preview_slideshow_active();
-        let workspace_visible = self.workspace_visible() && !presenting;
+        let workspace_visible = self.workspace_visible();
         if workspace_visible {
             self.paint_workspace_chrome(&mut *backend, viewport_width, viewport_height);
         }
@@ -193,15 +198,7 @@ impl WidgetHost {
         // native paint.rs), and it OWNS the rail when it is on show.
         let rail_open = (self.editor_state.editor_ui.sidebar_open
             || op_editor_ui::widgets::editor_workspace::sidebar_painted(&self.editor_state))
-            && !workspace_visible
-            && !presenting;
-        // Frame the slideshow board BEFORE the canvas painting so the camera
-        // is ready.
-        #[cfg(feature = "canvaskit")]
-        if presenting {
-            self.frame_slideshow_board((viewport_width, viewport_height));
-        }
-
+            && !workspace_visible;
         let top_bar = self.top_bar();
         let top_bar_rect = self.top_bar_rect(viewport_width);
         let floating = op_editor_ui::widgets::editor_workspace::active(&self.editor_state);
@@ -224,69 +221,7 @@ impl WidgetHost {
             size: Point2D::new(canvas_w, canvas_h),
         };
         if canvas_w > 0.0 && canvas_h > 0.0 {
-            // Check if preview mode is active and we have a session
-            #[cfg(feature = "canvaskit")]
-            if self.editor_state.editor_ui.preview.mode && self.preview.is_some() {
-                // PREVIEW PAINT path. Clear first: neither presentation
-                // necessarily covers the whole canvas rect, and the previous
-                // frame's design content must not show through around it.
-                backend.fill_rect(canvas_rect, self.theme.canvas_surface);
-
-                // Slideshow presentation paints the board letterboxed in the full viewport.
-                if presenting {
-                    let viewport_rect = Rect {
-                        origin: Point2D::new(0.0, 0.0),
-                        size: Point2D::new(viewport_width, viewport_height),
-                    };
-                    self.paint_slideshow(backend, viewport_rect);
-                } else if self.device_mode_active() {
-                    // Phone / Desktop — present inside the device silhouette,
-                    // with the screen's bottom nav and top status bar pinned
-                    // out of the scroll flow.
-                    self.paint_device_frame(backend, canvas_rect);
-                } else if let Some(session) = self.preview.as_ref() {
-                    // Canvas segment — the raw scene at the editor's own
-                    // pan/zoom. Painting at a hard-coded identity transform
-                    // would draw the document at its own origin instead of
-                    // where the user is looking.
-                    let viewport = self.editor_state.viewport;
-                    session.paint_scene(
-                        backend,
-                        canvas_rect,
-                        (viewport.pan_x, viewport.pan_y),
-                        viewport.zoom,
-                        self.now_ms,
-                    );
-                }
-                if !presenting {
-                    self.paint_preview_switcher(backend, canvas_rect);
-                    self.paint_screen_switcher(backend, canvas_rect);
-                }
-            } else {
-                // NORMAL PAINT path — the canvas reads editor state + the
-                // layout-resolved render scene (`refresh_layout_scene`).
-                // Mid layout transition and/or at the timeline playhead.
-                let transition_scene =
-                    op_editor_ui::widgets::canvas_paint_scene::canvas_paint_scene(
-                        &self.editor_state,
-                        &self.layout_scene,
-                        self.layout_transition.as_ref(),
-                        self.now_ms,
-                    );
-                let canvas_scene = transition_scene.as_ref().unwrap_or(&self.layout_scene);
-                let mut canvas = CanvasViewport::from_editor(&self.editor_state, canvas_scene);
-                canvas.now_ms = self.now_ms;
-                canvas.set_node_drag_active(self.node_drag.as_ref().is_some_and(|drag| drag.moved));
-                canvas.set_node_drag_overlay(self.node_drag_overlay_for_paint());
-                let mut cx = PaintCx {
-                    backend: &mut *backend,
-                };
-                canvas.paint(&mut cx, canvas_rect);
-            }
-
-            #[cfg(not(feature = "canvaskit"))]
             {
-                // NORMAL PAINT path (non-canvaskit build)
                 // Mid layout transition and/or at the timeline playhead.
                 let transition_scene =
                     op_editor_ui::widgets::canvas_paint_scene::canvas_paint_scene(
@@ -318,7 +253,7 @@ impl WidgetHost {
                 self.paint_left_rail(backend, viewport_width, viewport_height);
             }
         }
-        if !workspace_visible && !presenting {
+        if !workspace_visible {
             self.paint_comment_pins_layer(&mut *backend, viewport_width, viewport_height);
         }
         let property_panel = PropertyPanel::for_selection_at_with_scene(
@@ -326,7 +261,7 @@ impl WidgetHost {
             &self.layout_scene,
             self.now_ms,
         )
-        .filter(|_| !workspace_visible && !presenting);
+        .filter(|_| !workspace_visible);
         if let Some(panel) = property_panel.as_ref() {
             let property_rect = canvas_geometry::property_panel_rect(
                 &self.editor_state,
@@ -351,7 +286,7 @@ impl WidgetHost {
         //     right-rail copy is gone).
         if let Some(vars_rect) = self
             .variables_panel_rect(viewport_width, viewport_height)
-            .filter(|_| !workspace_visible && !presenting)
+            .filter(|_| !workspace_visible)
         {
             let vars = VariablesPanel::for_editor_at(&self.editor_state, self.now_ms);
             let mut cx = PaintCx {
@@ -365,7 +300,7 @@ impl WidgetHost {
         //       (variables_preset_press.rs owns the geometry).
         if let Some((preset_menu, preset_menu_rect)) = self
             .variables_preset_menu_with_rect(viewport_width, viewport_height)
-            .filter(|_| !workspace_visible && !presenting)
+            .filter(|_| !workspace_visible)
         {
             let mut cx = PaintCx {
                 backend: &mut *backend,
@@ -385,7 +320,6 @@ impl WidgetHost {
             .size
             .x,
         ) && !workspace_visible
-            && !presenting
         {
             let mut cx = PaintCx {
                 backend: &mut *backend,
@@ -393,10 +327,7 @@ impl WidgetHost {
             toolbar.paint(&mut cx, toolbar_rect);
         }
 
-        if let Some(chat_rect) = self
-            .ai_chat_rect(viewport_width, viewport_height)
-            .filter(|_| !presenting)
-        {
+        if let Some(chat_rect) = self.ai_chat_rect(viewport_width, viewport_height) {
             // Owner-stamp so paint stores the canonical build under THIS host's
             // owner (mirrors native).
             let chat = AIChatPlaceholder::from_editor_at(&self.editor_state, self.now_ms)
@@ -408,7 +339,7 @@ impl WidgetHost {
         }
 
         // Motion timeline, docked under the canvas region (native §7.9).
-        if !presenting {
+        {
             motion_timeline::paint(backend, &self.editor_state, viewport_width, viewport_height);
             if let Some(status_rect) = self.status_bar_rect(viewport_width, viewport_height) {
                 let status = StatusBar::for_editor(&self.editor_state);
@@ -429,7 +360,7 @@ impl WidgetHost {
         // Floating align/distribute toolbar — visible whenever 2+
         // nodes are selected. Sits above the canvas but below
         // marquee / pickers / modals.
-        if !workspace_visible && !presenting {
+        if !workspace_visible {
             use op_editor_ui::widgets::AlignToolbar;
             if let Some(tb) = AlignToolbar::for_canvas_region(
                 canvas_geometry::usable_canvas_rect(
@@ -450,7 +381,7 @@ impl WidgetHost {
         if let Some(rect) = self
             .marquee_drag
             .as_ref()
-            .filter(|_| !workspace_visible && !presenting)
+            .filter(|_| !workspace_visible)
             .and_then(canvas_geometry::marquee_rect)
         {
             let primary = self.theme.primary;
@@ -567,36 +498,26 @@ impl WidgetHost {
             viewport_height,
             self.now_ms,
         );
+    }
 
-        // Keep the frame loop alive while EITHER preview animation plays.
-        // This host repaints only on request, so an animation that stops
-        // asking for frames freezes mid-way and then jumps whenever some
-        // unrelated event (a sync poll) happens to repaint.
-        //
-        // Both must be checked: `preview_mode_transition` is the canvas <->
-        // device-frame merge on enter/exit, while the app-mode screen slide
-        // lives inside the session and is what a nav tap starts. Checking
-        // only the former is why switching screens rendered as one or two
-        // discrete jumps, leaving a half-composited nav strip on screen
-        // until the next poll repainted over it.
-        #[cfg(feature = "canvaskit")]
-        {
-            let mode_animating = self
-                .preview_mode_transition
-                .as_ref()
-                .is_some_and(|t| t.is_active(self.now_ms));
-            let screen_animating = self
-                .preview
-                .as_ref()
-                .is_some_and(|session| session.transition_active());
-            let preview_wake_pending = self.preview_wake_deadline_ms().is_some();
-            if crate::preview_pump::needs_next_paint(
-                mode_animating,
-                screen_animating,
-                preview_wake_pending,
-            ) {
-                crate::repaint_coalescer::request();
-            }
+    #[cfg(feature = "canvaskit")]
+    fn request_next_play_frame(&self) {
+        // Device framing and authored navigation both repaint from the
+        // existing PreviewSession clock, even in the absence of more input.
+        let mode_animating = self
+            .preview_mode_transition
+            .as_ref()
+            .is_some_and(|t| t.is_active(self.now_ms));
+        let screen_animating = self
+            .preview
+            .as_ref()
+            .is_some_and(|session| session.transition_active());
+        if crate::preview_pump::needs_next_paint(
+            mode_animating,
+            screen_animating,
+            self.preview_wake_deadline_ms().is_some(),
+        ) {
+            crate::repaint_coalescer::request();
         }
     }
 }

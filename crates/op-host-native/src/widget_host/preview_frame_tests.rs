@@ -609,8 +609,7 @@ fn device_frame_sits_below_the_preview_switchers_at_every_size() {
                 assert!(host.enter_preview((w, h)), "{label} enter");
                 host.set_preview_device(kind, w, h);
                 host.recompute_device_frame(w, h);
-                let (cx, cy, cw, ch) = host.canvas_region(w, h);
-                let canvas = op_editor_ui::Rect::xywh(cx, cy, cw, ch);
+                let canvas = host.preview_canvas_rect(w, h);
                 let frame = host
                     .preview_device_frame
                     .as_ref()
@@ -627,7 +626,7 @@ fn device_frame_sits_below_the_preview_switchers_at_every_size() {
                     frame.origin.y
                 );
                 assert!(
-                    frame.origin.y + frame.size.y <= cy + ch + 0.5,
+                    frame.origin.y + frame.size.y <= h + 0.5,
                     "{label} {kind:?} {w}x{h}: frame bottom clipped by the canvas"
                 );
             }

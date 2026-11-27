@@ -495,6 +495,9 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
             },
         )?;
     }
+    add_listener::<web_sys::Event, _, _>(&win_target, "fullscreenchange", &mut listeners, |_| {
+        crate::repaint_coalescer::request();
+    })?;
     // Window-level mouseup → release. A text selection or canvas drag can
     // leave the canvas before the button is released; listening only on the
     // canvas would strand the drag state until a later in-canvas mouseup.
@@ -514,6 +517,16 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
             b.host.set_modifier_alt(evt.alt_key());
             b.host.set_clocks(now_ms_perf(), now_unix_secs());
             let (w, h) = b.backend.logical_size();
+            if b.host.is_preview_active() && evt.button() == 0 {
+                let bounds = b.canvas.get_bounding_client_rect();
+                let (x, y) = b.event_offset_to_logical(
+                    evt.client_x() as f32 - bounds.left() as f32,
+                    evt.client_y() as f32 - bounds.top() as f32,
+                );
+                b.host.preview_slideshow_release_point(x, y, w, h);
+            } else if b.host.is_preview_active() {
+                return; // middle-button release does not end a primary Play gesture
+            }
             let was_middle = evt.button() == 1;
             if b.host.apply_release_with_viewport(w, h) {
                 crate::repaint_coalescer::request();
@@ -555,21 +568,23 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                     // A Studio LongPage workspace pans the page on a plain
                     // wheel; a modified wheel still zooms.
                     let zoom_modifier = evt.ctrl_key() || evt.meta_key() || evt.alt_key();
-                    b.host.apply_workspace_long_page_wheel(
-                        x,
-                        y,
-                        scroll_delta_y,
-                        zoom_modifier,
-                        w,
-                        h,
-                    ) || b.host.apply_wheel_with_canvas_delta(
-                        x,
-                        y,
-                        scroll_delta_y,
-                        canvas_delta_y,
-                        w,
-                        h,
-                    )
+                    (!b.host.is_preview_active()
+                        && b.host.apply_workspace_long_page_wheel(
+                            x,
+                            y,
+                            scroll_delta_y,
+                            zoom_modifier,
+                            w,
+                            h,
+                        ))
+                        || b.host.apply_wheel_with_canvas_delta(
+                            x,
+                            y,
+                            scroll_delta_y,
+                            canvas_delta_y,
+                            w,
+                            h,
+                        )
                 }
                 WheelIntent::Pan { dx, dy } => b.host.apply_pan_gesture(x, y, dx, dy, w, h),
             };

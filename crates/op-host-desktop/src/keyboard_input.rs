@@ -28,7 +28,7 @@ impl DesktopApp {
             self.request_redraw(toggled);
             return;
         }
-        if self.handle_presenting_key(logical_key) {
+        if self.handle_presenting_key(logical_key, text) {
             self.request_redraw(true);
             return;
         }
@@ -191,29 +191,6 @@ impl DesktopApp {
             // without clicking), and arrows move the caret / selection
             // in the focused field. These must precede the editor arrow
             // arms below so preview wins while active.
-            Key::Named(NamedKey::Tab) if self.host.preview_active() => {
-                consumed = self.host.preview_focus(self.shift_modifier);
-            }
-            Key::Named(NamedKey::ArrowLeft) if self.host.preview_active() => {
-                consumed = self
-                    .host
-                    .preview_dispatch_key("ArrowLeft", self.shift_modifier);
-            }
-            Key::Named(NamedKey::ArrowRight) if self.host.preview_active() => {
-                consumed = self
-                    .host
-                    .preview_dispatch_key("ArrowRight", self.shift_modifier);
-            }
-            Key::Named(NamedKey::ArrowUp) if self.host.preview_active() => {
-                consumed = self
-                    .host
-                    .preview_dispatch_key("ArrowUp", self.shift_modifier);
-            }
-            Key::Named(NamedKey::ArrowDown) if self.host.preview_active() => {
-                consumed = self
-                    .host
-                    .preview_dispatch_key("ArrowDown", self.shift_modifier);
-            }
             Key::Named(NamedKey::ArrowLeft) if !self.zoom_modifier && image_popover_open => {
                 consumed = self
                     .host

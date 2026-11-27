@@ -448,6 +448,7 @@ pub mod motion_timeline_flow;
 pub mod motion_timeline_layout;
 pub mod motion_timeline_paint;
 pub(crate) mod motion_timeline_rows;
+pub mod presentation_shell;
 pub mod property_panel_color_variables;
 #[cfg(test)]
 mod property_panel_color_variables_tests;
@@ -458,7 +459,6 @@ pub mod shape_picker;
 pub mod slides_panel;
 pub mod slides_panel_actions;
 pub mod slides_panel_flow;
-pub mod slideshow_toolbar;
 pub mod status_bar;
 pub mod tooltip;
 pub mod top_bar;
@@ -504,11 +504,11 @@ pub use canvas_viewport::{
 };
 pub use canvas_viewport_paint::{paint_scene_page, paint_scene_page_without_video_badge};
 pub use canvas_viewport_widget::widget_text_inset_left;
+pub use presentation_shell::PresentationShell;
 pub use preview_device_switcher::PreviewDeviceSwitcher;
 pub use preview_frame_area::{canvas_preview_pan, preview_frame_area};
 pub use scene_paint_options::{paint_scene_page_with, paint_scene_subtree, PaintSceneOptions};
 pub use screen_switcher_pills::ScreenSwitcherPills;
-pub use slideshow_toolbar::SlideshowToolbar;
 
 pub use icons::{draw_icon, draw_icon_catalog_entry, draw_icon_data, Icon, IconPathData};
 

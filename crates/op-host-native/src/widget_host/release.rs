@@ -9,6 +9,7 @@
 
 use super::{DragState, WidgetHostNative};
 use op_editor_ui::Point2D;
+use op_preview_core::presentation_host::PresentationHost;
 
 impl WidgetHostNative {
     /// Mouse-release — ends active drag; chat-panel snaps corner.
@@ -35,6 +36,14 @@ impl WidgetHostNative {
     }
 
     fn apply_release_with_viewport_inner(&mut self, viewport_w: f32, viewport_h: f32) -> bool {
+        if self.preview_active() {
+            // A shell press never arms a gesture in the design or runtime underneath.
+            return self.slideshow_toolbar_release()
+                || self.slideshow_board_release()
+                || self.screen_switcher_release()
+                || self.preview_switcher_release()
+                || self.preview_dispatch_release();
+        }
         if let Some(consumed) = self.release_agent_settings_touch_gesture() {
             let pressed_released = self.release_pressed_feedback();
             return consumed || pressed_released;
@@ -45,25 +54,6 @@ impl WidgetHostNative {
         }
         let pressed_released = self.release_pressed_feedback();
         if self.release_works_reader(viewport_w, viewport_h) {
-            return true;
-        }
-        if self.screen_switcher_release() {
-            return true;
-        }
-        if self.preview_switcher_release() {
-            return true;
-        }
-        // Presenting a deck: the toolbar's own release first, then the
-        // board's click-to-advance. Both precede the runtime release below,
-        // which a presentation never arms.
-        if self.slideshow_toolbar_release() {
-            return true;
-        }
-        if self.slideshow_board_release() {
-            return true;
-        }
-        // Live preview drag → pointer Up into the runtime.
-        if self.preview_dispatch_release() {
             return true;
         }
         // The rail's slides tab — a row click frames its board, a row
@@ -233,6 +223,9 @@ impl WidgetHostNative {
     /// the tool branch; the shared cursor-move / release paths drive
     /// and end it like any pan drag.
     pub fn apply_pan_press(&mut self, x: f32, y: f32) -> bool {
+        if self.preview_active() {
+            return false;
+        }
         self.cancel_native_touch_gestures();
         let ui = &self.editor_state.editor_ui;
         if ui

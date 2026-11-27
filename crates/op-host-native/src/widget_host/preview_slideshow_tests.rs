@@ -12,8 +12,8 @@ use op_editor_core::scene_template_catalog::TemplateScene;
 use op_editor_core::{
     AccountState, EditorState, Locale, PreviewDeviceKind, PropertyFocus, ThemeMode,
 };
-use op_editor_ui::widgets::SlideshowToolbar;
 use op_editor_ui::Point2D;
+use op_preview_core::presentation_host::PresentationHost;
 use std::sync::{LazyLock, Mutex, MutexGuard};
 
 static TEST_LOCK: LazyLock<Mutex<()>> = LazyLock::new(|| Mutex::new(()));
@@ -95,24 +95,27 @@ fn the_presented_board_is_framed_by_the_viewport_fit() {
     let _guard = test_lock();
     let mut host = host_with(THREE_BOARD_DECK, Some(TemplateScene::Slides));
 
+    let editor_camera = host.editor_state.viewport;
     host.enter_preview((1920.0, 1080.0));
-    let first_zoom = host.editor_state.viewport.zoom;
-    let first_pan_x = host.editor_state.viewport.pan_x;
-    // A 1920x1080 board in a 1920x1080 canvas fits at 1:1, centred.
-    assert!((first_zoom - 1.0).abs() < 1e-3, "zoom {first_zoom}");
-    assert!(first_pan_x.abs() < 1e-3, "pan_x {first_pan_x}");
+    let (first_camera, first_board) = host.slideshow_camera(1920.0, 1080.0).unwrap();
+    assert_eq!(first_board.origin.y, 40.0);
+    assert_eq!(first_board.size.y, 1000.0);
 
-    // Advancing re-frames onto the next board, which sits 2100px away.
-    // Paint owns the canvas size in production; the test drives the same
-    // framing call paint makes.
     assert!(host.preview_slideshow_step(1));
-    assert!(host.frame_slideshow_board((1920.0, 1080.0)));
-    assert!(
-        (host.editor_state.viewport.pan_x + 2100.0).abs() < 1e-3,
-        "pan_x {}",
-        host.editor_state.viewport.pan_x
+    let (next_camera, next_board) = host.slideshow_camera(1920.0, 1080.0).unwrap();
+    assert_eq!(first_board, next_board);
+    assert!((next_camera.pan_x - first_camera.pan_x + 2100.0 * first_camera.zoom).abs() < 1e-3);
+
+    assert!(host.preview_dispatch_key("1", false));
+    let (actual, _) = host.slideshow_camera(1920.0, 1080.0).unwrap();
+    assert_eq!(actual.zoom, 1.0);
+    assert!(host.apply_escape());
+    assert_eq!(host.editor_state.viewport, editor_camera);
+    assert!(host.enter_preview((1920.0, 1080.0)));
+    assert_eq!(
+        host.slideshow_camera(1920.0, 1080.0).unwrap().0,
+        first_camera
     );
-    assert!((host.editor_state.viewport.zoom - first_zoom).abs() < 1e-3);
 }
 
 #[test]
@@ -195,14 +198,9 @@ fn presenting_host() -> WidgetHostNative {
 }
 
 fn toolbar_point(host: &WidgetHostNative, button: SlideshowToolbarButton) -> Point2D {
-    let canvas = host.preview_canvas_rect(VW, VH);
-    let label = host
-        .editor_state
-        .preview_slideshow()
-        .expect("presenting")
-        .counter_label();
-    let rect = SlideshowToolbar::button_rects(canvas, &label)
-        .into_iter()
+    let rect = host
+        .presentation_shell(VW, VH)
+        .button_rects()
         .find(|(candidate, _)| *candidate == button)
         .expect("every control has a rect")
         .1;
@@ -250,33 +248,23 @@ fn the_toolbar_steps_the_deck_and_exits() {
 }
 
 #[test]
-fn pressing_the_counter_is_swallowed_without_advancing() {
+fn controls_consume_disabled_clicks_and_fullscreen_is_a_host_intent() {
     let _guard = test_lock();
     let mut host = presenting_host();
-    let canvas = host.preview_canvas_rect(VW, VH);
-    let label = host
-        .editor_state
-        .preview_slideshow()
-        .expect("presenting")
-        .counter_label();
-    let pill = SlideshowToolbar::pill_rect(canvas, &label);
-    let counter = Point2D::new(
-        pill.origin.x + pill.size.x / 2.0,
-        pill.origin.y + pill.size.y / 2.0,
-    );
-    assert_eq!(
-        SlideshowToolbar::hit_test(canvas, &label, counter),
-        None,
-        "the fixture point really is the counter, not a button"
-    );
+    let previous = toolbar_point(&host, SlideshowToolbarButton::Previous);
+    click(&mut host, previous);
+    assert_eq!(board_on_screen(&host).as_deref(), Some("slide-1"));
 
-    click(&mut host, counter);
+    let zoom = toolbar_point(&host, SlideshowToolbarButton::Zoom);
+    click(&mut host, zoom);
+    assert!(host.editor_state.editor_ui.preview.slideshow_actual_size);
+    assert_eq!(board_on_screen(&host).as_deref(), Some("slide-1"));
 
-    assert_eq!(
-        board_on_screen(&host).as_deref(),
-        Some("slide-1"),
-        "a press on the toolbar must never reach the board underneath"
-    );
+    let fullscreen = toolbar_point(&host, SlideshowToolbarButton::Fullscreen);
+    click(&mut host, fullscreen);
+    assert!(host.editor_state.editor_ui.pending_fullscreen_toggle);
+    assert!(host.preview_slideshow_active());
+    assert_eq!(board_on_screen(&host).as_deref(), Some("slide-1"));
 }
 
 #[test]
@@ -372,39 +360,21 @@ fn a_non_presenting_preview_still_routes_presses_to_the_runtime() {
         "the runtime got its pointer up"
     );
 
-    // Chrome is untouched too: ordinary preview keeps its rails, so the
-    // stage stays the editing canvas region and the StatusBar still answers.
-    let stage = host.preview_canvas_rect(VW, VH);
-    assert!(
-        stage.origin.x > 0.0 && stage.size.x < VW,
-        "an ordinary preview is still bounded by the rails"
+    assert_eq!(
+        host.preview_canvas_rect(VW, VH),
+        op_editor_ui::Rect::xywh(0.0, 0.0, VW, VH)
     );
-    let status =
-        op_editor_ui::widgets::host_canvas_geometry::status_bar_rect(&host.editor_state, VW, VH)
-            .expect("the status bar is painted in ordinary preview");
-    // Aim at a real control rather than the pill's middle, which is the
-    // zoom readout and deliberately inert.
-    let bar = op_editor_ui::widgets::StatusBar::for_editor(&host.editor_state);
-    let control = (0..status.size.x as i32)
-        .map(|dx| {
-            Point2D::new(
-                status.origin.x + dx as f32,
-                status.origin.y + status.size.y / 2.0,
-            )
-        })
-        .find(|point| bar.control_at(status, *point).is_some())
-        .expect("the status bar has controls");
-    let zoom_before = host.editor_state.viewport.zoom;
-    host.apply_press(control.x, control.y, VW, VH);
-    assert_ne!(
-        host.editor_state.viewport.zoom, zoom_before,
-        "its zoom controls still work outside a presentation"
+    let camera = host.editor_state.viewport;
+    assert!(host.apply_wheel(480.0, 400.0, 50.0, VW, VH));
+    assert_eq!(
+        host.editor_state.viewport, camera,
+        "Play scroll/zoom never reaches the editor"
     );
 }
 
 // ── presenting hides the editing chrome ───────────────────────────────────
 
-/// The stage a presentation paints on: everything under the TopBar.
+/// The stage spans the viewport with no TopBar reserved.
 ///
 /// This is the whole mechanism — no panel state changes, so the rails come
 /// back on their own the moment the presentation ends.
@@ -427,7 +397,8 @@ fn presenting_takes_the_full_stage_and_gives_it_back_on_exit() {
     let presenting_stage = host.preview_canvas_rect(VW, VH);
     assert_eq!(presenting_stage.origin.x, 0.0);
     assert_eq!(presenting_stage.size.x, VW);
-    assert!(presenting_stage.origin.y > 0.0, "the TopBar keeps its band");
+    assert_eq!(presenting_stage.origin.y, 0.0);
+    assert_eq!(presenting_stage.size.y, VH);
 
     host.apply_escape();
 
@@ -455,10 +426,16 @@ fn a_press_where_the_hidden_status_bar_sat_advances_the_deck() {
     let status =
         op_editor_ui::widgets::host_canvas_geometry::status_bar_rect(&host.editor_state, VW, VH)
             .expect("the editor would paint a status bar here");
-    let point = Point2D::new(
-        status.origin.x + status.size.x / 2.0,
-        status.origin.y + status.size.y / 2.0,
-    );
+    let shell = host.presentation_shell(VW, VH);
+    let point = (0..status.size.x as i32)
+        .map(|offset| {
+            Point2D::new(
+                status.origin.x + offset as f32,
+                status.origin.y + status.size.y * 0.5,
+            )
+        })
+        .find(|point| shell.hit_test(*point).is_none())
+        .expect("the old zoom bar was wider than its Play replacement");
     let zoom_before = host.editor_state.viewport.zoom;
 
     click(&mut host, point);
@@ -522,7 +499,7 @@ fn the_rails_are_not_painted_while_presenting() {
         );
         assert!(surface.read_pixels(&info, &mut pixels, stride, (0, 0)));
         // Inside the left rail, well below the TopBar.
-        let offset = 300 * stride + 40 * 4;
+        let offset = 300 * stride + 60 * 4;
         [pixels[offset], pixels[offset + 1], pixels[offset + 2]]
     }
 

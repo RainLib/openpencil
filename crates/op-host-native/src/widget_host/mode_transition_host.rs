@@ -113,7 +113,7 @@ impl WidgetHostNative {
                 // frames board 0 and takes over the canvas until Esc. It
                 // runs after `initialize_device_preview` so the device pick
                 // it overrides is the settled one.
-                let presenting = self.begin_slideshow_if_deck(canvas_size);
+                let presenting = self.begin_slideshow_if_deck();
                 // APP MODE: center the viewport on the entry screen (a
                 // workbench-mode session has no screen rect, so this is
                 // a no-op there).
@@ -299,6 +299,10 @@ impl WidgetHostNative {
         self.preview_surface_capture = None;
         self.slideshow_cursor = None;
         self.slideshow_press_screen = None;
+        let ui = &mut self.editor_state.editor_ui;
+        if ui.preview.owns_fullscreen && ui.window_fullscreen {
+            ui.pending_fullscreen_toggle = true;
+        }
         self.editor_state.editor_ui.exit_preview();
         self.preview_mode_transition = None;
     }

@@ -7,6 +7,7 @@
 use super::WidgetHost;
 use crate::video_overlay::{scene_video_rect, VideoOverlayPlacement};
 use op_editor_ui::Point2D;
+use op_preview_core::presentation_host::PresentationHost;
 
 impl WidgetHost {
     /// Build the current preview video placements in logical host-screen
@@ -26,7 +27,9 @@ impl WidgetHost {
         }
 
         let canvas = self.preview_canvas_rect(viewport_w, viewport_h);
-        let viewport = self.editor_state.viewport;
+        let viewport = self
+            .slideshow_camera(viewport_w, viewport_h)
+            .map_or_else(|| self.preview_canvas_camera(), |(camera, _)| camera);
         let origin = Point2D::new(
             canvas.origin.x + viewport.pan_x,
             canvas.origin.y + viewport.pan_y,

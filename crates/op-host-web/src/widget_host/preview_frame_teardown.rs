@@ -64,6 +64,13 @@ impl WidgetHost {
         self.preview_surface_capture = None;
         self.slideshow_cursor = None;
         self.slideshow_press_screen = None;
+        if self.editor_state.editor_ui.preview.owns_fullscreen {
+            if let Some(document) = web_sys::window().and_then(|w| w.document()) {
+                if document.fullscreen_element().is_some() {
+                    document.exit_fullscreen();
+                }
+            }
+        }
         self.editor_state.editor_ui.exit_preview();
         #[cfg(feature = "canvaskit")]
         {

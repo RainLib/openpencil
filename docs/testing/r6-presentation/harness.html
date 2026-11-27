@@ -1,0 +1,101 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self';">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>R6 Presentation replay</title>
+<style>body { margin: 0; background: #18181b } canvas { width: 100vw; height: 100vh; display: block }</style>
+<canvas id="op"></canvas>
+<script src="/canvaskit/canvaskit.js"></script>
+<script type="module">
+import { installFrameClock, frameRgba, presentFrame, setFrameTime } from './frame-clock.js';
+
+const canvas = document.querySelector('canvas');
+canvas.width = Math.round(canvas.clientWidth * devicePixelRatio);
+canvas.height = Math.round(canvas.clientHeight * devicePixelRatio);
+const ckWasm = await fetch('/canvaskit/canvaskit.wasm').then(r => r.arrayBuffer());
+installFrameClock(ckWasm);
+
+let now = 0;
+const events = [];
+for (const type of ['mousedown', 'mouseup', 'wheel', 'keydown', 'keyup', 'fullscreenchange', 'fullscreenerror', 'resize']) {
+  window.addEventListener(type, e => {
+    events.push({
+      type, t: now, trusted: e.isTrusted, key: e.key, x: e.clientX, y: e.clientY,
+      mod: !!(e.ctrlKey || e.metaKey), tag: e.target?.tagName,
+      fullscreen: !!document.fullscreenElement,
+    });
+  }, true);
+}
+
+async function tick(ms = now) {
+  if (ms < now) throw Error(`clock went backwards: ${now} → ${ms}`);
+  now = ms;
+  setFrameTime(ms);
+  for (let i = 0; i < 3; i++) await presentFrame();
+}
+
+const mod = await import('/pkg/op_host_web.js');
+await mod.default();
+await mod.mount_ck('op');
+await tick();
+
+window.r6 = {
+  async load(fixture) {
+    if (!['deck', 'prototype'].includes(fixture)) throw Error('Unknown fixture');
+    const file = await fetch(`/${fixture}.op`).then(r => r.blob());
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([file], `${fixture}.op`, {type: 'application/json'}));
+    // Fixture input only. All Play entry/exit, controls and app taps in the
+    // replay come from trusted browser keyboard and pointer events.
+    canvas.dispatchEvent(new DragEvent('drop', {bubbles: true, cancelable: true, dataTransfer: transfer}));
+    await tick();
+  },
+  tick,
+  inspect() {
+    return {
+      width: innerWidth, height: innerHeight, dpr: devicePixelRatio, backing: [canvas.width, canvas.height],
+      now, fullscreen: !!document.fullscreenElement, focus: document.activeElement?.tagName,
+      controls: Array.from(document.querySelectorAll('button[aria-label]'), x => x.getAttribute('aria-label')),
+      pressed: Array.from(document.querySelectorAll('button[aria-pressed="true"]'), x => x.getAttribute('aria-label')),
+      events: events.slice(),
+    };
+  },
+  // A solid/button center anchors fixture-space probes without confusing
+  // the authored content width with the same-colored phone aperture.
+  solidBounds(x, y) {
+    const {width, height} = canvas;
+    const kx = width / canvas.clientWidth, ky = height / canvas.clientHeight;
+    const pixels = new Uint32Array(frameRgba('op', width, height).buffer);
+    const col = Math.floor(x * kx), row = Math.floor(y * ky);
+    const seed = pixels[row * width + col];
+    let left = col, right = col, top = row, bottom = row;
+    while (left > 0 && pixels[row * width + left - 1] === seed) left--;
+    while (right + 1 < width && pixels[row * width + right + 1] === seed) right++;
+    while (top > 0 && pixels[(top - 1) * width + col] === seed) top--;
+    while (bottom + 1 < height && pixels[(bottom + 1) * width + col] === seed) bottom++;
+    return [left / kx, top / ky, (right + 1) / kx, (bottom + 1) / ky];
+  },
+  sample(points, colors = []) {
+    const {width, height} = canvas;
+    const pixels = frameRgba('op', width, height);
+    const kx = width / canvas.clientWidth, ky = height / canvas.clientHeight;
+    const samples = points.map(([x, y]) => {
+      const i = 4 * (Math.floor(y * ky) * width + Math.floor(x * kx));
+      return [...pixels.subarray(i, i + 4)];
+    });
+    const colorBounds = {};
+    for (const hex of colors) {
+      const rgb = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16));
+      let l = width, r = 0, t = height, b = 0, count = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] !== rgb[0] || pixels[i + 1] !== rgb[1] || pixels[i + 2] !== rgb[2]) continue;
+        const at = i >> 2, x = at % width, y = Math.floor(at / width);
+        l = Math.min(l, x); r = Math.max(r, x + 1);
+        t = Math.min(t, y); b = Math.max(b, y + 1); count++;
+      }
+      colorBounds[hex] = count === 0 ? null : [l / kx, t / ky, r / kx, b / ky, count];
+    }
+    return { samples, colorBounds };
+  },
+};
+</script>

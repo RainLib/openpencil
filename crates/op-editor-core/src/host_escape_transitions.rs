@@ -231,6 +231,7 @@ impl EditorUiState {
     /// Close every editor-owned transient surface before Preview builds.
     /// Persistent preferences, host requests and preview state stay intact.
     pub fn close_preview_owned_overlays(&mut self) {
+        self.pressed_button = None;
         self.file_menu_open = false;
         self.file_menu = Default::default();
         self.export_quick_menu_open = false;

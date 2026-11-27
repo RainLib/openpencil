@@ -15,6 +15,10 @@ use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 impl WidgetHost {
     /// Escape — handles one layer per press.
     pub fn apply_escape(&mut self) -> bool {
+        if self.is_preview_active() {
+            self.do_exit_preview(self.last_viewport_w, self.last_viewport_h);
+            return true;
+        }
         if self.dismiss_editor_navigation() {
             return true;
         }
@@ -26,14 +30,6 @@ impl WidgetHost {
         // timeline's screen dropdown — native's rung, same place.
         if escape::escape_motion_timeline(&mut self.editor_state) {
             self.mark_dirty();
-            return true;
-        }
-        // Slideshow presentation consumes Escape to exit. This must run
-        // before all the property/panel/modal escapes so presentation gets
-        // priority when it is active. Use the cached viewport dimensions,
-        // which are updated on every press/paint.
-        if self.preview_slideshow_active() {
-            self.do_exit_preview(self.last_viewport_w, self.last_viewport_h);
             return true;
         }
         // Home peels its own overlays (connect card, 更多, replace strip,

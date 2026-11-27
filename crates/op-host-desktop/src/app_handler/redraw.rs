@@ -130,6 +130,7 @@ impl DesktopApp {
                 }
             }
         }
+        self.drain_fullscreen_toggle(event_loop);
         if self.drain_new_chat() {
             self.redraw_dirty = true;
         }

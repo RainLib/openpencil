@@ -516,7 +516,7 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
                 state: ElementState::Released,
                 button: MouseButton::Left,
                 ..
-            } => self.on_left_release(),
+            } => self.on_left_release(event_loop),
             WindowEvent::Focused(false) => self.on_focus_lost(),
             WindowEvent::Focused(true) | WindowEvent::Occluded(false) => {
                 self.refresh_reduced_motion();

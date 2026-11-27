@@ -71,6 +71,16 @@ impl DesktopApp {
         event_loop: &ActiveEventLoop,
     ) {
         use menu::MenuAction as A;
+        // Native menu accelerators can bypass winit's Play key routing.
+        if self.host.preview_active() && !matches!(action, A::ToggleFullscreen | A::Quit) {
+            if action == A::Paste && !self.host.preview_slideshow_active() {
+                if let Some(text) = crate::clipboard::get_text() {
+                    let repaint = self.host.preview_dispatch_text(&text);
+                    self.request_redraw(repaint);
+                }
+            }
+            return;
+        }
         // Native menu accelerators bypass winit key delivery on macOS and
         // Windows, so each menu dispatch gets the same one-shot transaction
         // boundary as a keyboard command.

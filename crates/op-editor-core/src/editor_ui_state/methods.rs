@@ -135,16 +135,7 @@ impl EditorUiState {
     /// Exit Preview mode. The host follows up by dropping the runtime.
     /// Clears the warning list. Idempotent.
     pub fn exit_preview(&mut self) {
-        self.preview.mode = false;
-        self.preview.warnings.clear();
-        self.preview.device = None;
-        self.preview.switcher_hover = None;
-        self.preview.switcher_pressed = None;
-        self.preview.screen_switcher_hover = None;
-        self.preview.screen_switcher_pressed = None;
-        self.preview.slideshow = None;
-        self.preview.toolbar_hover = None;
-        self.preview.toolbar_pressed = None;
+        self.preview = Default::default();
     }
 
     /// Flip Preview mode on/off. Returns the new state (`true` =

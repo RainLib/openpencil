@@ -1,21 +1,9 @@
-//! Deck slideshow arm of Preview (Play) mode.
-//!
-//! Previewing a deck presents it: one board filling the viewport, the rest
-//! of the canvas backdrop, arrow keys to move. The decision of WHETHER to
-//! present, which boards there are, and where the presenter is in the deck
-//! all live in `op_editor_core::preview_slideshow`; this file is the
-//! platform arm — camera, paint, and the key forwarding.
-//!
-//! It reuses the existing preview pipeline rather than adding a second one:
-//! the board is framed by the shared viewport fit math, and painted by
-//! `PreviewSession::paint_scene`, the same painter every other preview uses.
-//! The only thing this adds is a clip to the board's own rect, which is what
-//! makes the neighbouring boards disappear and the surround read as a
-//! letterbox.
+//! Play surface for decks and interactive previews. The hosts share stage geometry;
+//! the original PreviewSession owns scene painting, input and authored animation.
 
 use super::WidgetHost;
-use op_editor_ui::Point2D;
-use op_editor_ui::Rect;
+use op_editor_core::preview_slideshow::SlideshowToolbarButton as Button;
+use op_preview_core::presentation_host::PresentationHost;
 
 /// Minimum screen-space travel before a presentation drag becomes a swipe.
 ///
@@ -34,18 +22,51 @@ const SLIDESHOW_SWIPE_AXIS_DOMINANCE: f32 = 1.25;
 /// node_drag.rs locally. Native uses 4.0.
 const NODE_DRAG_THRESHOLD_PX: f32 = 2.0;
 
-/// Scene-space rect through the canvas pan/zoom into screen space.
-///
-/// Same formula as the canvas painter's (`canvas_origin + pan + doc *
-/// zoom`); taken from the passed `canvas` rect rather than re-deriving the
-/// canvas region so paint and this clip can never disagree by a frame.
-fn board_screen_rect(canvas: Rect, viewport: &op_editor_core::Viewport, board: Rect) -> Rect {
-    Rect {
-        origin: Point2D::new(
-            canvas.origin.x + viewport.pan_x + board.origin.x * viewport.zoom,
-            canvas.origin.y + viewport.pan_y + board.origin.y * viewport.zoom,
-        ),
-        size: Point2D::new(board.size.x * viewport.zoom, board.size.y * viewport.zoom),
+impl PresentationHost for WidgetHost {
+    fn play_state(&self) -> &op_editor_core::EditorState {
+        &self.editor_state
+    }
+
+    fn play_session(&self) -> Option<&op_preview_core::PreviewSession> {
+        self.preview.as_ref()
+    }
+
+    fn play_state_mut(&mut self) -> &mut op_editor_core::EditorState {
+        &mut self.editor_state
+    }
+
+    fn play_session_mut(&mut self) -> Option<&mut op_preview_core::PreviewSession> {
+        self.preview.as_mut()
+    }
+
+    fn play_cursor_mut(&mut self) -> &mut Option<(f32, f32)> {
+        &mut self.slideshow_cursor
+    }
+
+    fn play_now_ms(&self) -> u64 {
+        self.now_ms
+    }
+
+    fn mark_play_dirty(&mut self) {
+        self.mark_dirty();
+    }
+
+    fn run_play_window_control(&mut self, button: Button) {
+        match button {
+            Button::Exit => self.do_exit_preview(self.last_viewport_w, self.last_viewport_h),
+            Button::Fullscreen => {
+                if let Some(doc) = web_sys::window().and_then(|w| w.document()) {
+                    if doc.fullscreen_element().is_some() {
+                        self.editor_state.editor_ui.preview.owns_fullscreen = false;
+                        doc.exit_fullscreen();
+                    } else if let Some(root) = doc.document_element() {
+                        self.editor_state.editor_ui.preview.owns_fullscreen =
+                            root.request_fullscreen().is_ok();
+                    }
+                }
+            }
+            _ => {}
+        }
     }
 }
 
@@ -59,15 +80,11 @@ impl WidgetHost {
         self.preview.is_some() && self.editor_state.preview_slideshow().is_some()
     }
 
-    /// Start the slideshow if the document entering preview is a deck, and
-    /// frame its first board. Returns whether a slideshow began.
+    /// Start presenting board 0 if the document entering Play is a deck.
     ///
     /// Called from `enter_preview` once the session exists. A document that
     /// is not a deck leaves preview untouched.
-    pub(in crate::widget_host) fn begin_slideshow_if_deck(
-        &mut self,
-        canvas_size: (f32, f32),
-    ) -> bool {
+    pub(in crate::widget_host) fn begin_slideshow_if_deck(&mut self) -> bool {
         if !self.editor_state.begin_preview_slideshow() {
             return false;
         }
@@ -85,7 +102,6 @@ impl WidgetHost {
             Some(op_editor_core::PreviewDeviceKind::Canvas);
         self.clear_device_preview_state();
         self.preview_mode_transition = None;
-        self.frame_slideshow_board(canvas_size);
         true
     }
 
@@ -210,10 +226,9 @@ impl WidgetHost {
                 self.editor_state.editor_ui.preview.warnings = session.warnings().to_vec();
                 self.preview = Some(session);
                 self.initialize_device_preview(viewport_w, viewport_h);
-                if !self.device_mode_active() {
+                if !self.begin_slideshow_if_deck() && !self.device_mode_active() {
                     self.center_canvas_on_preview_root(viewport_w, viewport_h);
                 }
-                self.begin_slideshow_if_deck(canvas_size);
                 if let Some(settled) = self.preview_device_frame.as_ref().map(|f| f.frame) {
                     #[cfg(feature = "canvaskit")]
                     {
@@ -240,44 +255,6 @@ impl WidgetHost {
         }
     }
 
-    /// Fit the board on screen into the canvas region, centred. Returns
-    /// whether the camera moved.
-    ///
-    /// Reuses `Viewport::fit_to`, the same fit the editor uses to frame a
-    /// freshly opened document, so a board is framed by exactly the math
-    /// everything else is. Zero padding: a presentation fills the surface,
-    /// and the surround is the letterbox rather than a margin.
-    ///
-    /// Called once per frame from paint, which is the only place that knows
-    /// the true canvas size — the cached viewport is still zero on a fresh
-    /// host and stale for a frame after a resize. Re-framing every frame is
-    /// also what keeps a presentation framed while the window is resized,
-    /// and is a no-op (no repaint) once the camera has settled.
-    pub(in crate::widget_host) fn frame_slideshow_board(
-        &mut self,
-        canvas_size: (f32, f32),
-    ) -> bool {
-        let Some(board) = self.slideshow_board_scene_rect() else {
-            return false;
-        };
-        let before = self.editor_state.viewport;
-        self.editor_state
-            .viewport
-            .fit_to(board, canvas_size.0, canvas_size.1, 0.0);
-        let moved = self.editor_state.viewport != before;
-        if moved {
-            self.mark_dirty();
-        }
-        moved
-    }
-
-    /// Scene-space rect of the board being presented.
-    fn slideshow_board_scene_rect(&self) -> Option<Rect> {
-        let session = self.preview.as_ref()?;
-        let board = self.editor_state.preview_slideshow()?.current_board()?;
-        session.root_scene_rect(board)
-    }
-
     /// Move the presentation one board forward (`1`) or back (`-1`) and
     /// re-frame. Returns whether the board on screen changed — `false`
     /// outside a slideshow and at the clamped ends of the deck.
@@ -294,167 +271,71 @@ impl WidgetHost {
             // through to the editor underneath.
             return false;
         }
-        // The camera follows in `frame_slideshow_board`, which paint runs
-        // against the authoritative canvas size on the next frame.
+        // Paint frames the new board against the next frame's viewport.
         self.mark_dirty();
         true
     }
 
-    /// Paint the board on screen, letterboxed, plus the slide counter.
-    ///
-    /// The caller has already filled the canvas backdrop, so everything
-    /// outside the board's own rect stays backdrop — that IS the letterbox.
-    pub(crate) fn paint_slideshow(
+    pub(in crate::widget_host) fn paint_play_surface(
         &self,
-        frame_backend: &mut dyn op_editor_ui::RenderBackend,
-        canvas_rect: Rect,
+        backend: &mut dyn op_editor_ui::RenderBackend,
+        w: f32,
+        h: f32,
     ) {
-        use op_editor_ui::widgets::{PaintCx, SlideshowToolbar};
-
         let Some(session) = self.preview.as_ref() else {
             return;
         };
-        let Some(slideshow) = self.editor_state.preview_slideshow() else {
-            return;
-        };
-        if let Some(board) = self.slideshow_board_scene_rect() {
-            let screen = board_screen_rect(canvas_rect, &self.editor_state.viewport, board);
-            frame_backend.save();
-            frame_backend.clip_rect(screen);
-            session.paint_scene(
-                frame_backend,
-                canvas_rect,
-                (
-                    self.editor_state.viewport.pan_x,
-                    self.editor_state.viewport.pan_y,
-                ),
-                self.editor_state.viewport.zoom,
-                self.now_ms,
-            );
-            frame_backend.restore();
-        }
-        // The toolbar paints last so it sits above the board — it is the one
-        // thing on screen that must stay reachable whatever the slide draws.
-        let label = slideshow.counter_label();
-        let toolbar = SlideshowToolbar {
-            label: &label,
-            can_go_back: slideshow.can_go_back(),
-            can_go_forward: slideshow.can_go_forward(),
-            hover: self.editor_state.editor_ui.preview.toolbar_hover,
-            pressed: self.editor_state.editor_ui.preview.toolbar_pressed,
-        };
-        let mut cx = PaintCx {
-            backend: frame_backend,
-        };
-        toolbar.paint(&mut cx, canvas_rect, &self.theme);
-    }
-
-    /// The counter label the toolbar is currently laid out against.
-    ///
-    /// Every geometry call needs it, and taking it from the live slideshow
-    /// each time is what keeps hit-test and paint measuring the same pill.
-    fn slideshow_toolbar_label(&self) -> Option<String> {
-        Some(self.editor_state.preview_slideshow()?.counter_label())
-    }
-
-    /// Record which toolbar control a press landed on, and whether the press
-    /// belonged to the toolbar at all.
-    ///
-    /// A press on the counter or on the pill's padding returns `true` with
-    /// nothing pressed: it is still the toolbar's press, so it must not fall
-    /// through and advance the deck underneath.
-    pub(in crate::widget_host) fn slideshow_toolbar_press(
-        &mut self,
-        x: f32,
-        y: f32,
-        viewport_w: f32,
-        viewport_h: f32,
-    ) -> bool {
-        use op_editor_ui::widgets::SlideshowToolbar;
-        let Some(label) = self.slideshow_toolbar_label() else {
-            return false;
-        };
-        let canvas = self.preview_canvas_rect(viewport_w, viewport_h);
-        let point = Point2D::new(x, y);
-        if !SlideshowToolbar::contains(canvas, &label, point) {
-            return false;
-        }
-        let hit = SlideshowToolbar::hit_test(canvas, &label, point);
-        self.editor_state.editor_ui.preview.toolbar_pressed = hit;
-        // Touch shells commonly emit Down then Up with no intervening Move.
-        // Seed the release target from Down so a stationary tap activates;
-        // a later move still replaces it and preserves drag-off cancellation.
-        self.editor_state.editor_ui.preview.toolbar_hover = hit;
-        self.slideshow_cursor = Some((x, y));
-        self.mark_dirty();
-        true
-    }
-
-    /// Maintain the toolbar hover wash, and track the cursor for the
-    /// click-versus-drag test. Mirrors `preview_switcher_hover`, and the
-    /// hover it maintains is what the release below checks the press against.
-    pub(crate) fn slideshow_toolbar_hover(
-        &mut self,
-        x: f32,
-        y: f32,
-        viewport_w: f32,
-        viewport_h: f32,
-    ) {
-        use op_editor_ui::widgets::SlideshowToolbar;
-        self.slideshow_cursor = Some((x, y));
-        let Some(label) = self.slideshow_toolbar_label() else {
-            return;
-        };
-        let canvas = self.preview_canvas_rect(viewport_w, viewport_h);
-        let hit = SlideshowToolbar::hit_test(canvas, &label, Point2D::new(x, y));
-        if self.editor_state.editor_ui.preview.toolbar_hover != hit {
-            self.editor_state.editor_ui.preview.toolbar_hover = hit;
-            self.mark_dirty();
-        }
-    }
-
-    /// Activate a toolbar control on release, when the cursor is still on the
-    /// control the press landed on — the same contract the device switcher
-    /// uses, so a press dragged off the button cancels instead of firing.
-    ///
-    /// Returns whether a toolbar press was in flight (the release is
-    /// consumed either way, so a cancelled press never reaches the board).
-    pub(in crate::widget_host) fn slideshow_toolbar_release(&mut self) -> bool {
-        use op_editor_core::preview_slideshow::SlideshowToolbarButton;
-        let Some(pressed) = self.editor_state.editor_ui.preview.toolbar_pressed.take() else {
-            return false;
-        };
-        if self.editor_state.editor_ui.preview.toolbar_hover == Some(pressed) {
-            match pressed {
-                SlideshowToolbarButton::Previous => {
-                    self.preview_slideshow_step(-1);
-                }
-                SlideshowToolbarButton::Next => {
-                    self.preview_slideshow_step(1);
-                }
-                // Exactly the path Escape takes, so there is one way out of a
-                // presentation however the user asks for it. Slideshows are
-                // always Canvas-mode preview, so finish_exit_teardown completes
-                // immediately (no animation).
-                SlideshowToolbarButton::Exit => {
-                    self.finish_exit_teardown();
-                }
+        let ui = &self.editor_state.editor_ui;
+        let shell = self.presentation_shell(w, h);
+        shell.paint_stage(
+            backend,
+            &self.theme,
+            ui.theme_mode == op_editor_core::ThemeMode::Dark,
+        );
+        if self.preview_slideshow_active() {
+            if let Some((camera, board)) = self.slideshow_camera(w, h) {
+                backend.save();
+                backend.clip_rect(board);
+                session.paint_scene(
+                    backend,
+                    shell.stage,
+                    (camera.pan_x, camera.pan_y),
+                    camera.zoom,
+                    self.now_ms,
+                );
+                backend.restore();
             }
+        } else {
+            if self.device_mode_active() {
+                self.paint_device_frame(backend, shell.stage);
+            } else {
+                let camera = self.preview_canvas_camera();
+                session.paint_scene(
+                    backend,
+                    shell.stage,
+                    (camera.pan_x, camera.pan_y),
+                    camera.zoom,
+                    self.now_ms,
+                );
+            }
+            self.paint_preview_switcher(backend, shell.stage);
+            self.paint_screen_switcher(backend, shell.stage);
         }
-        self.mark_dirty();
-        true
+
+        let fullscreen = self.browser_is_fullscreen();
+        shell.paint_controls(
+            backend,
+            &ui.preview,
+            &self.theme,
+            fullscreen,
+            ui.theme_mode == op_editor_core::ThemeMode::Dark,
+        );
     }
 
-    /// Jump to the first (`last = false`) or last board — Home / End.
-    pub fn preview_slideshow_to_end(&mut self, last: bool) -> bool {
-        if !self.preview_slideshow_active() {
-            return false;
-        }
-        if !self.editor_state.preview_slideshow_to_end(last) {
-            return false;
-        }
-        self.mark_dirty();
-        true
+    pub(in crate::widget_host) fn browser_is_fullscreen(&self) -> bool {
+        web_sys::window()
+            .and_then(|w| w.document())
+            .is_some_and(|d| d.fullscreen_element().is_some())
     }
 
     /// Remember where a press on the board landed, so the release can tell a
@@ -552,29 +433,6 @@ mod tests {
     }
 
     #[test]
-    fn a_board_maps_through_pan_and_zoom_like_the_canvas_painter() {
-        let canvas = Rect {
-            origin: Point2D::new(100.0, 40.0),
-            size: Point2D::new(1000.0, 700.0),
-        };
-        let mut viewport = op_editor_core::Viewport::IDENTITY;
-        viewport.zoom = 0.5;
-        viewport.pan_x = 20.0;
-        viewport.pan_y = 10.0;
-        let board = Rect {
-            origin: Point2D::new(200.0, 400.0),
-            size: Point2D::new(1920.0, 1080.0),
-        };
-
-        let screen = board_screen_rect(canvas, &viewport, board);
-
-        assert_eq!(screen.origin.x, 100.0 + 20.0 + 100.0);
-        assert_eq!(screen.origin.y, 40.0 + 10.0 + 200.0);
-        assert_eq!(screen.size.x, 960.0);
-        assert_eq!(screen.size.y, 540.0);
-    }
-
-    #[test]
     fn release_points_only_update_an_armed_board_gesture() {
         // Stub test — full test coverage mirrors native.
         // Requires mutable WidgetHost construction which is
@@ -620,7 +478,7 @@ mod tests {
         let import_generation_before = host.document_import_generation;
 
         host.prepare_preview_entry();
-        assert!(host.begin_slideshow_if_deck((1200.0, 800.0)));
+        assert!(host.begin_slideshow_if_deck());
 
         assert_eq!(host.editor_state.doc, document_before);
         assert!(host.editor_state.ui.property_focus.is_none());

@@ -23,7 +23,30 @@ use crate::{EditorState, PenNodeExt};
 pub enum SlideshowToolbarButton {
     Previous,
     Next,
+    Zoom,
+    Fullscreen,
+    Replay,
     Exit,
+}
+
+/// Presentation-only keys. Host adapters must check that a deck is actually playing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SlideshowKey {
+    Step(i32),
+    End(bool),
+    ActualSize(bool),
+}
+
+pub fn slideshow_key(key: &str) -> Option<SlideshowKey> {
+    Some(match key {
+        "ArrowRight" | "ArrowDown" | "PageDown" | "Enter" | " " => SlideshowKey::Step(1),
+        "ArrowLeft" | "ArrowUp" | "PageUp" | "Backspace" => SlideshowKey::Step(-1),
+        "Home" => SlideshowKey::End(false),
+        "End" => SlideshowKey::End(true),
+        "0" => SlideshowKey::ActualSize(false),
+        "1" => SlideshowKey::ActualSize(true),
+        _ => return None,
+    })
 }
 
 /// Which board of a deck the slideshow is currently presenting.

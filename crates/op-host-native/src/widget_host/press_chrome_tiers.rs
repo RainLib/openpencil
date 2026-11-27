@@ -10,6 +10,7 @@ use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 use op_editor_ui::widgets::press_flow::{self, TopBarPress};
 use op_editor_ui::widgets::{TopBar, TopBarHit, TOP_BAR_HEIGHT};
 use op_editor_ui::{Point2D, Rect};
+use op_preview_core::presentation_host::PresentationHost;
 
 impl WidgetHostNative {
     /// `None` — no rail overlay claimed the press.
@@ -283,38 +284,25 @@ impl WidgetHostNative {
         None
     }
 
-    /// Preview (Play) mode swallows every canvas press. `None` — not
-    /// previewing.
-    pub(in crate::widget_host) fn press_preview_tier(&mut self, ctx: &PressCtx) -> Option<bool> {
-        let (x, y) = (ctx.x, ctx.y);
-        let viewport_width = ctx.viewport_width;
-        let viewport_height = ctx.viewport_height;
-        // 0b'. Preview (Play) mode — the canvas belongs to the live
-        // runtime, not the editor. The TopBar Play/Stop button was
-        // already handled above; any other press routes into the
-        // runtime (taps on switches / buttons, caret placement) and is
-        // swallowed so no editor selection / node-creation fires.
-        if self.preview.is_some() {
-            // Presenting a deck owns the whole canvas: the toolbar first,
-            // then the board, which advances the deck on release. Neither
-            // switcher paints while presenting, and the runtime is not fed —
-            // a slide is being shown, not filled in.
-            if self.preview_slideshow_active() {
-                if !self.slideshow_toolbar_press(x, y, viewport_width, viewport_height) {
-                    self.slideshow_board_press(x, y);
-                }
-                return Some(true);
-            }
-            if self.screen_switcher_press(x, y, viewport_width, viewport_height) {
-                return Some(true);
-            }
-            if self.preview_switcher_press(x, y, viewport_width, viewport_height) {
-                return Some(true);
-            }
-            self.preview_dispatch_press(x, y, viewport_width, viewport_height);
-            return Some(true);
+    /// Real Play owns all press routing, before any editor hit-testing.
+    pub(in crate::widget_host) fn press_play_surface(
+        &mut self,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+    ) -> bool {
+        if self.slideshow_toolbar_press(x, y, w, h) {
+            return true;
         }
-        None
+        if self.preview_slideshow_active() {
+            self.slideshow_board_press(x, y);
+        } else if !self.screen_switcher_press(x, y, w, h)
+            && !self.preview_switcher_press(x, y, w, h)
+        {
+            self.preview_dispatch_press(x, y, w, h);
+        }
+        true
     }
 }
 

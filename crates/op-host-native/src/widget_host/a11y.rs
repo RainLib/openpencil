@@ -10,6 +10,8 @@
 
 use super::WidgetHostNative;
 use op_editor_ui::accessibility_regions::{self as a11y_regions, RegionPlacement};
+use op_editor_ui::widgets::presentation_shell::accessibility as play_a11y;
+use op_preview_core::presentation_host::PresentationHost;
 
 impl WidgetHostNative {
     /// Assemble the accessibility tree for the current editor frame.
@@ -31,6 +33,13 @@ impl WidgetHostNative {
         // with what paint draws.
         self.refresh_layout_scene();
 
+        if self.preview_active() {
+            return play_a11y::tree(
+                self.presentation_shell(viewport_width, viewport_height),
+                &self.editor_state.editor_ui.preview,
+                self.editor_state.editor_ui.window_fullscreen,
+            );
+        }
         let placement = RegionPlacement {
             viewport_width,
             viewport_height,
@@ -65,6 +74,22 @@ impl WidgetHostNative {
     /// `is_focus` distinguishes a `Focus` request from a `Click` /
     /// `Default` activation.
     pub fn apply_a11y_action(&mut self, target: u64, is_focus: bool) -> bool {
+        if self.preview_active() {
+            let shell = self.presentation_shell(self.last_viewport_w, self.last_viewport_h);
+            let Some(button) = play_a11y::target(
+                shell,
+                &mut self.editor_state.editor_ui.preview,
+                target,
+                is_focus,
+            ) else {
+                return false;
+            };
+            if !is_focus {
+                self.activate_play_control(button);
+            }
+            self.mark_dirty();
+            return true;
+        }
         use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
         if let Some(result) = self.apply_run_settings_a11y(target, is_focus) {
             return result;

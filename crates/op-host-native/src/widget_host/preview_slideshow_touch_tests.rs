@@ -5,8 +5,9 @@ use op_editor_core::preview_slideshow::SlideshowToolbarButton;
 use op_editor_core::scene_template_catalog::TemplateScene;
 use op_editor_core::size_class::EditorSizeClass;
 use op_editor_core::{EditorState, LoginFlowStatus};
-use op_editor_ui::widgets::{MobileAppBar, SlideshowToolbar};
+use op_editor_ui::widgets::MobileAppBar;
 use op_editor_ui::Point2D;
+use op_preview_core::presentation_host::PresentationHost;
 
 const DECK: &str = r#"{"version":"1.0.0","children":[
     {"type":"frame","id":"one","x":0,"y":0,"width":1920,"height":1080},
@@ -30,14 +31,9 @@ fn presenting_touch_host(class: EditorSizeClass, width: f32, height: f32) -> Wid
 }
 
 fn exit_point(host: &WidgetHostNative, width: f32, height: f32) -> Point2D {
-    let stage = host.preview_canvas_rect(width, height);
-    let label = host
-        .editor_state
-        .preview_slideshow()
-        .expect("presenting")
-        .counter_label();
-    let exit = SlideshowToolbar::button_rects(stage, &label)
-        .into_iter()
+    let exit = host
+        .presentation_shell(width, height)
+        .button_rects()
         .find(|(button, _)| *button == SlideshowToolbarButton::Exit)
         .expect("exit button")
         .1;

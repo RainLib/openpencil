@@ -57,7 +57,9 @@ impl WidgetHostNative {
             // resets the stamp, so each show animates from the top.
             self.editor_state.editor_ui.home.shown_at_ms = self.now_ms;
         }
-        if let Some(home) = HomeSurface::for_editor_at(&self.editor_state, self.now_ms) {
+        if let Some(home) = HomeSurface::for_editor_at(&self.editor_state, self.now_ms)
+            .filter(|_| !self.preview_active())
+        {
             {
                 let mut cx = PaintCx {
                     backend: &mut *frame,
@@ -141,40 +143,29 @@ impl WidgetHostNative {
             }
         }
 
+        // A real Play session owns painting, not a layer over the editor.
+        if self.preview_active() {
+            if self.device_mode_active() && self.preview_device_frame.is_none() {
+                self.recompute_device_frame(viewport_width, viewport_height);
+            }
+            self.paint_play_surface(frame, viewport_width, viewport_height);
+            return;
+        }
         // Advance a playing motion timeline to this frame's time.
         self.editor_state.tick_motion_timeline(self.now_ms);
         // Rebuild the layout-resolved render scene ONCE for the whole
         // paint pass. Every widget builder below reads `editor_state`
         // directly; the canvas reads `self.layout_scene`.
         self.refresh_layout_scene();
-        // Presenting a deck hides the EDITING chrome — rails, tool column,
-        // chat, status bar. It is paint-side policy only: no panel state is
-        // touched, so leaving the presentation restores exactly the layout
-        // the user had without anything having to remember it. The TopBar
-        // stays: it carries the preview toggle, so there is always a visible
-        // way out besides Esc and the toolbar's own exit.
-        let presenting = self.preview_slideshow_active();
         // The generation workspace chrome replaces the TopBar / rails
         // while docked: header + toolbar + dock background paint UNDER
         // the canvas here, and the deck strip's board rasters paint
         // over the canvas bottom after the pinned chat (§8.1 below).
         // The canvas itself and the chat panel paint through the
         // ordinary sections below at the docked `canvas_region`.
-        let workspace_visible = self.workspace_visible() && !presenting;
+        let workspace_visible = self.workspace_visible();
         if workspace_visible {
             self.paint_workspace_chrome(frame, viewport_width, viewport_height);
-        }
-        if self.device_mode_active() && self.preview_device_frame.is_none() {
-            // Paint owns authoritative viewport dimensions; enter-time
-            // cached dimensions can still be zero on a fresh host.
-            self.recompute_device_frame(viewport_width, viewport_height);
-        }
-        if self.preview_slideshow_active() {
-            // Same reason: the presented board is framed against the stage
-            // paint actually has, so a slide advanced by a key press or a
-            // window resized mid-presentation both land framed.
-            let stage = self.preview_canvas_rect(viewport_width, viewport_height);
-            self.frame_slideshow_board((stage.size.x, stage.size.y));
         }
         // 2. TopBar — painted only on the desktop; mobile layout replaces
         //    it with the floating action cluster below.
@@ -205,43 +196,7 @@ impl WidgetHostNative {
         let canvas_w = canvas_rect.size.x;
         let canvas_h = canvas_rect.size.y;
         if canvas_w > 0.0 && canvas_h > 0.0 {
-            if self.preview.is_some() {
-                // PREVIEW path — paint the canvas background, then the
-                // live document rendered through the SAME design-canvas
-                // scene painter (`paint_scene`), with widget runtime
-                // state overlaid + a focus caret. Passing `layout_scene`
-                // (the untouched design scene) makes preview
-                // pixel-identical to design plus live. The editor's
-                // selection / handles / grid do NOT paint in preview.
-                if presenting {
-                    // A deck is PRESENTED: one board, letterboxed, no device
-                    // silhouette and no switchers — neither a phone bezel nor
-                    // a screen router says anything about a slide. The stage
-                    // is the full width under the TopBar, since the rails
-                    // that would have bounded it are not painted.
-                    let stage = self.preview_canvas_rect(viewport_width, viewport_height);
-                    frame.fill_rect(stage, self.theme.canvas_surface);
-                    self.paint_slideshow(&mut *frame, stage);
-                } else {
-                    frame.fill_rect(canvas_rect, self.theme.canvas_surface);
-                    if self.device_mode_active() {
-                        self.paint_device_frame(&mut *frame, canvas_rect);
-                    } else if let Some(preview) = self.preview.as_ref() {
-                        preview.paint_scene(
-                            &mut *frame,
-                            canvas_rect,
-                            (
-                                self.editor_state.viewport.pan_x,
-                                self.editor_state.viewport.pan_y,
-                            ),
-                            self.editor_state.viewport.zoom,
-                            self.now_ms,
-                        );
-                    }
-                    self.paint_preview_switcher(&mut *frame, canvas_rect);
-                    self.paint_screen_switcher(&mut *frame, canvas_rect);
-                }
-            } else if self.serve_canvas_from_pan_cache(frame, canvas_rect) {
+            if self.serve_canvas_from_pan_cache(frame, canvas_rect) {
                 self.degraded_canvas_on_screen = self.pan_cache.as_ref().is_none_or(|c| !c.sharp);
             } else {
                 self.degraded_canvas_on_screen = self.fast_interaction_active();
@@ -319,7 +274,7 @@ impl WidgetHostNative {
             }
         }
 
-        if !presenting && !workspace_visible {
+        if !workspace_visible {
             self.paint_comment_pins_layer(&mut *frame, viewport_width, viewport_height);
         }
         if floating {
@@ -336,14 +291,13 @@ impl WidgetHostNative {
         // The phone reader's chrome frames the canvas it just painted
         // into the stage; the chat sheet and its scrim paint above it.
         self.paint_works_reader(frame, viewport_width, viewport_height);
-        if !presenting {
+        {
             self.paint_mobile_sheet_scrim(frame, viewport_width, viewport_height);
         }
 
         // Touch overlay: Layers paints after the canvas. Expanded's
         // persistent rail already painted before it and pushed the canvas.
         if self.editor_state.editor_ui.touch_chrome()
-            && !presenting
             && self.editor_state.editor_ui.mobile_sheet
                 == Some(op_editor_core::size_class::MobileSheetKind::Layers)
         {
@@ -363,7 +317,7 @@ impl WidgetHostNative {
                 == Some(op_editor_core::size_class::MobileSheetKind::Properties);
         if let Some(panel) = property_panel
             .as_ref()
-            .filter(|_| !presenting && properties_open && !workspace_visible)
+            .filter(|_| properties_open && !workspace_visible)
         {
             let property_rect = self.property_rect(viewport_width, viewport_height);
             let mut cx = PaintCx {
@@ -388,7 +342,7 @@ impl WidgetHostNative {
         //     floating canvas overlay next to the toolbar.
         if let Some(vars_rect) = self
             .variables_panel_rect(viewport_width, viewport_height)
-            .filter(|_| !presenting && !workspace_visible)
+            .filter(|_| !workspace_visible)
         {
             let vars = VariablesPanel::for_editor_at(&self.editor_state, self.now_ms);
             let mut cx = PaintCx {
@@ -402,7 +356,7 @@ impl WidgetHostNative {
         //       rows (variables_preset_press.rs owns the geometry).
         if let Some((preset_menu, preset_menu_rect)) = self
             .variables_preset_menu_with_rect(viewport_width, viewport_height)
-            .filter(|_| !presenting && !workspace_visible)
+            .filter(|_| !workspace_visible)
         {
             let mut cx = PaintCx {
                 backend: &mut *frame,
@@ -422,8 +376,7 @@ impl WidgetHostNative {
             )
             .size
             .x,
-        ) && !presenting
-            && !touch_layout
+        ) && !touch_layout
             && !workspace_visible
         {
             let mut cx = PaintCx {
@@ -437,9 +390,7 @@ impl WidgetHostNative {
                 == Some(op_editor_core::size_class::MobileSheetKind::Ai);
         if let Some(chat_rect) = self
             .ai_chat_rect(viewport_width, viewport_height)
-            .filter(|_| {
-                !presenting && chat_open && !self.editor_state.editor_ui.workspace_drawer_active()
-            })
+            .filter(|_| chat_open && !self.editor_state.editor_ui.workspace_drawer_active())
         {
             // Owner-stamp so paint stores the canonical build under THIS host's
             // owner — the display-frame cursor hint reads it back by that owner.
@@ -450,7 +401,7 @@ impl WidgetHostNative {
             };
             chat.paint(&mut cx, chat_rect);
         }
-        if !presenting {
+        {
             self.paint_rail_canvas_edge(frame, viewport_height);
         }
 
@@ -459,7 +410,7 @@ impl WidgetHostNative {
 
         if let Some(status_rect) =
             canvas_geometry::status_bar_rect(&self.editor_state, viewport_width, viewport_height)
-                .filter(|_| !presenting && !touch_layout)
+                .filter(|_| !touch_layout)
         {
             let status = StatusBar::for_editor(&self.editor_state);
             let mut cx = PaintCx {
@@ -535,7 +486,7 @@ impl WidgetHostNative {
                 == Some(op_editor_core::size_class::MobileSheetKind::Properties);
         if let Some(panel) = property_panel
             .as_ref()
-            .filter(|_| !presenting && properties_open && !workspace_visible)
+            .filter(|_| properties_open && !workspace_visible)
         {
             let property_rect = self.property_rect(viewport_width, viewport_height);
             let mut cx = PaintCx {
@@ -625,16 +576,7 @@ impl WidgetHostNative {
         // Collaboration popover — a real shared widget anchored to the
         // collaboration status chip. It consumes only sanitized UI state;
         // the native session actor drains queued actions separately.
-        let touch_presenting = presenting && ui.touch_chrome();
-        if let Some(panel) = (!touch_presenting)
-            .then(|| {
-                op_editor_ui::widgets::CollabPanel::for_editor_ui_at(
-                    &self.editor_state.editor_ui,
-                    self.now_ms,
-                )
-            })
-            .flatten()
-        {
+        if let Some(panel) = op_editor_ui::widgets::CollabPanel::for_editor_ui_at(ui, self.now_ms) {
             let panel_rect =
                 op_editor_ui::widgets::touch_overlay_geometry::collaboration_panel_rect(
                     &self.editor_state,
@@ -702,14 +644,14 @@ impl WidgetHostNative {
         }
 
         // 10e. Sign-in modal — full-viewport scrim + centred card.
-        if !touch_presenting {
+        {
             self.paint_login_modal_overlay(frame, viewport_width, viewport_height);
         }
 
         // 10f. Signed-in account dropdown — anchored under the TopBar
         //      avatar button, no scrim (same tier as the file menu /
         //      locale picker).
-        if !touch_presenting && ui.account_ui_available && ui.account_menu_open {
+        if ui.account_ui_available && ui.account_menu_open {
             use op_editor_ui::widgets::account_menu::AccountMenu;
             if let Some(menu) = AccountMenu::for_editor_ui(&self.editor_state.editor_ui) {
                 let menu_rect = op_editor_ui::widgets::touch_overlay_geometry::account_menu_rect(
@@ -725,7 +667,7 @@ impl WidgetHostNative {
         }
 
         // 10a. Agent-settings modal — top-most overlay when open.
-        if !touch_presenting {
+        {
             self.paint_agent_settings_modal_overlay(frame, viewport_width, viewport_height);
         }
 

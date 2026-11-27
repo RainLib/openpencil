@@ -6,6 +6,8 @@
 use op_editor_core::{agent_settings::ImageGenField, AgentSettingsButton, ButtonPressTarget};
 use op_editor_ui::widgets::{FontWeightChoice, PropertyPanelAction};
 use op_editor_ui::Point2D;
+#[cfg(feature = "canvaskit")]
+use op_preview_core::presentation_host::PresentationHost;
 
 use super::{LayerDragState, MarqueeDragState, WidgetHost};
 
@@ -38,7 +40,10 @@ impl WidgetHost {
         self.last_viewport_h = viewport_h;
         // Dispatch preview pointer up if preview is active
         #[cfg(feature = "canvaskit")]
-        if self.editor_state.editor_ui.preview.mode && self.preview.is_some() {
+        if self.is_preview_active() {
+            if self.slideshow_toolbar_release() || self.slideshow_board_release() {
+                return true;
+            }
             if self.preview_switcher_release(viewport_w, viewport_h)
                 || self.screen_switcher_release(viewport_w, viewport_h)
             {

@@ -8,6 +8,8 @@
 use op_editor_ui::widgets::cursor_hover_flow as hover_flow;
 use op_editor_ui::widgets::PropertyPanel;
 use op_editor_ui::{Point2D, Rect};
+#[cfg(feature = "canvaskit")]
+use op_preview_core::presentation_host::PresentationHost;
 
 use super::WidgetHost;
 use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
@@ -18,6 +20,24 @@ impl WidgetHost {
     pub fn apply_cursor_move(&mut self, x: f32, y: f32) -> bool {
         self.last_cursor_x = x;
         self.last_cursor_y = y;
+        #[cfg(feature = "canvaskit")]
+        if self.is_preview_active() {
+            let (w, h) = (self.last_viewport_w, self.last_viewport_h);
+            let changed = self.slideshow_toolbar_hover(x, y, w, h);
+            if self.preview_slideshow_active()
+                || self
+                    .editor_state
+                    .editor_ui
+                    .preview
+                    .toolbar_pressed
+                    .is_some()
+            {
+                return changed;
+            }
+            self.preview_switcher_hover(x, y, w, h);
+            self.screen_switcher_hover(x, y, w, h);
+            return self.preview_dispatch_move(x, y, w, h) || changed;
+        }
         if let Some(changed) = self.hover_editor_navigation(Point2D::new(x, y)) {
             return changed;
         }
@@ -40,16 +60,6 @@ impl WidgetHost {
         }
         // Comment popover button wash — non-consuming (native parity).
         self.hover_comment_popover(x, y);
-        // Route canvas moves to preview when preview mode is active
-        #[cfg(feature = "canvaskit")]
-        if self.editor_state.editor_ui.preview.mode && self.preview.is_some() {
-            // Chrome hover first: both switchers maintain their own hover so
-            // release can confirm the pointer never left the armed segment.
-            let (vw, vh) = (self.last_viewport_w, self.last_viewport_h);
-            self.preview_switcher_hover(x, y, vw, vh);
-            self.screen_switcher_hover(x, y, vw, vh);
-            return self.preview_dispatch_move(x, y, vw, vh);
-        }
         // Pointer-capture drags + the modal surfaces, in `cursor_input_modals`.
         // They run FIRST — a modal that does not claim the cursor lets the
         // hover washes underneath it light up through its own scrim.

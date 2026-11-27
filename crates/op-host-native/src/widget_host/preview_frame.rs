@@ -6,7 +6,6 @@
 //! host's state + decoration on top of it.
 
 use op_editor_core::PreviewDeviceKind;
-use op_editor_ui::widgets::TOP_BAR_HEIGHT;
 use op_editor_ui::{Point2D, Rect};
 
 pub(crate) use op_preview_core::device_frame::{
@@ -121,26 +120,18 @@ impl super::WidgetHostNative {
             self.preview_device_frame = None;
             return;
         };
-        let (canvas_x, canvas_y, canvas_w, canvas_h) = self.canvas_region(viewport_w, viewport_h);
-        if canvas_w <= 0.0 || canvas_h <= 0.0 {
+        let full_canvas = self.preview_canvas_rect(viewport_w, viewport_h);
+        if full_canvas.size.min_element() <= 0.0 {
             self.preview_device_frame = None;
             return;
         }
-        let full_canvas = Rect {
-            origin: Point2D::new(canvas_x, canvas_y),
-            size: Point2D::new(canvas_w, canvas_h),
-        };
         let Some(session) = self.preview.as_ref() else {
             self.preview_device_frame = None;
             return;
         };
-        // Fit the frame BELOW the floating switcher rows and clear of the
-        // floating chat, instead of under them (shared with web/native).
-        let canvas = op_editor_ui::widgets::preview_frame_area(
-            full_canvas,
-            session.is_app_mode(),
-            self.preview_chat_obstacle(viewport_w, viewport_h),
-        );
+        // Leave room for the play-only device and screen switchers.
+        let canvas =
+            op_editor_ui::widgets::preview_frame_area(full_canvas, session.is_app_mode(), None);
         let Some((_root_id, root_rect)) = session.framed_root() else {
             self.preview_device_frame = Some(compute_frame_geometry(
                 kind,
@@ -441,26 +432,7 @@ impl super::WidgetHostNative {
 
     /// Canvas rect shared by switcher paint and hit-testing.
     pub(crate) fn preview_canvas_rect(&self, viewport_w: f32, viewport_h: f32) -> Rect {
-        if self.preview_slideshow_active() {
-            // Presenting hides the rails. Desktop keeps its TopBar because
-            // it remains painted; touch layouts hide their app bar and dock
-            // in favour of presenter controls, so their safe-area-local
-            // viewport is the whole stage with no unexplained top band.
-            let top = if self.editor_state.editor_ui.touch_chrome() {
-                0.0
-            } else {
-                TOP_BAR_HEIGHT
-            };
-            return Rect {
-                origin: Point2D::new(0.0, top),
-                size: Point2D::new(viewport_w, (viewport_h - top).max(0.0)),
-            };
-        }
-        let (canvas_x, canvas_y, canvas_w, canvas_h) = self.canvas_region(viewport_w, viewport_h);
-        Rect {
-            origin: Point2D::new(canvas_x, canvas_y),
-            size: Point2D::new(canvas_w, canvas_h),
-        }
+        Rect::xywh(0.0, 0.0, viewport_w, viewport_h)
     }
 }
 

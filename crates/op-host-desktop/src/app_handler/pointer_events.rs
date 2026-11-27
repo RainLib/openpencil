@@ -140,7 +140,7 @@ impl DesktopApp {
         } else {
             op_editor_ui::widgets::TOP_BAR_HEIGHT
         };
-        if self.cursor_y < controls_bar_h {
+        if !self.host.preview_active() && self.cursor_y < controls_bar_h {
             use op_editor_ui::widgets::{TopBar, WindowControl};
             use op_editor_ui::{Point2D, Rect};
             let tb_rect = Rect {
@@ -210,15 +210,7 @@ impl DesktopApp {
         // Press may focus/blur an input or reposition its caret.
         // Publish the anchor before enabling composition.
         self.sync_native_ime();
-        // TopBar fullscreen button raised an intent — toggle the
-        // real window through the shared menu-action path.
-        if self.host.editor_state().editor_ui.pending_fullscreen_toggle {
-            self.host
-                .editor_state_mut()
-                .editor_ui
-                .pending_fullscreen_toggle = false;
-            self.handle_menu_action(crate::menu::MenuAction::ToggleFullscreen, event_loop);
-        }
+        self.drain_fullscreen_toggle(event_loop);
         if self.drain_save_current_template_request() {
             self.request_redraw(true);
         }
@@ -437,7 +429,19 @@ impl DesktopApp {
         self.request_redraw(true);
     }
 
-    pub(super) fn on_left_release(&mut self) {
+    pub(super) fn drain_fullscreen_toggle(&mut self, event_loop: &ActiveEventLoop) {
+        if std::mem::take(
+            &mut self
+                .host
+                .editor_state_mut()
+                .editor_ui
+                .pending_fullscreen_toggle,
+        ) {
+            self.handle_menu_action(crate::menu::MenuAction::ToggleFullscreen, event_loop);
+        }
+    }
+
+    pub(super) fn on_left_release(&mut self, event_loop: &ActiveEventLoop) {
         // Drain pending cursor moves before release so drag-end commits final position.
         if self.drain_pending_cursor_move() {
             self.redraw_dirty = true;
@@ -445,6 +449,7 @@ impl DesktopApp {
         let consumed = self
             .host
             .apply_release_with_viewport(self.viewport_width, self.viewport_height);
+        self.drain_fullscreen_toggle(event_loop);
         self.collab_runtime.finish_local_edit(&mut self.host);
         self.sync_native_ime();
         // The redraw pass defers collaboration actions queued mid-gesture

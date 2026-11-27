@@ -61,6 +61,37 @@ pub(super) fn register_keyboard_listeners(
             let shift = evt.shift_key();
             let dom_text = b.ime.as_ref().is_some_and(|ime| ime.owns_dom_focus());
             let value = (key.chars().count() == 1).then_some(key.as_str());
+            // Play owns the keys before overlay navigation, nudge, and editor commands.
+            if b.host.is_preview_active() {
+                if is_mod && !shift && !evt.alt_key() && key == "Enter" {
+                    b.host.toggle_preview_shortcut();
+                } else if !is_mod && key == "Escape" {
+                    b.host.apply_escape();
+                } else if b.host.preview_slideshow_active() {
+                    if !is_mod && !evt.alt_key() && key != "Tab" {
+                        b.host.apply_preview_key(&key, shift);
+                    }
+                    if !is_mod && key == "Tab" {
+                        return; // the presentation's accessibility controls own Tab
+                    }
+                } else if !is_mod {
+                    if key == "Tab" && !b.host.apply_preview_focus(shift) {
+                        return;
+                    }
+                    if value.is_some() {
+                        if crate::event::ime::keydown_should_insert_text(dom_text) {
+                            b.host.apply_preview_text(&key);
+                        }
+                    } else if key != "Tab" {
+                        b.host.apply_preview_key(&key, shift);
+                    }
+                } else if key.eq_ignore_ascii_case("v") {
+                    return; // the DOM paste handler can deliver plain text to the runtime
+                }
+                evt.prevent_default();
+                crate::repaint_coalescer::request();
+                return;
+            }
             let dashboard_action = b.host.editor_state().editor_ui.home.dashboard.interactive();
             if let Some(consumed) = b.host.apply_editor_navigation_key(
                 &key,
@@ -89,20 +120,12 @@ pub(super) fn register_keyboard_listeners(
                 crate::repaint_coalescer::request();
                 return;
             }
-            if !is_mod && b.host.preview_slideshow_active() && matches!(key.as_str(), " " | "Enter")
-            {
-                b.host.preview_slideshow_step(1);
-                evt.prevent_default();
-                crate::repaint_coalescer::request();
-                return;
-            }
             let nudge = if shift { 10.0 } else { 1.0 };
             let image_popover_open = {
                 let panel = &b.host.editor_state().editor_ui.image_panel;
                 panel.search_open || panel.generate_open
             };
             let prompt_center_open = b.host.editor_state().editor_ui.prompt_center.open;
-            let preview_active = b.host.is_preview_active();
             let mut consumed = false;
             if starts_space_pan && !b.host.input_active() {
                 b.host.set_space_pan(true);
@@ -113,40 +136,7 @@ pub(super) fn register_keyboard_listeners(
                 "Backspace" if !is_mod => consumed = b.host.apply_backspace(),
                 "Delete" if !is_mod => consumed = b.host.apply_delete(),
                 "Enter" if !is_mod => consumed = b.host.apply_send(),
-                "Escape" if !is_mod => {
-                    if preview_active {
-                        // Exit preview mode (same as native behavior).
-                        // Note: Esc is called from keydown before paint has the
-                        // current viewport dimensions; exit logic will short-circuit
-                        // if there's no device frame, so pass zero dimensions here.
-                        b.host.exit_preview(0.0, 0.0);
-                        consumed = true;
-                    } else {
-                        consumed = b.host.apply_escape();
-                    }
-                }
-                "Tab" if !is_mod && preview_active => {
-                    // Tab / Shift+Tab for preview focus traversal
-                    consumed = b.host.apply_preview_focus(shift);
-                    if consumed {
-                        evt.prevent_default();
-                    }
-                }
-                // Preview owns the navigation keys BEFORE the editor's own
-                // arrow arms below (canvas nudge / panel scroll): during a
-                // deck presentation they step the slides, and in an app
-                // preview they belong to the runtime, not the editor. The
-                // late fallthrough arm can't do this — the nudge arms match
-                // first — so this mirror of the native key order is load-
-                // bearing, not a duplicate.
-                "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight" | "Home" | "End"
-                    if !is_mod && preview_active =>
-                {
-                    consumed = b.host.apply_preview_key(key.as_str(), shift);
-                    if consumed {
-                        evt.prevent_default();
-                    }
-                }
+                "Escape" if !is_mod => consumed = b.host.apply_escape(),
                 "ArrowUp" | "ArrowDown" if !is_mod && prompt_center_open => consumed = true,
                 "ArrowLeft" | "ArrowRight" if is_mod && prompt_center_open => consumed = true,
                 "ArrowUp" if !is_mod && image_popover_open => consumed = true,
@@ -273,22 +263,6 @@ pub(super) fn register_keyboard_listeners(
                 }
                 _ if is_mod && image_popover_open => consumed = true,
                 _ => {
-                    // Preview mode takes precedence over canvas text editing and
-                    // other shortcuts. Dispatch keys first to preview if active.
-                    if preview_active && !is_mod {
-                        // Try dispatching to preview runtime first
-                        let mut chars = key.chars();
-                        if let (Some(c), None) = (chars.next(), chars.next()) {
-                            // Printable characters — dispatch as text
-                            if !c.is_control() && b.host.apply_preview_text(&c.to_string()) {
-                                consumed = true;
-                            }
-                        }
-                        // Dispatch non-printable named keys to preview
-                        if !consumed {
-                            consumed = b.host.apply_preview_key(key.as_str(), shift);
-                        }
-                    }
                     // No Cmd/Ctrl held: a bare letter is first offered to the
                     // single-key tool router (V/R/O/L/T/F/P/Y/H), which self-
                     // gates on no input owning the keyboard; every other letter
@@ -337,7 +311,9 @@ pub(super) fn register_keyboard_listeners(
             let Ok(mut b) = inner.try_borrow_mut() else {
                 return;
             };
-            b.host.set_space_pan(false);
+            if !b.host.is_preview_active() {
+                b.host.set_space_pan(false);
+            }
             evt.prevent_default();
         })?;
     }

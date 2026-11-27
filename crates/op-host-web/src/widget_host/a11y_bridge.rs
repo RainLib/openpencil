@@ -17,6 +17,10 @@
 
 use super::WidgetHost;
 use op_editor_ui::accessibility_regions::{self as a11y_regions, RegionPlacement};
+#[cfg(feature = "canvaskit")]
+use op_editor_ui::widgets::presentation_shell::accessibility as play_a11y;
+#[cfg(feature = "canvaskit")]
+use op_preview_core::presentation_host::PresentationHost;
 
 impl WidgetHost {
     /// Use the clock of the frame just painted. A slow paint must not leave
@@ -48,6 +52,14 @@ impl WidgetHost {
         self.last_viewport_w = viewport_width;
         self.last_viewport_h = viewport_height;
 
+        #[cfg(feature = "canvaskit")]
+        if self.is_preview_active() {
+            return play_a11y::tree(
+                self.presentation_shell(viewport_width, viewport_height),
+                &self.editor_state.editor_ui.preview,
+                self.browser_is_fullscreen(),
+            );
+        }
         let placement = RegionPlacement {
             viewport_width,
             viewport_height,
@@ -79,6 +91,23 @@ impl WidgetHost {
     /// `target` is the raw `accesskit::NodeId.0` (== `WidgetId.0`), and
     /// `is_focus` distinguishes a `focus` event from a `click` activation.
     pub(crate) fn apply_a11y_action(&mut self, target: u64, is_focus: bool) -> bool {
+        #[cfg(feature = "canvaskit")]
+        if self.is_preview_active() {
+            let shell = self.presentation_shell(self.last_viewport_w, self.last_viewport_h);
+            let Some(button) = play_a11y::target(
+                shell,
+                &mut self.editor_state.editor_ui.preview,
+                target,
+                is_focus,
+            ) else {
+                return false;
+            };
+            if !is_focus {
+                self.activate_play_control(button);
+            }
+            self.mark_dirty();
+            return true;
+        }
         // The a11y tree only emits the chat node when `ai_chat_rect` is
         // Some, but a stale assistive-tech target could still replay the
         // id, so gate here too — the VS Code embed's chat is MCP-driven

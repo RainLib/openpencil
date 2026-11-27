@@ -12,6 +12,10 @@ impl WidgetHostNative {
     /// Escape — priority cascade: rename → property → pickers →
     /// chat → selection. One layer per press.
     pub fn apply_escape(&mut self) -> bool {
+        if self.preview_active() {
+            self.exit_preview();
+            return true;
+        }
         if self.dismiss_editor_navigation() {
             return true;
         }
@@ -77,12 +81,6 @@ impl WidgetHostNative {
                 self.mark_dirty();
                 return true;
             }
-        }
-        // Escape EXITS preview mode (top priority) — drops the runtime
-        // and returns to the design surface.
-        if self.preview.is_some() {
-            self.exit_preview();
-            return true;
         }
         // The save-name dialog is modal: Escape cancels it and nothing else.
         if self.editor_state.editor_ui.save_name_dialog.open {

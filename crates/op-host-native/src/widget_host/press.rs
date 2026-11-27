@@ -97,6 +97,9 @@ impl WidgetHostNative {
     /// Right-click handler — opens the LayerPanel context menu on
     /// a layer row OR page row.
     pub fn apply_right_press(&mut self, x: f32, y: f32, viewport_w: f32, viewport_h: f32) -> bool {
+        if self.preview_active() {
+            return true;
+        }
         if self.dismiss_editor_navigation() {
             return true;
         }
@@ -208,12 +211,15 @@ impl WidgetHostNative {
         viewport_height: f32,
         allow_touch_panel_defer: bool,
     ) -> bool {
+        self.last_viewport_w = viewport_width;
+        self.last_viewport_h = viewport_height;
+        if self.preview_active() {
+            return self.press_play_surface(x, y, viewport_width, viewport_height);
+        }
         self.editor_state
             .editor_ui
             .editor_chrome_motion
             .keyboard_focus = None;
-        self.last_viewport_w = viewport_width;
-        self.last_viewport_h = viewport_height;
         // Home is a full-surface first-launch entry and owns every pointer
         // event before document chrome or canvas tiers can see it — but the
         // overlays Home itself opens (agent settings, sign-in modal, the
@@ -394,10 +400,6 @@ impl WidgetHostNative {
             if let Some(consumed) = self.press_top_bar_tier(&ctx) {
                 return consumed;
             }
-        }
-        // Tier 5 — Preview (Play) mode swallows everything else.
-        if let Some(consumed) = self.press_preview_tier(&ctx) {
-            return consumed;
         }
         // Tier 6 — property-panel popovers.
         if let Some(consumed) = self.press_property_overlay_tiers(&ctx, allow_touch_panel_defer) {

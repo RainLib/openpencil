@@ -5,6 +5,7 @@ use crate::widget_host::WidgetHostNative;
 use op_editor_ui::widgets::motion_timeline_flow;
 use op_editor_ui::widgets::GitPanel;
 use op_editor_ui::Point2D;
+use op_preview_core::presentation_host::PresentationHost;
 
 impl WidgetHostNative {
     /// 2-finger trackpad pan — translate viewport by (dx, dy).
@@ -17,6 +18,20 @@ impl WidgetHostNative {
         viewport_width: f32,
         viewport_height: f32,
     ) -> bool {
+        if self.preview_active() {
+            if !self.preview_slideshow_active()
+                && !self.preview_dispatch_wheel(x, y, dx, dy, viewport_width, viewport_height)
+            {
+                if self.device_mode_active() {
+                    self.apply_device_scroll(dy);
+                } else {
+                    let mut camera = self.preview_canvas_camera();
+                    camera.pan(dx, dy);
+                    self.editor_state.editor_ui.preview.canvas_camera = Some(camera);
+                }
+            }
+            return true;
+        }
         let cancelled = self.cancel_native_touch_gestures();
         if let Some(scrolled) = self.scroll_home_surface(x, y, dy, viewport_width, viewport_height)
         {

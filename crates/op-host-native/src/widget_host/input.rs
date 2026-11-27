@@ -11,6 +11,7 @@ use op_editor_core::codegen::CodeSelection;
 use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 use op_editor_ui::widgets::{motion_timeline_flow, AIChatHit, AIChatPlaceholder, PropertyPanel};
 use op_editor_ui::{Point2D, Rect};
+use op_preview_core::presentation_host::PresentationHost;
 
 /// Minimum cursor travel (logical px) from the node-drag press point
 /// before a move is committed. A pure click with sub-pixel jitter then
@@ -582,6 +583,23 @@ impl WidgetHostNative {
     }
 
     fn apply_cursor_move_inner(&mut self, x: f32, y: f32) -> bool {
+        if self.preview_active() {
+            let (w, h) = (self.last_viewport_w, self.last_viewport_h);
+            let changed = self.slideshow_toolbar_hover(x, y, w, h);
+            if self.preview_slideshow_active()
+                || self
+                    .editor_state
+                    .editor_ui
+                    .preview
+                    .toolbar_pressed
+                    .is_some()
+            {
+                return changed;
+            }
+            self.screen_switcher_hover(x, y, w, h);
+            self.preview_switcher_hover(x, y, w, h);
+            return self.preview_dispatch_move(x, y) || changed;
+        }
         if let Some(changed) = self.hover_editor_navigation(Point2D::new(x, y)) {
             return changed;
         }

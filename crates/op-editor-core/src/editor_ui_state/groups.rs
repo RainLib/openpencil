@@ -24,12 +24,18 @@ use serde::{Deserialize, Serialize};
 /// and drives a live jian runtime host-side; the runtime itself is
 /// `!Send`, so only these plain flags live on the wasm32-clean state.
 /// `EditorUiState::{enter,exit,toggle}_preview` own the transitions.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct PreviewState {
     /// Whether the canvas is in Preview (Play) mode. Entering does NOT
     /// mutate `doc`; exiting drops the runtime and leaves `doc`
     /// byte-identical. The TopBar Play/Stop button + `Esc` toggle it.
     pub mode: bool,
+    /// Canvas-mode Play may frame a different screen without touching the editor's camera.
+    pub canvas_camera: Option<crate::Viewport>,
+    /// Decks start in Fit, and can toggle to authored size within the presentation.
+    pub slideshow_actual_size: bool,
+    /// Fullscreen entered from the Play control is returned to windowed on exit.
+    pub owns_fullscreen: bool,
     /// Non-fatal warnings raised when the runtime was last built from
     /// `doc` for Preview — e.g. legacy role-frames promoted to widget
     /// nodes (`LegacyRolePromoted`). Surfaced for diagnostics; cleared
@@ -64,6 +70,7 @@ pub struct PreviewState {
     /// activates on RELEASE only while the cursor is still on it.
     pub toolbar_hover: Option<crate::preview_slideshow::SlideshowToolbarButton>,
     pub toolbar_pressed: Option<crate::preview_slideshow::SlideshowToolbarButton>,
+    pub toolbar_focus: Option<crate::preview_slideshow::SlideshowToolbarButton>,
 }
 
 /// PropertyPanel Size-section fill / hug / clip toggles.

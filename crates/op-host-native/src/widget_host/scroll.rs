@@ -10,6 +10,7 @@ use op_editor_ui::widgets::scroll_flow;
 use op_editor_ui::widgets::GitPanel;
 use op_editor_ui::widgets::{editor_navigation_host::NavigationHost, motion_timeline_flow};
 use op_editor_ui::Point2D;
+use op_preview_core::presentation_host::PresentationHost;
 impl WidgetHostNative {
     pub(in crate::widget_host) fn refresh_agent_settings_hover_after_scroll(
         &mut self,
@@ -482,6 +483,36 @@ impl WidgetHostNative {
         viewport_height: f32,
         zoom_intent: bool,
     ) -> bool {
+        if self.preview_active() {
+            if !self.preview_slideshow_active() {
+                if self.device_mode_active() {
+                    if !zoom_intent
+                        && !self.preview_dispatch_wheel(
+                            x,
+                            y,
+                            0.0,
+                            delta_y,
+                            viewport_width,
+                            viewport_height,
+                        )
+                    {
+                        self.apply_device_scroll(delta_y);
+                    }
+                } else if !self.preview_dispatch_wheel(
+                    x,
+                    y,
+                    0.0,
+                    delta_y,
+                    viewport_width,
+                    viewport_height,
+                ) {
+                    let mut camera = self.preview_canvas_camera();
+                    camera.zoom_at(Point2D::new(x, y), delta_y);
+                    self.editor_state.editor_ui.preview.canvas_camera = Some(camera);
+                }
+            }
+            return true;
+        }
         if let Some(changed) = self.scroll_editor_navigation(
             Point2D::new(x, y),
             delta_y,
@@ -629,24 +660,6 @@ impl WidgetHostNative {
             timeline_delta,
             (viewport_width, viewport_height),
         ) {
-            return true;
-        }
-        // A device frame owns every wheel over the canvas. Branch on
-        // mode, not cached geometry, so missing geometry fails closed.
-        if self.device_mode_active() && self.over_canvas(x, y, viewport_width, viewport_height) {
-            if !zoom_intent {
-                if self.preview_dispatch_wheel(x, y, 0.0, delta_y, viewport_width, viewport_height)
-                {
-                    return true;
-                }
-                self.apply_device_scroll(delta_y);
-            }
-            return true;
-        }
-        // Canvas-mode preview preserves its existing runtime-first routing.
-        if self.preview.is_some()
-            && self.preview_dispatch_wheel(x, y, 0.0, delta_y, viewport_width, viewport_height)
-        {
             return true;
         }
         if !self.over_canvas(x, y, viewport_width, viewport_height) {

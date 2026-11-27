@@ -169,25 +169,6 @@ impl WidgetHostNative {
                 return Some(true);
             }
         }
-        // Live preview owns canvas cursor moves (hover + drag into the
-        // runtime). Runs below the modal guards (they own the cursor
-        // while open); floating overlays are excluded inside
-        // `preview_dispatch_move` via `over_topmost_panel`, and
-        // off-canvas moves fall through so top-bar hover still works
-        // while previewing.
-        if self.preview.is_some() {
-            // Neither switcher paints while a deck is presenting, so only the
-            // presenting toolbar tracks the cursor there.
-            if self.preview_slideshow_active() {
-                self.slideshow_toolbar_hover(x, y, self.last_viewport_w, self.last_viewport_h);
-            } else {
-                self.screen_switcher_hover(x, y, self.last_viewport_w, self.last_viewport_h);
-                self.preview_switcher_hover(x, y, self.last_viewport_w, self.last_viewport_h);
-            }
-            if self.preview_dispatch_move(x, y) {
-                return Some(true);
-            }
-        }
         None
     }
 }

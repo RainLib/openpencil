@@ -566,6 +566,15 @@ fn handle_paste_event<C: RepaintContext + 'static>(
     let Some(dt) = evt.clipboard_data() else {
         return;
     };
+    if inner.borrow().host().is_preview_active() {
+        evt.prevent_default();
+        let text = dt.get_data("text/plain").unwrap_or_default();
+        let mut b = inner.borrow_mut();
+        if !b.host().preview_slideshow_active() && b.host_mut().apply_preview_text(&text) {
+            let _ = b.repaint();
+        }
+        return;
+    }
     // Native parity: a visible non-chat text surface owns Cmd/Ctrl+V before
     // rich HTML, Figma metadata, images, or the internal node clipboard. Rich
     // clipboard payloads normally include text/plain; insert that into the
