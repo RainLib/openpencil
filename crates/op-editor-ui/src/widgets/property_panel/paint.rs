@@ -329,6 +329,15 @@ impl Widget for PropertyPanel {
             typography.paint(cx, self, &edit_ctx);
             y = typography.bottom();
         }
+        if let (Some(typography), Some(mixed)) = (
+            shape_layout
+                .as_ref()
+                .and_then(ShapeLayout::mixed_typography),
+            &self.mixed,
+        ) {
+            typography.paint(cx, self, mixed, &edit_ctx);
+            y = typography.bottom();
+        }
         if let Some(profile) = self
             .shape
             .filter(|profile| !profile.text() && !profile.mixed())

@@ -1,6 +1,6 @@
 //! The common editable subset of a workspace Text + Rectangle selection.
 
-use super::{shape, shape_paint, PropertyPanel};
+use super::{mixed_typography, shape, shape_paint, PropertyPanel};
 use crate::util::format_panel_number;
 use crate::widgets::PaintCx;
 use crate::Rect;
@@ -8,7 +8,7 @@ use jian_ops_schema::node::{NumberOrExpression, PenNode};
 use op_editor_core::walkers::{
     find_node, find_node_mut, find_parent_and_index, is_flow_child_of_flex,
 };
-use op_editor_core::{EditorState, PenNodeExt, PropertyFocus as F, PropertyTab};
+use op_editor_core::{EditorState, Locale, PenNodeExt, PropertyFocus as F, PropertyTab};
 
 pub(crate) const FILL_SUMMARY_HEIGHT: f32 = 68.0;
 
@@ -18,6 +18,8 @@ pub(crate) struct MixedFields {
     pub(super) properties_editable: bool,
     pub(super) position_editable: bool,
     pub(super) opacity_editable: bool,
+    pub(super) typography: mixed_typography::MixedTypography,
+    pub(super) stroked_rectangles: usize,
     mixed_fills: bool,
 }
 
@@ -36,14 +38,23 @@ impl MixedFields {
         let mut first_fills = None;
         let mut mixed_fills = false;
         let mut numeric_opacity = true;
+        let mut typography = mixed_typography::MixedTypography::default();
+        let mut stroked_rectangles = 0;
         for id in &state.selection.set {
             let node = find_node(active, id)?;
+            let layer_editable = state.is_editable(id);
             match node {
-                PenNode::Text(_) => saw_text = true,
-                PenNode::Rectangle(_) => saw_rect = true,
+                PenNode::Text(text) => {
+                    saw_text = true;
+                    typography.add(node, text, layer_editable);
+                }
+                PenNode::Rectangle(rect) => {
+                    saw_rect = true;
+                    stroked_rectangles += usize::from(rect.container.stroke.is_some());
+                }
                 _ => return None,
             }
-            editable &= state.is_editable(id);
+            editable &= layer_editable;
             let parent = find_parent_and_index(active, id)?.0;
             same_space &= !is_flow_child_of_flex(active, id)
                 && first_parent.as_ref().is_none_or(|first| *first == parent);
@@ -66,6 +77,8 @@ impl MixedFields {
             properties_editable: editable,
             position_editable: editable && same_space,
             opacity_editable: editable && numeric_opacity,
+            typography,
+            stroked_rectangles,
             mixed_fills,
         })
     }
@@ -79,7 +92,10 @@ impl MixedFields {
         self.uniform[FIELDS.iter().position(|f| *f == field)?]
     }
 
-    pub(crate) fn initial_draft(&self, field: F) -> String {
+    pub(crate) fn initial_draft(&self, field: F, locale: Locale) -> String {
+        if mixed_typography::handles(field) {
+            return self.typography.draft(field, locale);
+        }
         // Compact display rounds, but focusing and blurring must not.
         self.uniform_number(field)
             .map(|number| number.to_string())
@@ -91,7 +107,7 @@ impl MixedFields {
             F::PositionX | F::PositionY => self.position_editable,
             F::Rotation => self.properties_editable,
             F::Opacity => self.opacity_editable,
-            _ => false,
+            _ => self.typography.editable(field),
         }
     }
 }
@@ -130,6 +146,10 @@ fn same(a: f64, b: f64) -> bool {
 /// history entry and never silently edits only the unlocked/anchor layer.
 pub(crate) fn commit(state: &mut EditorState, field: F, draft: &str) {
     if !MixedFields::from_state(state).is_some_and(|fields| fields.editable(field)) {
+        return;
+    }
+    if mixed_typography::handles(field) {
+        mixed_typography::commit(state, field, draft);
         return;
     }
     let Ok(value) = draft.trim().parse::<f64>() else {
@@ -272,5 +292,87 @@ mod tests {
         assert!(!fields.editable(F::PositionX) && !fields.editable(F::Opacity));
         commit(&mut locked, F::Opacity, "72");
         assert!(locked.history.past.is_empty());
+    }
+
+    fn text_subset() -> EditorState {
+        let source = include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../docs/testing/fixtures/editor-mixed-inspector.op"
+        ));
+        let mut state =
+            EditorState::from_document(jian_ops_schema::load_str(source).unwrap().value);
+        state.editor_ui.home.hide();
+        state.set_single_selection(NodeId::new("studio-text"));
+        state.toggle_selection(NodeId::new("studio-review"));
+        state.toggle_selection(NodeId::new("studio-rect"));
+        state
+    }
+
+    fn canonical(state: &EditorState, name: &str) -> serde_json::Value {
+        serde_json::to_value(find_node(state.active_children(), &NodeId::new(name)).unwrap())
+            .unwrap()
+    }
+
+    #[test]
+    fn typography_uses_only_text_targets_and_one_transaction() {
+        let mut state = text_subset();
+        let selection = state.selection.clone();
+        let rect = canonical(&state, "studio-rect");
+        let spare = canonical(&state, "studio-spare");
+        let fields = MixedFields::from_state(&state).unwrap();
+        assert!(fields.editable(F::FontSize));
+        assert!(fields.typography.uniform_size().is_none());
+        assert!(fields.initial_draft(F::FontSize, Locale::EnUs).is_empty());
+        commit(&mut state, F::FontSize, "22");
+        assert_eq!(canonical(&state, "studio-text")["fontSize"], 22.0);
+        assert_eq!(canonical(&state, "studio-review")["fontSize"], 22.0);
+        // Existing R21 sizing rules release only the authored auto axes.
+        assert!(canonical(&state, "studio-text").get("width").is_none());
+        assert_eq!(canonical(&state, "studio-review")["width"], 92.0);
+        assert_eq!(canonical(&state, "studio-rect"), rect);
+        assert_eq!(canonical(&state, "studio-spare"), spare);
+        assert_eq!(state.selection, selection);
+        assert_eq!(state.history.past.len(), 1);
+        commit(&mut state, F::FontSize, "22");
+        assert_eq!(state.history.past.len(), 1);
+    }
+
+    #[test]
+    fn mixed_leading_blur_does_not_clear_values_and_pixels_use_each_text_size() {
+        let mut state = text_subset();
+        let fields = MixedFields::from_state(&state).unwrap();
+        let draft = fields.initial_draft(F::LineHeight, Locale::EnUs);
+        assert_eq!(draft, "Mixed");
+        commit(&mut state, F::LineHeight, &draft);
+        assert!(state.history.past.is_empty());
+        commit(&mut state, F::LineHeight, "32px");
+        assert_eq!(canonical(&state, "studio-text")["lineHeight"], 2.0);
+        assert_eq!(canonical(&state, "studio-review")["lineHeight"], 1.6);
+        assert!(canonical(&state, "studio-rect").get("lineHeight").is_none());
+        assert_eq!(state.history.past.len(), 1);
+    }
+
+    #[test]
+    fn unavailable_text_size_never_causes_a_partial_typography_batch() {
+        let mut state = text_subset();
+        let id = NodeId::new("studio-review");
+        let PenNode::Text(review) = find_node_mut(state.active_children_mut(), &id).unwrap() else {
+            unreachable!();
+        };
+        review.font_size = Some(NumberOrExpression::Expression("$font-size".into()));
+        let fields = MixedFields::from_state(&state).unwrap();
+        assert!(!fields.editable(F::FontSize));
+        assert!(fields.editable(F::LineHeight));
+        commit(&mut state, F::FontSize, "24");
+        commit(&mut state, F::LineHeight, "32px");
+        assert!(state.history.past.is_empty());
+        assert_eq!(canonical(&state, "studio-text")["fontSize"], 16.0);
+        let node = find_node_mut(state.active_children_mut(), &id).unwrap();
+        node.base_mut().locked = Some(true);
+        assert!(!MixedFields::from_state(&state)
+            .unwrap()
+            .editable(F::LineHeight));
+        commit(&mut state, F::LineHeight, "150%");
+        assert!(state.history.past.is_empty());
     }
 }

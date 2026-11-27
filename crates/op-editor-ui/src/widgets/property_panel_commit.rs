@@ -36,7 +36,7 @@ pub use super::property_panel::workspace_text_fields::step_workspace_line_height
 pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> String {
     use PropertyFocus as F;
     if let Some(mixed) = &panel.mixed {
-        return mixed.initial_draft(focus);
+        return mixed.initial_draft(focus, panel.locale);
     }
     match focus {
         F::PageBackgroundHex => panel.page_background.clone().unwrap_or_default(),

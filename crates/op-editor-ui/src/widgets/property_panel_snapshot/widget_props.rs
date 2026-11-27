@@ -137,7 +137,7 @@ pub(super) fn widget_summary_of(node: &PenNode) -> Option<WidgetSummary> {
     }
 }
 
-pub(super) fn text_summary_of(node: &PenNode) -> Option<TextSummary> {
+pub(crate) fn text_summary_of(node: &PenNode) -> Option<TextSummary> {
     let PenNode::Text(t) = node else {
         return None;
     };

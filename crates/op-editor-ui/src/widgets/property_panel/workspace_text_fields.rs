@@ -38,7 +38,7 @@ fn text_mut(state: &mut EditorState) -> Option<&mut TextNode> {
     }
 }
 
-fn font_px(text: &TextNode) -> Option<f64> {
+pub(super) fn font_px(text: &TextNode) -> Option<f64> {
     match text.font_size.as_ref() {
         None => Some(DEFAULT_FONT_SIZE),
         Some(NumberOrExpression::Number(px)) if px.is_finite() && *px > 0.0 => Some(*px),
@@ -48,7 +48,7 @@ fn font_px(text: &TextNode) -> Option<f64> {
     }
 }
 
-fn parsed_line_height(draft: &str, font_px: Option<f64>) -> Option<Option<f64>> {
+pub(super) fn parsed_line_height(draft: &str, font_px: Option<f64>) -> Option<Option<f64>> {
     let draft = draft.trim().to_ascii_lowercase();
     if draft.is_empty() || draft == "auto" || draft == "自动" {
         return Some(None);
@@ -62,7 +62,7 @@ fn parsed_line_height(draft: &str, font_px: Option<f64>) -> Option<Option<f64>> 
         .then_some(Some(ratio))
 }
 
-fn same_ratio(old: Option<f64>, next: Option<f64>) -> bool {
+pub(super) fn same_ratio(old: Option<f64>, next: Option<f64>) -> bool {
     old == next
         || old
             .zip(next)
@@ -74,6 +74,10 @@ pub(crate) fn commit_line_height(state: &mut EditorState, draft: &str) {
     let Some(next) = parsed_line_height(draft, font_px(text)) else {
         return;
     };
+    set_line_height(text, next);
+}
+
+pub(super) fn set_line_height(text: &mut TextNode, next: Option<f64>) {
     if !same_ratio(text.line_height, next) {
         text.line_height = next;
         release_auto_axes(text);
@@ -89,10 +93,20 @@ pub fn step_workspace_line_height(state: &mut EditorState, delta: f32, now_ms: u
     {
         return false;
     }
-    let Some(PenNode::Text(text)) = state.selected_node() else {
-        return false;
+    let px = if state.selection_count() > 1 {
+        let Some(fields) = super::mixed::MixedFields::from_state(state) else {
+            return false;
+        };
+        if !fields.editable(PropertyFocus::LineHeight) {
+            return false;
+        }
+        fields.typography.uniform_size()
+    } else {
+        let Some(PenNode::Text(text)) = state.selected_node() else {
+            return false;
+        };
+        font_px(text)
     };
-    let px = font_px(text);
     let Some(Some(current)) = parsed_line_height(state.ui.property_input.text(), px) else {
         return true;
     };
@@ -117,6 +131,10 @@ pub(crate) fn commit_font_size(state: &mut EditorState, draft: &str) {
         return;
     }
     let next = f64::from(size.clamp(1.0, 999.0));
+    set_font_size(text, next);
+}
+
+pub(super) fn set_font_size(text: &mut TextNode, next: f64) {
     if font_px(text) != Some(next) {
         text.font_size = Some(NumberOrExpression::Number(next));
         release_auto_axes(text);

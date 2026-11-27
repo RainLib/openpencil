@@ -37,6 +37,7 @@ pub enum ShapeAction {
 pub(crate) struct ShapeProfile {
     pub(super) text_growth: Option<TextGrowthValue>,
     pub(super) mixed_editability: Option<(bool, bool, bool)>,
+    mixed_typography_editability: [bool; 2],
     typography_fill_height: f32,
     pub context_open: bool,
     pub behavior_open: bool,
@@ -80,6 +81,7 @@ impl ShapeProfile {
         let mut profile = Self {
             text_growth,
             mixed_editability: None,
+            mixed_typography_editability: [false; 2],
             typography_fill_height: 0.0,
             context_open: open(D::Context),
             behavior_open: open(D::Behavior),
@@ -121,6 +123,10 @@ impl ShapeProfile {
                 fields.properties_editable,
                 fields.opacity_editable,
             )),
+            mixed_typography_editability: [
+                fields.editable(F::FontSize),
+                fields.editable(F::LineHeight),
+            ],
             typography_fill_height: 0.0,
             context_open: false,
             behavior_open: false,
@@ -329,6 +335,17 @@ impl ShapeLayout {
         })
     }
 
+    pub(crate) fn mixed_typography(
+        &self,
+    ) -> Option<super::mixed_typography::MixedTypographyLayout> {
+        self.profile.mixed().then(|| {
+            super::mixed_typography::MixedTypographyLayout::new(
+                self.panel,
+                self.styles + super::mixed::FILL_SUMMARY_HEIGHT,
+            )
+        })
+    }
+
     pub fn sizing_toggle_rects(&self, visible: VisibleSections) -> Vec<(A, Rect)> {
         if self.profile.mixed() {
             return Vec::new();
@@ -423,6 +440,15 @@ impl ShapeLayout {
                 x,
                 y + motion::motion_section_height(&summary.motion),
                 w,
+            );
+        }
+        if let Some(layout) = self.mixed_typography() {
+            out.extend(
+                layout
+                    .inputs()
+                    .into_iter()
+                    .zip(self.profile.mixed_typography_editability)
+                    .filter_map(|(input, enabled)| enabled.then_some(input)),
             );
         }
         out

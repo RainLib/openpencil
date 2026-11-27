@@ -368,6 +368,13 @@ pub fn editable_input_rects_with_interactions(
         rects.extend(typography.inputs());
         y = typography.bottom();
     }
+    if let Some(typography) = shape_layout
+        .as_ref()
+        .and_then(ShapeLayout::mixed_typography)
+    {
+        // Fields were already emitted by ShapeLayout::input_rects.
+        y = typography.bottom();
+    }
     if visible.stroke && visible.shape.is_some_and(|profile| !profile.has_stroke) {
         y += super::property_panel::shape::COLLAPSED;
     } else if visible.stroke {

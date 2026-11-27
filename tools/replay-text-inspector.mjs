@@ -259,6 +259,9 @@ for(const [width,height] of sizes)await withDaemon((url,file)=>withChrome(async 
   action.opacity=await waitDoc('same opacity applied',s=>s[0].opacity===.72&&s[1].opacity===.72&&s[2].opacity===1);
   await undo();
   action.opacityUndo=await waitDoc('one Undo restores mixed opacity',s=>s[0].opacity===1&&s[1].opacity===.65);
+  // R34 adds real typography fields after Opacity in the mixed panel.
+  // Undo still works from its Tab successor. Release that draft before R7.
+  if((await focus()).id==='op-ime-input') await key('Escape');
   assert.equal(await canUndo(),false,'exactly one opacity transaction');
 
   // Return through a genuine row selection and repeat the R12 range from

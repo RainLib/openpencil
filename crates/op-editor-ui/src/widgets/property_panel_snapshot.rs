@@ -17,6 +17,7 @@ mod node_props;
 pub(crate) use node_props::flex_layout_of;
 mod summaries;
 mod widget_props;
+pub(crate) use widget_props::text_summary_of;
 
 pub use summaries::{
     EffectKind, EffectSummary, EllipseArcSummary, FillSummary, GradientStopSummary, IconSummary,

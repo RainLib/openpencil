@@ -215,8 +215,8 @@ pub fn property_panel_content_height(
     let inputs =
         editable_input_rects_with_interactions(panel_rect, visible, fills, effects, interactions);
     let summary_bottom = ShapeLayout::new(panel_rect, visible)
-        .filter(|layout| layout.profile.mixed())
-        .map(|layout| layout.styles + super::property_panel::mixed::FILL_SUMMARY_HEIGHT);
+        .and_then(|layout| layout.mixed_typography())
+        .map(|section| section.bottom());
     let bottom = actions
         .iter()
         .map(|(_, r)| r.origin.y + r.size.y)
@@ -491,8 +491,11 @@ pub fn action_button_rects_with_fill_picker(
         }
         y = typography.bottom();
     }
-    if visible.shape.is_some_and(|profile| profile.mixed()) {
-        y += super::property_panel::mixed::FILL_SUMMARY_HEIGHT;
+    if let Some(section) = shape_layout
+        .as_ref()
+        .and_then(ShapeLayout::mixed_typography)
+    {
+        y = section.bottom();
     }
     if let Some(profile) = visible
         .shape
