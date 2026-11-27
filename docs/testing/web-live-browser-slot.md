@@ -87,7 +87,9 @@ The runner supplies real browser pointer and text input. It checks that
 Count click and `WEB01-42` produce `/receipt.html?label=WEB01-42&taps=1`,
 the site's Back link returns within the same frame, camera movement preserves
 its input context, the editor gets focus on exit, and an explicit end removes
-the view. It checks save/reload and browser refusal on the controlled page.
+the view. It checks that Run Settings and Primitives hide the Browser overlay
+without losing the transient iframe, followed by save/reload and browser
+refusal on the controlled page.
 It saves PNGs, a replay log and the saved editable `.op`. For an independent
 native static check, render that saved file with `openpencil-desktop
 --render-shots <file> <output-dir> 1 --full-content`. This is a static Skia

@@ -127,6 +127,9 @@ pub fn toggle_shape(state: &mut EditorState, now: u64) {
         if ui.shape_picker.open {
             motion::dismiss(ui, MenuKind::Primitives, false, now);
         } else {
+            // Run Settings can return the composer IME just before this
+            // menu opens. Release that focus without changing the draft.
+            state.chat.focused = false;
             ui.layer_context_menu = None;
             motion::tick(ui, now);
             op_editor_core::host_press_transitions::toggle_shape_picker(ui);

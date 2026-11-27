@@ -365,6 +365,7 @@ try {
       assert.ok(await state(rootId));
       await key('Escape');
       await until(async()=>!await state(rootId),name+' Escape still closes it');
+      if (name==='Run Settings') await focus('op-ime-input');
       modalPriority.push(name);
     }
 
@@ -373,7 +374,14 @@ try {
     const importSvg=join(scratch,'r8-semantic-import.svg');
     await writeFile(importSvg,'<svg xmlns="http://www.w3.org/2000/svg" width="48" height="32"><rect width="48" height="32" fill="#ad2e74"/></svg>');
     await click(TRIGGER);
-    await focus(PRIMITIVES);
+    try {
+      await focus(PRIMITIVES);
+    } catch (error) {
+      await writeFile(join(output,'semantic-import-focus.json'),JSON.stringify({
+        active:await active(), popup:await state(PRIMITIVES), trigger:await state(TRIGGER),
+      },null,2)+'\n');
+      throw error;
+    }
     await call('Page.setInterceptFileChooserDialog',{enabled:true});
     chooser=null;
     await call('Runtime.evaluate',{

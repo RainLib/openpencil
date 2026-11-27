@@ -59,3 +59,5 @@ cargo check --locked --offline -p op-host-desktop
 ~~~
 
 可用 `OPENPENCIL_CHROME_BIN` 指定浏览器。渲染器和基础时钟保持原样。实际回放包有 0 个 `env.*` 导入，未运行 `wasm-opt` 的 gzip 为 6,174,945 字节，低于 6 MiB。机器未安装 `wasm-opt`，未跑完整优化门禁。
+
+当前合流版另验右键关闭后真实 Find 输入、Run Settings 关闭后向 Primitives 交接焦点，以及 Primitives 的语义打开文件动作。浏览器选取本次生成的 SVG，验证导入可编辑且可撤销。语义点击回放和原生宿主队列都不是系统读屏实测。

@@ -222,7 +222,9 @@ fn rail_menus_run_real_skia_hit_and_key_paths_at_both_widths() {
             .deadline(2300)
             .is_none());
 
+        host.editor_state_mut().chat.focused = true;
         click(&mut host, size, trigger);
+        assert!(!host.editor_state().chat.focused);
         let (import, _) = item(&tree(&mut host, size), Role::MenuItem, |label| {
             label.contains("SVG")
         });
