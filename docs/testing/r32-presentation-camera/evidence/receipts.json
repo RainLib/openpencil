@@ -1,0 +1,279 @@
+{
+  "editorFileAndFocus": {
+    "web-before-wide": {
+      "initialVersion": 0,
+      "versions": [
+        1,
+        1,
+        2,
+        3
+      ],
+      "positions": [
+        58,
+        59,
+        58
+      ],
+      "path": "/private/tmp/op-r32.U6ghKA/bound-before/deck.op",
+      "sha256": "4695b3148106d53f97cd9002abc2b4bf2307e991b9801e4ccabd78ad0bdaf97e",
+      "mtime": 1795816482656.0789,
+      "returnedFocus": {
+        "tag": "DIV",
+        "role": "img",
+        "label": "Canvas",
+        "id": "op-accesskit-4000",
+        "a11y": "4000"
+      },
+      "activePage": 0,
+      "viewport": [
+        1298,
+        1029,
+        2
+      ]
+    },
+    "web-before-narrow": {
+      "initialVersion": 3,
+      "versions": [
+        3,
+        3,
+        4,
+        5
+      ],
+      "positions": [
+        58,
+        59,
+        58
+      ],
+      "path": "/private/tmp/op-r32.U6ghKA/bound-before/deck.op",
+      "sha256": "4695b3148106d53f97cd9002abc2b4bf2307e991b9801e4ccabd78ad0bdaf97e",
+      "mtime": 1795816482656.0789,
+      "returnedFocus": {
+        "tag": "DIV",
+        "role": "img",
+        "label": "Canvas",
+        "id": "op-accesskit-4000",
+        "a11y": "4000"
+      },
+      "activePage": 0,
+      "viewport": [
+        820,
+        900,
+        2
+      ]
+    },
+    "web-after-wide": {
+      "initialVersion": 0,
+      "versions": [
+        1,
+        1,
+        2,
+        3
+      ],
+      "positions": [
+        58,
+        59,
+        58
+      ],
+      "path": "/private/tmp/op-r32.U6ghKA/bound-after/deck.op",
+      "sha256": "4695b3148106d53f97cd9002abc2b4bf2307e991b9801e4ccabd78ad0bdaf97e",
+      "mtime": 1795816894882.8894,
+      "returnedFocus": {
+        "tag": "DIV",
+        "role": "img",
+        "label": "Canvas",
+        "id": "op-accesskit-4000",
+        "a11y": "4000"
+      },
+      "activePage": 0,
+      "viewport": [
+        1298,
+        1029,
+        2
+      ]
+    },
+    "web-after-narrow": {
+      "initialVersion": 3,
+      "versions": [
+        3,
+        3,
+        4,
+        5
+      ],
+      "positions": [
+        58,
+        59,
+        58
+      ],
+      "path": "/private/tmp/op-r32.U6ghKA/bound-after/deck.op",
+      "sha256": "4695b3148106d53f97cd9002abc2b4bf2307e991b9801e4ccabd78ad0bdaf97e",
+      "mtime": 1795816894882.8894,
+      "returnedFocus": {
+        "tag": "DIV",
+        "role": "img",
+        "label": "Canvas",
+        "id": "op-accesskit-4000",
+        "a11y": "4000"
+      },
+      "activePage": 0,
+      "viewport": [
+        820,
+        900,
+        2
+      ]
+    },
+    "web-reduce-wide": {
+      "initialVersion": 0,
+      "versions": [
+        1,
+        1,
+        2,
+        3
+      ],
+      "positions": [
+        58,
+        59,
+        58
+      ],
+      "path": "/private/tmp/op-r32.U6ghKA/bound-reduce/deck.op",
+      "sha256": "4695b3148106d53f97cd9002abc2b4bf2307e991b9801e4ccabd78ad0bdaf97e",
+      "mtime": 1795817181246.323,
+      "returnedFocus": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "id": null,
+        "a11y": null
+      },
+      "activePage": 0,
+      "viewport": [
+        1298,
+        1029,
+        2
+      ]
+    },
+    "web-reduce-narrow": {
+      "initialVersion": 3,
+      "versions": [
+        3,
+        3,
+        4,
+        5
+      ],
+      "positions": [
+        58,
+        59,
+        58
+      ],
+      "path": "/private/tmp/op-r32.U6ghKA/bound-reduce/deck.op",
+      "sha256": "4695b3148106d53f97cd9002abc2b4bf2307e991b9801e4ccabd78ad0bdaf97e",
+      "mtime": 1795817181246.323,
+      "returnedFocus": {
+        "tag": "BODY",
+        "role": null,
+        "label": null,
+        "id": null,
+        "a11y": null
+      },
+      "activePage": 0,
+      "viewport": [
+        820,
+        900,
+        2
+      ]
+    }
+  },
+  "motionPreferenceChanges": {
+    "web-after-wide": [
+      {
+        "at": 22615.19999998808,
+        "reduced": true,
+        "trusted": true
+      },
+      {
+        "at": 22698.39999999106,
+        "reduced": false,
+        "trusted": true
+      }
+    ],
+    "web-after-narrow": [
+      {
+        "at": 22300.79999999702,
+        "reduced": true,
+        "trusted": true
+      },
+      {
+        "at": 22384,
+        "reduced": false,
+        "trusted": true
+      }
+    ]
+  },
+  "actualSave": {
+    "daemonVersions": [
+      5,
+      5,
+      6,
+      7
+    ],
+    "sourceSha256": "4695b3148106d53f97cd9002abc2b4bf2307e991b9801e4ccabd78ad0bdaf97e",
+    "workingCopyHashBeforePlay": "4695b3148106d53f97cd9002abc2b4bf2307e991b9801e4ccabd78ad0bdaf97e",
+    "workingCopyHashAfterPlay": "4695b3148106d53f97cd9002abc2b4bf2307e991b9801e4ccabd78ad0bdaf97e",
+    "preSaveMtimeMs": 1795816894882.8894,
+    "savedMtimeMs": 1795817441129.478,
+    "savedSha256": "2fab8d8f3f070672a6ef9c1d0c4799cd05582b6c26ef9ccfe965c8a97c497eda",
+    "reopened": {
+      "mode": "reopened",
+      "retainedFileHash": "2fab8d8f3f070672a6ef9c1d0c4799cd05582b6c26ef9ccfe965c8a97c497eda",
+      "originalSourceHash": "4695b3148106d53f97cd9002abc2b4bf2307e991b9801e4ccabd78ad0bdaf97e",
+      "activePage": 0
+    }
+  },
+  "builds": {
+    "baseline": {
+      "git": "9951635b13dcdf3a149919e2fa7ee8dfef05ef65",
+      "profile": "release",
+      "wasm_sha256": "83e36c8c0ff6c821cf07999b76c0523acc0a6b4cac2e65f16c4b40920c498cdf",
+      "canvaskit_sha256": "2abfa191f92f0aee6e0c8e3ff9612294a7721a40761216867c1c059e7993c9d3",
+      "bridge_original_sha256": "5d9d24ac1f533a1df3d3e9f181a1d4855ed8d58a571f98adc2d6010d46ba5ee9",
+      "bridge_observed_sha256": "f17c8ccc11ac4de2fbf6164f5782b722132508b16a0e4aeaca7d5f56d17576e8"
+    },
+    "measuredFixedWorkingTree": {
+      "git": "9951635b13dcdf3a149919e2fa7ee8dfef05ef65",
+      "profile": "release",
+      "wasm_sha256": "9899cc229549bbb8044d1bf93ac9a3bafee4653924c3257e33b9f779ae5854a5",
+      "canvaskit_sha256": "2abfa191f92f0aee6e0c8e3ff9612294a7721a40761216867c1c059e7993c9d3",
+      "bridge_original_sha256": "5d9d24ac1f533a1df3d3e9f181a1d4855ed8d58a571f98adc2d6010d46ba5ee9",
+      "bridge_observed_sha256": "f17c8ccc11ac4de2fbf6164f5782b722132508b16a0e4aeaca7d5f56d17576e8"
+    },
+    "identicalWasmRebuiltFromCommit": {
+      "git": "1e3cc75d36f5359da2e888452e8b5411d409f401",
+      "profile": "release",
+      "wasm_sha256": "9899cc229549bbb8044d1bf93ac9a3bafee4653924c3257e33b9f779ae5854a5",
+      "canvaskit_sha256": "2abfa191f92f0aee6e0c8e3ff9612294a7721a40761216867c1c059e7993c9d3",
+      "bridge_original_sha256": "5d9d24ac1f533a1df3d3e9f181a1d4855ed8d58a571f98adc2d6010d46ba5ee9",
+      "bridge_observed_sha256": "f17c8ccc11ac4de2fbf6164f5782b722132508b16a0e4aeaca7d5f56d17576e8"
+    }
+  },
+  "environment": {
+    "chrome": {
+      "protocolVersion": "1.3",
+      "product": "Chrome/158.0.8127.37",
+      "revision": "@b8c2be851f62f6a394ec57955d7f31335d7cb6d4",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+      "jsVersion": "15.8.62.31"
+    },
+    "gpu": {
+      "vendorId": 4203,
+      "deviceId": 0,
+      "vendorString": "Google Inc. (Apple)",
+      "deviceString": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Pro, Version 26.7.3 (Build 25G342))",
+      "driverVendor": "Apple",
+      "driverVersion": "26.7.3"
+    },
+    "webgl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "dpr": 2
+  },
+  "rawArchive": {
+    "local": "/private/tmp/op-r32.U6ghKA/r32-raw.tar.gz",
+    "sha256": "ee5165e0b7a87dc5109cc6c941287a424be26b25d8954ade1351ae487dc77f96"
+  }
+}

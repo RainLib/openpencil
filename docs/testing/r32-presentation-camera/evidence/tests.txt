@@ -1,0 +1,38 @@
+R32 local verification (host macOS arm64, rustc 1.94.1)
+Production revision 1e3cc75d36f5359da2e888452e8b5411d409f401
+Comparison baseline 9951635b13dcdf3a149919e2fa7ee8dfef05ef65
+
+cargo test --locked --offline --no-fail-fast -p op-editor-core -p op-editor-ui -p op-host-native -p op-host-web -p op-preview-core --lib --features op-host-native/gl-host,op-host-web/canvaskit
+  op-editor-core   1565 passed, 0 failed, 0 ignored
+  op-editor-ui     2113 passed, 0 failed, 0 ignored
+  op-host-native   1089 passed, 1 failed, 2 ignored
+  op-host-web       858 passed, 0 failed, 0 ignored
+  op-preview-core   250 passed, 0 failed, 6 ignored
+
+The one failure also reproduces in isolation at the comparison baseline.
+cargo test --locked --offline -p op-host-native --features gl-host --lib widget_host::input_tests::scene_hover::layer_right_press_does_not_refresh_stale_canvas_layout_scene -- --exact
+  0 passed, 1 failed, 0 ignored
+  widget_host/input_tests/scene_hover.rs:207: right-clicking a layer row should not rebuild or clear a stale canvas layout scene
+
+cargo test --locked --offline -p op-host-native --features gl-host --test r27_presentation --test r32_presentation_zoom -- --nocapture
+  2 passed, 0 failed, 0 ignored
+  R32 selected Skia renders, non-window host time in ms:
+    wide-fit                  1000  1298x1029 @2x  center (649,514.5)  scale 1.903125
+    wide-in-flight            1095  1298x1029 @2x  center (649,514.5)  scale 1.2857544
+    narrow-resized-in-flight  1095   820x900  @2x  center (410,450)    scale 1.0494385
+    reversal-start            1095   820x900  @2x  center (410,450)    scale 1.0494385
+    reverse-on-b              1185   820x900  @2x  center (410,450)    scale 1.1125
+    narrow-fit-terminal       1570   820x900  @2x  center (410,450)    scale 1.15625
+    reduced-actual            1570   820x900  @2x  center (410,450)    scale 1
+
+cargo test --locked --offline --no-fail-fast -p op-motion-export -p op-render-export --lib
+  78 passed, 0 failed, 2 ignored
+cargo test --locked --offline -p op-render-export --test motion_playback_parity --test routed_shader_clock
+  3 passed, 0 failed, 2 ignored
+  No change or re-run of the browser/daemon FX-06 MP4 bitwise gate.
+
+cargo fmt --all -- --check
+cargo check --locked --offline --target wasm32-unknown-unknown -p op-host-web --no-default-features --features web
+bash tools/check-file-line-cap.sh
+bash tools/check-widget-boundary.sh
+  All passed.
