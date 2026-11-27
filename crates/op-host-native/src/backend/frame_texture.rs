@@ -21,6 +21,8 @@ pub(super) struct TextureTarget {
     parent_pixels: Option<Image>,
     origin_in_parent: IPoint,
     legacy_layers: Vec<usize>,
+    #[cfg(feature = "raster-trace")]
+    trace: Option<crate::raster_trace::Layer>,
 }
 
 impl NativeFrameBackend<'_> {
@@ -59,23 +61,53 @@ impl NativeFrameBackend<'_> {
             None
         };
         let origin = IPoint::new(region.left, region.top);
+        #[cfg(feature = "raster-trace")]
+        let parent_trace = self
+            .texture
+            .as_ref()
+            .and_then(|t| t.trace)
+            .unwrap_or(crate::raster_trace::ROOT);
+        #[cfg(feature = "raster-trace")]
+        let parent_matrix = ctm;
         ctm.post_translate((-(origin.x as f32), -(origin.y as f32)));
         let target = TextureTarget {
             surface: offscreen.clone(),
             parent_pixels,
             origin_in_parent: origin,
             legacy_layers: Vec::new(),
+            #[cfg(feature = "raster-trace")]
+            trace: None,
         };
+        #[cfg(feature = "raster-trace")]
+        let trace_id;
         {
             let canvas = offscreen.canvas();
             canvas.clear(Color::TRANSPARENT);
             canvas.set_matrix(&ctm.into());
+            #[cfg(feature = "raster-trace")]
+            let target = {
+                trace_id = crate::raster_trace::begin(
+                    parent_trace,
+                    origin,
+                    canvas,
+                    &parent_matrix,
+                    layer.backdrop,
+                );
+                TextureTarget {
+                    trace: trace_id,
+                    ..target
+                }
+            };
             let mut capture = NativeFrameBackend {
                 inner: self.inner,
                 canvas,
                 texture: Some(target),
             };
             paint(&mut capture);
+            #[cfg(feature = "raster-trace")]
+            if let Some(trace_id) = trace_id {
+                crate::raster_trace::canvas("layer-end", trace_id, canvas, serde_json::Value::Null);
+            }
         }
         if let Some(image) = offscreen.image_snapshot_with_bounds(IRect::from_size(region.size())) {
             let mut paint = Paint::default();
@@ -93,9 +125,27 @@ impl NativeFrameBackend<'_> {
                 }
             }
             let save = self.canvas.save();
+            #[cfg(feature = "raster-trace")]
+            if let Some(trace_id) = trace_id {
+                crate::raster_trace::canvas(
+                    "composite-before",
+                    parent_trace,
+                    self.canvas,
+                    serde_json::json!({"child": trace_id.id}),
+                );
+            }
             self.canvas.reset_matrix();
             self.canvas
                 .draw_image(image, (origin.x as f32, origin.y as f32), Some(&paint));
+            #[cfg(feature = "raster-trace")]
+            if let Some(trace_id) = trace_id {
+                crate::raster_trace::canvas(
+                    "composite-after",
+                    parent_trace,
+                    self.canvas,
+                    serde_json::json!({"child": trace_id.id, "ctm": crate::raster_trace::matrix(&self.canvas.local_to_device_as_3x3())}),
+                );
+            }
             self.canvas.restore_to_count(save);
         }
         true
@@ -127,6 +177,16 @@ impl NativeFrameBackend<'_> {
             (pass.bounds.origin.x, pass.bounds.origin.y),
         );
         let to_device = Matrix::concat(&self.canvas.local_to_device_as_3x3(), &local);
+        #[cfg(feature = "raster-trace")]
+        if let Some(trace_id) = target.trace {
+            crate::raster_trace::canvas(
+                "shader-before",
+                trace_id,
+                self.canvas,
+                serde_json::json!({"sksl": pass.sksl, "ctm": crate::raster_trace::matrix(&self.canvas.local_to_device_as_3x3()),
+                  "toDevice": crate::raster_trace::matrix(&to_device)}),
+            );
+        }
         let mut source = None;
         let mut children = Vec::with_capacity(pass.children.len());
         for (name, input) in pass.children {
@@ -159,6 +219,27 @@ impl NativeFrameBackend<'_> {
             let (Some(image), Some(child_local)) = (image, child_local) else {
                 return false;
             };
+            #[cfg(feature = "raster-trace")]
+            if let Some(trace_id) = target.trace {
+                let (kind, origin) = match *input {
+                    TextureInput::Source => (0, trace_id.origin),
+                    TextureInput::Backdrop => (
+                        1,
+                        [
+                            trace_id.origin[0] - target.origin_in_parent.x,
+                            trace_id.origin[1] - target.origin_in_parent.y,
+                        ],
+                    ),
+                    TextureInput::Image(_) => (2, [0, 0]),
+                };
+                crate::raster_trace::image(
+                    "shader-input",
+                    trace_id,
+                    origin,
+                    &image,
+                    serde_json::json!({"name": name, "kind": kind, "childMatrix": crate::raster_trace::matrix(&child_local)}),
+                );
+            }
             let Some(shader) = image.to_shader(
                 (TileMode::Decal, TileMode::Decal),
                 SamplingOptions::new(FilterMode::Linear, MipmapMode::None),
@@ -184,6 +265,16 @@ impl NativeFrameBackend<'_> {
             TextureBlend::Color(mode) => to_skia_blend_mode(mode),
         });
         self.canvas.draw_rect(to_sk_rect(pass.bounds), &paint);
+        #[cfg(feature = "raster-trace")]
+        if let Some(trace_id) = target.trace {
+            crate::raster_trace::canvas(
+                "shader-after",
+                trace_id,
+                self.canvas,
+                serde_json::Value::Null,
+            );
+            crate::raster_trace::unclipped(trace_id, self.canvas, to_sk_rect(pass.bounds), &paint);
+        }
         true
     }
 

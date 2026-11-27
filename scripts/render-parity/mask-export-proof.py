@@ -5,6 +5,7 @@ import base64
 import hashlib
 import json
 import math
+import re
 import struct
 import subprocess
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -46,6 +47,8 @@ def serve(args):
                     "/mp4-attribution.js": (HARNESS.with_name("mp4-attribution.js"), "text/javascript"),
                     "/mp4-control.rgba": (args.output / "native-readback.rgba", "application/octet-stream"),
                 })
+            if args.raster_tail:
+                sources["/raster-tail-probe.js"] = (HARNESS.with_name("raster-tail-probe.js"), "text/javascript")
             if path in sources:
                 resource, content_type = sources[path]
                 if not resource.is_file():
@@ -87,6 +90,14 @@ def serve(args):
                 or args.mp4_attribution and path.removeprefix("/receipts/") in MP4_CAPTURES
             ):
                 (args.output / path.removeprefix("/receipts/")).write_bytes(body)
+                self.send_response(204)
+                self.end_headers()
+            elif args.raster_tail and re.fullmatch(
+                r"/receipts/web-stages/(?:trace\.json|frame0\.rgba|[0-9]{3}-[a-z-]+\.rgba)", path,
+            ):
+                trace = args.output / "web-stages"
+                trace.mkdir(exist_ok=True)
+                (trace / Path(path).name).write_bytes(body)
                 self.send_response(204)
                 self.end_headers()
             else:
@@ -237,6 +248,7 @@ def main():
     server.add_argument("--port", type=int, default=18762)
     server.add_argument("--daemon", default="http://127.0.0.1:18763")
     server.add_argument("--mp4-attribution", action="store_true", help="serve the isolated MP4 pixel tap")
+    server.add_argument("--raster-tail", action="store_true", help="serve frame-zero texture stage evidence")
     server.set_defaults(run=serve)
     exporter = command.add_parser("export")
     exporter.add_argument("--daemon", default="http://127.0.0.1:18763")

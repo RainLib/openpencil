@@ -12,6 +12,7 @@ path = "src/lib.rs"
 
 [features]
 default = []
+raster-trace = ["op-host-native/raster-trace"]
 pinned-skia-binaries = ["skia-safe/no-compile"]
 
 [dependencies]

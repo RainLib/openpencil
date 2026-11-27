@@ -120,3 +120,8 @@ with nearest I420 chroma, not FFmpeg's RGB conversion.
   `(324,22)`, CanvasKit `40` and native `41`. Maximum decoded I420
   delta is `4/255`. No colour rounding, renderer substitution, quality
   settings, clocks or vendor artifacts have been changed to make it pass.
+
+The [frame-zero raster tail probe](raster-tail.md) extends this result
+with actual texture-stage traces, matched Alpha/Vector restore controls
+and a standalone one-pixel SrcOver reproduction. It does not change
+either capture or the strict gate above.

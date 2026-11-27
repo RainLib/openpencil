@@ -12,6 +12,9 @@ use skia_safe::{surfaces, AlphaType, Color, ColorSpace, ColorType, ImageInfo, Su
 
 #[path = "mp4_clip_probe_tests.rs"]
 mod clip_probe;
+#[cfg(feature = "raster-trace")]
+#[path = "raster_tail_tests.rs"]
+mod raster_tail;
 
 use super::{read_surface_rgba, FrameRenderer};
 use op_motion_export::FrameClock;
