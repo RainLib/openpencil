@@ -291,13 +291,6 @@ impl A11yDomMirror {
         let raw = target.get_attribute(NODE_ID_ATTR)?;
         raw.parse::<u64>().ok().map(NodeId)
     }
-
-    pub(crate) fn is_modal_trigger(target: Option<web_sys::EventTarget>) -> bool {
-        target
-            .and_then(|target| target.dyn_into::<Element>().ok())
-            .and_then(|element| Self::node_id_for_target(&element))
-            .is_some_and(|id| matches!(id.0, GOODIES_TRIGGER_ID | DASHBOARD_TRIGGER_ID))
-    }
 }
 
 pub(crate) fn is_dashboard_id(id: u64) -> bool {

@@ -345,23 +345,6 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
             .map(|m| -> web_sys::EventTarget { m.container().clone().into() })
     });
     if let Some(mirror_target) = mirror_target {
-        add_listener::<web_sys::KeyboardEvent, _, _>(
-            &mirror_target,
-            "keydown",
-            &mut listeners,
-            |event| {
-                if !event.meta_key()
-                    && !event.ctrl_key()
-                    && !event.alt_key()
-                    && matches!(event.key().as_str(), "Enter" | " ")
-                    && crate::a11y_dom::A11yDomMirror::is_modal_trigger(event.target())
-                {
-                    // The real semantic button emits a click. Do not also
-                    // send this key to the canvas shortcut ladder.
-                    event.stop_propagation();
-                }
-            },
-        )?;
         // `focusin` bubbles (unlike `focus`), so a single delegated listener
         // on the container catches focus landing on any descendant node.
         {

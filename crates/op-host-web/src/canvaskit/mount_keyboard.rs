@@ -30,6 +30,7 @@ pub(super) fn register_keyboard_listeners(
             if matches!(key.as_str(), "Enter" | " ")
                 && !evt.meta_key()
                 && !evt.ctrl_key()
+                && !evt.alt_key()
                 && evt
                     .target()
                     .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
@@ -38,9 +39,9 @@ pub(super) fn register_keyboard_listeners(
                             && crate::a11y_dom::A11yDomMirror::node_id_for_target(&target).is_some()
                     })
             {
-                // Commit against the stable control id. The mirror can
-                // rebuild between keydown and keyup when a dock animates;
-                // a synthesized DOM click could otherwise lose its target.
+                // Activate every mirror button, including modal triggers,
+                // by its stable id. Suppress the default synthesized click:
+                // the mirror can change between keydown and keyup.
                 evt.prevent_default();
                 if !evt.repeat() {
                     super::inner::dispatch_a11y_dom_event(&inner, evt.target(), false);
