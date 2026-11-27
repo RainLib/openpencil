@@ -4,22 +4,9 @@
 //! the returned hit through their shared press flow, and the widget reads only
 //! [`EditorState`] so both the native and wasm hosts can use it.
 //!
-//! The two panels look alike on purpose — a user who has met one should not
-//! have to learn the other — but they answer different questions. A prompt
-//! ends up in the chat input; a template opens as a document. That is why the
-//! only card action here is "open", and why the panel carries no save form.
-//!
-//! The panel is a gallery, not a dialog: it fills the canvas region inset by
-//! [`SCENE_TEMPLATE_GALLERY_INSET`], over a scrim that dims the editor behind
-//! it. Nothing here has a fixed size — the column count, the card width, and
-//! the card height all fall out of how much room the panel got, so the same
-//! layout serves a laptop and a 32" display without a second code path.
-//!
-//! The panel is tabbed: Templates is the original card grid, Styles lists the
-//! style-guide catalogue. The tab is an enum threaded through every geometry
-//! helper rather than a pair of hard-coded layouts, because the tab row is
-//! meant to grow (Design Systems, Scripts) without the panel being rewritten
-//! each time.
+//! Goodies owns its title, tabs and scrolling content. Local templates and
+//! styles retain their existing actions, and shader fills are authored in
+//! the open document rather than loading another document.
 
 use op_editor_core::scene_template_catalog::{
     scene_template_catalogue, SceneTemplateDefinition, TemplateScene,
@@ -36,13 +23,19 @@ use crate::theme::Theme;
 use crate::widgets::editor_state_ext::theme_for;
 use crate::{Color, Point2D, Rect};
 
-/// Margin between the canvas region and the gallery on every side.
-///
-/// The Asset Center is a full-canvas gallery, not a dialog: it has no
-/// intrinsic size, only this inset. The margin exists so the rounded frame
-/// and its scrim still read as a layer above the editor rather than as a new
-/// window that replaced it.
-pub const SCENE_TEMPLATE_GALLERY_INSET: f32 = 24.0;
+/// Nominal horizontal window inset of the gallery.
+pub const SCENE_TEMPLATE_GALLERY_INSET: f32 = 16.0;
+
+#[path = "goodies_accessibility.rs"]
+pub(crate) mod goodies_accessibility;
+#[path = "goodies_keyboard.rs"]
+pub(crate) mod goodies_keyboard;
+#[path = "goodies_shaders.rs"]
+pub(super) mod goodies_shaders;
+pub use goodies_accessibility::{GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID};
+#[cfg(test)]
+#[path = "goodies_tests.rs"]
+mod goodies_tests;
 
 /// Widest a single *control* row ever gets, whatever the panel does.
 ///
@@ -85,9 +78,10 @@ const FILTER_HOVER_BASE: usize = usize::MAX - 32;
 const TAB_HOVER_BASE: usize = usize::MAX - 96;
 
 pub(super) const PAD: f32 = 24.0;
-pub(super) const HEADER_H: f32 = 72.0;
-pub(super) const TITLE_SIZE: f32 = 24.0;
-pub(super) const TAB_ROW_H: f32 = 48.0;
+pub(super) const HEADER_H: f32 = 56.0;
+pub(super) const TITLE_SIZE: f32 = 17.0;
+pub(super) const TAB_ROW_H: f32 = 42.0;
+pub(super) const INLINE_TAB_MIN_W: f32 = 680.0;
 pub(super) const SEARCH_ROW_H: f32 = 52.0;
 pub(super) const FILTER_ROW_H: f32 = 44.0;
 use crate::widgets::panel_control_metrics::CHIP_PAD_X;
@@ -207,6 +201,8 @@ pub(super) fn tab_hover_token(index: usize) -> usize {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SceneTemplateHit {
     Close,
+    SelectShaderCategory(op_editor_core::editor_ui_state::AssetShaderCategory),
+    AddShaderFill(usize),
     FocusSearch(usize),
     /// Put the caret in the generate row's topic field.
     FocusGenerate(usize),
@@ -404,7 +400,14 @@ impl<'a> SceneTemplatePanel<'a> {
         let content = Self::control_rect(panel);
         Rect::xywh(
             content.origin.x,
-            panel.origin.y + HEADER_H + TAB_ROW_H + (SEARCH_ROW_H - CONTROL_H) / 2.0,
+            panel.origin.y
+                + HEADER_H
+                + if panel.size.x < INLINE_TAB_MIN_W {
+                    TAB_ROW_H
+                } else {
+                    0.0
+                }
+                + (SEARCH_ROW_H - CONTROL_H) / 2.0,
             content.size.x,
             CONTROL_H,
         )
@@ -412,6 +415,15 @@ impl<'a> SceneTemplatePanel<'a> {
 
     /// Label for one tab chip.
     pub(super) fn tab_label(&self, tab: AssetCenterTab) -> &'static str {
+        if self.locale == Locale::ZhCn && tab != AssetCenterTab::Styles {
+            return match tab {
+                AssetCenterTab::Templates => "精选",
+                AssetCenterTab::DesignSystems => "设计系统",
+                AssetCenterTab::Scripts => "脚本",
+                AssetCenterTab::Shaders => "着色器",
+                AssetCenterTab::Styles => unreachable!(),
+            };
+        }
         let translated = op_i18n::translate(self.locale, tab.title_key());
         if translated == tab.title_key() {
             tab.title_fallback()
@@ -432,12 +444,19 @@ impl<'a> SceneTemplatePanel<'a> {
             .map(|tab| self.tab_label(tab))
             .collect();
         let track_h = self.tab_track_height_for();
+        let width = segment_track_width(labels.len(), segment_width_for(&labels))
+            .min(430.0)
+            .min((panel.size.x - 20.0).max(0.0));
+        let row_h = self.tab_row_height_for(panel);
+        let y = if row_h == 0.0 {
+            (self.header_height_for(panel) - track_h) / 2.0
+        } else {
+            self.header_height_for(panel) + (row_h - track_h) / 2.0
+        };
         Rect::xywh(
-            Self::content_rect(panel).origin.x,
-            panel.origin.y
-                + self.header_height_for(panel)
-                + (self.tab_row_height_for(panel) - track_h) / 2.0,
-            segment_track_width(labels.len(), segment_width_for(&labels)),
+            panel.origin.x + (panel.size.x - width) / 2.0,
+            panel.origin.y + y,
+            width,
             track_h,
         )
     }
@@ -495,7 +514,7 @@ impl<'a> SceneTemplatePanel<'a> {
     /// document and launch a chat turn would paint a button whose press goes
     /// nowhere, so it gets no row at all rather than a dead one.
     pub fn generate_row_visible(&self) -> bool {
-        if !self.state.editor_ui.scene_template_generate_supported {
+        if !self.state.editor_ui.scene_template_generate_supported || !self.tab().has_search() {
             return false;
         }
         // The Styles tab has no scene filter to be relevant to, and the row
@@ -583,6 +602,7 @@ impl<'a> SceneTemplatePanel<'a> {
         let card_h = match self.tab() {
             AssetCenterTab::Templates => template_card_height(card_w),
             AssetCenterTab::Styles => self.touch_style_card_height(),
+            _ => 0.0,
         };
         (columns, card_w, card_h)
     }
@@ -614,11 +634,15 @@ impl<'a> SceneTemplatePanel<'a> {
         match self.tab() {
             AssetCenterTab::Templates => self.user_card_count() + self.filtered().len(),
             AssetCenterTab::Styles => self.style_cards().len(),
+            _ => 0,
         }
     }
 
     /// Largest legal scroll offset for the current result set.
     pub fn max_scroll(&self, panel: Rect) -> f32 {
+        if self.tab() == AssetCenterTab::Shaders {
+            return self.shader_layout(panel).max_scroll;
+        }
         self.max_scroll_for_count(panel, self.visible_card_count())
     }
 

@@ -1,0 +1,480 @@
+//! Local Goodies presets. Samples go through the same scene and RuntimeEffect
+//! path as an authored fill, but never create a node in the edited document.
+
+use std::{cell::LazyCell, collections::BTreeMap};
+
+use jian_ops_schema::{
+    node::PenNode,
+    style::{PenFill, ShaderFillBody, ShaderUniformValue},
+    PenDocument,
+};
+use op_editor_core::{
+    editor_ui_state::{AssetCenterFocus, AssetShaderCategory},
+    EditorCommand, EditorState, NodeId, PenNodeExt,
+};
+
+use super::SceneTemplatePanel;
+use crate::layout_scene::{SceneFillLayer, SceneShader};
+use crate::widgets::canvas_viewport_overlay::paint_shader_rect;
+use crate::widgets::panel_controls::{paint_panel_chip, SegmentState};
+use crate::widgets::property_panel_shader_model::ShaderSourceChoice;
+use crate::widgets::PaintCx;
+use crate::{Color, Point2D, Rect};
+
+const PRESETS: [(ShaderSourceChoice, AssetShaderCategory); 4] = [
+    (
+        ShaderSourceChoice::IridescentGlass,
+        AssetShaderCategory::Material,
+    ),
+    (ShaderSourceChoice::SparkBurst, AssetShaderCategory::Motion),
+    (
+        ShaderSourceChoice::Candlesticks,
+        AssetShaderCategory::Motion,
+    ),
+    (ShaderSourceChoice::Turbulence, AssetShaderCategory::Texture),
+];
+const SAMPLE_WIDTH: f32 = 480.0;
+const SAMPLE_HEIGHT: f32 = 270.0;
+const CARD_GAP: f32 = 32.0;
+const TITLE_H: f32 = 40.0;
+const CAPTION_H: f32 = 35.0;
+const CATEGORY_HOVER: usize = 100_000;
+const CARD_HOVER: usize = 100_020;
+
+pub(crate) fn category_label(category: AssetShaderCategory) -> &'static str {
+    match category {
+        AssetShaderCategory::All => "All",
+        AssetShaderCategory::Material => "Materials",
+        AssetShaderCategory::Motion => "Motion",
+        AssetShaderCategory::Texture => "Textures",
+    }
+}
+
+pub(crate) fn preset_name(index: usize) -> &'static str {
+    PRESETS[index].0.label()
+}
+
+pub(crate) fn preset_in_category(index: usize, category: AssetShaderCategory) -> bool {
+    PRESETS
+        .get(index)
+        .is_some_and(|(_, kind)| category == AssetShaderCategory::All || *kind == category)
+}
+
+pub(crate) fn category_hover(index: usize) -> usize {
+    CATEGORY_HOVER + index
+}
+
+pub(crate) fn card_hover(index: usize) -> usize {
+    CARD_HOVER + index
+}
+
+fn preset_fill(index: usize, author: bool) -> Option<PenFill> {
+    let choice = PRESETS.get(index)?.0;
+    // A one-shot should be visible when it first lands on the canvas. The
+    // inspector can switch the sampleTime parameter back to the live clock.
+    let uniforms = (author && choice == ShaderSourceChoice::SparkBurst)
+        .then(|| BTreeMap::from([("sampleTime".to_owned(), ShaderUniformValue::Float(0.2))]));
+    Some(PenFill::Shader(ShaderFillBody {
+        preset: choice.preset().map(str::to_owned),
+        sksl: None,
+        uniforms,
+        explain: None,
+        opacity: None,
+        blend_mode: None,
+    }))
+}
+
+fn is_unlocked_path(state: &EditorState, nodes: &[PenNode], id: &NodeId) -> bool {
+    nodes.iter().any(|node| {
+        node.id_str() == id.as_str()
+            || node.children_ref().is_some_and(|children| {
+                NodeId::new_opt(node.id_str()).is_some_and(|ancestor| state.is_editable(&ancestor))
+                    && is_unlocked_path(state, children, id)
+            })
+    })
+}
+
+pub(crate) fn can_add(state: &EditorState) -> bool {
+    let id = &state.selection.anchor;
+    state.selection_count() == 1
+        && state.is_editable(id)
+        && matches!(
+            state.selected_node(),
+            Some(
+                PenNode::Frame(_)
+                    | PenNode::Rectangle(_)
+                    | PenNode::Ellipse(_)
+                    | PenNode::Polygon(_)
+                    | PenNode::Path(_)
+            )
+        )
+        && is_unlocked_path(state, state.active_children(), id)
+}
+
+/// Insert one new front-most fill in one normal editor command. The document
+/// stores its layers front-to-back, so push would hide it behind the old fill.
+pub(crate) fn add_fill(state: &mut EditorState, index: usize) -> bool {
+    if !can_add(state) {
+        return false;
+    }
+    let Some(new_fill) = preset_fill(index, true) else {
+        return false;
+    };
+    let node = state.selected_node().expect("eligible shape");
+    let mut fills = op_editor_core::fills::node_fills(node)
+        .cloned()
+        .unwrap_or_default();
+    fills.insert(0, new_fill);
+    let command = EditorCommand::PatchNodeData {
+        node_id: state.selection.anchor.clone(),
+        patch_json: serde_json::json!({ "fill": fills }).to_string(),
+        page_id: None,
+    };
+    state.with_history_group(|state| state.apply(command))
+}
+
+fn load_samples() -> Vec<Option<SceneShader>> {
+    (0..PRESETS.len())
+        .map(|index| {
+            let doc = serde_json::from_value::<PenDocument>(serde_json::json!({
+                "version": "1.0",
+                "children": [{
+                    "type": "rectangle", "id": "goodies-preview",
+                    "x": 0, "y": 0, "width": SAMPLE_WIDTH, "height": SAMPLE_HEIGHT,
+                    "fill": [preset_fill(index, false)?],
+                }],
+            }))
+            .ok()?;
+            let scene = op_pen_loader::pen_document_to_layout_scene(&doc, &BTreeMap::new(), 0);
+            scene
+                .active_page()?
+                .children
+                .first()?
+                .fill_layers
+                .iter()
+                .find_map(|f| match f {
+                    SceneFillLayer::Shader { shader, .. } => Some(shader.clone()),
+                    _ => None,
+                })
+        })
+        .collect()
+}
+
+thread_local! {
+    static SAMPLES: LazyCell<Vec<Option<SceneShader>>> = LazyCell::new(load_samples);
+}
+
+pub(crate) struct ShaderCard {
+    pub(crate) index: usize,
+    pub(crate) rect: Rect,
+    pub(crate) preview: Rect,
+    pub(crate) action: Rect,
+    pub(crate) details: [Rect; 2],
+}
+
+pub(crate) struct ShaderLayout {
+    pub(crate) categories: Vec<(Rect, AssetShaderCategory)>,
+    pub(crate) viewport: Rect,
+    pub(crate) cards: Vec<ShaderCard>,
+    pub(crate) max_scroll: f32,
+    pub(crate) offset: f32,
+}
+
+pub(crate) fn intersects(a: Rect, b: Rect) -> bool {
+    a.size.x > 0.0
+        && a.size.y > 0.0
+        && b.size.x > 0.0
+        && b.size.y > 0.0
+        && a.origin.x < b.origin.x + b.size.x
+        && a.origin.x + a.size.x > b.origin.x
+        && a.origin.y < b.origin.y + b.size.y
+        && a.origin.y + a.size.y > b.origin.y
+}
+
+impl SceneTemplatePanel<'_> {
+    pub(crate) fn shader_layout(&self, panel: Rect) -> ShaderLayout {
+        let bounds = self.cards_viewport(panel);
+        let category_width = (bounds.size.x / 4.0).clamp(0.0, 86.0);
+        let categories = AssetShaderCategory::ALL
+            .into_iter()
+            .enumerate()
+            .map(|(i, category)| {
+                (
+                    Rect::xywh(
+                        bounds.origin.x + i as f32 * category_width,
+                        bounds.origin.y + 8.0,
+                        (category_width - 4.0).max(0.0),
+                        28.0,
+                    ),
+                    category,
+                )
+            })
+            .collect::<Vec<_>>();
+        let viewport = Rect::xywh(
+            bounds.origin.x,
+            bounds.origin.y + 48.0,
+            bounds.size.x,
+            (bounds.size.y - 48.0).max(0.0),
+        );
+        let selected = self.state.editor_ui.scene_template_center.shader_category;
+        let presets = (0..PRESETS.len())
+            .filter(|&index| preset_in_category(index, selected))
+            .collect::<Vec<_>>();
+        let columns = if viewport.size.x >= 650.0 { 2 } else { 1 };
+        let w = ((viewport.size.x - CARD_GAP * (columns - 1) as f32) / columns as f32).max(0.0);
+        let h = w * SAMPLE_HEIGHT / SAMPLE_WIDTH;
+        let detail_w = ((w - 12.0) * 0.5).max(0.0);
+        let detail_h = detail_w * SAMPLE_HEIGHT / SAMPLE_WIDTH;
+        let card_h = TITLE_H + h + CAPTION_H + detail_h + 18.0;
+        let stride = card_h + CARD_GAP;
+        let height = presets.len().div_ceil(columns) as f32 * stride - CARD_GAP;
+        let max_scroll = (height - viewport.size.y).max(0.0);
+        let offset = self
+            .state
+            .editor_ui
+            .scene_template_center
+            .scroll
+            .offset
+            .clamp(0.0, max_scroll);
+        let cards = presets
+            .into_iter()
+            .enumerate()
+            .map(|(i, index)| {
+                let x = viewport.origin.x + (i % columns) as f32 * (w + CARD_GAP);
+                let y = viewport.origin.y + (i / columns) as f32 * stride - offset;
+                let preview = Rect::xywh(x, y + TITLE_H, w, h);
+                let action_w = (w - 16.0).clamp(0.0, 166.0);
+                let action = Rect::xywh(
+                    x + 8.0,
+                    preview.origin.y + (h - 38.0).max(0.0),
+                    action_w,
+                    h.min(30.0),
+                );
+                let detail_top = preview.origin.y + h + CAPTION_H;
+                ShaderCard {
+                    index,
+                    rect: Rect::xywh(x, y, w, card_h),
+                    preview,
+                    action,
+                    details: [
+                        Rect::xywh(x, detail_top, detail_w, detail_h),
+                        Rect::xywh(x + detail_w + 12.0, detail_top, detail_w, detail_h),
+                    ],
+                }
+            })
+            .collect();
+        ShaderLayout {
+            categories,
+            viewport,
+            cards,
+            max_scroll,
+            offset,
+        }
+    }
+
+    pub(crate) fn shader_action_visible(&self, index: usize) -> bool {
+        let center = &self.state.editor_ui.scene_template_center;
+        self.touch_density_active()
+            || center.hover == Some(card_hover(index))
+            || center.chrome_focus == AssetCenterFocus::AddShader(index)
+    }
+
+    pub(crate) fn paint_shader_gallery(&self, cx: &mut PaintCx<'_>, panel: Rect) {
+        let layout = self.shader_layout(panel);
+        let center = &self.state.editor_ui.scene_template_center;
+        for (i, &(rect, category)) in layout.categories.iter().enumerate() {
+            paint_panel_chip(
+                cx,
+                &self.theme,
+                rect,
+                category_label(category),
+                SegmentState {
+                    selected: center.shader_category == category,
+                    hovered: center.hover == Some(category_hover(i)),
+                    pressed: self.is_pressed(category_hover(i)),
+                },
+            );
+            if center.chrome_focus == AssetCenterFocus::Category(category) {
+                cx.backend
+                    .stroke_round_rect(rect, 8.0, self.theme.ring, 1.0);
+            }
+        }
+        let eligible = can_add(self.state);
+        let guidance = if eligible {
+            "Built-in SkSL · hover a preview to see its actions"
+        } else {
+            "Select one editable shape to add a shader fill."
+        };
+        if layout.viewport.size.x >= 900.0 {
+            let x = layout
+                .categories
+                .last()
+                .map_or(layout.viewport.origin.x, |(r, _)| {
+                    r.origin.x + r.size.x + 18.0
+                });
+            self.paint_text(
+                cx,
+                guidance,
+                Point2D::new(x, layout.viewport.origin.y - 20.0),
+                11.0,
+                self.theme.muted_foreground,
+            );
+        }
+        cx.backend.save();
+        cx.backend.clip_rect(layout.viewport);
+        for card in layout
+            .cards
+            .iter()
+            .filter(|c| intersects(c.rect, layout.viewport))
+        {
+            self.paint_shader_card(cx, card, layout.viewport, eligible);
+        }
+        cx.backend.restore();
+        if layout.max_scroll > 0.0 && layout.viewport.size.y > 0.0 {
+            let view = layout.viewport;
+            let height = (view.size.y * view.size.y / (view.size.y + layout.max_scroll))
+                .max(24.0)
+                .min(view.size.y);
+            let top = view.origin.y + (view.size.y - height) * layout.offset / layout.max_scroll;
+            cx.backend.fill_round_rect(
+                Rect::xywh(panel.origin.x + panel.size.x - 8.0, top, 4.0, height),
+                2.0,
+                self.theme.muted_foreground,
+            );
+        }
+    }
+
+    fn paint_shader_card(
+        &self,
+        cx: &mut PaintCx<'_>,
+        card: &ShaderCard,
+        viewport: Rect,
+        eligible: bool,
+    ) {
+        let center = &self.state.editor_ui.scene_template_center;
+        let hovered = center.hover == Some(card_hover(card.index));
+        let focused = center.chrome_focus == AssetCenterFocus::AddShader(card.index);
+        self.paint_text(
+            cx,
+            preset_name(card.index),
+            card.rect.origin + Point2D::new(0.0, 25.0),
+            23.0,
+            self.theme.foreground,
+        );
+        if intersects(card.preview, viewport) {
+            let preview_ms = self
+                .now_ms()
+                .saturating_sub(center.entrance_started_ms.unwrap_or(0))
+                % 1_600;
+            let live = paint_sample(
+                cx,
+                card.preview,
+                card.index,
+                0,
+                preview_ms,
+                hovered && !self.state.editor_ui.reduced_motion,
+            );
+            if hovered || focused {
+                cx.backend
+                    .stroke_round_rect(card.preview, 6.0, self.theme.ring, 1.0);
+            }
+            if self.shader_action_visible(card.index) {
+                let bg = self.theme.popover.with_alpha(0.94);
+                cx.backend.fill_round_rect(card.action, 6.0, bg);
+                self.paint_text(
+                    cx,
+                    if eligible {
+                        "Add Shader Fill"
+                    } else {
+                        "Select an editable shape"
+                    },
+                    card.action.origin + Point2D::new(8.0, card.action.size.y / 2.0 + 4.0),
+                    11.0,
+                    if eligible {
+                        self.theme.foreground
+                    } else {
+                        self.theme.muted_foreground
+                    },
+                );
+            }
+            self.paint_text(
+                cx,
+                if live {
+                    "Live preview · SkSL"
+                } else {
+                    "Still preview · SkSL"
+                },
+                card.preview.origin + Point2D::new(0.0, card.preview.size.y + 18.0),
+                11.0,
+                self.theme.muted_foreground,
+            );
+        }
+        for (detail, label) in card.details.iter().zip(["Shader only", "Detail"]) {
+            if intersects(*detail, viewport) {
+                paint_sample(
+                    cx,
+                    *detail,
+                    card.index,
+                    if label == "Detail" { 2 } else { 1 },
+                    0,
+                    false,
+                );
+                self.paint_text(
+                    cx,
+                    label,
+                    detail.origin + Point2D::new(0.0, detail.size.y + 14.0),
+                    10.0,
+                    self.theme.muted_foreground,
+                );
+            }
+        }
+    }
+}
+
+fn paint_sample(
+    cx: &mut PaintCx<'_>,
+    rect: Rect,
+    index: usize,
+    detail: usize,
+    ms: u64,
+    animate: bool,
+) -> bool {
+    cx.backend
+        .fill_round_rect(rect, 6.0, Color::rgb_u8(18, 19, 23));
+    SAMPLES.with(|samples| {
+        let Some(shader) = samples[index].as_ref() else {
+            return false;
+        };
+        let live = animate && crate::shader_clock::declares_time_uniform(&shader.sksl);
+        // Every drawing operation is clipped before binding time, so
+        // scrolled-off cards never add a request to the host frame clock.
+        cx.backend.save();
+        cx.backend.clip_round_rect(rect, 6.0);
+        let zoom = if detail == 2 { 1.6 } else { 1.0 };
+        cx.backend
+            .translate(rect.origin - rect.size * ((zoom - 1.0) * 0.5));
+        cx.backend.scale(
+            Point2D::new(rect.size.x / SAMPLE_WIDTH, rect.size.y / SAMPLE_HEIGHT) * zoom,
+            Point2D::ZERO,
+        );
+        let sample_ms = if live {
+            ms
+        } else if index == 1 {
+            200
+        } else {
+            740 + detail as u64 * 380
+        };
+        {
+            let _clock = crate::shader_clock::begin_playback_sample(sample_ms, live);
+            paint_shader_rect(
+                cx,
+                shader,
+                Rect::xywh(0.0, 0.0, SAMPLE_WIDTH, SAMPLE_HEIGHT),
+                0.0,
+                None,
+            );
+        }
+        cx.backend.restore();
+        live
+    })
+}

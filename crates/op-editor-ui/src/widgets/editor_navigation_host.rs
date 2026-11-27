@@ -132,6 +132,19 @@ pub trait NavigationHost {
         dom_text: bool,
     ) -> Option<bool> {
         let (w, h, now) = self.navigation_metrics();
+        if let Some(handled) = super::scene_template_panel::goodies_keyboard::route(
+            self.navigation_state(),
+            key,
+            modifiers,
+            w,
+            h,
+            now,
+        ) {
+            if handled {
+                self.navigation_invalidate();
+            }
+            return Some(handled);
+        }
         let outcome = nav::key(
             self.navigation_state(),
             key,

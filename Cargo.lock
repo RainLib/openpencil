@@ -4539,6 +4539,7 @@ dependencies = [
  "op-ai-skills",
  "op-editor-core",
  "op-i18n",
+ "op-pen-loader",
  "op-util",
  "resvg",
  "serde",

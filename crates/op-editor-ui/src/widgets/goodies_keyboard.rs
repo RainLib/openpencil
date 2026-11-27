@@ -1,0 +1,135 @@
+//! Shared Goodies keyboard ownership. Hosts still handle native text/IME
+//! for the legacy search, generator and DESIGN.md fields.
+
+use op_editor_core::{
+    editor_ui_state::{AssetCenterFocus as Focus, AssetCenterTab},
+    EditorState,
+};
+
+use super::{SceneTemplateHit, SceneTemplatePanel};
+use crate::widgets::scene_template_press_flow::{apply_scene_template_hit, focus_gallery_control};
+use crate::Rect;
+
+impl SceneTemplatePanel<'_> {
+    pub(crate) fn goodies_controls(&self, panel: Rect) -> Vec<(Focus, Rect)> {
+        let mut controls: Vec<_> = self
+            .tab_chip_rects(panel)
+            .into_iter()
+            .map(|(rect, tab)| (Focus::Tab(tab), rect))
+            .collect();
+        if self.tab() == AssetCenterTab::Shaders {
+            let gallery = self.shader_layout(panel);
+            controls.extend(
+                gallery
+                    .categories
+                    .into_iter()
+                    .map(|(rect, kind)| (Focus::Category(kind), rect)),
+            );
+            if super::goodies_shaders::can_add(self.state) {
+                controls.extend(
+                    gallery
+                        .cards
+                        .into_iter()
+                        .map(|card| (Focus::AddShader(card.index), card.action)),
+                );
+            }
+        }
+        controls.push((Focus::Close, self.close_rect_for(panel)));
+        controls
+    }
+}
+
+fn cycle_index<T: PartialEq>(items: &[T], current: T, reverse: bool) -> usize {
+    match items.iter().position(|i| *i == current) {
+        Some(i) if reverse => (i + items.len() - 1) % items.len(),
+        Some(i) => (i + 1) % items.len(),
+        None if reverse => items.len() - 1,
+        None => 0,
+    }
+}
+
+pub(crate) fn activate(state: &mut EditorState, focus: Focus, now_ms: u64) -> bool {
+    let hit = match focus {
+        Focus::Close => SceneTemplateHit::Close,
+        Focus::Tab(tab) => SceneTemplateHit::SelectTab(tab),
+        Focus::Category(category) => SceneTemplateHit::SelectShaderCategory(category),
+        Focus::AddShader(index) => SceneTemplateHit::AddShaderFill(index),
+        _ => return false,
+    };
+    apply_scene_template_hit(state, hit, now_ms)
+}
+
+pub(crate) fn set_focus(state: &mut EditorState, focus: Focus, panel: Rect) {
+    if let Focus::AddShader(index) = focus {
+        if let Some(view) = SceneTemplatePanel::for_editor(state) {
+            let layout = view.shader_layout(panel);
+            if let Some(card) = layout.cards.iter().find(|c| c.index == index) {
+                let top = layout.viewport.origin.y;
+                let visible_bottom = top + layout.viewport.size.y;
+                let bottom = card.action.origin.y + card.action.size.y;
+                let shift = if card.action.origin.y < top {
+                    card.action.origin.y - top
+                } else {
+                    (bottom - visible_bottom).max(0.0)
+                };
+                state.editor_ui.scene_template_center.scroll.offset =
+                    (layout.offset + shift).clamp(0.0, layout.max_scroll);
+            }
+        }
+    }
+    focus_gallery_control(state, focus);
+}
+
+/// None means the existing editor/platform text route should proceed.
+/// Goodies itself owns all non-text keys while the modal is open.
+pub(crate) fn route(
+    state: &mut EditorState,
+    key: &str,
+    (modified, shift, alt): (bool, bool, bool),
+    width: f32,
+    height: f32,
+    now_ms: u64,
+) -> Option<bool> {
+    let panel =
+        crate::widgets::host_overlay_geometry::scene_template_panel_rect(state, width, height)?;
+    let center = &state.editor_ui.scene_template_center;
+    if key == "Escape" && !modified {
+        return Some(state.editor_ui.escape_scene_template_center());
+    }
+    if center.import.open || (center.input_active() && key != "Tab") {
+        return None;
+    }
+    if !modified && !alt {
+        if key == "Tab" {
+            let view = SceneTemplatePanel::for_editor(state)?;
+            let targets: Vec<_> = view
+                .goodies_controls(panel)
+                .into_iter()
+                .map(|(target, _)| target)
+                .collect();
+            let target = targets[cycle_index(&targets, center.chrome_focus, shift)];
+            set_focus(state, target, panel);
+            return Some(true);
+        }
+        if let Focus::Tab(tab) = center.chrome_focus {
+            if matches!(key, "ArrowLeft" | "ArrowRight") {
+                let next =
+                    AssetCenterTab::ALL[cycle_index(&AssetCenterTab::ALL, tab, key == "ArrowLeft")];
+                activate(state, Focus::Tab(next), now_ms);
+                return Some(true);
+            }
+        }
+        if matches!(key, "Enter" | " ") {
+            let target = center.chrome_focus;
+            if target == Focus::Trigger {
+                set_focus(state, Focus::Tab(center.tab), panel);
+            } else {
+                activate(state, target, now_ms);
+            }
+            return Some(true);
+        }
+    }
+    // Key ownership is independent of whether it changed state. In
+    // particular Delete, pan and history shortcuts must not hit the canvas.
+    Some(true)
+}

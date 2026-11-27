@@ -39,6 +39,7 @@ impl DesktopApp {
             Key::Named(NamedKey::ArrowLeft) => "ArrowLeft",
             Key::Named(NamedKey::ArrowRight) => "ArrowRight",
             Key::Named(NamedKey::Enter) => "Enter",
+            Key::Named(NamedKey::Tab) => "Tab",
             Key::Named(NamedKey::Escape) => "Escape",
             Key::Named(NamedKey::Home) => "Home",
             Key::Named(NamedKey::End) => "End",

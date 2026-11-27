@@ -10,6 +10,7 @@
 use op_editor_core::AssetCenterTab;
 
 use super::scene_template_card_actions::SCENE_TEMPLATE_BASIS_CHIP_HOVER;
+use super::scene_template_panel::goodies_shaders::{card_hover, category_hover};
 use super::scene_template_panel::{
     filter_hover_token, tab_hover_token, SceneTemplateHit, SceneTemplatePanel,
     GENERATE_INPUT_PAD_X, GENERATE_TEXT_SIZE, SCENE_TEMPLATE_CLOSE_HOVER,
@@ -54,6 +55,30 @@ impl SceneTemplatePanel<'_> {
         }
         if let Some((index, _)) = self.tab_at(panel, point) {
             return Some(tab_hover_token(index));
+        }
+        if self.tab() == AssetCenterTab::Shaders {
+            let gallery = self.shader_layout(panel);
+            if let Some(index) = gallery
+                .categories
+                .iter()
+                .position(|(rect, _)| rect.contains(point))
+            {
+                return Some(category_hover(index));
+            }
+            return gallery
+                .viewport
+                .contains(point)
+                .then(|| {
+                    gallery
+                        .cards
+                        .iter()
+                        .find(|card| card.rect.contains(point))
+                        .map(|card| card_hover(card.index))
+                })
+                .flatten();
+        }
+        if !self.tab().has_search() {
+            return None;
         }
         for (index, (rect, _)) in self.filter_chip_rects(panel).into_iter().enumerate() {
             if rect.contains(point) {
@@ -117,6 +142,27 @@ impl SceneTemplatePanel<'_> {
         }
         if let Some((_, tab)) = self.tab_at(panel, point) {
             return Some(SceneTemplateHit::SelectTab(tab));
+        }
+        if self.tab() == AssetCenterTab::Shaders {
+            let gallery = self.shader_layout(panel);
+            if let Some((_, category)) = gallery
+                .categories
+                .iter()
+                .find(|(rect, _)| rect.contains(point))
+            {
+                return Some(SceneTemplateHit::SelectShaderCategory(*category));
+            }
+            if gallery.viewport.contains(point) {
+                if let Some(card) = gallery.cards.iter().find(|card| {
+                    self.shader_action_visible(card.index) && card.action.contains(point)
+                }) {
+                    return Some(SceneTemplateHit::AddShaderFill(card.index));
+                }
+            }
+            return Some(SceneTemplateHit::Inside);
+        }
+        if !self.tab().has_search() {
+            return Some(SceneTemplateHit::Inside);
         }
         let search = self.search_rect_for(panel);
         if search.contains(point) {
@@ -213,6 +259,7 @@ impl SceneTemplatePanel<'_> {
                         return Some(SceneTemplateHit::ToggleStyleGuide(card.id.clone()));
                     }
                 }
+                _ => {}
             }
         }
         Some(SceneTemplateHit::Inside)

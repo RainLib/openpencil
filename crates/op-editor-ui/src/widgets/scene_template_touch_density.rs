@@ -10,8 +10,8 @@ use super::panel_control_metrics::{CHIP_GAP, SEGMENT_TRACK_PAD};
 use super::scene_template_card_actions::{card_action_rects, ACTION_GAP, ACTION_INSET};
 use super::scene_template_panel::{
     chip_width, SceneTemplatePanel, CARD_GAP, CARD_MAX_W, CHIP_H, CLOSE_BTN, CONTROL_H,
-    FILTER_ROW_H, GENERATE_BUTTON_W, GENERATE_INPUT_H, GENERATE_ROW_H, HEADER_H, SEARCH_ROW_H,
-    STYLE_CARD_H, TAB_ROW_H,
+    FILTER_ROW_H, GENERATE_BUTTON_W, GENERATE_INPUT_H, GENERATE_ROW_H, HEADER_H, INLINE_TAB_MIN_W,
+    SEARCH_ROW_H, STYLE_CARD_H, TAB_ROW_H,
 };
 use crate::Rect;
 
@@ -87,13 +87,17 @@ impl SceneTemplatePanel<'_> {
     pub(super) fn tab_row_height_for(&self, panel: Rect) -> f32 {
         if self.compact_landscape_panel(panel) {
             52.0
+        } else if !self.touch_density_active() && panel.size.x >= INLINE_TAB_MIN_W {
+            0.0
         } else {
             self.density().tab_row_h
         }
     }
 
     pub(super) fn search_row_height_for(&self, panel: Rect) -> f32 {
-        if self.compact_landscape_panel(panel) {
+        if !self.tab().has_search() {
+            0.0
+        } else if self.compact_landscape_panel(panel) {
             52.0
         } else {
             self.density().search_row_h
@@ -157,7 +161,7 @@ impl SceneTemplatePanel<'_> {
         let mut rects = Vec::new();
         for filter in self.filters() {
             let width = chip_width(self.filter_label(filter)).min(content.size.x);
-            if self.touch_density_active() && x > left && x + width > right {
+            if x > left && x + width > right {
                 row += 1;
                 x = left;
             }

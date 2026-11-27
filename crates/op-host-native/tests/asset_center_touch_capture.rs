@@ -12,6 +12,92 @@ use op_editor_core::AssetCenterTab;
 use op_host_native::backend::{NativeBackend, NativeFrameBackend};
 use op_host_native::WidgetHostNative;
 
+#[test]
+fn goodies_previews_use_skia_and_the_normal_history_path() {
+    use op_editor_core::{EditorCommand, NodeId};
+    use op_editor_ui::widgets::scene_template_panel::GOODIES_DIALOG_ID;
+
+    let mut host = WidgetHostNative::new();
+    let fixture = include_str!("../../../docs/testing/fixtures/goodies-shader-shape.op");
+    host.editor_state_mut().doc = serde_json::from_str(fixture).unwrap();
+    host.editor_state_mut().apply(EditorCommand::SetSelection {
+        node_id: NodeId::new("goodies-shape"),
+    });
+    let before = op_editor_core::fills::node_fills(host.editor_state().selected_node().unwrap())
+        .unwrap()
+        .clone();
+    let ui = &mut host.editor_state_mut().editor_ui;
+    ui.open_goodies(1_000);
+    ui.scene_template_center.select_tab(AssetCenterTab::Shaders);
+    host.mark_editor_state_dirty();
+    let tree = host.accessibility_tree_update(1298.0, 1029.0);
+    let dialog = tree
+        .nodes
+        .iter()
+        .find(|(id, _)| id.0 == GOODIES_DIALOG_ID)
+        .unwrap();
+    assert!(dialog.1.is_modal());
+    let button = tree
+        .nodes
+        .iter()
+        .find(|(_, n)| {
+            n.label()
+                .is_some_and(|s| s.starts_with("Add Shader Fill · Iridescent Glass"))
+        })
+        .unwrap()
+        .1
+        .bounds()
+        .unwrap();
+    let x = (button.x0 + button.x1) as f32 / 2.0;
+    let y = (button.y0 + button.y1) as f32 / 2.0;
+    let mut backend = NativeBackend::with_dpi(1.0);
+    let mut surface = skia_safe::surfaces::raster_n32_premul((1298, 1029)).unwrap();
+    let mut paint_frame = |host: &mut WidgetHostNative, time_ms| {
+        host.set_now_ms(time_ms);
+        let mut frame = NativeFrameBackend::new(&mut backend, surface.canvas());
+        host.paint(&mut frame, 1298.0, 1029.0);
+        surface
+            .image_snapshot()
+            .encode(None, skia_safe::EncodedImageFormat::PNG, 100)
+            .unwrap()
+    };
+    let still = paint_frame(&mut host, 1_320);
+    assert!(!op_editor_ui::shader_clock::animated_shader_on_screen());
+    host.apply_cursor_move(x, y);
+    let first = paint_frame(&mut host, 1_660);
+    assert!(op_editor_ui::shader_clock::animated_shader_on_screen());
+    let second = paint_frame(&mut host, 2_160);
+    assert!(
+        first.as_bytes() != second.as_bytes(),
+        "visible RuntimeEffect frame changed"
+    );
+    assert!(host.apply_press(x, y, 1298.0, 1029.0));
+    assert!(!host.editor_state().editor_ui.scene_template_center.open);
+    let after = op_editor_core::fills::node_fills(host.editor_state().selected_node().unwrap())
+        .unwrap()
+        .clone();
+    assert_eq!(&after[1..], before.as_slice());
+    assert!(host.apply_undo());
+    assert_eq!(
+        op_editor_core::fills::node_fills(host.editor_state().selected_node().unwrap()).unwrap(),
+        &before
+    );
+    assert!(host.apply_redo());
+    assert_eq!(
+        op_editor_core::fills::node_fills(host.editor_state().selected_node().unwrap()).unwrap(),
+        &after
+    );
+    if let Some(dir) = std::env::var_os("OPENPENCIL_ASSET_CENTER_SHOT_DIR") {
+        std::fs::create_dir_all(Path::new(&dir)).unwrap();
+        for (name, data) in [
+            ("skia-goodies-still.png", still),
+            ("skia-goodies-live.png", second),
+        ] {
+            std::fs::write(Path::new(&dir).join(name), data.as_bytes()).unwrap();
+        }
+    }
+}
+
 const VIEWPORTS: [(&str, i32, i32, EditorSizeClass, AssetCenterTab); 2] = [
     (
         "compact-templates.png",

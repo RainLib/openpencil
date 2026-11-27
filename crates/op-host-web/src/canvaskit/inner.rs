@@ -101,6 +101,13 @@ impl CkInner {
         }
         let placements = self.host.preview_video_overlay_placements(w, h);
         self.video_overlay.sync(&self.canvas, w, h, &placements);
+        let ui = &self.host.editor_state().editor_ui;
+        if ui
+            .scene_template_center
+            .entrance_active(crate::listener::now_ms_perf(), ui.reduced_motion)
+        {
+            crate::repaint_coalescer::request();
+        }
         self.sync_a11y();
         // #54: focus the hidden IME input only while a text field owns the
         // keyboard, so CJK composition works when editing and no soft keyboard

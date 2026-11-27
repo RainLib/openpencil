@@ -52,9 +52,9 @@ fn the_asset_center_spans_its_scrim_and_clears_the_top_bar() {
     assert!(rect.origin.x < state.editor_ui.layer_panel_width);
     assert!(rect.origin.y > TOP_BAR_HEIGHT);
     assert_eq!(
-        rect.origin.y - TOP_BAR_HEIGHT,
+        rect.origin.y,
         VIEWPORT_H - (rect.origin.y + rect.size.y),
-        "the top and bottom margins match"
+        "the dialog is vertically centred in the viewport"
     );
 }
 

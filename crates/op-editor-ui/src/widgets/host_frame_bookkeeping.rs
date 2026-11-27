@@ -171,6 +171,13 @@ pub fn base_animation_deadline_ms(
     if let Some(deadline) = state.editor_ui.workspace.entrance_deadline_ms(now_ms) {
         next = earliest(next, deadline);
     }
+    if state
+        .editor_ui
+        .scene_template_center
+        .entrance_active(now_ms, state.editor_ui.reduced_motion)
+    {
+        next = earliest(next, now_ms.saturating_add(16));
+    }
     // A playing motion timeline moves its playhead every frame.
     if let Some(deadline) = state.motion_timeline_deadline(now_ms) {
         next = earliest(next, deadline);

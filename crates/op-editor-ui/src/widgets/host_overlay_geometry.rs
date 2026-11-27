@@ -317,10 +317,9 @@ pub fn prompt_center_panel_rect(
 /// full-window gallery is meant to do; the scrim already swallows every press
 /// that reaches them.
 ///
-/// The inset shrinks on a small viewport instead of pushing the rect negative
-/// — an eighth of the shorter axis, capped at the nominal margin — so a
-/// narrow window still yields a usable (if tight) gallery rather than an empty
-/// or inverted rect.
+/// Horizontally the small-window inset caps at an eighth of the shorter
+/// axis. The desktop vertical margin caps at one fifth of the height so
+/// compact windows and touch hosts keep a usable gallery.
 pub fn scene_template_panel_rect(
     state: &EditorState,
     viewport_w: f32,
@@ -329,24 +328,14 @@ pub fn scene_template_panel_rect(
     if !state.editor_ui.scene_template_center.open {
         return None;
     }
-    let available_w = viewport_w.max(0.0);
-    let top = if state.editor_ui.touch_chrome() {
-        0.0
+    let (w, h) = (viewport_w.max(0.0), viewport_h.max(0.0));
+    let inset = SCENE_TEMPLATE_GALLERY_INSET.min(w / 8.0).min(h / 8.0);
+    let y = if state.editor_ui.touch_chrome() {
+        inset
     } else {
-        TOP_BAR_HEIGHT
+        66.0_f32.min(h / 5.0)
     };
-    let available_h = (viewport_h - top).max(0.0);
-    let inset = SCENE_TEMPLATE_GALLERY_INSET
-        .min(available_w / 8.0)
-        .min(available_h / 8.0)
-        .max(0.0);
-    Some(Rect {
-        origin: Point2D::new(inset, top + inset),
-        size: Point2D::new(
-            (available_w - inset * 2.0).max(0.0),
-            (available_h - inset * 2.0).max(0.0),
-        ),
-    })
+    Some(Rect::xywh(inset, y, w - inset * 2.0, h - y * 2.0))
 }
 
 /// The dimming layer painted under the Asset Center gallery — the whole

@@ -4,10 +4,8 @@ use super::WidgetHostNative;
 use crate::backend::NativeFrameBackend;
 use op_editor_ui::widgets::{
     ComponentBrowserPanel, DesignMdPanel, IconPickerPanel, PaintCx, PromptCenterPanel,
-    SceneTemplatePanel, SCENE_TEMPLATE_SCRIM,
+    SceneTemplatePanel,
 };
-use op_editor_ui::RenderBackend;
-
 impl WidgetHostNative {
     pub(super) fn paint_floating_panels(
         &mut self,
@@ -48,14 +46,12 @@ impl WidgetHostNative {
             SceneTemplatePanel::for_editor_at(&self.editor_state, self.now_ms),
             self.scene_template_panel_rect(viewport_width, viewport_height),
         ) {
-            if let Some(scrim) = self.scene_template_scrim_rect(viewport_width, viewport_height) {
-                frame.fill_rect(scrim, SCENE_TEMPLATE_SCRIM);
-            }
-            panel.paint(
+            panel.paint_dialog(
                 &mut PaintCx {
                     backend: &mut *frame,
                 },
                 rect,
+                self.scene_template_scrim_rect(viewport_width, viewport_height),
             );
         }
 

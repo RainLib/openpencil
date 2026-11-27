@@ -42,6 +42,8 @@ use accesskit::{NodeId, Role, TreeUpdate};
 use wasm_bindgen::JsCast;
 use web_sys::{Document, Element, HtmlElement};
 
+use op_editor_ui::widgets::scene_template_panel::{GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID};
+
 /// `data-*` attribute holding the stable `accesskit::NodeId` of a mirror
 /// element. The event-routing layer reads it back to map a DOM event to a
 /// host action.
@@ -97,6 +99,7 @@ impl A11yDomMirror {
                 // linearly — so arrow keys reach the canvas shortcuts.
                 let _ = el.set_attribute("role", "application");
                 let _ = el.set_attribute("aria-label", "OpenPencil editor");
+                let _ = el.set_attribute("tabindex", "-1");
                 // Insert as a sibling right after the canvas when possible
                 // (keeps it adjacent in source order); else append to body.
                 if let Some(parent) = canvas.parent_node() {
@@ -140,6 +143,8 @@ impl A11yDomMirror {
             .active_element()
             .map(|active| self.container.contains(active.dyn_ref::<web_sys::Node>()))
             .unwrap_or(false);
+        let was_goodies = self.elements.contains_key(&NodeId(GOODIES_DIALOG_ID));
+        let is_goodies = tree.nodes.iter().any(|(id, _)| id.0 == GOODIES_DIALOG_ID);
 
         // Clear previous mirror.
         self.container.set_inner_html("");
@@ -156,14 +161,23 @@ impl A11yDomMirror {
                 continue;
             }
             if let Some(el) = self.build_node_element(*id, node) {
-                let _ = self.container.append_child(&el);
                 self.elements.insert(*id, el);
+            }
+        }
+        for (id, node) in &tree.nodes {
+            let parent = self.elements.get(id).unwrap_or(&self.container);
+            for child in node.children() {
+                if let Some(el) = self.elements.get(child) {
+                    let _ = parent.append_child(el);
+                }
             }
         }
 
         // Restore focus to the tree's focus target if focus had been in the
         // mirror — otherwise the rebuild silently drops it.
-        if focus_was_in_mirror {
+        if was_goodies && !is_goodies && tree.focus.0 != GOODIES_TRIGGER_ID {
+            let _ = self.container.focus();
+        } else if focus_was_in_mirror || was_goodies || is_goodies {
             if let Some(el) = self.elements.get(&tree.focus) {
                 let _ = el.focus();
             }
@@ -172,10 +186,47 @@ impl A11yDomMirror {
 
     /// Build one focusable mirror element for an accessibility node.
     fn build_node_element(&self, id: NodeId, node: &accesskit::Node) -> Option<HtmlElement> {
-        let el = self.document.create_element("div").ok()?;
+        let tag = if node.role() == Role::Button {
+            "button"
+        } else {
+            "div"
+        };
+        let el = self.document.create_element(tag).ok()?;
         let el: HtmlElement = el.dyn_into::<HtmlElement>().ok()?;
 
         let _ = el.set_attribute("role", aria_role_for(node.role()));
+        if tag == "button" {
+            let _ = el.set_attribute("type", "button");
+        }
+        for (name, value) in [
+            ("aria-selected", node.is_selected()),
+            ("aria-expanded", node.is_expanded()),
+        ] {
+            if let Some(value) = value {
+                let _ = el.set_attribute(name, if value { "true" } else { "false" });
+            }
+        }
+        if node.is_modal() {
+            let _ = el.set_attribute("aria-modal", "true");
+        }
+        if let Some(value) = node.toggled() {
+            let _ = el.set_attribute(
+                "aria-pressed",
+                if value == accesskit::Toggled::True {
+                    "true"
+                } else {
+                    "false"
+                },
+            );
+        }
+        if (GOODIES_TRIGGER_ID..GOODIES_TRIGGER_ID + 40).contains(&id.0) {
+            if let Some(r) = node.bounds() {
+                let _ = el.set_attribute(
+                    "data-op-bounds",
+                    &format!("{},{},{},{}", r.x0, r.y0, r.x1, r.y1),
+                );
+            }
+        }
         // Label precedence: explicit value (e.g. property panel kind) wins
         // over the static region label, mirroring how a sighted user reads
         // the selected node's kind in the property panel header.
@@ -203,6 +254,13 @@ impl A11yDomMirror {
     pub(crate) fn node_id_for_target(target: &Element) -> Option<NodeId> {
         let raw = target.get_attribute(NODE_ID_ATTR)?;
         raw.parse::<u64>().ok().map(NodeId)
+    }
+
+    pub(crate) fn is_goodies_trigger(target: Option<web_sys::EventTarget>) -> bool {
+        target
+            .and_then(|target| target.dyn_into::<Element>().ok())
+            .and_then(|element| Self::node_id_for_target(&element))
+            .is_some_and(|id| id.0 == GOODIES_TRIGGER_ID)
     }
 }
 
@@ -239,6 +297,10 @@ fn aria_role_for(role: Role) -> &'static str {
         Role::Canvas => "img",
         Role::Toolbar => "toolbar",
         Role::Dialog => "dialog",
+        Role::TabList => "tablist",
+        Role::Tab => "tab",
+        Role::TabPanel => "tabpanel",
+        Role::Button => "button",
         Role::ListBox => "listbox",
         Role::Menu => "menu",
         // PropertyPanel / AIChat / StatusBar all advertise `Group`; a plain
@@ -269,6 +331,14 @@ fn tree_signature(tree: &TreeUpdate) -> u64 {
         format!("{:?}", node.role()).hash(&mut h);
         node.label().unwrap_or("").hash(&mut h);
         node.value().unwrap_or("").hash(&mut h);
+        node.is_selected().hash(&mut h);
+        node.is_expanded().hash(&mut h);
+        node.toggled().map(|value| value as u8).hash(&mut h);
+        if (GOODIES_TRIGGER_ID..GOODIES_TRIGGER_ID + 40).contains(&id.0) {
+            node.bounds()
+                .map(|r| [r.x0, r.y0, r.x1, r.y1].map(f64::to_bits))
+                .hash(&mut h);
+        }
         h.finish()
     }
 

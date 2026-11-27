@@ -11,10 +11,8 @@
 //! canvas band, the floating chat rect, the status pill — and the widget
 //! set / ordering / focus rules live here so the two trees cannot drift.
 //!
-//! Transient overlays (pickers, modals, context menus) are intentionally
-//! omitted for v1: they come and go every frame and their
-//! `access_node()`s are not yet richly labelled, so adding them would
-//! churn the tree without improving navigability.
+//! Goodies supplies its own modal subtree while it owns input. Other
+//! transient overlays remain outside this region enumeration.
 
 use op_editor_core::EditorState;
 
@@ -155,7 +153,15 @@ pub fn editor_tree_update(
     }
 
     let focus = focus_target(state, canvas_width, canvas_height, property_panel.is_some());
-    assemble_tree_update(window_bounds, &placed, focus)
+    let mut tree = assemble_tree_update(window_bounds, &placed, focus);
+    crate::widgets::scene_template_panel::goodies_accessibility::extend(
+        &mut tree,
+        state,
+        top_bar.asset_center_button_rect(top_bar_rect),
+        viewport_width,
+        viewport_height,
+    );
+    tree
 }
 
 /// Pick a sensible default focus target for the a11y tree.
@@ -196,6 +202,11 @@ pub fn apply_region_action(
     is_focus: bool,
     now_ms: u64,
 ) -> bool {
+    if let Some(changed) = crate::widgets::scene_template_panel::goodies_accessibility::action(
+        state, target, is_focus, now_ms,
+    ) {
+        return changed;
+    }
     match target {
         // AIChat panel — focus or click/default both focus + ready the
         // chat input (mirrors `click.rs` `AIChatHit::FocusInput`).

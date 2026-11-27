@@ -11,9 +11,9 @@ pub use super::git_panel::{
     MergeResolveFile, MergeResolveState,
 };
 pub use super::groups::{
-    AssetCenterTab, CustomPrompt, DesignMdPanelState, PreviewState, PromptCenterFocus,
-    PromptCenterState, PromptFilter, SaveNameDialogState, SceneFilter, SceneTemplateCenterState,
-    SceneTemplateFocus, SizeToggleState, StyleImportState,
+    AssetCenterFocus, AssetCenterTab, AssetShaderCategory, CustomPrompt, DesignMdPanelState,
+    PreviewState, PromptCenterFocus, PromptCenterState, PromptFilter, SaveNameDialogState,
+    SceneFilter, SceneTemplateCenterState, SceneTemplateFocus, SizeToggleState, StyleImportState,
 };
 pub use super::home::share_recipe::{
     sanitize_share_text, MakeSameStage, ShareRecipe, SHARE_BRIEF_MAX_CHARS, SHARE_REDACTED,

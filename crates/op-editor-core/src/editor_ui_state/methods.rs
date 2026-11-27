@@ -194,12 +194,21 @@ impl EditorUiState {
     /// leaving one open behind the other would stack two card grids the user
     /// cannot see past.
     pub fn open_scene_template_center(&mut self, now_ms: u64) {
+        self.close_overlays_for_asset_center();
+        self.scene_template_center
+            .open(now_ms, !self.touch_chrome());
+    }
+
+    pub fn open_goodies(&mut self, now_ms: u64) {
+        self.close_overlays_for_asset_center();
+        self.scene_template_center.begin_goodies(now_ms);
+    }
+
+    fn close_overlays_for_asset_center(&mut self) {
         self.close_prompt_center();
         self.close_icon_picker();
         self.close_chat_model_picker();
         self.close_parallel_agents_picker();
-        self.scene_template_center
-            .open(now_ms, !self.touch_chrome());
     }
 
     /// Close the Scene Template Center and clear its transient state.

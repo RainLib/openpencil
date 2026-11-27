@@ -1,7 +1,9 @@
 //! Shared Scene Template Center press transitions for native and web hosts.
 
+use op_editor_core::editor_ui_state::AssetCenterFocus;
 use op_editor_core::{ButtonPressTarget, EditorState, SceneTemplateFocus};
 
+use super::scene_template_panel::goodies_shaders;
 use crate::widgets::{SceneTemplateHit, SceneTemplatePanel};
 use crate::{Point2D, Rect};
 
@@ -32,16 +34,30 @@ pub fn press_scene_template_center(
     let panel = SceneTemplatePanel::for_editor(state)?;
     let hover = panel.hover_at(panel_rect, point);
     let Some(hit) = panel.hit_test(panel_rect, point) else {
+        state.editor_ui.scene_template_center.chrome_focus = AssetCenterFocus::Editor;
         return Some(state.editor_ui.close_scene_template_center());
     };
     let pressed = hover.map(ButtonPressTarget::SceneTemplate);
     let pressed_changed = state.editor_ui.pressed_button != pressed;
     state.editor_ui.pressed_button = pressed;
 
-    let changed = match hit {
-        SceneTemplateHit::Close => state.editor_ui.close_scene_template_center(),
+    let changed = apply_scene_template_hit(state, hit, now_ms);
+    Some(changed || pressed_changed)
+}
+
+pub(super) fn apply_scene_template_hit(
+    state: &mut EditorState,
+    hit: SceneTemplateHit,
+    now_ms: u64,
+) -> bool {
+    match hit {
+        SceneTemplateHit::Close => {
+            state.editor_ui.scene_template_center.chrome_focus = AssetCenterFocus::Close;
+            state.editor_ui.close_scene_template_center()
+        }
         SceneTemplateHit::FocusSearch(offset) => {
             let center = &mut state.editor_ui.scene_template_center;
+            center.chrome_focus = AssetCenterFocus::Editor;
             let changed = center.search.caret() != offset
                 || center.focus != SceneTemplateFocus::Search
                 || !center.input_focus_active;
@@ -52,6 +68,7 @@ pub fn press_scene_template_center(
         }
         SceneTemplateHit::FocusGenerate(offset) => {
             let center = &mut state.editor_ui.scene_template_center;
+            center.chrome_focus = AssetCenterFocus::Editor;
             let changed = center.generate.caret() != offset
                 || center.focus != SceneTemplateFocus::Generate
                 || !center.input_focus_active;
@@ -76,7 +93,31 @@ pub fn press_scene_template_center(
             center.hover = None;
             changed
         }
-        SceneTemplateHit::SelectTab(tab) => state.editor_ui.scene_template_center.select_tab(tab),
+        SceneTemplateHit::SelectTab(tab) => {
+            focus_gallery_control(state, AssetCenterFocus::Tab(tab))
+                | state.editor_ui.scene_template_center.select_tab(tab)
+        }
+        SceneTemplateHit::SelectShaderCategory(category) => {
+            let changed = focus_gallery_control(state, AssetCenterFocus::Category(category));
+            let center = &mut state.editor_ui.scene_template_center;
+            if center.shader_category != category {
+                center.shader_category = category;
+                center.scroll.offset = 0.0;
+                center.hover = None;
+                true
+            } else {
+                changed
+            }
+        }
+        SceneTemplateHit::AddShaderFill(index) => {
+            if goodies_shaders::add_fill(state, index) {
+                state.editor_ui.scene_template_center.chrome_focus = AssetCenterFocus::Editor;
+                state.editor_ui.close_scene_template_center();
+                true
+            } else {
+                false
+            }
+        }
         SceneTemplateHit::AddTemplateToCanvas(id) => {
             state.editor_ui.scene_template_center.request_open(id);
             true
@@ -153,8 +194,16 @@ pub fn press_scene_template_center(
         SceneTemplateHit::CancelStyleImport => state.editor_ui.close_scene_template_style_import(),
         SceneTemplateHit::InsideStyleImport => false,
         SceneTemplateHit::Inside => false,
-    };
-    Some(changed || pressed_changed)
+    }
+}
+
+pub(super) fn focus_gallery_control(state: &mut EditorState, focus: AssetCenterFocus) -> bool {
+    let center = &mut state.editor_ui.scene_template_center;
+    let changed = center.chrome_focus != focus || center.input_focus_active;
+    center.chrome_focus = focus;
+    center.focus = SceneTemplateFocus::Search;
+    center.input_focus_active = false;
+    changed
 }
 
 /// Read the pasted text as a style guide.
@@ -280,6 +329,9 @@ pub fn scroll_scene_template_center(
     let center = &mut state.editor_ui.scene_template_center;
     let previous = center.scroll.offset;
     center.scroll.offset = (previous - delta_y).clamp(0.0, max_scroll);
+    if previous != center.scroll.offset {
+        center.hover = None;
+    }
     // Swallow the event either way: a grid that has nothing left to scroll
     // must not hand the wheel to the canvas underneath it.
     Some(center.scroll.offset != previous)
