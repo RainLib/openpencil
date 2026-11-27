@@ -135,7 +135,12 @@ fn expanded_tree_range_and_stable_sibling_drop_keep_shared_history_exact() {
             ((violet.x1 - 50.0) * 2.0) as i32,
             ((violet.y1 + 2.0) * 2.0) as i32,
         ));
-        assert_eq!((color.r(), color.g(), color.b()), (59, 130, 246));
+        assert_eq!((color.r(), color.g(), color.b()), (64, 115, 229));
+        let outline = mid.peek_pixels().unwrap().get_color((
+            ((parent.x1 - 50.0) * 2.0) as i32,
+            ((parent.y0 - 2.0) * 2.0) as i32,
+        ));
+        assert_eq!((outline.r(), outline.g(), outline.b()), (64, 115, 229));
         artifact(&mid, size.0, "drop-guide");
         assert!(host.apply_release_with_viewport(size.0, size.1));
         assert_eq!(children(&host, "stack-a"), ["leaf-b", "leaf-c", "leaf-a"]);

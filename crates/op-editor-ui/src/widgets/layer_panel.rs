@@ -766,13 +766,7 @@ impl Widget for LayerPanel {
         }
 
         if let Some(drop) = &self.drop_target {
-            super::layer_panel_paint::paint_drop_indicator(
-                cx,
-                rect,
-                self.metrics,
-                &self.theme,
-                drop,
-            );
+            super::layer_panel_paint::paint_drop_indicator(cx, rect, self, drop);
         }
 
         cx.backend.restore();

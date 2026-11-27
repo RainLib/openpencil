@@ -334,8 +334,19 @@ for (const [width,height] of [[1298,1029],[820,760]]) await withDaemon((base,fil
   await drag(downSource,downTarget,{mid:async()=>{
     const frame=screenPng(await print('reorder-down-during'));
     const hits=blueLine(frame,[left+32,right-24],bottom);
-    record('afterRowGuide',{y:bottom,bluePositions:hits});
-    if(mode==='verify') assert.ok(hits>=7,'guide stays on the intended sibling edge');
+    const {box:[pLeft,pTop,pRight]}=await row('stack-a');
+    const parentHits=blueLine(frame,[pLeft+32,pRight-24],pTop-2);
+    const x=Math.round((left+right)/2*2);
+    const stripes=[];
+    for(let y=Math.round((bottom-2)*2);y<=Math.round((bottom+5)*2);y++) {
+      if(frame.pixel(x,y).every((value,index)=>Math.abs(value-[64,115,229][index])<=1)) stripes.push(y);
+    }
+    record('afterRowGuide',{y:bottom,bluePositions:hits,parentOutlinePositions:parentHits,thicknessPx:stripes.length});
+    if(mode==='verify') {
+      assert.ok(hits>=7,'guide stays on the intended sibling edge');
+      assert.ok(parentHits>=7,'the actual drop parent is outlined');
+      assert.equal(stripes.length,2,'one CSS pixel insertion guide at DPR 2');
+    }
   }});
   const down=await until(async()=>{
     const m=model(await document());return !eq(m,initialModel)&&m;

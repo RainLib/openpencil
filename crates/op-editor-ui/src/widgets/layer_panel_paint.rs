@@ -18,23 +18,44 @@ use std::rc::Rc;
 
 pub(super) const ROW_FONT: f32 = 13.0;
 
+const DESKTOP_DROP_GUIDE: Color = Color {
+    r: 64.0 / 255.0,
+    g: 115.0 / 255.0,
+    b: 229.0 / 255.0,
+    a: 1.0,
+};
+
 pub(super) fn paint_drop_indicator(
     cx: &mut PaintCx<'_>,
     rect: Rect,
-    metrics: LayerPanelMetrics,
-    theme: &Theme,
+    panel: &LayerPanel,
     drop: &super::layer_panel::DropTarget,
 ) {
     use super::layer_panel::DropPosition;
+    let metrics = panel.metrics;
     match drop.position {
         DropPosition::Before | DropPosition::After => {
+            let (left, right, height, color) = if metrics.touch {
+                (
+                    metrics.row_pad_x,
+                    metrics.row_pad_x,
+                    2.0,
+                    panel.theme.primary,
+                )
+            } else {
+                if let Some(outline) = sibling_parent_outline(panel, rect, &drop.anchor) {
+                    cx.backend
+                        .stroke_round_rect(outline, 4.0, DESKTOP_DROP_GUIDE, 1.0);
+                }
+                (4.0, 2.0, 1.0, DESKTOP_DROP_GUIDE)
+            };
             let line = Rect::xywh(
-                rect.origin.x + metrics.row_pad_x,
-                drop.indicator_y - 1.0,
-                rect.size.x - metrics.row_pad_x * 2.0,
-                2.0,
+                rect.origin.x + left,
+                drop.indicator_y - height * 0.5,
+                (rect.size.x - left - right).max(0.0),
+                height,
             );
-            cx.backend.fill_rect(line, theme.primary);
+            cx.backend.fill_rect(line, color);
         }
         DropPosition::Into => {
             let outline = Rect::xywh(
@@ -44,9 +65,32 @@ pub(super) fn paint_drop_indicator(
                 metrics.layer_row_height - 4.0,
             );
             cx.backend
-                .stroke_round_rect(outline, 6.0, theme.primary, 1.5);
+                .stroke_round_rect(outline, 6.0, panel.theme.primary, 1.5);
         }
     }
+}
+
+/// An insertion on a nested row belongs to that row's visible parent,
+/// including when the last child shares an edge with the next root.
+fn sibling_parent_outline(
+    panel: &LayerPanel,
+    rect: Rect,
+    anchor: &op_editor_core::NodeId,
+) -> Option<Rect> {
+    let index = panel.items.iter().position(|row| &row.node_id == anchor)?;
+    let depth = panel.items[index].depth.checked_sub(1)?;
+    let parent = panel.items[..index]
+        .iter()
+        .rposition(|row| row.depth == depth)?;
+    let regions = panel.regions(rect);
+    let row_height = panel.metrics.layer_row_height;
+    let top = regions.layers_rows_top - regions.layers.offset + parent as f32 * row_height;
+    Some(Rect::xywh(
+        rect.origin.x + 7.5,
+        top + 0.5,
+        (rect.size.x - 15.0).max(0.0),
+        (row_height - 1.0).max(0.0),
+    ))
 }
 
 pub(super) fn paint_empty_layers(
