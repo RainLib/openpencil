@@ -75,14 +75,10 @@ fn empty_design_selection_reclaims_property_rail_until_a_node_is_selected() {
         op_editor_core::PropertyTab::Design
     );
 
-    let property_width = host.editor_state.editor_ui.property_panel_width;
-    let property_rect = Rect::xywh(
-        W - property_width,
-        TOP_BAR_HEIGHT,
-        property_width,
-        H - TOP_BAR_HEIGHT,
-    );
-    let (canvas_left, _, canvas_width, _) = host.canvas_region(W, H);
+    let property_rect = host.property_rect(W, H);
+    let canvas =
+        op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(&host.editor_state, W, H);
+    let (canvas_left, canvas_width) = (canvas.origin.x, canvas.size.x);
     assert!(
         (canvas_left + canvas_width - W).abs() < f32::EPSILON,
         "an empty Design selection must let the canvas reach the viewport edge"
@@ -96,7 +92,9 @@ fn empty_design_selection_reclaims_property_rail_until_a_node_is_selected() {
     );
 
     host.editor_state.set_single_selection(NodeId::new("n10"));
-    let (selected_left, _, selected_width, _) = host.canvas_region(W, H);
+    let canvas =
+        op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(&host.editor_state, W, H);
+    let (selected_left, selected_width) = (canvas.origin.x, canvas.size.x);
     assert!(
         (selected_left + selected_width - property_rect.origin.x).abs() < f32::EPSILON,
         "a live selection must reserve exactly the PropertyPanel rail"
@@ -124,7 +122,7 @@ fn seed_layer_doc(host: &mut WidgetHost) {
 
 fn point_for_layer_row(host: &WidgetHost, id: &str) -> Point2D {
     let panel = LayerPanel::from_editor(&host.editor_state);
-    let rect = host.layer_panel_rect(H);
+    let rect = host.layer_panel_rect(W, H);
     let regions = panel.regions(rect);
     let mut y = regions.layers_rows_top + 2.0;
     while y < regions.layers_rows_top + regions.layers_view_h {
@@ -158,7 +156,8 @@ fn topmost_design_panel_cursor_move_does_not_hover_toolbar_underneath() {
     let mut host = WidgetHost::new();
     host.last_viewport_w = W;
     host.last_viewport_h = H;
-    let toolbar_rect = host.toolbar_rect(H);
+    let toolbar_rect =
+        op_editor_ui::widgets::host_canvas_geometry::toolbar_rect_for(&host.editor_state, W, H);
     let toolbar = Toolbar::for_editor(&host.editor_state);
     let mut point = None;
     let mut y = toolbar_rect.origin.y;
@@ -335,7 +334,7 @@ fn cursor_move_over_layer_row_sets_hover_like_native() {
     host.last_viewport_w = W;
     host.last_viewport_h = H;
 
-    let layer_rect = host.layer_panel_rect(H);
+    let layer_rect = host.layer_panel_rect(W, H);
     let panel = LayerPanel::from_editor(&host.editor_state);
     let mut point = None;
     let mut y = layer_rect.origin.y;

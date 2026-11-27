@@ -1,22 +1,14 @@
-//! The canvas region — the single source of truth for canvas-relative
-//! coordinates — plus the hit-tests that must derive from it.
-//!
-//! Per `crates/CLAUDE.md`'s coordinate invariant, EVERY input path that
-//! reasons about the canvas MUST derive its rects from
-//! [`canvas_region`]; reusing `LAYER_PANEL_WIDTH` directly is the
-//! documented bug (paint collapses `canvas_left` to 0 when the sidebar
-//! is closed). Both hosts previously carried byte-identical copies of
-//! this math in `widget_host/geometry.rs`, which is exactly the shape of
-//! drift the invariant is meant to prevent — so it lives here and each
-//! host keeps a thin forwarding method.
+//! Shared canvas geometry and pointer routing. The stage owns the document
+//! transform. The usable band is the smaller part not covered by editor
+//! chrome. Touch, Studio and preview retain their own stage policies.
 
-use op_editor_core::host_drag_state::{AnchorDragTarget, MarqueeDragState};
+use op_editor_core::host_drag_state::MarqueeDragState;
 use op_editor_core::EditorState;
 
-use crate::layout_scene::LayoutScene;
-use crate::widgets::slides_panel_flow;
+use crate::widgets::{editor_workspace, slides_panel_flow};
 use crate::widgets::{STATUS_BAR_HEIGHT, TOOLBAR_WIDTH, TOP_BAR_HEIGHT};
 use crate::{Point2D, Rect};
+use editor_workspace::EditorWorkspaceLayout;
 
 /// Breathing room between the floating chrome and the canvas edges, so
 /// the pills don't visually touch it (per the 2026-05-10 user note that
@@ -25,9 +17,9 @@ pub const AICHAT_INSET_BOTTOM: f32 = 12.0;
 pub const AICHAT_INSET_LEFT: f32 = 12.0;
 pub const TOOLBAR_INSET_X: f32 = 8.0;
 pub const TOOLBAR_INSET_Y: f32 = 12.0;
-pub const STATUS_INSET: f32 = 10.0;
-pub const EDITOR_PANEL_INSET: f32 = 8.0;
-pub const EDITOR_PANEL_TOP: f32 = TOP_BAR_HEIGHT + 12.0;
+pub const STATUS_INSET: f32 = editor_workspace::INSET;
+pub const EDITOR_PANEL_INSET: f32 = editor_workspace::INSET;
+pub const EDITOR_PANEL_TOP: f32 = TOP_BAR_HEIGHT;
 /// Width of the composer-only card docked at the canvas floor. Wide
 /// enough for a sentence and the control row, narrow enough that it
 /// never reads as a panel covering the design.
@@ -206,12 +198,17 @@ pub enum PinnedChat {
     /// Distinct from "not pinned" so a pinned chat never falls back to
     /// its floating placement just because the panel was shut.
     Closed,
+    EditorComposer(editor_workspace::ComposerDock),
     /// The rail is showing another tab: only the composer appears, as a
     /// card docked at the canvas floor. Its height is the caller's to
     /// resolve (it depends on draft length, chips and focus), so this
     /// carries the card's left / bottom / width and the caller finishes
     /// it.
-    Composer { x: f32, bottom: f32, width: f32 },
+    Composer {
+        x: f32,
+        bottom: f32,
+        width: f32,
+    },
 }
 
 /// The pinned chat's placement, or `None` when the chat is not
@@ -236,6 +233,24 @@ pub fn pinned_chat(state: &EditorState, viewport_w: f32, viewport_h: f32) -> Opt
     let ui = &state.editor_ui;
     if ui.touch_chrome() {
         return None;
+    }
+    if editor_workspace::active(state) {
+        let layout = EditorWorkspaceLayout::new(state, viewport_w, viewport_h);
+        if slides_panel_flow::chat_tab_active(state)
+            && layout.sidebar_open
+            && editor_workspace::sidebar_fraction(state) >= 1.0
+        {
+            let mut content = slides_panel_flow::layers_content_rect(state, layout.sidebar);
+            if let Some(dock) = layout.composer {
+                content.size.y = (dock.bottom - content.origin.y).max(0.0);
+            }
+            return Some(PinnedChat::At(content));
+        }
+        return Some(
+            layout
+                .composer
+                .map_or(PinnedChat::Closed, PinnedChat::EditorComposer),
+        );
     }
     if ui.workspace.visible {
         // Narrow window: the chat is a drawer over the canvas, at its
@@ -282,22 +297,18 @@ pub fn pinned_chat(state: &EditorState, viewport_w: f32, viewport_h: f32) -> Opt
     if ui.preview.mode || !ui.sidebar_open {
         return Some(PinnedChat::Closed);
     }
-    let panel = layer_panel_rect(state, viewport_h);
+    let panel = layer_panel_rect_at(state, viewport_w, viewport_h);
     Some(PinnedChat::At(slides_panel_flow::layers_content_rect(
         state, panel,
     )))
 }
 
-/// Top-left of the canvas region in viewport-logical px. Collapses to
-/// `x = 0` when the sidebar is closed — the whole point of the
-/// invariant. In mobile layout the rails overlay the canvas, so the
-/// canvas always spans the full viewport width, and the top edge sits
-/// below the compact app bar (never the hidden desktop bar).
-///
-/// While the workspace is docked, the canvas starts at the dock edge —
-/// which is the LEFT PANEL's edge (`layer_panel_width`, 0 when the
-/// panel is closed) — below the workspace header + toolbar.
+/// Viewport-logical origin of the document transform. In the professional
+/// editor the stage stays window-local through any side panel change.
 pub fn canvas_origin(state: &EditorState) -> (f32, f32) {
+    if editor_workspace::active(state) {
+        return (0.0, 0.0);
+    }
     if state.editor_ui.works_reader_visible() {
         // The reader's stage: left-anchored under its header in every
         // form (phone, tablet portrait, tablet landscape).
@@ -337,16 +348,18 @@ pub fn canvas_origin(state: &EditorState) -> (f32, f32) {
     (cx0, top)
 }
 
-/// Canvas region `(x, y, w, h)` in viewport-logical px. The right rail
-/// only reserves width while it is actually visible, and both extents
-/// clamp at zero so a viewport narrower than the rails can't produce a
-/// negative-size rect. While the workspace is docked there is no right
-/// rail, and the presentation family's deck strip reserves the bottom.
+/// Paint stage `(x, y, w, h)` in viewport-logical pixels. For fitting and
+/// anchored chrome use [`usable_canvas_rect`], and for pointer ownership
+/// use [`over_canvas`].
 pub fn canvas_region(
     state: &EditorState,
     viewport_w: f32,
     viewport_h: f32,
 ) -> (f32, f32, f32, f32) {
+    if editor_workspace::active(state) {
+        let r = EditorWorkspaceLayout::stage(state, viewport_w, viewport_h);
+        return (r.origin.x, r.origin.y, r.size.x, r.size.y);
+    }
     let (x, y, w, h) = canvas_region_with_timeline(state, viewport_w, viewport_h);
     (x, y, w, h - motion_timeline_height(state, h))
 }
@@ -355,6 +368,12 @@ pub fn canvas_region(
 /// `None` while it is closed or the editor is not showing the canvas.
 /// [`canvas_region`] already leaves this strip out.
 pub fn motion_timeline_rect(state: &EditorState, viewport_w: f32, viewport_h: f32) -> Option<Rect> {
+    if editor_workspace::active(state) {
+        let canvas = EditorWorkspaceLayout::canvas(state, viewport_w, viewport_h);
+        let bottom = canvas.origin.y + canvas.size.y;
+        return (viewport_h > bottom && motion_timeline_shown(state))
+            .then(|| Rect::xywh(canvas.origin.x, bottom, canvas.size.x, viewport_h - bottom));
+    }
     let (x, y, w, h) = canvas_region_with_timeline(state, viewport_w, viewport_h);
     let panel_h = motion_timeline_height(state, h);
     (panel_h > 0.0).then(|| Rect::xywh(x, y + h - panel_h, w, panel_h))
@@ -376,7 +395,7 @@ pub fn motion_timeline_available(state: &EditorState) -> bool {
 
 /// The panel's height inside a canvas area `full_h` tall: its own height,
 /// but never more than 60% of the area, so the canvas stays usable.
-fn motion_timeline_height(state: &EditorState, full_h: f32) -> f32 {
+pub(super) fn motion_timeline_height(state: &EditorState, full_h: f32) -> f32 {
     if !motion_timeline_shown(state) {
         return 0.0;
     }
@@ -441,8 +460,7 @@ fn canvas_region_with_timeline(
     (canvas_left, canvas_top, canvas_w, canvas_h)
 }
 
-/// [`canvas_region`] as a `Rect` — the form the `CanvasViewport` paint
-/// and the `AlignToolbar` placement both want.
+/// [`canvas_region`] as a `Rect`, for painting and screen/document mapping.
 pub fn canvas_rect(state: &EditorState, viewport_w: f32, viewport_h: f32) -> Rect {
     let (x, y, w, h) = canvas_region(state, viewport_w, viewport_h);
     Rect {
@@ -451,9 +469,22 @@ pub fn canvas_rect(state: &EditorState, viewport_w: f32, viewport_h: f32) -> Rec
     }
 }
 
+/// The visible working band, excluding docked chrome. Unlike `canvas_rect`,
+/// its origin is not the document's transform origin.
+pub fn usable_canvas_rect(state: &EditorState, w: f32, h: f32) -> Rect {
+    if editor_workspace::active(state) {
+        EditorWorkspaceLayout::canvas(state, w, h)
+    } else {
+        canvas_rect(state, w, h)
+    }
+}
+
 /// Left rail. Callers gate on `editor_ui.sidebar_open` themselves — this
 /// returns the rect the panel WOULD occupy.
-pub fn layer_panel_rect(state: &EditorState, viewport_h: f32) -> Rect {
+pub fn layer_panel_rect_at(state: &EditorState, viewport_w: f32, viewport_h: f32) -> Rect {
+    if editor_workspace::active(state) {
+        return EditorWorkspaceLayout::new(state, viewport_w, viewport_h).sidebar;
+    }
     if state.editor_ui.medium_layout() {
         let top = touch_app_bar_height(state) + 8.0;
         let height = (viewport_h - top - TABLET_PANEL_INSET).max(0.0);
@@ -490,7 +521,10 @@ pub fn layer_panel_rect(state: &EditorState, viewport_h: f32) -> Rect {
 /// column geometry and the touch layouts continue to use sheets.
 pub fn floating_layer_card(state: &EditorState) -> bool {
     let ui = &state.editor_ui;
-    !ui.touch_chrome() && !workspace_docked(state) && !slides_panel_flow::chat_tab_active(state)
+    editor_workspace::active(state)
+        || (!ui.touch_chrome()
+            && !workspace_docked(state)
+            && !slides_panel_flow::chat_tab_active(state))
 }
 
 /// Right rail. Callers gate on the panel actually resolving for the
@@ -498,6 +532,9 @@ pub fn floating_layer_card(state: &EditorState) -> bool {
 /// layout the panel becomes a bottom sheet: full-width, ~45% of the
 /// viewport height, anchored to the bottom edge.
 pub fn property_panel_rect(state: &EditorState, viewport_w: f32, viewport_h: f32) -> Rect {
+    if editor_workspace::active(state) {
+        return EditorWorkspaceLayout::inspector(state, viewport_w, viewport_h);
+    }
     let width = state.editor_ui.property_panel_width;
     if state.editor_ui.compact_layout() {
         let max_h = (viewport_h - touch_app_bar_height(state)).max(0.0);
@@ -559,8 +596,13 @@ pub fn mobile_sheet_close_rect(sheet: Rect) -> Rect {
 
 /// Center the rail against the window, not the selection inspector or
 /// timeline. Short windows redistribute the slots in the available height.
-pub fn toolbar_rect(state: &EditorState, toolbar_h: f32, viewport_h: f32) -> Rect {
-    let (canvas_left, canvas_top) = canvas_origin(state);
+pub fn toolbar_rect(state: &EditorState, toolbar_h: f32, viewport_w: f32, viewport_h: f32) -> Rect {
+    let (canvas_left, canvas_top) = if editor_workspace::active(state) {
+        let canvas = EditorWorkspaceLayout::canvas(state, viewport_w, viewport_h);
+        (canvas.origin.x, canvas.origin.y)
+    } else {
+        canvas_origin(state)
+    };
     let top = canvas_top + TOOLBAR_INSET_Y;
     let height = toolbar_h.min((viewport_h - top - TOOLBAR_INSET_Y).max(0.0));
     Rect::xywh(
@@ -595,8 +637,8 @@ pub fn toolbar_layout_height(state: &EditorState) -> f32 {
 /// [`toolbar_rect`] measured against the live [`toolbar_layout_height`]
 /// — the form every hit-test / hover site wants (paint already has the
 /// height in hand from its own layout pass).
-pub fn toolbar_rect_for(state: &EditorState, viewport_h: f32) -> Rect {
-    toolbar_rect(state, toolbar_layout_height(state), viewport_h)
+pub fn toolbar_rect_for(state: &EditorState, viewport_w: f32, viewport_h: f32) -> Rect {
+    toolbar_rect(state, toolbar_layout_height(state), viewport_w, viewport_h)
 }
 
 /// A sidebar toggle changes the unobscured canvas width, not the document
@@ -605,14 +647,24 @@ pub fn toggle_editor_sidebar(state: &mut EditorState) {
     let (x, _) = canvas_origin(state);
     state.editor_ui.sidebar_open = !state.editor_ui.sidebar_open;
     state.viewport.pan_x += x - canvas_origin(state).0;
+    if !state.editor_ui.sidebar_open && editor_workspace::active(state) {
+        state.chat.focused = false;
+        state.editor_ui.chat_model_picker.open = false;
+        state.editor_ui.slides_panel.clear_pointer();
+    }
 }
 
 /// Bottom-right floating StatusBar pill. `None` when the canvas is too
 /// narrow to float it — the hosts' paint guard and their event-time
 /// hit-test must agree, so both read this one answer.
 pub fn status_bar_rect(state: &EditorState, viewport_w: f32, viewport_h: f32) -> Option<Rect> {
-    let (canvas_left, canvas_top, canvas_w, canvas_h) =
-        canvas_region(state, viewport_w, viewport_h);
+    let canvas = usable_canvas_rect(state, viewport_w, viewport_h);
+    let (canvas_left, canvas_top, canvas_w, canvas_h) = (
+        canvas.origin.x,
+        canvas.origin.y,
+        canvas.size.x,
+        canvas.size.y,
+    );
     let width = crate::widgets::status_bar::status_bar_width(state);
     if canvas_w <= width + STATUS_INSET * 2.0 {
         return None;
@@ -648,8 +700,25 @@ pub fn marquee_rect(m: &MarqueeDragState) -> Option<Rect> {
 /// Whether `(x, y)` is inside the canvas region (inclusive of its
 /// edges, matching the paint clip).
 pub fn over_canvas(state: &EditorState, x: f32, y: f32, viewport_w: f32, viewport_h: f32) -> bool {
-    let (cx0, cy0, cw, ch) = canvas_region(state, viewport_w, viewport_h);
-    x >= cx0 && x <= cx0 + cw && y >= cy0 && y <= cy0 + ch
+    let rect = usable_canvas_rect(state, viewport_w, viewport_h);
+    let point = Point2D::new(x, y);
+    if !(rect.size.x > 0.0 && rect.size.y > 0.0 && rect.contains(point)) {
+        return false;
+    }
+    if !editor_workspace::active(state) {
+        return true;
+    }
+    if toolbar_fits(rect.size.x)
+        && crate::widgets::Toolbar::owns_surface(
+            toolbar_rect_for(state, viewport_w, viewport_h),
+            point,
+        )
+        || status_bar_rect(state, viewport_w, viewport_h).is_some_and(|r| r.contains(point))
+    {
+        return false;
+    }
+    !editor_workspace::canvas_composer_rect(state, viewport_w, viewport_h)
+        .is_some_and(|r| r.contains(point))
 }
 
 /// Screen → document point through the canvas region, WITHOUT the
@@ -684,92 +753,19 @@ pub fn canvas_doc_point(
 /// this here" actions (Component-Browser insert, clipboard paste,
 /// dropped file) place their content.
 pub fn canvas_centre_doc_point(state: &EditorState, viewport_w: f32, viewport_h: f32) -> Point2D {
-    let (_cx0, _cy0, cw, ch) = canvas_region(state, viewport_w, viewport_h);
-    state.viewport.to_document(Point2D::new(cw / 2.0, ch / 2.0))
+    let p = canvas_centre_local(state, viewport_w, viewport_h);
+    state.viewport.to_document(p)
 }
 
-/// 8 screen-px grab radius (TS `PATH_CONTROL_HIT_RADIUS`), squared and
-/// expressed in doc space so the comparison stays multiplication-only.
-fn grab_radius_sq(zoom: f32) -> f32 {
-    64.0 / (zoom * zoom)
+pub fn canvas_centre_local(state: &EditorState, w: f32, h: f32) -> Point2D {
+    let rect = usable_canvas_rect(state, w, h);
+    let (x, y) = canvas_origin(state);
+    rect.origin + rect.size / 2.0 - Point2D::new(x, y)
 }
 
-/// Hit-test the selected Path node's anchors / bezier handles at screen
-/// point `(x, y)`. Returns `(node id, anchor index, what was grabbed)`.
-///
-/// Handles hit-test before anchors — TS `hitTestPathControl` walks
-/// handleOut → handleIn across all anchors first
-/// (`skia-hit-handlers.ts:136-159`). Ghost (unset) handles are grabbable
-/// only with the Pen tool; the Select-tool editor shows existing handles
-/// only (TS overlay parity).
-pub fn path_anchor_hit(
-    state: &EditorState,
-    scene: &LayoutScene,
-    x: f32,
-    y: f32,
-    viewport_w: f32,
-    viewport_h: f32,
-) -> Option<(String, usize, AnchorDragTarget)> {
-    use crate::layout_scene::NodeKind;
-    use crate::widgets::path_handle_positions;
-    use op_editor_core::pen::PathHandleSide;
-
-    if !matches!(
-        state.tool,
-        op_editor_core::Tool::Pen | op_editor_core::Tool::Select
-    ) {
-        return None;
-    }
-    if state.selection_count() != 1 {
-        return None;
-    }
-    let sel = state.selection.anchor.as_str().to_string();
-    let node = scene.active_page()?.find(&sel)?;
-    if !matches!(node.kind, NodeKind::Path) {
-        return None;
-    }
-    let (cx0, cy0, _cw, _ch) = canvas_region(state, viewport_w, viewport_h);
-    let zoom = state.viewport.zoom.max(0.0001);
-    let canvas_local = Point2D::new(x - cx0, y - cy0);
-    let mut doc = state.viewport.to_document(canvas_local);
-    // Un-rotate the cursor into the node's local frame — handle
-    // positions are stored unrotated but the path paints rotated.
-    if node.rotation.abs() > f32::EPSILON {
-        let b: Rect = node.aggregate_bounds();
-        let centre = Point2D::new(b.origin.x + b.size.x / 2.0, b.origin.y + b.size.y / 2.0);
-        doc = crate::widgets::rotate_point(doc, centre, -node.rotation);
-    }
-    let r2 = grab_radius_sq(zoom);
-    let hit = |p: Point2D| (doc.x - p.x).powi(2) + (doc.y - p.y).powi(2) <= r2;
-    let pen_tool = matches!(state.tool, op_editor_core::Tool::Pen);
-    for (i, a) in node.path_anchors.iter().enumerate() {
-        let (hin, hout) = path_handle_positions(a, zoom);
-        if (a.handle_out.is_some() || pen_tool) && hit(hout) {
-            return Some((
-                sel.clone(),
-                i,
-                AnchorDragTarget::Handle(PathHandleSide::Out),
-            ));
-        }
-        if (a.handle_in.is_some() || pen_tool) && hit(hin) {
-            return Some((sel.clone(), i, AnchorDragTarget::Handle(PathHandleSide::In)));
-        }
-    }
-    for (i, a) in node.path_anchors.iter().enumerate() {
-        if hit(a.pos) {
-            return Some((sel.clone(), i, AnchorDragTarget::Anchor));
-        }
-    }
-    // Paths without resolved anchor data fall back to `points`.
-    if node.path_anchors.is_empty() {
-        for (i, p) in node.points.iter().enumerate() {
-            if hit(*p) {
-                return Some((sel.clone(), i, AnchorDragTarget::Anchor));
-            }
-        }
-    }
-    None
-}
+#[path = "host_path_hit.rs"]
+mod path_hit;
+pub use path_hit::path_anchor_hit;
 
 #[cfg(test)]
 #[path = "host_canvas_geometry_timeline_tests.rs"]

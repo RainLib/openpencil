@@ -9,10 +9,7 @@ use op_editor_ui::widgets::{
 use op_editor_ui::Point2D;
 
 impl WidgetHostNative {
-    /// The left rail (slides navigator, Pages + Layers tree, or the
-    /// Chat tab's column). Painted BEFORE the canvas on the desktop
-    /// (the rail pushes the canvas) and AFTER it in mobile layout (the
-    /// rail overlays the canvas).
+    /// Paint the scene-facing rail without changing the document transform.
     pub(in crate::widget_host) fn paint_left_rail(
         &mut self,
         frame: &mut NativeFrameBackend<'_>,
@@ -29,9 +26,15 @@ impl WidgetHostNative {
         let presenting = self.preview_slideshow_active();
         let rail_open = self.left_rail_visible() && !presenting;
         let card = (rail_open && host_canvas_geometry::floating_layer_card(&self.editor_state))
-            .then(|| host_canvas_geometry::layer_panel_rect(&self.editor_state, viewport_height));
+            .then(|| {
+                host_canvas_geometry::layer_panel_rect_at(
+                    &self.editor_state,
+                    viewport_width,
+                    viewport_height,
+                )
+            });
         if let Some(card) = card {
-            editor_panel_chrome::begin_card(frame, card, 20.0);
+            editor_panel_chrome::begin_sidebar(frame, card);
         }
         let slides_panel = if rail_open {
             self.slides_panel_frame(viewport_width, viewport_height)
@@ -142,7 +145,7 @@ impl WidgetHostNative {
             }
         }
         if let Some(card) = card {
-            editor_panel_chrome::end_card(frame, card, 20.0, &self.theme);
+            editor_panel_chrome::end_sidebar(frame, &self.editor_state, card, &self.theme);
         }
     }
 
@@ -169,8 +172,9 @@ impl WidgetHostNative {
             return;
         }
         use op_editor_ui::RenderBackend;
-        let panel = op_editor_ui::widgets::host_canvas_geometry::layer_panel_rect(
+        let panel = op_editor_ui::widgets::host_canvas_geometry::layer_panel_rect_at(
             &self.editor_state,
+            self.last_viewport_w,
             viewport_height,
         );
         frame.fill_rect(

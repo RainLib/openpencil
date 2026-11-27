@@ -19,26 +19,38 @@ pub(in crate::widget_host) struct SlidesFrame {
 }
 
 impl WidgetHost {
-    fn slides_panel_rect(&self, viewport_h: f32) -> Rect {
-        canvas_geometry::layer_panel_rect(&self.editor_state, viewport_h)
+    fn slides_panel_rect(&self, viewport_w: f32, viewport_h: f32) -> Rect {
+        canvas_geometry::layer_panel_rect_at(&self.editor_state, viewport_w, viewport_h)
     }
 
     /// The tab row, when this document shows one and the rail is open.
     pub(in crate::widget_host) fn slides_tab_row(
         &self,
+        viewport_w: f32,
         viewport_h: f32,
     ) -> Option<SlidesPanelTabs> {
-        if !self.editor_state.editor_ui.sidebar_open {
+        if !self.editor_state.editor_ui.sidebar_open
+            && !op_editor_ui::widgets::editor_workspace::sidebar_painted(&self.editor_state)
+        {
             return None;
         }
-        flow::tab_row(&self.editor_state, self.slides_panel_rect(viewport_h))
+        flow::tab_row(
+            &self.editor_state,
+            self.slides_panel_rect(viewport_w, viewport_h),
+        )
     }
 
     /// The rail rect the Layers tree gets — the whole rail, less the tab
     /// row when one shows.
-    pub(in crate::widget_host) fn layers_content_rect(&self, viewport_h: f32) -> Rect {
-        let panel = self.slides_panel_rect(viewport_h);
-        if !self.editor_state.editor_ui.sidebar_open {
+    pub(in crate::widget_host) fn layers_content_rect(
+        &self,
+        viewport_w: f32,
+        viewport_h: f32,
+    ) -> Rect {
+        let panel = self.slides_panel_rect(viewport_w, viewport_h);
+        if !self.editor_state.editor_ui.sidebar_open
+            && !op_editor_ui::widgets::editor_workspace::sidebar_painted(&self.editor_state)
+        {
             return panel;
         }
         flow::layers_content_rect(&self.editor_state, panel)
@@ -50,10 +62,12 @@ impl WidgetHost {
         viewport_w: f32,
         viewport_h: f32,
     ) -> Option<SlidesFrame> {
-        if !self.editor_state.editor_ui.sidebar_open {
+        if !self.editor_state.editor_ui.sidebar_open
+            && !op_editor_ui::widgets::editor_workspace::sidebar_painted(&self.editor_state)
+        {
             return None;
         }
-        let panel = self.slides_panel_rect(viewport_h);
+        let panel = self.slides_panel_rect(viewport_w, viewport_h);
         let chips = flow::slides(&self.editor_state);
         self.refresh_layout_scene();
         let layout = flow::layout(&self.editor_state, &chips, &self.layout_scene, panel)?;
@@ -153,57 +167,38 @@ impl WidgetHost {
         viewport_h: f32,
     ) -> bool {
         let point = Point2D::new(x, y);
-        if let Some(slides) = self.slides_panel_frame(viewport_w, viewport_h) {
-            return match flow::press(&mut self.editor_state, &slides.layout, point) {
-                flow::SlidesPress::Missed => false,
-                flow::SlidesPress::Claimed(_) => {
-                    self.mark_dirty();
-                    true
-                }
-            };
-        }
-        let Some(tabs) = self.slides_tab_row(viewport_h) else {
-            return false;
-        };
-        let Some(target) = tabs.hit(point) else {
-            return false;
-        };
-        self.editor_state.editor_ui.slides_panel.pressed = Some(target);
-        self.editor_state.editor_ui.slides_panel.hover = Some(target);
-        self.mark_dirty();
-        true
+        self.dispatch_rail_pointer(point, viewport_w, viewport_h, true)
+            .0
     }
 
-    /// Track the cursor: `(owns, changed)`, like native's twin.
-    pub(in crate::widget_host) fn slides_panel_hover(
+    fn dispatch_rail_pointer(
         &mut self,
-        x: f32,
-        y: f32,
+        point: Point2D,
         viewport_w: f32,
         viewport_h: f32,
+        press: bool,
     ) -> (bool, bool) {
-        let point = Point2D::new(x, y);
-        if let Some(slides) = self.slides_panel_frame(viewport_w, viewport_h) {
-            let changed = flow::cursor_move(&mut self.editor_state, &slides.layout, point);
-            if changed {
-                self.mark_dirty();
-            }
-            let owns = slides.layout.contains_point(point)
-                || self.editor_state.editor_ui.slides_panel.drag.is_some();
-            return (owns, changed);
-        }
-        let Some(tabs) = self.slides_tab_row(viewport_h) else {
-            let changed = self.editor_state.editor_ui.slides_panel.clear_pointer();
-            if changed {
-                self.mark_dirty();
-            }
-            return (false, changed);
+        use flow::SidebarPointerSurface::*;
+        let frame = self.slides_panel_frame(viewport_w, viewport_h);
+        let tabs = match frame {
+            Some(_) => None,
+            None => self.slides_tab_row(viewport_w, viewport_h),
         };
-        let changed = flow::tab_cursor_move(&mut self.editor_state, &tabs, point);
-        if changed {
+        let surface = if let Some(frame) = &frame {
+            Slides(&frame.layout)
+        } else {
+            tabs.as_ref().map_or(Hidden, Tabs)
+        };
+        let (owns, dirty) = if press {
+            let hit = surface.press(&mut self.editor_state, point);
+            (hit, hit)
+        } else {
+            surface.hover(&mut self.editor_state, point)
+        };
+        if dirty {
             self.mark_dirty();
         }
-        (tabs.hit(point).is_some(), changed)
+        (owns, dirty)
     }
 
     /// Cursor-move tier for the panel. `Some(dirty)` when it claimed the
@@ -230,7 +225,7 @@ impl WidgetHost {
             return None;
         }
         let (owns, changed) =
-            self.slides_panel_hover(point.x, point.y, self.last_viewport_w, self.last_viewport_h);
+            self.dispatch_rail_pointer(point, self.last_viewport_w, self.last_viewport_h, false);
         owns.then_some(changed)
     }
 
@@ -272,7 +267,7 @@ impl WidgetHost {
         match outcome {
             flow::SlidesRelease::Idle => false,
             flow::SlidesRelease::SelectTab(tab) => {
-                if flow::select_tab(&mut self.editor_state, tab) {
+                if flow::select_tab_at(&mut self.editor_state, tab, self.now_ms) {
                     self.force_rotate_layer_panel_owner();
                 }
                 self.mark_dirty();

@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use wasm_bindgen::prelude::*;
+use wasm_bindgen::{prelude::*, JsCast};
 use web_sys::KeyboardEvent;
 
 use super::inner::CkInner;
@@ -26,11 +26,31 @@ pub(super) fn register_keyboard_listeners(
             if evt.is_composing() {
                 return;
             }
+            let key = evt.key();
+            if matches!(key.as_str(), "Enter" | " ")
+                && !evt.meta_key()
+                && !evt.ctrl_key()
+                && evt
+                    .target()
+                    .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
+                    .is_some_and(|target| {
+                        target.tag_name() == "BUTTON"
+                            && crate::a11y_dom::A11yDomMirror::node_id_for_target(&target).is_some()
+                    })
+            {
+                // Commit against the stable control id. The mirror can
+                // rebuild between keydown and keyup when a dock animates;
+                // a synthesized DOM click could otherwise lose its target.
+                evt.prevent_default();
+                if !evt.repeat() {
+                    super::inner::dispatch_a11y_dom_event(&inner, evt.target(), false);
+                }
+                return;
+            }
             let Ok(mut b) = inner.try_borrow_mut() else {
                 return;
             };
             b.host.set_clocks(now_ms_perf(), now_unix_secs());
-            let key = evt.key();
             let starts_space_pan = evt.code() == "Space"
                 && !evt.repeat()
                 && !evt.meta_key()

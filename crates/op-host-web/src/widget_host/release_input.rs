@@ -107,7 +107,7 @@ impl WidgetHost {
             return true;
         }
         if let Some(d) = self.layer_drag.take() {
-            return self.commit_layer_drag(d, viewport_h);
+            return self.commit_layer_drag(d, viewport_w, viewport_h);
         }
         if let Some(d) = self.chat_drag.take() {
             // Use the live panel size (expanded vs collapsed) so a
@@ -266,6 +266,7 @@ impl WidgetHost {
     pub(in crate::widget_host) fn commit_layer_drag(
         &mut self,
         d: LayerDragState,
+        viewport_w: f32,
         viewport_h: f32,
     ) -> bool {
         if !d.active {
@@ -283,7 +284,7 @@ impl WidgetHost {
             return false;
         }
         use op_editor_ui::widgets::{DropPosition, LayerPanel};
-        let layer_rect = self.layer_panel_rect(viewport_h);
+        let layer_rect = self.layer_panel_rect(viewport_w, viewport_h);
         // Source-excluded panel so the indicator y the user saw and
         // the row landed on match the post-commit layout — see the
         // native `commit_layer_drag` for the rationale.

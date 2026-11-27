@@ -94,7 +94,7 @@ fn ai_chat_new_chat_click_clears_transcript_and_queues_abort() {
 
 #[test]
 fn dragging_user_transcript_text_selects_and_copy_queues_text() {
-    let prompt = "生成一个设计精良的美食应用移动端首页";
+    let prompt = "生成一个设计精良的美食应用移动端首页，使用卡片布局和清楚的导航";
     let mut host = WidgetHostNative::new();
     // The expanded chat panel lives in the rail's Agent tab; anywhere
     // else the chat is composer-only, so put the rail on its home.
@@ -164,7 +164,7 @@ fn dragging_user_transcript_text_selects_and_copy_queues_text() {
 
 #[test]
 fn user_transcript_text_uses_text_cursor() {
-    let prompt = "生成一个设计精良的美食应用移动端首页";
+    let prompt = "生成一个设计精良的美食应用移动端首页，使用卡片布局和清楚的导航";
     let mut host = WidgetHostNative::new();
     // The expanded chat panel lives in the rail's Agent tab; anywhere
     // else the chat is composer-only, so put the rail on its home.
@@ -178,8 +178,24 @@ fn user_transcript_text_uses_text_cursor() {
     let rect = host
         .ai_chat_rect(viewport_w, viewport_h)
         .expect("chat panel visible");
-    let x = rect.origin.x + 96.0;
-    let y = rect.origin.y + 74.0;
+    let panel = op_editor_ui::widgets::AIChatPlaceholder::from_editor(host.editor_state())
+        .owned_by(host.chat_panel_owner);
+    let body = panel.body_rect(rect);
+    let target = (0..body.size.y.min(200.0) as u32)
+        .step_by(2)
+        .flat_map(|y| {
+            (0..body.size.x as u32)
+                .step_by(4)
+                .map(move |x| body.origin + op_editor_ui::Point2D::new(x as f32, y as f32))
+        })
+        .find(|&p| {
+            matches!(
+                panel.hit_test(rect, p),
+                Some(op_editor_ui::widgets::AIChatHit::SelectTranscriptText(0, _))
+            )
+        })
+        .unwrap();
+    let (x, y) = (target.x, target.y);
 
     // `cursor_hint` now reads the LAST BUILT transcript layout (zero hashes on
     // that pass) rather than re-fingerprinting the live transcript. Prime that

@@ -1,0 +1,262 @@
+//! Shared professional-editor shell. All dimensions are logical pixels;
+//! the web and native renderers only scale the completed frame for DPR.
+
+use op_editor_core::{EditorState, EmbedHost};
+
+use super::host_canvas_geometry::motion_timeline_height;
+use super::{AIChatPlaceholder, STATUS_BAR_HEIGHT, TOP_BAR_HEIGHT};
+use crate::Rect;
+
+pub const INSET: f32 = 8.0;
+pub const PANEL_RADIUS: f32 = 20.0;
+pub const INSPECTOR_RADIUS: f32 = 14.0;
+const DEFAULT_INSPECTOR_WIDTH: f32 = 221.0;
+const BASE_INSPECTOR_PREFERENCE: f32 = 228.0;
+const MIN_CANVAS_WIDTH: f32 = 200.0;
+const COMPOSER_MAX_WIDTH: f32 = 640.0;
+pub(super) const COMPOSER_MIN_SIDE_HEIGHT: f32 = 91.0;
+const COMPOSER_REST_HEIGHT: f32 = 44.0;
+
+#[derive(Debug, Clone, Copy)]
+pub struct EditorWorkspaceLayout {
+    /// Backing stage. The document origin never follows a panel.
+    pub stage: Rect,
+    /// Unobstructed middle band used for navigation, fit and pointer routing.
+    pub canvas: Rect,
+    /// Both panel frames are computed even while closed so their entry
+    /// points can anchor to the same edges as the visible frames.
+    pub sidebar: Rect,
+    pub inspector: Rect,
+    pub sidebar_open: bool,
+    pub inspector_open: bool,
+    pub composer: Option<ComposerDock>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ComposerDock {
+    pub x: f32,
+    pub bottom: f32,
+    pub width: f32,
+    pub in_sidebar: bool,
+    sidebar_fraction: f32,
+    pub max_height: f32,
+}
+
+impl ComposerDock {
+    pub fn rect(self, panel: &AIChatPlaceholder<'_>) -> Rect {
+        let min = if self.in_sidebar {
+            COMPOSER_MIN_SIDE_HEIGHT
+        } else {
+            0.0
+        };
+        let height = if panel.workbench_composer_resting() {
+            COMPOSER_REST_HEIGHT
+                + (COMPOSER_MIN_SIDE_HEIGHT - COMPOSER_REST_HEIGHT) * self.sidebar_fraction
+        } else if panel.editor_column {
+            panel
+                .input_height_for_width(self.width, self.max_height)
+                .max(min)
+        } else {
+            panel.composer_only_height(self.width).max(min)
+        }
+        .min(self.max_height);
+        Rect::xywh(self.x, self.bottom - height, self.width, height)
+    }
+}
+
+pub fn active(state: &EditorState) -> bool {
+    let ui = &state.editor_ui;
+    !ui.touch_chrome()
+        && !ui.home.visible
+        && !ui.workspace.visible
+        && !ui.works_reader_visible()
+        && !ui.preview.mode
+}
+
+pub fn top_bar_rect(width: f32) -> Rect {
+    Rect::xywh(0.0, 0.0, width.max(0.0), TOP_BAR_HEIGHT)
+}
+
+pub fn canvas_composer_rect(state: &EditorState, w: f32, h: f32) -> Option<Rect> {
+    if !active(state) || sidebar_fraction(state) >= 1.0 {
+        return None;
+    }
+    EditorWorkspaceLayout::new(state, w, h)
+        .composer
+        .map(|dock| dock.rect(&AIChatPlaceholder::from_editor(state)))
+}
+
+pub fn sidebar_fraction(state: &EditorState) -> f32 {
+    let ui = &state.editor_ui;
+    ui.editor_chrome_motion.sidebar(ui.sidebar_open)
+}
+
+pub fn sidebar_painted(state: &EditorState) -> bool {
+    active(state) && sidebar_fraction(state) > 0.0
+}
+
+/// The importer already selected and snapshotted the inserted artwork.
+/// Center the new selection in the unobstructed workspace without changing
+/// the camera or opening a second undo entry.
+pub fn place_imported_selection(state: &mut EditorState, w: f32, h: f32) {
+    if !active(state) {
+        return;
+    }
+    let canvas = super::missing_fonts_notice::fit_canvas_rect(state, w, h);
+    if canvas.size.x <= 0.0 || canvas.size.y <= 0.0 {
+        return;
+    }
+    let Some(bounds) = state.selection_bounds() else {
+        return;
+    };
+    let center = state
+        .viewport
+        .to_document(canvas.origin + canvas.size * 0.5);
+    let dx = f64::from(center.x) - (bounds.x + bounds.w * 0.5);
+    let dy = f64::from(center.y) - (bounds.y + bounds.h * 0.5);
+    // SVG's wrapper is an unbounded group with an identity position. Its
+    // authored root items, rather than the wrapper, own the import offset.
+    use jian_ops_schema::node::PenNode;
+    use op_editor_core::walkers::{find_node_mut, translate_subtree};
+    let id = state.selection.anchor.clone();
+    if let Some(PenNode::Group(group)) = find_node_mut(state.active_children_mut(), &id) {
+        for child in group.children.iter_mut().flatten() {
+            translate_subtree(child, dx, dy);
+        }
+        state.mark_document_changed();
+    } else {
+        state.translate_selected(dx, dy);
+    }
+}
+
+impl EditorWorkspaceLayout {
+    pub fn stage(state: &EditorState, w: f32, h: f32) -> Rect {
+        let h = h.max(0.0);
+        Rect::xywh(
+            0.0,
+            0.0,
+            w.max(0.0),
+            h - motion_timeline_height(state, (h - TOP_BAR_HEIGHT).max(0.0)),
+        )
+    }
+
+    fn column_edges(state: &EditorState, w: f32) -> (f32, f32, f32) {
+        let ui = &state.editor_ui;
+        let w = w.max(0.0);
+        let inspector_w = (ui.property_panel_width - BASE_INSPECTOR_PREFERENCE
+            + DEFAULT_INSPECTOR_WIDTH)
+            .max(176.0)
+            .min(w * 0.36);
+        let right = if state.right_rail_visible() {
+            (w - inspector_w - INSET).max(0.0)
+        } else {
+            w
+        };
+        let min_canvas = MIN_CANVAS_WIDTH.min(right * 0.5);
+        let sidebar_w = ui
+            .editor_sidebar_width
+            .min((right - min_canvas - INSET).max(0.0));
+        (sidebar_w, inspector_w, right)
+    }
+
+    pub fn canvas(state: &EditorState, w: f32, h: f32) -> Rect {
+        let (sidebar_w, _, right) = Self::column_edges(state, w);
+        let left = ((INSET + sidebar_w) * sidebar_fraction(state)).min(right);
+        let top = TOP_BAR_HEIGHT.min(h.max(0.0));
+        Rect::xywh(
+            left,
+            top,
+            right - left,
+            (Self::stage(state, w, h).size.y - top).max(0.0),
+        )
+    }
+
+    pub fn inspector(state: &EditorState, w: f32, h: f32) -> Rect {
+        let (_, inspector_w, _) = Self::column_edges(state, w);
+        Rect::xywh(
+            (w - inspector_w - INSET).max(0.0),
+            TOP_BAR_HEIGHT,
+            inspector_w,
+            (h - TOP_BAR_HEIGHT - INSET).max(0.0),
+        )
+    }
+
+    pub fn new(state: &EditorState, w: f32, h: f32) -> Self {
+        let ui = &state.editor_ui;
+        let w = w.max(0.0);
+        let h = h.max(0.0);
+        let top = TOP_BAR_HEIGHT.min(h);
+        let bottom = (h - INSET).max(top);
+        let stage = Self::stage(state, w, h);
+        let stage_h = stage.size.y;
+        let frac = sidebar_fraction(state);
+        let sidebar_open = ui.sidebar_open;
+        let inspector_open = state.right_rail_visible();
+
+        // Give the inspector its measured intrinsic width when possible,
+        // then constrain the side column by the space left for editing.
+        // The narrowest views keep a usable centre before either rail can
+        // take more of the window. Preferences survive window resizing.
+        let (sidebar_w, _, right) = Self::column_edges(state, w);
+        let canvas = Self::canvas(state, w, h);
+
+        let mut sidebar_bottom = bottom;
+        let composer = if ui.embed != EmbedHost::VsCode && !ui.host_owns_chat {
+            let status_w = super::status_bar::status_bar_width(state) + INSET * 2.0;
+            let clear = right - 2.0 * status_w;
+            let floating_w = (if clear >= 320.0 {
+                clear
+            } else {
+                right - INSET * 2.0
+            })
+            .clamp(0.0, COMPOSER_MAX_WIDTH);
+            let floating_bottom = if right - floating_w < status_w * 2.0 {
+                stage_h - STATUS_BAR_HEIGHT - INSET * 2.0
+            } else {
+                stage_h - INSET * 1.5
+            };
+            let side = ComposerDock {
+                x: INSET,
+                bottom,
+                width: sidebar_w,
+                in_sidebar: true,
+                sidebar_fraction: 1.0,
+                max_height: ((bottom - top) * 0.55).max(1.0),
+            };
+            if frac > 0.0 && sidebar_w >= 144.0 {
+                sidebar_bottom = side.rect(&AIChatPlaceholder::from_editor(state)).origin.y - INSET;
+            }
+            let blend = |a: f32, b: f32| a + (b - a) * frac;
+            let width = blend(floating_w, sidebar_w);
+            let composer_bottom = blend(floating_bottom, bottom);
+            (width >= 144.0 && composer_bottom > top).then_some(ComposerDock {
+                x: blend((right - floating_w) * 0.5, INSET),
+                bottom: composer_bottom,
+                width,
+                in_sidebar: frac >= 1.0,
+                sidebar_fraction: frac,
+                max_height: ((composer_bottom - top) * 0.55).max(1.0),
+            })
+        } else {
+            None
+        };
+        Self {
+            stage,
+            canvas,
+            sidebar: Rect::xywh(
+                INSET - (1.0 - frac) * (sidebar_w + INSET),
+                top,
+                sidebar_w,
+                (sidebar_bottom - top).max(0.0),
+            ),
+            inspector: Self::inspector(state, w, h),
+            sidebar_open,
+            inspector_open,
+            composer,
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "editor_workspace_tests.rs"]
+mod tests;

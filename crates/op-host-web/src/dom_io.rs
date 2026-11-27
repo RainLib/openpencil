@@ -451,6 +451,9 @@ fn insert_svg<C: RepaintContext + 'static>(inner: &InnerRc<C>, svg: &str, file_n
     );
     if count == 0 {
         console_warn(&format!("[import-svg] {file_name} yielded no nodes"));
+    } else {
+        let (w, h) = b.viewport_size();
+        b.host_mut().place_imported_selection(w, h);
     }
     b.host_mut().mark_editor_state_dirty();
     let _ = b.repaint();
@@ -461,10 +464,14 @@ fn insert_svg<C: RepaintContext + 'static>(inner: &InnerRc<C>, svg: &str, file_n
 fn insert_image<C: RepaintContext + 'static>(inner: &InnerRc<C>, url: &str, file_name: &str) {
     let mut b = inner.borrow_mut();
     let stem = file_actions::file_stem(file_name).to_string();
-    let _ = b
-        .host_mut()
+    let (w, h) = b.viewport_size();
+    if b.host_mut()
         .editor_state_mut()
-        .insert_image_node_at_viewport(&stem, url);
+        .insert_image_node_at_viewport(&stem, url)
+        .is_some()
+    {
+        b.host_mut().place_imported_selection(w, h);
+    }
     b.host_mut().mark_editor_state_dirty();
     let _ = b.repaint();
 }

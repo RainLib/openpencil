@@ -8,67 +8,50 @@ use crate::widgets::top_bar::*;
 use crate::{Point2D, Rect};
 
 impl TopBar {
-    /// Returns the on-screen rect of the Globe-plus-chevron locale
-    /// button. Used by the host to anchor the LocalePicker dropdown
-    /// directly underneath when `Document.ui.locale_picker.open ==
-    /// true`. The button itself is wider than a normal icon button
-    /// so the chevron-down has room to render.
-    /// Anchor rect for the file-menu dropdown overlay (folder +
-    /// chevron compound). Host anchors the dropdown directly under
-    /// this rect when `Document.ui.file_menu_open == true`.
+    /// Native file-menu anchor, including the window-control reservation.
     pub fn file_menu_rect(top_bar_rect: Rect, fullscreen: bool) -> Rect {
-        // Mirror the paint layout: panel button │ divider │ file-menu.
-        // The divider span (gap + width + gap) pushes the file-menu
-        // right of the sidebar toggle — keep this anchor in sync so
-        // the dropdown opens under the folder button, not left of it.
-        let divider_span = DIVIDER_GAP + DIVIDER_W + DIVIDER_GAP;
-        let file_menu_x = top_bar_rect.origin.x
-            + PAD
-            + Self::left_inset_for(fullscreen)
-            + ICON_BUTTON
-            + divider_span;
-        Rect {
-            origin: Point2D::new(file_menu_x, top_bar_rect.origin.y + 8.0),
-            size: Point2D::new(FILE_MENU_BUTTON_WIDTH, ICON_BUTTON),
-        }
+        let mut top_bar = Self::new("");
+        top_bar.fullscreen = fullscreen;
+        top_bar.file_menu_rect_for(top_bar_rect)
     }
 
-    pub fn file_menu_rect_for(&self, top_bar_rect: Rect) -> Rect {
-        let divider_span = DIVIDER_GAP + DIVIDER_W + DIVIDER_GAP;
-        let file_menu_x =
-            top_bar_rect.origin.x + PAD + self.left_inset() + ICON_BUTTON + divider_span;
-        Rect {
-            origin: Point2D::new(file_menu_x, top_bar_rect.origin.y + 8.0),
-            size: Point2D::new(FILE_MENU_BUTTON_WIDTH, ICON_BUTTON),
-        }
+    pub(super) fn centered_button(top: Rect, x: f32, width: f32) -> Rect {
+        Rect::xywh(
+            x,
+            top.origin.y + (top.size.y - ICON_BUTTON) * 0.5,
+            width,
+            ICON_BUTTON,
+        )
     }
 
-    /// Import button, right of the file menu. Canonical anchor shared by
-    /// hit-test, paint, and the import dropdown so they cannot drift.
-    pub fn import_button_rect(&self, top_bar_rect: Rect) -> Rect {
-        let divider_span = DIVIDER_GAP + DIVIDER_W + DIVIDER_GAP;
-        let file_menu = self.file_menu_rect_for(top_bar_rect);
-        Rect {
-            origin: Point2D::new(
-                file_menu.origin.x + FILE_MENU_BUTTON_WIDTH + divider_span,
-                file_menu.origin.y,
-            ),
-            size: Point2D::new(FILE_MENU_BUTTON_WIDTH, ICON_BUTTON),
-        }
+    pub fn file_menu_rect_for(&self, top: Rect) -> Rect {
+        Self::centered_button(
+            top,
+            top.origin.x + PAD + self.left_inset(),
+            FILE_MENU_BUTTON_WIDTH,
+        )
     }
 
-    /// Home (制图台) button, right of the import button. Canonical anchor
-    /// shared by hit-test, paint, and the hover tooltip so they cannot drift.
-    pub fn home_button_rect(&self, top_bar_rect: Rect) -> Rect {
-        let divider_span = DIVIDER_GAP + DIVIDER_W + DIVIDER_GAP;
-        let import = self.import_button_rect(top_bar_rect);
-        Rect {
-            origin: Point2D::new(
-                import.origin.x + FILE_MENU_BUTTON_WIDTH + divider_span,
-                import.origin.y,
-            ),
-            size: Point2D::new(ICON_BUTTON, ICON_BUTTON),
-        }
+    pub fn home_button_rect(&self, top: Rect) -> Rect {
+        let file = self.file_menu_rect_for(top);
+        Self::centered_button(top, file.origin.x + file.size.x + ACTION_GAP, ICON_BUTTON)
+    }
+
+    pub fn import_button_rect(&self, top: Rect) -> Rect {
+        let home = self.home_button_rect(top);
+        Self::centered_button(
+            top,
+            home.origin.x + home.size.x + ACTION_GAP,
+            FILE_MENU_BUTTON_WIDTH,
+        )
+    }
+
+    pub(super) fn sidebar_in_header(&self) -> bool {
+        self.embed == op_editor_core::EmbedHost::VsCode
+    }
+
+    pub(super) fn sidebar_button_rect(&self, top: Rect) -> Rect {
+        Self::centered_button(top, top.origin.x + PAD + self.left_inset(), ICON_BUTTON)
     }
 
     /// Whether the Preview (Play) button paints / hit-tests. Gated only by
@@ -88,13 +71,7 @@ impl TopBar {
     }
 
     pub(super) fn replay_motion_rect(&self, top_bar_rect: Rect) -> Rect {
-        let preview = self.preview_button_rect(top_bar_rect);
-        Rect::xywh(
-            preview.origin.x - ICON_BUTTON,
-            preview.origin.y,
-            ICON_BUTTON,
-            ICON_BUTTON,
-        )
+        Self::action_rect(top_bar_rect, 1.0)
     }
 
     /// File-scoped chrome (open menu, Figma import, centered file name):
@@ -108,55 +85,49 @@ impl TopBar {
         self.embed != op_editor_core::EmbedHost::VsCode
     }
 
-    /// Right-cluster layout (right → left): Maximize (hidden in a VS Code
-    /// embed) | Play | Download | Sun | Globe. This is how
-    /// many normal-width icon slots sit right of the Download button.
-    fn right_icon_slots_after_export(&self) -> f32 {
-        let mut slots = 0.0;
-        if self.fullscreen_button_visible() {
-            slots += 1.0;
-        }
-        if self.preview_button_visible() {
-            slots += 1.0;
-        }
-        slots + f32::from(self.replay_motion_visible())
+    // Application group, measured from the trailing edge. Keep document
+    // utilities to the left of the three primary, evenly spaced actions.
+    fn action_rect(top: Rect, slot: f32) -> Rect {
+        Self::centered_button(
+            top,
+            top.origin.x + top.size.x
+                - ACTION_TRAILING
+                - ICON_BUTTON
+                - slot * (ICON_BUTTON + ACTION_GAP),
+            ICON_BUTTON,
+        )
     }
 
-    /// Export quick-menu button — a plain icon button directly left of
-    /// Play. Shown on every document (the menu decides which rows apply),
-    /// so it needs no visibility predicate; paint, hit-test, and the
-    /// dropdown anchor all route through here.
-    pub fn export_button_rect(&self, top_bar_rect: Rect) -> Rect {
-        let right = top_bar_rect.origin.x + top_bar_rect.size.x;
-        Rect {
-            origin: Point2D::new(
-                right - PAD - ICON_BUTTON * (self.right_icon_slots_after_export() + 1.0),
-                top_bar_rect.origin.y + 8.0,
-            ),
-            size: Point2D::new(ICON_BUTTON, ICON_BUTTON),
-        }
+    fn replay_slot(&self) -> f32 {
+        f32::from(self.replay_motion_visible())
     }
 
-    /// Asset Center button — a palette glyph directly left of Download.
-    ///
-    /// It sits with Download rather than with the theme/locale cluster
-    /// because both act on the document's content; Sun and Globe act on the
-    /// application. Offered on every document, so it needs no visibility
-    /// predicate.
-    pub fn asset_center_button_rect(&self, top_bar_rect: Rect) -> Rect {
-        let export = self.export_button_rect(top_bar_rect);
-        Rect {
-            origin: Point2D::new(export.origin.x - ICON_BUTTON, export.origin.y),
-            size: Point2D::new(ICON_BUTTON, ICON_BUTTON),
-        }
+    pub fn asset_center_button_rect(&self, top: Rect) -> Rect {
+        Self::action_rect(top, 2.0 + self.replay_slot())
+    }
+
+    pub fn export_button_rect(&self, top: Rect) -> Rect {
+        Self::action_rect(top, 3.0 + self.replay_slot())
+    }
+
+    pub(super) fn fullscreen_button_rect(&self, top: Rect) -> Rect {
+        Self::action_rect(top, 4.0 + self.replay_slot())
     }
 
     pub fn globe_rect(&self, top_bar_rect: Rect) -> Rect {
         // Globe is the wider GLOBE_BUTTON_WIDTH; it hangs off the theme
         // button's left edge so the whole cluster shifts as one.
-        let theme = self.theme_button_rect(top_bar_rect);
+        let export = self.export_button_rect(top_bar_rect);
+        let anchor = if self.fullscreen_button_visible() {
+            self.fullscreen_button_rect(top_bar_rect)
+        } else {
+            export
+        };
         Rect {
-            origin: Point2D::new(theme.origin.x - GLOBE_BUTTON_WIDTH, theme.origin.y),
+            origin: Point2D::new(
+                anchor.origin.x - GLOBE_BUTTON_WIDTH - ACTION_GAP,
+                anchor.origin.y,
+            ),
             size: Point2D::new(GLOBE_BUTTON_WIDTH, ICON_BUTTON),
         }
     }
@@ -265,32 +236,12 @@ impl TopBar {
         }
     }
 
-    /// Play / Stop toggle button — second from the right (just left of
-    /// Maximize), or rightmost when Maximize is hidden in a VS Code embed.
-    /// Shared by paint + hit-test so they can't drift.
-    pub(super) fn preview_button_rect(&self, top_bar_rect: Rect) -> Rect {
-        let right = top_bar_rect.origin.x + top_bar_rect.size.x;
-        let icon_y = top_bar_rect.origin.y + 8.0;
-        let fullscreen_slot = if self.fullscreen_button_visible() {
-            1.0
-        } else {
-            0.0
-        };
-        Rect {
-            origin: Point2D::new(right - PAD - ICON_BUTTON * (fullscreen_slot + 1.0), icon_y),
-            size: Point2D::new(ICON_BUTTON, ICON_BUTTON),
-        }
+    pub(super) fn preview_button_rect(&self, top: Rect) -> Rect {
+        Self::action_rect(top, 0.0)
     }
 
-    /// Theme toggle button — directly left of the Asset Center button. Its
-    /// x-position shifts right in a VS Code embed where the Maximize button
-    /// is hidden.
-    pub(super) fn theme_button_rect(&self, top_bar_rect: Rect) -> Rect {
-        let asset_center = self.asset_center_button_rect(top_bar_rect);
-        Rect {
-            origin: Point2D::new(asset_center.origin.x - ICON_BUTTON, asset_center.origin.y),
-            size: Point2D::new(ICON_BUTTON, ICON_BUTTON),
-        }
+    pub(super) fn theme_button_rect(&self, top: Rect) -> Rect {
+        Self::action_rect(top, 1.0 + self.replay_slot())
     }
 
     /// Git-panel toggle button — sits just right of the centred file
@@ -377,13 +328,9 @@ impl TopBar {
         mut measure: impl FnMut(&str, f32) -> f32,
     ) -> Option<Rect> {
         use op_editor_core::TopBarButton as B;
-        let icon_y = top_bar_rect.origin.y + 8.0;
-        let right = top_bar_rect.origin.x + top_bar_rect.size.x;
         let rect = match button {
-            B::ToggleSidebar => Rect {
-                origin: Point2D::new(top_bar_rect.origin.x + PAD + self.left_inset(), icon_y),
-                size: Point2D::new(ICON_BUTTON, ICON_BUTTON),
-            },
+            B::ToggleSidebar if self.sidebar_in_header() => self.sidebar_button_rect(top_bar_rect),
+            B::ToggleSidebar => return None,
             B::ToggleFileMenu => {
                 if !self.file_controls_visible() {
                     return None;
@@ -418,10 +365,7 @@ impl TopBar {
                 if !self.fullscreen_button_visible() {
                     return None;
                 }
-                Rect {
-                    origin: Point2D::new(right - PAD - ICON_BUTTON, icon_y),
-                    size: Point2D::new(ICON_BUTTON, ICON_BUTTON),
-                }
+                self.fullscreen_button_rect(top_bar_rect)
             }
             B::TogglePreview => {
                 if !self.preview_button_visible() {

@@ -77,8 +77,9 @@ impl WidgetHostNative {
                 op_editor_ui::widgets::mobile_chrome::sheet_rect(viewport_w, viewport_h, 0.68)
             }
             MobileSheetKind::Layers => {
-                op_editor_ui::widgets::host_canvas_geometry::layer_panel_rect(
+                op_editor_ui::widgets::host_canvas_geometry::layer_panel_rect_at(
                     &self.editor_state,
+                    viewport_w,
                     viewport_h,
                 )
             }

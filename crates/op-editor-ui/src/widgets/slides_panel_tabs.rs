@@ -82,6 +82,8 @@ pub struct SlidesPanelTabs {
     /// mode. Stored because the tabs then have different widths, so
     /// the rects themselves depend on it.
     pub active: LeftPanelTab,
+    workspace_strip: bool,
+    highlight_motion: Option<[f32; 3]>,
 }
 
 impl SlidesPanelTabs {
@@ -105,6 +107,42 @@ impl SlidesPanelTabs {
     /// clips.
     pub fn new(panel: Rect, active: LeftPanelTab, tabs: &SlidesTabRow<'_>) -> Self {
         Self::with_row_height(panel, active, tabs, TAB_ROW_HEIGHT)
+    }
+
+    pub(in crate::widgets) fn new_editor(
+        panel: Rect,
+        active: LeftPanelTab,
+        tabs: &SlidesTabRow<'_>,
+    ) -> Self {
+        if !tabs.chat_available {
+            return Self::with_row_height(panel, active, tabs, TAB_ROW_HEIGHT);
+        }
+        let row = Rect::xywh(panel.origin.x, panel.origin.y, panel.size.x, TAB_ROW_HEIGHT);
+        let control = 28.0_f32.min(panel.size.x * 0.25);
+        let inset = 12.0_f32.min(panel.size.x * 0.08);
+        let y = row.origin.y + (row.size.y - control) * 0.5 + 4.0;
+        // The end of this strip belongs to the library/component group.
+        // Keep that space on full-width docks but let actual tabs use it on
+        // a narrow dock; deferred controls are not fabricated here.
+        let accessory = if row.size.x >= 320.0 { 60.0 } else { 0.0 };
+        let trailing = row.origin.x + row.size.x - inset - accessory;
+        let layers_x = trailing - control * if tabs.slides_available { 2.0 } else { 1.0 };
+        let chat_w = (estimated_text_width(tabs.chat_label, TAB_FONT) + 40.0)
+            .min((layers_x - row.origin.x - 2.0 * inset).max(0.0));
+        Self {
+            row,
+            chat: Rect::xywh(row.origin.x + inset, y, chat_w, control),
+            layers: Rect::xywh(layers_x, y, control, control),
+            slides: if tabs.slides_available {
+                Rect::xywh(trailing - control, y, control, control)
+            } else {
+                Rect::xywh(0.0, 0.0, 0.0, 0.0)
+            },
+            compact: true,
+            active,
+            workspace_strip: true,
+            highlight_motion: None,
+        }
     }
 
     /// Touch variant with a 52pt row and 44pt tab targets.
@@ -140,6 +178,8 @@ impl SlidesPanelTabs {
             slides: rect_for(&rects, LeftPanelTab::Slides),
             compact: !text_mode,
             active,
+            workspace_strip: false,
+            highlight_motion: None,
         }
     }
 
@@ -245,6 +285,11 @@ impl SlidesPanelTabs {
         }
     }
 
+    pub(in crate::widgets) fn with_highlight(mut self, motion: Option<[f32; 3]>) -> Self {
+        self.highlight_motion = motion;
+        self
+    }
+
     /// Which tab `point` lands on, or `None` when it is off the row or
     /// on a tab this document does not show (its rect is zero-width).
     pub fn hit(&self, point: Point2D) -> Option<SlidesPanelTarget> {
@@ -290,16 +335,26 @@ impl SlidesPanelTabs {
         hover: Option<SlidesPanelTarget>,
         tabs: &SlidesTabRow<'_>,
     ) {
-        cx.backend.fill_rect(self.row, theme.card);
+        cx.backend.fill_rect(
+            self.row,
+            if self.workspace_strip {
+                theme.editor_panel_colors().0
+            } else {
+                theme.card
+            },
+        );
         // No segmented track. The row is a set of headings on the rail's
         // own ground, and a filled track around them is precisely what
         // made the tabs read as a control sitting on top of the panel
         // rather than the panel's own top edge.
-        for (tab, icon) in [
+        for (index, (tab, icon)) in [
             (LeftPanelTab::Chat, Icon::MessageCircle),
             (LeftPanelTab::Layers, Icon::LayersStack),
             (LeftPanelTab::Slides, Icon::PresentationScreen),
-        ] {
+        ]
+        .into_iter()
+        .enumerate()
+        {
             let rect = self.rect_of(tab);
             if rect.size.x <= 0.0 {
                 continue;
@@ -311,7 +366,18 @@ impl SlidesPanelTabs {
                 LeftPanelTab::Slides => SlidesPanelTarget::SlidesTab,
             };
             let selected = self.active == tab;
-            if selected {
+            if let Some(motion) = self.highlight_motion.filter(|_| self.workspace_strip) {
+                let color = if selected {
+                    theme.muted
+                } else {
+                    theme.button_hover
+                };
+                cx.backend.fill_round_rect(
+                    rect,
+                    TAB_RADIUS,
+                    color.with_alpha(color.a * motion[index]),
+                );
+            } else if selected {
                 // A soft fill and nothing else: the border used to draw a
                 // second box inside the track and read as a button.
                 cx.backend.fill_round_rect(rect, TAB_RADIUS, theme.muted);
@@ -348,7 +414,11 @@ impl SlidesPanelTabs {
                 continue;
             }
 
-            if !selected {
+            if if self.workspace_strip {
+                tab != LeftPanelTab::Chat
+            } else {
+                !selected
+            } {
                 // Glyph alone, centred in its square.
                 draw_icon(
                     cx.backend,

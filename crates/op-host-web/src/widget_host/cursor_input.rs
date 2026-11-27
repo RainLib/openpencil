@@ -465,12 +465,12 @@ impl WidgetHost {
         // picker. Its whole opaque pill (including padding and group gutters)
         // receives first refusal, not only the action buttons.
         let (new_align_hover, align_owns_point) = if self.editor_state.selection_count() >= 2 {
-            use op_editor_ui::widgets::{AlignToolbar, TOP_BAR_HEIGHT};
-            let (cx, _, cw, ch) = self.canvas_region(self.last_viewport_w, self.last_viewport_h);
-            let canvas_region = op_editor_ui::Rect {
-                origin: Point2D::new(cx, TOP_BAR_HEIGHT),
-                size: Point2D::new(cw, ch),
-            };
+            use op_editor_ui::widgets::AlignToolbar;
+            let canvas_region = op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(
+                &self.editor_state,
+                self.last_viewport_w,
+                self.last_viewport_h,
+            );
             AlignToolbar::for_canvas_region(canvas_region, &self.editor_state)
                 .map(|toolbar| (toolbar.hit_test(point), toolbar.rect().contains(point)))
                 .unwrap_or((None, false))
@@ -619,7 +619,7 @@ impl WidgetHost {
 
         // Chat sits above these base surfaces. They are dispatched only after
         // the combined Chat ownership probe has missed.
-        if self.update_layer_hover(x, y, self.last_viewport_h) {
+        if self.update_layer_hover(x, y, self.last_viewport_w, self.last_viewport_h) {
             return true;
         }
         if self.update_toolbar_hover(x, y) {

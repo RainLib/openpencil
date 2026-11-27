@@ -189,11 +189,11 @@ fn paint_draws_header_divider_and_message_body_background() {
         "no header hairline in the rail"
     );
     assert!(
-        has_fill_rect(
+        !has_fill_rect(
             &backend.fills,
             Rect::xywh(rect.origin.x + 1.0, sep_y, rect.size.x - 2.0, 1.0)
         ),
-        "the composer still has its rule"
+        "the separate composer does not paint the old in-panel divider"
     );
 }
 

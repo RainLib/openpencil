@@ -344,40 +344,26 @@ fn the_wheel_scrolls_the_list_only_over_the_rail() {
     );
 }
 
-/// The tab row's mode has to reach the product through the LOCALE, not
-/// just through a hand-passed label: the flow is the only place either
-/// host resolves the set from, so this is where "Vietnamese at 240 px
-/// shows icons" is either true or a lie the unit tests cannot catch.
+/// The professional strip retains localized titles for both the compact
+/// icons and the chat label, and their geometry stays disjoint.
 #[test]
-fn the_tab_row_mode_follows_the_documents_own_labels() {
+fn the_workbench_strip_reserves_space_for_real_tabs_in_each_locale() {
     let mut deck = deck_state(THREE_BOARDS);
-    let wide = Rect {
-        origin: PANEL.origin,
-        size: Point2D::new(440.0, PANEL.size.y),
-    };
-
-    deck.editor_ui.locale = op_editor_core::Locale::EnUs;
-    let (chat, layers, slides) = tab_labels(&deck);
-    assert_eq!((chat, layers, slides), ("Agent", "Layers", "Slides"));
-    assert!(
-        !tab_row(&deck, PANEL).expect("tab row").compact,
-        "English fits the default rail three ways, so it keeps its words"
-    );
-
-    deck.editor_ui.locale = op_editor_core::Locale::Vi;
-    let (chat, layers, slides) = tab_labels(&deck);
-    assert!(
-        !chat.is_empty() && !layers.is_empty() && !slides.is_empty(),
-        "the Vietnamese catalogue answers for all three tabs"
-    );
-    assert!(
-        tab_row(&deck, PANEL).expect("tab row").compact,
-        "Vietnamese does not fit the default rail three ways, so it falls back to icons"
-    );
-    assert!(
-        !tab_row(&deck, wide).expect("tab row").compact,
-        "and gets its words back at the maximum width"
-    );
+    for locale in [op_editor_core::Locale::EnUs, op_editor_core::Locale::Vi] {
+        deck.editor_ui.locale = locale;
+        let (chat, layers, slides) = tab_labels(&deck);
+        assert!(!chat.is_empty() && !layers.is_empty() && !slides.is_empty());
+        for width in [240.0, 440.0] {
+            let rail = Rect::xywh(PANEL.origin.x, PANEL.origin.y, width, PANEL.size.y);
+            let tabs = tab_row(&deck, rail).expect("tab row");
+            assert!(tabs.compact);
+            assert!(tabs.chat.origin.x + tabs.chat.size.x <= tabs.layers.origin.x);
+            assert!(tabs.layers.origin.x + tabs.layers.size.x <= tabs.slides.origin.x);
+            for rect in [tabs.chat, tabs.layers, tabs.slides] {
+                assert!(rect.size.x > 0.0 && rail.contains(rect.origin + rect.size / 2.0));
+            }
+        }
+    }
 }
 
 /// The scenario still only picks the WORD, and the word is what the

@@ -721,7 +721,12 @@ fn canvas_press_dismisses_the_open_git_panel() {
     let body = host.git_panel_rect(vw, vh).expect("panel open => Some");
     // A point centred under the panel but well below its body — on the
     // empty canvas, clear of the panel, caret bridge, toolbar, and chat.
-    let px = body.origin.x + body.size.x / 2.0;
+    let aperture = op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(
+        host.editor_state(),
+        vw,
+        vh,
+    );
+    let px = aperture.origin.x + aperture.size.x / 2.0;
     let py = body.origin.y + body.size.y + 120.0;
     assert!(py < vh - 80.0, "probe sits on-screen below the panel");
     assert!(

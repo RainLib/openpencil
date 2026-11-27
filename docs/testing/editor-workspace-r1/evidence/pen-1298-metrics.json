@@ -1,0 +1,312 @@
+{
+  "source": "Public anonymous Pen editor, offline after page load. Geometry trace at the captured 73% work zoom, independent of the UX-01 screenshot at 100%.",
+  "environment": {
+    "dark": true,
+    "dpr": 2,
+    "h": 1029,
+    "online": false,
+    "origin": "https://app.pen.dev",
+    "reducedMotion": false,
+    "viewportVisibility": "visible",
+    "w": 1298,
+    "zoom": 1
+  },
+  "rects": {
+    "canvas": [
+      {
+        "rect": [
+          0,
+          0,
+          1298,
+          1029
+        ]
+      }
+    ],
+    "leftCard": [
+      {
+        "rect": [
+          8,
+          52,
+          378,
+          870
+        ],
+        "icon": "lucide-messages-circle"
+      }
+    ],
+    "composer": [
+      {
+        "rect": [
+          8,
+          930,
+          378,
+          91
+        ],
+        "icon": "lucide-plus"
+      }
+    ],
+    "inspector": [
+      {
+        "rect": [
+          1069,
+          52,
+          221,
+          879
+        ],
+        "icon": "lucide-square"
+      }
+    ],
+    "inspectorToggle": [
+      {
+        "rect": [
+          1252,
+          60,
+          24,
+          24
+        ],
+        "icon": "lucide-panel-right"
+      }
+    ],
+    "toolbar": [
+      {
+        "rect": [
+          386,
+          0,
+          92,
+          1029
+        ],
+        "icon": "lucide-panel-left"
+      }
+    ],
+    "toolButtons": [
+      {
+        "rect": [
+          398,
+          316.5,
+          28,
+          28
+        ],
+        "name": "Sidebar",
+        "icon": "lucide-panel-left"
+      },
+      {
+        "rect": [
+          398,
+          360.5,
+          28,
+          28
+        ],
+        "name": "Move"
+      },
+      {
+        "rect": [
+          398,
+          388.5,
+          28,
+          12
+        ],
+        "name": "Move Tools",
+        "icon": "lucide-chevron-down"
+      },
+      {
+        "rect": [
+          398,
+          404.5,
+          28,
+          28
+        ],
+        "name": "Rectangle"
+      },
+      {
+        "rect": [
+          398,
+          432.5,
+          28,
+          12
+        ],
+        "name": "Primitives",
+        "icon": "lucide-chevron-down"
+      },
+      {
+        "rect": [
+          398,
+          448.5,
+          28,
+          28
+        ],
+        "name": "Pen",
+        "icon": "lucide-pen-tool"
+      },
+      {
+        "rect": [
+          398,
+          480.5,
+          28,
+          28
+        ],
+        "name": "Text"
+      },
+      {
+        "rect": [
+          398,
+          512.5,
+          28,
+          28
+        ],
+        "name": "Frame"
+      },
+      {
+        "rect": [
+          398,
+          544.5,
+          28,
+          28
+        ],
+        "name": "Sticky Note"
+      },
+      {
+        "rect": [
+          398,
+          576.5,
+          28,
+          28
+        ],
+        "name": "Hand"
+      },
+      {
+        "rect": [
+          398,
+          608.5,
+          28,
+          28
+        ],
+        "name": "Variables"
+      },
+      {
+        "rect": [
+          398,
+          640.5,
+          28,
+          28
+        ],
+        "name": "Find layers",
+        "icon": "lucide-search"
+      },
+      {
+        "rect": [
+          398,
+          684.5,
+          28,
+          28
+        ],
+        "name": "Command palette",
+        "icon": "lucide-ellipsis"
+      }
+    ],
+    "tools": [
+      {
+        "rect": [
+          394,
+          312.5,
+          36,
+          36
+        ],
+        "icon": "lucide-panel-left"
+      },
+      {
+        "rect": [
+          398,
+          316.5,
+          28,
+          28
+        ],
+        "icon": "lucide-panel-left"
+      },
+      {
+        "rect": [
+          394,
+          356.5,
+          36,
+          316
+        ],
+        "icon": "lucide-chevron-down"
+      },
+      {
+        "rect": [
+          394,
+          680.5,
+          36,
+          36
+        ],
+        "icon": "lucide-ellipsis"
+      }
+    ],
+    "zoom": [
+      {
+        "rect": [
+          949,
+          989,
+          112,
+          32
+        ],
+        "icon": "lucide-minus"
+      }
+    ],
+    "zoomButton": [
+      {
+        "rect": [
+          983,
+          993,
+          44,
+          24
+        ],
+        "name": "Zoom level"
+      }
+    ],
+    "goodiesButton": [
+      {
+        "rect": [
+          1186,
+          12,
+          28,
+          28
+        ],
+        "name": "Goodies",
+        "icon": "lucide-gift"
+      }
+    ],
+    "presentationStart": [
+      {
+        "rect": [
+          1250,
+          12,
+          28,
+          28
+        ],
+        "name": "Start presentation",
+        "icon": "lucide-play"
+      }
+    ],
+    "titleLeft": [
+      {
+        "rect": [
+          8,
+          8,
+          388.93,
+          36
+        ],
+        "icon": "lucide-layout-grid"
+      }
+    ],
+    "titleRight": [
+      {
+        "rect": [
+          8,
+          8,
+          1282,
+          36
+        ],
+        "icon": "lucide-layout-grid"
+      }
+    ]
+  }
+}

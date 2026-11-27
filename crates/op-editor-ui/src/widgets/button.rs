@@ -77,6 +77,38 @@ pub(crate) fn paint_button_feedback_wash(
     }
 }
 
+pub(crate) fn paint_hover_amount(
+    backend: &mut dyn RenderBackend,
+    theme: &Theme,
+    rect: Rect,
+    radius: f32,
+    amount: f32,
+    pressed: bool,
+) {
+    let opacity = if pressed { 1.8 } else { amount };
+    if opacity > 0.0 {
+        backend.fill_round_rect(
+            rect,
+            radius,
+            theme
+                .button_hover
+                .with_alpha(theme.button_hover.a * opacity),
+        );
+    }
+}
+
+pub(crate) fn hover_foreground(theme: &Theme, amount: f32) -> Color {
+    let from = theme.muted_foreground;
+    let to = theme.foreground;
+    let lerp = |a, b| a + (b - a) * amount;
+    Color {
+        r: lerp(from.r, to.r),
+        g: lerp(from.g, to.g),
+        b: lerp(from.b, to.b),
+        a: lerp(from.a, to.a),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

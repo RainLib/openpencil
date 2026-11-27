@@ -14,6 +14,7 @@
 
 pub mod chrome;
 mod defaults;
+pub mod editor_chrome_motion;
 mod exports;
 pub mod git_panel;
 pub mod groups;

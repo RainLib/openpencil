@@ -231,6 +231,7 @@ fn model_picker_hover_wins_when_overlapping_variables_panel() {
     // is retired; the picker overlap that remains real is the composer
     // card's picker climbing over a VariablesPanel the user stretched
     // tall. Derive the probe from both live rects.
+    host.editor_state_mut().editor_ui.sidebar_open = false;
     host.editor_state_mut().editor_ui.variables_panel_open = true;
     host.editor_state_mut().editor_ui.variables_panel_size = Some((744.0, 640.0));
     let variables_rect = host
@@ -266,6 +267,7 @@ fn model_picker_hover_wins_when_overlapping_variables_panel() {
 #[test]
 fn open_model_picker_suppresses_chat_and_variables_resize_cursors() {
     let mut host = WidgetHostNative::new();
+    host.editor_state_mut().editor_ui.sidebar_open = false;
     let (viewport_w, viewport_h) = (1440.0, 900.0);
     host.last_viewport_w = viewport_w;
     host.last_viewport_h = viewport_h;
@@ -308,11 +310,12 @@ fn model_picker_without_visible_bounds_closes_and_releases_layer_panel() {
     // The rail stays on its default Layers tab: at this viewport the
     // sidebar leaves the canvas no width, so the composer card — and
     // with it the picker — resolves no visible bounds at all.
-    let (viewport_w, viewport_h) = (120.0, 120.0);
+    let (viewport_w, viewport_h) = (240.0, 180.0);
     host.last_viewport_w = viewport_w;
     host.last_viewport_h = viewport_h;
     open_populated_model_picker(&mut host);
-    let point = Point2D::new(20.0, 60.0);
+    let rect = host.layers_content_rect(viewport_w, viewport_h);
+    let point = rect.origin + Point2D::new(12.0, 12.0);
 
     assert!(
         host.chat_model_picker_rect(viewport_w, viewport_h)

@@ -6,6 +6,7 @@ use super::WidgetHost;
 use op_editor_core::{
     CollabNoticeKind, CollabRejectUiCode, NodeId, PeerNamespace, PenNodeExt, Tool,
 };
+use op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect;
 use op_editor_ui::widgets::layer_context_menu::LayerContextAction;
 
 const VIEWPORT_W: f32 = 1200.0;
@@ -32,7 +33,8 @@ fn page_ids(host: &WidgetHost) -> Vec<String> {
 
 fn drag_create_rect(host: &mut WidgetHost) -> NodeId {
     host.editor_state.tool = Tool::Rect;
-    let (cx0, cy0, _, _) = host.canvas_region(VIEWPORT_W, VIEWPORT_H);
+    let canvas = usable_canvas_rect(&host.editor_state, VIEWPORT_W, VIEWPORT_H);
+    let (cx0, cy0) = (canvas.origin.x, canvas.origin.y);
     assert!(host.apply_press(cx0 + 100.0, cy0 + 100.0, VIEWPORT_W, VIEWPORT_H));
     assert!(host.apply_cursor_move(cx0 + 200.0, cy0 + 180.0));
     assert!(host.apply_release_with_viewport(VIEWPORT_W, VIEWPORT_H));
@@ -95,7 +97,8 @@ fn layer_context_duplicate_mints_from_the_session_namespace() {
 fn boolean_op_result_path_mints_from_the_session_namespace() {
     let mut host = collaborating_host("peer-d");
     let first = drag_create_rect(&mut host);
-    let (cx0, cy0, _, _) = host.canvas_region(VIEWPORT_W, VIEWPORT_H);
+    let canvas = usable_canvas_rect(&host.editor_state, VIEWPORT_W, VIEWPORT_H);
+    let (cx0, cy0) = (canvas.origin.x, canvas.origin.y);
     host.editor_state.tool = Tool::Rect;
     assert!(host.apply_press(cx0 + 150.0, cy0 + 140.0, VIEWPORT_W, VIEWPORT_H));
     assert!(host.apply_cursor_move(cx0 + 260.0, cy0 + 240.0));

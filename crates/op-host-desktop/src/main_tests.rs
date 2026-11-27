@@ -74,8 +74,9 @@ fn cursor_redraw_still_paints_when_layer_hover_changes() {
     // bar: a page with top-level frames — which the starter document is
     // — heads the rail with the slides tab row, and a hardcoded offset
     // would land above the first layer row and hover nothing.
-    let rail = op_editor_ui::widgets::host_canvas_geometry::layer_panel_rect(
+    let rail = op_editor_ui::widgets::host_canvas_geometry::layer_panel_rect_at(
         app.host.editor_state(),
+        app.viewport_width,
         app.viewport_height,
     );
     let rows_top = op_editor_ui::widgets::slides_panel_flow::layers_content_rect(
@@ -96,8 +97,9 @@ fn layer_context_menu_hover_owns_cursor_over_left_rail() {
     use op_editor_ui::Point2D;
 
     let mut app = DesktopApp::new(None);
-    let rail = op_editor_ui::widgets::host_canvas_geometry::layer_panel_rect(
+    let rail = op_editor_ui::widgets::host_canvas_geometry::layer_panel_rect_at(
         app.host.editor_state(),
+        app.viewport_width,
         app.viewport_height,
     );
     let layers = op_editor_ui::widgets::slides_panel_flow::layers_content_rect(
@@ -275,19 +277,24 @@ fn panel_resize_drag_continues_inside_left_layer_panel() {
     // Start wide of the rail's 240 px floor: the drag must be observable
     // as a narrowing, and a 72 px pull from the 240 px default would
     // just sit on the clamp.
-    app.host.editor_state_mut().editor_ui.layer_panel_width = 360.0;
-    let start_width = app.host.editor_state().editor_ui.layer_panel_width;
-    let y = op_editor_ui::widgets::TOP_BAR_HEIGHT + 140.0;
+    app.host.editor_state_mut().editor_ui.editor_sidebar_width = 360.0;
+    let rail = op_editor_ui::widgets::host_canvas_geometry::layer_panel_rect_at(
+        app.host.editor_state(),
+        app.viewport_width,
+        app.viewport_height,
+    );
+    let start_x = rail.origin.x + rail.size.x;
+    let y = rail.origin.y + 140.0;
     assert!(app
         .host
-        .apply_press(start_width, y, app.viewport_width, app.viewport_height));
+        .apply_press(start_x, y, app.viewport_width, app.viewport_height));
     assert!(app.host.is_resizing_panel());
 
-    app.pending_cursor_move = Some((start_width - 72.0, y));
+    app.pending_cursor_move = Some((start_x - 72.0, y));
 
     assert!(app.drain_pending_cursor_move());
     assert!(
-        app.host.editor_state().editor_ui.layer_panel_width < start_width,
+        app.host.editor_state().editor_ui.editor_sidebar_width < rail.size.x,
         "in-flight panel resize must keep receiving cursor moves after the cursor enters the left panel"
     );
 }
@@ -375,9 +382,10 @@ fn selected_count_chip_clear_click_clears_canvas_selection() {
     // The panel's rect is the rail's body now, not a floating box the
     // test can place itself.
     let state = app.host.editor_state();
-    let panel_rect = op_editor_ui::widgets::host_canvas_geometry::layer_panel_rect(state, 800.0);
-    let chat_rect =
-        op_editor_ui::widgets::slides_panel_flow::layers_content_rect(state, panel_rect);
+    use op_editor_ui::widgets::host_canvas_geometry::{pinned_chat, PinnedChat};
+    let Some(PinnedChat::At(chat_rect)) = pinned_chat(state, 1200.0, 800.0) else {
+        panic!("the chat tab pins the live input into the rail");
+    };
     let panel = op_editor_ui::widgets::AIChatPlaceholder::from_editor(app.host.editor_state());
     let input = panel.input_rect(chat_rect);
     let clear_point = (0..160)
@@ -439,16 +447,30 @@ fn chat_ime_anchor_tracks_input_caret() {
     );
 }
 
-#[test]
-fn fresh_app_fits_blank_frame_like_ts_canvas_init() {
-    let app = DesktopApp::new(None);
-    assert!(app.host.editor_state().selection.is_empty());
-    let v = app.host.editor_state().viewport;
+fn assert_blank_frame_uses_the_workspace_aperture(app: &mut DesktopApp) {
+    let canvas = op_editor_ui::widgets::missing_fonts_notice::fit_canvas_rect(
+        app.host.editor_state(),
+        app.viewport_width,
+        app.viewport_height,
+    );
+    let bounds = app.host.layout_scene().content_bounds().unwrap();
+    let zoom = ((canvas.size.x - 128.0).max(1.0) / bounds.size.x)
+        .min((canvas.size.y - 128.0).max(1.0) / bounds.size.y)
+        .clamp(0.1, 1.0);
+    let screen_center = canvas.origin + canvas.size * 0.5;
+    let doc_center = bounds.origin + bounds.size * 0.5;
+    let viewport = app.host.editor_state().viewport;
+    let center = viewport.to_document(screen_center);
+    assert!((viewport.zoom - zoom).abs() < 1e-4);
+    assert!((center.x - doc_center.x).abs() < 0.01);
+    assert!((center.y - doc_center.y).abs() < 0.01);
+}
 
-    // No implicit page inspector without a selection: fit uses the full canvas width.
-    assert!((v.zoom - 0.8933333).abs() < 1e-3, "zoom {}", v.zoom);
-    assert!((v.pan_x - 64.0).abs() < 1e-2, "pan_x {}", v.pan_x);
-    assert!((v.pan_y - 72.66669).abs() < 1e-2, "pan_y {}", v.pan_y);
+#[test]
+fn fresh_app_fits_blank_frame_in_the_workspace_aperture() {
+    let mut app = DesktopApp::new(None);
+    assert!(app.host.editor_state().selection.is_empty());
+    assert_blank_frame_uses_the_workspace_aperture(&mut app);
 }
 
 #[test]
@@ -458,10 +480,8 @@ fn fresh_app_refits_blank_frame_to_actual_window_size_once() {
     app.viewport_height = 700.0;
 
     assert!(app.fit_initial_blank_frame_to_actual_viewport());
+    assert_blank_frame_uses_the_workspace_aperture(&mut app);
     let v = app.host.editor_state().viewport;
-    assert!((v.zoom - 0.52666664).abs() < 1e-3, "zoom {}", v.zoom);
-    assert!((v.pan_x - 64.0).abs() < 1e-2, "pan_x {}", v.pan_x);
-    assert!((v.pan_y - 119.33334).abs() < 1e-2, "pan_y {}", v.pan_y);
 
     app.viewport_width = 1200.0;
     app.viewport_height = 800.0;

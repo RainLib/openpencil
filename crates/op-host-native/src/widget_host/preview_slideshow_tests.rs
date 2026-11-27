@@ -414,7 +414,10 @@ fn presenting_takes_the_full_stage_and_gives_it_back_on_exit() {
     let mut host = host_with(THREE_BOARD_DECK, Some(TemplateScene::Slides));
     host.last_viewport_w = VW;
     host.last_viewport_h = VH;
-    let editing_stage = host.preview_canvas_rect(VW, VH);
+    let aperture = |h: &WidgetHostNative| {
+        op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(h.editor_state(), VW, VH)
+    };
+    let editing_stage = aperture(&host);
     assert!(
         editing_stage.origin.x > 0.0 && editing_stage.size.x < VW,
         "the editing canvas is bounded by the rails"
@@ -429,14 +432,11 @@ fn presenting_takes_the_full_stage_and_gives_it_back_on_exit() {
     host.apply_escape();
 
     assert_eq!(
-        host.preview_canvas_rect(VW, VH).origin.x,
+        aperture(&host).origin.x,
         editing_stage.origin.x,
         "leaving the presentation restores the editing stage untouched"
     );
-    assert_eq!(
-        host.preview_canvas_rect(VW, VH).size.x,
-        editing_stage.size.x
-    );
+    assert_eq!(aperture(&host).size.x, editing_stage.size.x);
     assert!(
         host.editor_state.editor_ui.sidebar_open,
         "the rails were hidden by paint policy, never by closing them"
@@ -479,8 +479,11 @@ fn a_press_where_the_hidden_status_bar_sat_advances_the_deck() {
 fn a_press_over_the_hidden_layer_rail_advances_the_deck() {
     let _guard = test_lock();
     let mut host = presenting_host();
-    let rail =
-        op_editor_ui::widgets::host_canvas_geometry::layer_panel_rect(&host.editor_state, VH);
+    let rail = op_editor_ui::widgets::host_canvas_geometry::layer_panel_rect_at(
+        &host.editor_state,
+        VW,
+        VH,
+    );
     let point = Point2D::new(
         rail.origin.x + rail.size.x / 2.0,
         rail.origin.y + rail.size.y / 2.0,

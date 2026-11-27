@@ -63,8 +63,9 @@ fn maximizing_pinned_chat_keeps_its_column_geometry() {
         after, before,
         "the retired floating maximize flag cannot move the rail"
     );
-    assert_eq!(after.origin.x, 0.0);
-    assert_eq!(after.size.x, host.editor_state.editor_ui.layer_panel_width);
+    let column = host.layer_panel_rect(1200.0, 800.0);
+    assert_eq!(after.origin.x, column.origin.x);
+    assert_eq!(after.size.x, column.size.x);
 }
 
 #[test]

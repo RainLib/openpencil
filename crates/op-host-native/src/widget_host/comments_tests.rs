@@ -18,6 +18,14 @@ fn host() -> WidgetHostNative {
     let mut host = WidgetHostNative::new();
     *host.editor_state_mut() = EditorState::from_document(document);
     host.editor_state_mut().editor_ui.home.visible = false;
+    let view = op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(
+        host.editor_state(),
+        VW,
+        VH,
+    );
+    host.editor_state_mut()
+        .viewport
+        .pan(view.origin.x, view.origin.y);
     host
 }
 

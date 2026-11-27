@@ -162,6 +162,7 @@ mod paint;
 #[cfg(test)]
 mod paint_caret_tests;
 mod paint_overlays;
+mod paint_rail;
 mod paint_topmost_overlays;
 #[cfg(test)]
 mod pan_tests;
@@ -541,6 +542,14 @@ impl WidgetHost {
             self.now_ms,
         );
         bookkeeping::fold_preview_deadline(next, self.preview_wake_deadline_ms(), self.now_ms)
+    }
+
+    pub(crate) fn chrome_motion_pending(&self) -> bool {
+        self.editor_state
+            .editor_ui
+            .editor_chrome_motion
+            .deadline(self.now_ms)
+            .is_some()
     }
 
     /// Whether a top-bar tooltip is waiting out its dwell — i.e. a

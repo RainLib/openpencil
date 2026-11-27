@@ -124,6 +124,8 @@ pub struct AIChatPlaceholder<'a> {
     /// conversation has exactly ONE home (the Agent tab); this is the
     /// launcher that takes you there, not a second place to read it.
     pub composer_only: bool,
+    pub(super) editor_column: bool,
+    pub(super) workbench: bool,
     /// Which bottom-toolbar chat control the cursor is over.
     pub footer_hover: Option<op_editor_core::ChatFooterButton>,
     /// Whether an image-generation profile is usable at all (the 🖼
@@ -163,9 +165,7 @@ pub struct AIChatPlaceholder<'a> {
     pub(crate) parallel_agents_picker_hover: Option<u32>,
     pub(crate) variants_available: bool,
     pub(crate) version_model_daemon_scope: Option<bool>,
-    /// Localised pre-flight notice for the selected agent's missing MCP
-    /// integration, or `None` when it can run a canvas turn. See
-    /// `ai_chat_mcp_notice`.
+    /// Localised notice only when the selected agent lacks canvas MCP access.
     pub(crate) mcp_notice: Option<String>,
     /// Opaque, stable per-panel-INSTANCE id used to scope the thread-local
     /// transcript cache. A host allocates ONE id (`Self::next_owner`) for its
@@ -207,8 +207,6 @@ impl<'a> AIChatPlaceholder<'a> {
     pub fn from_editor_at(state: &'a EditorState, now_ms: u64) -> Self {
         let ui = &state.editor_ui;
         let workspace_copy = crate::widgets::ai_chat_workspace_copy::for_editor(state);
-        // Build a lightweight snapshot of all tabs so the tab-row painter
-        // can iterate titles without holding a borrow on the ChatSessions.
         let tabs_snapshot: Vec<ChatTabInfo> = state
             .chat
             .tabs()
@@ -224,6 +222,8 @@ impl<'a> AIChatPlaceholder<'a> {
             })
             .collect();
         let active_tab_index = state.chat.active_index();
+        let workbench = super::editor_workspace::active(state);
+        let moving = workbench && super::editor_workspace::sidebar_fraction(state) < 1.0;
         Self {
             id: WidgetId::new(7000),
             theme: theme_for(ui),
@@ -254,9 +254,11 @@ impl<'a> AIChatPlaceholder<'a> {
                 Some(op_editor_core::ButtonPressTarget::ChatExample(index)) => Some(index),
                 _ => None,
             },
-            column_pinned: ui.chat_pinned(),
+            column_pinned: ui.chat_pinned() && !moving,
             touch_sheet: ui.touch_chrome(),
-            composer_only: ui.chat_composer_only(),
+            composer_only: ui.chat_composer_only() || moving,
+            editor_column: workbench && ui.chat_pinned() && !moving,
+            workbench,
             header_hover: ui.chat_header_hover,
             footer_hover: ui.chat_footer_hover,
             image_gen_available: ui.agent_settings.image_gen_available(),
@@ -463,7 +465,7 @@ impl<'a> AIChatPlaceholder<'a> {
         // pasted into it showed a single row. Measure it against a fixed
         // budget instead, which lets it grow to `INPUT_MAX_LINES` and
         // stop there.
-        let budget_h = if self.composer_only {
+        let budget_h = if self.composer_only || self.editor_column {
             COMPOSER_ONLY_PROBE_H
         } else {
             panel_h
@@ -513,7 +515,7 @@ impl<'a> AIChatPlaceholder<'a> {
     /// are dropped (see `paint_examples`).
     pub fn empty_state_region(&self, rect: Rect) -> Rect {
         let top = rect.origin.y + HEADER_HEIGHT + 1.0;
-        let bottom = rect.origin.y + rect.size.y - self.input_height_for_rect(rect);
+        let bottom = self.composer_start_y(rect);
         Rect {
             origin: Point2D::new(rect.origin.x, top),
             size: Point2D::new(rect.size.x, (bottom - top).max(0.0)),
@@ -522,11 +524,24 @@ impl<'a> AIChatPlaceholder<'a> {
 
     pub fn body_rect(&self, rect: Rect) -> Rect {
         let body_top = rect.origin.y + HEADER_HEIGHT + 14.0; // gap before first bubble
-        let body_bottom =
-            rect.origin.y + rect.size.y - self.input_height_for_rect(rect) - PAD - 8.0;
+        let body_bottom = self.composer_start_y(rect) - PAD - 8.0;
         Rect {
             origin: Point2D::new(rect.origin.x + PAD, body_top),
             size: Point2D::new(rect.size.x - PAD * 2.0, (body_bottom - body_top).max(0.0)),
+        }
+    }
+
+    pub(super) fn composer_start_y(&self, rect: Rect) -> f32 {
+        let height = self.input_height_for_rect(rect);
+        let bottom = rect.origin.y + rect.size.y;
+        if self.editor_column {
+            bottom
+                - height
+                    .max(super::editor_workspace::COMPOSER_MIN_SIDE_HEIGHT)
+                    .min(((bottom - crate::widgets::TOP_BAR_HEIGHT) * 0.55).max(1.0))
+                - super::editor_workspace::INSET
+        } else {
+            bottom - height
         }
     }
 
@@ -617,21 +632,27 @@ impl<'a> AIChatPlaceholder<'a> {
         (footer.image_gen.size.x > 0.0).then_some(footer.image_gen)
     }
 
-    /// Height the composer-only card wants at `width`: the composer
-    /// block, plus the slim header that appears once the input has
-    /// focus. Unfocused it is the box alone (the design brief calls for
-    /// nothing but the input until you engage with it).
+    /// Full composer height, including the focus-only header.
     pub fn composer_only_height(&self, width: f32) -> f32 {
         let header = if self.state.focused {
             COMPOSER_HEADER_HEIGHT
         } else {
             0.0
         };
-        // One pass is enough now that the composer measures itself
-        // against a fixed budget rather than the card it is sizing:
-        // paint asking again with the card's own height gets the same
-        // answer, so there is no dead band to iterate away.
+        // A fixed measuring budget avoids sizing the composer against itself.
         self.input_height_for_width(width, COMPOSER_ONLY_PROBE_H) + header
+    }
+
+    pub(super) fn workbench_composer_resting(&self) -> bool {
+        self.workbench
+            && self.composer_only
+            && !self.state.focused
+            && !self.is_streaming()
+            && self.state.input.effective_text().trim().is_empty()
+            && self.state.pending_attachments.is_empty()
+            && self.mcp_notice.is_none()
+            && self.style_receipt.is_none()
+            && !self.model_picker.open
     }
 
     pub fn input_rect(&self, rect: Rect) -> Rect {

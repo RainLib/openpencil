@@ -9,8 +9,8 @@ use op_editor_ui::widgets::editor_state_ext::theme_for;
 use op_editor_ui::widgets::host_canvas_geometry as canvas_geometry;
 use op_editor_ui::widgets::{
     motion_timeline, variables_panel::VariablesPanel, AIChatPlaceholder, AlignToolbar,
-    CanvasViewport, GitPanel, HomeSurface, LayoutCx, PaintCx, PropertyPanel, ShapePicker,
-    StatusBar, Toolbar, TopBar, Widget, TOOLBAR_WIDTH, TOP_BAR_HEIGHT,
+    CanvasViewport, GitPanel, HomeSurface, PaintCx, PropertyPanel, ShapePicker, StatusBar, Toolbar,
+    TopBar, Widget,
 };
 use op_editor_ui::{Point2D, Rect, RenderBackend};
 
@@ -26,6 +26,9 @@ impl WidgetHostNative {
         self.degraded_canvas_on_screen = false;
         let _shader_frame = op_editor_ui::shader_clock::begin_frame(self.now_ms);
         self.publish_viewport_geometry(viewport_width, viewport_height);
+        self.editor_state
+            .editor_ui
+            .sample_editor_chrome(self.now_ms);
         // Rotate the transcript-cache owner if the active chat session changed
         // since the last frame, BEFORE any resolve stores under it — the new
         // tab's build is then stamped with the fresh owner.
@@ -177,11 +180,9 @@ impl WidgetHostNative {
         // 2. TopBar — painted only on the desktop; mobile layout replaces
         //    it with the floating action cluster below.
         let top_bar = TopBar::for_editor_ui(&self.editor_state.editor_ui);
-        let top_bar_rect = Rect {
-            origin: Point2D::new(0.0, 0.0),
-            size: Point2D::new(viewport_width, TOP_BAR_HEIGHT),
-        };
-        if !self.editor_state.editor_ui.touch_chrome() && !workspace_visible {
+        let top_bar_rect = op_editor_ui::widgets::editor_workspace::top_bar_rect(viewport_width);
+        let floating = op_editor_ui::widgets::editor_workspace::active(&self.editor_state);
+        if !floating && !self.editor_state.editor_ui.touch_chrome() && !workspace_visible {
             {
                 let mut cx = PaintCx {
                     backend: &mut *frame,
@@ -190,23 +191,16 @@ impl WidgetHostNative {
             }
         }
 
-        // 3. The left rail — painted BEFORE the canvas on the desktop
-        //    (it pushes the canvas) and AFTER it in mobile layout (it
-        //    overlays the canvas).
-        // The works reader is a takeover: a tablet's persistent layer
-        // rail belongs to the professional view only.
         let persistent_layers = !workspace_visible
             && !self.works_reader_visible()
             && (!self.editor_state.editor_ui.touch_chrome()
                 || (self.editor_state.editor_ui.expanded_touch_layout()
                     && self.editor_state.editor_ui.sidebar_open));
-        if persistent_layers {
+        if persistent_layers && !floating {
             self.paint_left_rail(frame, viewport_width, viewport_height);
         }
 
-        // 4. CanvasViewport — middle band, respects sidebar
-        //    collapse state. It paints before the right rail so
-        //    PropertyPanel popovers can extend into the canvas.
+        // The editor scene paints below its dock overlays.
         let canvas_rect =
             canvas_geometry::canvas_rect(&self.editor_state, viewport_width, viewport_height);
         let canvas_w = canvas_rect.size.x;
@@ -329,6 +323,17 @@ impl WidgetHostNative {
         if !presenting && !workspace_visible {
             self.paint_comment_pins_layer(&mut *frame, viewport_width, viewport_height);
         }
+        if floating {
+            top_bar.paint(
+                &mut PaintCx {
+                    backend: &mut *frame,
+                },
+                top_bar_rect,
+            );
+            if persistent_layers {
+                self.paint_left_rail(frame, viewport_width, viewport_height);
+            }
+        }
         // The phone reader's chrome frames the canvas it just painted
         // into the stage; the chat sheet and its scrim paint above it.
         self.paint_works_reader(frame, viewport_width, viewport_height);
@@ -408,19 +413,17 @@ impl WidgetHostNative {
 
         // 6. Toolbar — floating column.
         let toolbar = Toolbar::for_editor(&self.editor_state);
-        let toolbar_h = toolbar
-            .layout(&LayoutCx {
-                available_width: TOOLBAR_WIDTH,
-                dpi,
-            })
-            .rect
-            .size
-            .y;
         let toolbar_rect =
-            canvas_geometry::toolbar_rect(&self.editor_state, toolbar_h, viewport_height);
-        let touch_layout = self.editor_state.editor_ui.touch_chrome();
-        if canvas_geometry::toolbar_fits(canvas_w)
-            && !presenting
+            canvas_geometry::toolbar_rect_for(&self.editor_state, viewport_width, viewport_height);
+        if canvas_geometry::toolbar_fits(
+            canvas_geometry::usable_canvas_rect(
+                &self.editor_state,
+                viewport_width,
+                viewport_height,
+            )
+            .size
+            .x,
+        ) && !presenting
             && !touch_layout
             && !workspace_visible
         {
@@ -430,9 +433,6 @@ impl WidgetHostNative {
             toolbar.paint(&mut cx, toolbar_rect);
         }
 
-        // 7. AIChatPlaceholder — painted LAST so it sits on top
-        //    of the toolbar in any overlap region (matches the
-        //    user's requested z-order: chat above toolbar).
         let chat_open = !touch_layout
             || self.editor_state.editor_ui.mobile_sheet
                 == Some(op_editor_core::size_class::MobileSheetKind::Ai);
@@ -451,8 +451,6 @@ impl WidgetHostNative {
             };
             chat.paint(&mut cx, chat_rect);
         }
-        // The rail's edge belongs to the rail, but it has to go down
-        // after the pinned chat has filled the rail's body.
         if !presenting {
             self.paint_rail_canvas_edge(frame, viewport_height);
         }
@@ -460,7 +458,6 @@ impl WidgetHostNative {
         // 7.9. Motion timeline, docked under the canvas region.
         motion_timeline::paint(frame, &self.editor_state, viewport_width, viewport_height);
 
-        // 8. StatusBar — floating bottom-right.
         if let Some(status_rect) =
             canvas_geometry::status_bar_rect(&self.editor_state, viewport_width, viewport_height)
                 .filter(|_| !presenting && !touch_layout)
@@ -487,7 +484,11 @@ impl WidgetHostNative {
         // 8.4. Floating align/distribute toolbar — visible whenever
         //      2+ nodes are selected. Sits above the canvas but
         //      below status / modal overlays.
-        let canvas_region = canvas_rect;
+        let canvas_region = canvas_geometry::usable_canvas_rect(
+            &self.editor_state,
+            viewport_width,
+            viewport_height,
+        );
         if self.preview.is_none()
             && !touch_layout
             && !workspace_visible

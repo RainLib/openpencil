@@ -88,6 +88,14 @@ impl CkInner {
             }
         }
         let (w, h) = self.backend.logical_size();
+        self.host.editor_state_mut().editor_ui.reduced_motion = web_sys::window()
+            .and_then(|window| {
+                window
+                    .match_media("(prefers-reduced-motion: reduce)")
+                    .ok()
+                    .flatten()
+            })
+            .is_some_and(|query| query.matches());
         self.backend.begin_frame();
         self.host.paint_dyn(&mut self.backend, w, h);
         self.backend.end_frame();
@@ -149,7 +157,7 @@ impl CkInner {
                 );
             }
         }
-        if self.host.layout_transition_active() {
+        if self.host.layout_transition_active() || self.host.chrome_motion_pending() {
             crate::repaint_coalescer::request();
         }
         if op_editor_ui::image_runtime::has_pending_decodes() {

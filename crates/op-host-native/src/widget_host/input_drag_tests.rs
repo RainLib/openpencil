@@ -430,6 +430,8 @@ fn anchor_drag_back_to_start_lands_at_start() {
     let viewport_w = 1440.0;
     let viewport_h = 900.0;
     let (cx0, cy0, _cw, _ch) = host.canvas_region(viewport_w, viewport_h);
+    let cy0 = cy0 + op_editor_ui::widgets::TOP_BAR_HEIGHT;
+    host.editor_state_mut().viewport.pan_y = op_editor_ui::widgets::TOP_BAR_HEIGHT;
     // Drag away to doc (80, 25).
     host.apply_cursor_move(cx0 + 80.0, cy0 + 25.0);
     let after_first = anchor_at(&host, "n60", 1);
@@ -483,7 +485,6 @@ fn node_drag_not_intercepted_by_align_toolbar_hover() {
     // Codex CONCERN: with 2+ selected, an active node-drag must
     // keep moving the nodes when the cursor sweeps the align
     // toolbar's hit region.
-    use op_editor_ui::widgets::TOP_BAR_HEIGHT;
     let mut host = WidgetHostNative::new();
     seed(
         &mut host,
@@ -502,14 +503,21 @@ fn node_drag_not_intercepted_by_align_toolbar_hover() {
     host.mark_paint_dirty_for_test();
     let viewport_w = 1440.0;
     let viewport_h = 900.0;
-    let (cx0, cy0, _cw, _ch) = host.canvas_region(viewport_w, viewport_h);
+    let aperture = op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(
+        host.editor_state(),
+        viewport_w,
+        viewport_h,
+    );
+    let (cx0, cy0) = (aperture.origin.x, aperture.origin.y);
+    host.editor_state_mut().viewport.pan(cx0, cy0);
     let press_x = cx0 + 60.0;
     let press_y = cy0 + 210.0;
     host.apply_press(press_x, press_y, viewport_w, viewport_h);
     assert!(host.node_drag.is_some(), "node_drag must seed on press");
     let zoom = host.editor_state().viewport.zoom.max(0.0001);
-    let target_x = host.editor_state().editor_ui.layer_panel_width + 400.0;
-    let target_y = TOP_BAR_HEIGHT + 24.0;
+    let align = host.align_toolbar_rect(viewport_w, viewport_h).unwrap();
+    let target_x = align.origin.x + align.size.x / 2.0;
+    let target_y = align.origin.y + align.size.y / 2.0;
     let expected_dx = (target_x - press_x) / zoom;
     let expected_dy = (target_y - press_y) / zoom;
     host.apply_cursor_move(target_x, target_y);

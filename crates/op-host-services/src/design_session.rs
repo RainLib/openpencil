@@ -487,7 +487,8 @@ pub fn fit_design_viewport_to_content(
     let Some(bounds) = active_content_bounds(state) else {
         return false;
     };
-    let (canvas_w, canvas_h) = design_canvas_size(state, viewport_width, viewport_height);
+    let aperture = design_canvas_aperture(state, viewport_width, viewport_height);
+    let (canvas_w, canvas_h) = (aperture.size.x, aperture.size.y);
     if canvas_w <= 1.0 || canvas_h <= 1.0 {
         return false;
     }
@@ -503,8 +504,8 @@ pub fn fit_design_viewport_to_content(
         .clamp(Viewport::MIN_ZOOM, Viewport::MAX_ZOOM);
     let center_x = (bounds.x + bounds.w / 2.0) as f32;
     let center_y = (bounds.y + bounds.h / 2.0) as f32;
-    let next_pan_x = canvas_w / 2.0 - center_x * zoom;
-    let next_pan_y = canvas_h / 2.0 - center_y * zoom;
+    let next_pan_x = aperture.origin.x + canvas_w / 2.0 - center_x * zoom;
+    let next_pan_y = aperture.origin.y + canvas_h / 2.0 - center_y * zoom;
 
     let changed = (state.viewport.zoom - zoom).abs() > 0.001
         || (state.viewport.pan_x - next_pan_x).abs() > 0.5
@@ -543,8 +544,6 @@ pub fn active_content_bounds(state: &EditorState) -> Option<DocRect> {
     })
 }
 
-/// The visible canvas region (width, height) given the current sidebar /
-/// right-rail state. Public for the desktop residual's viewport-fit tests.
 /// True when the active page's content is FULLY visible in the canvas
 /// region at the current viewport — used by the design-loop host to decide
 /// whether a growth batch pushed the design out of view (refit) or the
@@ -557,40 +556,41 @@ pub fn design_content_fits_viewport(
     let Some(bounds) = active_content_bounds(state) else {
         return true;
     };
-    let (canvas_w, canvas_h) = design_canvas_size(state, viewport_width, viewport_height);
-    if canvas_w <= 1.0 || canvas_h <= 1.0 {
+    let aperture = design_canvas_aperture(state, viewport_width, viewport_height);
+    if aperture.size.x <= 1.0 || aperture.size.y <= 1.0 {
         return true;
     }
     let zoom = state.viewport.zoom;
-    let left = bounds.x as f32 * zoom + state.viewport.pan_x;
-    let top = bounds.y as f32 * zoom + state.viewport.pan_y;
+    let left = bounds.x as f32 * zoom + state.viewport.pan_x - aperture.origin.x;
+    let top = bounds.y as f32 * zoom + state.viewport.pan_y - aperture.origin.y;
     let right = left + bounds.w as f32 * zoom;
     let bottom = top + bounds.h as f32 * zoom;
     const MARGIN: f32 = 2.0;
-    left >= -MARGIN && top >= -MARGIN && right <= canvas_w + MARGIN && bottom <= canvas_h + MARGIN
+    left >= -MARGIN
+        && top >= -MARGIN
+        && right <= aperture.size.x + MARGIN
+        && bottom <= aperture.size.y + MARGIN
 }
 
+/// Available fit dimensions for the design pipeline.
 pub fn design_canvas_size(
     state: &EditorState,
     viewport_width: f32,
     viewport_height: f32,
 ) -> (f32, f32) {
-    // Delegate to the ONE function the hosts paint the canvas widget
-    // with. This used to re-derive the size from the sidebar and the
-    // property panel alone, which is right for the professional editor
-    // and wrong everywhere else: the Studio workspace docks the chat on
-    // the left and reserves a deck strip at the bottom, so the design
-    // pipeline's own auto-fit centred each run's boards for a canvas
-    // 320 px wider and 218 px taller than the one they were drawn into,
-    // and every generated deck sat low and right of centre with its last
-    // board clipped (measured 2026-09-13). Two fits, two answers; the
-    // painter's answer is the only one that can be correct.
-    let (_, _, canvas_w, canvas_h) = op_editor_ui::widgets::host_canvas_geometry::canvas_region(
-        state,
-        viewport_width,
-        viewport_height,
-    );
-    (canvas_w, canvas_h)
+    let aperture = design_canvas_aperture(state, viewport_width, viewport_height);
+    (aperture.size.x, aperture.size.y)
+}
+
+/// Window-space fit area, expressed in the local coordinates of the
+/// current document stage. The floating editor and docked Studio share
+/// the host fit geometry but have different stage origins.
+fn design_canvas_aperture(state: &EditorState, w: f32, h: f32) -> op_editor_ui::Rect {
+    use op_editor_ui::widgets::{host_canvas_geometry::canvas_origin, missing_fonts_notice};
+    let mut fit = missing_fonts_notice::fit_canvas_rect(state, w, h);
+    let (x, y) = canvas_origin(state);
+    fit.origin -= op_editor_ui::Point2D::new(x, y);
+    fit
 }
 
 #[cfg(test)]

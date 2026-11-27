@@ -1,9 +1,6 @@
 //! Press-path tests for selection promotion / enter-group and the
 //! node-drag release commit (auto-layout reorder + reparent-to-root).
 //!
-//! Geometry discipline: viewport 1440×900, fixtures placed at doc
-//! x ≥ 400 so every screen press lands right of the AI chat float
-//! (x ≤ 612) and the floating toolbar (x ≈ 252-300, y ≈ 60-400).
 
 use super::{CursorHint, NodeDragState, WidgetHostNative};
 use op_editor_core::{NodeId, PenNodeExt, Tool};
@@ -50,7 +47,10 @@ const FOUR_LEVEL: &str = r#"{"version":"1.0.0","children":[
 /// Screen point for a doc point (zoom 1, pan 0 in a fresh host).
 fn screen_at(host: &WidgetHostNative, doc_x: f32, doc_y: f32) -> (f32, f32) {
     let (cx0, cy0, _cw, _ch) = host.canvas_region(VIEWPORT_W, VIEWPORT_H);
-    (cx0 + doc_x, cy0 + doc_y)
+    (
+        cx0 + host.editor_state().viewport.pan_x + doc_x,
+        cy0 + host.editor_state().viewport.pan_y + doc_y,
+    )
 }
 
 fn press_doc(host: &mut WidgetHostNative, doc_x: f32, doc_y: f32) {
@@ -190,6 +190,7 @@ fn clicking_root_frame_label_selects_that_root() {
     let mut host = WidgetHostNative::new();
     seed(&mut host, FOUR_LEVEL);
 
+    host.editor_state_mut().viewport.pan_y = op_editor_ui::widgets::TOP_BAR_HEIGHT;
     press_doc(&mut host, 424.0, 42.0);
 
     assert_eq!(host.editor_state().selection.anchor, NodeId::new("root"));
@@ -222,6 +223,7 @@ fn cursor_hover_on_frame_label_resolves_to_root() {
     let _ = host.layout_scene();
     host.last_viewport_w = VIEWPORT_W;
     host.last_viewport_h = VIEWPORT_H;
+    host.editor_state_mut().viewport.pan_y = op_editor_ui::widgets::TOP_BAR_HEIGHT;
     let (x, y) = screen_at(&host, 424.0, 42.0);
 
     assert!(host.apply_cursor_move(x, y));

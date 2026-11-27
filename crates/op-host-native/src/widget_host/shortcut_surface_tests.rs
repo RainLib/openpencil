@@ -322,12 +322,12 @@ fn paste_figma_nodes_centres_fresh_ids_and_selects() {
 
     // Capture the canvas centre BEFORE the paste — the new selection
     // reveals the property panel, which narrows the canvas region.
-    let (_cx0, _cy0, cw, ch) = host.canvas_region(1200.0, 800.0);
-    let expected = host
-        .editor_state()
-        .viewport
-        .to_document(op_editor_ui::Point2D::new(cw / 2.0, ch / 2.0))
-        .x as f64;
+    let expected = op_editor_ui::widgets::host_canvas_geometry::canvas_centre_doc_point(
+        host.editor_state(),
+        1200.0,
+        800.0,
+    )
+    .x as f64;
 
     assert!(host.paste_figma_nodes(incoming, 1200.0, 800.0));
 

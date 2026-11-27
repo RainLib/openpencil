@@ -8,8 +8,8 @@ use op_editor_core::{
     EditorState, Locale, NodeId,
 };
 use op_editor_ui::widgets::{
-    editor_navigation_host::NavigationHost, editor_panel_chrome, host_canvas_geometry as geometry,
-    slides_panel_flow, LayerPanel, LayerPanelHit,
+    editor_navigation_host::NavigationHost, editor_panel_chrome, editor_workspace,
+    host_canvas_geometry as geometry, slides_panel_flow, LayerPanel, LayerPanelHit, Toolbar,
 };
 use op_editor_ui::Point2D;
 use op_host_native::{NativeBackend, NativeFrameBackend, WidgetHostNative};
@@ -22,14 +22,18 @@ const PLAIN: (bool, bool, bool) = (false, false, false);
 const COMMAND: (bool, bool, bool) = (true, false, false);
 
 fn shot(host: &mut WidgetHostNative, name: &str) {
+    shot_at(host, W, H, name);
+}
+
+fn shot_at(host: &mut WidgetHostNative, w: f32, h: f32, name: &str) {
     let mut native = NativeBackend::with_dpi(DPR);
     let mut surface =
-        skia_safe::surfaces::raster_n32_premul(((W * DPR) as i32, (H * DPR) as i32)).unwrap();
+        skia_safe::surfaces::raster_n32_premul(((w * DPR) as i32, (h * DPR) as i32)).unwrap();
     surface.canvas().scale((DPR, DPR));
     host.paint(
         &mut NativeFrameBackend::new(&mut native, surface.canvas()),
-        W,
-        H,
+        w,
+        h,
     );
     let Some(dir) = std::env::var_os("OPENPENCIL_UX_EVIDENCE_DIR") else {
         return;
@@ -41,6 +45,72 @@ fn shot(host: &mut WidgetHostNative, name: &str) {
         .encode(None, skia_safe::EncodedImageFormat::PNG, 100)
         .unwrap();
     std::fs::write(dir.join(format!("native-{name}.png")), png.as_bytes()).unwrap();
+}
+
+#[test]
+fn workspace_motion_locks_skia_rail_paint_to_pointer_and_accessibility_geometry() {
+    for (w, h) in [(W, H), (820.0, 760.0)] {
+        let mut state =
+            EditorState::from_document(jian_ops_schema::load_str(PROVIDED).unwrap().value);
+        state.editor_ui.home.hide();
+        state.editor_ui.scenario = Some(TemplateScene::Slides);
+        state.viewport.pan(330.0, 230.0);
+        let child = NodeId::new("square-card");
+        let mut host = WidgetHostNative::new();
+        host.install_imported_state(state);
+        host.set_now_ms(1000);
+        shot_at(&mut host, w, h, &format!("{w}-open"));
+        let state = host.editor_state();
+        let side = geometry::layer_panel_rect_at(state, w, h);
+        let tree = slides_panel_flow::layers_content_rect(state, side);
+        let panel = LayerPanel::from_editor(state);
+        let row = (tree.origin.y as u32..(tree.origin.y + 350.0) as u32)
+            .map(|y| Point2D::new(tree.origin.x + 90.0, y as f32 + 0.5))
+            .find(|&p| panel.hit_test(tree, p) == Some(LayerPanelHit::Layer(child.clone())))
+            .unwrap();
+        host.apply_cursor_move(row.x, row.y);
+        host.apply_press(row.x, row.y, w, h);
+        host.apply_release();
+        assert_eq!(host.editor_state().selection.anchor, child);
+        shot_at(&mut host, w, h, &format!("{w}-selected"));
+
+        let viewport = host.editor_state().viewport;
+        let mut prior_x = f32::INFINITY;
+        assert!(host.apply_a11y_action(3010, true));
+        assert!(host.apply_a11y_action(3010, false));
+        for time in [1010, 1047, 1085, 1122, 1160] {
+            host.set_now_ms(time);
+            shot_at(&mut host, w, h, &format!("{w}-close-{time}"));
+            let state = host.editor_state();
+            let track = geometry::toolbar_rect_for(state, w, h);
+            let control = Toolbar::for_editor(state).sidebar_button_rect(track);
+            assert!(control.origin.x < prior_x);
+            prior_x = control.origin.x;
+            assert_eq!(state.viewport, viewport);
+            assert_eq!(state.selection.anchor, child);
+            let tree = host.accessibility_tree_update(w, h);
+            let (_, node) = tree.nodes.iter().find(|(id, _)| id.0 == 3010).unwrap();
+            assert_eq!(tree.focus.0, 3010);
+            assert_eq!(node.bounds().unwrap().x0, f64::from(control.origin.x));
+        }
+        assert_eq!(prior_x, 12.0);
+        assert_eq!(editor_workspace::sidebar_fraction(host.editor_state()), 0.0);
+
+        let state = host.editor_state();
+        let track = geometry::toolbar_rect_for(state, w, h);
+        let control = Toolbar::for_editor(state).sidebar_button_rect(track);
+        let p = control.origin + control.size / 2.0;
+        host.apply_cursor_move(p.x, p.y);
+        host.apply_press(p.x, p.y, w, h);
+        host.apply_release();
+        assert!(host.editor_state().editor_ui.sidebar_open);
+        host.editor_state_mut().editor_ui.reduced_motion = true;
+        host.set_now_ms(1161);
+        shot_at(&mut host, w, h, &format!("{w}-reduced"));
+        assert_eq!(editor_workspace::sidebar_fraction(host.editor_state()), 1.0);
+        assert!(!host.text_input_focus_active());
+        assert_eq!(host.editor_state().selection.anchor, child);
+    }
 }
 
 fn click(host: &mut WidgetHostNative, point: Point2D) {
@@ -56,9 +126,7 @@ fn editor_sample_preserves_selection_and_document_across_chrome_and_presentation
     state.editor_ui.home.hide();
     state.editor_ui.locale = Locale::EnUs;
     state.editor_ui.scenario = Some(TemplateScene::Slides);
-    state
-        .viewport
-        .pan(90.0, 230.0 - op_editor_ui::widgets::TOP_BAR_HEIGHT);
+    state.viewport.pan(330.0, 230.0);
     let mut host = WidgetHostNative::new();
     host.install_imported_state(state);
     host.set_now_ms(1000);
@@ -131,7 +199,7 @@ fn editor_sample_preserves_selection_and_document_across_chrome_and_presentation
     assert_eq!(host.editor_state().viewport.zoom, 0.5);
 
     let page_point = |host: &WidgetHostNative, index| {
-        let rail = geometry::layer_panel_rect(host.editor_state(), H);
+        let rail = geometry::layer_panel_rect_at(host.editor_state(), W, H);
         let tree = slides_panel_flow::layers_content_rect(host.editor_state(), rail);
         let panel = LayerPanel::from_editor(host.editor_state());
         (tree.origin.y as u32..tree.origin.y as u32 + 180)

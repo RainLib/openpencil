@@ -1,12 +1,6 @@
 //! `apply_press` tiers 3-5 — the rail-overlay band, the TopBar, and
 //! Preview (Play) mode.
 //!
-//! Tier 3 covers surfaces that float over the rails: the image-fill
-//! popover, the StatusBar controls, the panel-resize gutter, and the slice
-//! of the chat model picker that can lift above the TopBar. Several of
-//! these are gated on `in_git_panel` / `in_chat_model_picker` because the
-//! Git panel and the picker paint above them.
-//!
 //! Tier 5 must stay AFTER the TopBar tier: the Play/Stop button lives in
 //! the bar, and every other press while previewing routes into the runtime.
 
@@ -87,7 +81,15 @@ impl WidgetHostNative {
         if y >= TOP_BAR_HEIGHT && !in_git_panel && !in_chat_model_picker {
             if let Some(kind) = self.panel_resize_hover(x, y, viewport_width) {
                 let start_width = match kind {
-                    PanelResizeKind::LayerRight => self.editor_state.editor_ui.layer_panel_width,
+                    PanelResizeKind::LayerRight => {
+                        op_editor_ui::widgets::host_canvas_geometry::layer_panel_rect_at(
+                            &self.editor_state,
+                            viewport_width,
+                            viewport_height,
+                        )
+                        .size
+                        .x
+                    }
                     PanelResizeKind::PropertyLeft => {
                         self.editor_state.editor_ui.property_panel_width
                     }

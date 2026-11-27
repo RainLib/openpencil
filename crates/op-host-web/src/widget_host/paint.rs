@@ -12,8 +12,8 @@ use super::WidgetHost;
 use op_editor_ui::widgets::host_canvas_geometry as canvas_geometry;
 use op_editor_ui::widgets::variables_panel::VariablesPanel;
 use op_editor_ui::widgets::{
-    motion_timeline, AIChatPlaceholder, CanvasViewport, LayerPanel, LayoutCx, PaintCx,
-    PropertyPanel, ShapePicker, StatusBar, Toolbar, Widget, TOOLBAR_WIDTH,
+    motion_timeline, AIChatPlaceholder, CanvasViewport, PaintCx, PropertyPanel, ShapePicker,
+    StatusBar, Toolbar, Widget,
 };
 use op_editor_ui::{Point2D, Rect, RenderBackend};
 
@@ -53,6 +53,11 @@ impl WidgetHost {
         viewport_height: f32,
     ) {
         self.image_input_geometry = None;
+        self.last_viewport_w = viewport_width;
+        self.last_viewport_h = viewport_height;
+        self.editor_state
+            .editor_ui
+            .sample_editor_chrome(self.now_ms);
         let _shader_frame = op_editor_ui::shader_clock::begin_frame(self.now_ms);
         // Rotate the transcript-cache owner if the active chat session changed,
         // BEFORE any resolve stores under it (mirrors native paint).
@@ -134,8 +139,6 @@ impl WidgetHost {
             self.theme.canvas_surface,
         );
 
-        let dpi = backend.dpi_scale();
-
         // Studio Home is a full-surface takeover: it and the overlays it
         // opens are the whole frame (native `paint.rs` returns the same way).
         if self.paint_home(&mut *backend, viewport_width, viewport_height) {
@@ -187,16 +190,10 @@ impl WidgetHost {
         // The rail's slides tab, resolved ahead of the long immutable
         // borrow below because deriving it needs `&mut self` (mirrors
         // native paint.rs), and it OWNS the rail when it is on show.
-        let rail_open =
-            self.editor_state.editor_ui.sidebar_open && !workspace_visible && !presenting;
-        let layer_card = (rail_open && canvas_geometry::floating_layer_card(&self.editor_state))
-            .then(|| canvas_geometry::layer_panel_rect(&self.editor_state, viewport_height));
-        let slides_panel = if rail_open {
-            self.slides_panel_frame(viewport_width, viewport_height)
-        } else {
-            None
-        };
-
+        let rail_open = (self.editor_state.editor_ui.sidebar_open
+            || op_editor_ui::widgets::editor_workspace::sidebar_painted(&self.editor_state))
+            && !workspace_visible
+            && !presenting;
         // Frame the slideshow board BEFORE the canvas painting so the camera
         // is ready.
         #[cfg(feature = "canvaskit")]
@@ -206,110 +203,16 @@ impl WidgetHost {
 
         let top_bar = self.top_bar();
         let top_bar_rect = self.top_bar_rect(viewport_width);
-        if !workspace_visible {
+        let floating = op_editor_ui::widgets::editor_workspace::active(&self.editor_state);
+        if !workspace_visible && !floating {
             let mut cx = PaintCx {
                 backend: &mut *backend,
             };
             top_bar.paint(&mut cx, top_bar_rect);
         }
 
-        // 3a. Slides tab — the same rail showing the deck's page
-        //     navigator instead of the layer tree.
-        if let Some(card) = layer_card {
-            op_editor_ui::widgets::editor_panel_chrome::begin_card(backend, card, 20.0);
-        }
-        if let Some(slides) = &slides_panel {
-            self.paint_slides_panel(&mut *backend, slides);
-        }
-        // 3a-1. Chat tab — the pinned chat owns the rail's BODY (it
-        //        paints in the ordinary chat pass below); the rail keeps
-        //        its card behind the panel and its tab row on top, and a
-        //        minimized chat carried in from a floating session is
-        //        expanded exactly like the native rail does.
-        let chat_owns_rail = rail_open
-            && slides_panel.is_none()
-            && op_editor_ui::widgets::slides_panel_flow::chat_tab_active(&self.editor_state);
-        if chat_owns_rail {
-            backend.fill_rect(self.layer_panel_rect(viewport_height), self.theme.card);
-            if self.editor_state.chat.is_minimized() {
-                self.editor_state.chat.expand();
-            }
-            if let Some(tabs) = self.slides_tab_row(viewport_height) {
-                self.paint_slides_tab_row(&mut *backend, &tabs);
-            }
-        }
-        if rail_open && slides_panel.is_none() && !chat_owns_rail {
-            let layer_panel_rect = self.layer_panel_rect(viewport_height);
-            // While a drag is active, paint against a panel with the
-            // source's subtree excluded — see native paint.rs. The
-            // panel walks the canonical `PenNode` tree off
-            // `EditorState`; the drag source id is shell-core's
-            // `NodeId` from the input path, losslessly accepted.
-            let active_drag = self.layer_drag.clone().filter(|d| {
-                d.active
-                    && self
-                        .layout_scene
-                        .active_page()
-                        .map(|p| p.find(d.source.as_str()).is_some())
-                        .unwrap_or(false)
-            });
-            let mut layer_panel = if let Some(d) = &active_drag {
-                LayerPanel::from_editor_with_drag_source(&self.editor_state, &d.source)
-            } else {
-                // Per-frame paint: resolve the row model through the
-                // owner-scoped cache so idle / streaming / hover repaints
-                // that don't touch the layer tree skip the walk + measure.
-                self.layer_panel()
-            };
-
-            // Auto-reveal selected node: if the selection changed and differs
-            // from the last-revealed anchor, expand ancestors and reveal.
-            // This covers MCP set_selection, undo/redo, and programmatic
-            // selection changes (not just canvas clicks).
-            if active_drag.is_none() {
-                // Only auto-reveal when not dragging; explicit drag interactions
-                // take precedence and manual collapse should be respected.
-                let should_reveal = match (
-                    &self.editor_state.selection.anchor,
-                    &self.editor_state.editor_ui.last_revealed_layer_anchor,
-                ) {
-                    (anchor, last) if anchor.is_real() => Some(anchor) != last.as_ref(),
-                    _ => false,
-                };
-                if should_reveal {
-                    op_editor_ui::widgets::scroll_flow::reveal_layer_panel_selection(
-                        &mut self.editor_state,
-                        &layer_panel,
-                        layer_panel_rect,
-                    );
-                    // Rebuild the panel after reveal to reflect any expanded ancestors.
-                    layer_panel = self.layer_panel();
-                }
-            }
-
-            if let Some(d) = &active_drag {
-                layer_panel.drop_target = layer_panel
-                    .drop_target_at(layer_panel_rect, Point2D::new(d.current_x, d.current_y));
-                if let Some(item) = LayerPanel::ghost_item_for(&self.editor_state, &d.source) {
-                    layer_panel.drag_ghost = Some((item, d.current_y));
-                }
-            }
-            layer_panel.now_ms = self.now_ms;
-            {
-                let mut cx = PaintCx {
-                    backend: &mut *backend,
-                };
-                layer_panel.paint(&mut cx, layer_panel_rect);
-            }
-            // The tab row heads the rail in BOTH tabs — it is how the
-            // user gets back to the slides.
-            if let Some(tabs) = self.slides_tab_row(viewport_height) {
-                self.paint_slides_tab_row(&mut *backend, &tabs);
-            }
-        }
-
-        if let Some(card) = layer_card {
-            op_editor_ui::widgets::editor_panel_chrome::end_card(backend, card, 20.0, &self.theme);
+        if rail_open && !floating {
+            self.paint_left_rail(backend, viewport_width, viewport_height);
         }
         // The region's own top edge: the TopBar's bottom in the editor, the
         // workspace toolbar's bottom while the workspace is docked.
@@ -403,6 +306,17 @@ impl WidgetHost {
             }
         }
 
+        if floating {
+            top_bar.paint(
+                &mut PaintCx {
+                    backend: &mut *backend,
+                },
+                top_bar_rect,
+            );
+            if rail_open {
+                self.paint_left_rail(backend, viewport_width, viewport_height);
+            }
+        }
         if !workspace_visible && !presenting {
             self.paint_comment_pins_layer(&mut *backend, viewport_width, viewport_height);
         }
@@ -459,17 +373,19 @@ impl WidgetHost {
         }
 
         let toolbar = Toolbar::for_editor(&self.editor_state);
-        let toolbar_h = toolbar
-            .layout(&LayoutCx {
-                available_width: TOOLBAR_WIDTH,
-                dpi,
-            })
-            .rect
-            .size
-            .y;
         let toolbar_rect =
-            canvas_geometry::toolbar_rect(&self.editor_state, toolbar_h, viewport_height);
-        if canvas_geometry::toolbar_fits(canvas_w) && !workspace_visible && !presenting {
+            canvas_geometry::toolbar_rect_for(&self.editor_state, viewport_width, viewport_height);
+        if canvas_geometry::toolbar_fits(
+            canvas_geometry::usable_canvas_rect(
+                &self.editor_state,
+                viewport_width,
+                viewport_height,
+            )
+            .size
+            .x,
+        ) && !workspace_visible
+            && !presenting
+        {
             let mut cx = PaintCx {
                 backend: &mut *backend,
             };
@@ -514,7 +430,14 @@ impl WidgetHost {
         // marquee / pickers / modals.
         if !workspace_visible && !presenting {
             use op_editor_ui::widgets::AlignToolbar;
-            if let Some(tb) = AlignToolbar::for_canvas_region(canvas_rect, &self.editor_state) {
+            if let Some(tb) = AlignToolbar::for_canvas_region(
+                canvas_geometry::usable_canvas_rect(
+                    &self.editor_state,
+                    viewport_width,
+                    viewport_height,
+                ),
+                &self.editor_state,
+            ) {
                 let hover = self.editor_state.editor_ui.align_toolbar_hover;
                 tb.paint(&mut *backend, &self.theme, hover);
             }

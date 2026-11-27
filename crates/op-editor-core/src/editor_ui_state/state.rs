@@ -22,12 +22,13 @@ pub struct EditorUiState {
     // --- Sidebar + panel metrics -----------------------------------
     pub sidebar_open: bool,
     pub layer_panel_width: f32,
+    pub editor_sidebar_width: f32,
+    pub editor_chrome_motion: super::editor_chrome_motion::EditorChromeMotion,
     pub property_panel_width: f32,
     /// User folded the professional editor's inspector without deselecting.
     pub property_panel_collapsed: bool,
     pub property_panel_disclosure_hovered: bool,
     /// Whether this session's Chat-tab width bump has run (`CHAT_TAB_MIN_WIDTH`).
-    /// Transient; the user's own drag is never overridden after the first bump.
     pub chat_tab_width_bumped: bool,
     /// Transient host ownership of chat; hides the internal Agent tab.
     pub host_owns_chat: bool,
@@ -179,7 +180,6 @@ pub struct EditorUiState {
     /// long page list scrolls within it.
     pub layer_pages_scroll: jian_core::scroll::ScrollState,
     /// Vertical scroll offset (px, ≥ 0) of the LayerPanel's 图层
-    /// (Layers) section row viewport.
     pub layer_layers_scroll: jian_core::scroll::ScrollState,
     /// Horizontal scroll offset (px, ≥ 0) of the LayerPanel's 页面
     /// row content. The row chrome stays fixed; only tree content shifts.

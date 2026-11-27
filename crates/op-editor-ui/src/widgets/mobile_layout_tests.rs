@@ -32,7 +32,7 @@ fn compact_canvas_uses_phone_bars_without_desktop_dead_zone() {
 #[test]
 fn medium_uses_bounded_side_surfaces_not_phone_sheets() {
     let state = touch_state(EditorSizeClass::Medium);
-    let layers = geometry::layer_panel_rect(&state, 1_112.0);
+    let layers = geometry::layer_panel_rect_at(&state, 1_280.0, 1_112.0);
     let properties = geometry::property_panel_rect(&state, 834.0, 1_112.0);
     let more = mobile_more_panel::more_panel_rect(&state, 834.0, 1_112.0);
 

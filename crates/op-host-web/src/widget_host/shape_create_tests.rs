@@ -11,12 +11,18 @@ fn frame_tool_drag_creates_and_keeps_a_frame() {
     let mut host = WidgetHost::new();
     host.editor_state.active_children_mut().clear();
     host.editor_state.clear_selection();
+    let visible = op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(
+        &host.editor_state,
+        VIEWPORT_W,
+        VIEWPORT_H,
+    );
+    host.editor_state.viewport.pan_x = visible.origin.x + 50.0;
     host.editor_state.tool = Tool::Frame;
     host.editor_state_dirty = true;
 
     let (cx0, cy0, _, _) = host.canvas_region(VIEWPORT_W, VIEWPORT_H);
-    let start = Point2D::new(cx0 + 100.0, cy0 + 100.0);
-    let end = Point2D::new(cx0 + 260.0, cy0 + 190.0);
+    let start = Point2D::new(cx0 + host.editor_state.viewport.pan_x + 100.0, cy0 + 100.0);
+    let end = Point2D::new(cx0 + host.editor_state.viewport.pan_x + 260.0, cy0 + 190.0);
 
     assert!(host.apply_press(start.x, start.y, VIEWPORT_W, VIEWPORT_H));
     assert_eq!(host.editor_state.active_children().len(), 0);
@@ -45,11 +51,17 @@ fn frame_tool_press_without_drag_does_not_flash_a_temporary_frame() {
     let mut host = WidgetHost::new();
     host.editor_state.active_children_mut().clear();
     host.editor_state.clear_selection();
+    let visible = op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(
+        &host.editor_state,
+        VIEWPORT_W,
+        VIEWPORT_H,
+    );
+    host.editor_state.viewport.pan_x = visible.origin.x + 50.0;
     host.editor_state.tool = Tool::Frame;
     host.editor_state_dirty = true;
 
     let (cx0, cy0, _, _) = host.canvas_region(VIEWPORT_W, VIEWPORT_H);
-    let start = Point2D::new(cx0 + 100.0, cy0 + 100.0);
+    let start = Point2D::new(cx0 + host.editor_state.viewport.pan_x + 100.0, cy0 + 100.0);
 
     assert!(host.apply_press(start.x, start.y, VIEWPORT_W, VIEWPORT_H));
     assert_eq!(host.editor_state.active_children().len(), 0);
@@ -64,11 +76,17 @@ fn text_tool_still_creates_on_press() {
     let mut host = WidgetHost::new();
     host.editor_state.active_children_mut().clear();
     host.editor_state.clear_selection();
+    let visible = op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(
+        &host.editor_state,
+        VIEWPORT_W,
+        VIEWPORT_H,
+    );
+    host.editor_state.viewport.pan_x = visible.origin.x + 50.0;
     host.editor_state.tool = Tool::Text;
     host.editor_state_dirty = true;
 
     let (cx0, cy0, _, _) = host.canvas_region(VIEWPORT_W, VIEWPORT_H);
-    let start = Point2D::new(cx0 + 100.0, cy0 + 100.0);
+    let start = Point2D::new(cx0 + host.editor_state.viewport.pan_x + 100.0, cy0 + 100.0);
 
     assert!(host.apply_press(start.x, start.y, VIEWPORT_W, VIEWPORT_H));
     assert_eq!(host.editor_state.active_children().len(), 1);
@@ -83,11 +101,17 @@ fn text_tool_press_enters_editing_so_typing_updates_created_text() {
     let mut host = WidgetHost::new();
     host.editor_state.active_children_mut().clear();
     host.editor_state.clear_selection();
+    let visible = op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(
+        &host.editor_state,
+        VIEWPORT_W,
+        VIEWPORT_H,
+    );
+    host.editor_state.viewport.pan_x = visible.origin.x + 50.0;
     host.editor_state.tool = Tool::Text;
     host.editor_state_dirty = true;
 
     let (cx0, cy0, _, _) = host.canvas_region(VIEWPORT_W, VIEWPORT_H);
-    let start = Point2D::new(cx0 + 100.0, cy0 + 100.0);
+    let start = Point2D::new(cx0 + host.editor_state.viewport.pan_x + 100.0, cy0 + 100.0);
 
     assert!(host.apply_press(start.x, start.y, VIEWPORT_W, VIEWPORT_H));
     assert!(host.apply_release_with_viewport(VIEWPORT_W, VIEWPORT_H));
@@ -111,11 +135,17 @@ fn text_tool_first_typing_burst_reuses_create_history_snapshot() {
     let mut host = WidgetHost::new();
     host.editor_state.active_children_mut().clear();
     host.editor_state.clear_selection();
+    let visible = op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(
+        &host.editor_state,
+        VIEWPORT_W,
+        VIEWPORT_H,
+    );
+    host.editor_state.viewport.pan_x = visible.origin.x + 50.0;
     host.editor_state.tool = Tool::Text;
     host.editor_state_dirty = true;
 
     let (cx0, cy0, _, _) = host.canvas_region(VIEWPORT_W, VIEWPORT_H);
-    let start = Point2D::new(cx0 + 100.0, cy0 + 100.0);
+    let start = Point2D::new(cx0 + host.editor_state.viewport.pan_x + 100.0, cy0 + 100.0);
 
     assert!(host.apply_press(start.x, start.y, VIEWPORT_W, VIEWPORT_H));
     assert!(host.apply_release_with_viewport(VIEWPORT_W, VIEWPORT_H));

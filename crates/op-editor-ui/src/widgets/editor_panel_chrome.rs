@@ -1,6 +1,7 @@
 //! Shared floating-panel trim and the inspector disclosure affordance.
 
 use super::editor_state_ext::theme_for;
+use super::editor_workspace::PANEL_RADIUS;
 use super::host_canvas_geometry::{EDITOR_PANEL_INSET, EDITOR_PANEL_TOP};
 use super::icons::{draw_icon, Icon};
 use crate::{Point2D, Rect, RenderBackend, Theme};
@@ -14,6 +15,20 @@ pub fn begin_card(backend: &mut dyn RenderBackend, rect: Rect, radius: f32) {
 pub fn end_card(backend: &mut dyn RenderBackend, rect: Rect, radius: f32, theme: &Theme) {
     backend.restore();
     backend.stroke_round_rect(rect, radius, theme.editor_panel_colors().1, 1.0);
+}
+
+pub fn begin_sidebar(backend: &mut dyn RenderBackend, rect: Rect) {
+    begin_card(backend, rect, PANEL_RADIUS);
+}
+
+pub fn end_sidebar(
+    backend: &mut dyn RenderBackend,
+    state: &EditorState,
+    rect: Rect,
+    theme: &Theme,
+) {
+    end_card(backend, rect, PANEL_RADIUS, theme);
+    crate::workspace_accessibility::paint_tab_focus(backend, state, rect, theme);
 }
 
 pub fn inspector_button(state: &EditorState, width: f32) -> Option<Rect> {
@@ -40,6 +55,12 @@ pub fn inspector_button(state: &EditorState, width: f32) -> Option<Rect> {
         28.0,
         28.0,
     ))
+}
+
+pub fn inspector_button_at(state: &EditorState, width: f32, height: f32) -> Option<Rect> {
+    (height >= EDITOR_PANEL_TOP + 34.0 && width >= 56.0)
+        .then(|| inspector_button(state, width))
+        .flatten()
 }
 
 pub fn inspector_hover(state: &mut EditorState, point: Point2D, width: f32) -> bool {
@@ -75,4 +96,8 @@ pub fn paint_inspector_button(backend: &mut dyn RenderBackend, state: &EditorSta
         theme.foreground,
         1.4,
     );
+    use op_editor_core::editor_ui_state::editor_chrome_motion::ChromeControl;
+    if ui.editor_chrome_motion.keyboard_focus == Some(ChromeControl::Inspector) {
+        crate::workspace_accessibility::paint_focus(backend, rect, 8.0, &theme);
+    }
 }

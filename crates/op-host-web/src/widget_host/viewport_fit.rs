@@ -3,6 +3,27 @@
 use super::WidgetHost;
 
 impl WidgetHost {
+    pub(crate) fn place_imported_selection(&mut self, w: f32, h: f32) {
+        op_editor_ui::widgets::editor_workspace::place_imported_selection(
+            &mut self.editor_state,
+            w,
+            h,
+        );
+    }
+
+    #[cfg(feature = "canvaskit")]
+    pub(crate) fn anchor_initial_document_in_canvas(&mut self, w: f32, h: f32) {
+        let state = &mut self.editor_state;
+        if state.viewport == op_editor_core::Viewport::IDENTITY
+            && op_editor_ui::widgets::editor_workspace::active(state)
+        {
+            // The first bound file is visible at 100%. Later sync patches
+            // must not change the pan the user already established.
+            let canvas =
+                op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(state, w, h);
+            state.viewport.pan(canvas.origin.x, canvas.origin.y);
+        }
+    }
     /// Rebuild the newly-active page scene before deriving its fit. Page
     /// navigation must use this helper instead of calling `zoom_to_fit`
     /// immediately after mutating `editor_state`, otherwise the lazy scene

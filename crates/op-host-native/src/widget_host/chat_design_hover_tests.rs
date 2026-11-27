@@ -343,6 +343,8 @@ fn ordinary_chat_surface_wins_when_overlapping_variables_panel() {
     // is retired; the chat surface that can still overlap it is the
     // composer card at the canvas floor, under a VariablesPanel the
     // user stretched tall. The point is derived from BOTH live rects.
+    host.editor_state_mut().editor_ui.sidebar_open = false;
+    host.editor_state_mut().chat.focus_input_at_end(0);
     host.editor_state_mut().editor_ui.variables_panel_open = true;
     host.editor_state_mut().editor_ui.variables_panel_size = Some((744.0, 760.0));
     let variables_rect = host
@@ -426,10 +428,7 @@ fn align_toolbar_whole_card_wins_over_chat_surface() {
 #[test]
 fn moving_from_chat_into_status_clears_chat_and_lower_hover_in_one_event() {
     let mut host = WidgetHostNative::new();
-    // The maximized panel that covered the status bar is retired. The
-    // real overlap on the new contract is the composer card meeting
-    // the status bar at the canvas floor on a NARROW viewport — both
-    // dock to the floor, and the canvas is too slim to keep them apart.
+    // Even the narrow layout keeps the composer clear of the status controls.
     let (viewport_w, viewport_h) = (700.0, 800.0);
     host.last_viewport_w = viewport_w;
     host.last_viewport_h = viewport_h;
@@ -440,7 +439,7 @@ fn moving_from_chat_into_status_clears_chat_and_lower_hover_in_one_event() {
     let expected = StatusBar::for_editor(host.editor_state())
         .control_at(status_rect, point)
         .expect("search control");
-    assert!(host.chat_panel_surface_contains(point.x, point.y, viewport_w, viewport_h));
+    assert!(!host.chat_panel_surface_contains(point.x, point.y, viewport_w, viewport_h));
     seed_chat_and_lower_hover(&mut host);
 
     assert!(host.apply_cursor_move(point.x, point.y));

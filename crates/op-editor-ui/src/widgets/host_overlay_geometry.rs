@@ -17,7 +17,9 @@
 use op_editor_core::EditorState;
 
 use crate::layout_scene::LayoutScene;
-use crate::widgets::host_canvas_geometry::{canvas_rect, canvas_region};
+use crate::widgets::host_canvas_geometry::{
+    canvas_centre_local, canvas_origin, usable_canvas_rect,
+};
 use crate::widgets::{
     ExportQuickMenu, ImportMenu, LocalePicker, ShapePicker, Toolbar, TopBar,
     COMPONENT_BROWSER_PANEL_H, COMPONENT_BROWSER_PANEL_W, DESIGN_MD_PANEL_H, DESIGN_MD_PANEL_W,
@@ -31,10 +33,7 @@ use crate::{Point2D, Rect};
 /// The full-width TopBar rect — the anchor frame every TopBar-hosted
 /// dropdown measures its button from.
 pub fn top_bar_rect(viewport_w: f32) -> Rect {
-    Rect {
-        origin: Point2D::new(0.0, 0.0),
-        size: Point2D::new(viewport_w, TOP_BAR_HEIGHT),
-    }
+    super::editor_workspace::top_bar_rect(viewport_w)
 }
 
 /// Step the canvas zoom from a StatusBar `[-]` / `[+]` click, anchored
@@ -48,8 +47,7 @@ pub fn status_bar_zoom(state: &mut EditorState, zoom_in: bool, viewport_w: f32, 
     // call feeds it `window_pt - canvas_origin`), so the anchor is the
     // canvas-region centre relative to the canvas origin — NOT the
     // window-space centre.
-    let (_cx0, _cy0, cw, ch) = canvas_region(state, viewport_w, viewport_h);
-    let center = Point2D::new(cw / 2.0, ch / 2.0);
+    let center = canvas_centre_local(state, viewport_w, viewport_h);
     state
         .viewport
         .zoom_at(center, if zoom_in { STEP } else { -STEP });
@@ -60,12 +58,12 @@ pub fn status_bar_zoom(state: &mut EditorState, zoom_in: bool, viewport_w: f32, 
 /// Callers refresh the scene first and `mark_dirty` after.
 pub fn zoom_to_fit(state: &mut EditorState, scene: &LayoutScene, viewport_w: f32, viewport_h: f32) {
     if let Some(content) = scene.content_bounds() {
-        let canvas = canvas_rect(state, viewport_w, viewport_h);
         let fit = super::missing_fonts_notice::fit_canvas_rect(state, viewport_w, viewport_h);
         state
             .viewport
             .fit_to_with_max_zoom(content, fit.size.x, fit.size.y, 64.0, 1.0);
-        state.viewport.pan_y += fit.origin.y - canvas.origin.y;
+        let (x, y) = canvas_origin(state);
+        state.viewport.pan(fit.origin.x - x, fit.origin.y - y);
     }
 }
 
@@ -90,13 +88,13 @@ pub fn zoom_to_fit_node(
     else {
         return false;
     };
-    let canvas = canvas_rect(state, viewport_w, viewport_h);
     let fit = super::missing_fonts_notice::fit_canvas_rect(state, viewport_w, viewport_h);
     let before = state.viewport;
     state
         .viewport
         .fit_to_with_max_zoom(bounds, fit.size.x, fit.size.y, 48.0, 1.0);
-    state.viewport.pan_y += fit.origin.y - canvas.origin.y;
+    let (x, y) = canvas_origin(state);
+    state.viewport.pan(fit.origin.x - x, fit.origin.y - y);
     state.viewport != before
 }
 
@@ -122,13 +120,12 @@ pub fn shape_picker_rect(state: &EditorState, viewport_w: f32, viewport_h: f32) 
             size: Point2D::new(SHAPE_PICKER_WIDTH, ShapePicker::panel_height()),
         };
     }
-    let (cx0, _cy, cw, _ch) = canvas_region(state, viewport_w, viewport_h);
     let toolbar = Toolbar::for_editor(state);
-    let toolbar_rect = super::host_canvas_geometry::toolbar_rect_for(state, viewport_h);
+    let toolbar_rect = super::host_canvas_geometry::toolbar_rect_for(state, viewport_w, viewport_h);
     let slot = toolbar
         .shape_slot_rect(toolbar_rect)
         .unwrap_or(toolbar_rect);
-    let max_x = cx0 + cw - SHAPE_PICKER_WIDTH - 4.0;
+    let max_x = viewport_w - SHAPE_PICKER_WIDTH - 4.0;
     let toolbar_right = toolbar_rect.origin.x + toolbar_rect.size.x;
     Rect {
         origin: Point2D::new(
@@ -282,7 +279,7 @@ pub fn prompt_center_panel_rect(
     if !state.editor_ui.prompt_center.open {
         return None;
     }
-    let canvas = canvas_rect(state, viewport_w, viewport_h);
+    let canvas = usable_canvas_rect(state, viewport_w, viewport_h);
     let viewport_w = viewport_w.max(0.0);
     let viewport_h = viewport_h.max(0.0);
     let available_h = (viewport_h - TOP_BAR_HEIGHT).max(0.0);

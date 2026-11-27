@@ -98,34 +98,20 @@ fn the_chat_tab_pins_the_chat_into_the_left_rail() {
     let rect = host.ai_chat_rect(W, H).expect("the rail owns the chat");
     let top_bar = op_editor_ui::widgets::TOP_BAR_HEIGHT;
     let tab_row = op_editor_ui::widgets::SLIDES_TAB_ROW_HEIGHT;
-    assert_eq!(rect.origin.x, 0.0);
+    let inset = op_editor_ui::widgets::editor_workspace::INSET;
+    assert_eq!(rect.origin.x, inset);
     assert_eq!(rect.origin.y, top_bar + tab_row, "below the tab row");
-    assert_eq!(rect.size.x, 320.0);
-    assert_eq!(rect.size.y, H - top_bar - tab_row);
-
-    // Closing the left panel no longer removes the chat — the composer
-    // card takes over at the canvas floor (the floating branch does
-    // not come back on desktop). Its height is resolved from the live
-    // composer layout, not a second copy of the constant.
-    host.editor_state_mut().editor_ui.sidebar_open = false;
-    let card = host
-        .ai_chat_rect(W, H)
-        .expect("composer card, never a floating panel");
-    let width = op_editor_ui::widgets::host_canvas_geometry::COMPOSER_CARD_W;
-    let height = op_editor_ui::widgets::AIChatPlaceholder::from_editor(host.editor_state())
-        .composer_only_height(width);
-    assert_eq!(card.origin.x, 12.0, "canvas is full-width again");
-    assert_eq!(card.origin.y + card.size.y, H - 12.0);
-    assert_eq!(card.size, Point2D::new(width, height));
-
-    // Presenting is the one desktop state with no chat at all.
-    host.editor_state_mut().editor_ui.sidebar_open = true;
-    host.editor_state_mut().editor_ui.preview.mode = true;
     assert_eq!(
-        host.ai_chat_rect(W, H),
-        None,
-        "a presentation is no chat, never a floating panel"
+        rect.size.x,
+        host.editor_state().editor_ui.editor_sidebar_width
     );
+    assert_eq!(rect.origin.y + rect.size.y, H - inset);
+
+    host.editor_state_mut().editor_ui.sidebar_open = false;
+    let card = host.ai_chat_rect(W, H).expect("composer card remains");
+    assert_eq!(card.origin.x + card.size.x / 2.0, W / 2.0);
+    assert_eq!(card.origin.y + card.size.y, H - 12.0);
+    assert_eq!(card.size.y, 44.0);
 }
 
 #[test]

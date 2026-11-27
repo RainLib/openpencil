@@ -157,6 +157,9 @@ fn tabs_for_state(state: &EditorState, panel: Rect) -> SlidesPanelTabs {
     };
     if state.editor_ui.touch_chrome() {
         SlidesPanelTabs::new_touch(panel, active, &desc)
+    } else if super::editor_workspace::active(state) {
+        SlidesPanelTabs::new_editor(panel, active, &desc)
+            .with_highlight(state.editor_ui.editor_chrome_motion.tabs())
     } else {
         SlidesPanelTabs::new(panel, active, &desc)
     }
@@ -397,6 +400,49 @@ pub fn tab_cursor_move(state: &mut EditorState, tabs: &SlidesPanelTabs, point: P
     changed
 }
 
+/// The already resolved rail surface. The platform may render different
+/// thumbnails, but event ownership and mutations do not depend on them.
+pub enum SidebarPointerSurface<'a> {
+    Slides(&'a SlidesPanelLayout),
+    Tabs(&'a SlidesPanelTabs),
+    Hidden,
+}
+
+impl SidebarPointerSurface<'_> {
+    pub fn press(self, state: &mut EditorState, point: Point2D) -> bool {
+        match self {
+            Self::Slides(layout) => matches!(press(state, layout, point), SlidesPress::Claimed(_)),
+            Self::Tabs(tabs) => {
+                let Some(target) = tabs.hit(point) else {
+                    return false;
+                };
+                let panel = &mut state.editor_ui.slides_panel;
+                panel.pressed = Some(target);
+                panel.hover = Some(target);
+                true
+            }
+            Self::Hidden => false,
+        }
+    }
+
+    /// Whether the rail owns the point and whether it needs a repaint.
+    pub fn hover(self, state: &mut EditorState, point: Point2D) -> (bool, bool) {
+        match self {
+            Self::Slides(layout) => {
+                let changed = cursor_move(state, layout, point);
+                let owns =
+                    layout.contains_point(point) || state.editor_ui.slides_panel.drag.is_some();
+                (owns, changed)
+            }
+            Self::Tabs(tabs) => (
+                tabs.hit(point).is_some(),
+                tab_cursor_move(state, tabs, point),
+            ),
+            Self::Hidden => (false, state.editor_ui.slides_panel.clear_pointer()),
+        }
+    }
+}
+
 /// Close the gesture. The host applies whatever comes back.
 pub fn release(state: &mut EditorState, layout: &SlidesPanelLayout) -> SlidesRelease {
     let hover = state.editor_ui.slides_panel.hover;
@@ -520,6 +566,22 @@ pub fn select_tab(state: &mut EditorState, tab: LeftPanelTab) -> bool {
     panel.tab = tab;
     panel.clear_pointer();
     true
+}
+
+pub fn select_tab_at(state: &mut EditorState, tab: LeftPanelTab, now_ms: u64) -> bool {
+    let changed = select_tab(state, tab);
+    if super::editor_workspace::active(state) {
+        if tab == LeftPanelTab::Chat && state.editor_ui.chat_tab_available() {
+            state.chat.focus_input_at_end(now_ms);
+            return true;
+        }
+        if state.chat.focused {
+            state.chat.blur_input(now_ms);
+            state.editor_ui.close_chat_model_picker();
+            return true;
+        }
+    }
+    changed
 }
 
 /// Scroll the slide list. `None` when the pointer is not over the

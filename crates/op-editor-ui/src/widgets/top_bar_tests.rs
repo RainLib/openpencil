@@ -161,16 +161,7 @@ fn narrow_dirty_title_drops_git_before_filename_extension_or_status() {
     bar.agent_count = 0;
     bar.mcp_count = 0;
     bar.label_agents_and_mcp = "Agents & MCP";
-    // Wider than the original fixture by the right-cluster buttons that
-    // joined later (export + Asset Center) plus the Home button now sitting
-    // left of the title slot (icon + its leading divider). The title slot
-    // ends where chrome begins, so the window that produces "Git dropped,
-    // name intact" moves by exactly the width of those new controls.
-    let home_span = ICON_BUTTON + DIVIDER_GAP + DIVIDER_W + DIVIDER_GAP;
-    let rect = Rect {
-        origin: Point2D::ZERO,
-        size: Point2D::new(620.0 + ICON_BUTTON * 2.0 + home_span, TOP_BAR_HEIGHT),
-    };
+    let rect = crate::widgets::editor_workspace::top_bar_rect(680.0);
 
     let layout = bar.title_layout(rect, title_test_width);
     assert!(layout.file_name.ends_with(".op"), "{layout:?}");
@@ -336,124 +327,56 @@ fn agent_chip_hit_area_tracks_measured_text_width() {
 
 #[test]
 fn maximize_button_hit_tests_to_toggle_fullscreen() {
-    // The Play button is unconditionally available (desktop-only, not
-    // experimental-gated); this test asserts the full Maximize | Play |
-    // Download | Sun cluster layout.
     let bar = TopBar::new("Untitled");
-    let rect = Rect {
-        origin: Point2D::new(0.0, 0.0),
-        size: Point2D::new(1000.0, TOP_BAR_HEIGHT),
-    };
-    let cy = 8.0 + ICON_BUTTON / 2.0;
-    // Right cluster (right -> left): Maximize | Play | Download | Sun.
-    // Rightmost icon (Maximize) -> ToggleFullscreen.
-    let fs_cx = 1000.0 - PAD - ICON_BUTTON / 2.0;
+    let rect = crate::widgets::editor_workspace::top_bar_rect(1000.0);
+    let fullscreen = bar.fullscreen_button_rect(rect);
     assert_eq!(
-        bar.hit_test(rect, Point2D::new(fs_cx, cy)),
-        Some(TopBarHit::ToggleFullscreen),
+        bar.hit_test(rect, fullscreen.origin + fullscreen.size / 2.0),
+        Some(TopBarHit::ToggleFullscreen)
     );
-    // 2nd from right (Play) -> TogglePreview.
-    let play_cx = 1000.0 - PAD - ICON_BUTTON - ICON_BUTTON / 2.0;
+    let play = bar.preview_button_rect(rect);
+    assert!(play.origin.x > fullscreen.origin.x);
     assert_eq!(
-        bar.hit_test(rect, Point2D::new(play_cx, cy)),
-        Some(TopBarHit::TogglePreview),
-    );
-    // 3rd from right (Download) -> OpenExportMenu.
-    let export_cx = 1000.0 - PAD - 2.0 * ICON_BUTTON - ICON_BUTTON / 2.0;
-    assert_eq!(
-        bar.hit_test(rect, Point2D::new(export_cx, cy)),
-        Some(TopBarHit::OpenExportMenu),
-    );
-    // 4th from right (Palette) -> OpenAssetCenter.
-    let asset_cx = 1000.0 - PAD - 3.0 * ICON_BUTTON - ICON_BUTTON / 2.0;
-    assert_eq!(
-        bar.hit_test(rect, Point2D::new(asset_cx, cy)),
-        Some(TopBarHit::OpenAssetCenter),
-    );
-    // 5th from right (Sun) -> ToggleTheme.
-    let sun_cx = 1000.0 - PAD - 4.0 * ICON_BUTTON - ICON_BUTTON / 2.0;
-    assert_eq!(
-        bar.hit_test(rect, Point2D::new(sun_cx, cy)),
-        Some(TopBarHit::ToggleTheme),
+        bar.hit_test(rect, play.origin + play.size / 2.0),
+        Some(TopBarHit::TogglePreview)
     );
 }
 
-/// The export button anchors its own dropdown, so paint, hit-test and the
-/// anchor must all agree on where it is — and it must not steal the Play
-/// button's slot on a host that hides Play (web).
 #[test]
-fn export_button_sits_left_of_play_and_right_of_theme() {
-    let bar = TopBar::new("Untitled");
-    let rect = Rect {
-        origin: Point2D::new(0.0, 0.0),
-        size: Point2D::new(1000.0, TOP_BAR_HEIGHT),
-    };
-    let export = bar.export_button_rect(rect);
-    let cy = export.origin.y + export.size.y / 2.0;
-    assert_eq!(
-        bar.hit_test(rect, Point2D::new(export.origin.x + 2.0, cy)),
-        Some(TopBarHit::OpenExportMenu),
-        "left edge of the painted button is inside its hit area",
-    );
-    assert_eq!(
-        bar.hit_test(
-            rect,
-            Point2D::new(export.origin.x + export.size.x - 2.0, cy)
-        ),
-        Some(TopBarHit::OpenExportMenu),
-        "right edge of the painted button is inside its hit area",
-    );
-    // Neighbours: Play claims the slot to the right, theme the one left.
-    if bar.preview_button_visible() {
-        assert_eq!(
-            bar.hit_test(
-                rect,
-                Point2D::new(export.origin.x + export.size.x + ICON_BUTTON / 2.0, cy)
-            ),
-            Some(TopBarHit::TogglePreview),
-        );
-    }
-    assert_eq!(
-        bar.hit_test(rect, Point2D::new(export.origin.x - ICON_BUTTON / 2.0, cy)),
-        Some(TopBarHit::OpenAssetCenter),
-    );
-    assert_eq!(
-        bar.hit_test(
-            rect,
-            Point2D::new(export.origin.x - ICON_BUTTON - ICON_BUTTON / 2.0, cy)
-        ),
-        Some(TopBarHit::ToggleTheme),
-    );
-}
-
-/// The whole cluster is derived from one walker, so hiding Play (web) or
-/// Maximize (VS Code embed) must slide Download, Sun and Globe right by
-/// exactly one slot each and leave no gap.
-#[test]
-fn right_cluster_stays_gapless_when_neighbours_are_hidden() {
-    let mut bar = TopBar::new("Untitled");
-    bar.embed = op_editor_core::EmbedHost::VsCode;
-    let rect = Rect {
-        origin: Point2D::new(0.0, 0.0),
-        size: Point2D::new(1000.0, TOP_BAR_HEIGHT),
-    };
-    let export = bar.export_button_rect(rect);
+fn application_group_has_the_measured_play_and_assets_anchors() {
+    let bar = TopBar::new("Untitled").with_traffic_controls(false);
+    let rect = crate::widgets::editor_workspace::top_bar_rect(1298.0);
+    let play = bar.preview_button_rect(rect);
     let asset_center = bar.asset_center_button_rect(rect);
-    assert_eq!(asset_center.origin.x + ICON_BUTTON, export.origin.x);
-    let theme = Rect {
-        origin: Point2D::new(asset_center.origin.x - ICON_BUTTON, export.origin.y),
-        size: Point2D::new(ICON_BUTTON, ICON_BUTTON),
-    };
+    assert_eq!(play, Rect::xywh(1250.0, 12.0, 28.0, 28.0));
+    assert_eq!(asset_center, Rect::xywh(1186.0, 12.0, 28.0, 28.0));
+    for (r, hit) in [
+        (play, TopBarHit::TogglePreview),
+        (asset_center, TopBarHit::OpenAssetCenter),
+        (bar.export_button_rect(rect), TopBarHit::OpenExportMenu),
+        (bar.theme_button_rect(rect), TopBarHit::ToggleTheme),
+    ] {
+        assert_eq!(bar.hit_test(rect, r.origin + r.size / 2.0), Some(hit));
+    }
+}
+
+#[test]
+fn embed_closes_the_unused_fullscreen_slot_without_moving_the_primary_controls() {
+    let mut bar = TopBar::new("Untitled");
+    let rect = crate::widgets::editor_workspace::top_bar_rect(1000.0);
+    let non_embed_globe = bar.globe_rect(rect);
+    let export = bar.export_button_rect(rect);
+    bar.embed = op_editor_core::EmbedHost::VsCode;
     let globe = bar.globe_rect(rect);
-    assert_eq!(globe.origin.x + globe.size.x, theme.origin.x);
-    let cy = export.origin.y + export.size.y / 2.0;
+    assert_eq!(bar.export_button_rect(rect), export);
     assert_eq!(
-        bar.hit_test(rect, Point2D::new(theme.origin.x + 2.0, cy)),
-        Some(TopBarHit::ToggleTheme),
+        globe.origin.x - non_embed_globe.origin.x,
+        ICON_BUTTON + ACTION_GAP
     );
+    assert_eq!(globe.origin.x + globe.size.x + ACTION_GAP, export.origin.x);
     assert_eq!(
-        bar.hit_test(rect, Point2D::new(globe.origin.x + 2.0, cy)),
-        Some(TopBarHit::ToggleLocale),
+        bar.hit_test(rect, globe.origin + globe.size / 2.0),
+        Some(TopBarHit::ToggleLocale)
     );
 }
 
@@ -469,12 +392,9 @@ fn preview_button_is_always_visible_regardless_of_experimental_toggle() {
         origin: Point2D::new(0.0, 0.0),
         size: Point2D::new(1000.0, TOP_BAR_HEIGHT),
     };
-    let cy = 8.0 + ICON_BUTTON / 2.0;
-    // The slot 2nd-from-right (where Play sits).
-    let play_cx = 1000.0 - PAD - ICON_BUTTON - ICON_BUTTON / 2.0;
-    let probe = Point2D::new(play_cx, cy);
-
     let bar = TopBar::new("Untitled");
+    let play = bar.preview_button_rect(rect);
+    let probe = play.origin + play.size / 2.0;
     assert!(bar.preview_button_visible());
     assert_eq!(bar.hit_test(rect, probe), Some(TopBarHit::TogglePreview));
 }

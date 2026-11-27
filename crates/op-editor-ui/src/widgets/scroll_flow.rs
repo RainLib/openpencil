@@ -20,9 +20,7 @@ use crate::{Point2D, Rect};
 /// Screen rect of the left-hand layer rail — the canonical walk lives
 /// in [`crate::widgets::host_canvas_geometry`]; re-exported here so the
 /// scroll callers need only one import.
-pub fn layer_panel_rect(state: &EditorState, viewport_height: f32) -> Rect {
-    crate::widgets::host_canvas_geometry::layer_panel_rect(state, viewport_height)
-}
+pub use crate::widgets::host_canvas_geometry::layer_panel_rect_at as layer_panel_rect;
 
 /// Scroll the floating VariablesPanel row list (TS `overflow-y-auto`
 /// rows region). The whole panel rect swallows the event so a wheel

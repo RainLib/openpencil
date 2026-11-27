@@ -271,11 +271,11 @@ fn only_actually_bound_actions_advertise_a_shortcut() {
 
 #[test]
 fn the_tooltip_hangs_below_its_button_and_stays_in_the_viewport() {
-    let ui = hovering(TopBarButton::ToggleSidebar, 0);
+    let ui = hovering(TopBarButton::ToggleFileMenu, 0);
     let bar = TopBar::for_editor_ui(&ui);
     let anchor = bar
-        .button_rect(top_bar_rect(), TopBarButton::ToggleSidebar)
-        .expect("the sidebar toggle always paints");
+        .button_rect(top_bar_rect(), TopBarButton::ToggleFileMenu)
+        .expect("the file menu always paints");
     let rect = paint_at(&ui, TOOLTIP_DWELL_MS).expect("dwell elapsed");
     assert!(
         rect.origin.y >= anchor.origin.y + anchor.size.y,

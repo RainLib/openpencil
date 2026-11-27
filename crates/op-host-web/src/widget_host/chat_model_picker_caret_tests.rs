@@ -95,6 +95,7 @@ fn opening_model_picker_clears_covered_hover_before_next_cursor_move() {
         .chat
         .available_models
         .push(ModelEntry::new(AgentProvider::CodexCli, "gpt-5", "GPT-5"));
+    host.editor_state.chat.focus_input_at_end(0);
     let (viewport_w, viewport_h) = (1200.0, 800.0);
     let chat_rect = host
         .ai_chat_rect(viewport_w, viewport_h)

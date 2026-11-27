@@ -33,11 +33,13 @@ pub mod tree;
 
 // Step 2 compositions (built on top of the primitives, driven by
 // `op_editor_core::EditorState`).
+mod editor_composer_card;
 pub mod editor_navigation;
 pub mod editor_navigation_host;
 #[cfg(test)]
 mod editor_navigation_tests;
 pub mod editor_panel_chrome;
+pub mod editor_workspace;
 pub(crate) mod font_picker_cache;
 pub mod home_surface;
 pub mod layer_context_menu;

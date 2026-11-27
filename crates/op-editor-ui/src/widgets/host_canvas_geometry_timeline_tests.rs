@@ -28,10 +28,17 @@ fn the_panel_takes_the_bottom_of_the_canvas_area() {
     assert_eq!(motion_timeline_rect(&closed, W, H), None);
     assert_eq!(canvas_region(&open, W, H), (x, y, w, h - 220.0));
     let panel = motion_timeline_rect(&open, W, H).expect("panel");
-    assert_eq!(panel, Rect::xywh(x, y + h - 220.0, w, 220.0));
+    let aperture = usable_canvas_rect(&open, W, H);
+    assert_eq!(
+        panel,
+        Rect::xywh(aperture.origin.x, y + h - 220.0, aperture.size.x, 220.0)
+    );
     // Never more than 60% of the area.
     let tall = with_timeline(5_000.0);
-    assert_eq!(motion_timeline_rect(&tall, W, H).unwrap().size.y, h * 0.6);
+    assert_eq!(
+        motion_timeline_rect(&tall, W, H).unwrap().size.y,
+        (h - TOP_BAR_HEIGHT) * 0.6
+    );
 }
 
 #[test]
@@ -58,8 +65,8 @@ fn the_wheel_anchor_and_toolbar_keep_their_place_while_the_status_bar_lifts() {
         canvas_doc_point_unclamped(&closed, 600.0, 300.0)
     );
     assert_eq!(
-        toolbar_rect(&open, 300.0, H),
-        toolbar_rect(&closed, 300.0, H)
+        toolbar_rect(&open, 300.0, W, H),
+        toolbar_rect(&closed, 300.0, W, H)
     );
     let status_closed = status_bar_rect(&closed, W, H).expect("status bar");
     let status_open = status_bar_rect(&open, W, H).expect("status bar");

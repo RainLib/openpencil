@@ -208,6 +208,10 @@ impl WidgetHostNative {
         viewport_height: f32,
         allow_touch_panel_defer: bool,
     ) -> bool {
+        self.editor_state
+            .editor_ui
+            .editor_chrome_motion
+            .keyboard_focus = None;
         self.last_viewport_w = viewport_width;
         self.last_viewport_h = viewport_height;
         // Home is a full-surface first-launch entry and owns every pointer

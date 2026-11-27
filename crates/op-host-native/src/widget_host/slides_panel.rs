@@ -40,6 +40,7 @@ impl WidgetHostNative {
         let ui = &self.editor_state.editor_ui;
         !op_editor_ui::widgets::host_canvas_geometry::workspace_docked(&self.editor_state)
             && (ui.sidebar_open
+                || op_editor_ui::widgets::editor_workspace::sidebar_painted(&self.editor_state)
                 || (ui.touch_chrome() && ui.mobile_sheet == Some(MobileSheetKind::Layers)))
     }
 
@@ -56,7 +57,7 @@ impl WidgetHostNative {
             let sheet = self.mobile_sheet_rect(viewport_w, viewport_h, MobileSheetKind::Layers);
             return op_editor_ui::widgets::mobile_chrome::sheet_content_rect(sheet);
         }
-        canvas_geometry::layer_panel_rect(&self.editor_state, viewport_h)
+        canvas_geometry::layer_panel_rect_at(&self.editor_state, viewport_w, viewport_h)
     }
 
     /// The tab row, when this document shows one and a persistent rail or
@@ -267,27 +268,22 @@ impl WidgetHostNative {
         viewport_w: f32,
         viewport_h: f32,
     ) -> bool {
-        let point = Point2D::new(x, y);
-        if let Some(slides) = self.slides_panel_frame(viewport_w, viewport_h) {
-            return match flow::press(&mut self.editor_state, &slides.layout, point) {
-                flow::SlidesPress::Missed => false,
-                flow::SlidesPress::Claimed(_) => {
-                    self.mark_dirty();
-                    true
-                }
-            };
+        use flow::SidebarPointerSurface::*;
+        let slides = self.slides_panel_frame(viewport_w, viewport_h);
+        let tabs = slides
+            .is_none()
+            .then(|| self.slides_tab_row(viewport_w, viewport_h))
+            .flatten();
+        let surface = match (&slides, &tabs) {
+            (Some(slides), _) => Slides(&slides.layout),
+            (_, Some(tabs)) => Tabs(tabs),
+            _ => Hidden,
+        };
+        let claimed = surface.press(&mut self.editor_state, Point2D::new(x, y));
+        if claimed {
+            self.mark_dirty();
         }
-        // The Layers tab owns the rail: only the tab row itself is ours.
-        let Some(tabs) = self.slides_tab_row(viewport_w, viewport_h) else {
-            return false;
-        };
-        let Some(target) = tabs.hit(point) else {
-            return false;
-        };
-        self.editor_state.editor_ui.slides_panel.pressed = Some(target);
-        self.editor_state.editor_ui.slides_panel.hover = Some(target);
-        self.mark_dirty();
-        true
+        claimed
     }
 
     /// Track the cursor over the panel. Returns whether the panel owns
@@ -300,29 +296,20 @@ impl WidgetHostNative {
         viewport_w: f32,
         viewport_h: f32,
     ) -> (bool, bool) {
+        use flow::SidebarPointerSurface::*;
         let point = Point2D::new(x, y);
-        if let Some(slides) = self.slides_panel_frame(viewport_w, viewport_h) {
-            let changed = flow::cursor_move(&mut self.editor_state, &slides.layout, point);
-            if changed {
-                self.mark_dirty();
-            }
-            let owns = slides.layout.contains_point(point)
-                || self.editor_state.editor_ui.slides_panel.drag.is_some();
-            return (owns, changed);
-        }
-        let Some(tabs) = self.slides_tab_row(viewport_w, viewport_h) else {
-            // No tab row on this document — drop any hover it left.
-            let changed = self.editor_state.editor_ui.slides_panel.clear_pointer();
-            if changed {
-                self.mark_dirty();
-            }
-            return (false, changed);
+        let (owns, changed) = if let Some(slides) = self.slides_panel_frame(viewport_w, viewport_h)
+        {
+            Slides(&slides.layout).hover(&mut self.editor_state, point)
+        } else if let Some(tabs) = self.slides_tab_row(viewport_w, viewport_h) {
+            Tabs(&tabs).hover(&mut self.editor_state, point)
+        } else {
+            Hidden.hover(&mut self.editor_state, point)
         };
-        let changed = flow::tab_cursor_move(&mut self.editor_state, &tabs, point);
         if changed {
             self.mark_dirty();
         }
-        (tabs.hit(point).is_some(), changed)
+        (owns, changed)
     }
 
     /// Close a slides-panel gesture. Returns whether one was in flight.
@@ -394,7 +381,7 @@ impl WidgetHostNative {
 
     /// Show a left-rail tab.
     fn select_left_panel_tab(&mut self, tab: LeftPanelTab) {
-        if flow::select_tab(&mut self.editor_state, tab) {
+        if flow::select_tab_at(&mut self.editor_state, tab, self.now_ms) {
             // The rail's two tabs are different heights of layer rows;
             // a scroll offset from the other tab would strand the tree.
             self.force_rotate_layer_panel_owner();

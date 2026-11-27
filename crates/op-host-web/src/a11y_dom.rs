@@ -22,14 +22,10 @@
 //! `widget_host/a11y_bridge.rs`, which is `canvaskit`-only because it
 //! pulls `op-editor-core`.
 //!
-//! ## Update strategy (v1)
+//! ## Update strategy
 //!
-//! Rebuild-on-change: each refresh clears the container and re-creates one
-//! element per node. The tree is tiny (~8 always-present regions), so a
-//! full rebuild per dirty frame is cheaper than diffing and keeps the
-//! NodeId→element mapping trivially consistent. The map is retained so the
-//! event-routing layer can resolve a focused/clicked element back to its
-//! `accesskit::NodeId`.
+//! Reconcile by NodeId when the tree changes. A moving dock changes its
+//! bounds every frame without replacing its focused DOM control.
 //!
 //! Under the `web` stub feature the mirror compiles for CI coverage but
 //! has no caller (the host enumeration is `canvaskit`-only), so its public
@@ -61,17 +57,15 @@ padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);\
 clip-path:inset(50%);white-space:nowrap;border:0;left:0;top:0;";
 
 /// The hidden ARIA DOM mirror. Owns the container element and the live
-/// `NodeId → element` map rebuilt on every `update`.
+/// `NodeId → element` map, shared with event routing.
 pub(crate) struct A11yDomMirror {
     document: Document,
     container: HtmlElement,
-    /// NodeId → focusable mirror element. Rebuilt each `update`; retained
+    /// NodeId → stable focusable mirror element, retained
     /// so event routing can resolve a DOM target back to its NodeId.
     elements: HashMap<NodeId, HtmlElement>,
     /// Hash of the last tree we rendered. The CanvasKit mount calls `update`
-    /// after EVERY repaint (caret blink, hover…); skipping the rebuild when
-    /// the tree is unchanged avoids destroying + recreating the focused
-    /// element each frame (which would churn screen-reader / keyboard focus).
+    /// after every repaint (caret blink, hover); skip unchanged trees.
     /// `None` until the first build.
     signature: Option<u64>,
 }
@@ -88,7 +82,11 @@ impl A11yDomMirror {
         // Reuse an existing container across re-mounts so we don't leak a
         // second hidden tree onto the page.
         let container: HtmlElement = match document.get_element_by_id(CONTAINER_ID) {
-            Some(el) => el.dyn_into::<HtmlElement>().ok()?,
+            Some(el) => {
+                let el = el.dyn_into::<HtmlElement>().ok()?;
+                el.set_inner_html("");
+                el
+            }
             None => {
                 let el = document.create_element("div").ok()?;
                 el.set_id(CONTAINER_ID);
@@ -119,67 +117,103 @@ impl A11yDomMirror {
         })
     }
 
-    /// Rebuild the mirror from a freshly assembled `TreeUpdate`.
+    /// Reconcile the mirror from a freshly assembled `TreeUpdate`.
     ///
-    /// Clears the container and re-creates one focusable element per node
+    /// Reuses one focusable element per node
     /// (skipping the synthetic root `Window`, which the container already
-    /// represents as `role=application`). The map is repopulated so the
+    /// represents as `role=application`). The map is reconciled so the
     /// event-routing layer can resolve targets.
     pub(crate) fn update(&mut self, tree: &TreeUpdate) {
-        // Skip the rebuild entirely when the tree is unchanged — the mount
-        // calls this every repaint, and a full rebuild would destroy the
-        // focused element each frame, churning focus (see `signature`).
         let signature = tree_signature(tree);
         if self.signature == Some(signature) {
             return;
         }
         self.signature = Some(signature);
 
-        // Remember whether focus currently lives inside the mirror, so we can
-        // restore it after the rebuild without stealing focus from elsewhere
-        // on the page.
-        let focus_was_in_mirror = self
-            .document
-            .active_element()
-            .map(|active| self.container.contains(active.dyn_ref::<web_sys::Node>()))
-            .unwrap_or(false);
         let was_goodies = self.elements.contains_key(&NodeId(GOODIES_DIALOG_ID));
         let is_goodies = tree.nodes.iter().any(|(id, _)| id.0 == GOODIES_DIALOG_ID);
+        let focused_id = self.document.active_element().and_then(|element| {
+            self.container
+                .contains(element.dyn_ref::<web_sys::Node>())
+                .then(|| Self::node_id_for_target(&element))
+                .flatten()
+        });
 
-        // Clear previous mirror.
-        self.container.set_inner_html("");
-        self.elements.clear();
-
-        // The first node is the root host frame (`ROOT_WIDGET_ID`,
-        // Role::Window) — the container stands in for it, so mirror only
-        // its descendants. Falling back to mirroring all nodes is safe if
-        // the assembler ever changes the ordering.
+        // The mirror container stands in for the synthetic root. Remove
+        // obsolete nodes from their actual parent, including modal children.
         let root_id = tree.tree.as_ref().map(|t| t.root);
-
+        self.elements.retain(|id, el| {
+            let keep = tree.nodes.iter().any(|(next, node)| {
+                next == id
+                    && Some(*next) != root_id
+                    && el.get_attribute("role").as_deref() == Some(aria_role_for(node.role()))
+            });
+            if !keep {
+                if let Some(parent) = el.parent_node() {
+                    let _ = parent.remove_child(el);
+                }
+            }
+            keep
+        });
         for (id, node) in &tree.nodes {
             if Some(*id) == root_id {
                 continue;
             }
-            if let Some(el) = self.build_node_element(*id, node) {
+            if let Some(el) = self.elements.get(id) {
+                Self::update_node_element(el, node);
+            } else if let Some(el) = self.build_node_element(*id, node) {
                 self.elements.insert(*id, el);
             }
         }
         for (id, node) in &tree.nodes {
-            let parent = self.elements.get(id).unwrap_or(&self.container);
-            for child in node.children() {
-                if let Some(el) = self.elements.get(child) {
-                    let _ = parent.append_child(el);
-                }
+            if Some(*id) == root_id {
+                self.reconcile_children(&self.container, node.children().iter().copied());
+            } else if let Some(parent) = self.elements.get(id) {
+                self.reconcile_children(parent, node.children().iter().copied());
             }
         }
+        if !tree.nodes.iter().any(|(id, _)| Some(*id) == root_id) {
+            self.reconcile_children(&self.container, tree.nodes.iter().map(|(id, _)| *id));
+        }
 
-        // Restore focus to the tree's focus target if focus had been in the
-        // mirror — otherwise the rebuild silently drops it.
+        // Goodies owns modal keyboard focus. The ordinary dock instead
+        // preserves the browser's current focus while its bounds animate.
         if was_goodies && !is_goodies && tree.focus.0 != GOODIES_TRIGGER_ID {
             let _ = self.container.focus();
-        } else if focus_was_in_mirror || was_goodies || is_goodies {
-            if let Some(el) = self.elements.get(&tree.focus) {
+            return;
+        }
+        let focus = if was_goodies || is_goodies {
+            self.elements.get(&tree.focus)
+        } else {
+            focused_id.and_then(|id| {
+                self.elements
+                    .get(&id)
+                    .or_else(|| self.elements.get(&tree.focus))
+            })
+        };
+        if let Some(el) = focus {
+            if !self
+                .document
+                .active_element()
+                .is_some_and(|active| active.is_same_node(Some(el)))
+            {
                 let _ = el.focus();
+            }
+        }
+    }
+
+    fn reconcile_children(&self, parent: &HtmlElement, children: impl Iterator<Item = NodeId>) {
+        let mut next = parent.first_child();
+        for el in children.filter_map(|id| self.elements.get(&id)) {
+            // Keep already ordered controls attached through bounds-only
+            // repaints, but preserve the semantic modal hierarchy.
+            if next
+                .as_ref()
+                .is_some_and(|node| node.is_same_node(Some(el)))
+            {
+                next = el.next_sibling();
+            } else {
+                let _ = parent.insert_before(el, next.as_ref());
             }
         }
     }
@@ -198,33 +232,27 @@ impl A11yDomMirror {
         if tag == "button" {
             let _ = el.set_attribute("type", "button");
         }
+        let _ = el.set_attribute("tabindex", "0");
+        let _ = el.set_attribute(NODE_ID_ATTR, &id.0.to_string());
+        Self::update_node_element(&el, node);
+        Some(el)
+    }
+
+    fn update_node_element(el: &HtmlElement, node: &accesskit::Node) {
         for (name, value) in [
             ("aria-selected", node.is_selected()),
             ("aria-expanded", node.is_expanded()),
+            ("aria-modal", node.is_modal().then_some(true)),
+            (
+                "aria-pressed",
+                node.toggled()
+                    .map(|value| value == accesskit::Toggled::True),
+            ),
         ] {
             if let Some(value) = value {
                 let _ = el.set_attribute(name, if value { "true" } else { "false" });
-            }
-        }
-        if node.is_modal() {
-            let _ = el.set_attribute("aria-modal", "true");
-        }
-        if let Some(value) = node.toggled() {
-            let _ = el.set_attribute(
-                "aria-pressed",
-                if value == accesskit::Toggled::True {
-                    "true"
-                } else {
-                    "false"
-                },
-            );
-        }
-        if (GOODIES_TRIGGER_ID..GOODIES_TRIGGER_ID + 40).contains(&id.0) {
-            if let Some(r) = node.bounds() {
-                let _ = el.set_attribute(
-                    "data-op-bounds",
-                    &format!("{},{},{},{}", r.x0, r.y0, r.x1, r.y1),
-                );
+            } else {
+                let _ = el.remove_attribute(name);
             }
         }
         // Label precedence: explicit value (e.g. property panel kind) wins
@@ -233,13 +261,17 @@ impl A11yDomMirror {
         let label = node.value().or_else(|| node.label()).unwrap_or("");
         if !label.is_empty() {
             let _ = el.set_attribute("aria-label", label);
+        } else {
+            let _ = el.remove_attribute("aria-label");
         }
-        // Every mirror node is tab-focusable so a keyboard / screen-reader
-        // user can move through the editor's regions in reading order.
-        let _ = el.set_attribute("tabindex", "0");
-        let _ = el.set_attribute(NODE_ID_ATTR, &id.0.to_string());
-
-        Some(el)
+        if let Some(rect) = node.bounds() {
+            let _ = el.set_attribute(
+                "data-op-bounds",
+                &format!("{},{},{},{}", rect.x0, rect.y0, rect.x1, rect.y1),
+            );
+        } else {
+            let _ = el.remove_attribute("data-op-bounds");
+        }
     }
 
     /// The mirror container element — event-routing attaches delegated
@@ -312,14 +344,12 @@ fn aria_role_for(role: Role) -> &'static str {
     }
 }
 
-/// Hash of the parts of a tree the mirror renders (node ids + roles +
-/// labels/values + focus). Used to skip a DOM rebuild when the tree is
+/// Hash of the parts of a tree the mirror renders. Used to skip a DOM update when the tree is
 /// unchanged between repaints, which keeps screen-reader focus stable.
 ///
 /// Per-node sub-hashes are combined with XOR so the signature depends only on
 /// the SET of nodes + their content + focus, NOT on the `nodes` vec iteration
-/// order — a future reorder (or a map-backed source) can't spuriously force a
-/// rebuild. Node ids are unique, so distinct nodes never cancel.
+/// order. Child order within a node still determines keyboard navigation.
 fn tree_signature(tree: &TreeUpdate) -> u64 {
     use std::hash::{Hash, Hasher};
 
@@ -333,12 +363,14 @@ fn tree_signature(tree: &TreeUpdate) -> u64 {
         node.value().unwrap_or("").hash(&mut h);
         node.is_selected().hash(&mut h);
         node.is_expanded().hash(&mut h);
-        node.toggled().map(|value| value as u8).hash(&mut h);
-        if (GOODIES_TRIGGER_ID..GOODIES_TRIGGER_ID + 40).contains(&id.0) {
-            node.bounds()
-                .map(|r| [r.x0, r.y0, r.x1, r.y1].map(f64::to_bits))
-                .hash(&mut h);
+        node.is_modal().hash(&mut h);
+        for child in node.children() {
+            child.0.hash(&mut h);
         }
+        node.toggled().map(|value| value as u8).hash(&mut h);
+        node.bounds()
+            .map(|rect| [rect.x0, rect.y0, rect.x1, rect.y1].map(f64::to_bits))
+            .hash(&mut h);
         h.finish()
     }
 
@@ -347,6 +379,7 @@ fn tree_signature(tree: &TreeUpdate) -> u64 {
         acc ^= node_hash(*id, node);
     }
     let mut fh = std::collections::hash_map::DefaultHasher::new();
+    tree.tree.as_ref().map(|t| t.root.0).hash(&mut fh);
     tree.focus.0.hash(&mut fh);
     acc ^ fh.finish()
 }
@@ -396,6 +429,32 @@ mod tests {
         };
         // Same node set + focus, different vec order → identical signature.
         assert_eq!(tree_signature(&forward), tree_signature(&reversed));
+    }
+
+    #[test]
+    fn signature_tracks_modal_and_child_order() {
+        let mk = |children, modal| {
+            let mut dialog = accesskit::Node::new(Role::Dialog);
+            dialog.set_children(children);
+            if modal {
+                dialog.set_modal();
+            }
+            TreeUpdate {
+                nodes: vec![(NodeId(1), dialog)],
+                tree: Some(accesskit::Tree::new(NodeId(0))),
+                tree_id: accesskit::TreeId::ROOT,
+                focus: NodeId(1),
+            }
+        };
+        let signature = tree_signature(&mk(vec![NodeId(2), NodeId(3)], true));
+        assert_ne!(
+            signature,
+            tree_signature(&mk(vec![NodeId(3), NodeId(2)], true))
+        );
+        assert_ne!(
+            signature,
+            tree_signature(&mk(vec![NodeId(2), NodeId(3)], false))
+        );
     }
 
     #[test]

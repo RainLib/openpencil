@@ -16,6 +16,7 @@ fn seed(host: &mut WidgetHost) {
     .value;
     host.editor_state = op_editor_core::EditorState::from_document(doc);
     host.editor_state.tool = Tool::Select;
+    host.editor_state.viewport.pan_x = 400.0;
     host.editor_state.set_single_selection(NodeId::new("box"));
     host.editor_state_dirty = true;
 }
@@ -34,13 +35,14 @@ fn seed_container(host: &mut WidgetHost) {
     .value;
     host.editor_state = op_editor_core::EditorState::from_document(doc);
     host.editor_state.tool = Tool::Select;
+    host.editor_state.viewport.pan_x = 400.0;
     host.editor_state.set_single_selection(NodeId::new("box"));
     host.editor_state_dirty = true;
 }
 
 fn screen(host: &WidgetHost, doc_x: f32, doc_y: f32) -> Point2D {
     let (cx0, cy0, _, _) = host.canvas_region(VW, VH);
-    Point2D::new(cx0 + doc_x, cy0 + doc_y)
+    Point2D::new(cx0 + host.editor_state.viewport.pan_x + doc_x, cy0 + doc_y)
 }
 
 fn box_bounds(host: &WidgetHost) -> op_editor_core::DocRect {

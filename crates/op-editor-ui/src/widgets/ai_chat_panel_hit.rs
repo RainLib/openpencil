@@ -80,6 +80,11 @@ impl<'a> AIChatPlaceholder<'a> {
         if !(rect).contains(point) {
             return None;
         }
+        if rect.size.y <= super::editor_workspace::COMPOSER_MIN_SIDE_HEIGHT
+            && self.workbench_composer_resting()
+        {
+            return Some(super::editor_composer_card::hit(rect, point));
+        }
         // When minimized: anywhere on the compact bar expands it. The bar
         // carries no interactive sub-controls and cannot be dragged — a
         // single unambiguous target beats splitting a 64 px-tall strip

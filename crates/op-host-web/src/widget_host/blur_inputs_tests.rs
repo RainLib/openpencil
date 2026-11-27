@@ -50,7 +50,8 @@ fn toolbar_gap_press_blurs_chat() {
 
     // Bottom inset of the toolbar's bounding rect — consumed by the
     // toolbar block but hits no button.
-    let rect = host.toolbar_rect(VH);
+    let rect =
+        op_editor_ui::widgets::host_canvas_geometry::toolbar_rect_for(&host.editor_state, VW, VH);
     let x = rect.origin.x + rect.size.x / 2.0;
     let y = rect.origin.y + rect.size.y - 2.0;
     assert!(host.apply_press(x, y, VW, VH));

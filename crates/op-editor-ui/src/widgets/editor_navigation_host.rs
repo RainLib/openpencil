@@ -10,6 +10,12 @@ use op_editor_core::{
     toolbar_state::EditorNavigationView as View, EditorState, Tool, ToolbarAction,
 };
 
+fn toggle_inspector(state: &mut EditorState) {
+    let ui = &mut state.editor_ui;
+    ui.property_panel_collapsed = !ui.property_panel_collapsed;
+    ui.property_panel_disclosure_hovered = false;
+}
+
 pub trait NavigationHost {
     fn navigation_state(&mut self) -> &mut EditorState;
     fn navigation_scene(&mut self) -> (&mut EditorState, &LayoutScene);
@@ -19,6 +25,38 @@ pub trait NavigationHost {
     fn navigation_invalidate(&mut self);
     fn navigation_tool(&mut self, tool: Tool);
     fn navigation_toolbar(&mut self, action: ToolbarAction);
+
+    /// Both input hosts keep the real selection and commit an in-flight
+    /// field the same way when assistive technology activates chrome.
+    fn workspace_control_action(&mut self, target: u64, is_focus: bool) -> bool {
+        use op_editor_core::editor_ui_state::editor_chrome_motion::ChromeControl;
+        let Some(control) = crate::workspace_accessibility::control_for_id(target) else {
+            return false;
+        };
+        let (w, h, now) = self.navigation_metrics();
+        if !crate::accessibility_regions::chrome_control_present(
+            self.navigation_state(),
+            target,
+            w,
+            h,
+        ) {
+            return false;
+        }
+        self.navigation_blur();
+        let state = self.navigation_state();
+        state.editor_ui.editor_chrome_motion.keyboard_focus = Some(control);
+        if !is_focus {
+            match control {
+                ChromeControl::Sidebar => super::host_canvas_geometry::toggle_editor_sidebar(state),
+                ChromeControl::Inspector => toggle_inspector(state),
+                ChromeControl::WorkspaceTab(tab) => {
+                    super::slides_panel_flow::select_tab_at(state, tab, now);
+                }
+            }
+        }
+        self.navigation_invalidate();
+        true
+    }
 
     fn toggle_editor_navigation(&mut self, view: View) {
         if !nav::available(self.navigation_state()) {
@@ -60,15 +98,14 @@ pub trait NavigationHost {
     }
 
     fn press_inspector_disclosure(&mut self, point: Point2D, width: f32) -> bool {
-        if !super::editor_panel_chrome::inspector_button(self.navigation_state(), width)
+        let (_, height, _) = self.navigation_metrics();
+        if !super::editor_panel_chrome::inspector_button_at(self.navigation_state(), width, height)
             .is_some_and(|rect| rect.contains(point))
         {
             return false;
         }
         self.navigation_blur();
-        let ui = &mut self.navigation_state().editor_ui;
-        ui.property_panel_collapsed = !ui.property_panel_collapsed;
-        ui.property_panel_disclosure_hovered = false;
+        toggle_inspector(self.navigation_state());
         self.navigation_invalidate();
         true
     }

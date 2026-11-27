@@ -1,7 +1,8 @@
 use super::WidgetHost;
 use op_editor_core::{walkers::find_node, BooleanOp, EditorState, NodeId, PenNodeExt, Tool};
-use op_editor_ui::widgets::{AlignToolbar, AlignToolbarHit, TOP_BAR_HEIGHT};
-use op_editor_ui::{Point2D, Rect};
+use op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect;
+use op_editor_ui::widgets::{AlignToolbar, AlignToolbarHit};
+use op_editor_ui::Point2D;
 
 fn seed_two_selected_rects(host: &mut WidgetHost) -> (NodeId, NodeId) {
     let mut state = EditorState::starter();
@@ -26,11 +27,7 @@ fn toolbar_point_for(
     viewport_h: f32,
     hit: AlignToolbarHit,
 ) -> Point2D {
-    let (cx, _, cw, ch) = host.canvas_region(viewport_w, viewport_h);
-    let canvas_region = Rect {
-        origin: Point2D::new(cx, TOP_BAR_HEIGHT),
-        size: Point2D::new(cw, ch),
-    };
+    let canvas_region = usable_canvas_rect(&host.editor_state, viewport_w, viewport_h);
     let toolbar = AlignToolbar::for_canvas_region(canvas_region, &host.editor_state)
         .expect("selection toolbar");
     let rect = toolbar.rect();

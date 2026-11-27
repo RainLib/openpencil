@@ -1,6 +1,7 @@
 use super::WidgetHost;
 use op_editor_core::chat::{AgentProvider, ModelEntry};
 use op_editor_core::{EditorState, NodeId, PathAnchorMenuState, Tool};
+use op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect;
 use op_editor_ui::widgets::{AIChatPlaceholder, AlignToolbar, TOP_BAR_HEIGHT};
 use op_editor_ui::{Point2D, Rect};
 
@@ -272,8 +273,9 @@ fn composer_card_wins_when_overlapping_tall_variables_panel() {
     // is retired; the chat surface that can still overlap it is the
     // composer card at the canvas floor, under a VariablesPanel the
     // user stretched tall. The point is derived from BOTH live rects.
+    host.editor_state.editor_ui.sidebar_open = false;
     host.editor_state.editor_ui.variables_panel_open = true;
-    host.editor_state.editor_ui.variables_panel_size = Some((744.0, 760.0));
+    host.editor_state.editor_ui.variables_panel_size = Some((744.0, viewport_h));
     host.editor_state.editor_ui.variables_panel_hover =
         Some(op_editor_core::VariablesPanelButton::Close);
     host.editor_state.editor_ui.canvas_hover_node = Some(NodeId::new("stale-canvas"));
@@ -316,11 +318,7 @@ fn align_toolbar_whole_card_wins_over_chat_surface() {
     host.last_viewport_w = viewport_w;
     host.last_viewport_h = viewport_h;
 
-    let (cx, _, cw, ch) = host.canvas_region(viewport_w, viewport_h);
-    let canvas_region = Rect {
-        origin: Point2D::new(cx, TOP_BAR_HEIGHT),
-        size: Point2D::new(cw, ch),
-    };
+    let canvas_region = usable_canvas_rect(&host.editor_state, viewport_w, viewport_h);
     let toolbar =
         AlignToolbar::for_canvas_region(canvas_region, &host.editor_state).expect("align toolbar");
     let rect = toolbar.rect();
@@ -708,9 +706,11 @@ fn import_menu_owns_hover_above_model_picker() {
 #[test]
 fn model_picker_hover_wins_when_overlapping_variables_panel() {
     let mut host = WidgetHost::new();
-    let (viewport_w, viewport_h) = (1440.0, 600.0);
+    let (viewport_w, viewport_h) = (1440.0, 900.0);
     host.last_viewport_w = viewport_w;
     host.last_viewport_h = viewport_h;
+    host.editor_state.editor_ui.sidebar_open = false;
+    host.editor_state.editor_ui.variables_panel_size = Some((744.0, viewport_h));
     host.editor_state.editor_ui.variables_panel_open = true;
     open_model_picker(&mut host);
     host.editor_state.editor_ui.variables_panel_hover =
@@ -755,7 +755,7 @@ fn model_picker_without_visible_bounds_closes_and_releases_layer_hover() {
         "the narrow viewport cannot lay out a visible chat picker"
     );
     assert!(
-        host.update_layer_hover(point.x, point.y, viewport_h),
+        host.update_layer_hover(point.x, point.y, viewport_w, viewport_h),
         "stale open state without bounds must not block layer hover cleanup"
     );
     assert_eq!(host.editor_state.editor_ui.hovered_layer_id, None);

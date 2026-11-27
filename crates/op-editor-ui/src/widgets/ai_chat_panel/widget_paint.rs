@@ -21,6 +21,12 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        if rect.size.y <= super::super::editor_workspace::COMPOSER_MIN_SIDE_HEIGHT
+            && self.workbench_composer_resting()
+        {
+            super::super::editor_composer_card::paint(self, cx, rect);
+            return;
+        }
         // Minimized: the compact input bar replaces the whole panel.
         // Composer-only outranks it: that card IS the chat's resting
         // state on desktop now, so a stale `minimized` flag from an
@@ -39,7 +45,30 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
         // card under itself: the rounded border ran off the rail's right
         // edge and read as a broken box around the session row. The rail
         // is the ground; fill it flat and leave the edges to the rail.
-        if self.column_pinned {
+        if self.editor_column {
+            let (fill, stroke) = self.theme.editor_panel_colors();
+            let gap = crate::widgets::editor_workspace::INSET;
+            let body_end = self.composer_start_y(rect);
+            let radius = crate::widgets::editor_workspace::PANEL_RADIUS;
+            let body = Rect::xywh(
+                rect.origin.x,
+                rect.origin.y,
+                rect.size.x,
+                (body_end - rect.origin.y).max(0.0),
+            );
+            let footer_top = body_end + gap;
+            let footer = Rect::xywh(
+                rect.origin.x,
+                footer_top,
+                rect.size.x,
+                rect.origin.y + rect.size.y - footer_top,
+            );
+            // The rail already owns the body's outer clip and stroke.
+            // Only the detached composer needs its own outline here.
+            cx.backend.fill_round_rect(body, radius, fill);
+            cx.backend.fill_round_rect(footer, radius, fill);
+            cx.backend.stroke_round_rect(footer, radius, stroke, 1.0);
+        } else if self.column_pinned {
             cx.backend.fill_rect(rect, self.theme.card);
         } else {
             paint_panel_surface(cx, &self.theme, rect);
@@ -57,7 +86,7 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
         // card has no body above it at all.
         if !self.composer_only && !self.column_pinned {
             paint_panel_body_chrome(cx, &self.theme, rect, sep_y);
-        } else if self.column_pinned {
+        } else if self.column_pinned && !self.editor_column {
             // The divider ABOVE the composer stays: it is the one edge
             // that keeps a long transcript from running into the input.
             crate::widgets::ai_chat_panel_paint::paint_composer_divider(

@@ -481,11 +481,11 @@ impl WidgetHostNative {
         viewport_w: f32,
         viewport_h: f32,
     ) -> Option<Rect> {
-        let (canvas_left, _t, canvas_w, canvas_h) = self.canvas_region(viewport_w, viewport_h);
-        let canvas_region = Rect {
-            origin: Point2D::new(canvas_left, TOP_BAR_HEIGHT),
-            size: Point2D::new(canvas_w, canvas_h),
-        };
+        let canvas_region = op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(
+            &self.editor_state,
+            viewport_w,
+            viewport_h,
+        );
         AlignToolbar::for_canvas_region(canvas_region, &self.editor_state).map(|t| t.rect())
     }
 

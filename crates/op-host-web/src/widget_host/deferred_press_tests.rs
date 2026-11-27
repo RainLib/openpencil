@@ -6,8 +6,7 @@ use op_editor_core::chat::{AgentProvider, ModelEntry};
 use op_editor_core::{AgentSettingsButton, ButtonPressTarget};
 use op_editor_ui::widgets::agent_settings_panel::AgentSettingsPanel;
 use op_editor_ui::widgets::{
-    ai_chat_model_picker, AIChatPlaceholder, LayerPanel, LayerPanelHit, PropertyPanel,
-    PropertyPanelAction,
+    ai_chat_model_picker, AIChatPlaceholder, PropertyPanel, PropertyPanelAction,
 };
 use op_editor_ui::{Point2D, Rect};
 
@@ -36,21 +35,6 @@ fn seed_layer_for_context_menu(host: &mut WidgetHost) {
     .value;
     host.editor_state = op_editor_core::EditorState::from_document(doc);
     host.editor_state_dirty = true;
-}
-
-fn first_layer_row_point(host: &WidgetHost, viewport_h: f32) -> Point2D {
-    let rect = host.layer_panel_rect(viewport_h);
-    let panel = LayerPanel::from_editor(&host.editor_state);
-    let x = 48.0;
-    let mut y = rect.origin.y + 1.0;
-    while y < rect.origin.y + rect.size.y {
-        let point = Point2D::new(x, y);
-        if matches!(panel.hit_test(rect, point), Some(LayerPanelHit::Layer(_))) {
-            return point;
-        }
-        y += 1.0;
-    }
-    panic!("layer row not found");
 }
 
 #[test]
@@ -85,6 +69,8 @@ fn chat_model_row_press_selects_and_closes_immediately() {
 fn chat_model_row_wins_over_variables_panel_and_preset_menu() {
     let mut host = WidgetHost::new();
     seed_two_chat_models(&mut host);
+    host.editor_state.editor_ui.sidebar_open = false;
+    host.editor_state.editor_ui.variables_panel_size = Some((744.0, 550.0));
     host.editor_state.editor_ui.variables_panel_open = true;
     host.editor_state.editor_ui.variables_preset_menu_open = true;
     host.editor_state.editor_ui.chat_model_picker.open = true;
@@ -127,13 +113,9 @@ fn right_press_on_model_picker_does_not_open_layer_context_menu() {
     seed_layer_for_context_menu(&mut host);
     seed_two_chat_models(&mut host);
     let viewport = (1200.0, 800.0);
-    // RETIRED PREMISE: the parked floating panel put its picker over
-    // the layer rail's rows. The rail (Layers tab) and the picker (the
-    // composer card's, right of the rail) are disjoint columns now, so
-    // the swallow below is asserted from the picker's own card: a
-    // secondary press on it belongs to the floating surface and never
-    // reaches the layer context-menu machinery beside it.
-    let layer_point = first_layer_row_point(&host, viewport.1);
+    // The bottom-docked composer opens its picker up over the rail.
+    // A secondary press belongs to the visible picker, not the layers
+    // underneath it.
     host.editor_state.editor_ui.chat_model_picker.open = true;
     let card = host
         .ai_chat_rect(viewport.0, viewport.1)
@@ -150,14 +132,10 @@ fn right_press_on_model_picker_does_not_open_layer_context_menu() {
     );
     assert!(picker.contains(point));
     assert!(
-        !host.layer_panel_rect(viewport.1).contains(point),
-        "the picker no longer reaches the layer rail's column"
+        host.layer_panel_rect(viewport.0, viewport.1)
+            .contains(point),
+        "the picker visibly overlaps the layers column"
     );
-    assert!(
-        layer_point.x < picker.origin.x,
-        "rail rows stay west of the picker"
-    );
-
     assert!(host.apply_right_press(point.x, point.y, viewport.0, viewport.1));
 
     assert!(host.editor_state.editor_ui.layer_context_menu.is_none());

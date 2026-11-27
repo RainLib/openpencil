@@ -1,0 +1,561 @@
+{
+  "env": {
+    "origin": "https://app.pen.dev",
+    "w": 820,
+    "h": 760,
+    "dpr": 2,
+    "zoom": 1,
+    "online": false,
+    "viewportVisibility": "visible",
+    "dark": true,
+    "reducedMotion": false
+  },
+  "initial": {
+    "canvas": [
+      {
+        "rect": [
+          0,
+          0,
+          820,
+          760
+        ],
+        "name": null,
+        "radius": "0px"
+      }
+    ],
+    "leftCard": [],
+    "composer": [
+      {
+        "rect": [
+          90.5,
+          704,
+          639,
+          44
+        ],
+        "name": null,
+        "icon": "lucide-plus",
+        "radius": "3.35544e+07px"
+      }
+    ],
+    "inspector": [],
+    "zoom": [
+      {
+        "rect": [
+          700,
+          720,
+          112,
+          32
+        ],
+        "name": null,
+        "icon": "lucide-minus",
+        "radius": "20px"
+      }
+    ],
+    "zoomButton": [
+      {
+        "rect": [
+          734,
+          724,
+          44,
+          24
+        ],
+        "name": "Zoom level",
+        "radius": "18px"
+      }
+    ],
+    "toolbar": [
+      {
+        "rect": [
+          0,
+          0,
+          92,
+          760
+        ],
+        "name": null,
+        "icon": "lucide-panel-left",
+        "radius": "0px"
+      }
+    ],
+    "toolButtons": [
+      {
+        "rect": [
+          12,
+          182,
+          28,
+          28
+        ],
+        "name": "Sidebar",
+        "icon": "lucide-panel-left",
+        "radius": "16px"
+      },
+      {
+        "rect": [
+          12,
+          226,
+          28,
+          28
+        ],
+        "name": "Move",
+        "radius": "16px"
+      },
+      {
+        "rect": [
+          12,
+          254,
+          28,
+          12
+        ],
+        "name": "Move Tools",
+        "icon": "lucide-chevron-down",
+        "radius": "16px"
+      },
+      {
+        "rect": [
+          12,
+          270,
+          28,
+          28
+        ],
+        "name": "Rectangle",
+        "radius": "16px"
+      },
+      {
+        "rect": [
+          12,
+          298,
+          28,
+          12
+        ],
+        "name": "Primitives",
+        "icon": "lucide-chevron-down",
+        "radius": "16px"
+      },
+      {
+        "rect": [
+          12,
+          314,
+          28,
+          28
+        ],
+        "name": "Pen",
+        "icon": "lucide-pen-tool",
+        "radius": "16px"
+      },
+      {
+        "rect": [
+          12,
+          346,
+          28,
+          28
+        ],
+        "name": "Text",
+        "radius": "16px"
+      },
+      {
+        "rect": [
+          12,
+          378,
+          28,
+          28
+        ],
+        "name": "Frame",
+        "radius": "16px"
+      },
+      {
+        "rect": [
+          12,
+          410,
+          28,
+          28
+        ],
+        "name": "Sticky Note",
+        "radius": "16px"
+      },
+      {
+        "rect": [
+          12,
+          442,
+          28,
+          28
+        ],
+        "name": "Hand",
+        "radius": "16px"
+      },
+      {
+        "rect": [
+          12,
+          474,
+          28,
+          28
+        ],
+        "name": "Variables",
+        "radius": "16px"
+      },
+      {
+        "rect": [
+          12,
+          506,
+          28,
+          28
+        ],
+        "name": "Find layers",
+        "icon": "lucide-search",
+        "radius": "16px"
+      },
+      {
+        "rect": [
+          12,
+          550,
+          28,
+          28
+        ],
+        "name": "Command palette",
+        "icon": "lucide-ellipsis",
+        "radius": "16px"
+      }
+    ],
+    "titleLeft": [
+      {
+        "rect": [
+          8,
+          8,
+          388.95,
+          36
+        ],
+        "name": null,
+        "icon": "lucide-layout-grid",
+        "radius": "20px"
+      }
+    ],
+    "titleRight": [
+      {
+        "rect": [
+          8,
+          8,
+          804,
+          36
+        ],
+        "name": null,
+        "icon": "lucide-layout-grid",
+        "radius": "0px"
+      }
+    ],
+    "goodiesButton": [
+      {
+        "rect": [
+          708,
+          12,
+          28,
+          28
+        ],
+        "name": "Goodies",
+        "icon": "lucide-gift",
+        "radius": "6px"
+      }
+    ],
+    "presentationStart": [
+      {
+        "rect": [
+          772,
+          12,
+          28,
+          28
+        ],
+        "name": "Start presentation",
+        "icon": "lucide-play",
+        "radius": "6px"
+      }
+    ]
+  },
+  "toggled": {
+    "canvas": [
+      {
+        "rect": [
+          0,
+          0,
+          820,
+          760
+        ],
+        "name": null,
+        "radius": "0px"
+      }
+    ],
+    "leftCard": [
+      {
+        "rect": [
+          8,
+          52,
+          378,
+          601
+        ],
+        "name": null,
+        "icon": "lucide-messages-circle",
+        "radius": "0px"
+      }
+    ],
+    "composer": [
+      {
+        "rect": [
+          8,
+          661,
+          378,
+          91
+        ],
+        "name": null,
+        "icon": "lucide-plus",
+        "radius": "20px"
+      }
+    ],
+    "inspector": [],
+    "zoom": [
+      {
+        "rect": [
+          700,
+          720,
+          112,
+          32
+        ],
+        "name": null,
+        "icon": "lucide-minus",
+        "radius": "20px"
+      }
+    ],
+    "zoomButton": [
+      {
+        "rect": [
+          734,
+          724,
+          44,
+          24
+        ],
+        "name": "Zoom level",
+        "radius": "18px"
+      }
+    ],
+    "toolbar": [
+      {
+        "rect": [
+          8,
+          95,
+          378,
+          48
+        ],
+        "name": "Chat panel controls",
+        "icon": "lucide-maximize-2",
+        "radius": "0px"
+      },
+      {
+        "rect": [
+          386,
+          0,
+          92,
+          760
+        ],
+        "name": null,
+        "icon": "lucide-panel-left",
+        "radius": "0px"
+      }
+    ],
+    "toolButtons": [
+      {
+        "rect": [
+          346,
+          102.5,
+          28,
+          28
+        ],
+        "name": "Full screen chat",
+        "icon": "lucide-maximize-2",
+        "radius": "8px"
+      },
+      {
+        "rect": [
+          398,
+          182,
+          28,
+          28
+        ],
+        "name": "Sidebar",
+        "icon": "lucide-panel-left",
+        "radius": "16px"
+      },
+      {
+        "rect": [
+          398,
+          226,
+          28,
+          28
+        ],
+        "name": "Move",
+        "radius": "16px"
+      },
+      {
+        "rect": [
+          398,
+          254,
+          28,
+          12
+        ],
+        "name": "Move Tools",
+        "icon": "lucide-chevron-down",
+        "radius": "16px"
+      },
+      {
+        "rect": [
+          398,
+          270,
+          28,
+          28
+        ],
+        "name": "Rectangle",
+        "radius": "16px"
+      },
+      {
+        "rect": [
+          398,
+          298,
+          28,
+          12
+        ],
+        "name": "Primitives",
+        "icon": "lucide-chevron-down",
+        "radius": "16px"
+      },
+      {
+        "rect": [
+          398,
+          314,
+          28,
+          28
+        ],
+        "name": "Pen",
+        "icon": "lucide-pen-tool",
+        "radius": "16px"
+      },
+      {
+        "rect": [
+          398,
+          346,
+          28,
+          28
+        ],
+        "name": "Text",
+        "radius": "16px"
+      },
+      {
+        "rect": [
+          398,
+          378,
+          28,
+          28
+        ],
+        "name": "Frame",
+        "radius": "16px"
+      },
+      {
+        "rect": [
+          398,
+          410,
+          28,
+          28
+        ],
+        "name": "Sticky Note",
+        "radius": "16px"
+      },
+      {
+        "rect": [
+          398,
+          442,
+          28,
+          28
+        ],
+        "name": "Hand",
+        "radius": "16px"
+      },
+      {
+        "rect": [
+          398,
+          474,
+          28,
+          28
+        ],
+        "name": "Variables",
+        "radius": "16px"
+      },
+      {
+        "rect": [
+          398,
+          506,
+          28,
+          28
+        ],
+        "name": "Find layers",
+        "icon": "lucide-search",
+        "radius": "16px"
+      },
+      {
+        "rect": [
+          398,
+          550,
+          28,
+          28
+        ],
+        "name": "Command palette",
+        "icon": "lucide-ellipsis",
+        "radius": "16px"
+      }
+    ],
+    "titleLeft": [
+      {
+        "rect": [
+          8,
+          8,
+          388.95,
+          36
+        ],
+        "name": null,
+        "icon": "lucide-layout-grid",
+        "radius": "20px"
+      }
+    ],
+    "titleRight": [
+      {
+        "rect": [
+          8,
+          8,
+          804,
+          36
+        ],
+        "name": null,
+        "icon": "lucide-layout-grid",
+        "radius": "0px"
+      }
+    ],
+    "goodiesButton": [
+      {
+        "rect": [
+          708,
+          12,
+          28,
+          28
+        ],
+        "name": "Goodies",
+        "icon": "lucide-gift",
+        "radius": "6px"
+      }
+    ],
+    "presentationStart": [
+      {
+        "rect": [
+          772,
+          12,
+          28,
+          28
+        ],
+        "name": "Start presentation",
+        "icon": "lucide-play",
+        "radius": "6px"
+      }
+    ]
+  }
+}

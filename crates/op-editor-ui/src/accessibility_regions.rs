@@ -20,8 +20,9 @@ use crate::accessibility::{assemble_tree_update, PlacedWidget};
 use crate::layout_scene::LayoutScene;
 use crate::widgets::{
     AIChatPlaceholder, CanvasViewport, LayerPanel, PropertyPanel, StatusBar, Toolbar, TopBar,
-    WidgetId, ROOT_WIDGET_ID, TOP_BAR_HEIGHT,
+    Widget, WidgetId, ROOT_WIDGET_ID,
 };
+use crate::workspace_accessibility::{self, ChromeButton};
 use crate::{Point2D, Rect};
 
 /// Stable widget ids of the always-present regions, mirrored from each
@@ -51,12 +52,6 @@ pub struct RegionPlacement {
     pub viewport_width: f32,
     /// Logical viewport height.
     pub viewport_height: f32,
-    /// Canvas band left edge (`canvas_region().0`).
-    pub canvas_left: f32,
-    /// Canvas band width (`canvas_region().2`).
-    pub canvas_width: f32,
-    /// Canvas band height (`canvas_region().3`).
-    pub canvas_height: f32,
     /// Floating chat panel rect, `None` when it does not fit.
     pub ai_chat_rect: Option<Rect>,
     /// Floating status pill rect, `None` when the canvas is too narrow.
@@ -79,9 +74,6 @@ pub fn editor_tree_update(
     let RegionPlacement {
         viewport_width,
         viewport_height,
-        canvas_left,
-        canvas_width,
-        canvas_height,
         ai_chat_rect,
         status_bar_rect,
     } = placement;
@@ -91,27 +83,26 @@ pub fn editor_tree_update(
         size: Point2D::new(viewport_width, viewport_height),
     };
     let ui = &state.editor_ui;
+    use crate::widgets::{editor_workspace, host_canvas_geometry as geometry, slides_panel_flow};
 
     // 1. TopBar — full-width top strip. Built without the host's
     // traffic-control tweak on purpose: `TopBar::access_node()` is a
     // fixed `Header` / "Title bar" node, so the platform chrome flag
     // cannot change what the tree reports.
     let top_bar = TopBar::for_editor_ui(ui);
-    let top_bar_rect = Rect {
-        origin: Point2D::new(0.0, 0.0),
-        size: Point2D::new(viewport_width, TOP_BAR_HEIGHT),
-    };
+    let top_bar_rect = editor_workspace::top_bar_rect(viewport_width);
 
     // 2. LayerPanel — left rail, only when the sidebar is open.
-    let layer_panel_rect =
-        crate::widgets::host_canvas_geometry::layer_panel_rect(state, viewport_height);
+    let rail = geometry::layer_panel_rect_at(state, viewport_width, viewport_height);
+    let layer_panel_rect = slides_panel_flow::layers_content_rect(state, rail);
 
     // 3. CanvasViewport — middle band (sidebar / right-rail aware).
     let canvas = CanvasViewport::from_editor(state, scene);
-    let canvas_rect = Rect {
-        origin: Point2D::new(canvas_left, TOP_BAR_HEIGHT),
-        size: Point2D::new(canvas_width, canvas_height),
-    };
+    let canvas_rect = geometry::usable_canvas_rect(state, viewport_width, viewport_height);
+    let Point2D {
+        x: canvas_width,
+        y: canvas_height,
+    } = canvas_rect.size;
 
     // 4. PropertyPanel — right rail, only with a selection.
     let property_panel = PropertyPanel::for_selection_at(state, now_ms);
@@ -123,9 +114,9 @@ pub fn editor_tree_update(
 
     // 5. Toolbar — floating vertical column over the canvas.
     let toolbar = Toolbar::for_editor(state);
-    let toolbar_rect =
-        crate::widgets::host_canvas_geometry::toolbar_rect_for(state, viewport_height);
-    let toolbar_visible = crate::widgets::host_canvas_geometry::toolbar_fits(canvas_width);
+    let toolbar_rect = geometry::toolbar_rect_for(state, viewport_width, viewport_height);
+    let toolbar_visible = geometry::toolbar_fits(canvas_width) && !ui.preview.mode;
+    let chrome = ChromeButton::controls(state, viewport_width, viewport_height, rail, toolbar_rect);
 
     // 6. AIChatPlaceholder — floating chat panel.
     let chat = AIChatPlaceholder::from_editor_at(state, now_ms);
@@ -136,7 +127,14 @@ pub fn editor_tree_update(
     // Assemble the ordered, present set. Order = reading order.
     let mut placed: Vec<PlacedWidget<'_>> = Vec::with_capacity(8);
     placed.push(PlacedWidget::new(&top_bar, top_bar_rect));
-    if ui.sidebar_open {
+    for button in &chrome {
+        placed.push(PlacedWidget::new(button, button.rect));
+    }
+    if ui.sidebar_open
+        && !ui.preview.mode
+        && !slides_panel_flow::chat_tab_active(state)
+        && !slides_panel_flow::slides_tab_active(state)
+    {
         placed.push(PlacedWidget::new(layer_panel, layer_panel_rect));
     }
     if canvas_width > 0.0 && canvas_height > 0.0 {
@@ -155,15 +153,29 @@ pub fn editor_tree_update(
         placed.push(PlacedWidget::new(&status, rect));
     }
 
-    let focus = focus_target(state, canvas_width, canvas_height, property_panel.is_some());
+    let focus = if state.chat.focused && ai_chat_rect.is_none() {
+        WidgetId::new(CANVAS_WIDGET_ID)
+    } else {
+        focus_target(state, canvas_width, canvas_height, property_panel.is_some())
+    };
+    let focus = if !state.chat.focused && state.ui.property_focus.is_none() {
+        chrome
+            .iter()
+            .find(|b| ui.editor_chrome_motion.keyboard_focus == Some(b.control))
+            .map_or(focus, Widget::id)
+    } else {
+        focus
+    };
     let mut tree = assemble_tree_update(window_bounds, &placed, focus);
-    crate::widgets::scene_template_panel::goodies_accessibility::extend(
-        &mut tree,
-        state,
-        top_bar.asset_center_button_rect(top_bar_rect),
-        viewport_width,
-        viewport_height,
-    );
+    if !ui.preview.mode {
+        crate::widgets::scene_template_panel::goodies_accessibility::extend(
+            &mut tree,
+            state,
+            top_bar.asset_center_button_rect(top_bar_rect),
+            viewport_width,
+            viewport_height,
+        );
+    }
     tree
 }
 
@@ -210,6 +222,13 @@ pub fn apply_region_action(
     ) {
         return changed;
     }
+    let changed_focus = is_focus
+        && state
+            .editor_ui
+            .editor_chrome_motion
+            .keyboard_focus
+            .take()
+            .is_some();
     match target {
         // AIChat panel — focus or click/default both focus + ready the
         // chat input (mirrors `click.rs` `AIChatHit::FocusInput`).
@@ -225,11 +244,16 @@ pub fn apply_region_action(
                 state.chat.focused = false;
                 true
             } else {
-                false
+                changed_focus
             }
         }
-        _ => false,
+        _ => changed_focus,
     }
+}
+
+pub fn chrome_control_present(state: &EditorState, target: u64, w: f32, h: f32) -> bool {
+    workspace_accessibility::control_for_id(target)
+        .is_some_and(|control| workspace_accessibility::present(control, state, w, h))
 }
 
 /// Focus the chat input from the hidden a11y mirror — mirrors

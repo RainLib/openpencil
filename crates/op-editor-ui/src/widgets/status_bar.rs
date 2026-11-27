@@ -4,14 +4,16 @@ use crate::theme::Theme;
 use crate::widgets::icons::{draw_icon, Icon};
 use crate::widgets::{LayoutBox, LayoutCx, PaintCx, Widget, WidgetId};
 use crate::{Point2D, Rect, TextLayout};
+use op_editor_core::editor_ui_state::editor_chrome_motion::ChromeHover;
 use op_editor_core::{ButtonPressTarget, EditorState, StatusBarButton};
 
 const BUTTON: f32 = 28.0;
 const GAP: f32 = 4.0;
+const ZOOM_INSET_X: f32 = 2.0;
 const LABEL: f32 = 44.0;
 const ICON: f32 = 14.0;
-pub const STATUS_BAR_WIDTH: f32 = BUTTON * 2.0 + GAP * 2.0 + LABEL;
-pub const STATUS_BAR_HEIGHT: f32 = BUTTON;
+pub const STATUS_BAR_WIDTH: f32 = (BUTTON + GAP + ZOOM_INSET_X) * 2.0 + LABEL;
+pub const STATUS_BAR_HEIGHT: f32 = 32.0;
 
 pub fn status_bar_width(state: &EditorState) -> f32 {
     STATUS_BAR_WIDTH
@@ -30,6 +32,7 @@ pub struct StatusBar {
     pub pressed: Option<StatusBarButton>,
     pub timeline: Option<bool>,
     zoom_menu_open: bool,
+    zoom_hover_amount: f32,
 }
 
 impl StatusBar {
@@ -42,6 +45,7 @@ impl StatusBar {
             pressed: None,
             timeline: None,
             zoom_menu_open: false,
+            zoom_hover_amount: 0.0,
         }
     }
 
@@ -67,18 +71,22 @@ impl StatusBar {
                 state.editor_ui.editor_navigation.view,
                 Some(op_editor_core::toolbar_state::EditorNavigationView::Zoom)
             ),
+            zoom_hover_amount: state
+                .editor_ui
+                .editor_chrome_motion
+                .hover(ChromeHover::Zoom),
             ..Self::new()
         }
     }
 
     fn slots(&self, rect: Rect) -> impl Iterator<Item = (StatusBarButton, Rect)> {
         use StatusBarButton::*;
-        let x = rect.origin.x + rect.size.x - STATUS_BAR_WIDTH;
-        let y = rect.origin.y;
+        let x = rect.origin.x + rect.size.x - STATUS_BAR_WIDTH + ZOOM_INSET_X;
+        let y = rect.origin.y + (STATUS_BAR_HEIGHT - BUTTON) * 0.5;
         let timeline = self.timeline.is_some();
         [
             (ZoomOut, Rect::xywh(x, y, BUTTON, BUTTON)),
-            (ZoomMenu, Rect::xywh(x + BUTTON + GAP, y, LABEL, BUTTON)),
+            (ZoomMenu, Rect::xywh(x + BUTTON + GAP, y + 2.0, LABEL, 24.0)),
             (
                 ZoomIn,
                 Rect::xywh(x + BUTTON + LABEL + GAP * 2.0, y, BUTTON, BUTTON),
@@ -126,25 +134,38 @@ impl Widget for StatusBar {
         for (button, slot) in self.slots(rect) {
             let active = (button == ZoomMenu && self.zoom_menu_open)
                 || (button == Timeline && self.timeline == Some(true));
+            let radius = if button == ZoomMenu { 18.0 } else { 7.0 };
             if active {
                 cx.backend
-                    .fill_round_rect(slot, 7.0, self.theme.row_selected);
+                    .fill_round_rect(slot, radius, self.theme.row_selected);
             }
-            super::button::paint_button_feedback_wash(
-                cx.backend,
-                &self.theme,
-                slot,
-                7.0,
-                self.hover == Some(button),
-                self.pressed == Some(button),
-            );
+            let pressed = self.pressed == Some(button);
+            if button == ZoomMenu {
+                super::button::paint_hover_amount(
+                    cx.backend,
+                    &self.theme,
+                    slot,
+                    radius,
+                    self.zoom_hover_amount,
+                    pressed,
+                );
+            } else {
+                super::button::paint_button_feedback_wash(
+                    cx.backend,
+                    &self.theme,
+                    slot,
+                    radius,
+                    self.hover == Some(button),
+                    pressed,
+                );
+            }
             let icon = match button {
                 ZoomOut => Icon::Minus,
                 ZoomIn => Icon::Plus,
                 Timeline => Icon::Film,
                 ZoomMenu => {
                     let value = format!("{}%", self.zoom_percent);
-                    let size = 11.0;
+                    let size = 12.0;
                     let font = "monospace";
                     let w = cx.backend.measure_text_family(&value, size, font);
                     let label = TextLayout::single_run(

@@ -555,8 +555,7 @@ pub fn zoom_shortcut(
 }
 
 pub fn zoom_percent(state: &mut EditorState, percent: u16, w: f32, h: f32) {
-    let (_, _, cw, ch) = geometry::canvas_region(state, w, h);
-    let cursor = Point2D::new(cw / 2.0, ch / 2.0);
+    let cursor = geometry::canvas_centre_local(state, w, h);
     let doc = state.viewport.to_document(cursor);
     let next = f32::from(percent) / 100.0;
     state.viewport.zoom = next.clamp(
@@ -586,24 +585,20 @@ pub fn zoom_selection(state: &mut EditorState, scene: &LayoutScene, w: f32, h: f
             }
         });
     if let Some(bounds) = bounds {
-        let canvas = geometry::canvas_rect(state, w, h);
         let fit = super::missing_fonts_notice::fit_canvas_rect(state, w, h);
         state.viewport.fit_to(bounds, fit.size.x, fit.size.y, 64.0);
-        state.viewport.pan_y += fit.origin.y - canvas.origin.y;
+        let (x, y) = geometry::canvas_origin(state);
+        state.viewport.pan(fit.origin.x - x, fit.origin.y - y);
     }
 }
 
-fn layer_screen_rect(
-    state: &EditorState,
-    scene: &LayoutScene,
-    canvas: Rect,
-    id: &NodeId,
-) -> Option<Rect> {
+fn layer_screen_rect(state: &EditorState, scene: &LayoutScene, id: &NodeId) -> Option<Rect> {
     let bounds = scene.active_page()?.find(id.as_str())?.aggregate_bounds();
     let v = state.viewport;
+    let (x, y) = geometry::canvas_origin(state);
     Some(Rect::xywh(
-        canvas.origin.x + v.pan_x + bounds.origin.x * v.zoom,
-        canvas.origin.y + v.pan_y + bounds.origin.y * v.zoom,
+        x + v.pan_x + bounds.origin.x * v.zoom,
+        y + v.pan_y + bounds.origin.y * v.zoom,
         bounds.size.x * v.zoom,
         bounds.size.y * v.zoom,
     ))
@@ -618,8 +613,8 @@ pub fn select_result(state: &mut EditorState, scene: &LayoutScene, id: NodeId, w
         return;
     }
     state.set_single_selection(id.clone());
-    let canvas = geometry::canvas_rect(state, w, h);
-    let offscreen = layer_screen_rect(state, scene, canvas, &id).is_some_and(|rect| {
+    let canvas = geometry::usable_canvas_rect(state, w, h);
+    let offscreen = layer_screen_rect(state, scene, &id).is_some_and(|rect| {
         !canvas.contains(rect.origin) || !canvas.contains(rect.origin + rect.size)
     });
     if offscreen {
@@ -657,7 +652,7 @@ pub fn paint(
         cx.backend
             .fill_rect(Rect::xywh(0.0, 0.0, w, h), Color::BLACK.with_alpha(0.46));
     } else if surface.view == View::Layers {
-        let canvas = geometry::canvas_rect(state, w, h);
+        let canvas = geometry::usable_canvas_rect(state, w, h);
         cx.backend.save();
         cx.backend.clip_rect(canvas);
         cx.backend.fill_rect(canvas, Color::BLACK.with_alpha(0.42));
@@ -666,7 +661,7 @@ pub fn paint(
             ..
         }) = surface.rows.get(nav.active)
         {
-            if let Some(hit) = layer_screen_rect(state, scene, canvas, id) {
+            if let Some(hit) = layer_screen_rect(state, scene, id) {
                 cx.backend.stroke_rect(hit, theme.primary, 1.5);
             }
         }

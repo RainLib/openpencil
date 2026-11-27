@@ -5,6 +5,7 @@
 //! here. The geometry / consts / button-rect helpers + the small
 //! free-fn painters live in `top_bar.rs` (re-exported `pub(super)`).
 
+use super::top_bar_geometry::estimated_text_width;
 use crate::theme::Theme;
 use crate::widgets::icons::{draw_icon, Icon};
 use crate::widgets::text_metrics;
@@ -12,6 +13,7 @@ use crate::widgets::top_bar::*;
 use crate::widgets::top_bar_window_control::paint_window_control_dots;
 use crate::widgets::PaintCx;
 use crate::{Color, Point2D, Rect, TextLayout};
+use op_editor_core::editor_ui_state::editor_chrome_motion::ChromeHover;
 use op_editor_core::TopBarButton;
 
 impl TopBar {
@@ -28,58 +30,28 @@ impl TopBar {
         if self.show_traffic_controls && !cfg!(target_os = "macos") {
             paint_window_control_dots(cx, rect, self.traffic_hover);
         }
-        // ── Left cluster ───────────────────────────────────────
-        // sidebar toggle │ file-menu │ Figma │ Home — each group split
-        // by a TS-style 1×14 divider (4 px gap each side).
-        let panel_left_x = rect.origin.x + PAD + self.left_inset();
-        paint_icon_button(
-            cx,
-            &self.theme,
-            panel_left_x,
-            center_y,
-            Icon::PanelLeft,
-            self.is_hovered(TopBarButton::ToggleSidebar),
-            self.is_pressed(TopBarButton::ToggleSidebar),
-        );
-        // File-scoped chrome (file-menu compound, Figma import, centered
-        // file name + edited label + git-branch button) — hidden inside a
-        // VS Code embed, where the workbench owns file identity. Includes
-        // the two dividers that frame this group so hiding the buttons
-        // doesn't leave orphan divider lines.
+        if self.sidebar_in_header() {
+            paint_icon_button(
+                cx,
+                &self.theme,
+                self.sidebar_button_rect(rect).origin.x,
+                center_y,
+                Icon::PanelLeft,
+                self.is_hovered(TopBarButton::ToggleSidebar),
+                self.is_pressed(TopBarButton::ToggleSidebar),
+            );
+        }
         if self.file_controls_visible() {
-            // Divider between the sidebar toggle and the file-menu.
-            let divider1_x = panel_left_x + ICON_BUTTON + DIVIDER_GAP;
-            paint_divider(cx, &self.theme, divider1_x, center_y);
-            // File-menu compound: folder + tight chevron in one button.
-            let file_menu_x = divider1_x + DIVIDER_W + DIVIDER_GAP;
+            let file = self.file_menu_rect_for(rect);
+            let home = self.home_button_rect(rect);
+            let import = self.import_button_rect(rect);
             paint_file_menu_button(
                 cx,
                 &self.theme,
-                file_menu_x,
+                file.origin.x,
                 center_y,
                 self.is_hovered(TopBarButton::ToggleFileMenu),
                 self.is_pressed(TopBarButton::ToggleFileMenu),
-            );
-            // Divider before the Figma import affordance.
-            let divider2_x = file_menu_x + FILE_MENU_BUTTON_WIDTH + DIVIDER_GAP;
-            paint_divider(cx, &self.theme, divider2_x, center_y);
-            // Import button (Figma / HTML menu).
-            let figma_x = divider2_x + DIVIDER_W + DIVIDER_GAP;
-            paint_import_button(
-                cx,
-                &self.theme,
-                figma_x,
-                center_y,
-                self.is_hovered(TopBarButton::OpenImportMenu),
-                self.is_pressed(TopBarButton::OpenImportMenu),
-            );
-            // Divider then Home (制图台) — return to the drafting table.
-            let home = self.home_button_rect(rect);
-            paint_divider(
-                cx,
-                &self.theme,
-                home.origin.x - DIVIDER_GAP - DIVIDER_W,
-                center_y,
             );
             paint_icon_button(
                 cx,
@@ -89,6 +61,20 @@ impl TopBar {
                 Icon::LayoutGrid,
                 self.is_hovered(TopBarButton::Home),
                 self.is_pressed(TopBarButton::Home),
+            );
+            paint_import_button(
+                cx,
+                &self.theme,
+                import.origin.x,
+                center_y,
+                self.is_hovered(TopBarButton::OpenImportMenu),
+                self.is_pressed(TopBarButton::OpenImportMenu),
+            );
+            paint_divider(
+                cx,
+                &self.theme,
+                import.origin.x + import.size.x + ACTION_GAP,
+                center_y,
             );
 
             // File identity sits next to Home. Paint uses the same metrics as
@@ -173,124 +159,66 @@ impl TopBar {
             }
         }
 
-        // ── Right cluster ──────────────────────────────────────
-        // Right → left: Maximize (hidden in a VS Code embed) | Play
-        // (native only) | Download | Sun | Globe+Chevron. Globe is a wider
-        // compound button (signals the dropdown affordance).
-        let mut rx = rect.origin.x + rect.size.x - PAD;
-
-        // Fullscreen — hidden inside a VS Code embed (the container's own
-        // window chrome owns fullscreen). When hidden, Play/Sun/Globe
-        // shift right to fill the vacated slot instead of leaving a gap.
-        if self.fullscreen_button_visible() {
-            rx -= ICON_BUTTON;
-            paint_icon_button(
-                cx,
-                &self.theme,
-                rx,
-                center_y,
-                Icon::Maximize,
-                self.is_hovered(TopBarButton::ToggleFullscreen),
-                self.is_pressed(TopBarButton::ToggleFullscreen),
-            );
-        }
-
-        if self.preview_button_visible() {
-            rx -= ICON_BUTTON;
-            // Preview (Play) toggle — Square glyph while active (click →
-            // stop), Play glyph while idle (click → enter preview).
-            let preview_icon = if self.preview_active {
-                Icon::Square
-            } else {
-                Icon::Play
-            };
-            paint_icon_button(
-                cx,
-                &self.theme,
-                rx,
-                center_y,
-                preview_icon,
-                self.is_hovered(TopBarButton::TogglePreview),
-                self.is_pressed(TopBarButton::TogglePreview),
-            );
-        }
-
-        if self.replay_motion_visible() {
-            rx -= ICON_BUTTON;
-            paint_icon_button(
-                cx,
-                &self.theme,
-                rx,
-                center_y,
-                Icon::RefreshCw,
-                self.is_hovered(TopBarButton::ReplayMotion),
-                self.is_pressed(TopBarButton::ReplayMotion),
-            );
-        }
-
-        // Export quick menu — a download glyph on every document; the
-        // dropdown decides which formats the document actually offers.
-        rx -= ICON_BUTTON;
-        paint_icon_button(
-            cx,
-            &self.theme,
-            rx,
-            center_y,
-            Icon::Download,
-            self.is_hovered(TopBarButton::OpenExportMenu),
-            self.is_pressed(TopBarButton::OpenExportMenu),
-        );
-
-        // Asset Center — templates and styles the document can draw on.
-        rx -= ICON_BUTTON;
-        paint_icon_button(
-            cx,
-            &self.theme,
-            rx,
-            center_y,
-            Icon::Palette,
-            self.is_hovered(TopBarButton::OpenAssetCenter),
-            self.is_pressed(TopBarButton::OpenAssetCenter),
-        );
-
-        // Theme toggle — Sun in dark mode (click → light); Moon in
-        // light mode (click → dark).
-        rx -= ICON_BUTTON;
         let theme_icon = match self.theme_mode {
             op_editor_core::ThemeMode::Dark => Icon::Sun,
             op_editor_core::ThemeMode::Light => Icon::Moon,
         };
-        paint_icon_button(
-            cx,
-            &self.theme,
-            rx,
-            center_y,
-            theme_icon,
-            self.is_hovered(TopBarButton::ToggleTheme),
-            self.is_pressed(TopBarButton::ToggleTheme),
-        );
-        rx -= GLOBE_BUTTON_WIDTH;
-
-        // i18n globe — plain icon button like its Sun/Maximize siblings
-        // (the trailing chevron was dropped: it added noise without
-        // information, the dropdown affordance is the click itself).
-        paint_icon_button(
-            cx,
-            &self.theme,
-            rx + (GLOBE_BUTTON_WIDTH - ICON_BUTTON) / 2.0,
-            center_y,
-            Icon::Globe,
-            self.is_hovered(TopBarButton::ToggleLocale),
-            self.is_pressed(TopBarButton::ToggleLocale),
-        );
-        // `rx` now points at the LEFT edge of the globe button.
-
-        // User-avatar button — sits between the Globe and the agent
-        // chip (TS layout spot: "between the agents chip and the
-        // globe/theme icons"). Paints only when the host enabled the
-        // runtime account gate (desktop with an auth backend).
+        let preview_icon = if self.preview_active {
+            Icon::Square
+        } else {
+            Icon::Play
+        };
+        for (button, icon) in [
+            (TopBarButton::TogglePreview, preview_icon),
+            (TopBarButton::ReplayMotion, Icon::RefreshCw),
+            (TopBarButton::ToggleTheme, theme_icon),
+            (TopBarButton::OpenAssetCenter, Icon::Palette),
+            (TopBarButton::OpenExportMenu, Icon::Download),
+            (TopBarButton::ToggleFullscreen, Icon::Maximize),
+            (TopBarButton::ToggleLocale, Icon::Globe),
+        ] {
+            if let Some(button_rect) =
+                self.button_rect_with_measure(rect, button, estimated_text_width)
+            {
+                let motion = match button {
+                    TopBarButton::OpenAssetCenter => Some(ChromeHover::Assets),
+                    TopBarButton::TogglePreview => Some(ChromeHover::Play),
+                    _ => None,
+                };
+                if let Some(motion) = motion {
+                    let amount = self.chrome_motion.hover(motion);
+                    crate::widgets::button::paint_hover_amount(
+                        cx.backend,
+                        &self.theme,
+                        button_rect,
+                        6.0,
+                        amount,
+                        self.is_pressed(button),
+                    );
+                    draw_icon(
+                        cx.backend,
+                        icon,
+                        button_rect.origin + (button_rect.size - Point2D::splat(ICON_SIZE)) * 0.5,
+                        ICON_SIZE,
+                        crate::widgets::button::hover_foreground(&self.theme, amount),
+                        1.4,
+                    );
+                } else {
+                    paint_icon_button(
+                        cx,
+                        &self.theme,
+                        button_rect.origin.x + (button_rect.size.x - ICON_BUTTON) * 0.5,
+                        center_y,
+                        icon,
+                        self.is_hovered(button),
+                        self.is_pressed(button),
+                    );
+                }
+            }
+        }
+        let mut rx = self.globe_rect(rect).origin.x;
         if self.account_button_visible {
-            rx -= ICON_BUTTON;
+            rx = self.account_button_rect(rect).origin.x;
             paint_account_button(
                 cx,
                 &self.theme,

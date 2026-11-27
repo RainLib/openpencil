@@ -371,6 +371,7 @@ fn apply_document_response<C: RepaintContext + 'static>(
         .and_then(|mut s| {
             s.client
                 .sync_snapshot(body, |next| {
+                    let (viewport_w, viewport_h) = inner_ref.viewport_size();
                     let host = inner_ref.host_mut();
                     let scenario = next
                         .scenario
@@ -409,6 +410,9 @@ fn apply_document_response<C: RepaintContext + 'static>(
                             imported_from,
                         },
                     );
+                    if !undoable {
+                        host.anchor_initial_document_in_canvas(viewport_w, viewport_h);
+                    }
                     inner_ref.repaint().is_ok()
                 })
                 .ok()

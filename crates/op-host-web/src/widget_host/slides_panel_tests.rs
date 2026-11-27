@@ -61,7 +61,7 @@ fn any_document_with_boards_gets_the_slides_tab() {
         .expect("a deck shows the slides tab");
     assert_eq!(slides.chips.len(), 3);
     assert_eq!(slides.chips[1].name, "议程");
-    assert!(deck.slides_tab_row(VH).is_some());
+    assert!(deck.slides_tab_row(VW, VH).is_some());
 
     // The same three boards with no scenario recorded: an ordinary
     // design page still gets the navigator, which is the whole point of
@@ -71,7 +71,7 @@ fn any_document_with_boards_gets_the_slides_tab() {
         .slides_panel_frame(VW, VH)
         .expect("an untagged page with boards still lists them");
     assert_eq!(listed.chips.len(), 3);
-    assert!(ordinary.slides_tab_row(VH).is_some());
+    assert!(ordinary.slides_tab_row(VW, VH).is_some());
 }
 
 #[test]
@@ -89,12 +89,12 @@ fn empty_page_keeps_chat_and_layers_tabs_without_a_slides_tab() {
     // every document. What a board-less page must not offer is the
     // SLIDES tab, so the row comes back with a zero-width slides rect
     // and a stale Slides selection cannot strand the rail.
-    let row = empty.slides_tab_row(VH).expect("the rail always tabs");
+    let row = empty.slides_tab_row(VW, VH).expect("the rail always tabs");
     assert_eq!(row.slides.size.x, 0.0, "no slides tab without boards");
     assert!(row.chat.size.x > 0.0 && row.layers.size.x > 0.0);
     assert!(empty.slides_panel_frame(VW, VH).is_none());
     assert_eq!(
-        empty.layers_content_rect(VH).origin.y,
+        empty.layers_content_rect(VW, VH).origin.y,
         row.row.origin.y + row.row.size.y,
         "and the layer tree starts under the tab row"
     );
@@ -115,7 +115,7 @@ fn host_owned_chat_hides_agent_and_recovers_a_stale_chat_selection() {
     let mut host = host_with(None);
     host.editor_state.editor_ui.host_owns_chat = true;
     host.editor_state.editor_ui.slides_panel.tab = LeftPanelTab::Chat;
-    let tabs = host.slides_tab_row(VH).unwrap();
+    let tabs = host.slides_tab_row(VW, VH).unwrap();
     assert_eq!(tabs.chat.size.x, 0.0);
     assert!(tabs.layers.size.x > 0.0 && tabs.slides.size.x > 0.0);
     assert_eq!(tabs.active, LeftPanelTab::Layers);
@@ -125,7 +125,7 @@ fn host_owned_chat_hides_agent_and_recovers_a_stale_chat_selection() {
     assert!(!host.editor_state.editor_ui.enter_chat_tab());
 
     host.editor_state.editor_ui.host_owns_chat = false;
-    assert!(host.slides_tab_row(VH).unwrap().chat.size.x > 0.0);
+    assert!(host.slides_tab_row(VW, VH).unwrap().chat.size.x > 0.0);
 }
 
 #[test]
@@ -163,7 +163,7 @@ fn dragging_a_row_reorders_the_deck() {
 #[test]
 fn the_tab_row_switches_the_rail_both_ways() {
     let mut host = host_with(Some(TemplateScene::Slides));
-    let tabs = host.slides_tab_row(VH).expect("tab row");
+    let tabs = host.slides_tab_row(VW, VH).expect("tab row");
     let centre = |rect: op_editor_ui::Rect| {
         Point2D::new(
             rect.origin.x + rect.size.x / 2.0,
@@ -194,9 +194,9 @@ fn the_tab_row_switches_the_rail_both_ways() {
 fn the_layer_tree_starts_below_the_tab_row() {
     let mut deck = host_with(Some(TemplateScene::Slides));
     deck.editor_state.editor_ui.slides_panel.tab = LeftPanelTab::Layers;
-    let tabs = deck.slides_tab_row(VH).expect("tab row");
+    let tabs = deck.slides_tab_row(VW, VH).expect("tab row");
     assert_eq!(
-        deck.layers_content_rect(VH).origin.y,
+        deck.layers_content_rect(VW, VH).origin.y,
         tabs.row.origin.y + tabs.row.size.y
     );
 }
@@ -268,7 +268,7 @@ fn the_footer_button_enters_preview() {
 #[test]
 fn the_tab_row_yields_the_cursor_to_an_open_model_picker() {
     let mut host = host_with(Some(TemplateScene::Slides));
-    let tabs = host.slides_tab_row(VH).expect("tab row");
+    let tabs = host.slides_tab_row(VW, VH).expect("tab row");
     let on_the_row = Point2D::new(
         tabs.row.origin.x + 20.0,
         tabs.row.origin.y + tabs.row.size.y / 2.0,

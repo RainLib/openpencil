@@ -17,6 +17,8 @@ impl Default for EditorUiState {
         Self {
             sidebar_open: true,
             layer_panel_width: 240.0,
+            editor_sidebar_width: 378.0,
+            editor_chrome_motion: Default::default(),
             property_panel_width: 228.0,
             property_panel_collapsed: false,
             property_panel_disclosure_hovered: false,

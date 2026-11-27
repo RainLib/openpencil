@@ -16,6 +16,7 @@ fn seed_red_rect(host: &mut WidgetHostNative) {
         .value;
     let mut state = op_editor_core::EditorState::from_document(doc);
     state.chat.minimize();
+    state.editor_ui.sidebar_open = false;
     *host.editor_state_mut() = state;
     host.mark_paint_dirty_for_test();
 }
@@ -261,6 +262,7 @@ fn progressive_restore_converges_to_direct_paint_quality() {
         .value;
     let mut state = op_editor_core::EditorState::from_document(doc);
     state.chat.minimize();
+    state.editor_ui.sidebar_open = false;
     *host.editor_state_mut() = state;
     host.mark_paint_dirty_for_test();
     let mut backend = NativeBackend::with_dpi(1.0);
@@ -462,6 +464,7 @@ fn animated_shader_requests_frames_and_bypasses_the_pan_cache() {
         .value;
     let mut state = op_editor_core::EditorState::from_document(doc);
     state.chat.minimize();
+    state.editor_ui.sidebar_open = false;
     let mut host = WidgetHostNative::new();
     *host.editor_state_mut() = state;
     host.mark_paint_dirty_for_test();

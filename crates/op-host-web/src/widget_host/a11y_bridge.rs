@@ -38,16 +38,15 @@ impl WidgetHost {
         self.last_viewport_w = viewport_width;
         self.last_viewport_h = viewport_height;
 
-        let (canvas_left, _canvas_y, canvas_w, canvas_h) =
-            self.canvas_region(viewport_width, viewport_height);
         let placement = RegionPlacement {
             viewport_width,
             viewport_height,
-            canvas_left,
-            canvas_width: canvas_w,
-            canvas_height: canvas_h,
-            ai_chat_rect: self.ai_chat_rect(viewport_width, viewport_height),
-            status_bar_rect: self.status_bar_rect(viewport_width, viewport_height),
+            ai_chat_rect: (!self.preview_slideshow_active())
+                .then(|| self.ai_chat_rect(viewport_width, viewport_height))
+                .flatten(),
+            status_bar_rect: (!self.preview_slideshow_active())
+                .then(|| self.status_bar_rect(viewport_width, viewport_height))
+                .flatten(),
         };
         let layer_panel = self.layer_panel();
         a11y_regions::editor_tree_update(
@@ -76,6 +75,10 @@ impl WidgetHost {
             && self.editor_state.editor_ui.embed == op_editor_core::EmbedHost::VsCode
         {
             return false;
+        }
+        use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
+        if op_editor_ui::workspace_accessibility::control_for_id(target).is_some() {
+            return self.workspace_control_action(target, is_focus);
         }
         if a11y_regions::apply_region_action(&mut self.editor_state, target, is_focus, self.now_ms)
         {

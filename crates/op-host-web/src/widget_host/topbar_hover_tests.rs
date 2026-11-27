@@ -1,4 +1,5 @@
 use super::WidgetHost;
+use op_editor_core::TopBarButton;
 use op_editor_ui::widgets::{TopBar, TopBarHit, TOP_BAR_HEIGHT};
 use op_editor_ui::{Color, Point2D, Rect, RenderBackend, TextLayout};
 
@@ -23,14 +24,32 @@ fn web_cursor_move_ignores_topbar_traffic_cluster() {
 }
 
 #[test]
-fn web_topbar_sidebar_button_has_no_traffic_gap() {
+fn web_topbar_file_group_has_no_traffic_gap_and_sidebar_lives_on_rail() {
     let mut host = WidgetHost::new();
     host.last_viewport_w = 1440.0;
     host.last_viewport_h = 900.0;
     assert!(host.editor_state.editor_ui.sidebar_open);
 
-    assert!(host.apply_press(26.0, TOP_BAR_HEIGHT / 2.0, 1440.0, 900.0));
+    let topbar = host.top_bar_rect(1440.0);
+    let bar = host.top_bar();
+    let file = bar
+        .button_rect(topbar, TopBarButton::ToggleFileMenu)
+        .unwrap();
+    assert!(file.origin.x < TopBar::traffic_cluster_rect(topbar).size.x);
+    assert!(bar
+        .button_rect(topbar, TopBarButton::ToggleSidebar)
+        .is_none());
 
+    let toolbar = op_editor_ui::widgets::Toolbar::for_editor(&host.editor_state);
+    let sidebar = toolbar.sidebar_button_rect(
+        op_editor_ui::widgets::host_canvas_geometry::toolbar_rect_for(
+            &host.editor_state,
+            1440.0,
+            900.0,
+        ),
+    );
+    let p = sidebar.origin + sidebar.size * 0.5;
+    assert!(host.apply_press(p.x, p.y, 1440.0, 900.0));
     assert!(!host.editor_state.editor_ui.sidebar_open);
 }
 
@@ -92,11 +111,15 @@ fn web_topbar_hover_reports_a_pending_tooltip_until_it_is_due() {
     assert!(!host.top_bar_tooltip_pending());
 
     host.set_now_ms(1_000);
-    // The sidebar toggle sits at the bar's left edge on web (no traffic gap).
-    host.apply_cursor_move(26.0, TOP_BAR_HEIGHT / 2.0);
+    let file = host
+        .top_bar()
+        .button_rect(host.top_bar_rect(1440.0), TopBarButton::ToggleFileMenu)
+        .unwrap();
+    let center = file.origin + file.size * 0.5;
+    host.apply_cursor_move(center.x, center.y);
     assert_eq!(
         host.editor_state.editor_ui.topbar_button_hover,
-        Some(op_editor_core::TopBarButton::ToggleSidebar)
+        Some(TopBarButton::ToggleFileMenu)
     );
     assert_eq!(
         host.editor_state.editor_ui.topbar_hover_since_ms,
@@ -144,10 +167,13 @@ fn web_topbar_does_not_paint_traffic_dots() {
 
     host.paint_editor(&mut backend, 1440.0, 900.0);
 
-    let left_topbar_ovals = backend
+    let traffic = TopBar::traffic_cluster_rect(host.top_bar_rect(1440.0));
+    let traffic_size_marks = backend
         .ovals
         .iter()
-        .filter(|r| r.origin.x < 80.0 && r.origin.y < TOP_BAR_HEIGHT)
+        .filter(|r| {
+            traffic.contains(r.origin + r.size * 0.5) && r.size.x >= 11.0 && r.size.y >= 11.0
+        })
         .count();
-    assert_eq!(left_topbar_ovals, 0);
+    assert_eq!(traffic_size_marks, 0);
 }

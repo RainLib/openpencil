@@ -11,7 +11,7 @@ use super::helpers::PANEL_RESIZE_GUTTER;
 use super::{PanelResizeKind, WidgetHostNative};
 use op_editor_ui::widgets::host_canvas_geometry as canvas_geometry;
 use op_editor_ui::widgets::host_overlay_geometry as overlay_geometry;
-use op_editor_ui::widgets::{AIChatPlaceholder, ChatResizeEdge, TOP_BAR_HEIGHT};
+use op_editor_ui::widgets::{AIChatPlaceholder, ChatResizeEdge};
 use op_editor_ui::{Point2D, Rect};
 
 impl WidgetHostNative {
@@ -41,22 +41,23 @@ impl WidgetHostNative {
         if canvas_geometry::workspace_docked(&self.editor_state) {
             return None;
         }
-        if y < TOP_BAR_HEIGHT {
-            return None;
-        }
-        if self.editor_state.editor_ui.sidebar_open {
-            let edge = self.editor_state.editor_ui.layer_panel_width;
-            if (x - edge).abs() <= PANEL_RESIZE_GUTTER {
+        let height = self.last_viewport_h;
+        let ui = &self.editor_state.editor_ui;
+        let near_edge = |rect: Rect, edge: f32| {
+            y >= rect.origin.y
+                && y <= rect.origin.y + rect.size.y
+                && (x - edge).abs() <= PANEL_RESIZE_GUTTER
+        };
+        if ui.sidebar_open {
+            let rail = canvas_geometry::layer_panel_rect_at(&self.editor_state, viewport_w, height);
+            if near_edge(rail, rail.origin.x + rail.size.x) {
                 return Some(PanelResizeKind::LayerRight);
             }
         }
-        // The interactions menu can reach the card edge. Its row is
-        // painted above the resize gutter and must receive that press.
-        if self.editor_state.property_panel_visible()
-            && !self.editor_state.editor_ui.interaction_menu_open
-        {
-            let edge = viewport_w - self.editor_state.editor_ui.property_panel_width;
-            if (x - edge).abs() <= PANEL_RESIZE_GUTTER {
+        // A floating interaction menu has priority over the inspector gutter.
+        if self.editor_state.property_panel_visible() && !ui.interaction_menu_open {
+            let inspector = self.property_rect(viewport_w, height);
+            if near_edge(inspector, inspector.origin.x) {
                 return Some(PanelResizeKind::PropertyLeft);
             }
         }
@@ -486,7 +487,6 @@ impl WidgetHostNative {
     pub fn update_layer_hover(&mut self, x: f32, y: f32, viewport_w: f32, viewport_h: f32) -> bool {
         use op_editor_ui::widgets::LayerPanelHit;
         let sidebar_open = self.editor_state.editor_ui.sidebar_open;
-        let panel_w = self.editor_state.editor_ui.layer_panel_width;
         let point = Point2D::new(x, y);
         // A top-most overlay covers the layer rail when dragged over it — no
         // row highlights underneath it.
@@ -499,27 +499,23 @@ impl WidgetHostNative {
             || self
                 .layer_context_menu_rect()
                 .is_some_and(|rect| rect.contains(point));
-        let (new_layer, new_page) = if sidebar_open
-            && !blocked_by_overlay
-            && y >= TOP_BAR_HEIGHT
-            && x >= 0.0
-            && x <= panel_w
-        {
-            let layer_rect = self.layers_content_rect(viewport_w, viewport_h);
-            let panel = self.layer_panel();
-            match panel.hit_test(layer_rect, point) {
-                Some(LayerPanelHit::Layer(id))
-                | Some(LayerPanelHit::ToggleHidden(id))
-                | Some(LayerPanelHit::ToggleLocked(id))
-                | Some(LayerPanelHit::ToggleCollapsed(id)) => (Some(id), None),
-                Some(LayerPanelHit::Page(idx)) | Some(LayerPanelHit::DeletePage(idx)) => {
-                    (None, Some(idx))
+        let layer_rect = self.layers_content_rect(viewport_w, viewport_h);
+        let (new_layer, new_page) =
+            if sidebar_open && !blocked_by_overlay && layer_rect.contains(point) {
+                let panel = self.layer_panel();
+                match panel.hit_test(layer_rect, point) {
+                    Some(LayerPanelHit::Layer(id))
+                    | Some(LayerPanelHit::ToggleHidden(id))
+                    | Some(LayerPanelHit::ToggleLocked(id))
+                    | Some(LayerPanelHit::ToggleCollapsed(id)) => (Some(id), None),
+                    Some(LayerPanelHit::Page(idx)) | Some(LayerPanelHit::DeletePage(idx)) => {
+                        (None, Some(idx))
+                    }
+                    _ => (None, None),
                 }
-                _ => (None, None),
-            }
-        } else {
-            (None, None)
-        };
+            } else {
+                (None, None)
+            };
         // shell-core hit-test returns shell-core `NodeId`s; translate
         // to op-editor-core ids for storage on `editor_ui`.
         let new_layer_ec = new_layer.clone();
@@ -546,9 +542,9 @@ impl WidgetHostNative {
             && !self.chat_panel_surface_contains(x, y, viewport_w, viewport_h)
             && !self.over_topmost_panel(x, y, viewport_w, viewport_h)
             && !self.over_dropdown_overlay(x, y, viewport_w, viewport_h)
-            && y >= TOP_BAR_HEIGHT
-            && x >= 0.0
-            && x <= self.editor_state.editor_ui.layer_panel_width
+            && self
+                .layers_content_rect(viewport_w, viewport_h)
+                .contains(Point2D::new(x, y))
     }
 
     pub fn layer_drag_in_progress(&self) -> bool {
@@ -708,7 +704,7 @@ impl WidgetHostNative {
         }
         use op_editor_ui::widgets::AlignToolbar;
         let canvas_region =
-            canvas_geometry::canvas_rect(&self.editor_state, viewport_w, viewport_h);
+            canvas_geometry::usable_canvas_rect(&self.editor_state, viewport_w, viewport_h);
         AlignToolbar::for_canvas_region(canvas_region, &self.editor_state)?
             .hit_test_action(Point2D::new(x, y))
     }

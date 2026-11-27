@@ -299,10 +299,13 @@ fn new_file_action_resets_to_starter_frame() {
         frame.container.height,
         Some(jian_ops_schema::sizing::SizingBehavior::Number(800.0))
     ));
-    let v = host.editor_state().viewport;
-    assert!((v.zoom - 0.8933333).abs() < 1e-3, "zoom {}", v.zoom);
-    assert!((v.pan_x - 64.0).abs() < 1e-2, "pan_x {}", v.pan_x);
-    assert!((v.pan_y - 72.66669).abs() < 1e-2, "pan_y {}", v.pan_y);
+    let canvas = open_fit_rect(&host);
+    let viewport = host.editor_state().viewport;
+    let center = viewport.to_document(canvas.origin + canvas.size * 0.5);
+    let scale = ((canvas.size.x - 128.0) / 1200.0).min((canvas.size.y - 128.0) / 800.0);
+    assert!((viewport.zoom - scale).abs() < 0.01);
+    assert!((center.x - 600.0).abs() < 0.01);
+    assert!((center.y - 400.0).abs() < 0.01);
 }
 
 #[test]
@@ -525,27 +528,32 @@ fn opening_document_fits_and_centers_multiple_root_nodes() {
         active_page_bbox(host.editor_state()).expect("opened content has bounds");
     let content_center_x = ((min_x + max_x) / 2.0) as f32;
     let content_center_y = ((min_y + max_y) / 2.0) as f32;
-    let (canvas_w, canvas_h) = op_host_services::design_session::design_canvas_size(
-        host.editor_state(),
-        super::super::INITIAL_VIEWPORT_W,
-        super::super::INITIAL_VIEWPORT_H,
-    );
+    let canvas = open_fit_rect(&host);
+    let (canvas_w, canvas_h) = (canvas.size.x, canvas.size.y);
     let screen_center_x =
         host.editor_state().viewport.pan_x + content_center_x * host.editor_state().viewport.zoom;
     let screen_center_y =
         host.editor_state().viewport.pan_y + content_center_y * host.editor_state().viewport.zoom;
 
     assert!(
-        (screen_center_x - canvas_w / 2.0).abs() < 0.5,
+        (screen_center_x - canvas.origin.x - canvas_w / 2.0).abs() < 0.5,
         "opened content should be horizontally centered: screen_center_x={screen_center_x}, canvas_w={canvas_w}"
     );
     assert!(
-        (screen_center_y - canvas_h / 2.0).abs() < 0.5,
+        (screen_center_y - canvas.origin.y - canvas_h / 2.0).abs() < 0.5,
         "opened content should be vertically centered: screen_center_y={screen_center_y}, canvas_h={canvas_h}"
     );
 
     let _ = std::fs::remove_file(&path);
     let _ = std::fs::remove_file(sidecar_path(&path));
+}
+
+fn open_fit_rect(host: &WidgetHostNative) -> op_editor_ui::Rect {
+    op_editor_ui::widgets::missing_fonts_notice::fit_canvas_rect(
+        host.editor_state(),
+        super::super::INITIAL_VIEWPORT_W,
+        super::super::INITIAL_VIEWPORT_H,
+    )
 }
 
 #[test]
@@ -580,18 +588,15 @@ fn opening_document_fits_and_centers_fit_content_root() {
     assert!((max_y - min_y - 750.0).abs() < 0.01);
     let content_center_x = ((min_x + max_x) / 2.0) as f32;
     let content_center_y = ((min_y + max_y) / 2.0) as f32;
-    let (canvas_w, canvas_h) = op_host_services::design_session::design_canvas_size(
-        host.editor_state(),
-        super::super::INITIAL_VIEWPORT_W,
-        super::super::INITIAL_VIEWPORT_H,
-    );
+    let canvas = open_fit_rect(&host);
+    let (canvas_w, canvas_h) = (canvas.size.x, canvas.size.y);
     let screen_center_x =
         host.editor_state().viewport.pan_x + content_center_x * host.editor_state().viewport.zoom;
     let screen_center_y =
         host.editor_state().viewport.pan_y + content_center_y * host.editor_state().viewport.zoom;
 
-    assert!((screen_center_x - canvas_w / 2.0).abs() < 0.5);
-    assert!((screen_center_y - canvas_h / 2.0).abs() < 0.5);
+    assert!((screen_center_x - canvas.origin.x - canvas_w / 2.0).abs() < 0.5);
+    assert!((screen_center_y - canvas.origin.y - canvas_h / 2.0).abs() < 0.5);
 
     let _ = std::fs::remove_file(&path);
     let _ = std::fs::remove_file(sidecar_path(&path));

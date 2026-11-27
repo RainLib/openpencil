@@ -85,7 +85,8 @@ fn mime_for(path: &Path) -> &'static str {
 /// `EditorState::import_svg` (TS parity with `parseSvgToNodes`);
 /// raster formats land as a single `ImageNode` carrying the file as
 /// a `data:` URL. On cancel: silent no-op. On read error: log.
-pub fn handle_import_image_or_svg(host: &mut WidgetHostNative) {
+pub fn handle_import_image_or_svg(host: &mut WidgetHostNative, (w, h): (f32, f32)) {
+    use op_editor_ui::widgets::editor_workspace::place_imported_selection;
     if !allow_external_asset_import(host) {
         return;
     }
@@ -124,6 +125,8 @@ pub fn handle_import_image_or_svg(host: &mut WidgetHostNative) {
         );
         if count == 0 {
             eprintln!("[import-svg] {} yielded no nodes", path.display());
+        } else {
+            place_imported_selection(host.editor_state_mut(), w, h);
         }
         host.mark_editor_state_dirty();
         return;
@@ -140,9 +143,13 @@ pub fn handle_import_image_or_svg(host: &mut WidgetHostNative) {
         .and_then(|s| s.to_str())
         .unwrap_or("Image")
         .to_string();
-    let _ = host
-        .editor_state_mut()
-        .insert_image_node_at_viewport(&name, &embedded.url);
+    let state = host.editor_state_mut();
+    if state
+        .insert_image_node_at_viewport(&name, &embedded.url)
+        .is_some()
+    {
+        place_imported_selection(state, w, h);
+    }
     host.mark_editor_state_dirty();
 }
 

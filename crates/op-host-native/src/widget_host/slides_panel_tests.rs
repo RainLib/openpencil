@@ -238,12 +238,14 @@ fn clicking_a_row_frames_that_board() {
     assert_ne!(host.editor_state.viewport, before, "the camera moved");
     // The third board's centre is doc (4200 + 960, 540); framing it puts
     // that point at the centre of the canvas region.
-    let (cx0, cy0, cw, ch) = host.canvas_region(VW, VH);
+    let fit =
+        op_editor_ui::widgets::missing_fonts_notice::fit_canvas_rect(host.editor_state(), VW, VH);
+    let (cx0, cy0, cw, ch) = (fit.origin.x, fit.origin.y, fit.size.x, fit.size.y);
     let viewport = host.editor_state.viewport;
     let screen_x = 5_160.0 * viewport.zoom + viewport.pan_x;
     let screen_y = 540.0 * viewport.zoom + viewport.pan_y;
     assert!(
-        (screen_x - cw / 2.0).abs() < 2.0 && (screen_y - ch / 2.0).abs() < 2.0,
+        (screen_x - cx0 - cw / 2.0).abs() < 2.0 && (screen_y - cy0 - ch / 2.0).abs() < 2.0,
         "board 3 is centred in the canvas region ({cx0},{cy0},{cw},{ch}) — got ({screen_x},{screen_y})"
     );
     assert!(
@@ -405,8 +407,9 @@ fn touch_layers_sheet_uses_one_visible_rect_for_tabs_layout_and_input() {
         // This is where the pre-sheet rail put its tab. On Medium it is
         // hidden behind the title band; on Compact it is outside the sheet.
         // Neither paint nor scroll uses it, so input must not use it either.
-        let legacy_panel = op_editor_ui::widgets::host_canvas_geometry::layer_panel_rect(
+        let legacy_panel = op_editor_ui::widgets::host_canvas_geometry::layer_panel_rect_at(
             &host.editor_state,
+            viewport_w,
             viewport_h,
         );
         let legacy_tabs =
@@ -488,16 +491,17 @@ fn the_rail_resize_gutter_drags_narrower_as_well_as_wider() {
     // Start wide of the 240 px floor so the drag arithmetic is visible:
     // the rail now clamps to 240–440, and a 40 px narrowing from the
     // default 240 would simply sit on the clamp.
-    host.editor_state.editor_ui.layer_panel_width = 320.0;
+    host.editor_state.editor_ui.editor_sidebar_width = 320.0;
     let start = 320.0_f32;
-    host.apply_press(start, y, VW, VH);
+    let edge = start + op_editor_ui::widgets::editor_workspace::INSET;
+    host.apply_press(edge, y, VW, VH);
     assert!(
         host.is_resizing_panel(),
         "a press on the gutter starts a resize, not a slide click"
     );
-    host.apply_cursor_move(start - 40.0, y);
+    host.apply_cursor_move(edge - 40.0, y);
     assert_eq!(
-        host.editor_state.editor_ui.layer_panel_width,
+        host.editor_state.editor_ui.editor_sidebar_width,
         start - 40.0,
         "dragging left over the rail narrows it"
     );
@@ -505,11 +509,11 @@ fn the_rail_resize_gutter_drags_narrower_as_well_as_wider() {
     assert!(!host.is_resizing_panel());
 
     let mut host = host_with(Some(TemplateScene::Slides));
-    host.editor_state.editor_ui.layer_panel_width = start;
-    host.apply_press(start, y, VW, VH);
-    host.apply_cursor_move(start + 40.0, y);
+    host.editor_state.editor_ui.editor_sidebar_width = start;
+    host.apply_press(edge, y, VW, VH);
+    host.apply_cursor_move(edge + 40.0, y);
     assert_eq!(
-        host.editor_state.editor_ui.layer_panel_width,
+        host.editor_state.editor_ui.editor_sidebar_width,
         start + 40.0,
         "dragging right still widens it"
     );
@@ -523,10 +527,11 @@ fn the_inner_half_of_the_gutter_starts_a_resize_too() {
     let _guard = test_lock();
     let mut host = host_with(Some(TemplateScene::Slides));
     // Same reason as above: start wide of the 240 px floor.
-    host.editor_state.editor_ui.layer_panel_width = 320.0;
+    host.editor_state.editor_ui.editor_sidebar_width = 320.0;
     let start = 320.0_f32;
+    let edge = start + op_editor_ui::widgets::editor_workspace::INSET;
     let y = op_editor_ui::widgets::TOP_BAR_HEIGHT + 200.0;
-    host.apply_press(start - 2.0, y, VW, VH);
+    host.apply_press(edge - 2.0, y, VW, VH);
     assert!(
         host.is_resizing_panel(),
         "a press 2 px inside the edge is still the gutter's"
@@ -535,9 +540,9 @@ fn the_inner_half_of_the_gutter_starts_a_resize_too() {
         host.editor_state.editor_ui.slides_panel.pressed, None,
         "the slides list must not also arm a row press"
     );
-    host.apply_cursor_move(start - 42.0, y);
+    host.apply_cursor_move(edge - 42.0, y);
     assert_eq!(
-        host.editor_state.editor_ui.layer_panel_width,
+        host.editor_state.editor_ui.editor_sidebar_width,
         start - 40.0,
         "the drag is measured from the press point, not the edge"
     );

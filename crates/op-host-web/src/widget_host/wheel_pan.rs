@@ -243,7 +243,7 @@ impl WidgetHost {
         if self.try_scroll_property_panel(x, y, delta_y, viewport_width, viewport_height) {
             return true;
         }
-        if self.try_scroll_layer_panel(x, y, 0.0, delta_y, viewport_height) {
+        if self.try_scroll_layer_panel(x, y, 0.0, delta_y, viewport_width, viewport_height) {
             return true;
         }
         if motion_timeline_flow::scroll(
@@ -327,7 +327,7 @@ impl WidgetHost {
         if self.try_scroll_property_panel_2d(x, y, dx, dy, viewport_width, viewport_height) {
             return true;
         }
-        if self.try_scroll_layer_panel(x, y, dx, dy, viewport_height) {
+        if self.try_scroll_layer_panel(x, y, dx, dy, viewport_width, viewport_height) {
             return true;
         }
         if motion_timeline_flow::scroll(

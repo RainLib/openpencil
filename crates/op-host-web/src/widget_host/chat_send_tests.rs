@@ -34,12 +34,20 @@ fn attachment_button_queues_web_file_picker_like_native() {
     let chat_rect = host
         .ai_chat_rect(viewport_w, viewport_h)
         .expect("chat panel visible");
-    // Footer right cluster: ⚡ speed | 📎 attach | ↑ send (the inert palette
-    // slot is gone). The 📎 attach icon centres at `size.x - 60`.
-    let attach = Point2D::new(
-        chat_rect.origin.x + chat_rect.size.x - 60.0,
-        chat_rect.origin.y + chat_rect.size.y - 19.0,
-    );
+
+    let panel = op_editor_ui::widgets::AIChatPlaceholder::from_editor(&host.editor_state);
+    let attach = (0..chat_rect.size.x as i32)
+        .map(|x| {
+            Point2D::new(
+                chat_rect.origin.x + x as f32,
+                chat_rect.origin.y + chat_rect.size.y - 19.0,
+            )
+        })
+        .find(|point| {
+            panel.hit_test(chat_rect, *point)
+                == Some(op_editor_ui::widgets::AIChatHit::AddAttachment)
+        })
+        .expect("resting composer attachment button");
 
     assert!(host.apply_click(attach.x, attach.y, viewport_w, viewport_h));
     assert!(host.editor_state.chat.pending_attachment_pick);

@@ -37,8 +37,8 @@ impl TopBar {
         let chip_text = self.chip_text();
         let chip_text_w = measure(&chip_text, 11.0);
         let chip_rect = self.agent_chip_rect(top_bar_rect, chip_text_w);
-        let home_rect = self.home_button_rect(top_bar_rect);
-        let slot_left = home_rect.origin.x + home_rect.size.x + TITLE_SIDE_GAP;
+        let import = self.import_button_rect(top_bar_rect);
+        let slot_left = import.origin.x + import.size.x + TITLE_SIDE_GAP;
         let slot_right = chip_rect.origin.x - TITLE_SIDE_GAP;
         let slot_width = (slot_right - slot_left).max(0.0);
         let slot = Rect {

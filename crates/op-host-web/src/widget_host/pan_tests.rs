@@ -10,8 +10,12 @@ const VIEWPORT_W: f32 = 1200.0;
 const VIEWPORT_H: f32 = 800.0;
 
 fn canvas_point(host: &WidgetHost, x: f32, y: f32) -> Point2D {
-    let (cx0, cy0, _, _) = host.canvas_region(VIEWPORT_W, VIEWPORT_H);
-    Point2D::new(cx0 + x, cy0 + y)
+    let canvas = op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(
+        &host.editor_state,
+        VIEWPORT_W,
+        VIEWPORT_H,
+    );
+    canvas.origin + Point2D::new(x, y)
 }
 
 #[test]
@@ -252,7 +256,7 @@ fn layer_panel_trackpad_pan_scrolls_horizontally() {
         // Through the host's own rect, not a hand-built one: a document
         // with top-level frames shows the rail's tab row, and the tree
         // starts below it.
-        let regions = panel.regions(host.layers_content_rect(VIEWPORT_H));
+        let regions = panel.regions(host.layers_content_rect(VIEWPORT_W, VIEWPORT_H));
         assert!(regions.layers.max_horizontal_offset > 0.0);
 
         assert!(host.apply_pan_gesture(

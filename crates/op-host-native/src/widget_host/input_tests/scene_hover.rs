@@ -258,6 +258,7 @@ fn node_drag_smart_guides_do_not_refresh_layout_scene_on_each_move() {
             ["n10", "n11", "n12"],
         ),
     );
+    host.editor_state_mut().editor_ui.sidebar_open = false;
     let viewport_w = 1440.0;
     let viewport_h = 900.0;
     let (cx0, cy0, _cw, _ch) = host.canvas_region(viewport_w, viewport_h);

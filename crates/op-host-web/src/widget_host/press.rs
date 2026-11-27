@@ -47,7 +47,7 @@ impl WidgetHost {
         }
         let point = Point2D::new(x, y);
         let hit = if self.editor_state.editor_ui.sidebar_open {
-            let rect = self.layer_panel_rect(viewport_h);
+            let rect = self.layer_panel_rect(viewport_w, viewport_h);
             self.layer_panel().hit_test(rect, point)
         } else {
             None
@@ -141,6 +141,10 @@ impl WidgetHost {
         // viewport params in signature) can rebuild the canvas region
         // for the floating align toolbar's hover sync. Mirrors the
         // native host's `last_viewport_w` / `_h` cache.
+        self.editor_state
+            .editor_ui
+            .editor_chrome_motion
+            .keyboard_focus = None;
         self.last_viewport_w = viewport_width;
         self.last_viewport_h = viewport_height;
         self.last_cursor_x = x;

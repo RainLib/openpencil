@@ -8,8 +8,7 @@ use op_editor_core::{
 };
 use op_editor_ui::widgets::agent_settings_panel::AgentSettingsPanel;
 use op_editor_ui::widgets::{
-    ai_chat_model_picker, AIChatPlaceholder, GitPanel, LayerPanel, LayerPanelHit, PropertyPanel,
-    PropertyPanelAction, TOP_BAR_HEIGHT,
+    ai_chat_model_picker, AIChatPlaceholder, GitPanel, PropertyPanel, PropertyPanelAction,
 };
 use op_editor_ui::{Point2D, Rect};
 
@@ -58,26 +57,6 @@ fn seed_layer_for_context_menu(host: &mut WidgetHostNative) {
     .value;
     *host.editor_state_mut() = op_editor_core::EditorState::from_document(doc);
     host.mark_paint_dirty_for_test();
-}
-
-fn first_layer_row_point(host: &WidgetHostNative, viewport_h: f32) -> Point2D {
-    let rect = Rect::xywh(
-        0.0,
-        TOP_BAR_HEIGHT,
-        host.editor_state().editor_ui.layer_panel_width,
-        viewport_h - TOP_BAR_HEIGHT,
-    );
-    let panel = LayerPanel::from_editor(host.editor_state());
-    let x = 48.0;
-    let mut y = rect.origin.y + 1.0;
-    while y < rect.origin.y + rect.size.y {
-        let point = Point2D::new(x, y);
-        if matches!(panel.hit_test(rect, point), Some(LayerPanelHit::Layer(_))) {
-            return point;
-        }
-        y += 1.0;
-    }
-    panic!("layer row not found");
 }
 
 #[test]
@@ -131,6 +110,7 @@ fn chat_model_row_outside_chat_wins_over_covered_canvas() {
     );
     // Opening a document leaves the transcript minimized, but the
     // desktop composer still displays its model picker.
+    host.editor_state_mut().editor_ui.sidebar_open = false;
     host.editor_state_mut().chat.minimize();
     assert!(host.editor_state().editor_ui.chat_composer_only());
     seed_many_chat_models(&mut host, 10);
@@ -205,6 +185,7 @@ fn chat_model_row_over_a_covered_resize_gutter_wins_press() {
     // is the VariablesPanel's south edge under the composer card's
     // picker — and the row press must win over starting that resize.
     let mut host = WidgetHostNative::new();
+    host.editor_state_mut().editor_ui.sidebar_open = false;
     seed_many_chat_models(&mut host, 10);
     host.editor_state_mut().editor_ui.chat_model_picker.open = true;
     // Row 1's centre from the live picker layout, then the variables
@@ -274,7 +255,6 @@ fn right_press_on_model_picker_does_not_open_covered_layer_context_menu() {
     // the swallow below is asserted from the picker's own card: a
     // secondary press on it belongs to the floating surface and never
     // reaches the layer context-menu machinery beside it.
-    let layer_point = first_layer_row_point(&host, viewport.1);
     host.editor_state_mut().editor_ui.chat_model_picker.open = true;
     let card = host
         .ai_chat_rect(viewport.0, viewport.1)
@@ -294,11 +274,6 @@ fn right_press_on_model_picker_does_not_open_covered_layer_context_menu() {
         !host.cursor_over_layer_panel(point.x, point.y, viewport.0, viewport.1),
         "the picker no longer reaches the layer rail's column"
     );
-    assert!(
-        layer_point.x < picker.origin.x,
-        "rail rows stay west of the picker"
-    );
-
     assert!(host.apply_right_press(point.x, point.y, viewport.0, viewport.1));
 
     assert!(host.editor_state().editor_ui.layer_context_menu.is_none());

@@ -81,6 +81,7 @@ fn chat_model_picker_clear_button_empties_search() {
 #[test]
 fn opening_model_picker_clears_covered_hover_before_next_cursor_move() {
     let mut host = WidgetHostNative::new();
+    host.editor_state_mut().chat.focus_input_at_end(0);
     host.editor_state_mut()
         .chat
         .available_models

@@ -13,6 +13,7 @@ fn seed(host: &mut WidgetHost, json: &str) {
         .value;
     host.editor_state = op_editor_core::EditorState::from_document(doc);
     host.editor_state_dirty = true;
+    host.editor_state.viewport.pan_x = 180.0;
 }
 
 fn path_host() -> WidgetHost {
@@ -29,7 +30,7 @@ fn path_host() -> WidgetHost {
 
 fn screen(host: &WidgetHost, doc_x: f32, doc_y: f32) -> (f32, f32) {
     let (cx0, cy0, _, _) = host.canvas_region(VW, VH);
-    (cx0 + doc_x, cy0 + doc_y)
+    (cx0 + host.editor_state.viewport.pan_x + doc_x, cy0 + doc_y)
 }
 
 fn find_path<'a>(host: &'a WidgetHost, id: &str) -> &'a jian_ops_schema::node::PathNode {

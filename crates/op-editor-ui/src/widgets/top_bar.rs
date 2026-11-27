@@ -5,6 +5,7 @@
 //!   agent-status + i18n + fullscreen on the right. Click handling is
 //!   a P6 follow-up; Step 4 paints only.
 
+use super::top_bar_geometry::estimated_text_width;
 use crate::theme::Theme;
 use crate::widgets::collab_ui::CollabTopBarModel;
 use crate::widgets::editor_state_ext::{theme_for, translate};
@@ -13,7 +14,7 @@ use crate::widgets::{LayoutBox, LayoutCx, PaintCx, Widget, WidgetId};
 use crate::{Color, Point2D, Rect};
 use op_editor_core::editor_ui_state::EditorUiState;
 
-pub const TOP_BAR_HEIGHT: f32 = 40.0;
+pub const TOP_BAR_HEIGHT: f32 = 52.0;
 // Top-bar glyph size — 14 px (a touch smaller than the old 16 and
 // matching the TS `size-[15px]` chrome). Local to the top bar; other
 // widgets keep their own `ICON_SIZE`.
@@ -25,7 +26,9 @@ pub(super) const GLOBE_BUTTON_WIDTH: f32 = 44.0;
 /// File-menu compound button — folder + a smaller chevron-down sit
 /// inside a single round-rect background. Tighter gap than two
 /// separate icon buttons (4 px between glyphs vs ICON_BUTTON + 4).
-pub(super) const FILE_MENU_BUTTON_WIDTH: f32 = 46.0;
+pub(super) const FILE_MENU_BUTTON_WIDTH: f32 = 42.0;
+pub(super) const ACTION_GAP: f32 = 4.0;
+pub(super) const ACTION_TRAILING: f32 = 20.0;
 pub(super) const GIT_BUTTON_PAD_X: f32 = (ICON_BUTTON - ICON_SIZE) / 2.0;
 pub(super) const PAD: f32 = 12.0;
 /// Top-bar vertical divider geometry (TS `w-px h-3.5 bg-border/60
@@ -161,6 +164,8 @@ pub struct TopBar {
     pub hover: Option<op_editor_core::TopBarButton>,
     /// Which chrome button is held by the primary pointer.
     pub pressed: Option<op_editor_core::TopBarButton>,
+    pub(super) chrome_motion:
+        op_editor_core::editor_ui_state::editor_chrome_motion::EditorChromeMotion,
     /// Host-measured width (px) of the chip's status text at the paint
     /// font size (11). The desktop host fills this via its `text_measure`
     /// backend so the agent-chip hit area matches the painted chip
@@ -206,6 +211,7 @@ impl TopBar {
             preview_active: false,
             hover: None,
             pressed: None,
+            chrome_motion: Default::default(),
             chip_text_w: None,
             account: op_editor_core::AccountState::Anonymous,
             account_button_visible: false,
@@ -257,7 +263,7 @@ impl TopBar {
             label_agent_singular: translate(ui, "topbar.agentSingular"),
             label_agent_plural: translate(ui, "topbar.agentPlural"),
             traffic_hover: ui.topbar_traffic_hover,
-            show_traffic_controls: true,
+            show_traffic_controls: !cfg!(target_arch = "wasm32"),
             fullscreen: ui.window_fullscreen,
             theme_mode: ui.effective_theme_mode(),
             git_branch: ui.git_panel.branch.clone(),
@@ -267,6 +273,7 @@ impl TopBar {
                 Some(op_editor_core::ButtonPressTarget::TopBar(button)) => Some(button),
                 _ => None,
             },
+            chrome_motion: ui.editor_chrome_motion,
             chip_text_w: None,
             account: ui.account.clone(),
             account_button_visible: ui.account_ui_available,
@@ -409,99 +416,32 @@ impl TopBar {
         if !(rect).contains(point) {
             return None;
         }
-        let icon_y = rect.origin.y + 8.0;
-        let panel_left_rect = Rect {
-            origin: Point2D::new(rect.origin.x + PAD + self.left_inset(), icon_y),
-            size: Point2D::new(ICON_BUTTON, ICON_BUTTON),
-        };
-        if (panel_left_rect).contains(point) {
-            return Some(TopBarHit::ToggleSidebar);
-        }
-        // Reuse the canonical anchor so the hit area, paint, and
-        // dropdown anchor can never drift (Codex caught a divider-span
-        // drift here once). Use the INSTANCE method (`self.left_inset()`),
-        // not the static `file_menu_rect` (which always reserves
-        // `TRAFFIC_CLUSTER_W` via `left_inset_for`): on the web the traffic
-        // controls are hidden (`show_traffic_controls = false` → inset 0), so
-        // the static rect would shift the hover/hit area right of the painted
-        // folder button by the traffic-cluster width.
-        // File-scoped chrome (file menu, import) — hidden inside a
-        // VS Code embed, where the workbench owns file identity.
-        if self.file_controls_visible() {
-            let file_menu_rect = self.file_menu_rect_for(rect);
-            if (file_menu_rect).contains(point) {
-                return Some(TopBarHit::ToggleFileMenu);
-            }
-            if (self.import_button_rect(rect)).contains(point) {
-                return Some(TopBarHit::OpenImportMenu);
-            }
-            if (self.home_button_rect(rect)).contains(point) {
-                return Some(TopBarHit::Home);
+        use op_editor_core::TopBarButton as B;
+        let buttons = [
+            (B::ToggleSidebar, TopBarHit::ToggleSidebar),
+            (B::ToggleFileMenu, TopBarHit::ToggleFileMenu),
+            (B::OpenImportMenu, TopBarHit::OpenImportMenu),
+            (B::Home, TopBarHit::Home),
+            (B::TogglePreview, TopBarHit::TogglePreview),
+            (B::ReplayMotion, TopBarHit::ReplayMotion),
+            (B::ToggleFullscreen, TopBarHit::ToggleFullscreen),
+            (B::OpenExportMenu, TopBarHit::OpenExportMenu),
+            (B::OpenAssetCenter, TopBarHit::OpenAssetCenter),
+            (B::ToggleTheme, TopBarHit::ToggleTheme),
+            (B::ToggleLocale, TopBarHit::ToggleLocale),
+            (B::OpenAccount, TopBarHit::Account),
+            (B::OpenCollaboration, TopBarHit::Collaboration),
+        ];
+        for (button, hit) in buttons {
+            if self
+                .button_rect_with_measure(rect, button, estimated_text_width)
+                .is_some_and(|r| r.contains(point))
+            {
+                return Some(hit);
             }
         }
-        // Git-panel toggle, just right of the centred file name (desktop
-        // only — see `GIT_BUTTON_AVAILABLE`; also hidden inside a VS Code
-        // embed alongside the rest of the file-scoped chrome — the file
-        // name it hangs off doesn't paint either).
-        if GIT_BUTTON_AVAILABLE
-            && self.file_controls_visible()
-            && git_rect.size.x > 0.0
-            && git_rect.contains(point)
-        {
+        if git_rect.size.x > 0.0 && git_rect.contains(point) {
             return Some(TopBarHit::ToggleGitPanel);
-        }
-        // Right cluster: Maximize / Play / Sun / Globe-with-chevron
-        // (right→left). Maximize + Play + Sun are normal ICON_BUTTON
-        // wide; Globe is GLOBE_BUTTON_WIDTH wide (it carries a chevron).
-        // Maximize (rightmost icon, painted at `right - PAD - ICON_BUTTON`)
-        // → toggle fullscreen. Hidden inside a VS Code embed — the
-        // container's own window chrome owns fullscreen.
-        if self.fullscreen_button_visible() {
-            let right = rect.origin.x + rect.size.x;
-            let maximize_rect = Rect {
-                origin: Point2D::new(right - PAD - ICON_BUTTON, icon_y),
-                size: Point2D::new(ICON_BUTTON, ICON_BUTTON),
-            };
-            if (maximize_rect).contains(point) {
-                return Some(TopBarHit::ToggleFullscreen);
-            }
-        }
-        // Play / Stop (second from right, or rightmost when Maximize is
-        // hidden) → toggle Preview mode.
-        if self.preview_button_visible() && self.preview_button_rect(rect).contains(point) {
-            return Some(TopBarHit::TogglePreview);
-        }
-        if self.replay_motion_visible() && self.replay_motion_rect(rect).contains(point) {
-            return Some(TopBarHit::ReplayMotion);
-        }
-        // Download (just left of Play) → export quick menu. Offered on
-        // every document; the menu itself decides which rows apply.
-        if (self.export_button_rect(rect)).contains(point) {
-            return Some(TopBarHit::OpenExportMenu);
-        }
-        // Palette (just left of Download) → Asset Center.
-        if (self.asset_center_button_rect(rect)).contains(point) {
-            return Some(TopBarHit::OpenAssetCenter);
-        }
-        let sun_rect = self.theme_button_rect(rect);
-        if (sun_rect).contains(point) {
-            return Some(TopBarHit::ToggleTheme);
-        }
-        let globe = self.globe_rect(rect);
-        if (globe).contains(point) {
-            return Some(TopBarHit::ToggleLocale);
-        }
-        if self.account_button_visible {
-            let account = self.account_button_rect(rect);
-            if (account).contains(point) {
-                return Some(TopBarHit::Account);
-            }
-        }
-        if self.collab.visible {
-            let collab = self.collaboration_chip_rect_estimated(rect);
-            if collab.contains(point) {
-                return Some(TopBarHit::Collaboration);
-            }
         }
         // Agent chip hit area — slightly larger than the painted
         // chip so off-by-a-few-pixels clicks still register. The

@@ -2,7 +2,6 @@ use super::publish::PersistedFile;
 use super::*;
 use crate::DesktopApp;
 use std::sync::mpsc;
-use winit::keyboard::Key;
 
 fn temp_import_dir(tag: &str) -> PathBuf {
     let nanos = std::time::SystemTime::now()
@@ -16,7 +15,7 @@ fn temp_import_dir(tag: &str) -> PathBuf {
 }
 
 #[test]
-fn cmd_p_preview_cancels_late_figma_import_before_pump() {
+fn entering_preview_cancels_late_figma_import_before_pump() {
     let mut app = DesktopApp::new(None);
     let baseline_doc = app.host.editor_state().doc.clone();
     let baseline_path = app.current_path.clone();
@@ -48,9 +47,11 @@ fn cmd_p_preview_cancels_late_figma_import_before_pump() {
         ui.figma_import_in_progress = true;
     }
 
-    app.zoom_modifier = true;
-    app.handle_key_pressed(&Key::Character("p".into()), Some("p"));
-    assert!(app.host.preview_active(), "Cmd+P should enter Preview");
+    app.host
+        .preview_resize(app.viewport_width, app.viewport_height);
+    // A live import owns ordinary editor keys. Exercise the underlying
+    // preview entry here to test cancellation against a late result.
+    assert!(app.host.toggle_preview_with_cached_viewport());
     assert_eq!(
         app.host.editor_state().editor_ui.pending_file_action,
         Some(op_editor_core::FileAction::FinishFigmaImport(

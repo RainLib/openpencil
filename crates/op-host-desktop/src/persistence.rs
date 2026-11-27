@@ -608,7 +608,8 @@ pub fn run_action(
                 ),
                 op_editor_core::CollabEditSource::Import,
             ) {
-                crate::persistence_image::handle_import_image_or_svg(host);
+                let viewport = viewport_size_for_window(window);
+                crate::persistence_image::handle_import_image_or_svg(host, viewport);
             }
             ActionOutcome::Noop
         }

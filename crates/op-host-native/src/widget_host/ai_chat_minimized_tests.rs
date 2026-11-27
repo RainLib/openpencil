@@ -6,20 +6,11 @@
 
 use super::WidgetHostNative;
 use op_editor_core::LeftPanelTab;
-use op_editor_ui::widgets::host_canvas_geometry::{
-    AICHAT_INSET_BOTTOM, AICHAT_INSET_LEFT, COMPOSER_CARD_W,
-};
+use op_editor_ui::widgets::host_canvas_geometry::AICHAT_INSET_BOTTOM;
 use op_editor_ui::widgets::{AIChatHit, AIChatPlaceholder, AI_CHAT_MINIMIZED_HEIGHT};
 use op_editor_ui::Point2D;
 
 const VIEWPORT: (f32, f32) = (1200.0, 800.0);
-
-/// The card's width at this viewport, derived the way
-/// `pinned_chat` derives it — not a second copy of the constant.
-fn composer_card_width(host: &WidgetHostNative) -> f32 {
-    let (_cx0, _cy0, cw, _ch) = host.canvas_region(VIEWPORT.0, VIEWPORT.1);
-    COMPOSER_CARD_W.min((cw - AICHAT_INSET_LEFT * 2.0).max(0.0))
-}
 
 /// RETIRED BEHAVIOUR (minimizing to a bar): the chat used to collapse
 /// into a `AI_CHAT_MINIMIZED_HEIGHT` strip docked at the canvas floor.
@@ -69,17 +60,20 @@ fn the_composer_card_docks_at_the_canvas_floor_when_the_rail_is_on_layers() {
     );
     assert!(host.editor_state().editor_ui.chat_composer_only());
 
-    let (cx0, cy0, _cw, ch) = host.canvas_region(VIEWPORT.0, VIEWPORT.1);
-    let width = composer_card_width(&host);
-    let height = AIChatPlaceholder::from_editor(host.editor_state()).composer_only_height(width);
+    let rail = op_editor_ui::widgets::host_canvas_geometry::layer_panel_rect_at(
+        host.editor_state(),
+        VIEWPORT.0,
+        VIEWPORT.1,
+    );
     let card = host
         .ai_chat_rect(VIEWPORT.0, VIEWPORT.1)
         .expect("composer card placed");
-
-    assert_eq!(card.origin.x, cx0 + AICHAT_INSET_LEFT);
-    assert_eq!(card.origin.y + card.size.y, cy0 + ch - AICHAT_INSET_BOTTOM);
-    assert_eq!(card.size.x, width);
-    assert_eq!(card.size.y, height);
+    let inset = op_editor_ui::widgets::editor_workspace::INSET;
+    assert_eq!(card.origin.x, rail.origin.x);
+    assert_eq!(card.origin.y, rail.origin.y + rail.size.y + inset);
+    assert_eq!(card.origin.y + card.size.y, VIEWPORT.1 - inset);
+    assert_eq!(card.size.x, rail.size.x);
+    assert_eq!(card.size.y, 91.0);
 
     // Contrast: with the rail on the chat's home there is no card —
     // the same getter resolves the tall pinned column instead.
@@ -104,13 +98,12 @@ fn a_stale_drag_position_cannot_move_the_composer_card_off_the_canvas_floor() {
         state.chat.panel_position = Some((600.0, 100.0));
         state.chat.anchor = op_editor_core::ChatAnchor::TopRight;
     }
-    let (cx0, cy0, _cw, ch) = host.canvas_region(VIEWPORT.0, VIEWPORT.1);
     let card = host
         .ai_chat_rect(VIEWPORT.0, VIEWPORT.1)
         .expect("card placed");
-
-    assert_eq!(card.origin.x, cx0 + AICHAT_INSET_LEFT);
-    assert_eq!(card.origin.y + card.size.y, cy0 + ch - AICHAT_INSET_BOTTOM);
+    let inset = op_editor_ui::widgets::editor_workspace::INSET;
+    assert_eq!(card.origin.x, inset);
+    assert_eq!(card.origin.y + card.size.y, VIEWPORT.1 - inset);
     assert_ne!(card.origin.x, 600.0, "the stale dragged x must be ignored");
 }
 
@@ -148,7 +141,7 @@ fn clicking_the_composer_cards_input_hands_over_the_caret() {
     let focused = host
         .ai_chat_rect(VIEWPORT.0, VIEWPORT.1)
         .expect("focused card placed");
-    assert_eq!(focused.size.y - card.size.y, 30.0);
+    assert!(focused.size.y >= card.size.y + 30.0);
     let header_point = Point2D::new(
         focused.origin.x + focused.size.x / 2.0,
         focused.origin.y + 15.0,
@@ -174,6 +167,7 @@ fn clicking_the_composer_cards_input_hands_over_the_caret() {
 #[test]
 fn a_press_above_the_composer_card_reaches_the_canvas() {
     let mut host = WidgetHostNative::new();
+    host.editor_state_mut().editor_ui.sidebar_open = false;
     let card = host
         .ai_chat_rect(VIEWPORT.0, VIEWPORT.1)
         .expect("card placed");

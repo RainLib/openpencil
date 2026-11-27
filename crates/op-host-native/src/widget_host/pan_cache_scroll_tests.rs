@@ -43,6 +43,7 @@ fn seed_grid(host: &mut WidgetHostNative, zoom: f32) {
         .value;
     let mut state = op_editor_core::EditorState::from_document(doc);
     state.chat.minimize();
+    state.editor_ui.sidebar_open = false;
     state.viewport.zoom = zoom;
     *host.editor_state_mut() = state;
     host.mark_paint_dirty_for_test();

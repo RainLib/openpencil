@@ -6,6 +6,7 @@ use crate::widgets::editor_state_ext::{theme_for, toolbar_hover, translate};
 use crate::widgets::icons::{draw_icon, Icon};
 use crate::widgets::{tooltip, LayoutBox, LayoutCx, PaintCx, Widget, WidgetId};
 use crate::{Point2D, Rect};
+use op_editor_core::editor_ui_state::editor_chrome_motion::ChromeHover;
 use op_editor_core::{ButtonPressTarget, EditorState, Tool, ToolbarHover};
 
 pub use op_editor_core::ToolbarAction;
@@ -15,10 +16,19 @@ const BUTTON: f32 = 28.0;
 const INSET: f32 = 4.0;
 const GAP: f32 = 8.0;
 const DISCLOSURE: f32 = 12.0;
-const TOOL_COUNT: usize = 8;
-const COLUMN_HEIGHT: f32 =
-    INSET * 2.0 + TOOL_COUNT as f32 * BUTTON + (TOOL_COUNT - 1) as f32 * INSET + DISCLOSURE;
+const TOOL_COUNT: usize = 9;
+const SELECT_SPACING: f32 = 12.0;
+const COLUMN_HEIGHT: f32 = INSET * 2.0
+    + TOOL_COUNT as f32 * BUTTON
+    + (TOOL_COUNT - 1) as f32 * INSET
+    + DISCLOSURE
+    + SELECT_SPACING;
 const HEIGHT: f32 = TOOLBAR_WIDTH * 2.0 + GAP * 2.0 + COLUMN_HEIGHT;
+const BANDS: [(f32, f32); 3] = [
+    (0.0, TOOLBAR_WIDTH),
+    (TOOLBAR_WIDTH + GAP, COLUMN_HEIGHT),
+    (HEIGHT - TOOLBAR_WIDTH, TOOLBAR_WIDTH),
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToolbarHit {
@@ -77,6 +87,7 @@ impl<'a> Toolbar<'a> {
             (ToolbarHit::Tool(Tool::Pen), Icon::PenTool),
             (ToolbarHit::Tool(Tool::Text), Icon::Type),
             (ToolbarHit::Tool(Tool::Frame), Icon::Frame),
+            (Action(ToggleComments), Icon::MessageSquare),
             (ToolbarHit::Tool(Tool::Hand), Icon::Hand),
             (Action(ToggleVariablesPanel), Icon::Braces),
             (Action(FindLayers), Icon::Search),
@@ -92,7 +103,7 @@ impl<'a> Toolbar<'a> {
             3 => slot(
                 ToggleShapePicker,
                 Icon::ChevronDown,
-                top + BUTTON * 2.0 + INSET,
+                top + BUTTON * 2.0 + INSET + SELECT_SPACING,
                 DISCLOSURE,
             ),
             i if i == TOOL_COUNT + 2 => slot(
@@ -104,7 +115,10 @@ impl<'a> Toolbar<'a> {
             i => {
                 let j = if i < 3 { i - 1 } else { i - 2 };
                 let (hit, icon) = tools[j];
-                let y = top + j as f32 * (BUTTON + INSET) + if j > 1 { DISCLOSURE } else { 0.0 };
+                let y = top
+                    + j as f32 * (BUTTON + INSET)
+                    + if j > 0 { SELECT_SPACING } else { 0.0 }
+                    + if j > 1 { DISCLOSURE } else { 0.0 };
                 slot(hit, icon, y, BUTTON)
             }
         })
@@ -117,11 +131,21 @@ impl<'a> Toolbar<'a> {
             .map(|slot| slot.rect)
     }
 
+    pub fn sidebar_button_rect(&self, rect: Rect) -> Rect {
+        self.slots(rect)[0].rect
+    }
+
     pub fn hit_test(&self, rect: Rect, point: Point2D) -> Option<ToolbarHit> {
         self.slots(rect)
             .iter()
             .find(|slot| slot.rect.contains(point))
             .map(|slot| slot.hit)
+    }
+
+    pub fn owns_surface(rect: Rect, point: Point2D) -> bool {
+        BANDS
+            .into_iter()
+            .any(|(y, h)| Self::band(rect, 0.0, y, TOOLBAR_WIDTH, h).contains(point))
     }
 
     fn active_slot(&self, hit: ToolbarHit) -> bool {
@@ -186,11 +210,7 @@ impl Widget for Toolbar<'_> {
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let (surface, border) = self.theme.editor_panel_colors();
-        for (y, h) in [
-            (0.0, TOOLBAR_WIDTH),
-            (TOOLBAR_WIDTH + GAP, COLUMN_HEIGHT),
-            (HEIGHT - TOOLBAR_WIDTH, TOOLBAR_WIDTH),
-        ] {
+        for (y, h) in BANDS {
             let band = Self::band(rect, 0.0, y, TOOLBAR_WIDTH, h);
             cx.backend
                 .fill_round_rect(band, TOOLBAR_WIDTH / 2.0, surface);
@@ -216,14 +236,34 @@ impl Widget for Toolbar<'_> {
                     .fill_round_rect(slot.rect, radius, self.theme.row_selected);
                 cx.backend.stroke_round_rect(slot.rect, radius, border, 1.0);
             }
-            super::button::paint_button_feedback_wash(
-                cx.backend,
-                &self.theme,
-                slot.rect,
-                radius,
-                hovered && !active,
-                pressed,
-            );
+            if slot.hit == ToolbarHit::Action(ToolbarAction::ToggleSidebar) {
+                super::button::paint_hover_amount(
+                    cx.backend,
+                    &self.theme,
+                    slot.rect,
+                    16.0,
+                    self.ui.editor_chrome_motion.hover(ChromeHover::Sidebar),
+                    pressed,
+                );
+                use op_editor_core::editor_ui_state::editor_chrome_motion::ChromeControl;
+                if self.ui.editor_chrome_motion.keyboard_focus == Some(ChromeControl::Sidebar) {
+                    crate::workspace_accessibility::paint_focus(
+                        cx.backend,
+                        slot.rect,
+                        16.0,
+                        &self.theme,
+                    );
+                }
+            } else {
+                super::button::paint_button_feedback_wash(
+                    cx.backend,
+                    &self.theme,
+                    slot.rect,
+                    radius,
+                    hovered && !active,
+                    pressed,
+                );
+            }
             draw_icon(
                 cx.backend,
                 slot.icon,

@@ -3,7 +3,7 @@
 //! native twin drives the same placement + clamping), so the browser
 //! build floats the same interactive panel next to the toolbar.
 
-use super::{WidgetHost, TOOLBAR_INSET_X, TOOLBAR_INSET_Y};
+use super::WidgetHost;
 use op_editor_ui::widgets::variables_panel_geometry_flow as vars_geometry;
 use op_editor_ui::Rect;
 
@@ -13,12 +13,7 @@ impl WidgetHost {
         viewport_w: f32,
         viewport_h: f32,
     ) -> Option<Rect> {
-        vars_geometry::variables_panel_rect(
-            &self.editor_state,
-            self.canvas_region(viewport_w, viewport_h),
-            TOOLBAR_INSET_X,
-            TOOLBAR_INSET_Y,
-        )
+        vars_geometry::anchored_rect(&self.editor_state, viewport_w, viewport_h)
     }
 
     /// Apply an in-flight resize drag: write the new size from the

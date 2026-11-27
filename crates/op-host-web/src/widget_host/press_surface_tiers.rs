@@ -14,7 +14,7 @@ use super::{
 };
 use op_editor_core::host_press_transitions as core_press;
 use op_editor_ui::widgets::chat_click_flow;
-use op_editor_ui::widgets::{AIChatHit, AIChatPlaceholder, LayerPanelHit, Toolbar, TOP_BAR_HEIGHT};
+use op_editor_ui::widgets::{AIChatHit, AIChatPlaceholder, LayerPanelHit, Toolbar};
 use op_editor_ui::Point2D;
 
 impl WidgetHost {
@@ -84,7 +84,11 @@ impl WidgetHost {
         //    consumes all clicks (gaps + padding too) so it
         //    never falls through to the canvas for tool gaps
         //    that lie outside the chat panel.
-        let toolbar_rect = self.toolbar_rect(ctx.viewport_height);
+        let toolbar_rect = op_editor_ui::widgets::host_canvas_geometry::toolbar_rect_for(
+            &self.editor_state,
+            ctx.viewport_width,
+            ctx.viewport_height,
+        );
         let toolbar = Toolbar::for_editor(&self.editor_state);
         if (toolbar_rect).contains(Point2D::new(x, y)) {
             if let Some(hit) = toolbar.hit_test(toolbar_rect, Point2D::new(x, y)) {
@@ -135,7 +139,7 @@ impl WidgetHost {
         //    on a Layer row so a subsequent move past the threshold
         //    promotes the gesture to a drag-to-reorder.
         if self.editor_state.editor_ui.sidebar_open {
-            let layer_rect = self.layer_panel_rect(viewport_height);
+            let layer_rect = self.layer_panel_rect(viewport_width, viewport_height);
             let panel = self.layer_panel();
             if let Some(LayerPanelHit::Layer(node_id)) =
                 panel.hit_test(layer_rect, Point2D::new(x, y))
@@ -155,11 +159,11 @@ impl WidgetHost {
         //      that happens to share screen y (matches native order).
         {
             use op_editor_ui::widgets::{AlignToolbar, AlignToolbarHit};
-            let (acx, _, acw, ach) = self.canvas_region(viewport_width, viewport_height);
-            let canvas_region = op_editor_ui::Rect {
-                origin: Point2D::new(acx, TOP_BAR_HEIGHT),
-                size: Point2D::new(acw, ach),
-            };
+            let canvas_region = op_editor_ui::widgets::host_canvas_geometry::usable_canvas_rect(
+                &self.editor_state,
+                viewport_width,
+                viewport_height,
+            );
             if let Some(hit) = AlignToolbar::for_canvas_region(canvas_region, &self.editor_state)
                 .and_then(|tb| tb.hit_test_action(Point2D::new(x, y)))
             {
