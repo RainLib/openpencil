@@ -20,6 +20,8 @@ They are not captures from a macOS window and do not cover OS key delivery.
 
 ## Web CanvasKit replay
 
+For the R5 and R7 integration smoke test, run `python3 scripts/r5-inspector/replay.py --daemon target/debug/op-host-web-server --bundle "$OPENPENCIL_WEB_BUNDLE_DIR" --out "$r5/inspector-smoke"` with Orca on PATH. It selects the real Rectangle from Find Layers, commits X with Tab, commits Y, undoes both edits, and scrolls a narrow Inspector. The manual steps below also cover Shader authoring and the source comparison.
+
 Build the desktop or standalone web daemon and the CanvasKit WASM host.
 Set `OPENPENCIL_WEB_BUNDLE_DIR` to a wasm-bindgen `--target web` bundle and
 `OPENPENCIL_CANVASKIT_DIR` to `crates/op-host-web/assets/canvaskit`.

@@ -235,7 +235,7 @@ class NavigationReplay(Replay):
                         "43001" in u["ids"] and str(COMMANDS) not in u["ids"])
             self.key("Escape")
             self.update("run-settings-releases-input", lambda u:
-                        "43001" not in u["ids"] and u["focus"]["id"] == "op-ime-input")
+                        "43001" not in u["ids"] and u["focusId"] == "op-ime-input")
             self.expect_selection(["square-card"], "run-settings-keeps-selection")
 
         self.trace("02-mouse-opening", "open", "mousedown", lambda: self.click_id(COMMANDS), capture=True)

@@ -262,10 +262,10 @@ try {
     await until(async () => await active() !== 'op-ime-input', 'Layers releases the composer focus');
 
     await key('f','KeyF',4);
-    await until(async () => await active() === 'op-ime-input', 'find takes actual IME focus');
+    await until(async () => await evalJs('document.activeElement.id') === 'op-ime-input', 'find takes actual IME focus');
     await cdp('Input.insertText',{text:'square-card'});
     await key('Enter','Enter');
-    await until(async () => await active() !== 'op-ime-input', 'find returns focus');
+    await until(async () => await evalJs('document.activeElement.id') !== 'op-ime-input', 'find returns focus');
     assert.ok(await lookup(2000));
 
     await media(true);
