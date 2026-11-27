@@ -67,33 +67,17 @@ impl DesktopApp {
             );
         let transaction =
             !collaboration_history_chord && self.collab_runtime.begin_local_edit(&mut self.host);
-        let rail_menu_action = self.host.editor_rail_menu_active();
+        let ui = &self.host.editor_state().editor_ui;
+        let file_action_overlay = ui.file_menu_open
+            || ui.home.dashboard.interactive()
+            || self.host.editor_rail_menu_active();
         self.handle_key_pressed(logical_key, text);
         if transaction {
             self.collab_runtime.finish_local_edit(&mut self.host);
         }
-        if rail_menu_action {
-            self.drain_primitive_import();
+        if file_action_overlay {
+            self.drain_editor_file_action();
         }
         self.sync_native_ime();
-    }
-
-    pub(super) fn drain_primitive_import(&mut self) -> bool {
-        let Some(action) = self
-            .host
-            .editor_state_mut()
-            .editor_ui
-            .pending_file_action
-            .take_if(|action| matches!(action, op_editor_core::FileAction::ImportImageOrSvg))
-        else {
-            return false;
-        };
-        let _ = crate::persistence::run_action(
-            action,
-            &mut self.host,
-            &mut self.current_path,
-            self.window.as_ref(),
-        );
-        true
     }
 }

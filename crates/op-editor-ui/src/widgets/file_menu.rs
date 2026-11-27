@@ -1,8 +1,7 @@
 //! File-menu dropdown anchored under TopBar's folder+chevron button.
 //!
-//! Mirrors `apps/web/src/components/editor/top-bar.tsx` file menu
-//! verbatim: New / Open / Save / Save As / Export image, then a
-//! "Recent files" header + entries, finally Clear history. Desktop hosts
+//! The shared catalog keeps Studio, document, export and recent-file
+//! operations in a bounded menu viewport. Desktop hosts
 //! can insert Save As Template after Save As. Two more rows can appear
 //! under Export image, each gated on a host capability flag: a whole frame set at once
 //! (`EditorUiState::batch_frame_export_supported`) and, on a deck
@@ -17,7 +16,6 @@
 use crate::theme::Theme;
 use crate::widgets::editor_state_ext::theme_for;
 use crate::widgets::export_menu_rows;
-use crate::widgets::menu_paint;
 use crate::widgets::WidgetId;
 use crate::{Point2D, Rect};
 pub use jian_widgets::components::menu::MenuHit;
@@ -51,17 +49,21 @@ fn t(ui: &EditorUiState, key: &str) -> &'static str {
         // A key that is not in the catalogue yet must not surface as
         // "fileMenu.newFromTemplate" in the menu.
         return match key {
-            "newFromTemplate" => "从模板新建",
+            "newFromTemplate" if ui.effective_locale() == op_editor_core::Locale::ZhCn => {
+                "从模板新建"
+            }
+            "newFromTemplate" => "New from template",
             _ => "",
         };
     }
     translated.trim_end_matches(['.', '…'])
 }
 
-pub const MENU_WIDTH: f32 = 300.0;
-const PAD_X: f32 = 12.0;
-const PAD_Y: f32 = 6.0;
-const ROW_HEIGHT: f32 = 30.0;
+pub const MENU_WIDTH: f32 = 208.0;
+const MENU_MAX_HEIGHT: f32 = 222.0;
+const PAD_X: f32 = 8.0;
+const PAD_Y: f32 = 4.0;
+const ROW_HEIGHT: f32 = 28.0;
 const HEADER_HEIGHT: f32 = 22.0;
 const DIVIDER_GAP: f32 = 4.0;
 const ICON_SIZE: f32 = 16.0;
@@ -69,8 +71,14 @@ const SHORTCUT_FONT: f32 = 11.0;
 const FONT_FAMILY: &str = "system-ui";
 const RECENT_COLUMN_GAP: f32 = 10.0;
 
+mod file_menu_accessibility;
+mod file_menu_input;
 #[path = "file_menu_paint.rs"]
 mod paint;
+pub(crate) use file_menu_accessibility::{available, extend_accessibility, semantic_action};
+pub use file_menu_accessibility::{is_file_menu_id, FILE_MENU_ID, FILE_MENU_TRIGGER_ID};
+pub use file_menu_input::close;
+pub(crate) use file_menu_input::{key, scroll, FileMenuKey};
 
 // The paint bodies moved to `file_menu_paint.rs` at the 800-line cap. The
 // re-export keeps `file_menu::truncate_to_width` at the path its callers
@@ -157,6 +165,25 @@ pub struct RecentEntry {
     pub age: String,
 }
 
+#[derive(Clone, Copy)]
+enum Item {
+    Action(usize),
+    Divider,
+    Header,
+    Empty,
+    ClearDisabled,
+}
+
+impl Item {
+    fn height(self) -> f32 {
+        match self {
+            Self::Divider => DIVIDER_GAP * 2.0 + 1.0,
+            Self::Header => HEADER_HEIGHT,
+            _ => ROW_HEIGHT,
+        }
+    }
+}
+
 impl<'a> FileMenu<'a> {
     pub fn for_editor_ui(ui: &'a EditorUiState, recent: Vec<RecentEntry>) -> Self {
         Self {
@@ -185,7 +212,7 @@ impl<'a> FileMenu<'a> {
             .recent_files
             .iter()
             .map(|r| RecentEntry {
-                name: file_name(&r.path),
+                name: r.file_name().to_string(),
                 age: format_age(ui, now_secs.saturating_sub(r.modified_at)),
             })
             .collect();
@@ -260,35 +287,87 @@ impl<'a> FileMenu<'a> {
         }
     }
 
-    /// Total height = action rows + recent header + recent rows (or
-    /// empty hint) + clear row + section paddings.
     pub fn height(&self) -> f32 {
-        let mut h = PAD_Y;
-        h += ROW_HEIGHT * 4.0; // Home + New + New from template + Open
-        h += DIVIDER_GAP * 2.0 + 1.0; // divider
-        h += ROW_HEIGHT * (2 + usize::from(self.has_save_as_template_row())) as f32;
-        h += DIVIDER_GAP * 2.0 + 1.0;
-        h += ROW_HEIGHT * self.export_rows() as f32; // Export image (+ all frames)
-        if self.ui.link_project_assets_supported {
-            h += ROW_HEIGHT;
-        }
-        h += DIVIDER_GAP * 2.0 + 1.0;
-        h += HEADER_HEIGHT; // Recent files header
-        let recent_len = self.recent.len().max(1);
-        h += ROW_HEIGHT * recent_len as f32;
-        h += DIVIDER_GAP * 2.0 + 1.0;
-        h += ROW_HEIGHT; // Clear history
-        h += PAD_Y;
-        h
+        self.items().map(Item::height).sum::<f32>() + PAD_Y * 2.0
     }
 
     pub fn rect_at(&self, anchor: Rect) -> Rect {
-        let x = anchor.origin.x;
-        let y = anchor.origin.y + anchor.size.y + 6.0;
-        Rect {
-            origin: Point2D::new(x, y),
-            size: Point2D::new(MENU_WIDTH, self.height()),
+        self.rect_in(anchor, f32::MAX, f32::MAX)
+    }
+
+    /// Position the same clipped viewport for drawing, hit-testing and
+    /// keyboard scroll. The larger local action catalog stays scrollable.
+    pub fn rect_in(&self, anchor: Rect, w: f32, h: f32) -> Rect {
+        let width = (w - 16.0).clamp(0.0, MENU_WIDTH);
+        let x = (anchor.origin.x + 1.0).clamp(8.0, (w - width - 8.0).max(8.0));
+        let y = anchor.origin.y + anchor.size.y + 9.0;
+        let height = self.height().min(MENU_MAX_HEIGHT);
+        let height = if h <= 0.0 {
+            height
+        } else {
+            height.min((h - y - 8.0).max(0.0))
+        };
+        Rect::xywh(x, y, width, height)
+    }
+
+    fn items(&self) -> impl Iterator<Item = Item> {
+        let after_save = 6 + usize::from(self.has_save_as_template_row());
+        let recent = self.recent_row_start();
+        let mut items = Vec::with_capacity(recent + self.recent.len() + 9);
+        items.extend((0..4).map(Item::Action));
+        items.push(Item::Divider);
+        items.extend((4..after_save).map(Item::Action));
+        items.push(Item::Divider);
+        items.extend((after_save..recent).map(Item::Action));
+        items.extend([Item::Divider, Item::Header]);
+        if self.recent.is_empty() {
+            items.extend([Item::Empty, Item::Divider, Item::ClearDisabled]);
+        } else {
+            items.extend((recent..recent + self.recent.len()).map(Item::Action));
+            items.extend([Item::Divider, Item::Action(recent + self.recent.len())]);
         }
+        items.into_iter()
+    }
+
+    fn offset(&self, panel: Rect) -> f32 {
+        self.ui.file_menu_scroll.clamp(0.0, self.max_scroll(panel))
+    }
+
+    fn max_scroll(&self, panel: Rect) -> f32 {
+        (self.height() - panel.size.y).max(0.0)
+    }
+
+    fn slots(&self, panel: Rect) -> impl Iterator<Item = (Item, Rect)> {
+        let mut y = panel.origin.y + PAD_Y - self.offset(panel);
+        self.items().map(move |item| {
+            let rect = Rect::xywh(
+                panel.origin.x + PAD_Y,
+                y,
+                (panel.size.x - PAD_Y * 2.0).max(0.0),
+                item.height(),
+            );
+            y += item.height();
+            (item, rect)
+        })
+    }
+
+    fn row_rect(&self, panel: Rect, index: usize) -> Option<Rect> {
+        self.slots(panel)
+            .find_map(|(item, rect)| matches!(item, Item::Action(i) if i == index).then_some(rect))
+    }
+
+    pub fn scroll_to_row(&self, panel: Rect, index: usize) -> f32 {
+        let offset = self.offset(panel);
+        let Some(rect) = self.row_rect(panel, index) else {
+            return offset;
+        };
+        let above = (rect.origin.y - panel.origin.y - PAD_Y).min(0.0);
+        let below = (rect.origin.y + rect.size.y - panel.origin.y - panel.size.y + PAD_Y).max(0.0);
+        (offset + above + below).clamp(0.0, self.max_scroll(panel))
+    }
+
+    pub fn visible_row_rect(&self, panel: Rect, index: usize) -> Option<Rect> {
+        clipped(panel, self.row_rect(panel, index)?)
     }
 
     /// Convenience alias: `hit_test` is reused for hover dispatch
@@ -339,49 +418,15 @@ impl<'a> FileMenu<'a> {
     }
 
     pub fn hit(&self, panel: Rect, point: Point2D) -> MenuHit {
-        if !(panel).contains(point) {
+        if !panel.contains(point) {
             return MenuHit::Outside;
         }
-        let mut row = 0usize;
-        let mut y = panel.origin.y + PAD_Y;
-        for _ in 0..4 {
-            if row_hit(panel.origin.x, y, point) {
-                return MenuHit::Row(row);
+        for (item, rect) in self.slots(panel) {
+            if let Item::Action(row) = item {
+                if rect.contains(point) {
+                    return MenuHit::Row(row);
+                }
             }
-            y += ROW_HEIGHT;
-            row += 1;
-        }
-        y += DIVIDER_GAP * 2.0 + 1.0;
-        for _ in 0..2 + usize::from(self.has_save_as_template_row()) {
-            if row_hit(panel.origin.x, y, point) {
-                return MenuHit::Row(row);
-            }
-            y += ROW_HEIGHT;
-            row += 1;
-        }
-        y += DIVIDER_GAP * 2.0 + 1.0;
-        for _ in 0..self.export_rows() + usize::from(self.ui.link_project_assets_supported) {
-            if row_hit(panel.origin.x, y, point) {
-                return MenuHit::Row(row);
-            }
-            y += ROW_HEIGHT;
-            row += 1;
-        }
-        y += DIVIDER_GAP * 2.0 + 1.0;
-        y += HEADER_HEIGHT;
-        for _ in self.recent.iter() {
-            if row_hit(panel.origin.x, y, point) {
-                return MenuHit::Row(row);
-            }
-            y += ROW_HEIGHT;
-            row += 1;
-        }
-        if self.recent.is_empty() {
-            y += ROW_HEIGHT;
-        }
-        y += DIVIDER_GAP * 2.0 + 1.0;
-        if !self.recent.is_empty() && row_hit(panel.origin.x, y, point) {
-            return MenuHit::Row(row);
         }
         MenuHit::Inside
     }
@@ -396,16 +441,16 @@ impl<'a> FileMenu<'a> {
     }
 }
 
-// Shared menu-row geometry lives in `menu_paint`; this thin wrapper binds
-// this menu's width/row constants. Its paint twin sits beside the rest of
-// the paint code in `file_menu_paint.rs`.
-fn row_hit(x: f32, y: f32, point: Point2D) -> bool {
-    menu_paint::row_hit(x, y, point, MENU_WIDTH, ROW_HEIGHT)
+fn clipped(panel: Rect, rect: Rect) -> Option<Rect> {
+    let origin = panel.origin.max(rect.origin);
+    let end = (panel.origin + panel.size).min(rect.origin + rect.size);
+    let size = end - origin;
+    (size.x > 0.0 && size.y > 0.0).then_some(Rect { origin, size })
 }
 
-fn recent_row_columns(x: f32, age_width: f32) -> (f32, f32, f32) {
-    let name_x = x + PAD_X + ICON_SIZE + 10.0;
-    let content_right = x + MENU_WIDTH - PAD_X;
+fn recent_row_columns(panel: Rect, age_width: f32) -> (f32, f32, f32) {
+    let name_x = panel.origin.x + PAD_X + ICON_SIZE + 8.0;
+    let content_right = panel.origin.x + panel.size.x - PAD_X;
     let name_right = content_right - age_width - RECENT_COLUMN_GAP;
     let name_budget = (name_right - name_x).max(0.0);
     let age_x = content_right - age_width;
@@ -446,13 +491,6 @@ pub(crate) fn truncate_to_width_measured(
     } else {
         format!("{}…", kept)
     }
-}
-
-fn file_name(path: &str) -> String {
-    path.rsplit('/')
-        .next()
-        .map(|s| s.to_string())
-        .unwrap_or_else(|| path.to_string())
 }
 
 fn format_age(ui: &EditorUiState, elapsed_secs: u64) -> String {

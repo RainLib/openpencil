@@ -8,7 +8,7 @@
 use super::WidgetHostNative;
 use crate::backend::NativeFrameBackend;
 use op_editor_ui::widgets::{ExportQuickMenu, PaintCx, TopBar, Widget};
-use op_editor_ui::{Point2D, Rect};
+use op_editor_ui::Rect;
 
 impl WidgetHostNative {
     /// Hover tooltip for whichever TopBar chrome button has been dwelt
@@ -41,13 +41,9 @@ impl WidgetHostNative {
         viewport_width: f32,
     ) {
         use op_editor_ui::widgets::file_menu::FileMenu;
-        use op_editor_ui::widgets::top_bar::TopBar;
-        let top_bar_rect = Rect {
-            origin: Point2D::new(0.0, 0.0),
-            size: Point2D::new(viewport_width, op_editor_ui::widgets::TOP_BAR_HEIGHT),
+        let Some(menu_rect) = self.file_menu_rect(viewport_width) else {
+            return;
         };
-        let anchor =
-            TopBar::file_menu_rect(top_bar_rect, self.editor_state.editor_ui.window_fullscreen);
         let now_secs = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
@@ -59,7 +55,6 @@ impl WidgetHostNative {
             op_editor_core::export_batch::selected_frame_count(&self.editor_state);
         let menu = FileMenu::from_editor_ui(&self.editor_state.editor_ui, now_secs)
             .with_selected_frames(selected_frames);
-        let menu_rect = menu.rect_at(anchor);
         let mut cx = PaintCx {
             backend: &mut *frame,
         };

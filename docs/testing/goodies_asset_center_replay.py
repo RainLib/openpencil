@@ -19,6 +19,7 @@ TRIGGER, DIALOG, CLOSE = 42100, 42101, 42104
 TABS = [42110, 42111, 42112, 42113, 42114]
 CATEGORIES = [42120, 42121, 42122, 42123]
 ADD_MATERIAL = 42130
+FILE_TRIGGER, FILE_MENU, FILE_SAVE = 43540, 43541, 43564
 EXPECTED_BOX = [16, 66, 1266, 897]
 WIDE = {"w": 1298, "h": 1029, "dpr": 2, "scale": 1, "dark": True}
 NARROW = {"w": 562, "h": 720, "dpr": 2, "scale": 1, "dark": True}
@@ -114,11 +115,14 @@ class Replay:
         assert select.select([process.stdout], [], [], 20)[0], "Daemon handshake missing"
         handshake = json.loads(process.stdout.readline())
         self.url = f"http://127.0.0.1:{handshake['port']}/"
-        self.page = orca("tab", "create", "--worktree", "current", "--url", self.url)["browserPageId"]
-        self.pages.append(self.page)
+        self.attach_page()
         until(self.ui, lambda u: str(TRIGGER) in u["ids"], "CanvasKit accessibility bridge not ready", 28)
         self.resize(WIDE)
         return self.document()
+
+    def attach_page(self):
+        self.page = orca("tab", "create", "--worktree", "current", "--url", self.url)["browserPageId"]
+        self.pages.append(self.page)
 
     def input(self, *args):
         return orca(*args, "--page", self.page, "--expect-url", self.url)
@@ -180,6 +184,21 @@ class Replay:
 
     def key(self, name):
         self.input("keypress", "--key", name)
+
+    def open_file_menu(self):
+        if str(FILE_TRIGGER) in self.ui()["ids"]:
+            self.click_id(FILE_TRIGGER)
+            until(self.ui, lambda u: str(FILE_MENU) in u["ids"], "File menu did not open")
+            return True
+        # Earlier bundled product snapshots precede the semantic File menu.
+        self.click(*self.args.file_menu)
+        return False
+
+    def click_file_save(self, semantic):
+        if semantic:
+            self.click_id(FILE_SAVE)
+        else:
+            self.click(*self.args.save)
 
     def open(self, size, label):
         self.click_id(TRIGGER)
@@ -295,9 +314,9 @@ class Replay:
           };
           return true;
         })()""")
-        self.click(*self.args.file_menu)
+        semantic = self.open_file_menu()
         self.shot("16-file-menu", WIDE)
-        self.click(*self.args.save)
+        self.click_file_save(semantic)
         self.receipts["save"] = until(lambda: self.js("window.__goodiesSave"),
                                       lambda a: a and a[-1]["status"] == 200, "Save POST not acknowledged")
         saved = until(lambda: json.loads(disk.read_text()), lambda d: fills(d) == fills(after), "Save did not persist to disk")

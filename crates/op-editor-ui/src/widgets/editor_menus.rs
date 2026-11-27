@@ -110,6 +110,7 @@ pub fn higher_surface(state: &EditorState, now: u64) -> bool {
     ui.preview.mode
         || ui.home.visible
         || ui.agent_settings_open
+        || ui.file_menu_open
         || ui.figma_import_open
         || ui.export_dialog_open
         || ui.login_modal_open

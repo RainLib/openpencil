@@ -51,16 +51,8 @@ impl WidgetHost {
     /// toolbar's shape slot. Mirrors the native host so paint, press
     /// dispatch, and hover updates can't drift apart.
 
-    /// The open File-menu dropdown rect, or `None` when closed.
-    pub(in crate::widget_host) fn file_menu_rect(&self, viewport_w: f32) -> Option<Rect> {
-        use op_editor_ui::widgets::file_menu::FileMenu;
-        if !self.editor_state.editor_ui.file_menu_open {
-            return None;
-        }
-        let top_bar_rect = self.top_bar_rect(viewport_w);
-        let anchor = self.top_bar().file_menu_rect_for(top_bar_rect);
-        let menu = FileMenu::from_editor_ui(&self.editor_state.editor_ui, self.wall_now_secs);
-        Some(menu.rect_at(anchor))
+    pub(in crate::widget_host) fn editor_file_anchor(&self, w: f32) -> Rect {
+        self.top_bar().file_menu_rect_for(self.top_bar_rect(w))
     }
 
     /// The export quick-menu dropdown rect — anchored under the TopBar

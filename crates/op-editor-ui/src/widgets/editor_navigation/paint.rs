@@ -25,6 +25,9 @@ pub fn paint(
     let ui = &mut state.editor_ui;
     ui.editor_navigation
         .begin_palette_frame(now, ui.reduced_motion);
+    ui.editor_navigation
+        .zoom_menu
+        .begin_frame(now, ui.reduced_motion);
     let Some(view) = visual_view(state, now) else {
         return;
     };
@@ -42,6 +45,11 @@ pub fn paint(
     let (mut fill, border) = theme.editor_panel_colors();
     if view != View::Zoom && theme.background.r < 0.5 {
         fill = Color::rgba_u8(39, 39, 42, 1.0);
+    } else if view == View::Zoom {
+        fill = theme.popover;
+        if theme.background.r < 0.5 {
+            fill = Color::rgba_u8(20, 20, 20, 1.0);
+        }
     }
     if view == View::Layers {
         let canvas = host_canvas_geometry::usable_canvas_rect(state, w, h);
@@ -64,7 +72,7 @@ pub fn paint(
         backend.restore();
     }
     let card = surface.card;
-    let radius = if view == View::Zoom { 10.0 } else { 14.0 };
+    let radius = if view == View::Zoom { 8.0 } else { 14.0 };
     let composite = motion.opacity < 1.0;
     if composite {
         let expanded = Rect {
@@ -72,12 +80,15 @@ pub fn paint(
             size: card.size + Point2D::splat(56.0),
         };
         backend.push_composite_layer(
-            surface.scale_rect(expanded, motion.scale),
+            surface.present_rect(expanded, motion),
             motion.opacity,
             ImageBlendMode::Normal,
         );
     }
     backend.save();
+    if motion.y_shift != 0.0 {
+        backend.translate(Point2D::new(0.0, motion.y_shift));
+    }
     if motion.scale < 1.0 {
         backend.scale(Point2D::splat(motion.scale), surface.pivot());
     }
@@ -294,12 +305,12 @@ fn paint_row(cx: &mut PaintCx<'_>, theme: &Theme, view: View, rect: Rect, row: &
         x += 25.0;
     }
     let right = rect.origin.x + rect.size.x - if is_zoom { EDGE } else { 10.0 };
-    let label_right = if view == View::Commands && row.enabled() {
-        paint_shortcut(cx, theme, rect, row.hint, right, active)
+    let label_right = if is_zoom || (view == View::Commands && row.enabled()) {
+        paint_shortcut(cx, theme, rect, row.hint, right, active, is_zoom)
     } else {
         let hint = row.disabled_reason.unwrap_or(row.hint);
         let width = text_metrics::measure_chrome(cx.backend, hint, 10.0);
-        if is_zoom || (!hint.is_empty() && width <= rect.size.x * 0.43) {
+        if !hint.is_empty() && width <= rect.size.x * 0.43 {
             draw_text(
                 cx,
                 hint,
@@ -329,13 +340,17 @@ fn paint_shortcut(
     hint: &str,
     mut right: f32,
     active: bool,
+    is_zoom: bool,
 ) -> f32 {
-    if hint.is_empty() || rect.size.x < 178.0 {
+    let min_width = if is_zoom { 160.0 } else { 178.0 };
+    if hint.is_empty() || rect.size.x < min_width {
         return right;
     }
     for part in hint.rsplit('+') {
         let key = match part {
             "Shift" => "⇧",
+            "Mod" if is_zoom => "⌘",
+            "Plus" => "+",
             _ => part,
         };
         let width = text_metrics::measure_chrome(cx.backend, key, 10.0);

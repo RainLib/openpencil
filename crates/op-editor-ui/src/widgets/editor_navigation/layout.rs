@@ -9,16 +9,30 @@ pub(super) const EDGE: f32 = 8.0;
 const PALETTE_EDGE: f32 = 16.0;
 const COMMAND_ROW: f32 = 36.0;
 const FIND_ROW: f32 = 32.0;
-const ZOOM_ROW: f32 = 30.0;
+const ZOOM_ROW: f32 = 32.0;
+const ZOOM_PAD: f32 = 6.0;
 
 #[derive(Clone, Copy)]
 pub(super) struct Motion {
     pub opacity: f32,
     pub scale: f32,
+    pub y_shift: f32,
 }
 
 impl Motion {
     pub fn for_view(state: &EditorState, view: View, now: u64) -> Option<Self> {
+        if view == View::Zoom {
+            let ui = &state.editor_ui;
+            let s = ui
+                .editor_navigation
+                .zoom_menu
+                .sample(now, ui.reduced_motion)?;
+            return Some(Self {
+                opacity: s.opacity,
+                scale: s.scale,
+                y_shift: s.y_shift,
+            });
+        }
         let opacity = if view == View::Commands {
             state
                 .editor_ui
@@ -30,6 +44,7 @@ impl Motion {
         Some(Self {
             opacity,
             scale: 0.98 + 0.02 * opacity,
+            y_shift: 0.0,
         })
     }
 }
@@ -73,13 +88,13 @@ impl Surface {
             }
             View::Zoom => {
                 let anchor = geometry::status_bar_rect(state, w, h)?;
-                let width = (w - 2.0 * EDGE).clamp(0.0, 192.0);
-                let capacity = (((h - 64.0).max(ZOOM_ROW) / ZOOM_ROW) as usize).min(5);
-                let height = (rows.len().min(capacity) as f32 * ZOOM_ROW + EDGE * 2.0)
-                    .min((h - EDGE * 2.0).max(0.0));
+                let width = (w - 2.0 * EDGE).clamp(0.0, 188.0);
+                let bottom = anchor.origin.y - 4.0;
+                let height =
+                    (rows.len() as f32 * ZOOM_ROW + ZOOM_PAD * 2.0).min((bottom - EDGE).max(0.0));
                 let x = (anchor.origin.x + anchor.size.x - width)
                     .clamp(EDGE, (w - width - EDGE).max(EDGE));
-                let y = (anchor.origin.y - height - EDGE).max(EDGE);
+                let y = bottom - height;
                 let card = Rect::xywh(x, y, width, height);
                 (card, card)
             }
@@ -115,7 +130,7 @@ impl Surface {
             let (height, padding, cap) = if view == View::Layers {
                 (FIND_ROW, 6.0, 12)
             } else {
-                (ZOOM_ROW, EDGE, 5)
+                (ZOOM_ROW, ZOOM_PAD, rows.len())
             };
             let capacity =
                 (((body.size.y - 2.0 * padding) / height).floor().max(1.0) as usize).min(cap);
@@ -209,9 +224,15 @@ impl Surface {
         )
     }
 
-    /// Pen's vertical top edge does not move during either segment.
     pub fn pivot(&self) -> Point2D {
-        self.card.origin + Point2D::new(self.card.size.x * 0.5, 0.0)
+        // The palette scales around its top edge. The Zoom popover instead
+        // stays attached to the status controls below it.
+        let y = if self.view == View::Zoom {
+            self.card.size.y
+        } else {
+            0.0
+        };
+        self.card.origin + Point2D::new(self.card.size.x * 0.5, y)
     }
 
     pub fn scale_rect(&self, rect: Rect, scale: f32) -> Rect {
@@ -222,9 +243,15 @@ impl Surface {
         }
     }
 
-    pub fn unscale(&self, point: Point2D, scale: f32) -> Point2D {
+    pub fn present_rect(&self, rect: Rect, motion: Motion) -> Rect {
+        let mut rect = self.scale_rect(rect, motion.scale);
+        rect.origin.y += motion.y_shift;
+        rect
+    }
+
+    pub fn unscale(&self, point: Point2D, motion: Motion) -> Point2D {
         let pivot = self.pivot();
-        pivot + (point - pivot) / scale
+        pivot + (point - pivot - Point2D::new(0.0, motion.y_shift)) / motion.scale
     }
 }
 

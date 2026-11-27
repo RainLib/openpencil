@@ -25,6 +25,14 @@ def until(predicate):
     raise AssertionError("file-bound state did not settle")
 
 
+def editor_control(deck, ident):
+    bounds = deck.eval(f"""
+        document.querySelector('[data-op-a11y-id="{ident}"]')
+            ?.dataset.opBounds?.split(',').map(Number) ?? null
+    """)
+    return ((bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2) if bounds else None
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("url")
@@ -93,9 +101,10 @@ def main():
             deck.click(272, 77)
             deck.click(70, 180)
             observations["before_save"] = wait_page(1)
-            deck.click(28, 26)
+            trigger = editor_control(deck, 43540)
+            deck.click(*(trigger or (28, 26)))
             deck.record("file-menu-before-save")
-            deck.click(69, 192)  # File > Save on the standard desktop geometry
+            deck.click(*(until(lambda: editor_control(deck, 43564)) if trigger else (69, 192)))
             saved = until(lambda: args.copy.read_bytes() if args.copy.read_bytes() != original else None)
             meta = json.loads(saved)["editorMeta"]
             assert meta["activePageIndex"] == 1 and meta["scenario"] == "slides", meta

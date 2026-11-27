@@ -104,6 +104,11 @@ impl StatusBar {
         self.slots(rect)
             .find_map(|(button, slot)| slot.contains(point).then_some(button))
     }
+
+    pub(crate) fn control_rect(&self, rect: Rect, target: StatusBarButton) -> Option<Rect> {
+        self.slots(rect)
+            .find_map(|(button, slot)| (button == target).then_some(slot))
+    }
 }
 
 impl Default for StatusBar {

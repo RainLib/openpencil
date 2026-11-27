@@ -78,13 +78,19 @@ fn sidebar_does_not_move_the_document_point_when_it_discloses_or_collapses() {
 fn zoom_menu_exposes_presets_and_disables_selection_without_an_anchor() {
     let mut state = sample();
     nav::toggle(&mut state, View::Zoom, 0);
+    assert_eq!(key(&mut state, "Enter"), Outcome::Handled);
     assert_eq!(key(&mut state, "ArrowUp"), Outcome::Handled);
-    assert_eq!(key(&mut state, "Enter"), Outcome::Run(Action::ZoomFit));
-    nav::toggle(&mut state, View::Zoom, 0);
-    assert_eq!(key(&mut state, "ArrowDown"), Outcome::Handled);
     assert_eq!(
         key(&mut state, "Enter"),
-        Outcome::Run(Action::ZoomPercent(50))
+        Outcome::Run(Action::ZoomPercent(200))
+    );
+    nav::toggle(&mut state, View::Zoom, 0);
+    for _ in 0..5 {
+        assert_eq!(key(&mut state, "ArrowDown"), Outcome::Handled);
+    }
+    assert_eq!(
+        key(&mut state, "Enter"),
+        Outcome::Run(Action::ZoomPercent(100))
     );
     assert_eq!(
         nav::zoom_shortcut("!", "", false, true, false),

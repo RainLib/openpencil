@@ -22,11 +22,12 @@ pub(crate) fn trigger_view(id: u64) -> Option<View> {
     match id {
         COMMAND_TRIGGER => Some(View::Commands),
         FIND_TRIGGER => Some(View::Layers),
+        super::ZOOM_TRIGGER_ID => Some(View::Zoom),
         _ => None,
     }
 }
 
-fn node(role: Role, label: &str, rect: Rect) -> Node {
+pub(super) fn node(role: Role, label: &str, rect: Rect) -> Node {
     let mut node = Node::new(role);
     node.set_label(label);
     node.set_bounds(accesskit::Rect {
@@ -203,8 +204,11 @@ pub(crate) fn action_for_node(
     now: u64,
 ) -> Option<Outcome> {
     let view = state.editor_ui.editor_navigation.view?;
-    if view == View::Zoom || !search_available(state) {
+    if !search_available(state) {
         return None;
+    }
+    if view == View::Zoom {
+        return super::zoom_accessibility::action(state, target, focus, w, h, now);
     }
     match target {
         EDITOR_NAV_INPUT_ID => return focus.then_some(Outcome::Handled),
@@ -225,6 +229,6 @@ pub(crate) fn action_for_node(
         state.editor_ui.editor_navigation.active = index;
         Some(Outcome::Handled)
     } else {
-        Some(run(state, Some(row)))
+        Some(run(state, Some(row), now))
     }
 }

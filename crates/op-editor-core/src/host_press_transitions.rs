@@ -71,6 +71,8 @@ pub fn toggle_import_menu(ui: &mut EditorUiState) {
 pub fn toggle_file_menu(ui: &mut EditorUiState) {
     ui.file_menu_open ^= true;
     ui.file_menu.hover = None;
+    ui.file_menu_scroll = 0.0;
+    ui.file_menu_return_focus = !ui.file_menu_open;
     if ui.file_menu_open {
         close_export_quick_menu(ui);
     }

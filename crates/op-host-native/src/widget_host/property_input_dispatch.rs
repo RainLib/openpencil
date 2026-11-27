@@ -134,92 +134,39 @@ impl WidgetHostNative {
         self.mark_dirty();
     }
 
-    /// File-menu press dispatcher.
-    pub(in crate::widget_host) fn dispatch_file_menu_press(
+    pub(in crate::widget_host) fn activate_editor_file_choice(
         &mut self,
-        x: f32,
-        y: f32,
-        viewport_width: f32,
+        choice: op_editor_ui::widgets::file_menu::FileMenuChoice,
     ) {
-        use op_editor_ui::widgets::file_menu::{FileMenu, FileMenuChoice, MenuHit};
-        use op_editor_ui::widgets::top_bar::TopBar;
-        self.refresh_layout_scene();
-        let top_bar_rect = op_editor_ui::Rect {
-            origin: op_editor_ui::Point2D::new(0.0, 0.0),
-            size: op_editor_ui::Point2D::new(viewport_width, op_editor_ui::widgets::TOP_BAR_HEIGHT),
+        use op_editor_core::CollabGateAction as Gate;
+        use op_editor_ui::widgets::file_menu::FileMenuChoice as Choice;
+        let action = match choice {
+            Choice::NewFile | Choice::OpenFile | Choice::OpenRecent(_) => Gate::ReplaceDocument,
+            Choice::Save => Gate::SaveShared,
+            Choice::SaveAs => Gate::SaveFork,
+            // Templates and the other local surfaces gate their actual document
+            // replacement separately when the user commits to an operation.
+            Choice::Home
+            | Choice::NewFromTemplate
+            | Choice::SaveAsTemplate
+            | Choice::ExportImage
+            | Choice::ExportAllFrames
+            | Choice::ExportSlideshowHtml
+            | Choice::ExportPptx
+            | Choice::Share
+            | Choice::LinkProjectAssets
+            | Choice::ClearRecent => Gate::LocalUi,
         };
-        let anchor =
-            TopBar::file_menu_rect(top_bar_rect, self.editor_state.editor_ui.window_fullscreen);
-        let now_secs = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
-        let menu = FileMenu::from_editor_ui(&self.editor_state.editor_ui, now_secs);
-        let menu_rect = menu.rect_at(anchor);
-        let point = op_editor_ui::Point2D::new(x, y);
-        match menu.hit(menu_rect, point) {
-            MenuHit::Row(row) => {
-                let Some(choice) = menu.choice_for_row(row) else {
-                    return;
-                };
-                let gate_action = match choice {
-                    FileMenuChoice::Home => op_editor_core::CollabGateAction::LocalUi,
-                    FileMenuChoice::NewFile
-                    | FileMenuChoice::OpenFile
-                    | FileMenuChoice::OpenRecent(_) => {
-                        op_editor_core::CollabGateAction::ReplaceDocument
-                    }
-                    FileMenuChoice::Save => op_editor_core::CollabGateAction::SaveShared,
-                    FileMenuChoice::SaveAs => op_editor_core::CollabGateAction::SaveFork,
-                    FileMenuChoice::SaveAsTemplate => op_editor_core::CollabGateAction::LocalUi,
-                    FileMenuChoice::ExportImage
-                    | FileMenuChoice::ExportAllFrames
-                    | FileMenuChoice::ExportSlideshowHtml
-                    | FileMenuChoice::ExportPptx
-                    | FileMenuChoice::Share
-                    | FileMenuChoice::LinkProjectAssets
-                    | FileMenuChoice::ClearRecent
-                    // Opening the centre only shows a panel; the document is
-                    // replaced later, and that step re-runs the gate itself.
-                    | FileMenuChoice::NewFromTemplate => op_editor_core::CollabGateAction::LocalUi,
-                };
-                if !self.collab_allows_user_action(gate_action) {
-                    self.editor_state.editor_ui.file_menu_open = false;
-                    self.editor_state.editor_ui.file_menu.hover = None;
-                    return;
-                }
-                if choice == FileMenuChoice::NewFromTemplate {
-                    self.editor_state
-                        .editor_ui
-                        .open_scene_template_center(self.now_ms);
-                    self.editor_state.editor_ui.file_menu_open = false;
-                    self.editor_state.editor_ui.file_menu.hover = None;
-                    self.mark_dirty();
-                    return;
-                }
-                if choice == FileMenuChoice::SaveAsTemplate {
-                    self.editor_state
-                        .editor_ui
-                        .scene_template_center
-                        .request_save_current();
-                    self.editor_state.editor_ui.file_menu_open = false;
-                    self.editor_state.editor_ui.file_menu.hover = None;
-                    self.mark_dirty();
-                    return;
-                }
-                self.editor_state.editor_ui.pending_file_action = choice.file_action();
-                self.editor_state.editor_ui.file_menu_open = false;
-                self.editor_state.editor_ui.file_menu.hover = None;
-                self.mark_dirty();
+        if !self.collab_allows_user_action(action) {
+            return;
+        }
+        let ui = &mut self.editor_state.editor_ui;
+        match choice {
+            Choice::NewFromTemplate => ui.open_scene_template_center(self.now_ms),
+            Choice::SaveAsTemplate => {
+                ui.scene_template_center.request_save_current();
             }
-            MenuHit::Inside => {}
-            MenuHit::Outside => {
-                // Miss — the dismissing click is a blank press.
-                self.blur_text_inputs_on_blank_press();
-                self.editor_state.editor_ui.file_menu_open = false;
-                self.editor_state.editor_ui.file_menu.hover = None;
-                self.mark_dirty();
-            }
+            _ => ui.pending_file_action = choice.file_action(),
         }
     }
 

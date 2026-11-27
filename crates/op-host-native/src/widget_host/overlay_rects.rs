@@ -304,22 +304,11 @@ impl WidgetHostNative {
                 .is_some_and(|r| (r).contains(p))
     }
 
-    /// The open File-menu dropdown rect, or `None` when closed. The
-    /// rect depends only on the menu's row count (recent-file list),
-    /// not on time, so a `0` clock is fine here.
-    pub(in crate::widget_host) fn file_menu_rect(&self, viewport_w: f32) -> Option<Rect> {
-        use op_editor_ui::widgets::file_menu::FileMenu;
-        if !self.editor_state.editor_ui.file_menu_open {
-            return None;
-        }
-        let top_bar_rect = Rect {
-            origin: Point2D::new(0.0, 0.0),
-            size: Point2D::new(viewport_w, TOP_BAR_HEIGHT),
-        };
-        let anchor =
-            TopBar::file_menu_rect(top_bar_rect, self.editor_state.editor_ui.window_fullscreen);
-        let menu = FileMenu::from_editor_ui(&self.editor_state.editor_ui, 0);
-        Some(menu.rect_at(anchor))
+    pub(in crate::widget_host) fn editor_file_anchor(&self, w: f32) -> Rect {
+        TopBar::file_menu_rect(
+            op_editor_ui::widgets::editor_workspace::top_bar_rect(w),
+            self.editor_state.editor_ui.window_fullscreen,
+        )
     }
 
     /// The export quick-menu dropdown rect — anchored under the TopBar

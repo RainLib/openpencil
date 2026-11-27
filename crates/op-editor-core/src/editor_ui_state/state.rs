@@ -101,6 +101,8 @@ pub struct EditorUiState {
     /// Shared file-menu interaction state; `hover = None` means no
     /// actionable row hovered.
     pub file_menu: jian_widgets::components::menu::MenuState,
+    pub file_menu_scroll: f32,
+    pub file_menu_return_focus: bool,
     /// TopBar export quick-menu dropdown open (anchored under the
     /// download button in the right cluster). Shares the file menu's
     /// overlay tier — only one chrome dropdown is reachable at a time.

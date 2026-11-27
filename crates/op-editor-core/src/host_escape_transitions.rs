@@ -47,6 +47,8 @@ impl EditorUiState {
         }
         self.file_menu_open = false;
         self.file_menu.hover = None;
+        self.file_menu_scroll = 0.0;
+        self.file_menu_return_focus = true;
         true
     }
 

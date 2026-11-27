@@ -92,8 +92,9 @@ pub(super) fn register_keyboard_listeners(
                 crate::repaint_coalescer::request();
                 return;
             }
-            let dashboard_action = b.host.editor_state().editor_ui.home.dashboard.interactive();
             let rail_menu_action = b.host.editor_rail_menu_active();
+            let ui = &b.host.editor_state().editor_ui;
+            let file_overlay_active = ui.home.dashboard.interactive() || ui.file_menu_open;
             if let Some(consumed) = b.host.apply_editor_navigation_key(
                 &key,
                 &evt.code(),
@@ -105,7 +106,7 @@ pub(super) fn register_keyboard_listeners(
                     evt.prevent_default();
                     crate::repaint_coalescer::request();
                 }
-                if dashboard_action || rail_menu_action {
+                if file_overlay_active || rail_menu_action {
                     drop(b);
                     crate::dom_io::drain_pending_file_action(&inner);
                 }

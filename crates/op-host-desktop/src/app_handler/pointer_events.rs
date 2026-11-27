@@ -258,6 +258,17 @@ impl DesktopApp {
             self.host.complete_pending_missing_fonts_detection();
             self.request_redraw(true);
         }
+        self.drain_editor_file_action();
+        // Deferred press actions above can also close an input.
+        self.sync_native_ime();
+        if consumed {
+            self.request_redraw(true);
+        }
+        true
+    }
+
+    /// Flush the same queued file operations after pointer, key or semantic activation.
+    pub(super) fn drain_editor_file_action(&mut self) -> bool {
         if let Some(action) = self
             .host
             .editor_state_mut()
@@ -348,11 +359,8 @@ impl DesktopApp {
                     }
                 }
             }
-        }
-        // Deferred press actions above can also close an input.
-        self.sync_native_ime();
-        if consumed {
-            self.request_redraw(true);
+        } else {
+            return false;
         }
         true
     }

@@ -4,6 +4,7 @@
 
 use super::ai_chat_run_settings as run_settings;
 use super::editor_navigation::{self as nav, Action, Outcome};
+use super::file_menu::{self, FileMenu, FileMenuChoice, FileMenuKey, MenuHit};
 use super::press_flow;
 use super::LayerPanelHit;
 use crate::{layout_scene::LayoutScene, Point2D, Rect};
@@ -31,6 +32,61 @@ pub trait NavigationHost {
     fn navigation_delete(&mut self);
     fn navigation_menu_effect(&mut self, effect: super::editor_menus::Effect) -> bool;
     fn clear_editor_menu_focus_on_press(&mut self, point: Point2D, w: f32, h: f32);
+    fn navigation_file_anchor(&self, w: f32) -> Rect;
+    fn navigation_file_choice(&mut self, choice: FileMenuChoice);
+
+    /// File pointer, keyboard and accessibility activation share the same
+    /// catalog. The host remains responsible for file permissions and IO.
+    fn press_editor_file_menu(&mut self, point: Point2D, w: f32) {
+        let (_, h, _) = self.navigation_metrics();
+        let anchor = self.navigation_file_anchor(w);
+        let menu = FileMenu::from_editor_ui(&self.navigation_state().editor_ui, 0);
+        let panel = menu.rect_in(anchor, w, h);
+        match menu.hit(panel, point) {
+            MenuHit::Row(row) => {
+                if let Some(choice) = menu.choice_for_row(row) {
+                    finish_file_menu_key(self, FileMenuKey::Run(choice));
+                }
+            }
+            MenuHit::Inside => {}
+            MenuHit::Outside => {
+                self.navigation_blur();
+                file_menu::close(
+                    &mut self.navigation_state().editor_ui,
+                    anchor.contains(point),
+                );
+                self.navigation_invalidate();
+            }
+        }
+    }
+
+    fn editor_file_menu_a11y_action(&mut self, id: u64, focus: bool) -> Option<bool> {
+        if !file_menu::is_file_menu_id(id) {
+            if focus && !self.navigation_state().editor_ui.file_menu_open {
+                self.navigation_state().editor_ui.file_menu_return_focus = false;
+            }
+            return None;
+        }
+        if !file_menu::available(self.navigation_state()) {
+            return Some(false);
+        }
+        if id == file_menu::FILE_MENU_TRIGGER_ID && !focus {
+            self.navigation_blur();
+            self.navigation_state()
+                .editor_ui
+                .editor_menus
+                .returned_focus = None;
+            op_editor_core::host_press_transitions::toggle_file_menu(
+                &mut self.navigation_state().editor_ui,
+            );
+            self.navigation_invalidate();
+            return Some(true);
+        }
+        let (w, h, _) = self.navigation_metrics();
+        let anchor = self.navigation_file_anchor(w);
+        let action = file_menu::semantic_action(self.navigation_state(), id, focus, anchor, (w, h));
+        Some(action.is_some_and(|action| finish_file_menu_key(self, action)))
+    }
 
     /// Both input hosts keep the real selection and commit an in-flight
     /// field the same way when assistive technology activates chrome.
@@ -76,6 +132,7 @@ pub trait NavigationHost {
 
     fn press_editor_navigation(&mut self, point: Point2D, w: f32, h: f32) -> bool {
         self.clear_editor_menu_focus_on_press(point, w, h);
+        self.navigation_state().editor_ui.file_menu_return_focus = false;
         let (_, _, now) = self.navigation_metrics();
         if let Some(changed) = super::dashboard::press(self.navigation_state(), point, w, h, now) {
             if changed {
@@ -206,6 +263,14 @@ pub trait NavigationHost {
                 }
                 return Some(changed);
             }
+        }
+        if self.navigation_state().editor_ui.file_menu_open {
+            let anchor = self.navigation_file_anchor(w);
+            let changed = file_menu::scroll(self.navigation_state(), anchor, (w, h), point, delta)?;
+            if changed {
+                self.navigation_invalidate();
+            }
+            return Some(changed);
         }
         let changed =
             nav::scroll(self.navigation_state(), point, delta, w, h, now).or_else(|| {
@@ -353,6 +418,14 @@ pub trait NavigationHost {
                 return Some(handled);
             }
         }
+        if self.navigation_state().editor_ui.file_menu_open {
+            let anchor = self.navigation_file_anchor(w);
+            if let Some(action) =
+                file_menu::key(self.navigation_state(), anchor, (w, h), key, modifiers)
+            {
+                return Some(finish_file_menu_key(self, action));
+            }
+        }
         let outcome = nav::key(
             self.navigation_state(),
             key,
@@ -409,6 +482,12 @@ pub trait NavigationHost {
                 Action::ZoomPercent(percent) => {
                     nav::zoom_percent(self.navigation_state(), percent, w, h)
                 }
+                Action::ZoomStep(increase) => super::host_overlay_geometry::status_bar_zoom(
+                    self.navigation_state(),
+                    increase,
+                    w,
+                    h,
+                ),
                 _ => {
                     let (state, scene) = self.navigation_scene();
                     match action {
@@ -425,6 +504,15 @@ pub trait NavigationHost {
         self.navigation_invalidate();
         Some(true)
     }
+}
+
+fn finish_file_menu_key(host: &mut (impl NavigationHost + ?Sized), action: FileMenuKey) -> bool {
+    if let FileMenuKey::Run(choice) = action {
+        file_menu::close(&mut host.navigation_state().editor_ui, false);
+        host.navigation_file_choice(choice);
+    }
+    host.navigation_invalidate();
+    true
 }
 
 /// Both host skins expose the same state and event hooks. Expand the
@@ -506,6 +594,17 @@ macro_rules! impl_professional_editor_host {
                 true
             }
 
+            fn navigation_file_anchor(&self, w: f32) -> $crate::Rect {
+                self.editor_file_anchor(w)
+            }
+
+            fn navigation_file_choice(
+                &mut self,
+                choice: $crate::widgets::file_menu::FileMenuChoice,
+            ) {
+                self.activate_editor_file_choice(choice);
+            }
+
             fn navigation_blur(&mut self) {
                 self.blur_text_inputs_on_blank_press();
                 self.set_space_pan(false);
@@ -553,6 +652,26 @@ macro_rules! impl_professional_editor_host {
                 )?;
                 Some(self.navigation_menu_effect(effect))
             }
+
+            pub(super) fn dispatch_file_menu_press(&mut self, x: f32, y: f32, w: f32) {
+                $crate::widgets::editor_navigation_host::NavigationHost::press_editor_file_menu(
+                    self,
+                    $crate::Point2D::new(x, y),
+                    w,
+                );
+            }
+
+            pub(super) fn file_menu_rect(&self, w: f32) -> Option<$crate::Rect> {
+                let ui = &self.editor_state.editor_ui;
+                ui.file_menu_open.then(|| {
+                    $crate::widgets::file_menu::FileMenu::from_editor_ui(ui, 0).rect_in(
+                        self.editor_file_anchor(w),
+                        w,
+                        self.last_viewport_h,
+                    )
+                })
+            }
+
             pub(super) fn paint_run_settings(
                 &self,
                 backend: &mut dyn $crate::RenderBackend,

@@ -316,7 +316,11 @@ pub(super) fn dispatch_a11y_dom_event(
             b.host.editor_state().editor_ui.pending_file_action,
             Some(op_editor_core::FileAction::ImportImageOrSvg)
         );
-    if !is_focus && (crate::a11y_dom::is_dashboard_id(node_id.0) || rail_import) {
+    if !is_focus
+        && (crate::a11y_dom::is_dashboard_id(node_id.0)
+            || op_editor_ui::accessibility_regions::is_file_menu_id(node_id.0)
+            || rail_import)
+    {
         drop(b);
         crate::dom_io::drain_pending_file_action(inner);
     }

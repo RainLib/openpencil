@@ -40,9 +40,10 @@ use web_sys::{Document, Element, HtmlElement};
 
 use crate::ime_input::{SEARCH_COMPOSITION_ATTR, SEARCH_VALUE_ATTR};
 use op_editor_ui::accessibility_regions::{
-    DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID, EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID,
+    is_file_menu_id, is_zoom_menu_id, DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID,
+    EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID, FILE_MENU_ID, FILE_MENU_TRIGGER_ID,
     GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID, LAYER_MENU_ID, PRIMITIVES_MENU_ID,
-    RUN_SETTINGS_DIALOG_ID, RUN_SETTINGS_SEARCH_ID,
+    RUN_SETTINGS_DIALOG_ID, RUN_SETTINGS_SEARCH_ID, ZOOM_MENU_ID, ZOOM_TRIGGER_ID,
 };
 
 /// `data-*` attribute holding the stable `accesskit::NodeId` of a mirror
@@ -139,6 +140,10 @@ impl A11yDomMirror {
         let is_goodies = tree.nodes.iter().any(|(id, _)| id.0 == GOODIES_DIALOG_ID);
         let was_dashboard = self.elements.contains_key(&NodeId(DASHBOARD_DIALOG_ID));
         let is_dashboard = tree.nodes.iter().any(|(id, _)| id.0 == DASHBOARD_DIALOG_ID);
+        let was_file = self.elements.contains_key(&NodeId(FILE_MENU_ID));
+        let was_zoom = self.elements.contains_key(&NodeId(ZOOM_MENU_ID));
+        let focus_file = matches!(tree.focus.0, FILE_MENU_ID | FILE_MENU_TRIGGER_ID);
+        let focus_zoom = tree.focus.0 == ZOOM_MENU_ID;
         let run_settings = tree
             .nodes
             .iter()
@@ -204,6 +209,8 @@ impl A11yDomMirror {
             && !run_settings
             && !is_search
             && !is_rail_menu
+            && !focus_file
+            && !focus_zoom
             && tree.focus.0 != GOODIES_TRIGGER_ID
         {
             let _ = self.container.focus();
@@ -225,9 +232,11 @@ impl A11yDomMirror {
             || run_settings
             || is_search
             || is_rail_menu
+            || focus_file
+            || focus_zoom
         {
             self.elements.get(&tree.focus)
-        } else if was_search {
+        } else if was_search || was_zoom || was_file {
             // Leaving search returns to the editor keyboard domain. Do not
             // restore a rail button or focus the outgoing visual shell.
             None
@@ -359,6 +368,14 @@ impl A11yDomMirror {
             }
         }
         let _ = el.set_attribute("tabindex", if node.is_disabled() { "-1" } else { "0" });
+        if node.role() == Role::MenuItem {
+            let _ = el.set_attribute("tabindex", "-1");
+        }
+        if Self::node_id_for_target(el.as_ref())
+            .is_some_and(|id| matches!(id.0, FILE_MENU_TRIGGER_ID | ZOOM_TRIGGER_ID))
+        {
+            let _ = el.set_attribute("aria-haspopup", "menu");
+        }
         if node.controls().is_empty() {
             let _ = el.remove_attribute("aria-controls");
         } else {
@@ -445,6 +462,8 @@ pub(crate) fn is_dashboard_id(id: u64) -> bool {
 
 fn is_editor_navigation_node(id: u64) -> bool {
     (EDITOR_NAV_PANEL_ID..EDITOR_NAV_PANEL_ID + 300).contains(&id)
+        || is_file_menu_id(id)
+        || is_zoom_menu_id(id)
 }
 
 fn mirror_dom_id(id: NodeId) -> String {

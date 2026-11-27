@@ -3,6 +3,10 @@
 use crate::tool::Tool;
 use jian_core::text_input::TextInputState;
 
+#[path = "zoom_menu_motion.rs"]
+mod zoom_menu_motion;
+pub use zoom_menu_motion::{ZoomMenuMotion, ZoomMenuSample};
+
 /// One-shot action a toolbar button can dispatch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToolbarAction {
@@ -55,6 +59,7 @@ pub struct EditorNavigationState {
     pub first: usize,
     /// Pixel scroll for the grouped Command Palette list.
     pub palette_scroll: f32,
+    pub zoom_menu: ZoomMenuMotion,
     palette: PalettePhase,
 }
 
@@ -72,6 +77,9 @@ impl EditorNavigationState {
             self.view = Some(view);
             if view == EditorNavigationView::Commands {
                 self.palette = PalettePhase::Entering(None);
+            } else if view == EditorNavigationView::Zoom {
+                self.zoom_menu.open();
+                self.active = usize::MAX;
             }
         }
     }
@@ -82,9 +90,14 @@ impl EditorNavigationState {
         self.palette_scroll = 0.0;
     }
 
-    /// End keyboard ownership immediately but keep the painted palette while
-    /// it exits. Other navigation surfaces close without a transition.
+    /// End keyboard ownership immediately while the Palette or Zoom exits.
+    /// Find Layers closes without a transition.
     pub fn dismiss(&mut self, now: u64, reduced: bool) {
+        if self.view == Some(EditorNavigationView::Zoom) {
+            self.view = None;
+            self.zoom_menu.close(now, reduced);
+            return;
+        }
         if self.view == Some(EditorNavigationView::Commands) && !reduced {
             if let Some(from) = self
                 .palette_opacity(now, false)

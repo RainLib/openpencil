@@ -71,6 +71,32 @@ fn command_rows(state: &EditorState, view: View) -> Vec<Row> {
         group: (view == View::Commands).then_some(group),
     };
     use Group::{Edit, File, Tools, View as ViewGroup};
+    if view == View::Zoom {
+        return [
+            (ZoomStep(true), "statusbar.zoomIn", "Mod+Plus", None),
+            (ZoomStep(false), "statusbar.zoomOut", "Mod+−", None),
+            (ZoomFit, "editorRail.zoomFit", "Shift+1", None),
+            (
+                ZoomSelection,
+                "editorRail.zoomSelection",
+                "Shift+2",
+                no_selection,
+            ),
+            (ZoomPercent(50), "editorRail.zoom50", "", None),
+            (ZoomPercent(100), "editorRail.zoom100", "Mod+0", None),
+            (ZoomPercent(200), "editorRail.zoom200", "", None),
+        ]
+        .into_iter()
+        .map(|(action, label, hint, disabled_reason)| Row {
+            action,
+            label: t(state, label).into(),
+            hint,
+            disabled_reason,
+            icon: None,
+            group: None,
+        })
+        .collect();
+    }
     let mut rows = if view == View::Commands {
         vec![
             Row {
@@ -233,11 +259,6 @@ fn command_rows(state: &EditorState, view: View) -> Vec<Row> {
         // Embedded workbenches own their file-level navigation.
         if !crate::widgets::TopBar::for_editor_ui(&state.editor_ui).file_controls_visible() {
             rows.retain(|row| row.action != Dashboard);
-        }
-    } else {
-        // The existing Zoom menu remains unchanged.
-        for row in &mut rows {
-            row.icon = None;
         }
     }
     rows

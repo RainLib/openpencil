@@ -271,8 +271,7 @@ class DashboardReplay(Harness):
 
         # The source copy has unsaved work. Use the existing File-menu Save
         # before explicitly replacing it, then verify it via real Recents.
-        self.click(*self.args.file_menu)
-        self.click(*self.args.save)
+        self.click_file_save(self.open_file_menu())
         receipt = until(lambda: self.js("window.__dashAudit.requests"), lambda rs:
                           any(r == {"path": "/api/file/save", "status": 200} for r in rs), "Save fixture not acknowledged")
         assert json.loads(disk.read_text())["children"][0]["x"] == 91

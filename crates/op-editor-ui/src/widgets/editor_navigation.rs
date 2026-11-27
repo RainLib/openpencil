@@ -7,12 +7,15 @@ mod paint;
 mod rows;
 #[cfg(test)]
 mod tests;
+mod zoom_accessibility;
 
 pub(crate) use accessibility::{action_for_node, extend_accessibility, trigger_view};
 pub use accessibility::{EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID};
 use layout::{Motion, Surface};
 pub use paint::paint;
 use rows::{rows, Row};
+pub(crate) use zoom_accessibility::extend_zoom_menu;
+pub use zoom_accessibility::{is_zoom_menu_id, ZOOM_MENU_ID, ZOOM_TRIGGER_ID};
 
 use crate::{layout_scene::LayoutScene, widgets::host_canvas_geometry as geometry, Point2D, Rect};
 use op_editor_core::toolbar_state::EditorNavigationView as View;
@@ -27,6 +30,7 @@ pub enum Action {
     Delete,
     MotionTimeline,
     ZoomPercent(u16),
+    ZoomStep(bool),
     ZoomFit,
     ZoomSelection,
     SelectLayer(NodeId),
@@ -90,6 +94,7 @@ pub fn toggle(state: &mut EditorState, view: View, now: u64) {
     let ui = &mut state.editor_ui;
     op_editor_core::host_press_transitions::close_shape_picker(ui);
     ui.file_menu_open = false;
+    ui.file_menu_return_focus = false;
     ui.import_menu_open = false;
     ui.layer_context_menu = None;
     ui.editor_menus.returned_focus = None;
@@ -107,8 +112,9 @@ pub fn dismiss(state: &mut EditorState, now: u64) {
 
 pub fn next_frame(state: &EditorState, now: u64) -> Option<u64> {
     let ui = &state.editor_ui;
-    ui.editor_navigation
-        .palette_deadline(now, ui.reduced_motion)
+    let nav = &ui.editor_navigation;
+    nav.palette_deadline(now, ui.reduced_motion)
+        .or_else(|| nav.zoom_menu.deadline(now, ui.reduced_motion))
 }
 
 fn visual_view(state: &EditorState, now: u64) -> Option<View> {
@@ -120,6 +126,12 @@ fn visual_view(state: &EditorState, now: u64) -> Option<View> {
         ui.editor_navigation
             .palette_opacity(now, ui.reduced_motion)
             .map(|_| View::Commands)
+            .or_else(|| {
+                ui.editor_navigation
+                    .zoom_menu
+                    .sample(now, ui.reduced_motion)
+                    .map(|_| View::Zoom)
+            })
     })
 }
 
@@ -146,10 +158,14 @@ pub fn text(state: &mut EditorState, value: &str, now: u64) -> bool {
     true
 }
 
-fn run(state: &mut EditorState, row: Option<&Row>) -> Outcome {
+fn run(state: &mut EditorState, row: Option<&Row>, now: u64) -> Outcome {
     if let Some(row) = row.filter(|row| row.enabled()) {
         let action = row.action.clone();
-        state.editor_ui.editor_navigation.close();
+        if state.editor_ui.editor_navigation.view == Some(View::Zoom) {
+            dismiss(state, now);
+        } else {
+            state.editor_ui.editor_navigation.close();
+        }
         Outcome::Run(action)
     } else {
         Outcome::Handled
@@ -169,7 +185,7 @@ fn input_surface(state: &EditorState, w: f32, h: f32, now: u64) -> Option<(Surfa
 
 pub fn action_at(state: &EditorState, point: Point2D, w: f32, h: f32, now: u64) -> Option<Action> {
     let (surface, motion) = input_surface(state, w, h, now)?;
-    let index = surface.hovered_index(surface.unscale(point, motion.scale))?;
+    let index = surface.hovered_index(surface.unscale(point, motion))?;
     let row = &surface.rows[index];
     row.enabled().then(|| row.action.clone())
 }
@@ -178,7 +194,7 @@ pub fn press(state: &mut EditorState, point: Point2D, w: f32, h: f32, now: u64) 
     let Some((surface, motion)) = input_surface(state, w, h, now) else {
         return Outcome::Ignored;
     };
-    let point = surface.unscale(point, motion.scale);
+    let point = surface.unscale(point, motion);
     if !surface.card.contains(point)
         || (surface.view == View::Layers && surface.close_rect().contains(point))
     {
@@ -188,15 +204,18 @@ pub fn press(state: &mut EditorState, point: Point2D, w: f32, h: f32, now: u64) 
     let row = surface
         .hovered_index(point)
         .and_then(|i| surface.rows.get(i));
-    run(state, row)
+    run(state, row, now)
 }
 
 pub fn hover(state: &mut EditorState, point: Point2D, w: f32, h: f32, now: u64) -> Option<bool> {
     let (surface, motion) = input_surface(state, w, h, now)?;
     let active = surface
-        .hovered_index(surface.unscale(point, motion.scale))
+        .hovered_index(surface.unscale(point, motion))
         .filter(|&index| surface.rows[index].enabled());
     let nav = &mut state.editor_ui.editor_navigation;
+    if surface.view == View::Zoom && active.is_none() {
+        return Some(std::mem::replace(&mut nav.active, usize::MAX) != usize::MAX);
+    }
     let changed = active.is_some_and(|active| active != nav.active);
     if let Some(active) = active {
         nav.active = active;
@@ -213,9 +232,7 @@ pub fn scroll(
     now: u64,
 ) -> Option<bool> {
     let (surface, motion) = input_surface(state, w, h, now)?;
-    if !surface.body.contains(surface.unscale(point, motion.scale))
-        || !delta.is_finite()
-        || delta == 0.0
+    if !surface.body.contains(surface.unscale(point, motion)) || !delta.is_finite() || delta == 0.0
     {
         return Some(false);
     }
@@ -226,11 +243,7 @@ pub fn scroll(
         return Some(next != surface.offset);
     }
     let limit = surface.rows.len().saturating_sub(surface.capacity);
-    let forward = if surface.view == View::Zoom {
-        delta > 0.0
-    } else {
-        delta < 0.0
-    };
+    let forward = delta < 0.0;
     let next = if forward {
         surface.first.saturating_add(1).min(limit)
     } else {
@@ -262,6 +275,12 @@ pub fn key(
         dismiss(state, now);
         return Outcome::Handled;
     }
+    if view == View::Zoom && Surface::new(state, view, w, h).is_none() {
+        // A resize can remove the status pill entirely. Do not steal keys
+        // for a menu without a painted anchor.
+        state.editor_ui.editor_navigation.close();
+        return Outcome::Ignored;
+    }
     if modified && !shift && !alt && view != View::Zoom {
         let next = match key {
             "p" | "P" => Some(View::Commands),
@@ -273,14 +292,24 @@ pub fn key(
             return Outcome::Handled;
         }
     }
-    if !modified && !alt && matches!(key, "ArrowUp" | "ArrowDown" | "Enter") {
+    if !modified
+        && !alt
+        && (matches!(key, "ArrowUp" | "ArrowDown" | "Enter") || (view == View::Zoom && key == " "))
+    {
         let rows = rows(state, view);
-        if key == "Enter" {
+        if matches!(key, "Enter" | " ") {
             let active = state.editor_ui.editor_navigation.active;
-            return run(state, rows.get(active));
+            return run(state, rows.get(active), now);
         }
         if !rows.is_empty() {
-            let mut next = state.editor_ui.editor_navigation.active.min(rows.len() - 1);
+            let active = state.editor_ui.editor_navigation.active;
+            let mut next = if active < rows.len() {
+                active
+            } else if key == "ArrowDown" {
+                rows.len() - 1
+            } else {
+                0
+            };
             for _ in 0..rows.len() {
                 next = if key == "ArrowDown" {
                     (next + 1) % rows.len()
@@ -347,6 +376,10 @@ pub fn zoom_shortcut(
 ) -> Option<Action> {
     if !alt && modified && !shift && key == "0" {
         Some(Action::ZoomPercent(100))
+    } else if !alt && modified && matches!(key, "+" | "=") {
+        Some(Action::ZoomStep(true))
+    } else if !alt && modified && !shift && matches!(key, "-" | "−") {
+        Some(Action::ZoomStep(false))
     } else if !alt && !modified && shift {
         // Shift changes the logical key on layouts where the number
         // row emits punctuation. The browser also supplies physical code.

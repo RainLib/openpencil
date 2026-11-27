@@ -306,28 +306,15 @@ impl WidgetHostNative {
         y: f32,
         over_topmost: bool,
     ) -> bool {
-        use op_editor_ui::{Point2D, Rect};
+        use op_editor_ui::Point2D;
         if over_topmost
             && !self.over_dropdown_overlay(x, y, self.last_viewport_w, self.last_viewport_h)
         {
             return false;
         }
-        if self.editor_state.editor_ui.file_menu_open {
+        if let Some(panel) = self.file_menu_rect(self.last_viewport_w) {
             use op_editor_ui::widgets::file_menu::FileMenu;
-            use op_editor_ui::widgets::top_bar::TopBar;
-            self.refresh_layout_scene();
-            let top_bar_rect = Rect {
-                origin: Point2D::new(0.0, 0.0),
-                size: Point2D::new(self.last_viewport_w, op_editor_ui::widgets::TOP_BAR_HEIGHT),
-            };
-            let anchor =
-                TopBar::file_menu_rect(top_bar_rect, self.editor_state.editor_ui.window_fullscreen);
-            let now_secs = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_secs())
-                .unwrap_or(0);
-            let menu = FileMenu::from_editor_ui(&self.editor_state.editor_ui, now_secs);
-            let panel = menu.rect_at(anchor);
+            let menu = FileMenu::from_editor_ui(&self.editor_state.editor_ui, 0);
             let new_hover = menu.hovered_at(panel, Point2D::new(x, y));
             if new_hover != self.editor_state.editor_ui.file_menu.hover {
                 self.editor_state.editor_ui.file_menu.hover = new_hover;

@@ -55,6 +55,7 @@ impl WidgetHostNative {
             .home_button_rect(
                 op_editor_ui::widgets::host_overlay_geometry::top_bar_rect(viewport_width),
             ),
+            file_menu_trigger: self.editor_file_anchor(viewport_width),
         };
         let layer_panel = self.layer_panel();
         a11y_regions::editor_tree_update(
@@ -92,6 +93,9 @@ impl WidgetHostNative {
         }
         use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
         if let Some(result) = self.apply_run_settings_a11y(target, is_focus) {
+            return result;
+        }
+        if let Some(result) = self.editor_file_menu_a11y_action(target, is_focus) {
             return result;
         }
         if let Some(handled) = self.editor_navigation_a11y_action(target, is_focus) {

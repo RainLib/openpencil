@@ -26,7 +26,10 @@ use crate::{Point2D, Rect};
 
 pub use crate::widgets::dashboard::{DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID};
 pub use crate::widgets::editor_menus::{LAYER_MENU_ID, PRIMITIVES_MENU_ID};
-pub use crate::widgets::editor_navigation::{EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID};
+pub use crate::widgets::editor_navigation::{
+    is_zoom_menu_id, EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID, ZOOM_MENU_ID, ZOOM_TRIGGER_ID,
+};
+pub use crate::widgets::file_menu::{is_file_menu_id, FILE_MENU_ID, FILE_MENU_TRIGGER_ID};
 
 /// Stable widget ids of the always-present regions, mirrored from each
 /// widget's constructor (`WidgetId::new(..)`). Used for focus targeting
@@ -64,6 +67,8 @@ pub struct RegionPlacement {
     pub status_bar_rect: Option<Rect>,
     /// Exact painted anchor, including host window controls.
     pub dashboard_trigger: Rect,
+    /// Exact painted TopBar file control.
+    pub file_menu_trigger: Rect,
 }
 
 /// Assemble the accessibility tree for the current editor frame.
@@ -85,6 +90,7 @@ pub fn editor_tree_update(
         ai_chat_rect,
         status_bar_rect,
         dashboard_trigger,
+        file_menu_trigger,
     } = placement;
 
     let window_bounds = Rect {
@@ -220,6 +226,28 @@ pub fn editor_tree_update(
             now_ms,
             toolbar_rect,
         );
+        if let Some(status) = status_bar_rect {
+            crate::widgets::editor_navigation::extend_zoom_menu(
+                &mut tree,
+                state,
+                viewport_width,
+                viewport_height,
+                now_ms,
+                status,
+            );
+        }
+        if !tree
+            .nodes
+            .iter()
+            .any(|(id, _)| id.0 == RUN_SETTINGS_DIALOG_ID)
+        {
+            crate::widgets::file_menu::extend_accessibility(
+                &mut tree,
+                state,
+                file_menu_trigger,
+                (viewport_width, viewport_height),
+            );
+        }
     }
     crate::widgets::editor_menus::extend_accessibility(
         &mut tree,

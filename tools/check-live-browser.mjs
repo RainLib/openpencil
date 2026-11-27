@@ -263,9 +263,8 @@ try {
   await control("End session");
   await assertInert();
 
-  await canvasOrFrame(27, 25);
-  await delay(150);
-  await canvasOrFrame(68, 196);
+  await editorControl(43540); // File
+  await editorControl(43564); // Save
   const saved = await until("File > Save on disk", async () => {
     const bytes = await readFile(file, "utf-8");
     return bytes.includes("openpencil:live-browser:v1") ? bytes : null;

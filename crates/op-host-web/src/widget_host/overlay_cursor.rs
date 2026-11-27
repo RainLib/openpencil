@@ -471,13 +471,9 @@ impl WidgetHost {
         {
             return false;
         }
-        if self.editor_state.editor_ui.file_menu_open {
+        if let Some(panel) = self.file_menu_rect(self.last_viewport_w) {
             use op_editor_ui::widgets::file_menu::FileMenu;
-            self.refresh_layout_scene();
-            let top_bar_rect = self.top_bar_rect(self.last_viewport_w);
-            let anchor = self.top_bar().file_menu_rect_for(top_bar_rect);
-            let menu = FileMenu::from_editor_ui(&self.editor_state.editor_ui, self.wall_now_secs);
-            let panel = menu.rect_at(anchor);
+            let menu = FileMenu::from_editor_ui(&self.editor_state.editor_ui, 0);
             let new_hover = menu.hovered_at(panel, Point2D::new(x, y));
             if new_hover != self.editor_state.editor_ui.file_menu.hover {
                 self.editor_state.editor_ui.file_menu.hover = new_hover;

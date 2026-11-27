@@ -45,6 +45,8 @@ impl Default for EditorUiState {
             collab: Default::default(),
             file_menu_open: false,
             file_menu: Default::default(),
+            file_menu_scroll: 0.0,
+            file_menu_return_focus: false,
             export_quick_menu_open: false,
             export_quick_menu_hover: None,
             pending_file_action: None,

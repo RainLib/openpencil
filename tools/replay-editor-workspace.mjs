@@ -198,6 +198,14 @@ try {
 
     await focus(5000);
     await key('Tab', 'Tab');
+    const firstHeaderAction = await until(async () => {
+      const target = await active();
+      return ['43540', '43100'].includes(target) && target;
+    }, 'Tab reaches the first visible header control');
+    if (firstHeaderAction === '43540') {
+      assert.ok(await lookup(43540), 'The new File trigger is a real control before Dashboard');
+      await key('Tab', 'Tab');
+    }
     await until(async () => await active() === '43100', 'Tab reaches the visible Dashboard action');
     if (width === 1298) {
       await key('Enter', 'Enter');
@@ -262,10 +270,11 @@ try {
     await until(async () => await active() !== 'op-ime-input', 'Layers releases the composer focus');
 
     await key('f','KeyF',4);
-    await until(async () => await evalJs('document.activeElement.id') === 'op-ime-input', 'find takes actual IME focus');
+    const imeOwnsFocus = () => evalJs('document.activeElement?.id === "op-ime-input"');
+    await until(imeOwnsFocus, 'find takes actual IME focus');
     await cdp('Input.insertText',{text:'square-card'});
     await key('Enter','Enter');
-    await until(async () => await evalJs('document.activeElement.id') !== 'op-ime-input', 'find returns focus');
+    await until(async () => !(await imeOwnsFocus()), 'find returns focus');
     assert.ok(await lookup(2000));
 
     await media(true);
@@ -356,10 +365,21 @@ try {
         await click(left + 84, top + 178);
         await until(async () => (await lookup(2000))?.label === 'Rect', 'actual rectangle selection');
         await key('ArrowRight', 'ArrowRight');
-        // FileMenu uses its shared metrics: 28 px button, 6 px anchor gap,
-        // 6 px menu inset, four 30 px rows and the 9 px divider before Save.
-        await click(32, 26);
-        await click(80, 46 + 6 + 120 + 9 + 15);
+        // Current builds publish the same targets the shared File view paints.
+        // The historical R1 bundle still has only the old anchor and row metrics.
+        const clickFileAction = async (id, legacyY) => {
+          const center = ({bounds: [x0,y0,x1,y1]}) => [(x0+x1)/2, (y0+y1)/2];
+          const trigger = await lookup(43540);
+          if (trigger) {
+            await click(...center(trigger));
+            const row = await until(() => lookup(id), 'File menu action');
+            await click(...center(row));
+          } else {
+            await click(32, 26);
+            await click(80, legacyY);
+          }
+        };
+        await clickFileAction(43564, 46 + 6 + 120 + 9 + 15);
         await until(() => events.find(e => e.params?.response?.url === new URL('api/file/save', url).href && e.params.response.status === 200), 'save HTTP receipt');
         const saved = await until(async () => {
           const file = JSON.parse(await readFile(copy,'utf8'));
@@ -367,8 +387,7 @@ try {
         }, 'edited .op persisted with deck metadata');
         assert.ok(saved.pages[1].children.some(item => item.name === 'r1-import' && item.children.length === 1));
         const beforeOpen = events.length;
-        await click(32, 26);
-        await click(80, 46 + 6 + 90 + 15);
+        await clickFileAction(43563, 46 + 6 + 90 + 15);
         await pickFile(copy, beforeOpen, 'Open file chooser');
         await until(async () => !!(await lookup(1000)) && !(await lookup(2000)), 'reopened file returns to the workspace');
         await shot('r1-820-reopened');
