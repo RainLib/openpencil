@@ -1,7 +1,9 @@
 //! The two professional rail menus. Keep their keyboard state and effects
 //! here, leaving dashboard, Goodies, Run Settings and navigation routing alone.
 
-use op_editor_core::editor_ui_state::editor_menus::{self as motion, MenuFocus, MenuKind};
+use op_editor_core::editor_ui_state::editor_menus::{
+    self as motion, CopyAsFormat, MenuFocus, MenuKind,
+};
 use op_editor_core::editor_ui_state::LayerContextTarget;
 use op_editor_core::{EditorState, NodeId, Tool};
 
@@ -19,8 +21,8 @@ pub use accessibility::{
     MAIN_SHAPE_ID, PRIMITIVES_MENU_ID, PRIMITIVES_TRIGGER_ID,
 };
 pub use layer_copy_as::{
-    can_copy_layer_svg, copy_layer_html, copy_layer_svg, finish_layer_png_copy, hover_layer_menu,
-    paint_layer_menu, press_copy_as,
+    can_copy_layer_svg, copy_layer_text, finish_layer_png_copy, hover_layer_menu, paint_layer_menu,
+    press_copy_as,
 };
 pub(super) use layer_copy_html::available as html_available;
 
@@ -258,9 +260,8 @@ pub enum Effect {
     Shape(ShapeChoice),
     Tool(Tool),
     Layer(LayerContextAction, LayerContextTarget),
-    CopyAsHtml(NodeId),
+    CopyAsText(CopyAsFormat, NodeId),
     CopyAsPng(NodeId),
-    CopyAsSvg(NodeId),
     Eye(NodeId),
     Select(NodeId),
 }

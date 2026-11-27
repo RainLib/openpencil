@@ -12,6 +12,9 @@ use crate::state::EditorState;
 use crate::walkers::{self, find_node};
 use jian_ops_schema::node::PenNode;
 
+#[path = "clipboard_layer_json.rs"]
+mod layer_json;
+
 impl EditorState {
     /// `Cmd+C`: deep-clone the selected nodes (ids preserved) into
     /// the clipboard. True iff anything was copied.

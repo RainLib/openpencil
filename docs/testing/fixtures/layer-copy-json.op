@@ -1,0 +1,44 @@
+{
+  "version": "1.1",
+  "name": "R31 clipboard scratch",
+  "state": {"doc": {"type": "string", "default": "DOC_HOST_ONLY"}},
+  "children": [],
+  "pages": [
+    {
+      "id": "different-page", "name": "Do not copy",
+      "children": [
+        {"type": "rectangle", "id": "not-this-page", "name": "PAGE_ONLY", "x": 10, "y": 12,
+         "width": 90, "height": 60, "fill": [{"type": "solid", "color": "#F98C9B"}]}
+      ]
+    },
+    {
+      "id": "current-page", "name": "Copy JSON samples",
+      "children": [
+        {
+          "type": "frame", "id": "json-frame", "name": "Copy JSON frame",
+          "x": 69, "y": 87, "width": 293, "height": 230,
+          "layout": "none", "clipContent": true,
+          "fill": [{"type": "solid", "color": "#FAFAFA"}],
+          "state": {"bound": {"type": "string", "default": "RUNTIME_BOUND_VALUE"}},
+          "bindings": {"gap": "'RUNTIME_BOUND_EXPRESSION'"},
+          "children": [
+            {"type": "text", "id": "json-caption", "name": "Copy JSON text", "x": 56, "y": 74,
+             "width": 160, "height": 30, "fontFamily": "Arial", "fontSize": 16, "fontWeight": 700,
+             "content": [{"text": "Selected JSON R31", "fontWeight": 700,
+                          "href": "https://R31_USER:R31_PASSWORD@example.invalid/R31_PATH?sig=R31_QUERY"}],
+             "fill": [{"type": "solid", "color": "#111827"}]},
+            {"type": "rectangle", "id": "json-rect", "name": "Copy JSON rectangle",
+             "x": 38, "y": 52, "width": 180, "height": 106, "cornerRadius": 8,
+             "fill": [{"type": "solid", "color": "#F4A25D"}]},
+            {"type": "rectangle", "id": "invisible-child", "name": "HIDDEN_ONLY",
+             "visible": false, "x": 15, "y": 5, "width": 62, "height": 41}
+          ]
+        },
+        {"type": "ellipse", "id": "unselected-sibling", "name": "OTHER_LAYER",
+         "x": 381, "y": 91, "width": 97, "height": 74,
+         "fill": [{"type": "solid", "color": "#48BCAB"}]}
+      ]
+    }
+  ],
+  "editorMeta": {"activePageIndex": 1}
+}

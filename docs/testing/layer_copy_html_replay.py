@@ -11,7 +11,7 @@ import subprocess
 from editor_menus_replay import NARROW, WIDE, ZOOM_TRIGGER
 from editor_navigation_replay import all_nodes
 from goodies_asset_center_replay import ROOT, preview_pixels, until
-from layer_copy_as_replay import CHILD, FLIP, HTML, OPENER, PARENT, PNG, SVG
+from layer_copy_as_replay import CHILD, FLIP, HTML, JSON, OPENER, PARENT, PNG, SVG
 from layer_copy_as_replay import CopyReplay, PROBE as MOTION_PROBE, box, center, is_blue, labeled
 from layer_copy_html_probe import PROBE, own_text
 
@@ -134,9 +134,10 @@ class HtmlReplay(CopyReplay):
         return self.focus(HTML)
 
     def steady(self):
-        panel=until(self.ui,lambda u:box(u,CHILD) and box(u,CHILD)[3]==92,"three real rows")
+        panel=until(self.ui,lambda u:box(u,CHILD) and box(u,CHILD)[3]==92+28*bool(box(u,JSON)),
+                    "real HTML/PNG/SVG rows did not settle")
         html,png,svg=[box(panel,id) for id in (HTML,PNG,SVG)]
-        assert html[1]+28==png[1] and png[1]+28==svg[1]
+        assert html[1]+28+28*bool(box(panel,JSON))==png[1] and png[1]+28==svg[1]
         assert panel["ids"][str(HTML)]["role"]=="menuitem"
         return panel
 

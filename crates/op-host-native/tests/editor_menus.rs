@@ -407,17 +407,20 @@ fn layers_png_routes_only_the_open_copy_as_item_to_native_delivery() {
         assert!(host.apply_a11y_action(opener, false));
         let open = tree(&mut host, size);
         let (html, _) = item(&open, Role::MenuItem, |label| label == "Copy as HTML + CSS");
+        let (json, _) = item(&open, Role::MenuItem, |label| label == "Copy as JSON");
         let (png, _) = item(&open, Role::MenuItem, |label| label == "Copy as PNG");
         let (svg, _) = item(&open, Role::MenuItem, |label| label == "Copy as SVG");
         let (_, submenu) = item(&open, Role::Menu, |label| label == "Copy as");
         assert_eq!(open.focus.0, html);
-        assert_eq!(submenu.height(), 92.0);
+        assert_eq!(submenu.height(), 120.0);
         let parent = bounds(&open, LAYER_MENU_ID).unwrap();
         if w == 520.0 {
             assert!(submenu.x1 <= parent.x0 - 3.99 && submenu.x0 >= 8.0);
         } else {
             assert!((submenu.x0 - parent.x1 - 4.0).abs() < 0.001);
         }
+        key(&mut host, "ArrowDown");
+        assert_eq!(tree(&mut host, size).focus.0, json);
         key(&mut host, "ArrowDown");
         assert_eq!(tree(&mut host, size).focus.0, png);
         key(&mut host, "ArrowDown");
@@ -449,7 +452,8 @@ fn layers_png_routes_only_the_open_copy_as_item_to_native_delivery() {
             } else {
                 assert!(host.apply_a11y_action(opener, false));
                 if source == "keyboard" {
-                    key(&mut host, "ArrowDown");
+                    key(&mut host, "End");
+                    key(&mut host, "ArrowUp");
                     key(&mut host, "Enter");
                 } else {
                     assert!(host.apply_a11y_action(png, false));
@@ -469,7 +473,8 @@ fn layers_png_routes_only_the_open_copy_as_item_to_native_delivery() {
 
         assert!(host.apply_right_press(199.0, y, w, h));
         assert!(host.apply_a11y_action(opener, false));
-        key(&mut host, "ArrowDown");
+        key(&mut host, "End");
+        key(&mut host, "ArrowUp");
         key(&mut host, "Enter");
         host.editor_state_mut()
             .set_single_selection(NodeId::new("png-sentinel"));
@@ -569,6 +574,112 @@ fn layers_html_delivers_static_selected_markup_through_the_text_queue() {
             assert!(!state.history.can_undo() && !state.is_dirty());
             assert_eq!(tree(&mut host, size).focus.0, eye);
             assert!(bounds(&tree(&mut host, size), opener).is_none());
+        }
+    }
+}
+
+#[test]
+fn layers_json_keeps_selection_and_delivers_only_canonical_safe_data() {
+    let fixture = include_str!("../../../docs/testing/fixtures/layer-copy-json.op");
+    let doc = op_pen_loader::load_canonical(fixture).unwrap().value;
+    for size @ (w, h) in [(1298.0, 1029.0), (820.0, 760.0)] {
+        let mut editor = EditorState::from_document(doc.clone());
+        assert!(editor.set_active_page(1));
+        let mut host = WidgetHostNative::new();
+        host.install_imported_state(editor);
+        let ui = &mut host.editor_state_mut().editor_ui;
+        ui.home.hide();
+        ui.set_host_locale_override(Some(Locale::EnUs));
+        ui.reduced_motion = true;
+        ui.editor_menus.layer_png_copy_available = true;
+        frame(&mut host, size, 4800, "json-before");
+        assert!(!host.editor_state().editor_ui.missing_fonts_modal_open);
+        let camera = host.editor_state().viewport;
+        let caption = "Copy JSON frame";
+        for (label, mode, id) in [
+            ("Copy JSON rectangle", "pointer", "json-rect"),
+            (caption, "enter", "json-frame"),
+            (caption, "space", "json-frame"),
+            (caption, "semantic", "json-frame"),
+        ] {
+            let start = tree(&mut host, size);
+            let (_, row) = item(&start, Role::TreeItem, |name| name == label);
+            let (eye, _) = item(&start, Role::Button, |name| {
+                name.starts_with(&format!("{label} · "))
+            });
+            let (_, y) = center(row);
+            host.apply_cursor_move(199.0, y);
+            assert!(host.apply_right_press(199.0, y, w, h));
+            let selection = host.editor_state().selection.clone();
+            assert_eq!(selection.set[0].as_str(), id);
+            let (opener, target) = item(&tree(&mut host, size), Role::MenuItem, |name| {
+                name == "Copy as"
+            });
+            if mode == "pointer" {
+                click(&mut host, size, target);
+            } else {
+                assert!(host.apply_a11y_action(opener, false));
+                key(&mut host, "ArrowDown");
+            }
+            let choices = tree(&mut host, size);
+            let (json_target, rect) = item(&choices, Role::MenuItem, |name| name == "Copy as JSON");
+            let (_, html) = item(&choices, Role::MenuItem, |name| {
+                name == "Copy as HTML + CSS"
+            });
+            let (_, png) = item(&choices, Role::MenuItem, |name| name == "Copy as PNG");
+            let (_, svg) = item(&choices, Role::MenuItem, |name| name == "Copy as SVG");
+            assert!(html.y0 < rect.y0 && rect.y0 < png.y0 && png.y0 < svg.y0);
+            if mode == "pointer" {
+                let (x, y) = center(rect);
+                host.apply_cursor_move(x, y);
+                frame(&mut host, size, 4800, "json-open");
+                click(&mut host, size, rect);
+            } else {
+                assert_eq!(choices.focus.0, json_target);
+                if mode == "semantic" {
+                    host.editor_state_mut().editor_ui.export_dialog_open = true;
+                    assert!(!host.apply_a11y_action(json_target, false));
+                    assert!(host.editor_state().chat.pending_copy_text.is_none());
+                    host.editor_state_mut().editor_ui.export_dialog_open = false;
+                    assert!(host.apply_a11y_action(json_target, false));
+                } else {
+                    key(&mut host, if mode == "enter" { "Enter" } else { " " });
+                }
+            }
+            let payload = host
+                .editor_state_mut()
+                .chat
+                .pending_copy_text
+                .take()
+                .unwrap();
+            let copy: serde_json::Value = serde_json::from_str(&payload).unwrap();
+            assert_eq!(copy["id"], id);
+            if id == "json-rect" {
+                assert_eq!(copy["x"], 38.0);
+                assert_eq!(copy["y"], 52.0);
+                assert!(copy.get("children").is_none());
+            } else {
+                assert_eq!(copy["x"], 69.0);
+                assert_eq!(copy["y"], 87.0);
+                assert_eq!(copy["clipContent"], true);
+                assert_eq!(copy["children"].as_array().unwrap().len(), 2);
+                assert_eq!(
+                    copy["children"][0]["content"][0]["text"],
+                    "Selected JSON R31"
+                );
+            }
+            assert!(!payload.contains("RUNTIME_BOUND") && !payload.contains("R31_PASSWORD"));
+            assert!(!payload.contains("OTHER_LAYER") && !payload.contains("PAGE_ONLY"));
+            assert_eq!(host.editor_state().doc, doc);
+            assert_eq!(host.editor_state().viewport, camera);
+            assert_eq!(host.editor_state().selection, selection);
+            assert!(!host.editor_state().history.can_undo() && !host.editor_state().is_dirty());
+            assert_eq!(tree(&mut host, size).focus.0, eye);
+            if let Some(folder) = std::env::var_os("OPENPENCIL_R8_SKIA_DIR") {
+                let file =
+                    std::path::PathBuf::from(folder).join(format!("native-{w}-json-{mode}.json"));
+                std::fs::write(file, payload).unwrap();
+            }
         }
     }
 }

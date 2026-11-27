@@ -12,6 +12,7 @@ pub const LAYER_PNG_COPY_SCALE: f32 = 2.0;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CopyAsFormat {
     Html,
+    Json,
     Png,
     Svg,
 }

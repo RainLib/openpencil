@@ -163,6 +163,7 @@ impl CopyAsPopup {
 pub(super) fn label_key(format: CopyAsFormat) -> &'static str {
     match format {
         CopyAsFormat::Html => "layerMenu.copyAsHtml",
+        CopyAsFormat::Json => "layerMenu.copyAsJson",
         CopyAsFormat::Png => "layerMenu.copyAsPng",
         CopyAsFormat::Svg => "layerMenu.copyAsSvg",
     }
@@ -170,16 +171,15 @@ pub(super) fn label_key(format: CopyAsFormat) -> &'static str {
 
 pub(super) fn formats(state: &EditorState) -> &'static [CopyAsFormat] {
     let menus = &state.editor_ui.editor_menus;
-    let no_input = state.active_text_input().is_none();
-    use CopyAsFormat::{Html, Png, Svg};
-    match (
-        no_input && menus.copy_as.html_available,
-        no_input && menus.layer_png_copy_available,
-    ) {
-        (true, true) => &[Html, Png, Svg],
-        (true, false) => &[Html, Svg],
-        (false, true) => &[Png, Svg],
-        (false, false) => &[Svg],
+    use CopyAsFormat::{Html, Json, Png, Svg};
+    if state.active_text_input().is_some() {
+        return &[Svg];
+    }
+    match (menus.copy_as.html_available, menus.layer_png_copy_available) {
+        (true, true) => &[Html, Json, Png, Svg],
+        (true, false) => &[Html, Json, Svg],
+        (false, true) => &[Json, Png, Svg],
+        (false, false) => &[Json, Svg],
     }
 }
 
@@ -204,9 +204,8 @@ pub fn can_copy_layer_svg(state: &EditorState, id: &NodeId) -> bool {
 pub(super) fn effect(state: &EditorState, format: CopyAsFormat) -> Option<Effect> {
     let id = state.editor_ui.editor_menus.layer_row.clone()?;
     (formats(state).contains(&format) && can_copy_layer_svg(state, &id)).then_some(match format {
-        CopyAsFormat::Html => Effect::CopyAsHtml(id),
         CopyAsFormat::Png => Effect::CopyAsPng(id),
-        CopyAsFormat::Svg => Effect::CopyAsSvg(id),
+        _ => Effect::CopyAsText(format, id),
     })
 }
 
@@ -228,14 +227,29 @@ pub fn finish_layer_png_copy(state: &mut EditorState, id: &NodeId, now: u64) -> 
     true
 }
 
-pub fn copy_layer_html(state: &mut EditorState, id: &NodeId, now: u64) -> Option<String> {
-    if !can_deliver(state, id, now) || !formats(state).contains(&CopyAsFormat::Html) {
+pub fn copy_layer_text(
+    state: &mut EditorState,
+    id: &NodeId,
+    format: CopyAsFormat,
+    now: u64,
+) -> Option<String> {
+    if !can_deliver(state, id, now) || !formats(state).contains(&format) {
         return None;
     }
-    let scene = op_pen_loader::editor_state_to_active_page_export_layout_scene(state);
-    let html = super::layer_copy_html::serialize(&scene, id);
+    let text = match format {
+        CopyAsFormat::Png => return None,
+        CopyAsFormat::Json => state.selected_layer_json(id),
+        CopyAsFormat::Html => {
+            let scene = op_pen_loader::editor_state_to_active_page_export_layout_scene(state);
+            super::layer_copy_html::serialize(&scene, id)
+        }
+        CopyAsFormat::Svg => {
+            let scene = op_pen_loader::editor_state_to_active_page_export_layout_scene(state);
+            crate::svg_export::serialize_node_svg(&scene, id.as_str()).ok()
+        }
+    };
     motion::dismiss(&mut state.editor_ui, MenuKind::Layer, true, now);
-    if html.is_none() {
+    if text.is_none() {
         state.editor_ui.show_toast(
             "dialog.exportErrorTitle",
             Vec::new(),
@@ -243,28 +257,7 @@ pub fn copy_layer_html(state: &mut EditorState, id: &NodeId, now: u64) -> Option
             now,
         );
     }
-    html
-}
-
-pub fn copy_layer_svg(state: &mut EditorState, id: &NodeId, now: u64) -> Option<String> {
-    if !can_deliver(state, id, now) {
-        return None;
-    }
-    let scene = op_pen_loader::editor_state_to_active_page_export_layout_scene(state);
-    let svg = crate::svg_export::serialize_node_svg(&scene, id.as_str());
-    motion::dismiss(&mut state.editor_ui, MenuKind::Layer, true, now);
-    match svg {
-        Ok(text) => Some(text),
-        Err(_) => {
-            state.editor_ui.show_toast(
-                "dialog.exportErrorTitle",
-                Vec::new(),
-                op_editor_core::editor_toast::EditorToastLevel::Warn,
-                now,
-            );
-            None
-        }
-    }
+    text
 }
 
 pub fn paint_layer_menu(

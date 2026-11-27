@@ -4,6 +4,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "layerMenu.copyAs" => "Kopieren als",
         "layerMenu.copyAsHtml" => "Als HTML + CSS kopieren",
+        "layerMenu.copyAsJson" => "Als JSON kopieren",
         "layerMenu.copyAsPng" => "Als PNG kopieren",
         "layerMenu.copyAsSvg" => "Als SVG kopieren",
         "ai.team.sequential" => "Varianten nacheinander erkunden",
