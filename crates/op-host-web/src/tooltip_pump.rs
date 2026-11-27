@@ -36,7 +36,7 @@ pub(crate) fn ensure<C: RepaintContext + 'static>(inner: &Rc<RefCell<C>>) {
             // arms the pump itself once it is done.
             return;
         };
-        if !borrowed.host().top_bar_tooltip_pending() {
+        if borrowed.host().is_preview_active() || !borrowed.host().top_bar_tooltip_pending() {
             // Nothing due — either no hover, a suppressed button, or the
             // tooltip is already on screen.
             return;
@@ -54,6 +54,13 @@ pub(crate) fn ensure<C: RepaintContext + 'static>(inner: &Rc<RefCell<C>>) {
             // next frame rather than dropping the pending tooltip.
             return true;
         };
+        // Hovering Play can have armed this callback before the press. Once
+        // Play hides the editor chrome, there is no tooltip to finish and the
+        // coalescer already owns the preview paint for this frame.
+        if inner_mut.host().is_preview_active() {
+            RUNNING.with(|running| running.set(false));
+            return false;
+        }
         // Advance the host clock — the dwell is measured against it.
         let now = crate::listener::now_ms_perf();
         let unix = crate::listener::now_unix_secs();
