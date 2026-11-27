@@ -3,6 +3,14 @@
 use super::*;
 use std::path::Path;
 
+#[cfg(all(
+    feature = "raster-build-control",
+    target_os = "macos",
+    target_arch = "aarch64"
+))]
+#[path = "raster_build_control_tests.rs"]
+mod build_control;
+
 fn capture_frame(dir: &Path, raw: &str) {
     let document = jian_ops_schema::load_str(raw).unwrap().value;
     let state = EditorState::from_document(document);
@@ -32,13 +40,16 @@ fn capture_raster_tail_stages() {
 #[test]
 #[ignore = "compares equal-input CPU restores without the project renderer"]
 fn capture_raster_tail_restore_replays() {
+    let dir = PathBuf::from(std::env::var_os("OP_MP4_ATTRIBUTION_DIR").unwrap());
+    replay_restores(&dir, &dir.join("restore-native"));
+}
+
+fn replay_restores(dir: &Path, dest: &Path) {
     use skia_safe::{images, BlendMode, ClipOp, Data, Matrix, Paint, RRect, Rect as SkRect};
 
-    let dir = PathBuf::from(std::env::var_os("OP_MP4_ATTRIBUTION_DIR").unwrap());
     let text = fs::read_to_string(dir.join("restore-inputs.json")).unwrap();
     let cases: Vec<serde_json::Value> = serde_json::from_str(&text).unwrap();
-    let dest = dir.join("restore-native");
-    fs::create_dir_all(&dest).unwrap();
+    fs::create_dir_all(dest).unwrap();
     for case in cases {
         let name = case["name"].as_str().unwrap();
         let pair = |key| {
@@ -69,6 +80,12 @@ fn capture_raster_tail_restore_replays() {
         let rrect = RRect::new_rect_xy(SkRect::new(l, t, r, b), radius, radius);
         let offset = pair("offset");
         for mode in ["aa", "hard", "none", "coverage", "aa-web-ctm"] {
+            if case["modes"]
+                .as_array()
+                .is_some_and(|modes| !modes.iter().any(|v| v == mode))
+            {
+                continue;
+            }
             let (src, dst) = if mode == "coverage" {
                 (&white, &transparent)
             } else {

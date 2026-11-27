@@ -13,6 +13,8 @@ path = "src/lib.rs"
 [features]
 default = []
 raster-trace = ["op-host-native/raster-trace"]
+# Enables only the Apple Silicon test which links the pinned Skia test flags.
+raster-build-control = ["raster-trace"]
 pinned-skia-binaries = ["skia-safe/no-compile"]
 
 [dependencies]

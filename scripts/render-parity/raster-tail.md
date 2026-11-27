@@ -6,6 +6,9 @@ the two actual scene painters. A second experiment replays equal
 premultiplied restore inputs with the two shipped raster implementations.
 Those controls do not feed either product export.
 
+[R20 same-build controls](raster-build-control.md) test the native raster
+precision switch against these replays without adding it to either product.
+
 ## The one-pixel reproduction
 
 The source and destination below come from the equal isolated Alpha mask
