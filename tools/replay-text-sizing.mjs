@@ -249,12 +249,14 @@ for(const [width,height] of sizes)await withDaemon((url,file)=>withChrome(async 
   };
   const isFixed=n=>n.textGrowth==='fixed-width-height'&&n.width===72&&n.height===64&&n.fontSize===16;
   const explicit=await saveFile(n=>isFixed(n)&&n.lineHeight===1.5);
+  await copyFile(file,join(out,width+'-explicit-line-height.op'));
   if(scroll){await wheel(160);await stable();}
   await set(lineAt,'Auto');await docWhen(s=>s.line===null,'clear after bound Save');
   const reset=await saveFile(n=>isFixed(n)&&!Object.hasOwn(n,'lineHeight'));
   const original=JSON.parse(await readFile(fixture,'utf8'));
   assert.deepEqual(reset.pages[1],original.pages[1]);
   assert.deepEqual(reset.pages[0].children[0].children[1],original.pages[0].children[0].children[1]);
+  await copyFile(file,join(out,width+'-auto-line-height.op'));
   await emit('saved',{explicit:textFor(explicit),reset:textFor(reset),http:[200,200]});
 
   await cdp('Page.setInterceptFileChooserDialog',{enabled:true});
@@ -272,10 +274,13 @@ for(const [width,height] of sizes)await withDaemon((url,file)=>withChrome(async 
   await menu(/^Save$/);
   const copy=await until(async()=>{
     const name=(await readdir(downloads)).find(n=>n.endsWith('.op'));
-    return name&&JSON.parse(await readFile(join(downloads,name),'utf8'));
+    if(!name)return false;
+    const path=join(downloads,name);
+    return {path,doc:JSON.parse(await readFile(path,'utf8'))};
   },'detached Save download');
-  assert.deepEqual(copy.pages,reset.pages,'reopened editor keeps Auto and both unchanged sibling/page');
-  await emit('reopened-download',{text:textFor(copy),unchangedPage:copy.pages[1].id,cleanUndo:true});
+  assert.deepEqual(copy.doc.pages,reset.pages,'reopened editor keeps Auto and both unchanged sibling/page');
+  await copyFile(copy.path,join(out,width+'-reopened.op'));
+  await emit('reopened-download',{text:textFor(copy.doc),unchangedPage:copy.doc.pages[1].id,cleanUndo:true});
   await emit('trusted-events',{inputs:await js('window.r21Inputs')});
   console.log(width,'real sizes, Auto/%/px, Tab/Esc, Undo, Save and reopen PASS');
 }));

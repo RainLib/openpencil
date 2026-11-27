@@ -49,3 +49,5 @@ cargo test --locked -p op-host-web --features canvaskit
 ```
 
 已有 `cb29fd291` CanvasKit bundle 时，`node tools/replay-text-sizing.mjs "$out/before" BASELINE_BUNDLE observe` 重放前测。[测试汇总](test-results.txt)。
+
+合流复跑会保留实际文件菜单保存的两种 `.op` 和重开后的实际浏览器下载，文件名为 `*-explicit-line-height.op`、`*-auto-line-height.op` 和 `*-reopened.op`。检查两页和旁层均保留，且 Auto 文件没有 `lineHeight` 键。
