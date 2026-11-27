@@ -43,10 +43,12 @@ mod build;
 mod density;
 mod hit;
 mod menus;
+pub(crate) mod mixed;
 mod paint;
 pub(crate) mod shape;
 mod shape_paint;
 pub(crate) mod shape_style;
+pub(crate) mod workspace_text;
 
 pub use build::ColorVariableOption;
 pub use shape::ShapeAction;
@@ -87,6 +89,7 @@ pub struct PropertyPanel {
     pub id: WidgetId,
     pub snapshot: NodeSnapshot,
     shape: Option<shape::ShapeProfile>,
+    pub(crate) mixed: Option<mixed::MixedFields>,
     pub(crate) shape_context: String,
     pub theme: Theme,
     /// Paint / hit-test scale for touch chrome. Desktop stays exactly 1:1.
@@ -271,7 +274,13 @@ impl PropertyPanel {
     /// silently.
     pub(crate) fn capabilities(&self) -> SectionCapabilities {
         if self.is_multi {
-            SectionCapabilities::for_multi()
+            let mut caps = SectionCapabilities::for_multi();
+            if self.mixed.is_some() {
+                // Unsupported batch sections must not advertise dead actions.
+                caps.effects = false;
+                caps.export = false;
+            }
+            caps
         } else {
             SectionCapabilities::for_kind(&self.snapshot.kind_variant)
         }

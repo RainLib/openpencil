@@ -303,7 +303,9 @@ impl Widget for PropertyPanel {
                 );
             }
         }
-        if shape_layout.is_some() {
+        if let Some(mixed) = &self.mixed {
+            y = super::mixed::paint_fill_summary(cx, self, mixed, rect, y);
+        } else if shape_layout.is_some() {
             y = shape_style::paint_fill(cx, self, rect, y, &edit_ctx);
         } else if caps.fill {
             y = sections::paint_fill_section(
@@ -323,7 +325,14 @@ impl Widget for PropertyPanel {
                 w,
             );
         }
-        if let Some(profile) = self.shape {
+        if let Some(typography) = shape_layout.as_ref().and_then(ShapeLayout::typography) {
+            typography.paint(cx, self, &edit_ctx);
+            y = typography.bottom();
+        }
+        if let Some(profile) = self
+            .shape
+            .filter(|profile| !profile.text() && !profile.mixed())
+        {
             if profile.has_stroke {
                 shape_paint::button_icon(
                     cx,
@@ -362,7 +371,7 @@ impl Widget for PropertyPanel {
                 self.stroke_edit_mode,
             );
         }
-        if shape_layout.is_some() && self.snapshot.effects.is_empty() {
+        if shape_layout.is_some() && caps.effects && self.snapshot.effects.is_empty() {
             shape_paint::header_label(cx, &self.theme, rect, y, self.labels.effects);
             shape_paint::button_icon(
                 cx,

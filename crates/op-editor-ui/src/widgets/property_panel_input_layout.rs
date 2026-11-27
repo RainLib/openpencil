@@ -364,6 +364,10 @@ pub fn editable_input_rects_with_interactions(
         y += 12.0;
         y += SECTION_GAP;
     }
+    if let Some(typography) = shape_layout.as_ref().and_then(ShapeLayout::typography) {
+        rects.extend(typography.inputs());
+        y = typography.bottom();
+    }
     if visible.stroke && visible.shape.is_some_and(|profile| !profile.has_stroke) {
         y += super::property_panel::shape::COLLAPSED;
     } else if visible.stroke {

@@ -364,6 +364,15 @@ impl WidgetHostNative {
             let property_rect = self.property_rect(viewport_w, viewport_h);
             return panel.image_popover_input_caret_rect(property_rect);
         }
+        if let Some(rect) =
+            op_editor_ui::widgets::property_panel_commit::workspace_text_inspector_ime_rect(
+                &self.editor_state,
+                viewport_w,
+                viewport_h,
+            )
+        {
+            return Some(rect);
+        }
         if self.editor_state.chat.focused {
             let chat_rect = self.ai_chat_rect(viewport_w, viewport_h)?;
             let chat = op_editor_ui::widgets::AIChatPlaceholder::from_editor_at(

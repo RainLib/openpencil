@@ -47,6 +47,19 @@ pub(crate) fn compact_fill_height(fills: &[FillSummary]) -> f32 {
     }
 }
 
+pub(super) fn workspace_fill_height(visible: VisibleSections, fills: &[FillSummary]) -> f32 {
+    if compact_fill(visible, fills) {
+        compact_fill_height(fills)
+    } else {
+        STYLE_TOP_INSET
+            + super::super::property_panel_layout::fills_section_height(
+                fills,
+                visible.gradient_stop_count,
+            )
+            + super::super::property_panel_inputs::SECTION_GAP
+    }
+}
+
 pub(crate) struct SolidRow {
     pub hex: Rect,
     pub opacity: Rect,
@@ -189,6 +202,9 @@ pub(super) fn paint_code_and_export(
         );
         y += CODE_H;
         divider(cx, theme, rect, y);
+    }
+    if !panel.capabilities().export {
+        return;
     }
     header_label(cx, theme, rect, y, panel.labels.export);
     let [scale, format, save] = export_rows(rect, y);

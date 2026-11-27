@@ -225,6 +225,11 @@ pub enum FontPickerAction {
 /// Anchor y of the family trigger row inside the Typography section
 /// (mirrors the trigger rect in `text_action_rects`).
 fn family_trigger_rect(panel_rect: Rect, visible: VisibleSections) -> Option<Rect> {
+    if let Some(typography) = super::property_panel::shape::ShapeLayout::new(panel_rect, visible)
+        .and_then(|layout| layout.typography())
+    {
+        return Some(typography.family);
+    }
     let text_y = crate::widgets::property_panel_text::text_section_top(panel_rect, visible)?;
     let y = text_y
         + crate::widgets::property_panel_text::text_layout_block_height(visible.touch_controls)

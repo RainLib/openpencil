@@ -214,10 +214,14 @@ pub fn property_panel_content_height(
     );
     let inputs =
         editable_input_rects_with_interactions(panel_rect, visible, fills, effects, interactions);
+    let summary_bottom = ShapeLayout::new(panel_rect, visible)
+        .filter(|layout| layout.profile.mixed())
+        .map(|layout| layout.styles + super::property_panel::mixed::FILL_SUMMARY_HEIGHT);
     let bottom = actions
         .iter()
         .map(|(_, r)| r.origin.y + r.size.y)
         .chain(inputs.iter().map(|(_, r)| r.origin.y + r.size.y))
+        .chain(summary_bottom)
         .fold(panel_rect.origin.y, f32::max);
     (bottom - panel_rect.origin.y) + 16.0
 }
@@ -480,7 +484,20 @@ pub fn action_button_rects_with_fill_picker(
             y += SECTION_GAP;
         }
     }
-    if let Some(profile) = visible.shape {
+    if let Some(typography) = shape_layout.as_ref().and_then(ShapeLayout::typography) {
+        out.extend(typography.actions());
+        if font_weight_picker_open {
+            out.extend(typography.weight_options());
+        }
+        y = typography.bottom();
+    }
+    if visible.shape.is_some_and(|profile| profile.mixed()) {
+        y += super::property_panel::mixed::FILL_SUMMARY_HEIGHT;
+    }
+    if let Some(profile) = visible
+        .shape
+        .filter(|profile| !profile.text() && !profile.mixed())
+    {
         if profile.has_stroke {
             out.push((
                 PropertyPanelAction::Shape(ShapeAction::SetStroke(false)),

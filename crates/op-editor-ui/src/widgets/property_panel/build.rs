@@ -258,7 +258,7 @@ impl PropertyPanel {
         }
         if state.selection_count() >= 2 {
             let snapshot = NodeSnapshot::from_multi_selection(state)?;
-            return Some(Self::build_from_snapshot(
+            let mut panel = Self::build_from_snapshot(
                 state,
                 snapshot,
                 op_editor_core::FillType::Solid,
@@ -266,7 +266,26 @@ impl PropertyPanel {
                 true,
                 None,
                 None,
-            ));
+            );
+            if let Some(fields) = super::mixed::MixedFields::from_state(state) {
+                panel.shape = Some(super::shape::ShapeProfile::for_mixed(
+                    &fields,
+                    panel.code_tab_available,
+                ));
+                panel.focus = state
+                    .ui
+                    .property_focus
+                    .filter(|focus| fields.editable(*focus));
+                if panel.focus.is_some() {
+                    panel.input = state.ui.property_input.clone();
+                    panel.draft = panel.input.text().to_owned();
+                    panel.caret_pos = panel.input.caret();
+                    panel.select_all = panel.input.is_select_all();
+                }
+                panel.mixed = Some(fields);
+                super::shape_paint::style_theme(&mut panel.theme);
+            }
+            return Some(panel);
         }
         None
     }
@@ -347,6 +366,7 @@ impl PropertyPanel {
             id: WidgetId::new(2000),
             density_scale,
             shape: None,
+            mixed: None,
             shape_context: String::new(),
             color_variable_picker_scroll: ui.property_color_variable_picker_scroll.offset.max(0.0),
             color_variable_picker_hover: ui.property_color_variable_picker_hover,

@@ -33,6 +33,9 @@ use crate::Color;
 /// freshly-focused `PropertyFocus` row.
 pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> String {
     use PropertyFocus as F;
+    if let Some(mixed) = &panel.mixed {
+        return mixed.initial_draft(focus);
+    }
     match focus {
         F::PageBackgroundHex => panel.page_background.clone().unwrap_or_default(),
         F::PositionX => panel.snapshot.x.to_string(),
@@ -270,10 +273,12 @@ pub fn step_workspace_input(
         &panel.snapshot.effects,
         &panel.snapshot.interactions,
     );
-    fields.push((
-        PropertyFocus::NodeName,
-        super::property_panel::shape::name_rect(panel_rect),
-    ));
+    if panel.mixed.is_none() {
+        fields.push((
+            PropertyFocus::NodeName,
+            super::property_panel::shape::name_rect(panel_rect),
+        ));
+    }
     fields.sort_by(|(_, a), (_, b)| {
         a.origin
             .y
@@ -300,6 +305,49 @@ pub fn step_workspace_input(
         );
     }
     Some(focus)
+}
+
+/// Keep the host IME on the active compact row after keyboard traversal,
+/// even when the pointer is still at the previous input or the rail scrolls.
+pub fn workspace_text_inspector_ime_rect(
+    state: &EditorState,
+    w: f32,
+    h: f32,
+) -> Option<crate::Rect> {
+    use super::property_panel::shape::ShapeLayout;
+    use PropertyFocus as F;
+    let focus = state.ui.property_focus?;
+    if !state.property_panel_visible() {
+        return None;
+    }
+    let panel = PropertyPanel::for_selection(state)?;
+    let physical = super::host_canvas_geometry::property_panel_rect(state, w, h);
+    let logical = panel.logical_rect(physical);
+    let visible = panel.visible_sections();
+    let layout = ShapeLayout::new(panel.scrolled_rect(logical), visible)?;
+    let row = if panel.mixed.is_some() {
+        layout
+            .input_rects(visible, &panel.snapshot.interactions)
+            .into_iter()
+            .find_map(|(key, rect)| (key == focus).then_some(rect))?
+    } else if matches!(focus, F::FontSize | F::LineHeight | F::LetterSpacing) {
+        layout
+            .typography()?
+            .inputs()
+            .into_iter()
+            .find_map(|(key, rect)| (key == focus).then_some(rect))?
+    } else {
+        return None;
+    };
+    if row.origin.y < logical.origin.y + panel.pinned_height()
+        || row.origin.y + row.size.y > logical.origin.y + logical.size.y
+    {
+        return None;
+    }
+    Some(panel.physical_rect(
+        logical,
+        crate::Rect::xywh(row.origin.x + 24.0, row.origin.y, 1.5, row.size.y),
+    ))
 }
 
 fn seed_workspace_input(
@@ -414,6 +462,10 @@ pub fn commit_property_focus(
     state.ui.property_input.set_text("");
     state.ui.property_input_draft.clear();
     state.ui.property_caret_pos = 0;
+    if state.selection_count() >= 2 {
+        super::property_panel::mixed::commit(state, focus, &draft);
+        return true;
+    }
     if focus == PropertyFocus::ComponentVariantAxes {
         state.configure_component_variant_axes(&draft);
         return true;

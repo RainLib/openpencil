@@ -92,6 +92,15 @@ impl WidgetHost {
             let property_rect = self.property_rect(self.last_viewport_w, self.last_viewport_h);
             return panel.image_popover_input_caret_rect(property_rect);
         }
+        if let Some(rect) =
+            op_editor_ui::widgets::property_panel_commit::workspace_text_inspector_ime_rect(
+                &self.editor_state,
+                self.last_viewport_w,
+                self.last_viewport_h,
+            )
+        {
+            return Some(rect);
+        }
         if self.editor_state.chat.focused && !self.non_chat_input_owns_keyboard() {
             let chat_rect = self.ai_chat_rect(self.last_viewport_w, self.last_viewport_h)?;
             let chat = AIChatPlaceholder::from_editor_at(&self.editor_state, self.now_ms);

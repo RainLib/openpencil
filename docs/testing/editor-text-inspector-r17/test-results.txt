@@ -1,0 +1,43 @@
+Wasm CanvasKit build
+    Finished `release` profile [optimized] target(s) in 1m 06s
+
+CanvasKit actual replay
+1298 text, typography, mixed X/opacity, R12 range, one Undo per edit and reopened copy PASS
+820 text, typography, mixed X/opacity, R12 range, one Undo per edit and reopened copy PASS
+
+Editor Core and UI
+test result: ok. 1561 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.64s
+test result: ok. 2109 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.20s
+
+Native Skia and R12
+test expanded_tree_range_and_stable_sibling_drop_keep_shared_history_exact ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.75s
+test text_and_batch_use_painted_siblings_focus_scroll_and_one_undo_per_edit ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.38s
+
+Web host with CanvasKit
+test result: ok. 853 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.84s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.52s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+R5/R7 browser smoke
+Find selection, X commit + Tab to Y, two Undo transactions, narrow scroll PASS
+
+Native scoped after excluding the unchanged Zoom assertion (before the fractional-draft refinement, which was retested above)
+1123 passed, 0 failed, 4 ignored, 1 filtered
+See native-zoom-baseline.txt for the unfiltered failure and stock reproduction.
+
+Final replayed bundle SHA-256
+2848342824c21cbda47a0808cb8e10471b965fee6be850252d1492becfb91349  op_host_web_bg.wasm

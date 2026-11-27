@@ -159,7 +159,12 @@ mod tests {
 
     #[test]
     fn touch_content_height_and_scroll_use_physical_persistence() {
-        let desktop = PropertyPanel::for_selection(&EditorState::sample()).unwrap();
+        // Compare the density transforms on the same legacy plan. The
+        // workspace Text Inspector deliberately has a different section order.
+        let mut legacy = EditorState::sample();
+        legacy.editor_ui.home.visible = true;
+        let desktop = PropertyPanel::for_selection(&legacy).unwrap();
+        assert!(!desktop.content_sized());
         let mut touch_state = EditorState::sample();
         touch_state.editor_ui.touch = true;
         touch_state.editor_ui.size_class = EditorSizeClass::Compact;

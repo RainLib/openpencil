@@ -1,7 +1,7 @@
 //! The compact, selection-driven workspace inspector. The prefix is a
 //! single layout shared by paint, hit testing, scrolling, and popup anchors.
 
-use super::{PropertyPanel, PropertyPanelAction as A};
+use super::{mixed::MixedFields, PropertyPanel, PropertyPanelAction as A, TextGrowthValue};
 use crate::widgets::property_panel_compositing as compositing;
 use crate::widgets::property_panel_corner as corners;
 use crate::widgets::property_panel_flex as flex;
@@ -35,6 +35,9 @@ pub enum ShapeAction {
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct ShapeProfile {
+    pub(super) text_growth: Option<TextGrowthValue>,
+    pub(super) mixed_editability: Option<(bool, bool, bool)>,
+    typography_fill_height: f32,
     pub context_open: bool,
     pub behavior_open: bool,
     behavior_height: f32,
@@ -53,9 +56,10 @@ pub(crate) struct ShapeProfile {
 
 impl ShapeProfile {
     pub fn for_node(state: &EditorState, node: &PenNode, panel: &PropertyPanel) -> Option<Self> {
-        let (frame, has_stroke) = match node {
-            PenNode::Rectangle(n) => (false, n.container.stroke.is_some()),
-            PenNode::Frame(n) => (true, n.container.stroke.is_some()),
+        let (frame, has_stroke, text_growth) = match node {
+            PenNode::Rectangle(n) => (false, n.container.stroke.is_some(), None),
+            PenNode::Frame(n) => (true, n.container.stroke.is_some(), None),
+            PenNode::Text(_) => (false, false, Some(panel.snapshot.text.as_ref()?.growth)),
             _ => return None,
         };
         if !crate::widgets::editor_workspace::active(state)
@@ -73,16 +77,20 @@ impl ShapeProfile {
         let nested =
             op_editor_core::walkers::find_parent_and_index(state.active_children(), anchor)
                 .is_some_and(|(parent, _)| parent.is_some());
-        Some(Self {
+        let mut profile = Self {
+            text_growth,
+            mixed_editability: None,
+            typography_fill_height: 0.0,
             context_open: open(D::Context),
             behavior_open: open(D::Behavior),
             behavior_height: motion::motion_section_height(&panel.snapshot.interactions.motion)
                 + interactions::interactions_section_height(&panel.snapshot.interactions),
-            layout_open: state.editor_ui.inspector_sections.open_or(
-                anchor,
-                D::Layout,
-                panel.snapshot.flex_layout != FlexLayout::Free,
-            ),
+            layout_open: text_growth.is_none()
+                && state.editor_ui.inspector_sections.open_or(
+                    anchor,
+                    D::Layout,
+                    panel.snapshot.flex_layout != FlexLayout::Free,
+                ),
             compositing_open: open(D::Compositing),
             fill_open: open(D::Fill),
             has_stroke,
@@ -95,7 +103,63 @@ impl ShapeProfile {
             hidden: node.base().visible == Some(false),
             flip_x: node.base().flip_x == Some(true),
             flip_y: node.base().flip_y == Some(true),
-        })
+        };
+        if profile.text_growth.is_some() {
+            let mut visible = panel.visible_sections();
+            visible.shape = Some(profile);
+            profile.typography_fill_height =
+                super::shape_style::workspace_fill_height(visible, &panel.snapshot.fills);
+        }
+        Some(profile)
+    }
+
+    pub(super) fn for_mixed(fields: &MixedFields, code: bool) -> Self {
+        Self {
+            text_growth: None,
+            mixed_editability: Some((
+                fields.position_editable,
+                fields.properties_editable,
+                fields.opacity_editable,
+            )),
+            typography_fill_height: 0.0,
+            context_open: false,
+            behavior_open: false,
+            behavior_height: 0.0,
+            layout_open: false,
+            compositing_open: false,
+            fill_open: false,
+            has_stroke: false,
+            code,
+            can_align: fields.position_editable,
+            editable: false,
+            frame: false,
+            hidden: false,
+            flip_x: false,
+            flip_y: false,
+        }
+    }
+
+    pub(crate) fn text(self) -> bool {
+        self.text_growth.is_some()
+    }
+
+    pub(crate) fn mixed(self) -> bool {
+        self.mixed_editability.is_some()
+    }
+
+    pub(super) fn has_layout_toggle(self) -> bool {
+        !self.text() && !self.mixed()
+    }
+
+    pub(super) fn dimension_editable(self, field: F) -> bool {
+        if self.mixed() {
+            return false;
+        }
+        match (self.text_growth, field) {
+            (Some(TextGrowthValue::Auto), _) => false,
+            (Some(TextGrowthValue::FixedWidth), F::SizeH) => false,
+            _ => true,
+        }
     }
 }
 
@@ -143,7 +207,9 @@ impl ShapeLayout {
             .then(|| Rect::xywh(x + 12.0, y, w - 24.0, ROW));
         let context = y + if component.is_some() { ROW + 8.0 } else { 0.0 };
         let behavior = (profile.context_open && visible.interactions).then_some(context + 90.0);
-        let context_end = if profile.context_open {
+        let context_end = if profile.mixed() {
+            context
+        } else if profile.context_open {
             context + 90.0
         } else {
             context + COLLAPSED
@@ -160,7 +226,14 @@ impl ShapeLayout {
         };
         let position = alignment + 76.0;
         let layout = position + 106.0;
-        let layout_base = layout + 114.0 + if profile.frame { 36.0 } else { 0.0 };
+        let layout_base = layout
+            + 114.0
+            + if profile.frame { 36.0 } else { 0.0 }
+            + if profile.text() || profile.mixed() {
+                46.0
+            } else {
+                0.0
+            };
         let flex_y = profile.layout_open.then_some(layout_base + 22.0);
         let appearance = flex_y.map_or(layout_base, |y| {
             y + flex::flex_section_height(
@@ -243,7 +316,23 @@ impl ShapeLayout {
         self.layout + 52.0 + if self.profile.frame { 36.0 } else { 0.0 }
     }
 
+    pub(super) fn text_resizing(&self) -> Rect {
+        self.row(self.dimensions() + 68.0)
+    }
+
+    pub(crate) fn typography(&self) -> Option<super::workspace_text::TypographyLayout> {
+        self.profile.text().then(|| {
+            super::workspace_text::TypographyLayout::new(
+                self.panel,
+                self.styles + self.profile.typography_fill_height,
+            )
+        })
+    }
+
     pub fn sizing_toggle_rects(&self, visible: VisibleSections) -> Vec<(A, Rect)> {
+        if self.profile.mixed() {
+            return Vec::new();
+        }
         let [left, right] = self.halves(self.dimensions() + 28.0);
         let mut toggles = vec![
             (A::ToggleSizeFillWidth, left),
@@ -270,6 +359,9 @@ impl ShapeLayout {
     }
 
     pub fn appearance_fields(&self) -> [Rect; 2] {
+        if self.profile.text() {
+            return self.halves(self.appearance + 36.0);
+        }
         let rect = self.row(self.appearance + 36.0);
         let w = (rect.size.x - 24.0 - 12.0) * 0.5;
         [
@@ -293,6 +385,13 @@ impl ShapeLayout {
             (F::SizeH, self.halves(self.dimensions())[1]),
             (F::Opacity, self.appearance_fields()[0]),
         ];
+        out.retain(|(field, _)| match field {
+            F::SizeW | F::SizeH => self.profile.dimension_editable(*field),
+            F::PositionX | F::PositionY => self.profile.mixed_editability.is_none_or(|v| v.0),
+            F::Rotation => self.profile.mixed_editability.is_none_or(|v| v.1),
+            F::Opacity => self.profile.mixed_editability.is_none_or(|v| v.2),
+            _ => true,
+        });
         if self.profile.context_open {
             out.push((F::NodeContext, self.context_input()));
         }
@@ -341,10 +440,12 @@ impl ShapeLayout {
         if let Some(rect) = self.component {
             out.push((A::CreateComponent, rect));
         }
-        out.push((
-            A::Shape(ShapeAction::Toggle(D::Context)),
-            self.row(self.context + 7.0),
-        ));
+        if !self.profile.mixed() {
+            out.push((
+                A::Shape(ShapeAction::Toggle(D::Context)),
+                self.row(self.context + 7.0),
+            ));
+        }
         if let Some(y) = self.behavior {
             out.push((
                 A::Shape(ShapeAction::Toggle(D::Behavior)),
@@ -386,10 +487,12 @@ impl ShapeLayout {
                 self.trailing(self.appearance + 7.0, 0),
             ));
         }
-        out.push((
-            A::Shape(ShapeAction::Toggle(D::Layout)),
-            self.trailing(self.layout + 7.0, 0),
-        ));
+        if self.profile.has_layout_toggle() {
+            out.push((
+                A::Shape(ShapeAction::Toggle(D::Layout)),
+                self.trailing(self.layout + 7.0, 0),
+            ));
+        }
         if self.profile.frame {
             out.extend(
                 [
@@ -403,6 +506,9 @@ impl ShapeLayout {
             );
         }
         out.extend(self.sizing_toggle_rects(visible));
+        if self.profile.text() {
+            out.extend(super::workspace_text::resize_actions(self.text_resizing()));
+        }
         if let Some(y) = self.flex {
             flex::push_flex_action_rects(
                 &mut out,
@@ -415,10 +521,12 @@ impl ShapeLayout {
                 false,
             );
         }
-        out.push((
-            A::Shape(ShapeAction::Toggle(D::Compositing)),
-            self.trailing(self.appearance + 7.0, 1),
-        ));
+        if !self.profile.mixed() {
+            out.push((
+                A::Shape(ShapeAction::Toggle(D::Compositing)),
+                self.trailing(self.appearance + 7.0, 1),
+            ));
+        }
         if visible.corner_per_corner {
             out.push((
                 A::ToggleCornerExpand,

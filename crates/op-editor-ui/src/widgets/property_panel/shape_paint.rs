@@ -196,6 +196,10 @@ impl PropertyPanel {
             cx.backend,
             if profile.frame {
                 Icon::Hash
+            } else if profile.text() {
+                Icon::Type
+            } else if profile.mixed() {
+                Icon::Layers
             } else {
                 Icon::Square
             },
@@ -226,6 +230,52 @@ impl PropertyPanel {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
+    fn paint_shared_number(
+        &self,
+        cx: &mut PaintCx<'_>,
+        edit: &EditContext<'_>,
+        focus: F,
+        rect: Rect,
+        prefix: &str,
+        fallback: String,
+        editable: bool,
+    ) {
+        let value = self.mixed.as_ref().map_or(fallback, |mixed| {
+            let Some(value) = mixed.value(focus) else {
+                return self.labels.mixed.to_owned();
+            };
+            if focus == F::Rotation {
+                format!("{value}°")
+            } else {
+                value
+            }
+        });
+        let t = &self.theme;
+        if editable {
+            compact_field(cx, t, edit, focus, rect, prefix, &value, 24.0);
+        } else {
+            cx.backend
+                .fill_round_rect(rect, 6.0, t.muted.with_alpha(0.62));
+            text(
+                cx,
+                rect,
+                prefix,
+                8.0,
+                11.0,
+                t.muted_foreground.with_alpha(0.64),
+            );
+            text(
+                cx,
+                rect,
+                &value,
+                24.0,
+                11.0,
+                t.muted_foreground.with_alpha(0.72),
+            );
+        }
+    }
+
     pub(super) fn paint_shape_prefix(
         &self,
         cx: &mut PaintCx<'_>,
@@ -246,19 +296,21 @@ impl PropertyPanel {
                 Some(Icon::Component),
             );
         }
-        divider(cx, t, p, l.context);
-        header_label(cx, t, p, l.context, translate("Context", "上下文"));
-        button_icon(
-            cx,
-            t,
-            l.trailing(l.context + 7.0, 0),
-            if l.profile.context_open {
-                Icon::ChevronUp
-            } else {
-                Icon::ChevronDown
-            },
-            true,
-        );
+        if !l.profile.mixed() {
+            divider(cx, t, p, l.context);
+            header_label(cx, t, p, l.context, translate("Context", "上下文"));
+            button_icon(
+                cx,
+                t,
+                l.trailing(l.context + 7.0, 0),
+                if l.profile.context_open {
+                    Icon::ChevronUp
+                } else {
+                    Icon::ChevronDown
+                },
+                true,
+            );
+        }
         if l.profile.context_open {
             text(
                 cx,
@@ -340,34 +392,63 @@ impl PropertyPanel {
         divider(cx, t, p, l.position);
         header_label(cx, t, p, l.position, self.labels.position);
         let [x, y] = l.halves(l.position + 36.0);
-        compact_field(cx, t, edit, F::PositionX, x, "X", &s.x.to_string(), 24.0);
-        compact_field(cx, t, edit, F::PositionY, y, "Y", &s.y.to_string(), 24.0);
+        let field_enabled = |focus| self.mixed.as_ref().is_none_or(|m| m.editable(focus));
+        self.paint_shared_number(
+            cx,
+            edit,
+            F::PositionX,
+            x,
+            "X",
+            s.x.to_string(),
+            field_enabled(F::PositionX),
+        );
+        self.paint_shared_number(
+            cx,
+            edit,
+            F::PositionY,
+            y,
+            "Y",
+            s.y.to_string(),
+            field_enabled(F::PositionY),
+        );
         let r = l.halves(l.position + 66.0)[0];
         let rotation = if edit.focus == Some(F::Rotation) {
             format_panel_number(s.rotation_deg)
         } else {
             format!("{}°", format_panel_number(s.rotation_deg))
         };
-        compact_field(cx, t, edit, F::Rotation, r, "∠", &rotation, 24.0);
-        let r = l.transform_box();
-        surface(cx, t, r);
-        let [rotate, flip_x, flip_y] = shape::three(r);
-        button_icon(cx, t, rotate, Icon::RotateCw, l.profile.editable);
-        paint_flip(cx, t, flip_x, false, l.profile.flip_x, l.profile.editable);
-        paint_flip(cx, t, flip_y, true, l.profile.flip_y, l.profile.editable);
+        self.paint_shared_number(
+            cx,
+            edit,
+            F::Rotation,
+            r,
+            "∠",
+            rotation,
+            field_enabled(F::Rotation),
+        );
+        if !l.profile.mixed() {
+            let r = l.transform_box();
+            surface(cx, t, r);
+            let [rotate, flip_x, flip_y] = shape::three(r);
+            button_icon(cx, t, rotate, Icon::RotateCw, l.profile.editable);
+            paint_flip(cx, t, flip_x, false, l.profile.flip_x, l.profile.editable);
+            paint_flip(cx, t, flip_y, true, l.profile.flip_y, l.profile.editable);
+        }
         divider(cx, t, p, l.layout);
         header_label(cx, t, p, l.layout, translate("Layout", "布局"));
-        button_icon(
-            cx,
-            t,
-            l.trailing(l.layout + 7.0, 0),
-            if l.flex.is_some() {
-                Icon::ChevronUp
-            } else {
-                Icon::LayoutGrid
-            },
-            true,
-        );
+        if l.profile.has_layout_toggle() {
+            button_icon(
+                cx,
+                t,
+                l.trailing(l.layout + 7.0, 0),
+                if l.flex.is_some() {
+                    Icon::ChevronUp
+                } else {
+                    Icon::LayoutGrid
+                },
+                true,
+            );
+        }
         if l.profile.frame {
             surface(cx, t, l.layout_modes());
             for ((mode, icon), r) in [
@@ -394,8 +475,24 @@ impl PropertyPanel {
             t.muted_foreground,
         );
         let [w, h] = l.halves(dim);
-        compact_field(cx, t, edit, F::SizeW, w, "W", &s.width.to_string(), 24.0);
-        compact_field(cx, t, edit, F::SizeH, h, "H", &s.height.to_string(), 24.0);
+        self.paint_shared_number(
+            cx,
+            edit,
+            F::SizeW,
+            w,
+            "W",
+            s.width.to_string(),
+            l.profile.dimension_editable(F::SizeW),
+        );
+        self.paint_shared_number(
+            cx,
+            edit,
+            F::SizeH,
+            h,
+            "H",
+            s.height.to_string(),
+            l.profile.dimension_editable(F::SizeH),
+        );
         for (a, r) in l.sizing_toggle_rects(v) {
             let (title, checked) = match a {
                 A::ToggleSizeFillWidth => (self.labels.fill_width, self.size_flags.fill_width),
@@ -408,6 +505,18 @@ impl PropertyPanel {
                 _ => unreachable!(),
             };
             checkbox(cx, t, r, title, checked);
+        }
+        if let Some(mode) = l.profile.text_growth {
+            super::workspace_text::paint_resizing(cx, self, l.text_resizing(), mode);
+        } else if l.profile.mixed() {
+            text(
+                cx,
+                l.row(dim + 32.0),
+                translate("Dimensions follow each layer", "尺寸按图层设置"),
+                0.0,
+                10.0,
+                t.muted_foreground,
+            );
         }
         if let Some(y) = l.flex {
             crate::widgets::property_panel_flex::paint_flex_section(
@@ -426,34 +535,35 @@ impl PropertyPanel {
         }
         divider(cx, t, p, l.appearance);
         header_label(cx, t, p, l.appearance, translate("Appearance", "外观"));
-        button_icon(
-            cx,
-            t,
-            l.trailing(l.appearance + 7.0, 0),
-            if l.profile.hidden {
-                Icon::EyeOff
-            } else {
-                Icon::Eye
-            },
-            l.profile.editable,
-        );
-        button_icon(
-            cx,
-            t,
-            l.trailing(l.appearance + 7.0, 1),
-            Icon::Settings2,
-            true,
-        );
+        if !l.profile.mixed() {
+            button_icon(
+                cx,
+                t,
+                l.trailing(l.appearance + 7.0, 0),
+                if l.profile.hidden {
+                    Icon::EyeOff
+                } else {
+                    Icon::Eye
+                },
+                l.profile.editable,
+            );
+            button_icon(
+                cx,
+                t,
+                l.trailing(l.appearance + 7.0, 1),
+                Icon::Settings2,
+                true,
+            );
+        }
         let [opacity, radius] = l.appearance_fields();
-        compact_field(
+        self.paint_shared_number(
             cx,
-            t,
             edit,
             F::Opacity,
             opacity,
             "◩",
-            &format_panel_number(s.opacity_percent),
-            24.0,
+            format_panel_number(s.opacity_percent),
+            field_enabled(F::Opacity),
         );
         if v.corner_radius && !v.corner_expand {
             compact_field(
