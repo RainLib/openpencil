@@ -111,18 +111,20 @@ pub(crate) fn document_push_reply(
             status: "200 OK",
             body: crate::mcp_serve::document_sync_ok(outcome.current_version),
         },
-        Ok(outcome) => WebReply {
-            // Stale baseVersion: reject without writing, plus the current
-            // version so the caller can decide whether to refetch and retry.
-            status: "409 Conflict",
-            body: serde_json::json!({
-                "ok": false,
-                "error": "version-conflict",
-                "version": outcome.current_version,
-            })
-            .to_string(),
-        },
+        Ok(outcome) => version_conflict_reply(outcome.current_version),
         Err(error) => collab_aware_error_reply(&error),
+    }
+}
+
+pub(super) fn version_conflict_reply(current_version: u64) -> WebReply {
+    WebReply {
+        status: "409 Conflict",
+        body: serde_json::json!({
+            "ok": false,
+            "error": "version-conflict",
+            "version": current_version,
+        })
+        .to_string(),
     }
 }
 

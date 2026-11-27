@@ -15,6 +15,8 @@ use super::{
 
 type DaemonSaveLaunch = Box<dyn FnOnce()>;
 
+const SAVE_CONFLICT_KEY: &str = "fileMenu.saveConflict";
+
 thread_local! {
     /// The daemon has one bound file destination, so all mounted web editors
     /// share one serialized write lane. Pending launches contain only an
@@ -275,8 +277,16 @@ fn start_daemon_save<C: RepaintContext + 'static>(
             finish_daemon_save();
             return;
         }
-        let body =
-            file_actions::serialize_save_payload(state, file_actions::SavePayloadTarget::Daemon);
+        let Some(base_version) = crate::live_sync_glue::daemon_save_base_version() else {
+            drop(b);
+            save_to_browser(inner);
+            finish_daemon_save();
+            return;
+        };
+        let body = file_actions::serialize_save_payload(
+            state,
+            file_actions::SavePayloadTarget::Daemon { base_version },
+        );
         let snap_rev = state.document_revision();
         (
             body,
@@ -325,11 +335,38 @@ fn start_daemon_save<C: RepaintContext + 'static>(
                                 snap_scenario,
                             );
                         }
-                        b.host_mut().editor_state_mut().editor_ui.file_name_display =
-                            Some(saved.file_name);
+                        let ui = &mut b.host_mut().editor_state_mut().editor_ui;
+                        ui.file_name_display = Some(saved.file_name);
+                        if ui
+                            .editor_toast
+                            .as_ref()
+                            .is_some_and(|toast| toast.i18n_key == SAVE_CONFLICT_KEY)
+                        {
+                            ui.dismiss_toast();
+                        }
                         b.host_mut().mark_editor_state_dirty();
                         let _ = b.repaint();
                     }
+                }
+            }
+            Err(file_actions::SavePayloadError::VersionConflict(_)) => {
+                let mut b = inner_for_response.borrow_mut();
+                if file_actions::save_ack_matches_document(
+                    b.host().document_epoch(),
+                    b.host().editor_state().document_generation(),
+                    snap_epoch,
+                    snap_gen,
+                ) {
+                    // Neither save nor download stale bytes as a successful
+                    // Save. Live sync can catch up when no local edits conflict.
+                    b.host_mut().editor_state_mut().editor_ui.show_toast(
+                        SAVE_CONFLICT_KEY,
+                        Vec::new(),
+                        op_editor_core::editor_toast::EditorToastLevel::Warn,
+                        crate::listener::now_ms_perf(),
+                    );
+                    b.host_mut().mark_editor_state_dirty();
+                    let _ = b.repaint();
                 }
             }
             Err(e) => {

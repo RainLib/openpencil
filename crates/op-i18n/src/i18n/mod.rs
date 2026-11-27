@@ -301,8 +301,7 @@ pub fn translate(locale: Locale, key: &'static str) -> &'static str {
 /// the importer's warning codes — use this instead and supply their own
 /// fallback text when it returns `None`.
 pub fn translate_dynamic(locale: Locale, key: &str) -> Option<&'static str> {
-    if let Some(copy) =
-        project_assets_copy(locale, key).or_else(|| generator_extra_copy(locale, key))
+    if let Some(copy) = document_io_copy(locale, key).or_else(|| generator_extra_copy(locale, key))
     {
         return Some(copy);
     }
@@ -407,8 +406,12 @@ fn generator_extra_copy(locale: Locale, key: &str) -> Option<&'static str> {
     Some(if locale == Locale::ZhCn { zh } else { en })
 }
 
-fn project_assets_copy(locale: Locale, key: &str) -> Option<&'static str> {
+fn document_io_copy(locale: Locale, key: &str) -> Option<&'static str> {
     let (english, chinese) = match key {
+        "fileMenu.saveConflict" => (
+            "Canvas changed before saving. Review the latest canvas and save again, or use Save As to keep this copy.",
+            "画布有更新，本次未保存。请确认最新画布后重试，或用「另存为」保留此副本。",
+        ),
         "projectAssets.menu" => ("Link Project Assets…", "关联项目素材…"),
         "projectAssets.linkHint" => (
             "For relative images, use File → Link Project Assets and select the project folder.",

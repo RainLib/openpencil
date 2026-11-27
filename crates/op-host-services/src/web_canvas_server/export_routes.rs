@@ -316,7 +316,20 @@ pub(super) fn save_current_file(body: &str, state: &mut WebCanvasState) -> WebRe
             body: crate::mcp_serve::rest_error_body("No file path is bound to this web session"),
         };
     };
-    match save_editor_from_body(body, &state.editor, &path) {
+    let payload = match crate::mcp_serve::parse_borrowed_document_envelope(body) {
+        Ok(payload) => payload,
+        Err(error) => return save_error_reply(WebCanvasError::BadRequest(error.to_string())),
+    };
+    // A Save must not replace newer AI/MCP commits with a browser snapshot
+    // captured between version probes. Check under the same state lock as
+    // the save and install, before loading the document or touching the file.
+    if payload
+        .base_version
+        .is_some_and(|base| base != state.version)
+    {
+        return version_conflict_reply(state.version);
+    }
+    match save_editor_from_payload(payload, &state.editor, &path) {
         Ok(next) => {
             state.editor = next;
             state.version += 1;
@@ -334,25 +347,29 @@ pub(super) fn save_current_file(body: &str, state: &mut WebCanvasState) -> WebRe
                 .to_string(),
             }
         }
-        Err(e) => WebReply {
-            status: e.http_status(),
-            body: crate::mcp_serve::rest_error_body(&format!("save failed: {e}")),
-        },
+        Err(error) => save_error_reply(error),
     }
 }
 
-pub(super) fn save_editor_from_body(
-    body: &str,
+fn save_error_reply(error: WebCanvasError) -> WebReply {
+    WebReply {
+        status: error.http_status(),
+        body: crate::mcp_serve::rest_error_body(&format!("save failed: {error}")),
+    }
+}
+
+fn save_editor_from_payload(
+    payload: crate::mcp_serve::BorrowedDocumentEnvelope<'_>,
     previous: &EditorState,
     path: &std::path::Path,
 ) -> Result<EditorState> {
-    let (doc, active_page_index, editor_meta) = document_and_active_page_from_body(body)?;
+    let (doc, editor_meta) = load_save_document(payload.document_json)?;
     let mut next = previous.clone();
     next.replace_document(doc);
     if let Some(meta) = editor_meta {
         op_pen_loader::apply_editor_meta(&mut next, meta);
     }
-    if let Some(index) = active_page_index {
+    if let Some(index) = payload.active_page_index {
         let page_count = next
             .doc
             .pages
@@ -360,23 +377,20 @@ pub(super) fn save_editor_from_body(
             .map(|pages| pages.len())
             .unwrap_or(1)
             .max(1);
-        next.ui.active_page_index = index.min(page_count - 1);
+        next.ui.active_page_index = (index as usize).min(page_count - 1);
     }
     set_file_name_display(&mut next, path);
     crate::doc_io::save_to_path(&next, path)?;
     Ok(next)
 }
 
-pub(super) fn document_and_active_page_from_body(
-    body: &str,
+fn load_save_document(
+    document_json: Option<&str>,
 ) -> Result<(
     jian_ops_schema::PenDocument,
-    Option<usize>,
     Option<op_pen_loader::EditorMeta>,
 )> {
-    let parsed = crate::mcp_serve::parse_borrowed_document_envelope(body)
-        .map_err(|e| WebCanvasError::BadRequest(e.to_string()))?;
-    let Some(doc_json) = parsed.document_json else {
+    let Some(doc_json) = document_json else {
         return Err(WebCanvasError::BadRequest("missing document".into()));
     };
     if !doc_json.trim_start().starts_with('{') {
@@ -390,6 +404,5 @@ pub(super) fn document_and_active_page_from_body(
     for w in &loaded.warnings {
         eprintln!("openpencil-desktop --serve-web: schema warning: {w:?}");
     }
-    let active_page_index = parsed.active_page_index.map(|value| value as usize);
-    Ok((loaded.value, active_page_index, editor_meta))
+    Ok((loaded.value, editor_meta))
 }

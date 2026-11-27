@@ -41,6 +41,18 @@ impl SyncController {
 
 pub(crate) type SharedSync = Rc<RefCell<SyncController>>;
 
+/// The daemon revision represented by the editor's last successful sync.
+/// Before bootstrap there is no safe base for replacing a bound file.
+pub(crate) fn daemon_save_base_version() -> Option<u64> {
+    ACTIVE_SYNC.with(|slot| {
+        let sync = slot.borrow().as_ref().and_then(Weak::upgrade)?;
+        let sync = sync.borrow();
+        sync.client
+            .initialized()
+            .then(|| sync.client.last_version())
+    })
+}
+
 /// Commit a successful daemon Save as a sync acknowledgement.
 ///
 /// The daemon has already installed exactly the saved snapshot. Recording its

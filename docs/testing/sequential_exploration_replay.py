@@ -17,12 +17,35 @@ RUN, PARENT, CHILD, SEARCH, WHOLE, EXPLORE, SLOT_B = 43000, 43001, 43002, 43003,
 OFF, TWO, THREE, FOUR = 43030, 43032, 43033, 43034
 
 PROBE = r"""(() => {
-  const audit = window.r14 = { turns:[], receipts:[], stops:[], ime:[] };
+  const audit = window.r14 = { turns:[], receipts:[], stops:[], ime:[],
+    pulls:[], saves:[], holdPull:false, pendingPull:null };
   const inspect = document.querySelector.bind(document);
+  const titles = doc => {
+    const names = [];
+    const visit = nodes => {
+      for (const node of nodes || []) {
+        if (/^(Azure|Ember) Library /.test(node.content || '')) names.push(node.content);
+        visit(node.children);
+      }
+    };
+    visit(doc.children);
+    for (const page of doc.pages || []) visit(page.children);
+    return names.sort();
+  };
+  audit.releasePull = () => {
+    const pending = audit.pendingPull;
+    audit.holdPull = false;
+    audit.pendingPull = null;
+    pending?.();
+    return !!pending;
+  };
   const open = XMLHttpRequest.prototype.open, send = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.open = function(method, url) {
     const here = new URL(url, location.href);
-    if (here.origin === location.origin) this.r14Path = here.pathname;
+    if (here.origin === location.origin) {
+      this.r14Path = here.pathname;
+      this.r14Method = method;
+    }
     return open.apply(this,arguments);
   };
   XMLHttpRequest.prototype.send = function(body) {
@@ -43,9 +66,27 @@ PROBE = r"""(() => {
       };
       this.addEventListener('progress',read);
       this.addEventListener('loadend',() => { read(); turn.idle = true; turn.status = this.status; });
+    } else if (path === '/api/mcp/document' && this.r14Method === 'GET') {
+      this.addEventListener('loadend',() => {
+        if (this.status !== 200) return;
+        const { document, version } = JSON.parse(this.responseText);
+        audit.pulls.push({ version, titles:titles(document) });
+      });
+      if (audit.holdPull) {
+        // Delay the read only. The captured request is sent unchanged after
+        // the real stale Save reply, and no HTTP payload is mocked.
+        audit.pendingPull = () => send.apply(this,arguments);
+        return;
+      }
     } else if (path === '/api/file/save' || path === '/api/ai/team/stop') {
       this.addEventListener('loadend',() => audit.receipts.push({path,status:this.status}));
-      if (path === '/api/ai/team/stop') {
+      if (path === '/api/file/save') {
+        const {document,baseVersion} = JSON.parse(body);
+        this.addEventListener('loadend',() => {
+          const {version} = JSON.parse(this.responseText);
+          audit.saves.push({baseVersion,version,status:this.status,titles:titles(document)});
+        });
+      } else {
         const {member,scope} = JSON.parse(body);
         this.addEventListener('loadend',() => audit.stops.push({member,scope,status:this.status}));
       }
@@ -293,24 +334,53 @@ class SequentialReplay(MenusReplay):
         self.update("whole-switches-serial-off", lambda u:
                     u["ids"].get(str(EXPLORE),{}).get("name","").endswith("Off")
                     and u["ids"].get(str(WHOLE),{}).get("pressed") == "true")
+        before_parallel = sorted(["Azure Library serial A", "Ember Library serial B",
+            "Azure Library queued A", "Azure Library queued C", "Azure Library cancel A"])
+        browser_base = until(lambda: self.js("r14.pulls.at(-1) ?? null"),
+                             lambda r: r and r["titles"] == before_parallel,
+                             "the five previously landed designs did not reach the browser")
+        assert self.js("(r14.holdPull = true)")
         trace.hold("parallel","A","B")
         self.send_case("parallel")
         until(trace.snapshot,lambda value:value["peak"].get("parallel",0) >= 2,
               "two parallel directions never overlapped at the fake providers")
         trace.release("parallel")
         self.finished("parallel","variants",2,[0,1])
-        self.shot("07-parallel-landed",WIDE)
         self.receipts["ime"] = self.js("r14.ime")
         assert any(x.get("trusted") and x.get("text") == "r14-ember" for x in self.receipts["ime"])
 
+        expected = sorted(before_parallel + ["Azure Library parallel A", "Ember Library parallel B"])
+        disk_before = work.read_bytes()
+        with urlopen(self.url+"api/mcp/document", timeout=4) as res:
+            landed = json.load(res)
+        assert markers(landed["document"]) == expected
+        assert landed["version"] > browser_base["version"]
+        until(lambda: self.js("!!r14.pendingPull"),bool,"parallel result pull did not reach the hold")
+        self.open_file_menu()
+        self.click_id(FILE_SAVE)
+        refused = until(lambda: self.js("r14.saves.at(-1) ?? null"),bool,"no stale Save receipt")
+        assert refused == {"baseVersion":browser_base["version"], "version":landed["version"],
+                           "status":409, "titles":before_parallel}, refused
+        assert work.read_bytes() == disk_before
+        with urlopen(self.url+"api/mcp/document", timeout=4) as res:
+            assert json.load(res) == landed, "stale Save changed the live daemon document"
+        self.receipts["stale-save"] = {**refused, "unchangedDisk":True, "unchangedDaemon":True}
+        self.shot("07-stale-save-refused",WIDE)
+
+        assert self.js("r14.releasePull()")
+        until(lambda: self.js("r14.pulls.at(-1) ?? null"),
+              lambda r: r and r == {"version":landed["version"],"titles":expected},
+              "the browser did not catch up to the protected seven designs")
+        self.shot("07-parallel-landed",WIDE)
         self.open_file_menu()
         self.click_id(FILE_SAVE)
         self.receipts["save"] = until(lambda:self.js("r14.receipts"),lambda rows:
              {"path":"/api/file/save","status":200} in rows, "File Save did not write a real daemon file")
+        accepted = self.js("r14.saves.at(-1)")
+        assert accepted == {"baseVersion":landed["version"],"version":landed["version"]+1,
+                            "status":200,"titles":expected}, accepted
+        self.receipts["saved-version"] = accepted
         saved = json.loads(work.read_text())
-        expected = sorted(["Azure Library serial A", "Ember Library serial B",
-            "Azure Library queued A", "Azure Library queued C","Azure Library cancel A",
-            "Azure Library parallel A", "Ember Library parallel B"])
         assert markers(saved) == expected, markers(saved)
         closed_profile = self.chrome
         closed_profile.stdin.close()

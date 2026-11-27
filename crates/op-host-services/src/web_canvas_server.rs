@@ -457,8 +457,8 @@ where
 /// - `GET  /api/mcp/selection` → `{selectedIds,activePageId}` (like `selection.get.ts`)
 /// - `POST /api/mcp/selection` → renderer selection push (like `selection.post.ts`)
 /// - `POST /api/file/save` → write the browser document to this daemon's
-///   backing local path, including embedded active-page metadata
-///   (and legacy `.opmeta` fallback compatibility)
+///   backing local path, including embedded active-page metadata. A supplied
+///   `baseVersion` must still match before the file or live document is changed.
 /// - `POST /api/file/open-recent` → local-daemon recent-file open, used by the
 ///   browser shell because only the daemon can read local paths.
 /// - anything else → 404 (the JSON-RPC `/mcp` path + SSE are handled by the
@@ -502,18 +502,7 @@ pub fn handle_web_canvas_request(
                 status: "200 OK",
                 body: crate::mcp_serve::document_sync_ok(outcome.current_version),
             },
-            Ok(outcome) => WebReply {
-                // Stale baseVersion: reject without writing, TS-style error
-                // envelope plus the current version so the caller can decide
-                // whether to refetch and retry.
-                status: "409 Conflict",
-                body: serde_json::json!({
-                    "ok": false,
-                    "error": "version-conflict",
-                    "version": outcome.current_version,
-                })
-                .to_string(),
-            },
+            Ok(outcome) => version_conflict_reply(outcome.current_version),
             Err(error) => collab_aware_error_reply(&error),
         },
         ("GET", "/api/mcp/version") => WebReply {
@@ -729,7 +718,7 @@ mod document_push;
 pub(crate) use document_push::collab_aware_error_reply_for_test;
 pub(crate) use document_push::{document_push_reply, PendingDocumentPush};
 // Spine-local: the shared coded-error renderer for the document routes.
-use document_push::collab_aware_error_reply;
+use document_push::{collab_aware_error_reply, version_conflict_reply};
 mod sse_hub;
 pub use sse_hub::SseHub;
 pub(crate) use sse_hub::SseSlot;
