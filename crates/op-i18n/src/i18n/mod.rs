@@ -301,7 +301,9 @@ pub fn translate(locale: Locale, key: &'static str) -> &'static str {
 /// the importer's warning codes — use this instead and supply their own
 /// fallback text when it returns `None`.
 pub fn translate_dynamic(locale: Locale, key: &str) -> Option<&'static str> {
-    if let Some(copy) = project_assets_copy(locale, key) {
+    if let Some(copy) =
+        project_assets_copy(locale, key).or_else(|| generator_extra_copy(locale, key))
+    {
         return Some(copy);
     }
     let lookup = match locale {
@@ -388,6 +390,21 @@ pub fn translate_dynamic(locale: Locale, key: &str) -> Option<&'static str> {
         | Locale::Id => runtime::lookup(locale, key),
     };
     lookup.or_else(|| en::lookup(key))
+}
+
+fn generator_extra_copy(locale: Locale, key: &str) -> Option<&'static str> {
+    let (en, zh) = match key {
+        "generator.starterBarChart" => ("Bar chart generator", "条形图生成器"),
+        "generator.penScript" => ("Pen script", "Pen 脚本"),
+        "generator.penScriptUnsupported" => (
+            "Pen script API unsupported. No JavaScript was loaded or run.",
+            "不支持 Pen 脚本接口，未加载或执行代码。",
+        ),
+        "generator.penScriptFile" => ("Script file: {file}", "脚本文件：{file}"),
+        "generator.penScriptNoFile" => ("No script file linked.", "未关联脚本文件。"),
+        _ => return None,
+    };
+    Some(if locale == Locale::ZhCn { zh } else { en })
 }
 
 fn project_assets_copy(locale: Locale, key: &str) -> Option<&'static str> {

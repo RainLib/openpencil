@@ -52,6 +52,8 @@ pub enum GeneratorError {
     Pending,
     /// A remote runtime refused or failed the run; its message, verbatim.
     Remote(String),
+    /// The editor changed before a pending daemon run could be applied.
+    StaleResult,
 }
 
 impl fmt::Display for GeneratorError {
@@ -109,6 +111,9 @@ impl fmt::Display for GeneratorError {
                 f.write_str("generator program is running; its result applies when it arrives")
             }
             GeneratorError::Remote(message) => f.write_str(message),
+            GeneratorError::StaleResult => {
+                f.write_str("the document or page changed while generating; run again")
+            }
         }
     }
 }

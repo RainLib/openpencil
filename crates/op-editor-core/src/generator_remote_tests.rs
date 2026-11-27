@@ -186,6 +186,61 @@ fn a_result_for_a_deleted_generator_is_ignored() {
 }
 
 #[test]
+fn a_delayed_parameter_edit_does_not_apply_to_a_reopened_document_with_the_same_id() {
+    reset(None);
+    let (mut state, id) = starter_state();
+    let old = state.generator_spec(&id).unwrap();
+    assert_eq!(
+        state.set_generator_param_input(&id, 2, "4", Some(remote_runner)),
+        Err(GeneratorError::Pending)
+    );
+    let asked = last_asked();
+    state.replace_document(state.doc.clone());
+    reset(Some(vec![rect("late")]));
+    assert_eq!(
+        state.apply_remote_generator_result(&id, &asked.spec, Some(remote_runner)),
+        Ok(false)
+    );
+    assert_eq!(state.generator_spec(&id).unwrap(), old);
+}
+
+#[test]
+fn a_pending_starter_cannot_land_on_the_page_switched_to_while_it_ran() {
+    reset(None);
+    let doc = jian_ops_schema::load_str(
+        r#"{
+        "version":"1.0.0", "children":[], "pages":[
+            {"id":"a", "name":"A", "children":[]},
+            {"id":"b", "name":"B", "children":[]}
+        ]
+    }"#,
+    )
+    .unwrap()
+    .value;
+    let mut state = EditorState::from_document(doc);
+    assert_eq!(
+        state.insert_generator_starter(&GENERATOR_STARTERS[0], Some(remote_runner)),
+        Err(GeneratorError::Pending)
+    );
+    let asked = last_asked();
+    let id = NodeId::new_opt(&asked.generator_id).unwrap();
+    assert!(state.set_active_page(1));
+    reset(Some(vec![rect("late")]));
+    assert_eq!(
+        state.apply_remote_generator_result(&id, &asked.spec, Some(remote_runner)),
+        Err(GeneratorError::StaleResult)
+    );
+    assert!(!state.generator_is_pending(&id));
+    assert!(state
+        .doc
+        .pages
+        .as_ref()
+        .unwrap()
+        .iter()
+        .all(|page| page.children.is_empty()));
+}
+
+#[test]
 fn wire_request_and_reply_round_trip() {
     reset(None);
     let (mut state, id) = starter_state();

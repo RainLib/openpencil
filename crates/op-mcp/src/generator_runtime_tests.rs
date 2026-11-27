@@ -246,6 +246,86 @@ fn saved_generator_renders_through_a_plain_reader_without_a_runtime() {
 }
 
 #[test]
+fn bar_chart_regenerates_vectors_and_stays_editable_after_reopen() {
+    use op_editor_core::generator::GeneratorStarter;
+    use op_editor_core::render_backend::Point2D;
+
+    fn feb_bar<'a>(state: &'a EditorState, id: &NodeId) -> &'a PenNode {
+        node(state, id)
+            .children()
+            .unwrap()
+            .iter()
+            .find(|bar| bar.base().name.as_deref() == Some("Feb bar"))
+            .expect("February bar")
+    }
+
+    let mut state = EditorState::new();
+    let starter = GeneratorStarter::by_id("bar-chart").unwrap();
+    let id = state
+        .insert_generator_starter(starter, Some(run_generator))
+        .unwrap();
+    let bar_id = feb_bar(&state, &id).id_str().to_owned();
+    let width = |state: &EditorState| {
+        serde_json::to_value(feb_bar(state, &id)).unwrap()["width"]
+            .as_f64()
+            .unwrap()
+    };
+    let hit = |state: &EditorState| {
+        op_pen_loader::editor_state_to_active_page_layout_scene(state)
+            .node_at_doc_point(Point2D::new(280.0, 190.0), 1.0)
+            .expect("February track or bar at (200, 110) in the frame")
+    };
+    assert!((width(&state) - 103.68).abs() < 0.01);
+    assert_ne!(hit(&state), bar_id);
+    assert_eq!(
+        state.set_generator_param_input(&id, 1, "90", Some(run_generator)),
+        Ok(true)
+    );
+    assert!((width(&state) - 172.8).abs() < 0.01);
+    assert_eq!(hit(&state), bar_id);
+    assert_eq!(feb_bar(&state, &id).id_str(), bar_id);
+    assert_eq!(
+        state.regenerate_generator(&id, Some(run_generator)),
+        Ok(false)
+    );
+
+    let saved = serde_json::to_string(&state.doc).unwrap();
+    assert!(state
+        .set_generator_param_input(&id, 1, "101", Some(run_generator))
+        .unwrap_err()
+        .to_string()
+        .contains("must be between 0 and 100"));
+    assert_eq!(serde_json::to_string(&state.doc).unwrap(), saved);
+    let mut reopened =
+        EditorState::from_document(op_pen_loader::load_canonical(&saved).unwrap().value);
+    assert_eq!(
+        reopened.generator_spec(&id).unwrap().params[1]
+            .value
+            .as_f64(),
+        Some(90.0)
+    );
+    assert!((width(&reopened) - 172.8).abs() < 0.01);
+    assert_eq!(
+        reopened.set_generator_param_input(&id, 1, "25", Some(run_generator)),
+        Ok(true)
+    );
+    assert_eq!(width(&reopened), 48.0);
+}
+
+#[test]
+fn the_known_pen_script_fixture_is_not_an_openpencil_program() {
+    // This is our checked-in, no-dependency fixture, not code from an import.
+    const OWN_FIXTURE: &str = include_str!("../../op-pen-loader/fixtures/gen01-metrics.js");
+    let error = create(OWN_FIXTURE).unwrap_err();
+    assert!(matches!(error, GeneratorError::Program(_)), "{error}");
+    let error = error.to_string();
+    assert!(
+        error.contains("pencil") || error.contains("return"),
+        "{error}"
+    );
+}
+
+#[test]
 fn large_outputs_build_in_linear_time() {
     let started = std::time::Instant::now();
     let (state, id) =

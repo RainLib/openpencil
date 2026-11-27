@@ -60,7 +60,7 @@ impl GeneratorStarter {
 }
 
 /// Every built-in starter, in menu order.
-pub static GENERATOR_STARTERS: [GeneratorStarter; 2] = [
+pub static GENERATOR_STARTERS: [GeneratorStarter; 3] = [
     GeneratorStarter {
         id: "card-grid",
         label_key: "generator.starterCardGrid",
@@ -76,6 +76,14 @@ pub static GENERATOR_STARTERS: [GeneratorStarter; 2] = [
         program: CALENDAR_PROGRAM,
         frame: calendar_frame,
         params: calendar_params,
+    },
+    GeneratorStarter {
+        id: "bar-chart",
+        label_key: "generator.starterBarChart",
+        name: "Monthly scores",
+        program: BAR_CHART_PROGRAM,
+        frame: bar_chart_frame,
+        params: bar_chart_params,
     },
 ];
 
@@ -189,4 +197,44 @@ for (var w = 0; w < weeks; w++) {
     cell(row, inMonth ? "Day " + day : "Empty", inMonth ? String(day) : "", marked ? "#FFFFFF" : "#111827", marked ? params.accent : null);
   }
 }
+"##;
+
+fn bar_chart_frame() -> Value {
+    json!({
+        "type": "frame", "layout": "none", "width": 304, "height": 196,
+        "cornerRadius": 12,
+        "fill": [{"type": "solid", "color": "#F8FAFC"}]
+    })
+}
+
+fn bar_chart_params() -> Vec<GeneratorParam> {
+    use GeneratorParamKind::Number;
+    vec![
+        param("jan", "January (0–100)", Number, json!(28)),
+        param("feb", "February (0–100)", Number, json!(54)),
+        param("mar", "March (0–100)", Number, json!(82)),
+    ]
+}
+
+const BAR_CHART_PROGRAM: &str = r##"
+function text(name, value, x, y, size, color) {
+  I(root, {type: "text", name: name, content: value, x: x, y: y, fontSize: size,
+           fill: [{type: "solid", color: color}]});
+}
+function bar(name, x, y, width, color) {
+  I(root, {type: "rectangle", name: name, x: x, y: y, width: width, height: 16,
+           cornerRadius: 3, fill: [{type: "solid", color: color}]});
+}
+text("Title", "Monthly scores", 16, 14, 18, "#0F172A");
+["jan", "feb", "mar"].forEach(function (key, index) {
+  var value = params[key];
+  var label = ["Jan", "Feb", "Mar"][index];
+  if (value < 0 || value > 100) throw new Error(label + " must be between 0 and 100");
+  var y = 58 + index * 43;
+  text(label, label, 16, y, 13, "#475569");
+  // Free-layout children stack front to back.
+  if (value > 0) bar(label + " bar", 68, y, 192 * value / 100, "#10B981");
+  bar(label + " track", 68, y, 192, "#E2E8F0");
+  text(label + " score", String(Math.round(value * 10) / 10), 268, y, 13, "#0F172A");
+});
 "##;

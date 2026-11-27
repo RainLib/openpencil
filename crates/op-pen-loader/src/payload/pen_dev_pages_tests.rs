@@ -8,9 +8,47 @@ use op_editor_core::{EditorState, PenNodeExt};
 
 const PAGES: &str = include_str!("../../fixtures/pen-dev-2.26-pages.pen");
 const UNSUPPORTED: &str = include_str!("../../fixtures/pen-dev-2.26-unsupported.pen");
+const SCRIPT_CHART: &str = include_str!("../../fixtures/pen-dev-2.26-script-chart.pen");
 
 fn ids(nodes: &[PenNode]) -> Vec<&str> {
     nodes.iter().map(PenNodeExt::id_str).collect()
+}
+
+#[test]
+fn linked_pen_script_stays_inert_and_keeps_neighbor_layers_on_reopen() {
+    use op_editor_core::generator::{is_generator, PenScriptFallback};
+
+    let loaded = load_canonical_with_compatibility(SCRIPT_CHART).expect("Pen Script fixture loads");
+    let [diagnostic] = loaded.compatibility.pen_dev_diagnostics.as_slice() else {
+        panic!("one compatibility issue for the Script");
+    };
+    assert_eq!(diagnostic.issue, PenDevImportIssue::ScriptFrame);
+    assert_eq!(diagnostic.path, "/children/0/children/1");
+    assert!(diagnostic.to_string().contains("pencil.input"));
+    assert!(!loaded.compatibility.needs_schema_upgrade());
+
+    let doc = loaded.loaded.value;
+    let saved = serde_json::to_string(&doc).unwrap();
+    assert_eq!(load_canonical(&saved).unwrap().value, doc);
+    let layers = &doc.pages.as_ref().unwrap()[0].children;
+    assert_eq!(
+        ids(layers),
+        ["report-label", "monthly-script", "report-board"]
+    );
+    assert!(matches!(layers[0], PenNode::Text(_)));
+    assert!(matches!(layers[1], PenNode::Frame(_)));
+    assert!(matches!(layers[2], PenNode::Rectangle(_)));
+    let script = &layers[1];
+    assert!(
+        !is_generator(script),
+        "a fallback must never reach a runner"
+    );
+    assert!(script.children().is_none_or(Vec::is_empty));
+    let fallback = PenScriptFallback::from_explain(script.base().explain.as_deref().unwrap());
+    assert_eq!(
+        fallback.unwrap().script_uri.as_deref(),
+        Some("./gen01-metrics.js")
+    );
 }
 
 #[test]

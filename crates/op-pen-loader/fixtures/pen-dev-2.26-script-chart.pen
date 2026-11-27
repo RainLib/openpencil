@@ -1,0 +1,17 @@
+{
+  "version": "2.26",
+  "children": [
+    {
+      "type": "page", "id": "metrics", "name": "Monthly report",
+      "children": [
+        {"type": "rectangle", "id": "report-board", "name": "Report board", "x": 32, "y": 24,
+          "width": 352, "height": 284, "fill": "#DCE8F6", "cornerRadius": 16},
+        {"type": "script", "id": "monthly-script", "name": "Monthly scores (Pen Script)",
+          "x": 56, "y": 90, "width": 304, "height": 196, "clip": true,
+          "scriptUri": "./gen01-metrics.js", "inputs": {"jan": 28, "feb": 54, "mar": 82}},
+        {"type": "text", "id": "report-label", "name": "Report label", "x": 56, "y": 49,
+          "content": "Monthly report / chart area", "fontSize": 20, "fontWeight": "600", "fill": "#0F172A"}
+      ]
+    }
+  ]
+}

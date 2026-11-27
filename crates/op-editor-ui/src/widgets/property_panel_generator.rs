@@ -9,7 +9,7 @@
 //! last failure, hand-edited children, or a host that cannot run programs.
 
 use op_editor_core::generator::{
-    generator_spec_of, installed_generator_runner, GeneratorParamKind,
+    generator_spec_of, installed_generator_runner, GeneratorParamKind, PenScriptFallback,
 };
 use op_editor_core::{EditorState, NodeId, PropertyFocus};
 
@@ -60,6 +60,8 @@ pub struct GeneratorSummary {
     pub node_id: NodeId,
     pub params: Vec<GeneratorParamRow>,
     pub status: Option<GeneratorStatus>,
+    pub can_run: bool,
+    pub pen_script: Option<PenScriptFallback>,
 }
 
 /// The Copy-able row shape the layout walkers thread through
@@ -70,6 +72,8 @@ pub struct GeneratorRows {
     /// Bit `i` set when parameter `i` is a boolean (checkbox row).
     pub bool_mask: u32,
     pub status: bool,
+    pub can_run: bool,
+    pub pen_script: bool,
 }
 
 impl GeneratorSummary {
@@ -84,6 +88,8 @@ impl GeneratorSummary {
             count: self.params.len().min(32),
             bool_mask,
             status: self.status.is_some(),
+            can_run: self.can_run,
+            pen_script: self.pen_script.is_some(),
         }
     }
 }
@@ -116,9 +122,33 @@ pub fn summary_for(
     state: &EditorState,
     node: &jian_ops_schema::node::PenNode,
 ) -> Option<GeneratorSummary> {
+    summary_with_runner(state, node, installed_generator_runner().is_some())
+}
+
+fn summary_with_runner(
+    state: &EditorState,
+    node: &jian_ops_schema::node::PenNode,
+    has_runner: bool,
+) -> Option<GeneratorSummary> {
     use op_editor_core::PenNodeExt;
-    let parsed = generator_spec_of(node)?;
     let node_id = NodeId::new_opt(node.id_str())?;
+    if let Some(pen_script) = node
+        .base()
+        .explain
+        .as_deref()
+        .and_then(PenScriptFallback::from_explain)
+    {
+        return Some(GeneratorSummary {
+            node_id,
+            params: Vec::new(),
+            status: None,
+            can_run: false,
+            pen_script: Some(pen_script),
+        });
+    }
+    let parsed = generator_spec_of(node)?;
+    let pending = state.generator_is_pending(&node_id);
+    let can_run = has_runner && !pending && parsed.is_ok();
     let params = parsed
         .as_ref()
         .map(|spec| {
@@ -140,30 +170,30 @@ pub fn summary_for(
         .map(|error| GeneratorStatus::Failed(error.message.clone()));
     let status = match parsed {
         Err(error) => Some(GeneratorStatus::Failed(error.to_string())),
-        Ok(_) => state
-            .generator_is_pending(&node_id)
+        Ok(_) if !has_runner => Some(GeneratorStatus::ReadOnly),
+        Ok(_) => pending
             .then_some(GeneratorStatus::Running)
             .or(parked)
             .or_else(|| {
                 state
                     .generator_children_edited(&node_id)
                     .then_some(GeneratorStatus::Edited)
-            })
-            .or_else(|| {
-                installed_generator_runner()
-                    .is_none()
-                    .then_some(GeneratorStatus::ReadOnly)
             }),
     };
     Some(GeneratorSummary {
         node_id,
         params,
         status,
+        can_run,
+        pen_script: None,
     })
 }
 
 /// Height consumed by the section, including divider and trailing gap.
 pub fn generator_section_height(rows: GeneratorRows) -> f32 {
+    if rows.pen_script {
+        return SECTION_HEADER_HEIGHT + (NOTE_HEIGHT + ROW_GAP) * 2.0 + 1.0 + SECTION_GAP;
+    }
     let mut y = rows.params_top(0.0);
     for index in 0..rows.count {
         y += rows.row_height(index);
@@ -179,6 +209,9 @@ pub fn push_generator_input_rects(
     y: f32,
     width: f32,
 ) {
+    if !rows.can_run {
+        return;
+    }
     let usable_w = width - PAD_X * 2.0;
     let mut y = rows.params_top(y);
     for index in 0..rows.count {
@@ -200,10 +233,13 @@ pub fn push_generator_action_rects(
     y: f32,
     width: f32,
 ) {
+    if rows.pen_script {
+        return;
+    }
     let usable_w = width - PAD_X * 2.0;
     let mut y = rows.params_top(y);
     for index in 0..rows.count {
-        if rows.is_bool(index) {
+        if rows.can_run && rows.is_bool(index) {
             actions.push((
                 PropertyPanelAction::ToggleGeneratorParam(index),
                 Rect::xywh(x + PAD_X, y, usable_w, TOGGLE_HEIGHT),
@@ -212,7 +248,9 @@ pub fn push_generator_action_rects(
         y += rows.row_height(index);
     }
     let (regenerate, detach) = button_rects(x, y, usable_w);
-    actions.push((PropertyPanelAction::RegenerateGenerator, regenerate));
+    if rows.can_run {
+        actions.push((PropertyPanelAction::RegenerateGenerator, regenerate));
+    }
     actions.push((PropertyPanelAction::DetachGenerator, detach));
 }
 
@@ -242,6 +280,26 @@ pub fn paint_generator_section(
     let rows = summary.rows();
     let t = |key| op_i18n::translate(locale, key);
     let usable_w = width - PAD_X * 2.0;
+    if let Some(script) = &summary.pen_script {
+        let mut y = paint_section_label(cx, theme, t("generator.penScript"), x, y, width);
+        paint_note(
+            cx,
+            t("generator.penScriptUnsupported"),
+            theme.muted_foreground,
+            x + PAD_X,
+            y,
+            usable_w,
+        );
+        y += NOTE_HEIGHT + ROW_GAP;
+        let source = script.script_uri.as_ref().map_or_else(
+            || t("generator.penScriptNoFile").to_owned(),
+            |path| op_i18n::interpolate(t("generator.penScriptFile"), &[("file", path)]),
+        );
+        paint_note(cx, &source, theme.foreground, x + PAD_X, y, usable_w);
+        y += NOTE_HEIGHT + ROW_GAP;
+        paint_section_divider(cx, theme, x, y, width);
+        return y + 1.0 + SECTION_GAP;
+    }
     let mut y = paint_section_label(cx, theme, t("generator.title"), x, y, width);
     paint_note(
         cx,
@@ -277,6 +335,7 @@ pub fn paint_generator_section(
                 Rect::xywh(x + PAD_X, y, usable_w, TOGGLE_HEIGHT),
                 &row.label,
                 row.value == "true",
+                rows.can_run,
             );
         } else {
             paint_line(
@@ -288,18 +347,29 @@ pub fn paint_generator_section(
                 usable_w,
             );
             let focus = PropertyFocus::GeneratorParam(index);
-            paint_input_with_prefix_focused_state(
-                cx,
-                theme,
-                Rect::xywh(x + PAD_X, y + LABEL_HEIGHT, usable_w, INPUT_HEIGHT),
-                kind_prefix(row.kind),
-                edit.value_for(focus, &row.value),
-                edit.focus == Some(focus),
-                edit.caret_at(focus),
-                edit.select_all_at(focus),
-                edit.input_at(focus),
-                edit.now_ms,
-            );
+            if rows.can_run {
+                paint_input_with_prefix_focused_state(
+                    cx,
+                    theme,
+                    Rect::xywh(x + PAD_X, y + LABEL_HEIGHT, usable_w, INPUT_HEIGHT),
+                    kind_prefix(row.kind),
+                    edit.value_for(focus, &row.value),
+                    edit.focus == Some(focus),
+                    edit.caret_at(focus),
+                    edit.select_all_at(focus),
+                    edit.input_at(focus),
+                    edit.now_ms,
+                );
+            } else {
+                paint_line(
+                    cx,
+                    &row.value,
+                    theme.muted_foreground,
+                    x + PAD_X + 4.0,
+                    y + LABEL_HEIGHT + 17.0,
+                    usable_w - 4.0,
+                );
+            }
         }
         y += rows.row_height(index);
     }
@@ -310,8 +380,9 @@ pub fn paint_generator_section(
         regenerate,
         Icon::RefreshCw,
         t("generator.regenerate"),
+        rows.can_run,
     );
-    paint_button(cx, theme, detach, Icon::Unlink, t("generator.detach"));
+    paint_button(cx, theme, detach, Icon::Unlink, t("generator.detach"), true);
     y += BUTTON_HEIGHT + 12.0;
     paint_section_divider(cx, theme, x, y, width);
     y + 1.0 + SECTION_GAP
@@ -364,18 +435,21 @@ fn paint_note(cx: &mut PaintCx<'_>, text: &str, color: Color, x: f32, y: f32, w:
     }
 }
 
-fn paint_toggle(cx: &mut PaintCx<'_>, theme: &Theme, rect: Rect, label: &str, checked: bool) {
+fn paint_toggle(
+    cx: &mut PaintCx<'_>,
+    theme: &Theme,
+    rect: Rect,
+    label: &str,
+    checked: bool,
+    enabled: bool,
+) {
     let box_rect = Rect::xywh(
         rect.origin.x,
         rect.origin.y + (rect.size.y - 16.0) / 2.0,
         16.0,
         16.0,
     );
-    jian_widgets::components::checkbox::Checkbox {
-        checked,
-        enabled: true,
-    }
-    .paint(
+    jian_widgets::components::checkbox::Checkbox { checked, enabled }.paint(
         cx.backend,
         box_rect,
         &crate::widgets::button::tokens_from_theme(theme),
@@ -383,31 +457,47 @@ fn paint_toggle(cx: &mut PaintCx<'_>, theme: &Theme, rect: Rect, label: &str, ch
     paint_line(
         cx,
         label,
-        theme.foreground,
+        if enabled {
+            theme.foreground
+        } else {
+            theme.muted_foreground
+        },
         rect.origin.x + 22.0,
         rect.origin.y + rect.size.y / 2.0 + 4.0,
         (rect.size.x - 22.0).max(0.0),
     );
 }
 
-fn paint_button(cx: &mut PaintCx<'_>, theme: &Theme, rect: Rect, icon: Icon, label: &str) {
+fn paint_button(
+    cx: &mut PaintCx<'_>,
+    theme: &Theme,
+    rect: Rect,
+    icon: Icon,
+    label: &str,
+    enabled: bool,
+) {
     cx.backend.fill_round_rect(rect, 6.0, theme.card);
     cx.backend.stroke_round_rect(rect, 6.0, theme.border, 1.0);
     let label = text_metrics::fit_chrome(cx.backend, label, rect.size.x - 30.0, NOTE_FONT);
     let label_w = text_metrics::measure_chrome(cx.backend, &label, NOTE_FONT);
     let start_x = rect.origin.x + (rect.size.x - label_w - 17.0) / 2.0;
+    let ink = if enabled {
+        theme.foreground
+    } else {
+        theme.muted_foreground
+    };
     draw_icon(
         cx.backend,
         icon,
         Point2D::new(start_x, rect.origin.y + 7.5),
         13.0,
-        theme.foreground,
+        ink,
         1.5,
     );
     paint_line(
         cx,
         &label,
-        theme.foreground,
+        ink,
         start_x + 17.0,
         rect.origin.y + rect.size.y / 2.0 + 4.0,
         label_w + 1.0,
@@ -423,10 +513,10 @@ pub fn apply_generator_action(state: &mut EditorState, action: &PropertyPanelAct
     }
     let runner = installed_generator_runner();
     match action {
-        PropertyPanelAction::ToggleGeneratorParam(index) => {
+        PropertyPanelAction::ToggleGeneratorParam(index) if runner.is_some() => {
             let _ = state.toggle_generator_bool_param(&id, *index, runner);
         }
-        PropertyPanelAction::RegenerateGenerator => {
+        PropertyPanelAction::RegenerateGenerator if runner.is_some() => {
             let _ = state.regenerate_generator(&id, runner);
         }
         PropertyPanelAction::DetachGenerator => {
@@ -450,8 +540,8 @@ pub fn param_initial(panel_snapshot: &NodeSnapshot, index: usize) -> String {
 /// `commit_property_focus` snapshots around it (one undo step).
 pub fn commit_param(state: &mut EditorState, index: usize, draft: &str) {
     let id = state.selection.anchor.clone();
-    if id.is_real() {
-        let _ = state.set_generator_param_input(&id, index, draft, installed_generator_runner());
+    if let Some(runner) = installed_generator_runner().filter(|_| id.is_real()) {
+        let _ = state.set_generator_param_input(&id, index, draft, Some(runner));
     }
 }
 

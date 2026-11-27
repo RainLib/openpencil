@@ -106,7 +106,9 @@ impl GeneratorCache {
 
     /// Answered requests to re-apply through the editor.
     pub(crate) fn take_ready(&mut self) -> Vec<GeneratorJob> {
-        std::mem::take(&mut self.ready)
+        let mut ready = std::mem::take(&mut self.ready);
+        ready.retain(|job| self.latest.get(&job.wire.generator_id) == Some(&job.key));
+        ready
     }
 
     #[cfg(test)]

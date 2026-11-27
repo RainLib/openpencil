@@ -36,6 +36,9 @@ pub struct GeneratorPending {
     /// Set when the run creates a NEW generator: the frame + spec the
     /// insert started from, replayed when the result lands.
     pub create: Option<Box<(PenNode, GeneratorSpec)>>,
+    generation: u64,
+    revision: u64,
+    page_index: usize,
 }
 
 /// `POST` [`GENERATOR_RUN_ROUTE`] body: an owned [`GeneratorRequest`].
@@ -127,6 +130,9 @@ impl EditorState {
                 self.ui.generator_pending = Some(GeneratorPending {
                     node_id: id.clone(),
                     create: create.map(Box::new),
+                    generation: self.document_generation(),
+                    revision: self.document_revision(),
+                    page_index: self.ui.active_page_index,
                 });
             }
             _ => {
@@ -157,29 +163,46 @@ impl EditorState {
     /// step. Re-applying a byte-identical result is a no-op (`Ok(false)`).
     ///
     /// * A pending starter insert for this id is finished (and selected).
-    /// * An existing generator is rewritten to `spec` + the new children.
-    /// * A generator deleted meanwhile is ignored.
+    /// * A pending rewrite applies `spec` and the new children.
+    /// * An unmatched or deleted generator is ignored. If an edit changed
+    ///   the input document, never replay into the changed document or page.
     pub fn apply_remote_generator_result(
         &mut self,
         generator_id: &NodeId,
         spec: &GeneratorSpec,
         runner: Option<GeneratorRunner>,
     ) -> Result<bool, GeneratorError> {
-        let create = match &self.ui.generator_pending {
-            Some(pending) if &pending.node_id == generator_id => pending.create.clone(),
-            _ => None,
+        let Some(pending) = self
+            .ui
+            .generator_pending
+            .as_ref()
+            .filter(|pending| &pending.node_id == generator_id)
+        else {
+            return Ok(false);
         };
-        if let Some(create) = create {
-            let (frame, create_spec) = *create;
-            if self.locate_generator_node(generator_id).is_none() {
-                return self
-                    .insert_generator_frame(frame, create_spec, runner)
-                    .map(|_| true);
-            }
-        }
-        if self.locate_generator_node(generator_id).is_none() {
+        let exists = self.locate_generator_node(generator_id).is_some();
+        if pending.create.is_none() && !exists {
             self.note_generator_pending::<()>(generator_id, &Ok(()), None);
             return Ok(false);
+        }
+        if pending.generation != self.document_generation()
+            || pending.revision != self.document_revision()
+            || (pending.create.is_some()
+                && (exists || pending.page_index != self.ui.active_page_index))
+        {
+            return self.record_generator_result(
+                generator_id,
+                Err(GeneratorError::StaleResult),
+                false,
+            );
+        }
+        if let Some(create) = pending.create.clone() {
+            let (frame, create_spec) = *create;
+            let result = self.insert_generator_frame(frame, create_spec, runner);
+            if !matches!(result, Err(GeneratorError::Pending)) {
+                self.note_generator_pending(generator_id, &result, None);
+            }
+            return result.map(|_| true);
         }
         let spec = spec.clone();
         let result = self.generator_rewrite_command(

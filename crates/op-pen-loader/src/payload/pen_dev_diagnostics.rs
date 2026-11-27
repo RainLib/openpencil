@@ -30,7 +30,7 @@ impl fmt::Display for PenDevImportDiagnostic {
         write!(f, " at {}: ", self.path)?;
         match &self.issue {
             PenDevImportIssue::ScriptFrame => f.write_str(
-                "script imported as a static frame; JavaScript is not loaded or executed and inputs are not kept",
+                "script imported as a static frame; the pen.dev pencil.input and returned-layer interface is not supported. The script URI stays as inert metadata. JavaScript is not loaded or executed, and input overrides are not imported",
             ),
             PenDevImportIssue::BrowserFrame => f.write_str(
                 "browser imported as a static frame; only placement and authored layers are kept, and the page is not loaded",

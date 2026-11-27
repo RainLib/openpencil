@@ -235,8 +235,20 @@ impl LayerRepair<'_> {
         };
         if let Some(issue) = issue {
             let variant_set = matches!(issue, PenDevImportIssue::VariantsFrame);
+            let script = matches!(issue, PenDevImportIssue::ScriptFrame).then(|| {
+                op_editor_core::generator::PenScriptFallback {
+                    script_uri: map
+                        .get("scriptUri")
+                        .and_then(Value::as_str)
+                        .filter(|uri| !uri.trim().is_empty())
+                        .map(str::to_owned),
+                }
+            });
             self.warn(map, path, issue);
             make_static_frame(map, variant_set);
+            if let Some(script) = script {
+                map.insert("explain".into(), Value::String(script.to_explain()));
+            }
             self.changed = true;
         }
         let kind = map.get("type").and_then(Value::as_str);
