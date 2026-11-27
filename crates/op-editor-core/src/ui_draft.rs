@@ -99,6 +99,8 @@ pub enum PropertyFocus {
     /// Text letter spacing in document px.
     LetterSpacing,
     StrokeHex,
+    /// Opacity of the existing solid stroke paint, distinct from layer opacity.
+    StrokeOpacity,
     StrokeWidth,
     StrokeTopWidth,
     StrokeRightWidth,
@@ -209,6 +211,7 @@ impl PropertyFocus {
                 | PropertyFocus::PositionR
                 | PropertyFocus::Opacity
                 | PropertyFocus::FillOpacity(_)
+                | PropertyFocus::StrokeOpacity
                 | PropertyFocus::ImageTileScale
                 | PropertyFocus::LayoutGap
                 | PropertyFocus::PaddingTop

@@ -224,6 +224,8 @@ pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> St
         // when set, else the slate placeholder) so clicking the hex input
         // doesn't flip it to #000000.
         F::StrokeHex => color_to_hex(panel.snapshot.stroke_swatch_color()),
+        // The mixed profile seeds this field before reaching the single-node path.
+        F::StrokeOpacity => String::new(),
         // Seed the SAME width the inline input paints (0 when unset, and
         // un-rounded) so clicking in never changes the displayed value —
         // mirrors the `stroke_swatch_color` seed-matches-paint invariant.
@@ -357,7 +359,12 @@ pub fn workspace_text_inspector_ime_rect(
     }
     Some(panel.physical_rect(
         logical,
-        crate::Rect::xywh(row.origin.x + 24.0, row.origin.y, 1.5, row.size.y),
+        crate::Rect::xywh(
+            row.origin.x + if focus == F::StrokeOpacity { 7.0 } else { 24.0 },
+            row.origin.y,
+            1.5,
+            row.size.y,
+        ),
     ))
 }
 

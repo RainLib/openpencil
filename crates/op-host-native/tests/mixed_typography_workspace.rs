@@ -289,6 +289,8 @@ fn real_mixed_stroke_host_edits_only_existing_scalar_strokes_and_round_trips() {
         assert_eq!(widths(&r), original);
         assert_eq!(r.depths(), 0);
         r.choose_opacity();
+        r.tab(F::StrokeHex);
+        r.tab(F::StrokeOpacity);
         let width = r.tab(F::StrokeWidth);
         r.draft("6");
         let font = r.tab(F::FontSize);
@@ -396,6 +398,191 @@ fn real_mixed_stroke_host_edits_only_existing_scalar_strokes_and_round_trips() {
             "selection":r.selection(),"oneWidthHistory":[0,1,0],"widths":[original,widths(&r)],
             "fontSize":r.node(TEXT)["fontSize"],"lineHeight":r.node(TEXT)["lineHeight"],
             "lockedWidthNotHit":true,"reopened":true})
+        );
+    }
+}
+
+fn paint_point(r: &Replay, focus: F) -> Point2D {
+    r.panel().origin + Point2D::new(if focus == F::StrokeHex { 60.0 } else { 121.0 }, 575.0)
+}
+
+fn hit_paint(r: &mut Replay, focus: F) -> Rect {
+    r.scroll(1500.0);
+    let at = paint_point(r, focus);
+    let panel = PropertyPanel::for_selection(r.host.editor_state()).unwrap();
+    assert_eq!(panel.hit_test(r.panel(), at), Some(focus));
+    r.click(at);
+    r.anchor(focus)
+}
+
+fn no_paint_hits(r: &mut Replay) {
+    r.scroll(1500.0);
+    let panel = PropertyPanel::for_selection(r.host.editor_state()).unwrap();
+    for focus in [F::StrokeHex, F::StrokeOpacity] {
+        let at = paint_point(r, focus);
+        assert_ne!(panel.hit_test(r.panel(), at), Some(focus));
+        r.click(at);
+        assert_eq!(r.host.editor_state().ui.property_focus, None);
+    }
+}
+
+#[test]
+fn real_mixed_stroke_paint_and_layer_opacity_stay_separate_through_native_save() {
+    const B: &str = "studio-outline-b";
+    const PLAIN: &str = "studio-plain";
+    op_host_native::bundled_design_fonts::register();
+    for size in [(1298.0, 1029.0), (820.0, 700.0)] {
+        let evidence = "OPENPENCIL_R41_SKIA_DIR";
+        let mut r = Replay::from_source(size, STROKE_FIXTURE, evidence);
+        r.capture("paint-ready");
+        r.host.apply_workspace_fit(size.0, size.1);
+        r.layer("Text", false);
+        r.layer("Outline A", true);
+        let base = r.host.editor_state().doc.pages.clone();
+        let start_a = r.node(RECT);
+        let unaffected = [TEXT, B, PLAIN, SPARE].map(|id| r.node(id));
+        r.capture("one-paint");
+
+        let rgb = hit_paint(&mut r, F::StrokeHex);
+        assert_eq!(r.seeded(), "#000000");
+        r.draft("AB9842");
+        assert!(r.host.apply_escape());
+        assert_eq!(r.selection(), [TEXT, RECT]);
+        assert_eq!(r.host.editor_state().ui.property_focus, None);
+        assert_eq!(r.host.editor_state().doc.pages, base);
+        assert_eq!(r.depths(), 0);
+
+        hit_paint(&mut r, F::StrokeHex);
+        r.draft("b53b6a");
+        let opacity = r.tab(F::StrokeOpacity);
+        assert_eq!(opacity.origin.x - rgb.origin.x, 74.0);
+        assert_eq!(opacity.origin.y, rgb.origin.y);
+        assert_eq!(r.seeded(), "100");
+        let mut expected = start_a.clone();
+        expected["stroke"]["fill"][0]["color"] = json!("#B53B6A");
+        assert_eq!(r.node(RECT), expected);
+        assert_eq!(r.depths(), 1);
+        r.capture("one-hex-tab");
+        r.draft("40.5");
+        let width = r.tab(F::StrokeWidth);
+        assert_eq!(r.seeded(), "1");
+        expected["stroke"]["fill"][0]["opacity"] = json!(f64::from(0.405_f32));
+        assert_eq!(r.node(RECT), expected);
+        assert_eq!([TEXT, B, PLAIN, SPARE].map(|id| r.node(id)), unaffected);
+        assert_eq!(r.depths(), 2);
+        assert!(r.host.apply_escape());
+        assert!(r.host.apply_undo());
+        assert_eq!(r.depths(), 1);
+        expected["stroke"]["fill"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("opacity");
+        assert_eq!(r.node(RECT), expected);
+        assert!(r.host.apply_undo());
+        assert_eq!(r.depths(), 0);
+        assert_eq!(r.host.editor_state().doc.pages, base);
+
+        r.layer("Text", false);
+        r.layer("Plain", true);
+        no_paint_hits(&mut r);
+        hit_stroke_width(&mut r, true);
+        assert!(r.host.apply_escape());
+        r.capture("partial-strokes");
+        r.layer("Text", false);
+        r.layer("Outline B", true);
+        hit_paint(&mut r, F::StrokeHex);
+        r.draft("3466D4");
+        r.tab(F::StrokeOpacity);
+        r.draft("65");
+        assert!(r.host.apply_send());
+        assert_eq!(r.depths(), 2);
+        assert_eq!(r.selection(), [TEXT, RECT, B]);
+        for id in [RECT, B] {
+            assert_eq!(
+                r.node(id)["stroke"]["fill"][0],
+                json!({"type":"solid","color":"#3466D4","opacity":f64::from(0.65_f32)})
+            );
+        }
+        assert_eq!(r.node(RECT)["opacity"], 0.65);
+        assert_eq!(r.node(RECT)["stroke"]["thickness"], 1.0);
+        assert_eq!(r.node(B)["stroke"]["thickness"], 3.0);
+        assert_eq!(
+            [TEXT, PLAIN, SPARE].map(|id| r.node(id)),
+            [
+                unaffected[0].clone(),
+                unaffected[2].clone(),
+                unaffected[3].clone()
+            ]
+        );
+        r.capture("two-paints-enter");
+        let committed = r.host.editor_state().doc.pages.clone();
+        let source = r.save("saved");
+        r.menu("open file", FileAction::Open);
+        r.host
+            .install_open_document(
+                jian_ops_schema::load_str(&source).unwrap().value,
+                op_pen_loader::extract_editor_meta(&source),
+                Some("mixed-stroke-paint.op".into()),
+            )
+            .unwrap();
+        assert!(r.selection().is_empty());
+        assert_eq!(r.depths(), 0);
+        assert_eq!(r.host.editor_state().doc.pages, committed);
+        r.capture("opened");
+        r.layer("Text", false);
+        r.layer("Outline B", true);
+        hit_paint(&mut r, F::StrokeHex);
+        assert_eq!(r.seeded(), "#3466D4");
+        r.tab(F::StrokeOpacity);
+        assert_eq!(r.seeded(), "65");
+        r.tab(F::StrokeWidth);
+        r.tab(F::FontSize);
+        assert_eq!(r.seeded(), "16");
+        r.tab(F::LineHeight);
+        assert_eq!(r.seeded(), "Auto");
+        assert!(r.host.apply_escape());
+        assert_eq!(r.depths(), 0);
+        r.capture("reopened");
+        assert_eq!(
+            jian_ops_schema::load_str(&r.save("reopened"))
+                .unwrap()
+                .value
+                .pages,
+            committed
+        );
+
+        for (tag, prop, val) in [
+            ("different-colors", "color", json!("#197252")),
+            ("different-opacities", "opacity", json!(0.47)),
+            ("locked-target", "locked", json!(true)),
+        ] {
+            let mut variant: Value = serde_json::from_str(STROKE_FIXTURE).unwrap();
+            let b = &mut variant["pages"][0]["children"][0]["children"][2];
+            if prop == "locked" {
+                b["locked"] = val;
+            } else {
+                b["stroke"]["fill"][0][prop] = val;
+            }
+            let mut p = Replay::from_source(size, &variant.to_string(), evidence);
+            p.capture("variant-ready");
+            p.layer("Text", false);
+            p.layer("Outline B", true);
+            assert_eq!(p.selection(), [TEXT, RECT, B]);
+            no_paint_hits(&mut p);
+            if prop != "locked" {
+                hit_stroke_width(&mut p, true);
+                assert!(p.host.apply_escape());
+            }
+            assert_eq!(p.depths(), 0);
+            p.capture(tag);
+        }
+        println!(
+            "{}",
+            json!({"r41":true,"viewport":[size.0,size.1],"dpr":2,"host":"raster Skia",
+            "anchors":{"hex":xy(rgb),"opacity":xy(opacity),"width":xy(width)},
+            "fontAndLeadingAfterReopen":[16,"Auto"],"selection":r.selection(),"widths":[1,3],
+            "layerOpacityRetained":r.node(RECT)["opacity"],"undo":[0,1,2,1,0],"saveAndReopen":true,
+            "blockedPaint":["partly styled","different colors","different opacity","locked"]})
         );
     }
 }

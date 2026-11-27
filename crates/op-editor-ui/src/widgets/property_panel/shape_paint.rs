@@ -139,7 +139,7 @@ pub(super) fn compact_field(
     field_value(cx, theme, edit, focus, rect, value, pad);
 }
 
-fn field_value(
+pub(super) fn field_value(
     cx: &mut PaintCx<'_>,
     theme: &Theme,
     edit: &EditContext<'_>,

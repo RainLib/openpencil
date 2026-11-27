@@ -9,11 +9,14 @@ import {dirname,join,resolve} from 'node:path';
 import {createInterface} from 'node:readline';
 import {setTimeout as delay} from 'node:timers/promises';
 import {fileURLToPath} from 'node:url';
+import {isDeepStrictEqual} from 'node:util';
 import {until,withChrome} from './replay-layer-tree-browser.mjs';
 import {screenPng} from './replay-editor-pixels.mjs';
+import {replayMixedStrokePaint} from './replay-mixed-stroke-paint.mjs';
 
 const [,,dest,pkg,mode='verify']=process.argv;
-assert.ok(dest&&pkg&&['observe','verify'].includes(mode),'Usage: replay-mixed-stroke.mjs OUTPUT BUNDLE [observe|verify]');
+assert.ok(dest&&pkg&&['observe','verify','paint','paint-observe'].includes(mode),
+  'Usage: replay-mixed-stroke.mjs OUTPUT BUNDLE [observe|verify|paint|paint-observe]');
 const out=resolve(dest), bundle=await realpath(pkg);
 await mkdir(out,{recursive:true});
 const repo=fileURLToPath(new URL('..',import.meta.url));
@@ -119,6 +122,41 @@ for(const [width,height] of sizes)await withDaemon((url,file,work)=>withChrome(a
   const waiting=(tag,predicate)=>until(async()=>{
     const d=await document();return predicate(d)&&d;
   },tag,7000);
+  const openMenu=async()=>{await click(center(await by(43540)));await until(()=>by(43541),'File menu');};
+  const menu=label=>until(async()=> (await ui()).find(e=>e.role==='menuitem'&&label.test(e.label??'')),'File '+label);
+  const saveBound=async expected=>{
+    const since=events.length;
+    await openMenu();await click(center(await menu(/^Save$/)));
+    const response=await until(()=>events.slice(since).find(e=>e.method==='Network.responseReceived'&&
+      new URL(e.params.response.url).pathname==='/api/file/save'),'real File Save response');
+    assert.equal(response.params.response.status,200);
+    const disk=await until(async()=>{
+      const d=JSON.parse(await readFile(file,'utf8'));
+      return isDeepStrictEqual(d.pages,expected.pages)&&d;
+    },'real .op on disk with the authored pages');
+    await copyFile(file,join(out,width+'-saved.op'));
+    return disk;
+  };
+  const open=async path=>{
+    await cdp('Page.setInterceptFileChooserDialog',{enabled:true});
+    const since=events.length;
+    await openMenu();await click(center(await menu(/^Open file/i)));
+    const picker=await until(()=>events.slice(since).find(e=>e.method==='Page.fileChooserOpened'),'real local file chooser');
+    await cdp('DOM.setFileInputFiles',{backendNodeId:picker.params.backendNodeId,files:[path]});
+  };
+  const download=async expected=>{
+    const downloads=join(dirname(file),'downloads');
+    await mkdir(downloads);await cdp('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:downloads});
+    await openMenu();await click(center(await menu(/^Save$/)));
+    const downloaded=await until(async()=>{
+      const name=(await readdir(downloads)).find(e=>e.endsWith('.op'));
+      return name&&join(downloads,name);
+    },'actual detached Save download');
+    const readback=JSON.parse(await readFile(downloaded,'utf8'));
+    assert.deepEqual(readback.pages,expected.pages);
+    await copyFile(downloaded,join(out,width+'-reopened.op'));
+    return readback;
+  };
 
   await size(width,height);
   await cdp('Page.navigate',{url:url+'/?locale=en-US&theme=dark'});
@@ -145,7 +183,7 @@ for(const [width,height] of sizes)await withDaemon((url,file,work)=>withChrome(a
   await probeScroll();
   const post=signature(await save('one-stroked-scroll'),pane,rail);
   assert.equal(post.canvas,pre.canvas,'Inspector wheel does not pan the painted board');
-  if(mode==='verify')assert.notEqual(post.panel,pre.panel,'actual scroll exposes the groups under Stroke');
+  if(mode==='verify'||mode==='paint')assert.notEqual(post.panel,pre.panel,'actual scroll exposes the groups under Stroke');
   checks.scroll={wheel:680,pre,post};
   await top();
   const point=(isPartial=false)=>[x+133,y+(isPartial?613:621)];
@@ -175,6 +213,13 @@ for(const [width,height] of sizes)await withDaemon((url,file,work)=>withChrome(a
     assert.equal(await canUndo(),false,'exactly one width history entry');
     checks[tag]=widths(restored);
   };
+  if(mode.startsWith('paint')){
+    await replayMixedStrokePaint({mode,width,work,file,ids:[T,A,B,P,U],pane,orig,trace,node,save,
+      range,select,top,active,ime,blur,click,key,stable,change,undo,canUndo,waiting,document,hitWidth,
+      strokeX,fontX,lineX,saveBound,open,download});
+    await publish();
+    return;
+  }
   if(mode==='observe'){
     await click(point());
     assert.notEqual((await active()).id,'op-ime-input','exact baseline had no width hit at the reference row');
@@ -244,28 +289,9 @@ for(const [width,height] of sizes)await withDaemon((url,file,work)=>withChrome(a
   assert.deepEqual(final.pages,expect.pages);
   await select(partial,'finalSelection');
 
-  const openMenu=async()=>{await click(center(await by(43540)));await until(()=>by(43541),'File menu');};
-  const menu=label=>until(async()=> (await ui()).find(e=>e.role==='menuitem'&&label.test(e.label??'')),'File '+label);
-  let since=events.length;
-  await openMenu();await click(center(await menu(/^Save$/)));
-  const response=await until(()=>events.slice(since).find(e=>e.method==='Network.responseReceived'&&
-    new URL(e.params.response.url).pathname==='/api/file/save'),'real File Save response');
-  assert.equal(response.params.response.status,200);
-  const disk=await until(async()=>{
-    const d=JSON.parse(await readFile(file,'utf8'));
-    return node(d,A).stroke?.thickness===8&&node(d,T).lineHeight===1.5&&d;
-  },'real .op on disk');
-  assert.deepEqual(disk.pages,final.pages);
+  const disk=await saveBound(final);
   checks.saved={status:200,widths:widths(disk),fontSize:node(disk,T).fontSize,lineHeight:node(disk,T).lineHeight};
-  await copyFile(file,join(out,width+'-saved.op'));
 
-  await cdp('Page.setInterceptFileChooserDialog',{enabled:true});
-  const open=async path=>{
-    since=events.length;
-    await openMenu();await click(center(await menu(/^Open file/i)));
-    const picker=await until(()=>events.slice(since).find(e=>e.method==='Page.fileChooserOpened'),'real local file chooser');
-    await cdp('DOM.setFileInputFiles',{backendNodeId:picker.params.backendNodeId,files:[path]});
-  };
   await open(file);
   await select([],'openedClean',{bound:false,withPanel:false});
   assert.equal(await canUndo(),false,'reopened history is clean');
@@ -275,17 +301,8 @@ for(const [width,height] of sizes)await withDaemon((url,file,work)=>withChrome(a
   await key('Tab');focus.reopenedLeading=await ime(lineX);
   await key('Escape');await blur();
   await save('reopened');
-  const downloads=join(dirname(file),'downloads');
-  await mkdir(downloads);await cdp('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:downloads});
-  await openMenu();await click(center(await menu(/^Save$/)));
-  const downloaded=await until(async()=>{
-    const name=(await readdir(downloads)).find(e=>e.endsWith('.op'));
-    return name&&join(downloads,name);
-  },'actual detached Save download');
-  const readback=JSON.parse(await readFile(downloaded,'utf8'));
-  assert.deepEqual(readback.pages,disk.pages);
+  const readback=await download(disk);
   checks.reopened={widths:widths(readback),historyClean:true};
-  await copyFile(downloaded,join(out,width+'-reopened.op'));
 
   // Use the original R34 no-stroke fixture through the same real picker.
   const originalR34=join(work,'r34-no-stroke.op');await copyFile(noStroke,originalR34);

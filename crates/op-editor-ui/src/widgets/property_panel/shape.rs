@@ -38,7 +38,7 @@ pub(crate) struct ShapeProfile {
     pub(super) text_growth: Option<TextGrowthValue>,
     pub(super) mixed_editability: Option<(bool, bool, bool)>,
     mixed_typography_editability: [bool; 2],
-    mixed_stroke: Option<(super::mixed_stroke::StrokeSection, bool)>,
+    mixed_stroke: Option<super::mixed_stroke::StrokeFields>,
     typography_fill_height: f32,
     pub context_open: bool,
     pub behavior_open: bool,
@@ -129,7 +129,7 @@ impl ShapeProfile {
                 fields.editable(F::FontSize),
                 fields.editable(F::LineHeight),
             ],
-            mixed_stroke: Some((fields.stroke.section(), fields.editable(F::StrokeWidth))),
+            mixed_stroke: Some(fields.stroke.layout_fields()),
             typography_fill_height: 0.0,
             context_open: false,
             behavior_open: false,
@@ -347,11 +347,10 @@ impl ShapeLayout {
     }
 
     pub(super) fn mixed_stroke(&self) -> Option<super::mixed_stroke::MixedStrokeLayout> {
-        let (section, _) = self.profile.mixed_stroke?;
         Some(super::mixed_stroke::MixedStrokeLayout::new(
             self.panel,
             self.styles + super::mixed::FILL_SUMMARY_HEIGHT,
-            section,
+            self.profile.mixed_stroke?,
         ))
     }
 
@@ -451,14 +450,8 @@ impl ShapeLayout {
                 w,
             );
         }
-        if self
-            .profile
-            .mixed_stroke
-            .is_some_and(|(_, enabled)| enabled)
-        {
-            if let Some(stroke) = self.mixed_stroke() {
-                out.push((F::StrokeWidth, stroke.width_rect()));
-            }
+        if let Some(stroke) = self.mixed_stroke() {
+            stroke.push_inputs(&mut out);
         }
         if let Some(layout) = self.mixed_typography() {
             out.extend(

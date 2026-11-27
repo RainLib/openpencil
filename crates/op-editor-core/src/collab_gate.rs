@@ -228,6 +228,7 @@ impl PropertyFocus {
             P::Opacity => D::NodeProperty(F::Opacity),
             P::FillHex(_) | P::FillOpacity(_) => D::NodeProperty(F::Fill),
             P::StrokeHex
+            | P::StrokeOpacity
             | P::StrokeWidth
             | P::StrokeTopWidth
             | P::StrokeRightWidth

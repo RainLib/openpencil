@@ -121,6 +121,9 @@ impl MixedFields {
         if field == F::StrokeWidth {
             return self.stroke.width_draft();
         }
+        if mixed_stroke::is_paint_field(field) {
+            return self.stroke.paint_draft(field);
+        }
         if mixed_typography::handles(field) {
             return self.typography.draft(field, locale);
         }
@@ -136,6 +139,7 @@ impl MixedFields {
             F::Rotation => self.properties_editable,
             F::Opacity => self.opacity_editable,
             F::StrokeWidth => self.stroke.width_editable(),
+            F::StrokeHex | F::StrokeOpacity => self.stroke.paint_editable(),
             _ => self.typography.editable(field),
         }
     }
@@ -179,6 +183,10 @@ pub(crate) fn commit(state: &mut EditorState, field: F, draft: &str) {
     }
     if field == F::StrokeWidth {
         mixed_stroke::commit_width(state, draft);
+        return;
+    }
+    if mixed_stroke::is_paint_field(field) {
+        mixed_stroke::commit_paint(state, field, draft);
         return;
     }
     if mixed_typography::handles(field) {

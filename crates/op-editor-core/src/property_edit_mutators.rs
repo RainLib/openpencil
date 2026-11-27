@@ -137,6 +137,7 @@ impl EditorState {
                 );
             }
             PropertyFocus::StrokeWidth => return self.cmd_set_node_stroke_width(&sel, value),
+            PropertyFocus::StrokeOpacity => return false, // Mixed paint is committed by the Inspector.
             PropertyFocus::StrokeTopWidth
             | PropertyFocus::StrokeRightWidth
             | PropertyFocus::StrokeBottomWidth
@@ -380,6 +381,7 @@ impl EditorState {
             PropertyFocus::PageBackgroundHex
             | PropertyFocus::FillHex(_)
             | PropertyFocus::StrokeHex
+            | PropertyFocus::StrokeOpacity
             | PropertyFocus::WidgetPlaceholder
             | PropertyFocus::WidgetValue
             | PropertyFocus::WidgetLabel

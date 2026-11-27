@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {until,withChrome} from './replay-layer-tree-browser.mjs';
+import {probeMixedStrokePaint} from './replay-stroke-paint-reference.mjs';
 
-const [,,out]=process.argv;
-assert.ok(out,'Usage: node tools/replay-mixed-stroke-pen.mjs OUTPUT');
+const [,,out,mode='width']=process.argv;
+assert.ok(out&&['width','paint'].includes(mode),'Usage: node tools/replay-mixed-stroke-pen.mjs OUTPUT [width|paint]');
 await mkdir(out,{recursive:true});
 const sizes=[[1298,1029],[820,700]].filter(([w])=>!process.env.OPENPENCIL_R38_WIDTH||w===+process.env.OPENPENCIL_R38_WIDTH);
 assert.ok(sizes.length,'OPENPENCIL_R38_WIDTH must be 1298 or 820');
@@ -176,6 +177,13 @@ for(const [width,height] of sizes)await withChrome(async ({cdp,js,size,move,clic
     await click(at(e));await stable();
     assert.equal(readStroke(await pane()).width,'1');
   };
+
+  if(mode==='paint'){
+    await probeMixedStrokePaint({width,height,names:[T,A,B,P,U],pane,heading,strokeFields,widthField,
+      range,rowClick,add,editWidth,emit,capture,focus,show,input,click,key,stable,wheel,undo});
+    await emit('trusted-events',{events:await js('window.r38Events')});
+    return;
+  }
 
   await range([T,A]);
   const empty=await capture('no-stroke',true);
