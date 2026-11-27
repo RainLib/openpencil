@@ -48,7 +48,7 @@ python3 docs/testing/r6-presentation/bound_deck.py http://127.0.0.1:18977 "$proo
 
 ```sh
 cargo test --locked --offline -p op-editor-ui -p op-host-native -p op-host-web -p op-preview-core --features op-host-native/gl-host,op-host-web/canvaskit --lib
-cargo test --locked --offline -p op-host-desktop --bin openpencil-desktop
+cargo test --locked --offline -p op-host-desktop
 cargo test --locked --offline -p op-engine-ffi --features editor --lib editor_pointer_release
 cargo test --locked --offline -p op-render-export --test routed_shader_clock
 cargo check --locked --offline --target wasm32-unknown-unknown -p op-host-web --no-default-features --features web
@@ -58,3 +58,5 @@ python3 tools/check-duplication.py
 ```
 
 Native 回归使用真实 Skia raster surface 检查暗舞台、宽／窄页像素、独立摄像机、退出后原选区可 nudge/undo、应用状态、动画与遮罩。宿主和桌面 runner 的测试不等同于实机 winit 窗口、系统键鼠或系统原生全屏测试。浏览器的 DOM Fullscreen 有真实事件和界面回归，不据此推断 Windows、macOS 原生窗口或 Pen 全屏。普通 SVG 和既有 Shader 的对照使用原有的 routed fixture 回归。本次不改 Renderer、Jian、R3/R4/R5 或 FX-06 MP4 像素门禁。
+
+工作台合流另用 [R1 回放](../editor-workspace-r1/README.md)。窄窗退出 Play 会恢复原编辑缩放，导入的 SVG 在原缩放可能很小。回放先确认选中真实可编辑图层，再通过 Shift+2 缩放到选区检查着色，然后用 UI 保存和重开。完整桌面测试命令同时构建 ACP 回归用的 example。

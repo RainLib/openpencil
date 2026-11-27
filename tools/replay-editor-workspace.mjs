@@ -336,8 +336,16 @@ try {
           return page.children.find(item => item.name === 'r1-import' && item.type === 'group');
         }, 'daemon receives the editable SVG tree');
         assert.equal(imported.children[0].type, 'rectangle');
-        const importShot = await shot('r1-820-import');
-        assert.ok(screensContain(importShot, [4,183,136], 8), 'editable SVG is visibly inside the narrow canvas');
+        await shot('r1-820-import-at-editor-zoom');
+        // Play now restores the editor's fit zoom. On the narrow viewport
+        // the selected SVG can be smaller than the screenshot sampling grid.
+        // Invoke the real Zoom to Selection action before checking its fill.
+        await key('2', 'Digit2', 8);
+        const importShot = await until(async () => {
+          const {data} = await cdp('Page.captureScreenshot', {format:'png'});
+          return screensContain(data, [4,183,136], 8) && data;
+        }, 'selected SVG paints after Zoom to Selection');
+        await writeFile(join(output, 'r1-820-import.png'), Buffer.from(importShot, 'base64'));
         await click(left + 80, top + 52);
         await reachPage(0);
 
