@@ -101,7 +101,9 @@ fn shader_time_follows_the_paused_playhead_only_inside_its_scope() {
     use crate::layout_scene::SceneShader;
     let mut state = state();
     state.toggle_motion_timeline();
-    state.scrub_motion_playhead(200.0, 0);
+    // A ruler drag can land between two milliseconds. The shader must
+    // use the same rounded sample as the vector clip.
+    state.scrub_motion_playhead(199.6, 0);
     let mut base = scene();
     for root in &mut base.pages[0].children {
         root.children[0].shader = Some(SceneShader {
@@ -114,6 +116,7 @@ fn shader_time_follows_the_paused_playhead_only_inside_its_scope() {
         });
     }
     let sampled = canvas_paint_scene(&state, &base, None, 99_000).unwrap();
+    assert_eq!(opacity(&sampled, "card"), 0.5);
     assert_eq!(
         sampled
             .active_page()

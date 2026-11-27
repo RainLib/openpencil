@@ -134,6 +134,9 @@ pub struct PreviewSession {
     pub(crate) animation: crate::animation::PreviewAnimationState,
     /// P1 node-level motion declarations and per-screen trigger state.
     pub(crate) motion: jian_core::motion::MotionTriggers,
+    /// Logical first frame shared by the mounted screen's vector entrance
+    /// and shader fills. Absent while Play is still opening.
+    pub(crate) playback_started_ms: Option<u64>,
     /// Host reduced-motion preference; document preference can only reduce it.
     pub(crate) host_motion_preference: jian_ops_schema::motion::MotionPreference,
     /// APP MODE state (routed multi-screen doc), or `None` for the
@@ -315,6 +318,7 @@ impl PreviewSession {
             host_motion_preference,
         };
         let debug = crate::debug_trace::PreviewDebugState::default();
+        debug.note_host_time(now_ms);
         let _ = canvas_size; // layout is root-derived, not canvas-derived.
 
         // Track C-1: if the document has no authored `screen` marker at
@@ -552,6 +556,7 @@ impl PreviewSession {
             asset_source_identity: None,
             animation,
             motion,
+            playback_started_ms: None,
             host_motion_preference,
             app,
             gesture_mappings: HashMap::new(),
@@ -593,6 +598,17 @@ impl PreviewSession {
         }
         let now_ms = self.debug.logical_time(now_ms);
         self.set_logical_now_ms(now_ms);
+    }
+
+    /// Translate a host paint timestamp into the same clock the motion
+    /// sampler uses. A paused paint or a stale host timestamp cannot move
+    /// a transition (or a shader on either of its layers).
+    pub(crate) fn logical_frame_time(&self, host_now_ms: u64) -> u64 {
+        if self.debug.is_paused() {
+            self.last_now_ms
+        } else {
+            self.last_now_ms.max(self.debug.logical_time(host_now_ms))
+        }
     }
 
     pub(crate) fn set_logical_now_ms(&mut self, now_ms: u64) {

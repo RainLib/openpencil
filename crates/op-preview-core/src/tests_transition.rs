@@ -207,6 +207,7 @@ fn paint_framed_animated_composites_two_layers_while_active() {
     session.dispatch_tap(bx, by);
     session.reconcile(1_000);
     assert!(session.transition_active_for_test(1_100));
+    session.set_now_ms(1_100);
 
     let (root_id, _) = session.framed_root().expect("framed root");
     let (content_clip, content_origin, fit) = framed_paint_args();
@@ -245,6 +246,7 @@ fn paint_framed_animated_falls_back_to_single_layer_once_finished() {
     session.dispatch_tap(bx, by);
     session.reconcile(1_000);
     assert!(!session.transition_active_for_test(1_400));
+    session.set_now_ms(1_400);
 
     let (root_id, _) = session.framed_root().expect("framed root");
     let (content_clip, content_origin, fit) = framed_paint_args();

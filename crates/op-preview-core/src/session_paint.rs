@@ -31,6 +31,7 @@ use op_editor_ui::{Color, Point2D, Rect, RenderBackend};
 
 use crate::scene_helpers::apply_widget_state;
 use crate::session::PreviewSession;
+use crate::transition::TransitionViewport;
 
 /// A video poster that a web preview host should mount as a DOM media
 /// element. The scene remains the source of truth for geometry; this DTO
@@ -140,6 +141,22 @@ impl PreviewSession {
                 canvas_region.size.y + CULL_MARGIN * 2.0,
             ),
         };
+        if let Some(transition) = self.active_screen_transition() {
+            self.paint_screen_transition(
+                backend,
+                transition,
+                page,
+                None,
+                &TransitionViewport {
+                    clip: canvas_region,
+                    origin: viewport_origin,
+                    fit: zoom,
+                    cull,
+                },
+            );
+            return;
+        }
+        let _sample = self.begin_shader_sample();
         backend.save();
         backend.clip_rect(canvas_region);
         {
@@ -148,7 +165,13 @@ impl PreviewSession {
             };
             paint_scene_page_without_video_badge(&mut cx, page, viewport_origin, zoom, cull);
         }
-        self.paint_focus_caret(backend, scene, viewport_origin, zoom, now_ms);
+        self.paint_focus_caret(
+            backend,
+            scene,
+            viewport_origin,
+            zoom,
+            self.logical_frame_time(now_ms),
+        );
         backend.restore();
     }
 

@@ -5,12 +5,11 @@
 //! scene builder binds `size`; an authored `time` value is overridden.
 //!
 //! The clock is paint-scoped rather than threaded through `PaintCx`: a host
-//! opens a [`FrameScope`] around its canvas paint, and the shader painter
-//! reads the time from it. Anything that paints without a scope — PNG / PDF
-//! / SVG export, screenshots, thumbnails — renders deterministically at
-//! `time = 0`. The scope also records whether an animated shader was drawn,
-//! so the shared animation deadline keeps requesting frames while one is on
-//! screen and the native pan cache can stand aside instead of freezing it.
+//! opens a [`FrameScope`] around its canvas paint. Preview or motion export
+//! can override that ambient clock with a playback sample. Static export,
+//! screenshots, and thumbnails paint without a clock and bind `time = 0`.
+//! The host scope records whether a live shader was drawn, so it can keep
+//! requesting frames and the native pan cache can stand aside.
 
 use std::cell::Cell;
 
@@ -21,7 +20,7 @@ thread_local! {
     /// Seconds bound to `time` for the frame in progress; `None` outside a
     /// host frame (exports).
     static FRAME_TIME_S: Cell<Option<f32>> = const { Cell::new(None) };
-    static SAMPLE_TIME_S: Cell<Option<f32>> = const { Cell::new(None) };
+    static PLAYBACK_SAMPLE: Cell<Option<PlaybackSample>> = const { Cell::new(None) };
     /// Host clock at the first frame, so `time` starts near zero and keeps
     /// f32 precision however large the host's millisecond clock is.
     static EPOCH_MS: Cell<Option<u64>> = const { Cell::new(None) };
@@ -41,10 +40,10 @@ pub struct FrameScope {
 pub fn begin_frame(now_ms: u64) -> FrameScope {
     let epoch = EPOCH_MS.with(|epoch| *epoch.get().get_or_insert(now_ms));
     EPOCH_MS.with(|cell| cell.set(Some(epoch)));
-    let seconds = now_ms.saturating_sub(epoch) as f64 / 1000.0;
+    let seconds = sample_seconds(now_ms.saturating_sub(epoch));
     PAINTED.with(|painted| painted.set(false));
     FrameScope {
-        previous: FRAME_TIME_S.with(|time| time.replace(Some(seconds as f32))),
+        previous: FRAME_TIME_S.with(|time| time.replace(Some(seconds))),
     }
 }
 
@@ -55,43 +54,71 @@ impl Drop for FrameScope {
     }
 }
 
-/// Paint an offline sample at its own time without changing the host's epoch
-/// or whether the most recent host frame drew an animated shader.
-pub fn with_sample_time<T>(time_ms: u64, paint: impl FnOnce() -> T) -> T {
-    struct RestoreClock(Option<f32>, Option<f32>, bool);
-    impl Drop for RestoreClock {
-        fn drop(&mut self) {
-            FRAME_TIME_S.with(|time| time.set(self.0));
-            SAMPLE_TIME_S.with(|time| time.set(self.1));
-            PAINTED.with(|painted| painted.set(self.2));
-        }
+/// Convert the integer millisecond sample shared by vector tracks and
+/// exporters into the shader's seconds uniform.
+pub fn sample_seconds(time_ms: u64) -> f32 {
+    (time_ms as f64 / 1000.0) as f32
+}
+
+#[derive(Clone, Copy)]
+struct PlaybackSample {
+    seconds: f32,
+    advancing: bool,
+}
+
+/// Scoped playback time overriding both ambient and timeline-only fills.
+/// An advancing sample can request host frames. A paused, outgoing, or
+/// offline sample never schedules frames of its own.
+#[must_use = "the scope holds the playback sample until dropped"]
+pub struct PlaybackSampleScope(Option<PlaybackSample>);
+
+pub fn begin_playback_sample(time_ms: u64, advancing: bool) -> PlaybackSampleScope {
+    let sample = PlaybackSample {
+        seconds: sample_seconds(time_ms),
+        advancing,
+    };
+    PlaybackSampleScope(PLAYBACK_SAMPLE.with(|time| time.replace(Some(sample))))
+}
+
+impl Drop for PlaybackSampleScope {
+    fn drop(&mut self) {
+        PLAYBACK_SAMPLE.with(|time| time.set(self.0));
     }
-    let seconds = Some((time_ms as f64 / 1000.0) as f32);
-    let _restore = RestoreClock(
-        FRAME_TIME_S.with(|time| time.replace(seconds)),
-        SAMPLE_TIME_S.with(|time| time.replace(seconds)),
-        PAINTED.with(Cell::get),
-    );
+}
+
+/// Paint an offline sample without changing the host clock or wake state.
+pub fn with_sample_time<T>(time_ms: u64, paint: impl FnOnce() -> T) -> T {
+    let _sample = begin_playback_sample(time_ms, false);
     paint()
 }
 
 /// A timeline-only shader stays at its first frame in the idle editor.
-/// Explicit export samples still receive their timestamps.
+/// An explicit playback sample uses the same time as an ambient shader.
 pub(crate) fn bind_sample_time(sksl: &str) -> Option<f32> {
-    declares_time_uniform(sksl).then(|| SAMPLE_TIME_S.with(Cell::get).unwrap_or(0.0))
+    bind(sksl, false)
 }
 
 /// The value to bind to `time` for `sksl`, or `None` when the program has
-/// no `time` uniform. Marks the frame as animated when a host clock runs.
+/// no `time` uniform. Marks the frame as animated when time is advancing.
 pub fn bind_time(sksl: &str) -> Option<f32> {
+    bind(sksl, true)
+}
+
+fn bind(sksl: &str, ambient: bool) -> Option<f32> {
     if !declares_time_uniform(sksl) {
         return None;
     }
-    let time = FRAME_TIME_S.with(Cell::get);
-    if time.is_some() {
+    let frame_time = FRAME_TIME_S.with(Cell::get);
+    let sample = PLAYBACK_SAMPLE.with(Cell::get);
+    if frame_time.is_some() && sample.map_or(ambient, |sample| sample.advancing) {
         PAINTED.with(|painted| painted.set(true));
     }
-    Some(time.unwrap_or(0.0))
+    Some(
+        sample
+            .map(|sample| sample.seconds)
+            .or(frame_time.filter(|_| ambient))
+            .unwrap_or(0.0),
+    )
 }
 
 /// Whether the last completed host frame painted an animated shader.
@@ -140,6 +167,29 @@ mod tests {
             "uniform float timeScale; float time = 1.0;"
         ));
         assert_eq!(bind_time("half4 main(float2 p) { return half4(1); }"), None);
+    }
+
+    #[test]
+    fn nested_playback_samples_restore_the_clock_and_only_live_paint_wakes() {
+        {
+            let _frame = begin_frame(9_000);
+            let _paused = begin_playback_sample(120, false);
+            assert_eq!(bind_time(ANIMATED), Some(0.12));
+            with_sample_time(500, || {
+                assert_eq!(bind_sample_time(ANIMATED), Some(0.5));
+            });
+            assert_eq!(bind_sample_time(ANIMATED), Some(0.12));
+        }
+        assert!(!animated_shader_on_screen());
+        {
+            let _frame = begin_frame(10_000);
+            {
+                let _playing = begin_playback_sample(250, true);
+                assert_eq!(bind_sample_time(ANIMATED), Some(0.25));
+            }
+            assert_eq!(bind_sample_time(ANIMATED), Some(0.0));
+        }
+        assert!(animated_shader_on_screen());
     }
 
     #[test]

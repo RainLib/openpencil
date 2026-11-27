@@ -581,7 +581,9 @@ impl crate::session::PreviewSession {
 
     pub fn reset(&mut self) -> Result<(), crate::PreviewEnterError> {
         let seed = self.reset_seed.clone();
-        let now_ms = self.last_now_ms;
+        // The rebuilt session has no pause offset. Start it at the last
+        // host time so the next host frame doesn't replay the paused gap.
+        let now_ms = self.debug.last_host_time().max(self.last_now_ms);
         let asset_source_identity = self.asset_source_identity;
         let rebuilt = crate::PreviewSession::enter_with_host_motion_preference(
             &seed.document,

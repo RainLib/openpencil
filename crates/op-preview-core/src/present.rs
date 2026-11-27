@@ -322,6 +322,8 @@ impl PreviewSession {
         pinned_top: Option<&PinnedPaint>,
         now_ms: u64,
     ) {
+        let now_ms = self.logical_frame_time(now_ms);
+        let _sample = self.begin_shader_sample();
         let overlaid;
         let scene = if self.runtime.widget_states.iter().next().is_none()
             && !self.has_preview_widget_visuals()

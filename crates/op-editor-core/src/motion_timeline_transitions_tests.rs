@@ -128,6 +128,21 @@ fn playback_follows_the_clock_and_stops_or_wraps_at_the_end() {
 }
 
 #[test]
+fn play_mode_leaves_the_editor_timeline_at_the_last_visible_frame() {
+    let mut state = state();
+    state.toggle_motion_timeline();
+    state.toggle_motion_playback(1_000);
+    state.tick_motion_timeline(1_200);
+
+    state.editor_ui.enter_preview();
+    assert_eq!(state.motion_timeline_deadline(1_200), None);
+    assert!(!state.tick_motion_timeline(9_000));
+    state.editor_ui.exit_preview();
+    assert!(!state.editor_ui.motion_timeline.playing);
+    assert_eq!(state.editor_ui.motion_timeline.playhead_ms, 200.0);
+}
+
+#[test]
 fn scrubbing_clamps_and_closing_stops() {
     let mut state = state();
     state.toggle_motion_timeline();

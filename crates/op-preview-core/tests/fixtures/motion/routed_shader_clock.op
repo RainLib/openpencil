@@ -1,0 +1,100 @@
+{
+  "version": "1.1",
+  "id": "routed-shader-clock",
+  "state": {"remembered": {"type": "bool", "default": false}},
+  "children": [],
+  "pages": [
+    {
+      "id": "page-a", "name": "A · 开始",
+      "children": [{
+        "type": "frame", "id": "screen-a", "name": "A · 开始", "screen": "/",
+        "width": 320, "height": 480, "layout": "none", "clipContent": true,
+        "fill": [{"type": "solid", "color": "#f2f6fb"}],
+        "children": [
+          {"type": "text", "id": "a-title", "x": 24, "y": 24, "fontSize": 28, "fontWeight": 700,
+           "content": "A · 共享时钟", "fill": [{"type": "solid", "color": "#17324f"}]},
+          {"type": "text", "id": "a-caption", "x": 24, "y": 67, "fontSize": 16,
+           "content": "矢量与着色器同时开始", "fill": [{"type": "solid", "color": "#45617e"}]},
+          {
+            "type": "rectangle", "id": "a-clock", "name": "Timeline-clock SkSL",
+            "x": 24, "y": 104, "width": 272, "height": 76, "cornerRadius": 16,
+            "fill": [{"type": "shader", "uniforms": {"motionClock": 1},
+              "sksl": "uniform float time; half4 main(float2 p) { float phase = clamp(time / 0.8, 0.0, 1.0); return half4(0.22 + 0.70 * phase, 0.70 - 0.36 * phase, 0.50, 1.0); }"}]
+          },
+          {
+            "type": "path", "id": "a-vector", "name": "Editable imported SVG",
+            "x": 24, "y": 201, "width": 96, "height": 60, "closed": true,
+            "d": "M 0 30 L 24 0 L 48 24 L 72 0 L 96 30 L 72 60 L 48 36 L 24 60 Z",
+            "fill": [{"type": "solid", "color": "#17324f"}],
+            "animations": [{"trigger": "mount", "durationMs": 800, "easing": "linear",
+              "keyframes": {"from": {"translateX": 0}, "to": {"translateX": 120}}}]
+          },
+          {"type": "text", "id": "remember-label", "x": 24, "y": 302, "fontSize": 16,
+           "content": "跨页面保留", "fill": [{"type": "solid", "color": "#17324f"}]},
+          {"type": "switch", "id": "remember-switch", "x": 242, "y": 298, "width": 54, "height": 28,
+           "checked": false, "bindings": {"bind:value": "$state.remembered"}},
+          {"type": "text", "id": "local-label", "x": 24, "y": 350, "fontSize": 16,
+           "content": "离开后重置", "fill": [{"type": "solid", "color": "#17324f"}]},
+          {"type": "switch", "id": "local-switch", "x": 242, "y": 346, "width": 54, "height": 28,
+           "checked": false},
+          {
+            "type": "frame", "id": "go-b", "name": "Go to B", "layout": "none",
+            "x": 24, "y": 408, "width": 272, "height": 48, "cornerRadius": 12,
+            "fill": [{"type": "solid", "color": "#17324f"}], "semantics": {"role": "button"},
+            "events": {"onTap": [{"push": {"path": "'/b'", "transition": {
+              "kind": "fade", "durationMs": 800, "easing": "linear"}}}]},
+            "children": [{"type": "text", "id": "go-label", "x": 18, "y": 13, "fontSize": 16,
+              "content": "前往 B  →", "fill": [{"type": "solid", "color": "#ffffff"}]}]
+          }
+        ]
+      }]
+    },
+    {
+      "id": "page-b", "name": "B · 矢量与遮罩",
+      "children": [{
+        "type": "frame", "id": "screen-b", "name": "B · 矢量与遮罩", "screen": "/b",
+        "width": 320, "height": 480, "layout": "none", "clipContent": true,
+        "fill": [{"type": "solid", "color": "#faf6ef"}],
+        "children": [
+          {"type": "text", "id": "b-title", "x": 24, "y": 24, "fontSize": 28, "fontWeight": 700,
+           "content": "B · 矢量与遮罩", "fill": [{"type": "solid", "color": "#17324f"}]},
+          {"type": "text", "id": "b-caption", "x": 24, "y": 67, "fontSize": 16,
+           "content": "同一帧 · 预览与导出", "fill": [{"type": "solid", "color": "#45617e"}]},
+          {
+            "type": "frame", "id": "b-masked-art", "name": "Alpha mask with editable artwork",
+            "x": 24, "y": 116, "width": 272, "height": 202, "layout": "none",
+            "children": [
+              {"type": "text", "id": "in-mask-title", "x": 58, "y": 46, "fontSize": 17,
+               "content": "遮罩内的中文", "fill": [{"type": "solid", "color": "#17324f"}]},
+              {
+                "type": "path", "id": "b-vector", "name": "Editable imported SVG",
+                "x": 10, "y": 77, "width": 96, "height": 60, "closed": true,
+                "d": "M 0 30 L 24 0 L 48 24 L 72 0 L 96 30 L 72 60 L 48 36 L 24 60 Z",
+                "fill": [{"type": "solid", "color": "#17324f"}],
+                "animations": [{"trigger": "mount", "durationMs": 800, "easing": "linear",
+                  "keyframes": {"from": {"translateX": 0}, "to": {"translateX": 134}}}]
+              },
+              {
+                "type": "rectangle", "id": "b-clock", "name": "SkSL inside alpha mask",
+                "width": 272, "height": 202,
+                "fill": [{"type": "shader",
+                  "sksl": "uniform float time; half4 main(float2 p) { float phase = clamp(time / 0.8, 0.0, 1.0); return half4(0.18 + 0.72 * phase, 0.68 - 0.36 * phase, 0.80, 1.0); }"}]
+              },
+              {"type": "ellipse", "id": "b-window", "name": "Alpha mask", "maskType": "alpha",
+               "x": 20, "y": 16, "width": 232, "height": 160,
+               "fill": [{"type": "solid", "color": "#ffffff"}]}
+            ]
+          },
+          {
+            "type": "frame", "id": "back-a", "name": "Back to A", "layout": "none",
+            "x": 24, "y": 408, "width": 272, "height": 48, "cornerRadius": 12,
+            "fill": [{"type": "solid", "color": "#17324f"}], "semantics": {"role": "button"},
+            "events": {"onTap": [{"pop": null}]},
+            "children": [{"type": "text", "id": "back-label", "x": 18, "y": 13, "fontSize": 16,
+              "content": "←  返回 A", "fill": [{"type": "solid", "color": "#ffffff"}]}]
+          }
+        ]
+      }]
+    }
+  ]
+}

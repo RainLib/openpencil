@@ -10,10 +10,8 @@
 //! [`super::app_mode`]'s `reconcile` constructs a [`ScreenTransition`] on
 //! every screen switch, snapshotting the OUTGOING scene page before it
 //! overwrites `PreviewSession::scene` with the entering one.
-//! [`PreviewSession::paint_framed_animated`] is the device frame's paint
-//! entry point (`op-host-native::widget_host::preview_frame`) — it routes
-//! straight to the steady-state [`PreviewSession::paint_framed`] once the
-//! animation finishes, or composites both layers while it plays.
+//! The device-frame and bare-canvas painters composite the same two layers
+//! against the session's most recently pumped motion clock.
 //!
 //! "Skippable" (a nav firing again mid-animation): `reconcile` always
 //! REPLACES `self.transition` outright rather than queuing — the very
@@ -32,6 +30,7 @@ pub(crate) use jian_core::motion::screen_transition::{
 };
 use jian_core::motion::TimedTransition;
 use op_editor_ui::layout_scene::{LayoutScene, SceneNode, ScenePage};
+use op_editor_ui::shader_clock::begin_playback_sample;
 use op_editor_ui::widgets::{paint_scene_page_with, PaintCx, PaintSceneOptions};
 use op_editor_ui::{Point2D, Rect, RenderBackend};
 
@@ -57,6 +56,8 @@ pub(crate) struct ScreenTransition {
     /// The scene page as it looked immediately before this switch — the
     /// layer a push/pop slides or a replace fades out.
     outgoing: ScenePage,
+    /// Shaders in the snapshot must freeze with its vector/widget pose.
+    outgoing_shader_ms: u64,
 }
 
 /// R8: the single deferred discrete input held across a transition.
@@ -159,13 +160,14 @@ impl TransitionTapTracker {
 impl ScreenTransition {
     #[cfg(test)]
     pub(crate) fn start(kind: TransitionKind, outgoing: ScenePage, now_ms: u64) -> Self {
-        Self::start_with(kind, None, outgoing, now_ms)
+        Self::start_with(kind, None, outgoing, 0, now_ms)
     }
 
     pub(crate) fn start_with(
         kind: TransitionKind,
         spec: Option<&ScreenTransitionSpec>,
         outgoing: ScenePage,
+        outgoing_shader_ms: u64,
         now_ms: u64,
     ) -> Self {
         let resolved = ResolvedScreenTransition::resolve(spec, kind);
@@ -173,6 +175,7 @@ impl ScreenTransition {
             clock: TimedTransition::new(now_ms, resolved.duration_ms),
             resolved,
             outgoing,
+            outgoing_shader_ms,
         }
     }
 
@@ -221,26 +224,32 @@ fn fade_scene_node(node: &mut SceneNode, factor: f32) {
     node.composite_opacity = authored_opacity * factor;
 }
 
-/// Paint one root, optionally faded, inside `content_clip`. Mirrors the
-/// clip/cull/paint sequence `PreviewSession::paint_framed` uses for its
-/// single (steady-state) layer.
-#[allow(clippy::too_many_arguments)]
+/// Placement shared by the device and bare-canvas transition painters.
+pub(crate) struct TransitionViewport {
+    pub(crate) clip: Rect,
+    pub(crate) origin: Point2D,
+    pub(crate) fit: f32,
+    pub(crate) cull: Rect,
+}
+
+/// Paint one layer (all roots or the selected device root), optionally
+/// faded, inside the preview viewport.
 fn paint_content_layer(
     backend: &mut dyn RenderBackend,
     page: &ScenePage,
-    root_id: &str,
-    origin: Point2D,
-    fit: f32,
-    content_clip: Rect,
-    cull: Rect,
+    only_root: Option<&str>,
+    viewport: &TransitionViewport,
+    offset: (f32, f32),
     fade: Option<f32>,
 ) {
     let faded_page;
     let page_ref: &ScenePage = match fade {
         Some(factor) => {
             let mut clone = page.clone();
-            if let Some(root) = clone.children.iter_mut().find(|c| c.id == root_id) {
-                fade_scene_node(root, factor);
+            for root in &mut clone.children {
+                if only_root.is_none_or(|id| root.id == id) {
+                    fade_scene_node(root, factor);
+                }
             }
             faded_page = clone;
             &faded_page
@@ -248,17 +257,17 @@ fn paint_content_layer(
         None => page,
     };
     backend.save();
-    backend.clip_rect(content_clip);
+    backend.clip_rect(viewport.clip);
     {
         let mut cx = PaintCx { backend };
         paint_scene_page_with(
             &mut cx,
             page_ref,
-            origin,
-            fit,
-            cull,
+            viewport.origin + Point2D::new(offset.0, offset.1),
+            viewport.fit,
+            viewport.cull,
             PaintSceneOptions {
-                only_root: Some(root_id),
+                only_root,
                 skip_node: None,
             },
         );
@@ -267,17 +276,47 @@ fn paint_content_layer(
 }
 
 impl PreviewSession {
+    pub(crate) fn active_screen_transition(&self) -> Option<&ScreenTransition> {
+        self.transition
+            .as_ref()
+            .filter(|t| t.is_active(self.last_now_ms) && !t.outgoing.children.is_empty())
+    }
+
+    pub(crate) fn paint_screen_transition(
+        &self,
+        backend: &mut dyn RenderBackend,
+        transition: &ScreenTransition,
+        entering_page: &ScenePage,
+        entering_root: Option<&str>,
+        viewport: &TransitionViewport,
+    ) {
+        let outgoing_root = entering_root.and_then(|_| transition.outgoing.children.first());
+        let linear_t = transition.clock.linear_t(self.last_now_ms);
+        let size = (viewport.clip.size.x, viewport.clip.size.y);
+        for layer in transition.resolved.layers_at(linear_t, size) {
+            let (page, root, _sample) = match layer.screen {
+                TransitionScreen::Outgoing => (
+                    &transition.outgoing,
+                    outgoing_root.map(|node| node.id.as_str()),
+                    begin_playback_sample(transition.outgoing_shader_ms, false),
+                ),
+                TransitionScreen::Entering => {
+                    (entering_page, entering_root, self.begin_shader_sample())
+                }
+            };
+            let fade =
+                (transition.resolved.effect == TransitionEffect::Fade).then_some(layer.alpha);
+            paint_content_layer(backend, page, root, viewport, (layer.dx, layer.dy), fade);
+        }
+    }
+
     /// Device-frame paint entry point (`widget_host::preview_frame`
     /// calls this in place of [`PreviewSession::paint_framed`]): routes
     /// straight through when no transition is playing, or composites the
     /// outgoing + entering screens for the in-flight animation.
     ///
-    /// Deliberately simplified versus the steady-state `paint_framed` for
-    /// the animation's short window: no pinned nav / status-bar strip and
-    /// no focus caret paint while `is_active` — all three resume the very
-    /// next frame the animation ends. Both layers otherwise go through the
-    /// exact same painter (`paint_scene_page_with`) `paint_framed` itself
-    /// calls.
+    /// The host advances the session before paint. Pinned strips use the entering
+    /// screen; only the focus caret is suppressed while it slides/fades.
     #[allow(clippy::too_many_arguments)]
     pub fn paint_framed_animated(
         &self,
@@ -288,9 +327,9 @@ impl PreviewSession {
         fit: f32,
         pinned: Option<&super::present::PinnedPaint>,
         pinned_top: Option<&super::present::PinnedPaint>,
-        now_ms: u64,
+        host_now_ms: u64,
     ) {
-        let Some(transition) = self.transition.as_ref().filter(|t| t.is_active(now_ms)) else {
+        let Some(transition) = self.active_screen_transition() else {
             self.paint_framed(
                 backend,
                 only_root,
@@ -299,24 +338,10 @@ impl PreviewSession {
                 fit,
                 pinned,
                 pinned_top,
-                now_ms,
+                host_now_ms,
             );
             return;
         };
-        let Some(outgoing_root) = transition.outgoing.children.first() else {
-            self.paint_framed(
-                backend,
-                only_root,
-                content_clip,
-                content_origin,
-                fit,
-                pinned,
-                pinned_top,
-                now_ms,
-            );
-            return;
-        };
-        let outgoing_id = outgoing_root.id.clone();
 
         let overlaid_entering;
         let entering_scene: &LayoutScene = if self.runtime.widget_states.iter().next().is_none()
@@ -347,18 +372,18 @@ impl PreviewSession {
             ),
         };
 
-        let time = transition.clock.linear_t(now_ms);
-        let viewport = (content_clip.size.x, content_clip.size.y);
-        for layer in transition.resolved.layers_at(time, viewport) {
-            let (page, root) = match layer.screen {
-                TransitionScreen::Outgoing => (&transition.outgoing, outgoing_id.as_str()),
-                TransitionScreen::Entering => (entering_page, only_root),
-            };
-            let origin = Point2D::new(content_origin.x + layer.dx, content_origin.y + layer.dy);
-            let fade =
-                (transition.resolved.effect == TransitionEffect::Fade).then_some(layer.alpha);
-            paint_content_layer(backend, page, root, origin, fit, content_clip, cull, fade);
-        }
+        self.paint_screen_transition(
+            backend,
+            transition,
+            entering_page,
+            Some(only_root),
+            &TransitionViewport {
+                clip: content_clip,
+                origin: content_origin,
+                fit,
+                cull,
+            },
+        );
 
         // The pinned strips stay STEADY through the whole slide/fade,
         // painted opaque from the entering screen — exactly as
@@ -368,6 +393,7 @@ impl PreviewSession {
         // host inset past the strips), so a tab switch flashes the nav
         // to bare bezel and back — the opposite of what a persistent
         // bottom bar is for.
+        let _sample = self.begin_shader_sample();
         for paint in [pinned, pinned_top].into_iter().flatten() {
             if entering_page.find(&paint.node_id).is_none() {
                 continue;
@@ -409,9 +435,11 @@ impl PreviewSession {
     /// one or two discrete jumps whenever an unrelated event happens to
     /// trigger a paint.
     pub fn transition_active(&self) -> bool {
-        self.transition
-            .as_ref()
-            .is_some_and(|t| t.is_active(self.last_now_ms))
+        !self.debug.is_paused()
+            && self
+                .transition
+                .as_ref()
+                .is_some_and(|t| t.is_active(self.last_now_ms))
     }
 
     /// Test-only: whether a transition is currently playing at `now_ms`.

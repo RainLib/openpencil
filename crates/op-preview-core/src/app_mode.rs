@@ -192,6 +192,21 @@ impl PreviewSession {
     /// `now_ms` seeds a new Track C-3 transition's clock on a switch —
     /// see `crate::preview::transition`.
     pub fn reconcile(&mut self, now_ms: u64) -> ReconcileOutcome {
+        self.debug.note_host_time(now_ms);
+        if self.debug.is_paused() {
+            return ReconcileOutcome::default();
+        }
+        if self.logical_frame_time(now_ms) > self.last_now_ms
+            && self
+                .app
+                .as_ref()
+                .is_some_and(|app| app.router.current().path != app.current_path)
+        {
+            // Hosts normally pump before reconcile. Standalone callers
+            // still sample the outgoing vector and shader at the same time.
+            self.set_now_ms(now_ms);
+        }
+        let now_ms = self.last_now_ms;
         let (pending_path, old_path, old_page_idx) = {
             let Some(app) = self.app.as_ref() else {
                 return ReconcileOutcome::default();
@@ -210,6 +225,19 @@ impl PreviewSession {
         // would be cancelled by the swap's task teardown, and executed
         // synchronously they could deadlock on authored `delay` actions.
         let switching = pending_path != old_path;
+        // Take the snapshot BEFORE Jian swaps the document and prunes the
+        // old screen's widget values. Freeze its shader at this exact pose.
+        let outgoing = if switching {
+            let mut scene = self.overlay_runtime_state_without_animation(&self.scene);
+            self.animation.apply_to_scene(&mut scene);
+            scene
+                .pages
+                .into_iter()
+                .nth(scene.active_page_index)
+                .map(|page| (page, self.shader_sample_ms(now_ms)))
+        } else {
+            None
+        };
         let mut outgoing_lifecycle: Vec<(
             &'static str,
             serde_json::Value,
@@ -288,10 +316,8 @@ impl PreviewSession {
 
         // Track C-3: classify the switch from the stack-depth delta
         // against what was mounted as of the LAST reconcile (see
-        // `mounted_stack`'s doc — the live router already advanced), then
-        // snapshot the pre-switch scene as the outgoing transition layer
-        // BEFORE it is overwritten below. A brand-new transition always
-        // REPLACES whatever was still playing outright (`transition`
+        // `mounted_stack`'s doc — the live router already advanced).
+        // A brand-new transition always REPLACES the previous one (`transition`
         // module doc): no queuing, so a rapid second nav never leaves a
         // half-finished slide lingering.
         let mut transition_spec = app.router.last_transition();
@@ -299,22 +325,6 @@ impl PreviewSession {
         let prev_stack = std::mem::replace(&mut app.mounted_stack, new_stack.clone());
         let transition_kind =
             super::transition::classify_transition(prev_stack.len(), new_stack.len());
-        // `app` (borrowed from `self.app` above) is not read again after
-        // the two lines above in THIS binding's scope, so its borrow ends
-        // here (NLL) — letting `overlay_runtime_state` below borrow the
-        // whole `&self` (it needs `self.runtime` + `self.binding_sites`,
-        // opaque to the borrow checker at the call site) without
-        // conflicting with the outstanding `&mut self.app`. Re-borrowed
-        // immediately after for the rebuild that follows.
-        let outgoing_page = self
-            .overlay_runtime_state(&self.scene)
-            .active_page()
-            .cloned();
-        let app = self
-            .app
-            .as_mut()
-            .expect("checked Some at function entry; nothing here can clear it mid-reconcile");
-
         // The route tip diverged from the mounted screen: re-derive the
         // paint-side projections the same way `enter` built them for
         // the entry screen, so the newly-mounted root paints + hit-tests
@@ -443,7 +453,7 @@ impl PreviewSession {
         }
 
         // Track C-3: start the transition against the freshly-settled
-        // scene now that the switch has fully landed. `outgoing_page` is
+        // scene now that the switch has fully landed. `outgoing` is
         // `None` only for an empty pre-switch page (nothing to animate
         // from) — `paint_framed_animated` falls back to a plain static
         // paint of the entering layer in that case.
@@ -457,11 +467,12 @@ impl PreviewSession {
                 ..Default::default()
             });
         }
-        self.transition = outgoing_page.map(|page| {
+        self.transition = outgoing.map(|(page, shader_sample_ms)| {
             super::transition::ScreenTransition::start_with(
                 transition_kind,
                 transition_spec.as_ref(),
                 page,
+                shader_sample_ms,
                 now_ms,
             )
         });
@@ -473,7 +484,7 @@ impl PreviewSession {
         self.transition_tap = None;
         self.animation.clear();
         self.motion.reset_screen();
-        self.begin_lifecycle(now_ms);
+        self.begin_lifecycle_at(now_ms);
         let route = self.runtime.nav.current();
         self.debug
             .trace

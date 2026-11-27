@@ -43,7 +43,7 @@ pub fn canvas_paint_scene(
                 .is_some_and(has_animated_shader);
             if has_shader {
                 let sampled = scene.get_or_insert_with(|| base.clone());
-                let time = state.editor_ui.motion_timeline.playhead_ms.max(0.0) as f32 / 1000.0;
+                let time = crate::shader_clock::sample_seconds(playhead_sample_ms(state));
                 let index = sampled.active_page_index;
                 if let Some(page) = sampled.pages.get_mut(index) {
                     stamp_scope(&mut page.children, id, time);
@@ -120,8 +120,11 @@ pub fn motion_playhead_overrides(state: &EditorState, view: &LayoutScene) -> Mot
     ) else {
         return MotionOverrides::new();
     };
-    let playhead = state.editor_ui.motion_timeline.playhead_ms.max(0.0).round() as u64;
-    Clip::build(root, &trigger).sample(playhead, view)
+    Clip::build(root, &trigger).sample(playhead_sample_ms(state), view)
+}
+
+fn playhead_sample_ms(state: &EditorState) -> u64 {
+    state.editor_ui.motion_timeline.playhead_ms.max(0.0).round() as u64
 }
 
 /// Whether the canvas changes every frame on its own: the timeline is

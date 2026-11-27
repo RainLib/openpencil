@@ -139,11 +139,18 @@ impl EditorState {
     /// Advance a playing timeline to `now_ms`: wrap at the end when
     /// looping, otherwise stop there. Returns whether the playhead moved.
     pub fn tick_motion_timeline(&mut self, now_ms: u64) -> bool {
-        let clip_ms = self.motion_timeline_projection().clip_ms;
-        let timeline = &mut self.editor_ui.motion_timeline;
+        // Play owns a separate runtime. Keep the editor's last visible
+        // sample so leaving Play doesn't jump to a different design frame.
+        if self.editor_ui.preview.mode {
+            stop(&mut self.editor_ui.motion_timeline);
+            return false;
+        }
+        let timeline = &self.editor_ui.motion_timeline;
         let Some((started_at, from_ms)) = timeline.play_clock.filter(|_| timeline.playing) else {
             return false;
         };
+        let clip_ms = self.motion_timeline_projection().clip_ms;
+        let timeline = &mut self.editor_ui.motion_timeline;
         let before = timeline.playhead_ms;
         let mut playhead = from_ms + now_ms.saturating_sub(started_at) as f64;
         if clip_ms <= 0.0 {
@@ -164,7 +171,8 @@ impl EditorState {
     /// When a playing timeline next needs a frame.
     pub fn motion_timeline_deadline(&self, now_ms: u64) -> Option<u64> {
         let timeline = &self.editor_ui.motion_timeline;
-        (timeline.open && timeline.playing).then(|| now_ms + MOTION_TIMELINE_FRAME_MS)
+        (timeline.open && timeline.playing && !self.editor_ui.preview.mode)
+            .then(|| now_ms.saturating_add(MOTION_TIMELINE_FRAME_MS))
     }
 }
 
