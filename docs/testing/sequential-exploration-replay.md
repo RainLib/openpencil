@@ -30,6 +30,8 @@ node tools/replay-editor-menus.mjs "$r14_out/r8" "$r14_out/pkg"
 
 R14 主回放不拦截模型目录或伪造 SSE。两个固定应答服务仅监听环回地址，给真实编排提供规划和生成响应。实际 CanvasKit 输入覆盖 Run Settings、两级 Esc、模型搜索 IME、设计提交和 Stop。`providers.json` 记录每次真实请求的开始、结束和最大在途数，`receipts.json` 记录队列事件与保存回执，不写令牌。串行、跳过 B、整体取消均应达到峰值 1，并行 A/B 对照达到 2。最后从独立 daemon 和新浏览器 profile 重开实际保存文件，逐项验证七份落稿的内容，不只比文件名。浏览器回放操作独立样稿副本，不用个人配置、账号或付费模型。CDP 用真实浏览器键鼠和输入事件，不代替原生系统 IME 候选测试。
 
+合流回归故意延后最后两稿的浏览器文档读取，只延后发送，不改 HTTP 内容。实际点 File → Save 时，浏览器提交先前应用的版本，daemon 拒绝旧版本并返回 409。断言两份新稿仍在 live daemon，落盘文件逐字节未改。放行同步后再点击 Save 得到 200，包内保留七份稿。用户看到画布有更新的提示后，可以确认最新画布再保存，或用 Save As 保留尚未同步的浏览器副本。
+
 ## Local／Managed route 和 Native
 
 ```sh
