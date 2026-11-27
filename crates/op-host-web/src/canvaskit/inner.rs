@@ -116,7 +116,7 @@ impl CkInner {
         {
             crate::repaint_coalescer::request();
         }
-        if self.host.dashboard_frame_pending() {
+        if self.host.dashboard_frame_pending() || self.host.command_palette_frame_pending() {
             crate::repaint_coalescer::request();
         }
         self.sync_a11y();

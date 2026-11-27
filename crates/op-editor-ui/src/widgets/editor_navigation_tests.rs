@@ -17,7 +17,7 @@ fn sample() -> EditorState {
 }
 
 fn key(state: &mut EditorState, value: &str) -> Outcome {
-    nav::key(state, value, None, UNMODIFIED, false, H, 0)
+    nav::key(state, value, None, UNMODIFIED, false, (W, H), 0)
 }
 
 #[test]
@@ -39,20 +39,22 @@ fn finds_nested_layers_by_case_insensitive_name_id_and_document_text() {
 }
 
 #[test]
-fn escape_and_outside_press_leave_selection_and_document_intact() {
+fn find_cancel_leaves_no_selection_and_palette_preserves_the_document() {
     let mut state = sample();
     let original = state.doc.clone();
     let selection = NodeId::new("board-1");
     state.set_single_selection(selection.clone());
     nav::toggle(&mut state, View::Layers, 0);
-    assert!(state.has_property_panel_content() && !state.property_panel_visible());
+    assert!(state.selection.is_empty() && !state.property_panel_visible());
     assert!(nav::text(&mut state, "does not exist", 0));
     assert_eq!(key(&mut state, "Enter"), Outcome::Handled);
     assert_eq!(key(&mut state, "Escape"), Outcome::Handled);
-    assert!(state.property_panel_visible());
+    assert!(state.selection.is_empty() && !state.property_panel_visible());
+    assert_eq!(key(&mut state, "Escape"), Outcome::Ignored);
+    state.set_single_selection(selection.clone());
     nav::toggle(&mut state, View::Commands, 0);
     assert_eq!(
-        nav::press(&mut state, crate::Point2D::new(400.0, 790.0), W, H),
+        nav::press(&mut state, crate::Point2D::new(400.0, 790.0), W, H, 0),
         Outcome::Handled
     );
     assert_eq!(state.selection.anchor, selection);

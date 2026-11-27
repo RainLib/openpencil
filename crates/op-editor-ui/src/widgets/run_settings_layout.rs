@@ -68,6 +68,7 @@ pub(super) fn trigger(state: &EditorState, composer: Rect) -> Option<Rect> {
     let ui = &state.editor_ui;
     if ui.home.visible
         || ui.preview.mode
+        || super::editor_navigation::owns_text(state)
         || ui.agent_settings_open
         || ui.prompt_center.open
         || ui.scene_template_center.open

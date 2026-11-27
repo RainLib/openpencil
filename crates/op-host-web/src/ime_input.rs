@@ -29,7 +29,9 @@ use wasm_bindgen::JsCast;
 use web_sys::HtmlInputElement;
 
 /// The id of the hidden IME input appended next to the canvas.
-const INPUT_ID: &str = "op-ime-input";
+pub(crate) const INPUT_ID: &str = "op-ime-input";
+pub(crate) const SEARCH_COMPOSITION_ATTR: &str = "data-op-search-composition";
+pub(crate) const SEARCH_VALUE_ATTR: &str = "data-op-search-value";
 
 /// Off-screen-but-focusable style. NOT `display:none` / `visibility:hidden`
 /// (both block focus + IME composition); uses `opacity:0` + `pointer-events:
@@ -166,6 +168,40 @@ impl ImeInput {
     /// from the event's `data`, never the input value.
     pub(crate) fn clear(&self) {
         self.input.set_value("");
+    }
+
+    pub(crate) fn is_editor_search(&self) -> bool {
+        self.input.has_attribute(SEARCH_VALUE_ATTR)
+    }
+
+    pub(crate) fn begin_composition(&self) {
+        if self.is_editor_search() {
+            let label = self.input.get_attribute("aria-label").unwrap_or_default();
+            let _ = self.input.set_attribute(SEARCH_COMPOSITION_ATTR, &label);
+        } else {
+            let _ = self.input.remove_attribute(SEARCH_COMPOSITION_ATTR);
+        }
+        self.clear();
+    }
+
+    /// Do not route a late search composition commit into a new editor field.
+    pub(crate) fn finish_editor_search_composition(&self) -> Option<bool> {
+        let origin = self.input.get_attribute(SEARCH_COMPOSITION_ATTR);
+        if origin.is_none() && !self.is_editor_search() {
+            return None;
+        }
+        let current = self
+            .is_editor_search()
+            .then(|| self.input.get_attribute("aria-label"))
+            .flatten();
+        let _ = self.input.remove_attribute(SEARCH_COMPOSITION_ATTR);
+        self.input.set_value(
+            &self
+                .input
+                .get_attribute(SEARCH_VALUE_ATTR)
+                .unwrap_or_default(),
+        );
+        Some(origin.is_none() || origin == current)
     }
 }
 

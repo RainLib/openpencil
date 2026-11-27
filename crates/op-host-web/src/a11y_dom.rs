@@ -38,9 +38,10 @@ use accesskit::{NodeId, Role, TreeUpdate};
 use wasm_bindgen::JsCast;
 use web_sys::{Document, Element, HtmlElement};
 
+use crate::ime_input::{SEARCH_COMPOSITION_ATTR, SEARCH_VALUE_ATTR};
 use op_editor_ui::accessibility_regions::{
-    DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID, GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID,
-    RUN_SETTINGS_DIALOG_ID, RUN_SETTINGS_SEARCH_ID,
+    DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID, EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID,
+    GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID, RUN_SETTINGS_DIALOG_ID, RUN_SETTINGS_SEARCH_ID,
 };
 
 /// `data-*` attribute holding the stable `accesskit::NodeId` of a mirror
@@ -141,6 +142,12 @@ impl A11yDomMirror {
             .nodes
             .iter()
             .any(|(id, _)| id.0 == RUN_SETTINGS_DIALOG_ID);
+        let search_id = NodeId(EDITOR_NAV_INPUT_ID);
+        let is_search = tree.nodes.iter().any(|(id, _)| *id == search_id);
+        let was_search = self.elements.contains_key(&search_id);
+        if was_search && !is_search {
+            self.release_editor_search_input(search_id);
+        }
         let focused_id = self.document.active_element().and_then(|element| {
             self.container
                 .contains(element.dyn_ref::<web_sys::Node>())
@@ -187,7 +194,13 @@ impl A11yDomMirror {
 
         // Active dialogs own focus. The ordinary dock preserves browser
         // focus while it animates. Goodies pointer dismissals go to the editor.
-        if was_goodies && !is_goodies && tree.focus.0 != GOODIES_TRIGGER_ID {
+        if was_goodies
+            && !is_goodies
+            && !is_dashboard
+            && !run_settings
+            && !is_search
+            && tree.focus.0 != GOODIES_TRIGGER_ID
+        {
             let _ = self.container.focus();
             return;
         }
@@ -200,8 +213,18 @@ impl A11yDomMirror {
         {
             return;
         }
-        let focus = if was_goodies || is_goodies || was_dashboard || is_dashboard || run_settings {
+        let focus = if was_goodies
+            || is_goodies
+            || was_dashboard
+            || is_dashboard
+            || run_settings
+            || is_search
+        {
             self.elements.get(&tree.focus)
+        } else if was_search {
+            // Leaving search returns to the editor keyboard domain. Do not
+            // restore a rail button or focus the outgoing visual shell.
+            None
         } else {
             focused_id.and_then(|id| {
                 self.elements
@@ -217,6 +240,45 @@ impl A11yDomMirror {
             {
                 let _ = el.focus();
             }
+        }
+    }
+
+    fn release_editor_search_input(&mut self, id: NodeId) {
+        let Some(input) = self.elements.remove(&id) else {
+            return;
+        };
+        // A pending commit may be delivered as the browser blurs the input.
+        // Mark its old owner without blocking ordinary typing on the next open.
+        if input.has_attribute(SEARCH_COMPOSITION_ATTR) {
+            let _ = input.set_attribute(SEARCH_COMPOSITION_ATTR, "");
+        }
+        let _ = input.blur();
+        if input.id() != crate::ime_input::INPUT_ID {
+            if let Some(parent) = input.parent_node() {
+                let _ = parent.remove_child(&input);
+            }
+            return;
+        }
+        for attr in [
+            NODE_ID_ATTR,
+            "role",
+            "aria-label",
+            "aria-expanded",
+            "aria-controls",
+            "aria-activedescendant",
+            "aria-autocomplete",
+            "data-op-bounds",
+            SEARCH_VALUE_ATTR,
+        ] {
+            let _ = input.remove_attribute(attr);
+        }
+        let _ = input.set_attribute("aria-hidden", "true");
+        let _ = input.set_attribute("tabindex", "-1");
+        if let Some(input) = input.dyn_ref::<web_sys::HtmlInputElement>() {
+            input.set_value("");
+        }
+        if let Some(parent) = self.container.parent_node() {
+            let _ = parent.append_child(&input);
         }
     }
 
@@ -243,8 +305,16 @@ impl A11yDomMirror {
         } else {
             "div"
         };
-        let el = self.document.create_element(tag).ok()?;
-        let el: HtmlElement = el.dyn_into::<HtmlElement>().ok()?;
+        let el: HtmlElement = if id.0 == EDITOR_NAV_INPUT_ID {
+            // Reparent the actual input into its semantic dialog/search
+            // region. Existing composition listeners stay on the same node.
+            self.document
+                .get_element_by_id(crate::ime_input::INPUT_ID)?
+                .dyn_into()
+                .ok()?
+        } else {
+            self.document.create_element(tag).ok()?.dyn_into().ok()?
+        };
 
         let _ = el.set_attribute("role", aria_role_for(node.role()));
         if tag == "button" {
@@ -252,7 +322,12 @@ impl A11yDomMirror {
         }
         let _ = el.set_attribute("tabindex", "0");
         let _ = el.set_attribute(NODE_ID_ATTR, &id.0.to_string());
-        el.set_id(&format!("op-accesskit-{}", id.0));
+        if id.0 == EDITOR_NAV_INPUT_ID {
+            let _ = el.remove_attribute("aria-hidden");
+            let _ = el.set_attribute("aria-autocomplete", "list");
+        } else {
+            el.set_id(&mirror_dom_id(id));
+        }
         Self::update_node_element(&el, node);
         Some(el)
     }
@@ -282,7 +357,8 @@ impl A11yDomMirror {
             let ids = node
                 .controls()
                 .iter()
-                .map(|id| format!("op-accesskit-{}", id.0))
+                .copied()
+                .map(mirror_dom_id)
                 .collect::<Vec<_>>()
                 .join(" ");
             let _ = el.set_attribute("aria-controls", &ids);
@@ -290,7 +366,41 @@ impl A11yDomMirror {
         // Label precedence: explicit value (e.g. property panel kind) wins
         // over the static region label, mirroring how a sighted user reads
         // the selected node's kind in the property panel header.
-        let label = node.value().or_else(|| node.label()).unwrap_or("");
+        let editor_search =
+            node.role() == Role::EditableComboBox && el.id() == crate::ime_input::INPUT_ID;
+        if editor_search {
+            let query = node.value().unwrap_or("");
+            let _ = el.set_attribute(SEARCH_VALUE_ATTR, query);
+            if el.get_attribute(SEARCH_COMPOSITION_ATTR).as_deref() != node.label() {
+                if let Some(input) = el.dyn_ref::<web_sys::HtmlInputElement>() {
+                    if input.value() != query {
+                        input.set_value(query);
+                    }
+                }
+            }
+        }
+        if let Some(id) =
+            Self::node_id_for_target(el.as_ref()).filter(|id| is_editor_navigation_node(id.0))
+        {
+            if let Some(active) = node.active_descendant() {
+                let _ = el.set_attribute("aria-activedescendant", &mirror_dom_id(active));
+            } else {
+                let _ = el.remove_attribute("aria-activedescendant");
+            }
+            if id.0 != EDITOR_NAV_INPUT_ID && node.is_disabled() {
+                let _ = el.set_attribute("aria-disabled", "true");
+                let _ = el.set_attribute("aria-description", node.description().unwrap_or(""));
+            } else {
+                let _ = el.remove_attribute("aria-disabled");
+                let _ = el.remove_attribute("aria-description");
+            }
+        }
+        let label = if editor_search {
+            node.label()
+        } else {
+            node.value().or_else(|| node.label())
+        }
+        .unwrap_or("");
         if !label.is_empty() {
             let _ = el.set_attribute("aria-label", label);
         } else {
@@ -323,6 +433,20 @@ impl A11yDomMirror {
 
 pub(crate) fn is_dashboard_id(id: u64) -> bool {
     (DASHBOARD_TRIGGER_ID..DASHBOARD_TRIGGER_ID + 100).contains(&id)
+}
+
+fn is_editor_navigation_node(id: u64) -> bool {
+    (EDITOR_NAV_PANEL_ID..EDITOR_NAV_PANEL_ID + 300).contains(&id)
+}
+
+fn mirror_dom_id(id: NodeId) -> String {
+    if id.0 == EDITOR_NAV_INPUT_ID {
+        crate::ime_input::INPUT_ID.to_owned()
+    } else if is_editor_navigation_node(id.0) {
+        format!("op-editor-nav-{}", id.0)
+    } else {
+        format!("op-accesskit-{}", id.0)
+    }
 }
 
 /// Map an `accesskit::Role` to the closest standard ARIA role token.
@@ -364,8 +488,10 @@ fn aria_role_for(role: Role) -> &'static str {
         Role::Button => "button",
         Role::ListBox => "listbox",
         Role::ListBoxOption => "option",
-        Role::ComboBox => "combobox",
+        Role::ComboBox | Role::EditableComboBox => "combobox",
         Role::TextInput => "textbox",
+        Role::Search => "search",
+        Role::Status => "status",
         Role::Menu => "menu",
         // PropertyPanel / AIChat / StatusBar all advertise `Group`; a plain
         // labelled `group` is the right neutral container.
@@ -394,12 +520,14 @@ fn tree_signature(tree: &TreeUpdate) -> u64 {
         node.label().unwrap_or("").hash(&mut h);
         node.value().unwrap_or("").hash(&mut h);
         node.is_selected().hash(&mut h);
+        if is_editor_navigation_node(id.0) {
+            node.description().unwrap_or("").hash(&mut h);
+            node.active_descendant().hash(&mut h);
+        }
         node.is_expanded().hash(&mut h);
         node.is_disabled().hash(&mut h);
         node.is_modal().hash(&mut h);
-        for control in node.controls() {
-            control.0.hash(&mut h);
-        }
+        node.controls().hash(&mut h);
         for child in node.children() {
             child.0.hash(&mut h);
         }

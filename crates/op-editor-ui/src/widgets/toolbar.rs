@@ -142,6 +142,13 @@ impl<'a> Toolbar<'a> {
             .map(|slot| slot.hit)
     }
 
+    pub(super) fn navigation_action_rect(&self, rect: Rect, action: ToolbarAction) -> Option<Rect> {
+        self.slots(rect)
+            .into_iter()
+            .find(|slot| slot.hit == ToolbarHit::Action(action))
+            .map(|slot| slot.rect)
+    }
+
     pub fn owns_surface(rect: Rect, point: Point2D) -> bool {
         BANDS
             .into_iter()

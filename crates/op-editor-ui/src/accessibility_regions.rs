@@ -25,6 +25,7 @@ use crate::workspace_accessibility::{self, ChromeButton};
 use crate::{Point2D, Rect};
 
 pub use crate::widgets::dashboard::{DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID};
+pub use crate::widgets::editor_navigation::{EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID};
 
 /// Stable widget ids of the always-present regions, mirrored from each
 /// widget's constructor (`WidgetId::new(..)`). Used for focus targeting
@@ -191,23 +192,33 @@ pub fn editor_tree_update(
         viewport_height,
         now_ms,
     );
-    // Match input priority. When neither modal owns the shell, Run Settings
-    // may override any return focus remembered by the previous dialog.
+    // Match input priority. Focus belongs to the foreground dialog, not
+    // an earlier overlay's remembered return target.
     if !ui.preview.mode
         && !tree
             .nodes
             .iter()
             .any(|(id, _)| matches!(id.0, DASHBOARD_DIALOG_ID | GOODIES_DIALOG_ID))
     {
-        if let Some(rect) = ai_chat_rect {
-            crate::widgets::ai_chat_run_settings::accessibility::extend(
-                &mut tree,
-                state,
-                rect,
-                (viewport_width, viewport_height),
-                now_ms,
-            );
+        if !crate::widgets::editor_navigation::owns_text(state) {
+            if let Some(rect) = ai_chat_rect {
+                crate::widgets::ai_chat_run_settings::accessibility::extend(
+                    &mut tree,
+                    state,
+                    rect,
+                    (viewport_width, viewport_height),
+                    now_ms,
+                );
+            }
         }
+        crate::widgets::editor_navigation::extend_accessibility(
+            &mut tree,
+            state,
+            viewport_width,
+            viewport_height,
+            now_ms,
+            toolbar_rect,
+        );
     }
     tree
 }

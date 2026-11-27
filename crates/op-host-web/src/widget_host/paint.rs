@@ -561,7 +561,7 @@ impl WidgetHost {
         self.paint_menu_modal_and_panel_layers(&mut *backend, viewport_width, viewport_height);
         op_editor_ui::widgets::editor_navigation::paint(
             backend,
-            &self.editor_state,
+            &mut self.editor_state,
             &self.layout_scene,
             viewport_width,
             viewport_height,

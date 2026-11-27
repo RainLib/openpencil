@@ -59,6 +59,7 @@ impl WidgetHostNative {
             point,
             viewport_width,
             viewport_height,
+            self.now_ms,
         ) {
             Some(editor_navigation::Action::Toolbar(ToolbarAction::Undo)) => {
                 Some(CollabHistoryAction::Undo)

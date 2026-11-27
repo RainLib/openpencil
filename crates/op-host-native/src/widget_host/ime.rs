@@ -313,6 +313,7 @@ impl WidgetHostNative {
             &self.editor_state,
             viewport_w,
             viewport_h,
+            self.now_ms,
         ) {
             return Some(rect);
         }

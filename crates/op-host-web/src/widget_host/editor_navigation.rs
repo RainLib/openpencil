@@ -7,6 +7,12 @@ op_editor_ui::impl_professional_editor_host!(WidgetHost);
 
 impl WidgetHost {
     #[cfg(feature = "canvaskit")]
+    pub(crate) fn command_palette_frame_pending(&self) -> bool {
+        op_editor_ui::widgets::editor_navigation::next_frame(&self.editor_state, self.now_ms)
+            .is_some()
+    }
+
+    #[cfg(feature = "canvaskit")]
     pub(crate) fn toggle_preview_shortcut(&mut self) -> bool {
         let (w, h) = (self.last_viewport_w, self.last_viewport_h);
         if self.is_preview_active() {

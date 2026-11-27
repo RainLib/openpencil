@@ -197,6 +197,9 @@ pub fn base_animation_deadline_ms(
     {
         next = earliest(next, deadline);
     }
+    if let Some(deadline) = crate::widgets::editor_navigation::next_frame(state, now_ms) {
+        next = earliest(next, deadline);
+    }
     // A playing motion timeline moves its playhead every frame.
     if let Some(deadline) = state.motion_timeline_deadline(now_ms) {
         next = earliest(next, deadline);

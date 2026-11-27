@@ -27,6 +27,8 @@ pub trait NavigationHost {
     fn navigation_invalidate(&mut self);
     fn navigation_tool(&mut self, tool: Tool);
     fn navigation_toolbar(&mut self, action: ToolbarAction);
+    fn navigation_duplicate(&mut self);
+    fn navigation_delete(&mut self);
 
     /// Both input hosts keep the real selection and commit an in-flight
     /// field the same way when assistive technology activates chrome.
@@ -61,7 +63,7 @@ pub trait NavigationHost {
     }
 
     fn toggle_editor_navigation(&mut self, view: View) {
-        if !nav::available(self.navigation_state()) {
+        if !nav::search_available(self.navigation_state()) {
             return;
         }
         self.navigation_blur();
@@ -87,19 +89,38 @@ pub trait NavigationHost {
                 return true;
             }
         }
-        let outcome = nav::press(self.navigation_state(), point, w, h);
+        let outcome = nav::press(self.navigation_state(), point, w, h, now);
         self.finish_editor_navigation(outcome, w, h) == Some(true)
     }
 
     fn dismiss_editor_navigation(&mut self) -> bool {
+        let (_, _, now) = self.navigation_metrics();
         let was_visible = nav::available(self.navigation_state());
-        let active = &mut self.navigation_state().editor_ui.editor_navigation;
-        if active.view.is_none() {
+        if self
+            .navigation_state()
+            .editor_ui
+            .editor_navigation
+            .view
+            .is_none()
+        {
             return false;
         }
-        active.close();
+        nav::dismiss(self.navigation_state(), now);
         self.navigation_invalidate();
         was_visible
+    }
+
+    fn editor_navigation_a11y_action(&mut self, id: u64, focus: bool) -> Option<bool> {
+        if let Some(view) = nav::trigger_view(id) {
+            if !focus && nav::search_available(self.navigation_state()) {
+                self.toggle_editor_navigation(view);
+                return Some(true);
+            }
+            return None;
+        }
+        let (w, h, now) = self.navigation_metrics();
+        let outcome = nav::action_for_node(self.navigation_state(), id, focus, w, h, now)?;
+        self.finish_editor_navigation(outcome, w, h)
     }
 
     fn insert_editor_navigation_text(&mut self, text: &str) -> bool {
@@ -153,7 +174,7 @@ pub trait NavigationHost {
             self.navigation_invalidate();
             return Some(true);
         }
-        let changed = nav::hover(self.navigation_state(), point, w, h)?;
+        let changed = nav::hover(self.navigation_state(), point, w, h, now)?;
         if changed {
             self.navigation_invalidate();
         }
@@ -183,7 +204,7 @@ pub trait NavigationHost {
                 return Some(changed);
             }
         }
-        let changed = nav::scroll(self.navigation_state(), point, delta, w, h)?;
+        let changed = nav::scroll(self.navigation_state(), point, delta, w, h, now)?;
         if changed {
             self.navigation_invalidate();
         }
@@ -311,13 +332,13 @@ pub trait NavigationHost {
             value,
             modifiers,
             dom_text,
-            h,
+            (w, h),
             now,
         );
         if let Some(handled) = self.finish_editor_navigation(outcome, w, h) {
             return Some(handled);
         }
-        if self.navigation_input_active() || !nav::available(self.navigation_state()) {
+        if self.navigation_input_active() || !nav::search_available(self.navigation_state()) {
             return None;
         }
         let (modified, shift, alt) = modifiers;
@@ -339,6 +360,7 @@ pub trait NavigationHost {
     }
 
     fn finish_editor_navigation(&mut self, outcome: Outcome, w: f32, h: f32) -> Option<bool> {
+        let (_, _, now) = self.navigation_metrics();
         match outcome {
             Outcome::Ignored => return None,
             Outcome::DeferText => return Some(false),
@@ -346,6 +368,11 @@ pub trait NavigationHost {
             Outcome::Run(action) => match action {
                 Action::Toolbar(button) => self.navigation_toolbar(button),
                 Action::Tool(tool) => self.navigation_tool(tool),
+                Action::Dashboard => {
+                    super::dashboard::open(self.navigation_state(), now);
+                }
+                Action::Duplicate => self.navigation_duplicate(),
+                Action::Delete => self.navigation_delete(),
                 Action::MotionTimeline => self.navigation_state().toggle_motion_timeline(),
                 Action::ZoomPercent(percent) => {
                     nav::zoom_percent(self.navigation_state(), percent, w, h)
@@ -407,6 +434,14 @@ macro_rules! impl_professional_editor_host {
             }
             fn navigation_toolbar(&mut self, action: op_editor_core::ToolbarAction) {
                 self.dispatch_toolbar_action(action);
+            }
+
+            fn navigation_duplicate(&mut self) {
+                self.apply_duplicate();
+            }
+
+            fn navigation_delete(&mut self) {
+                self.apply_delete();
             }
 
             fn navigation_blur(&mut self) {

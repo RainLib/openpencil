@@ -597,7 +597,7 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                 move |_evt| {
                     if let Ok(b) = inner.try_borrow() {
                         if let Some(ime) = b.ime.as_ref() {
-                            ime.clear();
+                            ime.begin_composition();
                         }
                     }
                 },
@@ -614,11 +614,20 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                         return;
                     };
                     b.host.set_clocks(now_ms_perf(), now_unix_secs());
+                    let search_commit = b
+                        .ime
+                        .as_ref()
+                        .and_then(|ime| ime.finish_editor_search_composition());
+                    if search_commit == Some(false) {
+                        return;
+                    }
                     let committed = evt.data().unwrap_or_default();
                     let ime_evt = crate::event::ime::composition_end(committed);
                     let consumed = b.host.apply_ime(&ime_evt);
-                    if let Some(ime) = b.ime.as_ref() {
-                        ime.clear();
+                    if search_commit.is_none() {
+                        if let Some(ime) = b.ime.as_ref() {
+                            ime.clear();
+                        }
                     }
                     if consumed {
                         crate::repaint_coalescer::request();
@@ -655,7 +664,11 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                     // The buffer is a throwaway: never read, always cleared,
                     // so it cannot accumulate across keystrokes.
                     if let Some(ime) = b.ime.as_ref() {
-                        ime.clear();
+                        if ime.is_editor_search() {
+                            evt.prevent_default();
+                        } else {
+                            ime.clear();
+                        }
                     }
                     if consumed {
                         crate::repaint_coalescer::request();

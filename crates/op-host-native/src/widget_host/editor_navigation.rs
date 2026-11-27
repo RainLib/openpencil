@@ -16,14 +16,14 @@ impl WidgetHostNative {
     }
 
     pub(in crate::widget_host) fn paint_editor_navigation(
-        &self,
+        &mut self,
         backend: &mut dyn op_editor_ui::RenderBackend,
         width: f32,
         height: f32,
     ) {
         op_editor_ui::widgets::editor_navigation::paint(
             backend,
-            &self.editor_state,
+            &mut self.editor_state,
             &self.layout_scene,
             width,
             height,

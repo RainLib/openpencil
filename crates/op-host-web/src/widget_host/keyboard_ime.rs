@@ -54,6 +54,7 @@ impl WidgetHost {
             &self.editor_state,
             self.last_viewport_w,
             self.last_viewport_h,
+            self.now_ms,
         ) {
             return Some(rect);
         }
