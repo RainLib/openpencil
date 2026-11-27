@@ -513,11 +513,11 @@ impl WidgetHost {
             .preview
             .as_ref()
             .is_some_and(|session| session.transition_active());
-        if crate::preview_pump::needs_next_paint(
-            mode_animating,
-            screen_animating,
-            self.preview_wake_deadline_ms().is_some(),
-        ) {
+        // Play shares the input/asset rAF owner. Request only after this
+        // sample has painted so a deadline becoming idle cannot skip its
+        // terminal frame. A second preview pump would paint each live frame
+        // again in the same browser animation tick.
+        if mode_animating || screen_animating || self.preview_wake_deadline_ms().is_some() {
             crate::repaint_coalescer::request();
         }
     }

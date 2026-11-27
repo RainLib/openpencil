@@ -530,15 +530,17 @@ impl WidgetHost {
         self.editor_state.active_text_input().is_some()
     }
 
-    /// The preview-only wake deadline used by the browser frame pump and the
-    /// paint-side self-perpetuating clause.
+    /// The preview-only wake deadline considered by the coalesced repaint
+    /// path after it has sampled and painted the current frame.
     pub(crate) fn preview_wake_deadline_ms(&self) -> Option<u64> {
         self.preview
             .as_ref()
             .and_then(|preview| preview.next_wake_deadline_ms())
     }
 
-    /// Next absolute millisecond at which this host owes a repaint.
+    /// Host clock contract exercised by the caret tests. The browser's live
+    /// requests come from the paint pass and the dedicated event wakes.
+    #[cfg(test)]
     pub fn next_animation_deadline_ms(&self) -> Option<u64> {
         let next = bookkeeping::base_animation_deadline_ms(
             &self.editor_state,
