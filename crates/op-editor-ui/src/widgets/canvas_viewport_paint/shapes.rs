@@ -3,7 +3,7 @@
 //! arc / donut tessellation, `clipContent` child clips and SVG-path
 //! nodes. Pure code motion — behaviour is unchanged.
 
-use super::MIN_VISIBLE_EFFECT_DEVICE_PX;
+use super::{OverlayTransform, MIN_VISIBLE_EFFECT_DEVICE_PX};
 use crate::layout_scene::{Effect, NodeKind, SceneNode, SceneStroke};
 use crate::widgets::canvas_viewport_fill_layers::{
     fill_layer_fallback_color, paint_clipped_fill_layers_with, paint_clipped_shape_rich_fill_layer,
@@ -187,6 +187,39 @@ pub(super) fn paint_ellipse_shape(
     }
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct ChildClip {
+    rect: Rect,
+    radius: f32,
+    per_corner: Option<[f32; 4]>,
+    transform_depth: usize,
+}
+
+impl ChildClip {
+    fn apply(self, cx: &mut PaintCx<'_>) {
+        if let Some(radii) = self.per_corner {
+            cx.backend.clip_round_rect_per_corner(self.rect, radii);
+        } else if self.radius > 0.5 {
+            cx.backend.clip_round_rect(self.rect, self.radius);
+        } else {
+            cx.backend.clip_rect(self.rect);
+        }
+    }
+
+    pub(super) fn replay(self, cx: &mut PaintCx<'_>, transforms: &[OverlayTransform]) {
+        // Return to the clip owner's local space, install the device-space
+        // clip, then restore the current node's matrix without popping it.
+        let tail = &transforms[self.transform_depth..];
+        for transform in tail.iter().rev() {
+            transform.apply(cx, true);
+        }
+        self.apply(cx);
+        for transform in tail {
+            transform.apply(cx, false);
+        }
+    }
+}
+
 /// Push a children-clip for a `clipContent` container (root frames
 /// included — the scene builder bakes that rule). Mirrors the TS
 /// renderer (`document-flattener.ts` clip stack + `node-renderer.ts`
@@ -201,29 +234,30 @@ pub(super) fn push_clip_content(
     node: &SceneNode,
     world_rect: Rect,
     zoom: f32,
-) -> bool {
+    transform_depth: usize,
+) -> Option<ChildClip> {
     if !node.clip_content
         || node.children.is_empty()
         || world_rect.size.x <= 0.0
         || world_rect.size.y <= 0.0
     {
-        return false;
+        return None;
     }
-    cx.backend.save();
     // TS flattener: `cr = Math.min(crRaw, nodeH / 2)`.
     let radius = node.corner_radius.min(node.bounds.size.y / 2.0).max(0.0) * zoom;
     let per_corner = scaled_non_uniform_corner_radii(node, zoom).map(|radii| {
         let max_radius = world_rect.size.y / 2.0;
         radii.map(|value| value.min(max_radius).max(0.0))
     });
-    if let Some(radii) = per_corner {
-        cx.backend.clip_round_rect_per_corner(world_rect, radii);
-    } else if radius > 0.5 {
-        cx.backend.clip_round_rect(world_rect, radius);
-    } else {
-        cx.backend.clip_rect(world_rect);
-    }
-    true
+    let clip = ChildClip {
+        rect: world_rect,
+        radius,
+        per_corner,
+        transform_depth,
+    };
+    cx.backend.save();
+    clip.apply(cx);
+    Some(clip)
 }
 
 pub(crate) fn paint_svg_path_node(

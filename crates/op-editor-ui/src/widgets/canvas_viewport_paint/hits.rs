@@ -7,6 +7,7 @@ use crate::layout_scene::SceneNode;
 use crate::widgets::canvas_overlay_transform::OverlayTransform;
 use crate::widgets::canvas_viewport::EditCaret;
 use crate::{Color, Point2D, Rect};
+use std::cell::RefCell;
 use std::collections::HashSet;
 pub(super) struct PaintNodeOptions<'a, 'generation> {
     pub(super) viewport_origin: Point2D,
@@ -43,6 +44,9 @@ pub(super) struct PaintNodeOptions<'a, 'generation> {
     pub(super) fast_interaction: bool,
     /// Suppress editor-only draws that could be observed by child shaders.
     pub(super) clean_scene: bool,
+    /// Exact child clips to replay on a compatible mask surface. A surface
+    /// allocated from the backend only inherits the current device clip AABB.
+    pub(super) child_clips: &'generation RefCell<Vec<super::shapes::ChildClip>>,
 }
 
 #[derive(Default)]

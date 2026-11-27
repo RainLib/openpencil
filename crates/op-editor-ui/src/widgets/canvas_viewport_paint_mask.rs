@@ -122,6 +122,12 @@ fn paint_sampleable_mask<'a>(
         },
     };
     with_layer(cx, layer, |cx| {
+        // The compatible surface has only the device scissor bounds. Replay
+        // actual child clips before a shader samples preceding siblings,
+        // otherwise hidden geometry can be reflected back into visible pixels.
+        for clip in options.child_clips.borrow().iter() {
+            clip.replay(cx, transforms);
+        }
         paint_child_siblings(cx, front, options, transforms, parent_hovered, hits);
         let layer = TextureLayer {
             bounds: None,
@@ -246,6 +252,7 @@ fn paint_mask_source(
         // mask reveals, not just its fidelity.
         fast_interaction: false,
         clean_scene: options.clean_scene,
+        child_clips: options.child_clips,
     };
     let _ = paint_node_inner(cx, node, &mask_options, transforms, false);
 }
@@ -341,20 +348,11 @@ fn apply_mask_transform(
         viewport_origin.x + (pivot_doc.origin.x + pivot_doc.size.x / 2.0) * zoom,
         viewport_origin.y + (pivot_doc.origin.y + pivot_doc.size.y / 2.0) * zoom,
     );
-    let rotated = mask.rotation.abs() > f32::EPSILON;
-    if inverse && rotated {
-        cx.backend.rotate(-mask.rotation, pivot);
+    OverlayTransform {
+        pivot,
+        rotation: mask.rotation,
+        flip_x: mask.flip_x,
+        flip_y: mask.flip_y,
     }
-    if mask.flip_x || mask.flip_y {
-        cx.backend.scale(
-            Point2D::new(
-                if mask.flip_x { -1.0 } else { 1.0 },
-                if mask.flip_y { -1.0 } else { 1.0 },
-            ),
-            pivot,
-        );
-    }
-    if !inverse && rotated {
-        cx.backend.rotate(mask.rotation, pivot);
-    }
+    .apply(cx, inverse);
 }

@@ -81,18 +81,15 @@ pub(super) fn paint_contents<'a>(
                     }
                 }
             }
-            let clipped = push_clip_content(cx, node, world_rect, zoom);
-            paint_child_siblings(
+            paint_container_children(
                 cx,
+                node,
                 widget_children_to_paint(node),
                 options,
                 transforms,
                 is_hovered,
                 hits,
             );
-            if clipped {
-                cx.backend.restore();
-            }
             if has_children {
                 paint_node_stroke(cx, node, world_rect, zoom);
             }
@@ -108,11 +105,15 @@ pub(super) fn paint_contents<'a>(
             // `clipContent` is container-level in the canonical schema
             // (Frame / Group / Rectangle all carry it) — honour it on
             // every recursing container branch, not just Frame.
-            let clipped = push_clip_content(cx, node, world_rect, zoom);
-            paint_child_siblings(cx, &node.children, options, transforms, is_hovered, hits);
-            if clipped {
-                cx.backend.restore();
-            }
+            paint_container_children(
+                cx,
+                node,
+                &node.children,
+                options,
+                transforms,
+                is_hovered,
+                hits,
+            );
         }
         NodeKind::Rect => {
             let has_children = !node.children.is_empty();
@@ -161,11 +162,15 @@ pub(super) fn paint_contents<'a>(
             // rectangle (nested images, labels, badges) vanished behind
             // the rectangle's fill (measured: a travel page's 7 photos
             // all rendered as blank cards).
-            let clipped = push_clip_content(cx, node, world_rect, zoom);
-            paint_child_siblings(cx, &node.children, options, transforms, is_hovered, hits);
-            if clipped {
-                cx.backend.restore();
-            }
+            paint_container_children(
+                cx,
+                node,
+                &node.children,
+                options,
+                transforms,
+                is_hovered,
+                hits,
+            );
             if has_children && !widget_painted {
                 paint_node_stroke(cx, node, world_rect, zoom);
             }
@@ -327,5 +332,29 @@ pub(super) fn paint_contents<'a>(
                 cx.backend.restore();
             }
         }
+    }
+}
+
+fn paint_container_children<'a>(
+    cx: &mut PaintCx<'_>,
+    node: &SceneNode,
+    children: &'a [SceneNode],
+    options: &PaintNodeOptions<'_, '_>,
+    transforms: &mut Vec<OverlayTransform>,
+    is_hovered: bool,
+    hits: &mut PaintNodeHits<'a>,
+) {
+    let rect = node_world_rect(node, options.viewport_origin, options.zoom);
+    let clip = push_clip_content(cx, node, rect, options.zoom, transforms.len());
+    let tracked = node.needs_shader_backdrop.then_some(clip).flatten();
+    if let Some(clip) = tracked {
+        options.child_clips.borrow_mut().push(clip);
+    }
+    paint_child_siblings(cx, children, options, transforms, is_hovered, hits);
+    if tracked.is_some() {
+        options.child_clips.borrow_mut().pop();
+    }
+    if clip.is_some() {
+        cx.backend.restore();
     }
 }

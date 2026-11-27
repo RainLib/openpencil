@@ -11,6 +11,7 @@ use crate::widgets::canvas_viewport::EditCaret;
 use crate::widgets::texture_paint::with_layer;
 use crate::widgets::PaintCx;
 use crate::{Color, Point2D, Rect};
+use std::cell::RefCell;
 use std::collections::HashSet;
 /// Off-canvas public entry for painters outside this crate (raster/PDF
 /// export, `debug_screenshot` in `op-host-desktop`). Paints the base
@@ -170,6 +171,7 @@ fn paint_node_with_options_hiding_mode<'a>(
     fast_interaction: bool,
     show_video_badge: bool,
 ) -> PaintNodeHits<'a> {
+    let child_clips = RefCell::new(Vec::new());
     let options = PaintNodeOptions {
         viewport_origin,
         zoom,
@@ -189,6 +191,7 @@ fn paint_node_with_options_hiding_mode<'a>(
         suppress_node_composite_id: None,
         fast_interaction,
         clean_scene: node.uses_shader_textures,
+        child_clips: &child_clips,
     };
     let paint = |cx: &mut PaintCx<'_>| paint_node_inner(cx, node, &options, &mut Vec::new(), false);
     if node.needs_shader_backdrop {
@@ -302,6 +305,7 @@ fn paint_scene_nodes_with_options_hiding_mode<'a>(
     fast_interaction: bool,
     show_video_badge: bool,
 ) -> PaintNodeHits<'a> {
+    let child_clips = RefCell::new(Vec::new());
     let options = PaintNodeOptions {
         viewport_origin,
         zoom,
@@ -321,6 +325,7 @@ fn paint_scene_nodes_with_options_hiding_mode<'a>(
         suppress_node_composite_id: None,
         fast_interaction,
         clean_scene: nodes.iter().any(|node| node.uses_shader_textures),
+        child_clips: &child_clips,
     };
     let paint = |cx: &mut PaintCx<'_>| {
         let mut hits = PaintNodeHits::default();

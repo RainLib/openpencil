@@ -135,6 +135,12 @@ fn nested_masks_share_clip_transform_group_opacity_and_local_backdrop() {
                 [159, 14, 179, 255],
                 "Vector run does not sample parent green",
             ),
+            (
+                14.,
+                155.,
+                [159, 14, 179, 255],
+                "Vector backdrop does not reflect clipped-out orange back into the frame",
+            ),
             (58., 138., CONTAINER, "Vector donut hole"),
             (-6., 128., BOARD, "parent clip discards masked overflow"),
         ] {
@@ -142,6 +148,30 @@ fn nested_masks_share_clip_transform_group_opacity_and_local_backdrop() {
             expect_color(&image, scale, x, y, color, label);
         }
     }
+}
+
+#[test]
+fn clipped_corner_cannot_be_reflected_back_into_a_mask_run() {
+    let scene = layout(
+        r##"{
+      "version": "1.1", "children": [{
+        "type":"frame","id":"board","width":100,"height":100,"layout":"none",
+        "clipContent":true,"cornerRadius":20,"fill":[{"type":"solid","color":"#101010"}],
+        "children":[
+          {"type":"rectangle","id":"glass","x":40,"y":35,"width":24,"height":24,"effects":[{
+            "type":"shader",
+            "sksl":"uniform shader tex;half4 main(float2 p){half4 c=tex.eval(p-float2(40,35));return c.a>0.5?c:half4(0,0,1,1);}",
+            "uniforms":{"tex":{"source":"backdrop"}}
+          }]},
+          {"type":"rectangle","id":"outside","width":5,"height":5,
+           "fill":[{"type":"solid","color":"#FF0000"}]},
+          {"type":"rectangle","id":"mask","width":80,"height":80,"maskType":"vector",
+           "fill":[{"type":"solid","color":"#FFFFFF"}]}
+        ]
+      }]
+    }"##,
+    );
+    assert_eq!(pixel_at(&render(&scene, 1.0), 42, 37), [0, 0, 255, 255]);
 }
 
 #[test]
