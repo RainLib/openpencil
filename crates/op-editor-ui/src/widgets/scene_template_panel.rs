@@ -32,7 +32,6 @@ pub(crate) mod goodies_accessibility;
 pub(crate) mod goodies_keyboard;
 #[path = "goodies_shaders.rs"]
 pub(super) mod goodies_shaders;
-pub use goodies_accessibility::{GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID};
 #[cfg(test)]
 #[path = "goodies_tests.rs"]
 mod goodies_tests;

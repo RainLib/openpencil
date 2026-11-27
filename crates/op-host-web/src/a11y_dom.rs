@@ -42,7 +42,7 @@ use accesskit::{NodeId, Role, TreeUpdate};
 use wasm_bindgen::JsCast;
 use web_sys::{Document, Element, HtmlElement};
 
-use op_editor_ui::widgets::scene_template_panel::{GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID};
+use op_editor_ui::accessibility_regions::{GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID};
 
 /// `data-*` attribute holding the stable `accesskit::NodeId` of a mirror
 /// element. The event-routing layer reads it back to map a DOM event to a
@@ -408,6 +408,8 @@ mod tests {
         assert_eq!(aria_role_for(Role::Group), "group");
         assert_eq!(aria_role_for(Role::GenericContainer), "group");
         assert_eq!(aria_role_for(Role::Dialog), "dialog");
+        assert_eq!(aria_role_for(Role::Button), "button");
+        assert_eq!(aria_role_for(Role::Tab), "tab");
         assert_eq!(aria_role_for(Role::ListBox), "listbox");
         assert_eq!(aria_role_for(Role::Menu), "menu");
     }
@@ -415,6 +417,6 @@ mod tests {
     #[test]
     fn unmapped_role_falls_back_to_group() {
         // A role outside the v1 region set must still yield a valid token.
-        assert_eq!(aria_role_for(Role::Button), "group");
+        assert_eq!(aria_role_for(Role::Slider), "group");
     }
 }

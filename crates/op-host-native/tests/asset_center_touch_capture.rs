@@ -15,7 +15,7 @@ use op_host_native::WidgetHostNative;
 #[test]
 fn goodies_previews_use_skia_and_the_normal_history_path() {
     use op_editor_core::{EditorCommand, NodeId};
-    use op_editor_ui::widgets::scene_template_panel::GOODIES_DIALOG_ID;
+    use op_editor_ui::accessibility_regions::GOODIES_DIALOG_ID;
 
     let mut host = WidgetHostNative::new();
     let fixture = include_str!("../../../docs/testing/fixtures/goodies-shader-shape.op");

@@ -34,6 +34,9 @@ pub const PROPERTY_PANEL_WIDGET_ID: u64 = 2000;
 pub const CANVAS_WIDGET_ID: u64 = 4000;
 /// Toolbar region id.
 pub const TOOLBAR_WIDGET_ID: u64 = 3000;
+/// Asset-center entry and dialog IDs shared by native and DOM focus adapters.
+pub const GOODIES_TRIGGER_ID: u64 = 42_100;
+pub const GOODIES_DIALOG_ID: u64 = 42_101;
 
 /// Host-resolved placement of the floating / band regions.
 ///

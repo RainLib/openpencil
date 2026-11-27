@@ -7,11 +7,10 @@ use op_editor_core::{
 };
 
 use super::{goodies_keyboard, goodies_shaders, SceneTemplatePanel};
+use crate::accessibility_regions::{GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID};
 use crate::widgets::{host_overlay_geometry, press_flow, TopBarHit};
 use crate::Rect;
 
-pub const GOODIES_TRIGGER_ID: u64 = 42_100;
-pub const GOODIES_DIALOG_ID: u64 = 42_101;
 const TABLIST: u64 = 42_102;
 const PANEL: u64 = 42_103;
 const CLOSE: u64 = 42_104;
