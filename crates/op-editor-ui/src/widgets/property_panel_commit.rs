@@ -264,8 +264,13 @@ pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> St
     }
 }
 
-/// Select the next editable row by the painted order, not enum order. The
-/// host commits the current draft with its own compiler before calling this.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InspectorTabStop {
+    Input(PropertyFocus),
+    StrokeEdge(op_editor_core::editor_ui_state::mixed_stroke_edges::StrokeEdge),
+}
+
+/// The host commits the current draft with its own compiler before calling.
 pub fn step_workspace_input(
     state: &mut EditorState,
     scene: &crate::layout_scene::LayoutScene,
@@ -273,22 +278,54 @@ pub fn step_workspace_input(
     previous: PropertyFocus,
     backward: bool,
     now_ms: u64,
-) -> Option<PropertyFocus> {
+) -> Option<InspectorTabStop> {
+    step_workspace_stop(
+        state,
+        scene,
+        panel_rect,
+        InspectorTabStop::Input(previous),
+        backward,
+        now_ms,
+    )
+}
+
+/// Traverse real input and combobox rows in their shared painted order.
+pub(crate) fn step_workspace_stop(
+    state: &mut EditorState,
+    scene: &crate::layout_scene::LayoutScene,
+    panel_rect: crate::Rect,
+    previous: InspectorTabStop,
+    backward: bool,
+    now_ms: u64,
+) -> Option<InspectorTabStop> {
+    use super::property_panel::mixed_stroke_edges as edges;
     use super::property_panel_sections::editable_input_rects_with_interactions;
+    use InspectorTabStop::{Input, StrokeEdge};
     let panel = PropertyPanel::for_selection_with_scene(state, scene)?;
     if !panel.content_sized() {
         return None;
     }
-    let mut fields = editable_input_rects_with_interactions(
+    let mut fields: Vec<_> = editable_input_rects_with_interactions(
         panel_rect,
         panel.visible_sections(),
         &panel.snapshot.fills,
         &panel.snapshot.effects,
         &panel.snapshot.interactions,
-    );
+    )
+    .into_iter()
+    .map(|(field, rect)| (Input(field), rect))
+    .collect();
+    if edges::tab_enabled(&panel, state) {
+        fields.extend(
+            edges::rects(&panel, panel_rect, false)
+                .into_iter()
+                .flatten()
+                .map(|(edge, rect)| (StrokeEdge(edge), rect)),
+        );
+    }
     if panel.mixed.is_none() {
         fields.push((
-            PropertyFocus::NodeName,
+            Input(PropertyFocus::NodeName),
             super::property_panel::shape::name_rect(panel_rect),
         ));
     }
@@ -305,8 +342,13 @@ pub fn step_workspace_input(
         index + 1
     };
     let &(focus, rect) = fields.get(index)?;
-    seed_workspace_input(state, focus, property_focus_initial(focus, &panel), now_ms);
-    if focus != PropertyFocus::NodeName {
+    match focus {
+        Input(field) => {
+            seed_workspace_input(state, field, property_focus_initial(field, &panel), now_ms)
+        }
+        StrokeEdge(edge) => edges::focus(state, edge, None),
+    }
+    if focus != Input(PropertyFocus::NodeName) {
         let top = panel_rect.origin.y + panel.pinned_height() + 4.0;
         let bottom = panel_rect.origin.y + panel_rect.size.y - 4.0;
         let min = rect.origin.y + rect.size.y - bottom;
@@ -374,6 +416,7 @@ fn seed_workspace_input(
     initial: String,
     now_ms: u64,
 ) {
+    state.editor_ui.mixed_stroke_edge = None;
     state.ui.property_focus = Some(focus);
     state.ui.property_caret_pos = initial.len();
     state.ui.property_input.set_text(initial.clone());

@@ -663,6 +663,7 @@ impl Widget for PropertyPanel {
             );
         }
         self.paint_compositing_picker(cx, rect);
+        super::mixed_stroke_edges::paint_popup(self, cx, rect);
         cx.backend.restore();
         self.end_card(cx, rect, floating);
     }

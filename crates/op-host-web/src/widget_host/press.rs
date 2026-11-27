@@ -213,6 +213,9 @@ impl WidgetHost {
         if let Some(consumed) = self.press_topmost_overlay_tiers(&ctx) {
             return consumed;
         }
+        if self.press_mixed_stroke_edge(Point2D::new(x, y), viewport_width, viewport_height) {
+            return true;
+        }
         // Tier 2 — import dropdown + locale picker.
         if let Some(consumed) = self.press_import_locale_tiers(&ctx) {
             return consumed;

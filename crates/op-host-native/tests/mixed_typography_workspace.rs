@@ -20,6 +20,9 @@ use op_host_native::{NativeBackend, NativeFrameBackend, WidgetHostNative};
 use serde_json::{json, Value};
 use std::{fs, path::PathBuf};
 
+#[path = "mixed_typography_workspace/mixed_stroke_edges.rs"]
+mod stroke_edges;
+
 const FIXTURE: &str = include_str!("../../../docs/testing/fixtures/editor-mixed-inspector.op");
 const STROKE_FIXTURE: &str = include_str!("../../../docs/testing/fixtures/editor-mixed-stroke.op");
 const TEXT: &str = "studio-text";
@@ -293,7 +296,7 @@ fn real_mixed_stroke_host_edits_only_existing_scalar_strokes_and_round_trips() {
         r.tab(F::StrokeOpacity);
         let width = r.tab(F::StrokeWidth);
         r.draft("6");
-        let font = r.tab(F::FontSize);
+        let font = r.tab_after_weight();
         assert_eq!(font.origin.x - width.origin.x, 14.0);
         assert_eq!(r.seeded(), "16");
         assert_eq!(widths(&r), [Some(6.0), Some(3.0), None, Some(4.0)]);
@@ -325,7 +328,7 @@ fn real_mixed_stroke_host_edits_only_existing_scalar_strokes_and_round_trips() {
 
         hit_stroke_width(&mut r, true);
         r.draft("8");
-        r.tab(F::FontSize);
+        r.tab_after_weight();
         r.draft("24");
         r.tab(F::LineHeight);
         r.draft("150%");
@@ -352,7 +355,7 @@ fn real_mixed_stroke_host_edits_only_existing_scalar_strokes_and_round_trips() {
         r.layer("Plain", true);
         hit_stroke_width(&mut r, true);
         assert_eq!(r.seeded(), "8");
-        r.tab(F::FontSize);
+        r.tab_after_weight();
         assert_eq!(r.seeded(), "24");
         r.tab(F::LineHeight);
         assert_eq!(r.seeded(), "150%");
@@ -536,7 +539,7 @@ fn real_mixed_stroke_paint_and_layer_opacity_stay_separate_through_native_save()
         r.tab(F::StrokeOpacity);
         assert_eq!(r.seeded(), "65");
         r.tab(F::StrokeWidth);
-        r.tab(F::FontSize);
+        r.tab_after_weight();
         assert_eq!(r.seeded(), "16");
         r.tab(F::LineHeight);
         assert_eq!(r.seeded(), "Auto");

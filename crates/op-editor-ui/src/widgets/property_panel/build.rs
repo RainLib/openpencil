@@ -282,6 +282,10 @@ impl PropertyPanel {
                     panel.caret_pos = panel.input.caret();
                     panel.select_all = panel.input.is_select_all();
                 }
+                panel.stroke_edges_enabled =
+                    fields.stroke.edge_editable() && super::mixed_stroke_edges::allowed(state);
+                panel.stroke_edge_focus =
+                    super::mixed_stroke_edges::current_focus(state, &fields.stroke);
                 panel.mixed = Some(fields);
                 super::shape_paint::style_theme(&mut panel.theme);
             }
@@ -367,6 +371,8 @@ impl PropertyPanel {
             density_scale,
             shape: None,
             mixed: None,
+            stroke_edge_focus: None,
+            stroke_edges_enabled: false,
             shape_context: String::new(),
             color_variable_picker_scroll: ui.property_color_variable_picker_scroll.offset.max(0.0),
             color_variable_picker_hover: ui.property_color_variable_picker_hover,

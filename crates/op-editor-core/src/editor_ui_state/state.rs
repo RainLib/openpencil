@@ -175,6 +175,7 @@ pub struct EditorUiState {
     /// paint + hit-test shift the section content up by this amount
     /// so a tall inspector (many effects, etc.) stays reachable.
     pub property_panel_scroll: jian_core::scroll::ScrollState,
+    pub mixed_stroke_edge: Option<super::mixed_stroke_edges::StrokeEdgeFocus>,
     /// Vertical scroll offset (px, ≥ 0) of the LayerPanel's 页面
     /// (Pages) section — that section has a bounded height, so a
     /// long page list scrolls within it.

@@ -63,7 +63,12 @@ impl WidgetHost {
             self.now_ms,
         );
         #[cfg(target_arch = "wasm32")]
-        if matches!(next, Some(PropertyFocus::ShaderSource(_))) {
+        if matches!(
+            next,
+            Some(commit::InspectorTabStop::Input(
+                PropertyFocus::ShaderSource(_)
+            ))
+        ) {
             self.prepare_shader_source_compiler();
         }
         next.is_some()

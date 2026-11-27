@@ -1,0 +1,52 @@
+R44 / I01, ED-01
+Integrated base: 32c6ee749a8bb1c23649199a7dfa3dc84b935b47
+Reference and app: 1298 x 1029 and 820 x 700 CSS px, DPR 2, dark.
+
+REFERENCE
+PASS node tools/replay-mixed-stroke-pen.mjs OUTPUT edges
+  Anonymous disposable profile at each width. Offline before editing.
+  Wide and narrow verified real Join and Cap writes, individual non-target
+  readback, single Undo, keyboard focus including open-list Tab and Escape.
+
+EXACT BASE
+PASS node tools/replay-mixed-stroke.mjs OUTPUT BASE_PKG edges-observe
+  Both widths: Width Tab went to Font size. No interactive Join/Cap.
+  CanvasKit wasm SHA-256:
+    cb11046ad9802c7513552dde8c9db9b873a8e9e56e06c80163dab1e6838cfb69
+
+PRODUCT
+PASS cargo build --locked --offline -p op-host-web-server (integrated daemon)
+PASS cargo build --locked --offline -p op-host-web --target wasm32-unknown-unknown --no-default-features --features canvaskit --release
+PASS wasm-bindgen --target web
+  CanvasKit wasm used in the product replay, SHA-256:
+    7da216bf8b26c0c9271cc9d9093b5a3236745f297ade891f91a3802b37d1fac8
+PASS node tools/replay-mixed-stroke.mjs OUTPUT PRODUCT_PKG edges
+  Both widths: actual keyboard/pointer Join and Cap, selected-only, Undo
+  and HTTP 200 Save + file chooser reopen + detached Save.
+PASS cargo test --locked --offline -p op-host-native --features gl-host,bundled-design-fonts --test mixed_typography_workspace -- --nocapture
+  4 tests, each using both widths. R44 keyboard/pointer, Undo, widths and
+  native save/open plus R34, R38 and R41.
+PASS cargo test --locked --offline -p op-editor-ui --lib
+  2133 passed.
+PASS cargo test --locked --offline -p op-host-web --features canvaskit --lib
+  858 passed.
+
+REGRESSIONS
+PASS node tools/replay-mixed-stroke.mjs OUTPUT PRODUCT_PKG paint
+  R41 at both widths: hex/paint opacity, layer opacity isolation, width,
+  cancelled drafts, Tab, Undo, Typography and Save/reopen.
+PASS node tools/replay-mixed-stroke.mjs OUTPUT PRODUCT_PKG verify
+  R38 at both widths: scoped and zero width, unchanged style, Tab through
+  real selectors, matching/partial and preserved file/undo behavior.
+PASS node tools/replay-mixed-inspector.mjs OUTPUT PRODUCT_PKG verify
+  R34 at both widths: text subset, actual keys, same-parent range and disk round trip.
+PASS node tools/replay-text-inspector.mjs OUTPUT PRODUCT_PKG verify
+  R17 at both widths: text, Typography, mixed X/opacity, R12 range and one Undo.
+PASS OPENPENCIL_R29_NAMED_INTER=1 OPENPENCIL_R29_NARROW=1 OPENPENCIL_R29_BATCH=r25-boundary OPENPENCIL_R29_VERIFY=1 node tools/replay-auto-leading-product.mjs OUTPUT PRODUCT_PKG
+  R29 narrow: Inter Auto H=38 at W=72 with baselines 16/35.
+  Explicit 150% H=48 and W=92 Roboto H=19.
+PASS OPENPENCIL_R29_PUBLIC_INTER=<previous public font scratch> OPENPENCIL_R29_VERIFY=1 cargo test --locked --offline -p op-host-native --features gl-host,bundled-design-fonts --test auto_leading_matrix -- --nocapture
+  1 passed. See regressions/skia-r29.txt for actual content, baselines,
+  explicit line height, one Undo and the saved/reopened check.
+
+PASS cargo fmt --all -- --check; changed replay scripts node --check; git diff --check.

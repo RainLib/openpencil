@@ -70,6 +70,7 @@ impl Default for EditorUiState {
             property_action_hover: None,
             property_tab_hover: None,
             property_panel_scroll: Default::default(),
+            mixed_stroke_edge: None,
             layer_pages_scroll: Default::default(),
             layer_layers_scroll: Default::default(),
             layer_pages_h_scroll: Default::default(),

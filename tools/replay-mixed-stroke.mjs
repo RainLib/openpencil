@@ -13,10 +13,11 @@ import {isDeepStrictEqual} from 'node:util';
 import {until,withChrome} from './replay-layer-tree-browser.mjs';
 import {screenPng} from './replay-editor-pixels.mjs';
 import {replayMixedStrokePaint} from './replay-mixed-stroke-paint.mjs';
+import {replayMixedStrokeEdges} from './replay-mixed-stroke-edges.mjs';
 
 const [,,dest,pkg,mode='verify']=process.argv;
-assert.ok(dest&&pkg&&['observe','verify','paint','paint-observe'].includes(mode),
-  'Usage: replay-mixed-stroke.mjs OUTPUT BUNDLE [observe|verify|paint|paint-observe]');
+assert.ok(dest&&pkg&&['observe','verify','paint','paint-observe','edges','edges-observe'].includes(mode),
+  'Usage: replay-mixed-stroke.mjs OUTPUT BUNDLE [observe|verify|paint|paint-observe|edges|edges-observe]');
 const out=resolve(dest), bundle=await realpath(pkg);
 await mkdir(out,{recursive:true});
 const repo=fileURLToPath(new URL('..',import.meta.url));
@@ -78,7 +79,7 @@ for(const [width,height] of sizes)await withDaemon((url,file,work)=>withChrome(a
     const r=await fetch(url+path,{cache:'no-store'});assert.equal(r.status,200);return r.json();
   };
   const document=async()=> (await get('/api/mcp/document')).document;
-  const ui=()=>js("Array.from(document.querySelectorAll('[data-op-a11y-id]'),e=>({id:e.dataset.opA11yId,role:e.getAttribute('role'),label:e.getAttribute('aria-label'),selected:e.getAttribute('aria-selected'),disabled:e.getAttribute('aria-disabled'),bounds:e.dataset.opBounds.split(',').map(Number)}))");
+  const ui=()=>js("Array.from(document.querySelectorAll('[data-op-a11y-id]'),e=>({id:e.dataset.opA11yId,role:e.getAttribute('role'),label:e.getAttribute('aria-label'),value:e.getAttribute('aria-description'),expanded:e.getAttribute('aria-expanded'),selected:e.getAttribute('aria-selected'),disabled:e.getAttribute('aria-disabled'),bounds:e.dataset.opBounds.split(',').map(Number)}))");
   const by=async id=>(await ui()).find(e=>e.id===String(id));
   const named=async(label,role)=>(await ui()).find(e=>e.label===label&&e.role===role);
   const choose=async(id,modifiers=0)=>click(center(await until(()=>named(labels[id],'treeitem'),id)),{modifiers});
@@ -183,7 +184,7 @@ for(const [width,height] of sizes)await withDaemon((url,file,work)=>withChrome(a
   await probeScroll();
   const post=signature(await save('one-stroked-scroll'),pane,rail);
   assert.equal(post.canvas,pre.canvas,'Inspector wheel does not pan the painted board');
-  if(mode==='verify'||mode==='paint')assert.notEqual(post.panel,pre.panel,'actual scroll exposes the groups under Stroke');
+  if(['verify','paint','edges'].includes(mode))assert.notEqual(post.panel,pre.panel,'actual scroll exposes the groups under Stroke');
   checks.scroll={wheel:680,pre,post};
   await top();
   const point=(isPartial=false)=>[x+133,y+(isPartial?613:621)];
@@ -196,6 +197,21 @@ for(const [width,height] of sizes)await withDaemon((url,file,work)=>withChrome(a
       await save('width-hit-miss');
       throw Error(err.message+' '+JSON.stringify({point:point(isPartial),active:await active(),pane}));
     });
+  };
+  const edgeFocus=async(label,role='combobox')=>until(async()=>{
+    const [f,e]=await Promise.all([active(),named(label,role)]);
+    return e&&f.a11y===e.id&&{...e,active:f};
+  },'DOM focus on '+label);
+  const tabToFont=async()=>{
+    await key('Tab');
+    const f=await until(async()=>{
+      const f=await active();
+      return ((f.id==='op-ime-input'&&fontX(f))||f.a11y==='2020')&&f;
+    },'next actual Inspector stop');
+    if(f.id==='op-ime-input')return f; // Replaying a pre-R44 bundle.
+    await edgeFocus('Join');
+    await key('Tab');await edgeFocus('Cap');
+    await key('Tab');return ime(fontX);
   };
   const compareWidth=async(tag,changes)=>{
     const committed=await waiting(tag,d=>Object.entries(changes).every(([id,w])=>node(d,id).stroke?.thickness===w));
@@ -216,7 +232,14 @@ for(const [width,height] of sizes)await withDaemon((url,file,work)=>withChrome(a
   if(mode.startsWith('paint')){
     await replayMixedStrokePaint({mode,width,work,file,ids:[T,A,B,P,U],pane,orig,trace,node,save,
       range,select,top,active,ime,blur,click,key,stable,change,undo,canUndo,waiting,document,hitWidth,
-      strokeX,fontX,lineX,saveBound,open,download});
+      strokeX,lineX,saveBound,open,download,tabToFont});
+    await publish();
+    return;
+  }
+  if(mode.startsWith('edges')){
+    await replayMixedStrokeEdges({mode,width,work,file,ids:[T,A,B,P,U],pane,orig,trace,node,save,
+      ui,named,range,select,top,active,ime,blur,click,key,stable,change,undo,canUndo,waiting,document,
+      hitWidth,fontX,lineX,saveBound,open,download,edgeFocus,probeScroll});
     await publish();
     return;
   }
@@ -238,8 +261,7 @@ for(const [width,height] of sizes)await withDaemon((url,file,work)=>withChrome(a
   assert.equal(await canUndo(),false);
 
   focus.pairWidth=await hitWidth();
-  await change('6');await key('Tab');
-  focus.pairTab=await ime(fontX);
+  await change('6');focus.pairTab=await tabToFont();
   await compareWidth('pair6',{[A]:6});
   await select(pair,'pairEdited');
   await save('one-width-tab');
@@ -275,8 +297,7 @@ for(const [width,height] of sizes)await withDaemon((url,file,work)=>withChrome(a
   await checkUndo('zeroUndone');
 
   await range(partial,'forSave');
-  await hitWidth(true);await change('8');await key('Tab');
-  focus.savedFont=await ime(fontX);
+  await hitWidth(true);await change('8');focus.savedFont=await tabToFont();
   await change('24');await key('Tab');
   focus.savedLeading=await ime(lineX);
   await change('150%');await key('Enter');await blur();
@@ -297,7 +318,7 @@ for(const [width,height] of sizes)await withDaemon((url,file,work)=>withChrome(a
   assert.equal(await canUndo(),false,'reopened history is clean');
   await range(partial,'openedRange',{bound:false});
   focus.reopenedWidth=await hitWidth(true);
-  await key('Tab');focus.reopenedFont=await ime(fontX);
+  focus.reopenedFont=await tabToFont();
   await key('Tab');focus.reopenedLeading=await ime(lineX);
   await key('Escape');await blur();
   await save('reopened');

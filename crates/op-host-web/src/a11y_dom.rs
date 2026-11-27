@@ -144,6 +144,8 @@ impl A11yDomMirror {
         let was_zoom = self.elements.contains_key(&NodeId(ZOOM_MENU_ID));
         let focus_file = matches!(tree.focus.0, FILE_MENU_ID | FILE_MENU_TRIGGER_ID);
         let focus_zoom = tree.focus.0 == ZOOM_MENU_ID;
+        let focus_stroke_edge =
+            op_editor_ui::accessibility_regions::is_mixed_stroke_edge_focus(tree.focus.0);
         let run_settings = tree
             .nodes
             .iter()
@@ -234,6 +236,7 @@ impl A11yDomMirror {
             || is_rail_menu
             || focus_file
             || focus_zoom
+            || focus_stroke_edge
         {
             self.elements.get(&tree.focus)
         } else if was_search || was_zoom || was_file {
@@ -420,7 +423,14 @@ impl A11yDomMirror {
                 let _ = el.remove_attribute("aria-description");
             }
         }
-        let label = if editor_search {
+        let stroke_edge = node.role() == Role::ComboBox
+            && Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
+                op_editor_ui::accessibility_regions::is_mixed_stroke_edge_focus(id.0)
+            });
+        if stroke_edge {
+            let _ = el.set_attribute("aria-description", node.value().unwrap_or(""));
+        }
+        let label = if editor_search || stroke_edge {
             node.label()
         } else {
             node.value().or_else(|| node.label())

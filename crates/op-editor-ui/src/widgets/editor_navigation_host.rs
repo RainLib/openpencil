@@ -39,6 +39,10 @@ pub trait NavigationHost {
     fn navigation_file_anchor(&self, w: f32) -> Rect;
     fn navigation_file_choice(&mut self, choice: FileMenuChoice);
 
+    fn press_mixed_stroke_edge(&mut self, point: Point2D, w: f32, h: f32) -> bool {
+        super::property_panel::mixed_stroke_edges::press(self, point, w, h)
+    }
+
     /// File pointer, keyboard and accessibility activation share the same
     /// catalog. The host remains responsible for file permissions and IO.
     fn press_editor_file_menu(&mut self, point: Point2D, w: f32) {
@@ -175,6 +179,11 @@ pub trait NavigationHost {
     }
 
     fn editor_navigation_a11y_action(&mut self, id: u64, focus: bool) -> Option<bool> {
+        if let Some(result) =
+            super::property_panel::mixed_stroke_edges::access_action(self, id, focus)
+        {
+            return Some(result);
+        }
         if let Some(view) = nav::trigger_view(id) {
             if !focus && nav::search_available(self.navigation_state()) {
                 self.toggle_editor_navigation(view);
@@ -412,6 +421,11 @@ pub trait NavigationHost {
         {
             return Some(self.navigation_menu_effect(effect));
         }
+        if let Some(result) =
+            super::property_panel::mixed_stroke_edges::key(self, key, modifiers, w, h, now)
+        {
+            return Some(result);
+        }
         if self.navigation_input_active() || !nav::search_available(self.navigation_state()) {
             return None;
         }
@@ -613,6 +627,7 @@ macro_rules! impl_professional_editor_host {
             }
 
             fn navigation_blur(&mut self) {
+                self.editor_state.editor_ui.mixed_stroke_edge = None;
                 self.blur_text_inputs_on_blank_press();
                 self.set_space_pan(false);
             }

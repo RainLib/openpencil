@@ -37,6 +37,7 @@ pub use crate::widgets::file_menu::{is_file_menu_id, FILE_MENU_ID, FILE_MENU_TRI
 pub const AI_CHAT_WIDGET_ID: u64 = 7000;
 /// Property-panel region id.
 pub const PROPERTY_PANEL_WIDGET_ID: u64 = 2000;
+pub use crate::widgets::property_panel::mixed_stroke_edges::accessibility::owns_focus as is_mixed_stroke_edge_focus;
 /// Canvas region id.
 pub const CANVAS_WIDGET_ID: u64 = 4000;
 /// Toolbar region id.
@@ -182,6 +183,14 @@ pub fn editor_tree_update(
         focus
     };
     let mut tree = assemble_tree_update(window_bounds, &placed, focus);
+    if let Some(panel) = property_panel.as_ref() {
+        crate::widgets::property_panel::mixed_stroke_edges::accessibility::extend(
+            &mut tree,
+            state,
+            panel,
+            property_rect,
+        );
+    }
     if !ui.preview.mode {
         crate::widgets::scene_template_panel::goodies_accessibility::extend(
             &mut tree,

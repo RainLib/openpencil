@@ -45,6 +45,7 @@ mod hit;
 mod menus;
 pub(crate) mod mixed;
 mod mixed_stroke;
+pub(crate) mod mixed_stroke_edges;
 mod mixed_typography;
 mod paint;
 pub(crate) mod shape;
@@ -93,6 +94,11 @@ pub struct PropertyPanel {
     pub snapshot: NodeSnapshot,
     shape: Option<shape::ShapeProfile>,
     pub(crate) mixed: Option<mixed::MixedFields>,
+    stroke_edge_focus: Option<(
+        op_editor_core::editor_ui_state::mixed_stroke_edges::StrokeEdge,
+        Option<usize>,
+    )>,
+    stroke_edges_enabled: bool,
     pub(crate) shape_context: String,
     pub theme: Theme,
     /// Paint / hit-test scale for touch chrome. Desktop stays exactly 1:1.

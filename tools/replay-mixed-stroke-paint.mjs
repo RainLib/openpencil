@@ -6,7 +6,7 @@ import {isDeepStrictEqual} from 'node:util';
 
 export async function replayMixedStrokePaint({mode,width,work,file,ids,pane,orig,trace,node,save,
   range,select,top,active,ime,blur,click,key,stable,change,undo,canUndo,waiting,document,hitWidth,
-  strokeX,fontX,lineX,saveBound,open,download}){
+  strokeX,lineX,saveBound,open,download,tabToFont}){
   const [T,A,B,P,U]=ids;
   const [x,y]=pane, pair=[T,A], both=[T,A,B], partial=[...both,P];
   const {focus,checks}=trace;
@@ -105,7 +105,7 @@ export async function replayMixedStrokePaint({mode,width,work,file,ids,pane,orig
   await range(both,'beforeFile');
   await hit(rgb,rgbPoint);await change('3466D4');await key('Tab');await ime(alpha);
   await change('65');await key('Tab');await ime(strokeX);
-  await key('Tab');focus.retainedFont=await ime(fontX);
+  focus.retainedFont=await tabToFont();
   await change('24');await key('Tab');focus.retainedLeading=await ime(lineX);
   await change('150%');await key('Enter');await blur();
   const final=await waiting('both paint channels and R34 typography',d=>[A,B].every(id=>

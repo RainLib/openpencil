@@ -1,6 +1,7 @@
 //! The mixed Stroke section targets only selected rectangles that already
 //! carry a stroke. Text and unstyled rectangles are not write targets.
 
+use super::mixed_stroke_edges::Edge;
 use super::{
     mixed::{visit_existing_mut, Common},
     shape, shape_paint as paint, shape_style, PropertyPanel,
@@ -101,6 +102,38 @@ impl MixedStroke {
 
     pub(super) fn width_editable(&self) -> bool {
         self.present > 0 && !self.locked && !self.per_side
+    }
+
+    pub(super) fn edge_editable(&self) -> bool {
+        self.width_editable()
+    }
+
+    pub(super) fn edge_value(&self, edge: Edge) -> Option<usize> {
+        if self.section() == StrokeSection::Partial {
+            return None;
+        }
+        // Explicit and inherited values are distinct. An unspecified value
+        // can be authored deliberately, without assuming a renderer default.
+        match edge {
+            Edge::Join => self.join.value()?.as_ref().map(|v| match v {
+                StrokeJoin::Miter => 0,
+                StrokeJoin::Round => 1,
+                StrokeJoin::Bevel => 2,
+            }),
+            Edge::Cap => self.cap.value()?.as_ref().map(|v| match v {
+                StrokeCap::None => 0,
+                StrokeCap::Round => 1,
+                StrokeCap::Square => 2,
+            }),
+        }
+    }
+
+    pub(super) fn edge_unspecified(&self, edge: Edge) -> bool {
+        self.section() != StrokeSection::Partial
+            && match edge {
+                Edge::Join => self.join.value().is_some_and(Option::is_none),
+                Edge::Cap => self.cap.value().is_some_and(Option::is_none),
+            }
     }
 
     pub(super) fn width_draft(&self) -> String {
@@ -241,7 +274,7 @@ pub(super) fn commit_width(state: &mut EditorState, draft: &str) {
     });
 }
 
-fn edit_strokes(state: &mut EditorState, edit: impl Fn(&mut PenStroke) -> bool) {
+pub(super) fn edit_strokes(state: &mut EditorState, edit: impl Fn(&mut PenStroke) -> bool) {
     let mut edits: HashMap<String, PenStroke> = state
         .selection
         .set
@@ -316,6 +349,12 @@ impl MixedStrokeLayout {
 
     fn width_rect(&self) -> Rect {
         self.columns(self.width_y())[1]
+    }
+
+    pub(super) fn edge_rects(&self) -> Option<[(Edge, Rect); 2]> {
+        let [join, cap] = self.columns(self.width_y() + 46.0);
+        (self.fields.section != StrokeSection::Absent)
+            .then_some([(Edge::Join, join), (Edge::Cap, cap)])
     }
 
     fn paint_rects(&self) -> [Rect; 2] {
@@ -421,23 +460,15 @@ impl MixedStrokeLayout {
             );
         }
 
-        let join = match stroke.join.value() {
-            Some(Some(StrokeJoin::Miter)) => local("Miter", "斜接"),
-            Some(Some(StrokeJoin::Bevel)) => local("Bevel", "倒角"),
-            Some(Some(StrokeJoin::Round)) => local("Round", "圆角"),
-            Some(None) => default,
-            None => panel.labels.mixed,
-        };
-        let cap = match stroke.cap.value() {
-            Some(Some(StrokeCap::None)) => local("None", "无"),
-            Some(Some(StrokeCap::Round)) => local("Round", "圆形"),
-            Some(Some(StrokeCap::Square)) => local("Square", "方形"),
-            Some(None) => default,
-            None => panel.labels.mixed,
-        };
-        let [left, right] = self.columns(y + 46.0);
-        summary(cx, panel, left, local("Join", "连接"), mixed_summary(join));
-        summary(cx, panel, right, local("Cap", "端点"), mixed_summary(cap));
+        for (edge, rect) in self.edge_rects().into_iter().flatten() {
+            caption(
+                cx,
+                panel,
+                rect,
+                super::mixed_stroke_edges::label(panel, edge),
+            );
+            super::mixed_stroke_edges::paint_trigger(cx, panel, stroke, edge, rect);
+        }
         let pattern = match stroke.dashed.value() {
             Some(true) => local("Dashed", "虚线"),
             Some(false) => local("Solid", "实线"),

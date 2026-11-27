@@ -330,6 +330,9 @@ impl WidgetHostNative {
         if let Some(consumed) = self.press_topmost_overlay_tiers(&ctx) {
             return consumed;
         }
+        if self.press_mixed_stroke_edge(Point2D::new(x, y), viewport_width, viewport_height) {
+            return true;
+        }
         // 0aa. Commit-on-blur for property-panel inputs +
         // variable-row inline editor.
         self.commit_variable_row_focus_if_any();

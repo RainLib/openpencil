@@ -5,9 +5,11 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {until,withChrome} from './replay-layer-tree-browser.mjs';
 import {probeMixedStrokePaint} from './replay-stroke-paint-reference.mjs';
+import {probeMixedStrokeEdges} from './replay-stroke-edges-reference.mjs';
 
 const [,,out,mode='width']=process.argv;
-assert.ok(out&&['width','paint'].includes(mode),'Usage: node tools/replay-mixed-stroke-pen.mjs OUTPUT [width|paint]');
+assert.ok(out&&['width','paint','edges'].includes(mode),
+  'Usage: node tools/replay-mixed-stroke-pen.mjs OUTPUT [width|paint|edges]');
 await mkdir(out,{recursive:true});
 const sizes=[[1298,1029],[820,700]].filter(([w])=>!process.env.OPENPENCIL_R38_WIDTH||w===+process.env.OPENPENCIL_R38_WIDTH);
 assert.ok(sizes.length,'OPENPENCIL_R38_WIDTH must be 1298 or 820');
@@ -105,7 +107,19 @@ for(const [width,height] of sizes)await withChrome(async ({cdp,js,size,move,clic
   const rectangle=async(label,from,to)=>{
     const before=new Set((await rows()).map(e=>e.name));
     await press('Rectangle');await drag(from,to);
-    const fresh=await until(async()=> (await rows()).find(e=>!before.has(e.name)&&e.level===2),'fresh rectangle');
+    const child=async()=> (await rows()).find(e=>!before.has(e.name)&&e.level===2);
+    const fresh=await until(child,'fresh rectangle',1800).catch(async error=>{
+      const current=await rows();
+      if(mode==='edges'&&current.length===before.size&&current.every(row=>before.has(row.name))){
+        // The first drag can only clear the frame selection while the tool
+        // changes. Repeat the human gesture only if it authored no layer.
+        await guard();await drag(from,to);
+        const retry=await until(child,'rectangle retry',1800).catch(()=>null);
+        if(retry)return retry;
+      }
+        await capture('scratch-layout-miss',true);
+        throw Error(error.message+' '+JSON.stringify({label,from,to,rows:await rows()}));
+    });
     await rowClick(fresh.name,{clicks:2});
     const rename=await until(async()=>{const e=await focus();return e?.tag==='INPUT'&&e.box[0]<390&&e;},'ordinary Layers rename');
     assert.equal(rename.value,fresh.name);
@@ -181,6 +195,12 @@ for(const [width,height] of sizes)await withChrome(async ({cdp,js,size,move,clic
   if(mode==='paint'){
     await probeMixedStrokePaint({width,height,names:[T,A,B,P,U],pane,heading,strokeFields,widthField,
       range,rowClick,add,editWidth,emit,capture,focus,show,input,click,key,stable,wheel,undo});
+    await emit('trusted-events',{events:await js('window.r38Events')});
+    return;
+  }
+  if(mode==='edges'){
+    await probeMixedStrokeEdges({height,names:[T,A,B,P,U],pane,strokeFields,widthField,
+      range,rowClick,add,editWidth,emit,capture,focus,show,click,key,stable,wheel,undo,js,guard});
     await emit('trusted-events',{events:await js('window.r38Events')});
     return;
   }
