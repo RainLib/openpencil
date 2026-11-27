@@ -308,8 +308,10 @@ for (const [width,height] of [[1298,1029],[820,760]]) await withDaemon((base,fil
     const {box:[l,t,r]}=await row('leaf-a');
     await drag(source,target,{mid:suffix?undefined:async()=>{
       const image=screenPng(await print('reorder-during'));
-      const hits=blueLine(image,[l+32,r-24],t);
-      record('beforeRowGuide',{y:t,bluePositions:hits});
+      // The semantic row is inset two pixels from the outer drop band.
+      const y=t-2;
+      const hits=blueLine(image,[l+32,r-24],y);
+      record('beforeRowGuide',{y,bluePositions:hits});
       if(mode==='verify') assert.ok(hits>=7,'guide is painted above the real anchor row');
       await verifyOrder('dragDoesNotMutateEarly',initialModel);
     }});
@@ -333,7 +335,8 @@ for (const [width,height] of [[1298,1029],[820,760]]) await withDaemon((base,fil
   const {box:[left,,right,bottom]}=await row('leaf-c');
   await drag(downSource,downTarget,{mid:async()=>{
     const frame=screenPng(await print('reorder-down-during'));
-    const hits=blueLine(frame,[left+32,right-24],bottom);
+    const y=bottom+2;
+    const hits=blueLine(frame,[left+32,right-24],y);
     const {box:[pLeft,pTop,pRight]}=await row('stack-a');
     const parentHits=blueLine(frame,[pLeft+32,pRight-24],pTop-2);
     const x=Math.round((left+right)/2*2);
@@ -341,7 +344,7 @@ for (const [width,height] of [[1298,1029],[820,760]]) await withDaemon((base,fil
     for(let y=Math.round((bottom-2)*2);y<=Math.round((bottom+5)*2);y++) {
       if(frame.pixel(x,y).every((value,index)=>Math.abs(value-[64,115,229][index])<=1)) stripes.push(y);
     }
-    record('afterRowGuide',{y:bottom,bluePositions:hits,parentOutlinePositions:parentHits,thicknessPx:stripes.length});
+    record('afterRowGuide',{y,bluePositions:hits,parentOutlinePositions:parentHits,thicknessPx:stripes.length});
     if(mode==='verify') {
       assert.ok(hits>=7,'guide stays on the intended sibling edge');
       assert.ok(parentHits>=7,'the actual drop parent is outlined');
