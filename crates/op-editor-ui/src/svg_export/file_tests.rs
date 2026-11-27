@@ -280,3 +280,68 @@ fn unsupported_layer_blur_combinations_do_not_flatten_or_omit_the_effect() {
         ));
     }
 }
+
+#[test]
+fn file_blur_filters_a_whole_ellipse_and_a_fitted_closed_polygon() {
+    let mut polygon = blurred_rect("polygon", Rect::xywh(70.0, 100.0, 152.0, 114.0), 12.0);
+    polygon.kind = NodeKind::Path;
+    polygon.svg_path = Some("M0 16l148-16 44 99-139 46z".into());
+    polygon.rotation = 17f32.to_radians();
+    let mut ellipse = blurred_rect("ellipse", Rect::xywh(340.0, 138.0, 126.0, 96.0), 10.0);
+    ellipse.kind = NodeKind::Ellipse;
+    ellipse.arc_sweep_angle = Some(360.0);
+    let scene = scene(vec![ellipse, polygon, plain_vector()]);
+
+    let svg = serialize_file_svg(scene.clone(), None, |_| panic!("vector sources")).unwrap();
+    assert_eq!(svg.matches("<feGaussianBlur ").count(), 2);
+    assert!(svg.contains("x=\"52\" y=\"82\" width=\"188\" height=\"150\""));
+    assert!(svg.contains("x=\"325\" y=\"123\" width=\"156\" height=\"126\""));
+    assert!(
+        svg.contains("<path id=\"polygon\" d=\"M0 16l148-16 44 99-139 46z\" transform=\"matrix(")
+    );
+    assert!(svg.contains("<ellipse id=\"ellipse\" cx=\"403\" cy=\"186\" rx=\"63\" ry=\"48\""));
+    assert!(svg.find("<path id=\"vector\"").unwrap() < svg.find("<g filter=").unwrap());
+    assert!(!svg.contains("<image"));
+    let clipboard = serialize_node_svg(&scene, "polygon").unwrap();
+    assert!(clipboard.contains("<path id=\"polygon\""));
+    assert!(!clipboard.contains("<filter"));
+}
+
+#[test]
+fn blurred_paths_need_a_closed_line_contour_and_blurred_ovals_need_a_whole_ellipse() {
+    let bounds = Rect::xywh(4.0, 5.0, 80.0, 60.0);
+    for d in [
+        None,
+        Some("M0 0L80 0L80 60"),
+        Some("M0 0L80 0L80 60ZM3 3L6 3L6 6Z"),
+        Some("M0 0C30 20 50 50 80 60Z"),
+        Some("M0 0L80 0L80#60Z"),
+        Some("M0 0L0.002 0L0.002 0.003Z"),
+    ] {
+        let mut path = blurred_rect("unsupported-path", bounds, 12.0);
+        path.kind = NodeKind::Path;
+        path.path_closed = true; // Metadata does not override the exported d.
+        path.svg_path = d.map(str::to_owned);
+        assert_eq!(
+            serialize_file_svg(scene(vec![path]), None, |_| panic!("not a raster fallback")),
+            Err(unsupported_reason("unsupported-path"))
+        );
+    }
+    for (sweep, inner_radius) in [(240.0, 0.0), (360.0, 0.45)] {
+        let mut oval = blurred_rect("unsupported-oval", bounds, 10.0);
+        oval.kind = NodeKind::Ellipse;
+        oval.arc_sweep_angle = Some(sweep);
+        oval.arc_inner_radius = Some(inner_radius);
+        assert_eq!(
+            serialize_file_svg(scene(vec![oval]), None, |_| panic!("not a raster fallback")),
+            Err(unsupported_reason("unsupported-oval"))
+        );
+    }
+}
+
+fn unsupported_reason(id: &str) -> SvgExportError {
+    SvgExportError::FileLayerUnsupported {
+        id: id.into(),
+        reason: "this Layer Blur outline",
+    }
+}

@@ -1,0 +1,46 @@
+{
+  "version": "0.8.0",
+  "children": [
+    {
+      "type": "frame", "id": "shapes-board", "name": "R39 Shapes Board",
+      "x": 40, "y": 50, "width": 430, "height": 255, "layout": "none", "clipContent": true,
+      "children": [
+        {
+          "type": "rectangle", "id": "overlay", "name": "Crisp yellow overlay",
+          "x": 349, "y": 125, "width": 30, "height": 22,
+          "fill": [{"type": "solid", "color": "#E6BC3C"}]
+        },
+        {
+          "type": "ellipse", "id": "ellipse-blur", "name": "Whole ellipse blur 10",
+          "x": 300, "y": 88, "width": 126, "height": 96,
+          "startAngle": 0, "sweepAngle": 360, "innerRadius": 0,
+          "fill": [{"type": "solid", "color": "#6939BC"}],
+          "effects": [{"type": "blur", "radius": 10}]
+        },
+        {
+          "type": "path", "id": "path-blur", "name": "Rotated closed vector blur 12",
+          "x": 30, "y": 50, "width": 152, "height": 114, "rotation": 17, "closed": true,
+          "d": "M0 16l148-16 44 99-139 46z",
+          "fill": [{"type": "solid", "color": "#3374D8"}],
+          "effects": [{"type": "blur", "radius": 12}]
+        },
+        {
+          "type": "ellipse", "id": "zero-ellipse", "name": "Zero blur control",
+          "x": 240, "y": 190, "width": 60, "height": 38,
+          "fill": [{"type": "solid", "color": "#DC5874"}],
+          "effects": [{"type": "blur", "radius": 0}]
+        },
+        {
+          "type": "path", "id": "plain-path", "name": "Unfiltered green path",
+          "x": 190, "y": 165, "width": 68, "height": 45, "closed": true,
+          "d": "M0 45L34 0L68 45Z", "fill": [{"type": "solid", "color": "#26A46B"}]
+        }
+      ]
+    },
+    {
+      "type": "rectangle", "id": "page-only", "name": "Page-only vector",
+      "x": 535, "y": 90, "width": 48, "height": 32,
+      "fill": [{"type": "solid", "color": "#8258BA"}]
+    }
+  ]
+}
