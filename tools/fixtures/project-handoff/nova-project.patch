@@ -1,0 +1,27 @@
+--- a/nova_store.html
++++ b/nova_store.html
+@@ -50,4 +50,23 @@
+       <section id="categories"><div class="section-head"><h2>逛逛分类</h2><a class="more" href="#">全部分类 →</a></div><div class="categories"><a class="category" href="#"><i class="emoji">📱</i><div><b>手机数码</b><span>新机与配件</span></div></a><a class="category" href="#"><i class="emoji">🎧</i><div><b>智能穿戴</b><span>耳机与手表</span></div></a><a class="category" href="#"><i class="emoji">⌂</i><div><b>居家好物</b><span>让生活更轻松</span></div></a><a class="category" href="#"><i class="emoji">✦</i><div><b>精选礼物</b><span>给特别的人</span></div></a></div></section>
+-      <section id="products"><div class="section-head"><h2>人气上新</h2><a class="more" href="#">查看全部 →</a></div><div class="products"><article class="product"><div class="product-art">📱</div><div class="product-info"><b>NOVA Phone Air</b><p>轻薄旗舰，影像再进化</p><div class="price">¥4,299 <button>+</button></div></div></article><article class="product"><div class="product-art">🎧</div><div class="product-info"><b>Cloud Pods Pro</b><p>沉浸降噪，自在聆听</p><div class="price">¥899 <button>+</button></div></div></article><article class="product"><div class="product-art">⌚</div><div class="product-info"><b>Loop Watch</b><p>你的全天候健康伙伴</p><div class="price">¥1,699 <button>+</button></div></div></article></div></section>
++      <section id="products">
++        <div class="section-head">
++          <h2>人气上新</h2>
++          <p id="nova-handoff-receipt" class="more" role="status" style="margin:0"></p>
++          <a class="more" href="#">查看全部 →</a>
++        </div>
++        <div class="products">
++          <article class="product"><div class="product-art">📱</div><div class="product-info"><b>NOVA Phone Air</b><p>轻薄旗舰，影像再进化</p><div class="price">¥4,299 <button>+</button></div></div></article>
++          <article class="product" data-op-card>
++            <div class="product-art">🎧</div>
++            <div class="product-info">
++              <b data-op-slot="title">Cloud Pods Pro</b>
++              <p data-op-slot="description">沉浸降噪，自在聆听</p>
++              <div class="price"><span data-op-slot="price">¥899</span><button type="button" data-op-slot="actionText" aria-label="Add Cloud Pods Pro to bag">+</button></div>
++            </div>
++          </article>
++          <article class="product"><div class="product-art">⌚</div><div class="product-info"><b>Loop Watch</b><p>你的全天候健康伙伴</p><div class="price">¥1,699 <button>+</button></div></div></article>
++        </div>
++      </section>
+     </main>
++    <script type="module" src="./nova-card.mjs"></script>
+   </body>

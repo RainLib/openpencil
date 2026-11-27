@@ -1,0 +1,40 @@
+{
+  "version": "1.2",
+  "name": "NOVA card handoff",
+  "variables": {
+    "product-ink": {"type": "color", "value": "#17223B"},
+    "product-muted": {"type": "color", "value": "#6E7890"},
+    "product-action": {"type": "color", "value": "#2859F6"}
+  },
+  "pages": [{
+    "id": "nova-products",
+    "name": "NOVA Products",
+    "children": [{
+      "type": "frame", "id": "nova-card", "name": "NOVA · Product card",
+      "x": 80, "y": 80, "width": 380, "height": 319, "layout": "none", "clip": true,
+      "cornerRadius": 20, "fill": [{"type": "solid", "color": "#FFFFFF"}],
+      "children": [
+        {"type": "text", "id": "nova-title", "name": "Product name", "x": 19, "y": 214,
+          "fontSize": 15, "fontWeight": 700, "content": "Cloud Pods Studio",
+          "fill": [{"type": "solid", "color": "$product-ink"}]},
+        {"type": "text", "id": "nova-description", "name": "Description", "x": 19, "y": 238,
+          "fontSize": 13, "content": "ANC tuned for daily travel",
+          "fill": [{"type": "solid", "color": "$product-muted"}]},
+        {"type": "text", "id": "nova-price", "name": "Price", "x": 19, "y": 273,
+          "fontSize": 17, "fontWeight": 850, "content": "¥899",
+          "fill": [{"type": "solid", "color": "$product-ink"}]},
+        {"type": "frame", "id": "nova-add", "name": "Existing price Button", "x": 330, "y": 268,
+          "width": 31, "height": 31, "layout": "none", "cornerRadius": 9,
+          "semantics": {"role": "button", "label": "Add Cloud Pods Studio to bag"},
+          "fill": [{"type": "solid", "color": "#EDF1FF"}],
+          "children": [{"type": "text", "id": "nova-plus", "x": 9, "y": 3,
+            "fontSize": 20, "content": "+", "fill": [{"type": "solid", "color": "$product-action"}]}]},
+        {"type": "text", "id": "nova-art", "name": "Headphones illustration", "x": 137, "y": 46,
+          "fontSize": 90, "content": "🎧", "fill": [{"type": "solid", "color": "$product-ink"}]},
+        {"type": "rectangle", "id": "nova-art-bg", "name": "Illustration surface", "width": 380, "height": 195,
+          "fill": [{"type": "solid", "color": "#FFF4ED"}]}
+      ]
+    }]
+  }],
+  "children": []
+}
