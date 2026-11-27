@@ -6,6 +6,7 @@
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
+use op_editor_core::scene_template_catalog::TemplateScene;
 use op_editor_core::sync_gate::SyncGate;
 use op_editor_core::web_sync::WebSyncClient;
 
@@ -53,6 +54,7 @@ pub(crate) fn acknowledge_daemon_save(
     revision: u64,
     active_page_index: usize,
     preserve_authored_geometry: bool,
+    scenario: Option<TemplateScene>,
 ) {
     ACTIVE_SYNC.with(|slot| {
         let Some(sync) = slot.borrow().as_ref().and_then(Weak::upgrade) else {
@@ -62,6 +64,7 @@ pub(crate) fn acknowledge_daemon_save(
         sync.client.mark_applied(version);
         sync.client
             .note_applied_snapshot_without_hash(active_page_index, preserve_authored_geometry);
+        sync.client.note_synced_scenario(scenario);
         sync.gate.note_synced(generation, revision);
     });
 }

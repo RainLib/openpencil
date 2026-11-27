@@ -1,4 +1,5 @@
-use super::WebSyncClient;
+use super::{ScenarioUpdate, WebSyncClient};
+use crate::scene_template_catalog::TemplateScene;
 
 const V3: &str = r#"{"document":{"version":"1.0","children":[]},"version":3}"#;
 
@@ -107,4 +108,62 @@ fn push_adds_active_page_and_preserve_mode() {
     let value: serde_json::Value = serde_json::from_str(&metadata_only).expect("push json");
     assert_eq!(value["metadataOnly"], true);
     assert_eq!(value["activePageIndex"], 4);
+}
+
+#[test]
+fn pull_distinguishes_an_omitted_scene_from_an_explicit_clear() {
+    use ScenarioUpdate::{Set, Unspecified};
+    let slides = Some(TemplateScene::Slides);
+    let doc = r#"{"version":"1.0","children":[]}"#;
+    let legacy_deck = r#"{"version":"1.0","children":[],"editorMeta":{"scenario":"slides"}}"#;
+    for (document, field, expected) in [
+        (doc, "", Unspecified),
+        (doc, r#","scenario":42"#, Unspecified),
+        (doc, r#","scenario":"slides""#, Set(slides)),
+        (legacy_deck, "", Set(slides)),
+        (legacy_deck, r#","scenario":null"#, Set(None)),
+    ] {
+        let response = format!(r#"{{"document":{document},"version":3{field}}}"#);
+        let wire = WebSyncClient::new()
+            .next_document_with_metadata(&response)
+            .expect("valid response")
+            .expect("first version");
+        assert_eq!(wire.scenario, expected, "{response}");
+        assert_eq!(wire.scenario.resolve(slides), expected.resolve(slides));
+    }
+    assert_eq!(Unspecified.resolve(slides), slides);
+    assert_eq!(Set(None).resolve(slides), None);
+}
+
+#[test]
+fn full_snapshots_send_the_scene_but_view_patches_omit_it() {
+    let doc = r#"{"version":"1.0","children":[]}"#;
+    let wire = |metadata_only, scenario| {
+        let encoded =
+            WebSyncClient::wrap_push_body_with_scenario(doc, 7, 2, true, metadata_only, scenario);
+        serde_json::from_str::<serde_json::Value>(&encoded).expect("valid push")
+    };
+    let slides = ScenarioUpdate::Set(Some(TemplateScene::Slides));
+    assert_eq!(wire(false, slides)["scenario"], "slides");
+    assert_eq!(
+        wire(false, ScenarioUpdate::Set(None)).get("scenario"),
+        Some(&serde_json::Value::Null)
+    );
+    let view = wire(true, slides);
+    assert_eq!(view["metadataOnly"], true);
+    assert!(!view.as_object().unwrap().contains_key("scenario"));
+}
+
+#[test]
+fn content_hash_does_not_hide_a_scene_change_on_replacement() {
+    let mut client = WebSyncClient::new();
+    let doc = r#"{"version":"1.0","children":[]}"#;
+    let deck = Some(TemplateScene::Slides);
+    assert!(!client.should_push_scene_snapshot(doc, 0, false, deck));
+    client.mark_pushed_with_editor_meta(doc, 0, false, 3);
+    client.note_synced_scenario(deck);
+    assert!(!client.should_push_scene_snapshot(doc, 0, false, deck));
+    assert!(client.should_push_scene_snapshot(doc, 0, false, None));
+    client.note_synced_scenario(None);
+    assert!(!client.should_push_scene_snapshot(doc, 0, false, None));
 }

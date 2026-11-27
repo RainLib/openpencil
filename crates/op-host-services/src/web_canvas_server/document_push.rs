@@ -4,6 +4,7 @@
 //! of the type is WHERE it is built — see [`PendingDocumentPush`].
 
 use super::{Result, ServeMode, WebCanvasError, WebCanvasState, WebReply};
+use crate::mcp_serve::DocumentViewPatch;
 
 /// A whole-document push, parsed and validated but not yet installed.
 ///
@@ -16,6 +17,7 @@ use super::{Result, ServeMode, WebCanvasError, WebCanvasState, WebReply};
 pub(crate) struct PendingDocumentPush {
     pub(super) base_version: Option<u64>,
     pub(super) editor_meta: op_pen_loader::EditorMeta,
+    pub(super) view_patch: DocumentViewPatch,
     /// `None` for a metadata-only push (an active-page switch), which carries
     /// no document to install.
     pub(super) prepared: Option<op_editor_core::PreparedDocument>,
@@ -57,11 +59,11 @@ impl PendingDocumentPush {
     pub(crate) fn parse(body: &str, mode: ServeMode) -> Result<Self> {
         let request = crate::mcp_serve::parse_document_sync_request(body)?;
         let base_version = request.base_version;
-        let editor_meta = request.resolved_editor_meta(request.embedded_editor_meta.clone());
         if request.metadata_only {
             return Ok(Self {
                 base_version,
-                editor_meta,
+                editor_meta: Default::default(),
+                view_patch: request.view_patch(),
                 prepared: None,
             });
         }
@@ -89,7 +91,8 @@ impl PendingDocumentPush {
             .map_err(|e| WebCanvasError::Document(e.to_string()))?;
         Ok(Self {
             base_version,
-            editor_meta,
+            editor_meta: request.resolved_editor_meta(request.embedded_editor_meta.clone()),
+            view_patch: DocumentViewPatch::default(),
             prepared: Some(prepared),
         })
     }

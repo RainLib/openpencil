@@ -109,14 +109,11 @@ pub(super) fn request_replace(
 pub(super) fn request_update_editor_meta(
     req_tx: &Sender<UiRequest>,
     wake_ui: &UiWake,
-    editor_meta: op_pen_loader::EditorMeta,
+    patch: crate::mcp_serve::DocumentViewPatch,
 ) -> Result<(), McpLiveError> {
     let (ack_tx, ack_rx) = mpsc::sync_channel(1);
     req_tx
-        .send(UiRequest::UpdateEditorMeta {
-            editor_meta,
-            ack: ack_tx,
-        })
+        .send(UiRequest::UpdateEditorMeta { patch, ack: ack_tx })
         .map_err(|_| {
             McpLiveError::UiThread(
                 "UI thread is not accepting MCP metadata-sync requests".to_string(),

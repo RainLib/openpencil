@@ -304,20 +304,19 @@ impl WebCanvasState {
             )
             .map_err(WebCanvasError::Collab)?;
         }
-        // Taken rather than moved: taking `prepared` is what tells the `Drop`
-        // this push reached the install.
-        let editor_meta = push.take_editor_meta();
+        // Taking `prepared` tells Drop that the load reached install.
         let Some(prepared) = push.prepared.take() else {
             // Active-page changes do not mutate canonical document content.
             // Apply the scalar pair without replacing the identical document,
             // bumping its generation, or publishing a version that another
             // browser would install as a full undoable remote replacement.
-            op_pen_loader::apply_editor_meta(&mut self.editor, editor_meta);
+            push.view_patch.apply(&mut self.editor);
             return Ok(PushOutcome {
                 applied: true,
                 current_version: self.version,
             });
         };
+        let editor_meta = push.take_editor_meta();
         let version = if self.collab_session_is_active() {
             // Inside the session's local-edit capture: the session core diffs
             // the document and emits precise node operations, so pushing an

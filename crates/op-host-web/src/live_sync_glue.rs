@@ -46,7 +46,7 @@ use std::io::{self, Write};
 use std::rc::{Rc, Weak};
 
 use op_editor_core::sync_gate::SyncGate;
-use op_editor_core::web_sync::{self, WebSyncClient};
+use op_editor_core::web_sync::{self, ScenarioUpdate, WebSyncClient};
 
 use crate::live_sync;
 use crate::repaint_ctx::RepaintContext;
@@ -372,6 +372,9 @@ fn apply_document_response<C: RepaintContext + 'static>(
             s.client
                 .sync_snapshot(body, |next| {
                     let host = inner_ref.host_mut();
+                    let scenario = next
+                        .scenario
+                        .resolve(host.editor_state().editor_ui.scenario);
                     host.replace_document_from_sync(next.document, undoable);
                     let state = host.editor_state_mut();
                     state.project_images = next.project_images;
@@ -385,12 +388,8 @@ fn apply_document_response<C: RepaintContext + 'static>(
                             crate::dom_io::note_link_project_assets(state);
                         }
                     }
-                    // A daemon new enough to send `scenario` is the
-                    // authority (the browser boots with `None`, and a deck
-                    // must present as a deck). An older daemon omits the
-                    // field — keep whatever the open document already had
-                    // rather than letting every sync erase its tag.
-                    let scenario = next.scenario.or(host.editor_state().editor_ui.scenario);
+                    // Only an older peer omitting the field falls back to
+                    // the local scene. Explicit null cleared it above.
                     let pinned_style_guide =
                         host.editor_state().editor_ui.pinned_style_guide.clone();
                     // The share recipe is not on this wire either.
@@ -432,6 +431,7 @@ fn apply_document_response<C: RepaintContext + 'static>(
             // their byte hash, but must not look metadata-dirty forever.
             s.client
                 .note_applied_editor_meta(active_page_index, preserve_authored_geometry);
+            s.client.note_synced_scenario(state.editor_ui.scenario);
             if let SyncDocumentJson::Ready(json) = serialized {
                 s.client.note_applied_snapshot_with_editor_meta(
                     &json,
@@ -481,7 +481,7 @@ fn push_document_if_changed<C: RepaintContext + 'static>(
     if busy {
         return;
     }
-    let (pair, doc_json, active_page_index, preserve_authored_geometry, reasons) = {
+    let (pair, doc_json, active_page_index, preserve_authored_geometry, scenario, reasons) = {
         let Ok(mut b) = inner.try_borrow_mut() else {
             return;
         };
@@ -528,15 +528,17 @@ fn push_document_if_changed<C: RepaintContext + 'static>(
             json,
             active_page_index,
             preserve_authored_geometry,
+            state.editor_ui.scenario,
             reasons,
         )
     };
 
     let should_push = if reasons.content {
-        sync.borrow().client.should_push_with_editor_meta(
+        sync.borrow().client.should_push_scene_snapshot(
             &doc_json,
             active_page_index,
             preserve_authored_geometry,
+            scenario,
         )
     } else {
         // A daemon Save acknowledgement intentionally leaves the large typed
@@ -589,12 +591,13 @@ fn push_document_if_changed<C: RepaintContext + 'static>(
     sync.borrow_mut().oversize_identity = None;
     oversize_warned.set(false);
     let base_version = sync.borrow().client.last_version();
-    let body = WebSyncClient::wrap_push_body_with_base_editor_meta_and_mode(
+    let body = WebSyncClient::wrap_push_body_with_scenario(
         &doc_json,
         base_version,
         active_page_index,
         preserve_authored_geometry,
         !reasons.content,
+        ScenarioUpdate::Set(scenario),
     );
     sync.borrow_mut().push_busy = true;
     let sync_done = sync.clone();
@@ -621,6 +624,9 @@ fn push_document_if_changed<C: RepaintContext + 'static>(
                 preserve_authored_geometry,
                 version,
             );
+            if reasons.content {
+                s.client.note_synced_scenario(scenario);
+            }
             s.gate.note_synced(pushed_pair.0, pushed_pair.1);
         }
         // Neither shape recognized (network/parse failure): dropped

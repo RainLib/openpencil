@@ -259,6 +259,7 @@ fn start_daemon_save<C: RepaintContext + 'static>(
         snap_rev,
         snap_active_page_index,
         snap_preserve_authored_geometry,
+        snap_scenario,
     ) = {
         let b = inner.borrow();
         let state = b.host().editor_state();
@@ -284,6 +285,7 @@ fn start_daemon_save<C: RepaintContext + 'static>(
             snap_rev,
             state.ui.active_page_index,
             state.editor_ui.preserve_authored_geometry,
+            state.editor_ui.scenario,
         )
     };
     let body = match body {
@@ -320,6 +322,7 @@ fn start_daemon_save<C: RepaintContext + 'static>(
                                 snap_rev,
                                 snap_active_page_index,
                                 snap_preserve_authored_geometry,
+                                snap_scenario,
                             );
                         }
                         b.host_mut().editor_state_mut().editor_ui.file_name_display =

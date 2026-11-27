@@ -33,12 +33,11 @@ pub(super) fn serve_document_sync<S: std::io::Read + std::io::Write>(
             );
         }
     };
-    let editor_meta = request.resolved_editor_meta(request.embedded_editor_meta.clone());
     if request.metadata_only {
         let _guard = stateful_lock
             .lock()
             .unwrap_or_else(|poison| poison.into_inner());
-        return match request_update_editor_meta(req_tx, wake_ui, editor_meta) {
+        return match request_update_editor_meta(req_tx, wake_ui, request.view_patch()) {
             Ok(()) => write_http(
                 stream,
                 "200 OK",
@@ -51,6 +50,7 @@ pub(super) fn serve_document_sync<S: std::io::Read + std::io::Write>(
             ),
         };
     }
+    let editor_meta = request.resolved_editor_meta(request.embedded_editor_meta.clone());
     // Load OFF the UI thread (parse only — no skia; layout runs at paint) so a
     // large document never pins the UI thread or holds the lock during the
     // parse. A load failure is a client fault → 400, like the TS validation

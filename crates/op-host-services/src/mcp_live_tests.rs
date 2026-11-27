@@ -335,7 +335,7 @@ fn pump_flags_document_replaced_only_for_replace_document_requests() {
             editor_meta: op_pen_loader::EditorMeta {
                 active_page_index: 1,
                 preserve_authored_geometry: true,
-                scenario: None,
+                scenario: Some(op_editor_core::scene_template_catalog::TemplateScene::Slides),
                 work_family: None,
                 pinned_style_guide: None,
                 share_recipe: None,
@@ -355,20 +355,14 @@ fn pump_flags_document_replaced_only_for_replace_document_requests() {
         "ReplaceDocument must flag document_replaced"
     );
 
+    let patch = crate::mcp_serve::parse_document_sync_request(
+        r#"{"document":{"version":"1.0","children":[]},"activePageIndex":0,"preserveAuthoredGeometry":false,"metadataOnly":true}"#,
+    )
+    .expect("view update")
+    .view_patch();
     let (ack_tx, ack_rx) = mpsc::sync_channel(1);
     req_tx
-        .send(UiRequest::UpdateEditorMeta {
-            editor_meta: op_pen_loader::EditorMeta {
-                active_page_index: 0,
-                preserve_authored_geometry: false,
-                scenario: None,
-                work_family: None,
-                pinned_style_guide: None,
-                share_recipe: None,
-                imported_from: None,
-            },
-            ack: ack_tx,
-        })
+        .send(UiRequest::UpdateEditorMeta { patch, ack: ack_tx })
         .expect("queue metadata-only request");
     let metadata = server.pump(&mut state);
     assert!(ack_rx.try_recv().is_ok(), "metadata update must ack");
@@ -377,6 +371,10 @@ fn pump_flags_document_replaced_only_for_replace_document_requests() {
     assert!(!metadata.document_replaced);
     assert_eq!(state.ui.active_page_index, 0);
     assert!(!state.editor_ui.preserve_authored_geometry);
+    assert_eq!(
+        state.editor_ui.scenario,
+        Some(op_editor_core::scene_template_catalog::TemplateScene::Slides)
+    );
 }
 
 fn set_active_collaboration(state: &mut EditorState, role: op_editor_core::CollabUiRole) {

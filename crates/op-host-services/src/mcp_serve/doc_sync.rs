@@ -4,6 +4,7 @@
 //! web app's `apps/web/server/api/mcp/document.post.ts`. Re-exported from
 //! `mcp_serve` so callers keep using `crate::mcp_serve::*`.
 
+use op_editor_core::web_sync::ScenarioUpdate;
 use serde::de::{MapAccess, SeqAccess, Visitor};
 use serde::Deserialize;
 use serde_json::value::RawValue;
@@ -31,6 +32,7 @@ pub struct DocumentSyncRequest<'a> {
     pub preserve_authored_geometry: Option<bool>,
     pub metadata_only: bool,
     pub embedded_editor_meta: Option<op_pen_loader::EditorMeta>,
+    pub scenario: ScenarioUpdate,
 }
 
 impl DocumentSyncRequest<'_> {
@@ -47,14 +49,45 @@ impl DocumentSyncRequest<'_> {
             preserve_authored_geometry: self
                 .preserve_authored_geometry
                 .unwrap_or(embedded.preserve_authored_geometry),
-            // No wrapper override exists for the scenario tag, the pinned
-            // style guide or the share recipe, so the document's own values
-            // always survive the merge.
-            scenario: embedded.scenario,
+            scenario: self.scenario.resolve(embedded.scenario),
             work_family: embedded.work_family,
             pinned_style_guide: embedded.pinned_style_guide,
             share_recipe: embedded.share_recipe,
             imported_from: embedded.imported_from,
+        }
+    }
+
+    pub(crate) fn view_patch(&self) -> DocumentViewPatch {
+        DocumentViewPatch {
+            active_page_index: self.active_page_index,
+            preserve_authored_geometry: self.preserve_authored_geometry,
+        }
+    }
+}
+
+/// A metadata-only request changes the existing document's view, not its
+/// document-scoped metadata. Omitted fields are not defaults.
+#[derive(Debug, Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DocumentViewPatch {
+    #[serde(alias = "active_page_index")]
+    active_page_index: Option<usize>,
+    #[serde(alias = "preserve_authored_geometry")]
+    preserve_authored_geometry: Option<bool>,
+}
+
+impl DocumentViewPatch {
+    pub(crate) fn apply(self, state: &mut op_editor_core::EditorState) {
+        if let Some(index) = self.active_page_index {
+            let last_page = state
+                .doc
+                .pages
+                .as_ref()
+                .map_or(0, |pages| pages.len().saturating_sub(1));
+            state.ui.active_page_index = index.min(last_page);
+        }
+        if let Some(preserve) = self.preserve_authored_geometry {
+            state.editor_ui.preserve_authored_geometry = preserve;
         }
     }
 }
@@ -70,6 +103,7 @@ pub(crate) struct BorrowedDocumentEnvelope<'a> {
     pub active_page_index: Option<u64>,
     pub preserve_authored_geometry: Option<bool>,
     pub metadata_only: bool,
+    pub scenario: ScenarioUpdate,
 }
 
 #[derive(Default)]
@@ -84,6 +118,7 @@ struct BorrowedJsonFields<'a> {
     active_page_index: Option<&'a RawValue>,
     preserve_authored_geometry: Option<&'a RawValue>,
     metadata_only: Option<&'a RawValue>,
+    scenario: Option<&'a RawValue>,
 }
 
 struct BorrowedJsonFieldsVisitor;
@@ -115,6 +150,7 @@ impl<'de> Visitor<'de> for BorrowedJsonFieldsVisitor {
                 "activePageIndex" => fields.active_page_index = Some(value),
                 "preserveAuthoredGeometry" => fields.preserve_authored_geometry = Some(value),
                 "metadataOnly" => fields.metadata_only = Some(value),
+                "scenario" => fields.scenario = Some(value),
                 _ => {}
             }
         }
@@ -201,6 +237,11 @@ pub(crate) fn parse_borrowed_document_envelope(
         active_page_index: raw_u64(fields.active_page_index),
         preserve_authored_geometry: raw_bool(fields.preserve_authored_geometry),
         metadata_only: raw_bool(fields.metadata_only).unwrap_or(false),
+        scenario: fields
+            .scenario
+            .and_then(|value| serde_json::from_str(value.get()).ok())
+            .and_then(|value| ScenarioUpdate::decode(&value))
+            .unwrap_or_default(),
     })
 }
 
@@ -222,14 +263,28 @@ pub fn parse_document_sync_request(body: &str) -> Result<DocumentSyncRequest<'_>
     if !document.is_object || !has_version || (!has_children && !has_pages) {
         return Err(invalid());
     }
+    // A legacy caller can put view fields in editorMeta. For a patch,
+    // decode their presence, not the file loader's missing-field defaults.
+    let nested_view: DocumentViewPatch = if envelope.metadata_only {
+        document
+            .editor_meta
+            .and_then(|value| serde_json::from_str(value.get()).ok())
+            .unwrap_or_default()
+    } else {
+        DocumentViewPatch::default()
+    };
     Ok(DocumentSyncRequest {
         document_json,
         base_version: envelope.base_version,
         active_page_index: envelope
             .active_page_index
-            .and_then(|index| usize::try_from(index).ok()),
-        preserve_authored_geometry: envelope.preserve_authored_geometry,
+            .and_then(|index| usize::try_from(index).ok())
+            .or(nested_view.active_page_index),
+        preserve_authored_geometry: envelope
+            .preserve_authored_geometry
+            .or(nested_view.preserve_authored_geometry),
         metadata_only: envelope.metadata_only,
+        scenario: envelope.scenario,
         embedded_editor_meta: document
             .editor_meta
             .and_then(|value| serde_json::from_str(value.get()).ok()),

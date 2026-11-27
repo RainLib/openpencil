@@ -22,13 +22,14 @@ impl WidgetHost {
     /// native `install_imported_state`. The whole live `editor_ui` is
     /// carried over (theme / locale / agent settings / open panels);
     /// the import-progress flag clears and the imported state's
-    /// `file_name_display` + `preserve_authored_geometry` win.
+    /// file name, authored geometry and scene tag win.
     pub fn install_ingested_state(&mut self, mut state: op_editor_core::EditorState) {
         let mut preserved = self.editor_state.editor_ui.clone();
         let preserved_chat = self.editor_state.chat.clone();
         preserved.figma_import_in_progress = false;
         preserved.file_name_display = state.editor_ui.file_name_display.take();
         preserved.preserve_authored_geometry = state.editor_ui.preserve_authored_geometry;
+        preserved.scenario = state.editor_ui.scenario;
         state.editor_ui = preserved;
         // Chat sessions and the discovered model catalogue are app chrome, not
         // document contents. Importing HTML/Figma must not silently replace

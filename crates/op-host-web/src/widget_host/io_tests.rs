@@ -423,6 +423,33 @@ fn unsaved_import_is_dirty_while_an_opened_document_install_stays_clean() {
 }
 
 #[test]
+fn open_uses_the_incoming_scene_and_clears_it_for_an_untagged_file() {
+    use op_editor_core::scene_template_catalog::TemplateScene;
+    let mut host = WidgetHost::new();
+    let fixture = include_str!("../../../../docs/testing/fixtures/editor-ux-pair.op");
+    let open = |host: &mut WidgetHost, source| {
+        let loaded = crate::file_actions::ingest_op_source(source, host.editor_state()).unwrap();
+        host.install_ingested_state(loaded.state);
+    };
+    open(&mut host, fixture);
+    assert_eq!(
+        host.editor_state().editor_ui.scenario,
+        Some(TemplateScene::Slides)
+    );
+    assert!(
+        op_editor_core::preview_slideshow::slideshow_for_document(host.editor_state()).is_some()
+    );
+
+    // Exactly the same frames, but the second file has no editor metadata.
+    let plain = serde_json::to_string(&host.editor_state().doc).unwrap();
+    open(&mut host, &plain);
+    assert_eq!(host.editor_state().editor_ui.scenario, None);
+    assert!(
+        op_editor_core::preview_slideshow::slideshow_for_document(host.editor_state()).is_none()
+    );
+}
+
+#[test]
 fn opened_op_state_arms_missing_font_detection_through_ingest_install() {
     let mut host = WidgetHost::new();
     let source = r#"{"version":"0.8.0","children":[

@@ -141,7 +141,7 @@ enum UiRequest {
     /// Editor-only live-sync update. Page switches must not install an
     /// identical whole document as an undoable replacement.
     UpdateEditorMeta {
-        editor_meta: op_pen_loader::EditorMeta,
+        patch: crate::mcp_serve::DocumentViewPatch,
         ack: SyncSender<()>,
     },
     GenerateDesignMd {
@@ -324,8 +324,8 @@ impl McpLiveServer {
                     outcome.layout_dirty = true;
                     outcome.document_replaced = true;
                 }
-                Ok(UiRequest::UpdateEditorMeta { editor_meta, ack }) => {
-                    op_pen_loader::apply_editor_meta(state, editor_meta);
+                Ok(UiRequest::UpdateEditorMeta { patch, ack }) => {
+                    patch.apply(state);
                     let _ = ack.send(());
                     outcome.repaint = true;
                     outcome.layout_dirty = true;
