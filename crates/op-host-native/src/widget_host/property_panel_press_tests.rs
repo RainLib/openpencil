@@ -10,6 +10,22 @@ const VIEWPORT_W: f32 = 1200.0;
 const VIEWPORT_H: f32 = 800.0;
 
 #[test]
+fn native_runtime_effect_compiles_sksl_not_raw_webgl1_glsl() {
+    let glsl = r"#version 100
+precision mediump float;
+uniform vec2 uResolution;
+uniform float uTime;
+uniform sampler2D uBackdrop;
+void main() {
+  vec4 previous = texture2D(uBackdrop, gl_FragCoord.xy / uResolution);
+  gl_FragColor = vec4(previous.rg, uTime, 1.0);
+}";
+    let sksl = "half4 main(float2 p) { return half4(1, 0, 0, 1); }";
+    assert!(skia_safe::RuntimeEffect::make_for_shader(glsl, None).is_err());
+    assert!(skia_safe::RuntimeEffect::make_for_shader(sksl, None).is_ok());
+}
+
+#[test]
 fn native_shader_source_uses_skia_and_preserves_the_previous_fill_if_rejected() {
     use jian_ops_schema::style::{PenFill, ShaderUniformValue};
     use op_editor_ui::widgets::property_panel_shader_model::ShaderSourceChoice;
