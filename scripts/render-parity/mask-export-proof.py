@@ -22,6 +22,11 @@ CAPTURES = {
     "web-page-t0.png", "web-board-t0.png", "web-glass-t0.png", "web-mount.mp4",
     "web-vector.svg", "web-mp4-t0.rgba", "web-gpu-zoom-probes.json", "web-gpu-device-t0.png",
 }
+MP4_CAPTURES = {
+    "web-encoder-on-native.mp4", "web-raster.rgba", "web-readback.rgba",
+    "web-readback.json", "web-fed-native.rgba", "web-fed-native.json",
+    "web-effects-diagnostic.json",
+}
 
 
 def write_json(path, data):
@@ -35,11 +40,21 @@ def serve(args):
 
         def do_GET(self):
             path = urlsplit(self.path).path
-            if path in {"/", "/fixture.op"}:
-                resource = HARNESS if path == "/" else FIXTURE
+            sources = {"/": (HARNESS, "text/html"), "/fixture.op": (FIXTURE, "application/json")}
+            if args.mp4_attribution:
+                sources.update({
+                    "/mp4-attribution.js": (HARNESS.with_name("mp4-attribution.js"), "text/javascript"),
+                    "/mp4-control.rgba": (args.output / "native-readback.rgba", "application/octet-stream"),
+                })
+            if path in sources:
+                resource, content_type = sources[path]
+                if not resource.is_file():
+                    return self.send_error(404)
                 data = resource.read_bytes()
                 self.send_response(200)
-                self.send_header("Content-Type", "text/html" if path == "/" else "application/json")
+                self.send_header("Content-Type", content_type)
+                if path == "/" and args.mp4_attribution:
+                    self.send_header("Content-Security-Policy", "connect-src 'self' data: blob:")
                 self.send_header("Content-Length", len(data))
                 self.end_headers()
                 self.wfile.write(data)
@@ -52,7 +67,7 @@ def serve(args):
             if not 0 < length <= 32 * 1024 ** 2:
                 return self.send_error(400, "Unexpected capture size")
             body = self.rfile.read(length)
-            if path == "/api/export/raster":
+            if path == "/api/export/raster" and not args.mp4_attribution:
                 # Give File > Export > PNG its real daemon, not a second
                 # CanvasKit export implementation. Do not forward MP4 here.
                 request = Request(f"{args.daemon}{path}", body, {"Content-Type": "application/json"})
@@ -67,7 +82,10 @@ def serve(args):
                     self.send_header("Content-Length", len(data))
                     self.end_headers()
                     self.wfile.write(data)
-            elif path.removeprefix("/receipts/") in CAPTURES and path.startswith("/receipts/"):
+            elif path.startswith("/receipts/") and (
+                path.removeprefix("/receipts/") in CAPTURES
+                or args.mp4_attribution and path.removeprefix("/receipts/") in MP4_CAPTURES
+            ):
                 (args.output / path.removeprefix("/receipts/")).write_bytes(body)
                 self.send_response(204)
                 self.end_headers()
@@ -87,7 +105,7 @@ def export(args):
         ("mount.mp4", "motion", {"motion": {
             "rootId": "effect-board", "format": "mp4", "trigger": {"kind": "mount"},
             "fps": args.fps, "scale": 1.0, "durationMs": None, "repeat": True,
-            "background": "transparent",
+            "background": "white",
         }}),
     ]
     report = {}
@@ -218,6 +236,7 @@ def main():
     server.add_argument("--site", required=True)
     server.add_argument("--port", type=int, default=18762)
     server.add_argument("--daemon", default="http://127.0.0.1:18763")
+    server.add_argument("--mp4-attribution", action="store_true", help="serve the isolated MP4 pixel tap")
     server.set_defaults(run=serve)
     exporter = command.add_parser("export")
     exporter.add_argument("--daemon", default="http://127.0.0.1:18763")
