@@ -1,0 +1,51 @@
+{
+  "viewport": [1298, 1029, 2],
+  "hz": 60,
+  "ticks": 120,
+  "repetitions": 3,
+  "panStart": [735, 546],
+  "panDelta": [108, 22],
+  "dragDelta": [108, 0],
+  "zoomAnchor": [695, 530],
+  "zoomPeriod": 30,
+  "zoomInTicks": 18,
+  "scenes": {
+    "vector": {
+      "source": "docs/testing/fixtures/editor-ux-pair.op",
+      "anchor": {"rgb": "ffffff", "doc": [0, 0, 640, 420]},
+      "drag": {"id": "square-card", "doc": [173, 134], "rgb": "cccccc"},
+      "checks": [{"label": "board", "at": [25, 35], "rgb": [255, 255, 255]}]
+    },
+    "ordinary-effects": {
+      "source": "crates/op-render-export/tests/fixtures/pen-dev-parity.op",
+      "anchor": {"rgb": "101522", "doc": [0, 0, 640, 400]},
+      "drag": {"id": "shadow-sample", "doc": [67, 314], "rgb": "bac8ea"},
+      "checks": [
+        {"label": "nested alpha interior", "at": [445, 342], "rgb": [159, 140, 221]},
+        {"label": "nested alpha exterior", "at": [580, 352], "rgb": [16, 21, 34]}
+      ]
+    },
+    "glass-masks": {
+      "source": "crates/op-render-export/tests/fixtures/pen-dev-mask-export.op",
+      "anchor": {"rgb": "102240", "doc": [0, 0, 384, 240]},
+      "drag": {"id": "motion-glass", "doc": [169, 220], "checkDoc": [196, 219], "rgb": "50e098", "oldBackground": "102240"},
+      "checks": [
+        {"label": "original vector under the displaced glass", "at": [169, 220], "rgb": [80, 224, 152]},
+        {"label": "half-alpha shader mask", "at": [30, 56], "rgb": [100, 35, 60]},
+        {"label": "zero-alpha shader mask", "at": [76, 56], "rgb": [16, 34, 64]},
+        {"label": "luminance exterior", "at": [98, 112], "rgb": [16, 34, 64]},
+        {"label": "glass backdrop", "at": [50, 219], "rgb": [64, 34, 16]}
+      ]
+    },
+    "routed": {
+      "source": "crates/op-preview-core/tests/fixtures/motion/routed_shader_clock.op",
+      "anchor": {"rgb": "f2f6fb", "doc": [0, 0, 320, 480]},
+      "drag": {"id": "screen-a", "doc": [58, 229], "rgb": "17324f", "movesBoard": true},
+      "checks": [
+        {"label": "board", "at": [14, 180], "rgb": [242, 246, 251]},
+        {"label": "SVG carried by the frame", "at": [58, 229], "rgb": [23, 50, 79]},
+        {"label": "Design-time SkSL fill", "at": [130, 135], "rgb": [56, 179, 128]}
+      ]
+    }
+  }
+}
