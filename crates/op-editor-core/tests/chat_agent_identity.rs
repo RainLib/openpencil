@@ -14,14 +14,12 @@ fn chat_message_constructors_default_to_no_agent_identity() {
 
 #[test]
 fn begin_send_stamps_selected_agent_provider_name() {
-    let mut chat = ChatState {
-        available_models: vec![ModelEntry::new(
-            AgentProvider::ClaudeCode,
-            "sonnet",
-            "Sonnet",
-        )],
-        ..Default::default()
-    };
+    let mut chat = ChatState::default();
+    chat.available_models.push(ModelEntry::new(
+        AgentProvider::ClaudeCode,
+        "sonnet",
+        "Sonnet",
+    ));
     chat.set_input_text("hello");
 
     assert!(chat.begin_send());

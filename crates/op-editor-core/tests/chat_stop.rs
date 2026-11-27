@@ -2,10 +2,8 @@ use op_editor_core::{ChatMessage, ChatState};
 
 #[test]
 fn stop_streaming_marks_current_turn_done_and_queues_host_abort() {
-    let mut chat = ChatState {
-        pending_send: Some("queued prompt".into()),
-        ..Default::default()
-    };
+    let mut chat = ChatState::default();
+    chat.pending_send = Some("queued prompt".into());
     chat.messages.push(ChatMessage::user("queued prompt"));
     chat.messages.push(ChatMessage::assistant_streaming());
 
