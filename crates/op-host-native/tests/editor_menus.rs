@@ -221,5 +221,16 @@ fn rail_menus_run_real_skia_hit_and_key_paths_at_both_widths() {
             .editor_menus
             .deadline(2300)
             .is_none());
+
+        click(&mut host, size, trigger);
+        let (import, _) = item(&tree(&mut host, size), Role::MenuItem, |label| {
+            label.contains("SVG")
+        });
+        assert!(host.apply_a11y_action(import, false));
+        assert!(matches!(
+            host.editor_state().editor_ui.pending_file_action,
+            Some(op_editor_core::FileAction::ImportImageOrSvg)
+        ));
+        assert!(bounds(&tree(&mut host, size), PRIMITIVES_MENU_ID).is_none());
     }
 }

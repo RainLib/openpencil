@@ -301,10 +301,18 @@ pub(super) fn dispatch_a11y_dom_event(
         crate::listener::now_ms_perf(),
         crate::listener::now_unix_secs(),
     );
-    if b.host.apply_a11y_action(node_id.0, is_focus) {
+    let rail_menu_was_open = b.host.editor_rail_menu_active();
+    let handled = b.host.apply_a11y_action(node_id.0, is_focus);
+    if handled {
         crate::repaint_coalescer::request();
     }
-    if !is_focus && crate::a11y_dom::is_dashboard_id(node_id.0) {
+    let rail_import = handled
+        && rail_menu_was_open
+        && matches!(
+            b.host.editor_state().editor_ui.pending_file_action,
+            Some(op_editor_core::FileAction::ImportImageOrSvg)
+        );
+    if !is_focus && (crate::a11y_dom::is_dashboard_id(node_id.0) || rail_import) {
         drop(b);
         crate::dom_io::drain_pending_file_action(inner);
     }

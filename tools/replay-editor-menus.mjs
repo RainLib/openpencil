@@ -68,7 +68,7 @@ try {
     socket.addEventListener('error',reject,{once:true});
   });
 
-  let seq=0, captures=null;
+  let seq=0, captures=null, chooser=null;
   const pending=new Map();
   const call=(method,params={})=>new Promise((done,reject)=>{
     const id=++seq;
@@ -81,6 +81,10 @@ try {
       const {sessionId,data,metadata}=msg.params;
       if (captures) captures.push({data,stamp:metadata.timestamp*1000});
       void call('Page.screencastFrameAck',{sessionId});
+      return;
+    }
+    if (msg.method==='Page.fileChooserOpened') {
+      chooser=msg.params;
       return;
     }
     const p=pending.get(msg.id);
@@ -282,9 +286,11 @@ try {
     await key('Escape');
     await focus(eye.id);
     await key('f','KeyF',2);
-    await focus('op-ime-input');
+    await until(async()=>await js('document.activeElement.id')==='op-ime-input'
+      && await active()==='43201','Find uses the real input with its own semantic ID');
     await call('Input.insertText',{text:'Rectangle'});
-    await until(()=>state('43200'),'Find uses the real text entry');
+    await until(()=>js('document.activeElement.value==="Rectangle" && !!document.activeElement.getAttribute("aria-activedescendant")'),
+      'typed Find query reaches the real result list');
     await key('Escape');
     await until(async()=>!await state('43200'),'Find Esc reaches the editor');
     assert.notEqual(await active(),eye.id,'Find does not return to the stale Layer eye');
@@ -361,10 +367,30 @@ try {
       await until(async()=>!await state(rootId),name+' Escape still closes it');
       modalPriority.push(name);
     }
+
+    // Exercise the semantic activation separately from the painted menu
+    // clicks and keyboard navigation. Chrome intercepts only this test file.
+    const importSvg=join(scratch,'r8-semantic-import.svg');
+    await writeFile(importSvg,'<svg xmlns="http://www.w3.org/2000/svg" width="48" height="32"><rect width="48" height="32" fill="#ad2e74"/></svg>');
+    await click(TRIGGER);
+    await focus(PRIMITIVES);
+    await call('Page.setInterceptFileChooserDialog',{enabled:true});
+    chooser=null;
+    await call('Runtime.evaluate',{
+      expression:'document.querySelector(\'[data-op-a11y-id="71105"]\').click()',userGesture:true,
+    });
+    const fileHandle=await until(()=>chooser?.backendNodeId,'semantic Primitives action opens the real file chooser');
+    await call('DOM.setFileInputFiles',{backendNodeId:fileHandle,files:[importSvg]});
+    const imported=await until(async()=>matches(await doc(),n=>n.type==='group' && n.name==='r8-semantic-import'),
+      'semantic import adds an editable SVG group');
+    assert.equal(imported.children[0].type,'rectangle');
+    await key('z','KeyZ',2);
+    await until(async()=>!matches(await doc(),n=>n.id===imported.id),'undo removes the imported group');
+    await call('Page.setInterceptFileChooserDialog',{enabled:false});
     runs.push({viewport,trigger,main,primitive,layer,open,escape,layerOpen,layerEscape,reducedOpen,
       reducedEscape,reducedLayer,reducedLayerEscape,rectangle,eye,clickPoint,disabled,moved,starter,modalPriority,
       receipt:{renamed,undoRename,drawn,undoDrawing:true,visibleAfterEscape:true,canvasCameraStable:true,
-        findAfterLayersUsesIme:true}});
+        findAfterLayersUsesIme:true,semanticImport:{childType:imported.children[0].type,undo:true}}});
     console.log('PASS '+width+'×'+height+' DPR2 | Primitives '+primitive.box+' | right-click '+layer.box+
       ' | both focus returns, reduced, rename/undo, real ellipse/undo');
   }

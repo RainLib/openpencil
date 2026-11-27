@@ -122,13 +122,19 @@ impl DesktopApp {
         // Route any accessibility action requests (#67) from the
         // screen reader back into host state before painting, so a
         // Focus / activation reflects in this frame.
+        let mut rail_menu_action = false;
         if let Some(a11y) = self.a11y.as_mut() {
             let actions = a11y.drain_actions();
             for action in actions {
+                let rail_menu_active = self.host.editor_rail_menu_active() && !action.is_focus;
                 if self.host.apply_a11y_action(action.target, action.is_focus) {
                     self.redraw_dirty = true;
+                    rail_menu_action |= rail_menu_active;
                 }
             }
+        }
+        if rail_menu_action && self.drain_primitive_import() {
+            self.redraw_dirty = true;
         }
         self.drain_fullscreen_toggle(event_loop);
         if self.drain_new_chat() {
