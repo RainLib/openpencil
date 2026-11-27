@@ -144,22 +144,30 @@ pub enum LaunchRoute {
     /// Like [`Self::Orchestrator`] it is a whole-design request by
     /// construction.
     Variants(u8),
+    /// Independently authored whole designs, in slot order with no overlap.
+    SequentialVariants(u8),
 }
 
 impl LaunchRoute {
     /// True when this route must skip the design-agent loop even when
     /// the loop gate would otherwise say yes.
     pub fn bypasses_design_agent_loop(self) -> bool {
-        matches!(self, Self::Orchestrator | Self::Variants(_))
+        self == Self::Orchestrator || self.variant_count().is_some()
     }
 
     /// The direction count a variants route asks for (clamped), `None`
     /// for every other route.
     pub fn variant_count(self) -> Option<u8> {
         match self {
-            Self::Variants(count) => Some(crate::clamp_variant_count(count)),
+            Self::Variants(count) | Self::SequentialVariants(count) => {
+                Some(crate::clamp_variant_count(count))
+            }
             _ => None,
         }
+    }
+
+    pub fn is_sequential_variants(self) -> bool {
+        matches!(self, Self::SequentialVariants(_))
     }
 
     /// True when the route itself establishes that the turn is a design
@@ -175,7 +183,7 @@ impl LaunchRoute {
     /// 2026-09-13: a 5-page PPT brief produced one empty starter frame and
     /// a collapsed thinking block).
     pub fn implies_design_intent(self) -> bool {
-        matches!(self, Self::Orchestrator | Self::Variants(_))
+        self.bypasses_design_agent_loop()
     }
 
     /// True when the turn must edit the selected boards in place and
@@ -286,6 +294,8 @@ pub struct ChatState {
     pub agent_team_size: u32,
     /// Whether the composer will run a complete design in each slot.
     pub team_build_separate: bool,
+    /// Composer-only, session-local override. Zero preserves the parallel settings.
+    pub(crate) sequential_exploration: u8,
     /// Run Settings belongs to the chat tab, not the document or provider settings.
     pub variant_models: VersionModelSettings,
     /// Agents currently running / total agents in the active design-loop
@@ -372,6 +382,7 @@ impl Default for ChatState {
             effort_level: EffortLevel::Low,
             agent_team_size: 1,
             team_build_separate: false,
+            sequential_exploration: 0,
             variant_models: Default::default(),
             agents_running: (0, 0),
             pending_attachments: Vec::new(),

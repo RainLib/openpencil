@@ -16,6 +16,19 @@ pub struct StopMemberRequest {
     pub member: TeamMemberId,
 }
 
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct StopRunRequest {
+    pub control_token: String,
+    pub scope: StopRunScope,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum StopRunScope {
+    Run,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TeamMemberId {
@@ -297,6 +310,13 @@ impl crate::ChatState {
 /// decides before the request goes out, and the daemon re-checks it.
 /// Returns whether this send uses the composer's version model settings.
 pub fn pin_composer_team_route(state: &mut crate::EditorState) -> bool {
+    // Pin an explicit choice even if its catalog changed. The host must
+    // reject a now-unsupported serial request, not run a different turn.
+    let count = state.chat.sequential_exploration_count();
+    if state.chat.launch_route == crate::LaunchRoute::Auto && count != 0 {
+        state.chat.launch_route = crate::LaunchRoute::SequentialVariants(count);
+        return true;
+    }
     if state.chat.launch_route == crate::LaunchRoute::Auto
         && state.chat.team_build_separate
         && state.chat.agent_team_size >= 2

@@ -46,6 +46,7 @@ struct ActiveTurn {
     handle: AiStreamHandle,
     generation: u64,
     control_token: Option<String>,
+    sequential_stop: Option<Rc<team::SequentialStop>>,
 }
 
 thread_local! {
@@ -66,7 +67,13 @@ fn abort_active_turn() {
     let turn = ACTIVE_TURN.with(|slot| slot.borrow_mut().take());
     RUNNING_TAB.with(|t| t.set(None));
     if let Some(turn) = turn {
-        turn.handle.abort();
+        if !turn
+            .sequential_stop
+            .as_ref()
+            .is_some_and(|stop| stop.request())
+        {
+            turn.handle.abort();
+        }
     }
 }
 
@@ -201,10 +208,16 @@ fn launch_turn<C: RepaintContext + 'static>(
     });
     let queue: EventQueue = Rc::new(RefCell::new(VecDeque::new()));
     let queue_cb = queue.clone();
+    let sequential_stop = prepared
+        .sequential
+        .then(|| Rc::new(team::SequentialStop::default()));
+    let stop_cb = sequential_stop.clone();
     // The transport callback only queues — the pump applies on the next
     // frame, so no `inner` borrow is ever taken re-entrantly from XHR events.
     let on_event: Rc<dyn Fn(AiEvent)> = Rc::new(move |evt: AiEvent| {
-        queue_cb.borrow_mut().push_back(evt);
+        if stop_cb.as_ref().is_none_or(|stop| stop.observe(&evt)) {
+            queue_cb.borrow_mut().push_back(evt);
+        }
     });
     let base = crate::daemon_base::daemon_base();
     match post_ai_stream_to(&base, prepared.endpoint, prepared.body_json, on_event) {
@@ -215,6 +228,7 @@ fn launch_turn<C: RepaintContext + 'static>(
                     handle,
                     generation,
                     control_token: None,
+                    sequential_stop,
                 });
             });
             start_pump(inner.clone(), queue, generation);
@@ -327,6 +341,7 @@ fn start_pump<C: RepaintContext + 'static>(
 pub(crate) struct PreparedTurn {
     pub(crate) endpoint: &'static str,
     pub(crate) body_json: String,
+    sequential: bool,
 }
 
 /// Take `chat.pending_send` and build the standard-turn request body:
@@ -378,9 +393,20 @@ pub(crate) fn prepare_turn(state: &mut EditorState) -> Option<PreparedTurn> {
         // N side-by-side directions; a daemon that does not run them
         // answers with one orchestrated design.
         op_editor_core::LaunchRoute::Variants(_) => Some("variants"),
+        op_editor_core::LaunchRoute::SequentialVariants(_) => Some("sequentialVariants"),
         op_editor_core::LaunchRoute::Refine => Some("refine"),
     };
     let variant_count = route.variant_count();
+    let sequential = route.is_sequential_variants();
+    if sequential
+        && !variant_count.is_some_and(|count| state.sequential_exploration_available(count, true))
+    {
+        let _ = apply_event_to_chat(&mut state.chat, &AiEvent::Error(
+            "Sequential exploration requires local daemon-owned OpenAI-compatible loopback models.".into(),
+        ));
+        state.chat.pending_attachments.clear();
+        return None;
+    }
     let (model, credential, builtin_provider_id) =
         crate::web_ai_credentials::selected_target(state);
     let version_models = match variant_count.filter(|_| composer_versions) {
@@ -472,6 +498,7 @@ pub(crate) fn prepare_turn(state: &mut EditorState) -> Option<PreparedTurn> {
     Some(PreparedTurn {
         endpoint: "/api/ai/standard",
         body_json: serde_json::to_string(&body).unwrap_or_else(|_| "{}".to_string()),
+        sequential,
     })
 }
 

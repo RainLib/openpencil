@@ -141,12 +141,12 @@ fn launch_if_pending_inner(
     }
     // Side-by-side directions are whole designs by construction, for every
     // provider kind: no classifier vote, no design-agent loop.
-    if let Some(count) = launch_route.variant_count() {
+    if launch_route.variant_count().is_some() {
         let text = &effective_user_text;
         if launch_variants::launch_variants_turn(
             host,
             text,
-            count,
+            launch_route,
             composer_versions,
             current_chat,
             current_design,

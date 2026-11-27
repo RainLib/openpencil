@@ -69,6 +69,14 @@ impl VariantModelChoice {
 }
 
 impl ChatState {
+    pub fn sequential_exploration_count(&self) -> u8 {
+        self.sequential_exploration
+    }
+
+    pub fn clear_sequential_exploration(&mut self) {
+        self.sequential_exploration = 0;
+    }
+
     /// Whether a catalog row may replace the main model on this surface.
     /// Browser-local credentials and CLI/ACP are not explicit slot routes.
     pub fn version_model_allowed(&self, entry: &ModelEntry, daemon: bool) -> bool {
@@ -137,6 +145,55 @@ impl ChatState {
             VariantModelChoice::for_entry(entry).as_ref() == Some(choice)
                 && self.version_model_allowed(entry, daemon)
         })
+    }
+}
+
+impl crate::EditorState {
+    pub fn sequential_model_allowed(&self, entry: &ModelEntry, daemon: bool) -> bool {
+        match VariantModelChoice::for_entry(entry) {
+            Some(VariantModelChoice::Daemon(_)) if daemon => entry.local_sequential,
+            Some(VariantModelChoice::Local(model)) if !daemon => {
+                let mut matches = self
+                    .editor_ui
+                    .agent_settings
+                    .builtin_agents
+                    .iter()
+                    .filter(|agent| agent.id == model.builtin_provider_id);
+                matches.next().is_some_and(|agent| {
+                    agent.supports_sequential_exploration()
+                        && agent.kind.model_provider() == entry.provider
+                        && agent.has_model(&model.model)
+                }) && matches.next().is_none()
+            }
+            _ => false,
+        }
+    }
+
+    pub fn sequential_exploration_available(&self, count: u8, daemon: bool) -> bool {
+        !self.editor_ui.home.variants_unavailable
+            && (2..=crate::MAX_VARIANT_COUNT).contains(&count)
+            && self
+                .chat
+                .selected_model_entry()
+                .is_some_and(|entry| self.sequential_model_allowed(entry, daemon))
+            && self
+                .chat
+                .version_models(count)
+                .iter()
+                .flatten()
+                .all(|choice| {
+                    self.chat
+                        .version_model_entry(choice, daemon)
+                        .is_some_and(|entry| self.sequential_model_allowed(entry, daemon))
+                })
+    }
+
+    pub fn set_sequential_exploration(&mut self, count: u8, daemon: bool) -> bool {
+        if count != 0 && !self.sequential_exploration_available(count, daemon) {
+            return false;
+        }
+        self.chat.sequential_exploration = count;
+        true
     }
 }
 

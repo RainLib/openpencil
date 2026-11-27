@@ -344,6 +344,208 @@ fn wait_for(mut condition: impl FnMut() -> bool) {
     }
 }
 
+fn serial_request(count: u8) -> Value {
+    let mut body = request();
+    body["launchRoute"] = json!("sequentialVariants");
+    body["variantCount"] = json!(count);
+    body
+}
+
+fn direction_events(stream: &Stream) -> Vec<TeamEvent> {
+    stream
+        .team()
+        .into_iter()
+        .filter(|event| event.kind == TeamKind::WholeDesignVariants)
+        .collect()
+}
+
+#[test]
+fn sequential_real_standard_route_keeps_models_and_lands_before_starting_next() {
+    for (mode, slots, expected) in [
+        (
+            ServeMode::Local,
+            json!([null, model(EMBER_ID, EMBER)]),
+            [AZURE, EMBER],
+        ),
+        (
+            ServeMode::Managed,
+            json!([model(EMBER_ID, EMBER), null]),
+            [EMBER, AZURE],
+        ),
+    ] {
+        let (azure, ember, state) = setup(mode);
+        let models = http_exchange(&state, "GET", "/api/ai/models", "").text();
+        assert_eq!(models.matches("\"localSequential\":true").count(), 2);
+        let mut body = serial_request(2);
+        body["variantModels"] = slots;
+        let output = http_exchange(&state, "POST", "/api/ai/standard", &body.to_string());
+        azure.assert_transport(AZURE);
+        ember.assert_transport(EMBER);
+        let events = direction_events(&output);
+        let find = |index, test: fn(&TeamUpdate) -> bool| {
+            events
+                .iter()
+                .position(|e| e.member.index == index && test(&e.update))
+                .unwrap()
+        };
+        let commit_a = find(0, |u| matches!(u, TeamUpdate::Committed { .. }));
+        let finish_a = find(0, |u| {
+            matches!(
+                u,
+                TeamUpdate::Finished {
+                    outcome: TeamOutcome::Completed,
+                    ..
+                }
+            )
+        });
+        let start_b = find(1, |u| matches!(u, TeamUpdate::Started));
+        assert!(commit_a < finish_a && finish_a < start_b, "{events:?}");
+        let models = events
+            .iter()
+            .filter_map(|event| match &event.update {
+                TeamUpdate::Queued { assignment } => assignment.model.as_deref(),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(models, expected);
+        assert_eq!(state.lock().unwrap().editor.active_children().len(), 2);
+        if let Some(path) = evidence_path(&format!("serial-{}.json", mode.wire_name())) {
+            std::fs::write(
+                path,
+                serde_json::to_vec_pretty(&output.safe_events()).unwrap(),
+            )
+            .unwrap();
+        }
+    }
+}
+
+#[test]
+fn sequential_control_skips_one_queue_member_or_cancels_the_whole_queue() {
+    for stop_whole in [false, true] {
+        let (azure, ember, state) = setup(ServeMode::Managed);
+        let model_to_hold = if stop_whole { &ember } else { &azure };
+        model_to_hold.hold_generation(true);
+        let output = Stream::default();
+        thread::scope(|scope| {
+            let mut writer = output.clone();
+            let state_ref = &state;
+            let run = scope.spawn(move || {
+                stream_standard_turn(
+                    &mut writer,
+                    parse_standard_turn_body(&serial_request(3).to_string()).unwrap(),
+                    state_ref,
+                    &SseHub::default(),
+                    None,
+                    None,
+                )
+                .unwrap()
+            });
+            wait_for(|| model_to_hold.calls().iter().any(|call| !call.planner));
+            let token = output
+                .events()
+                .iter()
+                .find_map(|e| e["teamControl"].as_str().map(str::to_owned))
+                .unwrap();
+            let queued = direction_events(&output)
+                .into_iter()
+                .find(|e| e.member.index == 1 && matches!(e.update, TeamUpdate::Queued { .. }))
+                .unwrap();
+            let body = if stop_whole {
+                json!({"controlToken":token,"scope":"run"})
+            } else {
+                assert!(ember.calls().is_empty());
+                json!(StopMemberRequest {
+                    control_token: token,
+                    member: queued.member
+                })
+            };
+            let path = op_editor_core::agent_team::STOP_TEAM_MEMBER_ROUTE;
+            let reply = http_exchange(&state, "POST", path, &body.to_string()).text();
+            assert!(reply.starts_with("HTTP/1.1 202 Accepted"), "{reply}");
+            if !stop_whole {
+                model_to_hold.hold_generation(false);
+            }
+            run.join().unwrap();
+            assert!(http_exchange(&state, "POST", path, &body.to_string())
+                .text()
+                .starts_with("HTTP/1.1 404"));
+            model_to_hold.hold_generation(false);
+        });
+        let events = direction_events(&output);
+        let slots = |test: fn(&TeamUpdate) -> bool| {
+            events
+                .iter()
+                .filter(move |e| test(&e.update))
+                .map(|e| e.member.index)
+                .collect::<Vec<_>>()
+        };
+        let started = slots(|u| matches!(u, TeamUpdate::Started));
+        let committed = slots(|u| matches!(u, TeamUpdate::Committed { .. }));
+        let stopped = slots(|u| {
+            matches!(
+                u,
+                TeamUpdate::Finished {
+                    outcome: TeamOutcome::Stopped,
+                    ..
+                }
+            )
+        });
+        if stop_whole {
+            assert_eq!(
+                (started, committed, stopped),
+                (vec![0, 1], vec![0], vec![1, 2])
+            );
+            assert_eq!(azure.calls().iter().filter(|call| call.planner).count(), 1);
+        } else {
+            assert_eq!(
+                (started, committed, stopped),
+                (vec![0, 2], vec![0, 2], vec![1])
+            );
+            assert!(ember.calls().is_empty());
+        }
+        if let Some(path) = evidence_path(if stop_whole {
+            "serial-stop-run.json"
+        } else {
+            "serial-stop-member.json"
+        }) {
+            std::fs::write(
+                path,
+                serde_json::to_vec_pretty(&output.safe_events()).unwrap(),
+            )
+            .unwrap();
+        }
+    }
+}
+
+#[test]
+fn sequential_rejects_online_and_non_loopback_models_before_mutating_the_document() {
+    for mode in [ServeMode::Local, ServeMode::Managed, ServeMode::Online] {
+        let (azure, ember, state) = setup(mode);
+        let original = state.lock().unwrap().editor.doc.clone();
+        let mut body = serial_request(2);
+        body["document"] = json!({"version":"1.1","children":[]});
+        if !mode.is_online() {
+            state
+                .lock()
+                .unwrap()
+                .editor
+                .editor_ui
+                .agent_settings
+                .builtin_agents[1]
+                .base_url = "https://invalid.example.invalid/v1".into();
+        }
+        let output = stream(body, &state);
+        assert!(
+            output.text().contains("Sequential exploration requires"),
+            "{:?}",
+            output.safe_events()
+        );
+        assert!(direction_events(&output).is_empty());
+        assert!(azure.calls().is_empty() && ember.calls().is_empty());
+        assert_eq!(state.lock().unwrap().editor.doc, original);
+    }
+}
+
 #[test]
 fn variant_request_shape_is_bounded_and_accepts_only_catalog_ids() {
     let slots = |value| {

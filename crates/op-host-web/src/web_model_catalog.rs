@@ -98,13 +98,18 @@ fn parse_model_entry(value: &serde_json::Value) -> Option<ModelEntry> {
         .map(str::trim)
         .filter(|label| !label.is_empty())
         .unwrap_or("Server API Key");
-    Some(ModelEntry::builtin_with_display_name(
+    let mut entry = ModelEntry::builtin_with_display_name(
         provider,
         format!("{DAEMON_BUILTIN_PREFIX}{builtin_id}"),
         provider_name,
         value,
         display_name,
-    ))
+    );
+    entry.local_sequential = object
+        .get("localSequential")
+        .and_then(serde_json::Value::as_bool)
+        == Some(true);
+    Some(entry)
 }
 
 fn parse_builtin_model_key(value: &str) -> Option<(&str, &str)> {

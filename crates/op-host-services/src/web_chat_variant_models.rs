@@ -47,6 +47,7 @@ pub(super) struct ResolvedVersions {
 pub(super) enum VariantModelError {
     Online,
     Unavailable,
+    SequentialUnavailable,
 }
 
 impl std::fmt::Display for VariantModelError {
@@ -54,6 +55,7 @@ impl std::fmt::Display for VariantModelError {
         f.write_str(match self {
             Self::Online => "Per-version models are not available on this server.",
             Self::Unavailable => "A version model is unavailable in this session. Choose another model or reset to the main model.",
+            Self::SequentialUnavailable => "Sequential exploration requires local daemon-owned OpenAI-compatible loopback models.",
         })
     }
 }
@@ -62,35 +64,36 @@ pub(super) fn resolve(
     state: &Mutex<WebCanvasState>,
     req: &WebStandardTurnRequest,
 ) -> Result<Option<ResolvedVersions>, VariantModelError> {
-    if !req.variant_models.iter().any(Option::is_some) {
+    let serial = req.launch_route.is_sequential_variants();
+    if !serial && !req.variant_models.iter().any(Option::is_some) {
         return Ok(None);
     }
     let state = state.lock().unwrap_or_else(|p| p.into_inner());
     if !state.mode.allows_design_variants() {
-        return Err(VariantModelError::Online);
+        return Err(if serial {
+            VariantModelError::SequentialUnavailable
+        } else {
+            VariantModelError::Online
+        });
     }
-    let unavailable = VariantModelError::Unavailable;
+    let unavailable = || {
+        if serial {
+            VariantModelError::SequentialUnavailable
+        } else {
+            VariantModelError::Unavailable
+        }
+    };
     // The existing transient browser credential authorizes exactly one
     // model. It does not grant authority to mix in server-owned routes.
     if req.transient_builtin.is_some() || req.ai.transient_builtin.is_some() {
-        return Err(unavailable);
+        return Err(unavailable());
     }
     let main = BuiltinVariantModel {
-        provider: req
-            .ai
-            .provider
-            .ok_or(VariantModelError::Unavailable)?
-            .wire_id()
-            .into(),
-        builtin_provider_id: req
-            .ai
-            .builtin_provider_id
-            .clone()
-            .ok_or(VariantModelError::Unavailable)?,
-        model: selected_model_id(&req.ai, &state.editor).ok_or(VariantModelError::Unavailable)?,
+        provider: req.ai.provider.ok_or_else(unavailable)?.wire_id().into(),
+        builtin_provider_id: req.ai.builtin_provider_id.clone().ok_or_else(unavailable)?,
+        model: selected_model_id(&req.ai, &state.editor).ok_or_else(unavailable)?,
     };
-    let main_provider =
-        resolve_builtin(&state.editor, &main).ok_or(VariantModelError::Unavailable)?;
+    let main_provider = resolve_builtin(&state.editor, &main, serial).ok_or_else(unavailable)?;
     let slots = req
         .variant_models
         .iter()
@@ -98,8 +101,8 @@ pub(super) fn resolve(
             choice
                 .as_ref()
                 .map(|target| {
-                    let provider = resolve_builtin(&state.editor, target)
-                        .ok_or(VariantModelError::Unavailable)?;
+                    let provider =
+                        resolve_builtin(&state.editor, target, serial).ok_or_else(unavailable)?;
                     Ok(VariantModelBackend {
                         model: target.model.clone(),
                         provider: Arc::from(provider),
@@ -118,6 +121,7 @@ pub(super) fn resolve(
 fn resolve_builtin(
     editor: &EditorState,
     target: &BuiltinVariantModel,
+    serial: bool,
 ) -> Option<Box<dyn ChatProvider>> {
     if !target.is_well_formed() {
         return None;
@@ -137,5 +141,14 @@ fn resolve_builtin(
     {
         return None;
     }
-    crate::ai_proxy::web_provider_for_agent(agent, &target.model)
+    if serial {
+        let provider =
+            crate::chat_builtin_http::ConfiguredBuiltinProvider::for_sequential_exploration(
+                agent,
+                &target.model,
+            )?;
+        Some(Box::new(provider))
+    } else {
+        crate::ai_proxy::web_provider_for_agent(agent, &target.model)
+    }
 }

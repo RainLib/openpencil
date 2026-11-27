@@ -110,6 +110,8 @@ pub struct ModelEntry {
     /// `MiniMax`). Kept separate from `display_name`, which is the
     /// model row label.
     pub builtin_provider_display_name: Option<String>,
+    /// A daemon catalog's non-secret capability for this exact model.
+    pub local_sequential: bool,
     /// Authenticated runtime route, independent from BYOK and CLI identities.
     pub hosted: Option<crate::hosted_model_catalog::HostedModelRoute>,
 }
@@ -126,6 +128,7 @@ impl ModelEntry {
             display_name: display_name.into(),
             builtin_provider_id: None,
             builtin_provider_display_name: None,
+            local_sequential: false,
             hosted: None,
         }
     }
@@ -142,6 +145,7 @@ impl ModelEntry {
             display_name: display_name.into(),
             builtin_provider_id: Some(builtin_provider_id.into()),
             builtin_provider_display_name: None,
+            local_sequential: false,
             hosted: None,
         }
     }
@@ -159,6 +163,7 @@ impl ModelEntry {
             display_name: display_name.into(),
             builtin_provider_id: Some(builtin_provider_id.into()),
             builtin_provider_display_name: Some(builtin_provider_display_name.into()),
+            local_sequential: false,
             hosted: None,
         }
     }
@@ -171,6 +176,7 @@ impl ModelEntry {
             display_name: display_name.into(),
             builtin_provider_id: None,
             builtin_provider_display_name: None,
+            local_sequential: false,
             hosted: None,
         }
     }
@@ -189,6 +195,7 @@ impl ModelEntry {
             display_name: route.display_name().to_string(),
             builtin_provider_id: None,
             builtin_provider_display_name: None,
+            local_sequential: false,
             hosted: Some(route),
         }
     }

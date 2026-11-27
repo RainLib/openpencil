@@ -3,7 +3,9 @@
 use op_editor_core::editor_ui_state::run_settings::{RunChildKind, RunControl as Control};
 use op_editor_core::{EditorState, MAX_VARIANT_COUNT};
 
-use super::ai_chat_run_settings::{model_scope, models, whole_versions};
+use super::ai_chat_run_settings::{
+    exploration_allowed, model_scope, models, version_count, whole_versions,
+};
 use super::AIChatPlaceholder;
 use crate::{Point2D, Rect};
 
@@ -115,11 +117,8 @@ pub(super) fn resolve(
     }
     let trigger = trigger(state, composer)?;
     let whole = whole_versions(state);
-    let version_count = if whole && model_scope(state).is_some() {
-        state
-            .chat
-            .agent_team_size
-            .clamp(2, MAX_VARIANT_COUNT.into()) as usize
+    let version_count = if model_scope(state).is_some() {
+        usize::from(version_count(state))
     } else {
         0
     };
@@ -254,7 +253,7 @@ pub(super) fn resolve(
                     rows.push(Row {
                         control: Control::ExploreOption(i),
                         rect: Rect::xywh(x + 4.0, y + 4.0 + f32::from(i) * each, width - 8.0, each),
-                        enabled: i == 0,
+                        enabled: exploration_allowed(state, i),
                     });
                 }
             }

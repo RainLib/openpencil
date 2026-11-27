@@ -83,6 +83,25 @@ pub struct ConfiguredBuiltinProvider {
 }
 
 impl ConfiguredBuiltinProvider {
+    /// Use only the catalog-authorized loopback endpoint for serial exploration.
+    /// A machine's proxy rules must not redirect this local traffic.
+    pub fn for_sequential_exploration(config: &BuiltinAgentConfig, model: &str) -> Option<Self> {
+        if !config.supports_sequential_exploration() {
+            return None;
+        }
+        let mut provider = Self::from_builtin_agent_with_model(config, model)?;
+        if provider.construction_error.is_some() {
+            return None;
+        }
+        provider.http_client = Some(
+            op_chat_agent::backoff::builtin_http_client_builder()
+                .no_proxy()
+                .build()
+                .ok()?,
+        );
+        Some(provider)
+    }
+
     /// Build a provider from operator-owned (trusted) configuration.
     pub fn from_builtin_agent(config: &BuiltinAgentConfig) -> Option<Self> {
         let model = config.first_model()?;

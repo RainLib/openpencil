@@ -644,7 +644,10 @@ pub fn handle_web_canvas_request(
             // list or holding API keys. `POST /api/ai/stream` is a
             // streaming route handled in the connection loop, not here.
             status: "200 OK",
-            body: crate::ai_proxy::models_json(&state.editor),
+            body: crate::ai_proxy::models_json_with_sequential(
+                &state.editor,
+                state.mode.allows_design_variants(),
+            ),
         },
         ("GET", "/api/settings/credential-policy") => WebReply {
             status: "200 OK",

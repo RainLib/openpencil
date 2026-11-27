@@ -95,6 +95,12 @@ pub(crate) fn child_ids_under(state: &EditorState, parent_id: &NodeId) -> Vec<St
 /// 各 sub-agent 拿到隔离上下文。
 pub trait LlmClient: Send + Sync {
     fn call(&self, req: CallRequest) -> BoxStream<'static, Result<LlmChunk, LlmError>>;
+
+    /// Joined transports use this boundary after a whole direction settles.
+    /// It also covers calls whose streams were dropped by Stop or a timeout.
+    fn settle_calls(&self) -> futures::future::BoxFuture<'_, ()> {
+        Box::pin(futures::future::ready(()))
+    }
 }
 
 /// 一次 LLM 调用的完整输入。字段一次定全,S3b 并发 / 流式不必

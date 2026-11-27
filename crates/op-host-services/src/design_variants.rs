@@ -15,7 +15,7 @@ use op_ai::chat_provider::ChatProvider;
 use op_editor_core::EditorState;
 use op_editor_host_core::design::{DesignCmdReq, DesignDelta, DesignSession, RemoteDocSink};
 use op_orchestrator::variants::VariantPlan;
-use op_orchestrator::variants_run::VariantBackend;
+use op_orchestrator::variants_run::{VariantBackend, VariantSchedule};
 use op_orchestrator::{
     AbortFlag, DesignRequest, DocSink, LlmClient, OrchestratorError, Progress, RunSummary,
     SkippedScreenshotProvider, SkippedVisionLlmClient, ValidationProviders,
@@ -86,6 +86,7 @@ pub fn start_variants<L: LlmClient + Send + 'static>(
     initial_state: EditorState,
     vision_provider: Option<Arc<dyn ChatProvider>>,
     models: Vec<Option<VariantModelBackend>>,
+    schedule: VariantSchedule,
 ) -> DesignSession {
     let (delta_tx, delta_rx) = mpsc::channel::<DesignDelta>();
     let (cmd_tx, cmd_rx) = mpsc::channel::<DesignCmdReq>();
@@ -109,6 +110,7 @@ pub fn start_variants<L: LlmClient + Send + 'static>(
                 worker_abort,
                 vision_provider,
                 models,
+                schedule,
             )
         })
     {
@@ -137,6 +139,7 @@ fn run_variants_worker<L: LlmClient + Send>(
     abort: AbortFlag,
     vision_provider: Option<Arc<dyn ChatProvider>>,
     models: Vec<Option<VariantModelBackend>>,
+    schedule: VariantSchedule,
 ) {
     let mut sink = RemoteDocSink::new(cmd_tx, initial_state.clone());
     let summary = {
@@ -152,6 +155,7 @@ fn run_variants_worker<L: LlmClient + Send>(
                 indicator_epoch: Some(indicator_epoch),
                 vision_provider,
                 models: &models,
+                schedule,
             },
             &llm,
             &mut sink,
@@ -195,6 +199,7 @@ pub struct VariantsRun<'a> {
     pub vision_provider: Option<Arc<dyn ChatProvider>>,
     /// Position is the direction index. Missing entries follow the main model.
     pub models: &'a [Option<VariantModelBackend>],
+    pub schedule: VariantSchedule,
 }
 
 /// Run every direction to completion on the calling thread, landing each
@@ -215,8 +220,10 @@ pub fn drive_design_variants(
         indicator_epoch,
         vision_provider,
         models,
+        schedule,
     } = run;
-    let vision_enabled = vision_validation_enabled();
+    let serial = schedule == VariantSchedule::Sequential;
+    let vision_enabled = !serial && vision_validation_enabled();
     let default_vision = vision_provider
         .filter(|_| vision_enabled)
         .map(|provider| ChatVisionLlmClient::new(provider).with_model(request.model.clone()));
@@ -238,6 +245,7 @@ pub fn drive_design_variants(
             slot.as_ref().map(|target| {
                 let llm = ChatProviderLlmClient::new(target.provider.clone())
                     .with_model(Some(target.model.clone()));
+                let llm = if serial { llm.with_joined_calls() } else { llm };
                 let vision = vision_enabled.then(|| {
                     ChatVisionLlmClient::new(target.provider.clone())
                         .with_model(Some(target.model.clone()))
@@ -284,6 +292,7 @@ pub fn drive_design_variants(
             &providers,
             indicator_epoch,
             &backends,
+            schedule,
         ))
     })
 }

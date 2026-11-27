@@ -22,14 +22,19 @@ pub(super) fn parse_launch_route(obj: &serde_json::Map<String, Value>) -> Launch
     match obj.get("launchRoute").and_then(Value::as_str) {
         Some("orchestrator") => LaunchRoute::Orchestrator,
         Some("refine") => LaunchRoute::Refine,
-        Some("variants") => {
+        Some(kind @ ("variants" | "sequentialVariants")) => {
             let count = obj
                 .get("variantCount")
                 .and_then(Value::as_u64)
                 .map_or(op_editor_core::DEFAULT_VARIANT_COUNT, |n| {
                     n.min(u64::from(u8::MAX)) as u8
                 });
-            LaunchRoute::Variants(op_editor_core::clamp_variant_count(count))
+            let count = op_editor_core::clamp_variant_count(count);
+            if kind == "sequentialVariants" {
+                LaunchRoute::SequentialVariants(count)
+            } else {
+                LaunchRoute::Variants(count)
+            }
         }
         _ => LaunchRoute::Auto,
     }
@@ -54,7 +59,9 @@ pub(super) fn route_for_mode(
 pub(super) fn pinned_intent(route: LaunchRoute, has_modify_plan: bool) -> Option<DesignIntent> {
     match route {
         LaunchRoute::Auto => None,
-        LaunchRoute::Orchestrator | LaunchRoute::Variants(_) => Some(DesignIntent::New),
+        LaunchRoute::Orchestrator
+        | LaunchRoute::Variants(_)
+        | LaunchRoute::SequentialVariants(_) => Some(DesignIntent::New),
         LaunchRoute::Refine if has_modify_plan => Some(DesignIntent::Modify),
         LaunchRoute::Refine => None,
     }

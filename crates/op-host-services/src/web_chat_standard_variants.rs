@@ -20,6 +20,7 @@ use op_ai::chat_provider::ChatProvider;
 use op_editor_core::variant_wire::VariantEventWire;
 use op_editor_core::{EditorState, LaunchRoute, Locale};
 use op_orchestrator::variants::choose_variant_style_guides;
+use op_orchestrator::variants_run::VariantSchedule;
 use op_orchestrator::{AbortFlag, DesignRequest, Progress};
 
 use super::events::{
@@ -40,6 +41,7 @@ pub(super) struct WebVariantsRun {
     /// Locale the direction names are written in.
     pub(super) locale: Locale,
     pub(super) models: Vec<Option<VariantModelBackend>>,
+    pub(super) sequential: bool,
 }
 
 /// The `variant` frame for a direction-level report; `None` for every
@@ -78,6 +80,7 @@ pub(super) fn stream_variants_route<W: Write>(
         count,
         locale,
         models,
+        sequential,
     } = run;
     let count = LaunchRoute::Variants(count)
         .variant_count()
@@ -93,6 +96,11 @@ pub(super) fn stream_variants_route<W: Write>(
     // turn's attachments are simply not used here.
     let provider_arc: Arc<dyn ChatProvider> = Arc::from(provider);
     let llm = ChatProviderLlmClient::new(provider_arc.clone()).with_model(request.model.clone());
+    let (llm, schedule) = if sequential {
+        (llm.with_joined_calls(), VariantSchedule::Sequential)
+    } else {
+        (llm, VariantSchedule::Parallel)
+    };
     let mut sink = WebDesignDocSink::new(
         target.state,
         target.hub,
@@ -100,7 +108,13 @@ pub(super) fn stream_variants_route<W: Write>(
         snapshot.clone(),
     );
     let abort = AbortFlag::new();
-    let _team_lease = crate::web_chat_team_control::begin(out, target.state, &abort)?;
+    let _team_lease = crate::web_chat_team_control::begin(out, target.state, &abort, sequential)?;
+    if sequential && _team_lease.is_none() {
+        return write_error_event(
+            out,
+            "Sequential exploration could not open its stop channel.",
+        );
+    }
     let epoch = op_editor_core::agent_indicators::begin();
     let mut landed = 0usize;
     let summary = {
@@ -131,6 +145,7 @@ pub(super) fn stream_variants_route<W: Write>(
                 indicator_epoch: Some(epoch),
                 vision_provider: Some(provider_arc),
                 models: &models,
+                schedule,
             },
             &llm,
             &mut sink,

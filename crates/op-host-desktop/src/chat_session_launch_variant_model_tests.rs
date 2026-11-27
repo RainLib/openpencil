@@ -217,7 +217,9 @@ fn native_models_cross_slots_then_stop_one_member_without_losing_prior_edits() {
 fn native_rejects_disabled_or_foreign_epoch_slot_before_worker_start() {
     let (mut host, azure, ember) = setup();
     let state = host.editor_state_mut();
-    assert!(resolve_version_models(state, state.chat.version_models(2), Some(123)).is_none());
+    assert!(
+        resolve_version_models(state, state.chat.version_models(2), Some(123), false).is_none()
+    );
     state.editor_ui.agent_settings.builtin_agents[1].enabled = false;
     state.doc = EditorState::starter().doc;
     let before = state.doc.clone();
@@ -231,4 +233,43 @@ fn native_rejects_disabled_or_foreign_epoch_slot_before_worker_start() {
     assert!(!bubble.streaming && bubble.content.contains("unavailable in this session"));
     assert!(azure.calls().is_empty());
     assert!(ember.calls().is_empty());
+}
+
+#[test]
+fn native_sequential_route_skips_a_queued_direction_and_lands_the_others_in_order() {
+    let (mut host, azure, ember) = setup();
+    assert!(host.editor_state_mut().set_sequential_exploration(3, false));
+    azure.hold_generation(true);
+    let mut design = start(&mut host);
+    pump_until(&mut host, &mut design, |host, _| {
+        records(host)
+            .iter()
+            .any(|m| m.kind == TeamKind::WholeDesignVariants && m.id.index == 2)
+            && azure.calls().iter().any(|call| !call.planner)
+    });
+    let queued = records(&host)
+        .iter()
+        .find(|m| m.kind == TeamKind::WholeDesignVariants && m.id.index == 1)
+        .unwrap();
+    assert_eq!(queued.status, MemberStatus::Queued);
+    let stopped = queued.id.clone();
+    assert!(ember.calls().is_empty());
+    assert!(host.editor_state_mut().chat.request_member_stop(&stopped));
+    let pending = std::mem::take(&mut host.editor_state_mut().chat.pending_team_stops);
+    assert_eq!(pending, [stopped.clone()]);
+    assert!(design.as_ref().unwrap().stop_member(&stopped));
+    azure.hold_generation(false);
+    pump_until(&mut host, &mut design, |_, design| design.is_none());
+    assert!(ember.calls().is_empty());
+    result(&host, 0, AZURE, "Azure Library", "#37538C");
+    result(&host, 2, AZURE, "Azure Library", "#37538C");
+    assert!(records(&host).iter().any(|record| record.id == stopped
+        && record.status == MemberStatus::Finished(TeamOutcome::Stopped)));
+    let boards = host.editor_state().active_children();
+    assert_eq!(boards.len(), 2);
+    let evidence = serde_json::to_string(&host.editor_state().doc).unwrap();
+    assert!(evidence.contains("Direction A") && evidence.contains("Direction C"));
+    if let Some(path) = evidence_path("native-sequential.op") {
+        std::fs::write(path, &evidence).unwrap();
+    }
 }

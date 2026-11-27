@@ -340,6 +340,10 @@ fn browser_owned_endpoint_is_allowed(agent: &BuiltinAgentConfig) -> bool {
 /// provider identity so equal model ids on different credentials remain
 /// independently selectable. Host CLI discovery remains private to native.
 pub fn models_json(editor: &EditorState) -> String {
+    models_json_with_sequential(editor, false)
+}
+
+pub(crate) fn models_json_with_sequential(editor: &EditorState, sequential: bool) -> String {
     let mut seen = std::collections::HashSet::new();
     let mut models = Vec::new();
     for agent in editor
@@ -357,13 +361,17 @@ pub fn models_json(editor: &EditorState) -> String {
             if model.is_empty() || !seen.insert((agent.id.as_str(), model)) {
                 continue;
             }
-            models.push(json!({
+            let mut row = json!({
                 "provider": agent.kind.model_provider().wire_id(),
                 "value": format!("builtin:{}:{model}", agent.id),
                 "displayName": model,
                 "providerDisplayName": agent.display_name,
                 "builtinProviderId": agent.id,
-            }));
+            });
+            if sequential && agent.supports_sequential_exploration() {
+                row["localSequential"] = json!(true);
+            }
+            models.push(row);
         }
     }
     serde_json::to_string(&models).unwrap_or_else(|_| "[]".to_string())

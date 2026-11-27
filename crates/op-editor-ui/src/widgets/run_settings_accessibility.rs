@@ -5,7 +5,10 @@ use op_editor_core::editor_ui_state::run_settings::{RunChildKind, RunControl as 
 use op_editor_core::EditorState;
 
 use super::layout::{self, Row};
-use super::{activate, model_label, model_selection, models, set_focus, tr, whole_versions};
+use super::{
+    activate, exploration_label, model_label, model_selection, models, set_focus, tr,
+    whole_versions,
+};
 use crate::Rect;
 
 pub const TRIGGER_ID: u64 = 43_000;
@@ -85,7 +88,7 @@ fn control(state: &EditorState, row: Row, projected: Rect, child: Option<RunChil
             format!(
                 "{} · {}",
                 tr(state, "ai.team.sequential"),
-                tr(state, "ai.team.off")
+                exploration_label(state, state.chat.sequential_exploration_count())
             ),
         ),
         Control::ExploreOption(0) => (Role::ListBoxOption, tr(state, "ai.team.off").into()),
@@ -129,9 +132,15 @@ fn control(state: &EditorState, row: Row, projected: Rect, child: Option<RunChil
             }
             Some(ui.parallel_agents_picker_open)
         }
-        Control::Count(n) => Some(state.chat.agent_team_size == n),
-        Control::SplitScreens => Some(!whole_versions(state)),
-        Control::WholeVersions => Some(whole_versions(state)),
+        Control::Count(n) => {
+            Some(state.chat.sequential_exploration_count() == 0 && state.chat.agent_team_size == n)
+        }
+        Control::SplitScreens => {
+            Some(state.chat.sequential_exploration_count() == 0 && !whole_versions(state))
+        }
+        Control::WholeVersions => {
+            Some(state.chat.sequential_exploration_count() == 0 && whole_versions(state))
+        }
         Control::Explore | Control::Version(_) => {
             n.set_expanded(expanded(control));
             if expanded(control) {
@@ -144,7 +153,7 @@ fn control(state: &EditorState, row: Row, projected: Rect, child: Option<RunChil
             None
         }
         Control::ExploreOption(index) => {
-            n.set_selected(index == 0);
+            n.set_selected(index == state.chat.sequential_exploration_count());
             None
         }
         Control::Model(index) => {

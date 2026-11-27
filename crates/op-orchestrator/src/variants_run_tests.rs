@@ -137,6 +137,7 @@ fn stop_wakes_a_silent_direction_without_erasing_a_landed_sibling() {
         },
         &abort,
         None,
+        VariantSchedule::Parallel,
         |job, _| async move {
             if job.plan.index == 0 {
                 return std::future::pending().await;
@@ -147,6 +148,7 @@ fn stop_wakes_a_silent_direction_without_erasing_a_landed_sibling() {
             .await;
             Ok((finished_state(job.state, job.plan.index, 1), summary(2)))
         },
+        |_| futures::future::ready(()),
     ))
     .expect("both siblings land");
     assert!(stopped);

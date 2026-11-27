@@ -14,9 +14,11 @@ use op_ai::chat_provider::ChatProvider;
 use op_editor_core::chat::VariantModelChoice;
 use op_editor_core::LaunchRoute;
 use op_host_native::WidgetHostNative;
+use op_host_services::chat_builtin_http::ConfiguredBuiltinProvider;
 use op_host_services::chat_provider_llm::ChatProviderLlmClient;
 use op_host_services::design_variants::{localize_variant_plans, VariantModelBackend};
 use op_orchestrator::variants::choose_variant_style_guides;
+use op_orchestrator::variants_run::VariantSchedule;
 
 use super::launch_design::stamp_design_turn_scenario;
 use super::providers::{provider_for_hosted_selection_with, selected_builtin_agent_config};
@@ -34,31 +36,45 @@ use op_editor_host_core::design::DesignSession;
 pub(super) fn launch_variants_turn(
     host: &mut WidgetHostNative,
     user_text: &str,
-    count: u8,
+    route: LaunchRoute,
     composer_versions: bool,
     current_chat: &mut Option<ChatSession>,
     current_design: &mut Option<DesignSession>,
 ) -> bool {
-    let count = LaunchRoute::Variants(count)
-        .variant_count()
-        .unwrap_or(count);
+    let Some(count) = route.variant_count() else {
+        return false;
+    };
+    let serial = route.is_sequential_variants();
+    if serial
+        && !host
+            .editor_state()
+            .sequential_exploration_available(count, false)
+    {
+        return reject_turn(host, current_chat, current_design, true);
+    }
     let choices = if composer_versions {
         host.editor_state().chat.version_models(count)
     } else {
         &[]
     };
-    let Some(provider) = provider_for_selected_model(host) else {
-        if choices.iter().any(Option::is_some) {
-            return reject_turn(host, current_chat, current_design);
+    let provider = if serial {
+        sequential_main_provider(host.editor_state())
+    } else {
+        provider_for_selected_model(host)
+    };
+    let Some(provider) = provider else {
+        if serial || choices.iter().any(Option::is_some) {
+            return reject_turn(host, current_chat, current_design, serial);
         }
         return false;
     };
     let hosted_session_epoch = provider.hosted_session_epoch();
     // Resolve every explicit slot before any document preparation or
     // worker dispatch. A removed route must never run on the main model.
-    let Some(models) = resolve_version_models(host.editor_state(), choices, hosted_session_epoch)
+    let Some(models) =
+        resolve_version_models(host.editor_state(), choices, hosted_session_epoch, serial)
     else {
-        return reject_turn(host, current_chat, current_design);
+        return reject_turn(host, current_chat, current_design, serial);
     };
     stamp_design_turn_scenario(host.editor_state_mut(), user_text);
     crate::chat_session::finalize_design_session_if_needed(host, current_chat, "teardown-backstop");
@@ -66,6 +82,11 @@ pub(super) fn launch_variants_turn(
     let provider_arc: Arc<dyn ChatProvider> = Arc::from(provider);
     let llm =
         ChatProviderLlmClient::new(provider_arc.clone()).with_model(selected_cli_model_id(host));
+    let (llm, schedule) = if serial {
+        (llm.with_joined_calls(), VariantSchedule::Sequential)
+    } else {
+        (llm, VariantSchedule::Parallel)
+    };
     if crate::chat_session::allow_ai_bulk_write(host)
         && clear_fresh_starter_frame_for_design(host.editor_state_mut())
     {
@@ -75,7 +96,7 @@ pub(super) fn launch_variants_turn(
         prepare_design_request_and_snapshot(host, user_text.to_string(), None);
     // The old manual section-retry path knows only a single main model
     // and live node ids. Do not send a staged section through that path.
-    if !models.iter().any(Option::is_some) {
+    if !serial && !models.iter().any(Option::is_some) {
         stash_design_request_for_retry(host, &request);
     }
     // Reference screenshots feed one design's skeleton extraction; a
@@ -105,57 +126,88 @@ pub(super) fn launch_variants_turn(
             initial_state,
             Some(provider_arc),
             models,
+            schedule,
         )
         .with_hosted_session_epoch(hosted_session_epoch),
     );
     true
 }
 
+fn sequential_main_provider(state: &op_editor_core::EditorState) -> Option<Box<dyn ChatProvider>> {
+    let entry = state.chat.selected_model_entry()?;
+    let config = selected_builtin_agent_config(state, entry)?;
+    let model = entry.builtin_model_id()?;
+    Some(Box::new(
+        ConfiguredBuiltinProvider::for_sequential_exploration(&config, model)?,
+    ))
+}
+
 fn resolve_version_models(
     state: &op_editor_core::EditorState,
     choices: &[Option<VariantModelChoice>],
     main_epoch: Option<u64>,
+    serial: bool,
 ) -> Option<Vec<Option<VariantModelBackend>>> {
-    choices.iter().map(|choice| {
-        let Some(choice) = choice else { return Some(None) };
-        let entry = state.chat.version_model_entry(choice, false)?;
-        let (model, provider): (_, Box<dyn ChatProvider>) = match choice {
-            VariantModelChoice::Local(target) if main_epoch.is_none() => {
-                let config = selected_builtin_agent_config(state, entry)?;
-                if config.kind.model_provider() != entry.provider {
-                    return None;
+    choices
+        .iter()
+        .map(|choice| {
+            let Some(choice) = choice else {
+                return Some(None);
+            };
+            let entry = state.chat.version_model_entry(choice, false)?;
+            let (model, provider): (_, Box<dyn ChatProvider>) = match choice {
+                VariantModelChoice::Local(target) if main_epoch.is_none() => {
+                    let config = selected_builtin_agent_config(state, entry)?;
+                    if config.kind.model_provider() != entry.provider {
+                        return None;
+                    }
+                    let provider = if serial {
+                        ConfiguredBuiltinProvider::for_sequential_exploration(
+                            &config,
+                            &target.model,
+                        )?
+                    } else {
+                        ConfiguredBuiltinProvider::from_builtin_agent(&config)?
+                    };
+                    (target.model.clone(), Box::new(provider))
                 }
-                let provider = op_host_services::chat_builtin_http::ConfiguredBuiltinProvider::from_builtin_agent(&config)?;
-                (target.model.clone(), Box::new(provider))
-            }
-            VariantModelChoice::Hosted(_) if main_epoch.is_some() => {
-                let provider = provider_for_hosted_selection_with(state, entry, |route| {
-                    op_host_services::hosted_models::provider_for_route(route).ok()
-                })?;
-                if provider.hosted_session_epoch() != main_epoch
-                    || !op_host_services::hosted_models::session_epoch_is_current(main_epoch)
-                {
-                    return None;
+                VariantModelChoice::Hosted(_) if !serial && main_epoch.is_some() => {
+                    let provider = provider_for_hosted_selection_with(state, entry, |route| {
+                        op_host_services::hosted_models::provider_for_route(route).ok()
+                    })?;
+                    if provider.hosted_session_epoch() != main_epoch
+                        || !op_host_services::hosted_models::session_epoch_is_current(main_epoch)
+                    {
+                        return None;
+                    }
+                    (entry.hosted.as_ref()?.model_id().to_owned(), provider)
                 }
-                (entry.hosted.as_ref()?.model_id().to_owned(), provider)
-            }
-            _ => return None,
-        };
-        Some(Some(VariantModelBackend { model, provider: Arc::from(provider) }))
-    }).collect()
+                _ => return None,
+            };
+            Some(Some(VariantModelBackend {
+                model,
+                provider: Arc::from(provider),
+            }))
+        })
+        .collect()
 }
 
 fn reject_turn(
     host: &mut WidgetHostNative,
     current_chat: &mut Option<ChatSession>,
     current_design: &mut Option<DesignSession>,
+    serial: bool,
 ) -> bool {
     crate::chat_session::finalize_design_session_if_needed(host, current_chat, "teardown-backstop");
     *current_chat = None;
     *current_design = None;
     let chat = &mut host.editor_state_mut().chat;
     if let Some(msg) = chat.messages.last_mut() {
-        msg.content = "error: A version model is unavailable in this session. Choose another model or reset to the main model.".into();
+        msg.content = if serial {
+            "error: Sequential exploration requires local OpenAI-compatible loopback models."
+        } else {
+            "error: A version model is unavailable in this session. Choose another model or reset to the main model."
+        }.into();
         msg.streaming = false;
     }
     chat.pending_attachments.clear();

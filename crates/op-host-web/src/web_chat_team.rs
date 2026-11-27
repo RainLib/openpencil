@@ -3,10 +3,49 @@
 
 use std::{cell::RefCell, rc::Rc};
 
-use op_editor_core::agent_team::{StopMemberRequest, TeamMemberId, STOP_TEAM_MEMBER_ROUTE};
+use op_editor_core::agent_team::{
+    StopMemberRequest, StopRunRequest, StopRunScope, TeamMemberId, STOP_TEAM_MEMBER_ROUTE,
+};
 use op_editor_core::{agent_team::TeamOutcome, ChatState, EditorState};
 
 use super::{running_tab, AiEvent, RepaintContext, ACTIVE_TURN};
+
+#[derive(Default)]
+pub(super) struct SequentialStop {
+    requested: std::cell::Cell<bool>,
+    token: RefCell<Option<String>>,
+}
+
+impl SequentialStop {
+    /// The stream stays alive until the daemon receives Stop, including a
+    /// stop the user requested before the initial control receipt arrived.
+    pub(super) fn request(&self) -> bool {
+        self.requested.set(true);
+        self.token.borrow().as_deref().is_none_or(stop_whole)
+    }
+
+    pub(super) fn observe(&self, event: &AiEvent) -> bool {
+        if let AiEvent::TeamControl(token) = event {
+            *self.token.borrow_mut() = Some(token.clone());
+            if self.requested.get() {
+                stop_whole(token);
+            }
+        }
+        !self.requested.get()
+    }
+}
+
+fn stop_whole(token: &str) -> bool {
+    let request = StopRunRequest {
+        control_token: token.into(),
+        scope: StopRunScope::Run,
+    };
+    let Ok(body) = serde_json::to_string(&request) else {
+        return false;
+    };
+    let url = crate::daemon_base::daemon_url(STOP_TEAM_MEMBER_ROUTE);
+    crate::live_sync::post_json_with_status(&url, &body, Rc::new(|_, _| {}))
+}
 
 pub(super) fn stop_tab(chat: &mut ChatState) {
     for message in &mut chat.messages {

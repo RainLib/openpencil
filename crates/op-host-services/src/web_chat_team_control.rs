@@ -8,13 +8,19 @@ use std::collections::HashMap;
 use std::io::Write;
 use std::sync::{Arc, Mutex};
 
-use op_editor_core::agent_team::StopMemberRequest;
+use op_editor_core::agent_team::{StopMemberRequest, StopRunRequest, TeamMemberId};
 use op_orchestrator::AbortFlag;
 
 use crate::web_canvas_server::{WebCanvasState, WebReply};
 
 #[derive(Clone, Default)]
-pub(crate) struct ActiveAiTeams(Arc<Mutex<HashMap<String, AbortFlag>>>);
+pub(crate) struct ActiveAiTeams(Arc<Mutex<HashMap<String, ActiveRun>>>);
+
+#[derive(Clone)]
+struct ActiveRun {
+    abort: AbortFlag,
+    allow_run_stop: bool,
+}
 
 pub(crate) struct ActiveTeamRun {
     registry: ActiveAiTeams,
@@ -32,7 +38,7 @@ impl Drop for ActiveTeamRun {
 }
 
 impl ActiveAiTeams {
-    fn open(&self, abort: &AbortFlag) -> Option<ActiveTeamRun> {
+    fn open(&self, abort: &AbortFlag, allow_run_stop: bool) -> Option<ActiveTeamRun> {
         let mut random = [0u8; 24];
         getrandom::fill(&mut random).ok()?;
         let token = random
@@ -42,7 +48,13 @@ impl ActiveAiTeams {
         self.0
             .lock()
             .unwrap_or_else(|error| error.into_inner())
-            .insert(token.clone(), abort.clone());
+            .insert(
+                token.clone(),
+                ActiveRun {
+                    abort: abort.clone(),
+                    allow_run_stop,
+                },
+            );
         Some(ActiveTeamRun {
             registry: self.clone(),
             token,
@@ -50,22 +62,36 @@ impl ActiveAiTeams {
     }
 
     pub(crate) fn stop(&self, body: &str) -> WebReply {
-        let request = (body.len() <= 512)
-            .then(|| serde_json::from_str::<StopMemberRequest>(body).ok())
-            .flatten();
-        let Some(request) = request else {
+        let parse = || -> Option<(String, Option<TeamMemberId>)> {
+            if body.len() > 512 {
+                return None;
+            }
+            if let Ok(member) = serde_json::from_str::<StopMemberRequest>(body) {
+                return Some((member.control_token, Some(member.member)));
+            }
+            let run = serde_json::from_str::<StopRunRequest>(body).ok()?;
+            Some((run.control_token, None))
+        };
+        let Some((token, member)) = parse() else {
             return WebReply {
                 status: "400 Bad Request",
                 body: r#"{"ok":false,"error":"invalid team stop request"}"#.into(),
             };
         };
-        let abort = self
+        let run = self
             .0
             .lock()
             .unwrap_or_else(|error| error.into_inner())
-            .get(&request.control_token)
+            .get(&token)
             .cloned();
-        if abort.is_some_and(|abort| abort.stop_member(&request.member)) {
+        if run.is_some_and(|run| match member {
+            Some(member) => run.abort.stop_member(&member),
+            None if run.allow_run_stop => {
+                run.abort.set();
+                true
+            }
+            None => false,
+        }) {
             WebReply {
                 status: "202 Accepted",
                 body: r#"{"ok":true,"status":"stop_requested"}"#.into(),
@@ -84,13 +110,14 @@ pub(crate) fn begin(
     out: &mut dyn Write,
     state: &Mutex<WebCanvasState>,
     abort: &AbortFlag,
+    allow_run_stop: bool,
 ) -> std::io::Result<Option<ActiveTeamRun>> {
     let registry = state
         .lock()
         .unwrap_or_else(|error| error.into_inner())
         .active_ai_teams
         .clone();
-    let run = registry.open(abort);
+    let run = registry.open(abort, allow_run_stop);
     if let Some(run) = &run {
         let payload = serde_json::json!({ "teamControl": run.token });
         out.write_all(format!("data: {payload}\n\n").as_bytes())?;
@@ -121,12 +148,36 @@ mod tests {
     }
 
     #[test]
+    fn whole_run_stop_requires_a_serial_lease_in_the_same_tenant() {
+        let teams = ActiveAiTeams::default();
+        let other_tenant = ActiveAiTeams::default();
+        let serial_abort = AbortFlag::new();
+        let parallel_abort = AbortFlag::new();
+        let serial = teams.open(&serial_abort, true).unwrap();
+        let parallel = teams.open(&parallel_abort, false).unwrap();
+        let body =
+            |token: &str| serde_json::json!({ "controlToken": token, "scope": "run" }).to_string();
+
+        assert_eq!(
+            other_tenant.stop(&body(&serial.token)).status,
+            "404 Not Found"
+        );
+        assert_eq!(teams.stop(&body(&parallel.token)).status, "404 Not Found");
+        assert!(!serial_abort.is_set() && !parallel_abort.is_set());
+        let request = body(&serial.token);
+        assert_eq!(teams.stop(&request).status, "202 Accepted");
+        assert!(serial_abort.is_set() && !parallel_abort.is_set());
+        drop(serial);
+        assert_eq!(teams.stop(&request).status, "404 Not Found");
+    }
+
+    #[test]
     fn stream_member_stop_requires_the_original_tenant_and_stream_capability() {
         let teams = ActiveAiTeams::default();
         let tenant_b = ActiveAiTeams::default();
         let abort = AbortFlag::new();
-        let original = teams.open(&abort).unwrap();
-        let other = teams.open(&AbortFlag::new()).unwrap();
+        let original = teams.open(&abort, false).unwrap();
+        let other = teams.open(&AbortFlag::new(), false).unwrap();
         let base = EditorState::new();
         let mut sink = op_orchestrator::variants_run::LocalVariantSink {
             state: base.clone(),

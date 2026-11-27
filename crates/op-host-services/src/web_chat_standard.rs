@@ -366,6 +366,7 @@ pub fn stream_standard_turn<W: Write>(
             count,
             locale: req.locale.unwrap_or(snapshot.editor_ui.locale),
             models,
+            sequential: req.launch_route.is_sequential_variants(),
         };
         return variants::stream_variants_route(out, run, snapshot, provider, target);
     }

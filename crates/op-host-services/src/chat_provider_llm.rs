@@ -20,13 +20,20 @@
 //! same async↔sync bridge `BlockingRecvIter` uses in the opposite
 //! direction in `chat_runtime.rs`.
 
-use std::sync::Arc;
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
 use std::thread;
 
 use futures::channel::mpsc;
 use futures::stream::BoxStream;
 use op_ai::chat_provider::{ChatDelta, ChatProvider, ChatRequest, EffortLevel, ThinkingMode};
 use op_orchestrator::{CallRequest, LlmChunk, LlmClient, LlmError};
+
+#[path = "chat_provider_llm_joined.rs"]
+mod joined;
+use joined::{JoinedCalls, JoinedStream};
 
 /// Wraps a `ChatProvider` so the orchestrator can call it as an
 /// `LlmClient`. `Arc` so multiple concurrent `call()`s can share the
@@ -39,6 +46,7 @@ pub struct ChatProviderLlmClient {
     /// honor the selection the same way chat turns do. `None` keeps
     /// the CLI's own default.
     model: Option<String>,
+    joined: Option<Arc<JoinedCalls>>,
 }
 
 impl ChatProviderLlmClient {
@@ -46,6 +54,7 @@ impl ChatProviderLlmClient {
         Self {
             provider,
             model: None,
+            joined: None,
         }
     }
 
@@ -56,9 +65,22 @@ impl ChatProviderLlmClient {
         self.model = model;
         self
     }
+
+    pub fn with_joined_calls(mut self) -> Self {
+        self.joined = Some(Arc::new(JoinedCalls::default()));
+        self
+    }
 }
 
 impl LlmClient for ChatProviderLlmClient {
+    fn settle_calls(&self) -> futures::future::BoxFuture<'_, ()> {
+        Box::pin(async {
+            if let Some(joined) = &self.joined {
+                joined.settle().await;
+            }
+        })
+    }
+
     fn call(&self, req: CallRequest) -> BoxStream<'static, Result<LlmChunk, LlmError>> {
         let (tx, rx) = mpsc::unbounded::<Result<LlmChunk, LlmError>>();
 
@@ -136,9 +158,30 @@ impl LlmClient for ChatProviderLlmClient {
         // even when there is no next delta on which to notice a dropped
         // receiver.
         let provider = self.provider.clone();
-        let cancel = req.abort.shared_atomic();
+        let lease = self.joined.as_ref().map(|joined| joined.begin());
+        let stream_cancel = lease.as_ref().map(|_| Arc::new(AtomicBool::new(false)));
+        let cancel = stream_cancel
+            .clone()
+            .unwrap_or_else(|| req.abort.shared_atomic());
+        let direction_abort = req.abort;
         thread::spawn(move || {
-            for delta in provider.send_cancellable(chat_req, cancel) {
+            let _single_call = lease.as_ref().map(|lease| lease.lock());
+            let stream = if lease.is_some() {
+                if direction_abort.is_set() || cancel.load(Ordering::Acquire) {
+                    return;
+                }
+                let Some(stream) = provider.send_cancellable_joined(chat_req, cancel) else {
+                    let _ = tx.unbounded_send(Err(LlmError {
+                        message: "This transport cannot settle a sequential direction.".into(),
+                        aborted: false,
+                    }));
+                    return;
+                };
+                stream
+            } else {
+                provider.send_cancellable(chat_req, cancel)
+            };
+            for delta in stream {
                 let chunk = match delta {
                     ChatDelta::TextDelta(s) => Some(Ok(LlmChunk::Text(s))),
                     ChatDelta::Thinking(s) => Some(Ok(LlmChunk::Thinking(s))),
@@ -169,7 +212,10 @@ impl LlmClient for ChatProviderLlmClient {
             }
         });
 
-        Box::pin(rx)
+        match stream_cancel {
+            Some(cancel) => Box::pin(JoinedStream { rx, cancel }),
+            None => Box::pin(rx),
+        }
     }
 }
 

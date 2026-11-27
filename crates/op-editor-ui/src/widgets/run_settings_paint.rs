@@ -108,15 +108,23 @@ fn root(backend: &mut dyn RenderBackend, state: &EditorState, layout: &RunLayout
         Point2D::new(x, y + 156.0 * d),
         span,
     );
-    label(
-        &mut cx,
-        tr(state, "ai.team.sequentialUnavailable"),
-        11.0,
-        theme.muted_foreground,
-        x,
-        y + 175.5 * d,
-        w,
-    );
+    let count = state.chat.sequential_exploration_count();
+    let available = if count != 0 {
+        super::exploration_allowed(state, count)
+    } else {
+        super::exploration_allowed(state, 2)
+    };
+    if !available {
+        label(
+            &mut cx,
+            tr(state, "ai.team.sequentialUnavailable"),
+            11.0,
+            theme.muted_foreground,
+            x,
+            y + 175.5 * d,
+            w,
+        );
+    }
     let chip_w = (w - 8.0) / 3.0;
     for (i, key) in [
         "textLayout.title",
@@ -165,12 +173,13 @@ fn root_row(cx: &mut PaintCx<'_>, state: &EditorState, theme: &Theme, row: Row) 
     let run = &state.editor_ui.run_settings;
     let has_child = run.child.is_some_and(|c| c.kind.opener() == control);
     let current = whole_versions(state);
-    let selected = match control {
-        Control::Count(n) => n == state.chat.agent_team_size,
-        Control::SplitScreens => !current,
-        Control::WholeVersions => current,
-        _ => false,
-    };
+    let selected = state.chat.sequential_exploration_count() == 0
+        && match control {
+            Control::Count(n) => n == state.chat.agent_team_size,
+            Control::SplitScreens => !current,
+            Control::WholeVersions => current,
+            _ => false,
+        };
     let color = if enabled {
         theme.foreground
     } else {
@@ -269,7 +278,7 @@ fn root_row(cx: &mut PaintCx<'_>, state: &EditorState, theme: &Theme, row: Row) 
                     op_editor_core::variant_letter(slot),
                     model_label(state, slot)
                 ),
-                _ => tr(state, "ai.team.off").into(),
+                _ => super::exploration_label(state, state.chat.sequential_exploration_count()),
             };
             label(
                 cx,
@@ -327,7 +336,7 @@ fn menu(
     {
         let center_y = rect.origin.y + rect.size.y * 0.5;
         let marked = match control {
-            Control::ExploreOption(0) => true,
+            Control::ExploreOption(n) => n == state.chat.sequential_exploration_count(),
             Control::Model(index) => selected == Some(index),
             _ => false,
         };

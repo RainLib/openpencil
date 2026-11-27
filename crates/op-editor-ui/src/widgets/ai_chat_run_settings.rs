@@ -31,12 +31,38 @@ pub(super) fn whole_versions(state: &EditorState) -> bool {
     state.chat.team_build_separate && !state.editor_ui.home.variants_unavailable
 }
 
+pub(super) fn version_count(state: &EditorState) -> u8 {
+    let serial = state.chat.sequential_exploration_count();
+    if serial != 0 {
+        serial
+    } else if whole_versions(state) {
+        state
+            .chat
+            .agent_team_size
+            .clamp(2, MAX_VARIANT_COUNT.into()) as u8
+    } else {
+        0
+    }
+}
+
+pub(super) fn exploration_allowed(state: &EditorState, count: u8) -> bool {
+    count == 0
+        || model_scope(state)
+            .is_some_and(|daemon| state.sequential_exploration_available(count, daemon))
+}
+
+fn exploration_label(state: &EditorState, count: u8) -> String {
+    if count == 0 {
+        tr(state, "ai.team.off").into()
+    } else {
+        count.to_string()
+    }
+}
+
 fn version_control_open(state: &EditorState, slot: usize) -> Option<bool> {
-    (state.editor_ui.parallel_agents_picker_open
-        && whole_versions(state)
-        && slot < (state.chat.agent_team_size as usize).min(MAX_VARIANT_COUNT.into()))
-    .then(|| model_scope(state))
-    .flatten()
+    (state.editor_ui.parallel_agents_picker_open && slot < usize::from(version_count(state)))
+        .then(|| model_scope(state))
+        .flatten()
 }
 
 pub(crate) fn can_reset_models(state: &EditorState) -> bool {
@@ -113,7 +139,9 @@ pub(super) fn models(state: &EditorState) -> Vec<ModelRow> {
             .map(|(i, entry)| ModelRow {
                 index: i + 1,
                 label: entry_label(entry),
-                enabled: state.chat.version_model_allowed(entry, scope),
+                enabled: state.chat.version_model_allowed(entry, scope)
+                    && (state.chat.sequential_exploration_count() == 0
+                        || state.sequential_model_allowed(entry, scope)),
             }),
     )
     .filter(|model| allowed(&model.label))
@@ -235,9 +263,11 @@ fn activate(state: &mut EditorState, control: Control, now: u64) {
     match control {
         Control::Trigger => toggle(state, now),
         Control::Count(n) => {
+            state.chat.clear_sequential_exploration();
             apply_chat_hit(state, Hit::SetParallelAgents(n), now);
         }
         Control::SplitScreens | Control::WholeVersions => {
+            state.chat.clear_sequential_exploration();
             apply_chat_hit(
                 state,
                 Hit::SetTeamMode {
@@ -250,15 +280,25 @@ fn activate(state: &mut EditorState, control: Control, now: u64) {
             apply_chat_hit(state, Hit::ResetVersionModels, now);
         }
         Control::Explore => {
+            let count = state.chat.sequential_exploration_count();
+            let focus = if exploration_allowed(state, count) {
+                count
+            } else {
+                0
+            };
             state.editor_ui.run_settings.open_child(
                 RunChildKind::Explore,
-                Control::ExploreOption(0),
+                Control::ExploreOption(focus),
                 now,
             );
         }
-        Control::ExploreOption(0) => {
-            let reduced = state.editor_ui.reduced_motion;
-            state.editor_ui.run_settings.close_child(now, reduced);
+        Control::ExploreOption(count) => {
+            if exploration_allowed(state, count)
+                && state.set_sequential_exploration(count, model_scope(state).unwrap_or(false))
+            {
+                let reduced = state.editor_ui.reduced_motion;
+                state.editor_ui.run_settings.close_child(now, reduced);
+            }
         }
         Control::Version(slot) => {
             if version_control_open(state, slot).is_some() {
@@ -282,16 +322,20 @@ fn activate(state: &mut EditorState, control: Control, now: u64) {
             let Some(scope) = version_control_open(state, slot) else {
                 return;
             };
-            if state
-                .chat
-                .set_version_model(slot, index.checked_sub(1), scope)
+            let allowed = index == 0
+                || models(state)
+                    .iter()
+                    .any(|row| row.index == index && row.enabled);
+            if allowed
+                && state
+                    .chat
+                    .set_version_model(slot, index.checked_sub(1), scope)
             {
                 let reduced = state.editor_ui.reduced_motion;
                 state.editor_ui.run_settings.close_child(now, reduced);
             }
         }
         Control::Search => state.editor_ui.run_settings.search.touch(now),
-        Control::ExploreOption(_) => {}
     }
     motion::tick(state, now);
 }
@@ -557,7 +601,13 @@ fn key_controls(
                     .map(|row| Control::Model(row.index)),
             )
             .collect(),
-        Some(RunChildKind::Explore) => vec![Control::ExploreOption(0)],
+        Some(RunChildKind::Explore) => layout
+            .child
+            .iter()
+            .flat_map(|child| &child.rows)
+            .filter(|row| row.enabled)
+            .map(|row| row.control)
+            .collect(),
         None => layout
             .rows
             .iter()

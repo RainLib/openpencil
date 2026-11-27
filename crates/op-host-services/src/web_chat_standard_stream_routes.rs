@@ -169,7 +169,7 @@ pub(super) fn stream_new_design_route<W: Write>(
     let llm = ChatProviderLlmClient::new(provider_arc.clone()).with_model(model.clone());
     let mut sink = WebDesignDocSink::new(target.state, target.hub, target.write_barrier, snapshot);
     let abort = AbortFlag::new();
-    let _team_lease = crate::web_chat_team_control::begin(out, target.state, &abort)?;
+    let _team_lease = crate::web_chat_team_control::begin(out, target.state, &abort, false)?;
     let image_model = request.model.clone();
     let image_provider = request.provider.clone();
     let reference_result = crate::chat_runtime::block_on_anywhere(

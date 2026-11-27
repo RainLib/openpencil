@@ -27,7 +27,7 @@
 //!   label, placed to the right of whatever is already there. Once all
 //!   directions settled they are re-flowed into slot order (A, B, C…).
 
-use std::future::Future;
+use std::{collections::VecDeque, future::Future};
 
 use futures::channel::mpsc;
 use futures::future::{select, Either};
@@ -63,6 +63,13 @@ pub struct VariantJob {
 /// What a direction's run hands back: its private document plus the
 /// ordinary run summary.
 pub type VariantResult = Result<(EditorState, RunSummary), OrchestratorError>;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum VariantSchedule {
+    #[default]
+    Parallel,
+    Sequential,
+}
 
 /// A direction's progress channel. Cheap to clone; events are forwarded
 /// to the host (scoped to the direction) while the directions run.
@@ -188,6 +195,7 @@ pub async fn run_design_variants(
         providers,
         indicator_epoch,
         &[],
+        VariantSchedule::Parallel,
     )
     .await
 }
@@ -213,10 +221,15 @@ pub async fn run_routed_design_variants(
     providers: &ValidationProviders<'_>,
     indicator_epoch: Option<u64>,
     backends: &[Option<VariantBackend<'_>>],
+    schedule: VariantSchedule,
 ) -> Result<RunSummary, OrchestratorError> {
     let mut jobs = variant_jobs(request, plans, base_state);
     let backend = |index| backends.get(index).and_then(Option::as_ref);
     for job in &mut jobs {
+        if schedule == VariantSchedule::Sequential {
+            // Do not turn a serial direction into parallel screen groups.
+            job.request.concurrency = 1;
+        }
         if let Some(target) = backend(job.plan.index) {
             job.request.model = Some(target.model.to_owned());
             // The main request's optional provider hint does not apply.
@@ -229,11 +242,17 @@ pub async fn run_routed_design_variants(
         on_progress,
         abort,
         indicator_epoch,
+        schedule,
         |job, tap| {
             let abort = tap.abort.clone();
             let (llm, providers) = backend(job.plan.index)
                 .map_or((llm, providers), |target| (target.llm, target.validation));
             async move { run_variant_job(job, tap, llm, &abort, providers).await }
+        },
+        |index| {
+            backend(index)
+                .map_or(llm, |target| target.llm)
+                .settle_calls()
         },
     )
     .await
@@ -251,20 +270,35 @@ where
     F: Fn(VariantJob, VariantTap) -> Fut,
     Fut: Future<Output = VariantResult>,
 {
-    run_variants_inner(jobs, sink, on_progress, &AbortFlag::new(), None, run_one).await
+    run_variants_inner(
+        jobs,
+        sink,
+        on_progress,
+        &AbortFlag::new(),
+        None,
+        VariantSchedule::Parallel,
+        run_one,
+        |_| futures::future::ready(()),
+    )
+    .await
 }
 
-async fn run_variants_inner<F, Fut>(
+#[allow(clippy::too_many_arguments)]
+async fn run_variants_inner<F, Fut, S, Settled>(
     jobs: Vec<VariantJob>,
     sink: &mut dyn DocSink,
     on_progress: &mut dyn FnMut(Progress),
     abort: &AbortFlag,
     indicator_epoch: Option<u64>,
+    schedule: VariantSchedule,
     run_one: F,
+    settle: S,
 ) -> Result<RunSummary, OrchestratorError>
 where
     F: Fn(VariantJob, VariantTap) -> Fut,
     Fut: Future<Output = VariantResult>,
+    S: Fn(usize) -> Settled,
+    Settled: Future<Output = ()>,
 {
     if jobs.is_empty() {
         return Err(OrchestratorError::NoContent);
@@ -318,6 +352,27 @@ where
 
     let (tx, mut rx) = mpsc::unbounded::<(usize, Progress)>();
     let mut running = FuturesUnordered::new();
+    let serial = schedule == VariantSchedule::Sequential;
+    let start = |slot: usize, job: VariantJob, tap: VariantTap| {
+        let member = &members[slot];
+        let run_one = &run_one;
+        async move {
+            let abort = tap.abort.clone();
+            let run = async move {
+                if !serial {
+                    tap.emit(member.progress(TeamUpdate::Started));
+                }
+                run_one(job, tap).await
+            };
+            let result = tokio::select! {
+                biased;
+                _ = abort.cancelled() => Err(OrchestratorError::Aborted),
+                result = run => result,
+            };
+            (slot, result)
+        }
+    };
+    let mut queued = VecDeque::new();
     for (slot, job) in jobs.into_iter().enumerate() {
         let index = job.plan.index;
         let member = &members[slot];
@@ -332,20 +387,11 @@ where
             tx: tx.clone(),
             abort: controls[slot].flag.clone(),
         };
-        let run_one = &run_one;
-        running.push(async move {
-            let abort = tap.abort.clone();
-            let run = async move {
-                tap.emit(member.progress(TeamUpdate::Started));
-                run_one(job, tap).await
-            };
-            let result = tokio::select! {
-                biased;
-                _ = abort.cancelled() => Err(OrchestratorError::Aborted),
-                result = run => result,
-            };
-            (slot, result)
-        });
+        if serial {
+            queued.push_back((slot, job, tap));
+        } else {
+            running.push(start(slot, job, tap));
+        }
     }
     // Only the taps keep the channel open now.
     drop(tx);
@@ -354,7 +400,16 @@ where
     let mut summaries: Vec<(usize, RunSummary)> = Vec::new();
     let mut errors: Vec<OrchestratorError> = Vec::new();
 
-    while !running.is_empty() {
+    while !running.is_empty() || !queued.is_empty() {
+        if running.is_empty() {
+            let (slot, job, tap) = queued.pop_front().expect("a pending direction");
+            if !tap.abort.is_set() {
+                // Deliver the boundary before a provider is polled. The
+                // sink for progress can synchronously stop a disconnected turn.
+                on_progress(members[slot].progress(TeamUpdate::Started));
+            }
+            running.push(start(slot, job, tap));
+        }
         let finished = match select(running.next(), rx.next()).await {
             Either::Left((finished, _)) => finished,
             Either::Right((Some(item), _)) => {
@@ -367,6 +422,9 @@ where
         let Some((slot, result)) = finished else {
             break;
         };
+        if serial {
+            settle(plans[slot].index).await;
+        }
         // A direction's own last events come before its landing report.
         while let Ok(item) = rx.try_recv() {
             forward(on_progress, &mut nested, item);
