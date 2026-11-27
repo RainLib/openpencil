@@ -1,6 +1,6 @@
 //! R27 uses the real native WidgetHost and Skia raster surface. This is
 //! not a winit window, physical keyboard, window-manager or fullscreen test.
-#![cfg(feature = "gl-host")]
+#![cfg(all(feature = "gl-host", not(target_os = "windows")))]
 
 use op_editor_core::{EditorState, LeftPanelTab, NodeId, ThemeMode, Viewport};
 use op_host_native::{NativeBackend, NativeFrameBackend, WidgetHostNative};

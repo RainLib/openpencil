@@ -1,5 +1,7 @@
 # R6 放映与可点击原型
 
+本文保留 R6 的历史验收。后续 R27 对照了匿名 Pen 两页放映，OpenPencil 的显式前后按钮和翻页键现可首尾循环，舞台轻点和滑动仍保留原来的边界。 [R27 对照](../r27-presentation/report.md)
+
 ## 对照范围
 
 父工作树 `docs/pen-dev-audit/ux-rebuild-prep/acceptance-matrix.md` 的 P01、P02 和 `shared-view-contract.md` 的 PresentationShell 是本次依据。Pen 只观察到 1298 × 1029 CSS px、DPR 2 暗色下的单页放映。对照 `traces/present-enter.json`、`traces/present-escape.json` 及两个 `*-after.png`，Play 点击后 640 × 420 的白色 Frame 居中显示，完整白像素范围约为 x 40–1258、y 115–914（末端不含）。右上全屏和右下缩放／前一页／后一页使用 28 px 区域，距边 12 px，底部按钮间隔 4 px。退出回到同文档 Slides 视图，键盘回编辑器。进出没有观察到壳或整幅舞台位移。退出轨迹中编辑器恢复时的局部图片 opacity 不是页间动画。
