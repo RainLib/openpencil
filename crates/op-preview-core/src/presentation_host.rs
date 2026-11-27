@@ -55,9 +55,15 @@ pub trait PresentationHost {
         }
     }
 
-    fn start_deck_entry(&mut self, source: Viewport) {
+    fn start_deck_entry(&mut self, source: Viewport, canvas_size: (f32, f32)) {
+        let launch = self.play_session().and_then(|session| {
+            presentation_handoff::deck_launch(self.play_state(), session, canvas_size)
+        });
         let now = self.play_now_ms();
         let ui = &mut self.play_state_mut().editor_ui;
+        if let (Some(launch), Some(slides)) = (launch, ui.preview.slideshow.as_mut()) {
+            slides.start_from_editor(launch.index, launch.reframe_same);
+        }
         ui.preview.deck_handoff =
             (!ui.reduced_motion).then(|| DeckCameraHandoff::enter(source, now));
     }
@@ -83,9 +89,9 @@ pub trait PresentationHost {
         let slides = self.play_state().preview_slideshow()?;
         Some(presentation_handoff::DeckExit {
             from: self.slideshow_camera(w, h).map(|frame| frame.0),
-            rail_board: slides
-                .rail_return()
-                .map(|(board, changed)| (board.to_string(), changed)),
+            editor_board: slides
+                .editor_return()
+                .map(|(board, reframe)| (board.to_string(), reframe)),
         })
     }
 

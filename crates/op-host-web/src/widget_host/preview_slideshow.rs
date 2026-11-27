@@ -80,7 +80,7 @@ impl WidgetHost {
         self.preview.is_some() && self.editor_state.preview_slideshow().is_some()
     }
 
-    /// Start presenting board 0 if the document entering Play is a deck.
+    /// Initialize the board list if the document entering Play is a deck.
     ///
     /// Called from `enter_preview` once the session exists. A document that
     /// is not a deck leaves preview untouched.
@@ -228,7 +228,7 @@ impl WidgetHost {
                 self.preview = Some(session);
                 self.initialize_device_preview(viewport_w, viewport_h);
                 if self.begin_slideshow_if_deck() {
-                    self.start_deck_entry(deck_source);
+                    self.start_deck_entry(deck_source, canvas_size);
                 } else if !self.device_mode_active() {
                     self.center_canvas_on_preview_root(viewport_w, viewport_h);
                 }

@@ -112,7 +112,7 @@ impl WidgetHostNative {
                 self.preview = Some(session);
                 self.initialize_device_preview();
                 // A deck presents instead of running interactively: this
-                // frames board 0 and takes over the canvas until Esc. It
+                // installs the slideshow and takes over the canvas until Esc. It
                 // runs after `initialize_device_preview` so the device pick
                 // it overrides is the settled one.
                 let presenting = self.begin_slideshow_if_deck();
@@ -120,7 +120,7 @@ impl WidgetHostNative {
                 // workbench-mode session has no screen rect, so this is
                 // a no-op there).
                 if presenting {
-                    self.start_deck_entry(deck_source);
+                    self.start_deck_entry(deck_source, canvas_size);
                 } else {
                     self.center_preview_entry_if_canvas(canvas_size);
                 }

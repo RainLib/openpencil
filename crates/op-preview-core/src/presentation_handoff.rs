@@ -1,6 +1,7 @@
 //! Geometry between the live Deck and the actual editor canvas. Returning
 //! never keeps the PreviewSession or presentation controls alive.
 
+use crate::PreviewSession;
 use op_editor_core::{deck_camera_handoff::DeckCameraHandoff, EditorState, NodeId, Viewport};
 use op_editor_ui::{
     layout_scene::LayoutScene,
@@ -10,7 +11,60 @@ use op_editor_ui::{
 
 pub struct DeckExit {
     pub from: Option<Viewport>,
-    pub rail_board: Option<(String, bool)>,
+    pub editor_board: Option<(String, bool)>,
+}
+
+pub(crate) struct DeckLaunch {
+    pub index: usize,
+    pub reframe_same: bool,
+}
+
+/// A single selected top-level board is an explicit start on the measured
+/// desktop Deck surfaces. With nothing selected, use OpenPencil's existing
+/// camera-centre convention. Descendants, multi-selection and touch retain
+/// their old entry and return policy.
+pub(crate) fn deck_launch(
+    state: &EditorState,
+    session: &PreviewSession,
+    canvas_size: (f32, f32),
+) -> Option<DeckLaunch> {
+    if state.editor_ui.touch_chrome() {
+        return None;
+    }
+    let boards = state.preview_slideshow()?.boards();
+    if state.selection.set.len() == 1 {
+        let index = boards
+            .iter()
+            .position(|id| id == state.selection.anchor.as_str())?;
+        session.root_scene_rect(&boards[index])?;
+        return Some(DeckLaunch {
+            index,
+            reframe_same: false,
+        });
+    }
+    if !state.selection.set.is_empty() || state.viewport.zoom <= 0.0 {
+        return None;
+    }
+
+    let view = state.viewport;
+    let center = (Point2D::new(canvas_size.0, canvas_size.1) * 0.5
+        - Point2D::new(view.pan_x, view.pan_y))
+        / view.zoom;
+    let index = boards
+        .iter()
+        .enumerate()
+        .filter_map(|(index, id)| {
+            let rect = session.root_scene_rect(id)?;
+            let delta = rect.origin + rect.size * 0.5 - center;
+            let distance = delta.length_squared();
+            distance.is_finite().then_some((index, distance))
+        })
+        .min_by(|a, b| a.1.total_cmp(&b.1))?
+        .0;
+    Some(DeckLaunch {
+        index,
+        reframe_same: true,
+    })
 }
 
 fn editor_screen_camera(state: &EditorState) -> Viewport {
@@ -42,8 +96,7 @@ pub fn entry_source(state: &EditorState, now_ms: u64) -> Viewport {
 }
 
 /// Called after normal teardown, with the true editor layout/selection in
-/// force. Only the board-focused Slides route follows a newly presented
-/// board. The editor's own frame-to-fit command is shared with its rail.
+/// force. The editor's own frame-to-fit command is shared with its rail.
 pub fn return_to_editor(
     state: &mut EditorState,
     scene: &LayoutScene,
@@ -52,14 +105,14 @@ pub fn return_to_editor(
     h: f32,
     now_ms: u64,
 ) {
-    if let Some((board, changed)) = exit.rail_board {
+    if let Some((board, reframe)) = exit.editor_board {
         let exists = scene
             .active_page()
             .and_then(|page| page.find(&board))
             .is_some();
         if exists {
             state.set_single_selection(NodeId::new(&board));
-            if changed {
+            if reframe {
                 host_overlay_geometry::zoom_to_fit_node(state, scene, &board, w, h);
             }
         }

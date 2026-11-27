@@ -349,7 +349,8 @@ impl WidgetHostNative {
                 true
             }
             flow::SlidesRelease::Present => {
-                // Use the same Play session, at the rail's active board.
+                // Use the same Play session. The rail cursor is a fallback
+                // when the shared entry didn't resolve an editor board.
                 let (_x, _y, cw, ch) = self.canvas_region(viewport_w, viewport_h);
                 if self.enter_preview((cw, ch)) {
                     self.start_deck_from_rail(start);

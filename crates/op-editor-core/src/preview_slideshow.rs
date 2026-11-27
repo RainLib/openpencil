@@ -59,7 +59,13 @@ pub fn slideshow_key(key: &str) -> Option<SlideshowKey> {
 pub struct SlideshowState {
     boards: Vec<String>,
     index: usize,
-    rail_start: Option<usize>,
+    editor_start: Option<DeckEditorStart>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct DeckEditorStart {
+    index: usize,
+    reframe_same: bool,
 }
 
 impl SlideshowState {
@@ -70,21 +76,41 @@ impl SlideshowState {
         (!boards.is_empty()).then_some(Self {
             boards,
             index: 0,
-            rail_start: None,
+            editor_start: None,
         })
     }
 
-    /// The Slides navigator presents the slide at the editor camera. Only
-    /// an explicit board selection authorizes following a slide on return.
-    pub fn start_from_rail(&mut self, index: usize, follow_board: bool) {
+    /// Start from a resolved editor board. An explicit board selection keeps
+    /// the editor pose on same-board Escape. With no prior selection, Escape
+    /// still needs to frame a real editing target.
+    pub fn start_from_editor(&mut self, index: usize, reframe_same: bool) {
         self.go_to(index);
-        self.rail_start = follow_board.then_some(self.index);
+        self.editor_start = Some(DeckEditorStart {
+            index: self.index,
+            reframe_same,
+        });
     }
 
-    /// The return target for a board-focused Slides launch. Reframe only
-    /// when the presentation changed slides, not when it returns in place.
-    pub fn rail_return(&self) -> Option<(&str, bool)> {
-        Some((self.current_board()?, self.rail_start? != self.index))
+    /// Keep the rail's existing behavior when the editor selection is not a
+    /// supported launch intent (for example selected descendants or touch).
+    pub fn start_from_rail(&mut self, index: usize, follow_board: bool) {
+        if self.editor_start.is_some() {
+            return;
+        }
+        if follow_board {
+            self.start_from_editor(index, false);
+        } else {
+            self.go_to(index);
+        }
+    }
+
+    /// The editable destination, and whether its editor camera needs framing.
+    pub fn editor_return(&self) -> Option<(&str, bool)> {
+        let start = self.editor_start?;
+        Some((
+            self.current_board()?,
+            start.reframe_same || start.index != self.index,
+        ))
     }
 
     /// Node ids of the boards, in the order they are presented.
