@@ -345,8 +345,24 @@ fn layer_context_group_preserves_multi_selection_and_groups() {
         "right-clicking an already-selected layer must keep the multi-selection"
     );
 
-    let group_row_y = first_row_y + 6.0 + 32.0 * 2.0 + 16.0;
-    assert!(host.apply_press(row_x + 20.0, group_row_y, viewport_w, viewport_h));
+    // Click the painted Group action, not a row index that shifts when a
+    // different menu action is added (such as the Copy as disclosure).
+    let locale = host.editor_state().editor_ui.effective_locale();
+    let label = op_i18n::translate(locale, "layerMenu.groupSelection");
+    let tree = host.accessibility_tree_update(viewport_w, viewport_h);
+    let (_, group) = tree
+        .nodes
+        .iter()
+        .find(|(_, node)| node.role() == accesskit::Role::MenuItem && node.label() == Some(label))
+        .expect("Group Selection row in the open Layers menu");
+    assert!(!group.is_disabled());
+    let bounds = group.bounds().expect("painted Group Selection bounds");
+    assert!(host.apply_press(
+        ((bounds.x0 + bounds.x1) * 0.5) as f32,
+        ((bounds.y0 + bounds.y1) * 0.5) as f32,
+        viewport_w,
+        viewport_h,
+    ));
     assert!(matches!(
         host.editor_state().doc.children.first(),
         Some(jian_ops_schema::node::PenNode::Group(_))
