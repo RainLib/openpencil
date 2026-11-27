@@ -15,8 +15,8 @@ use crate::widgets::export_quick_menu::{ExportQuickMenu, ExportQuickMenuHit};
 use crate::widgets::layer_context_menu::{LayerContextAction, LayerContextMenu};
 use crate::widgets::property_panel_fill;
 use crate::widgets::{
-    LayerPanelHit, LocalePicker, PropertyPanel, PropertyPanelAction, ShapeChoice, ShapePicker,
-    TopBarHit,
+    LayerPanel, LayerPanelHit, LocalePicker, PropertyPanel, PropertyPanelAction, ShapeChoice,
+    ShapePicker, TopBarHit,
 };
 use crate::{Point2D, Rect};
 
@@ -485,13 +485,19 @@ pub enum LayerPanelClick {
 /// activation, row selection, and the history-guarded row toggles.
 pub fn apply_layer_panel_click(
     state: &mut EditorState,
+    panel: &LayerPanel,
     hit: LayerPanelHit,
     now_ms: u64,
     shift_held: bool,
 ) -> LayerPanelClick {
     // Build the op-editor-core context target for the double-click
     // rename detection.
+    let toggle_row = state.editor_ui.canvas_direct_select_held;
     let target_for_double_click = match &hit {
+        LayerPanelHit::Layer(_) if shift_held || toggle_row => {
+            state.editor_ui.last_layer_click = None;
+            None
+        }
         LayerPanelHit::Layer(id) => Some(LayerContextTarget::Layer(id.clone())),
         LayerPanelHit::Page(idx) => Some(LayerContextTarget::Page(*idx)),
         _ => None,
@@ -530,7 +536,9 @@ pub fn apply_layer_panel_click(
             }
         }
         LayerPanelHit::Layer(node_id) => {
-            if shift_held {
+            if shift_held && !panel.metrics.touch {
+                panel.extend_selection_to(state, &node_id);
+            } else if shift_held || toggle_row {
                 state.toggle_selection(node_id);
             } else {
                 state.set_single_selection(node_id);

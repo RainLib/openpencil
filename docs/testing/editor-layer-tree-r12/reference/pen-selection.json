@@ -1,0 +1,375 @@
+{
+  "environment": {
+    "width": 1298,
+    "height": 1029,
+    "dpr": 2,
+    "dark": true,
+    "offline": true,
+    "title": "pen.dev - Editor"
+  },
+  "initial": [
+    {
+      "id": "3",
+      "name": "Frame 2",
+      "level": 1,
+      "selected": false,
+      "expanded": "false",
+      "box": [
+        9,
+        149,
+        376,
+        28
+      ]
+    },
+    {
+      "id": "2",
+      "name": "Frame 1",
+      "level": 1,
+      "selected": false,
+      "expanded": "true",
+      "box": [
+        9,
+        177,
+        376,
+        28
+      ]
+    },
+    {
+      "id": "6",
+      "name": "Rectangle",
+      "level": 2,
+      "selected": true,
+      "expanded": null,
+      "box": [
+        9,
+        205,
+        376,
+        28
+      ]
+    },
+    {
+      "id": "5",
+      "name": "Rectangle",
+      "level": 2,
+      "selected": false,
+      "expanded": null,
+      "box": [
+        9,
+        233,
+        376,
+        28
+      ]
+    },
+    {
+      "id": "4",
+      "name": "Rectangle",
+      "level": 2,
+      "selected": false,
+      "expanded": null,
+      "box": [
+        9,
+        261,
+        376,
+        28
+      ]
+    }
+  ],
+  "single": [
+    "6"
+  ],
+  "shiftLast": [
+    "6",
+    "5",
+    "4"
+  ],
+  "shiftMiddle": [
+    "6",
+    "5",
+    "4"
+  ],
+  "shiftOther": [
+    "3",
+    "2",
+    "6",
+    "5",
+    "4"
+  ],
+  "metaLast": [
+    "6",
+    "4"
+  ],
+  "shiftOtherAfterMeta": [
+    "3",
+    "2",
+    "6",
+    "4"
+  ],
+  "shiftSame": [
+    "6"
+  ],
+  "shiftFromFirstAfterRemovingMiddle": [
+    "6",
+    "4"
+  ],
+  "shiftAfterRemovingAnchor": [
+    "3",
+    "2",
+    "6",
+    "5",
+    "4"
+  ],
+  "events": [
+    {
+      "type": "pointerdown",
+      "shift": false,
+      "meta": false,
+      "x": 139,
+      "y": 219,
+      "row": "6",
+      "ms": 9465.2
+    },
+    {
+      "type": "click",
+      "shift": false,
+      "meta": false,
+      "x": 139,
+      "y": 219,
+      "row": "6",
+      "ms": 9466.9
+    },
+    {
+      "type": "pointerdown",
+      "shift": true,
+      "meta": false,
+      "x": 139,
+      "y": 275,
+      "row": "4",
+      "ms": 9630.2
+    },
+    {
+      "type": "click",
+      "shift": true,
+      "meta": false,
+      "x": 139,
+      "y": 275,
+      "row": "4",
+      "ms": 9633.6
+    },
+    {
+      "type": "pointerdown",
+      "shift": true,
+      "meta": false,
+      "x": 139,
+      "y": 247,
+      "row": "5",
+      "ms": 9762.5
+    },
+    {
+      "type": "click",
+      "shift": true,
+      "meta": false,
+      "x": 139,
+      "y": 247,
+      "row": "5",
+      "ms": 9763.1
+    },
+    {
+      "type": "pointerdown",
+      "shift": true,
+      "meta": false,
+      "x": 139,
+      "y": 163,
+      "row": "3",
+      "ms": 9814.7
+    },
+    {
+      "type": "click",
+      "shift": true,
+      "meta": false,
+      "x": 139,
+      "y": 163,
+      "row": "3",
+      "ms": 9817.3
+    },
+    {
+      "type": "pointerdown",
+      "shift": false,
+      "meta": false,
+      "x": 139,
+      "y": 219,
+      "row": "6",
+      "ms": 9866.2
+    },
+    {
+      "type": "click",
+      "shift": false,
+      "meta": false,
+      "x": 139,
+      "y": 219,
+      "row": "6",
+      "ms": 9869.7
+    },
+    {
+      "type": "pointerdown",
+      "shift": false,
+      "meta": true,
+      "x": 139,
+      "y": 275,
+      "row": "4",
+      "ms": 9912.7
+    },
+    {
+      "type": "click",
+      "shift": false,
+      "meta": true,
+      "x": 139,
+      "y": 275,
+      "row": "4",
+      "ms": 9915.5
+    },
+    {
+      "type": "pointerdown",
+      "shift": true,
+      "meta": false,
+      "x": 139,
+      "y": 163,
+      "row": "3",
+      "ms": 9964.5
+    },
+    {
+      "type": "click",
+      "shift": true,
+      "meta": false,
+      "x": 139,
+      "y": 163,
+      "row": "3",
+      "ms": 9967.2
+    },
+    {
+      "type": "pointerdown",
+      "shift": false,
+      "meta": false,
+      "x": 139,
+      "y": 219,
+      "row": "6",
+      "ms": 10012.5
+    },
+    {
+      "type": "click",
+      "shift": false,
+      "meta": false,
+      "x": 139,
+      "y": 219,
+      "row": "6",
+      "ms": 10015
+    },
+    {
+      "type": "pointerdown",
+      "shift": true,
+      "meta": false,
+      "x": 139,
+      "y": 219,
+      "row": "6",
+      "ms": 10061.6
+    },
+    {
+      "type": "click",
+      "shift": true,
+      "meta": false,
+      "x": 139,
+      "y": 219,
+      "row": "6",
+      "ms": 10062
+    },
+    {
+      "type": "pointerdown",
+      "shift": true,
+      "meta": false,
+      "x": 139,
+      "y": 275,
+      "row": "4",
+      "ms": 10112.6
+    },
+    {
+      "type": "click",
+      "shift": true,
+      "meta": false,
+      "x": 139,
+      "y": 275,
+      "row": "4",
+      "ms": 10115.1
+    },
+    {
+      "type": "pointerdown",
+      "shift": false,
+      "meta": true,
+      "x": 139,
+      "y": 247,
+      "row": "5",
+      "ms": 10162.4
+    },
+    {
+      "type": "click",
+      "shift": false,
+      "meta": true,
+      "x": 139,
+      "y": 247,
+      "row": "5",
+      "ms": 10164.9
+    },
+    {
+      "type": "pointerdown",
+      "shift": true,
+      "meta": false,
+      "x": 139,
+      "y": 219,
+      "row": "6",
+      "ms": 10213.3
+    },
+    {
+      "type": "click",
+      "shift": true,
+      "meta": false,
+      "x": 139,
+      "y": 219,
+      "row": "6",
+      "ms": 10214.4
+    },
+    {
+      "type": "pointerdown",
+      "shift": false,
+      "meta": true,
+      "x": 139,
+      "y": 219,
+      "row": "6",
+      "ms": 10261.6
+    },
+    {
+      "type": "click",
+      "shift": false,
+      "meta": true,
+      "x": 139,
+      "y": 219,
+      "row": "6",
+      "ms": 10262.8
+    },
+    {
+      "type": "pointerdown",
+      "shift": true,
+      "meta": false,
+      "x": 139,
+      "y": 163,
+      "row": "3",
+      "ms": 10313.3
+    },
+    {
+      "type": "click",
+      "shift": true,
+      "meta": false,
+      "x": 139,
+      "y": 163,
+      "row": "3",
+      "ms": 10315.7
+    }
+  ]
+}

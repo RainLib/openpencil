@@ -79,15 +79,15 @@ impl WidgetHostNative {
         }
         use op_editor_ui::widgets::{DropPosition, LayerPanel};
         let layer_rect = self.layers_content_rect(viewport_w, viewport_h);
-        // Build with source excluded so indicator y matches post-commit.
-        let panel = LayerPanel::from_editor_with_drag_source(&self.editor_state, &d.source);
+        let panel = if self.editor_state.editor_ui.touch_chrome() {
+            LayerPanel::from_editor_with_drag_source(&self.editor_state, &d.source)
+        } else {
+            self.layer_panel()
+        };
         let cursor = Point2D::new(d.current_x, d.current_y);
-        let Some(drop) = panel.drop_target_at(layer_rect, cursor) else {
+        let Some(drop) = panel.reorder_drop_target(layer_rect, cursor, &d.source) else {
             return true;
         };
-        if drop.anchor == d.source {
-            return true; // self-drop no-op
-        }
         let source = d.source.clone();
         let anchor = drop.anchor.clone();
         // TS moveNode wraps the reorder/reparent in mutateWithHistory
@@ -197,6 +197,7 @@ impl WidgetHostNative {
             }
             return match press_flow::apply_layer_panel_click(
                 &mut self.editor_state,
+                &panel,
                 hit,
                 self.now_ms,
                 self.shift_held,

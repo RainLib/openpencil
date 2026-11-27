@@ -1,0 +1,26 @@
+Worktree base: 77ddb0ca7
+
+CanvasKit / R12
+1298 {"shift":["leaf-a","leaf-b","leaf-c"],"inspector":"3 items","afterAdjacent":"true","order":{"page":"layers","roots":["stack-a","stack-b"],"parents":{"stack-a":["leaf-c","leaf-a","leaf-b"],"stack-b":[]}}}
+820 {"shift":["leaf-a","leaf-b","leaf-c"],"inspector":"3 items","afterAdjacent":"true","order":{"page":"layers","roots":["stack-a","stack-b"],"parents":{"stack-a":["leaf-c","leaf-a","leaf-b"],"stack-b":[]}}}
+
+CanvasKit / R7
+O01/O02 CanvasKit focus, actions, IME and viewport checks passed
+
+CanvasKit / R8
+PASS 1298×1029 DPR2 | Primitives 436,432.5,185.875,206 | right-click 199,274,176.4375,233 | both focus returns, reduced, rename/undo, real ellipse/undo
+PASS 820×760 DPR2 | Primitives 436,298,185.875,206 | right-click 199,274,176.4375,233 | both focus returns, reduced, rename/undo, real ellipse/undo
+
+Rust / core, UI, native, Web
+test result: ok. 1556 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.71s
+test result: ok. 2105 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.31s
+test result: ok. 1090 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 56.26s
+test expanded_tree_range_and_stable_sibling_drop_keep_shared_history_exact ... ok
+test result: ok. 852 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.62s
+
+Rust / unchanged duplication gate
+check-duplication OK: {"host_twin_lines": 3578, "cross_crate_block_lines": 3933, "cross_crate_identical_functions": 290}
+
+Desktop compile check: cargo check --locked --offline -p op-host-desktop passed
+Widget boundary check: PASS
+CanvasKit scale bridge: 4 passed

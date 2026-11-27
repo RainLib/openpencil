@@ -240,6 +240,7 @@ impl WidgetHostNative {
                 self.node_drag = None;
                 return Some(true);
             }
+            let before = self.editor_state.snapshot_for_history();
             let result = if let Some(allocator) = self.collab_id_allocator.as_mut() {
                 op_editor_core::host_drag_transitions::activate_node_drag_with_allocator(
                     &mut self.editor_state,
@@ -265,10 +266,10 @@ impl WidgetHostNative {
                     return Some(true);
                 }
             };
+            self.editor_state.history_push_past(before);
             if activation.duplicated {
                 self.option_drag_source_ids = activation.option_drag_source_ids;
-                // The drag snapshot already advanced the revision before the
-                // clone and any flex reorder were authored.
+                // Advance the live scene from the just-snapshotted clone.
                 self.scene_cache.invalidate();
                 self.mark_dirty();
             }

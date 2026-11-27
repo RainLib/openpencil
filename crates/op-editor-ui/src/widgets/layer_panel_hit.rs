@@ -9,8 +9,41 @@ use super::layer_panel_metrics::{
 };
 use super::layer_panel_walkers::row_index_at;
 use crate::{Point2D, Rect};
+use op_editor_core::{EditorState, NodeId};
+use std::collections::HashSet;
 
 impl LayerPanel {
+    /// Shift adds a range in tree order. The first retained selection is the
+    /// origin, not the editor's last-added (Inspector) anchor. Collapsed
+    /// descendants are not rows; scrolling does not change row order.
+    pub(super) fn extend_selection_to(&self, state: &mut EditorState, id: &NodeId) {
+        let Some(end) = self.items.iter().position(|row| &row.node_id == id) else {
+            return;
+        };
+        let start = state
+            .selection
+            .set
+            .first()
+            .and_then(|first| self.items.iter().position(|row| &row.node_id == first))
+            .unwrap_or(end);
+        let selected: HashSet<_> = state.selection.set.iter().collect();
+        let span = &self.items[start.min(end)..=start.max(end)];
+        let mut added: Vec<_> = span
+            .iter()
+            .filter(|row| !selected.contains(&row.node_id))
+            .map(|row| row.node_id.clone())
+            .collect();
+        if end < start {
+            added.reverse();
+        }
+        if let Some(anchor) = added.last() {
+            state.editor_ui.image_panel.close_popovers();
+            state.editor_ui.image_crop_editing = None;
+            state.selection.anchor = anchor.clone();
+            state.selection.set.extend(added);
+        }
+    }
+
     /// Node owned by the explicit touch reorder grip under `point`.
     pub fn drag_source_at(&self, rect: Rect, point: Point2D) -> Option<op_editor_core::NodeId> {
         if !rect.contains(point) || !self.metrics.touch {
@@ -108,6 +141,48 @@ impl LayerPanel {
             }
         }
         None
+    }
+
+    /// Resolve against the rows that are still painted under the pointer.
+    /// The desktop keeps the source in place, so explicitly reject both
+    /// the source and its visible subtree as targets.
+    pub fn reorder_drop_target(
+        &self,
+        rect: Rect,
+        point: Point2D,
+        source: &NodeId,
+    ) -> Option<DropTarget> {
+        let drop = self.drop_target_at(rect, point)?;
+        if &drop.anchor == source {
+            return None;
+        }
+        if let Some(index) = self.items.iter().position(|row| &row.node_id == source) {
+            let depth = self.items[index].depth;
+            if self.items[index + 1..]
+                .iter()
+                .take_while(|row| row.depth > depth)
+                .any(|row| row.node_id == drop.anchor)
+            {
+                return None;
+            }
+        }
+        Some(drop)
+    }
+
+    /// Touch preserves its grip, compacted rows and floating ghost. Mouse
+    /// dragging leaves the original rows as landmarks and paints just the
+    /// existing insertion guide.
+    pub fn update_reorder_feedback(
+        &mut self,
+        state: &EditorState,
+        rect: Rect,
+        point: Point2D,
+        source: &NodeId,
+    ) {
+        self.drop_target = self.reorder_drop_target(rect, point, source);
+        if self.metrics.touch {
+            self.drag_ghost = Self::ghost_item_for(state, source).map(|item| (item, point.y));
+        }
     }
 
     /// Hit test a (rect, point) — returns `Page(idx)` for a page

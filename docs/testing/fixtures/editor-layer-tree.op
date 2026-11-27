@@ -1,0 +1,49 @@
+{
+  "version": "1.1",
+  "name": "R12 Layers",
+  "children": [],
+  "pages": [
+    {
+      "id": "layers",
+      "name": "Layers exercise",
+      "backgroundColor": "#18181B",
+      "children": [
+        {
+          "type": "frame", "id": "stack-a", "name": "Stack A",
+          "x": 0, "y": 0, "width": 420, "height": 245, "layout": "none", "clipContent": true,
+          "fill": [{"type": "solid", "color": "#242B3D"}],
+          "children": [
+            {
+              "type": "rectangle", "id": "leaf-a", "name": "Amber",
+              "x": 48, "y": 70, "width": 76, "height": 72,
+              "fill": [{"type": "solid", "color": "#F9B75F"}]
+            },
+            {
+              "type": "rectangle", "id": "leaf-b", "name": "Mint",
+              "x": 172, "y": 70, "width": 76, "height": 72,
+              "fill": [{"type": "solid", "color": "#60DA9E"}]
+            },
+            {
+              "type": "rectangle", "id": "leaf-c", "name": "Violet",
+              "x": 296, "y": 70, "width": 76, "height": 72,
+              "fill": [{"type": "solid", "color": "#A489ED"}]
+            }
+          ]
+        },
+        {
+          "type": "frame", "id": "stack-b", "name": "Stack B",
+          "x": 0, "y": 296, "width": 420, "height": 140, "layout": "none", "clipContent": true,
+          "fill": [{"type": "solid", "color": "#3B293B"}],
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "unrelated",
+      "name": "Untouched page",
+      "backgroundColor": "#20202A",
+      "children": []
+    }
+  ],
+  "editorMeta": {"activePageIndex": 0}
+}

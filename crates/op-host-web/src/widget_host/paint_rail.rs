@@ -49,11 +49,6 @@ impl WidgetHost {
         }
         if slides_panel.is_none() && !chat_owns_rail {
             let layer_panel_rect = self.layer_panel_rect(viewport_width, viewport_height);
-            // While a drag is active, paint against a panel with the
-            // source's subtree excluded — see native paint.rs. The
-            // panel walks the canonical `PenNode` tree off
-            // `EditorState`; the drag source id is shell-core's
-            // `NodeId` from the input path, losslessly accepted.
             let active_drag = self.layer_drag.clone().filter(|d| {
                 d.active
                     && self
@@ -62,12 +57,12 @@ impl WidgetHost {
                         .map(|p| p.find(d.source.as_str()).is_some())
                         .unwrap_or(false)
             });
-            let mut layer_panel = if let Some(d) = &active_drag {
-                LayerPanel::from_editor_with_drag_source(&self.editor_state, &d.source)
+            let mut layer_panel = if let Some(drag) = active_drag
+                .as_ref()
+                .filter(|_| self.editor_state.editor_ui.touch_chrome())
+            {
+                LayerPanel::from_editor_with_drag_source(&self.editor_state, &drag.source)
             } else {
-                // Per-frame paint: resolve the row model through the
-                // owner-scoped cache so idle / streaming / hover repaints
-                // that don't touch the layer tree skip the walk + measure.
                 self.layer_panel()
             };
 
@@ -97,11 +92,12 @@ impl WidgetHost {
             }
 
             if let Some(d) = &active_drag {
-                layer_panel.drop_target = layer_panel
-                    .drop_target_at(layer_panel_rect, Point2D::new(d.current_x, d.current_y));
-                if let Some(item) = LayerPanel::ghost_item_for(&self.editor_state, &d.source) {
-                    layer_panel.drag_ghost = Some((item, d.current_y));
-                }
+                layer_panel.update_reorder_feedback(
+                    &self.editor_state,
+                    layer_panel_rect,
+                    Point2D::new(d.current_x, d.current_y),
+                    &d.source,
+                );
             }
             layer_panel.now_ms = self.now_ms;
             {

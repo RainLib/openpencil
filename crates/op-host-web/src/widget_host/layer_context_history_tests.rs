@@ -228,12 +228,13 @@ fn point_for_add_page(host: &WidgetHost) -> Point2D {
 }
 
 fn point_for_layer_drop_after(host: &WidgetHost, source: &str, anchor: &str) -> Point2D {
-    let panel = LayerPanel::from_editor_with_drag_source(&host.editor_state, &NodeId::new(source));
+    let panel = host.layer_panel();
+    let source = NodeId::new(source);
     let rect = host.layer_panel_rect(VIEWPORT_W, VIEWPORT_H);
     let mut y = rect.origin.y;
     while y < rect.origin.y + rect.size.y {
         let point = Point2D::new(rect.origin.x + 40.0, y);
-        if let Some(drop) = panel.drop_target_at(rect, point) {
+        if let Some(drop) = panel.reorder_drop_target(rect, point, &source) {
             if drop.anchor == NodeId::new(anchor) && matches!(drop.position, DropPosition::After) {
                 return point;
             }

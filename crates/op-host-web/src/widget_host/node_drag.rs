@@ -99,10 +99,9 @@ impl WidgetHost {
         true
     }
 
-    /// Open a fresh node-drag gesture, snapshotting history so the whole
-    /// drag undoes as one step.
+    /// Arm a possible drag. A canvas click only selects; the first drag
+    /// movement past the threshold owns the undo snapshot.
     pub(in crate::widget_host) fn start_node_drag(&mut self, x: f32, y: f32) {
-        self.editor_state.commit_history();
         self.option_drag_source_ids.clear();
         self.node_drag = Some(NodeDragState {
             last_screen_x: x,
@@ -132,6 +131,7 @@ impl WidgetHost {
         let total_dx = ((x - drag.press_screen_x) / zoom) as f64;
         let total_dy = ((y - drag.press_screen_y) / zoom) as f64;
         if !drag.moved {
+            let before = self.editor_state.snapshot_for_history();
             let result = if let Some(allocator) = self.collab_id_allocator.as_mut() {
                 core_drag::activate_node_drag_with_allocator(
                     &mut self.editor_state,
@@ -159,10 +159,10 @@ impl WidgetHost {
                     return Some(true);
                 }
             };
+            self.editor_state.history_push_past(before);
             if activation.duplicated {
                 self.option_drag_source_ids = activation.option_drag_source_ids;
-                // The drag snapshot already advanced the revision before the
-                // clone and any flex reorder were authored.
+                // Advance the live scene from the just-snapshotted clone.
                 self.scene_cache.invalidate();
                 self.mark_dirty();
             }

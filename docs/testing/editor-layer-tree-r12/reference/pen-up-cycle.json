@@ -1,0 +1,723 @@
+{
+  "environment": {
+    "dark": true,
+    "dpr": 2,
+    "height": 1029,
+    "offline": true,
+    "width": 1298
+  },
+  "dragBefore": [
+    {
+      "expanded": "false",
+      "id": "3",
+      "level": 1,
+      "name": "Frame 2",
+      "rect": [
+        9,
+        149,
+        376,
+        28
+      ],
+      "selected": false
+    },
+    {
+      "expanded": "true",
+      "id": "2",
+      "level": 1,
+      "name": "Frame 1",
+      "rect": [
+        9,
+        177,
+        376,
+        28
+      ],
+      "selected": false
+    },
+    {
+      "expanded": null,
+      "id": "6",
+      "level": 2,
+      "name": "Rectangle",
+      "rect": [
+        9,
+        205,
+        376,
+        28
+      ],
+      "selected": false
+    },
+    {
+      "expanded": null,
+      "id": "5",
+      "level": 2,
+      "name": "Rectangle",
+      "rect": [
+        9,
+        233,
+        376,
+        28
+      ],
+      "selected": false
+    },
+    {
+      "expanded": null,
+      "id": "4",
+      "level": 2,
+      "name": "Rectangle",
+      "rect": [
+        9,
+        261,
+        376,
+        28
+      ],
+      "selected": true
+    }
+  ],
+  "dragDuring": [
+    {
+      "expanded": "false",
+      "id": "3",
+      "level": 1,
+      "name": "Frame 2",
+      "rect": [
+        9,
+        149,
+        376,
+        28
+      ],
+      "selected": false
+    },
+    {
+      "expanded": "true",
+      "id": "2",
+      "level": 1,
+      "name": "Frame 1",
+      "rect": [
+        9,
+        177,
+        376,
+        28
+      ],
+      "selected": false
+    },
+    {
+      "expanded": null,
+      "id": "6",
+      "level": 2,
+      "name": "Rectangle",
+      "rect": [
+        9,
+        205,
+        376,
+        28
+      ],
+      "selected": false
+    },
+    {
+      "expanded": null,
+      "id": "5",
+      "level": 2,
+      "name": "Rectangle",
+      "rect": [
+        9,
+        233,
+        376,
+        28
+      ],
+      "selected": false
+    },
+    {
+      "expanded": null,
+      "id": "4",
+      "level": 2,
+      "name": "Rectangle",
+      "rect": [
+        9,
+        261,
+        376,
+        28
+      ],
+      "selected": true
+    }
+  ],
+  "dragAfter": [
+    {
+      "expanded": "false",
+      "id": "3",
+      "level": 1,
+      "name": "Frame 2",
+      "rect": [
+        9,
+        149,
+        376,
+        28
+      ],
+      "selected": false
+    },
+    {
+      "expanded": "true",
+      "id": "2",
+      "level": 1,
+      "name": "Frame 1",
+      "rect": [
+        9,
+        177,
+        376,
+        28
+      ],
+      "selected": false
+    },
+    {
+      "expanded": null,
+      "id": "4",
+      "level": 2,
+      "name": "Rectangle",
+      "rect": [
+        9,
+        205,
+        376,
+        28
+      ],
+      "selected": true
+    },
+    {
+      "expanded": null,
+      "id": "6",
+      "level": 2,
+      "name": "Rectangle",
+      "rect": [
+        9,
+        233,
+        376,
+        28
+      ],
+      "selected": false
+    },
+    {
+      "expanded": null,
+      "id": "5",
+      "level": 2,
+      "name": "Rectangle",
+      "rect": [
+        9,
+        261,
+        376,
+        28
+      ],
+      "selected": false
+    }
+  ],
+  "undo": [
+    {
+      "expanded": "false",
+      "id": "3",
+      "level": 1,
+      "name": "Frame 2",
+      "rect": [
+        9,
+        149,
+        376,
+        28
+      ],
+      "selected": false
+    },
+    {
+      "expanded": "true",
+      "id": "2",
+      "level": 1,
+      "name": "Frame 1",
+      "rect": [
+        9,
+        177,
+        376,
+        28
+      ],
+      "selected": false
+    },
+    {
+      "expanded": null,
+      "id": "6",
+      "level": 2,
+      "name": "Rectangle",
+      "rect": [
+        9,
+        205,
+        376,
+        28
+      ],
+      "selected": false
+    },
+    {
+      "expanded": null,
+      "id": "5",
+      "level": 2,
+      "name": "Rectangle",
+      "rect": [
+        9,
+        233,
+        376,
+        28
+      ],
+      "selected": false
+    },
+    {
+      "expanded": null,
+      "id": "4",
+      "level": 2,
+      "name": "Rectangle",
+      "rect": [
+        9,
+        261,
+        376,
+        28
+      ],
+      "selected": true
+    }
+  ],
+  "cycleDuring": [
+    {
+      "expanded": "false",
+      "id": "3",
+      "level": 1,
+      "name": "Frame 2",
+      "rect": [
+        9,
+        149,
+        376,
+        28
+      ],
+      "selected": false
+    },
+    {
+      "expanded": "true",
+      "id": "2",
+      "level": 1,
+      "name": "Frame 1",
+      "rect": [
+        9,
+        177,
+        376,
+        28
+      ],
+      "selected": true
+    },
+    {
+      "expanded": null,
+      "id": "6",
+      "level": 2,
+      "name": "Rectangle",
+      "rect": [
+        9,
+        205,
+        376,
+        28
+      ],
+      "selected": false
+    },
+    {
+      "expanded": null,
+      "id": "5",
+      "level": 2,
+      "name": "Rectangle",
+      "rect": [
+        9,
+        233,
+        376,
+        28
+      ],
+      "selected": false
+    },
+    {
+      "expanded": null,
+      "id": "4",
+      "level": 2,
+      "name": "Rectangle",
+      "rect": [
+        9,
+        261,
+        376,
+        28
+      ],
+      "selected": false
+    }
+  ],
+  "cycleAfter": [
+    {
+      "expanded": "false",
+      "id": "3",
+      "level": 1,
+      "name": "Frame 2",
+      "rect": [
+        9,
+        149,
+        376,
+        28
+      ],
+      "selected": false
+    },
+    {
+      "expanded": "true",
+      "id": "2",
+      "level": 1,
+      "name": "Frame 1",
+      "rect": [
+        9,
+        177,
+        376,
+        28
+      ],
+      "selected": true
+    },
+    {
+      "expanded": null,
+      "id": "6",
+      "level": 2,
+      "name": "Rectangle",
+      "rect": [
+        9,
+        205,
+        376,
+        28
+      ],
+      "selected": false
+    },
+    {
+      "expanded": null,
+      "id": "5",
+      "level": 2,
+      "name": "Rectangle",
+      "rect": [
+        9,
+        233,
+        376,
+        28
+      ],
+      "selected": false
+    },
+    {
+      "expanded": null,
+      "id": "4",
+      "level": 2,
+      "name": "Rectangle",
+      "rect": [
+        9,
+        261,
+        376,
+        28
+      ],
+      "selected": false
+    }
+  ],
+  "events": [
+    {
+      "ms": 528638.1000000089,
+      "row": "4",
+      "shift": false,
+      "type": "pointermove",
+      "x": 140,
+      "y": 272
+    },
+    {
+      "ms": 528967.400000006,
+      "row": "4",
+      "shift": false,
+      "type": "pointerdown",
+      "x": 140,
+      "y": 272
+    },
+    {
+      "ms": 528968,
+      "row": "4",
+      "shift": false,
+      "type": "mousedown",
+      "x": 140,
+      "y": 272
+    },
+    {
+      "ms": 529274.900000006,
+      "row": "4",
+      "shift": false,
+      "type": "mouseup",
+      "x": 140,
+      "y": 272
+    },
+    {
+      "ms": 529671.400000006,
+      "shift": false,
+      "type": "pointermove",
+      "x": 140,
+      "y": 130
+    },
+    {
+      "ms": 531122.700000003,
+      "row": "4",
+      "shift": false,
+      "type": "pointermove",
+      "x": 140,
+      "y": 272
+    },
+    {
+      "ms": 531415.299999997,
+      "row": "4",
+      "shift": false,
+      "type": "pointerdown",
+      "x": 140,
+      "y": 272
+    },
+    {
+      "ms": 531415.5,
+      "row": "4",
+      "shift": false,
+      "type": "mousedown",
+      "x": 140,
+      "y": 272
+    },
+    {
+      "ms": 531703.1000000089,
+      "row": "4",
+      "shift": false,
+      "type": "pointermove",
+      "x": 140,
+      "y": 264
+    },
+    {
+      "effect": "none",
+      "ms": 531704.200000003,
+      "row": "4",
+      "shift": false,
+      "type": "dragstart",
+      "x": 140,
+      "y": 272
+    },
+    {
+      "effect": "copy",
+      "ms": 531705.1000000089,
+      "row": "4",
+      "shift": false,
+      "type": "dragenter",
+      "x": 140,
+      "y": 264
+    },
+    {
+      "effect": "copy",
+      "ms": 531705.400000006,
+      "row": "4",
+      "shift": false,
+      "type": "dragover",
+      "x": 140,
+      "y": 264
+    },
+    {
+      "effect": "copy",
+      "ms": 531995.5,
+      "row": "5",
+      "shift": false,
+      "type": "dragenter",
+      "x": 140,
+      "y": 256
+    },
+    {
+      "effect": "copy",
+      "ms": 532346.299999997,
+      "row": "5",
+      "shift": false,
+      "type": "dragover",
+      "x": 140,
+      "y": 248
+    },
+    {
+      "effect": "copy",
+      "ms": 532641.1000000089,
+      "row": "5",
+      "shift": false,
+      "type": "dragover",
+      "x": 140,
+      "y": 240
+    },
+    {
+      "effect": "copy",
+      "ms": 532931.799999997,
+      "row": "6",
+      "shift": false,
+      "type": "dragenter",
+      "x": 140,
+      "y": 231
+    },
+    {
+      "effect": "copy",
+      "ms": 533280.900000006,
+      "row": "6",
+      "shift": false,
+      "type": "dragover",
+      "x": 140,
+      "y": 223
+    },
+    {
+      "effect": "copy",
+      "ms": 533578.400000006,
+      "row": "6",
+      "shift": false,
+      "type": "dragover",
+      "x": 140,
+      "y": 215
+    },
+    {
+      "effect": "copy",
+      "ms": 533882.6000000089,
+      "row": "6",
+      "shift": false,
+      "type": "dragover",
+      "x": 140,
+      "y": 207
+    },
+    {
+      "effect": "copy",
+      "ms": 535596.799999997,
+      "row": "6",
+      "shift": false,
+      "type": "drop",
+      "x": 140,
+      "y": 207
+    },
+    {
+      "effect": "copy",
+      "ms": 535599.299999997,
+      "row": "4",
+      "shift": false,
+      "type": "dragend",
+      "x": 140,
+      "y": 207
+    },
+    {
+      "ms": 538865.200000003,
+      "row": "2",
+      "shift": false,
+      "type": "pointermove",
+      "x": 140,
+      "y": 190
+    },
+    {
+      "ms": 539163.5,
+      "row": "2",
+      "shift": false,
+      "type": "pointerdown",
+      "x": 140,
+      "y": 190
+    },
+    {
+      "ms": 539164.5,
+      "row": "2",
+      "shift": false,
+      "type": "mousedown",
+      "x": 140,
+      "y": 190
+    },
+    {
+      "ms": 540187.799999997,
+      "row": "2",
+      "shift": false,
+      "type": "pointermove",
+      "x": 140,
+      "y": 194
+    },
+    {
+      "effect": "none",
+      "ms": 540189.5,
+      "row": "2",
+      "shift": false,
+      "type": "dragstart",
+      "x": 140,
+      "y": 190
+    },
+    {
+      "effect": "copy",
+      "ms": 540190.900000006,
+      "row": "2",
+      "shift": false,
+      "type": "dragenter",
+      "x": 140,
+      "y": 194
+    },
+    {
+      "effect": "copy",
+      "ms": 540191.1000000089,
+      "row": "2",
+      "shift": false,
+      "type": "dragover",
+      "x": 140,
+      "y": 194
+    },
+    {
+      "effect": "copy",
+      "ms": 540505.900000006,
+      "row": "2",
+      "shift": false,
+      "type": "dragover",
+      "x": 140,
+      "y": 197
+    },
+    {
+      "effect": "copy",
+      "ms": 540846.299999997,
+      "row": "2",
+      "shift": false,
+      "type": "dragover",
+      "x": 140,
+      "y": 200
+    },
+    {
+      "effect": "copy",
+      "ms": 541144.1000000089,
+      "row": "2",
+      "shift": false,
+      "type": "dragover",
+      "x": 140,
+      "y": 204
+    },
+    {
+      "effect": "copy",
+      "ms": 541442.700000003,
+      "row": "6",
+      "shift": false,
+      "type": "dragenter",
+      "x": 140,
+      "y": 208
+    },
+    {
+      "effect": "copy",
+      "ms": 541793.700000003,
+      "row": "6",
+      "shift": false,
+      "type": "dragover",
+      "x": 140,
+      "y": 211
+    },
+    {
+      "effect": "copy",
+      "ms": 542090.900000006,
+      "row": "6",
+      "shift": false,
+      "type": "dragover",
+      "x": 140,
+      "y": 214
+    },
+    {
+      "effect": "copy",
+      "ms": 542379.900000006,
+      "row": "6",
+      "shift": false,
+      "type": "dragover",
+      "x": 140,
+      "y": 218
+    },
+    {
+      "effect": "none",
+      "ms": 543620.200000003,
+      "row": "2",
+      "shift": false,
+      "type": "dragend",
+      "x": 140,
+      "y": 218
+    }
+  ]
+}

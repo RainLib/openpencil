@@ -170,7 +170,7 @@ fn layer_drag_reorder_is_undoable() {
     // (对话 / 图层 / 幻灯片), so the tree starts below it.
     let layer_rect = host.layers_content_rect(VW, VH);
     // Scan for a cursor point whose drop target moves "a" after "b".
-    let panel = LayerPanel::from_editor_with_drag_source(host.editor_state(), &NodeId::new("a"));
+    let panel = host.layer_panel();
     let mut drop_at: Option<(f32, f32)> = None;
     let mut y = layer_rect.origin.y;
     'outer: while y < layer_rect.origin.y + layer_rect.size.y {

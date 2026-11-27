@@ -178,6 +178,27 @@ fn reorder_after_moves_source_after_anchor() {
 }
 
 #[test]
+fn adjacent_and_first_child_drop_leave_the_document_alone() {
+    let mut s = state_with(vec![frame(
+        "parent",
+        "Parent",
+        0.0,
+        0.0,
+        100.0,
+        100.0,
+        vec![
+            rect("a", "A", 0.0, 0.0, 10.0, 10.0),
+            rect("b", "B", 0.0, 0.0, 10.0, 10.0),
+        ],
+    )]);
+    let before = s.doc.clone();
+    assert!(!s.reorder_before(NodeId::new("a"), NodeId::new("b")));
+    assert!(!s.reorder_after(NodeId::new("b"), NodeId::new("a")));
+    assert!(!s.reorder_into(NodeId::new("a"), NodeId::new("parent")));
+    assert_eq!(s.doc, before);
+}
+
+#[test]
 fn reorder_into_reparents_under_container() {
     let mut s = state_with(vec![
         frame("n1", "Frame", 0.0, 0.0, 100.0, 100.0, vec![]),

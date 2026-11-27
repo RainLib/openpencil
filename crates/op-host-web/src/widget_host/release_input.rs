@@ -290,17 +290,15 @@ impl WidgetHost {
         }
         use op_editor_ui::widgets::{DropPosition, LayerPanel};
         let layer_rect = self.layer_panel_rect(viewport_w, viewport_h);
-        // Source-excluded panel so the indicator y the user saw and
-        // the row landed on match the post-commit layout — see the
-        // native `commit_layer_drag` for the rationale.
-        let panel = LayerPanel::from_editor_with_drag_source(&self.editor_state, &d.source);
+        let panel = if self.editor_state.editor_ui.touch_chrome() {
+            LayerPanel::from_editor_with_drag_source(&self.editor_state, &d.source)
+        } else {
+            self.layer_panel()
+        };
         let cursor = Point2D::new(d.current_x, d.current_y);
-        let Some(drop) = panel.drop_target_at(layer_rect, cursor) else {
+        let Some(drop) = panel.reorder_drop_target(layer_rect, cursor, &d.source) else {
             return true;
         };
-        if drop.anchor == d.source {
-            return true;
-        }
         let source = d.source.clone();
         let anchor = drop.anchor.clone();
         // #13 web-undo parity: wrap the reorder/reparent in history like the

@@ -72,14 +72,6 @@ impl WidgetHostNative {
             // The rail is the tab row's leftovers when a tab row shows,
             // so paint and hit-test both start from the same rect.
             let layer_panel_rect = self.layers_content_rect(viewport_width, viewport_height);
-            // Build the panel for paint. While a drag is active,
-            // exclude the source's subtree so the rendered row stack
-            // mirrors the post-commit layout — both the visible rows
-            // and the drop-indicator y the user sees are then exactly
-            // what `reorder_before/after` produces on release.
-            // The panel walks the canonical `PenNode` tree directly
-            // off `EditorState`; the drag source id is shell-core's
-            // `NodeId` (from the input path), losslessly accepted.
             let active_drag = self.layer_drag.clone().filter(|d| {
                 d.active
                     && self
@@ -88,7 +80,10 @@ impl WidgetHostNative {
                         .map(|p| p.find(d.source.as_str()).is_some())
                         .unwrap_or(false)
             });
-            let mut layer_panel = if let Some(d) = &active_drag {
+            let mut layer_panel = if let Some(d) = active_drag
+                .as_ref()
+                .filter(|_| self.editor_state.editor_ui.touch_chrome())
+            {
                 LayerPanel::from_editor_with_drag_source(&self.editor_state, &d.source)
             } else {
                 // Per-frame paint: resolve the row model through the
@@ -123,12 +118,12 @@ impl WidgetHostNative {
             }
 
             if let Some(d) = &active_drag {
-                layer_panel.drop_target = layer_panel
-                    .drop_target_at(layer_panel_rect, Point2D::new(d.current_x, d.current_y));
-                // Floating ghost — keeps the source visible mid-drag.
-                if let Some(item) = LayerPanel::ghost_item_for(&self.editor_state, &d.source) {
-                    layer_panel.drag_ghost = Some((item, d.current_y));
-                }
+                layer_panel.update_reorder_feedback(
+                    &self.editor_state,
+                    layer_panel_rect,
+                    Point2D::new(d.current_x, d.current_y),
+                    &d.source,
+                );
             }
             layer_panel.now_ms = self.now_ms;
             {

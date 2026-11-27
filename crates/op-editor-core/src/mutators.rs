@@ -573,6 +573,9 @@ impl EditorState {
         if walkers::descendant_contains(source_ref, &parent) || !parent_accepts {
             return false;
         }
+        if walkers::find_parent_and_index(children, &source) == Some((Some(parent.clone()), 0)) {
+            return false;
+        }
         let children = self.active_children_mut();
         let Some(node) = walkers::extract_node(children, &source) else {
             return false;
@@ -594,7 +597,22 @@ impl EditorState {
         if walkers::descendant_contains(source_ref, &anchor) {
             return false;
         }
-        if !walkers::contains_node(children, &anchor) {
+        let Some((anchor_parent, anchor_index)) = walkers::find_parent_and_index(children, &anchor)
+        else {
+            return false;
+        };
+        let Some((source_parent, source_index)) = walkers::find_parent_and_index(children, &source)
+        else {
+            return false;
+        };
+        // An already-adjacent drop changes neither order nor parent. Keep
+        // the original revision and undo/redo stacks in that case.
+        let adjacent = if before {
+            source_index + 1 == anchor_index
+        } else {
+            anchor_index + 1 == source_index
+        };
+        if source_parent == anchor_parent && adjacent {
             return false;
         }
         let children = self.active_children_mut();

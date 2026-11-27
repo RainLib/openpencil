@@ -103,6 +103,7 @@ impl WidgetHost {
         if let Some(hit) = panel.hit_test(layer_rect, Point2D::new(x, y)) {
             return match press_flow::apply_layer_panel_click(
                 &mut self.editor_state,
+                &panel,
                 hit,
                 self.now_ms,
                 self.shift_held,

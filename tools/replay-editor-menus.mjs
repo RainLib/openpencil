@@ -101,7 +101,8 @@ try {
   const state=id=>js('window.r8Node('+JSON.stringify(id)+')');
   const find=(role,label)=>js('[...document.querySelectorAll("[data-op-a11y-id]")].map(e=>window.r8Node(e.dataset.opA11yId)).find(n=>n.role==='
     +JSON.stringify(role)+' && n.label?.toLowerCase()==='+JSON.stringify(label.toLowerCase())+')??null');
-  const active=()=>js('document.activeElement.dataset.opA11yId||document.activeElement.id');
+  // R7 assigns a mirror id to the real IME input when it is a combobox.
+  const active=()=>js('document.activeElement.id==="op-ime-input"?"op-ime-input":document.activeElement.dataset.opA11yId||document.activeElement.id');
   const focus=id=>until(async()=>await active()===String(id),'focus on '+id);
   const mouse=(type,x,y,button='none',buttons=0)=>call('Input.dispatchMouseEvent',
     {type,x,y,button,buttons,clickCount:type==='mouseMoved'?0:1});
@@ -287,7 +288,8 @@ try {
     await focus(eye.id);
     await key('f','KeyF',2);
     await until(async()=>await js('document.activeElement.id')==='op-ime-input'
-      && await active()==='43201','Find uses the real input with its own semantic ID');
+      && await js('document.activeElement.dataset.opA11yId')==='43201',
+      'Find uses the real input with its own semantic ID');
     await call('Input.insertText',{text:'Rectangle'});
     await until(()=>js('document.activeElement.value==="Rectangle" && !!document.activeElement.getAttribute("aria-activedescendant")'),
       'typed Find query reaches the real result list');
