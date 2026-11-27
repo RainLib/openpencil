@@ -360,10 +360,21 @@ pub trait NavigationHost {
         if outcome == press_flow::LayerContextMenuPress::Opened
             && state.editor_ui.editor_menus.layer_row.is_some()
         {
+            let (state, scene) = self.navigation_scene();
+            let html = state
+                .editor_ui
+                .editor_menus
+                .layer_row
+                .as_ref()
+                .is_some_and(|id| {
+                    super::editor_menus::can_copy_layer_svg(state, id)
+                        && super::editor_menus::html_available(scene, id)
+                });
             let ui = &mut state.editor_ui;
             use op_editor_core::editor_ui_state::editor_menus::MenuKind;
             ui.editor_menus
                 .begin(MenuKind::Layer, now, ui.reduced_motion);
+            ui.editor_menus.copy_as.html_available = html;
         }
         outcome
     }
@@ -595,6 +606,15 @@ macro_rules! impl_professional_editor_host {
                     }
                     Effect::CopyAsSvg(id) => {
                         if let Some(text) = $crate::widgets::editor_menus::copy_layer_svg(
+                            &mut self.editor_state,
+                            &id,
+                            self.now_ms,
+                        ) {
+                            self.deliver_layer_copy_text(text);
+                        }
+                    }
+                    Effect::CopyAsHtml(id) => {
+                        if let Some(text) = $crate::widgets::editor_menus::copy_layer_html(
                             &mut self.editor_state,
                             &id,
                             self.now_ms,

@@ -1,0 +1,52 @@
+{
+  "version": "1.1",
+  "name": "R28 HTML clipboard scratch",
+  "children": [],
+  "pages": [
+    {
+      "id": "unrelated-page", "name": "Do not copy",
+      "children": [
+        {"type": "rectangle", "id": "off-page", "name": "Unrelated page", "x": 0, "y": 0,
+         "width": 300, "height": 150, "fill": [{"type": "solid", "color": "#EE5566"}]}
+      ]
+    },
+    {
+      "id": "html-page", "name": "Clipboard tests",
+      "children": [
+        {
+          "type": "frame", "id": "html-frame", "name": "Copy HTML frame",
+          "x": 92, "y": 88, "width": 293, "height": 230,
+          "layout": "none", "clipContent": true, "cornerRadius": 12,
+          "fill": [{"type": "solid", "color": "#FAFAFA"}],
+          "children": [
+            {"type": "text", "id": "html-caption", "name": "Copy HTML text",
+             "x": 56, "y": 74, "width": 180, "height": 38, "textGrowth": "fixed-width-height",
+             "content": "HTML <R28> & local", "fontFamily": "Arial", "fontSize": 16,
+             "fontWeight": 700, "fontStyle": "italic", "lineHeight": 1.25, "letterSpacing": 0.5,
+             "textAlign": "center", "fill": [{"type": "solid", "color": "#111827"}]},
+            {"type": "rectangle", "id": "html-box", "name": "Copy HTML rectangle",
+             "x": 38, "y": 52, "width": 220, "height": 106, "cornerRadius": 8,
+             "fill": [{"type": "solid", "color": "#F4A25D"}],
+             "stroke": {"align": "inside", "thickness": 2,
+                        "fill": [{"type": "solid", "color": "#834928"}]}},
+            {"type": "rectangle", "id": "hidden-layer", "name": "Hidden layer",
+             "x": 15, "y": 57, "width": 200, "height": 120, "visible": false,
+             "fill": [{"type": "solid", "color": "#FB00DD"}]}
+          ]
+        },
+        {
+          "type": "path", "id": "html-vector", "name": "Copy HTML vector",
+          "x": 395, "y": 107, "width": 144, "height": 107, "closed": true, "fillRule": "evenodd",
+          "d": "M45 0 L144 63 L0 107 Z",
+          "fill": [{"type": "solid", "color": "#189A70"}]
+        },
+        {
+          "type": "polygon", "id": "not-html-supported", "name": "Other shapes",
+          "x": 376, "y": 270, "width": 63, "height": 65, "polygonCount": 3,
+          "fill": [{"type": "solid", "color": "#CC5383"}]
+        }
+      ]
+    }
+  ],
+  "editorMeta": {"activePageIndex": 1}
+}

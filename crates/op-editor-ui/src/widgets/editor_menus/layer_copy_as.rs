@@ -162,6 +162,7 @@ impl CopyAsPopup {
 
 pub(super) fn label_key(format: CopyAsFormat) -> &'static str {
     match format {
+        CopyAsFormat::Html => "layerMenu.copyAsHtml",
         CopyAsFormat::Png => "layerMenu.copyAsPng",
         CopyAsFormat::Svg => "layerMenu.copyAsSvg",
     }
@@ -169,10 +170,16 @@ pub(super) fn label_key(format: CopyAsFormat) -> &'static str {
 
 pub(super) fn formats(state: &EditorState) -> &'static [CopyAsFormat] {
     let menus = &state.editor_ui.editor_menus;
-    if menus.layer_png_copy_available && state.active_text_input().is_none() {
-        &[CopyAsFormat::Png, CopyAsFormat::Svg]
-    } else {
-        &[CopyAsFormat::Svg]
+    let no_input = state.active_text_input().is_none();
+    use CopyAsFormat::{Html, Png, Svg};
+    match (
+        no_input && menus.copy_as.html_available,
+        no_input && menus.layer_png_copy_available,
+    ) {
+        (true, true) => &[Html, Png, Svg],
+        (true, false) => &[Html, Svg],
+        (false, true) => &[Png, Svg],
+        (false, false) => &[Svg],
     }
 }
 
@@ -197,6 +204,7 @@ pub fn can_copy_layer_svg(state: &EditorState, id: &NodeId) -> bool {
 pub(super) fn effect(state: &EditorState, format: CopyAsFormat) -> Option<Effect> {
     let id = state.editor_ui.editor_menus.layer_row.clone()?;
     (formats(state).contains(&format) && can_copy_layer_svg(state, &id)).then_some(match format {
+        CopyAsFormat::Html => Effect::CopyAsHtml(id),
         CopyAsFormat::Png => Effect::CopyAsPng(id),
         CopyAsFormat::Svg => Effect::CopyAsSvg(id),
     })
@@ -218,6 +226,24 @@ pub fn finish_layer_png_copy(state: &mut EditorState, id: &NodeId, now: u64) -> 
     }
     motion::dismiss(&mut state.editor_ui, MenuKind::Layer, true, now);
     true
+}
+
+pub fn copy_layer_html(state: &mut EditorState, id: &NodeId, now: u64) -> Option<String> {
+    if !can_deliver(state, id, now) || !formats(state).contains(&CopyAsFormat::Html) {
+        return None;
+    }
+    let scene = op_pen_loader::editor_state_to_active_page_export_layout_scene(state);
+    let html = super::layer_copy_html::serialize(&scene, id);
+    motion::dismiss(&mut state.editor_ui, MenuKind::Layer, true, now);
+    if html.is_none() {
+        state.editor_ui.show_toast(
+            "dialog.exportErrorTitle",
+            Vec::new(),
+            op_editor_core::editor_toast::EditorToastLevel::Warn,
+            now,
+        );
+    }
+    html
 }
 
 pub fn copy_layer_svg(state: &mut EditorState, id: &NodeId, now: u64) -> Option<String> {

@@ -11,6 +11,7 @@ pub const LAYER_PNG_COPY_SCALE: f32 = 2.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CopyAsFormat {
+    Html,
     Png,
     Svg,
 }
@@ -37,6 +38,8 @@ pub enum CopyAsPointer {
 #[derive(Clone, Debug, Default)]
 pub struct CopyAsMenu {
     pub open: bool,
+    /// Computed from the visible scene once when the Layers parent opens.
+    pub html_available: bool,
     pub item_focused: Option<CopyAsFormat>,
     track: Option<Transition>,
     pending_open: Option<u64>,

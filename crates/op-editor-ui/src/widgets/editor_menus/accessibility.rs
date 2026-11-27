@@ -25,9 +25,11 @@ const LAYER_ITEM: u64 = 71_200;
 const COPY_MENU: u64 = 71_270;
 const COPY_SVG: u64 = 71_271;
 const COPY_PNG: u64 = 71_272;
+const COPY_HTML: u64 = 71_273;
 
 fn copy_item_id(format: CopyAsFormat) -> NodeId {
     NodeId(match format {
+        CopyAsFormat::Html => COPY_HTML,
         CopyAsFormat::Png => COPY_PNG,
         CopyAsFormat::Svg => COPY_SVG,
     })
@@ -361,6 +363,7 @@ pub fn action(
     let (w, h) = size;
     if layer_open(state) {
         if let Some(format) = match id {
+            COPY_HTML => Some(CopyAsFormat::Html),
             COPY_SVG => Some(CopyAsFormat::Svg),
             COPY_PNG => Some(CopyAsFormat::Png),
             _ => None,

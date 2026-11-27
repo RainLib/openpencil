@@ -305,6 +305,7 @@ fn layers_copy_as_projects_the_child_and_delivers_selected_svg_without_history()
         frame(&mut host, size, 1550, "copy-as-child-closed");
         assert!(bounds(&tree(&mut host, size), child).is_none());
         key(&mut host, "ArrowRight");
+        key(&mut host, "End");
         assert_eq!(tree(&mut host, size).focus.0, svg);
         key(&mut host, "ArrowLeft");
         key(&mut host, "Escape");
@@ -325,6 +326,7 @@ fn layers_copy_as_projects_the_child_and_delivers_selected_svg_without_history()
                 key(&mut host, "ArrowDown");
                 key(&mut host, "ArrowDown");
                 key(&mut host, "ArrowRight");
+                key(&mut host, "End");
             } else {
                 assert!(host.apply_a11y_action(opener, false));
             }
@@ -404,17 +406,20 @@ fn layers_png_routes_only_the_open_copy_as_item_to_native_delivery() {
         assert!(host.take_layer_png_copy().is_none());
         assert!(host.apply_a11y_action(opener, false));
         let open = tree(&mut host, size);
+        let (html, _) = item(&open, Role::MenuItem, |label| label == "Copy as HTML + CSS");
         let (png, _) = item(&open, Role::MenuItem, |label| label == "Copy as PNG");
         let (svg, _) = item(&open, Role::MenuItem, |label| label == "Copy as SVG");
         let (_, submenu) = item(&open, Role::Menu, |label| label == "Copy as");
-        assert_eq!(open.focus.0, png);
-        assert_eq!(submenu.height(), 64.0);
+        assert_eq!(open.focus.0, html);
+        assert_eq!(submenu.height(), 92.0);
         let parent = bounds(&open, LAYER_MENU_ID).unwrap();
         if w == 520.0 {
             assert!(submenu.x1 <= parent.x0 - 3.99 && submenu.x0 >= 8.0);
         } else {
             assert!((submenu.x0 - parent.x1 - 4.0).abs() < 0.001);
         }
+        key(&mut host, "ArrowDown");
+        assert_eq!(tree(&mut host, size).focus.0, png);
         key(&mut host, "ArrowDown");
         assert_eq!(tree(&mut host, size).focus.0, svg);
         key(&mut host, "ArrowUp");
@@ -444,6 +449,7 @@ fn layers_png_routes_only_the_open_copy_as_item_to_native_delivery() {
             } else {
                 assert!(host.apply_a11y_action(opener, false));
                 if source == "keyboard" {
+                    key(&mut host, "ArrowDown");
                     key(&mut host, "Enter");
                 } else {
                     assert!(host.apply_a11y_action(png, false));
@@ -463,6 +469,7 @@ fn layers_png_routes_only_the_open_copy_as_item_to_native_delivery() {
 
         assert!(host.apply_right_press(199.0, y, w, h));
         assert!(host.apply_a11y_action(opener, false));
+        key(&mut host, "ArrowDown");
         key(&mut host, "Enter");
         host.editor_state_mut()
             .set_single_selection(NodeId::new("png-sentinel"));
@@ -470,5 +477,98 @@ fn layers_png_routes_only_the_open_copy_as_item_to_native_delivery() {
             host.take_layer_png_copy().is_none(),
             "discard stale selection"
         );
+    }
+}
+
+#[test]
+fn layers_html_delivers_static_selected_markup_through_the_text_queue() {
+    let fixture = include_str!("../../../docs/testing/fixtures/layer-copy-html.op");
+    let doc = op_pen_loader::load_canonical(fixture).unwrap().value;
+    for size @ (w, h) in [(1298.0, 1029.0), (820.0, 760.0)] {
+        let mut host = WidgetHostNative::new();
+        let mut editor = EditorState::from_document(doc.clone());
+        editor.set_active_page(1);
+        host.install_imported_state(editor);
+        let ui = &mut host.editor_state_mut().editor_ui;
+        ui.home.hide();
+        ui.set_host_locale_override(Some(Locale::EnUs));
+        ui.reduced_motion = true;
+        ui.editor_menus.layer_png_copy_available = true;
+        frame(&mut host, size, 4300, "html-before");
+        let before = tree(&mut host, size);
+        let (_, row) = item(&before, Role::TreeItem, |label| label == "Copy HTML frame");
+        let (eye, _) = item(&before, Role::Button, |label| {
+            label.starts_with("Copy HTML frame · ")
+        });
+        let (_, y) = center(row);
+        let camera = host.editor_state().viewport;
+        let mut previous = None;
+        for source in ["pointer", "enter", "space", "semantic"] {
+            host.apply_cursor_move(199.0, y);
+            assert!(host.apply_right_press(199.0, y, w, h));
+            assert!(host.editor_state().chat.pending_copy_text.is_none());
+            let (opener, opener_rect) = item(&tree(&mut host, size), Role::MenuItem, |label| {
+                label == "Copy as"
+            });
+            if source == "pointer" {
+                click(&mut host, size, opener_rect);
+            } else {
+                key(&mut host, "ArrowDown");
+                key(&mut host, "ArrowDown");
+                key(&mut host, "ArrowRight");
+            }
+            let choices = tree(&mut host, size);
+            let (id, html) = item(&choices, Role::MenuItem, |label| {
+                label == "Copy as HTML + CSS"
+            });
+            let (_, png) = item(&choices, Role::MenuItem, |label| label == "Copy as PNG");
+            let (_, svg) = item(&choices, Role::MenuItem, |label| label == "Copy as SVG");
+            assert!(html.y0 < png.y0 && png.y0 < svg.y0);
+            if source == "pointer" {
+                frame(&mut host, size, 4300, "html-open");
+                click(&mut host, size, html);
+            } else {
+                assert_eq!(choices.focus.0, id);
+                if source == "semantic" {
+                    host.editor_state_mut().editor_ui.export_dialog_open = true;
+                    assert!(!host.apply_a11y_action(id, false));
+                    assert!(host.editor_state().chat.pending_copy_text.is_none());
+                    host.editor_state_mut().editor_ui.export_dialog_open = false;
+                    assert!(host.apply_a11y_action(id, false));
+                } else {
+                    key(&mut host, if source == "enter" { "Enter" } else { " " });
+                }
+            }
+            let html = host
+                .editor_state_mut()
+                .chat
+                .pending_copy_text
+                .take()
+                .unwrap();
+            assert!(html.contains("data-op-layer=\"html-frame\""));
+            assert!(html.contains("HTML &lt;R28&gt; &amp; local"));
+            assert!(html.contains("overflow:hidden") && html.contains("font-weight:700"));
+            assert!(
+                !html.contains("off-page")
+                    && !html.contains("html-vector")
+                    && !html.contains("hidden-layer")
+            );
+            if let Some(last) = previous {
+                assert_eq!(last, html);
+            }
+            if let Some(dir) = std::env::var_os("OPENPENCIL_R8_SKIA_DIR") {
+                let file =
+                    std::path::PathBuf::from(dir).join(format!("native-{w}-{source}-html.html"));
+                std::fs::write(file, &html).unwrap();
+            }
+            previous = Some(html);
+            let state = host.editor_state();
+            assert_eq!(state.doc, doc);
+            assert_eq!(state.selection.set[0].as_str(), "html-frame");
+            assert_eq!(state.viewport, camera);
+            assert!(!state.history.can_undo() && !state.is_dirty());
+            assert_eq!(tree(&mut host, size).focus.0, eye);
+            assert!(bounds(&tree(&mut host, size), opener).is_none());
+        }
     }
 }

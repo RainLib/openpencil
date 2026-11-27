@@ -12,7 +12,7 @@ from urllib.request import urlopen
 from editor_menus_replay import NARROW, WIDE, ZOOM_TRIGGER
 from editor_navigation_replay import all_nodes
 from goodies_asset_center_replay import ROOT, preview_pixels, until
-from layer_copy_as_replay import CHILD, DIALOG, FLIP, GOODIES, OPENER, PARENT, PNG, SVG
+from layer_copy_as_replay import CHILD, DIALOG, FLIP, GOODIES, HTML, OPENER, PARENT, PNG, SVG
 from layer_copy_as_replay import CopyReplay, box, center, labeled
 from png_clipboard_probe import PROBE as CLIPBOARD_PROBE, own_png
 
@@ -91,12 +91,18 @@ class PngReplay(CopyReplay):
             self.key("ArrowDown")
             self.focus(OPENER)
             self.key("ArrowRight")
-        steady=until(self.ui,lambda u:box(u,CHILD) and abs(box(u,CHILD)[3]-64)<.001,
-                     "the two-row PNG/SVG child did not settle")
+        steady=until(self.ui,lambda u:box(u,CHILD) and abs(box(u,CHILD)[3]-(92 if box(u,HTML) else 64))<.001,
+                     "the PNG/SVG child did not settle")
         assert box(steady,PNG) and box(steady,SVG), steady["ids"].get(str(CHILD))
         assert steady["ids"][str(PNG)]["role"]=="menuitem"
         assert box(steady,PNG)[1]<box(steady,SVG)[1]
         return steady
+
+    def focus_png_after_open(self):
+        if box(self.wait_id(PNG),HTML):
+            self.focus(HTML)
+            self.key("ArrowDown")
+        return self.focus(PNG)
 
     def unchanged(self, edited, label):
         doc, selection = self.document(), self.selected()
@@ -140,7 +146,7 @@ class PngReplay(CopyReplay):
         assert sentinel_signature(result,env)==signature, "Camera or painted content changed"
 
         self.submenu(row,False)
-        self.focus(PNG)
+        self.focus_png_after_open()
         self.key("ArrowDown")
         self.focus(SVG)
         self.key("ArrowUp")
@@ -149,7 +155,7 @@ class PngReplay(CopyReplay):
         self.gone(CHILD)
         self.focus(OPENER)
         self.key("ArrowRight")
-        self.focus(PNG)
+        self.focus_png_after_open()
         self.key("Enter")
         keyboard=self.confirmed(f"{w}-keyboard")
         self.focus(eye)

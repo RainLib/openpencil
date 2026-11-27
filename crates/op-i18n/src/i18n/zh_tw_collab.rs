@@ -3,6 +3,7 @@
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "layerMenu.copyAs" => "複製為",
+        "layerMenu.copyAsHtml" => "複製為 HTML + CSS",
         "layerMenu.copyAsPng" => "複製為 PNG",
         "layerMenu.copyAsSvg" => "複製為 SVG",
         "ai.team.sequential" => "逐一探索多種方案",

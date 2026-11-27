@@ -11,7 +11,12 @@ import {setTimeout as wait} from 'node:timers/promises';
 
 const url = new URL(process.argv[2]);
 const penReference = process.argv[3] === '--pen-reference';
+const localHtml = process.argv[3] === '--local-html';
 if (penReference) assert.equal(url.href, 'https://app.pen.dev/');
+else if (localHtml) {
+  assert.equal(url.protocol, 'file:');
+  assert.ok(url.pathname.endsWith('.html') && !url.host && !url.search && !url.hash);
+}
 else assert.equal(url.hostname, '127.0.0.1');
 const binary = process.env.OPENPENCIL_CHROME_BIN ?? [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome',
@@ -45,11 +50,12 @@ try {
     ws.addEventListener('open',resolve,{once:true});
     ws.addEventListener('error',reject,{once:true});
   });
-  const pending = new Map(), choosers = [];
+  const pending = new Map(), choosers = [], requests = [];
   let next = 0;
   ws.addEventListener('message', ({data}) => {
     const item = JSON.parse(data);
     if (item.method === 'Page.fileChooserOpened') choosers.push(item.params.backendNodeId);
+    if (localHtml && item.method === 'Network.requestWillBeSent') requests.push(item.params.request.url);
     if (!pending.has(item.id)) return;
     const {resolve,reject} = pending.get(item.id);
     pending.delete(item.id);
@@ -76,6 +82,11 @@ try {
     {name:'prefers-color-scheme',value:'dark'},{name:'prefers-reduced-motion',value:'no-preference'},
   ]});
   await resize(viewport);
+  if (localHtml) {
+    await cdp('Network.enable');
+    await cdp('Network.setBlockedURLs',{urls:['http://*','https://*','ws://*','wss://*']});
+    await cdp('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
+  }
   await cdp('Page.navigate',{url:url.href});
   process.stdout.write('{"result":true}\n');
   let x=0,y=0,held=false;
@@ -84,6 +95,9 @@ try {
   const command = async ({cmd, value}) => {
     switch (cmd) {
       case 'eval': return evalJs(value);
+      case 'requests':
+        assert.ok(localHtml, 'Request trace is scoped to the local HTML artifact');
+        return requests;
       case 'resize': return resize(value);
       case 'goto': return cdp('Page.navigate',{url:url.href});
       case 'move':
@@ -116,7 +130,7 @@ try {
       case 'key': {
         const parts = value.split('+'), key = parts.pop();
         const modifiers = parts.reduce((mask,name)=>mask | modifierBits[name],0);
-        const code = key.length === 1 ? 'Key'+key.toUpperCase() : key;
+        const code = key === ' ' ? 'Space' : key.length === 1 ? 'Key'+key.toUpperCase() : key;
         for (const type of ['rawKeyDown','keyUp']) {
           await cdp('Input.dispatchKeyEvent',{type,key,code,modifiers,
             windowsVirtualKeyCode:keycode[key] ?? key.toUpperCase().charCodeAt(0)});

@@ -13,14 +13,16 @@ use crate::{Point2D, Rect, RenderBackend};
 
 mod accessibility;
 mod layer_copy_as;
+mod layer_copy_html;
 pub use accessibility::{
     action as accessibility_action, extend_accessibility, return_target_contains, LAYER_MENU_ID,
     MAIN_SHAPE_ID, PRIMITIVES_MENU_ID, PRIMITIVES_TRIGGER_ID,
 };
 pub use layer_copy_as::{
-    can_copy_layer_svg, copy_layer_svg, finish_layer_png_copy, hover_layer_menu, paint_layer_menu,
-    press_copy_as,
+    can_copy_layer_svg, copy_layer_html, copy_layer_svg, finish_layer_png_copy, hover_layer_menu,
+    paint_layer_menu, press_copy_as,
 };
+pub(super) use layer_copy_html::available as html_available;
 
 pub fn shape_open(state: &EditorState) -> bool {
     state.editor_ui.shape_picker.open
@@ -256,6 +258,7 @@ pub enum Effect {
     Shape(ShapeChoice),
     Tool(Tool),
     Layer(LayerContextAction, LayerContextTarget),
+    CopyAsHtml(NodeId),
     CopyAsPng(NodeId),
     CopyAsSvg(NodeId),
     Eye(NodeId),
