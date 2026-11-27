@@ -1,16 +1,13 @@
-//! MCP tool `spawn_agents` — request surface only (Phase 0).
+//! External MCP `spawn_agents` validates a request without scheduling it.
 //!
 //! A design agent calls this to split a large design task into parallel
 //! sub-tasks. Each config item carries a prompt, the container node(s) to
 //! fill, and the styleguide + guideline NAMES to pass along (sub-agents
 //! cannot search styleguides, so the parent resolves and passes them in).
 //!
-//! Phase 0: validates the config and returns the spawned-agent request
-//! result (`{ spawned, agentIds }`). Actual parallel execution is wired
-//! in Phase 3 (Task 3.1) when the sub-loop runtime exists.
-//! The `enable_spawn_agents` flag / `ToolOutcome::SpawnAgents` emission
-//! are therefore DEFERRED to Phase 3 — this tool ALWAYS registers and
-//! always runs the request-surface path.
+//! The in-editor desktop design loop intercepts this name and owns its
+//! own scheduler. The snapshot tool neither calls that scheduler nor
+//! retains a queue. A successful tool call is only a validation receipt.
 
 use std::collections::BTreeMap;
 
@@ -23,12 +20,10 @@ use super::{McpTool, ToolErrorCode, ToolOutcome};
 const MAX_AGENTS: usize = 12;
 
 // ---------------------------------------------------------------------------
-// Public types (consumed by Phase 3)
+// Public types (also consumed by the desktop design loop)
 // ---------------------------------------------------------------------------
 
-/// One spawned sub-agent specification — the caller's intent for one
-/// parallel design subtask. Public so Phase 3 can consume it directly
-/// after execution is wired.
+/// The caller's intent for one parallel design subtask.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SpawnSpec {
     /// The design prompt for this sub-agent.
@@ -173,10 +168,7 @@ pub fn parse_spawn_config_typed(
 // Tool
 // ---------------------------------------------------------------------------
 
-/// Stateless MCP tool that validates and returns a spawn-agents request.
-///
-/// Phase 0 always registers this tool and returns the request result.
-/// Actual parallel execution is deferred to Phase 3 (Task 3.1).
+/// Stateless validation tool. This endpoint does not schedule workers.
 pub struct SpawnAgents;
 
 impl McpTool for SpawnAgents {
@@ -191,15 +183,17 @@ impl McpTool for SpawnAgents {
                 return ToolOutcome::Err(ToolErrorCode::InvalidArgument, error.to_string())
             }
         };
-        let n = specs.len();
-        let agent_ids: Vec<String> = (0..n).map(|i| format!("agent-{i}")).collect();
-        match serde_json::to_string(&json!({ "spawned": n, "agentIds": agent_ids })) {
-            Ok(json) => ToolOutcome::OkJson(json),
-            Err(e) => ToolOutcome::Err(
-                ToolErrorCode::Internal,
-                format!("serialize spawn_agents result failed: {e}"),
-            ),
-        }
+        ToolOutcome::OkJson(
+            json!({
+                "requestStatus": "accepted",
+                "executionStatus": "not_scheduled",
+                "reason": "no_external_scheduler",
+                "validated": specs.len(),
+                "spawned": 0,
+                "agentIds": []
+            })
+            .to_string(),
+        )
     }
 }
 
@@ -323,7 +317,7 @@ mod tests {
     // --- McpTool::call tests ---
 
     #[test]
-    fn call_valid_single_item_returns_ok_json_with_spawned_1_and_agent_0() {
+    fn call_valid_single_item_accepts_without_scheduling() {
         let tool = spawn_agents_snapshot();
         let args = args_with_config(
             r#"[{"prompt":"Hero","containerNodes":["n1"],"styleguideName":"brand","guidelineNames":["web-app"]}]"#,
@@ -332,15 +326,19 @@ mod tests {
             ToolOutcome::OkJson(json) => {
                 let v: serde_json::Value =
                     serde_json::from_str(&json).expect("OkJson is valid JSON");
-                assert_eq!(v["spawned"], 1);
-                assert_eq!(v["agentIds"], serde_json::json!(["agent-0"]));
+                assert_eq!(v["requestStatus"], "accepted");
+                assert_eq!(v["executionStatus"], "not_scheduled");
+                assert_eq!(v["reason"], "no_external_scheduler");
+                assert_eq!(v["validated"], 1);
+                assert_eq!(v["spawned"], 0);
+                assert_eq!(v["agentIds"], serde_json::json!([]));
             }
             other => panic!("expected OkJson, got {other:?}"),
         }
     }
 
     #[test]
-    fn call_two_item_config_returns_spawned_2_and_correct_agent_ids() {
+    fn call_two_item_config_reports_the_validation_count_not_a_worker_count() {
         let tool = spawn_agents_snapshot();
         let args = args_with_config(
             r#"[
@@ -352,8 +350,9 @@ mod tests {
             ToolOutcome::OkJson(json) => {
                 let v: serde_json::Value =
                     serde_json::from_str(&json).expect("OkJson is valid JSON");
-                assert_eq!(v["spawned"], 2);
-                assert_eq!(v["agentIds"], serde_json::json!(["agent-0", "agent-1"]));
+                assert_eq!(v["validated"], 2);
+                assert_eq!(v["spawned"], 0);
+                assert_eq!(v["agentIds"], serde_json::json!([]));
             }
             other => panic!("expected OkJson, got {other:?}"),
         }

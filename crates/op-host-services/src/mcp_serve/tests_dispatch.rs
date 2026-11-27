@@ -7,6 +7,37 @@
 use super::*;
 
 #[test]
+fn external_spawn_agents_accepts_without_starting_a_worker_and_stays_denied_online() {
+    use tool_profile::{McpAccessProfile, McpScopes};
+
+    let line = r#"{"jsonrpc":"2.0","id":81,"method":"tools/call","params":{"name":"spawn_agents","arguments":{"config":[{"prompt":"Design the hero","styleguideName":"brand"}]}}}"#;
+    let mut state = EditorState::new();
+    let local = process_message_with_applier(&mut state, line, |_, _, _| {
+        panic!("the external validation tool must not write")
+    })
+    .unwrap()
+    .unwrap();
+    let receipt: serde_json::Value = serde_json::from_str(&tool_text(&local)).unwrap();
+    assert_eq!(receipt["requestStatus"], "accepted");
+    assert_eq!(receipt["executionStatus"], "not_scheduled");
+    assert_eq!(receipt["validated"], 1);
+    assert_eq!(receipt["spawned"], 0);
+    assert_eq!(receipt["agentIds"], serde_json::json!([]));
+    eprintln!("external MCP receipt {receipt}");
+
+    let profile = McpAccessProfile::online(McpScopes::FULL);
+    let online = process_message_with_applier_profiled(&mut state, line, profile, |_, _, _| {
+        panic!("a denied external spawn must not write")
+    })
+    .unwrap()
+    .unwrap();
+    assert!(online.contains(r#""isError":true"#), "{online}");
+    assert!(tool_text(&online).contains("tool-not-available"));
+    let list = tools_list_response("82", &state, false, profile);
+    assert!(!list.contains(r#""name":"spawn_agents""#));
+}
+
+#[test]
 fn find_empty_space_returns_padded_position_from_active_page_bounds() {
     let mut state = op_editor_core::EditorState::new();
     assert!(state.apply(EditorCommand::InsertNode {
