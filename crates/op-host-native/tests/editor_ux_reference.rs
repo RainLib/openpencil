@@ -8,8 +8,9 @@ use op_editor_core::{
     EditorState, Locale, NodeId,
 };
 use op_editor_ui::widgets::{
-    editor_navigation_host::NavigationHost, editor_panel_chrome, editor_workspace,
-    host_canvas_geometry as geometry, slides_panel_flow, LayerPanel, LayerPanelHit, Toolbar,
+    editor_navigation::ZOOM_MENU_ID, editor_navigation_host::NavigationHost, editor_panel_chrome,
+    editor_workspace, host_canvas_geometry as geometry, slides_panel_flow, LayerPanel,
+    LayerPanelHit, Toolbar,
 };
 use op_editor_ui::Point2D;
 use op_host_native::{NativeBackend, NativeFrameBackend, WidgetHostNative};
@@ -194,9 +195,39 @@ fn editor_sample_preserves_selection_and_document_across_chrome_and_presentation
         Some(View::Zoom)
     );
     shot(&mut host, "zoom");
-    host.apply_editor_navigation_key("ArrowDown", "", None, PLAIN, false);
-    host.apply_editor_navigation_key("Enter", "", None, PLAIN, false);
+    host.set_now_ms(1160);
+    shot(&mut host, "zoom-settled");
+    let zoom_before = host.editor_state().viewport;
+    // R10 puts Zoom In/Out, Fit and Selection before the presets.
+    for _ in 0..5 {
+        assert_eq!(
+            host.apply_editor_navigation_key("ArrowDown", "", None, PLAIN, false),
+            Some(true)
+        );
+    }
+    let tree = host.accessibility_tree_update(W, H);
+    let (_, menu) = tree
+        .nodes
+        .iter()
+        .find(|(id, _)| id.0 == ZOOM_MENU_ID)
+        .unwrap();
+    let active = menu
+        .active_descendant()
+        .expect("keyboard-highlighted Zoom row");
+    let (_, preset) = tree.nodes.iter().find(|(id, _)| *id == active).unwrap();
+    let locale = host.editor_state().editor_ui.effective_locale();
+    assert_eq!(
+        preset.label(),
+        Some(op_i18n::translate(locale, "editorRail.zoom50"))
+    );
+    assert_eq!(host.editor_state().viewport, zoom_before);
+    assert_eq!(
+        host.apply_editor_navigation_key("Enter", "", None, PLAIN, false),
+        Some(true)
+    );
     assert_eq!(host.editor_state().viewport.zoom, 0.5);
+    host.set_now_ms(1320);
+    shot(&mut host, "zoom-committed");
 
     let page_point = |host: &WidgetHostNative, index| {
         let rail = geometry::layer_panel_rect_at(host.editor_state(), W, H);

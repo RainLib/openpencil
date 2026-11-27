@@ -395,12 +395,16 @@ for(const [width,height] of sizes)await withDaemon((url,file)=>withChrome(async 
   await click(center(await menu(/^Save$/)));
   const readback=await until(async()=>{
     const name=(await readdir(downloads)).find(v=>v.endsWith('.op'));
-    return name&&JSON.parse(await readFile(join(downloads,name),'utf8'));
+    if(!name)return false;
+    const path=join(downloads,name);
+    return {path,doc:JSON.parse(await readFile(path,'utf8'))};
   },'reopened document Save download');
-  assert.deepEqual(readback.pages,disk.pages,'reopened host serialized the saved pages and edits');
-  action.reopen={method:'detached Save download',text:node(readback,textId),unchangedPage:readback.pages[1].id,cleanUndo:true};
+  assert.deepEqual(readback.doc.pages,disk.pages,'reopened host serialized the saved pages and edits');
+  action.reopen={method:'detached Save download',text:node(readback.doc,textId),unchangedPage:readback.doc.pages[1].id,cleanUndo:true};
   trace.inputs=await js('window.r17Inputs');
   assert.ok(trace.inputs.some(e=>e.type==='compositionstart')&&trace.inputs.some(e=>e.type==='compositionend'),'actual browser composition events');
+  await copyFile(file,join(out,width+'-saved.op'));
+  await copyFile(readback.path,join(out,width+'-reopened.op'));
   receipts.push(trace);
   await writeFile(join(out,'receipts.ndjson'),receipts.map(r=>JSON.stringify(r)).join('\n')+'\n');
   console.log(width,'text, typography, mixed X/opacity, R12 range, one Undo per edit and reopened copy PASS');
