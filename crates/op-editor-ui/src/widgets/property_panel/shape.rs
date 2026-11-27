@@ -38,6 +38,7 @@ pub(crate) struct ShapeProfile {
     pub(super) text_growth: Option<TextGrowthValue>,
     pub(super) mixed_editability: Option<(bool, bool, bool)>,
     mixed_typography_editability: [bool; 2],
+    mixed_stroke: Option<(super::mixed_stroke::StrokeSection, bool)>,
     typography_fill_height: f32,
     pub context_open: bool,
     pub behavior_open: bool,
@@ -82,6 +83,7 @@ impl ShapeProfile {
             text_growth,
             mixed_editability: None,
             mixed_typography_editability: [false; 2],
+            mixed_stroke: None,
             typography_fill_height: 0.0,
             context_open: open(D::Context),
             behavior_open: open(D::Behavior),
@@ -127,6 +129,7 @@ impl ShapeProfile {
                 fields.editable(F::FontSize),
                 fields.editable(F::LineHeight),
             ],
+            mixed_stroke: Some((fields.stroke.section(), fields.editable(F::StrokeWidth))),
             typography_fill_height: 0.0,
             context_open: false,
             behavior_open: false,
@@ -338,12 +341,18 @@ impl ShapeLayout {
     pub(crate) fn mixed_typography(
         &self,
     ) -> Option<super::mixed_typography::MixedTypographyLayout> {
-        self.profile.mixed().then(|| {
-            super::mixed_typography::MixedTypographyLayout::new(
-                self.panel,
-                self.styles + super::mixed::FILL_SUMMARY_HEIGHT,
-            )
+        self.mixed_stroke().map(|stroke| {
+            super::mixed_typography::MixedTypographyLayout::new(self.panel, stroke.bottom())
         })
+    }
+
+    pub(super) fn mixed_stroke(&self) -> Option<super::mixed_stroke::MixedStrokeLayout> {
+        let (section, _) = self.profile.mixed_stroke?;
+        Some(super::mixed_stroke::MixedStrokeLayout::new(
+            self.panel,
+            self.styles + super::mixed::FILL_SUMMARY_HEIGHT,
+            section,
+        ))
     }
 
     pub fn sizing_toggle_rects(&self, visible: VisibleSections) -> Vec<(A, Rect)> {
@@ -441,6 +450,15 @@ impl ShapeLayout {
                 y + motion::motion_section_height(&summary.motion),
                 w,
             );
+        }
+        if self
+            .profile
+            .mixed_stroke
+            .is_some_and(|(_, enabled)| enabled)
+        {
+            if let Some(stroke) = self.mixed_stroke() {
+                out.push((F::StrokeWidth, stroke.width_rect()));
+            }
         }
         if let Some(layout) = self.mixed_typography() {
             out.extend(

@@ -335,6 +335,9 @@ impl Widget for PropertyPanel {
                 .and_then(ShapeLayout::mixed_typography),
             &self.mixed,
         ) {
+            if let Some(stroke) = shape_layout.as_ref().and_then(ShapeLayout::mixed_stroke) {
+                stroke.paint(cx, self, &mixed.stroke, &edit_ctx);
+            }
             typography.paint(cx, self, mixed, &edit_ctx);
             y = typography.bottom();
         }

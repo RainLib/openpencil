@@ -2,6 +2,7 @@
 //! text nodes, not the anchor or the bounding box.
 
 use super::{
+    mixed::{visit_existing_mut, Common},
     shape, shape_paint as paint, shape_style, workspace_text_fields as text, FontWeightChoice,
     PropertyPanel,
 };
@@ -12,31 +13,6 @@ use crate::Rect;
 use jian_ops_schema::node::{PenNode, TextNode};
 use op_editor_core::{walkers::find_node, EditorState, Locale, PenNodeExt, PropertyFocus as F};
 use std::collections::HashMap;
-
-#[derive(Debug, Default)]
-enum Common<T> {
-    #[default]
-    Empty,
-    One(T),
-    Mixed,
-}
-
-impl<T: PartialEq> Common<T> {
-    fn add(&mut self, next: T) {
-        match self {
-            Self::Empty => *self = Self::One(next),
-            Self::One(old) if *old != next => *self = Self::Mixed,
-            _ => {}
-        }
-    }
-
-    fn value(&self) -> Option<&T> {
-        match self {
-            Self::One(value) => Some(value),
-            _ => None,
-        }
-    }
-}
 
 #[derive(Debug, Default)]
 pub(super) struct MixedTypography {
@@ -158,12 +134,7 @@ pub(super) fn commit(state: &mut EditorState, field: F, draft: &str) {
         return;
     }
     let before = state.snapshot_for_history();
-    apply_edits(state.active_children_mut(), &changes);
-    state.history_push_past(before);
-}
-
-fn apply_edits(nodes: &mut [PenNode], changes: &HashMap<String, Edit>) {
-    for node in nodes {
+    visit_existing_mut(state.active_children_mut(), &mut |node| {
         let edit = changes.get(node.id_str()).copied();
         if let PenNode::Text(t) = node {
             match edit {
@@ -171,31 +142,21 @@ fn apply_edits(nodes: &mut [PenNode], changes: &HashMap<String, Edit>) {
                 Some(Edit::Leading(ratio)) => text::set_line_height(t, ratio),
                 None => {}
             }
-        } else if node.children().is_some() {
-            // `children_mut` creates an empty array on a leaf container.
-            // Do not change the serialization of shapes we traverse.
-            apply_edits(node.children_mut().expect("existing children"), changes);
         }
-    }
+    });
+    state.history_push_past(before);
 }
-
-pub(super) const STROKE_SUMMARY_HEIGHT: f32 = 39.0;
 
 /// The mixed heading, non-interactive summaries, and the real focus
 /// rectangles share one layout with wheel/clamp and IME placement.
 pub(crate) struct MixedTypographyLayout {
     panel: Rect,
-    stroke_top: f32,
     top: f32,
 }
 
 impl MixedTypographyLayout {
-    pub(super) fn new(panel: Rect, stroke_top: f32) -> Self {
-        Self {
-            panel,
-            stroke_top,
-            top: stroke_top + STROKE_SUMMARY_HEIGHT,
-        }
+    pub(super) fn new(panel: Rect, top: f32) -> Self {
+        Self { panel, top }
     }
 
     pub(crate) fn bottom(&self) -> f32 {
@@ -222,16 +183,6 @@ impl MixedTypographyLayout {
         let typography = &mixed.typography;
         let t = &panel.theme;
         let translate = |key| op_i18n::translate(panel.locale, key);
-        let local = |en, zh| shape_style::control_text(panel.locale, en, zh);
-        paint::header_label(cx, t, self.panel, self.stroke_top, panel.labels.stroke);
-        let stroke = if mixed.stroked_rectangles == 0 {
-            local("None", "无").to_owned()
-        } else {
-            format!("{} {}", mixed.stroked_rectangles, local("layers", "图层"))
-        };
-        let stroke_rect = shape::halves(self.panel, self.stroke_top + 7.0)[1];
-        paint::text(cx, stroke_rect, &stroke, 0.0, 11.0, t.muted_foreground);
-        paint::divider(cx, t, self.panel, self.top);
         paint::header_label(cx, t, self.panel, self.top, translate("text.typography"));
 
         // No inert chevrons or alignment buttons. Unimplemented controls

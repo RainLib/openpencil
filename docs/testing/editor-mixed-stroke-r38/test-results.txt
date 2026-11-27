@@ -1,0 +1,46 @@
+R38 mixed Inspector stroke widths
+Base 7df3e33b794771e789ca73aaa0e567a83247d776 (local)
+Chrome 158.0.8127.37, Node v26.13.0, Rust 1.94.1, wasm-bindgen 0.2.117
+Dark mode, CSS 1298x1029 and 820x700 at DPR 2
+Baseline web wasm SHA-256 98acdae5f6c182f14eae9371ea4070ee51da428af2c31fc8c7a18e5f250c9cb9
+Candidate web wasm SHA-256 f2eb643a8fd848b5a0a496912120afab306fcd709998b7e0d533f2d1616e5ca2
+
+PASS  node tools/replay-mixed-stroke-pen.mjs "$out/pen"
+      Both guest blanks offline before drawing. Visible Layers, numeric edits,
+      focus, non-target inspection, existing-stroke zero and Undo. The checked
+      Layers row/menu/Settings submenu did not offer a tested Lock.
+PASS  node tools/replay-mixed-stroke.mjs "$out/before" "$BASE_PKG" observe
+      Exact baseline was summary-only, with no width hit.
+PASS  node tools/replay-mixed-stroke.mjs "$out/canvas" "$out/pkg" verify
+      Both viewports. Trusted pointer/Tab/Enter/Esc, conditional scroll, scoped
+      edits including zero, one Undo each, retained Typography, real Save 200,
+      real local chooser, and re-opened document downloaded again.
+PASS  OPENPENCIL_R38_SKIA_DIR="$out/skia" cargo test --locked --offline -p op-host-native
+      --features gl-host,bundled-design-fonts --test mixed_typography_workspace -- --nocapture
+      2 replay tests, R34 and R38, each covering both widths. Real Skia paints,
+      hits, keyboard, lock no-hit, history counts and local schema round trip.
+PASS  node tools/replay-text-inspector.mjs "$out/r17" "$out/pkg" verify
+      Wide + narrow. Common X and opacity, range, mechanical browser composition,
+      per-edit Undo and re-opened file. No physical IME.
+PASS  node tools/replay-mixed-inspector.mjs "$out/r34" "$out/pkg" verify
+      Wide + narrow. Text-only font/leading subset, R12 range/painted selection,
+      Tab/Esc and Save/reopen.
+PASS  OPENPENCIL_R29_NAMED_INTER=1 OPENPENCIL_R29_NARROW=1 OPENPENCIL_R29_BATCH=r25-boundary
+      OPENPENCIL_R29_VERIFY=1 node tools/replay-auto-leading-product.mjs "$out/r29" "$out/pkg"
+      CanvasKit Inter Auto H=38 with baselines 16/35, 150% H=48, Roboto W=92 H=19.
+PASS  OPENPENCIL_R29_PUBLIC_INTER="$previous_r29_public_font" OPENPENCIL_R29_VERIFY=1
+      cargo test --locked --offline -p op-host-native --features gl-host,bundled-design-fonts
+      --test auto_leading_matrix -- --nocapture
+      1 full Skia Auto/150% matrix and the prior fixed-width boundary. Test-only
+      font SHA-256 0be2399ea925f1f83ff974764761da9860ec50742ed29a5d4c1ffd0c5c7ac3a8.
+PASS  cargo test --locked --offline -p op-editor-core -p op-editor-ui -p op-pen-loader --lib
+      1568 / 2124 / 271 passed, 2 ignored in op-pen-loader.
+PASS  cargo test --locked --offline -p op-host-web --features canvaskit --lib
+      858 passed.
+PASS  Locked offline wasm32 release for baseline and candidate with CanvasKit.
+PASS  cargo fmt --all -- --check, git diff --check, node --check, source cap,
+      tools/check-widget-boundary.sh, tools/check-text-measure.sh and check-duplication.py.
+      The duplication baseline and all submodule gitlinks were left alone.
+
+Native tests exercise the real shared host, not an OS window or screen reader.
+No Pen account access, private document, R35/R36/R37 changes, push or deploy.

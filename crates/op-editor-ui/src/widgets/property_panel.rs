@@ -44,6 +44,7 @@ mod density;
 mod hit;
 mod menus;
 pub(crate) mod mixed;
+mod mixed_stroke;
 mod mixed_typography;
 mod paint;
 pub(crate) mod shape;

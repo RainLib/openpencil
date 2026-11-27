@@ -1,6 +1,6 @@
 //! The common editable subset of a workspace Text + Rectangle selection.
 
-use super::{mixed_typography, shape, shape_paint, PropertyPanel};
+use super::{mixed_stroke, mixed_typography, shape, shape_paint, PropertyPanel};
 use crate::util::format_panel_number;
 use crate::widgets::PaintCx;
 use crate::Rect;
@@ -12,6 +12,31 @@ use op_editor_core::{EditorState, Locale, PenNodeExt, PropertyFocus as F, Proper
 
 pub(crate) const FILL_SUMMARY_HEIGHT: f32 = 68.0;
 
+#[derive(Debug, Default)]
+pub(super) enum Common<T> {
+    #[default]
+    Empty,
+    One(T),
+    Mixed,
+}
+
+impl<T: PartialEq> Common<T> {
+    pub(super) fn add(&mut self, next: T) {
+        match self {
+            Self::Empty => *self = Self::One(next),
+            Self::One(old) if *old != next => *self = Self::Mixed,
+            _ => {}
+        }
+    }
+
+    pub(super) fn value(&self) -> Option<&T> {
+        match self {
+            Self::One(value) => Some(value),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug)]
 pub(crate) struct MixedFields {
     uniform: [Option<f64>; 6],
@@ -19,7 +44,7 @@ pub(crate) struct MixedFields {
     pub(super) position_editable: bool,
     pub(super) opacity_editable: bool,
     pub(super) typography: mixed_typography::MixedTypography,
-    pub(super) stroked_rectangles: usize,
+    pub(super) stroke: mixed_stroke::MixedStroke,
     mixed_fills: bool,
 }
 
@@ -39,7 +64,7 @@ impl MixedFields {
         let mut mixed_fills = false;
         let mut numeric_opacity = true;
         let mut typography = mixed_typography::MixedTypography::default();
-        let mut stroked_rectangles = 0;
+        let mut stroke = mixed_stroke::MixedStroke::default();
         for id in &state.selection.set {
             let node = find_node(active, id)?;
             let layer_editable = state.is_editable(id);
@@ -50,7 +75,7 @@ impl MixedFields {
                 }
                 PenNode::Rectangle(rect) => {
                     saw_rect = true;
-                    stroked_rectangles += usize::from(rect.container.stroke.is_some());
+                    stroke.add(rect.container.stroke.as_ref(), layer_editable);
                 }
                 _ => return None,
             }
@@ -78,7 +103,7 @@ impl MixedFields {
             position_editable: editable && same_space,
             opacity_editable: editable && numeric_opacity,
             typography,
-            stroked_rectangles,
+            stroke,
             mixed_fills,
         })
     }
@@ -93,6 +118,9 @@ impl MixedFields {
     }
 
     pub(crate) fn initial_draft(&self, field: F, locale: Locale) -> String {
+        if field == F::StrokeWidth {
+            return self.stroke.width_draft();
+        }
         if mixed_typography::handles(field) {
             return self.typography.draft(field, locale);
         }
@@ -107,6 +135,7 @@ impl MixedFields {
             F::PositionX | F::PositionY => self.position_editable,
             F::Rotation => self.properties_editable,
             F::Opacity => self.opacity_editable,
+            F::StrokeWidth => self.stroke.width_editable(),
             _ => self.typography.editable(field),
         }
     }
@@ -146,6 +175,10 @@ fn same(a: f64, b: f64) -> bool {
 /// history entry and never silently edits only the unlocked/anchor layer.
 pub(crate) fn commit(state: &mut EditorState, field: F, draft: &str) {
     if !MixedFields::from_state(state).is_some_and(|fields| fields.editable(field)) {
+        return;
+    }
+    if field == F::StrokeWidth {
+        mixed_stroke::commit_width(state, draft);
         return;
     }
     if mixed_typography::handles(field) {
@@ -191,6 +224,16 @@ pub(crate) fn commit(state: &mut EditorState, field: F, draft: &str) {
         }
     }
     state.history_push_past(before);
+}
+
+pub(super) fn visit_existing_mut(nodes: &mut [PenNode], visit: &mut impl FnMut(&mut PenNode)) {
+    for node in nodes {
+        visit(node);
+        if node.children().is_some() {
+            // `children_mut` must not create new arrays on unrelated leaves.
+            visit_existing_mut(node.children_mut().expect("existing children"), visit);
+        }
+    }
 }
 
 pub(super) fn paint_fill_summary(

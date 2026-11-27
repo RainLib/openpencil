@@ -1,4 +1,5 @@
-//! R34 through the actual native host and Skia raster. No OS window or input driver.
+//! Mixed typography and stroke through the native host and raster Skia.
+//! This is not an OS window or an input driver.
 #![cfg(all(
     feature = "gl-host",
     feature = "bundled-design-fonts",
@@ -20,6 +21,7 @@ use serde_json::{json, Value};
 use std::{fs, path::PathBuf};
 
 const FIXTURE: &str = include_str!("../../../docs/testing/fixtures/editor-mixed-inspector.op");
+const STROKE_FIXTURE: &str = include_str!("../../../docs/testing/fixtures/editor-mixed-stroke.op");
 const TEXT: &str = "studio-text";
 const RECT: &str = "studio-rect";
 const REVIEW: &str = "studio-review";
@@ -35,15 +37,19 @@ struct Replay {
 
 impl Replay {
     fn new(size: Viewport) -> Self {
+        Self::from_source(size, FIXTURE, "OPENPENCIL_R34_SKIA_DIR")
+    }
+
+    fn from_source(size: Viewport, source: &str, evidence: &str) -> Self {
         let mut state =
-            EditorState::from_document(jian_ops_schema::load_str(FIXTURE).unwrap().value);
+            EditorState::from_document(jian_ops_schema::load_str(source).unwrap().value);
         state.editor_ui.home.hide();
         let mut host = WidgetHostNative::new();
         host.install_imported_state(state);
         let chrome = &mut host.editor_state_mut().editor_ui;
         chrome.set_host_locale_override(Some(Locale::EnUs));
         chrome.set_host_theme_override(Some(ThemeMode::Dark));
-        let out = std::env::var_os("OPENPENCIL_R34_SKIA_DIR").map(PathBuf::from);
+        let out = std::env::var_os(evidence).map(PathBuf::from);
         if let Some(ref path) = out {
             fs::create_dir_all(path).unwrap();
         }
@@ -235,6 +241,163 @@ impl Replay {
 
 fn xy(r: Rect) -> [f32; 2] {
     [r.origin.x, r.origin.y]
+}
+
+fn stroke_point(r: &Replay, partial: bool) -> Point2D {
+    r.panel().origin + Point2D::new(133.0, if partial { 613.0 } else { 621.0 })
+}
+
+fn hit_stroke_width(r: &mut Replay, partial: bool) -> Rect {
+    r.scroll(1500.0);
+    let point = stroke_point(r, partial);
+    let panel = PropertyPanel::for_selection(r.host.editor_state()).unwrap();
+    assert_eq!(panel.hit_test(r.panel(), point), Some(F::StrokeWidth));
+    r.click(point);
+    r.anchor(F::StrokeWidth)
+}
+
+#[test]
+fn real_mixed_stroke_host_edits_only_existing_scalar_strokes_and_round_trips() {
+    const B: &str = "studio-outline-b";
+    const P: &str = "studio-plain";
+    let widths =
+        |r: &Replay| [RECT, B, P, SPARE].map(|id| r.node(id)["stroke"]["thickness"].as_f64());
+    let original = [Some(1.0), Some(3.0), None, Some(4.0)];
+    op_host_native::bundled_design_fonts::register();
+    for size in [(1298.0, 1029.0), (820.0, 700.0)] {
+        let mut r = Replay::from_source(size, STROKE_FIXTURE, "OPENPENCIL_R38_SKIA_DIR");
+        r.capture("ready");
+        r.host.apply_workspace_fit(size.0, size.1);
+        r.layer("Text", false);
+        r.layer("Outline A", true);
+        assert_eq!(widths(&r), original);
+        let original_pages = r.host.editor_state().doc.pages.clone();
+        let camera = r.host.editor_state().viewport;
+        let pane = r.panel();
+        r.capture("one-stroked-top");
+        let offset = r.scroll(-1000.0);
+        assert!(offset > 0.0);
+        r.capture("one-stroked-scroll");
+        assert_eq!(r.host.editor_state().viewport, camera);
+
+        hit_stroke_width(&mut r, false);
+        assert_eq!(r.seeded(), "1");
+        r.draft("9");
+        assert!(r.host.apply_escape());
+        assert_eq!(r.host.editor_state().ui.property_focus, None);
+        assert_eq!(r.selection(), [TEXT, RECT]);
+        assert_eq!(widths(&r), original);
+        assert_eq!(r.depths(), 0);
+        r.choose_opacity();
+        let width = r.tab(F::StrokeWidth);
+        r.draft("6");
+        let font = r.tab(F::FontSize);
+        assert_eq!(font.origin.x - width.origin.x, 14.0);
+        assert_eq!(r.seeded(), "16");
+        assert_eq!(widths(&r), [Some(6.0), Some(3.0), None, Some(4.0)]);
+        assert_eq!(r.depths(), 1);
+        r.capture("one-width-tab");
+        assert!(r.host.apply_escape());
+        assert!(r.host.apply_undo());
+        assert_eq!(r.host.editor_state().doc.pages, original_pages);
+        assert_eq!(r.depths(), 0);
+
+        r.layer("Text", false);
+        r.layer("Plain", true);
+        assert_eq!(r.selection(), [TEXT, RECT, B, P]);
+        let selection = r.host.editor_state().selection.clone();
+        r.scroll(1500.0);
+        r.capture("partial-top");
+        let partial = hit_stroke_width(&mut r, true);
+        assert_eq!(width.origin.y - partial.origin.y, 8.0);
+        assert!(r.seeded().is_empty());
+        r.draft("8");
+        assert!(r.host.apply_send());
+        assert_eq!(widths(&r), [Some(8.0), Some(8.0), None, Some(4.0)]);
+        assert_eq!(r.host.editor_state().selection, selection);
+        assert_eq!(r.depths(), 1);
+        r.capture("partial-width-enter");
+        assert!(r.host.apply_undo());
+        assert_eq!(r.host.editor_state().doc.pages, original_pages);
+        assert_eq!(r.depths(), 0);
+
+        hit_stroke_width(&mut r, true);
+        r.draft("8");
+        r.tab(F::FontSize);
+        r.draft("24");
+        r.tab(F::LineHeight);
+        r.draft("150%");
+        assert!(r.host.apply_send());
+        assert_eq!(r.depths(), 3);
+        assert_eq!(r.node(TEXT)["fontSize"], 24.0);
+        assert_eq!(r.node(TEXT)["lineHeight"], 1.5);
+        assert!(r.node(TEXT).get("width").is_none());
+        let expected = r.host.editor_state().doc.pages.clone();
+        let source = r.save("saved");
+        r.menu("open file", FileAction::Open);
+        r.host
+            .install_open_document(
+                jian_ops_schema::load_str(&source).unwrap().value,
+                op_pen_loader::extract_editor_meta(&source),
+                Some("mixed-stroke.op".into()),
+            )
+            .unwrap();
+        assert!(r.selection().is_empty());
+        assert_eq!(r.depths(), 0);
+        assert_eq!(r.host.editor_state().doc.pages, expected);
+        r.capture("opened");
+        r.layer("Text", false);
+        r.layer("Plain", true);
+        hit_stroke_width(&mut r, true);
+        assert_eq!(r.seeded(), "8");
+        r.tab(F::FontSize);
+        assert_eq!(r.seeded(), "24");
+        r.tab(F::LineHeight);
+        assert_eq!(r.seeded(), "150%");
+        assert!(r.host.apply_escape());
+        r.capture("reopened");
+        assert_eq!(r.depths(), 0);
+        assert_eq!(
+            jian_ops_schema::load_str(&r.save("reopened"))
+                .unwrap()
+                .value
+                .pages,
+            expected
+        );
+
+        // A locked stroke-bearing target disables the whole width batch.
+        let mut locked: Value = serde_json::from_str(STROKE_FIXTURE).unwrap();
+        locked["pages"][0]["children"][0]["children"][2]["locked"] = json!(true);
+        let mut l = Replay::from_source(size, &locked.to_string(), "OPENPENCIL_R38_SKIA_DIR");
+        l.capture("locked-ready");
+        l.layer("Text", false);
+        l.layer("Outline B", true);
+        assert_eq!(l.selection(), [TEXT, RECT, B]);
+        let point = stroke_point(&l, false);
+        assert_ne!(
+            PropertyPanel::for_selection(l.host.editor_state())
+                .unwrap()
+                .hit_test(l.panel(), point),
+            Some(F::StrokeWidth)
+        );
+        l.click(point);
+        assert_ne!(
+            l.host.editor_state().ui.property_focus,
+            Some(F::StrokeWidth)
+        );
+        assert_eq!(widths(&l), original);
+        assert_eq!(l.depths(), 0);
+        l.capture("locked-width");
+        println!(
+            "{}",
+            json!({"r38":true,"viewport":[size.0,size.1],"dpr":2,"host":"raster Skia",
+            "panel":[pane.origin.x,pane.origin.y,pane.size.x,pane.size.y],"scroll":offset,
+            "anchors":{"width":xy(width),"tabFont":xy(font),"partialWidth":xy(partial)},
+            "selection":r.selection(),"oneWidthHistory":[0,1,0],"widths":[original,widths(&r)],
+            "fontSize":r.node(TEXT)["fontSize"],"lineHeight":r.node(TEXT)["lineHeight"],
+            "lockedWidthNotHit":true,"reopened":true})
+        );
+    }
 }
 
 #[test]
