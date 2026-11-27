@@ -22,6 +22,7 @@ test('source validation uses the pinned CanvasKit compiler and reports rejected 
   await editor.prepareShaderCompiler();
   assert.equal(editor.validateShaderSource(valid), '');
   assert.match(editor.validateShaderSource('half4 main(float2 p) { return unknown; }'), /unknown/);
-  assert.equal(editor.validateShaderSource('uniform shader child; half4 main(float2 p) { return child.eval(p); }'), 'children');
+  assert.equal(editor.validateShaderSource('uniform shader child; half4 main(float2 p) { return child.eval(p); }'), '');
+  assert.match(editor.validateShaderSource('uniform shader child; half4 main(float2 p) { return child.eval(unknown); }'), /unknown/);
   assert.equal(starts, 1);
 });

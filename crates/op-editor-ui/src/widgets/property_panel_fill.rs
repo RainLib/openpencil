@@ -51,7 +51,14 @@ pub(crate) struct FillHeadRects {
     pub(crate) remove: Rect,
 }
 
-pub(crate) fn fill_head_rects(x: f32, y: f32, width: f32, touch_controls: bool) -> FillHeadRects {
+pub(crate) fn fill_head_rects(
+    x: f32,
+    y: f32,
+    width: f32,
+    touch_controls: bool,
+    index: usize,
+    count: usize,
+) -> FillHeadRects {
     let move_width = if touch_controls {
         TOUCH_FILL_ACTION_WIDTH
     } else {
@@ -67,18 +74,16 @@ pub(crate) fn fill_head_rects(x: f32, y: f32, width: f32, touch_controls: bool) 
         origin: Point2D::new(right - remove_width, y),
         size: Point2D::new(remove_width, INPUT_HEIGHT),
     };
-    let move_down = Rect {
-        origin: Point2D::new(remove.origin.x - move_width, y),
-        size: Point2D::new(move_width, INPUT_HEIGHT),
-    };
-    let move_up = Rect {
-        origin: Point2D::new(move_down.origin.x - move_width, y),
-        size: Point2D::new(move_width, INPUT_HEIGHT),
-    };
-    let opacity = Rect {
-        origin: Point2D::new(move_up.origin.x - FILL_HEAD_GAP - FILL_OPACITY_WIDTH, y),
-        size: Point2D::new(FILL_OPACITY_WIDTH, INPUT_HEIGHT),
-    };
+    let up_w = if index > 0 { move_width } else { 0.0 };
+    let down_w = if index + 1 < count { move_width } else { 0.0 };
+    let move_down = Rect::xywh(remove.origin.x - down_w, y, down_w, INPUT_HEIGHT);
+    let move_up = Rect::xywh(move_down.origin.x - up_w, y, up_w, INPUT_HEIGHT);
+    let opacity = Rect::xywh(
+        move_up.origin.x - FILL_HEAD_GAP - FILL_OPACITY_WIDTH,
+        y,
+        FILL_OPACITY_WIDTH,
+        INPUT_HEIGHT,
+    );
     let swatch = Rect {
         origin: Point2D::new(x + PAD_X, y + 2.0),
         size: Point2D::new(FILL_SWATCH_SIZE, FILL_SWATCH_SIZE),
@@ -368,7 +373,14 @@ fn paint_one_fill(
     let mut y = y;
     let fill_type = fill.fill_type;
     let fill_color = fill.color;
-    let head = fill_head_rects(x, y, width, touch_controls);
+    let head = fill_head_rects(
+        x,
+        y,
+        width,
+        touch_controls,
+        fill_index,
+        snapshot.fills.len(),
+    );
     let swatch_rect = head.swatch;
     // Swatch icon depends on the fill type so the head row reads
     // as a small preview of what's rendered below.

@@ -216,6 +216,7 @@ pub enum ComponentButtonState {
 /// Whether each section currently paints.
 #[derive(Debug, Clone, Copy)]
 pub struct VisibleSections {
+    pub(crate) shape: Option<super::property_panel::shape::ShapeProfile>,
     pub create_component: bool,
     /// Which Create-component variant paints (see
     /// [`ComponentButtonState`]). Only read when `create_component`.
@@ -287,6 +288,7 @@ pub struct VisibleSections {
 
 impl VisibleSections {
     pub const ALL: Self = Self {
+        shape: None,
         create_component: true,
         component_button: ComponentButtonState::Create,
         variant_rows: super::property_panel_variants::VariantRows::Hidden,

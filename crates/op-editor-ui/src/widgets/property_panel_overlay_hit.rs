@@ -15,7 +15,7 @@ impl PropertyPanel {
         !self.is_multi
             && matches!(self.tab, op_editor_core::PropertyTab::Design)
             && panel_rect.contains(point)
-            && point.y >= panel_rect.origin.y + crate::widgets::property_panel_inputs::TAB_HEIGHT
+            && point.y >= panel_rect.origin.y + self.pinned_height()
     }
 
     fn popup_action_rects(
@@ -203,7 +203,7 @@ impl PropertyPanel {
         let anchor = self.color_variable_anchor_rect(panel_rect, target)?;
         crate::widgets::property_panel_color_variables::color_variable_picker_layout(
             anchor,
-            crate::widgets::property_panel_fill::fill_type_picker_viewport(panel_rect),
+            self.scrolling_viewport(panel_rect),
             self.color_variables.len(),
             self.bound_color_variable_ref().is_some(),
             self.color_variable_picker_scroll / self.density_scale,
@@ -278,7 +278,7 @@ impl PropertyPanel {
         else {
             return SelectHit::Outside;
         };
-        let viewport = crate::widgets::property_panel_fill::fill_type_picker_viewport(panel_rect);
+        let viewport = self.scrolling_viewport(panel_rect);
         if self.fill_type_picker_shader_sources {
             use super::property_panel_shader_gallery as gallery;
             return gallery::hit(gallery::popup_rect(action_rect, viewport), point);
@@ -482,6 +482,10 @@ impl PropertyPanel {
                 self.visible_sections(),
                 &self.snapshot,
             )
+        } else if self.content_sized()
+            && self.focus == Some(op_editor_core::PropertyFocus::NodeName)
+        {
+            Some(super::property_panel::shape::name_rect(logical))
         } else {
             let focus = self.focus.or_else(|| {
                 self.effect_param_focus
@@ -507,9 +511,7 @@ impl PropertyPanel {
         let owner = self.keyboard_owner_rect(panel_rect)?;
         let current = self.physical_length(self.effective_scroll(logical));
         let margin = self.physical_length(8.0);
-        let visible_top = panel_rect.origin.y
-            + self.physical_length(crate::widgets::property_panel_inputs::TAB_HEIGHT)
-            + margin;
+        let visible_top = panel_rect.origin.y + self.physical_length(self.pinned_height()) + margin;
         let visible_bottom = panel_rect.origin.y + panel_rect.size.y - margin;
         let mut next = current;
         if owner.origin.y < visible_top {

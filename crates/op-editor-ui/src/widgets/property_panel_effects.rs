@@ -110,6 +110,15 @@ pub fn paint_effects_section(
                 width,
             );
             row_y += EFFECT_ROW_HEIGHT + EFFECT_ROW_GAP;
+            super::property_panel_shader_body::paint_effect_inputs(
+                cx,
+                theme,
+                edit,
+                effect,
+                index,
+                Rect::xywh(x, row_y, width, 0.0),
+            );
+            row_y += super::property_panel_shader_body::effect_body_height(effect);
         }
     }
     paint_section_divider(cx, theme, x, row_y, width);
@@ -179,10 +188,9 @@ pub(crate) fn paint_effect_add_menu(
     cx: &mut PaintCx<'_>,
     theme: &Theme,
     labels: &PropertyLabels,
-    add_rect: Rect,
+    menu: Rect,
     hover: Option<usize>,
 ) {
-    let menu = effect_add_menu_rect(add_rect);
     cx.backend
         .fill_round_rect(menu, INPUT_RADIUS, theme.popover);
     cx.backend

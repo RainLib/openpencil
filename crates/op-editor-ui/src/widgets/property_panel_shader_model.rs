@@ -3,7 +3,10 @@
 
 use std::collections::BTreeMap;
 
-use jian_ops_schema::style::{PenFill, ShaderFillBody, ShaderUniformValue as Value};
+use jian_ops_schema::style::{
+    PenEffect, PenFill, ShaderEffectBody, ShaderFillBody, ShaderTexture,
+    ShaderUniformValue as Value,
+};
 use op_editor_core::{EditorCommand, EditorState};
 
 pub(crate) const DEFAULT_SKSL: &str = "uniform half4 tint;\nhalf4 main(float2 p) { return tint; }";
@@ -61,14 +64,22 @@ enum UniformKind {
     Number,
     Vector(usize),
     Color,
+    Texture(TextureStage),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TextureStage {
+    Fill,
+    Effect,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ShaderParameter {
     pub(crate) name: String,
     pub(crate) label: String,
     pub(crate) value: Value,
     kind: UniformKind,
+    bound: bool,
 }
 
 impl ShaderParameter {
@@ -79,6 +90,7 @@ impl ShaderParameter {
             UniformKind::Vector(3) => "Vec3",
             UniformKind::Vector(_) => "Vec4",
             UniformKind::Color => "Color",
+            UniformKind::Texture(_) => "Texture",
         }
     }
 
@@ -91,12 +103,27 @@ impl ShaderParameter {
                 .collect::<Vec<_>>()
                 .join(", "),
             Value::Color(value) => value.clone(),
-            // Authored child bindings are preserved, but are not editable text rows.
-            Value::Texture(_) => "Texture".into(),
+            Value::Texture(_) if !self.bound => "Unbound".into(),
+            Value::Texture(ShaderTexture::PreviousFill) => "Previous fill".into(),
+            Value::Texture(ShaderTexture::Backdrop) => "Backdrop".into(),
+            Value::Texture(ShaderTexture::Object) => "Object".into(),
+            Value::Texture(ShaderTexture::Image { url }) => format!("Image: {}", url.as_str()),
+        }
+    }
+
+    pub(crate) fn is_texture(&self) -> bool {
+        matches!(self.kind, UniformKind::Texture(_))
+    }
+
+    pub(crate) fn texture_sources(&self) -> &'static str {
+        match self.kind {
+            UniformKind::Texture(TextureStage::Effect) => "Object · Backdrop · Unbound",
+            _ => "Previous fill · Backdrop · Unbound",
         }
     }
 
     fn parse(&self, draft: &str) -> Result<Value, ShaderEditError> {
+        let raw = draft;
         let draft = draft.trim();
         match self.kind {
             UniformKind::Number => {
@@ -134,6 +161,9 @@ impl ShaderParameter {
             UniformKind::Color => exact_color(draft)
                 .map(Value::Color)
                 .ok_or(ShaderEditError::InvalidColor),
+            UniformKind::Texture(stage) => parse_texture(stage, raw)
+                .and_then(|texture| texture.ok_or(ShaderEditError::InvalidTexture))
+                .map(Value::Texture),
         }
     }
 }
@@ -274,6 +304,7 @@ fn preset_parameters(
                 label: label.into(),
                 value,
                 kind,
+                bound: true,
             }
         })
         .collect();
@@ -299,6 +330,7 @@ fn compatible(kind: UniformKind, value: &Value) -> bool {
         (UniformKind::Number, Value::Float(v)) => v.is_finite(),
         (UniformKind::Vector(n), Value::Vec(v)) => v.len() == n && v.iter().all(|v| v.is_finite()),
         (UniformKind::Color, Value::Color(v)) => exact_color(v).is_some() || v.starts_with('$'),
+        (UniformKind::Texture(_), Value::Texture(_)) => true,
         _ => false,
     }
 }
@@ -308,6 +340,8 @@ fn default_value(kind: UniformKind) -> Value {
         UniformKind::Number => Value::Float(0.0),
         UniformKind::Vector(n) => Value::Vec(vec![0.0; n]),
         UniformKind::Color => Value::Color("#808080".into()),
+        UniformKind::Texture(TextureStage::Fill) => Value::Texture(ShaderTexture::PreviousFill),
+        UniformKind::Texture(TextureStage::Effect) => Value::Texture(ShaderTexture::Object),
     }
 }
 
@@ -352,6 +386,7 @@ fn declarations(source: &str) -> BTreeMap<String, Option<UniformKind>> {
             ("float3" | "half3", _, ";") => Some(UniformKind::Vector(3)),
             ("float4" | "half4", _, ";") if color_layout => Some(UniformKind::Color),
             ("float4" | "half4", _, ";") => Some(UniformKind::Vector(4)),
+            ("shader", _, ";") => Some(UniformKind::Texture(TextureStage::Fill)),
             _ => None,
         };
         result.insert((*name).to_owned(), kind);
@@ -382,6 +417,7 @@ fn custom_parameters(source: &str, body: &ShaderFillBody) -> (Vec<ShaderParamete
             };
             let existing = body.uniforms.as_ref().and_then(|v| v.get(&name));
             let kind = kind_with_authored_color(kind, existing);
+            let bound = existing.is_some_and(|value| compatible(kind, value));
             let value = match existing {
                 Some(value) if compatible(kind, value) => value.clone(),
                 Some(_) => {
@@ -395,10 +431,96 @@ fn custom_parameters(source: &str, body: &ShaderFillBody) -> (Vec<ShaderParamete
                 name,
                 value,
                 kind,
+                bound,
             })
         })
         .collect();
     (rows, legacy_values)
+}
+
+fn parse_texture(
+    stage: TextureStage,
+    input: &str,
+) -> Result<Option<ShaderTexture>, ShaderEditError> {
+    let draft = input.trim();
+    if draft.eq_ignore_ascii_case("Unbound") {
+        return Ok(None);
+    }
+    if stage == TextureStage::Fill && draft.eq_ignore_ascii_case("Previous fill") {
+        return Ok(Some(ShaderTexture::PreviousFill));
+    }
+    if stage == TextureStage::Effect && draft.eq_ignore_ascii_case("Object") {
+        return Ok(Some(ShaderTexture::Object));
+    }
+    if draft.eq_ignore_ascii_case("Backdrop") {
+        return Ok(Some(ShaderTexture::Backdrop));
+    }
+    if let Some((prefix, url)) = input.trim_start().split_once(':') {
+        let url = url.strip_prefix(' ').unwrap_or(url);
+        if prefix.eq_ignore_ascii_case("Image")
+            && !url.trim().is_empty()
+            && !url.chars().any(char::is_control)
+        {
+            // Only author the reference. Project assets are resolved by
+            // the existing grants, independently of the Inspector draft.
+            return Ok(Some(ShaderTexture::Image { url: url.into() }));
+        }
+    }
+    Err(ShaderEditError::InvalidTexture)
+}
+
+/// Embedded effects use the same child declaration grammar as fills but have
+/// a different source-stage input. The built-in Goodies keep implicit inputs.
+pub(crate) fn effect_parameters(body: &ShaderEffectBody) -> Vec<ShaderParameter> {
+    if matches!(
+        body.preset.as_deref(),
+        Some("ascii" | "dispersion" | "glass")
+    ) {
+        return Vec::new();
+    }
+    let kind = UniformKind::Texture(TextureStage::Effect);
+    declarations(body.sksl.as_deref().unwrap_or_default())
+        .into_iter()
+        .filter(|(_, kind)| matches!(kind, Some(UniformKind::Texture(_))))
+        .map(|(name, _)| {
+            let value = body
+                .uniforms
+                .as_ref()
+                .and_then(|values| values.get(&name))
+                .filter(|value| compatible(kind, value));
+            ShaderParameter {
+                label: name.clone(),
+                name,
+                kind,
+                bound: value.is_some(),
+                value: value.cloned().unwrap_or_else(|| default_value(kind)),
+            }
+        })
+        .collect()
+}
+
+pub(crate) fn edit_effect_texture(
+    state: &mut EditorState,
+    index: usize,
+    row: usize,
+    draft: &str,
+) -> Result<(), ShaderEditError> {
+    let Some(PenEffect::Shader(effect)) = state
+        .selected_node()
+        .and_then(|node| op_editor_core::fills::node_effects(node).get(index))
+    else {
+        return Err(ShaderEditError::MissingEffect);
+    };
+    let params = effect_parameters(effect);
+    let param = params.get(row).ok_or(ShaderEditError::MissingEffect)?;
+    if param.draft() == draft {
+        return Ok(());
+    }
+    let value = parse_texture(TextureStage::Effect, draft)?;
+    state
+        .set_selected_effect_texture(index, &param.name, value)
+        .then_some(())
+        .ok_or(ShaderEditError::MissingEffect)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -406,14 +528,15 @@ pub enum ShaderEditError {
     InvalidNumber,
     InvalidVector(usize),
     InvalidColor,
+    InvalidTexture,
     InvalidOctaves,
     EmptySource,
     SourceTooLarge,
     Compile(String),
     CompilerPending,
     CompilerUnavailable,
-    ChildShader,
     MissingFill,
+    MissingEffect,
 }
 
 impl ShaderEditError {
@@ -422,6 +545,7 @@ impl ShaderEditError {
             Self::InvalidNumber => "Enter a finite number.".into(),
             Self::InvalidVector(n) => format!("Enter {n} comma-separated finite numbers."),
             Self::InvalidColor => "Enter #RGB, #RRGGBB, or #RRGGBBAA.".into(),
+            Self::InvalidTexture => "Use one of the listed texture inputs.".into(),
             Self::InvalidOctaves => "Enter a whole number from 1 to 6.".into(),
             Self::EmptySource => "Enter an SkSL program before applying.".into(),
             Self::SourceTooLarge => "SkSL source exceeds 32 KiB.".into(),
@@ -430,10 +554,8 @@ impl ShaderEditError {
             Self::CompilerUnavailable => {
                 "Shader compiler is unavailable. Reopen the editor to retry.".into()
             }
-            Self::ChildShader => {
-                "Shader texture inputs are not supported in this fill editor.".into()
-            }
             Self::MissingFill => "This fill is no longer editable.".into(),
+            Self::MissingEffect => "This effect is no longer editable.".into(),
         }
     }
 }
@@ -568,11 +690,20 @@ pub(crate) fn edit_parameter(
     if param.draft() == draft {
         return Ok(());
     }
-    let value = param.parse(draft)?;
     let mut next = body.clone();
-    next.uniforms
-        .get_or_insert_with(BTreeMap::new)
-        .insert(param.name.clone(), value);
+    if param.is_texture() && draft.trim().eq_ignore_ascii_case("Unbound") {
+        if let Some(uniforms) = &mut next.uniforms {
+            uniforms.remove(&param.name);
+            if uniforms.is_empty() {
+                next.uniforms = None;
+            }
+        }
+    } else {
+        let value = param.parse(draft)?;
+        next.uniforms
+            .get_or_insert_with(BTreeMap::new)
+            .insert(param.name.clone(), value);
+    }
     replace(state, index, next)
 }
 

@@ -81,15 +81,7 @@ impl PropertyPanel {
         point: Point2D,
     ) -> Option<PropertyPanelAction> {
         // Design / Code tab strip — clickable on either tab, incl. multi-select.
-        if let Some(tab) = sections::tab_strip_hit(
-            &self.labels,
-            panel_rect.origin.x,
-            panel_rect.origin.y,
-            point,
-            self.snapshot.widget.is_some(),
-            self.code_tab_available,
-            self.density_scale > 1.0,
-        ) {
+        if let Some(tab) = self.tab_at_logical(panel_rect, point) {
             return Some(PropertyPanelAction::SetPropertyTab(tab));
         }
         if self.is_multi {
@@ -423,6 +415,12 @@ impl PropertyPanel {
         if self.page_only {
             return self.page_input_at(panel_rect, point);
         }
+        if self.shape.is_some_and(|profile| profile.editable)
+            && super::shape::name_rect(panel_rect).contains(point)
+            && panel_rect.contains(point)
+        {
+            return Some(PropertyFocus::NodeName);
+        }
         if !self.point_in_section_viewport(panel_rect, point) {
             return None;
         }
@@ -498,6 +496,17 @@ impl PropertyPanel {
     ) -> Option<op_editor_core::PropertyTab> {
         let point = self.logical_point(panel_rect, point);
         let panel_rect = self.logical_rect(panel_rect);
+        self.tab_at_logical(panel_rect, point)
+    }
+
+    fn tab_at_logical(
+        &self,
+        panel_rect: Rect,
+        point: Point2D,
+    ) -> Option<op_editor_core::PropertyTab> {
+        if self.content_sized() {
+            return None;
+        }
         sections::tab_strip_hit(
             &self.labels,
             panel_rect.origin.x,

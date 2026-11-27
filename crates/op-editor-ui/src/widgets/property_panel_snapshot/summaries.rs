@@ -269,7 +269,7 @@ impl EffectKind {
 /// One effect's editable scalar parameters, formatted for the
 /// Effects section. Shadow uses all four; the blur kinds use `blur`
 /// as the radius and leave offset / spread at 0.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct EffectSummary {
     pub kind: EffectKind,
     pub visible: bool,
@@ -280,6 +280,8 @@ pub struct EffectSummary {
     /// Effect colour — Shadow carries an authored hex string; the
     /// blur kinds don't have a colour field and use transparent.
     pub color: Color,
+    pub(crate) shader_inputs: Vec<super::super::property_panel_shader_model::ShaderParameter>,
+    pub(crate) shader_notice: Option<op_editor_core::ui_draft::ShaderFillNotice>,
 }
 
 impl EffectSummary {
@@ -313,6 +315,8 @@ impl EffectSummary {
                     b: 0.0,
                     a: 0.25,
                 }),
+                shader_inputs: Vec::new(),
+                shader_notice: None,
             },
             PenEffect::Blur(b) => EffectSummary {
                 kind: EffectKind::LayerBlur,
@@ -322,6 +326,8 @@ impl EffectSummary {
                 blur: b.radius,
                 spread: 0.0,
                 color: Color::TRANSPARENT,
+                shader_inputs: Vec::new(),
+                shader_notice: None,
             },
             PenEffect::BackgroundBlur(b) => EffectSummary {
                 kind: EffectKind::BackgroundBlur,
@@ -331,6 +337,8 @@ impl EffectSummary {
                 blur: b.radius,
                 spread: 0.0,
                 color: Color::TRANSPARENT,
+                shader_inputs: Vec::new(),
+                shader_notice: None,
             },
             PenEffect::Shader(s) => EffectSummary {
                 kind: match s.preset.as_deref() {
@@ -345,6 +353,8 @@ impl EffectSummary {
                 blur: 0.0,
                 spread: 0.0,
                 color: Color::TRANSPARENT,
+                shader_inputs: super::super::property_panel_shader_model::effect_parameters(s),
+                shader_notice: None,
             },
         }
     }

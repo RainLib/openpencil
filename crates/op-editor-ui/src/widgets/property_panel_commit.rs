@@ -19,7 +19,7 @@
 //! are read side by side.
 
 use jian_ops_schema::node::PenNode;
-use op_editor_core::{EditorState, PropertyFocus};
+use op_editor_core::{EditorState, PenNodeExt, PropertyFocus};
 
 use super::property_panel_shader_model::{self as shader, ShaderEditError};
 use crate::util::{
@@ -59,12 +59,20 @@ pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> St
                 .map(format_panel_number)
                 .unwrap_or_else(|| "0".to_string())
         }
+        F::ShaderEffectTexture(index, row) => panel
+            .snapshot
+            .effects
+            .get(index)
+            .and_then(|effect| effect.shader_inputs.get(row))
+            .map_or_else(String::new, |parameter| parameter.draft()),
         F::EffectRadius(index) => panel
             .snapshot
             .effects
             .get(index)
             .map(|effect| format_panel_number(effect.blur))
             .unwrap_or_else(|| "0".to_string()),
+        F::NodeName => panel.snapshot.name.clone(),
+        F::NodeContext => panel.shape_context.clone(),
         F::Opacity => format_panel_number(panel.snapshot.opacity_percent),
         F::PolygonSides => panel.snapshot.polygon_sides.unwrap_or(3).to_string(),
         F::EllipseStart => format_panel_number(
@@ -240,6 +248,76 @@ pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> St
     }
 }
 
+/// Select the next editable row by the painted order, not enum order. The
+/// host commits the current draft with its own compiler before calling this.
+pub fn step_workspace_input(
+    state: &mut EditorState,
+    scene: &crate::layout_scene::LayoutScene,
+    panel_rect: crate::Rect,
+    previous: PropertyFocus,
+    backward: bool,
+    now_ms: u64,
+) -> Option<PropertyFocus> {
+    use super::property_panel_sections::editable_input_rects_with_interactions;
+    let panel = PropertyPanel::for_selection_with_scene(state, scene)?;
+    if !panel.content_sized() {
+        return None;
+    }
+    let mut fields = editable_input_rects_with_interactions(
+        panel_rect,
+        panel.visible_sections(),
+        &panel.snapshot.fills,
+        &panel.snapshot.effects,
+        &panel.snapshot.interactions,
+    );
+    fields.push((
+        PropertyFocus::NodeName,
+        super::property_panel::shape::name_rect(panel_rect),
+    ));
+    fields.sort_by(|(_, a), (_, b)| {
+        a.origin
+            .y
+            .total_cmp(&b.origin.y)
+            .then(a.origin.x.total_cmp(&b.origin.x))
+    });
+    let index = fields.iter().position(|(focus, _)| *focus == previous)?;
+    let index = if backward {
+        index.checked_sub(1)?
+    } else {
+        index + 1
+    };
+    let &(focus, rect) = fields.get(index)?;
+    seed_workspace_input(state, focus, property_focus_initial(focus, &panel), now_ms);
+    if focus != PropertyFocus::NodeName {
+        let top = panel_rect.origin.y + panel.pinned_height() + 4.0;
+        let bottom = panel_rect.origin.y + panel_rect.size.y - 4.0;
+        let min = rect.origin.y + rect.size.y - bottom;
+        let max = rect.origin.y - top;
+        let offset = panel.scroll.max(min).min(max);
+        state.editor_ui.property_panel_scroll.offset = offset.clamp(
+            0.0,
+            (panel.content_height(panel_rect) - panel_rect.size.y).max(0.0),
+        );
+    }
+    Some(focus)
+}
+
+fn seed_workspace_input(
+    state: &mut EditorState,
+    focus: PropertyFocus,
+    initial: String,
+    now_ms: u64,
+) {
+    state.ui.property_focus = Some(focus);
+    state.ui.property_caret_pos = initial.len();
+    state.ui.property_input.set_text(initial.clone());
+    state.ui.property_input.touch(now_ms);
+    state.ui.property_input_draft = initial;
+    state.ui.property_caret_anchor_ms = now_ms;
+    state.ui.property_draft_select_all = false;
+    state.chat.focused = false;
+}
+
 /// Read one text field off the selected widget's snapshot, defaulting to
 /// the empty draft when the selection carries no widget section.
 fn widget_text<F>(panel: &PropertyPanel, field: F) -> String
@@ -349,6 +427,20 @@ pub fn commit_property_focus(
     let before = state.snapshot_for_history();
     let instance_scope = state.begin_instance_write_for_anchor();
     match focus {
+        PropertyFocus::NodeName => {
+            if state
+                .selected_node()
+                .and_then(|node| node.base().name.as_deref())
+                != Some(draft.trim())
+                && !draft.trim().is_empty()
+            {
+                let _ = state.apply(op_editor_core::EditorCommand::SetNodeName {
+                    node_id: state.selection.anchor.clone(),
+                    name: draft,
+                });
+            }
+        }
+        PropertyFocus::NodeContext => super::property_panel::shape::commit_context(state, &draft),
         PropertyFocus::PageBackgroundHex => {
             let authored = draft.trim();
             // A page with no authored background seeds an empty draft.
@@ -373,6 +465,18 @@ pub fn commit_property_focus(
         PropertyFocus::ShaderUniform(index, row) => {
             let result = shader::edit_parameter(state, index, row, &draft);
             store_shader_result(state, index, None, result);
+        }
+        PropertyFocus::ShaderEffectTexture(index, row) => {
+            state.editor_ui.shader_effect_notice =
+                shader::edit_effect_texture(state, index, row, &draft)
+                    .err()
+                    .map(|error| op_editor_core::ui_draft::ShaderFillNotice {
+                        node: state.selection.anchor.clone(),
+                        revision: state.document_revision(),
+                        index,
+                        message: error.message(),
+                        source_draft: None,
+                    });
         }
         PropertyFocus::FillHex(index) => {
             let stripped = draft.trim().trim_start_matches('#');

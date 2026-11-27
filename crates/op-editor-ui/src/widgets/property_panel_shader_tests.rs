@@ -300,7 +300,7 @@ fn scalar_inspector_edit_preserves_authored_texture_binding() {
             .unwrap()
             .parameters
             .len(),
-        1
+        2
     );
     edit(&mut state, focus, "0.5", |_| {
         panic!("scalar edits do not recompile SkSL")
@@ -317,4 +317,61 @@ fn scalar_inspector_edit_preserves_authored_texture_binding() {
     assert!(state.apply(EditorCommand::Redo));
     let reopened = selected_state(&serde_json::to_string(&state.doc).unwrap());
     assert_eq!(shader(&reopened), &authored);
+}
+
+#[test]
+fn both_texture_stages_roundtrip_without_authorizing_an_image_or_reordering_effects() {
+    use jian_ops_schema::style::PenEffect;
+
+    let mut state = selected_state(
+        r##"{"version":"1.1","children":[{
+            "type":"rectangle","id":"shape","width":200,"height":120,
+            "fill":[{"type":"shader","sksl":"uniform shader tex; half4 main(float2 p){return tex.eval(p);}",
+            "uniforms":{"tex":{"source":"image","url":"./素材/原图.png"}}}],
+            "effects":[{"type":"shader","preset":"ascii"},
+            {"type":"shader","sksl":"uniform shader src; half4 main(float2 p){return src.eval(p);}",
+            "uniforms":{"src":{"source":"object"}}},{"type":"blur","radius":3}]
+        }]}"##,
+    );
+    let panel = PropertyPanel::for_selection(&state).unwrap();
+    let param = PropertyFocus::ShaderUniform(0, 0);
+    let effect = PropertyFocus::ShaderEffectTexture(1, 0);
+    assert_eq!(
+        property_focus_initial(param, &panel),
+        "Image: ./素材/原图.png"
+    );
+    assert_eq!(property_focus_initial(effect, &panel), "Object");
+    let no_compile = |_: &str| panic!("texture edits do not compile SkSL");
+    edit(&mut state, param, "Previous fill", no_compile);
+    edit(&mut state, effect, "Previous fill", no_compile);
+    assert!(state.editor_ui.shader_effect_notice.is_some());
+    edit(&mut state, effect, "Backdrop", no_compile);
+    assert!(state.editor_ui.shader_effect_notice.is_none());
+    edit(
+        &mut state,
+        effect,
+        "Image: ./素材/%E5%9B%BE.png",
+        no_compile,
+    );
+    assert_eq!(state.project_images.len(), 0);
+    let snapshot = state.doc.clone();
+    assert!(state.apply(EditorCommand::Undo));
+    let panel = PropertyPanel::for_selection(&state).unwrap();
+    assert_eq!(property_focus_initial(effect, &panel), "Backdrop");
+    assert!(state.apply(EditorCommand::Redo));
+    let reopened = selected_state(&serde_json::to_string(&state.doc).unwrap());
+    assert_eq!(reopened.doc, snapshot);
+    let node = reopened.selected_node().unwrap();
+    let [PenEffect::Shader(first), PenEffect::Shader(second), PenEffect::Blur(_)] =
+        op_editor_core::fills::node_effects(node)
+    else {
+        panic!("effect order changed");
+    };
+    assert_eq!(first.preset.as_deref(), Some("ascii"));
+    assert_eq!(
+        second.uniforms.as_ref().unwrap()["src"],
+        ShaderUniformValue::Texture(ShaderTexture::Image {
+            url: "./素材/%E5%9B%BE.png".into()
+        },)
+    );
 }

@@ -122,7 +122,11 @@ pub trait NavigationHost {
         if !super::editor_panel_chrome::inspector_button_at(self.navigation_state(), width, height)
             .is_some_and(|rect| rect.contains(point))
         {
-            return false;
+            return super::editor_panel_chrome::collapsed_inspector_header(
+                self.navigation_state(),
+                width,
+            )
+            .is_some_and(|header| header.contains(point));
         }
         self.navigation_blur();
         toggle_inspector(self.navigation_state());

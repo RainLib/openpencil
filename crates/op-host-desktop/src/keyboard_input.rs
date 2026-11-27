@@ -90,6 +90,12 @@ impl DesktopApp {
             .editor_ui
             .home_composer_owns_keyboard();
         match logical_key {
+            Key::Named(NamedKey::Tab)
+                if !self.zoom_modifier
+                    && self.host.apply_workspace_property_tab(self.shift_modifier) =>
+            {
+                consumed = true;
+            }
             // Studio (Home / workspace) keyboard navigation: Tab moves the
             // focus ring, Enter / Space activate the focused control. Ahead
             // of every other arm so Enter does not also send.

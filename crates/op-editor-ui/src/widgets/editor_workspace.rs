@@ -173,12 +173,32 @@ impl EditorWorkspaceLayout {
 
     pub fn inspector(state: &EditorState, w: f32, h: f32) -> Rect {
         let (_, inspector_w, _) = Self::column_edges(state, w);
-        Rect::xywh(
+        let mut rect = Rect::xywh(
             (w - inspector_w - INSET).max(0.0),
             TOP_BAR_HEIGHT,
             inspector_w,
             (h - TOP_BAR_HEIGHT - INSET).max(0.0),
-        )
+        );
+        if state.right_rail_visible()
+            && matches!(
+                state.editor_ui.effective_property_tab(),
+                op_editor_core::PropertyTab::Design
+            )
+            && matches!(
+                state.selected_node(),
+                Some(
+                    jian_ops_schema::node::PenNode::Rectangle(_)
+                        | jian_ops_schema::node::PenNode::Frame(_)
+                )
+            )
+        {
+            if let Some(panel) =
+                super::PropertyPanel::for_selection(state).filter(|panel| panel.content_sized())
+            {
+                rect.size.y = rect.size.y.min(panel.content_height(rect));
+            }
+        }
+        rect
     }
 
     pub fn new(state: &EditorState, w: f32, h: f32) -> Self {

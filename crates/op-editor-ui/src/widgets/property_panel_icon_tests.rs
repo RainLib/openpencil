@@ -16,6 +16,7 @@ fn state_from(src: &str) -> EditorState {
 fn visible_for(panel: &PropertyPanel) -> sections::VisibleSections {
     let caps = SectionCapabilities::for_kind(&panel.snapshot.kind_variant);
     sections::VisibleSections {
+        shape: None,
         create_component: caps.create_component && panel.snapshot.can_create_component,
         component_button: crate::widgets::property_panel_visibility::ComponentButtonState::Create,
         variant_rows: crate::widgets::property_panel_variants::VariantRows::Hidden,

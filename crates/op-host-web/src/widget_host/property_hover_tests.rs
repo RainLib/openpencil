@@ -114,10 +114,8 @@ fn effect_add_menu_hover_clears_overlapped_property_action_hover() {
     host.editor_state
         .set_single_selection(op_editor_core::NodeId::new("hover-overlap"));
     host.mark_dirty();
-    // The inspector stack has grown past 800 px (compositing rows,
-    // size toggles, per-corner radius) — give the window enough height
-    // that the Effects section (and the Interactions rows its popup
-    // drops over) are on screen.
+    // Keep the Effects and Export buttons in view. The menu overlaps
+    // the body's actions, but should own hover until it is dismissed.
     host.last_viewport_w = 1200.0;
     host.last_viewport_h = 1180.0;
 
@@ -126,9 +124,7 @@ fn effect_add_menu_hover_clears_overlapped_property_action_hover() {
     host.editor_state.editor_ui.toggle_effect_add_picker();
     let popup_panel = PropertyPanel::for_selection(&host.editor_state).expect("property panel");
 
-    // The Effects popup drops over the Interactions section in this layout.
-    // Resolve the painted popup once, then walk its short centre line to find
-    // row 1 without baking private row metrics into the host test.
+    // Resolve the painted popup without hardcoding its overlap row.
     let menu = popup_panel
         .effect_add_menu_rect(rect)
         .expect("effect menu bounds");
@@ -139,19 +135,19 @@ fn effect_add_menu_hover_clears_overlapped_property_action_hover() {
                 menu.origin.x + dx as f32 + 0.5,
                 menu.origin.y + dy as f32 + 0.5,
             );
-            if popup_panel.effect_add_menu_row_at(rect, point) == Some(1) {
+            if let Some(row) = popup_panel.effect_add_menu_row_at(rect, point) {
                 if let Some(action_hover) = base_panel.action_hover_index(rect, point) {
-                    overlap = Some((point, action_hover));
+                    overlap = Some((point, action_hover, row));
                     break 'popup;
                 }
             }
         }
     }
-    let (point, stale_action_hover) = overlap.expect("effect menu overlaps a property action");
+    let (point, stale_action_hover, row) = overlap.expect("effect menu overlaps a property action");
     host.editor_state.editor_ui.property_action_hover = Some(stale_action_hover);
 
     assert!(host.apply_cursor_move(point.x, point.y));
-    assert_eq!(host.editor_state.editor_ui.effect_add_menu_hover, Some(1));
+    assert_eq!(host.editor_state.editor_ui.effect_add_menu_hover, Some(row));
     assert_eq!(
         host.editor_state.editor_ui.property_action_hover, None,
         "the popup must clear the inspector action hover beneath it"

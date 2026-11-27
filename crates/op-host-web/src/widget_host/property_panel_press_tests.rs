@@ -462,6 +462,16 @@ fn web_property_panel_layout_actions_write_selected_node() {
     );
     host.editor_state.set_single_selection(NodeId::new("n62"));
 
+    let toggle_layout = point_for_action(&host, |action| {
+        use op_editor_core::property_panel_state::InspectorDisclosure;
+        use op_editor_ui::widgets::property_panel::ShapeAction;
+        matches!(
+            action,
+            PropertyPanelAction::Shape(ShapeAction::Toggle(InspectorDisclosure::Layout))
+        )
+    });
+    assert!(host.apply_press(toggle_layout.x, toggle_layout.y, VIEWPORT_W, VIEWPORT_H));
+
     let vertical = point_for_action(&host, |action| {
         matches!(
             action,

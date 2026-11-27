@@ -58,7 +58,7 @@ fn effects_add_menu_hits_ordinary_effects_and_shader_presets() {
 }
 
 #[test]
-fn effects_add_menu_owns_feedback_above_the_covered_interaction_row() {
+fn effects_add_menu_owns_feedback_above_the_covered_export_row() {
     use crate::widgets::EffectAddMenuHit;
 
     let mut state = EditorState::sample();
@@ -83,18 +83,17 @@ fn effects_add_menu_owns_feedback_above_the_covered_interaction_row() {
         false,
         false,
     );
-    let (interaction_index, interaction_rect) = action_rects
+    let (export_index, export_rect) = action_rects
         .iter()
         .enumerate()
         .find_map(|(index, (action, rect))| {
-            matches!(action, PropertyPanelAction::ToggleInteractionMenu(_))
-                .then_some((index, *rect))
+            matches!(action, PropertyPanelAction::ToggleExportScalePicker).then_some((index, *rect))
         })
-        .expect("frame panel has an Add interaction action");
+        .expect("frame panel has an Export scale action");
 
     // Reproduce the stale lower hover that existed when the Effects menu was
-    // opened while the cursor crossed into its overlap with Interactions.
-    state.editor_ui.property_action_hover = Some(interaction_index);
+    // opened while the cursor crossed into its overlap with Export.
+    state.editor_ui.property_action_hover = Some(export_index);
     state.editor_ui.toggle_effect_add_picker();
     let mut panel = PropertyPanel::for_selection(&state).expect("open effects menu panel");
     assert_eq!(
@@ -109,18 +108,18 @@ fn effects_add_menu_owns_feedback_above_the_covered_interaction_row() {
     let (popup_action, overlap_point) = rows
         .iter()
         .find_map(|(action, popup_row)| {
-            let left = popup_row.origin.x.max(interaction_rect.origin.x);
-            let top = popup_row.origin.y.max(interaction_rect.origin.y);
+            let left = popup_row.origin.x.max(export_rect.origin.x);
+            let top = popup_row.origin.y.max(export_rect.origin.y);
             let right = (popup_row.origin.x + popup_row.size.x)
-                .min(interaction_rect.origin.x + interaction_rect.size.x);
+                .min(export_rect.origin.x + export_rect.size.x);
             let bottom = (popup_row.origin.y + popup_row.size.y)
-                .min(interaction_rect.origin.y + interaction_rect.size.y);
+                .min(export_rect.origin.y + export_rect.size.y);
             (right > left && bottom > top).then_some((
                 action.clone(),
                 Point2D::new((left + right) / 2.0, (top + bottom) / 2.0),
             ))
         })
-        .expect("downward Effects menu overlaps Add interaction");
+        .expect("downward Effects menu overlaps Export");
 
     assert!(matches!(
         panel.effect_add_menu_hit(rect, overlap_point),
@@ -135,7 +134,7 @@ fn effects_add_menu_owns_feedback_above_the_covered_interaction_row() {
 
     // Even if a caller injects a stale body hover into the immutable panel,
     // popup chrome is painted later and therefore remains visually top-most.
-    panel.action_hover = Some(interaction_index);
+    panel.action_hover = Some(export_index);
     let theme = panel.theme;
     let mut backend = RoundFillBackend::default();
     {
@@ -148,7 +147,7 @@ fn effects_add_menu_owns_feedback_above_the_covered_interaction_row() {
         .fills
         .iter()
         .position(|(painted, color)| {
-            *painted == interaction_rect && color_eq(*color, theme.button_hover)
+            *painted == export_rect && color_eq(*color, theme.button_hover)
         })
         .expect("injected body hover paints its feedback wash");
     let popup_background_paint = backend

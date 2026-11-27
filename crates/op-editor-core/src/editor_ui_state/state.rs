@@ -8,10 +8,7 @@ use crate::node_id::NodeId;
 use crate::tool::Tool;
 use std::collections::HashSet;
 
-/// Editor-UI overlay + panel state — the widget-layer toggles, hover
-/// targets, menu / modal open flags and panel metrics that the ~30
-/// editor widgets paint from. Faithful superset of the UI subset
-/// of shell-core's `UiState`.
+/// Widget-layer overlays, hover targets, menu flags, and panel metrics.
 ///
 /// The *editor-state* subset of `UiState` (focused property field +
 /// drafts, pen-tool path, color picker, text-edit drafts, variable
@@ -27,6 +24,7 @@ pub struct EditorUiState {
     pub property_panel_width: f32,
     /// User folded the professional editor's inspector without deselecting.
     pub property_panel_collapsed: bool,
+    pub inspector_sections: crate::property_panel_state::InspectorSections,
     pub property_panel_disclosure_hovered: bool,
     /// Whether this session's Chat-tab width bump has run (`CHAT_TAB_MIN_WIDTH`).
     pub chat_tab_width_bumped: bool,
@@ -56,7 +54,7 @@ pub struct EditorUiState {
     /// User's OpenPencil theme preference — TopBar Sun icon flips it.
     pub theme_mode: ThemeMode,
     /// Page-lifetime color scheme imposed by an embedding host. Paint-only;
-    /// separate from `theme_mode`, so host theme changes never persist.
+    /// This override never persists.
     pub host_theme_override: Option<ThemeMode>,
     /// First-launch surface preference. Home and Canvas share one document;
     /// this only decides which chrome is visible when the app starts without
@@ -445,6 +443,7 @@ pub struct EditorUiState {
     pub fill_type_picker_index: usize,
     pub fill_type_picker_shader_sources: bool,
     pub shader_fill_notice: Option<crate::ui_draft::ShaderFillNotice>,
+    pub shader_effect_notice: Option<crate::ui_draft::ShaderFillNotice>,
     /// Shared dropdown interaction state for node blend, node mask, and
     /// per-fill blend-mode options.
     pub compositing_picker: jian_widgets::components::select::SelectState,

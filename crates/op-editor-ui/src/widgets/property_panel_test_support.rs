@@ -4,7 +4,7 @@
 //! test files don't duplicate the `EditorState` builder, the visible-
 //! section projection, or the paint-op-counting `RenderBackend`.
 
-use super::property_panel::{PropertyPanel, SectionCapabilities};
+use super::property_panel::PropertyPanel;
 use super::property_panel_sections as sections;
 use crate::widgets::{PaintCx, Widget};
 use crate::{Color, ImageAdjustments, ImageBlendMode, ImageDrawMode, Point2D, Rect};
@@ -18,72 +18,9 @@ pub(super) fn state_from(src: &str) -> EditorState {
     EditorState::from_document(doc)
 }
 
-/// Project the panel's snapshot onto the `VisibleSections` the layout
-/// walkers consume — mirrors what `PropertyPanel::paint` derives.
+/// The same section visibility used by paint and hit testing.
 pub(super) fn visible_for(panel: &PropertyPanel) -> sections::VisibleSections {
-    let caps = SectionCapabilities::for_kind(&panel.snapshot.kind_variant);
-    sections::VisibleSections {
-        create_component: panel.snapshot.is_instance
-            || (caps.create_component
-                && panel.snapshot.can_create_component
-                && !panel.component_variants.is_set()),
-        variant_rows: panel.component_variants.rows(),
-        component_button: if panel.snapshot.is_instance {
-            crate::widgets::property_panel_visibility::ComponentButtonState::Instance {
-                component_count: panel.instance_component_options.len(),
-                picker_open: panel.instance_component_picker_open,
-            }
-        } else if panel.snapshot.is_reusable {
-            crate::widgets::property_panel_visibility::ComponentButtonState::DetachComponent
-        } else {
-            crate::widgets::property_panel_visibility::ComponentButtonState::Create
-        },
-        flex_layout: caps.flex_layout,
-        flex_layout_mode: panel.snapshot.flex_layout,
-        padding_edit_mode: op_editor_core::PaddingEditMode::from_values(
-            panel.snapshot.layout_padding.top,
-            panel.snapshot.layout_padding.right,
-            panel.snapshot.layout_padding.bottom,
-            panel.snapshot.layout_padding.left,
-        ),
-        layout_justify: panel.snapshot.layout_justify,
-        layout_align: panel.snapshot.layout_align,
-        size_options: caps.size_options,
-        touch_controls: panel.density_scale > 1.0,
-        size_fill_width: panel.snapshot.size_fill_width,
-        size_fill_height: panel.snapshot.size_fill_height,
-        size_hug_width: panel.snapshot.size_hug_width,
-        size_hug_height: panel.snapshot.size_hug_height,
-        clip_content: panel.snapshot.can_clip_content,
-        text: caps.text && panel.snapshot.text.is_some(),
-        icon: panel.snapshot.icon.is_some(),
-        widget: panel.snapshot.widget.as_ref().map(|w| w.kind),
-        widget_checked: panel.snapshot.widget.as_ref().is_some_and(|w| w.checked),
-        image: caps.image && panel.snapshot.is_image_node,
-        video: caps.image && panel.snapshot.video.is_some(),
-        generator: panel.snapshot.generator.as_ref().map(|g| g.rows()),
-        image_warning: false,
-        opacity: caps.opacity,
-        compositing: !panel.is_multi,
-        corner_radius: panel.snapshot.has_corner_radius,
-        corner_per_corner: panel.snapshot.supports_per_corner,
-        corner_expand: panel.corner_expand_open,
-        path_fill_rule: panel.snapshot.path_fill_rule,
-        polygon_sides: panel.snapshot.polygon_sides.is_some(),
-        ellipse_arc: panel.snapshot.ellipse_arc.is_some(),
-        fill: caps.fill,
-        stroke: caps.stroke,
-        stroke_edit_mode: panel.stroke_edit_mode,
-        stroke_mode_popover_open: panel.stroke_mode_popover_open,
-        color_variable_count: panel.color_variable_count,
-        fill_variable_bound: panel.fill_variable_ref.is_some(),
-        stroke_variable_bound: panel.stroke_variable_ref.is_some(),
-        effects: caps.effects,
-        export: caps.export,
-        fill_type: panel.fill_type,
-        gradient_stop_count: panel.snapshot.gradient_stops.len(),
-        interactions: caps.interactions,
-    }
+    panel.visible_sections()
 }
 
 /// Minimal `RenderBackend` that counts paint ops + records what was

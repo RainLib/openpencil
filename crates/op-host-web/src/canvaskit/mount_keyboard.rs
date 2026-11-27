@@ -109,6 +109,7 @@ pub(super) fn register_keyboard_listeners(
                 evt.prevent_default();
             }
             match key.as_str() {
+                "Tab" if !is_mod && b.host.apply_workspace_property_tab(shift) => consumed = true,
                 "Backspace" if !is_mod => consumed = b.host.apply_backspace(),
                 "Delete" if !is_mod => consumed = b.host.apply_delete(),
                 "Enter" if !is_mod => consumed = b.host.apply_send(),

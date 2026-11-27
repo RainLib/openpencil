@@ -233,3 +233,216 @@ fn editor_sample_preserves_selection_and_document_across_chrome_and_presentation
     assert!(!host.preview_slideshow_active());
     assert_eq!(host.editor_state().doc, doc_before);
 }
+
+const R5_FIXTURE: &str = include_str!("fixtures/r5-inspector.op");
+
+fn r5_host(source: &str) -> WidgetHostNative {
+    let doc = jian_ops_schema::load_str(source).unwrap().value;
+    let mut state = EditorState::from_document(doc);
+    state.editor_ui.home.hide();
+    state.editor_ui.locale = Locale::EnUs;
+    state.editor_ui.theme_mode = op_editor_core::ThemeMode::Dark;
+    state.viewport.pan(675.0, 514.0);
+    let mut host = WidgetHostNative::new();
+    host.install_imported_state(state);
+    host.set_now_ms(1000);
+    host
+}
+
+#[test]
+fn workspace_inspector_replays_native_focus_scroll_and_history() {
+    use op_editor_core::{PenNodeExt, PropertyFocus};
+    use op_editor_ui::widgets::PropertyPanel;
+
+    let mut host = r5_host(R5_FIXTURE);
+    shot(&mut host, "r5-start");
+    let child = NodeId::new("rectangle");
+    host.set_modifier_direct_select(true);
+    click(&mut host, Point2D::new(606.0, 385.0));
+    host.set_modifier_direct_select(false);
+    assert_eq!(host.editor_state().selection.anchor, child);
+    let panel_rect = geometry::property_panel_rect(host.editor_state(), W, H);
+    assert_eq!(
+        (panel_rect.origin.x, panel_rect.origin.y, panel_rect.size.x),
+        (1069.0, 52.0, 221.0)
+    );
+    let panel = PropertyPanel::for_selection(host.editor_state()).unwrap();
+    assert_eq!(panel_rect.size.y, panel.content_height(panel_rect));
+    shot(&mut host, "r5-rectangle-1298");
+
+    let camera = host.editor_state().viewport;
+    let zoom = geometry::status_bar_rect(host.editor_state(), W, H).unwrap();
+    let close = editor_panel_chrome::inspector_button(host.editor_state(), W).unwrap();
+    click(&mut host, close.origin + close.size * 0.5);
+    assert!(!host.editor_state().property_panel_visible());
+    let closed = geometry::status_bar_rect(host.editor_state(), W, H).unwrap();
+    assert_eq!(closed.origin.x - zoom.origin.x, 229.0);
+    shot(&mut host, "r5-hidden-1298");
+    let open = editor_panel_chrome::inspector_button(host.editor_state(), W).unwrap();
+    click(&mut host, open.origin + open.size * 0.5);
+    assert_eq!(host.editor_state().selection.anchor, child);
+    assert_eq!(host.editor_state().viewport, camera);
+
+    click(&mut host, Point2D::new(1124.0, 289.0));
+    assert_eq!(
+        host.editor_state().ui.property_focus,
+        Some(PropertyFocus::PositionX)
+    );
+    assert!(host.apply_select_all());
+    assert!(host.apply_text('7'));
+    assert!(host.apply_text('2'));
+    shot(&mut host, "r5-position-input");
+    assert!(host.apply_workspace_property_tab(false));
+    assert_eq!(
+        host.editor_state().ui.property_focus,
+        Some(PropertyFocus::PositionY)
+    );
+    assert_eq!(
+        host.editor_state().selected_node().unwrap().base().x,
+        Some(72.0)
+    );
+    assert!(host.apply_escape());
+    assert!(host.apply_undo());
+    assert_eq!(
+        host.editor_state().selected_node().unwrap().base().x,
+        Some(58.0)
+    );
+
+    click(&mut host, Point2D::new(1263.0, 632.0));
+    assert!(
+        op_editor_core::fills::node_stroke_width(host.editor_state().selected_node().unwrap())
+            .is_some()
+    );
+    assert!(host.apply_undo());
+    assert!(
+        op_editor_core::fills::node_stroke_width(host.editor_state().selected_node().unwrap())
+            .is_none()
+    );
+
+    let (w, h) = (820.0, 700.0);
+    shot_at(&mut host, w, h, "r5-rectangle-820");
+    let panel = geometry::property_panel_rect(host.editor_state(), w, h);
+    assert_eq!(panel.size.y, 640.0);
+    let camera = host.editor_state().viewport;
+    assert!(host.apply_wheel(727.0, 574.0, -640.0, w, h));
+    assert!(host.editor_state().editor_ui.property_panel_scroll.offset > 0.0);
+    assert_eq!(host.editor_state().viewport, camera);
+    shot_at(&mut host, w, h, "r5-rectangle-820-scrolled");
+
+    host.editor_state_mut()
+        .set_single_selection(NodeId::new("frame"));
+    host.editor_state_mut()
+        .editor_ui
+        .property_panel_scroll
+        .offset = 0.0;
+    shot(&mut host, "r5-frame-1298");
+}
+
+#[test]
+fn native_shader_texture_edit_uses_skia_validation_and_host_keys() {
+    use jian_ops_schema::style::{PenFill, ShaderTexture, ShaderUniformValue};
+    use op_editor_core::PropertyFocus as F;
+    use op_editor_ui::widgets::{PropertyPanel, PropertyPanelAction};
+
+    let mut host = r5_host(R5_FIXTURE);
+    host.editor_state_mut()
+        .set_single_selection(NodeId::new("rectangle"));
+    shot(&mut host, "r5-shader-start");
+    click(&mut host, Point2D::new(1240.0, 584.0)); // Fill details
+    let click_action = |host: &mut WidgetHostNative, wanted| {
+        let r = geometry::property_panel_rect(host.editor_state(), W, H);
+        let panel = PropertyPanel::for_selection(host.editor_state()).unwrap();
+        let p = (0..r.size.y as u32)
+            .step_by(4)
+            .flat_map(|dy| {
+                (0..r.size.x as u32)
+                    .step_by(4)
+                    .map(move |dx| r.origin + Point2D::new(dx as f32 + 0.5, dy as f32 + 0.5))
+            })
+            .find(|p| panel.hit_test_action(r, *p).as_ref() == Some(&wanted))
+            .unwrap_or_else(|| panic!("action not visible: {wanted:?}"));
+        click(host, p);
+    };
+    click_action(&mut host, PropertyPanelAction::ToggleFillTypePicker(0));
+    click_action(&mut host, PropertyPanelAction::OpenShaderSourcePicker(0));
+    click_action(
+        &mut host,
+        PropertyPanelAction::SetShaderSource {
+            index: 0,
+            source: op_editor_ui::widgets::property_panel_shader_model::ShaderSourceChoice::Custom,
+        },
+    );
+    let select_field = |host: &mut WidgetHostNative, focus| {
+        let r = geometry::property_panel_rect(host.editor_state(), W, H);
+        let panel = PropertyPanel::for_selection(host.editor_state()).unwrap();
+        let x = r.origin.x + 40.0;
+        let p = (r.origin.y as i32..(r.origin.y + r.size.y) as i32)
+            .map(|y| Point2D::new(x, y as f32 + 0.5))
+            .find(|p| panel.hit_test(r, *p) == Some(focus))
+            .unwrap_or_else(|| panic!("focus not visible: {focus:?}"));
+        click(host, p + Point2D::new(0.0, 8.0));
+        assert_eq!(host.editor_state().ui.property_focus, Some(focus));
+        assert!(host.apply_select_all());
+    };
+    let get_shader = |host: &WidgetHostNative| {
+        let node = host.editor_state().selected_node().unwrap();
+        let PenFill::Shader(body) = &op_editor_core::fills::node_fills(node).unwrap()[0] else {
+            panic!("missing Shader Fill");
+        };
+        body.clone()
+    };
+    select_field(&mut host, F::ShaderSource(0));
+    let program = "uniform shader tex; half4 main(float2 p) { return tex.eval(p); }";
+    assert!(host.apply_input_paste(program));
+    assert!(host.apply_send());
+    assert_eq!(get_shader(&host).sksl.as_deref(), Some(program));
+
+    select_field(&mut host, F::ShaderUniform(0, 0));
+    assert!(host.apply_input_paste("Image: ./素材/纹理.png"));
+    assert!(host.apply_send());
+    let accepted = get_shader(&host);
+    assert_eq!(
+        accepted.uniforms.as_ref().unwrap()["tex"],
+        ShaderUniformValue::Texture(ShaderTexture::Image {
+            url: "./素材/纹理.png".into()
+        })
+    );
+    assert!(host.apply_undo());
+    assert!(!get_shader(&host)
+        .uniforms
+        .as_ref()
+        .is_some_and(|u| u.contains_key("tex")));
+    assert!(host.apply_redo());
+    assert_eq!(get_shader(&host), accepted);
+    shot(&mut host, "r5-shader-texture");
+
+    select_field(&mut host, F::ShaderSource(0));
+    assert!(host.apply_input_paste("half4 main(float2 p) { return missing; }"));
+    assert!(host.apply_send());
+    assert_eq!(get_shader(&host), accepted);
+    assert!(host
+        .editor_state()
+        .editor_ui
+        .shader_fill_notice
+        .as_ref()
+        .unwrap()
+        .message
+        .contains("missing"));
+    assert!(host.apply_wheel(1174.0, 690.0, -260.0, W, H));
+    shot(&mut host, "r5-shader-diagnostic");
+
+    let saved = serde_json::to_string_pretty(&host.editor_state().doc).unwrap();
+    let mut reopened = r5_host(&saved);
+    reopened
+        .editor_state_mut()
+        .set_single_selection(NodeId::new("rectangle"));
+    assert_eq!(get_shader(&reopened), accepted);
+    shot(&mut reopened, "r5-shader-reopened");
+    if let Some(dir) = std::env::var_os("OPENPENCIL_UX_EVIDENCE_DIR") {
+        std::fs::write(
+            std::path::Path::new(&dir).join("native-r5-reopened.op"),
+            saved,
+        )
+        .unwrap();
+    }
+}

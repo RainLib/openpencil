@@ -27,6 +27,8 @@ use std::collections::{BTreeMap, HashMap};
 /// shell-core's `PropertyFocus`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PropertyFocus {
+    NodeName,
+    NodeContext,
     /// Active page's `#RRGGBB` / `#RRGGBBAA` canvas background. This is
     /// available with no node selection.
     PageBackgroundHex,
@@ -64,6 +66,8 @@ pub enum PropertyFocus {
     ShaderSource(usize),
     /// One typed Shader parameter row (fill index, parameter index).
     ShaderUniform(usize, usize),
+    /// The texture binding of one authored shader effect in the stack.
+    ShaderEffectTexture(usize, usize),
     /// Primary image fill's Figma TILE scale.
     ImageTileScale,
     /// LinearGradient angle input — degrees in the canonical `.op`
@@ -173,7 +177,9 @@ impl PropertyFocus {
     pub fn is_free_text(self) -> bool {
         matches!(
             self,
-            PropertyFocus::WidgetPlaceholder
+            PropertyFocus::NodeName
+                | PropertyFocus::NodeContext
+                | PropertyFocus::WidgetPlaceholder
                 | PropertyFocus::WidgetValue
                 | PropertyFocus::WidgetLabel
                 | PropertyFocus::WidgetLeadingIcon
@@ -185,6 +191,7 @@ impl PropertyFocus {
                 | PropertyFocus::ComponentVariantText(_)
                 | PropertyFocus::ShaderSource(_)
                 | PropertyFocus::ShaderUniform(..)
+                | PropertyFocus::ShaderEffectTexture(..)
                 | PropertyFocus::InteractionParam(..)
                 | PropertyFocus::MotionField(_, crate::motion_summary::MotionField::Id)
                 | PropertyFocus::MotionKeyframeValue(_)

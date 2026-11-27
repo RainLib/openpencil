@@ -15,6 +15,17 @@ pub fn collab_gate_action(action: &PropertyPanelAction) -> op_editor_core::Colla
     use PropertyPanelAction as A;
 
     match action {
+        A::Shape(action) => {
+            use super::property_panel::shape::ShapeAction as S;
+            match action {
+                S::Toggle(_) => G::LocalUi,
+                S::Align(_) => G::Document(D::NodePropertyBatch),
+                S::RotateRight => G::Document(D::NodeProperty(F::Rotation)),
+                S::SetStroke(_) => G::Document(D::NodeProperty(F::Stroke)),
+                S::ToggleVisibility => G::Document(D::Unsupported(U::VisibilityAndLocking)),
+                S::FlipX | S::FlipY => G::Document(D::Unsupported(U::UnsupportedNodeProperty)),
+            }
+        }
         A::SetFlexLayout(_) => G::Document(D::NodeProperty(F::Layout)),
         A::ToggleSizeFillWidth | A::ToggleSizeHugWidth => G::Document(D::NodeProperty(F::Width)),
         A::ToggleSizeFillHeight | A::ToggleSizeHugHeight => G::Document(D::NodeProperty(F::Height)),

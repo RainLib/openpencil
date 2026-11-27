@@ -1,5 +1,58 @@
 //! Property-panel state enums shared by editor core and widget hosts.
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InspectorDisclosure {
+    Context,
+    Behavior,
+    Layout,
+    Compositing,
+    Fill,
+}
+
+/// UI-only expansion state scoped to the last node whose sections were opened.
+#[derive(Debug, Clone, Default)]
+pub struct InspectorSections {
+    anchor: crate::NodeId,
+    pinned: u8,
+    open: u8,
+}
+
+impl InspectorSections {
+    pub fn open(&self, anchor: &crate::NodeId, section: InspectorDisclosure) -> bool {
+        self.open_or(anchor, section, false)
+    }
+
+    pub fn open_or(
+        &self,
+        anchor: &crate::NodeId,
+        section: InspectorDisclosure,
+        default: bool,
+    ) -> bool {
+        let bit = 1 << section as u8;
+        if self.anchor != *anchor || self.pinned & bit == 0 {
+            default
+        } else {
+            self.open & bit != 0
+        }
+    }
+
+    pub fn toggle(&mut self, anchor: &crate::NodeId, section: InspectorDisclosure, default: bool) {
+        let open = self.open_or(anchor, section, default);
+        if self.anchor != *anchor {
+            self.anchor = anchor.clone();
+            self.pinned = 0;
+            self.open = 0;
+        }
+        let bit = 1 << section as u8;
+        self.pinned |= bit;
+        if open {
+            self.open &= !bit;
+        } else {
+            self.open |= bit;
+        }
+    }
+}
+
 /// Which PropertyPanel tab is active — toggled by `Cmd+Shift+C`.
 /// Variant order is the tab strip's left-to-right paint order:
 /// 设计 (Design) | 交互 (Interact) | 代码 (Code). `Interact` is gated

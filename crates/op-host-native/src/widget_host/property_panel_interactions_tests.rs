@@ -101,15 +101,18 @@ fn host_with_button() -> WidgetHostNative {
     host
 }
 
-fn scroll_rail_to_bottom(host: &mut WidgetHostNative) {
-    let property_rect = host.property_rect(VIEWPORT_W, VIEWPORT_H);
-    let _ = host.apply_wheel(
-        property_rect.origin.x + property_rect.size.x / 2.0,
-        property_rect.origin.y + property_rect.size.y / 2.0,
-        -10_000.0,
-        VIEWPORT_W,
-        VIEWPORT_H,
-    );
+fn reveal_interactions(host: &mut WidgetHostNative) {
+    use op_editor_core::property_panel_state::InspectorDisclosure;
+    let state = host.editor_state_mut();
+    let anchor = state.selection.anchor.clone();
+    state
+        .editor_ui
+        .inspector_sections
+        .toggle(&anchor, InspectorDisclosure::Context, false);
+    state
+        .editor_ui
+        .inspector_sections
+        .toggle(&anchor, InspectorDisclosure::Behavior, false);
 }
 
 #[test]
@@ -198,7 +201,7 @@ fn text_param_input_commits_through_the_focus_lifecycle() {
             kind: InteractionActionKind::Toast,
         },
     ));
-    scroll_rail_to_bottom(&mut host);
+    reveal_interactions(&mut host);
     let focus = op_editor_core::PropertyFocus::InteractionParam(InteractionTrigger::LongPress, 0);
     let rect = host.property_rect(VIEWPORT_W, VIEWPORT_H);
     let panel = PropertyPanel::for_selection(host.editor_state()).expect("panel");
@@ -233,7 +236,7 @@ fn text_param_input_commits_through_the_focus_lifecycle() {
 #[test]
 fn interaction_menu_hover_tracks_the_row_under_the_cursor() {
     let mut host = host_with_button();
-    scroll_rail_to_bottom(&mut host);
+    reveal_interactions(&mut host);
     host.apply_property_action(PropertyPanelAction::ToggleInteractionMenu(
         InteractionMenuTarget::AddTrigger,
     ));

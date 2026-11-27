@@ -50,12 +50,28 @@ impl PropertyPanel {
             .map(|rect| self.physical_rect(logical, rect))
     }
 
-    fn effect_add_menu_rect_logical(&self, panel_rect: Rect) -> Option<Rect> {
+    pub(super) fn effect_add_menu_rect_logical(&self, panel_rect: Rect) -> Option<Rect> {
         if !self.effect_add_picker_open {
             return None;
         }
-        self.effect_add_button_rect(self.scrolled_rect(panel_rect))
-            .map(crate::widgets::property_panel_effects::effect_add_menu_rect)
+        let trigger = self.effect_add_button_rect(self.scrolled_rect(panel_rect))?;
+        let mut menu = crate::widgets::property_panel_effects::effect_add_menu_rect(trigger);
+        if self.content_sized() {
+            let viewport = self.scrolling_viewport(panel_rect);
+            let bottom = viewport.origin.y + viewport.size.y;
+            if trigger.origin.y >= bottom || trigger.origin.y + trigger.size.y <= viewport.origin.y
+            {
+                return None;
+            }
+            if menu.origin.y + menu.size.y > bottom {
+                menu.origin.y = (trigger.origin.y - menu.size.y)
+                    .min(bottom - menu.size.y)
+                    .max(viewport.origin.y);
+            }
+            menu.size.x = menu.size.x.min(viewport.size.x);
+            menu.origin.x = menu.origin.x.max(viewport.origin.x);
+        }
+        Some(menu)
     }
 
     /// Whether `point` lies anywhere inside the open Effects add-menu chrome.
@@ -97,7 +113,7 @@ impl PropertyPanel {
         .into_iter()
         .find(|(action, _)| *action == PropertyPanelAction::ToggleMotionRow(index))?
         .1;
-        let top = crate::widgets::property_panel_inputs::TAB_HEIGHT + 8.0;
+        let top = self.pinned_height() + 8.0;
         let max = (self.logical_content_height(logical) - logical.size.y).max(0.0);
         let offset = (row.origin.y - logical.origin.y - top).clamp(0.0, max);
         Some(self.physical_length(offset))

@@ -9,7 +9,9 @@
 //! `property_panel/` submodules. Splitting the file keeps the pieces
 //! under the openpencil 800-line ceiling.
 //!
-//! Sections (top → bottom, mirroring TS order):
+//! The professional workspace uses the compact shape plan in `shape` for
+//! a single ordinary Frame or Rectangle. Other inspector variants retain
+//! the following section stack:
 //!   1. Tab strip (Design / Code)
 //!   2. Header (kind label) + Create component button
 //!   3. Position — X / Y / rotation / R
@@ -42,8 +44,12 @@ mod density;
 mod hit;
 mod menus;
 mod paint;
+pub(crate) mod shape;
+mod shape_paint;
+pub(crate) mod shape_style;
 
 pub use build::ColorVariableOption;
+pub use shape::ShapeAction;
 
 pub const PROPERTY_PANEL_WIDTH: f32 = 280.0;
 
@@ -80,6 +86,8 @@ pub enum EffectAddMenuHit {
 pub struct PropertyPanel {
     pub id: WidgetId,
     pub snapshot: NodeSnapshot,
+    shape: Option<shape::ShapeProfile>,
+    pub(crate) shape_context: String,
     pub theme: Theme,
     /// Paint / hit-test scale for touch chrome. Desktop stays exactly 1:1.
     pub(crate) density_scale: f32,
@@ -301,8 +309,30 @@ impl PropertyPanel {
     /// band must not fall through to a section row scrolled up
     /// under it (paint clips there; hit-test must agree).
     fn point_in_section_viewport(&self, panel_rect: Rect, point: Point2D) -> bool {
-        panel_rect.contains(point)
-            && point.y >= panel_rect.origin.y + crate::widgets::property_panel_inputs::TAB_HEIGHT
+        panel_rect.contains(point) && point.y >= panel_rect.origin.y + self.pinned_height()
+    }
+
+    pub(crate) fn pinned_height(&self) -> f32 {
+        if self.shape.is_some() {
+            shape::HEADER_H
+        } else {
+            crate::widgets::property_panel_inputs::TAB_HEIGHT
+        }
+    }
+
+    pub(crate) fn scrolling_viewport(&self, panel: Rect) -> Rect {
+        let top = self.pinned_height().min(panel.size.y);
+        Rect::xywh(
+            panel.origin.x,
+            panel.origin.y + top,
+            panel.size.x,
+            panel.size.y - top,
+        )
+    }
+
+    /// Whether this selection uses the compact, content-sized workspace plan.
+    pub fn content_sized(&self) -> bool {
+        self.shape.is_some()
     }
 
     /// Total height (px) of the panel's section content — drives the
@@ -339,6 +369,7 @@ impl PropertyPanel {
             crate::widgets::property_panel_visibility::ComponentButtonState::Create
         };
         sections::VisibleSections {
+            shape: self.shape,
             create_component: self.snapshot.is_instance
                 || (caps.create_component
                     && self.snapshot.can_create_component

@@ -1,0 +1,19 @@
+{
+  "version": "1.1",
+  "name": "Inspector parity",
+  "children": [
+    {
+      "type": "frame", "id": "frame", "name": "Frame 1",
+      "x": -205, "y": -246, "width": 640, "height": 420,
+      "layout": "none", "clipContent": true,
+      "fill": [{"type": "solid", "color": "#FFFFFF"}],
+      "children": [
+        {
+          "type": "rectangle", "id": "rectangle", "name": "Rectangle",
+          "x": 58, "y": 80, "width": 220, "height": 120,
+          "fill": [{"type": "solid", "color": "#CCCCCC"}]
+        }
+      ]
+    }
+  ]
+}

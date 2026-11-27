@@ -3,6 +3,50 @@
 
 use super::*;
 
+impl crate::EditorState {
+    /// Update one authored effect child without replacing or reordering the
+    /// stage. The property draft transaction owns undo and instance writeback.
+    pub fn set_selected_effect_texture(
+        &mut self,
+        index: usize,
+        name: &str,
+        texture: Option<jian_ops_schema::style::ShaderTexture>,
+    ) -> bool {
+        use jian_ops_schema::style::ShaderUniformValue;
+        let id = self.selection.anchor.clone();
+        if !self.is_editable(&id) {
+            return false;
+        }
+        let Some(node) = crate::walkers::find_node_mut(self.active_children_mut(), &id) else {
+            return false;
+        };
+        if !matches!(node_effects(node).get(index), Some(PenEffect::Shader(_))) {
+            return false;
+        }
+        let Some(PenEffect::Shader(effect)) = node_effects_mut(node).and_then(|e| e.get_mut(index))
+        else {
+            return false;
+        };
+        let next = texture.map(ShaderUniformValue::Texture);
+        if effect.uniforms.as_ref().and_then(|u| u.get(name)) == next.as_ref() {
+            return true;
+        }
+        if let Some(value) = next {
+            effect
+                .uniforms
+                .get_or_insert_with(Default::default)
+                .insert(name.to_owned(), value);
+        } else if let Some(uniforms) = &mut effect.uniforms {
+            uniforms.remove(name);
+            if uniforms.is_empty() {
+                effect.uniforms = None;
+            }
+        }
+        self.mark_document_changed();
+        true
+    }
+}
+
 /// Set the node's primary fill kind to `kind`. The canonical model
 /// encodes fill type as the first `PenFill` variant, so this converts
 /// the first fill to the requested variant via [`convert_fill`] —

@@ -14,6 +14,7 @@ use jian_ops_schema::node::PenNode;
 mod build;
 mod fill_props;
 mod node_props;
+pub(crate) use node_props::flex_layout_of;
 mod summaries;
 mod widget_props;
 

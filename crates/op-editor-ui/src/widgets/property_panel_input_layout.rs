@@ -3,7 +3,9 @@
 //! Split from `property_panel_layout.rs` so the action-rect walker
 //! and input-rect walker stay under the repository file-size cap.
 
-use crate::widgets::property_panel::{EffectSummary, FillSummary, PropertyPanelAction};
+use crate::widgets::property_panel::{
+    shape::ShapeLayout, shape_style, EffectSummary, FillSummary, PropertyPanelAction,
+};
 use crate::widgets::property_panel_fill::{fill_head_rects, fill_row_body_height};
 use crate::widgets::property_panel_inputs::{
     COLOR_VARIABLE_BUTTON_W, COLOR_VARIABLE_GAP, HEADER_HEIGHT, INPUT_HEIGHT, PAD_X, SECTION_GAP,
@@ -79,189 +81,210 @@ pub fn editable_input_rects_with_interactions(
     let usable_w = w - PAD_X * 2.0;
     let half_w = (usable_w - 8.0) / 2.0;
 
-    let mut y = panel_rect.origin.y;
-    y += TAB_HEIGHT;
-    y += HEADER_HEIGHT;
-    if visible.create_component {
-        // Variant-aware: the instance pair adds a second button row.
-        y += crate::widgets::property_panel_inputs::create_component_block_height(
-            visible.component_button,
-        );
-    }
-    let variant_y = y;
-    y += SECTION_HEADER_HEIGHT + visible.variant_rows.height();
-    let x_rect = Rect {
-        origin: Point2D::new(x0 + PAD_X, y),
-        size: Point2D::new(half_w, INPUT_HEIGHT),
-    };
-    let y_rect = Rect {
-        origin: Point2D::new(x0 + PAD_X + half_w + 8.0, y),
-        size: Point2D::new(half_w, INPUT_HEIGHT),
-    };
-    y += INPUT_HEIGHT + 6.0;
-    let rotation_rect = Rect {
-        origin: Point2D::new(x0 + PAD_X, y),
-        size: Point2D::new(half_w, INPUT_HEIGHT),
-    };
-    let per_corner_expanded =
-        visible.corner_radius && visible.corner_per_corner && visible.corner_expand;
-    let radius_rect =
-        (visible.corner_radius && !per_corner_expanded).then_some(if visible.corner_per_corner {
-            crate::widgets::property_panel_corner::uniform_and_toggle_rects(x0, y, w).0
-        } else {
-            Rect {
-                origin: Point2D::new(x0 + PAD_X + half_w + 8.0, y),
-                size: Point2D::new(half_w, INPUT_HEIGHT),
-            }
-        });
-    y += INPUT_HEIGHT;
-    let mut rects = vec![
-        (PropertyFocus::PositionX, x_rect),
-        (PropertyFocus::PositionY, y_rect),
-        (PropertyFocus::Rotation, rotation_rect),
-    ];
-    visible
-        .variant_rows
-        .push_input_rects(&mut rects, x0, variant_y, w);
-    if let Some(radius_rect) = radius_rect {
-        rects.push((PropertyFocus::PositionR, radius_rect));
-    }
-    if per_corner_expanded {
-        rects.extend(crate::widgets::property_panel_corner::input_rects(x0, y, w));
-        y += crate::widgets::property_panel_corner::CORNER_GRID_EXTRA_HEIGHT;
-    }
-    y += 12.0;
-    y += SECTION_GAP;
-    if visible.flex_layout {
-        crate::widgets::property_panel_flex::push_flex_input_rects(
-            &mut rects,
-            x0,
-            y,
-            w,
-            visible.flex_layout_mode,
-            visible.layout_justify,
-            visible.padding_edit_mode,
-            visible.touch_controls,
-        );
-        y += crate::widgets::property_panel_flex::flex_section_height(
-            visible.flex_layout_mode,
-            visible.padding_edit_mode,
-            visible.touch_controls,
-        );
-    }
-    if visible.size_options {
-        y += SECTION_HEADER_HEIGHT;
-        rects.push((
-            PropertyFocus::SizeW,
-            Rect {
-                origin: Point2D::new(x0 + PAD_X, y),
-                size: Point2D::new(half_w, INPUT_HEIGHT),
+    let shape_layout = ShapeLayout::new(panel_rect, visible);
+    let mut y;
+    let mut rects;
+    if let Some(layout) = &shape_layout {
+        rects = layout.input_rects(visible, interactions);
+        y = layout.styles;
+    } else {
+        y = panel_rect.origin.y + TAB_HEIGHT;
+        y += HEADER_HEIGHT;
+        if visible.create_component {
+            // Variant-aware: the instance pair adds a second button row.
+            y += crate::widgets::property_panel_inputs::create_component_block_height(
+                visible.component_button,
+            );
+        }
+        let variant_y = y;
+        y += SECTION_HEADER_HEIGHT + visible.variant_rows.height();
+        let x_rect = Rect {
+            origin: Point2D::new(x0 + PAD_X, y),
+            size: Point2D::new(half_w, INPUT_HEIGHT),
+        };
+        let y_rect = Rect {
+            origin: Point2D::new(x0 + PAD_X + half_w + 8.0, y),
+            size: Point2D::new(half_w, INPUT_HEIGHT),
+        };
+        y += INPUT_HEIGHT + 6.0;
+        let rotation_rect = Rect {
+            origin: Point2D::new(x0 + PAD_X, y),
+            size: Point2D::new(half_w, INPUT_HEIGHT),
+        };
+        let per_corner_expanded =
+            visible.corner_radius && visible.corner_per_corner && visible.corner_expand;
+        let radius_rect = (visible.corner_radius && !per_corner_expanded).then_some(
+            if visible.corner_per_corner {
+                crate::widgets::property_panel_corner::uniform_and_toggle_rects(x0, y, w).0
+            } else {
+                Rect {
+                    origin: Point2D::new(x0 + PAD_X + half_w + 8.0, y),
+                    size: Point2D::new(half_w, INPUT_HEIGHT),
+                }
             },
-        ));
-        rects.push((
-            PropertyFocus::SizeH,
-            Rect {
-                origin: Point2D::new(x0 + PAD_X + half_w + 8.0, y),
-                size: Point2D::new(half_w, INPUT_HEIGHT),
-            },
-        ));
-        y += INPUT_HEIGHT + 10.0;
-        let check_h =
-            crate::widgets::property_panel_inputs::size_check_row_height(visible.touch_controls);
-        y += check_h * if visible.clip_content { 3.0 } else { 2.0 };
+        );
+        y += INPUT_HEIGHT;
+        rects = vec![
+            (PropertyFocus::PositionX, x_rect),
+            (PropertyFocus::PositionY, y_rect),
+            (PropertyFocus::Rotation, rotation_rect),
+        ];
+        visible
+            .variant_rows
+            .push_input_rects(&mut rects, x0, variant_y, w);
+        if let Some(radius_rect) = radius_rect {
+            rects.push((PropertyFocus::PositionR, radius_rect));
+        }
+        if per_corner_expanded {
+            rects.extend(crate::widgets::property_panel_corner::input_rects(x0, y, w));
+            y += crate::widgets::property_panel_corner::CORNER_GRID_EXTRA_HEIGHT;
+        }
         y += 12.0;
         y += SECTION_GAP;
-    }
-    if visible.icon {
-        y += crate::widgets::property_panel_icon::icon_section_height();
-    }
-    if visible.text {
-        crate::widgets::property_panel_text::push_text_input_rects(
-            &mut rects,
-            x0,
-            y,
-            usable_w,
-            visible.touch_controls,
-        );
-        y += crate::widgets::property_panel_text::text_section_height(visible.touch_controls);
-        y += SECTION_GAP;
-    }
-    if let Some(kind) = visible.widget {
-        crate::widgets::property_panel_widget::push_widget_input_rects(
-            &mut rects, kind, x0, y, usable_w,
-        );
-        y += crate::widgets::property_panel_widget::widget_section_height(kind);
-        y += SECTION_GAP;
-    }
-    if visible.image {
-        y += crate::widgets::property_panel_image_node::image_section_height_with_video(
-            visible.image_warning,
-            visible.video,
-        );
-        y += SECTION_GAP;
-    }
-    if visible.video {
-        crate::widgets::property_panel_video::push_video_input_rects(&mut rects, x0, y, w);
-        y += crate::widgets::property_panel_video::video_section_height();
-    }
-    if let Some(rows) = visible.generator {
-        crate::widgets::property_panel_generator::push_generator_input_rects(
-            &mut rects, rows, x0, y, w,
-        );
-        y += crate::widgets::property_panel_generator::generator_section_height(rows);
-    }
-    if visible.opacity {
-        y += SECTION_HEADER_HEIGHT;
-        rects.push((
-            PropertyFocus::Opacity,
-            Rect {
-                origin: Point2D::new(x0 + PAD_X, y),
-                size: Point2D::new(
-                    crate::widgets::property_panel_layer::opacity_input_width(
-                        w,
-                        visible.polygon_sides,
-                        visible.touch_controls,
-                    ),
-                    INPUT_HEIGHT,
-                ),
-            },
-        ));
-        if visible.polygon_sides {
+        if visible.flex_layout {
+            crate::widgets::property_panel_flex::push_flex_input_rects(
+                &mut rects,
+                x0,
+                y,
+                w,
+                visible.flex_layout_mode,
+                visible.layout_justify,
+                visible.padding_edit_mode,
+                visible.touch_controls,
+            );
+            y += crate::widgets::property_panel_flex::flex_section_height(
+                visible.flex_layout_mode,
+                visible.padding_edit_mode,
+                visible.touch_controls,
+            );
+        }
+        if visible.size_options {
+            y += SECTION_HEADER_HEIGHT;
             rects.push((
-                PropertyFocus::PolygonSides,
+                PropertyFocus::SizeW,
+                Rect {
+                    origin: Point2D::new(x0 + PAD_X, y),
+                    size: Point2D::new(half_w, INPUT_HEIGHT),
+                },
+            ));
+            rects.push((
+                PropertyFocus::SizeH,
                 Rect {
                     origin: Point2D::new(x0 + PAD_X + half_w + 8.0, y),
                     size: Point2D::new(half_w, INPUT_HEIGHT),
                 },
             ));
+            y += INPUT_HEIGHT + 10.0;
+            let check_h = crate::widgets::property_panel_inputs::size_check_row_height(
+                visible.touch_controls,
+            );
+            y += check_h * if visible.clip_content { 3.0 } else { 2.0 };
+            y += 12.0;
+            y += SECTION_GAP;
         }
-        y += INPUT_HEIGHT;
-        if visible.ellipse_arc {
-            y += 6.0;
-            let col_w = (usable_w - 12.0) / 3.0;
-            let focuses = [
-                PropertyFocus::EllipseStart,
-                PropertyFocus::EllipseSweep,
-                PropertyFocus::EllipseInnerRadius,
-            ];
-            for (i, focus) in focuses.into_iter().enumerate() {
+        if visible.icon {
+            y += crate::widgets::property_panel_icon::icon_section_height();
+        }
+        if visible.text {
+            crate::widgets::property_panel_text::push_text_input_rects(
+                &mut rects,
+                x0,
+                y,
+                usable_w,
+                visible.touch_controls,
+            );
+            y += crate::widgets::property_panel_text::text_section_height(visible.touch_controls);
+            y += SECTION_GAP;
+        }
+        if let Some(kind) = visible.widget {
+            crate::widgets::property_panel_widget::push_widget_input_rects(
+                &mut rects, kind, x0, y, usable_w,
+            );
+            y += crate::widgets::property_panel_widget::widget_section_height(kind);
+            y += SECTION_GAP;
+        }
+        if visible.image {
+            y += crate::widgets::property_panel_image_node::image_section_height_with_video(
+                visible.image_warning,
+                visible.video,
+            );
+            y += SECTION_GAP;
+        }
+        if visible.video {
+            crate::widgets::property_panel_video::push_video_input_rects(&mut rects, x0, y, w);
+            y += crate::widgets::property_panel_video::video_section_height();
+        }
+        if let Some(rows) = visible.generator {
+            crate::widgets::property_panel_generator::push_generator_input_rects(
+                &mut rects, rows, x0, y, w,
+            );
+            y += crate::widgets::property_panel_generator::generator_section_height(rows);
+        }
+        if visible.opacity {
+            y += SECTION_HEADER_HEIGHT;
+            rects.push((
+                PropertyFocus::Opacity,
+                Rect {
+                    origin: Point2D::new(x0 + PAD_X, y),
+                    size: Point2D::new(
+                        crate::widgets::property_panel_layer::opacity_input_width(
+                            w,
+                            visible.polygon_sides,
+                            visible.touch_controls,
+                        ),
+                        INPUT_HEIGHT,
+                    ),
+                },
+            ));
+            if visible.polygon_sides {
                 rects.push((
-                    focus,
+                    PropertyFocus::PolygonSides,
                     Rect {
-                        origin: Point2D::new(x0 + PAD_X + i as f32 * (col_w + 6.0), y),
-                        size: Point2D::new(col_w, INPUT_HEIGHT),
+                        origin: Point2D::new(x0 + PAD_X + half_w + 8.0, y),
+                        size: Point2D::new(half_w, INPUT_HEIGHT),
                     },
                 ));
             }
             y += INPUT_HEIGHT;
+            if visible.ellipse_arc {
+                y += 6.0;
+                let col_w = (usable_w - 12.0) / 3.0;
+                let focuses = [
+                    PropertyFocus::EllipseStart,
+                    PropertyFocus::EllipseSweep,
+                    PropertyFocus::EllipseInnerRadius,
+                ];
+                for (i, focus) in focuses.into_iter().enumerate() {
+                    rects.push((
+                        focus,
+                        Rect {
+                            origin: Point2D::new(x0 + PAD_X + i as f32 * (col_w + 6.0), y),
+                            size: Point2D::new(col_w, INPUT_HEIGHT),
+                        },
+                    ));
+                }
+                y += INPUT_HEIGHT;
+            }
+            if visible.compositing {
+                y += crate::widgets::property_panel_compositing::COMPOSITING_ROW_HEIGHT;
+            }
+            y += 12.0;
+            y += SECTION_GAP;
         }
-        if visible.compositing {
-            y += crate::widgets::property_panel_compositing::COMPOSITING_ROW_HEIGHT;
-        }
-        y += 12.0;
-        y += SECTION_GAP;
     }
-    if visible.fill {
+    if visible.fill && shape_style::compact_fill(visible, fills) {
+        if !fills.is_empty() {
+            let row = shape_style::solid_row(panel_rect, y);
+            rects.extend([
+                (PropertyFocus::FillHex(0), row.hex),
+                (PropertyFocus::FillOpacity(0), row.opacity),
+            ]);
+        }
+        y += shape_style::compact_fill_height(fills);
+    } else if visible.fill {
+        if shape_layout.is_some() {
+            y += shape_style::STYLE_TOP_INSET;
+        }
         y += SECTION_HEADER_HEIGHT;
         let primary_stop_count = visible.gradient_stop_count;
         for (fi, fill) in fills.iter().enumerate() {
@@ -270,7 +293,7 @@ pub fn editable_input_rects_with_interactions(
             // Head row: per-fill opacity input (the `%` box).
             rects.push((
                 PropertyFocus::FillOpacity(fi),
-                fill_head_rects(x0, y, w, visible.touch_controls).opacity,
+                fill_head_rects(x0, y, w, visible.touch_controls, fi, fills.len()).opacity,
             ));
             y += INPUT_HEIGHT + 6.0;
             match fill_type {
@@ -341,7 +364,12 @@ pub fn editable_input_rects_with_interactions(
         y += 12.0;
         y += SECTION_GAP;
     }
-    if visible.stroke {
+    if visible.stroke && visible.shape.is_some_and(|profile| !profile.has_stroke) {
+        y += super::property_panel::shape::COLLAPSED;
+    } else if visible.stroke {
+        if shape_layout.is_some() {
+            y += shape_style::STYLE_TOP_INSET;
+        }
         y += SECTION_HEADER_HEIGHT;
         let show_var = visible.color_variable_count > 0 || visible.stroke_variable_bound;
         let variable_w = if show_var {
@@ -380,7 +408,12 @@ pub fn editable_input_rects_with_interactions(
         );
         y += SECTION_GAP;
     }
-    if visible.effects {
+    if visible.effects && shape_layout.is_some() && effects.is_empty() {
+        y += super::property_panel::shape::COLLAPSED;
+    } else if visible.effects {
+        if shape_layout.is_some() {
+            y += shape_style::STYLE_TOP_INSET;
+        }
         y += SECTION_HEADER_HEIGHT;
         for (index, effect) in effects.iter().enumerate() {
             let row = crate::widgets::property_panel_effects::effect_row_rects(
@@ -394,13 +427,17 @@ pub fn editable_input_rects_with_interactions(
             }
             y += crate::widgets::property_panel_effects::EFFECT_ROW_HEIGHT
                 + crate::widgets::property_panel_effects::EFFECT_ROW_GAP;
+            super::property_panel_shader_body::push_effect_inputs(
+                &mut rects, effect, index, x0, y, w,
+            );
+            y += super::property_panel_shader_body::effect_body_height(effect);
         }
         if effects.is_empty() {
             y += 8.0;
         }
         y += SECTION_GAP;
     }
-    if visible.interactions {
+    if visible.interactions && shape_layout.is_none() {
         // The Motion section sits directly above Interactions.
         crate::widgets::property_panel_motion::push_motion_input_rects(
             &mut rects,
@@ -455,7 +492,7 @@ pub(crate) fn push_fill_action_rects(
         let is_primary = fi == 0;
         let fill_type = fill.fill_type;
         // Head row: type dropdown + opacity + adjacent reorder / remove controls.
-        let head = fill_head_rects(x0, y, w, visible.touch_controls);
+        let head = fill_head_rects(x0, y, w, visible.touch_controls, fi, fills.len());
         let dropdown_rect = head.dropdown;
         out.push((PropertyPanelAction::ToggleFillTypePicker(fi), dropdown_rect));
         if fi > 0 {

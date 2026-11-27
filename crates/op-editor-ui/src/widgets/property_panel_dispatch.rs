@@ -6,8 +6,7 @@
 //! here now; the hosts keep the platform glue (layout-scene size
 //! resolution, file dialogs, clipboard, font enumeration, crop-edit
 //! entry) and drive it through the returned outcome / follow-up.
-//!
-//! Ordering contract the hosts must preserve, in this order:
+//! Ordering contract the hosts must preserve:
 //!   1. commit the image-fill tile-scale draft,
 //!   2. snapshot for history when [`updates_document`],
 //!   3. [`apply_instance_lifecycle_action`] (acts on the REAL Ref node,
@@ -104,7 +103,6 @@ pub fn updates_document(action: &PropertyPanelAction) -> bool {
 
 pub use crate::widgets::property_panel_collab::collab_gate_action;
 
-/// Translate the widget-facade compositing target into the core one.
 pub fn compositing_picker_target(
     target: CompositingTarget,
 ) -> op_editor_core::CompositingPickerTarget {
@@ -186,7 +184,6 @@ pub fn apply_instance_lifecycle_action(
     }
 }
 
-/// Apply the editor-state half of a PropertyPanel action.
 pub fn apply_property_action(
     state: &mut EditorState,
     action: &PropertyPanelAction,
@@ -196,6 +193,10 @@ pub fn apply_property_action(
     use PropertyActionOutcome::{FollowUp, Handled, HostOwned};
     use PropertyPanelAction as A;
     match action {
+        A::Shape(action) => {
+            super::property_panel::shape::apply(state, *action);
+            Handled
+        }
         // Dispatched by `apply_instance_lifecycle_action` before the
         // instance-write scope opened; unreachable here.
         A::GoToComponent

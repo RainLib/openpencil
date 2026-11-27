@@ -30,7 +30,6 @@ fn validate_shader_source(source: &str) -> Result<(), ShaderEditError> {
             "" => Ok(()),
             "pending" => Err(ShaderEditError::CompilerPending),
             "unavailable" => Err(ShaderEditError::CompilerUnavailable),
-            "children" => Err(ShaderEditError::ChildShader),
             _ => Err(ShaderEditError::Compile(response)),
         }
     }
@@ -43,6 +42,33 @@ fn validate_shader_source(source: &str) -> Result<(), ShaderEditError> {
 }
 
 impl WidgetHost {
+    pub(crate) fn apply_workspace_property_tab(&mut self, backward: bool) -> bool {
+        let Some(current) = self.editor_state.ui.property_focus else {
+            return false;
+        };
+        if !op_editor_ui::widgets::PropertyPanel::for_selection(&self.editor_state)
+            .is_some_and(|panel| panel.content_sized())
+        {
+            return false;
+        }
+        self.commit_property_focus_if_any();
+        self.refresh_layout_scene();
+        let rect = self.property_rect(self.last_viewport_w, self.last_viewport_h);
+        let next = commit::step_workspace_input(
+            &mut self.editor_state,
+            &self.layout_scene,
+            rect,
+            current,
+            backward,
+            self.now_ms,
+        );
+        #[cfg(target_arch = "wasm32")]
+        if matches!(next, Some(PropertyFocus::ShaderSource(_))) {
+            self.prepare_shader_source_compiler();
+        }
+        next.is_some()
+    }
+
     #[cfg(target_arch = "wasm32")]
     pub(in crate::widget_host) fn prepare_shader_source_compiler(&self) {
         prepare_shader_compiler();

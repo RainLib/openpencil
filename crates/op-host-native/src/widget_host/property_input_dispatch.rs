@@ -5,6 +5,29 @@ use op_editor_core::PropertyFocus;
 use op_editor_ui::widgets::property_panel_commit as commit;
 
 impl WidgetHostNative {
+    pub fn apply_workspace_property_tab(&mut self, backward: bool) -> bool {
+        let Some(current) = self.editor_state.ui.property_focus else {
+            return false;
+        };
+        if !op_editor_ui::widgets::PropertyPanel::for_selection(&self.editor_state)
+            .is_some_and(|panel| panel.content_sized())
+        {
+            return false;
+        }
+        self.commit_property_focus_if_any();
+        self.refresh_layout_scene();
+        let rect = self.property_rect(self.last_viewport_w, self.last_viewport_h);
+        commit::step_workspace_input(
+            &mut self.editor_state,
+            &self.layout_scene,
+            rect,
+            current,
+            backward,
+            self.now_ms,
+        )
+        .is_some()
+    }
+
     /// Commit the floating image-fill editor's numeric draft before an action
     /// hides or replaces that editor. Keeping this guard here gives every
     /// close path the same focus/draft cleanup without disturbing unrelated
@@ -277,10 +300,7 @@ fn validate_shader_source(
     source: &str,
 ) -> Result<(), op_editor_ui::widgets::property_panel_shader_model::ShaderEditError> {
     use op_editor_ui::widgets::property_panel_shader_model::ShaderEditError;
-    let effect = skia_safe::RuntimeEffect::make_for_shader(source, None)
-        .map_err(ShaderEditError::Compile)?;
-    if !effect.children().is_empty() {
-        return Err(ShaderEditError::ChildShader);
-    }
-    Ok(())
+    skia_safe::RuntimeEffect::make_for_shader(source, None)
+        .map(|_| ())
+        .map_err(ShaderEditError::Compile)
 }

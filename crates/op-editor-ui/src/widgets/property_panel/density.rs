@@ -399,7 +399,8 @@ mod tests {
 
     #[test]
     fn desktop_fill_and_effect_action_geometry_is_unchanged() {
-        let fill = crate::widgets::property_panel_fill::fill_head_rects(0.0, 0.0, 256.0, false);
+        let fill =
+            crate::widgets::property_panel_fill::fill_head_rects(0.0, 0.0, 256.0, false, 1, 3);
         assert_close(fill.move_up.size.x, 20.0);
         assert_close(fill.move_down.size.x, 20.0);
         assert_close(fill.remove.size.x, 22.0);

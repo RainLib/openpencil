@@ -193,6 +193,15 @@ impl PropertyPanel {
                     }
                 }
             }
+            if let Some(notice) = &state.editor_ui.shader_effect_notice {
+                if notice.node == state.selection.anchor
+                    && notice.revision == state.document_revision()
+                {
+                    if let Some(effect) = snapshot.effects.get_mut(notice.index) {
+                        effect.shader_notice = Some(notice.clone());
+                    }
+                }
+            }
             state.fill_motion_summary(&mut snapshot.interactions.motion);
             if !state.editor_ui.agent_settings.experimental_features_enabled {
                 // The Widget section is an experimental surface. Hide it
@@ -224,6 +233,12 @@ impl PropertyPanel {
             let mut panel = Self::build_from_snapshot(
                 state, snapshot, fill_type, now_ms, false, fill_ref, stroke_ref,
             );
+            panel.shape = authored_node
+                .and_then(|node| super::shape::ShapeProfile::for_node(state, node, &panel));
+            if panel.shape.is_some() {
+                panel.shape_context = node.base().explain.clone().unwrap_or_default();
+                super::shape_paint::style_theme(&mut panel.theme);
+            }
             if let Some(target) = authored_ref_target {
                 let options = state.components.sorted_options();
                 let has_alternative =
@@ -331,6 +346,8 @@ impl PropertyPanel {
         Self {
             id: WidgetId::new(2000),
             density_scale,
+            shape: None,
+            shape_context: String::new(),
             color_variable_picker_scroll: ui.property_color_variable_picker_scroll.offset.max(0.0),
             color_variable_picker_hover: ui.property_color_variable_picker_hover,
             snapshot,

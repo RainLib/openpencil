@@ -211,6 +211,8 @@ impl PropertyFocus {
         use PropertyFocus as P;
 
         match self {
+            P::NodeName => D::NodeProperty(F::Name),
+            P::NodeContext => D::Unsupported(U::UnsupportedNodeProperty),
             P::PositionX => D::NodeProperty(F::X),
             P::PositionY => D::NodeProperty(F::Y),
             P::Rotation => D::NodeProperty(F::Rotation),
@@ -235,6 +237,7 @@ impl PropertyFocus {
             P::PageBackgroundHex => D::Unsupported(U::PageBackground),
             P::ComponentVariantAxes | P::ComponentVariantText(_) => D::Unsupported(U::Components),
             P::EffectRadius(_) => D::Unsupported(U::Effects),
+            P::ShaderEffectTexture(..) => D::Unsupported(U::Effects),
             P::ImageTileScale => D::Unsupported(U::ExternalAssets),
             P::GradientAngle | P::GradientStopHex(_) | P::GradientStopOffset(_) => {
                 D::Unsupported(U::UnsupportedNodeProperty)
