@@ -80,3 +80,35 @@ fn authored_script_markup_stays_data_and_disallowed_actions_skip() {
         2
     );
 }
+
+#[test]
+fn html_compiles_only_direct_app_value_bindings_for_text_entry() {
+    let doc = jian_ops_schema::load_str(r#"{
+        "version":"1.2", "children":[
+          {"type":"text_input","id":"label","value":"authored", "bindings":{"bind:value":" $state.label "}},
+          {"type":"text_area","id":"notes", "bindings":{"bind:value":"$app.notes"},
+            "events":{"onChange":[{"set":{"$app.echo":"$event.value"}}]}},
+          {"type":"number_input","id":"age","bindings":{"bind:value":"$app.age"}},
+          {"type":"text_input","id":"expr","bindings":{"bind:value":"$app.label + '!'"}},
+          {"type":"text_area","id":"other","bindings":{"bind:value":"$page.notes"}},
+          {"type":"text_input","id":"one-way","bindings":{"value":"$app.label"}},
+          {"type":"text","id":"not-input","content":"Label", "bindings":{"bind:value":"$app.label"}}
+        ]
+    }"#).unwrap().value;
+    let html = Html.generate(&doc);
+    let wire = program(&html);
+    let nodes = &wire["nodes"];
+    for (id, key) in [("label", "label"), ("notes", "notes"), ("age", "age")] {
+        assert_eq!(nodes[id]["bindValue"], key);
+        assert!(nodes[id]["bindings"].get("bind:value").is_none());
+    }
+    for id in ["expr", "other", "one-way", "not-input"] {
+        assert!(nodes[id].get("bindValue").is_none(), "{id}");
+    }
+    assert!(
+        nodes["expr"]["bindings"]["bind:value"].is_array(),
+        "keep the old read projection"
+    );
+    assert_eq!(nodes["notes"]["events"]["onChange"][0]["op"], "set");
+    assert!(html.contains("type=\"text\" value=\"authored\""));
+}

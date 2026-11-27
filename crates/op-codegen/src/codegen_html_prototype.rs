@@ -26,6 +26,7 @@ struct NodeProgram {
     page: String,
     events: BTreeMap<&'static str, Vec<Value>>,
     bindings: BTreeMap<String, Value>,
+    bind_value: Option<String>,
     state: Value,
 }
 
@@ -173,9 +174,15 @@ impl HtmlPrototype {
             return;
         }
         let profiles: Vec<_> = self.effects.iter().map(encode_profile).collect();
-        let nodes: BTreeMap<_, _> = self.nodes.iter().map(|(id, node)| (id, json!({
-            "page": node.page, "events": node.events, "bindings": node.bindings, "state": node.state
-        }))).collect();
+        let nodes: BTreeMap<_, _> = self.nodes.iter().map(|(id, node)| {
+            let mut wire = json!({
+                "page": node.page, "events": node.events, "bindings": node.bindings, "state": node.state
+            });
+            if let Some(key) = node.bind_value.as_deref() {
+                wire["bindValue"] = json!(key);
+            }
+            (id, wire)
+        }).collect();
         let program = json!({
             "nodes": nodes, "pages": self.pages, "state": self.state, "vars": self.vars,
             "profiles": profiles, "defaults": self.defaults, "reduced": self.reduced
@@ -244,10 +251,20 @@ impl HtmlPrototype {
                 }
             }
         }
+        // Use Play's app-state binding contract, not an expression as a write target.
+        let bind_value = match node {
+            PenNode::TextInput(_) | PenNode::TextArea(_) | PenNode::NumberInput(_) => raw
+                ["bindings"]["bind:value"]
+                .as_str()
+                .and_then(jian_core::state::app_bind_key)
+                .map(str::to_owned),
+            _ => None,
+        };
         let bindings: BTreeMap<_, _> = raw["bindings"]
             .as_object()
             .into_iter()
             .flatten()
+            .filter(|(name, _)| name.as_str() != "bind:value" || bind_value.is_none())
             .filter(|(name, _)| {
                 matches!(
                     name.as_str(),
@@ -268,13 +285,14 @@ impl HtmlPrototype {
             })
             .filter_map(|(name, source)| Some((name.clone(), expression::from_value(source)?)))
             .collect();
-        self.interactive |= !events.is_empty() || !bindings.is_empty();
+        self.interactive |= !events.is_empty() || !bindings.is_empty() || bind_value.is_some();
         self.nodes.insert(
             node.id_str().to_owned(),
             NodeProgram {
                 page: page.to_owned(),
                 events,
                 bindings,
+                bind_value,
                 state: defaults(&raw["state"]),
             },
         );
