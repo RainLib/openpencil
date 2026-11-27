@@ -32,6 +32,7 @@ mod measure;
 pub(crate) mod motion_export;
 mod mount;
 mod mount_keyboard;
+mod node_drag_pointer;
 mod ops;
 #[cfg(test)]
 mod tests;

@@ -18,6 +18,15 @@ impl WidgetHost {
     /// Cursor-move handler — drives canvas pan-drag, marquee /
     /// layer / chat / overlay drags, and the chrome hover washes.
     pub fn apply_cursor_move(&mut self, x: f32, y: f32) -> bool {
+        self.apply_cursor_move_with_drag_point(x, y, None)
+    }
+
+    pub(crate) fn apply_cursor_move_with_drag_point(
+        &mut self,
+        x: f32,
+        y: f32,
+        node_drag_point: Option<(f32, f32)>,
+    ) -> bool {
         self.last_cursor_x = x;
         self.last_cursor_y = y;
         #[cfg(feature = "canvaskit")]
@@ -349,7 +358,8 @@ impl WidgetHost {
         if let Some(consumed) = self.apply_image_crop_drag_cursor_move(x, y) {
             return consumed;
         }
-        if let Some(consumed) = self.apply_node_drag_cursor_move(x, y) {
+        let (drag_x, drag_y) = node_drag_point.unwrap_or((x, y));
+        if let Some(consumed) = self.apply_node_drag_cursor_move(drag_x, drag_y) {
             return consumed;
         }
         if self.apply_selection_handle_drag_move(x, y) {

@@ -373,9 +373,12 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
         }
     }
 
+    let node_drag_pointer =
+        super::node_drag_pointer::NodeDragPointer::install(&canvas_target, &mut listeners)?;
     // mousedown → press / right-press
     {
         let inner = inner.clone();
+        let node_drag_pointer = node_drag_pointer.clone();
         add_listener::<MouseEvent, _, _>(
             &canvas_target,
             "mousedown",
@@ -400,8 +403,15 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                 );
                 b.host.set_clocks(now_ms_perf(), now_unix_secs());
                 let (w, h) = b.backend.logical_size();
-                let (x, y) =
-                    b.event_offset_to_logical(evt.offset_x() as f32, evt.offset_y() as f32);
+                let offset = [evt.offset_x(), evt.offset_y()];
+                node_drag_pointer.press(
+                    evt.time_stamp(),
+                    offset,
+                    matches!(action, MousePressAction::PrimaryPress)
+                        && evt.buttons() == 1
+                        && !b.host.is_preview_active(),
+                );
+                let (x, y) = b.event_offset_to_logical(offset[0] as f32, offset[1] as f32);
                 let run_settings_active = |ui: &op_editor_core::editor_ui_state::EditorUiState| {
                     ui.run_settings.visible(ui.parallel_agents_picker_open)
                 };
@@ -472,6 +482,7 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
     // mousemove → cursor move / drag
     {
         let inner = inner.clone();
+        let node_drag_pointer = node_drag_pointer.clone();
         add_listener::<MouseEvent, _, _>(
             &canvas_target,
             "mousemove",
@@ -484,9 +495,18 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                     b.host.set_modifier_shift(evt.shift_key());
                     b.host.set_modifier_alt(evt.alt_key());
                     b.host.set_clocks(now_ms_perf(), now_unix_secs());
-                    let (x, y) =
-                        b.event_offset_to_logical(evt.offset_x() as f32, evt.offset_y() as f32);
-                    if b.host.apply_cursor_move(x, y) {
+                    let offset = [evt.offset_x(), evt.offset_y()];
+                    let (x, y) = b.event_offset_to_logical(offset[0] as f32, offset[1] as f32);
+                    let moved = if let Some((px, py)) =
+                        node_drag_pointer.moved(evt.time_stamp(), offset, evt.buttons())
+                    {
+                        let drag_point = b.event_offset_to_logical(px, py);
+                        b.host
+                            .apply_cursor_move_with_drag_point(x, y, Some(drag_point))
+                    } else {
+                        b.host.apply_cursor_move(x, y)
+                    };
+                    if moved {
                         crate::repaint_coalescer::request();
                     }
                     let cursor = b.host.motion_timeline_cursor_css(x, y);
@@ -517,6 +537,8 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
             }
             if evt.button() == 1 {
                 evt.prevent_default();
+            } else {
+                node_drag_pointer.release();
             }
             let Ok(mut b) = inner.try_borrow_mut() else {
                 return;
