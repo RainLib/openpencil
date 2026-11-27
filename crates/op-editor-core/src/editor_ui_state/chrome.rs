@@ -73,6 +73,7 @@ pub enum FileAction {
     Home,
     New,
     Open,
+    LinkProjectAssets,
     Save,
     SaveAs,
     ExportImage,

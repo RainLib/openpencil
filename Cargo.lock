@@ -4778,6 +4778,7 @@ dependencies = [
  "op-render-export",
  "op-util",
  "reqwest 0.12.28",
+ "rustix 1.1.6",
  "serde",
  "serde_json",
  "sha2",
@@ -4785,6 +4786,7 @@ dependencies = [
  "skia-safe",
  "tokio",
  "tracing",
+ "windows-sys 0.61.2",
  "zip",
 ]
 

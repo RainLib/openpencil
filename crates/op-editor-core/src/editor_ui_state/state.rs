@@ -517,6 +517,8 @@ pub struct EditorUiState {
     /// CanvasKit web host drain these requests; unsupported hosts leave it
     /// `false` so the picker omits dead import/remove controls.
     pub font_import_supported: bool,
+    /// The host can let the user authorize a directory for relative images.
+    pub link_project_assets_supported: bool,
     /// Whether this host can export a whole frame set in one action —
     /// it needs a directory picker plus the offscreen raster exporter.
     /// Desktop sets it; hosts that leave it `false` omit the File-menu

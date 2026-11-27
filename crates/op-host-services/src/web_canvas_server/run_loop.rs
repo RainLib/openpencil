@@ -36,6 +36,7 @@ pub fn run_web_canvas(options: ServeWebOptions) -> Result<()> {
     let ServeWebOptions {
         port,
         path,
+        asset_root,
         host,
         managed,
         allow_origins,
@@ -76,12 +77,20 @@ pub fn run_web_canvas(options: ServeWebOptions) -> Result<()> {
     // Shared across connection threads: the document authority (one writer at a
     // time via the Mutex) + the SSE broadcast hub. Thread-per-connection so a
     // long-lived SSE stream (or a slow client) never blocks other clients.
-    let state = Arc::new(Mutex::new(WebCanvasState::new_with_path_and_policy(
+    let mut state = WebCanvasState::new_with_path_and_policy(
         editor,
         bound,
         current_path,
         credential_persistence,
-    )));
+    );
+    state.asset_root = asset_root;
+    if let Err(error) = state.refresh_project_images() {
+        if state.asset_root.is_some() {
+            return Err(WebCanvasError::Config(format!("--asset-root: {error}")));
+        }
+        eprintln!("[open] project images unavailable: {error}");
+    }
+    let state = Arc::new(Mutex::new(state));
     let hub = Arc::new(SseHub::default());
     let conn_count = Arc::new(AtomicUsize::new(0));
     // Raised by a connection thread that accepted a token-authenticated

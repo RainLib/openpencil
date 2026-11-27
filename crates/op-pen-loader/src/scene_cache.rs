@@ -44,6 +44,7 @@ struct BuiltInputs {
     /// must gate the rebuild — otherwise an already-open document keeps its
     /// stale (fallback-font) layout after an import.
     font_generation: u64,
+    project_images: op_editor_core::project_images::ProjectImages,
 }
 
 impl SceneBuildCache {
@@ -78,6 +79,7 @@ impl SceneBuildCache {
                 && last.normal_table_view == normal_table_view
                 && last.normal_presentation == normal_presentation
                 && last.font_generation == font_generation
+                && last.project_images.same_snapshot(&state.project_images)
                 && last.var_table == var_table
             {
                 return None;
@@ -93,6 +95,7 @@ impl SceneBuildCache {
             active_page_index,
             var_table,
             font_generation,
+            project_images: state.project_images.clone(),
         });
         Some(scene)
     }
@@ -156,6 +159,35 @@ mod tests {
             "a moved node must rebuild the scene"
         );
         assert!(cache.maybe_rebuild(&b).is_none());
+    }
+
+    #[test]
+    fn binding_a_project_image_rebuilds_without_a_document_edit() {
+        let mut cache = SceneBuildCache::new();
+        let doc = jian_ops_schema::load_str(
+            r#"{"version":"1.0","children":[
+                {"type":"image","id":"photo","width":8,"height":8,"src":"assets/photo.png"}
+            ]}"#,
+        )
+        .unwrap()
+        .value;
+        let mut state = EditorState::from_document(doc);
+        let before = cache.maybe_rebuild(&state).unwrap();
+        state.project_images = op_editor_core::project_images::ProjectImages::from_wire(
+            serde_json::json!({ "assets/photo.png": "data:image/png;base64,AA==" }),
+        );
+        assert_eq!(state.document_revision(), 0);
+        let after = cache.maybe_rebuild(&state).unwrap();
+        let photo = |scene: &LayoutScene| {
+            scene
+                .active_page()
+                .unwrap()
+                .find("photo")
+                .unwrap()
+                .image_src_id
+        };
+        assert_ne!(photo(&before), photo(&after));
+        assert!(cache.maybe_rebuild(&state).is_none());
     }
 
     #[test]

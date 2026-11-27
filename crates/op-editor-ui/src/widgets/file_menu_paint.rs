@@ -194,6 +194,19 @@ impl<'a> Widget for FileMenu<'a> {
             );
             y += ROW_HEIGHT;
         }
+        if self.ui.link_project_assets_supported {
+            paint_row(
+                cx,
+                &self.theme,
+                rect.origin.x,
+                y,
+                Icon::FolderOpen,
+                t(self.ui, "linkProjectAssets"),
+                "",
+                h(self.recent_row_start() - 1),
+            );
+            y += ROW_HEIGHT;
+        }
         y = paint_divider(cx, &self.theme, rect, y);
         paint_header(cx, &self.theme, rect.origin.x, y, t(self.ui, "recentFiles"));
         y += HEADER_HEIGHT;

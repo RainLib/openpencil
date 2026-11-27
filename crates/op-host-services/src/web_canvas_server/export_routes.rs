@@ -263,6 +263,10 @@ pub(super) fn export_editor_from_value(
     let loaded =
         op_pen_loader::load_canonical(&src).map_err(|e| WebCanvasError::Document(e.to_string()))?;
     let mut editor = EditorState::from_document(loaded.value);
+    if let Some(images) = body.and_then(|body| body.get("projectImages")) {
+        editor.project_images =
+            op_editor_core::project_images::ProjectImages::from_wire(images.clone());
+    }
     if let Some(meta) = editor_meta {
         op_pen_loader::apply_editor_meta(&mut editor, meta);
     }

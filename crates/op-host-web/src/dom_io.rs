@@ -35,6 +35,7 @@ mod figma_import;
 mod html_directory_session;
 mod html_zip_session;
 mod import_generation;
+mod project_images;
 
 use browser_files::{html_project_file_path, open_html_project_picker};
 pub(crate) use browser_files::{js_bytes, open_file_picker, read_file, ReadMode};
@@ -45,6 +46,7 @@ use import_generation::{
     begin_document_import, clear_document_import_if_owned, document_import_activity,
     document_import_is_current,
 };
+pub(crate) use project_images::note_link_project_assets;
 
 type InnerRc<C> = Rc<RefCell<C>>;
 

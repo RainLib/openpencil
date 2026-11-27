@@ -2,11 +2,9 @@
 //! Search popover (Openverse → Wikimedia, TS
 //! `server/api/ai/image-search.ts`), the Generate popover
 //! (OpenAI / Gemini / Replicate, TS `server/api/ai/image-generate.ts`),
-//! and the local-asset existence check behind the warning row (TS
-//! `use-image-asset-state.ts` detects it via an <img> onerror; the
-//! desktop probes the file system directly).
+//! and the authorized local-image status behind the warning row.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::Arc;
 use std::time::Duration;
@@ -16,6 +14,7 @@ use op_editor_core::agent_settings::ImageGenProfile;
 use op_editor_core::image_panel_state::{
     ImageAssetCheck, ImageAssetStatus, ImageGeneratePhase, ImageSearchHit, ImageSearchSource,
 };
+use op_editor_core::project_images::{is_relative_source, ProjectImages};
 use op_host_native::widget_host::WidgetHostNative;
 
 use crate::asset_fetch_error::AssetFetchError;
@@ -33,8 +32,6 @@ pub struct ImagePanelJobs {
     search_job: Option<Receiver<SearchOutcome>>,
     generate_spawned: u64,
     generate_job: Option<Receiver<Result<String, AssetFetchError>>>,
-    /// `(node_id, src)` the asset check last ran for.
-    asset_checked: Option<(String, String)>,
 }
 
 impl ImagePanelJobs {
@@ -67,33 +64,20 @@ impl ImagePanelJobs {
         host: &mut WidgetHostNative,
         current_path: &Option<PathBuf>,
     ) -> bool {
-        let Some((node_id, src)) = selected_image_src(host) else {
-            // No image selection — drop any stale check so the next
-            // image selection re-probes.
-            if host
-                .editor_state()
-                .editor_ui
-                .image_panel
-                .asset_check
-                .is_some()
-                || self.asset_checked.is_some()
-            {
-                self.asset_checked = None;
-                host.editor_state_mut().editor_ui.image_panel.asset_check = None;
-                return false;
-            }
-            return false;
-        };
-        if self.asset_checked.as_ref() == Some(&(node_id.clone(), src.clone())) {
-            return false;
-        }
-        let status = asset_status(&src, current_path.as_deref());
-        self.asset_checked = Some((node_id.clone(), src.clone()));
-        host.editor_state_mut().editor_ui.image_panel.asset_check = Some(ImageAssetCheck {
+        let next = selected_image_src(host).map(|(node_id, src)| ImageAssetCheck {
+            status: asset_status(
+                &src,
+                current_path.is_some(),
+                &host.editor_state().project_images,
+            ),
             node_id,
             src,
-            status,
         });
+        let current = &mut host.editor_state_mut().editor_ui.image_panel.asset_check;
+        if *current == next {
+            return false;
+        }
+        *current = next;
         true
     }
 
@@ -233,11 +217,7 @@ pub(crate) fn active_image_gen_profile(
         .filter(|p| p.usable())
 }
 
-// --- Asset status (TS resolveRuntimeAssetSource + warning gating) ----
-// Divergence from TS: a local path that resolves on THIS machine is
-// `LinkedLocal`, not folded into `Ok` — see `ImageAssetStatus::LinkedLocal`.
-
-pub(crate) fn asset_status(src: &str, document_path: Option<&Path>) -> ImageAssetStatus {
+fn asset_status(src: &str, has_document_path: bool, images: &ProjectImages) -> ImageAssetStatus {
     let trimmed = src.trim();
     let lower = trimmed.to_ascii_lowercase();
     if trimmed.is_empty()
@@ -248,45 +228,13 @@ pub(crate) fn asset_status(src: &str, document_path: Option<&Path>) -> ImageAsse
     {
         return ImageAssetStatus::Ok;
     }
-    let normalized = normalize_path(trimmed);
-    let decoded = normalized
-        .strip_prefix("file://")
-        .map(|rest| rest.trim_start_matches('/').to_string())
-        .map(|rest| {
-            // file:///Users/x → /Users/x; file:///C:/x → C:/x.
-            if rest.len() >= 2 && rest.as_bytes()[1] == b':' {
-                rest
-            } else {
-                format!("/{rest}")
-            }
-        })
-        .unwrap_or(normalized);
-    if is_absolute_path(&decoded) {
-        return if Path::new(&decoded).exists() {
-            ImageAssetStatus::LinkedLocal
-        } else {
-            ImageAssetStatus::Missing
-        };
-    }
-    let Some(doc) = document_path else {
-        return ImageAssetStatus::Unresolved;
-    };
-    let base = doc.parent().unwrap_or_else(|| Path::new("."));
-    if base.join(&decoded).exists() {
+    if images.get(src).is_some() {
         ImageAssetStatus::LinkedLocal
+    } else if !has_document_path && is_relative_source(src) {
+        ImageAssetStatus::Unresolved
     } else {
         ImageAssetStatus::Missing
     }
-}
-
-fn is_absolute_path(value: &str) -> bool {
-    value.starts_with('/')
-        || value.starts_with("\\\\")
-        || (value.len() >= 3 && value.as_bytes()[1] == b':' && value.as_bytes()[2] == b'/')
-}
-
-fn normalize_path(value: &str) -> String {
-    value.replace('\\', "/")
 }
 
 // --- Search backend (TS image-search.ts) -----------------------------
@@ -376,44 +324,34 @@ mod tests {
     }
 
     #[test]
-    fn asset_status_classifies_like_the_ts_resolver() {
-        // Remote / data URLs never warn.
+    fn asset_status_reflects_the_project_binding_instead_of_probing_paths() {
+        let empty = ProjectImages::default();
         assert_eq!(
-            asset_status("data:image/png;base64,AA==", None),
+            asset_status("data:image/png;base64,AA==", false, &empty),
             ImageAssetStatus::Ok
         );
-        assert_eq!(asset_status("https://x/y.png", None), ImageAssetStatus::Ok);
-        // Relative path with no document path → unresolved.
-        assert_eq!(asset_status("./a.png", None), ImageAssetStatus::Unresolved);
-        // Absolute path that doesn't exist → missing.
         assert_eq!(
-            asset_status("/definitely/not/here/x.png", None),
+            asset_status("https://x/y.png", false, &empty),
+            ImageAssetStatus::Ok
+        );
+        assert_eq!(
+            asset_status("./a.png", false, &empty),
+            ImageAssetStatus::Unresolved
+        );
+        assert_eq!(
+            asset_status("/tmp/absolute.png", true, &empty),
             ImageAssetStatus::Missing
         );
-        // Absolute path that exists → LinkedLocal, not Ok — it resolves
-        // HERE, but it's still a pointer, not portable content (see
-        // `ImageAssetStatus::LinkedLocal`'s doc).
-        let dir = std::env::temp_dir();
-        let file = dir.join(format!("op-image-panel-test-{}.png", std::process::id()));
-        std::fs::write(&file, b"x").unwrap();
+        let linked = ProjectImages::from_wire(serde_json::json!({
+            "./a.png": "data:image/png;base64,AA=="
+        }));
         assert_eq!(
-            asset_status(&file.display().to_string(), None),
-            ImageAssetStatus::LinkedLocal
-        );
-        // Relative path resolved against the document dir — same
-        // LinkedLocal treatment.
-        let doc = dir.join("doc.op");
-        assert_eq!(
-            asset_status(
-                file.file_name().unwrap().to_str().unwrap(),
-                Some(doc.as_path())
-            ),
+            asset_status("./a.png", true, &linked),
             ImageAssetStatus::LinkedLocal
         );
         assert_eq!(
-            asset_status("nope-not-here.png", Some(doc.as_path())),
+            asset_status("missing.png", true, &linked),
             ImageAssetStatus::Missing
         );
-        let _ = std::fs::remove_file(&file);
     }
 }

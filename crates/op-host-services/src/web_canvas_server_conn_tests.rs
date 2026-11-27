@@ -74,6 +74,44 @@ fn mock_stream(request: &str) -> MockStream {
     }
 }
 
+#[test]
+fn file_bound_project_images_are_only_in_authorized_browser_snapshots() {
+    let mut state = fresh_state();
+    state.current_path = Some(PathBuf::from("/project/board/design.pen"));
+    state.project_images = op_editor_core::project_images::ProjectImages::from_wire(
+        serde_json::json!({ "./local.png": "data:image/png;base64,AA==" }),
+    );
+    let state = Mutex::new(state);
+    let hub = SseHub::default();
+    for (host, origin, included) in [
+        ("127.0.0.1:3000", "", true),
+        ("127.0.0.1:3000", "Origin: http://127.0.0.1:3000\r\n", true),
+        (
+            "127.0.0.1:3000",
+            "Origin: https://untrusted.invalid\r\n",
+            false,
+        ),
+        ("untrusted.invalid:3000", "", false),
+    ] {
+        let mut stream = mock_stream(&format!(
+            "GET /api/mcp/document HTTP/1.1\r\nHost: {host}\r\n{origin}\r\n"
+        ));
+        serve_one(&mut stream, &state, &hub).expect("editor snapshot");
+        let response = String::from_utf8(stream.output).unwrap();
+        let (_, body) = response.split_once("\r\n\r\n").unwrap();
+        let snapshot: serde_json::Value = serde_json::from_str(body).unwrap();
+        assert_eq!(snapshot.get("projectImages").is_some(), included);
+        assert_eq!(snapshot.get("projectFileName").is_some(), included);
+        assert!(snapshot["document"].get("projectImages").is_none());
+    }
+    let mut state = state.into_inner().unwrap();
+    let _ = super::super::doc_routes::unbind_current_file(&mut state);
+    let snapshot: serde_json::Value =
+        serde_json::from_str(&super::super::doc_routes::document_reply(&state, true).body).unwrap();
+    assert!(snapshot.get("projectImages").is_none());
+    assert!(snapshot.get("projectFileName").is_none());
+}
+
 /// One SSE payload for the hub tests.
 fn tick(version: u64, collab_seq: u64) -> SseTick {
     SseTick {

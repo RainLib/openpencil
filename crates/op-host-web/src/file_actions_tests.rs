@@ -234,6 +234,27 @@ fn export_pdf_request_body_embeds_current_document() {
 }
 
 #[test]
+fn project_image_bindings_travel_only_on_explicit_render_requests() {
+    let mut state = EditorState::new();
+    state.project_images = op_editor_core::project_images::ProjectImages::from_wire(
+        serde_json::json!({ "../shared/café.png": "data:image/png;base64,AA==" }),
+    );
+    for body in [
+        export_pdf_request_body(&state, None).unwrap(),
+        export_raster_request_body(&state).unwrap(),
+    ] {
+        let body: serde_json::Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(
+            body["projectImages"]["../shared/café.png"],
+            "data:image/png;base64,AA=="
+        );
+        assert!(body["document"].get("projectImages").is_none());
+    }
+    let saved = serialize_save_payload(&state, SavePayloadTarget::BrowserDownload).unwrap();
+    assert!(!saved.contains("projectImages"));
+}
+
+#[test]
 fn normal_exports_send_presentation_posture_without_persisting_it() {
     let document = op_pen_loader::load_canonical(include_str!(
         "../../op-pen-loader/fixtures/normal-scroll.op"

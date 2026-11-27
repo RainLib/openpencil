@@ -16,7 +16,6 @@ impl WidgetHost {
         y: f32,
         viewport_width: f32,
     ) {
-        use op_editor_core::editor_ui_state::FileAction;
         use op_editor_ui::widgets::file_menu::{FileMenu, FileMenuChoice, MenuHit};
         self.refresh_layout_scene();
         let top_bar_rect = self.top_bar_rect(viewport_width);
@@ -47,22 +46,7 @@ impl WidgetHost {
                     self.mark_dirty();
                     return;
                 }
-                self.editor_state.editor_ui.pending_file_action = Some(match choice {
-                    FileMenuChoice::Home => FileAction::Home,
-                    FileMenuChoice::NewFile => FileAction::New,
-                    FileMenuChoice::OpenFile => FileAction::Open,
-                    FileMenuChoice::Save => FileAction::Save,
-                    FileMenuChoice::SaveAs => FileAction::SaveAs,
-                    FileMenuChoice::ExportImage => FileAction::ExportImage,
-                    FileMenuChoice::ExportAllFrames => FileAction::ExportAllFrames,
-                    FileMenuChoice::ExportSlideshowHtml => FileAction::ExportSlideshowHtml,
-                    FileMenuChoice::ExportPptx => FileAction::ExportPptx,
-                    FileMenuChoice::Share => FileAction::Share,
-                    FileMenuChoice::OpenRecent(i) => FileAction::OpenRecent(i),
-                    FileMenuChoice::ClearRecent => FileAction::ClearRecent,
-                    // Handled above — it opens a panel, not a file action.
-                    FileMenuChoice::NewFromTemplate | FileMenuChoice::SaveAsTemplate => return,
-                });
+                self.editor_state.editor_ui.pending_file_action = choice.file_action();
                 self.editor_state.editor_ui.file_menu_open = false;
                 self.editor_state.editor_ui.file_menu.hover = None;
                 self.mark_dirty();

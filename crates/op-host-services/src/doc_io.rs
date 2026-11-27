@@ -48,6 +48,7 @@ mod load;
 mod load_report;
 #[cfg(test)]
 mod load_report_tests;
+pub mod project_images;
 #[cfg(test)]
 #[path = "doc_io/work_family_tests.rs"]
 mod work_family_tests;
@@ -259,6 +260,7 @@ pub fn preserve_app_preferences(previous: &EditorState, next: &mut EditorState) 
     next.editor_ui.recent_files = previous.editor_ui.recent_files.clone();
     next.editor_ui.font_import_supported = previous.editor_ui.font_import_supported;
     next.editor_ui.batch_frame_export_supported = previous.editor_ui.batch_frame_export_supported;
+    next.editor_ui.link_project_assets_supported = previous.editor_ui.link_project_assets_supported;
     next.editor_ui.scene_template_center.save_current_supported = previous
         .editor_ui
         .scene_template_center

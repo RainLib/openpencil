@@ -15,7 +15,7 @@ fn main() {
     let Some(first) = args.next() else {
         eprintln!(
             "op-host-web-server: missing mode. Usage:\n  \
-             --serve-web <port> [doc] [--host <addr>]   headless web-canvas daemon\n  \
+             --serve-web <port> [doc] [--host <addr>] [--asset-root <dir>]   headless web-canvas daemon\n  \
              --mcp <path>                               JSON-RPC stdio MCP server\n  \
              --mcp-http <port> <path>                   Streamable-HTTP MCP server"
         );

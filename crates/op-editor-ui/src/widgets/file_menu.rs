@@ -21,7 +21,7 @@ use crate::widgets::menu_paint;
 use crate::widgets::WidgetId;
 use crate::{Point2D, Rect};
 pub use jian_widgets::components::menu::MenuHit;
-use op_editor_core::editor_ui_state::EditorUiState;
+use op_editor_core::editor_ui_state::{EditorUiState, FileAction};
 
 /// Resolve a file-menu row label via `op-i18n`. The Rust file menu
 /// deliberately omits the trailing ellipsis some `fileMenu.*` values
@@ -40,6 +40,7 @@ fn t(ui: &EditorUiState, key: &str) -> &'static str {
         "exportSlideshowHtml" => "fileMenu.exportSlideshowHtml",
         "exportPptx" => "fileMenu.exportPptx",
         "share" => "share.fileMenu",
+        "linkProjectAssets" => "projectAssets.menu",
         "recentFiles" => "fileMenu.recentFiles",
         "noRecentFiles" => "fileMenu.noRecentFiles",
         "clearHistory" => "fileMenu.clearHistory",
@@ -108,8 +109,31 @@ pub enum FileMenuChoice {
     /// `EditorUiState::deck_html_export_supported` — any document, not
     /// only decks — as the last row of the export section.
     Share,
+    LinkProjectAssets,
     OpenRecent(usize),
     ClearRecent,
+}
+
+impl FileMenuChoice {
+    /// Template rows open their own UI rather than queue a host file action.
+    pub fn file_action(self) -> Option<FileAction> {
+        Some(match self {
+            Self::Home => FileAction::Home,
+            Self::NewFile => FileAction::New,
+            Self::OpenFile => FileAction::Open,
+            Self::LinkProjectAssets => FileAction::LinkProjectAssets,
+            Self::Save => FileAction::Save,
+            Self::SaveAs => FileAction::SaveAs,
+            Self::ExportImage => FileAction::ExportImage,
+            Self::ExportAllFrames => FileAction::ExportAllFrames,
+            Self::ExportSlideshowHtml => FileAction::ExportSlideshowHtml,
+            Self::ExportPptx => FileAction::ExportPptx,
+            Self::Share => FileAction::Share,
+            Self::OpenRecent(i) => FileAction::OpenRecent(i),
+            Self::ClearRecent => FileAction::ClearRecent,
+            Self::NewFromTemplate | Self::SaveAsTemplate => return None,
+        })
+    }
 }
 
 pub struct FileMenu<'a> {
@@ -218,7 +242,9 @@ impl<'a> FileMenu<'a> {
     /// Row index of the first recent-file entry. Everything after the
     /// export section shifts with [`FileMenu::export_rows`].
     fn recent_row_start(&self) -> usize {
-        6 + usize::from(self.has_save_as_template_row()) + self.export_rows()
+        6 + usize::from(self.has_save_as_template_row())
+            + self.export_rows()
+            + usize::from(self.ui.link_project_assets_supported)
     }
 
     /// Label for the batch-export row: naming the selected frames when
@@ -243,6 +269,9 @@ impl<'a> FileMenu<'a> {
         h += ROW_HEIGHT * (2 + usize::from(self.has_save_as_template_row())) as f32;
         h += DIVIDER_GAP * 2.0 + 1.0;
         h += ROW_HEIGHT * self.export_rows() as f32; // Export image (+ all frames)
+        if self.ui.link_project_assets_supported {
+            h += ROW_HEIGHT;
+        }
         h += DIVIDER_GAP * 2.0 + 1.0;
         h += HEADER_HEIGHT; // Recent files header
         let recent_len = self.recent.len().max(1);
@@ -296,6 +325,9 @@ impl<'a> FileMenu<'a> {
                 Some(FileMenuChoice::ExportPptx)
             }
             row if self.has_share_row() && row == self.share_row() => Some(FileMenuChoice::Share),
+            row if self.ui.link_project_assets_supported && row + 1 == recent_start => {
+                Some(FileMenuChoice::LinkProjectAssets)
+            }
             row if row >= recent_start && row < recent_start + self.recent.len() => {
                 Some(FileMenuChoice::OpenRecent(row - recent_start))
             }
@@ -328,7 +360,7 @@ impl<'a> FileMenu<'a> {
             row += 1;
         }
         y += DIVIDER_GAP * 2.0 + 1.0;
-        for _ in 0..self.export_rows() {
+        for _ in 0..self.export_rows() + usize::from(self.ui.link_project_assets_supported) {
             if row_hit(panel.origin.x, y, point) {
                 return MenuHit::Row(row);
             }

@@ -104,6 +104,19 @@ fn document_value_with_editor_meta(
     Ok(document)
 }
 
+fn serialize_export_request(
+    state: &EditorState,
+    mut body: serde_json::Value,
+) -> Result<String, DocumentExportError> {
+    if let Some(images) = state.project_images.as_map() {
+        // An explicit export already sends the document to the renderer.
+        // Its request-only bindings never enter save or live-sync bodies.
+        body["projectImages"] = serde_json::to_value(images)
+            .map_err(|e| DocumentExportError::SerializeRequest(e.to_string()))?;
+    }
+    serde_json::to_string(&body).map_err(|e| DocumentExportError::SerializeRequest(e.to_string()))
+}
+
 /// Body for the daemon's PDF route.
 ///
 /// `boards` narrows a deck export to those board ids; `None` means the
@@ -126,7 +139,7 @@ pub fn export_pdf_request_body(
     if let Some(boards) = boards {
         body["boards"] = serde_json::json!(boards);
     }
-    serde_json::to_string(&body).map_err(|e| DocumentExportError::SerializeRequest(e.to_string()))
+    serialize_export_request(state, body)
 }
 
 pub fn parse_pdf_download_response(response: &str) -> Result<PdfDownload, DocumentExportError> {
@@ -170,13 +183,15 @@ pub fn export_motion_request_body(
     request: &op_editor_core::motion_export::MotionExportRequest,
 ) -> Result<String, DocumentExportError> {
     let document = document_value_with_editor_meta(state)?;
-    serde_json::to_string(&serde_json::json!({
-        "document": document,
-        "activePageIndex": state.ui.active_page_index,
-        "fullContent": state.editor_ui.workspace.visible,
-        "motion": request,
-    }))
-    .map_err(|e| DocumentExportError::SerializeRequest(e.to_string()))
+    serialize_export_request(
+        state,
+        serde_json::json!({
+            "document": document,
+            "activePageIndex": state.ui.active_page_index,
+            "fullContent": state.editor_ui.workspace.visible,
+            "motion": request,
+        }),
+    )
 }
 
 pub fn export_raster_request_body(state: &EditorState) -> Result<String, DocumentExportError> {
@@ -200,7 +215,7 @@ pub fn export_raster_request_body(state: &EditorState) -> Result<String, Documen
         body["selectedNodeId"] =
             serde_json::Value::String(state.selection.anchor.as_str().to_string());
     }
-    serde_json::to_string(&body).map_err(|e| DocumentExportError::SerializeRequest(e.to_string()))
+    serialize_export_request(state, body)
 }
 
 pub fn parse_raster_download_response(

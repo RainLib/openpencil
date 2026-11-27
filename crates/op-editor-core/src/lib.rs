@@ -159,6 +159,7 @@ pub mod path_edit;
 pub mod pen;
 pub mod pen_node_ext;
 pub mod preview_slideshow;
+pub mod project_images;
 pub mod prompt_center_catalog;
 pub mod prompt_center_keyboard;
 pub mod property_edit_mutators;

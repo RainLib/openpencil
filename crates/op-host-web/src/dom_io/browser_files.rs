@@ -26,26 +26,39 @@ fn complete_once<T>(slot: &CallbackSlot<T>, value: T) {
 /// basic import path; selecting its saved-page siblings supplies a resource
 /// bundle without forcing browsers into directory-only mode.
 pub(super) fn open_html_project_picker(on_files: Box<dyn FnOnce(Vec<web_sys::File>)>) {
+    open_multi_file_picker(
+        Some(".html,.htm,.zip,.css,.js,.mjs,.cjs,.json,.webmanifest,.map,.xml,.txt,.wasm,.png,.jpg,.jpeg,.gif,.webp,.avif,.ico,.bmp,.svg,.woff,.woff2,.ttf,.otf,.eot"),
+        on_files,
+    );
+}
+
+pub(super) fn open_project_folder_picker(on_files: Box<dyn FnOnce(Vec<web_sys::File>)>) {
+    open_multi_file_picker(None, on_files);
+}
+
+fn open_multi_file_picker(accept: Option<&str>, on_files: Box<dyn FnOnce(Vec<web_sys::File>)>) {
     let result = (|| -> Result<(), JsValue> {
         let window = web_sys::window()
-            .ok_or_else(|| JsValue::from_str("HTML picker: window unavailable"))?;
+            .ok_or_else(|| JsValue::from_str("file picker: window unavailable"))?;
         let document = window
             .document()
-            .ok_or_else(|| JsValue::from_str("HTML picker: document unavailable"))?;
+            .ok_or_else(|| JsValue::from_str("file picker: document unavailable"))?;
         let input = document
             .create_element("input")?
             .dyn_into::<web_sys::HtmlInputElement>()
-            .map_err(|_| JsValue::from_str("HTML picker: <input> cast failed"))?;
+            .map_err(|_| JsValue::from_str("file picker: <input> cast failed"))?;
         input.set_type("file");
         input.set_multiple(true);
-        input.set_accept(
-            ".html,.htm,.zip,.css,.js,.mjs,.cjs,.json,.webmanifest,.map,.xml,.txt,.wasm,.png,.jpg,.jpeg,.gif,.webp,.avif,.ico,.bmp,.svg,.woff,.woff2,.ttf,.otf,.eot",
-        );
+        if let Some(accept) = accept {
+            input.set_accept(accept);
+        } else {
+            input.set_attribute("webkitdirectory", "")?;
+        }
         input.set_attribute("style", "display:none")?;
         input.set_attribute("aria-hidden", "true")?;
         let body = document
             .body()
-            .ok_or_else(|| JsValue::from_str("HTML picker: document.body unavailable"))?;
+            .ok_or_else(|| JsValue::from_str("file picker: document.body unavailable"))?;
         body.append_child(&input)?;
 
         let slot: OnceSlot = Rc::new(RefCell::new(None));

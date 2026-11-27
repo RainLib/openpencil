@@ -89,6 +89,7 @@ mod persistence_export_batch;
 mod persistence_export_html;
 mod persistence_export_pptx;
 mod persistence_image;
+mod persistence_project_assets;
 mod persistence_replace_guard;
 mod persistence_share;
 mod prompt_center_store;

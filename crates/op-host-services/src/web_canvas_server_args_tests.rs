@@ -126,6 +126,19 @@ fn parse_serve_web_args_legacy_positional_unchanged() {
 }
 
 #[test]
+fn parse_serve_web_args_project_images_require_a_local_bound_document() {
+    let parse = |args: &[&str]| parse_serve_web_args(args.iter().map(|s| s.to_string()));
+    let options = parse(&["3100", "./board/design.pen", "--asset-root", "."]).unwrap();
+    assert_eq!(
+        options.asset_root.as_deref(),
+        Some(std::path::Path::new("."))
+    );
+    assert!(parse(&["3100", "--asset-root", "."]).is_err());
+    assert!(parse(&["3100", "design.pen", "--online", "--asset-root", "."]).is_err());
+    assert!(parse(&["3100", "design.pen", "--asset-root", "--online"]).is_err());
+}
+
+#[test]
 fn parse_serve_web_args_managed_flag_form() {
     let o = parse_serve_web_args(
         vec![

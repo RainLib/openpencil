@@ -20,6 +20,45 @@ fn temp_op_path(tag: &str) -> PathBuf {
     p
 }
 
+#[test]
+fn file_open_installs_relative_images_without_rewriting_the_document() {
+    let directory = temp_op_path("project");
+    std::fs::create_dir_all(directory.join("assets")).unwrap();
+    let path = directory.join("design.pen");
+    std::fs::write(
+        &path,
+        br#"{"version":"2.26","children":[{
+        "type":"image","id":"cover","width":24,"height":24,"src":"assets/card.png"
+    }]}"#,
+    )
+    .unwrap();
+    let mut surface = skia_safe::surfaces::raster_n32_premul((2, 2)).unwrap();
+    surface.canvas().clear(skia_safe::Color::RED);
+    let bytes = surface
+        .image_snapshot()
+        .encode(None, skia_safe::EncodedImageFormat::PNG, 100)
+        .unwrap();
+    std::fs::write(directory.join("assets/card.png"), bytes.as_bytes()).unwrap();
+
+    let mut host = WidgetHostNative::new();
+    assert_eq!(load_into_host(&mut host, &path).unwrap(), Some(path));
+    let authored = serde_json::to_string(&host.editor_state().doc).unwrap();
+    assert!(authored.contains("assets/card.png"));
+    assert!(!authored.contains("data:image/"));
+    let cover = host
+        .layout_scene()
+        .active_page()
+        .unwrap()
+        .find("cover")
+        .unwrap();
+    assert!(cover
+        .image_src
+        .as_deref()
+        .unwrap()
+        .starts_with("data:image/png;base64,"));
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
 fn bind_collaboration_for_save_as(
     host: &mut WidgetHostNative,
     phase: op_editor_core::CollabConnectionPhase,

@@ -34,6 +34,8 @@ pub struct WebSyncDocument {
     /// means "unknown", not "no scenario", so appliers keep their current
     /// value rather than clearing it.
     pub scenario: Option<crate::scene_template_catalog::TemplateScene>,
+    pub project_images: crate::project_images::ProjectImages,
+    pub project_file_name: Option<String>,
 }
 
 #[derive(Debug, Default, serde::Deserialize)]
@@ -128,7 +130,7 @@ impl WebSyncClient {
         &self,
         body: &str,
     ) -> Result<Option<WebSyncDocument>, WebSyncError> {
-        let value: serde_json::Value =
+        let mut value: serde_json::Value =
             serde_json::from_str(body).map_err(|e| WebSyncError::ResponseParse(e.to_string()))?;
         let version = value
             .get("version")
@@ -160,12 +162,22 @@ impl WebSyncClient {
             .get("scenario")
             .and_then(serde_json::Value::as_str)
             .and_then(|name| std::str::FromStr::from_str(name).ok());
+        let project_file_name = value
+            .get("projectFileName")
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_owned);
+        let project_images = value
+            .get_mut("projectImages")
+            .map(|images| crate::project_images::ProjectImages::from_wire(images.take()))
+            .unwrap_or_default();
         Ok(Some(WebSyncDocument {
             document: doc,
             version,
             active_page_index,
             preserve_authored_geometry,
             scenario,
+            project_images,
+            project_file_name,
         }))
     }
 
@@ -222,24 +234,29 @@ impl WebSyncClient {
             Option<crate::scene_template_catalog::TemplateScene>,
         ) -> bool,
     {
-        match self.next_document_with_metadata(body)? {
-            Some(next) => {
-                let version = next.version;
-                if apply(
-                    next.document,
-                    version,
-                    next.active_page_index,
-                    next.preserve_authored_geometry,
-                    next.scenario,
-                ) {
-                    self.mark_applied(version);
-                    Ok(true)
-                } else {
-                    Ok(false)
-                }
+        self.sync_snapshot(body, |next| {
+            apply(
+                next.document,
+                next.version,
+                next.active_page_index,
+                next.preserve_authored_geometry,
+                next.scenario,
+            )
+        })
+    }
+
+    pub fn sync_snapshot<F>(&mut self, body: &str, apply: F) -> Result<bool, WebSyncError>
+    where
+        F: FnOnce(WebSyncDocument) -> bool,
+    {
+        if let Some(next) = self.next_document_with_metadata(body)? {
+            let version = next.version;
+            if apply(next) {
+                self.mark_applied(version);
+                return Ok(true);
             }
-            None => Ok(false),
         }
+        Ok(false)
     }
 
     /// Build the `POST /api/mcp/document` request body for pushing a local edit

@@ -150,6 +150,10 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
         // shell supports user font import — flip the flag the shared picker
         // reads to paint the Imported group + "Import font…" row (#Phase 4).
         b.host.editor_state_mut().editor_ui.font_import_supported = true;
+        b.host
+            .editor_state_mut()
+            .editor_ui
+            .link_project_assets_supported = true;
         // Same for the Styles tab's DESIGN.md import: a hidden `<input
         // type=file>` is a file dialog for this purpose, so the box paints its
         // "choose file" button alongside the paste area rather than offering

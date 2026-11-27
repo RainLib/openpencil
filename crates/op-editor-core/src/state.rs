@@ -58,6 +58,8 @@ pub struct EditorState {
     /// themes. The single source of truth for everything that
     /// serializes to a file.
     pub doc: jian_ops_schema::PenDocument,
+    /// Render-only bindings for this document's relative image sources.
+    pub project_images: crate::project_images::ProjectImages,
     /// Selected node id(s) + anchor. Page-scoped (the active page
     /// index lives on `ui`).
     pub selection: SelectionState,
@@ -147,6 +149,7 @@ impl EditorState {
         jian_ops_schema::image_thumbs::activate_for_document(&doc);
         Self {
             doc,
+            project_images: Default::default(),
             selection: SelectionState::empty(),
             tool: Tool::default(),
             viewport: Viewport::IDENTITY,
@@ -202,6 +205,7 @@ impl EditorState {
     /// layers/guides/in-progress property edits, all keyed by old node ids) are
     /// cleared via [`EditorUiState::clear_document_derived`].
     pub fn replace_document(&mut self, doc: jian_ops_schema::PenDocument) {
+        self.project_images = Default::default();
         self.components = ComponentLibrary::from_document(&doc);
         let old_doc = std::mem::replace(&mut self.doc, doc);
         jian_ops_schema::image_thumbs::activate_for_document(&self.doc);
@@ -233,6 +237,7 @@ impl EditorState {
     /// [`snapshot_for_history`](Self::snapshot_for_history) path every
     /// local edit uses, so it can't resurrect mid-edit drafts.
     pub fn replace_document_with_undo(&mut self, doc: jian_ops_schema::PenDocument) {
+        self.project_images = Default::default();
         let snap = self.snapshot_for_history();
         self.components = ComponentLibrary::from_document(&doc);
         let old_doc = std::mem::replace(&mut self.doc, doc);

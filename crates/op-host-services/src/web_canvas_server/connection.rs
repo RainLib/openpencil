@@ -391,6 +391,17 @@ pub(super) fn dispatch<S: Read + Write>(
                 // The pre-parsed push installs directly; the generic handler
                 // never sees this route's body twice.
                 Some(parsed) => document_push_reply(parsed, &mut guard),
+                None if req.method == "GET"
+                    && req.path == "/api/mcp/document"
+                    && ctx.mode.allows_local_file_routes()
+                    && origin_guard::project_snapshot_allowed(
+                        req,
+                        matches!(ctx.mode, ServeMode::Managed),
+                        &allow_origins,
+                    ) =>
+                {
+                    doc_routes::document_reply(&guard, true)
+                }
                 None => handle_web_canvas_request(&req.method, &req.path, &req.body, &mut guard),
             };
             let reply = persist_api_settings(

@@ -301,6 +301,9 @@ pub fn translate(locale: Locale, key: &'static str) -> &'static str {
 /// the importer's warning codes — use this instead and supply their own
 /// fallback text when it returns `None`.
 pub fn translate_dynamic(locale: Locale, key: &str) -> Option<&'static str> {
+    if let Some(copy) = project_assets_copy(locale, key) {
+        return Some(copy);
+    }
     let lookup = match locale {
         Locale::EnUs => en::lookup(key),
         Locale::ZhCn => zh_cn::lookup(key),
@@ -385,6 +388,40 @@ pub fn translate_dynamic(locale: Locale, key: &str) -> Option<&'static str> {
         | Locale::Id => runtime::lookup(locale, key),
     };
     lookup.or_else(|| en::lookup(key))
+}
+
+fn project_assets_copy(locale: Locale, key: &str) -> Option<&'static str> {
+    let (english, chinese) = match key {
+        "projectAssets.menu" => ("Link Project Assets…", "关联项目素材…"),
+        "projectAssets.linkHint" => (
+            "For relative images, use File → Link Project Assets and select the project folder.",
+            "要加载相对路径图片，请在文件菜单选择「关联项目素材」，然后选择项目文件夹。",
+        ),
+        "projectAssets.openFirst" => ("Open the design file first.", "请先打开设计文件。"),
+        "projectAssets.none" => (
+            "This document has no relative images.",
+            "此文档没有相对路径图片。",
+        ),
+        "projectAssets.wrongFolder" => (
+            "Choose the project folder containing this design file and its images.",
+            "请选择同时包含当前设计文件及其图片的项目文件夹。",
+        ),
+        "projectAssets.ambiguous" => (
+            "More than one file has this name. Choose a folder with just one copy of this design.",
+            "找到了多个同名设计文件，请选择仅包含其中一份的文件夹。",
+        ),
+        "projectAssets.unresolved" => (
+            "Some images are missing or outside the selected folder. Check the project files.",
+            "部分图片缺失或不在所选文件夹内，请检查项目文件。",
+        ),
+        "projectAssets.linked" => ("Project images linked.", "项目图片已关联。"),
+        _ => return None,
+    };
+    Some(if locale == Locale::ZhCn {
+        chinese
+    } else {
+        english
+    })
 }
 
 /// CLDR-style cardinal plural category.

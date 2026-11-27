@@ -54,6 +54,7 @@ pub(crate) fn drain_pending_file_action<C: RepaintContext + 'static>(inner: &Inn
         }
         FileAction::New => new_document(inner),
         FileAction::Open => open_document(inner),
+        FileAction::LinkProjectAssets => super::project_images::link_project_assets(inner),
         FileAction::Save => save_document(inner, true),
         FileAction::SaveAs => save_document(inner, false),
         FileAction::ExportImage => {
@@ -650,6 +651,10 @@ fn apply_opened_document<C: RepaintContext + 'static>(
             // the same cache invalidation and missing-font detection as Figma
             // and HTML document imports.
             b.host_mut().install_ingested_state(state);
+            let state = b.host_mut().editor_state_mut();
+            if !op_editor_core::project_images::relative_image_sources(&state.doc).is_empty() {
+                super::note_link_project_assets(state);
+            }
             let (w, h) = b.viewport_size();
             b.host_mut().fit_content_to_viewport(w, h);
             let _ = b.repaint();

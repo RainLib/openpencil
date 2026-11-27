@@ -71,6 +71,9 @@ impl DesktopApp {
         // — the picker paints the Import row + imported group here, and
         // web leaves the default `false` so those controls stay hidden.
         host.editor_state_mut().editor_ui.font_import_supported = true;
+        host.editor_state_mut()
+            .editor_ui
+            .link_project_assets_supported = true;
         // Same rationale for the File-menu batch-export row: desktop
         // owns the directory picker + offscreen exporter it needs.
         host.editor_state_mut()

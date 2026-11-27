@@ -6,6 +6,69 @@
 
 use super::*;
 
+impl WebCanvasState {
+    pub(super) fn refresh_project_images(&mut self) -> std::io::Result<()> {
+        self.project_images = Default::default();
+        if let Some(path) = self.current_path.as_deref() {
+            let loaded = crate::doc_io::project_images::load_project_images(
+                &self.editor.doc,
+                path,
+                self.asset_root.as_deref(),
+            )?;
+            self.project_images = loaded.images;
+        }
+        Ok(())
+    }
+}
+
+/// The editor gets bindings with the exact version of the document they
+/// belong to. The ordinary (potentially cross-origin) MCP read stays lean.
+pub(super) fn document_reply(state: &WebCanvasState, include_project: bool) -> WebReply {
+    #[derive(serde::Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Snapshot<'a> {
+        document: &'a jian_ops_schema::PenDocument,
+        version: u64,
+        active_page_index: usize,
+        preserve_authored_geometry: bool,
+        scenario: Option<&'a str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        project_images:
+            Option<&'a std::collections::BTreeMap<String, jian_ops_schema::node::ImageSrc>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        project_file_name: Option<&'a str>,
+    }
+
+    let project_file_name = include_project
+        .then_some(state.current_path.as_deref())
+        .flatten()
+        .and_then(std::path::Path::file_name)
+        .and_then(std::ffi::OsStr::to_str);
+    let snapshot = Snapshot {
+        document: &state.editor.doc,
+        version: state.version,
+        active_page_index: state.editor.ui.active_page_index,
+        preserve_authored_geometry: state.editor.editor_ui.preserve_authored_geometry,
+        scenario: state.editor.editor_ui.scenario.map(|scene| scene.as_str()),
+        project_images: if include_project {
+            state.project_images.as_map()
+        } else {
+            None
+        },
+        project_file_name,
+    };
+    match serde_json::to_string(&snapshot) {
+        Ok(body) => WebReply {
+            status: "200 OK",
+            body,
+        },
+        Err(error) => WebReply {
+            status: "500 Internal Server Error",
+            body: crate::mcp_serve::rest_error_body(&error.to_string()),
+        },
+    }
+}
+
 pub(super) fn open_recent_file(body: &str, state: &mut WebCanvasState) -> WebReply {
     // Swapping the open document out from under a live session would leave the
     // peers editing a document this daemon no longer has. Refused for every
@@ -60,7 +123,13 @@ pub(super) fn open_recent_file(body: &str, state: &mut WebCanvasState) -> WebRep
                 .unwrap_or(0);
             next.editor_ui.touch_recent_file(path_s, now);
             state.editor = next;
+            if state.current_path.as_ref() != Some(&path) {
+                state.asset_root = None;
+            }
             state.current_path = Some(path);
+            if let Err(error) = state.refresh_project_images() {
+                eprintln!("[open] project images unavailable: {error}");
+            }
             state.version += 1;
             WebReply {
                 status: "200 OK",
@@ -93,6 +162,8 @@ pub(super) fn open_recent_file(body: &str, state: &mut WebCanvasState) -> WebRep
 /// tenant, which never has a path) answers the same way.
 pub(super) fn unbind_current_file(state: &mut WebCanvasState) -> WebReply {
     let unbound = state.current_path.take().is_some();
+    state.asset_root = None;
+    state.project_images = Default::default();
     if unbound {
         state.editor.editor_ui.file_name_display = None;
     }

@@ -4,7 +4,8 @@
 //! Interactive hosts use the active-page builder so inactive pages do not pay
 //! ref/token expansion, layout, payload, or scene-allocation costs.
 
-use jian_scene::layout_scene::{LayoutScene, ScenePage};
+use jian_scene::layout_scene::{LayoutScene, SceneFillLayer, SceneNode, ScenePage};
+use op_editor_core::project_images::ProjectImages;
 use op_editor_core::scene_vars::VariableTable;
 
 use crate::editor_state_var_table;
@@ -81,7 +82,7 @@ fn full_scene(state: &op_editor_core::EditorState, paged: bool, full_content: bo
     };
     let var_table: VariableTable = editor_state_var_table(state);
 
-    LayoutScene {
+    let mut scene = LayoutScene {
         pages: payload
             .pages
             .iter()
@@ -99,7 +100,9 @@ fn full_scene(state: &op_editor_core::EditorState, paged: bool, full_content: bo
             .ui
             .active_page_index
             .min(payload.pages.len().saturating_sub(1)),
-    }
+    };
+    apply_project_images(&mut scene, &state.project_images);
+    scene
 }
 
 /// Build the interactive editor scene for only the active page.
@@ -254,9 +257,44 @@ fn active_scene(
         .map(|node| crate::layout_scene::node_payload_to_scene(node, &var_table, 1.0))
         .collect();
 
-    LayoutScene {
+    let mut scene = LayoutScene {
         pages,
         active_page_index,
+    };
+    apply_project_images(&mut scene, &state.project_images);
+    scene
+}
+
+/// Bind only paint-ready sources, after Ref descendants have been projected.
+/// Keep the authored URL in the document, and use the content id of the
+/// bound bytes so two documents with the same path never share a stale raster.
+fn apply_project_images(scene: &mut LayoutScene, images: &ProjectImages) {
+    if images.is_empty() {
+        return;
+    }
+    let mut pending: Vec<&mut SceneNode> = scene
+        .pages
+        .iter_mut()
+        .flat_map(|page| &mut page.children)
+        .collect();
+    while let Some(node) = pending.pop() {
+        if let Some(image) = node
+            .image_src
+            .as_deref()
+            .and_then(|source| images.get(source))
+        {
+            node.image_src_id = jian_scene::layout_scene::stable_image_source_id(image.as_str());
+            node.image_src = Some(image.as_arc());
+        }
+        for fill in &mut node.fill_layers {
+            if let SceneFillLayer::Image { src, src_id, .. } = fill {
+                if let Some(image) = images.get(src) {
+                    *src_id = jian_scene::layout_scene::stable_image_source_id(image.as_str());
+                    *src = image.as_arc();
+                }
+            }
+        }
+        pending.extend(&mut node.children);
     }
 }
 

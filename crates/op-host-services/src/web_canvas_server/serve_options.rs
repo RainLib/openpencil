@@ -10,6 +10,8 @@ use super::*;
 pub struct ServeWebOptions {
     pub port: u16,
     pub path: Option<PathBuf>,
+    /// Explicitly authorized ancestor of the startup file, local modes only.
+    pub asset_root: Option<PathBuf>,
     pub host: String,
     /// `--managed`: the daemon was spawned by a supervising process (e.g.
     /// the VS Code extension) that expects the handshake-JSON + stdin-EOF
@@ -74,6 +76,7 @@ pub fn parse_serve_web_args<I: Iterator<Item = String>>(mut args: I) -> Result<S
     let mut path: Option<PathBuf> = None;
     let mut host = "127.0.0.1".to_string();
     let mut online = false;
+    let mut asset_root = None;
     while let Some(arg) = args.next() {
         if arg == "--host" {
             host = args.next().ok_or_else(|| {
@@ -83,6 +86,8 @@ pub fn parse_serve_web_args<I: Iterator<Item = String>>(mut args: I) -> Result<S
             host = value.to_string();
         } else if arg == "--online" {
             online = true;
+        } else if arg == "--asset-root" {
+            set_asset_root(&mut asset_root, args.next())?;
         } else if path.is_none() {
             // The document path is optional — without it the daemon starts
             // from the same starter document the web shell paints locally.
@@ -94,9 +99,11 @@ pub fn parse_serve_web_args<I: Iterator<Item = String>>(mut args: I) -> Result<S
     if host.is_empty() {
         return Err(WebCanvasError::Config("--host must not be empty".into()));
     }
+    validate_asset_root(asset_root.as_ref(), path.as_ref(), online)?;
     Ok(ServeWebOptions {
         port,
         path,
+        asset_root,
         host,
         managed: false,
         allow_origins: Vec::new(),
@@ -122,6 +129,7 @@ pub(super) fn parse_serve_web_args_managed<I: Iterator<Item = String>>(
     let mut online = false;
     let mut next_flag = Some(first_flag);
     let mut config_root = None;
+    let mut asset_root = None;
     while let Some(arg) = next_flag.take().or_else(|| args.next()) {
         match arg.as_str() {
             "--managed" => managed = true,
@@ -150,6 +158,7 @@ pub(super) fn parse_serve_web_args_managed<I: Iterator<Item = String>>(
                     WebCanvasError::Config("--file needs a value".into())
                 })?));
             }
+            "--asset-root" => set_asset_root(&mut asset_root, args.next())?,
             "--host" => {
                 host = args.next().ok_or_else(|| {
                     WebCanvasError::Config("--host needs a value (e.g. 0.0.0.0)".into())
@@ -188,15 +197,40 @@ pub(super) fn parse_serve_web_args_managed<I: Iterator<Item = String>>(
             "--config-root requires --managed".into(),
         ));
     }
+    validate_asset_root(asset_root.as_ref(), path.as_ref(), online)?;
     Ok(ServeWebOptions {
         port,
         path,
+        asset_root,
         host,
         managed,
         allow_origins,
         online,
         config_root,
     })
+}
+
+fn set_asset_root(root: &mut Option<PathBuf>, arg: Option<String>) -> Result<()> {
+    if root.is_some()
+        || arg
+            .as_ref()
+            .is_none_or(|arg| arg.is_empty() || arg.starts_with("--"))
+    {
+        return Err(WebCanvasError::Config(
+            "--asset-root needs one project directory".into(),
+        ));
+    }
+    *root = arg.map(PathBuf::from);
+    Ok(())
+}
+
+fn validate_asset_root(root: Option<&PathBuf>, path: Option<&PathBuf>, online: bool) -> Result<()> {
+    if root.is_some() && (online || path.is_none()) {
+        return Err(WebCanvasError::Config(
+            "--asset-root requires a local, file-bound daemon".into(),
+        ));
+    }
+    Ok(())
 }
 
 /// Build the single-line handshake JSON printed to stdout in managed mode

@@ -82,6 +82,10 @@ pub struct WebCanvasState {
     /// Local file backing this daemon document, when `--serve-web` was launched
     /// with a path or the user opened a recent local file through the daemon.
     pub(crate) current_path: Option<PathBuf>,
+    asset_root: Option<PathBuf>,
+    // Deliberately separate from the daemon editor: ordinary document reads
+    // and untrusted API renders must not expose operator-selected files.
+    project_images: op_editor_core::project_images::ProjectImages,
     /// Monotonic sync version, bumped on every document mutation — the key the
     /// browser shell uses to detect that the live document changed.
     pub(crate) version: u64,
@@ -157,6 +161,8 @@ impl WebCanvasState {
             editor,
             credential_persistence,
             current_path,
+            asset_root: None,
+            project_images: Default::default(),
             version: 0,
             port,
             managed_token: None,
@@ -204,6 +210,9 @@ impl WebCanvasState {
             self.editor = next;
         } else {
             self.editor.replace_document(EditorState::starter().doc);
+        }
+        if let Err(error) = self.refresh_project_images() {
+            eprintln!("[open] project images unavailable: {error}");
         }
         self.version += 1;
         Ok(self.version)
@@ -488,28 +497,7 @@ pub fn handle_web_canvas_request(
             ),
         },
         ("POST", "/api/mcp/server") => update_mcp_server_settings(body, state),
-        ("GET", "/api/mcp/document") => match serde_json::to_string(&state.editor.doc) {
-            Ok(doc_json) => WebReply {
-                status: "200 OK",
-                body: format!(
-                    r#"{{"document":{doc_json},"version":{},"activePageIndex":{},"preserveAuthoredGeometry":{},"scenario":{}}}"#,
-                    state.version,
-                    state.editor.ui.active_page_index,
-                    state.editor.editor_ui.preserve_authored_geometry,
-                    // The scene tag rides the same wire as the rest of the
-                    // editor meta: a Slides deck must reach the browser as a
-                    // deck or web preview cannot enter its presentation.
-                    match state.editor.editor_ui.scenario {
-                        Some(scene) => format!("\"{}\"", scene.as_str()),
-                        None => "null".to_string(),
-                    }
-                ),
-            },
-            Err(e) => WebReply {
-                status: "500 Internal Server Error",
-                body: crate::mcp_serve::rest_error_body(&e.to_string()),
-            },
-        },
+        ("GET", "/api/mcp/document") => document_reply(state, false),
         ("POST", "/api/mcp/document") => match state.apply_document_push(body, None) {
             Ok(outcome) if outcome.applied => WebReply {
                 status: "200 OK",

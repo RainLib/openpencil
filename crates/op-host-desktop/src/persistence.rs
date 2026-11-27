@@ -228,6 +228,7 @@ fn load_into_host(
         loaded_source_state,
     )?;
     set_file_name_display(&mut state, Some(&bound_path));
+    let pending_project_assets = crate::persistence_project_assets::load_for_open(&mut state, path);
     state.clear_selection();
     eprintln!(
         "[open] {} active-page top-level nodes",
@@ -238,6 +239,9 @@ fn load_into_host(
     }
     if open_in_normal_mode {
         open_loaded_normal_workspace(host);
+    }
+    if pending_project_assets {
+        crate::persistence_project_assets::note(host, "projectAssets.linkHint");
     }
     host.editor_state_mut().mark_saved_revision();
     host.force_rotate_layer_panel_owner();
@@ -269,32 +273,18 @@ pub fn handle_open(
     if !crate::persistence_replace_guard::confirm_replace(host, current_path, window) {
         return false;
     }
-    let path = match rfd::FileDialog::new()
+    let mut dialog = rfd::FileDialog::new()
         .set_title(op_i18n::translate(
             host.editor_state().editor_ui.locale,
             "dialog.pickerOpenTitle",
         ))
-        .add_filter(op_editor_ui::PRODUCT_NAME, DOCUMENT_EXTENSIONS)
-        .pick_file()
-    {
-        Some(p) => p,
-        None => return false,
-    };
-    match load_into_host(host, &path) {
-        Ok(Some(bound_path)) => {
-            fit_loaded_document(host, window);
-            crate::settings_io::touch_recent(host, &bound_path);
-            *current_path = Some(bound_path);
-            refresh_title(current_path, window);
-            true
-        }
-        Ok(None) => false,
-        Err(e) => {
-            eprintln!("[open] {e}");
-            show_error_dialog(host, ErrorKind::Open, Some(&path), &e.to_string());
-            false
-        }
+        .add_filter(op_editor_ui::PRODUCT_NAME, DOCUMENT_EXTENSIONS);
+    if let Some(parent) = current_path.as_deref().and_then(std::path::Path::parent) {
+        dialog = dialog.set_directory(parent);
     }
+    dialog
+        .pick_file()
+        .is_some_and(|path| open_path(host, path, current_path, window))
 }
 
 /// Open a drag/drop or file-association path without a picker.
@@ -412,6 +402,10 @@ pub fn run_action(
             ActionOutcome::Noop
         }
         FileAction::Open => ActionOutcome::saved_or_noop(handle_open(host, current_path, window)),
+        FileAction::LinkProjectAssets => {
+            crate::persistence_project_assets::pick_project_root(host, current_path.as_deref());
+            ActionOutcome::Noop
+        }
         FileAction::Save => handle_save(host, current_path, window).into_action_outcome(),
         FileAction::SaveAs => handle_save_as(host, current_path, window).into_action_outcome(),
         FileAction::ExportImage => {

@@ -328,7 +328,7 @@ fn maybe_auto_resolve_conflict_in_session<C: RepaintContext + 'static>(
 }
 
 /// Apply a `GET /api/mcp/document` response to the live shell.
-/// `WebSyncClient::sync_with_editor_meta` runs the apply closure only for a
+/// `WebSyncClient::sync_snapshot` runs the apply closure only for a
 /// newer document and commits that exact version only when the closure returns
 /// `true` (swap + repaint both succeeded) — so the committed version is never
 /// stale and a failed repaint is retried on the next poll. On success the local
@@ -362,7 +362,7 @@ fn apply_document_response<C: RepaintContext + 'static>(
         .try_borrow()
         .map(|s| s.client.initialized())
         .unwrap_or(false);
-    // The `WebSyncClient::sync_with_editor_meta` closure runs while `sync` is held
+    // The `WebSyncClient::sync_snapshot` closure runs while `sync` is held
     // mutably borrowed (via `s` below) — it must never itself touch `sync`;
     // it only touches `inner_ref`, which is a separate RefCell.
     let applied = sync
@@ -370,44 +370,48 @@ fn apply_document_response<C: RepaintContext + 'static>(
         .ok()
         .and_then(|mut s| {
             s.client
-                .sync_with_editor_meta(
-                    body,
-                    |doc,
-                     _version,
-                     active_page_index,
-                     preserve_authored_geometry,
-                     wire_scenario| {
-                        let host = inner_ref.host_mut();
-                        host.replace_document_from_sync(doc, undoable);
-                        // A daemon new enough to send `scenario` is the
-                        // authority (the browser boots with `None`, and a deck
-                        // must present as a deck). An older daemon omits the
-                        // field — keep whatever the open document already had
-                        // rather than letting every sync erase its tag.
-                        let scenario = wire_scenario.or(host.editor_state().editor_ui.scenario);
-                        let pinned_style_guide =
-                            host.editor_state().editor_ui.pinned_style_guide.clone();
-                        // The share recipe is not on this wire either.
-                        let share_recipe = host.editor_state().editor_ui.home.recipe.clone();
-                        // Nor is the import origin: keep the open document's.
-                        let imported_from =
-                            host.editor_state().editor_ui.home.imported_from.clone();
-                        let work_family = host.editor_state().editor_ui.home.work_family;
-                        op_pen_loader::apply_editor_meta(
-                            host.editor_state_mut(),
-                            op_pen_loader::EditorMeta {
-                                work_family,
-                                active_page_index,
-                                preserve_authored_geometry,
-                                scenario,
-                                pinned_style_guide,
-                                share_recipe,
-                                imported_from,
-                            },
-                        );
-                        inner_ref.repaint().is_ok()
-                    },
-                )
+                .sync_snapshot(body, |next| {
+                    let host = inner_ref.host_mut();
+                    host.replace_document_from_sync(next.document, undoable);
+                    let state = host.editor_state_mut();
+                    state.project_images = next.project_images;
+                    if let Some(name) = next.project_file_name {
+                        state.editor_ui.file_name_display = Some(name);
+                        if !undoable
+                            && op_editor_core::project_images::relative_image_sources(&state.doc)
+                                .len()
+                                > state.project_images.len()
+                        {
+                            crate::dom_io::note_link_project_assets(state);
+                        }
+                    }
+                    // A daemon new enough to send `scenario` is the
+                    // authority (the browser boots with `None`, and a deck
+                    // must present as a deck). An older daemon omits the
+                    // field — keep whatever the open document already had
+                    // rather than letting every sync erase its tag.
+                    let scenario = next.scenario.or(host.editor_state().editor_ui.scenario);
+                    let pinned_style_guide =
+                        host.editor_state().editor_ui.pinned_style_guide.clone();
+                    // The share recipe is not on this wire either.
+                    let share_recipe = host.editor_state().editor_ui.home.recipe.clone();
+                    // Nor is the import origin: keep the open document's.
+                    let imported_from = host.editor_state().editor_ui.home.imported_from.clone();
+                    let work_family = host.editor_state().editor_ui.home.work_family;
+                    op_pen_loader::apply_editor_meta(
+                        host.editor_state_mut(),
+                        op_pen_loader::EditorMeta {
+                            work_family,
+                            active_page_index: next.active_page_index,
+                            preserve_authored_geometry: next.preserve_authored_geometry,
+                            scenario,
+                            pinned_style_guide,
+                            share_recipe,
+                            imported_from,
+                        },
+                    );
+                    inner_ref.repaint().is_ok()
+                })
                 .ok()
         })
         .unwrap_or(false);
