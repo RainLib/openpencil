@@ -2,6 +2,9 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "ai.team.mainVersionModel" => "मुख्य मॉडल · {{model}}",
+        "ai.team.unavailableVersionModel" => "मॉडल उपलब्ध नहीं है",
+        "ai.team.resetVersionModels" => "मुख्य मॉडल पर रीसेट करें",
         "ai.team.runSettings" => "रन सेटिंग",
         "ai.team.parallel" => "समानांतर एजेंट",
         "ai.team.divide" => "काम बाँटें",

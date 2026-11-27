@@ -4,14 +4,14 @@
 
 | Host | Divide and conquer | Build separate versions | Member records and Stop |
 | --- | --- | --- | --- |
-| Desktop | The classic orchestrator groups a design plan by screen. The chosen count is a concurrency limit of 1–6, not a promise to start that many workers. The gated builtin design loop can also dispatch subagents. | 2–4 complete designs, each staged separately and landed onto the current page. All use the turn's selected model. | Open a member's record in Chat to see the assignment, model, execution session and results. Stop addresses only that member. |
-| Local / managed Web | The same classic orchestrator on the daemon. | The same 2–4 whole designs and shared model. | The initiating Chat stream receives the roster. A member's Stop leaves the stream open for sibling results and the terminal receipt. |
+| Desktop | The classic orchestrator groups a design plan by screen. The chosen count is a concurrency limit of 1–6, not a promise to start that many workers. The gated builtin design loop can also dispatch subagents. | 2–4 complete designs, each staged separately and landed onto the current page. Composer versions may choose a model per slot. An unset slot follows the main model. | Open a member's record in Chat to see the assignment, model, execution session and results. Stop addresses only that member. |
+| Local / managed Web | The same classic orchestrator on the daemon. | The same 2–4 whole designs. Per-version choices use the daemon-owned model catalog. | The initiating Chat stream receives the roster. A member's Stop leaves the stream open for sibling results and the terminal receipt. |
 | Online Web | The authorized standard AI route still divides a multi-screen plan. A request for whole versions runs one orchestration and reports the downgrade, with its screen concurrency intact. | Unavailable. Run settings dims this mode and leaves screen splitting available. | The stream receives only its own records. Member Stop requires the existing online write authorization, the same tenant and a private capability issued to the initiating stream. |
 
 Ordinary one-worker generation does not invent team members. A screen worker
 reports when it takes a real slot and when an atomic section lands. A whole
-version reports its live output only after the merge. Its inner screen workers
-can report staged sections, which are not live commits. A stopped screen can keep
+version reports its private output as staged, then provides live result IDs only
+after the merge. Its inner screen workers can also report staged sections. A stopped screen can keep
 earlier sections, and a completed sibling version stays on the canvas. A desktop
 subagent can start its provider while another subagent's tool queue is being
 drained; the editor reports a child commit only after applying that child's tool.
@@ -54,9 +54,11 @@ editor also shows an independent successive-variations section.
 OpenPencil follows that composer order and puts a selected count above two mode
 cards. Hover a count or mode to see its selectable state. On narrow chat panels
 the cards stack instead of clipping. Online, the disabled mode explains that
-ordinary splitting is still available. OpenPencil currently reports the shared
-model instead of offering per-version model overrides, and successive variations
-are outside this change.
+ordinary splitting is still available. On supported hosts, version rows let you
+step through the allowed model catalog and reset to the main model. The
+[per-version model replay](agent-team-variant-models.md) covers the request,
+authorization and cancellation boundaries. Successive variations are separate
+from whole-design versions and are outside this change.
 
 For the signed-in portion, pen.dev documents selecting an agent's conversation,
 then choosing whether to stop the current agent or all agents. It says stopping
@@ -70,7 +72,8 @@ Chat record, with **Stop all** on the existing composer stop control.
 1. Open the OpenPencil editor's canvas and show its composer or Agent tab.
    Click the rocket/count control. Choose **2**, switch the two modes, hover
    enabled choices and dismiss with Escape or a click outside. Verify the
-   active mode and selected count, including the shared-model note. A draft
+   active mode and selected count. With no explicit model choices available, the
+   versions mode still shows the shared-model note. A draft
    with no selected model may still change Run settings, but it cannot send.
 2. To exercise the browser UI on a clean local profile, build the `canvaskit`
    wasm feature and the web server, then serve from a scratch

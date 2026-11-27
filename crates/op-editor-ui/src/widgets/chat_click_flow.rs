@@ -330,6 +330,16 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
             }
             ChatClickStep::Dirty
         }
+        AIChatHit::CycleVersionModel { slot, forward } => {
+            super::ai_chat_run_settings::cycle_version_model(state, slot, forward);
+            ChatClickStep::Dirty
+        }
+        AIChatHit::ResetVersionModels => {
+            if super::ai_chat_run_settings::version_model_control_open(state) {
+                state.chat.reset_version_models();
+            }
+            ChatClickStep::Dirty
+        }
         AIChatHit::AddAttachment => {
             // The host event loop drains this flag, opens its platform
             // file picker, and stages the chosen file via

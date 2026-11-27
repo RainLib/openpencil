@@ -6,22 +6,29 @@ use super::ai_chat_panel_footer::{fit_footer_label, footer_label_baseline};
 use super::icons::{draw_icon, Icon};
 use super::PaintCx;
 use crate::{Point2D, Rect};
-use op_editor_core::MAX_VARIANT_COUNT;
+use op_editor_core::chat::VariantModelChoice;
+use op_editor_core::{EditorState, MAX_VARIANT_COUNT};
 
 const SPLIT: u32 = 7;
 const VERSIONS: u32 = 8;
+const MODELS_START: u32 = 9;
+const MODELS_RESET: u32 = MODELS_START + 2 * MAX_VARIANT_COUNT as u32;
+const MODEL_ROW: f32 = 26.0;
 
 pub(super) struct RunSettingsLayout {
     pub rect: Rect,
     pub counts: [Rect; 6],
     pub modes: [Rect; 2],
+    pub model_rows: Vec<Rect>,
+    pub reset_models: Option<Rect>,
 }
 
-pub(super) fn layout(panel: Rect, footer: &FooterLayout) -> RunSettingsLayout {
+fn layout(panel: Rect, footer: &FooterLayout, model_count: usize) -> RunSettingsLayout {
     let width = (panel.size.x - 20.0).clamp(200.0, 340.0);
     let right = footer.stop.origin.x + footer.stop.size.x;
     let stacked = width < 292.0;
-    let height = if stacked { 201.0 } else { 152.0 };
+    let base_height = if stacked { 201.0 } else { 152.0 };
+    let height = base_height + model_count as f32 * MODEL_ROW;
     let rect = Rect::xywh(
         right - width,
         footer.speed.origin.y - height - 6.0,
@@ -55,7 +62,77 @@ pub(super) fn layout(panel: Rect, footer: &FooterLayout) -> RunSettingsLayout {
         rect,
         counts,
         modes,
+        model_rows: (0..model_count)
+            .map(|i| {
+                Rect::xywh(
+                    rect.origin.x + 12.0,
+                    rect.origin.y + base_height - 36.0 + i as f32 * MODEL_ROW,
+                    width - 24.0,
+                    24.0,
+                )
+            })
+            .collect(),
+        reset_models: (model_count > 0).then(|| {
+            Rect::xywh(
+                rect.origin.x + 12.0,
+                rect.origin.y + height - 33.0,
+                width - 24.0,
+                24.0,
+            )
+        }),
     }
+}
+
+/// WASM owns no native transports. Native mobile shares the paint code but
+/// does not run this variants launcher.
+pub(super) fn model_scope(state: &EditorState) -> Option<bool> {
+    if cfg!(target_arch = "wasm32") || state.editor_ui.agent_settings.web_served_models {
+        Some(true)
+    } else {
+        state.editor_ui.external_cli_available.then_some(false)
+    }
+}
+
+pub(super) fn version_model_control_open(state: &EditorState) -> bool {
+    state.editor_ui.parallel_agents_picker_open
+        && state.chat.team_build_separate
+        && !state.editor_ui.home.variants_unavailable
+        && model_scope(state).is_some()
+}
+
+pub(super) fn cycle_version_model(state: &mut EditorState, slot: usize, forward: bool) {
+    if !version_model_control_open(state)
+        || slot as u32 >= state.chat.agent_team_size
+        || slot >= usize::from(MAX_VARIANT_COUNT)
+    {
+        return;
+    }
+    let daemon = model_scope(state).expect("version control checked scope");
+    let chat = &mut state.chat;
+    let choice = chat.version_models(MAX_VARIANT_COUNT)[slot].as_ref();
+    let entries: Vec<_> = std::iter::once(None)
+        .chain(
+            chat.available_models
+                .iter()
+                .enumerate()
+                .filter_map(|(index, entry)| {
+                    chat.version_model_allowed(entry, daemon)
+                        .then_some(Some(index))
+                }),
+        )
+        .collect();
+    let current = entries.iter().position(|entry| {
+        entry
+            .and_then(|index| VariantModelChoice::for_entry(&chat.available_models[index]))
+            .as_ref()
+            == choice
+    });
+    let next = match (current, forward) {
+        (Some(i), true) => (i + 1) % entries.len(),
+        (Some(i), false) => (i + entries.len() - 1) % entries.len(),
+        (None, _) => 0, // A vanished choice goes back to the main model.
+    };
+    chat.set_version_model(slot, entries[next], daemon);
 }
 
 impl AIChatPlaceholder<'_> {
@@ -75,7 +152,40 @@ impl AIChatPlaceholder<'_> {
             + self.chip_row_h()
             + self.input_area_height_for_rect(panel)
             + self.attachment_row_h();
-        Some(layout(panel, &self.footer_layout(panel, input, toolbar)))
+        Some(layout(
+            panel,
+            &self.footer_layout(panel, input, toolbar),
+            self.version_row_count(),
+        ))
+    }
+
+    fn has_version_choices(&self) -> bool {
+        self.state
+            .version_models(MAX_VARIANT_COUNT)
+            .iter()
+            .any(Option::is_some)
+    }
+
+    fn version_row_count(&self) -> usize {
+        if !self.separate_team_selected() {
+            return 0;
+        }
+        let Some(daemon) = self.version_model_daemon_scope else {
+            return 0;
+        };
+        if self.has_version_choices()
+            || self
+                .state
+                .available_models
+                .iter()
+                .any(|entry| self.state.version_model_allowed(entry, daemon))
+        {
+            self.state
+                .agent_team_size
+                .clamp(2, u32::from(MAX_VARIANT_COUNT)) as usize
+        } else {
+            0
+        }
     }
 
     pub(super) fn run_settings_hit(
@@ -103,6 +213,24 @@ impl AIChatPlaceholder<'_> {
                     None
                 }
             })
+            .or_else(|| {
+                placement
+                    .model_rows
+                    .iter()
+                    .enumerate()
+                    .find_map(|(i, rect)| {
+                        let forward = point.x >= rect.origin.x + 26.0;
+                        rect.contains(point)
+                            .then_some(MODELS_START + i as u32 * 2 + u32::from(forward))
+                    })
+            })
+            .or_else(|| {
+                (self.has_version_choices()
+                    && placement
+                        .reset_models
+                        .is_some_and(|rect| rect.contains(point)))
+                .then_some(MODELS_RESET)
+            })
     }
 }
 
@@ -111,6 +239,11 @@ pub(super) fn hit_action(target: Option<u32>) -> super::ai_chat_hit::AIChatHit {
     match target {
         Some(SPLIT) => AIChatHit::SetTeamMode { separate: false },
         Some(VERSIONS) => AIChatHit::SetTeamMode { separate: true },
+        Some(MODELS_RESET) => AIChatHit::ResetVersionModels,
+        Some(n) if (MODELS_START..MODELS_RESET).contains(&n) => AIChatHit::CycleVersionModel {
+            slot: ((n - MODELS_START) / 2) as usize,
+            forward: (n - MODELS_START) % 2 == 1,
+        },
         Some(count) => AIChatHit::SetParallelAgents(count),
         None => AIChatHit::Inside,
     }
@@ -122,7 +255,7 @@ pub(super) fn paint(
     panel: Rect,
     footer: &FooterLayout,
 ) {
-    let bounds = layout(panel, footer);
+    let bounds = layout(panel, footer, widget.version_row_count());
     let theme = &widget.theme;
     let locale = widget.locale;
     let versions = widget.separate_team_selected();
@@ -230,6 +363,10 @@ pub(super) fn paint(
             y + 33.0,
         );
     }
+    if let Some(reset) = bounds.reset_models {
+        paint_model_rows(cx, widget, &bounds.model_rows, reset);
+        return;
+    }
     let note = if !widget.variants_available {
         tr("ai.team.onlineDetail").into()
     } else if versions {
@@ -251,5 +388,98 @@ pub(super) fn paint(
         theme.muted_foreground,
         bounds.rect.origin.x + 12.0,
         bounds.rect.origin.y + bounds.rect.size.y - 20.0,
+    );
+}
+
+fn paint_model_rows(
+    cx: &mut PaintCx<'_>,
+    widget: &AIChatPlaceholder<'_>,
+    rows: &[Rect],
+    reset: Rect,
+) {
+    let theme = &widget.theme;
+    let locale = widget.locale;
+    let daemon = widget.version_model_daemon_scope.unwrap_or(false);
+    let tr = |key| op_i18n::translate(locale, key);
+    let main = widget
+        .state
+        .selected_model_entry()
+        .map_or(tr("ai.team.providerDefault"), |entry| {
+            entry.display_name.as_str()
+        });
+    for (slot, (&rect, choice)) in rows
+        .iter()
+        .zip(widget.state.version_models(MAX_VARIANT_COUNT))
+        .enumerate()
+    {
+        let start = MODELS_START + slot as u32 * 2;
+        let hovered = widget
+            .parallel_agents_picker_hover
+            .is_some_and(|hover| hover == start || hover == start + 1);
+        if hovered {
+            cx.backend
+                .fill_round_rect(rect, 6.0, theme.muted.with_alpha(0.55));
+        }
+        cx.backend.stroke_round_rect(rect, 6.0, theme.border, 1.0);
+        let label = match choice {
+            Some(choice) => widget
+                .state
+                .version_model_entry(choice, daemon)
+                .map_or_else(
+                    || tr("ai.team.unavailableVersionModel").into(),
+                    |entry| match entry.builtin_provider_display_name.as_deref() {
+                        Some(provider) => format!("{} · {provider}", entry.display_name),
+                        None => entry.display_name.clone(),
+                    },
+                ),
+            None => op_i18n::translate_with(locale, "ai.team.mainVersionModel", &[("model", main)]),
+        };
+        let label = format!("{} · {label}", op_editor_core::variant_letter(slot));
+        let label = fit_footer_label(cx.backend, &label, 11.0, rect.size.x - 52.0);
+        let y = rect.origin.y + rect.size.y * 0.5;
+        draw_label(
+            cx,
+            &label,
+            11.0,
+            theme.foreground,
+            rect.origin.x + 25.0,
+            footer_label_baseline(y, 11.0),
+        );
+        for (icon, x) in [
+            (Icon::ChevronLeft, rect.origin.x + 7.0),
+            (Icon::ChevronRight, rect.origin.x + rect.size.x - 19.0),
+        ] {
+            draw_icon(
+                cx.backend,
+                icon,
+                Point2D::new(x, y - 6.0),
+                12.0,
+                theme.muted_foreground,
+                1.4,
+            );
+        }
+    }
+    let enabled = widget.has_version_choices();
+    if enabled && widget.parallel_agents_picker_hover == Some(MODELS_RESET) {
+        cx.backend
+            .fill_round_rect(reset, 6.0, theme.muted.with_alpha(0.55));
+    }
+    let label = fit_footer_label(
+        cx.backend,
+        tr("ai.team.resetVersionModels"),
+        11.0,
+        reset.size.x - 12.0,
+    );
+    draw_label(
+        cx,
+        &label,
+        11.0,
+        if enabled {
+            theme.foreground
+        } else {
+            theme.muted_foreground.with_alpha(0.55)
+        },
+        reset.origin.x + 6.0,
+        footer_label_baseline(reset.origin.y + reset.size.y * 0.5, 11.0),
     );
 }

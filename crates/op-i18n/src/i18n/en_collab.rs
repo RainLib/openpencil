@@ -2,6 +2,9 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "ai.team.mainVersionModel" => "Main model · {{model}}",
+        "ai.team.unavailableVersionModel" => "Model unavailable",
+        "ai.team.resetVersionModels" => "Reset to main model",
         "ai.team.runSettings" => "Run settings",
         "ai.team.parallel" => "Parallel agents",
         "ai.team.divide" => "Divide and conquer",

@@ -162,6 +162,7 @@ pub struct AIChatPlaceholder<'a> {
     /// Which row (1–6) the cursor is over inside the Parallel Agents picker.
     pub(crate) parallel_agents_picker_hover: Option<u32>,
     pub(crate) variants_available: bool,
+    pub(crate) version_model_daemon_scope: Option<bool>,
     /// Localised pre-flight notice for the selected agent's missing MCP
     /// integration, or `None` when it can run a canvas turn. See
     /// `ai_chat_mcp_notice`.
@@ -287,6 +288,7 @@ impl<'a> AIChatPlaceholder<'a> {
             parallel_agents_picker_open: ui.parallel_agents_picker_open,
             parallel_agents_picker_hover: ui.parallel_agents_picker_hover,
             variants_available: !ui.home.variants_unavailable,
+            version_model_daemon_scope: super::ai_chat_run_settings::model_scope(state),
             owner: crate::widgets::ai_chat_transcript_cache::UNOWNED,
         }
     }

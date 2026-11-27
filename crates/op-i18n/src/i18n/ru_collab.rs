@@ -2,6 +2,9 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "ai.team.mainVersionModel" => "Основная модель · {{model}}",
+        "ai.team.unavailableVersionModel" => "Модель недоступна",
+        "ai.team.resetVersionModels" => "Вернуть основную модель",
         "ai.team.runSettings" => "Настройки запуска",
         "ai.team.parallel" => "Параллельные агенты",
         "ai.team.divide" => "Разделить работу",

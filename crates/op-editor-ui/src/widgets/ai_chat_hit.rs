@@ -79,6 +79,11 @@ pub enum AIChatHit {
     SetTeamMode {
         separate: bool,
     },
+    CycleVersionModel {
+        slot: usize,
+        forward: bool,
+    },
+    ResetVersionModels,
     /// Click on the attach button — host opens a file picker and
     /// stages the chosen file via `ChatState::add_attachment`.
     AddAttachment,

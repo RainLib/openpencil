@@ -2,6 +2,9 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "ai.team.mainVersionModel" => "Mô hình chính · {{model}}",
+        "ai.team.unavailableVersionModel" => "Mô hình không khả dụng",
+        "ai.team.resetVersionModels" => "Đặt lại về mô hình chính",
         "ai.team.runSettings" => "Cài đặt chạy",
         "ai.team.parallel" => "Tác nhân song song",
         "ai.team.divide" => "Chia nhau thực hiện",

@@ -2,6 +2,9 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "ai.team.mainVersionModel" => "기본 모델 · {{model}}",
+        "ai.team.unavailableVersionModel" => "모델을 사용할 수 없음",
+        "ai.team.resetVersionModels" => "기본 모델로 돌리기",
         "ai.team.runSettings" => "실행 설정",
         "ai.team.parallel" => "병렬 에이전트",
         "ai.team.divide" => "화면 분담",

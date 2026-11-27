@@ -314,6 +314,84 @@ fn run_settings_exposes_modes_but_keeps_online_screen_splitting() {
 }
 
 #[test]
+fn version_model_rows_use_the_run_settings_hits_and_reset_only_the_chat_tab() {
+    use crate::widgets::chat_click_flow::{apply_chat_hit, ChatClickStep};
+    use op_editor_core::{AgentProvider, ModelEntry};
+
+    for daemon in [false, true] {
+        let mut state = EditorState::new();
+        state.editor_ui.enter_chat_tab();
+        state.editor_ui.parallel_agents_picker_open = true;
+        state.editor_ui.external_cli_available = !daemon;
+        state.editor_ui.agent_settings.web_served_models = daemon;
+        state.chat.agent_team_size = 2;
+        state.chat.team_build_separate = true;
+        let prefix = if daemon { "daemon-builtin:" } else { "" };
+        state.chat.available_models = vec![
+            ModelEntry::builtin(
+                AgentProvider::CodexCli,
+                format!("{prefix}one"),
+                "builtin:one:azure",
+                "Azure",
+            ),
+            ModelEntry::builtin(
+                AgentProvider::CodexCli,
+                format!("{prefix}two"),
+                "builtin:two:ember",
+                "Ember",
+            ),
+        ];
+        let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
+        let panel = AIChatPlaceholder::from_editor(&state);
+        let layout = panel.run_settings_at(rect).unwrap();
+        assert_eq!(layout.model_rows.len(), 2);
+        let target = layout.model_rows[1];
+        // Backwards from Main selects the last allowed model.
+        let left = target.origin + Point2D::new(12.0, target.size.y * 0.5);
+        let hit = panel.hit_test(rect, left).expect("version arrow hit");
+        assert_eq!(
+            hit,
+            AIChatHit::CycleVersionModel {
+                slot: 1,
+                forward: false
+            }
+        );
+        assert_eq!(apply_chat_hit(&mut state, hit, 0), ChatClickStep::Dirty);
+        let choice = state.chat.version_models(2)[1].as_ref().unwrap();
+        assert_eq!(
+            state
+                .chat
+                .version_model_entry(choice, daemon)
+                .unwrap()
+                .display_name,
+            "Ember"
+        );
+        assert_eq!(state.chat.selected_model, 0);
+        assert!(state.chat.version_models(2)[0].is_none());
+        assert!(state.editor_ui.parallel_agents_picker_open);
+        assert!(state.history.past.is_empty());
+
+        let panel = AIChatPlaceholder::from_editor(&state);
+        let reset = panel.run_settings_at(rect).unwrap().reset_models.unwrap();
+        let hit = panel
+            .hit_test(rect, reset.origin + reset.size * 0.5)
+            .unwrap();
+        assert_eq!(hit, AIChatHit::ResetVersionModels);
+        assert_eq!(apply_chat_hit(&mut state, hit, 0), ChatClickStep::Dirty);
+        assert!(state.chat.version_models(2).iter().all(Option::is_none));
+        assert!(!state.is_dirty());
+
+        state.chat.team_build_separate = false;
+        let panel = AIChatPlaceholder::from_editor(&state);
+        assert!(panel.run_settings_at(rect).unwrap().model_rows.is_empty());
+        state.chat.team_build_separate = true;
+        state.editor_ui.home.variants_unavailable = true;
+        let panel = AIChatPlaceholder::from_editor(&state);
+        assert!(panel.run_settings_at(rect).unwrap().model_rows.is_empty());
+    }
+}
+
+#[test]
 fn parallel_agents_picker_closed_when_picker_not_open() {
     // When the picker is closed, the hover method returns None and
     // the hit-test falls through to normal chip behavior.
