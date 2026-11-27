@@ -277,11 +277,12 @@ impl WidgetHost {
     }
 
     pub(in crate::widget_host) fn paint_play_surface(
-        &self,
+        &mut self,
         backend: &mut dyn op_editor_ui::RenderBackend,
         w: f32,
         h: f32,
     ) {
+        self.settle_slideshow_zoom_for_paint();
         let Some(session) = self.preview.as_ref() else {
             return;
         };

@@ -79,7 +79,7 @@ pub fn tree(shell: PresentationShell, preview: &PreviewState, fullscreen: bool) 
                 Button::Exit => "Exit preview",
                 Button::Fullscreen if fullscreen => "Exit fullscreen",
                 Button::Fullscreen => "Fullscreen",
-                Button::Zoom if preview.slideshow_actual_size => "Fit slide",
+                Button::Zoom if preview.slideshow_zoom.actual_size() => "Fit slide",
                 Button::Zoom => "Actual size",
                 Button::Previous => "Previous slide",
                 Button::Next => "Next slide",

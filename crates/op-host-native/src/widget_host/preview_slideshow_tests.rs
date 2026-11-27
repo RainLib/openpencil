@@ -110,6 +110,7 @@ fn the_presented_board_is_framed_by_the_viewport_fit() {
     assert!((next_camera.pan_x - first_camera.pan_x + 2100.0 * first_camera.zoom).abs() < 1e-3);
 
     assert!(host.preview_dispatch_key("1", false));
+    host.set_now_ms(host.now_ms() + 500);
     let (actual, _) = host.slideshow_camera(1920.0, 1080.0).unwrap();
     assert_eq!(actual.zoom, 1.0);
     assert!(host.apply_escape());
@@ -278,7 +279,8 @@ fn controls_consume_disabled_clicks_and_fullscreen_is_a_host_intent() {
 
     let zoom = toolbar_point(&host, SlideshowToolbarButton::Zoom);
     click(&mut host, zoom);
-    assert!(host.editor_state.editor_ui.preview.slideshow_actual_size);
+    let preview = &host.editor_state.editor_ui.preview;
+    assert!(preview.slideshow_zoom.actual_size());
     assert_eq!(board_on_screen(&host).as_deref(), Some("slide-1"));
 
     let fullscreen = toolbar_point(&host, SlideshowToolbarButton::Fullscreen);

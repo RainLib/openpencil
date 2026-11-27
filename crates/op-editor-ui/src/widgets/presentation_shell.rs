@@ -73,6 +73,10 @@ impl PresentationShell {
     }
 
     pub fn deck_camera(self, board: Rect, actual_size: bool) -> Option<(Viewport, Rect)> {
+        self.deck_camera_at(board, if actual_size { 1.0 } else { 0.0 })
+    }
+
+    pub fn deck_camera_at(self, board: Rect, actual_amount: f32) -> Option<(Viewport, Rect)> {
         if !self.deck
             || self.stage.size.min_element() <= 0.0
             || !board.size.is_finite()
@@ -83,10 +87,11 @@ impl PresentationShell {
         // Wide stages use the reference's 40 px margin. Compact viewports
         // give more of their area to the slide, while preserving aspect.
         let inset = 40.0_f32.min(self.stage.size.min_element() * 0.10);
-        let zoom = if actual_size {
-            1.0
-        } else {
-            ((self.stage.size - Point2D::splat(2.0 * inset)) / board.size).min_element()
+        let fit = ((self.stage.size - Point2D::splat(2.0 * inset)) / board.size).min_element();
+        let zoom = match actual_amount {
+            0.0 => fit,
+            1.0 => 1.0,
+            amount => fit + (1.0 - fit) * amount,
         };
         let size = board.size * zoom;
         let origin = (self.stage.size - size) * 0.5;
@@ -158,7 +163,7 @@ impl PresentationShell {
                 center,
                 icon,
                 fullscreen,
-                preview.slideshow_actual_size,
+                preview.slideshow_zoom.actual_size(),
             );
         }
     }

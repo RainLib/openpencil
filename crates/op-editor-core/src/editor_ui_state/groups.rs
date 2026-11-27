@@ -32,8 +32,8 @@ pub struct PreviewState {
     pub mode: bool,
     /// Canvas-mode Play may frame a different screen without touching the editor's camera.
     pub canvas_camera: Option<crate::Viewport>,
-    /// Decks start in Fit, and can toggle to authored size within the presentation.
-    pub slideshow_actual_size: bool,
+    /// Fit / actual-size camera state scoped to the presentation shell.
+    pub slideshow_zoom: crate::slideshow_zoom::SlideshowZoom,
     /// Fullscreen entered from the Play control is returned to windowed on exit.
     pub owns_fullscreen: bool,
     /// Non-fatal warnings raised when the runtime was last built from

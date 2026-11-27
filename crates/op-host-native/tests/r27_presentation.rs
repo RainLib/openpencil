@@ -101,10 +101,12 @@ fn explicit_navigation_wraps_with_fixed_content_and_keeps_the_editor_undo_target
     present(&mut host, false, false, "key-wrap-forward");
 
     click(&mut host, 1208.0, 1003.0);
+    host.set_now_ms(host.now_ms() + 500);
     present(&mut host, false, true, "slide-a-actual");
     assert!(host.preview_dispatch_key("ArrowLeft", false));
     present(&mut host, true, true, "slide-b-actual");
     assert!(host.preview_dispatch_key("0", false));
+    host.set_now_ms(host.now_ms() + 500);
     present(&mut host, true, false, "zoom-back-to-fit");
     assert!(
         !host.preview_slideshow_step(1),

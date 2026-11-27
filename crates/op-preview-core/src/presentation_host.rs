@@ -28,8 +28,39 @@ pub trait PresentationHost {
         let state = self.play_state();
         let current = state.preview_slideshow()?.current_board()?;
         let board = self.play_session()?.root_scene_rect(current)?;
-        self.presentation_shell(w, h)
-            .deck_camera(board, state.editor_ui.preview.slideshow_actual_size)
+        let ui = &state.editor_ui;
+        let amount = ui
+            .preview
+            .slideshow_zoom
+            .amount(self.play_now_ms(), ui.reduced_motion);
+        self.presentation_shell(w, h).deck_camera_at(board, amount)
+    }
+
+    fn set_slideshow_zoom(&mut self, actual_size: bool) {
+        let now_ms = self.play_now_ms();
+        let ui = &mut self.play_state_mut().editor_ui;
+        ui.preview
+            .slideshow_zoom
+            .set_target(actual_size, now_ms, ui.reduced_motion);
+    }
+
+    fn settle_slideshow_zoom_for_paint(&mut self) {
+        let now_ms = self.play_now_ms();
+        let ui = &mut self.play_state_mut().editor_ui;
+        ui.preview
+            .slideshow_zoom
+            .settle_for_paint(now_ms, ui.reduced_motion);
+    }
+
+    fn slideshow_zoom_deadline_ms(&self) -> Option<u64> {
+        self.play_session()?;
+        let state = self.play_state();
+        state.preview_slideshow()?;
+        state
+            .editor_ui
+            .preview
+            .slideshow_zoom
+            .next_deadline_ms(self.play_now_ms())
     }
 
     fn preview_canvas_camera(&self) -> Viewport {
@@ -92,10 +123,13 @@ pub trait PresentationHost {
                 self.play_state_mut().cycle_preview_slideshow(1);
             }
             Button::Zoom => {
-                self.play_state_mut()
+                let actual_size = self
+                    .play_state()
                     .editor_ui
                     .preview
-                    .slideshow_actual_size ^= true
+                    .slideshow_zoom
+                    .actual_size();
+                self.set_slideshow_zoom(!actual_size);
             }
             Button::Replay => {
                 let now_ms = self.play_now_ms();
@@ -113,16 +147,15 @@ pub trait PresentationHost {
     fn dispatch_play_key(&mut self, key: &str, shift: bool) -> bool {
         use jian_core::gesture::pointer::Modifiers;
         if self.play_session().is_some() && self.play_state().preview_slideshow().is_some() {
-            let state = self.play_state_mut();
             match slideshow_key(key) {
                 Some(SlideshowKey::Step(delta)) => {
-                    state.cycle_preview_slideshow(delta);
+                    self.play_state_mut().cycle_preview_slideshow(delta);
                 }
                 Some(SlideshowKey::End(last)) => {
-                    state.preview_slideshow_to_end(last);
+                    self.play_state_mut().preview_slideshow_to_end(last);
                 }
                 Some(SlideshowKey::ActualSize(actual)) => {
-                    state.editor_ui.preview.slideshow_actual_size = actual;
+                    self.set_slideshow_zoom(actual);
                 }
                 None => return false,
             }

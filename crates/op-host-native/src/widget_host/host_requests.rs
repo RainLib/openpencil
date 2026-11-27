@@ -6,6 +6,7 @@
 //! 800-line cap.
 
 use super::*;
+use op_preview_core::presentation_host::PresentationHost;
 
 /// Grace period after pan/zoom before full-quality painting resumes.
 pub(in crate::widget_host) const INTERACTION_HOT_MS: u64 = 150;
@@ -240,6 +241,11 @@ impl WidgetHostNative {
             self.preview
                 .as_ref()
                 .and_then(|preview| preview.next_wake_deadline_ms()),
+            self.now_ms,
+        );
+        next = bookkeeping::fold_preview_deadline(
+            next,
+            self.slideshow_zoom_deadline_ms(),
             self.now_ms,
         );
         // Enter has no runtime animation deadline until the canvas/device

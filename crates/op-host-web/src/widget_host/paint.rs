@@ -16,6 +16,8 @@ use op_editor_ui::widgets::{
     Widget,
 };
 use op_editor_ui::{Point2D, Rect, RenderBackend};
+#[cfg(feature = "canvaskit")]
+use op_preview_core::presentation_host::PresentationHost;
 
 impl WidgetHost {
     /// Backend-generic public paint entry (used by the CanvasKit host).
@@ -518,7 +520,11 @@ impl WidgetHost {
         // sample has painted so a deadline becoming idle cannot skip its
         // terminal frame. A second preview pump would paint each live frame
         // again in the same browser animation tick.
-        if mode_animating || screen_animating || self.preview_wake_deadline_ms().is_some() {
+        if mode_animating
+            || screen_animating
+            || self.preview_wake_deadline_ms().is_some()
+            || self.slideshow_zoom_deadline_ms().is_some()
+        {
             crate::repaint_coalescer::request();
         }
     }
