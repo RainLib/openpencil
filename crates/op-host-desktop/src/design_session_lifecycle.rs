@@ -3,6 +3,16 @@
 use super::{workers, DesignSession};
 use op_host_native::WidgetHostNative;
 
+pub(super) fn finish_team_without_receipt(host: &mut WidgetHostNative, tab: Option<usize>) {
+    host.editor_state_mut()
+        .chat
+        .run_tab_mut(tab)
+        .finish_active_team(
+            op_editor_core::agent_team::TeamOutcome::Failed,
+            Some("the worker ended without a terminal receipt"),
+        );
+}
+
 pub(super) fn discard_stale_commands(session: &mut DesignSession) -> bool {
     if crate::chat_session::hosted_epoch_is_current(session.hosted_session_epoch()) {
         return false;
@@ -25,6 +35,7 @@ pub(super) fn retire_stale_session(
         return false;
     }
     *current = None;
+    finish_team_without_receipt(host, running_tab);
     let locale = host.editor_state().editor_ui.locale;
     workers::finish_disconnected_design_messages(
         &mut host

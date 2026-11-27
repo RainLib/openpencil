@@ -63,6 +63,7 @@ pub struct ChatMessage {
     pub activities: Vec<ChatActivity>,
     /// Runtime execution records, not model history or document data.
     pub team_members: Vec<crate::agent_team::MemberRecord>,
+    pub open_team_member: Option<crate::agent_team::TeamMemberId>,
     /// Structured terminal metadata for provider history and diagnostics. The
     /// transcript must not recover these values by parsing visible prose.
     pub completion: Option<ChatCompletion>,
@@ -118,6 +119,7 @@ impl ChatMessage {
             tool_calls: Vec::new(),
             activities: Vec::new(),
             team_members: Vec::new(),
+            open_team_member: None,
             completion: None,
             images: Vec::new(),
             thinking_collapsed: true,
@@ -145,6 +147,7 @@ impl ChatMessage {
             tool_calls: Vec::new(),
             activities: Vec::new(),
             team_members: Vec::new(),
+            open_team_member: None,
             completion: None,
             images: Vec::new(),
             thinking_collapsed: true,

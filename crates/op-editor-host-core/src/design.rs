@@ -48,6 +48,8 @@ pub struct DesignCmdReq {
     /// Page the design turn started on. Hosts apply every command against
     /// this page even when the user switches pages while the worker runs.
     pub target_page_id: Option<String>,
+    /// Checked again by the UI thread before a queued member write applies.
+    pub member_abort: Option<AbortFlag>,
     pub ack: SyncSender<DesignCmdAck>,
 }
 
@@ -122,6 +124,10 @@ impl DesignSession {
         self.abort.set();
     }
 
+    pub fn stop_member(&self, member: &op_editor_core::agent_team::TeamMemberId) -> bool {
+        self.abort.stop_member(member)
+    }
+
     /// Drain every progress delta ready right now. Non-blocking.
     pub fn poll_progress(&mut self) -> DesignPoll {
         let mut progress = Vec::new();
@@ -184,11 +190,12 @@ impl RemoteDocSink {
         }
     }
 
-    fn send_and_wait(&mut self, op: DesignCmdOp) -> bool {
+    fn send_and_wait(&mut self, op: DesignCmdOp, member_abort: Option<AbortFlag>) -> bool {
         let (ack_tx, ack_rx) = mpsc::sync_channel::<DesignCmdAck>(1);
         let req = DesignCmdReq {
             op,
             target_page_id: self.target_page_id.clone(),
+            member_abort,
             ack: ack_tx,
         };
         if self.cmd_tx.send(req).is_err() {
@@ -210,14 +217,18 @@ impl DocSink for RemoteDocSink {
     }
 
     fn apply(&mut self, cmd: EditorCommand) -> bool {
-        self.send_and_wait(DesignCmdOp::Apply(cmd))
+        self.send_and_wait(DesignCmdOp::Apply(cmd), None)
+    }
+
+    fn apply_if_running(&mut self, cmd: EditorCommand, abort: &AbortFlag) -> bool {
+        !abort.is_set() && self.send_and_wait(DesignCmdOp::Apply(cmd), Some(abort.clone()))
     }
 
     fn begin_undo_batch(&mut self) {
-        let _ = self.send_and_wait(DesignCmdOp::BeginUndoBatch);
+        let _ = self.send_and_wait(DesignCmdOp::BeginUndoBatch, None);
     }
 
     fn end_undo_batch(&mut self) {
-        let _ = self.send_and_wait(DesignCmdOp::EndUndoBatch);
+        let _ = self.send_and_wait(DesignCmdOp::EndUndoBatch, None);
     }
 }

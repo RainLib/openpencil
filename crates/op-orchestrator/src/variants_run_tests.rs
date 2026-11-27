@@ -102,6 +102,68 @@ fn summary(nodes: usize) -> RunSummary {
 }
 
 #[test]
+fn stop_wakes_a_silent_direction_without_erasing_a_landed_sibling() {
+    let mut sink = blank_sink();
+    let abort = AbortFlag::new();
+    let mut running_id = None;
+    let mut stopped = false;
+    let summary = block_on(run_variants_inner(
+        jobs(3),
+        &mut sink,
+        &mut |event| {
+            let Progress::Team(event) = event else {
+                return;
+            };
+            eprintln!(
+                "variant cancellation {}",
+                serde_json::to_string(&event).unwrap()
+            );
+            match (&event.update, event.member.index) {
+                (TeamUpdate::Started, 0) => running_id = Some(event.member),
+                (TeamUpdate::Committed { .. }, 1) => {
+                    assert!(
+                        abort.stop_member(running_id.as_ref().expect("silent direction started"))
+                    );
+                }
+                (
+                    TeamUpdate::Finished {
+                        outcome: TeamOutcome::Stopped,
+                        ..
+                    },
+                    0,
+                ) => stopped = true,
+                _ => {}
+            }
+        },
+        &abort,
+        None,
+        |job, _| async move {
+            if job.plan.index == 0 {
+                return std::future::pending().await;
+            }
+            Latency {
+                polls: job.plan.index * 2,
+            }
+            .await;
+            Ok((finished_state(job.state, job.plan.index, 1), summary(2)))
+        },
+    ))
+    .expect("both siblings land");
+    assert!(stopped);
+    assert!(!abort.is_set());
+    assert_eq!(summary.total_nodes, 4);
+    let boards: Vec<_> = sink
+        .state
+        .active_children()
+        .iter()
+        .map(|node| node.base().name.as_deref().unwrap())
+        .collect();
+    assert_eq!(boards.len(), 2);
+    assert!(boards[0].starts_with("Direction B"));
+    assert!(boards[1].starts_with("Direction C"));
+}
+
+#[test]
 fn directions_run_concurrently_and_land_in_slot_order() {
     let in_flight = Cell::new(0usize);
     let peak = Cell::new(0usize);

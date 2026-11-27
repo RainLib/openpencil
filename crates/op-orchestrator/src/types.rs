@@ -9,9 +9,11 @@ use jian_ops_schema::node::PenNode;
 use op_editor_core::{EditorCommand, EditorState, NodeId};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
+
+pub use crate::abort::AbortFlag;
 
 /// 文档出口。写经 [`apply`](DocSink::apply);读经
 /// [`state`](DocSink::state)。host 实现把 apply 与存盘 / 重绘 /
@@ -22,6 +24,11 @@ pub trait DocSink: Send {
     fn state(&self) -> &EditorState;
     /// 应用一条编辑命令;返回 `false` 表示命令被拒(文档未变)。
     fn apply(&mut self, cmd: EditorCommand) -> bool;
+    /// Apply unless a worker's cancellation fence is already closed. Hosts
+    /// with a queued writer override this and check at the actual writer.
+    fn apply_if_running(&mut self, cmd: EditorCommand, abort: &AbortFlag) -> bool {
+        !abort.is_set() && self.apply(cmd)
+    }
     /// Apply an `InsertSubtree` and return post-remap root ids when available.
     fn insert_subtree_returning_root_ids(
         &mut self,
@@ -242,31 +249,6 @@ pub trait VisualRefProvider: Send + Sync {
 // ── S4 end ────────────────────────────────────────────────────────────────────
 
 // ── S3c end ───────────────────────────────────────────────────────────────────
-
-/// 廉价可克隆的中止句柄(`Arc<AtomicBool>` 语义)。
-#[derive(Debug, Clone, Default)]
-pub struct AbortFlag(Arc<AtomicBool>);
-
-impl AbortFlag {
-    pub fn new() -> Self {
-        Self::default()
-    }
-    /// 置位 —— 之后所有 `is_set` 返回 `true`。
-    pub fn set(&self) {
-        self.0.store(true, Ordering::SeqCst);
-    }
-    /// 是否已被中止。
-    pub fn is_set(&self) -> bool {
-        self.0.load(Ordering::SeqCst)
-    }
-
-    /// Clone the underlying cancellation signal for adapters whose public
-    /// API accepts `Arc<AtomicBool>` (for example `ChatProvider`). The clone
-    /// observes and updates the same run-scoped flag as [`Self::set`].
-    pub fn shared_atomic(&self) -> Arc<AtomicBool> {
-        Arc::clone(&self.0)
-    }
-}
 
 /// Run-scoped budget for the `geometry_echo` in-loop self-correction step
 /// (`concurrent::run_subtask_retry_ladder`) — caps the TOTAL number of

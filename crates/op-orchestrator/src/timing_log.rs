@@ -339,6 +339,15 @@ impl DocSink for TimedSink<'_> {
         applied
     }
 
+    fn apply_if_running(&mut self, cmd: EditorCommand, abort: &crate::AbortFlag) -> bool {
+        let nodes = self.state.as_ref().map_or(0, |_| inserted_node_count(&cmd));
+        let applied = self.inner.apply_if_running(cmd, abort);
+        if let (true, Some(state)) = (applied, &self.state) {
+            state.note_insert(nodes);
+        }
+        applied
+    }
+
     fn insert_subtree_returning_root_ids(
         &mut self,
         nodes: Vec<PenNode>,

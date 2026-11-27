@@ -247,8 +247,13 @@ pub fn stream_standard_turn<W: Write>(
     let mut req = req;
     // A deployment that does not offer directions runs the brief as one.
     let mode = state.lock().unwrap_or_else(|p| p.into_inner()).mode;
-    req.launch_route = route_for_mode(req.launch_route, mode);
+    let route = route_for_mode(req.launch_route, mode);
     crate::ai_proxy::write_sse_headers(out, cors_origin)?;
+    if route != req.launch_route {
+        let locale = req.locale.unwrap_or(op_editor_core::Locale::EnUs);
+        events::write_thinking_event(out, op_i18n::translate(locale, "ai.team.onlineFallback"))?;
+    }
+    req.launch_route = route;
     let mut snapshot = match apply_request_snapshot(&req, state, hub, write_barrier) {
         Ok(snapshot) => snapshot,
         Err(error) => {

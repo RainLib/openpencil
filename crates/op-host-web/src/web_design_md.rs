@@ -174,9 +174,7 @@ fn start_generation_pump<C: RepaintContext + 'static>(
             let evt = queue.borrow_mut().pop_front();
             let Some(evt) = evt else { break };
             match evt {
-                AiEvent::AgentIdentity { .. } => {}
                 AiEvent::Delta(text) => markdown.borrow_mut().push_str(&text),
-                AiEvent::Thinking(_) | AiEvent::QualityReport(_) | AiEvent::Variant(_) => {}
                 AiEvent::Done => {
                     terminal = Some(Ok(()));
                     break;
@@ -185,6 +183,7 @@ fn start_generation_pump<C: RepaintContext + 'static>(
                     terminal = Some(Err(error));
                     break;
                 }
+                _ => {}
             }
         }
         let Some(outcome) = terminal else {

@@ -14,6 +14,7 @@ pub(crate) struct SubAgentEvidence {
     rx: Receiver<ChatWorkerEvent>,
     started: bool,
     terminal: Option<(Option<StopReason>, Option<String>)>,
+    stopped: bool,
 }
 
 impl SubAgentEvidence {
@@ -24,10 +25,14 @@ impl SubAgentEvidence {
             committed: 0,
             started: false,
             terminal: None,
+            stopped: false,
         }
     }
 
     pub(super) fn poll_starts(&mut self, host: &mut WidgetHostNative, tab: Option<usize>) -> bool {
+        if self.stopped {
+            return false;
+        }
         let mut changed = false;
         while let Ok(event) = self.rx.try_recv() {
             match event {
@@ -45,10 +50,30 @@ impl SubAgentEvidence {
 
     /// Do not let a tool commit overtake the provider-start receipt.
     pub(super) fn can_drain_tools(&self) -> bool {
-        self.started || self.terminal.is_some()
+        self.stopped || self.started || self.terminal.is_some()
+    }
+
+    pub(super) fn is_stopped(&self) -> bool {
+        self.stopped
+    }
+
+    pub(super) fn stop(&mut self, host: &mut WidgetHostNative, tab: Option<usize>) {
+        self.stopped = true;
+        record(
+            host,
+            tab,
+            &self.member,
+            TeamUpdate::Finished {
+                outcome: TeamOutcome::Stopped,
+                detail: None,
+            },
+        );
     }
 
     pub(super) fn finish(&mut self, host: &mut WidgetHostNative, tab: Option<usize>) -> bool {
+        if self.stopped {
+            return false;
+        }
         self.poll_starts(host, tab);
         let (reason, detail) = self.terminal.take().unwrap_or_else(|| {
             (

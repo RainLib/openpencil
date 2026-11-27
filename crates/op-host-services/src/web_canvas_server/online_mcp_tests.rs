@@ -358,6 +358,11 @@ fn a_read_scope_token_cannot_reach_the_specially_dispatched_write_routes() {
         ),
         ("POST", "/api/ai/standard", "{}"),
         ("POST", "/api/ai/stream", "{}"),
+        (
+            "POST",
+            op_editor_core::agent_team::STOP_TEAM_MEMBER_ROUTE,
+            "{}",
+        ),
         ("POST", "/api/figma/convert", "{}"),
         (
             "POST",

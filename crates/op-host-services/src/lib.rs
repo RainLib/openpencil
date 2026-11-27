@@ -141,6 +141,7 @@ pub(crate) mod web_auth;
 pub mod web_canvas_server;
 pub mod web_canvas_server_error;
 pub mod web_chat_standard;
+mod web_chat_team_control;
 pub mod web_credential_policy;
 pub mod web_credentials;
 pub mod web_credentials_error;

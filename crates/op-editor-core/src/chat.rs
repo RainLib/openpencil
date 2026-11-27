@@ -249,6 +249,8 @@ pub struct ChatState {
     /// affordance. Unlike New Chat, the transcript stays visible; the
     /// desktop event loop only drops the in-flight worker.
     pub pending_stop_chat: bool,
+    pub pending_team_stops: Vec<crate::agent_team::TeamMemberId>,
+    pub team_stop_available: bool,
     /// Raised when the user clicks a transcript copy affordance; hosts
     /// drain this into the platform clipboard.
     pub pending_copy_text: Option<String>,
@@ -280,6 +282,8 @@ pub struct ChatState {
     pub effort_level: EffortLevel,
     /// Number of parallel sub-agents used for the next design turn.
     pub agent_team_size: u32,
+    /// Whether the composer will run a complete design in each slot.
+    pub team_build_separate: bool,
     /// Agents currently running / total agents in the active design-loop
     /// turn. `(0, 0)` when idle; `(1, 1)` for a single design-loop turn;
     /// extended to `(N, M)` when parallel sub-agents land in Phase 3.1.
@@ -353,6 +357,8 @@ impl Default for ChatState {
             pending_send: None,
             pending_new_chat: false,
             pending_stop_chat: false,
+            pending_team_stops: Vec::new(),
+            team_stop_available: true,
             pending_copy_text: None,
             launch_route: LaunchRoute::Auto,
             discovered_models: Vec::new(),
@@ -361,6 +367,7 @@ impl Default for ChatState {
             thinking_mode: ThinkingMode::Adaptive,
             effort_level: EffortLevel::Low,
             agent_team_size: 1,
+            team_build_separate: false,
             agents_running: (0, 0),
             pending_attachments: Vec::new(),
             pending_attachment_pick: false,

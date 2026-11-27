@@ -58,6 +58,7 @@ fn queue_command(tx: &mpsc::Sender<DesignCmdReq>, page: &str) -> mpsc::Receiver<
     tx.send(DesignCmdReq {
         op: DesignCmdOp::Apply(insert_command()),
         target_page_id: Some(page.into()),
+        member_abort: None,
         ack,
     })
     .unwrap();

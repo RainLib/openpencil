@@ -436,6 +436,7 @@ fn pump_commands_refits_viewport_after_design_insert() {
                 page_id: None,
             }),
             target_page_id: None,
+            member_abort: None,
             ack: ack_tx,
         })
         .expect("request should queue");
@@ -502,6 +503,7 @@ fn pump_commands_keeps_a_design_turn_bound_to_its_start_page() {
                 page_id: None,
             }),
             target_page_id: Some("page-design".into()),
+            member_abort: None,
             ack: ack_tx,
         })
         .expect("request should queue");

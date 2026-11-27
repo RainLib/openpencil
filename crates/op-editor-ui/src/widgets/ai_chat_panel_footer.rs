@@ -37,15 +37,6 @@ pub(crate) const FOOTER_MODEL_PILL_W: f32 = 150.0;
 /// Round up to 40px for comfortable click target.
 pub(crate) const FOOTER_SPEED_W: f32 = 40.0;
 
-/// Number of rows in the Parallel Agents picker (1x..6x).
-pub(crate) const PARALLEL_AGENTS_COUNT: u32 = 6;
-/// Height of each row in the Parallel Agents picker overlay.
-/// Exported as `_PUB` so the hit-test module can use it without a re-export dance.
-pub(crate) const PARALLEL_AGENTS_ROW_H_PUB: f32 = 28.0;
-const PARALLEL_AGENTS_ROW_H: f32 = PARALLEL_AGENTS_ROW_H_PUB;
-/// Width of the Parallel Agents picker overlay.
-const PARALLEL_AGENTS_PICKER_W: f32 = 130.0;
-
 /// Width of the bare-icon buttons (attach) in the toolbar.
 pub(crate) const FOOTER_ICON_W: f32 = 24.0;
 /// Width of the Prompt Center library button.
@@ -226,115 +217,6 @@ pub(crate) fn effort_speed_label(level: op_editor_core::chat::EffortLevel) -> &'
         EffortLevel::Medium => "Med",
         EffortLevel::High => "High",
         EffortLevel::Max => "Max",
-    }
-}
-
-/// Returns the bounding rect of the Parallel Agents picker overlay anchored
-/// above the speed chip. The overlay floats upward from the chip's top edge
-/// with a small gap, so it never clips into the toolbar strip.
-///
-/// Since #38 the ⚡ chip is in the RIGHT cluster. The picker right-aligns to the
-/// stop button's right edge so it doesn't overflow the panel boundary.
-pub(crate) fn parallel_agents_picker_rect(footer: &FooterLayout) -> Rect {
-    let total_h = PARALLEL_AGENTS_ROW_H * PARALLEL_AGENTS_COUNT as f32 + 32.0; // 32 = title row
-    let bottom = footer.speed.origin.y - 4.0;
-    // Right-align the picker to the stop button's right edge (keeps it within the panel).
-    let picker_right = footer.stop.origin.x + footer.stop.size.x;
-    let picker_x = picker_right - PARALLEL_AGENTS_PICKER_W;
-    Rect::xywh(
-        picker_x,
-        bottom - total_h,
-        PARALLEL_AGENTS_PICKER_W,
-        total_h,
-    )
-}
-
-/// Paint the Parallel Agents picker overlay above the ⚡ chip.
-///
-/// Draws a card with a "PARALLEL AGENTS" header and 6 rows "1x"–"6x".
-/// The current value (`selected`) is highlighted. The hovered row
-/// (`hover`) receives a subtle wash.
-pub(crate) fn paint_parallel_agents_picker(
-    cx: &mut PaintCx<'_>,
-    theme: &crate::theme::Theme,
-    footer: &FooterLayout,
-    selected: u32,
-    hover: Option<u32>,
-) {
-    let picker = parallel_agents_picker_rect(footer);
-
-    // Card background + border.
-    cx.backend.fill_round_rect(picker, 8.0, theme.card);
-    cx.backend
-        .stroke_round_rect(picker, 8.0, (theme.border).with_alpha(0.8), 1.0);
-
-    // Title row — "PARALLEL AGENTS" in muted small caps.
-    let title_x = picker.origin.x + 10.0;
-    let title_y = picker.origin.y + 20.0; // baseline
-    let title_label = TextLayout::single_run(
-        "PARALLEL AGENTS",
-        "system-ui",
-        9.0,
-        (theme.muted_foreground).to_jian(),
-        Point2D::new(0.0, 0.0),
-    );
-    cx.backend
-        .draw_text(&title_label, Point2D::new(title_x, title_y));
-
-    // Rows 1x–6x.
-    let rows_top = picker.origin.y + 32.0;
-    for i in 1..=PARALLEL_AGENTS_COUNT {
-        let row_y = rows_top + (i - 1) as f32 * PARALLEL_AGENTS_ROW_H;
-        let row = Rect::xywh(
-            picker.origin.x + 4.0,
-            row_y,
-            picker.size.x - 8.0,
-            PARALLEL_AGENTS_ROW_H,
-        );
-
-        // Hover / selected highlight.
-        let is_selected = i == selected;
-        let is_hovered = hover == Some(i);
-        if is_selected {
-            cx.backend
-                .fill_round_rect(row, 5.0, (theme.primary).with_alpha(0.18));
-        } else if is_hovered {
-            cx.backend
-                .fill_round_rect(row, 5.0, (theme.muted).with_alpha(0.25));
-        }
-
-        // "Nx" label — gold when selected, muted-foreground otherwise.
-        let label = format!("{}x", i);
-        let label_color = if is_selected {
-            theme.speed_accent
-        } else {
-            theme.muted_foreground
-        };
-        let label_baseline = row_y + PARALLEL_AGENTS_ROW_H / 2.0 + 11.0 * 0.35;
-        let text = TextLayout::single_run(
-            &label,
-            "system-ui",
-            11.0,
-            label_color.to_jian(),
-            Point2D::new(0.0, 0.0),
-        );
-        cx.backend
-            .draw_text(&text, Point2D::new(row.origin.x + 10.0, label_baseline));
-
-        // ⚡ icon in gold to the right for the selected row, for visual flair.
-        if is_selected {
-            draw_icon(
-                cx.backend,
-                Icon::Zap,
-                Point2D::new(
-                    row.origin.x + row.size.x - 20.0,
-                    row_y + (PARALLEL_AGENTS_ROW_H - 12.0) / 2.0,
-                ),
-                12.0,
-                theme.speed_accent,
-                1.6,
-            );
-        }
     }
 }
 
@@ -552,10 +434,13 @@ pub(crate) fn paint_bottom_toolbar(
             ),
         );
     }
-    let speed_color = widget.theme.speed_accent;
+    let speed_color = widget
+        .theme
+        .speed_accent
+        .with_alpha(if streaming { 0.4 } else { 1.0 });
     draw_icon(
         cx.backend,
-        Icon::Zap,
+        Icon::Rocket,
         Point2D::new(footer.speed.origin.x + 4.0, toolbar_center_y - 6.0),
         12.0,
         speed_color,

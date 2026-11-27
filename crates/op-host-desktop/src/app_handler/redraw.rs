@@ -139,6 +139,9 @@ impl DesktopApp {
         if self.drain_close_chat_tab() {
             self.redraw_dirty = true;
         }
+        if self.drain_stop_team_members() {
+            self.redraw_dirty = true;
+        }
         // Pump in-flight AI chat deltas into this frame. The deltas
         // land in the tab the turn was bound to (MT.3 session-per-tab),
         // not whichever tab is active now.

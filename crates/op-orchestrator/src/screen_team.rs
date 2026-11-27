@@ -4,6 +4,7 @@ use std::cell::Cell;
 
 use op_editor_core::agent_team::{TeamKind, TeamOutcome, TeamUpdate};
 
+use crate::abort::MemberAbort;
 use crate::agent_identity::AgentIdentity;
 use crate::plan::OrchestratorPlan;
 use crate::screen_groups::ScreenGroup;
@@ -12,11 +13,11 @@ use crate::{AbortFlag, Progress, SubtaskOutcome};
 
 #[derive(Default)]
 pub(crate) struct ScreenTeam {
-    members: Vec<(TeamMember, Cell<bool>)>,
+    members: Vec<(TeamMember, Cell<bool>, MemberAbort)>,
 }
 
 impl ScreenTeam {
-    pub(crate) fn new(identities: &[AgentIdentity]) -> Self {
+    pub(crate) fn new(identities: &[AgentIdentity], parent: &AbortFlag) -> Self {
         if identities.is_empty() {
             return Self::default();
         }
@@ -24,22 +25,36 @@ impl ScreenTeam {
         Self {
             members: (0..identities.len())
                 .map(|i| {
-                    (
-                        TeamMember::new(&session, i, TeamKind::ScreenSplit),
-                        Cell::new(false),
-                    )
+                    let member = TeamMember::new(&session, i, TeamKind::ScreenSplit);
+                    let abort = parent.register_member(&member.id);
+                    (member, Cell::new(false), abort)
                 })
                 .collect(),
         }
     }
 
     pub(crate) fn emit(&self, index: usize, update: TeamUpdate, emit: &mut dyn FnMut(Progress)) {
-        if let Some((member, finished)) = self.members.get(index) {
+        if let Some((member, finished, control)) = self.members.get(index) {
             if !finished.get() {
                 finished.set(matches!(update, TeamUpdate::Finished { .. }));
+                if finished.get() {
+                    control.close();
+                }
                 emit(member.progress(update));
             }
         }
+    }
+
+    pub(crate) fn abort(&self, index: usize) -> Option<&AbortFlag> {
+        self.members.get(index).map(|(_, _, abort)| &abort.flag)
+    }
+
+    pub(crate) fn subtask_stopped(&self, groups: &[ScreenGroup], index: usize) -> bool {
+        groups
+            .iter()
+            .position(|group| group.indices.contains(&index))
+            .and_then(|index| self.abort(index))
+            .is_some_and(AbortFlag::is_set)
     }
 
     pub(crate) fn queued(
@@ -78,6 +93,7 @@ impl ScreenTeam {
                 detail = outcome.error.clone();
             }
         }
+        let stopped = stopped || self.abort(index).is_some_and(AbortFlag::is_set);
         let outcome = match (stopped, has_content, detail.is_some()) {
             (true, _, _) => TeamOutcome::Stopped,
             (false, true, false) => TeamOutcome::Completed,

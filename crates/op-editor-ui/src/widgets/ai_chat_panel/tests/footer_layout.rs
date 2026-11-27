@@ -237,17 +237,9 @@ fn parallel_agents_picker_row_hit_returns_set_parallel_agents() {
     s.editor_ui.parallel_agents_picker_open = true;
     let panel = AIChatPlaceholder::from_editor(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
-    let input = panel.input_rect(rect);
-    let toolbar_top = input.origin.y + INPUT_AREA_HEIGHT;
-    let footer = panel.footer_layout(rect, input, toolbar_top);
-    let picker = crate::widgets::ai_chat_panel_footer::parallel_agents_picker_rect(&footer);
-    // Row 3 starts at rows_top + 2 * ROW_H; click its center.
-    let rows_top = picker.origin.y + 32.0;
-    let row3_y = rows_top + 2.0 * crate::widgets::ai_chat_panel_footer::PARALLEL_AGENTS_ROW_H_PUB;
-    let row3_center = Point2D::new(
-        picker.origin.x + picker.size.x / 2.0,
-        row3_y + crate::widgets::ai_chat_panel_footer::PARALLEL_AGENTS_ROW_H_PUB / 2.0,
-    );
+    let picker = panel.run_settings_at(rect).expect("picker is open");
+    let row3 = picker.counts[2];
+    let row3_center = row3.origin + row3.size * 0.5;
     assert_eq!(
         panel.hit_test(rect, row3_center),
         Some(AIChatHit::SetParallelAgents(3))
@@ -285,21 +277,40 @@ fn parallel_agents_picker_hover_at_returns_row_index() {
     s.editor_ui.parallel_agents_picker_open = true;
     let panel = AIChatPlaceholder::from_editor(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
-    let input = panel.input_rect(rect);
-    let toolbar_top = input.origin.y + INPUT_AREA_HEIGHT;
-    let footer = panel.footer_layout(rect, input, toolbar_top);
-    let picker = crate::widgets::ai_chat_panel_footer::parallel_agents_picker_rect(&footer);
-    let rows_top = picker.origin.y + 32.0;
-    // Hover over row 5.
-    let row5_y = rows_top + 4.0 * crate::widgets::ai_chat_panel_footer::PARALLEL_AGENTS_ROW_H_PUB;
-    let point = Point2D::new(
-        picker.origin.x + 20.0,
-        row5_y + crate::widgets::ai_chat_panel_footer::PARALLEL_AGENTS_ROW_H_PUB / 2.0,
-    );
+    let picker = panel.run_settings_at(rect).expect("picker is open");
+    let row5 = picker.counts[4];
+    let point = row5.origin + row5.size * 0.5;
     assert_eq!(panel.parallel_agents_picker_hover_at(rect, point), Some(5));
     // Outside the picker → None.
     let outside = Point2D::new(AI_CHAT_WIDTH / 2.0, AI_CHAT_HEIGHT / 2.0);
     assert_eq!(panel.parallel_agents_picker_hover_at(rect, outside), None);
+}
+
+#[test]
+fn run_settings_exposes_modes_but_keeps_online_screen_splitting() {
+    let mut state = EditorState::new();
+    state.editor_ui.enter_chat_tab();
+    state.editor_ui.parallel_agents_picker_open = true;
+    let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
+    let get_hit = |state: &EditorState, mode: usize| {
+        let widget = AIChatPlaceholder::from_editor(state);
+        let bounds = widget.run_settings_at(rect).unwrap().modes[mode];
+        let center = bounds.origin + bounds.size * 0.5;
+        (
+            widget.hit_test(rect, center),
+            widget.parallel_agents_picker_hover_at(rect, center),
+        )
+    };
+    assert_eq!(
+        get_hit(&state, 1),
+        (Some(AIChatHit::SetTeamMode { separate: true }), Some(8))
+    );
+    state.editor_ui.home.variants_unavailable = true;
+    assert_eq!(get_hit(&state, 1), (Some(AIChatHit::Inside), None));
+    assert_eq!(
+        get_hit(&state, 0),
+        (Some(AIChatHit::SetTeamMode { separate: false }), Some(7))
+    );
 }
 
 #[test]

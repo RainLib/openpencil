@@ -233,7 +233,6 @@ impl Orchestrator {
                     sink,
                     &scaffold_root_ids_before,
                     self.agent_indicator_epoch,
-                    &group_identities,
                 ) {
                     Ok((ids, baselines)) => {
                         on_progress(Progress::ScaffoldDone);
@@ -387,7 +386,7 @@ impl Orchestrator {
         // scaffold step, so `group_identities` could see it too) — reused
         // here unchanged, not recomputed.
 
-        let team = crate::screen_team::ScreenTeam::new(&group_identities);
+        let team = crate::screen_team::ScreenTeam::new(&group_identities, abort);
         let (
             mut outcomes,
             mut aborted_mid,
@@ -652,6 +651,7 @@ impl Orchestrator {
             &request,
             llm,
             abort,
+            |index| team.subtask_stopped(&groups, index),
             &mut outcomes,
             on_progress,
         )

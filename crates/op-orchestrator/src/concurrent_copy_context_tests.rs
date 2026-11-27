@@ -105,7 +105,7 @@ async fn parallel_screens_keep_committed_copy_with_local_ids_and_no_sibling_leak
     let result = crate::concurrent::run_screen_groups_concurrent(
         &groups,
         &identities,
-        &crate::screen_team::ScreenTeam::new(&identities),
+        &crate::screen_team::ScreenTeam::new(&identities, &AbortFlag::new()),
         &plan,
         &request,
         &llm,

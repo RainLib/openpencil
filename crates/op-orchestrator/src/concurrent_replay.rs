@@ -11,6 +11,7 @@ use crate::plan::OrchestratorPlan;
 use crate::screen_groups::ScreenGroup;
 use crate::screen_team::ScreenTeam;
 use crate::subagent::{apply_command_with_reveal, reveal_now_millis};
+use crate::team::MemberSink;
 use crate::types::{
     AbortFlag, DesignRequest, DocSink, GeometryEchoBudget, LlmClient, Progress, SubtaskOutcome,
 };
@@ -74,11 +75,15 @@ pub(super) async fn run_screen_group_worker(
             break;
         }
         let subtask = &plan.subtasks[idx];
-        let permit = semaphore
-            .acquire()
-            .await
-            .expect("semaphore should not be closed");
-        if prior_outcomes.is_empty() && group.indices.first() == Some(&idx) {
+        let permit = tokio::select! {
+            biased;
+            _ = abort.cancelled() => {
+                aborted = true;
+                break;
+            }
+            permit = semaphore.acquire() => permit.expect("semaphore should not be closed"),
+        };
+        if group.indices.first() == Some(&idx) {
             let _ = event_tx.send(WorkerSignal::Started { group_idx });
         }
 
@@ -90,7 +95,7 @@ pub(super) async fn run_screen_group_worker(
             });
         };
         let mut buffer = BufferDocSink::new(snapshot.clone());
-        let mut outcome = run_subtask_retry_ladder_with_outcomes(
+        let run = run_subtask_retry_ladder_with_outcomes(
             subtask,
             plan,
             request,
@@ -102,8 +107,15 @@ pub(super) async fn run_screen_group_worker(
             geometry_echo_budget,
             &mut emit,
             &prior_outcomes,
-        )
-        .await;
+        );
+        let mut outcome = tokio::select! {
+            biased;
+            _ = abort.cancelled() => {
+                aborted = true;
+                break;
+            }
+            outcome = run => outcome,
+        };
         // Real-sink apply may synchronously wait for the UI ack. It must not
         // occupy one of the model-call permits while doing so.
         drop(permit);
@@ -155,7 +167,9 @@ pub(super) async fn run_screen_group_worker(
             }
         }
     }
-    WorkerResult { aborted }
+    WorkerResult {
+        aborted: aborted || abort.is_set(),
+    }
 }
 
 /// Apply one worker event. This is called only from the executor's select loop,
@@ -207,6 +221,11 @@ pub(super) fn apply_worker_event(
                 commands,
                 ack,
             } = *replay;
+            let abort = team.abort(group_idx);
+            if abort.is_some_and(AbortFlag::is_set) {
+                let _ = ack.send(false);
+                return None;
+            }
             // Read before the replay-rejection rewrite below: a local commit
             // failure must not masquerade as (or erase evidence of) a provider
             // quota error for the circuit breaker.
@@ -223,6 +242,14 @@ pub(super) fn apply_worker_event(
                 .unwrap_or(NodeId::NONE);
             let roots_before = crate::types::child_ids_under(sink.state(), &parent_id);
             let committed = commands.is_some_and(|commands| {
+                let mut guarded;
+                let sink = match abort {
+                    Some(abort) => {
+                        guarded = MemberSink { sink, abort };
+                        &mut guarded as &mut dyn DocSink
+                    }
+                    None => &mut *sink,
+                };
                 apply_command_with_reveal(
                     sink,
                     EditorCommand::Batch { commands },
@@ -230,7 +257,23 @@ pub(super) fn apply_worker_event(
                     reveal_now_millis(),
                 )
             });
+            if !committed && abort.is_some_and(AbortFlag::is_set) {
+                let _ = ack.send(false);
+                return None;
+            }
             if committed {
+                if let (Some(epoch), Some(parent), Some(identity)) = (
+                    agent_indicator_epoch,
+                    plan.subtasks[plan_idx].parent_frame_id.as_deref(),
+                    identities.get(group_idx),
+                ) {
+                    op_editor_core::agent_indicators::add_frame(
+                        epoch,
+                        parent,
+                        &identity.color,
+                        &identity.name,
+                    );
+                }
                 // The real sink remaps staging ids as other screens commit.
                 // Salvage runs on this real document, so preserve its actual
                 // new root ids rather than the worker's private allocation.

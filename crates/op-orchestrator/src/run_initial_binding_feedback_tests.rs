@@ -95,6 +95,7 @@ fn repair(
         request,
         llm,
         abort,
+        |_| false,
         outcomes,
         &mut |event| events.push(event),
     ));

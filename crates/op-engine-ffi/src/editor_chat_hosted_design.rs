@@ -397,7 +397,12 @@ fn apply_request(host: &mut WidgetHostNative, req: DesignCmdReq, viewport: (f32,
             state.clear_selection();
         }
     }
-    let applied = if !available {
+    let applied = if !available
+        || req
+            .member_abort
+            .as_ref()
+            .is_some_and(op_orchestrator::AbortFlag::is_set)
+    {
         false
     } else {
         match req.op {

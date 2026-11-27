@@ -96,6 +96,7 @@ pub(super) fn stream_variants_route<W: Write>(
         snapshot.clone(),
     );
     let abort = AbortFlag::new();
+    let _team_lease = crate::web_chat_team_control::begin(out, target.state, &abort)?;
     let epoch = op_editor_core::agent_indicators::begin();
     let mut landed = 0usize;
     let summary = {

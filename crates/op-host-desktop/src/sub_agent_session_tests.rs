@@ -332,6 +332,96 @@ fn scripted_subagent_reports_start_and_actual_tool_commit_before_completion() {
     agent_indicators::clear();
 }
 
+#[test]
+fn stopping_a_desktop_subagent_drops_late_tools_but_preserves_landed_work() {
+    use op_editor_core::agent_team::MemberStatus;
+    use op_editor_host_core::chat::{ChatToolRequest, ChatWorkerEvent};
+
+    let _guard = crate::agent_indicator_test_lock::LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let mut host = WidgetHostNative::new();
+    host.editor_state_mut()
+        .chat
+        .messages
+        .push(ChatMessage::assistant_streaming());
+    let session_id = new_team_session();
+    let mut subs = Vec::new();
+    let mut channels = Vec::new();
+    for (idx, identity) in assign_agent_identities_seeded(2, 0).into_iter().enumerate() {
+        let member = TeamMember::new(&session_id, idx, TeamKind::DesktopSubAgents);
+        evidence::record(
+            &mut host,
+            None,
+            &member,
+            assignment(
+                &identity,
+                format!("Fixture {idx}"),
+                vec!["Design an artboard".into()],
+                None,
+            ),
+        );
+        let (chat_tx, chat_rx) = mpsc::channel();
+        let (tools_tx, tools_rx) = mpsc::channel();
+        let (event_tx, event_rx) = mpsc::channel();
+        event_tx.send(ChatWorkerEvent::Started).unwrap();
+        subs.push(SubAgentSession {
+            session: Some(ChatSession::from_channels(chat_rx, Some(tools_rx))),
+            identity,
+            indicator: None,
+            root_seed_mobile: false,
+            root_seed_continuation: false,
+            evidence: Some(SubAgentEvidence::new(member, event_rx)),
+        });
+        channels.push((chat_tx, tools_tx, event_tx));
+    }
+    let send_tool = |index: usize, name: &str| {
+        let (ack, result) = mpsc::sync_channel(1);
+        let operations = format!("root=I(null,{{type:'frame',name:'{name}',width:120,height:80}})");
+        channels[index]
+            .1
+            .send(ChatToolRequest {
+                name: "batch_design".into(),
+                args_json: serde_json::json!({ "operations": operations }).to_string(),
+                ack,
+            })
+            .unwrap();
+        result
+    };
+    let first = send_tool(0, "Landed before stop");
+    let mut active = 0;
+    pump_sub_agents(&mut host, &mut subs, &mut active, None);
+    assert!(!first.try_recv().unwrap().is_error);
+    let late = send_tool(0, "Must never land");
+    let sibling = send_tool(1, "Sibling artboard");
+    let stopped_id = subs[0].evidence.as_ref().unwrap().member.id.clone();
+    assert!(stop_member(&mut host, &mut subs, None, &stopped_id));
+    assert_eq!(
+        late.try_recv().err(),
+        Some(mpsc::TryRecvError::Disconnected)
+    );
+    pump_sub_agents(&mut host, &mut subs, &mut active, None);
+    pump_sub_agents(&mut host, &mut subs, &mut active, None);
+    assert!(!sibling.try_recv().unwrap().is_error);
+    let records = &host.editor_state().chat.messages[0].team_members;
+    assert_eq!(
+        records[0].status,
+        MemberStatus::Finished(TeamOutcome::Stopped)
+    );
+    assert_eq!(records[0].results.len(), 1);
+    assert_eq!(records[1].results.len(), 1);
+    let names: Vec<_> = host
+        .editor_state()
+        .active_children()
+        .iter()
+        .filter_map(|node| node.base().name.as_deref())
+        .collect();
+    assert!(names.contains(&"Landed before stop") && names.contains(&"Sibling artboard"));
+    assert!(!names.contains(&"Must never land"));
+    abort_all(&mut subs, &mut active);
+    agent_indicators::clear();
+}
+
 // ---------------------------------------------------------------------------
 // Per-sub identity + indicator wiring (no live provider needed)
 // ---------------------------------------------------------------------------

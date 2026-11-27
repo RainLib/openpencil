@@ -169,6 +169,7 @@ pub(super) fn stream_new_design_route<W: Write>(
     let llm = ChatProviderLlmClient::new(provider_arc.clone()).with_model(model.clone());
     let mut sink = WebDesignDocSink::new(target.state, target.hub, target.write_barrier, snapshot);
     let abort = AbortFlag::new();
+    let _team_lease = crate::web_chat_team_control::begin(out, target.state, &abort)?;
     let image_model = request.model.clone();
     let image_provider = request.provider.clone();
     let reference_result = crate::chat_runtime::block_on_anywhere(
@@ -252,12 +253,16 @@ pub(super) fn stream_new_design_route<W: Write>(
     let summary = {
         let out_ref = &mut *out;
         let quality_ref = &mut folded_quality;
+        let abort_ref = &abort;
         let mut on_progress = move |p: Progress| {
             crate::run_quality::fold_quality_event(quality_ref, &p);
-            let _ = match &p {
+            let written = match &p {
                 Progress::Team(event) => write_team_event(out_ref, event),
                 _ => write_thinking_event(out_ref, &format!("\n{}", progress_label(&p))),
             };
+            if written.is_err() {
+                abort_ref.set();
+            }
         };
         crate::chat_runtime::block_on_anywhere(Orchestrator::new().with_indicator_epoch(epoch).run(
             request,

@@ -125,6 +125,7 @@ pub(crate) struct TranscriptItem {
     pub msg_index: usize,
     pub role: ChatRole,
     pub agent_identity: Option<AgentIdentityHeader>,
+    pub team: Option<super::ai_chat_team_records::TeamRecords>,
     pub steps: Vec<ActionStep>,
     pub thinking: Option<Collapsible>,
     pub tools: Option<ToolPanel>,
@@ -179,6 +180,7 @@ pub(crate) fn build_item(
     let mut y = top;
     let (agent_identity, next_y) = layout_agent_identity(msg, x, y, bubble_w);
     y = next_y;
+    let team = super::ai_chat_team_records::TeamRecords::layout(msg, body, &mut y, locale);
     let (legacy_progress_steps, thinking_text) = split_design_progress(&msg.thinking);
     let activity_interleave = !is_user && should_interleave_activities(msg);
     let structured_step_count = if activity_interleave {
@@ -491,6 +493,7 @@ pub(crate) fn build_item(
             msg_index,
             role: msg.role,
             agent_identity,
+            team,
             steps,
             thinking,
             tools,
@@ -613,6 +616,9 @@ pub(crate) fn paint_transcript_with_selection(
         // item's steps — the canonical build lays it out, paint replays it.
         if let Some(identity) = &item.agent_identity {
             paint_agent_identity(cx, theme, identity);
+        }
+        if let Some(team) = &item.team {
+            team.paint(cx, theme);
         }
         for step in &item.steps {
             paint_action_step(cx, theme, step, now_ms);

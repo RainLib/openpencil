@@ -1,5 +1,6 @@
 //! Screen-group worker transcript routing for classic orchestrator sessions.
 
+use op_editor_core::agent_team::{TeamOutcome, TeamUpdate};
 use op_editor_core::{ChatActivityStatus, ChatCompletion, ChatMessage, ChatRole, Locale};
 use op_orchestrator::{Progress, RunSummary, WorkerEvent};
 
@@ -21,6 +22,27 @@ pub(super) fn apply_progress_to_transcript(
         match event {
             Progress::WorkerScoped(worker) => {
                 changed |= apply_worker_progress(messages, worker, locale);
+            }
+            Progress::Team(event) => {
+                if event.parent.is_none()
+                    && matches!(
+                        event.update,
+                        TeamUpdate::Finished {
+                            outcome: TeamOutcome::Stopped,
+                            ..
+                        }
+                    )
+                {
+                    let start = current_design_turn_start(messages);
+                    if let Some(message) = messages[start..].iter_mut().find(|message| {
+                        message.design_worker_group == Some(count_u32(event.member.index))
+                    }) {
+                        changed |= mark_active_activities_error(
+                            message,
+                            op_i18n::translate(locale, "ai.team.stopped"),
+                        );
+                    }
+                }
             }
             event => {
                 if let Some(index) = unscoped_design_message_index(messages, event) {

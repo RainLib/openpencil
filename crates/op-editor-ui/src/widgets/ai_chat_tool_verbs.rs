@@ -13,7 +13,7 @@ pub(crate) fn verb_for_tool(name: &str) -> &str {
         "get_style_guide" | "get_style_guide_tags" => "Explored styles",
         "find_empty_space" => "Found placement",
         "export_nodes" => "Exported",
-        "spawn_agents" => "Spawned agents",
+        "spawn_agents" => "Requested agent dispatch",
         "ToolSearch" => "Loaded tools",
         _ => name,
     }
@@ -38,7 +38,7 @@ mod tests {
             ("get_style_guide_tags", "Explored styles"),
             ("find_empty_space", "Found placement"),
             ("export_nodes", "Exported"),
-            ("spawn_agents", "Spawned agents"),
+            ("spawn_agents", "Requested agent dispatch"),
             ("ToolSearch", "Loaded tools"),
         ];
 

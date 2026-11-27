@@ -39,7 +39,7 @@ use op_editor_core::{EditorCommand, EditorState, NodeId, PenNodeExt, WorkspaceVa
 use crate::agent_identity::assign_agent_identities;
 use crate::run::Orchestrator;
 use crate::subagent::{collect_active_node_ids, register_new_node_reveals, reveal_now_millis};
-use crate::team::{assignment, new_team_session, TeamMember};
+use crate::team::{assignment, new_team_session, MemberSink, TeamMember};
 use crate::types::{
     AbortFlag, DesignRequest, DocSink, LlmClient, OrchestratorError, Progress, RunSummary,
     ValidationProviders,
@@ -54,6 +54,8 @@ use crate::variants::{
 #[derive(Debug, Clone)]
 pub struct VariantJob {
     pub plan: VariantPlan,
+    /// The user-facing brief, without per-direction prompt scaffolding.
+    pub brief: String,
     pub request: DesignRequest,
     pub state: EditorState,
 }
@@ -68,6 +70,7 @@ pub type VariantResult = Result<(EditorState, RunSummary), OrchestratorError>;
 pub struct VariantTap {
     index: usize,
     tx: mpsc::UnboundedSender<(usize, Progress)>,
+    abort: AbortFlag,
 }
 
 impl VariantTap {
@@ -128,6 +131,7 @@ pub fn variant_jobs(
         .iter()
         .map(|plan| VariantJob {
             plan: plan.clone(),
+            brief: base.prompt.clone(),
             request: variant_request(base, plan, plans.len()),
             state: blank.clone(),
         })
@@ -174,9 +178,17 @@ pub async fn run_design_variants(
     indicator_epoch: Option<u64>,
 ) -> Result<RunSummary, OrchestratorError> {
     let jobs = variant_jobs(request, plans, base_state);
-    run_variants_inner(jobs, sink, on_progress, indicator_epoch, |job, tap| {
-        run_variant_job(job, tap, llm, abort, providers)
-    })
+    run_variants_inner(
+        jobs,
+        sink,
+        on_progress,
+        abort,
+        indicator_epoch,
+        |job, tap| {
+            let abort = tap.abort.clone();
+            async move { run_variant_job(job, tap, llm, &abort, providers).await }
+        },
+    )
     .await
 }
 
@@ -192,13 +204,14 @@ where
     F: Fn(VariantJob, VariantTap) -> Fut,
     Fut: Future<Output = VariantResult>,
 {
-    run_variants_inner(jobs, sink, on_progress, None, run_one).await
+    run_variants_inner(jobs, sink, on_progress, &AbortFlag::new(), None, run_one).await
 }
 
 async fn run_variants_inner<F, Fut>(
     jobs: Vec<VariantJob>,
     sink: &mut dyn DocSink,
     on_progress: &mut dyn FnMut(Progress),
+    abort: &AbortFlag,
     indicator_epoch: Option<u64>,
     run_one: F,
 ) -> Result<RunSummary, OrchestratorError>
@@ -216,7 +229,14 @@ where
         .iter()
         .map(|plan| TeamMember::new(&session_id, plan.index, TeamKind::WholeDesignVariants))
         .collect();
-    let forward = |on_progress: &mut dyn FnMut(Progress), (index, event): (usize, Progress)| {
+    let controls: Vec<_> = members
+        .iter()
+        .map(|member| abort.register_member(&member.id))
+        .collect();
+    let mut nested = vec![Vec::<TeamMember>::new(); plans.len()];
+    let forward = |on_progress: &mut dyn FnMut(Progress),
+                   nested: &mut [Vec<TeamMember>],
+                   (index, event): (usize, Progress)| {
         let slot = plans
             .iter()
             .position(|plan| plan.index == index)
@@ -225,6 +245,16 @@ where
             let event = if event.member == members[slot].id {
                 event
             } else {
+                match &event.update {
+                    TeamUpdate::Queued { .. } => nested[slot].push(TeamMember {
+                        id: event.member.clone(),
+                        kind: event.kind,
+                    }),
+                    TeamUpdate::Finished { .. } => {
+                        nested[slot].retain(|member| member.id != event.member)
+                    }
+                    _ => {}
+                }
                 event.within_direction(members[slot].id.clone())
             };
             on_progress(Progress::Team(event));
@@ -247,17 +277,27 @@ where
         on_progress(member.progress(assignment(
             &identities[slot],
             job.plan.label(),
-            vec![job.request.prompt.clone()],
+            vec![job.brief.clone()],
             job.request.model.clone(),
         )));
         let tap = VariantTap {
             index,
             tx: tx.clone(),
+            abort: controls[slot].flag.clone(),
         };
         let run_one = &run_one;
         running.push(async move {
-            tap.emit(member.progress(TeamUpdate::Started));
-            (slot, run_one(job, tap).await)
+            let abort = tap.abort.clone();
+            let run = async move {
+                tap.emit(member.progress(TeamUpdate::Started));
+                run_one(job, tap).await
+            };
+            let result = tokio::select! {
+                biased;
+                _ = abort.cancelled() => Err(OrchestratorError::Aborted),
+                result = run => result,
+            };
+            (slot, result)
         });
     }
     // Only the taps keep the channel open now.
@@ -271,7 +311,7 @@ where
         let finished = match select(running.next(), rx.next()).await {
             Either::Left((finished, _)) => finished,
             Either::Right((Some(item), _)) => {
-                forward(on_progress, item);
+                forward(on_progress, &mut nested, item);
                 continue;
             }
             // Every tap is gone; only completions remain.
@@ -282,14 +322,19 @@ where
         };
         // A direction's own last events come before its landing report.
         while let Ok(item) = rx.try_recv() {
-            forward(on_progress, item);
+            forward(on_progress, &mut nested, item);
         }
         let plan = &plans[slot];
         let member = &members[slot];
         let index = plan.index;
+        let member_abort = &controls[slot].flag;
         let outcome = result.and_then(|(state, summary)| {
             let before = indicator_epoch.map(|_| collect_active_node_ids(sink.state()));
-            merge_variant(sink, plan, &state)
+            let mut guarded = MemberSink {
+                sink,
+                abort: member_abort,
+            };
+            merge_variant(&mut guarded, plan, &state)
                 .map(|variant| {
                     if let (Some(epoch), Some(before)) = (indicator_epoch, before) {
                         for id in &variant.root_ids {
@@ -309,8 +354,30 @@ where
                     }
                     (variant, summary)
                 })
-                .ok_or(OrchestratorError::NoContent)
+                .ok_or_else(|| {
+                    if member_abort.is_set() {
+                        OrchestratorError::Aborted
+                    } else {
+                        OrchestratorError::NoContent
+                    }
+                })
         });
+        controls[slot].close();
+        let unfinished = if matches!(outcome, Err(OrchestratorError::Aborted)) {
+            TeamOutcome::Stopped
+        } else {
+            TeamOutcome::Failed
+        };
+        for inner in std::mem::take(&mut nested[slot]) {
+            on_progress(Progress::Team(
+                inner
+                    .event(TeamUpdate::Finished {
+                        outcome: unfinished,
+                        detail: None,
+                    })
+                    .within_direction(member.id.clone()),
+            ));
+        }
         match outcome {
             Ok((variant, summary)) => {
                 on_progress(member.progress(TeamUpdate::Committed {
@@ -341,17 +408,19 @@ where
                     },
                     detail: Some(error.to_string()),
                 }));
-                on_progress(Progress::VariantFailed {
-                    index,
-                    name: plan.name.clone(),
-                    error: error.to_string(),
-                });
+                if !matches!(error, OrchestratorError::Aborted) {
+                    on_progress(Progress::VariantFailed {
+                        index,
+                        name: plan.name.clone(),
+                        error: error.to_string(),
+                    });
+                }
                 errors.push(error);
             }
         }
     }
     while let Ok(item) = rx.try_recv() {
-        forward(on_progress, item);
+        forward(on_progress, &mut nested, item);
     }
 
     if landed.is_empty() {

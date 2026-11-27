@@ -16,7 +16,10 @@ pub enum AIChatHit {
     /// turn.
     Stop,
     /// Click landed on an example card; `prompt` fills the input.
-    Example { index: usize, prompt: String },
+    Example {
+        index: usize,
+        prompt: String,
+    },
     /// Click landed on the header / margin — host should start a
     /// drag so the user can move the panel between canvas corners.
     DragHandle,
@@ -73,6 +76,9 @@ pub enum AIChatHit {
     /// Payload is the selected multiplier (1–6). Host sets
     /// `ChatState::agent_team_size` and closes the picker.
     SetParallelAgents(u32),
+    SetTeamMode {
+        separate: bool,
+    },
     /// Click on the attach button — host opens a file picker and
     /// stages the chosen file via `ChatState::add_attachment`.
     AddAttachment,
@@ -113,6 +119,8 @@ pub enum AIChatHit {
     /// `(message_index, activity/source_index)`. Host calls
     /// `state.chat.begin_subtask_retry(message_index, source_index)`.
     RetrySubtask(usize, usize),
+    ToggleMemberRecord(usize, op_editor_core::agent_team::TeamMemberId),
+    StopMember(op_editor_core::agent_team::TeamMemberId),
 }
 
 /// Everything a host needs from the chat panel for a single cursor event,
@@ -178,6 +186,10 @@ impl From<super::ai_chat_transcript::TranscriptHit> for AIChatHit {
             super::ai_chat_transcript::TranscriptHit::RetrySubtask(message_index, source_index) => {
                 Self::RetrySubtask(message_index, source_index)
             }
+            super::ai_chat_transcript::TranscriptHit::ToggleMemberRecord(index, id) => {
+                Self::ToggleMemberRecord(index, id)
+            }
+            super::ai_chat_transcript::TranscriptHit::StopMember(id) => Self::StopMember(id),
         }
     }
 }

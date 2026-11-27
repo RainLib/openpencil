@@ -114,6 +114,20 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
             state.chat.stop_streaming();
             ChatClickStep::Dirty
         }
+        AIChatHit::StopMember(id) => {
+            if state.chat.request_member_stop(&id) {
+                ChatClickStep::Dirty
+            } else {
+                ChatClickStep::Clean
+            }
+        }
+        AIChatHit::ToggleMemberRecord(message, id) => {
+            if state.chat.toggle_member_record(message, id) {
+                ChatClickStep::Dirty
+            } else {
+                ChatClickStep::Clean
+            }
+        }
         AIChatHit::Example { prompt, .. } => {
             state.chat.set_input_text(prompt);
             state.chat.focus_input_at_end(now_ms);
@@ -293,10 +307,27 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
             ChatClickStep::Dirty
         }
         AIChatHit::SetParallelAgents(n) => {
-            // Set the agent_team_size (mirrors into the sticky
-            // `preferred_agent_team_size` preference) and close the picker.
-            state.set_agent_team_size(n);
-            state.editor_ui.close_parallel_agents_picker();
+            let separate =
+                state.chat.team_build_separate && !state.editor_ui.home.variants_unavailable;
+            if (separate && (2..=u32::from(op_editor_core::MAX_VARIANT_COUNT)).contains(&n))
+                || (!separate && (1..=6).contains(&n))
+            {
+                state.set_agent_team_size(n);
+            }
+            ChatClickStep::Dirty
+        }
+        AIChatHit::SetTeamMode { separate } => {
+            if !separate || !state.editor_ui.home.variants_unavailable {
+                state.chat.team_build_separate = separate;
+                if separate {
+                    state.set_agent_team_size(
+                        state
+                            .chat
+                            .agent_team_size
+                            .clamp(2, op_editor_core::MAX_VARIANT_COUNT.into()),
+                    );
+                }
+            }
             ChatClickStep::Dirty
         }
         AIChatHit::AddAttachment => {

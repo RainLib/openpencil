@@ -5,7 +5,6 @@
 //! private-parent-item access works in this codebase's split-file
 //! convention (e.g. `op-host-native/src/preview/app_mode.rs`).
 
-use crate::agent_identity::AgentIdentity;
 use crate::plan::OrchestratorPlan;
 use crate::scaffold::{build_screen_group_scaffold, ScaffoldError};
 use crate::screen_groups::ScreenGroup;
@@ -52,24 +51,16 @@ impl From<ScaffoldError> for ScreenGroupScaffoldError {
 /// `plan_normalize::normalize`'s placeholder id to the REAL post-insert root
 /// id — mirroring exactly how the single-root path already resolves its one
 /// `rid` by diffing `active_children()` before/after insertion, just for N
-/// roots instead of one. Groups still execute strictly SEQUENTIALLY
-/// afterward (the caller's existing per-subtask loop; this function only
-/// builds canvas, it does not run any sub-agent).
+/// roots instead of one. This function only builds canvas. The caller runs
+/// the single-worker or concurrent executor after the scaffold is in place.
 ///
 /// The first root lands at `next_root_insert_position` (beside whatever is
 /// already on the canvas — the SAME "follow-on screen" convention the
 /// single-root path uses); each subsequent group's root lands
 /// `SCREEN_GROUP_GAP` to the right of the previous one.
 ///
-/// `identities` is either EMPTY (the sequential path — this function tags
-/// NO frame at all, so every reveal falls through to the host-confirmed
-/// `cursor_agent`, the single source of truth for a single-agent run — see
-/// `run.rs`'s `group_identities` doc for why, dual-cursor-identity fix
-/// 2026-07-17) or exactly `groups.len()` DISTINCT identities (a genuinely
-/// concurrent run, D-lite's three-piece visibility fix: N different root
-/// badges is what lets the canvas resolve N different agent cursors). Any
-/// other length tags nothing — the caller (`run.rs`) is the only caller and
-/// always passes one of these two shapes.
+/// The writer attributes a frame to a worker only when that worker's
+/// section commits. The planner's scaffold is not a worker result.
 ///
 /// Returns `Err` on scaffold-template bugs or a remap-count mismatch — the
 /// caller rolls back + ends the undo batch on either, same as every other
@@ -81,7 +72,6 @@ pub(crate) fn insert_screen_group_roots(
     sink: &mut dyn DocSink,
     scaffold_root_ids_before: &[String],
     agent_indicator_epoch: Option<u64>,
-    identities: &[AgentIdentity],
 ) -> Result<(Vec<String>, Vec<usize>), ScreenGroupScaffoldError> {
     // Multi-root inserts intentionally bypass the editor's single-root
     // replacement heuristic. Consume the same sole empty starter explicitly
@@ -140,22 +130,6 @@ pub(crate) fn insert_screen_group_roots(
     // merged candidates and allocator, so generated cross-screen actions can
     // never reference a virtual route that cleanup later assigns differently.
     crate::wire_screen_navigation::ensure_planned_screen_routes(sink, plan);
-
-    // Only the genuinely-concurrent shape (`identities.len() ==
-    // new_root_ids.len()`) tags anything — an empty slice (the sequential
-    // path) deliberately leaves every root untagged; see this function's doc.
-    if let Some(epoch) = agent_indicator_epoch {
-        if identities.len() == new_root_ids.len() {
-            for (id, identity) in new_root_ids.iter().zip(identities.iter()) {
-                op_editor_core::agent_indicators::add_frame(
-                    epoch,
-                    id,
-                    &identity.color,
-                    &identity.name,
-                );
-            }
-        }
-    }
 
     Ok((new_root_ids, baselines))
 }

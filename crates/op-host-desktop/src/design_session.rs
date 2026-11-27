@@ -87,7 +87,12 @@ pub fn pump_commands(
             req.target_page_id.is_none() || target_page_index == Some(original_page_index);
         let applied = match req.op {
             DesignCmdOp::Apply(cmd) => {
-                if !target_available {
+                if !target_available
+                    || req
+                        .member_abort
+                        .as_ref()
+                        .is_some_and(op_orchestrator::AbortFlag::is_set)
+                {
                     false
                 } else if !host.gate_collaboration_action(
                     op_editor_core::CollabGateAction::Document(
@@ -207,6 +212,7 @@ pub fn pump_progress(
         host.mark_editor_state_dirty();
     }
     if poll.finished {
+        lifecycle::finish_team_without_receipt(host, running_tab);
         *current = None;
     }
     changed

@@ -63,6 +63,11 @@ impl DesktopApp {
             &mut self.current_design,
         );
         if drained {
+            self.host
+                .editor_state_mut()
+                .chat
+                .run_tab_mut(running_tab)
+                .finish_active_team(op_editor_core::agent_team::TeamOutcome::Stopped, None);
             crate::sub_agent_session::abort_all(&mut self.sub_agents, &mut self.active_sub_agent);
             if let Some(chat) = running_tab
                 .filter(|idx| Some(*idx) != fresh_turn_tab)
@@ -80,6 +85,44 @@ impl DesktopApp {
         drained
     }
 
+    pub(crate) fn drain_stop_team_members(&mut self) -> bool {
+        let pending: Vec<_> = self
+            .host
+            .editor_state_mut()
+            .chat
+            .tabs_mut()
+            .iter_mut()
+            .enumerate()
+            .flat_map(|(tab, chat)| {
+                std::mem::take(&mut chat.pending_team_stops)
+                    .into_iter()
+                    .map(move |id| (tab, id))
+            })
+            .collect();
+        for (tab, id) in &pending {
+            let accepted = self.chat_running_tab == Some(*tab)
+                && (self
+                    .current_design
+                    .as_ref()
+                    .is_some_and(|session| session.stop_member(id))
+                    || crate::sub_agent_session::stop_member(
+                        &mut self.host,
+                        &mut self.sub_agents,
+                        Some(*tab),
+                        id,
+                    ));
+            if !accepted {
+                if let Some(chat) = self.host.editor_state_mut().chat.tab_mut(*tab) {
+                    chat.member_stop_not_accepted(id);
+                }
+            }
+        }
+        if !pending.is_empty() {
+            self.host.mark_editor_state_dirty();
+        }
+        !pending.is_empty()
+    }
+
     /// Drain a Stop request — aborts the in-flight worker and clears the tab
     /// binding so a later pump can't target a finished run.
     pub(crate) fn drain_stop_chat(&mut self) -> bool {
@@ -91,6 +134,11 @@ impl DesktopApp {
             running_tab,
         );
         if drained {
+            self.host
+                .editor_state_mut()
+                .chat
+                .run_tab_mut(running_tab)
+                .finish_active_team(op_editor_core::agent_team::TeamOutcome::Stopped, None);
             crate::sub_agent_session::abort_all(&mut self.sub_agents, &mut self.active_sub_agent);
             self.host.editor_state_mut().chat.agents_running = (0, 0);
             self.chat_running_tab = None;

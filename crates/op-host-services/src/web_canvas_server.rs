@@ -110,12 +110,9 @@ pub struct WebCanvasState {
     /// Collaboration runtime + its projection sequence. Idle until a browser
     /// posts a start/join action.
     pub(crate) collab: collab_state::WebCollabState,
-    /// How this daemon is deployed. `Local` for every existing invocation;
-    /// `Online` is the only value that refuses anything, and it is what the
-    /// REST tier consults for the routes that would otherwise share one
-    /// process's filesystem, settings file and device session between
-    /// mutually untrusting accounts. See `online_policy.rs`.
+    /// Mode-specific authorization and capability policy.
     pub(crate) mode: ServeMode,
+    pub(crate) active_ai_teams: crate::web_chat_team_control::ActiveAiTeams,
 }
 
 impl WebCanvasState {
@@ -168,6 +165,7 @@ impl WebCanvasState {
             auth_login_handle: None,
             collab: collab_state::WebCollabState::default(),
             mode: ServeMode::Local,
+            active_ai_teams: Default::default(),
         }
     }
 

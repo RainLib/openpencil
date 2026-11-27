@@ -161,6 +161,7 @@ pub struct AIChatPlaceholder<'a> {
     pub(crate) parallel_agents_picker_open: bool,
     /// Which row (1–6) the cursor is over inside the Parallel Agents picker.
     pub(crate) parallel_agents_picker_hover: Option<u32>,
+    pub(crate) variants_available: bool,
     /// Localised pre-flight notice for the selected agent's missing MCP
     /// integration, or `None` when it can run a canvas turn. See
     /// `ai_chat_mcp_notice`.
@@ -285,6 +286,7 @@ impl<'a> AIChatPlaceholder<'a> {
             tab_hover: ui.chat_tab_hover,
             parallel_agents_picker_open: ui.parallel_agents_picker_open,
             parallel_agents_picker_hover: ui.parallel_agents_picker_hover,
+            variants_available: !ui.home.variants_unavailable,
             owner: crate::widgets::ai_chat_transcript_cache::UNOWNED,
         }
     }
@@ -611,20 +613,6 @@ impl<'a> AIChatPlaceholder<'a> {
         let toolbar_top = input_rect.origin.y + INPUT_AREA_HEIGHT;
         let footer = self.footer_layout(rect, input_rect, toolbar_top);
         (footer.image_gen.size.x > 0.0).then_some(footer.image_gen)
-    }
-
-    /// Bounding rect of the Parallel Agents picker dropdown overlay.
-    /// The picker lists 6 rows of "Nx" (N=1..=6) above the speed chip.
-    /// `None` when the picker is closed.
-    pub(crate) fn parallel_agents_picker_rect(
-        &self,
-        _rect: Rect,
-        footer: &FooterLayout,
-    ) -> Option<Rect> {
-        if !self.parallel_agents_picker_open {
-            return None;
-        }
-        Some(crate::widgets::ai_chat_panel_footer::parallel_agents_picker_rect(footer))
     }
 
     /// Height the composer-only card wants at `width`: the composer

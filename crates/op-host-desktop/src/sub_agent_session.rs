@@ -352,6 +352,42 @@ pub(crate) fn abort_all(subs: &mut Vec<SubAgentSession>, active: &mut usize) {
     *active = 0;
 }
 
+pub(crate) fn stop_member(
+    host: &mut WidgetHostNative,
+    subs: &mut [SubAgentSession],
+    tab: Option<usize>,
+    id: &op_editor_core::agent_team::TeamMemberId,
+) -> bool {
+    let Some(sub) = subs.iter_mut().find(|sub| {
+        sub.session.is_some()
+            && sub
+                .evidence
+                .as_ref()
+                .is_some_and(|receipt| &receipt.member.id == id)
+    }) else {
+        return false;
+    };
+    // Dropping the receiver rejects every tool request we have not already
+    // applied on this thread. Earlier document commits remain untouched.
+    sub.session = None;
+    if let Some(indicator) = sub.indicator.take() {
+        agent_indicators::end_if_epoch(indicator.epoch);
+        let chat = host.editor_state_mut().chat.run_tab_mut(tab);
+        if let Some(message) = chat.messages.iter_mut().rev().find(|message| {
+            message.agent_name.as_deref() == Some(&sub.identity.name)
+                && message.agent_color.as_deref() == Some(&sub.identity.color)
+        }) {
+            message.streaming = false;
+        }
+    }
+    if let Some(receipt) = sub.evidence.as_mut() {
+        receipt.stop(host, tab);
+    }
+    host.editor_state_mut().chat.agents_running.0 =
+        subs.iter().filter(|sub| sub.session.is_some()).count();
+    true
+}
+
 // ---------------------------------------------------------------------------
 // Sequential pump
 // ---------------------------------------------------------------------------
@@ -405,7 +441,12 @@ pub(crate) fn pump_sub_agents(
         // earlier sub's badges aren't clobbered (see `SubAgentSession`).
         // The initial-frame snapshot is taken NOW (after prior subs
         // finished), so only THIS sub's new frames get badged.
-        if subs[*active].indicator.is_none() {
+        if subs[*active].indicator.is_none()
+            && !subs[*active]
+                .evidence
+                .as_ref()
+                .is_some_and(SubAgentEvidence::is_stopped)
+        {
             let epoch = agent_indicators::begin_with_root_seed_hint(
                 subs[*active].root_seed_mobile,
                 subs[*active].root_seed_continuation,
@@ -479,7 +520,10 @@ pub(crate) fn pump_sub_agents(
             *active += 1;
             // Reflect one fewer running agent in the N/M header.
             let total = host.editor_state().chat.agents_running.1;
-            let remaining = subs.len().saturating_sub(*active);
+            let remaining = subs[*active..]
+                .iter()
+                .filter(|sub| sub.evidence.is_none() || sub.session.is_some())
+                .count();
             host.editor_state_mut().chat.agents_running = (remaining, total);
             changed = true;
         }

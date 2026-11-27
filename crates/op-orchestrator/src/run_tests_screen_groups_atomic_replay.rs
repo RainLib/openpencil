@@ -92,6 +92,57 @@ fn marker_insert_count(commands: &[EditorCommand], marker: &str) -> usize {
 }
 
 #[test]
+fn stopping_one_screen_worker_preserves_earlier_commits_and_other_screens() {
+    use op_editor_core::agent_team::{TeamOutcome, TeamUpdate};
+    let llm = DelayedLlm::new(vec![
+        (0, TWO_GROUP_MULTI_SUBTASK_PLAN_JSON.into()),
+        (1, node_json("first-search")),
+        (6, node_json("sibling-library")),
+        (40, node_json("must-not-land")),
+    ]);
+    let mut sink = VecDocSink::new();
+    let abort = AbortFlag::new();
+    let mut stopped_id = None;
+    let mut end_states = Vec::new();
+    futures::executor::block_on(Orchestrator::new().run(
+        req_with_concurrency(2),
+        &mut sink,
+        &llm,
+        &mut |event| {
+            if let Progress::Team(event) = event {
+                eprintln!(
+                    "screen cancellation {}",
+                    serde_json::to_string(&event).unwrap()
+                );
+                match &event.update {
+                    TeamUpdate::Committed { task, .. } if task == "Search One" => {
+                        assert!(abort.stop_member(&event.member));
+                        stopped_id = Some(event.member);
+                    }
+                    TeamUpdate::Finished { outcome, .. } => {
+                        end_states.push((event.member.index, *outcome))
+                    }
+                    _ => {}
+                }
+            }
+        },
+        &abort,
+        &stub_providers(),
+    ))
+    .expect("sibling and earlier search work should land");
+    assert_eq!(marker_insert_count(&sink.applied, "first-search"), 1);
+    assert_eq!(marker_insert_count(&sink.applied, "sibling-library"), 1);
+    assert_eq!(marker_insert_count(&sink.applied, "must-not-land"), 0);
+    assert!(!abort.is_set(), "stop must not cancel the turn");
+    assert!(end_states.contains(&(0, TeamOutcome::Stopped)));
+    assert!(end_states.contains(&(1, TeamOutcome::Completed)));
+    assert!(
+        !abort.stop_member(&stopped_id.unwrap()),
+        "closed sessions cannot be stopped again"
+    );
+}
+
+#[test]
 fn failed_subtask_does_not_replay_or_duplicate_prior_group_buffer() {
     let blocked = || LlmError {
         message: "content blocked by policy".into(),

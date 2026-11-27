@@ -9,7 +9,7 @@
 use std::sync::Mutex;
 
 use op_editor_core::{EditorCommand, EditorState};
-use op_orchestrator::DocSink;
+use op_orchestrator::{AbortFlag, DocSink};
 
 use super::admit_document_write;
 use crate::web_canvas_server::{SseHub, WebCanvasState, WriteBarrier};
@@ -35,19 +35,15 @@ impl<'a> WebDesignDocSink<'a> {
             mirror,
         }
     }
-}
-
-impl DocSink for WebDesignDocSink<'_> {
-    fn state(&self) -> &EditorState {
-        &self.mirror
-    }
-
-    fn apply(&mut self, cmd: EditorCommand) -> bool {
+    fn apply_with_fence(&mut self, cmd: EditorCommand, abort: Option<&AbortFlag>) -> bool {
         let Ok(_write_pass) = admit_document_write(self.write_barrier) else {
             return false;
         };
         let (applied, tick, snapshot) = {
             let mut guard = self.state.lock().unwrap_or_else(|p| p.into_inner());
+            if abort.is_some_and(AbortFlag::is_set) {
+                return false;
+            }
             let applied = guard
                 .apply_gated(cmd, op_editor_core::CollabEditSource::Ai)
                 .unwrap_or(false);
@@ -69,6 +65,20 @@ impl DocSink for WebDesignDocSink<'_> {
             self.hub.broadcast(tick);
         }
         applied
+    }
+}
+
+impl DocSink for WebDesignDocSink<'_> {
+    fn state(&self) -> &EditorState {
+        &self.mirror
+    }
+
+    fn apply(&mut self, cmd: EditorCommand) -> bool {
+        self.apply_with_fence(cmd, None)
+    }
+
+    fn apply_if_running(&mut self, cmd: EditorCommand, abort: &AbortFlag) -> bool {
+        self.apply_with_fence(cmd, Some(abort))
     }
 
     fn begin_undo_batch(&mut self) {}

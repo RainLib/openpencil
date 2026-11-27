@@ -66,6 +66,14 @@ impl<'a> AIChatPlaceholder<'a> {
         if let Some(hit) = self.open_model_picker_hit(rect, point) {
             return Some(hit);
         }
+        if let Some(bounds) = self
+            .run_settings_at(rect)
+            .filter(|bounds| bounds.rect.contains(point))
+        {
+            return Some(super::ai_chat_run_settings::hit_action(
+                self.run_settings_hit(&bounds, point),
+            ));
+        }
         if let Some(edge) = self.resize_edge_at(rect, point) {
             return Some(AIChatHit::Resize(edge));
         }
@@ -155,34 +163,7 @@ impl<'a> AIChatPlaceholder<'a> {
         if self.model_picker.open {
             return Some(AIChatHit::ToggleModelPicker);
         }
-        // Parallel-agents picker — when open, behaves modally: a row click
-        // sets the multiplier; any other click closes the picker.
-        if self.parallel_agents_picker_open {
-            let footer = self.footer_layout(rect, input_rect, {
-                let attach_h = self.attachment_row_h();
-                input_rect.origin.y
-                    + self.chip_row_h()
-                    + self.input_area_height_for_rect(rect)
-                    + attach_h
-            });
-            if let Some(picker) = self.parallel_agents_picker_rect(rect, &footer) {
-                if picker.contains(point) {
-                    // Hit inside picker — check which row.
-                    let rows_top = picker.origin.y + 32.0;
-                    for i in 1..=crate::widgets::ai_chat_panel_footer::PARALLEL_AGENTS_COUNT {
-                        let row_y = rows_top
-                            + (i - 1) as f32
-                                * crate::widgets::ai_chat_panel_footer::PARALLEL_AGENTS_ROW_H_PUB;
-                        if point.y >= row_y
-                            && point.y < row_y + crate::widgets::ai_chat_panel_footer::PARALLEL_AGENTS_ROW_H_PUB
-                        {
-                            return Some(AIChatHit::SetParallelAgents(i));
-                        }
-                    }
-                    return Some(AIChatHit::Inside);
-                }
-            }
-            // Click outside the picker — close it.
+        if self.run_settings_at(rect).is_some() {
             return Some(AIChatHit::ToggleParallelAgentsPicker);
         }
         if (input_rect).contains(point) {
@@ -623,7 +604,7 @@ impl<'a> AIChatPlaceholder<'a> {
         if footer.image_gen.size.x > 0.0 && (footer.image_gen).contains(point) {
             return Some(op_editor_core::ChatFooterButton::ImageGen);
         }
-        if (footer.speed).contains(point) {
+        if !streaming && (footer.speed).contains(point) {
             return Some(op_editor_core::ChatFooterButton::SpeedChip);
         }
         // agent_team is zero-width, which does NOT make it inert on its own —
@@ -690,27 +671,7 @@ impl<'a> AIChatPlaceholder<'a> {
     /// outside the picker rect. Used by the host to update
     /// `EditorUiState::parallel_agents_picker_hover`.
     pub fn parallel_agents_picker_hover_at(&self, rect: Rect, point: Point2D) -> Option<u32> {
-        if !self.parallel_agents_picker_open || self.state.is_minimized() {
-            return None;
-        }
-        let input_rect = self.input_rect(rect);
-        let attach_h = self.attachment_row_h();
-        let toolbar_top = input_rect.origin.y + self.input_area_height_for_rect(rect) + attach_h;
-        let footer = self.footer_layout(rect, input_rect, toolbar_top);
-        let picker = crate::widgets::ai_chat_panel_footer::parallel_agents_picker_rect(&footer);
-        if !picker.contains(point) {
-            return None;
-        }
-        let rows_top = picker.origin.y + 32.0;
-        for i in 1..=crate::widgets::ai_chat_panel_footer::PARALLEL_AGENTS_COUNT {
-            let row_y = rows_top
-                + (i - 1) as f32 * crate::widgets::ai_chat_panel_footer::PARALLEL_AGENTS_ROW_H_PUB;
-            if point.y >= row_y
-                && point.y < row_y + crate::widgets::ai_chat_panel_footer::PARALLEL_AGENTS_ROW_H_PUB
-            {
-                return Some(i);
-            }
-        }
-        None
+        let placement = self.run_settings_at(rect)?;
+        self.run_settings_hit(&placement, point)
     }
 }

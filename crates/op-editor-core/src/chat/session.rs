@@ -98,6 +98,7 @@ impl ChatState {
         for msg in &mut self.messages {
             msg.streaming = false;
         }
+        self.finish_active_team(crate::agent_team::TeamOutcome::Stopped, None);
         // Copy the staged *image* attachments into the user message so
         // the transcript keeps showing them after the input strip is
         // cleared. Each gets a fresh decode-cache id. Non-image
@@ -230,6 +231,7 @@ impl ChatState {
         self.input.set_text("");
         self.pending_send = None;
         self.pending_stop_chat = false;
+        self.pending_team_stops.clear();
         self.pending_copy_text = None;
         self.launch_route = LaunchRoute::Auto;
         self.transcript_selection = None;

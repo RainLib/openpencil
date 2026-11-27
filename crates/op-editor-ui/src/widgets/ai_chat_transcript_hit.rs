@@ -17,6 +17,8 @@ pub enum TranscriptHit {
     /// row `ActionStep::retryable` marked true (a persisted
     /// `ChatMessage::failed_subtasks` entry backs it).
     RetrySubtask(usize, usize),
+    ToggleMemberRecord(usize, op_editor_core::agent_team::TeamMemberId),
+    StopMember(op_editor_core::agent_team::TeamMemberId),
 }
 
 pub(crate) fn transcript_hit(
@@ -34,6 +36,13 @@ pub(crate) fn transcript_hit(
     // (or re-fingerprinting) a scroll-applied transcript.
     let p = Point2D::new(x, y + scroll_offset);
     for item in &canonical.items {
+        if let Some(hit) = item
+            .team
+            .as_ref()
+            .and_then(|team| team.hit(item.msg_index, p))
+        {
+            return Some(hit);
+        }
         if let Some(t) = &item.thinking {
             if (t.header).contains(p) {
                 return Some(TranscriptHit::ToggleThinking(item.msg_index));

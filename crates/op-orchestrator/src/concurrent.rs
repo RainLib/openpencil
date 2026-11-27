@@ -492,10 +492,8 @@ pub(crate) struct ConcurrentPhaseResult {
 /// The REAL indicator epoch is applied only at replay time — see
 /// `run_subtask_retry_ladder`'s doc for why buffered/worker-phase inserts
 /// never touch `agent_indicators`. Per-group visual identity (distinct
-/// colour/name per root) is NOT decided here — the caller already tagged
-/// each group's scaffold root via `agent_indicators::add_frame` before this
-/// phase runs, and the canvas paint's ownership walk inherits that tag down
-/// into whatever this function replays, however it interleaves.
+/// colour/name per root) comes from the assignment. The replay writer tags
+/// a group only after a successful live commit.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn run_screen_groups_concurrent(
     groups: &[ScreenGroup],
@@ -571,7 +569,7 @@ pub(crate) async fn run_screen_groups_concurrent(
                 plan,
                 request,
                 llm,
-                abort,
+                team.abort(g_idx).unwrap_or(abort),
                 tier,
                 snapshot.clone(),
                 Arc::clone(&semaphore),

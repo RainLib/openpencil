@@ -1,5 +1,3 @@
-// Browser/daemon boundary: chat streams through /api/ai/standard on the desktop
-// daemon; this module keeps that web architecture instead of bypassing it.
 //! Web chat session — drives a real AI turn through the desktop daemon's
 //! `/api/ai/standard` route instead of the offline echo stub.
 //!
@@ -20,22 +18,20 @@
 //!   transport's [`AiStreamHandle`]; a generation counter on the active-turn
 //!   slot makes the old pump (and any late events) die silently.
 //!
-//! Wire notes: sends go through `/api/ai/standard` with the selected model,
-//! current user message, trimmed prior text history, current-turn attachments,
-//! and the current document / selection snapshot.
-
-use std::cell::{Cell, RefCell};
-use std::collections::VecDeque;
-use std::rc::Rc;
-
 use base64::Engine as _;
 use op_ai::chat_history::{trim_chat_history, DEFAULT_MAX_CHARS, DEFAULT_MAX_MESSAGES};
 use op_editor_core::chat::ChatState;
 use op_editor_core::EditorState;
 use op_editor_host_core::chat::chat_history_from_transcript;
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
+use std::rc::Rc;
 
 use crate::repaint_ctx::RepaintContext;
 use crate::web_ai_transport::{post_ai_stream_to, AiEvent, AiStreamHandle};
+
+#[path = "web_chat_team.rs"]
+mod team;
 
 #[cfg(test)]
 use crate::web_model_catalog::{apply_models, parse_models_json, provider_for_model_id};
@@ -49,6 +45,7 @@ type EventQueue = Rc<RefCell<VecDeque<AiEvent>>>;
 struct ActiveTurn {
     handle: AiStreamHandle,
     generation: u64,
+    control_token: Option<String>,
 }
 
 thread_local! {
@@ -99,6 +96,7 @@ pub(crate) fn drain_chat_flags<C: RepaintContext + 'static>(inner: &Rc<RefCell<C
             std::mem::take(&mut chat.pending_stop_chat),
         )
     };
+    let stopped_tab = running_tab();
     if new_chat || stop {
         abort_active_turn();
     }
@@ -106,6 +104,12 @@ pub(crate) fn drain_chat_flags<C: RepaintContext + 'static>(inner: &Rc<RefCell<C
         // A generating Studio workspace is now Stopped: the idle edge that
         // follows must not flip it to Done or Failed.
         if let Ok(mut b) = inner.try_borrow_mut() {
+            team::stop_tab(
+                b.host_mut()
+                    .editor_state_mut()
+                    .chat
+                    .run_tab_mut(stopped_tab),
+            );
             b.host_mut().stop_workspace_run();
         }
     }
@@ -133,6 +137,7 @@ pub(crate) fn drain_chat_flags<C: RepaintContext + 'static>(inner: &Rc<RefCell<C
             b.host_mut().mark_editor_state_dirty();
         }
     }
+    team::drain_stops(inner);
     let prepared = {
         let Ok(mut b) = inner.try_borrow_mut() else {
             return;
@@ -149,10 +154,10 @@ pub(crate) fn drain_chat_flags<C: RepaintContext + 'static>(inner: &Rc<RefCell<C
             b.host_mut().mark_editor_state_dirty();
             let _ = b.repaint();
         }
-        prepared.inspect(|_| RUNNING_TAB.with(|t| t.set(Some(active))))
+        prepared.map(|prepared| (active, prepared))
     };
-    if let Some(prepared) = prepared {
-        launch_turn(inner, prepared);
+    if let Some((tab, prepared)) = prepared {
+        launch_turn(inner, prepared, tab);
     }
 }
 
@@ -179,8 +184,16 @@ fn close_chat_tab(state: &mut EditorState, idx: usize) {
 /// Launch one streaming turn: abort any in-flight one (a send fired mid-turn
 /// replaces it — desktop parity), POST the prepared body, and start the rAF
 /// pump that folds streamed events into the transcript.
-fn launch_turn<C: RepaintContext + 'static>(inner: &Rc<RefCell<C>>, prepared: PreparedTurn) {
+fn launch_turn<C: RepaintContext + 'static>(
+    inner: &Rc<RefCell<C>>,
+    prepared: PreparedTurn,
+    tab: usize,
+) {
+    let replaced_tab = running_tab();
     abort_active_turn();
+    if let Some(replaced) = replaced_tab.filter(|old| *old != tab) {
+        team::stop_replaced_tab(inner, replaced);
+    }
     let generation = NEXT_GENERATION.with(|g| {
         let v = g.get();
         g.set(v + 1);
@@ -196,8 +209,13 @@ fn launch_turn<C: RepaintContext + 'static>(inner: &Rc<RefCell<C>>, prepared: Pr
     let base = crate::daemon_base::daemon_base();
     match post_ai_stream_to(&base, prepared.endpoint, prepared.body_json, on_event) {
         Ok(handle) => {
+            RUNNING_TAB.with(|t| t.set(Some(tab)));
             ACTIVE_TURN.with(|slot| {
-                *slot.borrow_mut() = Some(ActiveTurn { handle, generation });
+                *slot.borrow_mut() = Some(ActiveTurn {
+                    handle,
+                    generation,
+                    control_token: None,
+                });
             });
             start_pump(inner.clone(), queue, generation);
             crate::studio_web::on_turn_launched(inner, generation);
@@ -208,11 +226,7 @@ fn launch_turn<C: RepaintContext + 'static>(inner: &Rc<RefCell<C>>, prepared: Pr
             let Ok(mut b) = inner.try_borrow_mut() else {
                 return;
             };
-            let target = b
-                .host_mut()
-                .editor_state_mut()
-                .chat
-                .run_tab_mut(running_tab());
+            let target = b.host_mut().editor_state_mut().chat.run_tab_mut(Some(tab));
             let _ = apply_event_to_chat(
                 target,
                 &AiEvent::Error("AI stream request failed to start".into()),
@@ -251,6 +265,10 @@ fn start_pump<C: RepaintContext + 'static>(
             // queue borrow across editor-state mutation.
             let evt = queue.borrow_mut().pop_front();
             let Some(evt) = evt else { break };
+            if let AiEvent::TeamControl(token) = evt {
+                team::install_control(b.host_mut().editor_state_mut(), token);
+                continue;
+            }
             // The finished run's quality report belongs to the Studio
             // workspace this turn was stamped on, not to the bubble text.
             if let AiEvent::QualityReport(report) = evt {
@@ -330,6 +348,8 @@ pub(crate) fn prepare_turn(state: &mut EditorState) -> Option<PreparedTurn> {
         return None;
     }
     let user_text = state.chat.pending_send.take()?;
+    state.chat.team_stop_available = false;
+    op_editor_core::agent_team::pin_composer_team_route(state);
     // A pinned route (Studio Home brief / draft refine) travels with the
     // turn and is consumed by it, like the desktop launcher's drain.
     let route = std::mem::take(&mut state.chat.launch_route);
@@ -446,6 +466,9 @@ pub(crate) fn prepare_turn(state: &mut EditorState) -> Option<PreparedTurn> {
 /// the event without touching the transcript.
 pub(crate) fn apply_event_to_chat(chat: &mut ChatState, evt: &AiEvent) -> bool {
     let terminal = evt.is_terminal();
+    if team::apply_event(chat, evt) {
+        return false;
+    }
     let Some(msg) = chat.messages.iter_mut().rev().find(|m| m.streaming) else {
         return terminal;
     };
@@ -461,8 +484,8 @@ pub(crate) fn apply_event_to_chat(chat: &mut ChatState, evt: &AiEvent) -> bool {
             msg.streaming = false;
         }
         AiEvent::Done => msg.streaming = false,
-        // Routed to the workspace by the pump before it reaches here.
-        AiEvent::QualityReport(_) | AiEvent::Variant(_) => {}
+        // Structured frames are handled outside the assistant prose.
+        _ => {}
     }
     terminal
 }

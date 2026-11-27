@@ -117,6 +117,7 @@ fn launch_if_pending_inner(
     let Some(user_text) = host.editor_state_mut().chat.pending_send.take() else {
         return false;
     };
+    op_editor_core::agent_team::pin_composer_team_route(host.editor_state_mut());
     // Consume the pinned route (resetting it to `Auto`) — Home and the
     // 成品视图's restyle pin `Orchestrator` because their whole-design
     // briefs only finish on the orchestrator pipeline with

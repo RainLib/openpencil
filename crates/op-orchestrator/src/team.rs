@@ -3,8 +3,9 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use op_editor_core::agent_team::{TeamAssignment, TeamEvent, TeamKind, TeamMemberId, TeamUpdate};
+use op_editor_core::{EditorCommand, EditorState};
 
-use crate::{agent_identity::AgentIdentity, Progress};
+use crate::{agent_identity::AgentIdentity, AbortFlag, DocSink, Progress};
 
 static NEXT_TEAM: AtomicU64 = AtomicU64::new(1);
 
@@ -21,6 +22,30 @@ pub fn new_team_session() -> String {
     });
     let id = NEXT_TEAM.fetch_add(1, Ordering::Relaxed);
     format!("{namespace:x}-{id:x}")
+}
+
+/// Enforce the member's fence at the real writer, not just at generation.
+pub(crate) struct MemberSink<'a> {
+    pub sink: &'a mut dyn DocSink,
+    pub abort: &'a AbortFlag,
+}
+
+impl DocSink for MemberSink<'_> {
+    fn state(&self) -> &EditorState {
+        self.sink.state()
+    }
+    fn apply(&mut self, cmd: EditorCommand) -> bool {
+        self.sink.apply_if_running(cmd, self.abort)
+    }
+    fn begin_undo_batch(&mut self) {
+        self.sink.begin_undo_batch();
+    }
+    fn end_undo_batch(&mut self) {
+        self.sink.end_undo_batch();
+    }
+    fn is_buffered(&self) -> bool {
+        self.sink.is_buffered()
+    }
 }
 
 #[derive(Clone)]

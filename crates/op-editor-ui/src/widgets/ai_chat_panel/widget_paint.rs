@@ -327,13 +327,29 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
         }
 
         // Parallel-agents picker paints last (top-most overlay).
-        if self.parallel_agents_picker_open {
-            crate::widgets::ai_chat_panel_footer::paint_parallel_agents_picker(
+        if self.parallel_agents_picker_open && !streaming {
+            crate::widgets::ai_chat_run_settings::paint(cx, self, rect, &footer);
+        }
+        let team_tooltip = match self.footer_hover {
+            Some(op_editor_core::ChatFooterButton::SpeedChip)
+                if !self.parallel_agents_picker_open =>
+            {
+                Some((footer.speed, "ai.team.runSettings"))
+            }
+            Some(op_editor_core::ChatFooterButton::Stop) if streaming => {
+                Some((footer.stop, "ai.team.stopAll"))
+            }
+            _ => None,
+        };
+        if let Some((anchor, label)) = team_tooltip {
+            crate::widgets::tooltip::paint_tooltip(
                 cx,
                 &self.theme,
-                &footer,
-                self.state.agent_team_size,
-                self.parallel_agents_picker_hover,
+                anchor,
+                op_i18n::translate(self.locale, label),
+                None,
+                crate::widgets::tooltip::TooltipPlacement::Above,
+                Some((rect.origin.x + 4.0, rect.origin.x + rect.size.x - 4.0)),
             );
         }
 

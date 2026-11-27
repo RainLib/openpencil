@@ -7,6 +7,14 @@
 use serde::{Deserialize, Serialize};
 
 pub const AGENT_TEAM_WIRE_VERSION: u32 = 1;
+pub const STOP_TEAM_MEMBER_ROUTE: &str = "/api/ai/team/stop";
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct StopMemberRequest {
+    pub control_token: String,
+    pub member: TeamMemberId,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -15,7 +23,7 @@ pub struct TeamMemberId {
     pub index: usize,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TeamKind {
     ScreenSplit,
@@ -23,7 +31,7 @@ pub enum TeamKind {
     DesktopSubAgents,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TeamAssignment {
     pub name: String,
@@ -35,7 +43,7 @@ pub struct TeamAssignment {
     pub model: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TeamOutcome {
     Completed,
@@ -117,7 +125,7 @@ impl TeamEvent {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MemberStatus {
     Queued,
     Running,
@@ -125,7 +133,7 @@ pub enum MemberStatus {
     Finished(TeamOutcome),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct MemberResult {
     pub task: String,
     pub node_count: usize,
@@ -133,7 +141,7 @@ pub struct MemberResult {
     pub node_ids: Option<Vec<String>>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct MemberRecord {
     pub id: TeamMemberId,
     pub kind: TeamKind,
@@ -142,11 +150,21 @@ pub struct MemberRecord {
     pub status: MemberStatus,
     pub results: Vec<MemberResult>,
     pub detail: Option<String>,
+    pub stop_requested: bool,
+    pub controllable: bool,
+}
+
+impl MemberRecord {
+    pub fn can_stop(&self) -> bool {
+        self.controllable
+            && !self.stop_requested
+            && !matches!(self.status, MemberStatus::Finished(_))
+    }
 }
 
 /// Apply a receipt in stream order. A terminal member stays terminal, and a
 /// missing admission cannot be reconstructed from later progress or artwork.
-pub fn record_event(records: &mut Vec<MemberRecord>, event: TeamEvent) -> bool {
+pub fn record_event(records: &mut Vec<MemberRecord>, event: TeamEvent, controllable: bool) -> bool {
     let existing = records.iter_mut().find(|member| member.id == event.member);
     let Some(member) = existing else {
         if let TeamUpdate::Queued { assignment } = event.update {
@@ -158,6 +176,8 @@ pub fn record_event(records: &mut Vec<MemberRecord>, event: TeamEvent) -> bool {
                 status: MemberStatus::Queued,
                 results: Vec::new(),
                 detail: None,
+                stop_requested: false,
+                controllable,
             });
             return true;
         }
@@ -187,6 +207,7 @@ pub fn record_event(records: &mut Vec<MemberRecord>, event: TeamEvent) -> bool {
         TeamUpdate::Finished { outcome, detail } => {
             member.status = MemberStatus::Finished(outcome);
             member.detail = detail;
+            member.stop_requested = false;
         }
     }
     true
@@ -196,6 +217,7 @@ impl crate::ChatState {
     /// The current user's turn owns the roster even when it also has worker
     /// transcript bubbles. The host has already resolved the bound chat tab.
     pub fn record_team_event(&mut self, event: TeamEvent) -> bool {
+        let controllable = self.team_stop_available;
         let start = self
             .messages
             .iter()
@@ -204,6 +226,83 @@ impl crate::ChatState {
         self.messages[start..]
             .iter_mut()
             .find(|msg| msg.role == crate::ChatRole::Assistant)
-            .is_some_and(|msg| record_event(&mut msg.team_members, event))
+            .is_some_and(|msg| record_event(&mut msg.team_members, event, controllable))
+    }
+
+    pub fn toggle_member_record(&mut self, message: usize, id: TeamMemberId) -> bool {
+        let Some(message) = self.messages.get_mut(message) else {
+            return false;
+        };
+        if !message.team_members.iter().any(|member| member.id == id) {
+            return false;
+        }
+        message.open_team_member = if message.open_team_member.as_ref() == Some(&id) {
+            None
+        } else {
+            Some(id)
+        };
+        true
+    }
+
+    pub fn request_member_stop(&mut self, id: &TeamMemberId) -> bool {
+        if !self.team_stop_available {
+            return false;
+        }
+        let Some(member) = self
+            .messages
+            .iter_mut()
+            .rev()
+            .flat_map(|message| &mut message.team_members)
+            .find(|member| &member.id == id)
+        else {
+            return false;
+        };
+        if !member.can_stop() {
+            return false;
+        }
+        member.stop_requested = true;
+        self.pending_team_stops.push(id.clone());
+        true
+    }
+
+    pub fn member_stop_not_accepted(&mut self, id: &TeamMemberId) {
+        if let Some(member) = self
+            .messages
+            .iter_mut()
+            .rev()
+            .flat_map(|message| &mut message.team_members)
+            .find(|member| &member.id == id && !matches!(member.status, MemberStatus::Finished(_)))
+        {
+            member.stop_requested = false;
+        }
+    }
+
+    pub fn finish_active_team(&mut self, outcome: TeamOutcome, detail: Option<&str>) {
+        for member in self
+            .messages
+            .iter_mut()
+            .flat_map(|message| &mut message.team_members)
+        {
+            if !matches!(member.status, MemberStatus::Finished(_)) {
+                member.status = MemberStatus::Finished(outcome);
+                member.stop_requested = false;
+                member.detail = detail.map(str::to_owned);
+            }
+        }
+        self.pending_team_stops.clear();
+    }
+}
+
+/// An explicit Home or workspace route wins. The online capability still
+/// decides before the request goes out, and the daemon re-checks it.
+pub fn pin_composer_team_route(state: &mut crate::EditorState) {
+    if state.chat.launch_route == crate::LaunchRoute::Auto
+        && state.chat.team_build_separate
+        && state.chat.agent_team_size >= 2
+        && !state.editor_ui.home.variants_unavailable
+    {
+        state.chat.launch_route = crate::LaunchRoute::Variants(crate::clamp_variant_count(
+            state.chat.agent_team_size.min(u8::MAX.into()) as u8,
+        ));
     }
 }

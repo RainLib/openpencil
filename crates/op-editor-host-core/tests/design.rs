@@ -100,6 +100,7 @@ fn design_session_drains_progress_and_command_requests() {
         .send(DesignCmdReq {
             op: DesignCmdOp::Apply(EditorCommand::ClearSelection),
             target_page_id: None,
+            member_abort: None,
             ack: ack_tx,
         })
         .expect("cmd");
