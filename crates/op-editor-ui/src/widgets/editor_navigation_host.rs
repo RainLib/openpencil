@@ -246,7 +246,7 @@ macro_rules! impl_professional_editor_host {
 
             // Same inspector rect and image-popover dispatch on both hosts.
             // The cached caret/selection geometry remains host-owned.
-            pub(in crate::widget_host) fn dismiss_image_popovers_on_press(
+            pub(super) fn dismiss_image_popovers_on_press(
                 &mut self,
                 x: f32,
                 y: f32,
