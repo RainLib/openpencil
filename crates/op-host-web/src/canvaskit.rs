@@ -26,6 +26,7 @@ mod backend_state;
 mod bindings;
 mod convert;
 mod inner;
+mod live_browser;
 mod measure;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod motion_export;

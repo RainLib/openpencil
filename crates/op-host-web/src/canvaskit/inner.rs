@@ -28,6 +28,7 @@ pub(super) struct CkInner {
     /// DOM-side video playback layer used only while CanvasKit preview is
     /// active. The painted canvas remains the poster source of truth.
     pub(super) video_overlay: crate::video_overlay::VideoOverlayLayer,
+    pub(super) live_browser: Option<super::live_browser::LiveBrowserOverlay>,
 }
 
 impl CkInner {
@@ -109,6 +110,9 @@ impl CkInner {
         }
         let placements = self.host.preview_video_overlay_placements(w, h);
         self.video_overlay.sync(&self.canvas, w, h, &placements);
+        if let Some(browser) = &self.live_browser {
+            browser.sync(&self.host, w, h);
+        }
         let ui = &self.host.editor_state().editor_ui;
         if ui
             .scene_template_center

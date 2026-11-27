@@ -1,0 +1,285 @@
+//! A Browser slot is a freeform top-level Rectangle plus an inert, versioned
+//! text child. Legacy .op readers and unsupported hosts paint that ordinary
+//! child. Only the Web host interprets its role and authored source.
+
+use crate::{DocumentIdAllocator, EditorState, IdAllocator, NodeId, PenNodeExt};
+use jian_ops_schema::node::{
+    base::{BoolOrExpression, NumberOrExpression},
+    container::{CornerRadius, LayoutMode},
+    frame::RectangleNode,
+    PenNode,
+};
+use jian_ops_schema::sizing::SizingBehavior;
+
+const ROLE: &str = "openpencil:live-browser:v1";
+const MAX_URL_BYTES: usize = 2048;
+const MIN_SIZE: f64 = 80.0;
+const MAX_SIZE: f64 = 8192.0;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BrowserSource(url::Url);
+
+impl BrowserSource {
+    /// The address deliberately does not include URL credentials, queries,
+    /// or fragments. Navigations inside the iframe are never authoring data.
+    pub fn parse(input: &str) -> Option<Self> {
+        let input = input.trim();
+        if input.len() > MAX_URL_BYTES || input.chars().any(char::is_control) {
+            return None;
+        }
+        let parsed = url::Url::parse(input).ok()?;
+        (matches!(parsed.scheme(), "http" | "https")
+            && parsed.has_host()
+            && parsed.username().is_empty()
+            && parsed.password().is_none()
+            && parsed.query().is_none()
+            && parsed.fragment().is_none()
+            && parsed.as_str().len() <= MAX_URL_BYTES)
+            .then_some(Self(parsed))
+    }
+
+    pub fn url(&self) -> &str {
+        self.0.as_str()
+    }
+
+    pub fn origin(&self) -> url::Origin {
+        self.0.origin()
+    }
+}
+
+fn marker(node: &PenNode) -> bool {
+    matches!(node, PenNode::Text(text) if text.base.role.as_deref() == Some(ROLE))
+}
+
+pub fn has_source(rect: &RectangleNode) -> bool {
+    rect.children
+        .as_deref()
+        .is_some_and(|children| children.iter().any(marker))
+}
+
+pub fn source(rect: &RectangleNode) -> Option<BrowserSource> {
+    let child = rect.children.as_deref()?.iter().find(|n| marker(n))?;
+    BrowserSource::parse(child.base().explain.as_deref()?)
+}
+
+pub fn selected_slot(state: &EditorState) -> Option<&RectangleNode> {
+    if state.selection_count() != 1 || !state.is_editable(&state.selection.anchor) {
+        return None;
+    }
+    let PenNode::Rectangle(rect) = state
+        .active_children()
+        .iter()
+        .find(|n| n.id_str() == state.selection.anchor.as_str())?
+    else {
+        return None;
+    };
+
+    let base = &rect.base;
+    let container = &rect.container;
+    let numeric_size = |size: &Option<SizingBehavior>| {
+        matches!(
+            size, Some(SizingBehavior::Number(n)) if (MIN_SIZE..=MAX_SIZE).contains(n)
+        )
+    };
+    let plain = (!matches!(base.visible, Some(false))
+        && matches!(base.enabled, None | Some(BoolOrExpression::Bool(true)))
+        && matches!(base.opacity, None | Some(NumberOrExpression::Number(1.0)))
+        && base.rotation.unwrap_or(0.0) == 0.0
+        && base.x.unwrap_or(0.0).is_finite()
+        && base.y.unwrap_or(0.0).is_finite()
+        && base.flip_x != Some(true)
+        && base.flip_y != Some(true)
+        && base.mask_type.is_none()
+        && base.blend_mode.is_none())
+        && matches!(container.layout, None | Some(LayoutMode::None))
+        && matches!(
+            container.corner_radius,
+            None | Some(CornerRadius::Uniform(0.0))
+        )
+        && container.effects.as_deref().is_none_or(|e| e.is_empty())
+        && numeric_size(&container.width)
+        && numeric_size(&container.height)
+        && match rect.children.as_deref() {
+            None | Some([]) => true,
+            Some([child]) => marker(child),
+            _ => false,
+        };
+    plain.then_some(rect)
+}
+
+fn make_marker(id: NodeId, source: &BrowserSource) -> Option<PenNode> {
+    serde_json::from_value(serde_json::json!({
+        "type": "text",
+        "id": id.as_str(),
+        "name": "Browser · static placeholder",
+        "role": ROLE,
+        "explain": source.url(),
+        "content": "Browser layer (static placeholder)",
+        "x": 12, "y": 12,
+        "fontFamily": "Arial",
+        "fontSize": 14,
+        "fill": [{"type": "solid", "color": "#164E63"}]
+    }))
+    .ok()
+}
+
+impl EditorState {
+    /// Attach, update, or remove the canonical placeholder in one undo step.
+    /// The host separately decides whether the configured source can be mounted.
+    pub fn configure_selected_browser(&mut self, next: Option<&BrowserSource>) -> bool {
+        let Some(rect) = selected_slot(self) else {
+            return false;
+        };
+        if match next {
+            None => !has_source(rect),
+            Some(next) => source(rect).as_ref() == Some(next),
+        } {
+            return true;
+        }
+
+        let child = match next {
+            Some(next) => {
+                let existing = rect.children.as_ref().and_then(|c| c.first());
+                let id = match existing {
+                    Some(node) => NodeId::new(node.id_str()),
+                    None => {
+                        let Ok(mut allocator) =
+                            DocumentIdAllocator::sequential_for_document(&self.doc)
+                        else {
+                            return false;
+                        };
+                        let mut taken = crate::id_allocator::collect_document_ids(&self.doc);
+                        let Ok(id) = allocator.allocate(&mut taken) else {
+                            return false;
+                        };
+                        id
+                    }
+                };
+                let Some(marker) = make_marker(id, next) else {
+                    return false;
+                };
+                Some(vec![marker])
+            }
+            None => None,
+        };
+        let before = self.snapshot_for_history();
+        let id = self.selection.anchor.clone();
+        let Some(PenNode::Rectangle(rect)) = self
+            .active_children_mut()
+            .iter_mut()
+            .find(|node| node.id_str() == id.as_str())
+        else {
+            return false;
+        };
+        rect.children = child;
+        self.history_push_past(before);
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const FIXTURE: &str =
+        include_str!("../../../docs/testing/fixtures/web-browser-parity/live-browser-slot.op");
+    const SOURCE: &str = "http://127.0.0.1:8741/index.html";
+
+    fn selected_fixture() -> EditorState {
+        let mut state = EditorState::from_document(serde_json::from_str(FIXTURE).unwrap());
+        let id = NodeId::new("browser-slot");
+        state.selection.anchor = id.clone();
+        state.selection.set = vec![id];
+        state
+    }
+
+    #[test]
+    fn authored_browser_source_is_absolute_http_and_not_session_data() {
+        assert_eq!(BrowserSource::parse(SOURCE).unwrap().url(), SOURCE);
+        assert_eq!(
+            BrowserSource::parse("https://example.org/看板")
+                .unwrap()
+                .url(),
+            "https://example.org/%E7%9C%8B%E6%9D%BF"
+        );
+        for invalid in [
+            "",
+            "/relative",
+            "file:///index.html",
+            "data:text/html,none",
+            "https://user:password@example.org/",
+            "https://example.org/?label=ephemeral",
+            "https://example.org/#fragment",
+            "https://example.org/\tpath",
+        ] {
+            assert!(BrowserSource::parse(invalid).is_none(), "{invalid}");
+        }
+        assert!(BrowserSource::parse(&format!("{SOURCE}{}", "x".repeat(MAX_URL_BYTES))).is_none());
+    }
+
+    #[test]
+    fn authored_slot_is_serializable_inert_editable_and_reversible() {
+        let mut state = selected_fixture();
+        let before = serde_json::to_value(&state.doc).unwrap();
+        let url = BrowserSource::parse(SOURCE).unwrap();
+        assert!(state.configure_selected_browser(Some(&url)));
+        let json = serde_json::to_value(&state.doc).unwrap();
+        assert_eq!(json["children"][0]["width"], before["children"][0]["width"]);
+        assert_eq!(json["children"][0]["x"], before["children"][0]["x"]);
+        let placeholder = &json["children"][0]["children"][0];
+        assert_eq!(placeholder["explain"], SOURCE);
+        assert_eq!(placeholder["type"], "text");
+        assert_eq!(placeholder["content"], "Browser layer (static placeholder)");
+        assert!(!json.to_string().contains("history"));
+        assert!(state.undo());
+        assert!(!has_source(selected_slot(&state).unwrap()));
+        assert!(state.redo());
+        assert_eq!(source(selected_slot(&state).unwrap()).unwrap(), url);
+        let original_id = selected_slot(&state).unwrap().children.as_ref().unwrap()[0]
+            .id_str()
+            .to_owned();
+
+        let edited = BrowserSource::parse("https://example.org/path").unwrap();
+        assert!(state.configure_selected_browser(Some(&edited)));
+        let saved = serde_json::to_string(&state.doc).unwrap();
+        let mut reopened = EditorState::from_document(serde_json::from_str(&saved).unwrap());
+        reopened.selection = state.selection.clone();
+        let rect = selected_slot(&reopened).unwrap();
+        assert_eq!(rect.children.as_ref().unwrap()[0].id_str(), original_id);
+        assert_eq!(source(rect), Some(edited.clone()));
+        assert!(reopened.configure_selected_browser(None));
+        assert!(!has_source(selected_slot(&reopened).unwrap()));
+        assert!(reopened.undo());
+        assert_eq!(source(selected_slot(&reopened).unwrap()), Some(edited));
+    }
+
+    #[test]
+    fn explicit_top_level_rect_selection_is_required() {
+        let url = BrowserSource::parse(SOURCE).unwrap();
+        let mut state = selected_fixture();
+        state.selection = crate::SelectionState::empty();
+        assert!(!state.configure_selected_browser(Some(&url)));
+
+        let mut nested: serde_json::Value = serde_json::from_str(FIXTURE).unwrap();
+        let child = nested["children"][0].clone();
+        nested["children"] = serde_json::json!([{"type":"frame","id":"outer","children":[child]}]);
+        let mut state = EditorState::from_document(serde_json::from_value(nested).unwrap());
+        state.selection = selected_fixture().selection;
+        assert!(!state.configure_selected_browser(Some(&url)));
+
+        for (key, non_slot) in [
+            ("rotation", serde_json::json!(5)),
+            ("opacity", serde_json::json!(0.5)),
+            ("width", serde_json::json!("fit_content")),
+            (
+                "children",
+                serde_json::json!([{"type":"text","id":"real-child","content":"Design text"}]),
+            ),
+        ] {
+            let mut doc: serde_json::Value = serde_json::from_str(FIXTURE).unwrap();
+            doc["children"][0][key] = non_slot;
+            state.doc = serde_json::from_value(doc).unwrap();
+            assert!(!state.configure_selected_browser(Some(&url)), "{key}");
+        }
+    }
+}

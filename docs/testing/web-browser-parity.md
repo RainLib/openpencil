@@ -2,6 +2,8 @@
 
 2026-11-28，OpenPencil 基线 `884e797e5`，Jian `1963ccb80995acc2a9de7b2810e57a8b54ef29cc`。本轮只做评估和独立样本，没有修改产品代码、Jian 引用或现有 Pen 文档，没有部署或创建对外分享。
 
+R9 后续在同一站点样本验证了 Web Design 的隔离嵌入。用法、当前降级和独立 Chrome 回放见 [Web Browser slot replay](web-live-browser-slot.md)。下文保留 WEB-01 基线记录。
+
 **建议先做桌面画布内的 Browser 图层和「固化为可编辑快照」。** OpenPencil 已有实测可保存重开的 DOM 快照，也已有运行手写 `.op` 原型的能力。缺的是让原站的 JavaScript、表单、导航在画布里的浏览器实例继续运行，再从同一个实例分出静态设计层。独立浏览器侧栏、外部打开和 HTML 原型导出都不能补上这一缺口。
 
 ## 公开入口和实际证据

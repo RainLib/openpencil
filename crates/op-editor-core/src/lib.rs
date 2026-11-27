@@ -26,6 +26,7 @@ pub mod auth_routes;
 pub mod blank_starter;
 pub mod brand_kit;
 pub mod bridge_protocol;
+pub mod browser_layer;
 pub mod button_press_state;
 mod catalog_toml;
 pub mod chat;

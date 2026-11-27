@@ -1,0 +1,207 @@
+//! Design-mode placement and authoring for a Web Browser slot. The DOM
+//! controller owns the input mode and transient iframe, not the document.
+
+use super::WidgetHost;
+use op_editor_core::{
+    browser_layer::{self, BrowserSource},
+    CollabConnectionPhase, EditorState, EmbedHost, Tool,
+};
+use op_editor_ui::widgets::{editor_workspace, host_canvas_geometry as geometry};
+use op_editor_ui::{Point2D, Rect};
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub(crate) struct BrowserPlacement {
+    left: f32,
+    top: f32,
+    width: f32,
+    height: f32,
+}
+
+impl From<Rect> for BrowserPlacement {
+    fn from(rect: Rect) -> Self {
+        Self {
+            left: rect.origin.x,
+            top: rect.origin.y,
+            width: rect.size.x,
+            height: rect.size.y,
+        }
+    }
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct LiveBrowserView {
+    pub(crate) key: String,
+    url: Option<String>,
+    configured: bool,
+    rect: BrowserPlacement,
+    clip: Option<BrowserPlacement>,
+    // Layout the page at document-pixel size. Zoom only changes its display
+    // transform, not the embedded site's responsive viewport.
+    document_width: f32,
+    document_height: f32,
+    logical_width: f32,
+    logical_height: f32,
+    toolbar_top_limit: f32,
+}
+
+fn host_allows_browser(state: &EditorState) -> bool {
+    let ui = &state.editor_ui;
+    ui.embed == EmbedHost::None
+        && ui.collab.phase == CollabConnectionPhase::Idle
+        && editor_workspace::active(state)
+        && matches!(state.tool, Tool::Select | Tool::Hand)
+}
+
+fn editor_overlay_open(state: &EditorState) -> bool {
+    let ui = &state.editor_ui;
+    ui.file_menu_open
+        || ui.import_menu_open
+        || ui.export_dialog_open
+        || ui.export_quick_menu_open
+        || ui.figma_import_open
+        || ui.agent_settings_open
+        || ui.login_modal_open
+        || ui.account_menu_open
+        || ui.locale_picker.open
+        || ui.home.dashboard.interactive()
+        || ui.scene_template_center.open
+        || ui.prompt_center.open
+        || ui.icon_picker.open
+        || ui.component_browser_open
+        || ui.shape_picker.open
+        || ui.run_settings.visible(ui.parallel_agents_picker_open)
+        || ui.editor_navigation.view.is_some()
+        || ui.layer_context_menu.is_some()
+        || ui.variables_panel_open
+}
+
+fn rendered_rect(scene: Rect, origin: Point2D, zoom: f32) -> Rect {
+    Rect {
+        origin: origin + scene.origin * zoom,
+        size: scene.size * zoom,
+    }
+}
+
+fn intersection(a: Rect, b: Rect) -> Option<Rect> {
+    let min = a.origin.max(b.origin);
+    let max = (a.origin + a.size).min(b.origin + b.size);
+    if !min.is_finite() || !max.is_finite() || max.x <= min.x || max.y <= min.y {
+        return None;
+    }
+    Some(Rect {
+        origin: min,
+        size: max - min,
+    })
+}
+
+fn browser_clear_area(state: &EditorState, w: f32, h: f32) -> Rect {
+    let band = geometry::usable_canvas_rect(state, w, h);
+    let toolbar = geometry::toolbar_rect_for(state, w, h);
+    let left = band.origin.x.max(toolbar.origin.x + toolbar.size.x + 8.0);
+    let mut bottom = band.origin.y + band.size.y;
+    if let Some(status) = geometry::status_bar_rect(state, w, h) {
+        bottom = bottom.min(status.origin.y - 4.0);
+    }
+    if let Some(composer) = editor_workspace::canvas_composer_rect(state, w, h) {
+        bottom = bottom.min(composer.origin.y - 4.0);
+    }
+    Rect::xywh(
+        left,
+        band.origin.y + 6.0,
+        (band.origin.x + band.size.x - left).max(0.0),
+        (bottom - band.origin.y - 6.0).max(0.0),
+    )
+}
+
+impl WidgetHost {
+    pub(crate) fn live_browser_view(&self, w: f32, h: f32) -> Option<LiveBrowserView> {
+        let state = self.editor_state();
+        if !host_allows_browser(state) || w <= 0.0 || h <= 0.0 {
+            return None;
+        }
+        let rect = browser_layer::selected_slot(state)?;
+        let scene = self.layout_scene.active_page()?.find(&rect.base.id)?.bounds;
+        let (x, y, _, _) = geometry::canvas_region(state, w, h);
+        let viewport = state.viewport;
+        let projected = rendered_rect(
+            scene,
+            Point2D::new(x + viewport.pan_x, y + viewport.pan_y),
+            viewport.zoom,
+        );
+        let area = browser_clear_area(state, w, h);
+        let clip = if editor_overlay_open(state) {
+            None
+        } else {
+            intersection(projected, area).filter(|r| r.size.x >= 176.0 && r.size.y >= 76.0)
+        };
+        Some(LiveBrowserView {
+            key: format!(
+                "{}:{}:{}",
+                self.document_epoch(),
+                state.ui.active_page_index,
+                rect.base.id
+            ),
+            configured: browser_layer::has_source(rect),
+            url: browser_layer::source(rect).map(|parsed| parsed.url().to_owned()),
+            document_width: scene.size.x,
+            document_height: scene.size.y,
+            logical_width: w,
+            logical_height: h,
+            rect: projected.into(),
+            clip: clip.map(Into::into),
+            toolbar_top_limit: area.origin.y,
+        })
+    }
+
+    pub(crate) fn apply_live_browser_edit(
+        &mut self,
+        key: &str,
+        command: &str,
+        source: Option<&BrowserSource>,
+    ) -> bool {
+        let Some(view) = self.live_browser_view(self.last_viewport_w, self.last_viewport_h) else {
+            return false;
+        };
+        if view.key != key || view.clip.is_none() {
+            return false;
+        }
+        self.blur_text_inputs_on_blank_press();
+        match command {
+            "focus" => true,
+            "configure" if source.is_some() => {
+                let applied = self.editor_state_mut().configure_selected_browser(source);
+                if applied {
+                    self.mark_editor_state_dirty();
+                }
+                applied
+            }
+            "remove" => {
+                let applied = self.editor_state_mut().configure_selected_browser(None);
+                if applied {
+                    self.mark_editor_state_dirty();
+                }
+                applied
+            }
+            _ => false,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn browser_geometry_keeps_unclipped_origin_and_clips_pointer_plane() {
+        let rect = rendered_rect(
+            Rect::xywh(70.0, 36.0, 500.0, 400.0),
+            Point2D::new(130.0, 55.0),
+            1.5,
+        );
+        assert_eq!(rect, Rect::xywh(235.0, 109.0, 750.0, 600.0));
+        let clip = intersection(rect, Rect::xywh(420.0, 160.0, 500.0, 480.0)).unwrap();
+        assert_eq!(clip, Rect::xywh(420.0, 160.0, 500.0, 480.0));
+        assert!(intersection(rect, Rect::xywh(1000.0, 0.0, 24.0, 24.0)).is_none());
+    }
+}

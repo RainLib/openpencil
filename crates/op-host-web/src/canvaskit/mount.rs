@@ -131,7 +131,10 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
         a11y,
         ime,
         video_overlay,
+        live_browser: None,
     }));
+    let live_browser = super::live_browser::LiveBrowserOverlay::install(&inner, &canvas);
+    inner.borrow_mut().live_browser = live_browser;
     // Reset the credential-sync queue BEFORE the first repaint and before the
     // rAF coalescer is installed below. `repaint` calls
     // `web_credential_sync::credential_changed` whenever a credential edit

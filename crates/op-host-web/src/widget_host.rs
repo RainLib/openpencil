@@ -142,6 +142,8 @@ mod keyboard_text_inputs;
 mod layer_context_history_tests;
 #[cfg(test)]
 mod layer_panel_rename_tests;
+#[cfg(feature = "canvaskit")]
+mod live_browser;
 #[cfg(test)]
 mod locale_picker_scroll_tests;
 mod missing_fonts_press;
