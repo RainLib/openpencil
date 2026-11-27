@@ -409,8 +409,8 @@ fn generator_extra_copy(locale: Locale, key: &str) -> Option<&'static str> {
 fn document_io_copy(locale: Locale, key: &str) -> Option<&'static str> {
     let (english, chinese) = match key {
         "fileMenu.saveConflict" => (
-            "Canvas changed before saving. Review the latest canvas and save again, or use Save As to keep this copy.",
-            "画布有更新，本次未保存。请确认最新画布后重试，或用「另存为」保留此副本。",
+            "Not saved. Review the updated canvas, then retry or use Save As.",
+            "画布有更新。请确认后重试保存，或使用「另存为」。",
         ),
         "projectAssets.menu" => ("Link Project Assets…", "关联项目素材…"),
         "projectAssets.linkHint" => (

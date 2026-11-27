@@ -329,16 +329,16 @@ class SequentialReplay(MenusReplay):
         assert {r["slot"] for r in trace.starts("cancel")} == {"A","B"}
         assert self.js("r14.stops.at(-1)") == {"scope":"run","status":202}
 
-        self.open_run()
-        self.click_id(WHOLE)  # Explicitly switching strategy turns serial Off.
-        self.update("whole-switches-serial-off", lambda u:
-                    u["ids"].get(str(EXPLORE),{}).get("name","").endswith("Off")
-                    and u["ids"].get(str(WHOLE),{}).get("pressed") == "true")
         before_parallel = sorted(["Azure Library serial A", "Ember Library serial B",
             "Azure Library queued A", "Azure Library queued C", "Azure Library cancel A"])
         browser_base = until(lambda: self.js("r14.pulls.at(-1) ?? null"),
                              lambda r: r and r["titles"] == before_parallel,
                              "the five previously landed designs did not reach the browser")
+        self.open_run()
+        self.click_id(WHOLE)  # Explicitly switching strategy turns serial Off.
+        self.update("whole-switches-serial-off", lambda u:
+                    u["ids"].get(str(EXPLORE),{}).get("name","").endswith("Off")
+                    and u["ids"].get(str(WHOLE),{}).get("pressed") == "true")
         assert self.js("(r14.holdPull = true)")
         trace.hold("parallel","A","B")
         self.send_case("parallel")
