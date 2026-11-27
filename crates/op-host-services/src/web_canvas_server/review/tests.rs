@@ -277,6 +277,9 @@ fn local_review_explicitly_refuses_media_instead_of_resolving_assets() {
     assert!(!capture::contains_media(
         &json!({"children":[{"type":"frame","name":"image"}]})
     ));
+    assert!(!capture::contains_media(
+        &json!({"uniforms":{"background":{"source":"backdrop"}}})
+    ));
     let registry = registry(true);
     post(
         &registry,
@@ -292,6 +295,28 @@ fn local_review_explicitly_refuses_media_instead_of_resolving_assets() {
         "owner",
         "/api/review",
         json!({"viewerId":"Viewer","policy":{"allowComments":true,"allowDownload":false}}),
+    );
+    error.status(422);
+    assert_eq!(error.json()["error"], "review-assets-not-packaged");
+
+    post(
+        &registry,
+        "owner",
+        "/api/mcp/document",
+        json!({"document":{"version":"1.2","children":[{
+            "type":"rectangle","id":"shader","width":40,"height":30,
+            "fill":[{"type":"shader",
+                "sksl":"uniform shader sampleImage; half4 main(float2 p) { return sampleImage.eval(p); }",
+                "uniforms":{"sampleImage":{"source":"image","url":"./texture.png"}}
+            }]
+        }]}}),
+    )
+    .status(200);
+    let error = post(
+        &registry,
+        "owner",
+        "/api/review",
+        json!({"viewerId":"Viewer","policy":{"allowComments":true,"allowDownload":true}}),
     );
     error.status(422);
     assert_eq!(error.json()["error"], "review-assets-not-packaged");

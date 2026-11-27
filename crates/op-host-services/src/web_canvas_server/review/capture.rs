@@ -26,9 +26,9 @@ pub(super) fn current(registry: &TenantRegistry, who: &ResolvedIdentity) -> Resu
     if source.len() > MAX_ARTIFACT_BYTES {
         return Err(Error::ArtifactTooLarge);
     }
-    // This local lane does not package media. Refuse image nodes, image fills
-    // (including overrides), and timed media rather than fetching a URL or
-    // reading a path from a review request or a shared renderer cache.
+    // This local lane does not package media. Refuse image nodes, fills
+    // (including overrides), shader image inputs and timed media instead of
+    // resolving document assets or producing an incomplete snapshot.
     let raw: Value = serde_json::from_slice(&source).map_err(|_| Error::PreviewUnavailable)?;
     if contains_media(&raw) {
         return Err(Error::AssetsNotPackaged);
@@ -76,10 +76,14 @@ fn label(name: Option<&str>, fallback: &str) -> String {
 pub(super) fn contains_media(value: &Value) -> bool {
     match value {
         Value::Object(map) => {
-            matches!(
+            let typed_media = matches!(
                 map.get("type").and_then(Value::as_str),
                 Some("image" | "video" | "audio")
-            ) || map.values().any(contains_media)
+            );
+            // Texture uniforms use source/url rather than the fill's type tag.
+            let image_texture = map.get("source").and_then(Value::as_str) == Some("image")
+                && map.get("url").and_then(Value::as_str).is_some();
+            typed_media || image_texture || map.values().any(contains_media)
         }
         Value::Array(items) => items.iter().any(contains_media),
         _ => false,
