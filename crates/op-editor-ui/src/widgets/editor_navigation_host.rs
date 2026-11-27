@@ -69,6 +69,13 @@ pub trait NavigationHost {
     }
 
     fn press_editor_navigation(&mut self, point: Point2D, w: f32, h: f32) -> bool {
+        let (_, _, now) = self.navigation_metrics();
+        if let Some(changed) = super::dashboard::press(self.navigation_state(), point, w, h, now) {
+            if changed {
+                self.navigation_invalidate();
+            }
+            return true;
+        }
         let outcome = nav::press(self.navigation_state(), point, w, h);
         self.finish_editor_navigation(outcome, w, h) == Some(true)
     }
@@ -111,7 +118,10 @@ pub trait NavigationHost {
     }
 
     fn hover_editor_navigation(&mut self, point: Point2D) -> Option<bool> {
-        let (w, h, _) = self.navigation_metrics();
+        let (w, h, now) = self.navigation_metrics();
+        if let Some(changed) = super::dashboard::hover(self.navigation_state(), point, w, h, now) {
+            return Some(changed);
+        }
         if super::editor_panel_chrome::inspector_hover(self.navigation_state(), point, w) {
             self.navigation_invalidate();
             return Some(true);
@@ -130,6 +140,12 @@ pub trait NavigationHost {
         w: f32,
         h: f32,
     ) -> Option<bool> {
+        let (_, _, now) = self.navigation_metrics();
+        if let Some(changed) =
+            super::dashboard::scroll(self.navigation_state(), point, delta, w, h, now)
+        {
+            return Some(changed);
+        }
         let changed = nav::scroll(self.navigation_state(), point, delta, w, h)?;
         if changed {
             self.navigation_invalidate();
@@ -144,6 +160,10 @@ pub trait NavigationHost {
         w: f32,
         h: f32,
     ) -> press_flow::LayerContextMenuPress {
+        let (_, _, now) = self.navigation_metrics();
+        if super::dashboard::input_motion(self.navigation_state(), now).is_some() {
+            return press_flow::LayerContextMenuPress::Dismissed;
+        }
         let is_canvas = hit.is_none();
         let target = hit.or_else(|| {
             let (state, scene) = self.navigation_scene();
@@ -169,6 +189,14 @@ pub trait NavigationHost {
         dom_text: bool,
     ) -> Option<bool> {
         let (w, h, now) = self.navigation_metrics();
+        if let Some(handled) =
+            super::dashboard::key(self.navigation_state(), key, modifiers, w, h, now)
+        {
+            if handled {
+                self.navigation_invalidate();
+            }
+            return Some(handled);
+        }
         if let Some(handled) = super::scene_template_panel::goodies_keyboard::route(
             self.navigation_state(),
             key,

@@ -359,6 +359,15 @@ impl WidgetHost {
     ) -> bool {
         self.last_viewport_w = viewport_width;
         self.last_viewport_h = viewport_height;
+        let ui = &self.editor_state.editor_ui;
+        if ui
+            .home
+            .dashboard
+            .motion(self.now_ms, ui.reduced_motion)
+            .is_some()
+        {
+            return false;
+        }
         if self.over_topmost_panel(x, y, viewport_width, viewport_height)
             || !self.over_canvas(x, y, viewport_width, viewport_height)
         {

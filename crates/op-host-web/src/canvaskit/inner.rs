@@ -116,6 +116,9 @@ impl CkInner {
         {
             crate::repaint_coalescer::request();
         }
+        if self.host.dashboard_frame_pending() {
+            crate::repaint_coalescer::request();
+        }
         self.sync_a11y();
         // #54: focus the hidden IME input only while a text field owns the
         // keyboard, so CJK composition works when editing and no soft keyboard
@@ -300,6 +303,10 @@ pub(super) fn dispatch_a11y_dom_event(
     );
     if b.host.apply_a11y_action(node_id.0, is_focus) {
         crate::repaint_coalescer::request();
+    }
+    if !is_focus && crate::a11y_dom::is_dashboard_id(node_id.0) {
+        drop(b);
+        crate::dom_io::drain_pending_file_action(inner);
     }
 }
 

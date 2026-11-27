@@ -191,6 +191,19 @@ pub struct RecentFile {
     pub modified_at: u64,
 }
 
+impl RecentFile {
+    pub fn file_name(&self) -> &str {
+        Self::file_name_from_path(&self.path)
+    }
+
+    /// A recent entry may come from a different OS than the current host.
+    pub fn file_name_from_path(path: &str) -> &str {
+        path.rsplit(['/', '\\'])
+            .find(|part| !part.is_empty())
+            .unwrap_or(path)
+    }
+}
+
 /// Maximum number of recent files shown in the File menu.
 pub const RECENT_FILE_CAP: usize = 10;
 

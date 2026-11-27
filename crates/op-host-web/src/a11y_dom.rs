@@ -38,7 +38,9 @@ use accesskit::{NodeId, Role, TreeUpdate};
 use wasm_bindgen::JsCast;
 use web_sys::{Document, Element, HtmlElement};
 
-use op_editor_ui::accessibility_regions::{GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID};
+use op_editor_ui::accessibility_regions::{
+    DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID, GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID,
+};
 
 /// `data-*` attribute holding the stable `accesskit::NodeId` of a mirror
 /// element. The event-routing layer reads it back to map a DOM event to a
@@ -132,6 +134,8 @@ impl A11yDomMirror {
 
         let was_goodies = self.elements.contains_key(&NodeId(GOODIES_DIALOG_ID));
         let is_goodies = tree.nodes.iter().any(|(id, _)| id.0 == GOODIES_DIALOG_ID);
+        let was_dashboard = self.elements.contains_key(&NodeId(DASHBOARD_DIALOG_ID));
+        let is_dashboard = tree.nodes.iter().any(|(id, _)| id.0 == DASHBOARD_DIALOG_ID);
         let focused_id = self.document.active_element().and_then(|element| {
             self.container
                 .contains(element.dyn_ref::<web_sys::Node>())
@@ -182,7 +186,7 @@ impl A11yDomMirror {
             let _ = self.container.focus();
             return;
         }
-        let focus = if was_goodies || is_goodies {
+        let focus = if was_goodies || is_goodies || was_dashboard || is_dashboard {
             self.elements.get(&tree.focus)
         } else {
             focused_id.and_then(|id| {
@@ -288,12 +292,16 @@ impl A11yDomMirror {
         raw.parse::<u64>().ok().map(NodeId)
     }
 
-    pub(crate) fn is_goodies_trigger(target: Option<web_sys::EventTarget>) -> bool {
+    pub(crate) fn is_modal_trigger(target: Option<web_sys::EventTarget>) -> bool {
         target
             .and_then(|target| target.dyn_into::<Element>().ok())
             .and_then(|element| Self::node_id_for_target(&element))
-            .is_some_and(|id| id.0 == GOODIES_TRIGGER_ID)
+            .is_some_and(|id| matches!(id.0, GOODIES_TRIGGER_ID | DASHBOARD_TRIGGER_ID))
     }
+}
+
+pub(crate) fn is_dashboard_id(id: u64) -> bool {
+    (DASHBOARD_TRIGGER_ID..DASHBOARD_TRIGGER_ID + 100).contains(&id)
 }
 
 /// Map an `accesskit::Role` to the closest standard ARIA role token.

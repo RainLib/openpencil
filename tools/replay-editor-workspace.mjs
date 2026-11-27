@@ -113,7 +113,7 @@ try {
   });
   const collect = async () => Object.fromEntries(await Promise.all([
     ['sidebar',3010],['layersTab',1011],['chatTab',1010],['slidesTab',1012],['collapseInspector',2010],
-    ['tree',1000],['canvas',4000],['toolbar',3000],['chat',7000],['inspector',2000],['header',5000],['status',6000],['goodies',42100],
+    ['tree',1000],['canvas',4000],['toolbar',3000],['chat',7000],['inspector',2000],['header',5000],['status',6000],['goodies',42100],['dashboard',43100],
   ].map(async ([name,id]) => [name,await lookup(id)])));
   const armRailTrace = () => evalJs(`(() => {
     const start = performance.now();
@@ -198,7 +198,25 @@ try {
 
     await focus(5000);
     await key('Tab', 'Tab');
+    await until(async () => await active() === '43100', 'Tab reaches the visible Dashboard action');
+    if (width === 1298) {
+      await key('Enter', 'Enter');
+      await until(async () => !!(await lookup(43101)) && !(await lookup(42100)),
+        'Dashboard owns the modal accessibility tree');
+      await key('Escape','Escape');
+      await until(async () => !(await lookup(43101)) && (await active()) === '43100',
+        'Dashboard returns focus to its trigger after closing');
+    }
+    await key('Tab', 'Tab');
     await until(async () => await active() === '42100', 'Tab reaches the visible Goodies action');
+    if (width === 1298) {
+      await key('Enter', 'Enter');
+      await until(async () => !!(await lookup(42101)) && !(await lookup(43100)),
+        'Goodies owns the modal accessibility tree once Dashboard closes');
+      await key('Escape','Escape');
+      await until(async () => !(await lookup(42101)) && (await active()) === '42100',
+        'Goodies returns focus to its own trigger');
+    }
     await key('Tab', 'Tab');
     await until(async () => await active() === '3010', 'Tab reaches the visible sidebar toggle');
     await armRailTrace();
@@ -276,8 +294,8 @@ try {
       assert.equal((await doc()).scenario, 'slides');
 
       await click(width - 34, 26);
-      await until(async () => !(await lookup(3010)) && !(await lookup(7000)) && !(await lookup(42100)),
-        'editor rails, composer and Goodies hidden in Play');
+      await until(async () => !(await lookup(3010)) && !(await lookup(7000)) &&
+        !(await lookup(42100)) && !(await lookup(43100)), 'editor-only accessibility stops hidden in Play');
       const first = await shot('r1-820-play-one');
       await key(' ','Space');
       await pause();

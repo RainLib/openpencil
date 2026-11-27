@@ -442,11 +442,14 @@ pub fn apply_shared_top_bar_hit(
             TopBarPress::Handled
         }
         TopBarHit::Home => {
-            // Same path as File ▸ 制图台 (`FileMenuChoice::Home`).
-            state.editor_ui.pending_file_action =
-                Some(op_editor_core::editor_ui_state::FileAction::Home);
-            state.editor_ui.file_menu_open = false;
-            state.editor_ui.file_menu.hover = None;
+            // The editor's existing grid hit is the Dashboard entry. The
+            // File menu and the modal's Open Studio action still open Home.
+            if !super::dashboard::open(state, now_ms) {
+                state.editor_ui.pending_file_action =
+                    Some(op_editor_core::editor_ui_state::FileAction::Home);
+                state.editor_ui.file_menu_open = false;
+                state.editor_ui.file_menu.hover = None;
+            }
             TopBarPress::Handled
         }
         TopBarHit::ToggleFileMenu => {

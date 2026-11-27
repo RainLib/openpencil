@@ -15,7 +15,7 @@
 //! `EditorState` through `EditorState::from_document`.
 
 use base64::Engine as _;
-use op_editor_core::editor_ui_state::ExportFormat;
+use op_editor_core::editor_ui_state::{ExportFormat, RecentFile};
 use op_editor_core::{uikit_io, EditorState, UIKit};
 
 mod drop_plan;
@@ -261,7 +261,7 @@ pub fn apply_open_recent_response(
         .and_then(|v| v.as_bool())
         .unwrap_or(false);
     if ok {
-        state.editor_ui.file_name_display = Some(path_file_name(path).to_string());
+        state.editor_ui.file_name_display = Some(RecentFile::file_name_from_path(path).to_string());
         state
             .editor_ui
             .touch_recent_file(path.to_string(), now_secs);
@@ -273,12 +273,6 @@ pub fn apply_open_recent_response(
         .and_then(|v| v.as_bool())
         .unwrap_or(false);
     pruned && state.editor_ui.remove_recent_file(path)
-}
-
-fn path_file_name(path: &str) -> &str {
-    path.rsplit(['/', '\\'])
-        .find(|part| !part.is_empty())
-        .unwrap_or(path)
 }
 
 pub struct KitExport {

@@ -40,6 +40,12 @@ impl WidgetHostNative {
             status_bar_rect: (!self.preview_slideshow_active())
                 .then(|| self.status_bar_rect(viewport_width, viewport_height))
                 .flatten(),
+            dashboard_trigger: op_editor_ui::widgets::TopBar::for_editor_ui(
+                &self.editor_state.editor_ui,
+            )
+            .home_button_rect(
+                op_editor_ui::widgets::host_overlay_geometry::top_bar_rect(viewport_width),
+            ),
         };
         let layer_panel = self.layer_panel();
         a11y_regions::editor_tree_update(

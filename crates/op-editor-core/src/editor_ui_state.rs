@@ -13,6 +13,7 @@
 //! the struct definition, its implementations, and regression coverage.
 
 pub mod chrome;
+pub mod dashboard;
 mod defaults;
 pub mod editor_chrome_motion;
 mod exports;

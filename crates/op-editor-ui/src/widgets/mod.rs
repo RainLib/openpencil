@@ -68,6 +68,7 @@ pub use workspace_surface::{
 };
 pub mod works_reader;
 pub use works_reader::{ReaderLayout, WorksReader};
+pub mod dashboard;
 pub(crate) mod prompt_center_previews;
 pub mod scene_template_panel;
 pub use scene_template_panel::{

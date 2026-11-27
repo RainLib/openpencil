@@ -11,8 +11,7 @@
 //! canvas band, the floating chat rect, the status pill — and the widget
 //! set / ordering / focus rules live here so the two trees cannot drift.
 //!
-//! Goodies supplies its own modal subtree while it owns input. Other
-//! transient overlays remain outside this region enumeration.
+//! Dashboard and Goodies supply modal subtrees while they own input.
 
 use op_editor_core::EditorState;
 
@@ -24,6 +23,8 @@ use crate::widgets::{
 };
 use crate::workspace_accessibility::{self, ChromeButton};
 use crate::{Point2D, Rect};
+
+pub use crate::widgets::dashboard::{DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID};
 
 /// Stable widget ids of the always-present regions, mirrored from each
 /// widget's constructor (`WidgetId::new(..)`). Used for focus targeting
@@ -56,6 +57,8 @@ pub struct RegionPlacement {
     pub ai_chat_rect: Option<Rect>,
     /// Floating status pill rect, `None` when the canvas is too narrow.
     pub status_bar_rect: Option<Rect>,
+    /// Exact painted anchor, including host window controls.
+    pub dashboard_trigger: Rect,
 }
 
 /// Assemble the accessibility tree for the current editor frame.
@@ -76,6 +79,7 @@ pub fn editor_tree_update(
         viewport_height,
         ai_chat_rect,
         status_bar_rect,
+        dashboard_trigger,
     } = placement;
 
     let window_bounds = Rect {
@@ -176,6 +180,14 @@ pub fn editor_tree_update(
             viewport_height,
         );
     }
+    crate::widgets::dashboard::extend_accessibility(
+        &mut tree,
+        state,
+        dashboard_trigger,
+        viewport_width,
+        viewport_height,
+        now_ms,
+    );
     tree
 }
 
@@ -217,6 +229,11 @@ pub fn apply_region_action(
     is_focus: bool,
     now_ms: u64,
 ) -> bool {
+    if let Some(changed) =
+        crate::widgets::dashboard::accessibility_action(state, target, is_focus, now_ms)
+    {
+        return changed;
+    }
     if let Some(changed) = crate::widgets::scene_template_panel::goodies_accessibility::action(
         state, target, is_focus, now_ms,
     ) {

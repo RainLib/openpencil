@@ -234,6 +234,15 @@ impl WidgetHostNative {
     /// and end it like any pan drag.
     pub fn apply_pan_press(&mut self, x: f32, y: f32) -> bool {
         self.cancel_native_touch_gestures();
+        let ui = &self.editor_state.editor_ui;
+        if ui
+            .home
+            .dashboard
+            .motion(self.now_ms, ui.reduced_motion)
+            .is_some()
+        {
+            return true;
+        }
         if self.over_topmost_panel(x, y, self.last_viewport_w, self.last_viewport_h) {
             return true;
         }

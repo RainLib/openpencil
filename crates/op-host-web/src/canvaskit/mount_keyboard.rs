@@ -60,6 +60,7 @@ pub(super) fn register_keyboard_listeners(
             let shift = evt.shift_key();
             let dom_text = b.ime.as_ref().is_some_and(|ime| ime.owns_dom_focus());
             let value = (key.chars().count() == 1).then_some(key.as_str());
+            let dashboard_action = b.host.editor_state().editor_ui.home.dashboard.interactive();
             if let Some(consumed) = b.host.apply_editor_navigation_key(
                 &key,
                 &evt.code(),
@@ -70,6 +71,10 @@ pub(super) fn register_keyboard_listeners(
                 if consumed {
                     evt.prevent_default();
                     crate::repaint_coalescer::request();
+                }
+                if dashboard_action {
+                    drop(b);
+                    crate::dom_io::drain_pending_file_action(&inner);
                 }
                 return;
             }

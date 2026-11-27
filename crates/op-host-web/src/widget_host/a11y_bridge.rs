@@ -19,6 +19,16 @@ use super::WidgetHost;
 use op_editor_ui::accessibility_regions::{self as a11y_regions, RegionPlacement};
 
 impl WidgetHost {
+    /// Use the clock of the frame just painted. A slow paint must not leave
+    /// the transitional frame stuck on screen until another input arrives.
+    pub(crate) fn dashboard_frame_pending(&self) -> bool {
+        let ui = &self.editor_state.editor_ui;
+        ui.home
+            .dashboard
+            .next_frame(self.now_ms, ui.reduced_motion)
+            .is_some()
+    }
+
     /// Assemble the accessibility tree for the current editor frame.
     ///
     /// Pairs each always-present region with the rect the web paint pass
@@ -47,6 +57,9 @@ impl WidgetHost {
             status_bar_rect: (!self.preview_slideshow_active())
                 .then(|| self.status_bar_rect(viewport_width, viewport_height))
                 .flatten(),
+            dashboard_trigger: self
+                .top_bar()
+                .home_button_rect(self.top_bar_rect(viewport_width)),
         };
         let layer_panel = self.layer_panel();
         a11y_regions::editor_tree_update(

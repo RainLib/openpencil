@@ -354,7 +354,7 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                     && !event.ctrl_key()
                     && !event.alt_key()
                     && matches!(event.key().as_str(), "Enter" | " ")
-                    && crate::a11y_dom::A11yDomMirror::is_goodies_trigger(event.target())
+                    && crate::a11y_dom::A11yDomMirror::is_modal_trigger(event.target())
                 {
                     // The real semantic button emits a click. Do not also
                     // send this key to the canvas shortcut ladder.
