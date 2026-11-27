@@ -73,15 +73,10 @@ pub enum AIChatHit {
     /// — host toggles `EditorUiState::parallel_agents_picker_open`.
     ToggleParallelAgentsPicker,
     /// Click on a row inside the open Parallel Agents picker.
-    /// Payload is the selected multiplier (1–6). Host sets
-    /// `ChatState::agent_team_size` and closes the picker.
+    /// Payload is the selected multiplier (1–6).
     SetParallelAgents(u32),
     SetTeamMode {
         separate: bool,
-    },
-    CycleVersionModel {
-        slot: usize,
-        forward: bool,
     },
     ResetVersionModels,
     /// Click on the attach button — host opens a file picker and

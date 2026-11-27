@@ -40,6 +40,7 @@ use web_sys::{Document, Element, HtmlElement};
 
 use op_editor_ui::accessibility_regions::{
     DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID, GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID,
+    RUN_SETTINGS_DIALOG_ID, RUN_SETTINGS_SEARCH_ID,
 };
 
 /// `data-*` attribute holding the stable `accesskit::NodeId` of a mirror
@@ -136,6 +137,10 @@ impl A11yDomMirror {
         let is_goodies = tree.nodes.iter().any(|(id, _)| id.0 == GOODIES_DIALOG_ID);
         let was_dashboard = self.elements.contains_key(&NodeId(DASHBOARD_DIALOG_ID));
         let is_dashboard = tree.nodes.iter().any(|(id, _)| id.0 == DASHBOARD_DIALOG_ID);
+        let run_settings = tree
+            .nodes
+            .iter()
+            .any(|(id, _)| id.0 == RUN_SETTINGS_DIALOG_ID);
         let focused_id = self.document.active_element().and_then(|element| {
             self.container
                 .contains(element.dyn_ref::<web_sys::Node>())
@@ -180,13 +185,22 @@ impl A11yDomMirror {
             self.reconcile_children(&self.container, tree.nodes.iter().map(|(id, _)| *id));
         }
 
-        // Goodies owns modal keyboard focus. The ordinary dock instead
-        // preserves the browser's current focus while its bounds animate.
+        // Active dialogs own focus. The ordinary dock preserves browser
+        // focus while it animates. Goodies pointer dismissals go to the editor.
         if was_goodies && !is_goodies && tree.focus.0 != GOODIES_TRIGGER_ID {
             let _ = self.container.focus();
             return;
         }
-        let focus = if was_goodies || is_goodies || was_dashboard || is_dashboard {
+        if run_settings
+            && tree.focus.0 == RUN_SETTINGS_SEARCH_ID
+            && self
+                .document
+                .active_element()
+                .is_some_and(|element| element.id() == "op-ime-input")
+        {
+            return;
+        }
+        let focus = if was_goodies || is_goodies || was_dashboard || is_dashboard || run_settings {
             self.elements.get(&tree.focus)
         } else {
             focused_id.and_then(|id| {
@@ -238,6 +252,7 @@ impl A11yDomMirror {
         }
         let _ = el.set_attribute("tabindex", "0");
         let _ = el.set_attribute(NODE_ID_ATTR, &id.0.to_string());
+        el.set_id(&format!("op-accesskit-{}", id.0));
         Self::update_node_element(&el, node);
         Some(el)
     }
@@ -247,6 +262,7 @@ impl A11yDomMirror {
             ("aria-selected", node.is_selected()),
             ("aria-expanded", node.is_expanded()),
             ("aria-modal", node.is_modal().then_some(true)),
+            ("aria-disabled", node.is_disabled().then_some(true)),
             (
                 "aria-pressed",
                 node.toggled()
@@ -258,6 +274,18 @@ impl A11yDomMirror {
             } else {
                 let _ = el.remove_attribute(name);
             }
+        }
+        let _ = el.set_attribute("tabindex", if node.is_disabled() { "-1" } else { "0" });
+        if node.controls().is_empty() {
+            let _ = el.remove_attribute("aria-controls");
+        } else {
+            let ids = node
+                .controls()
+                .iter()
+                .map(|id| format!("op-accesskit-{}", id.0))
+                .collect::<Vec<_>>()
+                .join(" ");
+            let _ = el.set_attribute("aria-controls", &ids);
         }
         // Label precedence: explicit value (e.g. property panel kind) wins
         // over the static region label, mirroring how a sighted user reads
@@ -335,6 +363,9 @@ fn aria_role_for(role: Role) -> &'static str {
         Role::TabPanel => "tabpanel",
         Role::Button => "button",
         Role::ListBox => "listbox",
+        Role::ListBoxOption => "option",
+        Role::ComboBox => "combobox",
+        Role::TextInput => "textbox",
         Role::Menu => "menu",
         // PropertyPanel / AIChat / StatusBar all advertise `Group`; a plain
         // labelled `group` is the right neutral container.
@@ -364,7 +395,11 @@ fn tree_signature(tree: &TreeUpdate) -> u64 {
         node.value().unwrap_or("").hash(&mut h);
         node.is_selected().hash(&mut h);
         node.is_expanded().hash(&mut h);
+        node.is_disabled().hash(&mut h);
         node.is_modal().hash(&mut h);
+        for control in node.controls() {
+            control.0.hash(&mut h);
+        }
         for child in node.children() {
             child.0.hash(&mut h);
         }

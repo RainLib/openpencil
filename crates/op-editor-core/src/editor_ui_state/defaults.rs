@@ -123,7 +123,7 @@ impl Default for EditorUiState {
             chat_selected_agent: 0,
             hosted_model_catalog: crate::hosted_model_catalog::HostedModelCatalog::default(),
             parallel_agents_picker_open: false,
-            parallel_agents_picker_hover: None,
+            run_settings: Default::default(),
             pressed_button: None,
             component_browser_select_all: false,
             topbar_traffic_hover: false,

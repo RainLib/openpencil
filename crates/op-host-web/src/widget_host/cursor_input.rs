@@ -529,22 +529,24 @@ impl WidgetHost {
         // transcript once, this avoids rebuilding translated labels and tabs
         // for each sub-control.
         let mut style_chip_hover = false;
-        let (chat_probe, chat_tab_hover, chat_footer_hover, parallel_hover, example_hover) =
-            if let Some(chat_rect) = self.ai_chat_rect(self.last_viewport_w, self.last_viewport_h) {
-                use op_editor_ui::widgets::AIChatPlaceholder;
-                let panel = AIChatPlaceholder::from_editor_at(&self.editor_state, self.now_ms)
-                    .owned_by(self.chat_panel_owner);
-                style_chip_hover = panel.style_chip_hover_at(chat_rect, point);
-                (
-                    Some(panel.cursor_probe(chat_rect, point)),
-                    panel.tab_hover_at(chat_rect, point),
-                    panel.footer_hover_at(chat_rect, point),
-                    panel.parallel_agents_picker_hover_at(chat_rect, point),
-                    panel.example_hover_at(chat_rect, point),
-                )
-            } else {
-                (None, None, None, None, None)
-            };
+        let (chat_probe, chat_tab_hover, chat_footer_hover, example_hover) = if let Some(
+            chat_rect,
+        ) =
+            self.ai_chat_rect(self.last_viewport_w, self.last_viewport_h)
+        {
+            use op_editor_ui::widgets::AIChatPlaceholder;
+            let panel = AIChatPlaceholder::from_editor_at(&self.editor_state, self.now_ms)
+                .owned_by(self.chat_panel_owner);
+            style_chip_hover = panel.style_chip_hover_at(chat_rect, point);
+            (
+                Some(panel.cursor_probe(chat_rect, point)),
+                panel.tab_hover_at(chat_rect, point),
+                panel.footer_hover_at(chat_rect, point),
+                panel.example_hover_at(chat_rect, point),
+            )
+        } else {
+            (None, None, None, None)
+        };
         let chat_owns_point = !over_topmost
             && !align_owns_point
             && chat_probe.as_ref().is_some_and(|probe| probe.hit.is_some());
@@ -556,16 +558,11 @@ impl WidgetHost {
         } else {
             None
         };
-        let (chat_tab_hover, chat_footer_hover, parallel_hover, example_hover) =
+        let (chat_tab_hover, chat_footer_hover, example_hover) =
             if !over_topmost && !align_owns_point {
-                (
-                    chat_tab_hover,
-                    chat_footer_hover,
-                    parallel_hover,
-                    example_hover,
-                )
+                (chat_tab_hover, chat_footer_hover, example_hover)
             } else {
-                (None, None, None, None)
+                (None, None, None)
             };
         // Same gate: a clock started under a higher surface would time out into
         // a card floating over it.
@@ -584,6 +581,8 @@ impl WidgetHost {
         let now_ms = self.now_ms;
         {
             let ui = &mut self.editor_state.editor_ui;
+            // A visible Run Settings popup owns hover before the base tiers.
+            chat_hover_changed |= ui.run_settings.hover.take().is_some();
             if chat_header_hover != ui.chat_header_hover {
                 ui.chat_header_hover = chat_header_hover;
                 chat_hover_changed = true;
@@ -594,10 +593,6 @@ impl WidgetHost {
             }
             if chat_footer_hover != ui.chat_footer_hover {
                 ui.chat_footer_hover = chat_footer_hover;
-                chat_hover_changed = true;
-            }
-            if parallel_hover != ui.parallel_agents_picker_hover {
-                ui.parallel_agents_picker_hover = parallel_hover;
                 chat_hover_changed = true;
             }
             if example_hover != ui.chat_example_hover {

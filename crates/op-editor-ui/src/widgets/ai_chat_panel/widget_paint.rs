@@ -355,10 +355,6 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
             );
         }
 
-        // Parallel-agents picker paints last (top-most overlay).
-        if self.parallel_agents_picker_open && !streaming {
-            crate::widgets::ai_chat_run_settings::paint(cx, self, rect, &footer);
-        }
         let team_tooltip = match self.footer_hover {
             Some(op_editor_core::ChatFooterButton::SpeedChip)
                 if !self.parallel_agents_picker_open =>

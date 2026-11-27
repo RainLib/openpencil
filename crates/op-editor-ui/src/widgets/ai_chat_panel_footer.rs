@@ -23,7 +23,6 @@
 use super::ai_chat_panel::{
     chat_neutral_feedback_color, AIChatPlaceholder, FooterLayout, INPUT_TOOLBAR_HEIGHT, PAD,
 };
-use crate::widgets::ai_chat_panel_controls::draw_label;
 use crate::widgets::icons::{draw_icon, Icon};
 use crate::widgets::PaintCx;
 use crate::{Color, Point2D, Rect, TextLayout};
@@ -32,9 +31,8 @@ use crate::{Color, Point2D, Rect, TextLayout};
 /// very long names truncate with "…" inside the pill.
 pub(crate) const FOOTER_MODEL_PILL_W: f32 = 150.0;
 
-/// Width of the parallel-agents chip — ⚡ icon (12px) + "Nx" label.
-/// "6x" is the longest label (~16px at 11pt) + icon(12) + left-pad(4) + gap(3) = 35px.
-/// Round up to 40px for comfortable click target.
+/// Footprint reserved by the expanded Composer for Run Settings. The
+/// button is centered in it; neighboring controls keep their anchors.
 pub(crate) const FOOTER_SPEED_W: f32 = 40.0;
 
 /// Width of the bare-icon buttons (attach) in the toolbar.
@@ -103,10 +101,15 @@ impl<'a> AIChatPlaceholder<'a> {
             FOOTER_ICON_W,
         );
 
-        // Parallel-agents chip (⚡ + "Nx") — immediately left of attach.
+        // Run Settings sits in the existing slot immediately left of attach.
         let speed_x = attach_x - FOOTER_GAP - FOOTER_SPEED_W;
-        let speed_h = 22.0;
-        let speed = Rect::xywh(speed_x, cy - speed_h / 2.0, FOOTER_SPEED_W, speed_h);
+        use super::run_settings_layout::{TRIGGER_H, TRIGGER_W};
+        let speed = Rect::xywh(
+            speed_x + (FOOTER_SPEED_W - TRIGGER_W) * 0.5,
+            cy - TRIGGER_H / 2.0,
+            TRIGGER_W,
+            TRIGGER_H,
+        );
 
         // Image-generation toggle (immediately left of ⚡) and thinking-mode
         // toggle (immediately left of that): both answer "how does the next
@@ -419,43 +422,14 @@ pub(crate) fn paint_bottom_toolbar(
         }
     }
 
-    // --- Parallel-agents chip (#32) — ⚡ in gold + "{N}x" label, no background ---
-    // Repurposed from the old effort/speed chip. The chip shows the current
-    // agent_team_size multiplier and opens the Parallel Agents picker on click.
-    let speed_hover = widget.footer_hover == Some(ChatFooterButton::SpeedChip)
-        || widget.footer_pressed == Some(ChatFooterButton::SpeedChip);
-    if speed_hover {
-        cx.backend.fill_round_rect(
+    if !streaming {
+        super::ai_chat_run_settings::paint_trigger(
+            cx,
+            widget,
             footer.speed,
-            5.0,
-            chat_neutral_feedback_color(
-                &widget.theme,
-                widget.footer_pressed == Some(ChatFooterButton::SpeedChip),
-            ),
+            widget.run_trigger_hot || widget.footer_hover == Some(ChatFooterButton::SpeedChip),
         );
     }
-    let speed_color = widget
-        .theme
-        .speed_accent
-        .with_alpha(if streaming { 0.4 } else { 1.0 });
-    draw_icon(
-        cx.backend,
-        Icon::Rocket,
-        Point2D::new(footer.speed.origin.x + 4.0, toolbar_center_y - 6.0),
-        12.0,
-        speed_color,
-        1.6,
-    );
-    // Show "{N}x" where N = agent_team_size (1–6).
-    let agents_lbl = format!("{}x", widget.state.agent_team_size);
-    draw_label(
-        cx,
-        &agents_lbl,
-        11.0,
-        speed_color,
-        footer.speed.origin.x + 19.0,
-        footer_label_baseline(toolbar_center_y, 11.0),
-    );
 
     // --- Attach button — bare paperclip icon ---
     let attach_rect = footer.attach;

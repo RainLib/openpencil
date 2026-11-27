@@ -10,6 +10,17 @@ use jian_core::text_input::TextInputState;
 
 impl EditorState {
     pub fn active_text_input(&self) -> Option<&TextInputState> {
+        if self
+            .editor_ui
+            .run_settings
+            .visible(self.editor_ui.parallel_agents_picker_open)
+        {
+            return self
+                .editor_ui
+                .run_settings
+                .search_active()
+                .then_some(&self.editor_ui.run_settings.search);
+        }
         if self.editor_ui.home.visible && self.editor_ui.agent_settings_open {
             return self
                 .editor_ui
@@ -121,6 +132,14 @@ impl EditorState {
     }
 
     pub fn active_text_input_mut(&mut self) -> Option<&mut TextInputState> {
+        if self
+            .editor_ui
+            .run_settings
+            .visible(self.editor_ui.parallel_agents_picker_open)
+        {
+            let run = &mut self.editor_ui.run_settings;
+            return run.search_active().then_some(&mut run.search);
+        }
         if self.editor_ui.home.visible && self.editor_ui.agent_settings_open {
             return self
                 .editor_ui

@@ -37,7 +37,8 @@ fn seed_chat_and_lower_hover(host: &mut WidgetHostNative) {
     ui.chat_design_block_hover = Some((0, 0));
     ui.chat_footer_hover = Some(op_editor_core::ChatFooterButton::Send);
     ui.chat_example_hover = Some(0);
-    ui.parallel_agents_picker_hover = Some(1);
+    ui.run_settings.hover =
+        Some(op_editor_core::editor_ui_state::run_settings::RunControl::Count(1));
     ui.canvas_hover_node = Some(NodeId::new("stale-canvas"));
     ui.hovered_layer_id = Some(NodeId::new("stale-layer"));
     ui.hovered_page_index = Some(0);
@@ -66,7 +67,7 @@ fn assert_chat_and_lower_hover_cleared(host: &WidgetHostNative) {
     assert_eq!(ui.chat_design_block_hover, None);
     assert_eq!(ui.chat_footer_hover, None);
     assert_eq!(ui.chat_example_hover, None);
-    assert_eq!(ui.parallel_agents_picker_hover, None);
+    assert_eq!(ui.run_settings.hover, None);
     assert_eq!(ui.canvas_hover_node, None);
     assert_eq!(ui.hovered_layer_id, None);
     assert_eq!(ui.hovered_page_index, None);

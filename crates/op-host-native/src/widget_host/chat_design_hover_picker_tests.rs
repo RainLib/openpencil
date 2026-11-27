@@ -82,7 +82,8 @@ fn open_model_picker_owns_hover_without_repainting_unchanged_rows() {
         ui.chat_tab_hover = Some(0);
         ui.chat_footer_hover = Some(op_editor_core::ChatFooterButton::Send);
         ui.chat_example_hover = Some(0);
-        ui.parallel_agents_picker_hover = Some(1);
+        ui.run_settings.hover =
+            Some(op_editor_core::editor_ui_state::run_settings::RunControl::Count(1));
         ui.variables_panel_hover = Some(op_editor_core::VariablesPanelButton::Close);
         ui.variables_preset_menu_hover =
             Some(op_editor_core::variables_panel_state::PresetMenuButton::SaveCurrent);
@@ -101,10 +102,7 @@ fn open_model_picker_owns_hover_without_repainting_unchanged_rows() {
     assert_eq!(host.editor_state().editor_ui.chat_tab_hover, None);
     assert_eq!(host.editor_state().editor_ui.chat_footer_hover, None);
     assert_eq!(host.editor_state().editor_ui.chat_example_hover, None);
-    assert_eq!(
-        host.editor_state().editor_ui.parallel_agents_picker_hover,
-        None
-    );
+    assert_eq!(host.editor_state().editor_ui.run_settings.hover, None);
     assert_eq!(host.editor_state().editor_ui.variables_panel_hover, None);
     assert_eq!(
         host.editor_state().editor_ui.variables_preset_menu_hover,

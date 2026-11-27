@@ -2,6 +2,14 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "ai.team.sequential" => "逐一探索多种方案",
+        "ai.team.sequentialUnavailable" => "暂不支持串行探索",
+        "ai.team.exploreStyle" => "样式",
+        "ai.team.exploreCreative" => "创意",
+        "ai.team.versionModels" => "方案模型",
+        "ai.team.off" => "关闭",
+        "ai.team.resetShort" => "重置",
+        "ai.team.noMatchingModels" => "没有匹配的模型",
         "ai.team.mainVersionModel" => "主模型 · {{model}}",
         "ai.team.unavailableVersionModel" => "模型不可用",
         "ai.team.resetVersionModels" => "重置为主模型",

@@ -351,12 +351,9 @@ pub struct EditorUiState {
     pub chat_selected_agent: usize,
     /// Account-scoped model routes; never part of saved provider settings.
     pub hosted_model_catalog: crate::hosted_model_catalog::HostedModelCatalog,
-    /// Whether the Parallel Agents picker dropdown is open.
-    /// Remains open while choosing a count or mode, until dismissed.
+    /// Run Settings intent and its transient popup state.
     pub parallel_agents_picker_open: bool,
-    /// Which row (1–6) the cursor is over inside the Parallel Agents picker —
-    /// drives the hover-highlight wash. `None` = no hover / picker closed.
-    pub parallel_agents_picker_hover: Option<u32>,
+    pub run_settings: super::run_settings::RunSettingsState,
 
     /// Primary-pointer pressed button target. Button feedback is exclusive
     /// across chrome families, so one field covers toolbar / topbar /

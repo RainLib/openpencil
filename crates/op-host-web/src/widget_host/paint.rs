@@ -55,9 +55,10 @@ impl WidgetHost {
         self.image_input_geometry = None;
         self.last_viewport_w = viewport_width;
         self.last_viewport_h = viewport_height;
-        self.editor_state
-            .editor_ui
-            .sample_editor_chrome(self.now_ms);
+        op_editor_ui::widgets::host_frame_bookkeeping::sample_editor_chrome(
+            &mut self.editor_state,
+            self.now_ms,
+        );
         let _shader_frame = op_editor_ui::shader_clock::begin_frame(self.now_ms);
         // Rotate the transcript-cache owner if the active chat session changed,
         // BEFORE any resolve stores under it (mirrors native paint).
@@ -556,6 +557,7 @@ impl WidgetHost {
         // z-order above everything painted so far. Split into its own
         // method purely to keep this file under the repo's 800-line cap;
         // the call sits exactly where the moved block used to run.
+        self.paint_run_settings(backend, viewport_width, viewport_height);
         self.paint_menu_modal_and_panel_layers(&mut *backend, viewport_width, viewport_height);
         op_editor_ui::widgets::editor_navigation::paint(
             backend,

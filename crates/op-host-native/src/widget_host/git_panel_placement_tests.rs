@@ -532,7 +532,8 @@ fn moving_from_chat_into_git_clears_chat_and_lower_hover_in_one_event() {
         ui.chat_design_block_hover = Some((0, 0));
         ui.chat_footer_hover = Some(op_editor_core::ChatFooterButton::Send);
         ui.chat_example_hover = Some(0);
-        ui.parallel_agents_picker_hover = Some(1);
+        ui.run_settings.hover =
+            Some(op_editor_core::editor_ui_state::run_settings::RunControl::Count(1));
         ui.canvas_hover_node = Some(op_editor_core::NodeId::new("stale-canvas"));
         ui.property_action_hover = Some(0);
     }
@@ -545,7 +546,7 @@ fn moving_from_chat_into_git_clears_chat_and_lower_hover_in_one_event() {
     assert_eq!(ui.chat_design_block_hover, None);
     assert_eq!(ui.chat_footer_hover, None);
     assert_eq!(ui.chat_example_hover, None);
-    assert_eq!(ui.parallel_agents_picker_hover, None);
+    assert_eq!(ui.run_settings.hover, None);
     assert_eq!(ui.canvas_hover_node, None);
     assert_eq!(ui.property_action_hover, None);
     assert!(

@@ -298,12 +298,7 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
             ChatClickStep::Dirty
         }
         AIChatHit::ToggleParallelAgentsPicker => {
-            // Toggle the Parallel Agents picker open/closed.
-            // Also closes the model picker when opening this one.
-            if !state.editor_ui.parallel_agents_picker_open {
-                state.editor_ui.close_chat_model_picker();
-            }
-            state.editor_ui.toggle_parallel_agents_picker();
+            super::ai_chat_run_settings::toggle(state, now_ms);
             ChatClickStep::Dirty
         }
         AIChatHit::SetParallelAgents(n) => {
@@ -330,12 +325,8 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
             }
             ChatClickStep::Dirty
         }
-        AIChatHit::CycleVersionModel { slot, forward } => {
-            super::ai_chat_run_settings::cycle_version_model(state, slot, forward);
-            ChatClickStep::Dirty
-        }
         AIChatHit::ResetVersionModels => {
-            if super::ai_chat_run_settings::version_model_control_open(state) {
+            if super::ai_chat_run_settings::can_reset_models(state) {
                 state.chat.reset_version_models();
             }
             ChatClickStep::Dirty

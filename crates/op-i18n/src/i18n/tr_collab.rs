@@ -2,6 +2,14 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "ai.team.sequential" => "Varyasyonları tek tek keşfet",
+        "ai.team.sequentialUnavailable" => "Sıralı keşif kullanılamıyor",
+        "ai.team.exploreStyle" => "Stil",
+        "ai.team.exploreCreative" => "Yaratıcılık",
+        "ai.team.versionModels" => "Sürüm başına model",
+        "ai.team.off" => "Kapalı",
+        "ai.team.resetShort" => "Sıfırla",
+        "ai.team.noMatchingModels" => "Eşleşen model yok",
         "ai.team.mainVersionModel" => "Ana model · {{model}}",
         "ai.team.unavailableVersionModel" => "Model kullanılamıyor",
         "ai.team.resetVersionModels" => "Ana modele sıfırla",

@@ -116,6 +116,11 @@ pub fn fold_preview_deadline(
     earliest(current, deadline.max(now_ms.saturating_add(1)))
 }
 
+pub fn sample_editor_chrome(state: &mut EditorState, now: u64) {
+    state.editor_ui.sample_editor_chrome(now);
+    op_editor_core::editor_ui_state::run_settings::tick(state, now);
+}
+
 /// The platform-independent part of the next animation wake-up: agent
 /// reveal + generation-scan indicators, the canvas layout transition,
 /// the focused text input's caret blink, and the two hover dwells (the
@@ -130,6 +135,9 @@ pub fn base_animation_deadline_ms(
 ) -> Option<u64> {
     let mut next = op_editor_core::agent_indicators::next_reveal_deadline_ms(now_ms);
     if let Some(deadline) = state.editor_ui.editor_chrome_motion.deadline(now_ms) {
+        next = earliest(next, deadline);
+    }
+    if let Some(deadline) = state.editor_ui.run_settings.deadline(now_ms) {
         next = earliest(next, deadline);
     }
     if let Some(deadline) =

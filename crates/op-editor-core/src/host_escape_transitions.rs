@@ -289,8 +289,7 @@ impl EditorUiState {
         self.shape_picker = Default::default();
         self.close_icon_picker();
         self.close_chat_model_picker();
-        self.parallel_agents_picker_open = false;
-        self.parallel_agents_picker_hover = None;
+        self.close_parallel_agents_picker();
         self.fill_type_picker = Default::default();
         self.fill_type_picker_index = 0;
         self.fill_type_picker_shader_sources = false;

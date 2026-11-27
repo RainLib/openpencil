@@ -2,6 +2,14 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "ai.team.sequential" => "Исследовать варианты по очереди",
+        "ai.team.sequentialUnavailable" => "Последовательный поиск недоступен",
+        "ai.team.exploreStyle" => "Стиль",
+        "ai.team.exploreCreative" => "Креативность",
+        "ai.team.versionModels" => "Модели для версий",
+        "ai.team.off" => "Выкл.",
+        "ai.team.resetShort" => "Сбросить",
+        "ai.team.noMatchingModels" => "Подходящих моделей нет",
         "ai.team.mainVersionModel" => "Основная модель · {{model}}",
         "ai.team.unavailableVersionModel" => "Модель недоступна",
         "ai.team.resetVersionModels" => "Вернуть основную модель",

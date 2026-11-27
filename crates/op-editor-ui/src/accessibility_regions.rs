@@ -11,7 +11,7 @@
 //! canvas band, the floating chat rect, the status pill — and the widget
 //! set / ordering / focus rules live here so the two trees cannot drift.
 //!
-//! Dashboard and Goodies supply modal subtrees while they own input.
+//! Dashboard, Goodies and Run Settings expose their dialogs while active.
 
 use op_editor_core::EditorState;
 
@@ -39,6 +39,9 @@ pub const TOOLBAR_WIDGET_ID: u64 = 3000;
 /// Asset-center entry and dialog IDs shared by native and DOM focus adapters.
 pub const GOODIES_TRIGGER_ID: u64 = 42_100;
 pub const GOODIES_DIALOG_ID: u64 = 42_101;
+pub use crate::widgets::ai_chat_run_settings::accessibility::{
+    ROOT_ID as RUN_SETTINGS_DIALOG_ID, SEARCH_ID as RUN_SETTINGS_SEARCH_ID,
+};
 
 /// Host-resolved placement of the floating / band regions.
 ///
@@ -188,6 +191,24 @@ pub fn editor_tree_update(
         viewport_height,
         now_ms,
     );
+    // Match input priority. When neither modal owns the shell, Run Settings
+    // may override any return focus remembered by the previous dialog.
+    if !ui.preview.mode
+        && !tree
+            .nodes
+            .iter()
+            .any(|(id, _)| matches!(id.0, DASHBOARD_DIALOG_ID | GOODIES_DIALOG_ID))
+    {
+        if let Some(rect) = ai_chat_rect {
+            crate::widgets::ai_chat_run_settings::accessibility::extend(
+                &mut tree,
+                state,
+                rect,
+                (viewport_width, viewport_height),
+                now_ms,
+            );
+        }
+    }
     tree
 }
 

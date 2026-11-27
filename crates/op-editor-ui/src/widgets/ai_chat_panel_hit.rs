@@ -66,14 +66,6 @@ impl<'a> AIChatPlaceholder<'a> {
         if let Some(hit) = self.open_model_picker_hit(rect, point) {
             return Some(hit);
         }
-        if let Some(bounds) = self
-            .run_settings_at(rect)
-            .filter(|bounds| bounds.rect.contains(point))
-        {
-            return Some(super::ai_chat_run_settings::hit_action(
-                self.run_settings_hit(&bounds, point),
-            ));
-        }
         if let Some(edge) = self.resize_edge_at(rect, point) {
             return Some(AIChatHit::Resize(edge));
         }
@@ -167,9 +159,6 @@ impl<'a> AIChatPlaceholder<'a> {
         // press normally.
         if self.model_picker.open {
             return Some(AIChatHit::ToggleModelPicker);
-        }
-        if self.run_settings_at(rect).is_some() {
-            return Some(AIChatHit::ToggleParallelAgentsPicker);
         }
         if (input_rect).contains(point) {
             // Pre-flight MCP notice — the actual topmost band when it shows,
@@ -579,6 +568,13 @@ impl<'a> AIChatPlaceholder<'a> {
         if self.state.is_minimized() || self.model_picker.open {
             return None;
         }
+        if rect.size.y <= super::editor_workspace::COMPOSER_MIN_SIDE_HEIGHT
+            && self.workbench_composer_resting()
+        {
+            return super::editor_composer_card::run_trigger(rect)
+                .contains(point)
+                .then_some(op_editor_core::ChatFooterButton::SpeedChip);
+        }
         let input_rect = self.input_rect(rect);
         if !(input_rect).contains(point) {
             return None;
@@ -669,14 +665,5 @@ impl<'a> AIChatPlaceholder<'a> {
         // but ignores the × sub-rect (hover is per-tab-body, not sub-element).
         let rects = tab_row_rects(rect, tab_count, self.column_pinned);
         rects.iter().position(|tr| tr.body.contains(point))
-    }
-
-    /// Return which row (1–6) of the open Parallel Agents picker the cursor
-    /// is over. Returns `None` when the picker is closed or the cursor is
-    /// outside the picker rect. Used by the host to update
-    /// `EditorUiState::parallel_agents_picker_hover`.
-    pub fn parallel_agents_picker_hover_at(&self, rect: Rect, point: Point2D) -> Option<u32> {
-        let placement = self.run_settings_at(rect)?;
-        self.run_settings_hit(&placement, point)
     }
 }

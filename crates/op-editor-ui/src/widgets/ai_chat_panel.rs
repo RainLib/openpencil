@@ -161,10 +161,7 @@ pub struct AIChatPlaceholder<'a> {
     pub(crate) tab_hover: Option<usize>,
     /// Whether the Parallel Agents picker dropdown is open.
     pub(crate) parallel_agents_picker_open: bool,
-    /// Which row (1–6) the cursor is over inside the Parallel Agents picker.
-    pub(crate) parallel_agents_picker_hover: Option<u32>,
-    pub(crate) variants_available: bool,
-    pub(crate) version_model_daemon_scope: Option<bool>,
+    pub(crate) run_trigger_hot: bool,
     /// Localised notice only when the selected agent lacks canvas MCP access.
     pub(crate) mcp_notice: Option<String>,
     /// Opaque, stable per-panel-INSTANCE id used to scope the thread-local
@@ -288,9 +285,9 @@ impl<'a> AIChatPlaceholder<'a> {
             active_tab_index,
             tab_hover: ui.chat_tab_hover,
             parallel_agents_picker_open: ui.parallel_agents_picker_open,
-            parallel_agents_picker_hover: ui.parallel_agents_picker_hover,
-            variants_available: !ui.home.variants_unavailable,
-            version_model_daemon_scope: super::ai_chat_run_settings::model_scope(state),
+            run_trigger_hot: ui.parallel_agents_picker_open
+                || ui.run_settings.focus
+                    == Some(op_editor_core::editor_ui_state::run_settings::RunControl::Trigger),
             owner: crate::widgets::ai_chat_transcript_cache::UNOWNED,
         }
     }

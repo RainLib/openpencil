@@ -19,14 +19,27 @@ fn layout(rect: Rect) -> Layout {
     let right = rect.origin.x + rect.size.x - 8.0;
     Layout {
         add: Rect::xywh(left, y, 24.0, 28.0),
-        input: Rect::xywh(left + 32.0, y, (right - left - 64.0).max(0.0), 28.0),
+        input: Rect::xywh(left + 32.0, y, (right - left - 104.0).max(0.0), 28.0),
         send: Rect::xywh(right - 26.0, y + 2.0, 24.0, 24.0),
     }
+}
+
+pub(super) fn run_trigger(rect: Rect) -> Rect {
+    use super::run_settings_layout::{TRIGGER_H, TRIGGER_W};
+    let send = layout(rect).send;
+    Rect::xywh(
+        send.origin.x - 56.0,
+        send.origin.y - 0.5,
+        TRIGGER_W,
+        TRIGGER_H,
+    )
 }
 
 pub(super) fn hit(rect: Rect, point: Point2D) -> AIChatHit {
     if layout(rect).add.contains(point) {
         AIChatHit::AddAttachment
+    } else if run_trigger(rect).contains(point) {
+        AIChatHit::ToggleParallelAgentsPicker
     } else {
         AIChatHit::FocusInput
     }
@@ -45,6 +58,13 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, rect: R
     cx.backend.save();
     cx.backend.clip_round_rect(rect, radius);
     let Layout { add, input, send } = layout(rect);
+    super::ai_chat_run_settings::paint_trigger(
+        cx,
+        panel,
+        run_trigger(rect),
+        panel.run_trigger_hot
+            || panel.footer_hover == Some(op_editor_core::ChatFooterButton::SpeedChip),
+    );
     draw_icon(
         cx.backend,
         Icon::Plus,

@@ -234,7 +234,9 @@ impl WidgetHost {
         if self.exit_image_crop_edit() {
             return true;
         }
-        if self.editor_state.editor_ui.escape_chat_pickers() {
+        if op_editor_ui::widgets::ai_chat_run_settings::escape(&mut self.editor_state, self.now_ms)
+            || self.editor_state.editor_ui.escape_chat_pickers()
+        {
             self.mark_dirty();
             return true;
         }

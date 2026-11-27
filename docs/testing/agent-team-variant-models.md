@@ -3,8 +3,8 @@
 ## What is shipped
 
 Choose **Build separate versions** in the existing composer Run Settings.
-There are two to four directions. Step left or right on each model row to
-choose from the available catalog. An unset row follows whichever model is
+There are two to four directions. Open a version's model chooser to search
+the catalog and select an enabled route. An unset row follows whichever model is
 selected in the composer at send time. **Reset to main model** clears all
 four saved draft slots, including any hidden by a smaller count. These
 choices belong to the current chat tab, not the document, application
@@ -30,11 +30,10 @@ quietly falling back to the main model.
 
 ## Internal request and control
 
-- Shared widget entry: `AIChatHit::CycleVersionModel` / `ResetVersionModels`
-  in the existing Run Settings geometry and shared click dispatcher.
-  Host or test code can call `ChatState::set_version_model(slot, model_index,
-  daemon)` with a row index from `available_models`. The stored identity
-  is stable across reordering and resolved again on send.
+- The [shared Run Settings](editor-run-settings-r4/README.md) chooser uses
+  `ChatState::set_version_model(slot, model_index, daemon)` with a row index
+  from `available_models`. `ResetVersionModels` still clears every slot.
+  The stored identity is stable across reordering and resolved again on send.
 - On Local/Managed Web, `POST /api/ai/standard` accepts optional positional
   `variantModels` only with `launchRoute: "variants"`. The length cannot
   exceed the clamped `variantCount`. An omitted trailing row or a `null`
@@ -96,8 +95,8 @@ identifiers, and document root IDs. The Web fixture saves `web-local.op` and
 `web-managed.op` and Desktop saves `desktop-after-stop.op` only when the
 evidence directory is set. Test status and those documents can be inspected
 without provider credentials. The fixtures do not exercise a macOS or
-Windows native window, a metered provider, or Hosted auth. The model rows
-use the current shared popup with arrows, not a nested searchable dropdown.
+Windows native window, a metered provider, or Hosted auth. The CanvasKit
+chooser replay is separate and does not send an inference request.
 
 ## Public Pen comparison
 

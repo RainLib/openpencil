@@ -400,6 +400,10 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                 let (w, h) = b.backend.logical_size();
                 let (x, y) =
                     b.event_offset_to_logical(evt.offset_x() as f32, evt.offset_y() as f32);
+                let run_settings_active = |ui: &op_editor_core::editor_ui_state::EditorUiState| {
+                    ui.run_settings.visible(ui.parallel_agents_picker_open)
+                };
+                let run_settings_was_active = run_settings_active(&b.host.editor_state().editor_ui);
                 let consumed = match action {
                     MousePressAction::PrimaryPress => b.host.apply_press(x, y, w, h),
                     MousePressAction::MiddlePan => {
@@ -410,6 +414,15 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                     MousePressAction::ContextPress => b.host.apply_right_press(x, y, w, h),
                     MousePressAction::Ignore => false,
                 };
+                // Modal controls own focus, including an ignored press on a
+                // disabled row. Canvas' default mousedown would blur the
+                // semantic option or the search IME without a state change.
+                if matches!(action, MousePressAction::PrimaryPress)
+                    && (run_settings_was_active
+                        || run_settings_active(&b.host.editor_state().editor_ui))
+                {
+                    evt.prevent_default();
+                }
                 if consumed {
                     crate::repaint_coalescer::request();
                 }

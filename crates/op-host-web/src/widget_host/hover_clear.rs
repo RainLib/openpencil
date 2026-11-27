@@ -95,7 +95,7 @@ impl WidgetHost {
             changed |= ui.chat_footer_hover.take().is_some();
             changed |= ui.clear_chat_style_chip_hover();
             changed |= ui.chat_example_hover.take().is_some();
-            changed |= ui.parallel_agents_picker_hover.take().is_some();
+            changed |= ui.run_settings.hover.take().is_some();
             changed |= ui.export_picker_hover.take().is_some();
             changed |= ui.variables_panel_hover.take().is_some();
             changed |= ui.variables_preset_menu_hover.take().is_some();
@@ -149,7 +149,7 @@ impl WidgetHost {
             changed |= ui.chat_footer_hover.take().is_some();
             changed |= ui.clear_chat_style_chip_hover();
             changed |= ui.chat_example_hover.take().is_some();
-            changed |= ui.parallel_agents_picker_hover.take().is_some();
+            changed |= ui.run_settings.hover.take().is_some();
             changed |= ui.canvas_hover_node.take().is_some();
             changed |= ui.hovered_layer_id.take().is_some();
             changed |= ui.hovered_page_index.take().is_some();
@@ -193,7 +193,7 @@ impl WidgetHost {
             changed |= ui.chat_footer_hover.take().is_some();
             changed |= ui.clear_chat_style_chip_hover();
             changed |= ui.chat_example_hover.take().is_some();
-            changed |= ui.parallel_agents_picker_hover.take().is_some();
+            changed |= ui.run_settings.hover.take().is_some();
             changed |= ui.export_picker_hover.take().is_some();
             changed |= ui.variables_panel_hover.take().is_some();
             changed |= ui.variables_preset_menu_hover.take().is_some();

@@ -26,12 +26,11 @@ impl WidgetHostNative {
         self.degraded_canvas_on_screen = false;
         let _shader_frame = op_editor_ui::shader_clock::begin_frame(self.now_ms);
         self.publish_viewport_geometry(viewport_width, viewport_height);
-        self.editor_state
-            .editor_ui
-            .sample_editor_chrome(self.now_ms);
-        // Rotate the transcript-cache owner if the active chat session changed
-        // since the last frame, BEFORE any resolve stores under it — the new
-        // tab's build is then stamped with the fresh owner.
+        op_editor_ui::widgets::host_frame_bookkeeping::sample_editor_chrome(
+            &mut self.editor_state,
+            self.now_ms,
+        );
+        // Rotate transcript ownership before resolving the new session.
         self.rotate_chat_owner_if_session_changed();
         self.sync_theme_from_editor();
         // 1. Background fill so previous-frame pixels never bleed.
@@ -790,6 +789,7 @@ impl WidgetHostNative {
         //      matches its tier-0 position in the press ladder.
         self.paint_save_name_dialog(frame, viewport_width, viewport_height);
 
+        self.paint_run_settings(frame, viewport_width, viewport_height);
         self.paint_editor_navigation(frame, viewport_width, viewport_height);
 
         // Top-most overlay band — the diagnostics notice, the toast banner and

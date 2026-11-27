@@ -143,7 +143,7 @@ impl WidgetHostNative {
             changed |= ui.chat_footer_hover.take().is_some();
             changed |= ui.clear_chat_style_chip_hover();
             changed |= ui.chat_example_hover.take().is_some();
-            changed |= ui.parallel_agents_picker_hover.take().is_some();
+            changed |= ui.run_settings.hover.take().is_some();
             changed |= ui.export_picker_hover.take().is_some();
             changed |= ui.variables_panel_hover.take().is_some();
             changed |= ui.variables_preset_menu_hover.take().is_some();
@@ -226,7 +226,7 @@ impl WidgetHostNative {
             changed |= ui.chat_footer_hover.take().is_some();
             changed |= ui.clear_chat_style_chip_hover();
             changed |= ui.chat_example_hover.take().is_some();
-            changed |= ui.parallel_agents_picker_hover.take().is_some();
+            changed |= ui.run_settings.hover.take().is_some();
         }
         let lower_changed = self.clear_hover_below_chat_panel();
         if changed {
@@ -262,7 +262,7 @@ impl WidgetHostNative {
             changed |= ui.chat_footer_hover.take().is_some();
             changed |= ui.clear_chat_style_chip_hover();
             changed |= ui.chat_example_hover.take().is_some();
-            changed |= ui.parallel_agents_picker_hover.take().is_some();
+            changed |= ui.run_settings.hover.take().is_some();
             changed |= ui.export_picker_hover.take().is_some();
             changed |= ui.variables_panel_hover.take().is_some();
             changed |= ui.variables_preset_menu_hover.take().is_some();

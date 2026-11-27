@@ -519,25 +519,12 @@ impl EditorUiState {
         changed
     }
 
-    /// Toggle the Parallel Agents picker open/closed. Returns `true` if it is
-    /// now open (i.e. was previously closed and just opened).
-    pub fn toggle_parallel_agents_picker(&mut self) -> bool {
-        let opening = !self.parallel_agents_picker_open;
-        self.parallel_agents_picker_open = opening;
-        if !opening {
-            self.parallel_agents_picker_hover = None;
-        }
-        opening
-    }
-
-    /// Close the Parallel Agents picker and clear all interaction state.
-    /// Returns `true` when something changed (so the host can skip a repaint
-    /// when the picker was already closed).
+    /// Immediately retire Run Settings when another surface takes over.
     pub fn close_parallel_agents_picker(&mut self) -> bool {
-        let changed =
-            self.parallel_agents_picker_open || self.parallel_agents_picker_hover.is_some();
+        let changed = self.run_settings.visible(self.parallel_agents_picker_open)
+            || self.run_settings.hover.is_some();
         self.parallel_agents_picker_open = false;
-        self.parallel_agents_picker_hover = None;
+        self.run_settings = Default::default();
         changed
     }
 

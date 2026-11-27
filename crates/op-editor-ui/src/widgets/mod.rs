@@ -356,7 +356,7 @@ pub(crate) mod ai_chat_panel_header;
 mod ai_chat_panel_hit;
 mod ai_chat_panel_minimized;
 pub mod ai_chat_panel_paint;
-mod ai_chat_run_settings;
+pub mod ai_chat_run_settings;
 pub mod ai_chat_style_card;
 pub(crate) mod ai_chat_style_receipt;
 mod ai_chat_team_records;
@@ -451,6 +451,7 @@ pub(crate) mod motion_timeline_rows;
 pub mod property_panel_color_variables;
 #[cfg(test)]
 mod property_panel_color_variables_tests;
+mod run_settings_layout;
 pub mod save_name_dialog;
 pub(crate) mod settings_form;
 pub mod shape_picker;

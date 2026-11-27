@@ -545,6 +545,15 @@ impl WidgetHost {
     }
 
     pub(crate) fn chrome_motion_pending(&self) -> bool {
+        if self
+            .editor_state
+            .editor_ui
+            .run_settings
+            .deadline(self.now_ms)
+            .is_some()
+        {
+            return true;
+        }
         self.editor_state
             .editor_ui
             .editor_chrome_motion

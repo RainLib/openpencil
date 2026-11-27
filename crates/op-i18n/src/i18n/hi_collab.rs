@@ -2,6 +2,14 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "ai.team.sequential" => "विकल्पों को एक-एक करके आज़माएँ",
+        "ai.team.sequentialUnavailable" => "क्रमिक खोज उपलब्ध नहीं है",
+        "ai.team.exploreStyle" => "शैली",
+        "ai.team.exploreCreative" => "रचनात्मक",
+        "ai.team.versionModels" => "हर संस्करण का मॉडल",
+        "ai.team.off" => "बंद",
+        "ai.team.resetShort" => "रीसेट",
+        "ai.team.noMatchingModels" => "कोई मेल खाता मॉडल नहीं",
         "ai.team.mainVersionModel" => "मुख्य मॉडल · {{model}}",
         "ai.team.unavailableVersionModel" => "मॉडल उपलब्ध नहीं है",
         "ai.team.resetVersionModels" => "मुख्य मॉडल पर रीसेट करें",

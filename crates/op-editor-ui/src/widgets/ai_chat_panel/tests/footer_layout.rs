@@ -226,187 +226,6 @@ fn clicking_speed_chip_opens_parallel_agents_picker() {
     );
 }
 
-#[test]
-fn parallel_agents_picker_row_hit_returns_set_parallel_agents() {
-    // When the picker is open, clicking a row returns SetParallelAgents(N).
-    let mut s = EditorState::new();
-    // The expanded panel only exists where the conversation lives:
-    // the rail's Agent tab. Elsewhere the chat is composer-only.
-    s.editor_ui.enter_chat_tab();
-    seed_available_model(&mut s);
-    s.editor_ui.parallel_agents_picker_open = true;
-    let panel = AIChatPlaceholder::from_editor(&s);
-    let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
-    let picker = panel.run_settings_at(rect).expect("picker is open");
-    let row3 = picker.counts[2];
-    let row3_center = row3.origin + row3.size * 0.5;
-    assert_eq!(
-        panel.hit_test(rect, row3_center),
-        Some(AIChatHit::SetParallelAgents(3))
-    );
-}
-
-#[test]
-fn parallel_agents_picker_outside_click_closes_picker() {
-    // Clicking outside the picker while it is open returns ToggleParallelAgentsPicker
-    // (the host handler treats this as a close).
-    let mut s = EditorState::new();
-    // The expanded panel only exists where the conversation lives:
-    // the rail's Agent tab. Elsewhere the chat is composer-only.
-    s.editor_ui.enter_chat_tab();
-    seed_available_model(&mut s);
-    s.editor_ui.parallel_agents_picker_open = true;
-    let panel = AIChatPlaceholder::from_editor(&s);
-    let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
-    // Click in the body area (far from the picker) — should close.
-    let body_point = Point2D::new(AI_CHAT_WIDTH / 2.0, AI_CHAT_HEIGHT / 2.0);
-    assert_eq!(
-        panel.hit_test(rect, body_point),
-        Some(AIChatHit::ToggleParallelAgentsPicker)
-    );
-}
-
-#[test]
-fn parallel_agents_picker_hover_at_returns_row_index() {
-    // parallel_agents_picker_hover_at returns the row the cursor is over.
-    let mut s = EditorState::new();
-    // The expanded panel only exists where the conversation lives:
-    // the rail's Agent tab. Elsewhere the chat is composer-only.
-    s.editor_ui.enter_chat_tab();
-    seed_available_model(&mut s);
-    s.editor_ui.parallel_agents_picker_open = true;
-    let panel = AIChatPlaceholder::from_editor(&s);
-    let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
-    let picker = panel.run_settings_at(rect).expect("picker is open");
-    let row5 = picker.counts[4];
-    let point = row5.origin + row5.size * 0.5;
-    assert_eq!(panel.parallel_agents_picker_hover_at(rect, point), Some(5));
-    // Outside the picker → None.
-    let outside = Point2D::new(AI_CHAT_WIDTH / 2.0, AI_CHAT_HEIGHT / 2.0);
-    assert_eq!(panel.parallel_agents_picker_hover_at(rect, outside), None);
-}
-
-#[test]
-fn run_settings_exposes_modes_but_keeps_online_screen_splitting() {
-    let mut state = EditorState::new();
-    state.editor_ui.enter_chat_tab();
-    state.editor_ui.parallel_agents_picker_open = true;
-    let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
-    let get_hit = |state: &EditorState, mode: usize| {
-        let widget = AIChatPlaceholder::from_editor(state);
-        let bounds = widget.run_settings_at(rect).unwrap().modes[mode];
-        let center = bounds.origin + bounds.size * 0.5;
-        (
-            widget.hit_test(rect, center),
-            widget.parallel_agents_picker_hover_at(rect, center),
-        )
-    };
-    assert_eq!(
-        get_hit(&state, 1),
-        (Some(AIChatHit::SetTeamMode { separate: true }), Some(8))
-    );
-    state.editor_ui.home.variants_unavailable = true;
-    assert_eq!(get_hit(&state, 1), (Some(AIChatHit::Inside), None));
-    assert_eq!(
-        get_hit(&state, 0),
-        (Some(AIChatHit::SetTeamMode { separate: false }), Some(7))
-    );
-}
-
-#[test]
-fn version_model_rows_use_the_run_settings_hits_and_reset_only_the_chat_tab() {
-    use crate::widgets::chat_click_flow::{apply_chat_hit, ChatClickStep};
-    use op_editor_core::{AgentProvider, ModelEntry};
-
-    for daemon in [false, true] {
-        let mut state = EditorState::new();
-        state.editor_ui.enter_chat_tab();
-        state.editor_ui.parallel_agents_picker_open = true;
-        state.editor_ui.external_cli_available = !daemon;
-        state.editor_ui.agent_settings.web_served_models = daemon;
-        state.chat.agent_team_size = 2;
-        state.chat.team_build_separate = true;
-        let prefix = if daemon { "daemon-builtin:" } else { "" };
-        state.chat.available_models = vec![
-            ModelEntry::builtin(
-                AgentProvider::CodexCli,
-                format!("{prefix}one"),
-                "builtin:one:azure",
-                "Azure",
-            ),
-            ModelEntry::builtin(
-                AgentProvider::CodexCli,
-                format!("{prefix}two"),
-                "builtin:two:ember",
-                "Ember",
-            ),
-        ];
-        let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
-        let panel = AIChatPlaceholder::from_editor(&state);
-        let layout = panel.run_settings_at(rect).unwrap();
-        assert_eq!(layout.model_rows.len(), 2);
-        let target = layout.model_rows[1];
-        // Backwards from Main selects the last allowed model.
-        let left = target.origin + Point2D::new(12.0, target.size.y * 0.5);
-        let hit = panel.hit_test(rect, left).expect("version arrow hit");
-        assert_eq!(
-            hit,
-            AIChatHit::CycleVersionModel {
-                slot: 1,
-                forward: false
-            }
-        );
-        assert_eq!(apply_chat_hit(&mut state, hit, 0), ChatClickStep::Dirty);
-        let choice = state.chat.version_models(2)[1].as_ref().unwrap();
-        assert_eq!(
-            state
-                .chat
-                .version_model_entry(choice, daemon)
-                .unwrap()
-                .display_name,
-            "Ember"
-        );
-        assert_eq!(state.chat.selected_model, 0);
-        assert!(state.chat.version_models(2)[0].is_none());
-        assert!(state.editor_ui.parallel_agents_picker_open);
-        assert!(state.history.past.is_empty());
-
-        let panel = AIChatPlaceholder::from_editor(&state);
-        let reset = panel.run_settings_at(rect).unwrap().reset_models.unwrap();
-        let hit = panel
-            .hit_test(rect, reset.origin + reset.size * 0.5)
-            .unwrap();
-        assert_eq!(hit, AIChatHit::ResetVersionModels);
-        assert_eq!(apply_chat_hit(&mut state, hit, 0), ChatClickStep::Dirty);
-        assert!(state.chat.version_models(2).iter().all(Option::is_none));
-        assert!(!state.is_dirty());
-
-        state.chat.team_build_separate = false;
-        let panel = AIChatPlaceholder::from_editor(&state);
-        assert!(panel.run_settings_at(rect).unwrap().model_rows.is_empty());
-        state.chat.team_build_separate = true;
-        state.editor_ui.home.variants_unavailable = true;
-        let panel = AIChatPlaceholder::from_editor(&state);
-        assert!(panel.run_settings_at(rect).unwrap().model_rows.is_empty());
-    }
-}
-
-#[test]
-fn parallel_agents_picker_closed_when_picker_not_open() {
-    // When the picker is closed, the hover method returns None and
-    // the hit-test falls through to normal chip behavior.
-    let mut s = EditorState::new();
-    // The expanded panel only exists where the conversation lives:
-    // the rail's Agent tab. Elsewhere the chat is composer-only.
-    s.editor_ui.enter_chat_tab();
-    seed_available_model(&mut s);
-    // picker NOT open
-    let panel = AIChatPlaceholder::from_editor(&s);
-    let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
-    let outside = Point2D::new(AI_CHAT_WIDTH / 2.0, AI_CHAT_HEIGHT / 2.0);
-    assert_eq!(panel.parallel_agents_picker_hover_at(rect, outside), None);
-}
-
 // ── Task 5.3 header restyle tests ────────────────────────────────────────────
 
 #[test]
@@ -540,16 +359,17 @@ fn thinking_toggle_is_dropped_before_the_model_pill_becomes_unreadable() {
     );
     // The row closes the hole rather than leaving gaps in it: at this
     // width BOTH toggles have dropped (image-gen pays first), so the
-    // library button sits against the ⚡ chip again…
+    // library button sits against the reserved Run Settings slot again.
     assert_eq!(
         dropped.image_gen.size.x, 0.0,
         "the image-gen toggle is the first control to drop"
     );
+    let gap =
+        dropped.speed.origin.x - dropped.prompt_center.origin.x - dropped.prompt_center.size.x;
+    let inset = (crate::widgets::ai_chat_panel_footer::FOOTER_SPEED_W - dropped.speed.size.x) / 2.0;
     assert!(
-        (dropped.prompt_center.origin.x + dropped.prompt_center.size.x - dropped.speed.origin.x)
-            .abs()
-            <= 4.01,
-        "library button must sit against the ⚡ chip once both toggles are gone"
+        (gap - inset - 4.0).abs() < 0.01,
+        "no extra empty slot between the controls"
     );
     // …and the width it gave up went back to the model pill.
     assert!(

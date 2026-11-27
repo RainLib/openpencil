@@ -58,6 +58,10 @@ impl WidgetHostNative {
     /// desktop Home composer accepts typing without a prior click; touch
     /// Home follows its field's explicit focus.
     pub fn text_input_focus_active(&self) -> bool {
+        use op_editor_ui::widgets::ai_chat_run_settings as run_settings;
+        if run_settings::visible(&self.editor_state) {
+            return run_settings::search_active(&self.editor_state);
+        }
         if self.editor_state.editor_ui.home.visible {
             if !self.editor_state.editor_ui.home_composer_owns_keyboard() {
                 return self.editor_state.active_text_input().is_some()
@@ -302,6 +306,9 @@ impl WidgetHostNative {
     /// Focused-input caret rect for candidate-window anchoring. Persistent
     /// image-popover inputs take priority over a stale chat-focus bit.
     pub fn ime_anchor_rect(&mut self, viewport_w: f32, viewport_h: f32) -> Option<Rect> {
+        if let Some(rect) = self.run_settings_ime_anchor(viewport_w, viewport_h) {
+            return Some(rect);
+        }
         if let Some(rect) = op_editor_ui::widgets::editor_navigation::ime_anchor(
             &self.editor_state,
             viewport_w,

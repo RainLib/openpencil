@@ -433,7 +433,7 @@ impl WidgetHost {
             changed |= ui.chat_footer_hover.take().is_some();
             changed |= ui.clear_chat_style_chip_hover();
             changed |= ui.chat_example_hover.take().is_some();
-            changed |= ui.parallel_agents_picker_hover.take().is_some();
+            changed |= ui.run_settings.hover.take().is_some();
             changed |= ui.export_picker_hover.take().is_some();
             changed |= ui.property_action_hover.take().is_some();
             changed |= ui.property_tab_hover.take().is_some();

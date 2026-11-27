@@ -36,7 +36,8 @@ fn seed_stale_chat_and_lower_hover(host: &mut WidgetHost) {
     ui.chat_design_block_hover = Some((0, 0));
     ui.chat_footer_hover = Some(op_editor_core::ChatFooterButton::Send);
     ui.chat_example_hover = Some(0);
-    ui.parallel_agents_picker_hover = Some(1);
+    ui.run_settings.hover =
+        Some(op_editor_core::editor_ui_state::run_settings::RunControl::Count(1));
     ui.hovered_layer_id = Some(NodeId::new("stale-layer"));
     ui.canvas_hover_node = Some(NodeId::new("stale-canvas"));
     ui.property_action_hover = Some(2);
@@ -49,7 +50,7 @@ fn assert_chat_and_lower_hover_cleared(host: &WidgetHost) {
     assert_eq!(ui.chat_design_block_hover, None);
     assert_eq!(ui.chat_footer_hover, None);
     assert_eq!(ui.chat_example_hover, None);
-    assert_eq!(ui.parallel_agents_picker_hover, None);
+    assert_eq!(ui.run_settings.hover, None);
     assert_eq!(ui.hovered_layer_id, None);
     assert_eq!(ui.canvas_hover_node, None);
     assert_eq!(ui.property_action_hover, None);
@@ -579,7 +580,8 @@ fn open_model_picker_blocks_layer_and_lower_hover_dispatch() {
         ui.chat_tab_hover = Some(0);
         ui.chat_footer_hover = Some(op_editor_core::ChatFooterButton::Send);
         ui.chat_example_hover = Some(0);
-        ui.parallel_agents_picker_hover = Some(1);
+        ui.run_settings.hover =
+            Some(op_editor_core::editor_ui_state::run_settings::RunControl::Count(1));
         ui.variables_panel_hover = Some(op_editor_core::VariablesPanelButton::Close);
         ui.variables_preset_menu_hover =
             Some(op_editor_core::variables_panel_state::PresetMenuButton::SaveCurrent);
@@ -595,7 +597,7 @@ fn open_model_picker_blocks_layer_and_lower_hover_dispatch() {
     assert_eq!(ui.chat_tab_hover, None);
     assert_eq!(ui.chat_footer_hover, None);
     assert_eq!(ui.chat_example_hover, None);
-    assert_eq!(ui.parallel_agents_picker_hover, None);
+    assert_eq!(ui.run_settings.hover, None);
     assert_eq!(ui.variables_panel_hover, None);
     assert_eq!(ui.variables_preset_menu_hover, None);
     assert!(

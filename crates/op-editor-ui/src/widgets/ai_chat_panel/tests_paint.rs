@@ -357,9 +357,7 @@ fn paint_model_picker_hover_stays_inside_model_chip() {
 }
 
 #[test]
-fn footer_speed_chip_paints_agent_team_size_after_zap_icon() {
-    // old→new (#32): the ⚡ chip now shows "{N}x" (agent_team_size) instead of the
-    // effort level label. old test was footer_speed_chip_paints_effort_label_after_zap_icon.
+fn run_settings_paints_the_count_after_the_rocket() {
     let mut s = EditorState::new();
     // The expanded panel only exists where the conversation lives:
     // the rail's Agent tab. Elsewhere the chat is composer-only.
@@ -379,23 +377,17 @@ fn footer_speed_chip_paints_agent_team_size_after_zap_icon() {
 
     panel.paint(&mut cx, rect);
 
-    // The "{N}x" label should appear right of the ⚡ icon origin (x = speed.origin + 19).
-    let agents_lbl = "3x";
-    let (_, _, _, label_origin) = backend
+    let (_, size, _, label_origin) = backend
         .texts
         .iter()
-        .find(|(text, _, _, _)| text == agents_lbl)
-        .expect("footer should paint agent_team_size label (e.g. '3x') inside speed chip");
-    // Label must be to the right of the speed chip start and within the chip.
+        .find(|(text, _, _, _)| text == "3")
+        .expect("a count greater than one is painted beside the rocket");
+    assert_eq!(footer.speed.size, Point2D::new(27.0, 24.0));
+    assert!(label_origin.x >= footer.speed.origin.x + 17.0);
     assert!(
-        label_origin.x > footer.speed.origin.x,
-        "agents label must be right of the chip origin"
-    );
-    assert!(
-        label_origin.x < footer.speed.origin.x + footer.speed.size.x + 4.0,
-        "agents label must stay within the chip bounds (got x={}, chip right={})",
-        label_origin.x,
-        footer.speed.origin.x + footer.speed.size.x
+        label_origin.x + footer_label_width("3", *size)
+            <= footer.speed.origin.x + footer.speed.size.x,
+        "the count stays inside the 27 px trigger"
     );
 }
 
@@ -505,22 +497,11 @@ fn footer_toolbar_labels_align_and_model_label_leaves_chevron_room() {
         "model label should leave room for chevron; label right={model_right}, chevron={chevron_left}"
     );
 
-    // old→new (#32): the effort label was replaced by the agent_team_size "{N}x" label.
-    // old→new (#27): "1x" agent_team chip and "已选择 1 个" selected count were removed.
-    // Both the model label and the "{N}x" chip label must be vertically centered.
-    let agents_lbl = format!("{}x", s.chat.agent_team_size);
-    for label in [painted_model.as_str(), agents_lbl.as_str()] {
-        let (_, size, _, origin) = backend
-            .texts
-            .iter()
-            .find(|(text, _, _, _)| text == label)
-            .expect("footer label should paint");
-        let visual_center = origin.y - size * 0.35;
-        assert!(
-            (visual_center - toolbar_center).abs() <= 1.0,
-            "{label} should be vertically centered; text center={visual_center}, toolbar={toolbar_center}"
-        );
-    }
+    let visual_center = model_origin.y - model_size * 0.35;
+    assert!(
+        (visual_center - toolbar_center).abs() <= 1.0,
+        "model label stays centered"
+    );
 }
 
 #[test]

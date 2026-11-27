@@ -66,6 +66,9 @@ impl WidgetHostNative {
     /// `Default` activation.
     pub fn apply_a11y_action(&mut self, target: u64, is_focus: bool) -> bool {
         use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
+        if let Some(result) = self.apply_run_settings_a11y(target, is_focus) {
+            return result;
+        }
         if op_editor_ui::workspace_accessibility::control_for_id(target).is_some() {
             return self.workspace_control_action(target, is_focus);
         }

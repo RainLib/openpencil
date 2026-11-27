@@ -15,6 +15,10 @@ impl WidgetHost {
     /// owns the keyboard, while a touch shell's software keyboard follows
     /// the composer's own focus or it could never be dismissed.
     pub(crate) fn text_input_focus_active(&self) -> bool {
+        use op_editor_ui::widgets::ai_chat_run_settings as run_settings;
+        if run_settings::visible(&self.editor_state) {
+            return run_settings::search_active(&self.editor_state);
+        }
         if self.editor_state.editor_ui.home.visible {
             if !self.editor_state.editor_ui.home_composer_owns_keyboard() {
                 return self.editor_state.active_text_input().is_some()
@@ -42,6 +46,10 @@ impl WidgetHost {
     /// and chat expose exact geometry; older fields fall back to the last
     /// pointer position so browser candidates never anchor at viewport (0, 0).
     pub(crate) fn ime_anchor_rect(&self) -> Option<Rect> {
+        if let Some(rect) = self.run_settings_ime_anchor(self.last_viewport_w, self.last_viewport_h)
+        {
+            return Some(rect);
+        }
         if let Some(rect) = op_editor_ui::widgets::editor_navigation::ime_anchor(
             &self.editor_state,
             self.last_viewport_w,

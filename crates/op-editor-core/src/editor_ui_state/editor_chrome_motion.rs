@@ -86,7 +86,7 @@ impl Ramp {
 
 /// CSS cubic-bezier(0.4, 0, 0.2, 1). Its x-axis is time, so invert it
 /// instead of treating the parametric y value as a time sample.
-fn bezier(x: f32, x1: f32, y1: f32, x2: f32, y2: f32) -> f32 {
+pub(super) fn bezier(x: f32, x1: f32, y1: f32, x2: f32, y2: f32) -> f32 {
     if x <= 0.0 || x >= 1.0 {
         return x.clamp(0.0, 1.0);
     }

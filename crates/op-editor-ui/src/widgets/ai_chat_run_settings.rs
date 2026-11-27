@@ -1,90 +1,24 @@
-//! The composer's two parallel dispatch modes share one count picker.
+//! Run Settings owns its popover, subordinate listbox and keyboard focus.
+//! Selection is still checked by the existing per-version routing policy.
 
-use super::ai_chat_panel::{AIChatPlaceholder, FooterLayout};
-use super::ai_chat_panel_controls::draw_label;
-use super::ai_chat_panel_footer::{fit_footer_label, footer_label_baseline};
-use super::icons::{draw_icon, Icon};
-use super::PaintCx;
-use crate::{Point2D, Rect};
-use op_editor_core::chat::VariantModelChoice;
+use op_editor_core::editor_ui_state::run_settings::{
+    self as motion, RunChildKind, RunControl as Control,
+};
 use op_editor_core::{EditorState, MAX_VARIANT_COUNT};
 
-const SPLIT: u32 = 7;
-const VERSIONS: u32 = 8;
-const MODELS_START: u32 = 9;
-const MODELS_RESET: u32 = MODELS_START + 2 * MAX_VARIANT_COUNT as u32;
-const MODEL_ROW: f32 = 26.0;
+use super::run_settings_layout::{self as layout, MODEL_VISIBLE_ROWS};
+use crate::{Point2D, Rect, RenderBackend};
 
-pub(super) struct RunSettingsLayout {
-    pub rect: Rect,
-    pub counts: [Rect; 6],
-    pub modes: [Rect; 2],
-    pub model_rows: Vec<Rect>,
-    pub reset_models: Option<Rect>,
-}
+#[path = "run_settings_accessibility.rs"]
+pub(crate) mod accessibility;
+#[path = "run_settings_paint.rs"]
+mod paint;
+#[cfg(test)]
+#[path = "run_settings_tests.rs"]
+mod tests;
 
-fn layout(panel: Rect, footer: &FooterLayout, model_count: usize) -> RunSettingsLayout {
-    let width = (panel.size.x - 20.0).clamp(200.0, 340.0);
-    let right = footer.stop.origin.x + footer.stop.size.x;
-    let stacked = width < 292.0;
-    let base_height = if stacked { 201.0 } else { 152.0 };
-    let height = base_height + model_count as f32 * MODEL_ROW;
-    let rect = Rect::xywh(
-        right - width,
-        footer.speed.origin.y - height - 6.0,
-        width,
-        height,
-    );
-    let count_w = (width - 24.0 - 5.0 * 4.0) / 6.0;
-    let mode_w = if stacked {
-        width - 24.0
-    } else {
-        (width - 24.0 - 4.0) / 2.0
-    };
-    let counts = std::array::from_fn(|i| {
-        Rect::xywh(
-            rect.origin.x + 12.0 + i as f32 * (count_w + 4.0),
-            rect.origin.y + 32.0,
-            count_w,
-            26.0,
-        )
-    });
-    let modes = std::array::from_fn(|i| {
-        let step = i as f32;
-        Rect::xywh(
-            rect.origin.x + 12.0 + if stacked { 0.0 } else { step * (mode_w + 4.0) },
-            rect.origin.y + 65.0 + if stacked { step * 49.0 } else { 0.0 },
-            mode_w,
-            45.0,
-        )
-    });
-    RunSettingsLayout {
-        rect,
-        counts,
-        modes,
-        model_rows: (0..model_count)
-            .map(|i| {
-                Rect::xywh(
-                    rect.origin.x + 12.0,
-                    rect.origin.y + base_height - 36.0 + i as f32 * MODEL_ROW,
-                    width - 24.0,
-                    24.0,
-                )
-            })
-            .collect(),
-        reset_models: (model_count > 0).then(|| {
-            Rect::xywh(
-                rect.origin.x + 12.0,
-                rect.origin.y + height - 33.0,
-                width - 24.0,
-                24.0,
-            )
-        }),
-    }
-}
-
-/// WASM owns no native transports. Native mobile shares the paint code but
-/// does not run this variants launcher.
+/// Browser-local credentials and external/local model transports are not
+/// interchangeable. Keep the same catalog scope as the actual send path.
 pub(super) fn model_scope(state: &EditorState) -> Option<bool> {
     if cfg!(target_arch = "wasm32") || state.editor_ui.agent_settings.web_served_models {
         Some(true)
@@ -93,393 +27,569 @@ pub(super) fn model_scope(state: &EditorState) -> Option<bool> {
     }
 }
 
-pub(super) fn version_model_control_open(state: &EditorState) -> bool {
-    state.editor_ui.parallel_agents_picker_open
-        && state.chat.team_build_separate
-        && !state.editor_ui.home.variants_unavailable
-        && model_scope(state).is_some()
+pub(super) fn whole_versions(state: &EditorState) -> bool {
+    state.chat.team_build_separate && !state.editor_ui.home.variants_unavailable
 }
 
-pub(super) fn cycle_version_model(state: &mut EditorState, slot: usize, forward: bool) {
-    if !version_model_control_open(state)
-        || slot as u32 >= state.chat.agent_team_size
-        || slot >= usize::from(MAX_VARIANT_COUNT)
+fn version_control_open(state: &EditorState, slot: usize) -> Option<bool> {
+    (state.editor_ui.parallel_agents_picker_open
+        && whole_versions(state)
+        && slot < (state.chat.agent_team_size as usize).min(MAX_VARIANT_COUNT.into()))
+    .then(|| model_scope(state))
+    .flatten()
+}
+
+pub(crate) fn can_reset_models(state: &EditorState) -> bool {
+    version_control_open(state, 0).is_some()
+}
+
+pub(super) struct ModelRow {
+    pub index: usize,
+    pub label: String,
+    pub enabled: bool,
+}
+
+fn tr(state: &EditorState, key: &'static str) -> &'static str {
+    op_i18n::translate(state.editor_ui.effective_locale(), key)
+}
+
+fn entry_label(entry: &op_editor_core::chat::ModelEntry) -> String {
+    match entry.builtin_provider_display_name.as_deref() {
+        Some(provider) => format!("{} · {provider}", entry.display_name),
+        None => entry.display_name.clone(),
+    }
+}
+
+fn main_model_label(state: &EditorState) -> String {
+    let locale = state.editor_ui.effective_locale();
+    let main = state
+        .chat
+        .selected_model_entry()
+        .map_or_else(|| tr(state, "ai.team.providerDefault").into(), entry_label);
+    op_i18n::translate_with(locale, "ai.team.mainVersionModel", &[("model", &main)])
+}
+
+fn model_label(state: &EditorState, slot: usize) -> String {
+    match state
+        .chat
+        .version_models(MAX_VARIANT_COUNT)
+        .get(slot)
+        .and_then(Option::as_ref)
     {
-        return;
+        Some(choice) => model_scope(state)
+            .and_then(|scope| state.chat.version_model_entry(choice, scope))
+            .map_or_else(
+                || tr(state, "ai.team.unavailableVersionModel").into(),
+                entry_label,
+            ),
+        None => main_model_label(state),
     }
-    let daemon = model_scope(state).expect("version control checked scope");
-    let chat = &mut state.chat;
-    let choice = chat.version_models(MAX_VARIANT_COUNT)[slot].as_ref();
-    let entries: Vec<_> = std::iter::once(None)
-        .chain(
-            chat.available_models
-                .iter()
-                .enumerate()
-                .filter_map(|(index, entry)| {
-                    chat.version_model_allowed(entry, daemon)
-                        .then_some(Some(index))
-                }),
-        )
-        .collect();
-    let current = entries.iter().position(|entry| {
-        entry
-            .and_then(|index| VariantModelChoice::for_entry(&chat.available_models[index]))
-            .as_ref()
-            == choice
-    });
-    let next = match (current, forward) {
-        (Some(i), true) => (i + 1) % entries.len(),
-        (Some(i), false) => (i + entries.len() - 1) % entries.len(),
-        (None, _) => 0, // A vanished choice goes back to the main model.
-    };
-    chat.set_version_model(slot, entries[next], daemon);
 }
 
-impl AIChatPlaceholder<'_> {
-    pub(super) fn separate_team_selected(&self) -> bool {
-        self.variants_available && self.state.team_build_separate
-    }
-
-    pub(super) fn run_settings_at(&self, panel: Rect) -> Option<RunSettingsLayout> {
-        if !self.parallel_agents_picker_open
-            || (self.state.is_minimized() && !self.composer_only)
-            || self.is_streaming()
-        {
-            return None;
-        }
-        let input = self.input_rect(panel);
-        let toolbar = input.origin.y
-            + self.chip_row_h()
-            + self.input_area_height_for_rect(panel)
-            + self.attachment_row_h();
-        Some(layout(
-            panel,
-            &self.footer_layout(panel, input, toolbar),
-            self.version_row_count(),
-        ))
-    }
-
-    fn has_version_choices(&self) -> bool {
-        self.state
-            .version_models(MAX_VARIANT_COUNT)
-            .iter()
-            .any(Option::is_some)
-    }
-
-    fn version_row_count(&self) -> usize {
-        if !self.separate_team_selected() {
-            return 0;
-        }
-        let Some(daemon) = self.version_model_daemon_scope else {
-            return 0;
-        };
-        if self.has_version_choices()
-            || self
-                .state
-                .available_models
-                .iter()
-                .any(|entry| self.state.version_model_allowed(entry, daemon))
-        {
-            self.state
-                .agent_team_size
-                .clamp(2, u32::from(MAX_VARIANT_COUNT)) as usize
-        } else {
-            0
-        }
-    }
-
-    pub(super) fn run_settings_hit(
-        &self,
-        placement: &RunSettingsLayout,
-        point: Point2D,
-    ) -> Option<u32> {
-        let versions = self.separate_team_selected();
-        placement
-            .counts
+pub(super) fn models(state: &EditorState) -> Vec<ModelRow> {
+    let query = state
+        .editor_ui
+        .run_settings
+        .search
+        .text()
+        .trim()
+        .to_lowercase();
+    let Some(scope) = model_scope(state) else {
+        return Vec::new();
+    };
+    let allowed = |label: &str| label.to_lowercase().contains(&query);
+    let main = main_model_label(state);
+    std::iter::once(ModelRow {
+        index: 0,
+        label: main,
+        enabled: true,
+    })
+    .chain(
+        state
+            .chat
+            .available_models
             .iter()
             .enumerate()
-            .find_map(|(i, rect)| {
-                let n = (i + 1) as u32;
-                (rect.contains(point)
-                    && (!versions || (2..=u32::from(MAX_VARIANT_COUNT)).contains(&n)))
-                .then_some(n)
+            .map(|(i, entry)| ModelRow {
+                index: i + 1,
+                label: entry_label(entry),
+                enabled: state.chat.version_model_allowed(entry, scope),
+            }),
+    )
+    .filter(|model| allowed(&model.label))
+    .collect()
+}
+
+fn model_selection(state: &EditorState, slot: usize) -> Option<usize> {
+    use op_editor_core::chat::VariantModelChoice;
+    let scope = model_scope(state)?;
+    match state
+        .chat
+        .version_models(MAX_VARIANT_COUNT)
+        .get(slot)?
+        .as_ref()
+    {
+        None => Some(0),
+        Some(choice) => state
+            .chat
+            .available_models
+            .iter()
+            .position(|entry| {
+                state.chat.version_model_allowed(entry, scope)
+                    && VariantModelChoice::for_entry(entry).as_ref() == Some(choice)
             })
-            .or_else(|| {
-                if placement.modes[0].contains(point) {
-                    Some(SPLIT)
-                } else if self.variants_available && placement.modes[1].contains(point) {
-                    Some(VERSIONS)
-                } else {
-                    None
-                }
-            })
-            .or_else(|| {
-                placement
-                    .model_rows
-                    .iter()
-                    .enumerate()
-                    .find_map(|(i, rect)| {
-                        let forward = point.x >= rect.origin.x + 26.0;
-                        rect.contains(point)
-                            .then_some(MODELS_START + i as u32 * 2 + u32::from(forward))
-                    })
-            })
-            .or_else(|| {
-                (self.has_version_choices()
-                    && placement
-                        .reset_models
-                        .is_some_and(|rect| rect.contains(point)))
-                .then_some(MODELS_RESET)
-            })
+            .map(|i| i + 1),
     }
 }
 
-pub(super) fn hit_action(target: Option<u32>) -> super::ai_chat_hit::AIChatHit {
-    use super::ai_chat_hit::AIChatHit;
-    match target {
-        Some(SPLIT) => AIChatHit::SetTeamMode { separate: false },
-        Some(VERSIONS) => AIChatHit::SetTeamMode { separate: true },
-        Some(MODELS_RESET) => AIChatHit::ResetVersionModels,
-        Some(n) if (MODELS_START..MODELS_RESET).contains(&n) => AIChatHit::CycleVersionModel {
-            slot: ((n - MODELS_START) / 2) as usize,
-            forward: (n - MODELS_START) % 2 == 1,
-        },
-        Some(count) => AIChatHit::SetParallelAgents(count),
-        None => AIChatHit::Inside,
-    }
+pub fn visible(state: &EditorState) -> bool {
+    state
+        .editor_ui
+        .run_settings
+        .visible(state.editor_ui.parallel_agents_picker_open)
 }
 
-pub(super) fn paint(
-    cx: &mut PaintCx<'_>,
-    widget: &AIChatPlaceholder<'_>,
-    panel: Rect,
-    footer: &FooterLayout,
+pub fn search_active(state: &EditorState) -> bool {
+    state.editor_ui.parallel_agents_picker_open && state.editor_ui.run_settings.search_active()
+}
+
+pub(crate) fn opening_press(state: &EditorState, composer: Rect, point: Point2D) -> bool {
+    !visible(state) && layout::trigger(state, composer).is_some_and(|rect| rect.contains(point))
+}
+
+pub(super) fn paint_trigger(
+    cx: &mut super::PaintCx<'_>,
+    chat: &super::AIChatPlaceholder<'_>,
+    rect: Rect,
+    hot: bool,
 ) {
-    let bounds = layout(panel, footer, widget.version_row_count());
-    let theme = &widget.theme;
-    let locale = widget.locale;
-    let versions = widget.separate_team_selected();
-    let hover = widget.parallel_agents_picker_hover;
-    let tr = |key| op_i18n::translate(locale, key);
-    cx.backend.fill_round_rect(bounds.rect, 12.0, theme.card);
-    cx.backend
-        .stroke_round_rect(bounds.rect, 12.0, theme.border, 1.0);
-    draw_label(
-        cx,
-        tr("ai.team.parallel"),
-        12.0,
-        theme.foreground,
-        bounds.rect.origin.x + 12.0,
-        bounds.rect.origin.y + 20.0,
-    );
-    for (i, &rect) in bounds.counts.iter().enumerate() {
-        let n = (i + 1) as u32;
-        let enabled = !versions || (2..=u32::from(MAX_VARIANT_COUNT)).contains(&n);
-        let selected = n == widget.state.agent_team_size && enabled;
-        if selected || (enabled && hover == Some(n)) {
-            cx.backend.fill_round_rect(
-                rect,
-                7.0,
-                theme.muted.with_alpha(if selected { 0.80 } else { 0.48 }),
-            );
-        }
-        cx.backend.stroke_round_rect(
-            rect,
-            7.0,
-            theme.border.with_alpha(if enabled { 1.0 } else { 0.35 }),
-            1.0,
-        );
-        let x = rect.origin.x + rect.size.x / 2.0;
-        let y = rect.origin.y + rect.size.y / 2.0;
-        if selected && rect.size.x >= 38.0 {
-            draw_icon(
-                cx.backend,
-                Icon::Rocket,
-                Point2D::new(x - 13.0, y - 6.0),
-                12.0,
-                theme.speed_accent,
-                1.4,
-            );
-        }
-        draw_label(
-            cx,
-            &n.to_string(),
-            11.0,
-            theme
-                .foreground
-                .with_alpha(if enabled { 1.0 } else { 0.38 }),
-            x + if selected && rect.size.x >= 38.0 {
-                4.0
-            } else {
-                -3.0
-            },
-            footer_label_baseline(y, 11.0),
-        );
-    }
-    for (i, &rect) in bounds.modes.iter().enumerate() {
-        let selected = (i == 1) == versions;
-        let enabled = i == 0 || widget.variants_available;
-        let hovered = enabled && hover == Some(SPLIT + i as u32);
-        if selected || hovered {
-            cx.backend.fill_round_rect(
-                rect,
-                8.0,
-                theme.muted.with_alpha(if selected { 0.90 } else { 0.50 }),
-            );
-        }
-        cx.backend.stroke_round_rect(
+    use super::icons::{draw_icon, Icon};
+    let theme = &chat.theme;
+    if hot {
+        cx.backend.fill_round_rect(
             rect,
             8.0,
-            theme.border.with_alpha(if enabled { 1.0 } else { 0.45 }),
-            1.0,
-        );
-        let (title, hint) = if i == 0 {
-            ("ai.team.divide", "ai.team.divideHint")
-        } else if enabled {
-            ("ai.team.versions", "ai.team.versionsHint")
-        } else {
-            ("ai.team.versions", "ai.team.onlineHint")
-        };
-        let x = rect.origin.x + 8.0;
-        let y = rect.origin.y;
-        let w = rect.size.x - 16.0;
-        let opacity = if enabled { 1.0 } else { 0.52 };
-        let title = fit_footer_label(cx.backend, tr(title), 11.0, w);
-        let hint = fit_footer_label(cx.backend, tr(hint), 10.0, w);
-        draw_label(
-            cx,
-            &title,
-            11.0,
-            theme.foreground.with_alpha(opacity),
-            x,
-            y + 17.0,
-        );
-        draw_label(
-            cx,
-            &hint,
-            10.0,
-            theme.muted_foreground.with_alpha(opacity),
-            x,
-            y + 33.0,
+            theme.button_hover.with_alpha(theme.button_hover.a * 1.5),
         );
     }
-    if let Some(reset) = bounds.reset_models {
-        paint_model_rows(cx, widget, &bounds.model_rows, reset);
-        return;
-    }
-    let note = if !widget.variants_available {
-        tr("ai.team.onlineDetail").into()
-    } else if versions {
-        let model = widget
-            .state
-            .selected_model_entry()
-            .map_or(tr("ai.team.providerDefault"), |entry| {
-                entry.display_name.as_str()
-            });
-        op_i18n::translate_with(locale, "ai.team.sharedModel", &[("model", model)])
-    } else {
-        tr("ai.team.screenBudget").into()
-    };
-    let note = fit_footer_label(cx.backend, &note, 11.0, bounds.rect.size.x - 24.0);
-    draw_label(
-        cx,
-        &note,
-        11.0,
+    let count = chat.state.agent_team_size;
+    let x = rect.origin.x + if count <= 1 { 6.0 } else { 3.0 };
+    let mid = rect.origin.y + rect.size.y * 0.5;
+    draw_icon(
+        cx.backend,
+        Icon::Rocket,
+        Point2D::new(x, mid - 7.0),
+        14.0,
         theme.muted_foreground,
-        bounds.rect.origin.x + 12.0,
-        bounds.rect.origin.y + bounds.rect.size.y - 20.0,
+        1.3,
     );
+    if count > 1 {
+        super::ai_chat_panel_controls::draw_label(
+            cx,
+            &count.to_string(),
+            10.0,
+            theme.muted_foreground,
+            rect.origin.x + 19.0,
+            mid + 3.5,
+        );
+    }
 }
 
-fn paint_model_rows(
-    cx: &mut PaintCx<'_>,
-    widget: &AIChatPlaceholder<'_>,
-    rows: &[Rect],
-    reset: Rect,
-) {
-    let theme = &widget.theme;
-    let locale = widget.locale;
-    let daemon = widget.version_model_daemon_scope.unwrap_or(false);
-    let tr = |key| op_i18n::translate(locale, key);
-    let main = widget
-        .state
-        .selected_model_entry()
-        .map_or(tr("ai.team.providerDefault"), |entry| {
-            entry.display_name.as_str()
-        });
-    for (slot, (&rect, choice)) in rows
-        .iter()
-        .zip(widget.state.version_models(MAX_VARIANT_COUNT))
-        .enumerate()
-    {
-        let start = MODELS_START + slot as u32 * 2;
-        let hovered = widget
-            .parallel_agents_picker_hover
-            .is_some_and(|hover| hover == start || hover == start + 1);
-        if hovered {
-            cx.backend
-                .fill_round_rect(rect, 6.0, theme.muted.with_alpha(0.55));
-        }
-        cx.backend.stroke_round_rect(rect, 6.0, theme.border, 1.0);
-        let label = match choice {
-            Some(choice) => widget
-                .state
-                .version_model_entry(choice, daemon)
-                .map_or_else(
-                    || tr("ai.team.unavailableVersionModel").into(),
-                    |entry| match entry.builtin_provider_display_name.as_deref() {
-                        Some(provider) => format!("{} · {provider}", entry.display_name),
-                        None => entry.display_name.clone(),
-                    },
-                ),
-            None => op_i18n::translate_with(locale, "ai.team.mainVersionModel", &[("model", main)]),
+pub fn toggle(state: &mut EditorState, now: u64) {
+    if state.editor_ui.parallel_agents_picker_open {
+        motion::close(state, true, now);
+    } else {
+        state.editor_ui.close_chat_model_picker();
+        let count = if whole_versions(state) {
+            state
+                .chat
+                .agent_team_size
+                .clamp(2, MAX_VARIANT_COUNT.into())
+        } else {
+            state.chat.agent_team_size.clamp(1, 6)
         };
-        let label = format!("{} · {label}", op_editor_core::variant_letter(slot));
-        let label = fit_footer_label(cx.backend, &label, 11.0, rect.size.x - 52.0);
-        let y = rect.origin.y + rect.size.y * 0.5;
-        draw_label(
-            cx,
-            &label,
-            11.0,
-            theme.foreground,
-            rect.origin.x + 25.0,
-            footer_label_baseline(y, 11.0),
-        );
-        for (icon, x) in [
-            (Icon::ChevronLeft, rect.origin.x + 7.0),
-            (Icon::ChevronRight, rect.origin.x + rect.size.x - 19.0),
-        ] {
-            draw_icon(
-                cx.backend,
-                icon,
-                Point2D::new(x, y - 6.0),
-                12.0,
-                theme.muted_foreground,
-                1.4,
+        motion::open(state, Control::Count(count), now);
+    }
+}
+
+pub fn escape(state: &mut EditorState, now: u64) -> bool {
+    if !visible(state) {
+        return false;
+    }
+    let ui = &mut state.editor_ui;
+    ui.run_settings.keyboard_focus = true;
+    if ui.parallel_agents_picker_open {
+        if ui.run_settings.child.is_some() {
+            ui.run_settings.close_child(now, ui.reduced_motion);
+            motion::tick(state, now);
+        } else {
+            motion::close(state, true, now);
+        }
+    }
+    true
+}
+
+fn activate(state: &mut EditorState, control: Control, now: u64) {
+    use super::ai_chat_hit::AIChatHit as Hit;
+    use super::chat_click_flow::apply_chat_hit;
+    match control {
+        Control::Trigger => toggle(state, now),
+        Control::Count(n) => {
+            apply_chat_hit(state, Hit::SetParallelAgents(n), now);
+        }
+        Control::SplitScreens | Control::WholeVersions => {
+            apply_chat_hit(
+                state,
+                Hit::SetTeamMode {
+                    separate: control == Control::WholeVersions,
+                },
+                now,
             );
         }
+        Control::ResetModels => {
+            apply_chat_hit(state, Hit::ResetVersionModels, now);
+        }
+        Control::Explore => {
+            state.editor_ui.run_settings.open_child(
+                RunChildKind::Explore,
+                Control::ExploreOption(0),
+                now,
+            );
+        }
+        Control::ExploreOption(0) => {
+            let reduced = state.editor_ui.reduced_motion;
+            state.editor_ui.run_settings.close_child(now, reduced);
+        }
+        Control::Version(slot) => {
+            if version_control_open(state, slot).is_some() {
+                state.editor_ui.run_settings.open_child(
+                    RunChildKind::Version(slot),
+                    Control::Search,
+                    now,
+                );
+            }
+        }
+        Control::Model(index) => {
+            let Some(RunChildKind::Version(slot)) = state
+                .editor_ui
+                .run_settings
+                .child
+                .filter(|c| c.open)
+                .map(|c| c.kind)
+            else {
+                return;
+            };
+            let Some(scope) = version_control_open(state, slot) else {
+                return;
+            };
+            if state
+                .chat
+                .set_version_model(slot, index.checked_sub(1), scope)
+            {
+                let reduced = state.editor_ui.reduced_motion;
+                state.editor_ui.run_settings.close_child(now, reduced);
+            }
+        }
+        Control::Search => state.editor_ui.run_settings.search.touch(now),
+        Control::ExploreOption(_) => {}
     }
-    let enabled = widget.has_version_choices();
-    if enabled && widget.parallel_agents_picker_hover == Some(MODELS_RESET) {
-        cx.backend
-            .fill_round_rect(reset, 6.0, theme.muted.with_alpha(0.55));
+    motion::tick(state, now);
+}
+
+pub fn draw(
+    backend: &mut dyn RenderBackend,
+    state: &EditorState,
+    composer: Rect,
+    size: (f32, f32),
+    now: u64,
+) {
+    if let Some(layout) = layout::resolve(state, composer, size, now) {
+        paint::draw(backend, state, &layout, now);
     }
-    let label = fit_footer_label(
-        cx.backend,
-        tr("ai.team.resetVersionModels"),
-        11.0,
-        reset.size.x - 12.0,
+}
+
+pub fn press(
+    state: &mut EditorState,
+    composer: Rect,
+    size: (f32, f32),
+    point: Point2D,
+    now: u64,
+) -> bool {
+    if layout::trigger(state, composer).is_some_and(|rect| rect.contains(point)) {
+        toggle(state, now);
+        return true;
+    }
+    let Some(layout) = layout::resolve(state, composer, size, now) else {
+        return false;
+    };
+    if !state.editor_ui.parallel_agents_picker_open {
+        return true;
+    }
+    state.editor_ui.run_settings.keyboard_focus = false;
+    if let Some(child) = &layout.child {
+        if state.editor_ui.run_settings.child.is_some_and(|c| c.open) {
+            if let Some(row) = child
+                .rows
+                .iter()
+                .find(|row| child.popup.frame(row.rect).contains(point))
+            {
+                if row.enabled {
+                    set_focus(state, row.control, now);
+                    activate(state, row.control, now);
+                }
+            } else if !child.popup.frame(child.popup.rect).contains(point) {
+                let ui = &mut state.editor_ui;
+                ui.run_settings.close_child(now, ui.reduced_motion);
+                motion::tick(state, now);
+            }
+        }
+        return true;
+    }
+    if let Some(row) = layout
+        .rows
+        .iter()
+        .find(|row| layout.root.frame(row.rect).contains(point))
+    {
+        if row.enabled {
+            set_focus(state, row.control, now);
+            activate(state, row.control, now);
+        }
+    } else if !layout.root.frame(layout.root.rect).contains(point) {
+        motion::close(state, false, now);
+    }
+    true
+}
+
+pub fn hover(
+    state: &mut EditorState,
+    composer: Rect,
+    size: (f32, f32),
+    point: Point2D,
+    now: u64,
+) -> Option<bool> {
+    let layout = layout::resolve(state, composer, size, now)?;
+    let (rows, popup) = layout
+        .child
+        .as_ref()
+        .map_or((layout.rows.as_slice(), layout.root), |child| {
+            (child.rows.as_slice(), child.popup)
+        });
+    let hover = rows
+        .iter()
+        .find(|row| row.enabled && popup.frame(row.rect).contains(point))
+        .map(|row| row.control);
+    let changed = std::mem::replace(&mut state.editor_ui.run_settings.hover, hover) != hover;
+    Some(changed)
+}
+
+pub fn scroll(
+    state: &mut EditorState,
+    composer: Rect,
+    size: (f32, f32),
+    point: Point2D,
+    delta: f32,
+    now: u64,
+) -> Option<bool> {
+    let layout = layout::resolve(state, composer, size, now)?;
+    let Some(child) = layout
+        .child
+        .filter(|child| child.popup.frame(child.popup.rect).contains(point))
+    else {
+        return Some(false);
+    };
+    if !matches!(child.kind, RunChildKind::Version(_)) || delta == 0.0 {
+        return Some(false);
+    }
+    let max = models(state).len().saturating_sub(MODEL_VISIBLE_ROWS);
+    let first = &mut state.editor_ui.run_settings.first_model;
+    let next = first
+        .saturating_add_signed(if delta > 0.0 { 1 } else { -1 })
+        .min(max);
+    Some(std::mem::replace(first, next) != next)
+}
+
+pub fn ime_rect(state: &EditorState, composer: Rect, size: (f32, f32), now: u64) -> Option<Rect> {
+    if !search_active(state) {
+        return None;
+    }
+    let child = layout::resolve(state, composer, size, now)?.child?;
+    let rect = child.popup.frame(
+        child
+            .rows
+            .iter()
+            .find(|row| row.control == Control::Search)?
+            .rect,
     );
-    draw_label(
-        cx,
-        &label,
-        11.0,
-        if enabled {
-            theme.foreground
-        } else {
-            theme.muted_foreground.with_alpha(0.55)
-        },
-        reset.origin.x + 6.0,
-        footer_label_baseline(reset.origin.y + reset.size.y * 0.5, 11.0),
-    );
+    Some(Rect::xywh(
+        rect.origin.x + 9.0,
+        rect.origin.y + 4.0,
+        1.0,
+        18.0,
+    ))
+}
+
+fn set_focus(state: &mut EditorState, next: Control, now: u64) {
+    let model_pos = if let Control::Model(index) = next {
+        models(state).iter().position(|row| row.index == index)
+    } else {
+        None
+    };
+    let run = &mut state.editor_ui.run_settings;
+    if let Some(pos) = model_pos {
+        if pos < run.first_model {
+            run.first_model = pos;
+        } else if pos >= run.first_model + MODEL_VISIBLE_ROWS {
+            run.first_model = pos + 1 - MODEL_VISIBLE_ROWS;
+        }
+    }
+    run.focus = Some(next);
+    if next == Control::Search {
+        run.search.touch(now);
+    }
+}
+
+pub fn text(state: &mut EditorState, value: &str, now: u64) -> bool {
+    if !visible(state) {
+        return false;
+    }
+    if search_active(state) {
+        let search = &mut state.editor_ui.run_settings.search;
+        let value: String = value
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(160)
+            .collect();
+        if search.text().len() <= 512 && !value.is_empty() {
+            search.insert_str(&value, now);
+            state.editor_ui.run_settings.first_model = 0;
+        }
+    }
+    true
+}
+
+pub fn key(
+    state: &mut EditorState,
+    composer: Rect,
+    size: (f32, f32),
+    key: &str,
+    value: Option<&str>,
+    modifiers: (bool, bool, bool),
+    dom_text: bool,
+    now: u64,
+) -> Option<bool> {
+    let (modified, shift, alt) = modifiers;
+    let Some(layout) = layout::resolve(state, composer, size, now) else {
+        if !modified
+            && matches!(key, "Enter" | " ")
+            && state.editor_ui.run_settings.focus == Some(Control::Trigger)
+            && layout::trigger(state, composer).is_some()
+        {
+            toggle(state, now);
+            state.editor_ui.run_settings.keyboard_focus = true;
+            return Some(true);
+        }
+        return None;
+    };
+    if key == "Escape" && !modified {
+        return Some(escape(state, now));
+    }
+    if !state.editor_ui.parallel_agents_picker_open
+        || state
+            .editor_ui
+            .run_settings
+            .child
+            .is_some_and(|child| !child.open)
+    {
+        return Some(true);
+    }
+    state.editor_ui.run_settings.keyboard_focus = true;
+    let focus = state.editor_ui.run_settings.focus;
+    if search_active(state) {
+        let input = &mut state.editor_ui.run_settings.search;
+        match key {
+            "Backspace" if !modified => {
+                input.backspace(now);
+                state.editor_ui.run_settings.first_model = 0;
+            }
+            "Delete" if !modified => {
+                input.delete_forward(now);
+                state.editor_ui.run_settings.first_model = 0;
+            }
+            "ArrowLeft" if !modified => input.move_left(shift, now),
+            "ArrowRight" if !modified => input.move_right(shift, now),
+            "Home" => input.move_home(shift, now),
+            "End" => input.move_end(shift, now),
+            "a" | "A" if modified => input.select_all(),
+            "v" | "V" if modified => return Some(false),
+            _ if !modified && !alt && value.is_some() && !matches!(key, "Enter" | "Tab") => {
+                if dom_text {
+                    return Some(false);
+                }
+                return Some(text(state, value.unwrap_or_default(), now));
+            }
+            "ArrowUp" | "ArrowDown" | "Enter" | "Tab" => {
+                return key_controls(state, layout, focus, key, shift, now)
+            }
+            _ => return Some(true),
+        }
+        return Some(true);
+    }
+    if !modified && !alt {
+        return key_controls(state, layout, focus, key, shift, now);
+    }
+    Some(true)
+}
+
+fn key_controls(
+    state: &mut EditorState,
+    layout: layout::RunLayout,
+    focus: Option<Control>,
+    key: &str,
+    shift: bool,
+    now: u64,
+) -> Option<bool> {
+    let targets: Vec<_> = match layout.child.as_ref().map(|child| child.kind) {
+        Some(RunChildKind::Version(_)) => std::iter::once(Control::Search)
+            .chain(
+                models(state)
+                    .into_iter()
+                    .filter(|row| row.enabled)
+                    .map(|row| Control::Model(row.index)),
+            )
+            .collect(),
+        Some(RunChildKind::Explore) => vec![Control::ExploreOption(0)],
+        None => layout
+            .rows
+            .iter()
+            .filter(|row| row.enabled)
+            .map(|row| row.control)
+            .collect(),
+    };
+    if targets.is_empty() {
+        return Some(true);
+    }
+    let index = focus.and_then(|focus| targets.iter().position(|&target| target == focus));
+    let last = targets.len() - 1;
+    let next = match key {
+        "Tab" if shift => index.map_or(last, |i| if i == 0 { last } else { i - 1 }),
+        "Tab" => index.map_or(0, |i| (i + 1) % targets.len()),
+        "ArrowUp" | "ArrowLeft" => index.unwrap_or(0).saturating_sub(1),
+        "ArrowDown" | "ArrowRight" => index.map_or(0, |i| (i + 1).min(last)),
+        "Home" => 0,
+        "End" => last,
+        "Enter" | " " => {
+            if focus == Some(Control::Search) {
+                if let Some(&target) = targets.get(1) {
+                    set_focus(state, target, now);
+                    activate(state, target, now);
+                }
+            } else if let Some(target) = index.and_then(|i| targets.get(i)).copied() {
+                activate(state, target, now);
+            }
+            return Some(true);
+        }
+        _ => return Some(true),
+    };
+    set_focus(state, targets[next], now);
+    Some(true)
 }

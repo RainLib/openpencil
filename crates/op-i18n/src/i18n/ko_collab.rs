@@ -2,6 +2,14 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "ai.team.sequential" => "여러 변형을 하나씩 탐색",
+        "ai.team.sequentialUnavailable" => "순차 탐색은 사용할 수 없습니다",
+        "ai.team.exploreStyle" => "스타일",
+        "ai.team.exploreCreative" => "창의성",
+        "ai.team.versionModels" => "버전별 모델",
+        "ai.team.off" => "끔",
+        "ai.team.resetShort" => "초기화",
+        "ai.team.noMatchingModels" => "일치하는 모델이 없습니다",
         "ai.team.mainVersionModel" => "기본 모델 · {{model}}",
         "ai.team.unavailableVersionModel" => "모델을 사용할 수 없음",
         "ai.team.resetVersionModels" => "기본 모델로 돌리기",

@@ -2,10 +2,11 @@
 //! at the end of the pipeline keep platform focus, clipboard, and history
 //! ownership with the hosts.
 
+use super::ai_chat_run_settings as run_settings;
 use super::editor_navigation::{self as nav, Action, Outcome};
 use super::press_flow;
 use super::LayerPanelHit;
-use crate::{layout_scene::LayoutScene, Point2D};
+use crate::{layout_scene::LayoutScene, Point2D, Rect};
 use op_editor_core::{
     toolbar_state::EditorNavigationView as View, EditorState, Tool, ToolbarAction,
 };
@@ -20,6 +21,7 @@ pub trait NavigationHost {
     fn navigation_state(&mut self) -> &mut EditorState;
     fn navigation_scene(&mut self) -> (&mut EditorState, &LayoutScene);
     fn navigation_metrics(&self) -> (f32, f32, u64);
+    fn navigation_composer(&self, w: f32, h: f32) -> Option<Rect>;
     fn navigation_input_active(&self) -> bool;
     fn navigation_blur(&mut self);
     fn navigation_invalidate(&mut self);
@@ -76,6 +78,15 @@ pub trait NavigationHost {
             }
             return true;
         }
+        if let Some(composer) = self.navigation_composer(w, h) {
+            if run_settings::opening_press(self.navigation_state(), composer, point) {
+                self.commit_inputs_for_run_settings();
+            }
+            if run_settings::press(self.navigation_state(), composer, (w, h), point, now) {
+                self.navigation_invalidate();
+                return true;
+            }
+        }
         let outcome = nav::press(self.navigation_state(), point, w, h);
         self.finish_editor_navigation(outcome, w, h) == Some(true)
     }
@@ -93,7 +104,9 @@ pub trait NavigationHost {
 
     fn insert_editor_navigation_text(&mut self, text: &str) -> bool {
         let (_, _, now) = self.navigation_metrics();
-        if !nav::text(self.navigation_state(), text, now) {
+        if !run_settings::text(self.navigation_state(), text, now)
+            && !nav::text(self.navigation_state(), text, now)
+        {
             return false;
         }
         self.navigation_invalidate();
@@ -122,6 +135,16 @@ pub trait NavigationHost {
         if let Some(changed) = super::dashboard::hover(self.navigation_state(), point, w, h, now) {
             return Some(changed);
         }
+        if let Some(composer) = self.navigation_composer(w, h) {
+            if let Some(changed) =
+                run_settings::hover(self.navigation_state(), composer, (w, h), point, now)
+            {
+                if changed {
+                    self.navigation_invalidate();
+                }
+                return Some(changed);
+            }
+        }
         if super::editor_panel_chrome::inspector_hover(self.navigation_state(), point, w) {
             self.navigation_invalidate();
             return Some(true);
@@ -146,11 +169,62 @@ pub trait NavigationHost {
         {
             return Some(changed);
         }
+        if let Some(composer) = self.navigation_composer(w, h) {
+            if let Some(changed) =
+                run_settings::scroll(self.navigation_state(), composer, (w, h), point, delta, now)
+            {
+                if changed {
+                    self.navigation_invalidate();
+                }
+                return Some(changed);
+            }
+        }
         let changed = nav::scroll(self.navigation_state(), point, delta, w, h)?;
         if changed {
             self.navigation_invalidate();
         }
         Some(changed)
+    }
+
+    fn apply_run_settings_a11y(&mut self, id: u64, is_focus: bool) -> Option<bool> {
+        let (w, h, now) = self.navigation_metrics();
+        let rect = self.navigation_composer(w, h)?;
+        if id == run_settings::accessibility::TRIGGER_ID
+            && !is_focus
+            && !run_settings::visible(self.navigation_state())
+        {
+            self.commit_inputs_for_run_settings();
+        }
+        let action = run_settings::accessibility::action(
+            self.navigation_state(),
+            id,
+            is_focus,
+            rect,
+            (w, h),
+            now,
+        );
+        if action == Some(true) {
+            self.navigation_invalidate();
+        }
+        if action.is_none() && is_focus && !run_settings::visible(self.navigation_state()) {
+            if self
+                .navigation_state()
+                .editor_ui
+                .run_settings
+                .focus
+                .take()
+                .is_some()
+            {
+                self.navigation_invalidate();
+            }
+        }
+        action
+    }
+
+    fn commit_inputs_for_run_settings(&mut self) {
+        let composer_focused = self.navigation_state().chat.focused;
+        self.navigation_blur();
+        self.navigation_state().chat.focused = composer_focused;
     }
 
     fn open_editor_context_menu(
@@ -209,6 +283,23 @@ pub trait NavigationHost {
                 self.navigation_invalidate();
             }
             return Some(handled);
+        }
+        if let Some(composer) = self.navigation_composer(w, h) {
+            if let Some(handled) = run_settings::key(
+                self.navigation_state(),
+                composer,
+                (w, h),
+                key,
+                value,
+                modifiers,
+                dom_text,
+                now,
+            ) {
+                if handled {
+                    self.navigation_invalidate();
+                }
+                return Some(handled);
+            }
         }
         let outcome = nav::key(
             self.navigation_state(),
@@ -297,6 +388,9 @@ macro_rules! impl_professional_editor_host {
             fn navigation_metrics(&self) -> (f32, f32, u64) {
                 (self.last_viewport_w, self.last_viewport_h, self.now_ms)
             }
+            fn navigation_composer(&self, w: f32, h: f32) -> Option<$crate::Rect> {
+                self.ai_chat_rect(w, h)
+            }
 
             fn navigation_input_active(&self) -> bool {
                 self.input_active()
@@ -318,6 +412,37 @@ macro_rules! impl_professional_editor_host {
         }
 
         impl $host {
+            pub(super) fn paint_run_settings(
+                &self,
+                backend: &mut dyn $crate::RenderBackend,
+                w: f32,
+                h: f32,
+            ) {
+                if $crate::widgets::ai_chat_run_settings::visible(&self.editor_state) {
+                    if let Some(rect) = self.ai_chat_rect(w, h) {
+                        $crate::widgets::ai_chat_run_settings::draw(
+                            backend,
+                            &self.editor_state,
+                            rect,
+                            (w, h),
+                            self.now_ms,
+                        );
+                    }
+                }
+            }
+
+            pub(super) fn run_settings_ime_anchor(&self, w: f32, h: f32) -> Option<$crate::Rect> {
+                if !$crate::widgets::ai_chat_run_settings::search_active(&self.editor_state) {
+                    return None;
+                }
+                $crate::widgets::ai_chat_run_settings::ime_rect(
+                    &self.editor_state,
+                    self.ai_chat_rect(w, h)?,
+                    (w, h),
+                    self.now_ms,
+                )
+            }
+
             pub fn set_modifier_direct_select(&mut self, held: bool) {
                 self.editor_state.editor_ui.canvas_direct_select_held = held;
             }

@@ -337,24 +337,20 @@ fn ai_chat_run_settings_keeps_count_picker_open_until_escape() {
     assert!(host.apply_click(speed_point.x, speed_point.y, viewport_w, viewport_h));
     assert!(host.editor_state().editor_ui.parallel_agents_picker_open);
 
-    // With the picker open, find and click the "2x" row.
-    let panel = op_editor_ui::widgets::AIChatPlaceholder::from_editor(host.editor_state());
-    let mut row_point = None;
-    let mut ry = rect.origin.y;
-    'scan: while ry < rect.origin.y + rect.size.y {
-        let mut rx = rect.origin.x;
-        while rx < rect.origin.x + rect.size.x {
-            let p = op_editor_ui::Point2D::new(rx, ry);
-            if panel.hit_test(rect, p) == Some(AIChatHit::SetParallelAgents(2)) {
-                row_point = Some(p);
-                break 'scan;
-            }
-            rx += 2.0;
-        }
-        ry += 2.0;
-    }
-    let row_point = row_point.expect("parallel agents picker row 2 should be hittable");
-    assert!(host.apply_click(row_point.x, row_point.y, viewport_w, viewport_h));
+    host.set_now_ms(150);
+    let tree = host.accessibility_tree_update(viewport_w, viewport_h);
+    let (_, row) = tree
+        .nodes
+        .iter()
+        .find(|(id, _)| id.0 == 43_012)
+        .expect("count 2");
+    let row = row.bounds().unwrap();
+    assert!(host.apply_press(
+        ((row.x0 + row.x1) * 0.5) as f32,
+        ((row.y0 + row.y1) * 0.5) as f32,
+        viewport_w,
+        viewport_h,
+    ));
     assert_eq!(host.editor_state().chat.agent_team_size, 2);
     // Run Settings also owns mode selection. Keep it open after a count change.
     assert!(host.editor_state().editor_ui.parallel_agents_picker_open);
