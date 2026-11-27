@@ -1,0 +1,50 @@
+{
+  "version": "1.2",
+  "children": [
+    {
+      "type": "rectangle",
+      "id": "browser-slot",
+      "name": "Web preview slot",
+      "x": 80.0,
+      "y": 110.0,
+      "width": 540.0,
+      "height": 540.0,
+      "fill": [
+        {
+          "type": "solid",
+          "color": "#eaf2fa"
+        }
+      ],
+      "children": [
+        {
+          "type": "text",
+          "id": "n1",
+          "name": "Browser · static placeholder",
+          "role": "openpencil:live-browser:v1",
+          "explain": "http://127.0.0.1:8741/index.html",
+          "x": 12.0,
+          "y": 12.0,
+          "content": "Browser layer (static placeholder)",
+          "fontFamily": "Arial",
+          "fontSize": 14.0,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#164E63"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "id": "web01-live-browser-slot",
+  "app": {
+    "name": "WEB-01 Browser slot",
+    "version": "1",
+    "id": "web01-live-browser-slot"
+  },
+  "editorMeta": {
+    "activePageIndex": 0,
+    "preserveAuthoredGeometry": false
+  }
+}

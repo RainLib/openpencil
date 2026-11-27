@@ -359,3 +359,7 @@ wl-clipboard-rs = "0.9"
 
 [dev-dependencies]
 static_assertions = "1"
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+# Only the opt-in R13 window probe loads the separately built Swift shim.
+libloading = "0.8"
