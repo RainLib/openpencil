@@ -295,7 +295,8 @@ impl crate::ChatState {
 
 /// An explicit Home or workspace route wins. The online capability still
 /// decides before the request goes out, and the daemon re-checks it.
-pub fn pin_composer_team_route(state: &mut crate::EditorState) {
+/// Returns whether this send uses the composer's version model settings.
+pub fn pin_composer_team_route(state: &mut crate::EditorState) -> bool {
     if state.chat.launch_route == crate::LaunchRoute::Auto
         && state.chat.team_build_separate
         && state.chat.agent_team_size >= 2
@@ -304,5 +305,8 @@ pub fn pin_composer_team_route(state: &mut crate::EditorState) {
         state.chat.launch_route = crate::LaunchRoute::Variants(crate::clamp_variant_count(
             state.chat.agent_team_size.min(u8::MAX.into()) as u8,
         ));
+        true
+    } else {
+        false
     }
 }

@@ -784,3 +784,6 @@ pub(crate) fn lock_image_thumb_registry() -> std::sync::MutexGuard<'static, ()> 
 #[cfg(test)]
 #[path = "web_canvas_server_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "web_chat_variant_model_tests.rs"]
+mod variant_model_tests;

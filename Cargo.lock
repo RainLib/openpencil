@@ -4785,6 +4785,7 @@ dependencies = [
  "sha2",
  "signal-hook",
  "skia-safe",
+ "stacker",
  "tokio",
  "tracing",
  "windows-sys 0.61.2",

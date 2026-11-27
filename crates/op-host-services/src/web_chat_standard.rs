@@ -13,6 +13,7 @@ use base64::Engine as _;
 #[cfg(test)]
 use op_ai::chat_provider::StopReason;
 use op_ai::chat_provider::{ChatAttachment, ChatHistoryRole};
+use op_editor_core::chat::BuiltinVariantModel;
 use op_editor_core::chat::MAX_ATTACHMENT_BYTES;
 #[cfg(test)]
 use op_editor_core::EditorCommand;
@@ -58,6 +59,8 @@ use sink::WebDesignDocSink;
 mod stream_routes;
 use stream_routes::{stream_chat_route, stream_modify_route, stream_new_design_route};
 
+#[path = "web_chat_variant_models.rs"]
+mod variant_models;
 #[path = "web_chat_standard_variants.rs"]
 mod variants;
 
@@ -75,6 +78,7 @@ pub struct WebStandardTurnRequest {
     transient_builtin: Option<BuiltinAgentConfig>,
     /// Browser-pinned route (Studio Home / draft refine); `Auto` classifies as before.
     launch_route: op_editor_core::LaunchRoute,
+    variant_models: Vec<Option<BuiltinVariantModel>>,
     /// The browser's UI locale (`"locale"`, BCP-47): a variants run stamps
     /// localized direction names (`方案 A`) on the boards it lands.
     locale: Option<op_editor_core::Locale>,
@@ -119,6 +123,7 @@ pub fn parse_standard_turn_body(body: &str) -> Option<WebStandardTurnRequest> {
         Some(value) => Some(crate::web_credentials::parse_transient_builtin(value)?),
     };
     let launch_route = parse_launch_route(obj);
+    let variant_models = variant_models::parse(obj.get("variantModels"), launch_route)?;
     let locale = obj
         .get("locale")
         .and_then(Value::as_str)
@@ -126,6 +131,7 @@ pub fn parse_standard_turn_body(body: &str) -> Option<WebStandardTurnRequest> {
     Some(WebStandardTurnRequest {
         ai,
         launch_route,
+        variant_models,
         locale,
         document_json,
         editor_meta,
@@ -249,6 +255,12 @@ pub fn stream_standard_turn<W: Write>(
     let mode = state.lock().unwrap_or_else(|p| p.into_inner()).mode;
     let route = route_for_mode(req.launch_route, mode);
     crate::ai_proxy::write_sse_headers(out, cors_origin)?;
+    // Validate explicit model choices against the daemon's current scope
+    // before importing a supplied document or starting any model call.
+    let resolved_versions = match variant_models::resolve(state, &req) {
+        Ok(resolved) => resolved,
+        Err(error) => return write_error_event(out, &error.to_string()),
+    };
     if route != req.launch_route {
         let locale = req.locale.unwrap_or(op_editor_core::Locale::EnUs);
         events::write_thinking_event(out, op_i18n::translate(locale, "ai.team.onlineFallback"))?;
@@ -319,20 +331,45 @@ pub fn stream_standard_turn<W: Write>(
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .credential_persistence;
-    let providers = (|| -> Result<_, WebChatStandardError> {
-        let resolve = |chat_session| {
-            crate::ai_proxy::proxy_provider_for_request_with_chat_session(
-                &snapshot,
-                &req.ai,
-                chat_session,
-                credential_persistence,
-            )
-            // `ProxyProviderError` is transparent, so the sentence the SSE
-            // `error` event carries is unchanged; this variant is flat
-            // because the resolve step reports one sentence to the browser.
-            .map_err(|error| WebChatStandardError::ProviderResolve(error.to_string()))?
-            .ok_or(WebChatStandardError::NoModelConfigured)
+    let resolve = |chat_session| {
+        crate::ai_proxy::proxy_provider_for_request_with_chat_session(
+            &snapshot,
+            &req.ai,
+            chat_session,
+            credential_persistence,
+        )
+        // `ProxyProviderError` is transparent, so the sentence the SSE
+        // `error` event carries is unchanged; this variant is flat
+        // because the resolve step reports one sentence to the browser.
+        .map_err(|error| WebChatStandardError::ProviderResolve(error.to_string()))?
+        .ok_or(WebChatStandardError::NoModelConfigured)
+    };
+    let target = CanvasWriteTarget {
+        state,
+        hub,
+        write_barrier,
+    };
+    if let Some(count) = req.launch_route.variant_count() {
+        let (provider, model, models) = match resolved_versions {
+            Some(resolved) => (
+                resolved.main_provider,
+                Some(resolved.main_model),
+                resolved.slots,
+            ),
+            None => match resolve(false) {
+                Ok(provider) => (provider, model, Vec::new()),
+                Err(error) => return write_error_event(out, &error.to_string()),
+            },
         };
+        let run = variants::WebVariantsRun {
+            request: design_request_for(&req, &snapshot, model),
+            count,
+            locale: req.locale.unwrap_or(snapshot.editor_ui.locale),
+            models,
+        };
+        return variants::stream_variants_route(out, run, snapshot, provider, target);
+    }
+    let providers = (|| -> Result<_, WebChatStandardError> {
         Ok((resolve(false)?, resolve(true)?, resolve(false)?))
     })();
     let (classify_provider, chat_provider, design_provider) = match providers {
@@ -369,24 +406,7 @@ pub fn stream_standard_turn<W: Write>(
             )
         }
         crate::chat_intent::DesignIntent::New => {
-            let target = CanvasWriteTarget {
-                state,
-                hub,
-                write_barrier,
-            };
-            match req.launch_route.variant_count() {
-                Some(count) => {
-                    let request = design_request_for(&req, &snapshot, model);
-                    let locale = req.locale.unwrap_or(snapshot.editor_ui.locale);
-                    let run = variants::WebVariantsRun {
-                        request,
-                        count,
-                        locale,
-                    };
-                    variants::stream_variants_route(out, run, snapshot, design_provider, target)
-                }
-                None => stream_new_design_route(out, req, snapshot, design_provider, model, target),
-            }
+            stream_new_design_route(out, req, snapshot, design_provider, model, target)
         }
     }
 }

@@ -177,7 +177,52 @@ pub async fn run_design_variants(
     providers: &ValidationProviders<'_>,
     indicator_epoch: Option<u64>,
 ) -> Result<RunSummary, OrchestratorError> {
-    let jobs = variant_jobs(request, plans, base_state);
+    run_routed_design_variants(
+        request,
+        plans,
+        base_state,
+        llm,
+        sink,
+        on_progress,
+        abort,
+        providers,
+        indicator_epoch,
+        &[],
+    )
+    .await
+}
+
+/// A resolved override binds the concrete client and its validation
+/// transport to the same model the planner and member log will report.
+/// Matching only by model name would collide across configured providers.
+pub struct VariantBackend<'a> {
+    pub model: &'a str,
+    pub llm: &'a dyn LlmClient,
+    pub validation: &'a ValidationProviders<'a>,
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn run_routed_design_variants(
+    request: &DesignRequest,
+    plans: &[VariantPlan],
+    base_state: &EditorState,
+    llm: &dyn LlmClient,
+    sink: &mut dyn DocSink,
+    on_progress: &mut dyn FnMut(Progress),
+    abort: &AbortFlag,
+    providers: &ValidationProviders<'_>,
+    indicator_epoch: Option<u64>,
+    backends: &[Option<VariantBackend<'_>>],
+) -> Result<RunSummary, OrchestratorError> {
+    let mut jobs = variant_jobs(request, plans, base_state);
+    let backend = |index| backends.get(index).and_then(Option::as_ref);
+    for job in &mut jobs {
+        if let Some(target) = backend(job.plan.index) {
+            job.request.model = Some(target.model.to_owned());
+            // The main request's optional provider hint does not apply.
+            job.request.provider = None;
+        }
+    }
     run_variants_inner(
         jobs,
         sink,
@@ -186,6 +231,8 @@ pub async fn run_design_variants(
         indicator_epoch,
         |job, tap| {
             let abort = tap.abort.clone();
+            let (llm, providers) = backend(job.plan.index)
+                .map_or((llm, providers), |target| (target.llm, target.validation));
             async move { run_variant_job(job, tap, llm, &abort, providers).await }
         },
     )
@@ -329,6 +376,12 @@ where
         let index = plan.index;
         let member_abort = &controls[slot].flag;
         let outcome = result.and_then(|(state, summary)| {
+            if !member_abort.is_set() && !state.active_children().is_empty() {
+                on_progress(member.progress(TeamUpdate::Staged {
+                    task: plan.name.clone(),
+                    node_count: summary.total_nodes,
+                }));
+            }
             let before = indicator_epoch.map(|_| collect_active_node_ids(sink.state()));
             let mut guarded = MemberSink {
                 sink,

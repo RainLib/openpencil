@@ -152,3 +152,41 @@ mod tests {
         assert_eq!(credential.expect("credential")["model"], "current-model");
     }
 }
+use op_editor_core::chat::{BuiltinVariantModel, VariantModelChoice};
+
+/// The standard daemon route accepts explicit versions only from the
+/// exact daemon catalog. Stale choices are errors, not default requests.
+pub(crate) fn version_models(
+    state: &op_editor_core::EditorState,
+    count: u8,
+    has_daemon_main: bool,
+) -> Option<Vec<Option<BuiltinVariantModel>>> {
+    let choices = state.chat.version_models(count);
+    let Some(last) = choices.iter().rposition(Option::is_some) else {
+        return Some(Vec::new());
+    };
+    if !has_daemon_main {
+        return None;
+    }
+    choices[..=last]
+        .iter()
+        .map(|choice| {
+            let Some(choice) = choice else {
+                return Some(None);
+            };
+            state.chat.version_model_entry(choice, true)?;
+            match choice {
+                VariantModelChoice::Daemon(target) => Some(Some(target.clone())),
+                _ => None,
+            }
+        })
+        .collect()
+}
+
+pub(crate) fn reject_version_models(state: &mut op_editor_core::EditorState) {
+    if let Some(message) = state.chat.messages.last_mut() {
+        message.content = "error: A version model is unavailable in this session. Choose another model or reset to the main model.".into();
+        message.streaming = false;
+    }
+    state.chat.pending_attachments.clear();
+}

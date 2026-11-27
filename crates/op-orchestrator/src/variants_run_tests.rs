@@ -227,9 +227,10 @@ fn directions_run_concurrently_and_land_in_slot_order() {
         assert!(matches!(receipt.as_slice(), [
             TeamUpdate::Queued { .. },
             TeamUpdate::Started,
+            TeamUpdate::Staged { node_count, .. },
             TeamUpdate::Committed { node_ids, .. },
             TeamUpdate::Finished { outcome: TeamOutcome::Completed, .. },
-        ] if !node_ids.is_empty() && node_ids.iter().all(|id| sink.state.active_children()
+        ] if *node_count > 0 && !node_ids.is_empty() && node_ids.iter().all(|id| sink.state.active_children()
              .iter().any(|root| root.id_str() == id))));
     }
 

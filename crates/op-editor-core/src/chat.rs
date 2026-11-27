@@ -29,10 +29,12 @@ pub mod models;
 mod session;
 #[cfg(test)]
 mod tests;
+mod variant_models;
 
 pub use instance::ChatInstanceId;
 pub use message::{ChatImage, ChatMessage, ChatRole, ChatToolCall};
 pub use models::{AgentProvider, ModelEntry};
+pub use variant_models::{BuiltinVariantModel, VariantModelChoice, VersionModelSettings};
 
 /// Re-export of the chat-request knobs from `op-ai` so callers of
 /// `op-editor-core` get one import path. `ThinkingMode` / `EffortLevel`
@@ -284,6 +286,8 @@ pub struct ChatState {
     pub agent_team_size: u32,
     /// Whether the composer will run a complete design in each slot.
     pub team_build_separate: bool,
+    /// Run Settings belongs to the chat tab, not the document or provider settings.
+    pub variant_models: VersionModelSettings,
     /// Agents currently running / total agents in the active design-loop
     /// turn. `(0, 0)` when idle; `(1, 1)` for a single design-loop turn;
     /// extended to `(N, M)` when parallel sub-agents land in Phase 3.1.
@@ -368,6 +372,7 @@ impl Default for ChatState {
             effort_level: EffortLevel::Low,
             agent_team_size: 1,
             team_build_separate: false,
+            variant_models: Default::default(),
             agents_running: (0, 0),
             pending_attachments: Vec::new(),
             pending_attachment_pick: false,

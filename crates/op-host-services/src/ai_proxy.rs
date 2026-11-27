@@ -371,7 +371,7 @@ pub fn models_json(editor: &EditorState) -> String {
 
 /// Web-request provider constructor: browser-owned agents dial with
 /// connect-time DNS screening; operator-owned daemon agents stay trusted.
-fn web_provider_for_agent(
+pub(crate) fn web_provider_for_agent(
     agent: &BuiltinAgentConfig,
     selected_model: &str,
 ) -> Option<Box<dyn ChatProvider>> {

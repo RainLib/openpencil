@@ -117,7 +117,8 @@ fn launch_if_pending_inner(
     let Some(user_text) = host.editor_state_mut().chat.pending_send.take() else {
         return false;
     };
-    op_editor_core::agent_team::pin_composer_team_route(host.editor_state_mut());
+    let composer_versions =
+        op_editor_core::agent_team::pin_composer_team_route(host.editor_state_mut());
     // Consume the pinned route (resetting it to `Auto`) — Home and the
     // 成品视图's restyle pin `Orchestrator` because their whole-design
     // briefs only finish on the orchestrator pipeline with
@@ -142,7 +143,14 @@ fn launch_if_pending_inner(
     // provider kind: no classifier vote, no design-agent loop.
     if let Some(count) = launch_route.variant_count() {
         let text = &effective_user_text;
-        if launch_variants::launch_variants_turn(host, text, count, current_chat, current_design) {
+        if launch_variants::launch_variants_turn(
+            host,
+            text,
+            count,
+            composer_versions,
+            current_chat,
+            current_design,
+        ) {
             return true;
         }
     }

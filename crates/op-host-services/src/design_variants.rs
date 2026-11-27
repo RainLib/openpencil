@@ -15,11 +15,13 @@ use op_ai::chat_provider::ChatProvider;
 use op_editor_core::EditorState;
 use op_editor_host_core::design::{DesignCmdReq, DesignDelta, DesignSession, RemoteDocSink};
 use op_orchestrator::variants::VariantPlan;
+use op_orchestrator::variants_run::VariantBackend;
 use op_orchestrator::{
     AbortFlag, DesignRequest, DocSink, LlmClient, OrchestratorError, Progress, RunSummary,
     SkippedScreenshotProvider, SkippedVisionLlmClient, ValidationProviders,
 };
 
+use crate::chat_provider_llm::ChatProviderLlmClient;
 use crate::chat_runtime::block_on_anywhere;
 use crate::pre_validator::LintPreValidator;
 use crate::validation_providers::{
@@ -29,6 +31,49 @@ use crate::validation_providers::{
 
 #[path = "design_variant_labels.rs"]
 mod labels;
+
+/// One authorised slot. The constructor at the host boundary pins the
+/// provider config to this model, rather than relying on a prompt hint.
+pub struct VariantModelBackend {
+    pub model: String,
+    pub provider: Arc<dyn ChatProvider>,
+}
+
+struct VariantVisionProviders {
+    pre_validator: LintPreValidator,
+    screenshot: RealScreenshotProvider,
+    stub_screenshot: SkippedScreenshotProvider,
+    stub_vision: SkippedVisionLlmClient,
+    system_prompt: String,
+}
+
+impl VariantVisionProviders {
+    fn validation<'a>(
+        &'a self,
+        vision: Option<&'a ChatVisionLlmClient>,
+    ) -> ValidationProviders<'a> {
+        let (screenshot, vision, system_prompt): (_, &dyn op_orchestrator::VisionLlmClient, _) =
+            if let Some(client) = vision {
+                (
+                    &self.screenshot as &dyn op_orchestrator::ScreenshotProvider,
+                    client,
+                    self.system_prompt.clone(),
+                )
+            } else {
+                (
+                    &self.stub_screenshot as &dyn op_orchestrator::ScreenshotProvider,
+                    &self.stub_vision,
+                    String::new(),
+                )
+            };
+        ValidationProviders {
+            pre_validator: &self.pre_validator,
+            screenshot,
+            vision,
+            system_prompt,
+        }
+    }
+}
 
 /// Spawn a worker that generates `plans.len()` directions of `request`
 /// side by side. `vision_provider` has the same meaning as in
@@ -40,6 +85,7 @@ pub fn start_variants<L: LlmClient + Send + 'static>(
     plans: Vec<VariantPlan>,
     initial_state: EditorState,
     vision_provider: Option<Arc<dyn ChatProvider>>,
+    models: Vec<Option<VariantModelBackend>>,
 ) -> DesignSession {
     let (delta_tx, delta_rx) = mpsc::channel::<DesignDelta>();
     let (cmd_tx, cmd_rx) = mpsc::channel::<DesignCmdReq>();
@@ -62,6 +108,7 @@ pub fn start_variants<L: LlmClient + Send + 'static>(
                 indicator_epoch,
                 worker_abort,
                 vision_provider,
+                models,
             )
         })
     {
@@ -89,6 +136,7 @@ fn run_variants_worker<L: LlmClient + Send>(
     indicator_epoch: u64,
     abort: AbortFlag,
     vision_provider: Option<Arc<dyn ChatProvider>>,
+    models: Vec<Option<VariantModelBackend>>,
 ) {
     let mut sink = RemoteDocSink::new(cmd_tx, initial_state.clone());
     let summary = {
@@ -103,6 +151,7 @@ fn run_variants_worker<L: LlmClient + Send>(
                 abort: &abort,
                 indicator_epoch: Some(indicator_epoch),
                 vision_provider,
+                models: &models,
             },
             &llm,
             &mut sink,
@@ -144,6 +193,8 @@ pub struct VariantsRun<'a> {
     /// Same meaning as in [`start_variants`]: the Class-C vision loop runs
     /// per direction only when supplied AND `OPENPENCIL_VISION_VALIDATION=1`.
     pub vision_provider: Option<Arc<dyn ChatProvider>>,
+    /// Position is the direction index. Missing entries follow the main model.
+    pub models: &'a [Option<VariantModelBackend>],
 }
 
 /// Run every direction to completion on the calling thread, landing each
@@ -163,42 +214,76 @@ pub fn drive_design_variants(
         abort,
         indicator_epoch,
         vision_provider,
+        models,
     } = run;
-    let pre_validator = LintPreValidator;
-    let real = vision_provider
-        .filter(|_| vision_validation_enabled())
-        .map(|provider| {
-            (
-                RealScreenshotProvider,
-                ChatVisionLlmClient::new(provider).with_model(request.model.clone()),
-                validation_system_prompt(),
-            )
-        });
-    let stub_screenshot = SkippedScreenshotProvider;
-    let stub_vision = SkippedVisionLlmClient;
-    let (screenshot, vision, system_prompt): (
-        &dyn op_orchestrator::ScreenshotProvider,
-        &dyn op_orchestrator::VisionLlmClient,
-        String,
-    ) = match &real {
-        Some((shot, vis, prompt)) => (shot, vis, prompt.clone()),
-        None => (&stub_screenshot, &stub_vision, String::new()),
+    let vision_enabled = vision_validation_enabled();
+    let default_vision = vision_provider
+        .filter(|_| vision_enabled)
+        .map(|provider| ChatVisionLlmClient::new(provider).with_model(request.model.clone()));
+    let validation = VariantVisionProviders {
+        pre_validator: LintPreValidator,
+        screenshot: RealScreenshotProvider,
+        stub_screenshot: SkippedScreenshotProvider,
+        stub_vision: SkippedVisionLlmClient,
+        system_prompt: if vision_enabled {
+            validation_system_prompt()
+        } else {
+            String::new()
+        },
     };
-    let providers = ValidationProviders {
-        pre_validator: &pre_validator,
-        screenshot,
-        vision,
-        system_prompt,
-    };
-    block_on_anywhere(op_orchestrator::variants_run::run_design_variants(
-        request,
-        plans,
-        base_state,
-        llm,
-        sink,
-        on_progress,
-        abort,
-        &providers,
-        indicator_epoch,
-    ))
+    let providers = validation.validation(default_vision.as_ref());
+    let clients: Vec<_> = models
+        .iter()
+        .map(|slot| {
+            slot.as_ref().map(|target| {
+                let llm = ChatProviderLlmClient::new(target.provider.clone())
+                    .with_model(Some(target.model.clone()));
+                let vision = vision_enabled.then(|| {
+                    ChatVisionLlmClient::new(target.provider.clone())
+                        .with_model(Some(target.model.clone()))
+                });
+                (target.model.as_str(), llm, vision)
+            })
+        })
+        .collect();
+    let backends_with_validation: Vec<_> = clients
+        .iter()
+        .map(|entry| {
+            entry
+                .as_ref()
+                .map(|(model, llm, vision)| (*model, llm, validation.validation(vision.as_ref())))
+        })
+        .collect();
+    let backends: Vec<_> = backends_with_validation
+        .iter()
+        .map(|entry| {
+            entry
+                .as_ref()
+                .map(|(model, llm, validation)| VariantBackend {
+                    model,
+                    llm: *llm,
+                    validation,
+                })
+        })
+        .collect();
+    // A complete pipeline's future is polled inside the variants driver's
+    // own select/cancellation frames. Debug builds overflowed both desktop
+    // workers and daemon connections on the default 2 MiB thread stack.
+    // Grow only this route, on the calling thread, so borrowed sinks and
+    // per-member cancellation keep their original ownership.
+    const MIB: usize = 1024 * 1024;
+    stacker::maybe_grow(4 * MIB, 8 * MIB, || {
+        block_on_anywhere(op_orchestrator::variants_run::run_routed_design_variants(
+            request,
+            plans,
+            base_state,
+            llm,
+            sink,
+            on_progress,
+            abort,
+            &providers,
+            indicator_epoch,
+            &backends,
+        ))
+    })
 }

@@ -27,7 +27,9 @@ use super::events::{
 };
 use super::{CanvasWriteTarget, WebDesignDocSink};
 use crate::chat_provider_llm::ChatProviderLlmClient;
-use crate::design_variants::{drive_design_variants, localize_variant_plans, VariantsRun};
+use crate::design_variants::{
+    drive_design_variants, localize_variant_plans, VariantModelBackend, VariantsRun,
+};
 
 /// What one web variants turn asks for.
 pub(super) struct WebVariantsRun {
@@ -37,6 +39,7 @@ pub(super) struct WebVariantsRun {
     pub(super) count: u8,
     /// Locale the direction names are written in.
     pub(super) locale: Locale,
+    pub(super) models: Vec<Option<VariantModelBackend>>,
 }
 
 /// The `variant` frame for a direction-level report; `None` for every
@@ -74,6 +77,7 @@ pub(super) fn stream_variants_route<W: Write>(
         request,
         count,
         locale,
+        models,
     } = run;
     let count = LaunchRoute::Variants(count)
         .variant_count()
@@ -126,6 +130,7 @@ pub(super) fn stream_variants_route<W: Write>(
                 abort: &abort,
                 indicator_epoch: Some(epoch),
                 vision_provider: Some(provider_arc),
+                models: &models,
             },
             &llm,
             &mut sink,
