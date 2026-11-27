@@ -494,8 +494,8 @@ pub(super) fn request_pdf_download(state: &op_editor_core::EditorState, boards: 
     }
 }
 
-/// Export dialog → Export: SVG downloads vector markup from the
-/// shared serializer; PDF asks the local web-canvas daemon to emit
+/// Export dialog → Export: SVG downloads the shared vector markup and any
+/// local image patches; PDF asks the local web-canvas daemon to emit
 /// the same Skia vector PDF as desktop; raster formats ask that same
 /// daemon to run desktop's Skia offscreen exporter.
 pub(super) fn export_image<C: RepaintContext + 'static>(inner: &InnerRc<C>) {
@@ -505,7 +505,18 @@ pub(super) fn export_image<C: RepaintContext + 'static>(inner: &InnerRc<C>) {
     // dialog derives its pre-filled name.
     let file_name = file_actions::export_download_file_name(b.host().editor_state());
     if fmt == ExportFormat::Svg {
-        match file_actions::export_svg_document(b.host().editor_state()) {
+        #[cfg(target_arch = "wasm32")]
+        let canvas = b.host().motion_export_canvas();
+        let result = file_actions::export_svg_document(b.host().editor_state(), |bitmap| {
+            #[cfg(target_arch = "wasm32")]
+            return crate::canvaskit::file_svg::rasterize(canvas.as_ref(), bitmap);
+            #[cfg(not(target_arch = "wasm32"))]
+            Err(op_editor_ui::svg_export::SvgExportError::FileRasterFailed(
+                bitmap.node.id.clone(),
+            ))
+        });
+        drop(b);
+        match result {
             Ok(svg) => {
                 if let Err(e) = crate::web_clipboard::download_bytes(
                     &file_name,
@@ -515,7 +526,19 @@ pub(super) fn export_image<C: RepaintContext + 'static>(inner: &InnerRc<C>) {
                     web_sys::console::error_1(&e);
                 }
             }
-            Err(e) => console_error(&format!("[export-svg] {e}")),
+            Err(e) => {
+                console_error(&format!("[export-svg] {e}"));
+                let mut b = inner.borrow_mut();
+                let host = b.host_mut();
+                host.editor_state_mut().editor_ui.show_toast(
+                    "preview.toast",
+                    vec![("message".to_string(), e.to_string())],
+                    op_editor_core::editor_toast::EditorToastLevel::Warn,
+                    crate::listener::now_ms_perf(),
+                );
+                host.mark_editor_state_dirty();
+                let _ = b.repaint();
+            }
         }
         return;
     }

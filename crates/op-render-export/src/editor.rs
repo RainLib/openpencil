@@ -10,8 +10,7 @@ use op_editor_core::{EditorState, ExportFormat, HomeFamily};
 use crate::motion::{export_motion_bytes, MotionExportOptions, MotionFormat};
 use crate::pdf::{render_deck_pdf_boards_bytes, render_deck_pdf_bytes, render_pdf_bytes};
 use crate::{
-    render_node_on_page_raster_bytes, render_node_svg_bytes, render_page_raster_bytes,
-    render_svg_bytes, ExportError, RasterFormat,
+    render_node_on_page_raster_bytes, render_page_raster_bytes, ExportError, RasterFormat,
 };
 
 /// Scope captured when the shell drains an export action.
@@ -149,13 +148,10 @@ fn render_configured(state: &EditorState) -> Result<(&'static str, Vec<u8>), Exp
             "image/webp",
             render_raster(page, single_node, RasterFormat::Webp, scale)?,
         )),
-        ExportFormat::Svg => {
-            let bytes = match single_node {
-                Some(id) => render_node_svg_bytes(&scene, id)?,
-                None => render_svg_bytes(&scene)?,
-            };
-            Ok(("image/svg+xml", bytes))
-        }
+        ExportFormat::Svg => Ok((
+            "image/svg+xml",
+            crate::svg_file::render(scene, single_node)?,
+        )),
         ExportFormat::Pdf => unreachable!("PDF returned before active-page scene construction"),
     }
 }

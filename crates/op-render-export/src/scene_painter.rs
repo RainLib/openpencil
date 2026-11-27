@@ -57,6 +57,25 @@ pub fn paint_node(canvas: &Canvas, node: &SceneNode) {
     });
 }
 
+/// A File SVG patch admitted with an already decoded PNG. Do not depend on
+/// the global discovery queue or reuse a reduced-resolution preview raster.
+pub(super) fn paint_svg_bitmap(
+    canvas: &Canvas,
+    node: &SceneNode,
+    id: u64,
+    image: skia_safe::Image,
+) {
+    EXPORT_BACKEND.with(|cell| {
+        let mut backend = cell.borrow_mut();
+        backend.install_raster_image(id, image, u32::MAX);
+        let mut frame = NativeFrameBackend::new(&mut backend, canvas);
+        let mut cx = PaintCx {
+            backend: &mut frame,
+        };
+        canvas_viewport_paint::paint_node(&mut cx, node, Point2D::ZERO, 1.0, no_cull());
+    });
+}
+
 /// Paint top-level page nodes as siblings, preserving the live canvas's
 /// draw order and mask scope.
 pub fn paint_nodes(canvas: &Canvas, nodes: &[SceneNode]) {

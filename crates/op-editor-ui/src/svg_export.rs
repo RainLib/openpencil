@@ -11,11 +11,14 @@ use std::fmt::Write as _;
 mod composite;
 #[cfg(test)]
 mod composite_tests;
+mod file;
 mod image_metadata;
 #[path = "svg_export_rect.rs"]
 mod rect;
 mod text_anchor;
 mod transform;
+
+pub use file::{serialize_file_svg, SvgBitmap};
 
 use rect::{emit_rect, emit_rect_fill, emit_rect_stroke_overlay, emit_widget_frame_background};
 use transform::{
@@ -53,6 +56,14 @@ pub enum SvgExportError {
     ShaderTextureUnsupported(String),
     /// The emitter does not serialize the sibling-mask compositing plan.
     SiblingMaskUnsupported(String),
+    /// A visual operation outside the supported File SVG subset.
+    FileLayerUnsupported { id: String, reason: &'static str },
+    /// No supported PNG bytes are available to this export scope.
+    FileImageUnavailable(String),
+    /// The renderer could not paint the admitted PNG layer.
+    FileRasterFailed(String),
+    /// The source or local raster patches would exceed the export budget.
+    FileBitmapLimit(String),
 }
 
 impl std::fmt::Display for SvgExportError {
@@ -69,6 +80,24 @@ impl std::fmt::Display for SvgExportError {
             }
             SvgExportError::SiblingMaskUnsupported(id) => {
                 write!(f, "node {id} is a sibling mask that this SVG exporter cannot preserve; export as PNG")
+            }
+            SvgExportError::FileLayerUnsupported { id, reason } => {
+                write!(f, "SVG cannot preserve {reason} on {id}. Export as PNG.")
+            }
+            SvgExportError::FileImageUnavailable(id) => {
+                write!(
+                    f,
+                    "SVG needs a valid PNG for {id}. Load it or grant its folder."
+                )
+            }
+            SvgExportError::FileRasterFailed(id) => {
+                write!(
+                    f,
+                    "Could not render SVG's PNG patch for {id}. No SVG exported."
+                )
+            }
+            SvgExportError::FileBitmapLimit(id) => {
+                write!(f, "{id} exceeds the SVG bitmap budget. Export as PNG.")
             }
         }
     }

@@ -94,6 +94,15 @@ extern "C" {
     #[cfg(target_arch = "wasm32")]
     #[wasm_bindgen(method, js_name = deleteExportSurface)]
     pub(super) fn delete_export_surface(this: &OpCk, surface: &JsValue);
+    #[cfg(target_arch = "wasm32")]
+    #[wasm_bindgen(method, catch, js_name = encodeFileSvgPng)]
+    pub(super) fn encode_file_svg_png(
+        this: &OpCk,
+        surface: &JsValue,
+    ) -> Result<js_sys::Uint8Array, JsValue>;
+    #[cfg(target_arch = "wasm32")]
+    #[wasm_bindgen(method, catch, js_name = validateFileSvgPng)]
+    pub(super) fn validate_file_svg_png(this: &OpCk, png: &[u8]) -> Result<bool, JsValue>;
 
     #[wasm_bindgen(method, js_name = beginFrame)]
     pub(super) fn begin_frame(this: &OpCk);

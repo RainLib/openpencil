@@ -25,6 +25,8 @@ mod backend;
 mod backend_state;
 mod bindings;
 mod convert;
+#[cfg(target_arch = "wasm32")]
+pub(crate) mod file_svg;
 mod inner;
 mod live_browser;
 mod measure;

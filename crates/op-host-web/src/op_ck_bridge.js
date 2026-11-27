@@ -1181,6 +1181,26 @@ export async function opCkInit(canvasId) {
       raster.delete();
       CK.Free(memory);
     },
+    encodeFileSvgPng({raster}) {
+      const image = raster.makeImageSnapshot();
+      try {
+        const png = image.encodeToBytes(CK.ImageFormat.PNG);
+        if (!png) throw new Error('CanvasKit could not encode the SVG patch');
+        return new Uint8Array(png);
+      } finally { image.delete(); }
+    },
+    validateFileSvgPng(png) {
+      const image = CK.MakeImageFromEncoded(copyBytes(png));
+      if (!image) return false;
+      // Header parsing alone accepts some broken streams. Force pixel decode
+      // before allowing the shared paint path to embed an apparent success.
+      try {
+        return !!image.readPixels(0, 0, {
+          width: image.width(), height: image.height(), colorType: CK.ColorType.RGBA_8888,
+          alphaType: CK.AlphaType.Unpremul, colorSpace: CK.ColorSpace.SRGB,
+        });
+      } finally { image.delete(); }
+    },
 
     beginFrame() {
       // Discard any leaked save / clip / matrix state from a prior (possibly

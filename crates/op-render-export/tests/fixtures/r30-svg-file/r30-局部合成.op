@@ -1,0 +1,37 @@
+{
+  "version": "0.8.0",
+  "children": [
+    {
+      "type": "frame", "id": "hybrid-board", "name": "R30 Hybrid Board",
+      "x": 40, "y": 50, "width": 360, "height": 216, "layout": "none", "clipContent": true,
+      "children": [
+        {
+          "type": "text", "id": "vector-title", "name": "Vector title",
+          "x": 24, "y": 159, "width": 210, "height": 32,
+          "content": "Editable SVG text", "fontFamily": "Arial", "fontSize": 21,
+          "fill": [{"type": "solid", "color": "#4A71B2"}]
+        },
+        {
+          "type": "rectangle", "id": "png-leaf", "name": "Rounded alpha PNG",
+          "x": 192, "y": 32, "width": 128, "height": 80, "opacity": 0.75, "cornerRadius": 40,
+          "fill": [{"type": "image", "mode": "fill", "url": "./素材/定位.png"}]
+        },
+        {
+          "type": "rectangle", "id": "under-picture", "name": "Vector under the PNG",
+          "x": 267, "y": 60, "width": 16, "height": 22,
+          "fill": [{"type": "solid", "color": "#E8BA36"}]
+        },
+        {
+          "type": "path", "id": "vector-path", "name": "Editable triangle",
+          "x": 24, "y": 32, "width": 132, "height": 106,
+          "d": "M 0 106 L 66 0 L 132 106 Z", "fill": [{"type": "solid", "color": "#35AD73"}]
+        }
+      ]
+    },
+    {
+      "type": "rectangle", "id": "page-only", "name": "Page-only vector",
+      "x": 448, "y": 62, "width": 60, "height": 48,
+      "fill": [{"type": "solid", "color": "#D3AA36"}]
+    }
+  ]
+}

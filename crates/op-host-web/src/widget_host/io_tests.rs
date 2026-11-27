@@ -472,8 +472,9 @@ fn opened_op_state_arms_missing_font_detection_through_ingest_install() {
 #[test]
 fn export_svg_document_returns_vector_markup() {
     let host = WidgetHost::new();
-    let svg = crate::file_actions::export_svg_document(&host.editor_state)
-        .expect("starter document exports svg");
+    let svg =
+        crate::file_actions::export_svg_document(&host.editor_state, |_| panic!("vector only"))
+            .expect("starter document exports svg");
 
     assert!(svg.starts_with("<svg "), "missing SVG root: {svg}");
     assert!(
@@ -488,7 +489,8 @@ fn export_svg_document_uses_single_selection() {
     let mut state = op_editor_core::EditorState::sample();
     state.set_single_selection(op_editor_core::NodeId::new("n11"));
 
-    let svg = crate::file_actions::export_svg_document(&state).expect("selected svg");
+    let svg = crate::file_actions::export_svg_document(&state, |_| panic!("vector only"))
+        .expect("selected svg");
 
     assert!(svg.contains("n11"), "selected node missing: {svg}");
     assert!(!svg.contains("n13"), "unselected sibling leaked: {svg}");

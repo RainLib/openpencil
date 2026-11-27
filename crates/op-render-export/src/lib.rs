@@ -35,6 +35,7 @@ pub mod motion;
 pub mod pdf;
 mod scene_painter;
 mod svg;
+mod svg_file;
 
 pub use editor::{
     default_export_file_name, export_editor_state, export_editor_state_to_path, EditorExportScope,

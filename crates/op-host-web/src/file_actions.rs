@@ -50,16 +50,18 @@ pub fn export_download_file_name(state: &EditorState) -> String {
     op_editor_core::export_name::default_export_file_name(state)
 }
 
-pub fn export_svg_document(state: &EditorState) -> Result<String, DocumentExportError> {
+pub fn export_svg_document(
+    state: &EditorState,
+    rasterize: impl FnMut(
+        op_editor_ui::svg_export::SvgBitmap<'_>,
+    ) -> Result<Vec<u8>, op_editor_ui::svg_export::SvgExportError>,
+) -> Result<String, DocumentExportError> {
     let scene = op_pen_loader::editor_state_to_active_page_export_layout_scene(state);
-    if state.selection_count() == 1 && state.selection.anchor.is_real() {
-        Ok(op_editor_ui::svg_export::serialize_node_svg(
-            &scene,
-            state.selection.anchor.as_str(),
-        )?)
-    } else {
-        Ok(op_editor_ui::svg_export::serialize_active_page_svg(&scene)?)
-    }
+    let selected = (state.selection_count() == 1 && state.selection.anchor.is_real())
+        .then(|| state.selection.anchor.as_str());
+    Ok(op_editor_ui::svg_export::serialize_file_svg(
+        scene, selected, rasterize,
+    )?)
 }
 
 #[derive(Debug)]
