@@ -93,6 +93,20 @@ extern "C" {
         b: f32,
         a: f32,
     );
+    #[wasm_bindgen(method, js_name = fillDropShadow)]
+    pub(super) fn fill_drop_shadow(
+        this: &OpCk,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        radius: f32,
+        blur: f32,
+        r: f32,
+        g: f32,
+        b: f32,
+        a: f32,
+    );
     #[wasm_bindgen(method, js_name = fillRoundRectPerCorner)]
     pub(super) fn fill_round_rect_per_corner(
         this: &OpCk,
@@ -602,6 +616,8 @@ extern "C" {
     );
     #[wasm_bindgen(method)]
     pub(super) fn save(this: &OpCk);
+    #[wasm_bindgen(method, js_name = pushBlurLayer)]
+    pub(super) fn push_blur_layer(this: &OpCk, sigma: f32);
     #[wasm_bindgen(method, js_name = pushCompositeLayer)]
     pub(super) fn push_composite_layer(
         this: &OpCk,

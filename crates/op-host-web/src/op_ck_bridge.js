@@ -476,14 +476,8 @@ export async function opCkInit(canvasId) {
   const cachedStrokePaint = new CK.Paint();
   const fillPaint = (r, g, b, a) => { const p = cachedFillPaint; p.setColor(col(r, g, b, a)); p.setAntiAlias(true); setPaintStyle(p, CK.PaintStyle.Fill); return p; };
   const strokePaint = (r, g, b, a, w) => { const p = cachedStrokePaint; p.setColor(col(r, g, b, a)); p.setAntiAlias(true); setPaintStyle(p, CK.PaintStyle.Stroke); p.setStrokeWidth(w); p.setStrokeCap(CK.StrokeCap.Round); p.setStrokeJoin(CK.StrokeJoin.Round); return p; };
-  // Dedicated (allocated + `.delete()`d) fill paint for the one call site
-  // that needs a SECOND live fill paint while `drawText`'s cached `p` (see
-  // above) is already in scope: `drawScriptRun` is invoked both standalone
-  // AND nested inside `drawText`'s per-segment loop, so it cannot safely
-  // share the single cached fill paint without the outer and inner draws
-  // fighting over the same object mid-loop. Kept as a plain allocation
-  // rather than a second cache since text draws are far less frequent than
-  // the primitive-shape hot path this task targets.
+  // Dedicated fill paint for nested draws (e.g. drawScriptRun inside drawText)
+  // and for effects whose filters or blend state must not reach the cache.
   const allocFillPaint = (r, g, b, a) => { const p = new CK.Paint(); p.setColor(col(r, g, b, a)); p.setAntiAlias(true); setPaintStyle(p, CK.PaintStyle.Fill); return p; };
   // Quote the authored family so names with spaces stay one CSS token, and
   // strip quote/backslash so a family name can't break out of the shorthand.
@@ -1188,6 +1182,27 @@ export async function opCkInit(canvasId) {
     fillRect(x, y, w, h, r, g, b, a) { const p = fillPaint(r, g, b, a); canvas.drawRect(CK.LTRBRect(x, y, x + w, y + h), p); },
     strokeRect(x, y, w, h, r, g, b, a, sw) { const p = strokePaint(r, g, b, a, sw); canvas.drawRect(CK.LTRBRect(x, y, x + w, y + h), p); },
     fillRoundRect(x, y, w, h, rad, r, g, b, a) { const p = fillPaint(r, g, b, a); canvas.drawRRect(CK.RRectXY(CK.LTRBRect(x, y, x + w, y + h), rad, rad), p); },
+    fillDropShadow(x, y, w, h, radius, blur, r, g, b, a) {
+      // Like native, use half the caller's zoom-adjusted blur radius as a
+      // device-space sigma. The canvas matrix still transforms the geometry.
+      const sigma = blur * 0.5;
+      const mask = sigma > 0 && CK.MaskFilter && CK.MaskFilter.MakeBlur
+        ? CK.MaskFilter.MakeBlur(CK.BlurStyle.Normal, sigma, false)
+        : null;
+      const rrect = uniformRRect(x, y, w, h, radius);
+      if (!mask) {
+        canvas.drawRRect(rrect, fillPaint(r, g, b, a));
+        return;
+      }
+      const paint = allocFillPaint(r, g, b, a);
+      try {
+        paint.setMaskFilter(mask);
+        canvas.drawRRect(rrect, paint);
+      } finally {
+        paint.delete();
+        mask.delete();
+      }
+    },
     fillRoundRectPerCorner(x, y, w, h, tl, tr, br, bl, r, g, b, a) {
       const rr = Float32Array.of(x, y, x + w, y + h, tl, tl, tr, tr, br, br, bl, bl);
       const p = fillPaint(r, g, b, a); canvas.drawRRect(rr, p);
@@ -1911,6 +1926,26 @@ export async function opCkInit(canvasId) {
       path.delete();
     },
     save() { canvas.save(); },
+    pushBlurLayer(sigma) {
+      const filter = sigma > 0 && CK.ImageFilter && CK.ImageFilter.MakeBlur
+        ? CK.ImageFilter.MakeBlur(sigma, sigma, CK.TileMode.Decal, null)
+        : null;
+      if (!filter) {
+        canvas.save();
+        return;
+      }
+      // Filter only this layer's draws at restore, not the backdrop. Leave
+      // the bounds unset so blur can extend past the shapes within the clip.
+      const paint = new CK.Paint();
+      try {
+        paint.setAntiAlias(true);
+        paint.setImageFilter(filter);
+        canvas.saveLayer(paint);
+      } finally {
+        paint.delete();
+        filter.delete();
+      }
+    },
     pushCompositeLayer(x, y, w, h, opacity, blendMode) {
       const paint = new CK.Paint();
       paint.setAlphaf(Math.max(0, Math.min(1, opacity)));

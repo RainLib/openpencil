@@ -65,6 +65,21 @@ pub(super) fn fill_round_rect(ck: &OpCk, rect: Rect, radius: f32, color: Color) 
     );
 }
 
+pub(super) fn fill_drop_shadow(ck: &OpCk, rect: Rect, radius: f32, blur: f32, color: Color) {
+    ck.fill_drop_shadow(
+        rect.origin.x,
+        rect.origin.y,
+        rect.size.x,
+        rect.size.y,
+        radius,
+        blur,
+        color.r.clamp(0.0, 1.0),
+        color.g.clamp(0.0, 1.0),
+        color.b.clamp(0.0, 1.0),
+        color.a.clamp(0.0, 1.0),
+    );
+}
+
 pub(super) fn fill_round_rect_per_corner(ck: &OpCk, rect: Rect, radii: [f32; 4], color: Color) {
     ck.fill_round_rect_per_corner(
         rect.origin.x,

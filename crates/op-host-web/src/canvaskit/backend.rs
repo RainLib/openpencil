@@ -51,6 +51,9 @@ impl RenderBackend for CanvasKitBackend {
     fn fill_round_rect(&mut self, rect: Rect, radius: f32, color: Color) {
         ops::fill_round_rect(&self.ck, rect, radius, color);
     }
+    fn fill_drop_shadow(&mut self, rect: Rect, radius: f32, blur: f32, color: Color) {
+        ops::fill_drop_shadow(&self.ck, rect, radius, blur, color);
+    }
     fn fill_round_rect_per_corner(&mut self, rect: Rect, radii: [f32; 4], color: Color) {
         ops::fill_round_rect_per_corner(&self.ck, rect, radii, color);
     }
@@ -667,6 +670,9 @@ impl RenderBackend for CanvasKitBackend {
     }
     fn save(&mut self) {
         self.ck.save();
+    }
+    fn push_blur_layer(&mut self, sigma: f32) {
+        self.ck.push_blur_layer(sigma);
     }
     fn push_composite_layer(&mut self, bounds: Rect, opacity: f32, mode: ImageBlendMode) {
         self.ck.push_composite_layer(
