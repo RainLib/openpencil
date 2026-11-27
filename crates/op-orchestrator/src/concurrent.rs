@@ -34,6 +34,7 @@ use crate::model_profile::ModelTier;
 use crate::plan::{OrchestratorPlan, Subtask};
 use crate::retry::{is_non_retryable, is_self_check_rejection};
 use crate::screen_groups::ScreenGroup;
+use crate::screen_team::ScreenTeam;
 use crate::subagent::{
     reveal_now_millis, run_subtask_with_reveal_at_and_outcomes, IntentCheckMode,
 };
@@ -42,6 +43,7 @@ use crate::types::{
 };
 use futures::stream::FuturesUnordered;
 use futures::StreamExt;
+use op_editor_core::agent_team::TeamUpdate;
 use op_editor_core::{EditorCommand, EditorState};
 use std::sync::Arc;
 use tokio::sync::{mpsc, Semaphore};
@@ -498,6 +500,7 @@ pub(crate) struct ConcurrentPhaseResult {
 pub(crate) async fn run_screen_groups_concurrent(
     groups: &[ScreenGroup],
     group_identities: &[AgentIdentity],
+    team: &ScreenTeam,
     plan: &OrchestratorPlan,
     request: &DesignRequest,
     llm: &dyn LlmClient,
@@ -525,7 +528,7 @@ pub(crate) async fn run_screen_groups_concurrent(
     // finish. The desktop can now create stable per-agent bubbles without
     // guessing group ownership from interleaved subtask events.
     for (group_idx, (group, identity)) in groups.iter().zip(group_identities).enumerate() {
-        let subtasks = group
+        let subtasks: Vec<_> = group
             .indices
             .iter()
             .map(|&idx| {
@@ -533,6 +536,14 @@ pub(crate) async fn run_screen_groups_concurrent(
                 (subtask.id.clone(), subtask.label.clone())
             })
             .collect();
+        team.queued(
+            group_idx,
+            group,
+            identity,
+            &subtasks,
+            request.model.clone(),
+            on_progress,
+        );
         on_progress(Progress::worker_scoped(
             group_idx,
             group.screen.clone(),
@@ -590,11 +601,13 @@ pub(crate) async fn run_screen_groups_concurrent(
     // then acks that worker so the same group may proceed to its next subtask.
     while remaining > 0 {
         tokio::select! {
+            biased;
             Some(event) = event_rx.recv() => {
                 match apply_worker_event(
                     event,
                     groups,
                     group_identities,
+                    team,
                     plan,
                     sink,
                     agent_indicator_epoch,
@@ -616,9 +629,20 @@ pub(crate) async fn run_screen_groups_concurrent(
                     None => {}
                 }
             }
-            Some((_g_idx, result)) = worker_futures.next() => {
+            Some((index, result)) = worker_futures.next() => {
                 remaining -= 1;
                 aborted_mid |= result.aborted;
+                // The worker's channel events precede its terminal receipt,
+                // including when both are ready in the same poll.
+                let group_outcomes = || groups[index].indices.iter()
+                    .filter_map(|&i| per_subtask[i].as_ref().map(|(outcome, _)| outcome));
+                if !result.aborted && group_outcomes().any(|outcome| {
+                    outcome.node_count == 0 && crate::run_salvage_feedback::should_salvage(Some(outcome))
+                }) {
+                    team.emit(index, TeamUpdate::RetryQueued, on_progress);
+                } else {
+                    team.finish(index, group_outcomes(), result.aborted, on_progress);
+                }
             }
         }
     }
@@ -632,6 +656,7 @@ pub(crate) async fn run_screen_groups_concurrent(
             event,
             groups,
             group_identities,
+            team,
             plan,
             sink,
             agent_indicator_epoch,

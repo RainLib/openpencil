@@ -61,6 +61,8 @@ pub struct ChatMessage {
     /// Provider-neutral design activity. CLI orchestrator progress and
     /// built-in tool events can both target this presentation model.
     pub activities: Vec<ChatActivity>,
+    /// Runtime execution records, not model history or document data.
+    pub team_members: Vec<crate::agent_team::MemberRecord>,
     /// Structured terminal metadata for provider history and diagnostics. The
     /// transcript must not recover these values by parsing visible prose.
     pub completion: Option<ChatCompletion>,
@@ -115,6 +117,7 @@ impl ChatMessage {
             thinking: String::new(),
             tool_calls: Vec::new(),
             activities: Vec::new(),
+            team_members: Vec::new(),
             completion: None,
             images: Vec::new(),
             thinking_collapsed: true,
@@ -141,6 +144,7 @@ impl ChatMessage {
             thinking: String::new(),
             tool_calls: Vec::new(),
             activities: Vec::new(),
+            team_members: Vec::new(),
             completion: None,
             images: Vec::new(),
             thinking_collapsed: true,

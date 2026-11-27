@@ -12,6 +12,7 @@
 //! window.
 
 use super::*;
+use op_editor_core::agent_team::TeamUpdate;
 
 /// Re-runs every salvagable failed subtask once, in plan order. Mutates
 /// `outcomes` in place and flips `*aborted_mid` if the abort flag fires
@@ -29,6 +30,7 @@ pub(super) async fn run_salvage_pass(
     abort: &AbortFlag,
     groups: &[crate::screen_groups::ScreenGroup],
     group_identities: &[crate::agent_identity::AgentIdentity],
+    team: &crate::screen_team::ScreenTeam,
     agent_indicator_epoch: Option<u64>,
     salvage: Vec<(usize, usize)>,
     outcomes: &mut [SubtaskOutcome],
@@ -52,6 +54,12 @@ pub(super) async fn run_salvage_pass(
             outcomes.get(outcome_index),
             &plan.subtasks[subtask_index],
         );
+        let group = groups
+            .iter()
+            .position(|group| group.indices.contains(&subtask_index));
+        if let Some(index) = group {
+            team.emit(index, TeamUpdate::Started, on_progress);
+        }
         let prior_outcomes = outcomes.get(..outcome_index).unwrap_or(&[]);
         on_progress(scope_progress_for_subtask(
             groups,
@@ -81,6 +89,17 @@ pub(super) async fn run_salvage_pass(
         )
         .await;
         if outcome.node_count > 0 {
+            if let Some(index) = group {
+                team.emit(
+                    index,
+                    TeamUpdate::Committed {
+                        task: subtask.label.clone(),
+                        node_count: outcome.node_count,
+                        node_ids: outcome.inserted_root_ids.clone(),
+                    },
+                    on_progress,
+                );
+            }
             // The salvage appended the section after everything
             // generated since it first failed; put it back where
             // the plan placed it.

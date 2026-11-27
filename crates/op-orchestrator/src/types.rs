@@ -440,6 +440,9 @@ pub enum Progress {
     /// concurrency limit of two still have three stable identities and three
     /// independent progress streams.
     WorkerScoped(WorkerEvent),
+    /// Execution evidence, never inferred from canvas indicators or scoped
+    /// narration. Private direction results are marked staged on forwarding.
+    Team(op_editor_core::agent_team::TeamEvent),
     CleanupDone,
     /// The user-visible quality credential for the classic path — emitted
     /// once, right after [`Progress::CleanupDone`], carrying what the cleanup

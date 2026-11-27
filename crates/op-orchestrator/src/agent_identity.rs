@@ -96,6 +96,19 @@ pub fn assign_agent_identities_with_primary(
         }
         out.push(candidate);
     }
+    // The concurrency cap limits live slots, not the number of screen jobs.
+    // Keep assigning a persona after the six distinct colours are exhausted.
+    while out.len() < count {
+        let index = out.len();
+        let name = AGENT_NAMES
+            .iter()
+            .find(|name| out.iter().all(|identity| identity.name != **name))
+            .map_or_else(|| format!("Agent {}", index + 1), |name| (*name).to_owned());
+        out.push(AgentIdentity {
+            color: AGENT_COLORS[index % AGENT_COLORS.len()].into(),
+            name,
+        });
+    }
     out
 }
 

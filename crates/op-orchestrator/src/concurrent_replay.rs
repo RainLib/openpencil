@@ -9,10 +9,12 @@ use crate::agent_identity::AgentIdentity;
 use crate::model_profile::ModelTier;
 use crate::plan::OrchestratorPlan;
 use crate::screen_groups::ScreenGroup;
+use crate::screen_team::ScreenTeam;
 use crate::subagent::{apply_command_with_reveal, reveal_now_millis};
 use crate::types::{
     AbortFlag, DesignRequest, DocSink, GeometryEchoBudget, LlmClient, Progress, SubtaskOutcome,
 };
+use op_editor_core::agent_team::TeamUpdate;
 use op_editor_core::{EditorCommand, EditorState, NodeId};
 use std::sync::Arc;
 use tokio::sync::{mpsc, oneshot, Semaphore};
@@ -31,6 +33,7 @@ pub(super) struct SubtaskReplay {
 }
 
 pub(super) enum WorkerSignal {
+    Started { group_idx: usize },
     Progress { group_idx: usize, event: Progress },
     SubtaskSettled(Box<SubtaskReplay>),
 }
@@ -75,6 +78,9 @@ pub(super) async fn run_screen_group_worker(
             .acquire()
             .await
             .expect("semaphore should not be closed");
+        if prior_outcomes.is_empty() && group.indices.first() == Some(&idx) {
+            let _ = event_tx.send(WorkerSignal::Started { group_idx });
+        }
 
         let ptx = event_tx.clone();
         let mut emit = move |progress: Progress| {
@@ -163,6 +169,7 @@ pub(super) fn apply_worker_event(
     event: WorkerSignal,
     groups: &[ScreenGroup],
     identities: &[AgentIdentity],
+    team: &ScreenTeam,
     plan: &OrchestratorPlan,
     sink: &mut dyn DocSink,
     agent_indicator_epoch: Option<u64>,
@@ -184,6 +191,10 @@ pub(super) fn apply_worker_event(
         ));
     };
     match event {
+        WorkerSignal::Started { group_idx } => {
+            team.emit(group_idx, TeamUpdate::Started, on_progress);
+            None
+        }
         WorkerSignal::Progress { group_idx, event } => {
             emit(group_idx, event, on_progress);
             None
@@ -227,6 +238,15 @@ pub(super) fn apply_worker_event(
                     .into_iter()
                     .filter(|id| !roots_before.contains(id))
                     .collect();
+                team.emit(
+                    group_idx,
+                    TeamUpdate::Committed {
+                        task: plan.subtasks[plan_idx].label.clone(),
+                        node_count: outcome.node_count,
+                        node_ids: outcome.inserted_root_ids.clone(),
+                    },
+                    on_progress,
+                );
             }
             if !was_zero && !committed {
                 outcome.node_count = 0;

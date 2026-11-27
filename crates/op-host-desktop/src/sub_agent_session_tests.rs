@@ -226,25 +226,110 @@ fn stash_top_level_succeeds_nested_refused() {
         .lock()
         .unwrap_or_else(|e| e.into_inner());
     // Clear any leftover stash.
-    let _ = take_pending_spawn();
+    reset_spawn_queue();
 
     // Nested (a sub calling spawn_agents) is refused, leaves no stash.
     let refused = stash_pending_spawn(vec![spec("X", &[], "brand", &[])], true);
-    assert!(!refused, "nested spawn must be refused");
+    assert!(refused.is_none(), "nested spawn must be refused");
     assert!(
         take_pending_spawn().is_none(),
         "a refused nested spawn must not stash specs"
     );
 
     // Top-level stashes; the host picks it up exactly once.
-    let ok = stash_pending_spawn(
+    let receipt = stash_pending_spawn(
         vec![spec("A", &[], "brand", &[]), spec("B", &[], "brand", &[])],
         false,
-    );
-    assert!(ok, "top-level spawn must stash");
+    )
+    .expect("top-level batch accepted");
+    assert!(stash_pending_spawn(vec![spec("C", &[], "brand", &[])], false).is_none());
     let taken = take_pending_spawn().expect("specs were stashed");
-    assert_eq!(taken.len(), 2);
+    assert_eq!(taken.session_id, receipt);
+    assert_eq!(taken.specs.len(), 2);
+    assert!(stash_pending_spawn(vec![spec("C", &[], "brand", &[])], false).is_none());
     assert!(take_pending_spawn().is_none(), "the stash is consumed once");
+    reset_spawn_queue();
+}
+
+#[test]
+fn scripted_subagent_reports_start_and_actual_tool_commit_before_completion() {
+    use op_ai::chat_provider::{ChatDelta, StopReason};
+    use op_editor_core::agent_team::MemberStatus;
+    use op_editor_host_core::chat::{ChatToolRequest, ChatWorkerEvent};
+
+    let _guard = crate::agent_indicator_test_lock::LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let mut host = WidgetHostNative::new();
+    host.editor_state_mut()
+        .chat
+        .messages
+        .push(ChatMessage::assistant_streaming());
+    let member = TeamMember::new(&new_team_session(), 0, TeamKind::DesktopSubAgents);
+    let identity = assign_agent_identities_seeded(1, 0).remove(0);
+    let queued = assignment(
+        &identity,
+        "Hero".into(),
+        vec!["Design the hero".into()],
+        Some("scripted-model".into()),
+    );
+    assert!(evidence::record(&mut host, None, &member, queued));
+    let (chat_tx, chat_rx) = mpsc::channel();
+    let (tools_tx, tools_rx) = mpsc::channel();
+    let (event_tx, event_rx) = mpsc::channel();
+    let (ack, result) = mpsc::sync_channel(1);
+    let mut subs = vec![SubAgentSession {
+        session: Some(ChatSession::from_channels(chat_rx, Some(tools_rx))),
+        identity,
+        indicator: None,
+        root_seed_mobile: false,
+        root_seed_continuation: false,
+        evidence: Some(SubAgentEvidence::new(member.clone(), event_rx)),
+    }];
+    let mut index = 0;
+    assert!(!pump_sub_agents(&mut host, &mut subs, &mut index, None));
+    assert!(
+        subs[0].indicator.is_none(),
+        "queue alone must not claim a started worker"
+    );
+    event_tx.send(ChatWorkerEvent::Started).unwrap();
+    tools_tx.send(ChatToolRequest {
+        name: "batch_design".into(),
+        args_json: r#"{"operations":"hero=I(null,{type:'frame',name:'Committed Hero',width:120,height:80})"}"#.into(),
+        ack,
+    }).unwrap();
+    assert!(pump_sub_agents(&mut host, &mut subs, &mut index, None));
+    assert!(!result.try_recv().unwrap().is_error);
+    let running = &host.editor_state().chat.messages[0].team_members[0];
+    assert_eq!(running.status, MemberStatus::Running);
+    let ids = running.results[0].node_ids.as_ref().unwrap();
+    assert!(!ids.is_empty());
+    assert!(host
+        .editor_state()
+        .active_children()
+        .iter()
+        .any(|node| ids.iter().any(|id| id == node.id_str())));
+    event_tx
+        .send(ChatWorkerEvent::Finished {
+            reason: Some(StopReason::EndTurn),
+            error: None,
+        })
+        .unwrap();
+    chat_tx
+        .send(ChatDelta::Done {
+            stop_reason: StopReason::EndTurn,
+        })
+        .unwrap();
+    assert!(pump_sub_agents(&mut host, &mut subs, &mut index, None));
+    let finished = &host.editor_state().chat.messages[0].team_members[0];
+    assert_eq!(finished.id, member.id);
+    assert_eq!(
+        finished.status,
+        MemberStatus::Finished(TeamOutcome::Completed)
+    );
+    assert_eq!(finished.results.len(), 1);
+    eprintln!("desktop subagent {finished:?}");
+    agent_indicators::clear();
 }
 
 // ---------------------------------------------------------------------------
@@ -398,6 +483,7 @@ fn pump_with_finished_subs_decrements_then_clears_agents_running() {
             indicator: None,
             root_seed_mobile: false,
             root_seed_continuation: false,
+            evidence: None,
         },
         SubAgentSession {
             session: None,
@@ -408,6 +494,7 @@ fn pump_with_finished_subs_decrements_then_clears_agents_running() {
             indicator: None,
             root_seed_mobile: false,
             root_seed_continuation: false,
+            evidence: None,
         },
     ];
     let mut active = 0usize;
@@ -465,6 +552,7 @@ fn pumped_sub_agent_message_carries_its_identity() {
         indicator: None,
         root_seed_mobile: false,
         root_seed_continuation: false,
+        evidence: None,
     }];
     let mut active = 0;
 
@@ -519,6 +607,7 @@ fn sequential_sub_agents_keep_distinct_identity_messages() {
             indicator: None,
             root_seed_mobile: false,
             root_seed_continuation: false,
+            evidence: None,
         },
         SubAgentSession {
             session: Some(session("second")),
@@ -529,6 +618,7 @@ fn sequential_sub_agents_keep_distinct_identity_messages() {
             indicator: None,
             root_seed_mobile: false,
             root_seed_continuation: false,
+            evidence: None,
         },
     ];
     let mut active = 0;

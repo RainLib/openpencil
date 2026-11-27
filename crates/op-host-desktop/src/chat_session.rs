@@ -5,12 +5,14 @@
 //! provider routing plus UI-thread tool execution against `WidgetHostNative`.
 
 use op_ai::chat_provider::ChatToolResult;
+use op_editor_core::agent_team::TeamUpdate;
 use op_editor_core::{ChatMessage, ChatRole, ChatState};
 pub use op_editor_host_core::chat::ChatSession;
 #[cfg(test)]
 pub use op_editor_host_core::chat::{apply_poll_to_message, ChatPoll};
 use op_host_native::WidgetHostNative;
 
+use crate::sub_agent_session::SubAgentEvidence;
 use op_host_services::design_agent_tools::execute_agent_tool;
 
 // Turn launch + provider routing (split out at the 800-line cap).
@@ -125,6 +127,25 @@ pub fn pump(
         running_tab,
         agent_identity,
         viewport_size,
+        None,
+        || {},
+    )
+}
+
+pub(crate) fn pump_subagent(
+    host: &mut WidgetHostNative,
+    current: &mut Option<ChatSession>,
+    running_tab: Option<usize>,
+    agent_identity: Option<(&str, &str)>,
+    evidence: Option<&mut SubAgentEvidence>,
+) -> bool {
+    pump_with_channel_interleave(
+        host,
+        current,
+        running_tab,
+        agent_identity,
+        (0.0, 0.0),
+        evidence,
         || {},
     )
 }
@@ -135,6 +156,7 @@ fn pump_with_channel_interleave(
     running_tab: Option<usize>,
     agent_identity: Option<(&str, &str)>,
     viewport_size: (f32, f32),
+    evidence: Option<&mut SubAgentEvidence>,
     between_channel_observations: impl FnOnce(),
 ) -> bool {
     if current
@@ -185,7 +207,14 @@ fn pump_with_channel_interleave(
             changed = true;
         }
     }
-    if execute_tool_requests(host, session, tool_requests, running_tab, agent_identity) {
+    if execute_tool_requests(
+        host,
+        session,
+        tool_requests,
+        running_tab,
+        agent_identity,
+        evidence,
+    ) {
         changed = true;
         // Keep the design in view while it generates:
         //  - first fit when the first SIZED root lands ("the artboard sits
@@ -292,6 +321,7 @@ fn execute_tool_requests(
     requests: Vec<op_editor_host_core::chat::ChatToolRequest>,
     running_tab: Option<usize>,
     agent_identity: Option<(&str, &str)>,
+    mut evidence: Option<&mut SubAgentEvidence>,
 ) -> bool {
     if requests.is_empty() {
         return false;
@@ -476,9 +506,27 @@ fn execute_tool_requests(
             });
             continue;
         }
+        let before = evidence.as_ref().map(|_| state.collect_node_ids());
         let (result, mutated) = execute_agent_tool(state, &req.name, &req.args_json);
         if mutated {
             changed = true;
+            if let (Some(evidence), Some(before)) = (evidence.as_deref_mut(), before) {
+                let mut node_ids: Vec<_> = state
+                    .collect_node_ids()
+                    .difference(&before)
+                    .map(|id| id.as_str().to_owned())
+                    .collect();
+                node_ids.sort_unstable();
+                evidence.committed += 1;
+                state
+                    .chat
+                    .run_tab_mut(running_tab)
+                    .record_team_event(evidence.member.event(TeamUpdate::Committed {
+                        task: req.name.clone(),
+                        node_count: node_ids.len(),
+                        node_ids,
+                    }));
+            }
         }
         if attach_tool_result_to_transcript_with(
             state.chat.run_tab_mut(running_tab),
@@ -497,10 +545,9 @@ fn execute_tool_requests(
 /// specs, stash them for the host to launch after the parent pump, and
 /// return the fire-and-forget ack.
 ///
-/// - Top-level loop → stash N specs, ack `{spawned, agentIds}` (the
-///   Phase-0 result shape; the host launches the sub-loops post-pump).
-/// - A SUB calling `spawn_agents` again → refused (nested spawns no-op);
-///   acks `{spawned: 0}` so the sub doesn't keep retrying.
+/// - Top-level loop → enqueue N specs, then return their correlation ids.
+///   The host launches the provider sessions after this pump.
+/// - Nested or busy → reject without losing an already accepted batch.
 /// - Parse error → an error result so the model can correct.
 ///
 /// The ack rides the same `{success, data}` / `{success, error}` envelope
@@ -520,26 +567,35 @@ fn handle_spawn_agents(args_json: &str) -> ChatToolResult {
         }
     };
     let n = specs.len();
-    if !stash_pending_spawn(specs, nested_spawn_active()) {
-        // Nested spawn — a sub-agent tried to spawn again. No-op.
+    let nested = nested_spawn_active();
+    let Some(session_id) = stash_pending_spawn(specs, nested) else {
         return ChatToolResult {
             content: serde_json::json!({
-                "success": true,
-                "data": {
-                    "spawned": 0,
-                    "agentIds": [],
-                    "note": "nested spawn_agents ignored — only the top-level design loop spawns sub-agents"
-                }
+                "success": false,
+                "requestStatus": "rejected",
+                "executionStatus": "not_scheduled",
+                "error": if nested {
+                    "only the top-level design loop can dispatch subagents"
+                } else {
+                    "a subagent batch is already queued or running"
+                },
             })
             .to_string(),
-            is_error: false,
+            is_error: true,
         };
-    }
-    let agent_ids: Vec<String> = (0..n).map(|i| format!("agent-{i}")).collect();
+    };
+    let agent_ids: Vec<String> = (0..n).map(|i| format!("{session_id}/{i}")).collect();
     ChatToolResult {
         content: serde_json::json!({
             "success": true,
-            "data": { "spawned": n, "agentIds": agent_ids }
+            "data": {
+                "requestStatus": "accepted",
+                "executionStatus": "queued",
+                "sessionId": session_id,
+                "queued": n,
+                "spawned": 0,
+                "agentIds": agent_ids,
+            }
         })
         .to_string(),
         is_error: false,

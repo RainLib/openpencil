@@ -5,10 +5,9 @@
 //! `ChatSession`s — one per [`op_mcp::spawn_agents_tool::SpawnSpec`] — each
 //! with its own agent identity + canvas badge, scoped to its container
 //! node(s), and seeded with the parent-resolved styleguide + guideline
-//! content. The subs run **sequentially** (one active at a time) and
-//! **fire-and-forget**: the `spawn_agents` tool acks immediately so the
-//! parent keeps working its own last section while the subs run via the
-//! pump.
+//! content. Provider calls can overlap; tool queues drain one sub at a
+//! time on the editor thread. The tool acknowledges the queue, not a
+//! provider start, so the parent can keep working while the host launches.
 //!
 //! ## Decoupling from `chat_session::pump`
 //!
@@ -29,19 +28,18 @@
 //!
 //! ## Nested-spawn guard
 //!
-//! Only the top-level loop spawns. While subs are running (or a stash is
-//! pending), a sub calling `spawn_agents` again is a no-op: the stash
-//! refuses new specs whenever the host already owns sub-agents. The
-//! interception caller passes `nested = host_has_sub_agents` so the
-//! refusal is decided at the call site.
+//! Only the top-level loop spawns, and only one batch is admitted at a time.
 
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc;
 use std::sync::Mutex;
 
 use op_ai::chat_provider::ChatRequest;
+use op_editor_core::agent_team::{TeamKind, TeamOutcome, TeamUpdate};
 use op_host_native::WidgetHostNative;
 use op_mcp::spawn_agents_tool::SpawnSpec;
 use op_orchestrator::agent_identity::assign_agent_identities_seeded;
+use op_orchestrator::team::{assignment, new_team_session, TeamMember};
 
 use op_editor_core::{agent_indicators, ChatMessage, PenNodeExt};
 use op_host_services::design_agent_tools::{
@@ -53,6 +51,10 @@ use crate::design_loop_indicator::{
     collect_top_level_frame_ids, register_new_frames, DesignLoopIndicator,
 };
 use crate::sub_agent_spawn_error::SpawnArgsError;
+
+#[path = "sub_agent_evidence.rs"]
+mod evidence;
+pub(crate) use evidence::SubAgentEvidence;
 
 /// One launched sub-agent: its scoped design `ChatSession`, its assigned
 /// colour/name identity, and the canvas indicator that badges the frames
@@ -81,17 +83,28 @@ pub(crate) struct SubAgentSession {
     /// Whether this sub's own prompt asks to continue an existing screen set —
     /// the only case in which its roots may inherit a live screen's artboard.
     pub root_seed_continuation: bool,
+    /// Provider and scheduler evidence, independent of the canvas indicator.
+    pub(crate) evidence: Option<SubAgentEvidence>,
 }
 
 // ---------------------------------------------------------------------------
 // Pending-spawn stash (host picks it up after the parent pump)
 // ---------------------------------------------------------------------------
 
-/// Module-level stash for specs parsed inside `execute_tool_requests` but
-/// launched by `app_handler` after the parent pump. The UI thread is the
-/// only accessor, so the lock is always uncontended; the `Mutex` just
-/// satisfies `static` interior mutability without `unsafe`.
-static PENDING_SPAWN: Mutex<Option<Vec<SpawnSpec>>> = Mutex::new(None);
+pub(crate) struct SpawnBatch {
+    pub session_id: String,
+    pub specs: Vec<SpawnSpec>,
+}
+
+struct SpawnQueue {
+    pending: Option<SpawnBatch>,
+    active: bool,
+}
+
+static SPAWN_QUEUE: Mutex<SpawnQueue> = Mutex::new(SpawnQueue {
+    pending: None,
+    active: false,
+});
 
 /// Set while [`pump_sub_agents`] is pumping a sub's turn. The spawn
 /// interception in `chat_session::execute_tool_requests` reads it via
@@ -107,26 +120,37 @@ pub(crate) fn nested_spawn_active() -> bool {
 
 /// Stash `specs` for the host to launch after the parent pump.
 ///
-/// `nested` is true when the host already owns sub-agents — i.e. the
-/// caller is a SUB-agent calling `spawn_agents` again. In that case the
-/// stash is refused (nested spawns are a no-op; only the top-level loop
-/// spawns) and this returns `false`. Otherwise the specs replace any
-/// prior stash (last-writer-wins within a frame) and it returns `true`.
-pub(crate) fn stash_pending_spawn(specs: Vec<SpawnSpec>, nested: bool) -> bool {
+/// The receipt id is allocated before acknowledgement. Neither a nested
+/// call nor a second parent request can overwrite an accepted batch.
+pub(crate) fn stash_pending_spawn(specs: Vec<SpawnSpec>, nested: bool) -> Option<String> {
     if nested {
-        return false;
+        return None;
     }
-    *PENDING_SPAWN.lock().unwrap_or_else(|p| p.into_inner()) = Some(specs);
-    true
+    let mut queue = SPAWN_QUEUE.lock().unwrap_or_else(|p| p.into_inner());
+    if queue.active || queue.pending.is_some() {
+        return None;
+    }
+    let session_id = new_team_session();
+    queue.pending = Some(SpawnBatch {
+        session_id: session_id.clone(),
+        specs,
+    });
+    Some(session_id)
 }
 
 /// Take the stashed specs, if any. Called by `app_handler` each frame
 /// after the parent pump.
-pub(crate) fn take_pending_spawn() -> Option<Vec<SpawnSpec>> {
-    PENDING_SPAWN
-        .lock()
-        .unwrap_or_else(|p| p.into_inner())
-        .take()
+pub(crate) fn take_pending_spawn() -> Option<SpawnBatch> {
+    let mut queue = SPAWN_QUEUE.lock().unwrap_or_else(|p| p.into_inner());
+    let batch = queue.pending.take()?;
+    queue.active = true;
+    Some(batch)
+}
+
+fn reset_spawn_queue() {
+    let mut queue = SPAWN_QUEUE.lock().unwrap_or_else(|p| p.into_inner());
+    queue.pending = None;
+    queue.active = false;
 }
 
 // ---------------------------------------------------------------------------
@@ -205,8 +229,10 @@ pub(crate) fn build_sub_agent_prompt(spec: &SpawnSpec, context_brief: Option<&st
 /// actually launched. Returns an empty `Vec` when nothing launched.
 pub(crate) fn launch_sub_agents(
     host: &mut WidgetHostNative,
-    specs: Vec<SpawnSpec>,
+    batch: SpawnBatch,
+    running_tab: Option<usize>,
 ) -> Vec<SubAgentSession> {
+    let SpawnBatch { session_id, specs } = batch;
     let identities =
         assign_agent_identities_seeded(specs.len(), crate::design_loop_indicator::identity_seed());
     let mut subs = Vec::with_capacity(specs.len());
@@ -218,10 +244,43 @@ pub(crate) fn launch_sub_agents(
     let context_brief = op_host_services::design_context::design_context_brief(host.editor_state());
     let existing_mobile_screen = canvas_has_mobile_screen(host.editor_state());
 
-    for (spec, identity) in specs.into_iter().zip(identities) {
+    let model = host
+        .editor_state()
+        .chat
+        .selected_model_entry()
+        .and_then(|entry| entry.builtin_model_id())
+        .map(str::to_owned);
+    for (index, (spec, identity)) in specs.into_iter().zip(identities).enumerate() {
+        let member = TeamMember::new(&session_id, index, TeamKind::DesktopSubAgents);
+        evidence::record(
+            host,
+            running_tab,
+            &member,
+            assignment(
+                &identity,
+                if spec.container_nodes.is_empty() {
+                    identity.name.clone()
+                } else {
+                    spec.container_nodes.join(", ")
+                },
+                vec![spec.prompt.clone()],
+                model.clone(),
+            ),
+        );
         // A fresh provider + tool channel per sub; skip if no ready
         // builtin model is configured (same gate as the parent loop).
         let Some((provider, tool_rx)) = builtin_provider_with_design_tools(host) else {
+            evidence::record(
+                host,
+                running_tab,
+                &member,
+                TeamUpdate::Finished {
+                    outcome: TeamOutcome::Failed,
+                    detail: Some(
+                        "the selected builtin provider was not available at dispatch".into(),
+                    ),
+                },
+            );
             continue;
         };
 
@@ -241,7 +300,9 @@ pub(crate) fn launch_sub_agents(
             attachments: vec![],
             model: None,
         };
-        let session = ChatSession::start_with_tools(provider, req, Some(tool_rx));
+        let (receipt_tx, receipt_rx) = mpsc::channel();
+        let session =
+            ChatSession::start_with_tools_observed(provider, req, Some(tool_rx), Some(receipt_tx));
 
         subs.push(SubAgentSession {
             session: Some(session),
@@ -249,11 +310,15 @@ pub(crate) fn launch_sub_agents(
             indicator: None,
             root_seed_mobile: existing_mobile_screen || root_seed_prompt_is_mobile(&spec.prompt),
             root_seed_continuation: root_seed_prompt_is_continuation(&spec.prompt),
+            evidence: Some(SubAgentEvidence::new(member, receipt_rx)),
         });
     }
 
     let n = subs.len();
     host.editor_state_mut().chat.agents_running = (n, n);
+    if n == 0 {
+        reset_spawn_queue();
+    }
     subs
 }
 
@@ -281,10 +346,7 @@ pub(crate) fn abort_all(subs: &mut Vec<SubAgentSession>, active: &mut usize) {
     // A spawn request can be stashed by the parent one frame before the host
     // launches it. Stop/New Chat must cancel that queued batch too, otherwise
     // it starts after the user has already ended the turn.
-    PENDING_SPAWN
-        .lock()
-        .unwrap_or_else(|p| p.into_inner())
-        .take();
+    reset_spawn_queue();
     SUB_AGENT_ACTIVE.store(false, Ordering::SeqCst);
     subs.clear();
     *active = 0;
@@ -324,8 +386,20 @@ pub(crate) fn pump_sub_agents(
     }
 
     let mut changed = false;
+    for sub in subs.iter_mut() {
+        if let Some(evidence) = sub.evidence.as_mut() {
+            changed |= evidence.poll_starts(host, running_tab);
+        }
+    }
 
     if *active < subs.len() {
+        if subs[*active]
+            .evidence
+            .as_ref()
+            .is_some_and(|receipt| !receipt.can_drain_tools())
+        {
+            return changed;
+        }
         // Lazily begin this sub's indicator epoch the first frame it is
         // active. Sequential execution keeps exactly one epoch live, so an
         // earlier sub's badges aren't clobbered (see `SubAgentSession`).
@@ -367,14 +441,19 @@ pub(crate) fn pump_sub_agents(
         // Sub-agent transcript deltas bind to the same tab the parent design
         // loop started on (MT.3 session-per-tab).
         let identity = subs[*active].identity.clone();
+        if let Some(indicator) = subs[*active].indicator.as_mut() {
+            // The parent was pumped earlier this frame. Only the child
+            // pump's own edits may acquire the child's frame badge.
+            indicator.initial_frame_ids = collect_top_level_frame_ids(host.editor_state());
+        }
         // Sub-agents never re-center the viewport — the parent loop's
         // one-shot fit already framed the design; zero size disables it.
-        let pumped = chat_session::pump(
+        let pumped = chat_session::pump_subagent(
             host,
             &mut session,
             running_tab,
             Some((&identity.name, &identity.color)),
-            (0.0, 0.0),
+            subs[*active].evidence.as_mut(),
         );
         SUB_AGENT_ACTIVE.store(false, Ordering::SeqCst);
         if pumped {
@@ -391,6 +470,9 @@ pub(crate) fn pump_sub_agents(
         // Advance when the active sub finished its turn. Natural finish:
         // queued reveals drain gracefully before the overlay clears.
         if subs[*active].session.is_none() {
+            if let Some(evidence) = subs[*active].evidence.as_mut() {
+                evidence.finish(host, running_tab);
+            }
             if let Some(ind) = subs[*active].indicator.as_ref() {
                 agent_indicators::finish_if_epoch(ind.epoch);
             }
@@ -405,6 +487,7 @@ pub(crate) fn pump_sub_agents(
 
     // All subs finished — clear and reset the counter.
     if *active >= subs.len() {
+        reset_spawn_queue();
         subs.clear();
         *active = 0;
         host.editor_state_mut().chat.agents_running = (0, 0);

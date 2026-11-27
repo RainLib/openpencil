@@ -17,7 +17,7 @@ use op_orchestrator::{
 
 use super::events::{
     progress_label, web_identity_seed, write_agent_identity_event, write_delta_event,
-    write_done_event, write_error_event, write_thinking_event,
+    write_done_event, write_error_event, write_team_event, write_thinking_event,
 };
 use super::quality;
 use super::reference;
@@ -254,7 +254,10 @@ pub(super) fn stream_new_design_route<W: Write>(
         let quality_ref = &mut folded_quality;
         let mut on_progress = move |p: Progress| {
             crate::run_quality::fold_quality_event(quality_ref, &p);
-            let _ = write_thinking_event(out_ref, &format!("\n{}", progress_label(&p)));
+            let _ = match &p {
+                Progress::Team(event) => write_team_event(out_ref, event),
+                _ => write_thinking_event(out_ref, &format!("\n{}", progress_label(&p))),
+            };
         };
         crate::chat_runtime::block_on_anywhere(Orchestrator::new().with_indicator_epoch(epoch).run(
             request,

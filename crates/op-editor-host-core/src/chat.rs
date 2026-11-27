@@ -244,6 +244,16 @@ pub struct ChatSession {
     hosted_session_epoch: Option<u64>,
 }
 
+/// Provider-thread evidence for a desktop design subagent. Document commits
+/// are observed separately by the UI thread that actually applies its tools.
+pub enum ChatWorkerEvent {
+    Started,
+    Finished {
+        reason: Option<op_ai::chat_provider::StopReason>,
+        error: Option<String>,
+    },
+}
+
 /// Result of a single non-blocking [`ChatSession::poll`].
 pub struct ChatPoll {
     pub text: String,
@@ -494,20 +504,69 @@ impl ChatSession {
         req: ChatRequest,
         tool_rx: Option<Receiver<ChatToolRequest>>,
     ) -> Self {
+        Self::start_with_tools_observed(provider, req, tool_rx, None)
+    }
+
+    pub fn start_with_tools_observed(
+        provider: Box<dyn ChatProvider>,
+        req: ChatRequest,
+        tool_rx: Option<Receiver<ChatToolRequest>>,
+        mut observer: Option<Sender<ChatWorkerEvent>>,
+    ) -> Self {
         let hosted_session_epoch = provider.hosted_session_epoch();
         let (tx, rx) = mpsc::channel();
         let cancel = Arc::new(AtomicBool::new(false));
         let worker_cancel = Arc::clone(&cancel);
-        thread::Builder::new()
+        let spawn_failure = observer.clone();
+        let spawn = thread::Builder::new()
             .name("op-chat-turn".into())
             .spawn(move || {
+                if worker_cancel.load(Ordering::Acquire) {
+                    return;
+                }
+                if let Some(observer) = observer.as_ref() {
+                    let _ = observer.send(ChatWorkerEvent::Started);
+                }
+                let mut error = None;
                 for delta in provider.send_cancellable(req, worker_cancel) {
+                    if observer.is_some() {
+                        match &delta {
+                            ChatDelta::Error(message) => {
+                                error.get_or_insert_with(|| message.clone());
+                            }
+                            ChatDelta::Done { stop_reason } => {
+                                let observer = observer.take().expect("observer is present");
+                                let _ = observer.send(ChatWorkerEvent::Finished {
+                                    reason: Some(*stop_reason),
+                                    error: error.take(),
+                                });
+                            }
+                            _ => {}
+                        }
+                    }
                     if tx.send(delta).is_err() {
                         return;
                     }
                 }
-            })
-            .expect("spawn op-chat-turn thread");
+                if let Some(observer) = observer {
+                    let _ = observer.send(ChatWorkerEvent::Finished {
+                        reason: None,
+                        error: Some(error.unwrap_or_else(|| {
+                            "provider closed without a terminal response".into()
+                        })),
+                    });
+                }
+            });
+        if let Err(error) = spawn {
+            if let Some(observer) = spawn_failure {
+                let _ = observer.send(ChatWorkerEvent::Finished {
+                    reason: None,
+                    error: Some(format!("could not start provider worker: {error}")),
+                });
+            } else {
+                panic!("spawn op-chat-turn thread: {error}");
+            }
+        }
         Self {
             rx,
             cancel: Some(cancel),

@@ -165,22 +165,18 @@ impl DesktopApp {
         // Borrow-clean: launch + pump each borrow `host` and
         // `sub_agents` separately (and `pump_sub_agents` takes the
         // active session out before pumping).
-        if let Some(specs) = crate::sub_agent_session::take_pending_spawn() {
-            // Guard against a parent calling `spawn_agents` a SECOND
-            // time while batch A is still running: overwriting
-            // `self.sub_agents` would drop batch A's in-flight sessions
-            // and leak its active indicator epoch (forever-glow). The
-            // nested guard only covers a sub re-spawning, not the
-            // parent — so drop the re-spawn while a batch is live (the
-            // stash is still consumed above, so it can't fire later).
-            if self.sub_agents.is_empty() {
-                self.sub_agents =
-                    crate::sub_agent_session::launch_sub_agents(&mut self.host, specs);
-                self.active_sub_agent = 0;
-                if !self.sub_agents.is_empty() {
-                    self.redraw_dirty = true;
-                }
-            }
+        if let Some(batch) = crate::sub_agent_session::take_pending_spawn() {
+            debug_assert!(
+                self.sub_agents.is_empty(),
+                "the queue admits one batch at a time"
+            );
+            self.sub_agents = crate::sub_agent_session::launch_sub_agents(
+                &mut self.host,
+                batch,
+                self.chat_running_tab,
+            );
+            self.active_sub_agent = 0;
+            self.redraw_dirty = true;
         }
         if crate::sub_agent_session::pump_sub_agents(
             &mut self.host,

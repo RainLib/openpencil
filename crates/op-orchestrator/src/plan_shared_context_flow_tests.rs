@@ -261,6 +261,7 @@ async fn concurrent_sections_share_identity_without_prior_copy_and_after_parse_r
     let result = crate::concurrent::run_screen_groups_concurrent(
         &groups,
         &identities,
+        &crate::screen_team::ScreenTeam::new(&identities),
         &plan,
         &request,
         &llm,

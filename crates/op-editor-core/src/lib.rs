@@ -19,6 +19,7 @@ pub mod agent_settings_builtin_models;
 pub mod agent_settings_builtin_presets;
 pub mod agent_settings_button_state;
 pub mod agent_settings_connection;
+pub mod agent_team;
 pub mod align;
 pub mod align_guides;
 pub mod auth_routes;

@@ -18,6 +18,7 @@ const TWO_GROUP_MULTI_SUBTASK_PLAN_JSON: &str = r##"{
 
 #[test]
 fn successful_subtask_replays_before_its_group_finishes_and_groups_can_interleave() {
+    use op_editor_core::agent_team::{TeamKind, TeamOutcome, TeamUpdate};
     // Initial polling starts Search One and Library One. Search One finishes
     // first; Search Two then stays slow while Library lands between the two
     // Search commits. Whole-group buffering would instead produce l1,s1,s2.
@@ -28,12 +29,20 @@ fn successful_subtask_replays_before_its_group_finishes_and_groups_can_interleav
         (12, node_json("s2")),
     ]);
     let mut sink = VecDocSink::new();
+    let mut receipts = Vec::new();
+    let mut request = req_with_concurrency(2);
+    request.model = Some("scripted-model".into());
 
     futures::executor::block_on(Orchestrator::new().run(
-        req_with_concurrency(2),
+        request,
         &mut sink,
         &llm,
-        &mut |_| {},
+        &mut |event| {
+            if let Progress::Team(event) = event {
+                eprintln!("screen team {}", serde_json::to_string(&event).unwrap());
+                receipts.push(event);
+            }
+        },
         &AbortFlag::new(),
         &stub_providers(),
     ))
@@ -44,6 +53,29 @@ fn successful_subtask_replays_before_its_group_finishes_and_groups_can_interleav
         vec!["s1", "l1", "s2"],
         "Search One must commit before its slow sibling finishes, while Library may interleave"
     );
+    let session = &receipts[0].member.session_id;
+    assert!(receipts.iter().all(|event| {
+        event.kind == TeamKind::ScreenSplit && event.member.session_id == *session
+    }));
+    let search: Vec<_> = receipts
+        .iter()
+        .filter(|event| event.member.index == 0)
+        .map(|event| &event.update)
+        .collect();
+    assert!(matches!(search.as_slice(), [
+        TeamUpdate::Queued { assignment },
+        TeamUpdate::Started,
+        TeamUpdate::Committed { task: first, node_ids, .. },
+        TeamUpdate::Committed { task: second, .. },
+        TeamUpdate::Finished { outcome: TeamOutcome::Completed, .. },
+    ] if assignment.model.as_deref() == Some("scripted-model")
+        && assignment.tasks == ["Search One", "Search Two"]
+        && first == "Search One" && second == "Search Two" && !node_ids.is_empty()));
+    let starts = receipts
+        .iter()
+        .filter(|event| matches!(event.update, TeamUpdate::Started))
+        .count();
+    assert_eq!(starts, 2);
 }
 
 fn marker_insert_count(commands: &[EditorCommand], marker: &str) -> usize {

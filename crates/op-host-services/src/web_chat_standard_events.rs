@@ -3,7 +3,14 @@
 use std::io::Write;
 
 use op_ai::chat_provider::{ChatDelta, StopReason};
+use op_editor_core::agent_team::TeamEvent;
 use op_orchestrator::Progress;
+
+pub(super) fn write_team_event<W: Write>(out: &mut W, event: &TeamEvent) -> std::io::Result<()> {
+    let payload = serde_json::json!({ "team": event });
+    out.write_all(format!("data: {payload}\n\n").as_bytes())?;
+    out.flush()
+}
 
 pub(super) fn write_delta_event<W: Write>(out: &mut W, text: &str) -> std::io::Result<()> {
     out.write_all(
@@ -59,6 +66,7 @@ pub(super) fn write_error_event<W: Write>(out: &mut W, message: &str) -> std::io
 
 pub(super) fn progress_label(p: &Progress) -> String {
     match p {
+        Progress::Team(_) => String::new(),
         Progress::Planning => "• Planning…".into(),
         Progress::Planned { subtasks } => {
             format!("• Plan — {} section(s)", subtasks.len())

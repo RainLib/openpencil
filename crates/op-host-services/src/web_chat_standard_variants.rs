@@ -22,7 +22,9 @@ use op_editor_core::{EditorState, LaunchRoute, Locale};
 use op_orchestrator::variants::choose_variant_style_guides;
 use op_orchestrator::{AbortFlag, DesignRequest, Progress};
 
-use super::events::{progress_label, write_delta_event, write_done_event, write_error_event};
+use super::events::{
+    progress_label, write_delta_event, write_done_event, write_error_event, write_team_event,
+};
 use super::{CanvasWriteTarget, WebDesignDocSink};
 use crate::chat_provider_llm::ChatProviderLlmClient;
 use crate::design_variants::{drive_design_variants, localize_variant_plans, VariantsRun};
@@ -101,7 +103,10 @@ pub(super) fn stream_variants_route<W: Write>(
         let abort_ref = &abort;
         let landed_ref = &mut landed;
         let mut on_progress = move |event: Progress| {
-            let mut written = write_thinking(out_ref, &event);
+            let mut written = match &event {
+                Progress::Team(receipt) => write_team_event(out_ref, receipt),
+                _ => write_thinking(out_ref, &event),
+            };
             if let Some(wire) = variant_wire_for(&event) {
                 *landed_ref += usize::from(wire.to_workspace_variant().is_some());
                 written = written.and_then(|()| write_variant_event(out_ref, &wire));

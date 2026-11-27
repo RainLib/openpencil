@@ -166,6 +166,11 @@ pub fn pump_progress(
         changed |= quality::fold_quality_progress(host.editor_state_mut(), &poll.progress);
         changed |= variants::fold_variant_progress(host.editor_state_mut(), &poll.progress);
         let chat = host.editor_state_mut().chat.run_tab_mut(running_tab);
+        for event in &poll.progress {
+            if let Progress::Team(event) = event {
+                changed |= chat.record_team_event(event.clone());
+            }
+        }
         changed |=
             workers::apply_progress_to_transcript(&mut chat.messages, &poll.progress, locale);
         if changed {
@@ -322,6 +327,7 @@ fn apply_progress(msg: &mut ChatMessage, progress: &[Progress], locale: Locale) 
     let mut changed = false;
     for event in progress {
         changed |= match event {
+            Progress::Team(_) => false,
             Progress::Planning => {
                 let mut event_changed = append_narration(
                     msg,

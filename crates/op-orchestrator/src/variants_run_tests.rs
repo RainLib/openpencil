@@ -150,6 +150,26 @@ fn directions_run_concurrently_and_land_in_slot_order() {
     );
     assert_eq!(finished, vec![2, 1, 0], "they land as they finish");
     assert_eq!(summary.total_nodes, 9);
+    for index in 0..3 {
+        let receipt: Vec<_> = events
+            .iter()
+            .filter_map(|event| match event {
+                Progress::Team(event) if event.member.index == index => {
+                    eprintln!("variant team {}", serde_json::to_string(event).unwrap());
+                    assert_eq!(event.kind, TeamKind::WholeDesignVariants);
+                    Some(&event.update)
+                }
+                _ => None,
+            })
+            .collect();
+        assert!(matches!(receipt.as_slice(), [
+            TeamUpdate::Queued { .. },
+            TeamUpdate::Started,
+            TeamUpdate::Committed { node_ids, .. },
+            TeamUpdate::Finished { outcome: TeamOutcome::Completed, .. },
+        ] if !node_ids.is_empty() && node_ids.iter().all(|id| sink.state.active_children()
+             .iter().any(|root| root.id_str() == id))));
+    }
 
     // Four boards (A has two screens), re-flowed A, B, C left to right.
     let roots = sink.state.active_children();
