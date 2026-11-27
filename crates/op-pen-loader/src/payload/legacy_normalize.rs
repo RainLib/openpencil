@@ -7,11 +7,14 @@
 /// JSON tree. Mutating in place is important: serializing this value and then
 /// asking jian-ops-schema to parse it again used to build two full DOMs for
 /// every canonical document.
-pub(super) fn normalize_legacy_value(value: &mut serde_json::Value) -> bool {
+pub(super) fn normalize_legacy_value(
+    value: &mut serde_json::Value,
+    pen_dev_diagnostics: &mut Vec<super::PenDevImportDiagnostic>,
+) -> bool {
     // Native pen.dev documents first: reorder + reshape into `.op` form so
     // the general repairs below see canonical field names (issue #272).
     let mut changed = super::pen_dev_compat::is_pen_dev_document(value)
-        && super::pen_dev_compat::convert_pen_dev_document(value);
+        && super::pen_dev_compat::convert_pen_dev_document(value, pen_dev_diagnostics);
     changed |= super::normalize_video_alias(value);
     let repair_legacy_figma_child_order = is_legacy_figma_child_order_candidate(value)
         && auto_layout_order_evidence(value).strongly_indicates_flow_order();
@@ -309,7 +312,10 @@ fn normalize_node_value(
 /// - an `enabled: false` flag → the fill is dropped (disabled in the source)
 ///
 /// No-op when `fill` is absent or already a clean canonical array.
-fn normalize_fill(map: &mut serde_json::Map<String, serde_json::Value>, changed: &mut bool) {
+pub(super) fn normalize_fill(
+    map: &mut serde_json::Map<String, serde_json::Value>,
+    changed: &mut bool,
+) {
     use serde_json::Value;
     let Some(fill) = map.get("fill") else {
         return;

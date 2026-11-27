@@ -11,8 +11,8 @@
 //! web-canvas daemon has a bound local path it performs the real
 //! desktop write, including the `.opmeta` active-page sidecar; the
 //! browser fallback downloads the same JSON as a Blob. Open parses
-//! the canonical schema via `op_pen_loader::load_canonical`, then
-//! re-seeds `EditorState` through `EditorState::from_document`.
+//! the canonical schema with compatibility diagnostics, then re-seeds
+//! `EditorState` through `EditorState::from_document`.
 
 use base64::Engine as _;
 use op_editor_core::editor_ui_state::ExportFormat;
@@ -306,9 +306,21 @@ pub fn ingest_op_source(
     previous: &EditorState,
 ) -> Result<IngestedDoc, DocumentIngestError> {
     let editor_meta = op_pen_loader::extract_editor_meta(src);
-    let loaded = op_pen_loader::load_canonical(src)
+    let canonical = op_pen_loader::load_canonical_with_compatibility(src)
         .map_err(|e| DocumentIngestError::LoadCanonical(e.to_string()))?;
-    let warnings = loaded.warnings.iter().map(|w| format!("{w:?}")).collect();
+    let loaded = canonical.loaded;
+    let warnings = loaded
+        .warnings
+        .iter()
+        .map(|w| format!("{w:?}"))
+        .chain(
+            canonical
+                .compatibility
+                .pen_dev_diagnostics
+                .iter()
+                .map(ToString::to_string),
+        )
+        .collect();
     let mut state = EditorState::from_document(loaded.value);
     op_pen_loader::apply_editor_meta_or_legacy_fallback(&mut state, editor_meta);
     preserve_app_preferences(previous, &mut state);

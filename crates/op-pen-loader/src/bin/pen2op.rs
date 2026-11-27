@@ -1,6 +1,6 @@
 //! `pen2op` — convert a plaintext canonical `.pen` (or legacy `.op`) file into
 //! a current-schema `.op` file by routing it THROUGH the canonical
-//! `load_canonical` + `normalize_legacy_doc` path the desktop uses to open
+//! `load_canonical_with_compatibility` path the desktop uses to open
 //! files. A naive rename does NOT work: the normalize step (version 2.x →
 //! rewrite, image nodes missing `src`, `fill`-as-string, etc.) is required for
 //! the file to load in current OpenPencil.
@@ -28,13 +28,17 @@ fn main() -> ExitCode {
     };
 
     // Load THROUGH the canonical loader so the legacy-tolerance normalize runs.
-    let loaded = match op_pen_loader::load_canonical(&src) {
-        Ok(loaded) => loaded,
+    let canonical = match op_pen_loader::load_canonical_with_compatibility(&src) {
+        Ok(canonical) => canonical,
         Err(e) => {
             eprintln!("[pen2op] load_canonical({in_path}) failed: {e:?}");
             return ExitCode::FAILURE;
         }
     };
+    for diagnostic in &canonical.compatibility.pen_dev_diagnostics {
+        eprintln!("[pen2op] {in_path}: {diagnostic}");
+    }
+    let loaded = canonical.loaded;
 
     if !loaded.warnings.is_empty() {
         eprintln!(

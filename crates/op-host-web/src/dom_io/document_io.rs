@@ -642,7 +642,7 @@ fn apply_opened_document<C: RepaintContext + 'static>(
     match file_actions::ingest_op_source(src, b.host().editor_state()) {
         Ok(ingested) => {
             for w in &ingested.warnings {
-                console_warn(&format!("[open] schema warning: {w}"));
+                console_warn(&format!("[open] {file_name}: {w}"));
             }
             let mut state = ingested.state;
             state.editor_ui.file_name_display = Some(file_name.to_string());

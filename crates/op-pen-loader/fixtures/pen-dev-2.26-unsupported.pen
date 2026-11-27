@@ -1,0 +1,39 @@
+{
+  "version": "2.26",
+  "imports": {"ui": "./ui.lib.pen"},
+  "children": [
+    {
+      "type": "page", "id": "canvas", "name": "Canvas",
+      "children": [
+        {"type": "rectangle", "id": "underlay", "width": 40, "height": 30, "fill": "#997733"},
+        {
+          "type": "script", "id": "chart", "name": "Chart", "x": 15, "y": 20, "width": 100, "height": 80,
+          "scriptUri": "./scripts/chart.js", "inputs": {"columns": 2},
+          "children": [{"type": "rectangle", "id": "cached-bar", "width": 20, "height": 30}]
+        },
+        {"type": "browser", "id": "live", "name": "Browser layer", "x": 140, "width": 100, "height": 80, "url": "https://example.invalid", "zoom": 2},
+        {
+          "type": "variants", "id": "buttons", "name": "Button variants", "x": 280,
+          "reusable": {"size": ["small", "large"]},
+          "children": [
+            {"type": "frame", "id": "small", "width": 48, "height": 28, "reusable": {"size": "small"}},
+            {"type": "rectangle", "id": "large", "width": 90, "height": 28, "reusable": {"size": "large"}}
+          ]
+        },
+        {"type": "ref", "id": "wide", "x": 440, "ref": "buttons", "variant": {"size": "large"}},
+        {"type": "ref", "id": "default", "x": 600, "ref": "buttons"},
+        {"type": "ref", "id": "external", "ref": "ui:master"},
+        {
+          "type": "future_widget", "id": "future", "name": "Future widget", "x": 80, "y": 160,
+          "fill": {"type": "future_paint"}, "state": 42,
+          "children": [{"type": "text", "id": "kept", "content": "Keep me"}]
+        },
+        {"type": "rectangle", "id": "front", "width": 40, "height": 30, "fill": "#113355"},
+        {
+          "type": "ref", "id": "modified-chart", "ref": "chart",
+          "descendants": {"slot/nested~icon": {"type": "browser", "id": "embedded", "url": "./index.html"}}
+        }
+      ]
+    }
+  ]
+}

@@ -19,6 +19,8 @@ mod fast_load;
 mod legacy_normalize;
 mod paint_payloads;
 mod pen_dev_compat;
+mod pen_dev_diagnostics;
+mod pen_dev_structure;
 mod video_alias;
 
 // Re-exported so every `crate::payload::…` import path stays stable across
@@ -27,6 +29,7 @@ pub use paint_payloads::{
     AnchorPayload, GradientPayload, GradientStopPayload, ImageAdjustmentPayload, ShaderPayload,
     ShaderUniformPayload, StrokePayload, TextRunPayload,
 };
+pub use pen_dev_diagnostics::{PenDevImportDiagnostic, PenDevImportIssue};
 pub use video_alias::normalize_video_alias;
 
 #[cfg(test)]
@@ -351,6 +354,8 @@ fn is_default_polygon_sides(value: &u32) -> bool {
 /// schema stays strict for direct callers; this product loader deliberately
 /// opts into best-effort compatibility and patches the schema-owned JSON DOM
 /// before its version check, so a large legacy file is not parsed twice.
+/// File-open callers should use [`load_canonical_with_compatibility`] to also
+/// receive pen.dev import diagnostics.
 pub fn load_canonical(
     src: &str,
 ) -> Result<
@@ -364,8 +369,8 @@ pub fn load_canonical(
     load_canonical_with_compatibility(src).map(|result| result.loaded)
 }
 
-/// Load a canonical document and report only explicit compatibility repairs
-/// that make a user-approved current-schema rewrite safe.
+/// Load a canonical document and report compatibility repairs and any pen.dev
+/// features that could not be imported as authored.
 pub fn load_canonical_with_compatibility(
     src: &str,
 ) -> Result<CanonicalLoad, jian_ops_schema::OpsSchemaError> {
@@ -380,8 +385,9 @@ pub fn load_canonical_with_compatibility(
     }
     let mut best_effort_version = None;
     let mut normalized_legacy = false;
+    let mut pen_dev_diagnostics = Vec::new();
     let loaded = load_str_with_preprocess(src, |value| {
-        normalized_legacy = normalize_legacy_value(value);
+        normalized_legacy = normalize_legacy_value(value, &mut pen_dev_diagnostics);
         best_effort_version = patch_unsupported_version(value);
     });
     if let Some(found) = best_effort_version.as_deref() {
@@ -393,6 +399,7 @@ pub fn load_canonical_with_compatibility(
             compatibility: CompatibilityReport {
                 normalized_legacy,
                 patched_legacy_version: best_effort_version,
+                pen_dev_diagnostics,
             },
         }),
         Err(jian_ops_schema::OpsSchemaError::Json(err)) if is_recursion_limit_error(&err) => {
@@ -615,7 +622,8 @@ fn load_canonical_deep(src: &str) -> Result<CanonicalLoad, jian_ops_schema::OpsS
     // Legacy repair and version patching must not depend on the presence of an
     // image table, and consuming that same DOM avoids a second full parse.
     let mut raw: serde_json::Value = deserialize_deep(src)?;
-    let normalized_legacy = normalize_legacy_value(&mut raw);
+    let mut pen_dev_diagnostics = Vec::new();
+    let normalized_legacy = normalize_legacy_value(&mut raw, &mut pen_dev_diagnostics);
     reject_unsupported_format_version(&raw)?;
     let patched_legacy_version = patch_unsupported_version(&mut raw);
     if let Some(found) = patched_legacy_version.as_deref() {
@@ -636,6 +644,7 @@ fn load_canonical_deep(src: &str) -> Result<CanonicalLoad, jian_ops_schema::OpsS
         compatibility: CompatibilityReport {
             normalized_legacy,
             patched_legacy_version,
+            pen_dev_diagnostics,
         },
     })
 }

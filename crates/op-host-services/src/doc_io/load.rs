@@ -120,6 +120,9 @@ fn parse_editor_state_source(
     for warning in &loaded.warnings {
         eprintln!("[open] schema warning: {warning:?}");
     }
+    for diagnostic in &canonical.compatibility.pen_dev_diagnostics {
+        eprintln!("[open] {diagnostic}");
+    }
     let malformed_format_version = loaded
         .value
         .format_version
@@ -140,6 +143,7 @@ fn parse_editor_state_source(
             .is_some_and(|extraction| extraction.inferred_preserve_authored_geometry),
         used_legacy_sidecar: false,
         rewrite_blocked_by_schema_warning,
+        pen_dev_diagnostics: canonical.compatibility.pen_dev_diagnostics,
     };
     Ok((
         EditorState::from_document(loaded.value),

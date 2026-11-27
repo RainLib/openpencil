@@ -1,0 +1,51 @@
+{
+  "version": "2.26",
+  "children": [
+    {
+      "type": "page", "id": "PageOne", "name": "Artwork",
+      "children": [
+        {"type": "rectangle", "id": "red", "width": 48, "height": 28, "fill": "#FF0000"},
+        {"type": "rectangle", "id": "blue", "width": 48, "height": 28, "fill": "#0000FF"},
+        {
+          "type": "frame", "id": "flow", "x": 100, "width": 120, "height": 160, "layout": "vertical",
+          "children": [
+            {"type": "rectangle", "id": "flow-a", "width": 70, "height": 20},
+            {"type": "rectangle", "id": "overlay-a", "layoutPosition": "absolute", "x": 5, "y": 0, "width": 30, "height": 30, "fill": "#00AA00"},
+            {"type": "rectangle", "id": "flow-b", "width": 70, "height": 20},
+            {"type": "rectangle", "id": "overlay-b", "layoutPosition": "absolute", "x": 5, "y": 0, "width": 30, "height": 30, "fill": "#AA00AA"},
+            {"type": "rectangle", "id": "flow-c", "width": 70, "height": 20}
+          ]
+        },
+        {
+          "type": "group", "id": "layers", "x": 250, "y": 5,
+          "children": [
+            {"type": "rectangle", "id": "under", "x": 8, "y": 12, "width": 40, "height": 40, "fill": "#222222"},
+            {"type": "rectangle", "id": "over", "x": 8, "y": 12, "width": 40, "height": 40, "fill": "#EEEEEE"}
+          ]
+        },
+        {
+          "type": "ref", "id": "card-instance", "ref": "card-master", "x": 340,
+          "descendants": {
+            "label": {"content": "Instance label"},
+            "photo": {"fill": {"type": "image", "url": "../shared/instance.png", "mode": "contain"}}
+          }
+        }
+      ]
+    },
+    {
+      "type": "page", "id": "PageTwo", "name": "组件",
+      "children": [
+        {"type": "rectangle", "id": "green", "width": 48, "height": 28, "fill": "#00FF00"},
+        {
+          "type": "frame", "id": "card-master", "name": "Card", "x": 100, "width": 140, "height": 100, "layout": "none", "reusable": true,
+          "children": [
+            {"type": "rectangle", "id": "photo", "width": 140, "height": 100, "fill": {"type": "image", "url": "./assets/card.png", "mode": "cover"}},
+            {"type": "text", "id": "label", "y": 10, "content": "Default label"}
+          ]
+        },
+        {"type": "image", "id": "image-node", "x": 280, "width": 60, "height": 60, "src": "../shared/café.png"}
+      ]
+    },
+    {"type": "page", "id": "Empty"}
+  ]
+}

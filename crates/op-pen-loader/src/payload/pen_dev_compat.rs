@@ -18,12 +18,16 @@
 //! - Image fill modes `contain` / `cover` / `fill` → `fit` / `fill` /
 //!   `stretch`, and a linear gradient's `rotation` → `.op` angle
 //!   `(360 - rotation) % 360`.
+//! - **Pages.** pen.dev 2.26 stores ordered canvases in root `children` as
+//!   `type: "page"` nodes. Lift them to canonical `pages` before converting
+//!   each page's layer order, without reordering the pages themselves.
 //!
 //! Everything else pen.dev and `.op` share (icon nodes, string fills,
 //! `type: "gradient"`, `$ref` radii) is handled by the general legacy pass
 //! that runs right after this one. The mapping follows the converter the
 //! issue reporter verified against pen.dev's own PNG exports.
 
+use super::PenDevImportDiagnostic;
 use serde_json::{json, Map, Value};
 
 /// A native pen.dev document: the legacy `2.x` product version as its only
@@ -44,11 +48,14 @@ pub(super) fn is_pen_dev_document(root: &Value) -> bool {
 
 /// Rewrite a native pen.dev document into `.op` shape in place. Returns
 /// whether anything changed.
-pub(super) fn convert_pen_dev_document(root: &mut Value) -> bool {
-    let mut changed = false;
+pub(super) fn convert_pen_dev_document(
+    root: &mut Value,
+    diagnostics: &mut Vec<PenDevImportDiagnostic>,
+) -> bool {
     let Value::Object(root) = root else {
         return false;
     };
+    let mut changed = super::pen_dev_structure::prepare_document(root, diagnostics);
     let mut stack: Vec<&mut Value> = Vec::new();
     let mut pages = None;
     for (key, value) in root.iter_mut() {
@@ -78,8 +85,24 @@ pub(super) fn convert_pen_dev_document(root: &mut Value) -> bool {
             continue;
         };
         changed |= convert_node(map);
-        if let Some(children) = map.get_mut("children").and_then(Value::as_array_mut) {
-            stack.extend(children.iter_mut());
+        let is_ref = match map.get("type").and_then(Value::as_str) {
+            Some("ref") => true,
+            Some(_) => false,
+            None => {
+                // A partial descendant override is not a PenNode, but its
+                // paint fields are merged into one by the ref resolver.
+                super::legacy_normalize::normalize_fill(map, &mut changed);
+                false
+            }
+        };
+        for (key, value) in map.iter_mut() {
+            match (key.as_str(), value) {
+                ("children", Value::Array(children)) => stack.extend(children.iter_mut()),
+                ("descendants", Value::Object(overrides)) if is_ref => {
+                    stack.extend(overrides.values_mut());
+                }
+                _ => {}
+            }
         }
     }
     changed
@@ -160,7 +183,11 @@ fn convert_node(map: &mut Map<String, Value>) -> bool {
             }
         }
     }
-    if map.get("type").and_then(Value::as_str) == Some("text") && !map.contains_key("content") {
+    if matches!(
+        map.get("type").and_then(Value::as_str),
+        Some("text" | "note" | "prompt")
+    ) && !map.contains_key("content")
+    {
         map.insert("content".to_string(), json!(""));
         changed = true;
     }
@@ -318,3 +345,7 @@ fn convert_paint(paint: &mut Value) -> bool {
 #[cfg(test)]
 #[path = "pen_dev_compat_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "pen_dev_pages_tests.rs"]
+mod pages_tests;

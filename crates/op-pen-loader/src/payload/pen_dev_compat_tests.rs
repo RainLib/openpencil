@@ -13,34 +13,7 @@ fn names(nodes: &[PenNode]) -> Vec<&str> {
         .collect()
 }
 
-const PEN_DEV_DOC: &str = r##"{
-  "version": "2.21",
-  "variables": {
-    "font-body": { "type": "number", "value": 15 },
-    "radius-md": { "type": "number", "value": 12 },
-    "surface-background": { "type": "color", "value": "#F4F4F5" },
-    "pc-font": { "type": "string", "value": "Noto Sans SC" }
-  },
-  "children": [
-    { "type": "frame", "id": "a", "name": "Board A", "x": 0, "y": 0, "width": 375, "height": 812 },
-    { "type": "frame", "id": "screen", "name": "Screen", "x": 400, "y": 0,
-      "width": 375, "height": "fit_content(812)", "layout": "vertical",
-      "fill": "$surface-background", "clip": true, "cornerRadius": "$radius-md",
-      "children": [
-        { "type": "frame", "id": "nav", "name": "topNav", "width": "fill_container", "height": 44 },
-        { "type": "frame", "id": "body", "name": "body", "width": "fill_container", "height": 600,
-          "stroke": "#E4E4E7", "strokeWidth": 2, "strokeAlignment": "inner",
-          "effect": { "type": "shadow", "offset": { "x": 0, "y": 4 }, "blur": 12, "color": "#00000020" } },
-        { "type": "frame", "id": "mask", "name": "mask", "layoutPosition": "absolute",
-          "x": 0, "y": 0, "width": 375, "height": 812, "fill": "#00000066" },
-        { "type": "frame", "id": "sheet", "name": "actionSheet", "layoutPosition": "absolute",
-          "x": 0, "y": 500, "width": 375, "height": 312,
-          "fill": [{ "type": "image", "url": "sheet.png", "mode": "contain" }] },
-        { "type": "text", "id": "label", "name": "label", "fontSize": "$font-body", "fontFamily": "$pc-font" },
-        { "type": "note", "id": "memo", "name": "memo", "content": "Check copy" }
-      ] }
-  ]
-}"##;
+const PEN_DEV_DOC: &str = include_str!("../../fixtures/pen-dev-2.21-flat.pen");
 
 #[test]
 fn only_native_pen_dev_versions_are_detected() {
@@ -54,9 +27,14 @@ fn only_native_pen_dev_versions_are_detected() {
 
 #[test]
 fn pen_dev_document_loads_with_op_paint_order() {
-    let doc = load_canonical(PEN_DEV_DOC)
-        .expect("pen.dev 2.21 document loads")
-        .value;
+    let canonical =
+        crate::load_canonical_with_compatibility(PEN_DEV_DOC).expect("pen.dev 2.21 document loads");
+    assert!(canonical.compatibility.pen_dev_diagnostics.is_empty());
+    let doc = canonical.loaded.value;
+    assert!(
+        doc.pages.is_none(),
+        "legacy documents still use the flat root"
+    );
     // Boards: last-on-top → first-on-top.
     assert_eq!(names(&doc.children), ["Screen", "Board A"]);
     let screen = &doc.children[0];

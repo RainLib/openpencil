@@ -1,4 +1,5 @@
 use super::{load_editor_state_with_report, sidecar_path};
+use op_editor_core::PenNodeExt;
 use std::path::PathBuf;
 
 fn temp_path(tag: &str) -> PathBuf {
@@ -10,6 +11,39 @@ fn temp_path(tag: &str) -> PathBuf {
             .unwrap_or_default()
             .as_nanos()
     ))
+}
+
+#[test]
+fn pen_file_open_lifts_pages_and_reports_fallbacks_without_rewriting() {
+    let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../op-pen-loader/fixtures");
+    let loaded = load_editor_state_with_report(
+        &fixtures.join("pen-dev-2.26-pages.pen"),
+        op_editor_core::Locale::EnUs,
+    )
+    .expect("desktop document loader opens the multipage file");
+    let mut state = loaded.state;
+    assert_eq!(state.page_count(), 3);
+    assert_eq!(state.active_children().last().unwrap().id_str(), "red");
+    assert!(state.set_active_page(1));
+    assert_eq!(state.active_children().last().unwrap().id_str(), "green");
+    assert!(loaded.report.pen_dev_diagnostics.is_empty());
+
+    let source = fixtures.join("pen-dev-2.26-unsupported.pen");
+    let before = std::fs::read(&source).unwrap();
+    let loaded = load_editor_state_with_report(&source, op_editor_core::Locale::EnUs).unwrap();
+    let diagnostic = &loaded.report.pen_dev_diagnostics[0];
+    assert_eq!(diagnostic.node_id.as_deref(), Some("chart"));
+    assert_eq!(
+        diagnostic.issue,
+        op_pen_loader::PenDevImportIssue::ScriptFrame
+    );
+    assert!(!loaded.report.needs_schema_upgrade());
+    assert!(loaded
+        .state
+        .active_children()
+        .iter()
+        .any(|node| node.id_str() == "front"));
+    assert_eq!(std::fs::read(&source).unwrap(), before);
 }
 
 #[test]

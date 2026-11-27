@@ -9,6 +9,31 @@ use super::*;
 use op_editor_core::PenNodeExt;
 
 #[test]
+fn pen_source_opens_all_pages_and_surfaces_layer_diagnostics() {
+    let previous = EditorState::new();
+    let pages = include_str!("../../op-pen-loader/fixtures/pen-dev-2.26-pages.pen");
+    let ingested = ingest_op_source(pages, &previous).expect("multipage .pen opens");
+    assert!(ingested.warnings.is_empty());
+    let mut state = ingested.state;
+    assert_eq!(state.page_count(), 3);
+    assert_eq!(state.active_children().last().unwrap().id_str(), "red");
+    assert!(state.set_active_page(1));
+    assert_eq!(state.active_children().last().unwrap().id_str(), "green");
+
+    let source = include_str!("../../op-pen-loader/fixtures/pen-dev-2.26-unsupported.pen");
+    let ingested =
+        ingest_op_source(source, &previous).expect("unsupported layers do not reject the file");
+    assert!(ingested.warnings.iter().any(|warning| warning
+        .contains("\"chart\" at /children/0/children/1")
+        && warning.contains("not loaded or executed")));
+    assert!(ingested
+        .state
+        .active_children()
+        .iter()
+        .any(|node| node.id_str() == "front"));
+}
+
+#[test]
 fn metadata_free_open_uses_first_nonempty_page_and_legacy_layout_mode() {
     let previous = EditorState::new();
     let source = r#"{
