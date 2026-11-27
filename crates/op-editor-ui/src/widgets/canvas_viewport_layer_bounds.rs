@@ -8,7 +8,7 @@
 //! imported value cannot turn into an unbounded or NaN allocation hint.
 
 use super::OverlayTransform;
-use crate::layout_scene::{Effect, NodeKind, SceneNode, SceneStrokeAlign};
+use crate::layout_scene::{Effect, NodeKind, SceneEffectStage, SceneNode, SceneStrokeAlign};
 use crate::{Point2D, Rect};
 
 /// Skia's practical Gaussian support is three sigma on either side. Both
@@ -20,6 +20,27 @@ const DEVICE_EDGE_PAD: f32 = 1.0;
 const MIN_LAYER_EXTENT: f32 = 1.0;
 
 type BoundsResult = Result<Option<Rect>, ()>;
+
+/// Stable logical bounds for effect coordinates. Unlike an allocation hint,
+/// this does not change with the viewport clip or partial repaint region.
+pub(super) fn ordered_node_bounds(
+    node: &SceneNode,
+    origin: Point2D,
+    zoom: f32,
+    hidden: Option<&str>,
+) -> Option<Rect> {
+    let bounds = subtree_visual_bounds(node, false, hidden).ok()??;
+    doc_to_world_rect(bounds, origin, zoom).ok()
+}
+
+/// Stable, node-local visual extent of an ordered shader plan, including
+/// repeated ordinary filter outsets. The caller applies the root transform.
+pub fn ordered_effect_visual_bounds(node: &SceneNode) -> Option<Rect> {
+    if node.effect_stack.is_empty() {
+        return None;
+    }
+    ordered_node_bounds(node, Point2D::ZERO, 1.0, None)
+}
 
 /// Bounds for a node-level blend layer. The caller has already installed the
 /// root node's transform, so only descendant transforms are folded into this
@@ -111,12 +132,39 @@ fn subtree_visual_bounds(
         .transpose()?;
 
     for child in &node.children {
-        visual = union_results(Ok(visual), subtree_visual_bounds(child, true, hidden_id))?;
+        let mut child = subtree_visual_bounds(child, true, hidden_id)?;
+        if !node.effect_stack.is_empty() && node.clip_content {
+            child = child
+                .zip(own_bounds)
+                .and_then(|(child, own)| intersect_rects(child, own));
+        }
+        visual = union_options(visual, child)?;
     }
 
     // The painter currently casts outer shadows only for shapes whose
     // silhouette can be represented by its rounded-rect/ellipse primitive.
-    if matches!(
+    if !node.effect_stack.is_empty() {
+        for stage in &node.effect_stack {
+            match stage {
+                SceneEffectStage::Ordinary(Effect::Blur(blur)) => {
+                    visual = visual
+                        .map(|b| outset_rect(b, blur.radius * FILTER_OUTSET_PER_RADIUS))
+                        .transpose()?;
+                }
+                SceneEffectStage::Ordinary(Effect::DropShadow(shadow)) if !shadow.inner => {
+                    let shifted = visual
+                        .map(|b| {
+                            translate_rect(b, shadow.offset_x, shadow.offset_y).and_then(|b| {
+                                outset_rect(b, shadow.blur.max(0.0) * FILTER_OUTSET_PER_RADIUS)
+                            })
+                        })
+                        .transpose()?;
+                    visual = union_options(visual, shifted)?;
+                }
+                _ => {}
+            }
+        }
+    } else if matches!(
         node.kind,
         NodeKind::Frame | NodeKind::Rect | NodeKind::Ellipse
     ) {
@@ -146,7 +194,7 @@ fn subtree_visual_bounds(
 
     // Layer blur captures shadows, own paint, and every descendant, so its
     // filter support expands the completed union rather than only own bounds.
-    for effect in &node.effects {
+    for effect in node.effects.iter().filter(|_| node.effect_stack.is_empty()) {
         match effect {
             Effect::Blur(blur) => {
                 if !blur.radius.is_finite() {

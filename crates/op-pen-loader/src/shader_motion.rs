@@ -55,7 +55,7 @@ fn values(body: &ShaderFillBody, name: &str) -> Option<Vec<f32>> {
     let values = match body.uniforms.as_ref()?.get(name)? {
         ShaderUniformValue::Float(value) => vec![*value],
         ShaderUniformValue::Vec(values) => values.clone(),
-        ShaderUniformValue::Color(_) => return None,
+        ShaderUniformValue::Color(_) | ShaderUniformValue::Texture(_) => return None,
     };
     values.iter().all(|v| v.is_finite()).then_some(values)
 }

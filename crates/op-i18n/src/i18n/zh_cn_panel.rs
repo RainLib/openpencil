@@ -6,6 +6,10 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "effects.addAscii" => "ASCII 字符化",
+        "effects.addDispersion" => "色散",
+        "effects.addGlass" => "背景玻璃",
+        "effects.shader" => "着色器效果",
         "preview.device.phone" => "手机",
         "preview.device.desktop" => "桌面",
         "preview.device.canvas" => "画布",

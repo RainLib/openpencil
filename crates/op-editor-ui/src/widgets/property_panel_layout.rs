@@ -485,7 +485,7 @@ pub fn action_button_rects_with_fill_picker(
     }
     if visible.effects {
         // Mirrors `paint_effects_section`: header + one block per
-        // effect. The header's "+" opens the three-kind add-menu.
+        // effect. The header's "+" opens the effect add-menu.
         let plus = crate::widgets::property_panel_inputs::section_add_target(
             x0,
             y,
@@ -506,6 +506,29 @@ pub fn action_button_rects_with_fill_picker(
                 PropertyPanelAction::SetEffectVisible(ei, !eff.visible),
                 rects.eye,
             ));
+            if eff.kind.is_shader() {
+                let [up, down] = crate::widgets::property_panel_effects::effect_order_rects(rects);
+                if ei > 0 {
+                    out.push((
+                        PropertyPanelAction::MoveEffect {
+                            from: ei,
+                            to: ei - 1,
+                        },
+                        up,
+                    ));
+                }
+                if ei + 1 < effects.len() {
+                    out.push((
+                        PropertyPanelAction::MoveEffect {
+                            from: ei,
+                            to: ei + 1,
+                        },
+                        down,
+                    ));
+                }
+                y += EFFECT_ROW_HEIGHT + EFFECT_ROW_GAP;
+                continue;
+            }
             let field = if matches!(eff.kind, crate::widgets::property_panel::EffectKind::Shadow) {
                 op_editor_core::EffectField::Blur
             } else {

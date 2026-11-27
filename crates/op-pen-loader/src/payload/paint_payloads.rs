@@ -145,6 +145,8 @@ pub struct ShaderPayload {
     pub sksl: String,
     #[serde(default)]
     pub uniforms: Vec<ShaderUniformPayload>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub textures: Vec<(String, jian_ops_schema::style::ShaderTexture)>,
     pub opacity: f32,
     pub fallback: [f32; 4],
 }

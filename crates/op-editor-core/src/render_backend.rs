@@ -24,5 +24,6 @@
 pub use jian_widgets::geometry::{Color, Point2D, Rect};
 pub use jian_widgets::painter::{
     ImageAdjustments, ImageBlendMode, ImageDrawMode, Painter as RenderBackend, TextBaselineRequest,
-    TextLayout,
+    TextLayout, TextureBlend, TextureComposite, TextureFilter, TextureInput, TextureLayer,
+    TextureShader,
 };

@@ -16,11 +16,35 @@ pub struct NativeFrameBackend<'a> {
     // `frame_offscreen.rs` can reach the canvas + backend they wrap.
     pub(super) inner: &'a mut NativeBackend,
     pub(super) canvas: &'a skia_safe::Canvas,
+    pub(super) texture: Option<super::frame_texture::TextureTarget>,
 }
 
 impl<'a> RenderBackend for NativeFrameBackend<'a> {
     fn begin_frame(&mut self) {}
     fn end_frame(&mut self) {}
+
+    fn with_texture_layer(
+        &mut self,
+        layer: op_editor_ui::render_backend::TextureLayer,
+        paint: &mut dyn FnMut(&mut dyn RenderBackend),
+    ) -> bool {
+        self.paint_texture_layer(layer, paint)
+    }
+
+    fn draw_texture_shader(
+        &mut self,
+        shader: &op_editor_ui::render_backend::TextureShader<'_>,
+    ) -> bool {
+        self.draw_captured_shader(shader)
+    }
+
+    fn apply_texture_filter(
+        &mut self,
+        bounds: Rect,
+        filter: op_editor_ui::render_backend::TextureFilter,
+    ) {
+        self.filter_texture_layer(bounds, filter);
+    }
 
     fn fill_rect(&mut self, rect: Rect, color: Color) {
         self.inner.fill_rect(self.canvas, rect, color);
@@ -66,11 +90,13 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
 
     fn push_blur_layer(&mut self, sigma: f32) {
         self.inner.push_blur_layer(self.canvas, sigma);
+        self.note_non_sampleable_layer();
     }
 
     fn push_composite_layer(&mut self, bounds: Rect, opacity: f32, mode: ImageBlendMode) {
         self.inner
             .push_composite_layer(self.canvas, bounds, opacity, mode);
+        self.note_non_sampleable_layer();
     }
 
     fn supports_pixel_masks(&self) -> bool {
@@ -79,17 +105,21 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
 
     fn push_mask_source_layer(&mut self, luminance: bool) {
         self.inner.push_mask_source_layer(self.canvas, luminance);
+        self.note_non_sampleable_layer();
     }
 
     fn push_blend_layer(&mut self, mode: ImageBlendMode) {
         self.inner.push_blend_layer(self.canvas, mode);
+        self.note_non_sampleable_layer();
     }
 
     fn push_backdrop_blur_layer(&mut self, sigma: f32) {
         self.inner.push_backdrop_blur_layer(self.canvas, sigma);
+        self.note_non_sampleable_layer();
     }
 
     fn restore(&mut self) {
+        self.note_texture_restore();
         self.inner.restore(self.canvas);
     }
 

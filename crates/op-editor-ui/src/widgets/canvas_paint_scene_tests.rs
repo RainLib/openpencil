@@ -108,6 +108,7 @@ fn shader_time_follows_the_paused_playhead_only_inside_its_scope() {
             sample_time: None,
             sksl: "uniform float time; half4 main(float2 p){return half4(time,0,0,1);}".into(),
             uniforms: Vec::new(),
+            textures: Vec::new(),
             opacity: 1.0,
             fallback: crate::Color::BLACK,
         });

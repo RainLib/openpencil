@@ -444,6 +444,14 @@ impl EditorState {
                 radius: 10.0,
                 visible: None,
             }),
+            "shader_ascii" | "shader_dispersion" | "shader_glass" => {
+                PenEffect::Shader(jian_ops_schema::style::ShaderEffectBody {
+                    preset: Some(kind.trim_start_matches("shader_").to_owned()),
+                    visible: None,
+                    sksl: None,
+                    uniforms: None,
+                })
+            }
             _ => return false,
         };
         let Some(node) = find_node_mut(self.active_children_mut(), node_id) else {
@@ -480,6 +488,25 @@ impl EditorState {
         if effects.is_empty() {
             *slot = None;
         }
+        true
+    }
+
+    pub(crate) fn cmd_move_node_effect(&mut self, node_id: &NodeId, from: u32, to: u32) -> bool {
+        if !node_id.is_real() || from == to {
+            return false;
+        }
+        let Some(effects) = find_node_mut(self.active_children_mut(), node_id)
+            .and_then(node_effects_slot)
+            .and_then(Option::as_mut)
+        else {
+            return false;
+        };
+        let (from, to) = (from as usize, to as usize);
+        if from >= effects.len() || to >= effects.len() {
+            return false;
+        }
+        let effect = effects.remove(from);
+        effects.insert(to, effect);
         true
     }
 
@@ -542,6 +569,7 @@ impl EditorState {
         match effect {
             PenEffect::Shadow(body) => body.visible = Some(visible),
             PenEffect::Blur(body) | PenEffect::BackgroundBlur(body) => body.visible = Some(visible),
+            PenEffect::Shader(body) => body.visible = Some(visible),
         }
         true
     }

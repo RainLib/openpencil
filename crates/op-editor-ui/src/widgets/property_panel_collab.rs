@@ -49,6 +49,7 @@ pub fn collab_gate_action(action: &PropertyPanelAction) -> op_editor_core::Colla
         A::AddEffect(_)
         | A::SetEffectVisible(_, _)
         | A::RemoveEffect(_)
+        | A::MoveEffect { .. }
         | A::AdjustEffectParam { .. } => G::Document(D::Unsupported(U::Effects)),
         A::SetImageFillMode(_)
         | A::PickFillImage

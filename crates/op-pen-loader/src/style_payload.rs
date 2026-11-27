@@ -33,6 +33,7 @@ pub(crate) fn base_payload(base: &PenNodeBase, kind: &str) -> NodePayload {
         h: 0.0,
         fill: None,
         fill_layers: Vec::new(),
+        effect_stack: Vec::new(),
         stroke: None,
         text: None,
         font_family: String::new(),
@@ -348,13 +349,15 @@ pub(crate) fn shader_payload(fill: &PenFill) -> Option<ShaderPayload> {
                         }
                     }
                 }
-                ShaderUniformValue::Float(_) => {}
+                ShaderUniformValue::Float(_) | ShaderUniformValue::Texture(_) => {}
             }
         }
     }
+    let textures = crate::shader_effects::texture_bindings(&sksl, body.uniforms.as_ref());
     Some(ShaderPayload {
         sksl,
         uniforms,
+        textures,
         opacity: body.opacity.unwrap_or(1.0).clamp(0.0, 1.0),
         // Mid-gray when no colour uniform exists.
         fallback: fallback.unwrap_or([0.5, 0.5, 0.5, 1.0]),

@@ -269,6 +269,31 @@ impl NativeBackend {
     pub fn shader_compile_count(&self) -> u64 {
         self.shader_cache.compile_count()
     }
+
+    pub(in crate::backend) fn build_texture_shader(
+        &mut self,
+        source: &str,
+        uniforms: &[(&str, &[f32])],
+        children: Vec<(&str, skia_safe::Shader)>,
+        local: &skia_safe::Matrix,
+    ) -> Option<skia_safe::Shader> {
+        let effect = self.shader_cache.get_or_compile(source)?;
+        if effect.children().len() != children.len()
+            || effect
+                .children()
+                .iter()
+                .zip(&children)
+                .any(|(reflection, (name, _))| reflection.name() != *name)
+        {
+            return None;
+        }
+        let data = super::runtime_uniforms::pack(&effect, uniforms);
+        let children: Vec<_> = children
+            .into_iter()
+            .map(|(_, shader)| shader.into())
+            .collect();
+        effect.make_shader(data, &children, local)
+    }
 }
 
 /// Map RuntimeEffect coordinates back into the node's document-space

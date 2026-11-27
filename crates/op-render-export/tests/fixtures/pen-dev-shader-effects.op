@@ -1,0 +1,379 @@
+{
+  "version": "1.1",
+  "children": [],
+  "pages": [
+    {
+      "id": "effects-page",
+      "name": "Shader texture parity",
+      "children": [
+        {
+          "type": "rectangle",
+          "id": "root-mask-content",
+          "name": "Root mask content",
+          "x": 510,
+          "y": 20,
+          "width": 100,
+          "height": 62,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#F7A34A"
+            }
+          ]
+        },
+        {
+          "type": "ellipse",
+          "id": "root-mask",
+          "name": "Root alpha mask",
+          "x": 521,
+          "y": 21,
+          "width": 78,
+          "height": 58,
+          "maskType": "alpha",
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#FFFFFF"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "effect-board",
+          "name": "Shader texture parity",
+          "width": 640,
+          "height": 400,
+          "layout": "none",
+          "clipContent": true,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#101522"
+            }
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "board-title",
+              "content": "纹理与有序效果",
+              "x": 32,
+              "y": 22,
+              "width": 286,
+              "height": 52,
+              "fontSize": 29,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#FAF7F2"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "layer-blur-label",
+              "content": "ASCII → 色散",
+              "x": 32,
+              "y": 104,
+              "width": 180,
+              "height": 31,
+              "fontSize": 17,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#C5CCDA"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "layer-blur-sample",
+              "name": "ASCII then Dispersion",
+              "x": 32,
+              "y": 150,
+              "width": 245,
+              "height": 96,
+              "layout": "none",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#2C385B"
+                }
+              ],
+              "effects": [
+                {
+                  "type": "shader",
+                  "preset": "ascii"
+                },
+                {
+                  "type": "shader",
+                  "preset": "dispersion"
+                }
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "stack-text",
+                  "name": "Editable frame text",
+                  "content": "文字 / ASCII",
+                  "x": 20,
+                  "y": 26,
+                  "width": 211,
+                  "height": 40,
+                  "fontSize": 28,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#FFD658"
+                    }
+                  ]
+                },
+                {
+                  "type": "ellipse",
+                  "id": "layer-blur-child",
+                  "x": 88,
+                  "y": 9,
+                  "width": 74,
+                  "height": 74,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#159CDA"
+                    }
+                  ]
+                },
+                {
+                  "type": "path",
+                  "id": "stack-vector",
+                  "name": "Editable frame SVG",
+                  "x": 145,
+                  "y": 14,
+                  "width": 86,
+                  "height": 67,
+                  "d": "M0 15 L86 0 L62 42 L12 67 Z",
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#E8508B"
+                    }
+                  ],
+                  "anchors": [
+                    {
+                      "x": 0,
+                      "y": 15
+                    },
+                    {
+                      "x": 86,
+                      "y": 0
+                    },
+                    {
+                      "x": 62,
+                      "y": 42
+                    },
+                    {
+                      "x": 12,
+                      "y": 67
+                    }
+                  ],
+                  "closed": true
+                }
+              ],
+              "cornerRadius": 7,
+              "clipContent": true
+            },
+            {
+              "type": "rectangle",
+              "id": "backdrop-sample",
+              "name": "Backdrop glass",
+              "x": 354,
+              "y": 168,
+              "width": 220,
+              "height": 112,
+              "cornerRadius": 16,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#9BBEFA18"
+                }
+              ],
+              "effects": [
+                {
+                  "type": "shader",
+                  "preset": "glass"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "backdrop-label",
+              "content": "可拖动的文字",
+              "x": 401,
+              "y": 243,
+              "width": 177,
+              "height": 47,
+              "fontSize": 24,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#F1F7FF"
+                }
+              ],
+              "name": "Draggable text behind glass"
+            },
+            {
+              "type": "path",
+              "id": "backdrop-vector",
+              "name": "Draggable SVG behind glass",
+              "x": 310,
+              "y": 141,
+              "width": 273,
+              "height": 170,
+              "d": "M 0 125 L 69 16 L 108 111 L 171 0 L 203 102 L 273 38 L 273 170 L 0 170 Z",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#2E9C91"
+                }
+              ],
+              "anchors": [
+                {
+                  "x": 0,
+                  "y": 125
+                },
+                {
+                  "x": 69,
+                  "y": 16
+                },
+                {
+                  "x": 108,
+                  "y": 111
+                },
+                {
+                  "x": 171,
+                  "y": 0
+                },
+                {
+                  "x": 203,
+                  "y": 102
+                },
+                {
+                  "x": 273,
+                  "y": 38
+                },
+                {
+                  "x": 273,
+                  "y": 170
+                },
+                {
+                  "x": 0,
+                  "y": 170
+                }
+              ],
+              "closed": true
+            },
+            {
+              "type": "frame",
+              "id": "nested-mask-sample",
+              "name": "Nested alpha mask",
+              "x": 321,
+              "y": 315,
+              "width": 273,
+              "height": 62,
+              "layout": "none",
+              "children": [
+                {
+                  "type": "rectangle",
+                  "id": "nested-mask-content",
+                  "width": 273,
+                  "height": 62,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#9F8CDD"
+                    }
+                  ]
+                },
+                {
+                  "type": "ellipse",
+                  "id": "nested-mask",
+                  "maskType": "alpha",
+                  "x": 54,
+                  "y": 6,
+                  "width": 160,
+                  "height": 50,
+                  "fill": [
+                    {
+                      "type": "solid",
+                      "color": "#FFFFFF"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "backdrop-base",
+              "name": "Backdrop base",
+              "x": 302,
+              "y": 122,
+              "width": 306,
+              "height": 199,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#344674"
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "previous-fill",
+              "name": "Previous fill",
+              "x": 32,
+              "y": 312,
+              "width": 112,
+              "height": 54,
+              "cornerRadius": 8,
+              "fill": [
+                {
+                  "type": "shader",
+                  "sksl": "uniform shader tex; half4 main(float2 p) { half4 c = tex.eval(p); return half4(c.g,c.r,c.b,c.a); }",
+                  "uniforms": {
+                    "tex": {
+                      "source": "previousFill"
+                    }
+                  }
+                },
+                {
+                  "type": "solid",
+                  "color": "#FF4020"
+                }
+              ]
+            },
+            {
+              "type": "rectangle",
+              "id": "external-texture",
+              "name": "Image texture",
+              "x": 165,
+              "y": 312,
+              "width": 112,
+              "height": 54,
+              "cornerRadius": 8,
+              "fill": [
+                {
+                  "type": "shader",
+                  "sksl": "uniform shader tex; half4 main(float2 p) { return tex.eval(p); }",
+                  "uniforms": {
+                    "tex": {
+                      "source": "image",
+                      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAMCAYAAABiDJ37AAAAHklEQVR4nGP4qiHynxgst+UbUZhh1MBRA0cNHAgDARvDU+fR0GDCAAAAAElFTkSuQmCC"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

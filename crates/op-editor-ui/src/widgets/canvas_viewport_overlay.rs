@@ -486,6 +486,7 @@ mod motion_window_tests {
     fn shader(window: Option<Vec<f32>>) -> SceneShader {
         SceneShader {
             sample_time: None,
+            textures: Vec::new(),
             sksl: String::new(),
             uniforms: window
                 .map(|values| {

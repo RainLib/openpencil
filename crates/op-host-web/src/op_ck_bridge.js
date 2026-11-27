@@ -22,6 +22,11 @@ function copyBytes(u8) {
 }
 
 let createWebImageCaches = null;
+let createTexturePipeline = null;
+
+export function setTexturePipelineFactory(factory) {
+  createTexturePipeline = factory;
+}
 
 const TEXT_SCALE_STEPS_PER_OCTAVE = 4;
 
@@ -175,7 +180,7 @@ export function opCkCreateRuntimeEffectCache(CK) {
 
 // Bind the caller's name/value slices against CanvasKit's reflected uniform
 // slots. Unknown names and arity mismatches are ignored like native Skia.
-export function opCkMakeRuntimeShader(entry, uniformNames, uniforms, uniformArities, localMatrix = null) {
+export function opCkMakeRuntimeShader(entry, uniformNames, uniforms, uniformArities, localMatrix = null, children = []) {
   if (!entry) return null;
   try {
     const data = new Float32Array(entry.floatCount);
@@ -197,7 +202,9 @@ export function opCkMakeRuntimeShader(entry, uniformNames, uniforms, uniformArit
         data[slot + value] = uniforms[valuesStart + value];
       }
     }
-    return entry.effect.makeShader(data, localMatrix) || null;
+    return (children.length
+      ? entry.effect.makeShaderWithChildren(data, children, localMatrix)
+      : entry.effect.makeShader(data, localMatrix)) || null;
   } catch (_error) {
     return null;
   }
@@ -1117,7 +1124,19 @@ export async function opCkInit(canvasId) {
     }
   };
 
+  const textures = createTexturePipeline?.(CK, {
+    target: () => ({surface, canvas}),
+    useTarget: (target) => { surface = target.surface; canvas = target.canvas; },
+    blendMode: blendModeForCode,
+    image: (lo, hi) => imageCaches.fullImage(lo, hi),
+    shader: (source, names, values, arities, matrix, children) =>
+      opCkMakeRuntimeShader(runtimeEffects.get(source), names, values, arities, matrix, children),
+  });
   return {
+    beginTextureLayer(...args) { return textures?.begin(...args) ?? false; },
+    finishTextureLayer(...args) { textures?.finish(...args); },
+    drawTextureShader(...args) { return textures?.drawShader(...args) ?? false; },
+    filterTextureLayer(...args) { textures?.filter(...args); },
     createExportSurface(width, height) {
       // Match the daemon's premultiplied raster. CanvasKit.MakeSurface uses
       // an unpremultiplied buffer, which can round translucent blends
@@ -1941,6 +1960,7 @@ export async function opCkInit(canvasId) {
         paint.setAntiAlias(true);
         paint.setImageFilter(filter);
         canvas.saveLayer(paint);
+        textures?.legacyLayer();
       } finally {
         paint.delete();
         filter.delete();
@@ -1951,6 +1971,7 @@ export async function opCkInit(canvasId) {
       paint.setAlphaf(Math.max(0, Math.min(1, opacity)));
       paint.setBlendMode(blendModeForCode(blendMode));
       canvas.saveLayer(paint, CK.LTRBRect(x, y, x + w, y + h));
+      textures?.legacyLayer();
       paint.delete();
     },
     pushMaskSourceLayer(luminance) {
@@ -1961,6 +1982,7 @@ export async function opCkInit(canvasId) {
         : null;
       if (luma) paint.setColorFilter(luma);
       canvas.saveLayer(paint);
+      textures?.legacyLayer();
       paint.delete();
       if (luma && luma.delete) luma.delete();
     },
@@ -1972,6 +1994,7 @@ export async function opCkInit(canvasId) {
       const paint = new CK.Paint();
       paint.setBlendMode(blendModeForCode(blendMode));
       canvas.saveLayer(paint);
+      textures?.legacyLayer();
       paint.delete();
     },
     pushBackdropBlurLayer(sigma) {
@@ -1985,9 +2008,10 @@ export async function opCkInit(canvasId) {
         return;
       }
       canvas.saveLayer(null, null, filter, 0, CK.TileMode.Clamp);
+      textures?.legacyLayer();
       if (filter.delete) filter.delete();
     },
-    restore() { canvas.restore(); },
+    restore() { textures?.beforeRestore(); canvas.restore(); },
     translate(x, y) { canvas.translate(x, y); },
     scale(sx, sy) { canvas.scale(sx, sy); },
     rotate(deg, px, py) { canvas.rotate(deg, px, py); },

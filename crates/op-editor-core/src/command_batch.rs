@@ -114,6 +114,7 @@ fn batchable(cmd: &EditorCommand) -> bool {
         | C::SetEllipseArc { .. }
         | C::AddNodeEffect { .. }
         | C::RemoveNodeEffect { .. }
+        | C::MoveNodeEffect { .. }
         | C::SetEffectParam { .. }
         | C::SetEffectColor { .. }
         | C::DuplicateSelected { .. }

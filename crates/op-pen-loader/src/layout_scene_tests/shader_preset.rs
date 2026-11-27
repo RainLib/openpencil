@@ -1,6 +1,7 @@
 //! Loader expansion coverage for schema-level shader presets.
 
 use super::*;
+use jian_scene::layout_scene::SceneShader;
 
 fn shader_fixture(shader_body: &str, width: f32, height: f32) -> String {
     format!(

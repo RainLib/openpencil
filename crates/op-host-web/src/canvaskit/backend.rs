@@ -18,6 +18,7 @@ use super::convert::{
     valid_original_size,
 };
 use super::ops;
+use op_editor_ui::render_backend::{TextureFilter, TextureLayer, TextureShader};
 
 /// `RenderBackend` over CanvasKit. Paints in logical (CSS) pixels; `begin_frame`
 /// applies the device-pixel-ratio so output matches the native backend.
@@ -40,6 +41,22 @@ impl RenderBackend for CanvasKitBackend {
     }
     fn end_frame(&mut self) {
         self.ck.end_frame();
+    }
+
+    fn with_texture_layer(
+        &mut self,
+        layer: TextureLayer,
+        paint: &mut dyn FnMut(&mut dyn RenderBackend),
+    ) -> bool {
+        self.paint_texture_layer(layer, paint)
+    }
+
+    fn draw_texture_shader(&mut self, shader: &TextureShader<'_>) -> bool {
+        super::texture::draw_shader(&self.ck, shader)
+    }
+
+    fn apply_texture_filter(&mut self, bounds: Rect, filter: TextureFilter) {
+        super::texture::apply_filter(&self.ck, bounds, filter);
     }
 
     fn fill_rect(&mut self, rect: Rect, color: Color) {
@@ -732,6 +749,7 @@ pub async fn init_backend(
 ) -> Result<CanvasKitBackend, JsValue> {
     let image_cache_factory = web_image_cache_factory();
     set_image_cache_factory(&image_cache_factory);
+    super::texture::install_factory();
     let promise = op_ck_init(canvas_id)?;
     let ck_val = wasm_bindgen_futures::JsFuture::from(promise).await?;
     let ck: OpCk = ck_val.unchecked_into();

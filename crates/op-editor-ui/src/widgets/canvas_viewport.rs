@@ -313,6 +313,24 @@ impl<'a> Widget for CanvasViewport<'a> {
                 self.fast_interaction,
             );
             paint_hits.merge_missing(child_hits);
+            if let Some((node, transforms)) = &paint_hits.edit_text_chrome {
+                let transformed =
+                    super::canvas_overlay_transform::replay_on_backend(cx, transforms);
+                cx.backend.save();
+                cx.backend.translate(viewport_origin);
+                cx.backend
+                    .scale(Point2D::new(viewport.zoom, viewport.zoom), Point2D::ZERO);
+                super::canvas_viewport_text::paint_text_chrome(
+                    cx,
+                    node,
+                    viewport.zoom,
+                    &edit_caret,
+                );
+                cx.backend.restore();
+                if transformed {
+                    cx.backend.restore();
+                }
+            }
             if let Some(overlay) = self.node_drag_overlay.as_ref() {
                 if let Some(node) = page.find(overlay.node_id.as_str()) {
                     let mut floating = node.clone();

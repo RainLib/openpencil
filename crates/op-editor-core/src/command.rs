@@ -450,6 +450,8 @@ pub enum EditorCommand {
     AddNodeEffect { node_id: NodeId, kind: String },
     /// Remove the effect at `index` from a node's effect list.
     RemoveNodeEffect { node_id: NodeId, index: u32 },
+    /// Move an effect to a final index in the authored execution order.
+    MoveNodeEffect { node_id: NodeId, from: u32, to: u32 },
     /// Set one scalar parameter of the effect at `index` on a node.
     SetEffectParam {
         node_id: NodeId,

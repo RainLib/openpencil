@@ -52,6 +52,7 @@ mod path_bounds;
 #[cfg(test)]
 mod property_edit_scene_tests;
 mod scene_cache;
+mod shader_effects;
 mod shader_motion;
 mod shader_preset;
 #[cfg(test)]

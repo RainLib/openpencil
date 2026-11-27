@@ -6,6 +6,10 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "effects.addAscii" => "ASCII",
+        "effects.addDispersion" => "Dispersion chromatique",
+        "effects.addGlass" => "Verre d’arrière-plan",
+        "effects.shader" => "Effet de shader",
         "imagePanel.searchPlaceholder" => "Rechercher des images…",
         "imagePanel.searching" => "Recherche…",
         "imagePanel.noResults" => "Aucun résultat",

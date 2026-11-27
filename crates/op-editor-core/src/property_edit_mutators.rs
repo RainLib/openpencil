@@ -127,7 +127,7 @@ impl EditorState {
                         jian_ops_schema::style::PenEffect::Blur(_)
                         | jian_ops_schema::style::PenEffect::BackgroundBlur(_),
                     ) => crate::EffectField::Radius,
-                    None => return false,
+                    Some(jian_ops_schema::style::PenEffect::Shader(_)) | None => return false,
                 };
                 return self.cmd_set_effect_param(
                     &sel,
@@ -440,31 +440,35 @@ impl EditorState {
 
     /// Remove one selected-node effect and record one undo step.
     pub fn remove_selected_effect(&mut self, index: usize) -> bool {
-        let sel = self.selection.anchor.clone();
-        if !sel.is_real() || !self.is_editable(&sel) {
-            return false;
-        }
-        let before = self.snapshot_for_history();
-        let instance_scope = self.begin_instance_write_for_anchor();
-        let wrote = self.cmd_remove_node_effect(&sel, index as u32);
-        if let Some(scope) = instance_scope {
-            self.finish_instance_write(scope);
-        }
-        if wrote && self.snapshot_for_history() != before {
-            self.history_push_past(before);
-        }
-        wrote
+        self.edit_selected_effect(|state, sel| state.cmd_remove_node_effect(sel, index as u32))
     }
 
     /// Write the shared optional effect visibility flag and record one undo step.
     pub fn set_selected_effect_visible(&mut self, index: usize, visible: bool) -> bool {
+        self.edit_selected_effect(|state, sel| state.cmd_set_effect_visible(sel, index, visible))
+    }
+
+    pub fn add_selected_shader_effect(&mut self, kind: &str) -> bool {
+        self.edit_selected_effect(|state, sel| state.cmd_add_node_effect(sel, kind))
+    }
+
+    pub fn move_selected_effect(&mut self, from: usize, to: usize) -> bool {
+        self.edit_selected_effect(|state, sel| {
+            state.cmd_move_node_effect(sel, from as u32, to as u32)
+        })
+    }
+
+    fn edit_selected_effect(
+        &mut self,
+        edit: impl FnOnce(&mut Self, &crate::NodeId) -> bool,
+    ) -> bool {
         let sel = self.selection.anchor.clone();
         if !sel.is_real() || !self.is_editable(&sel) {
             return false;
         }
         let before = self.snapshot_for_history();
         let instance_scope = self.begin_instance_write_for_anchor();
-        let wrote = self.cmd_set_effect_visible(&sel, index, visible);
+        let wrote = edit(self, &sel);
         if let Some(scope) = instance_scope {
             self.finish_instance_write(scope);
         }

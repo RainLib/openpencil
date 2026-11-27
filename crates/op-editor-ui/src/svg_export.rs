@@ -48,6 +48,8 @@ pub enum SvgExportError {
     NodeNotFound(String),
     /// The requested node exists but paints no geometry.
     NodePaintsNothing(String),
+    /// An ordered effect or texture-bound fill needs raster export.
+    ShaderTextureUnsupported(String),
 }
 
 impl std::fmt::Display for SvgExportError {
@@ -59,6 +61,9 @@ impl std::fmt::Display for SvgExportError {
                 write!(f, "node {id} not found on the active page")
             }
             SvgExportError::NodePaintsNothing(id) => write!(f, "node {id} paints nothing"),
+            SvgExportError::ShaderTextureUnsupported(id) => {
+                write!(f, "node {id} uses shader textures or effects that SVG cannot represent; export as PNG")
+            }
         }
     }
 }
@@ -76,6 +81,7 @@ pub fn serialize_active_page_svg(scene: &LayoutScene) -> Result<String, SvgExpor
     let Some(page) = scene.active_page() else {
         return Err(SvgExportError::NoActivePage);
     };
+    reject_texture_shaders(&page.children)?;
     serialize_svg(
         &page.children,
         page_bounds(page).ok_or(SvgExportError::NothingToExport)?,
@@ -91,6 +97,7 @@ pub fn serialize_node_svg(scene: &LayoutScene, node_id: &str) -> Result<String, 
     let (node, ancestor_xform, ancestor_clips) =
         find_node_with_ancestor_context(&page.children, node_id)
             .ok_or_else(|| SvgExportError::NodeNotFound(node_id.to_string()))?;
+    reject_texture_shaders(std::slice::from_ref(node))?;
     let mut acc = BoundsAcc::new();
     collect_bounds(node, ancestor_xform, &mut acc);
     let painted_bounds = acc
@@ -105,6 +112,22 @@ pub fn serialize_node_svg(scene: &LayoutScene, node_id: &str) -> Result<String, 
         ancestor_xform,
         &ancestor_clips,
     )
+}
+
+fn reject_texture_shaders(nodes: &[SceneNode]) -> Result<(), SvgExportError> {
+    use crate::layout_scene::SceneFillLayer;
+    for node in nodes
+        .iter()
+        .filter(|node| !node.hidden && node.uses_shader_textures)
+    {
+        if !node.effect_stack.is_empty() || node.fill_layers.iter().any(|layer| {
+            matches!(layer, SceneFillLayer::Shader { shader, .. } if !shader.textures.is_empty())
+        }) {
+            return Err(SvgExportError::ShaderTextureUnsupported(node.id.clone()));
+        }
+        reject_texture_shaders(&node.children)?;
+    }
+    Ok(())
 }
 
 fn serialize_svg(

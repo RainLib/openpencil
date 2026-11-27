@@ -6,6 +6,10 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "effects.addAscii" => "ASCII",
+        "effects.addDispersion" => "색 분산",
+        "effects.addGlass" => "배경 유리",
+        "effects.shader" => "셰이더 효과",
         "imagePanel.searchPlaceholder" => "이미지 검색…",
         "imagePanel.searching" => "검색 중…",
         "imagePanel.noResults" => "결과가 없습니다",

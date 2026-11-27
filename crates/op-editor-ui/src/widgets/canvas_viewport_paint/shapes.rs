@@ -219,6 +219,17 @@ pub(crate) fn paint_svg_path_node(
     zoom: f32,
     d: &str,
 ) {
+    paint_svg_path(cx, node, world_rect, zoom, d, true);
+}
+
+pub(super) fn paint_svg_path(
+    cx: &mut PaintCx<'_>,
+    node: &SceneNode,
+    world_rect: Rect,
+    zoom: f32,
+    d: &str,
+    legacy_effects: bool,
+) {
     let layered = paint_svg_path_fill_layers(cx, node, world_rect, zoom, d);
     if !layered {
         // Gradient-filled paths paint through the dedicated gradient method
@@ -240,7 +251,7 @@ pub(crate) fn paint_svg_path_node(
     // Inset shadows paint over the fill, clipped to the path
     // silhouette. Outer shadows on paths stay deferred (no shape-mask
     // drop-shadow path for arbitrary vectors yet).
-    for effect in &node.effects {
+    for effect in node.effects.iter().filter(|_| legacy_effects) {
         let Effect::DropShadow(s) = effect else {
             continue;
         };

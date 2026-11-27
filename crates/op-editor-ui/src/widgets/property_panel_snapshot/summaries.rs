@@ -238,6 +238,10 @@ pub enum EffectKind {
     Shadow,
     LayerBlur,
     BackgroundBlur,
+    ShaderAscii,
+    ShaderDispersion,
+    ShaderGlass,
+    ShaderCustom,
 }
 
 impl EffectKind {
@@ -247,7 +251,18 @@ impl EffectKind {
             EffectKind::Shadow => "Shadow",
             EffectKind::LayerBlur => "Layer Blur",
             EffectKind::BackgroundBlur => "Background Blur",
+            EffectKind::ShaderAscii => "ASCII",
+            EffectKind::ShaderDispersion => "Chromatic dispersion",
+            EffectKind::ShaderGlass => "Backdrop glass",
+            EffectKind::ShaderCustom => "Shader effect",
         }
+    }
+
+    pub fn is_shader(self) -> bool {
+        matches!(
+            self,
+            Self::ShaderAscii | Self::ShaderDispersion | Self::ShaderGlass | Self::ShaderCustom
+        )
     }
 }
 
@@ -314,6 +329,20 @@ impl EffectSummary {
                 offset_x: 0.0,
                 offset_y: 0.0,
                 blur: b.radius,
+                spread: 0.0,
+                color: Color::TRANSPARENT,
+            },
+            PenEffect::Shader(s) => EffectSummary {
+                kind: match s.preset.as_deref() {
+                    Some("ascii") => EffectKind::ShaderAscii,
+                    Some("dispersion") => EffectKind::ShaderDispersion,
+                    Some("glass") => EffectKind::ShaderGlass,
+                    _ => EffectKind::ShaderCustom,
+                },
+                visible: s.visible != Some(false),
+                offset_x: 0.0,
+                offset_y: 0.0,
+                blur: 0.0,
                 spread: 0.0,
                 color: Color::TRANSPARENT,
             },

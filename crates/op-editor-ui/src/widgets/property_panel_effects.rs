@@ -62,6 +62,19 @@ pub fn effect_row_rects(x: f32, y: f32, width: f32, touch_controls: bool) -> Eff
     }
 }
 
+pub(crate) fn effect_order_rects(row: EffectRowRects) -> [Rect; 2] {
+    let action = row.eye.size.x;
+    let at = |index: f32| {
+        Rect::xywh(
+            row.eye.origin.x - (action + 2.0) * index,
+            row.eye.origin.y,
+            action,
+            row.eye.size.y,
+        )
+    };
+    [at(2.0), at(1.0)]
+}
+
 pub fn slider_value(rect: Rect, x: f32) -> f32 {
     (((x - rect.origin.x) / rect.size.x).clamp(0.0, 1.0) * 100.0).round()
 }
@@ -89,6 +102,7 @@ pub fn paint_effects_section(
                 labels,
                 effect,
                 index,
+                effects.len(),
                 edit,
                 touch_controls,
                 x,
@@ -102,7 +116,7 @@ pub fn paint_effects_section(
     row_y + SECTION_GAP
 }
 
-pub(crate) const EFFECT_ADD_MENU_ROWS: [(PropertyPanelAction, EffectKind); 3] = [
+pub(crate) const EFFECT_ADD_MENU_ROWS: [(PropertyPanelAction, EffectKind); 6] = [
     (
         PropertyPanelAction::AddEffect(EffectKind::Shadow),
         EffectKind::Shadow,
@@ -114,6 +128,18 @@ pub(crate) const EFFECT_ADD_MENU_ROWS: [(PropertyPanelAction, EffectKind); 3] = 
     (
         PropertyPanelAction::AddEffect(EffectKind::BackgroundBlur),
         EffectKind::BackgroundBlur,
+    ),
+    (
+        PropertyPanelAction::AddEffect(EffectKind::ShaderAscii),
+        EffectKind::ShaderAscii,
+    ),
+    (
+        PropertyPanelAction::AddEffect(EffectKind::ShaderDispersion),
+        EffectKind::ShaderDispersion,
+    ),
+    (
+        PropertyPanelAction::AddEffect(EffectKind::ShaderGlass),
+        EffectKind::ShaderGlass,
     ),
 ];
 
@@ -191,6 +217,10 @@ fn effect_label(labels: &PropertyLabels, kind: EffectKind) -> &'static str {
         EffectKind::Shadow => labels.effects_add_shadow,
         EffectKind::LayerBlur => labels.effects_add_layer_blur,
         EffectKind::BackgroundBlur => labels.effects_add_background_blur,
+        EffectKind::ShaderAscii => labels.effects_add_ascii,
+        EffectKind::ShaderDispersion => labels.effects_add_dispersion,
+        EffectKind::ShaderGlass => labels.effects_add_glass,
+        EffectKind::ShaderCustom => labels.effects_shader,
     }
 }
 
@@ -199,6 +229,7 @@ fn effect_icon(kind: EffectKind) -> Icon {
         EffectKind::Shadow => Icon::Square,
         EffectKind::LayerBlur => Icon::Focus,
         EffectKind::BackgroundBlur => Icon::SquareRoundCorner,
+        _ => Icon::Sparkles,
     }
 }
 
@@ -209,6 +240,7 @@ fn paint_effect_row(
     labels: &PropertyLabels,
     effect: &EffectSummary,
     index: usize,
+    count: usize,
     edit: &EditContext<'_>,
     touch_controls: bool,
     x: f32,
@@ -233,7 +265,13 @@ fn paint_effect_row(
         1.3,
     );
     let label = effect_label(labels, effect.kind);
-    let max_label_w = (rects.slider.origin.x - (rects.row.origin.x + 27.0) - 4.0).max(1.0);
+    let [up, down] = effect_order_rects(rects);
+    let label_right = if effect.kind.is_shader() {
+        up.origin.x
+    } else {
+        rects.slider.origin.x
+    };
+    let max_label_w = (label_right - (rects.row.origin.x + 27.0) - 4.0).max(1.0);
     let measured = text_metrics::measure_chrome(cx.backend, label, 10.0).max(1.0);
     let label_size = (10.0 * max_label_w / measured).clamp(8.0, 10.0);
     let label_layout = TextLayout::single_run(
@@ -248,69 +286,92 @@ fn paint_effect_row(
         Point2D::new(rects.row.origin.x + 27.0, y + 22.0),
     );
 
-    let value = effect.blur.clamp(0.0, 100.0);
-    let track = Rect::xywh(
-        rects.slider.origin.x,
-        rects.row.origin.y + (rects.row.size.y - 4.0) / 2.0,
-        rects.slider.size.x,
-        4.0,
-    );
-    cx.backend.fill_round_rect(track, 2.0, theme.border);
-    cx.backend.fill_round_rect(
-        Rect::xywh(
-            track.origin.x,
-            track.origin.y,
-            track.size.x * value / 100.0,
+    if effect.kind.is_shader() {
+        for (rect, icon, enabled) in [
+            (up, Icon::ChevronUp, index > 0),
+            (down, Icon::ChevronDown, index + 1 < count),
+        ] {
+            draw_icon(
+                cx.backend,
+                icon,
+                Point2D::new(
+                    rect.origin.x + (rect.size.x - 14.0) * 0.5,
+                    rect.origin.y + (rect.size.y - 14.0) * 0.5,
+                ),
+                14.0,
+                if enabled {
+                    foreground
+                } else {
+                    theme.muted_foreground.with_alpha(0.35)
+                },
+                1.3,
+            );
+        }
+    } else {
+        let value = effect.blur.clamp(0.0, 100.0);
+        let track = Rect::xywh(
+            rects.slider.origin.x,
+            rects.row.origin.y + (rects.row.size.y - 4.0) / 2.0,
+            rects.slider.size.x,
             4.0,
-        ),
-        2.0,
-        theme.primary,
-    );
-    cx.backend.fill_oval(
-        Rect::xywh(
-            track.origin.x + track.size.x * value / 100.0 - 4.0,
-            track.origin.y - 2.0,
-            8.0,
-            8.0,
-        ),
-        theme.primary_foreground,
-    );
+        );
+        cx.backend.fill_round_rect(track, 2.0, theme.border);
+        cx.backend.fill_round_rect(
+            Rect::xywh(
+                track.origin.x,
+                track.origin.y,
+                track.size.x * value / 100.0,
+                4.0,
+            ),
+            2.0,
+            theme.primary,
+        );
+        cx.backend.fill_oval(
+            Rect::xywh(
+                track.origin.x + track.size.x * value / 100.0 - 4.0,
+                track.origin.y - 2.0,
+                8.0,
+                8.0,
+            ),
+            theme.primary_foreground,
+        );
 
-    let focus = PropertyFocus::EffectRadius(index);
-    cx.backend
-        .fill_round_rect(rects.value, 6.0, theme.background);
-    cx.backend.stroke_round_rect(
-        rects.value,
-        6.0,
-        if edit.focus == Some(focus) {
-            theme.ring
-        } else {
-            theme.border
-        },
-        if edit.focus == Some(focus) { 1.5 } else { 1.0 },
-    );
-    let fallback = format!("{}", value.round() as i32);
-    let text = edit.value_for(focus, &fallback);
-    if !edit.paint_input_view_at(
-        cx,
-        theme,
-        focus,
-        rects.value,
-        11.0,
-        7.0,
-        rects.value.origin.y + 18.0,
-    ) {
-        let layout = TextLayout::single_run(
-            text,
-            "system-ui",
+        let focus = PropertyFocus::EffectRadius(index);
+        cx.backend
+            .fill_round_rect(rects.value, 6.0, theme.background);
+        cx.backend.stroke_round_rect(
+            rects.value,
+            6.0,
+            if edit.focus == Some(focus) {
+                theme.ring
+            } else {
+                theme.border
+            },
+            if edit.focus == Some(focus) { 1.5 } else { 1.0 },
+        );
+        let fallback = format!("{}", value.round() as i32);
+        let text = edit.value_for(focus, &fallback);
+        if !edit.paint_input_view_at(
+            cx,
+            theme,
+            focus,
+            rects.value,
             11.0,
-            foreground.to_jian(),
-            Point2D::new(0.0, 0.0),
-        );
-        cx.backend.draw_text(
-            &layout,
-            Point2D::new(rects.value.origin.x + 7.0, rects.value.origin.y + 18.0),
-        );
+            7.0,
+            rects.value.origin.y + 18.0,
+        ) {
+            let layout = TextLayout::single_run(
+                text,
+                "system-ui",
+                11.0,
+                foreground.to_jian(),
+                Point2D::new(0.0, 0.0),
+            );
+            cx.backend.draw_text(
+                &layout,
+                Point2D::new(rects.value.origin.x + 7.0, rects.value.origin.y + 18.0),
+            );
+        }
     }
 
     draw_icon(

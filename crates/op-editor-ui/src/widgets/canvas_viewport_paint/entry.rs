@@ -6,7 +6,9 @@
 use super::mask::paint_child_siblings;
 use super::{paint_node_inner, PaintNodeHits, PaintNodeOptions, RevealSchedule};
 use crate::layout_scene::SceneNode;
+use crate::render_backend::{TextureComposite, TextureLayer};
 use crate::widgets::canvas_viewport::EditCaret;
+use crate::widgets::texture_paint::with_layer;
 use crate::widgets::PaintCx;
 use crate::{Color, Point2D, Rect};
 use std::collections::HashSet;
@@ -186,8 +188,15 @@ fn paint_node_with_options_hiding_mode<'a>(
         show_video_badge,
         suppress_node_composite_id: None,
         fast_interaction,
+        clean_scene: node.uses_shader_textures,
     };
-    paint_node_inner(cx, node, &options, &mut Vec::new(), false)
+    let paint = |cx: &mut PaintCx<'_>| paint_node_inner(cx, node, &options, &mut Vec::new(), false);
+    if node.needs_shader_backdrop {
+        if let Some(hits) = with_layer(cx, scene_capture(), paint) {
+            return hits;
+        }
+    }
+    paint(cx)
 }
 
 /// Paint a topmost-first sibling list with the same mask semantics used by
@@ -311,10 +320,30 @@ fn paint_scene_nodes_with_options_hiding_mode<'a>(
         show_video_badge,
         suppress_node_composite_id: None,
         fast_interaction,
+        clean_scene: nodes.iter().any(|node| node.uses_shader_textures),
     };
-    let mut hits = PaintNodeHits::default();
-    paint_child_siblings(cx, nodes, &options, &mut Vec::new(), false, &mut hits);
-    hits
+    let paint = |cx: &mut PaintCx<'_>| {
+        let mut hits = PaintNodeHits::default();
+        paint_child_siblings(cx, nodes, &options, &mut Vec::new(), false, &mut hits);
+        hits
+    };
+    if nodes.iter().any(|node| node.needs_shader_backdrop) {
+        if let Some(hits) = with_layer(cx, scene_capture(), paint) {
+            return hits;
+        }
+    }
+    paint(cx)
+}
+
+fn scene_capture() -> TextureLayer {
+    TextureLayer {
+        bounds: None,
+        backdrop: false,
+        composite: TextureComposite::Color {
+            opacity: 1.0,
+            mode: crate::ImageBlendMode::Normal,
+        },
+    }
 }
 
 /// Paint a resolved scene page's node tree with the editor viewport

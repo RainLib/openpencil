@@ -240,7 +240,7 @@ fn turbulence_issues(node_id: &str, shader: &ShaderFillBody) -> Vec<Issue> {
                     Value::from(*value),
                 )),
             },
-            ShaderUniformValue::Vec(_) | ShaderUniformValue::Color(_) => issues.push(issue(
+            ShaderUniformValue::Vec(_) | ShaderUniformValue::Color(_) | ShaderUniformValue::Texture(_) => issues.push(issue(
                 format!(
                     "numOctaves must be a number; the turbulence loader falls back to the default {DEFAULT_NUM_OCTAVES}"
                 ),
@@ -253,7 +253,7 @@ fn turbulence_issues(node_id: &str, shader: &ShaderFillBody) -> Vec<Issue> {
         let is_non_positive = match value {
             ShaderUniformValue::Float(value) => *value <= 0.0,
             ShaderUniformValue::Vec(values) => values.iter().any(|value| *value <= 0.0),
-            ShaderUniformValue::Color(_) => false,
+            ShaderUniformValue::Color(_) | ShaderUniformValue::Texture(_) => false,
         };
         if is_non_positive {
             issues.push(issue(

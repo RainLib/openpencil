@@ -8,7 +8,7 @@
 //! so closing the panel restores the plain paint and exports stay static.
 //! Both hosts call [`canvas_paint_scene`] instead of building it inline.
 
-use crate::layout_scene::{LayoutScene, SceneFillLayer, SceneNode, SceneShader};
+use crate::layout_scene::{LayoutScene, SceneEffectStage, SceneFillLayer, SceneNode, SceneShader};
 use crate::widgets::canvas_layout_transition::CanvasLayoutTransition;
 use crate::widgets::host_canvas_geometry::motion_timeline_shown;
 use jian_core::motion::{Clip, MotionOverrides};
@@ -62,6 +62,10 @@ fn has_animated_shader(node: &SceneNode) -> bool {
             matches!(layer, SceneFillLayer::Shader { shader, .. }
             if crate::shader_clock::declares_time_uniform(&shader.sksl))
         })
+        || node.effect_stack.iter().any(|stage| {
+            matches!(stage, SceneEffectStage::Shader(shader)
+            if crate::shader_clock::declares_time_uniform(&shader.sksl))
+        })
         || node.children.iter().any(has_animated_shader)
 }
 
@@ -84,6 +88,11 @@ fn stamp_subtree(node: &mut SceneNode, time: f32) {
     }
     for layer in &mut node.fill_layers {
         if let SceneFillLayer::Shader { shader, .. } = layer {
+            stamp_shader(shader, time);
+        }
+    }
+    for stage in &mut node.effect_stack {
+        if let SceneEffectStage::Shader(shader) = stage {
             stamp_shader(shader, time);
         }
     }

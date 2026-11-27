@@ -45,7 +45,7 @@ impl NativeBackend {
     }
 }
 
-pub(super) fn to_skia_blend_mode(mode: ImageBlendMode) -> skia_safe::BlendMode {
+pub(in crate::backend) fn to_skia_blend_mode(mode: ImageBlendMode) -> skia_safe::BlendMode {
     match mode {
         ImageBlendMode::Normal => skia_safe::BlendMode::SrcOver,
         ImageBlendMode::Darken => skia_safe::BlendMode::Darken,

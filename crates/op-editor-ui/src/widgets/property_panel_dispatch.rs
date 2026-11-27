@@ -671,6 +671,16 @@ pub fn apply_property_action(
                 EffectKind::BackgroundBlur => {
                     state.add_background_blur_to_selected();
                 }
+                EffectKind::ShaderAscii => {
+                    state.add_selected_shader_effect("shader_ascii");
+                }
+                EffectKind::ShaderDispersion => {
+                    state.add_selected_shader_effect("shader_dispersion");
+                }
+                EffectKind::ShaderGlass => {
+                    state.add_selected_shader_effect("shader_glass");
+                }
+                EffectKind::ShaderCustom => {}
             }
             state.editor_ui.close_effect_add_picker();
             Handled
@@ -681,6 +691,10 @@ pub fn apply_property_action(
         }
         A::RemoveEffect(index) => {
             let _ = state.remove_selected_effect(*index);
+            Handled
+        }
+        A::MoveEffect { from, to } => {
+            state.move_selected_effect(*from, *to);
             Handled
         }
         A::AdjustEffectParam {

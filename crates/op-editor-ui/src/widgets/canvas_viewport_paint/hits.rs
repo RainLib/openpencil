@@ -41,6 +41,8 @@ pub(super) struct PaintNodeOptions<'a, 'generation> {
     /// interactive frame stays cheap; the gesture-end repaint restores
     /// full quality (Figma-style interactive degrade).
     pub(super) fast_interaction: bool,
+    /// Suppress editor-only draws that could be observed by child shaders.
+    pub(super) clean_scene: bool,
 }
 
 #[derive(Default)]
@@ -56,6 +58,7 @@ pub struct PaintNodeHits<'a> {
     pub(crate) selected_node: Option<&'a SceneNode>,
     pub(crate) selected_transforms: Vec<OverlayTransform>,
     pub(crate) pen_node: Option<&'a SceneNode>,
+    pub(crate) edit_text_chrome: Option<(&'a SceneNode, Vec<OverlayTransform>)>,
 }
 
 impl<'a> PaintNodeHits<'a> {
@@ -92,6 +95,13 @@ impl<'a> PaintNodeHits<'a> {
             },
             selected_node,
             pen_node: (options.pen == Some(node.id.as_str())).then_some(node),
+            edit_text_chrome: (options.clean_scene
+                && node.kind == crate::layout_scene::NodeKind::Text
+                && options
+                    .edit_caret
+                    .as_ref()
+                    .is_some_and(|caret| caret.editing == node.id))
+            .then(|| (node, transforms.to_vec())),
         }
     }
 
@@ -107,6 +117,9 @@ impl<'a> PaintNodeHits<'a> {
         }
         if self.pen_node.is_none() {
             self.pen_node = child.pen_node;
+        }
+        if self.edit_text_chrome.is_none() {
+            self.edit_text_chrome = child.edit_text_chrome;
         }
     }
 }

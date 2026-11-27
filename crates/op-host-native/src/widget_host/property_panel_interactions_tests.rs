@@ -65,17 +65,18 @@ fn point_where_effect_menu_overlaps_action(host: &WidgetHostNative) -> (Point2D,
     let popup = panel
         .effect_add_menu_rect(rect)
         .expect("open effect menu has painted bounds");
-    let point = Point2D::new(
-        popup.origin.x + popup.size.x / 2.0,
-        popup.origin.y + popup.size.y / 2.0,
-    );
-    let row = panel
-        .effect_add_menu_row_at(rect, point)
-        .expect("popup center is the middle effect row");
-    let action = panel
-        .action_hover_index(rect, point)
-        .expect("middle effect row overlaps an inspector action");
-    (point, action, row)
+    for y in (0..popup.size.y as usize).step_by(2) {
+        for x in (0..popup.size.x as usize).step_by(2) {
+            let point = Point2D::new(popup.origin.x + x as f32, popup.origin.y + y as f32);
+            if let (Some(row), Some(action)) = (
+                panel.effect_add_menu_row_at(rect, point),
+                panel.action_hover_index(rect, point),
+            ) {
+                return (point, action, row);
+            }
+        }
+    }
+    panic!("an Effects menu row must overlap an inspector action");
 }
 
 const TWO_SCREENS: &str = r#"{ "version": "1.0.0", "children": [

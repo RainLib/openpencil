@@ -25,6 +25,7 @@
 //! merging live in sibling modules to keep this file under the 800-line cap.
 //!
 use crate::align::AlignAction;
+use crate::command::EditorCommand::MoveNodeEffect;
 use crate::command::{EditorCommand, VariableScalarPayload};
 use crate::id_allocator::{IdAllocError, IdAllocator};
 use crate::node_id::NodeId;
@@ -408,6 +409,7 @@ impl EditorState {
             EditorCommand::RemoveNodeEffect { node_id, index } => {
                 self.cmd_remove_node_effect(&node_id, index)
             }
+            MoveNodeEffect { node_id, from, to } => self.cmd_move_node_effect(&node_id, from, to),
             EditorCommand::SetEffectParam {
                 node_id,
                 index,
@@ -419,8 +421,6 @@ impl EditorState {
                 index,
                 hex,
             } => self.cmd_set_effect_color(&node_id, index, &hex),
-
-            // --- Variables + themes --------------------------------
             EditorCommand::SetVariableColor { name, hex } => self.set_variable_color(&name, &hex),
             EditorCommand::SetVariableScalar { name, scalar } => match scalar {
                 VariableScalarPayload::Number(n) => self.set_variable_number(&name, n),

@@ -378,14 +378,16 @@ pub fn editable_input_rects_with_interactions(
     }
     if visible.effects {
         y += SECTION_HEADER_HEIGHT;
-        for (index, _) in effects.iter().enumerate() {
+        for (index, effect) in effects.iter().enumerate() {
             let row = crate::widgets::property_panel_effects::effect_row_rects(
                 x0,
                 y,
                 w,
                 visible.touch_controls,
             );
-            rects.push((PropertyFocus::EffectRadius(index), row.value));
+            if !effect.kind.is_shader() {
+                rects.push((PropertyFocus::EffectRadius(index), row.value));
+            }
             y += crate::widgets::property_panel_effects::EFFECT_ROW_HEIGHT
                 + crate::widgets::property_panel_effects::EFFECT_ROW_GAP;
         }

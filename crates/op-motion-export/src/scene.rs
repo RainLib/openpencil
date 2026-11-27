@@ -98,6 +98,17 @@ pub fn collect_raster_bounds(n: &SceneNode, parent_xform: glam::Affine2, acc: &m
     } else {
         parent_xform
     };
+    if let Some(bounds) =
+        op_editor_ui::widgets::canvas_viewport_paint::ordered_effect_visual_bounds(n)
+    {
+        for x in [bounds.origin.x, bounds.origin.x + bounds.size.x] {
+            for y in [bounds.origin.y, bounds.origin.y + bounds.size.y] {
+                let p = local_xform.transform_point2(glam::Vec2::new(x, y));
+                acc.add(p.x, p.y, p.x, p.y);
+            }
+        }
+        return;
+    }
     if let Some(local_corners) = own_paint_corners(n) {
         for p in local_corners {
             let w = local_xform.transform_point2(p);

@@ -282,6 +282,43 @@ pub fn paint_text_node(
     zoom: f32,
     edit_caret: &Option<EditCaret>,
 ) {
+    paint_text_parts(cx, node, world_rect, zoom, edit_caret, TextParts::All);
+}
+
+pub(super) fn paint_text_contents(
+    cx: &mut PaintCx<'_>,
+    node: &SceneNode,
+    rect: Rect,
+    zoom: f32,
+    caret: &Option<EditCaret>,
+) {
+    paint_text_parts(cx, node, rect, zoom, caret, TextParts::Content);
+}
+
+pub(super) fn paint_text_chrome(
+    cx: &mut PaintCx<'_>,
+    node: &SceneNode,
+    zoom: f32,
+    caret: &Option<EditCaret>,
+) {
+    paint_text_parts(cx, node, node.bounds, zoom, caret, TextParts::Chrome);
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TextParts {
+    All,
+    Content,
+    Chrome,
+}
+
+fn paint_text_parts(
+    cx: &mut PaintCx<'_>,
+    node: &SceneNode,
+    world_rect: Rect,
+    zoom: f32,
+    edit_caret: &Option<EditCaret>,
+    parts: TextParts,
+) {
     let editing = edit_caret.as_ref().filter(|c| c.editing == node.id);
     let mut edit_node = None;
     let mut composition_range = None;
@@ -364,12 +401,14 @@ pub fn paint_text_node(
                 .filter(|(start, end)| start != end)
         })?
     });
-    if let (Some(c), Some((sel_start, sel_end))) = (editing, selection) {
+    if let (Some(c), Some((sel_start, sel_end))) =
+        (editing.filter(|_| parts != TextParts::Content), selection)
+    {
         for hl in layout.selection_rects(cx.backend, sel_start, sel_end) {
             cx.backend.fill_round_rect(hl, 2.0, c.selection_color);
         }
     }
-    if !text.is_empty() {
+    if parts != TextParts::Chrome && !text.is_empty() {
         // TS `pen-renderer` draws text at the node's authored top-left
         // and does not apply `textAlignVertical` during paint. Figma
         // exports already bake vertical placement into `x/y`; applying
@@ -456,6 +495,9 @@ pub fn paint_text_node(
                 },
             );
         }
+    }
+    if parts == TextParts::Content {
+        return;
     }
     if let Some((start, end, _)) = composition_range {
         let thickness = (1.0 / zoom).max(1.0);

@@ -14,6 +14,8 @@ extern "C" {
     pub(super) fn op_ck_init(canvas_id: &str) -> Result<js_sys::Promise, JsValue>;
     #[wasm_bindgen(js_name = setImageCacheFactory)]
     pub(super) fn set_image_cache_factory(factory: &js_sys::Function);
+    #[wasm_bindgen(js_name = setTexturePipelineFactory)]
+    pub(super) fn set_texture_pipeline_factory(factory: &js_sys::Function);
 
     /// The bridge object: flat scalar-arg ops over a CanvasKit canvas.
     ///
@@ -23,6 +25,50 @@ extern "C" {
     /// a handle rather than borrow the host's.
     #[derive(Clone)]
     pub type OpCk;
+    #[wasm_bindgen(method, js_name = beginTextureLayer)]
+    pub(super) fn begin_texture_layer(
+        this: &OpCk,
+        bounded: bool,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        backdrop: bool,
+    ) -> bool;
+    #[wasm_bindgen(method, js_name = finishTextureLayer)]
+    pub(super) fn finish_texture_layer(this: &OpCk, opacity: f32, blend: u8, mask: u8);
+    #[wasm_bindgen(method, js_name = drawTextureShader)]
+    pub(super) fn draw_texture_shader(
+        this: &OpCk,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        zoom: f32,
+        sksl: &str,
+        names: &js_sys::Array,
+        values: &[f32],
+        arities: &[u32],
+        inputs: &[u32],
+        opacity: f32,
+        blend: i32,
+    ) -> bool;
+    #[wasm_bindgen(method, js_name = filterTextureLayer)]
+    pub(super) fn filter_texture_layer(
+        this: &OpCk,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        kind: u8,
+        sigma: f32,
+        dx: f32,
+        dy: f32,
+        r: f32,
+        g: f32,
+        b: f32,
+        a: f32,
+    );
     #[cfg(target_arch = "wasm32")]
     #[wasm_bindgen(method, catch, js_name = createExportSurface)]
     pub(super) fn create_export_surface(
@@ -654,4 +700,10 @@ extern "C" {
 extern "C" {
     #[wasm_bindgen(js_name = webImageCacheFactory)]
     pub(super) fn web_image_cache_factory() -> js_sys::Function;
+}
+
+#[wasm_bindgen(module = "/src/op_ck_texture_pipeline.js")]
+extern "C" {
+    #[wasm_bindgen(js_name = texturePipelineFactory)]
+    pub(super) fn texture_pipeline_factory() -> js_sys::Function;
 }

@@ -12,7 +12,7 @@ use wasm_bindgen::JsValue;
 use super::bindings::OpCk;
 use super::convert::{flatten_gradient_colors, flatten_gradient_stops};
 
-fn flatten_shader_uniforms(uniforms: &[(&str, &[f32])]) -> (Array, Vec<f32>, Vec<u32>) {
+pub(super) fn flatten_shader_uniforms(uniforms: &[(&str, &[f32])]) -> (Array, Vec<f32>, Vec<u32>) {
     let names = Array::new();
     let mut values = Vec::new();
     let mut arities = Vec::with_capacity(uniforms.len());

@@ -183,6 +183,7 @@ pub mod text_input;
 pub(crate) mod text_input_backend;
 pub mod text_metrics;
 mod text_selection;
+mod texture_paint;
 pub mod toolbar;
 pub mod touch_overlay_geometry;
 

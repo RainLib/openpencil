@@ -88,6 +88,9 @@ pub struct NodePayload {
     /// predates multi-fill support and must use those legacy fields.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fill_layers: Vec<jian_ops_schema::style::PenFill>,
+    /// Authored execution order, only populated for shader-enabled nodes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effect_stack: Vec<jian_ops_schema::style::PenEffect>,
     #[serde(default)]
     pub stroke: Option<StrokePayload>,
     #[serde(default)]

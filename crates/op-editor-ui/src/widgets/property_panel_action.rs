@@ -281,6 +281,10 @@ pub enum PropertyPanelAction {
     ToggleEffectAddPicker,
     /// User picked an effect kind in the add-menu.
     AddEffect(crate::widgets::property_panel_snapshot::EffectKind),
+    MoveEffect {
+        from: usize,
+        to: usize,
+    },
     /// User clicked an effect row's eye affordance.
     SetEffectVisible(usize, bool),
     /// User clicked the "✕" on an effect row — host removes the

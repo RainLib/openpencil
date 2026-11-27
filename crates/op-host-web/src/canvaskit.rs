@@ -34,6 +34,7 @@ mod mount_keyboard;
 mod ops;
 #[cfg(test)]
 mod tests;
+mod texture;
 
 pub use backend::{init_backend, CanvasKitBackend};
 pub use bindings::OpCk;
