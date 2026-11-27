@@ -24,14 +24,11 @@ fn host() -> WidgetHostNative {
 
 fn open(host: &mut WidgetHostNative, size: Size, label: &str) -> (u64, u64, Rect) {
     let layers = tree(host, size);
-    let (_, row) = item(&layers, Role::TreeItem, |name| name == label);
-    let (eye, _) = item(&layers, Role::Button, |name| {
-        name.starts_with(&format!("{label} · "))
-    });
+    let (row_id, row) = item(&layers, Role::TreeItem, |name| name == label);
     let (_, y) = center(row);
     assert!(host.apply_right_press(199.0, y, size.0, size.1));
     let (id, rect) = item(&tree(host, size), Role::MenuItem, |name| name == "Copy as");
-    (eye, id, rect)
+    (row_id, id, rect)
 }
 
 #[test]
@@ -48,7 +45,7 @@ fn tailwind_copy_uses_the_static_selection_and_native_text_queue() {
             (FRAME, "space"),
             (VECTOR, "semantic"),
         ] {
-            let (eye, opener, rect) = open(&mut host, size, label);
+            let (row, opener, rect) = open(&mut host, size, label);
             let picked = host.editor_state().selection.clone();
             if activation == "pointer" {
                 click(&mut host, size, rect);
@@ -102,7 +99,7 @@ fn tailwind_copy_uses_the_static_selection_and_native_text_queue() {
             assert_eq!(state.doc, original);
             assert_eq!(state.viewport, camera);
             assert!(!state.is_dirty() && !state.history.can_undo());
-            assert_eq!(tree(&mut host, size).focus.0, eye);
+            assert_eq!(tree(&mut host, size).focus.0, row);
             assert!(bounds(&tree(&mut host, size), opener).is_none());
             if let Some(folder) = std::env::var_os("OPENPENCIL_R8_SKIA_DIR") {
                 let file = std::path::PathBuf::from(folder)

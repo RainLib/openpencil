@@ -292,6 +292,13 @@ pub fn keyboard(
             match state.editor_ui.editor_menus.returned_focus.clone()? {
                 MenuFocus::Primitives => toggle_shape(state, now),
                 MenuFocus::MainShape => return Some(Effect::Tool(main_shape(state))),
+                MenuFocus::LayerRow(node) => {
+                    if !state.is_selected(&node)
+                        && op_editor_core::walkers::contains_node(state.active_children(), &node)
+                    {
+                        return Some(Effect::Select(node));
+                    }
+                }
                 MenuFocus::Eye(node) => return Some(Effect::Eye(node)),
             }
             return Some(Effect::Handled);

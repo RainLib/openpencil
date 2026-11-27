@@ -265,7 +265,7 @@ try {
     const layerOpenImage=await png(width,'layer-open');
     const layerEscape=await record('keydown',()=>key('Escape'),width,'layer-exit-mid',LAYERS,true);
     assert.equal(layerEscape.frames.at(-1).layer,null);
-    assert.equal(layerEscape.frames.at(-1).focus,eye.id);
+    assert.equal(layerEscape.frames.at(-1).focus,rectangle.id);
     assert.ok(layerEscape.frames.every(f=>!f.layer || f.focus===LAYERS));
     assert.equal((await state(eye.id)).pressed,eye.pressed,'Escape never toggled visibility');
     assert.equal((await state(rectangle.id)).selected,'true');
@@ -285,7 +285,7 @@ try {
     await key('f','KeyF',2);
     assert.equal(await state('43200'),null,'an open Layer menu owns the Find shortcut');
     await key('Escape');
-    await focus(eye.id);
+    await focus(rectangle.id);
     await key('f','KeyF',2);
     await until(async()=>await js('document.activeElement.id')==='op-ime-input'
       && await js('document.activeElement.dataset.opA11yId')==='43201',
@@ -295,7 +295,7 @@ try {
       'typed Find query reaches the real result list');
     await key('Escape');
     await until(async()=>!await state('43200'),'Find Esc reaches the editor');
-    assert.notEqual(await active(),eye.id,'Find does not return to the stale Layer eye');
+    assert.notEqual(await active(),rectangle.id,'Find does not return to the stale Layer row');
 
     await openContext();
     await focus(LAYERS);
@@ -341,7 +341,7 @@ try {
     for(const phase of [reducedOpen,reducedEscape]) assert.ok(noIntermediate(phase,'primitives',primitive.box));
     for(const phase of [reducedLayer,reducedLayerEscape]) assert.ok(noIntermediate(phase,'layer',layer.box));
     assert.equal(reducedEscape.frames.at(-1).focus,TRIGGER);
-    assert.equal(reducedLayerEscape.frames.at(-1).focus,eye.id);
+    assert.equal(reducedLayerEscape.frames.at(-1).focus,rectangle.id);
     assert.equal((await state(eye.id)).pressed,eye.pressed);
 
     await click('3010');

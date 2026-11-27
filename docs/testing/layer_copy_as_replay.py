@@ -150,8 +150,7 @@ class CopyReplay(MenusReplay):
         base=self.document()
         ui=self.ui()
         row=labeled(ui,"treeitem","Rectangle")
-        eye=labeled(ui,"button","Rectangle · Toggle Visibility")
-        assert row and eye
+        assert row
         # Select and make one real edit before copying so Undo can prove
         # the clipboard action did not add a history entry.
         self.click_id(row)
@@ -191,7 +190,7 @@ class CopyReplay(MenusReplay):
         self.focus(OPENER)
         self.key("Escape")
         self.gone(PARENT)
-        self.focus(eye)
+        self.focus(row)
         self.shot(f"{w}-parent-escape",env)
 
         root=self.root(row)
@@ -216,6 +215,7 @@ class CopyReplay(MenusReplay):
         self.wait_id(SVG)
         self.click_id(SVG)
         action=self.confirmed_svg(f"{w}-pointer",count+1)
+        self.focus(row)
         assert self.document()==edited
         assert self.ui()["ids"][row]["selected"]=="true"
 
@@ -227,6 +227,7 @@ class CopyReplay(MenusReplay):
         self.focus_svg_after_open()
         self.key("Enter")
         keyboard=self.confirmed_svg(f"{w}-keyboard",count+2)
+        self.focus(row)
         assert self.document()==edited
 
         self.browser("media-motion",True)

@@ -6,6 +6,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "layerMenu.copyAsHtml" => "HTML + CSS로 복사",
         "layerMenu.copyAsTailwind" => "HTML + Tailwind로 복사",
         "layerMenu.copiedAs" => "{format}(으)로 복사됨",
+        "layerMenu.bringToFront" => "맨 앞으로 가져오기",
+        "layerMenu.sendToBack" => "맨 뒤로 보내기",
         "layerMenu.copyAsJson" => "JSON로 복사",
         "layerMenu.copyAsPng" => "PNG로 복사",
         "layerMenu.copyAsSvg" => "SVG로 복사",

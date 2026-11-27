@@ -4,7 +4,8 @@
 
 use op_editor_core::host_press_transitions as core_press;
 use op_editor_core::ui_draft::LayerContextTarget;
-use op_editor_core::{BooleanOp, EditorState, IdAllocError, IdAllocator};
+use op_editor_core::walkers::{find_node, find_parent_and_index};
+use op_editor_core::{BooleanOp, EditorState, IdAllocError, IdAllocator, NodeId, PenNodeExt};
 
 use crate::widgets::layer_context_menu::LayerContextAction;
 
@@ -30,6 +31,44 @@ enum LayerContextIds<'a> {
     Sequential(&'a mut u64),
     /// Collaboration session allocation from an owner-assigned namespace.
     Allocator(&'a mut dyn IdAllocator),
+}
+
+pub(super) fn can_stack_layer(state: &EditorState, id: &NodeId) -> bool {
+    state.editor_ui.editor_menus.layer_row.as_ref() == Some(id)
+        && state.selection_count() == 1
+        && state.is_selected(id)
+        && state.is_subtree_unlocked(id)
+}
+
+fn stack_layer(state: &mut EditorState, id: NodeId, front: bool) -> Option<bool> {
+    if !can_stack_layer(state, &id) {
+        return None;
+    }
+    let children = state.active_children();
+    let (parent, _) = find_parent_and_index(children, &id)?;
+    let siblings = if let Some(parent) = parent {
+        find_node(children, &parent)?.children()?
+    } else {
+        children
+    };
+    let edge = if front {
+        siblings.first()
+    } else {
+        siblings.last()
+    }?;
+    let anchor = NodeId::new(edge.id_str());
+    // Pen still lets the user activate the command at the edge. Do not
+    // dirty the document or consume an undo entry for that activation.
+    if id == anchor {
+        return Some(false);
+    }
+    Some(core_press::with_doc_history(state, |state| {
+        if front {
+            state.reorder_before(id, anchor)
+        } else {
+            state.reorder_after(id, anchor)
+        }
+    }))
 }
 
 /// Layer / page context-menu row dispatch.
@@ -119,6 +158,10 @@ fn apply_layer_context_ids(
             LayerContextStep::Done
         }
         (A::GroupSelection, T::Layer(_)) => LayerContextStep::Group,
+        (A::BringToFront | A::SendToBack, T::Layer(id)) => {
+            let _ = stack_layer(state, id, action == A::BringToFront);
+            LayerContextStep::Done
+        }
         // TS boolean rows act on the current selection and push history
         // explicitly (`layer-panel.tsx:389-407`); the host's
         // `apply_boolean_op` does both.

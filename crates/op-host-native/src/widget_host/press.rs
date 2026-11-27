@@ -34,6 +34,7 @@ impl WidgetHostNative {
         let mutation = match action {
             Action::CopyAs => return, // Shared disclosure routing owns this row.
             Action::RenameLayer => Mutation::NodeProperty(Field::Name),
+            Action::BringToFront | Action::SendToBack => Mutation::NodeMove,
             Action::Duplicate => Mutation::Unsupported(Unsupported::Duplicate),
             Action::Delete => Mutation::NodeDelete,
             Action::GroupSelection => Mutation::Group,

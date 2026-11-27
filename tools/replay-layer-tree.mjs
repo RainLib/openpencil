@@ -446,7 +446,8 @@ for (const [width,height] of [[1298,1029],[820,760]]) await withDaemon((base,fil
   await until(async()=>await active()==='71003','R8 layer menu owns focus');
   await key('Escape');
   const control=await eye('leaf-c');
-  await until(async()=>await active()===control.id,'Esc returns to the exact row eye');
+  const focusedRow=await row('leaf-c');
+  await until(async()=>await active()===focusedRow.id,'Esc returns to the exact tree row');
   assert.equal(control.pressed,'true');
   const visibility=async()=> (await document()).pages[0].children[0].children.find(n=>n.id==='leaf-c')?.visible;
   assert.notEqual(await visibility(),false,'Esc has not hidden the row');
@@ -461,8 +462,8 @@ for (const [width,height] of [[1298,1029],[820,760]]) await withDaemon((base,fil
   await until(async()=>(await ui()).find(e=>e.role==='option' && e.name?.includes(labels['leaf-c'])),'Find indexes the persisted node');
   await key('Escape');
   await until(async()=>!await item(43200),'Find closes');
-  assert.notEqual(await active(),control.id,'Find did not resurrect old eye focus');
-  record('focus',{contextReturn:control.id,visible:control.pressed,findEsc:await active()});
+  assert.notEqual(await active(),focusedRow.id,'Find did not resurrect old row focus');
+  record('focus',{contextReturn:focusedRow.id,visibilityControl:control.id,visible:control.pressed,findEsc:await active()});
   log.trusted=await js('window.r12Pointer');
   runs.push(log);
   await writeFile(join(output,'receipts.json'),JSON.stringify(runs,null,2)+'\n');

@@ -40,6 +40,8 @@ pub enum LayerContextAction {
     RenameLayer,
     CopyAs,
     Duplicate,
+    BringToFront,
+    SendToBack,
     Delete,
     GroupSelection,
     /// Boolean path ops — TS `boolean-union` etc. rows
@@ -64,6 +66,12 @@ pub enum LayerContextAction {
     MovePageUp,
     MovePageDown,
     DeletePage,
+}
+
+impl LayerContextAction {
+    pub fn is_stack_order(self) -> bool {
+        matches!(self, Self::BringToFront | Self::SendToBack)
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -95,6 +103,18 @@ const LAYER_ROWS: &[Row] = &[
         icon: Icon::Copy,
         action: LayerContextAction::Duplicate,
         label_key: "common.duplicate",
+        destructive: false,
+    },
+    Row {
+        icon: Icon::ArrowUp,
+        action: LayerContextAction::BringToFront,
+        label_key: "layerMenu.bringToFront",
+        destructive: false,
+    },
+    Row {
+        icon: Icon::ArrowDown,
+        action: LayerContextAction::SendToBack,
+        label_key: "layerMenu.sendToBack",
         destructive: false,
     },
     Row {
@@ -216,12 +236,16 @@ impl LayerContextMenu {
         let rail = matches!(&menu.target, LayerContextTarget::Layer(id) if ui.editor_menus.layer_row.as_ref() == Some(id));
         let can_group = state.selection_count() > 1;
         let boolean_ok = super::align_toolbar::can_boolean_op(state);
+        let can_stack = rail
+            && matches!(&menu.target, LayerContextTarget::Layer(id)
+                if super::layer_context_flow::can_stack_layer(state, id));
         let mut rows = match &menu.target {
             LayerContextTarget::Layer(_) => LAYER_ROWS
                 .iter()
                 .copied()
                 .filter(|row| match row.action {
                     LayerContextAction::CopyAs => rail,
+                    LayerContextAction::BringToFront | LayerContextAction::SendToBack => can_stack,
                     LayerContextAction::GroupSelection => rail || can_group,
                     // TS `requireBoolean` rows (`layer-context-menu.tsx:35-57`).
                     LayerContextAction::BooleanUnion
@@ -297,7 +321,8 @@ impl LayerContextMenu {
         if self.rail
             && matches!(
                 row.action,
-                LayerContextAction::GroupSelection
+                LayerContextAction::BringToFront
+                    | LayerContextAction::GroupSelection
                     | LayerContextAction::ToggleLock
                     | LayerContextAction::Delete
             )

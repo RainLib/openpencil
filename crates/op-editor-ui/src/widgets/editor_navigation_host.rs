@@ -560,7 +560,17 @@ macro_rules! impl_professional_editor_host {
                     Effect::Tool(tool) => self.apply_set_tool(tool),
                     Effect::Layer(action, target) => {
                         self.dispatch_layer_context_action(action, target);
-                        self.editor_state.editor_ui.layer_context_menu = None;
+                        let ui = &mut self.editor_state.editor_ui;
+                        if !action.is_stack_order()
+                            || !op_editor_core::editor_ui_state::editor_menus::dismiss(
+                                ui,
+                                op_editor_core::editor_ui_state::editor_menus::MenuKind::Layer,
+                                true,
+                                self.now_ms,
+                            )
+                        {
+                            ui.layer_context_menu = None;
+                        }
                     }
                     Effect::CopyAsPng(id) => {
                         if $crate::widgets::editor_menus::finish_layer_png_copy(

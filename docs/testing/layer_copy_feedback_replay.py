@@ -115,7 +115,7 @@ class FeedbackReplay(HtmlReplay):
         sample=self.sample()
         return sample["cards"][0] if sample["cards"] else None
 
-    def measure(self,env,row,eye,index,mode):
+    def measure(self,env,row,index,mode):
         ident,name=FORMAT_IDS[index],FORMATS[index]
         label="Copied as "+name
         tag=f"{env['w']}-{name.lower()}"
@@ -137,7 +137,7 @@ class FeedbackReplay(HtmlReplay):
             self.shot(tag+"-enter",env)
         receipt=self.written(tag,ident,cursor)
         settled=until(self.current_card,lambda c:c and c["rect"][1]==52.0,"copy receipt never settled")
-        self.focus(eye)
+        self.focus(row)
         self.gone(PARENT)
         self.gone(CHILD)
         self.selected(row)
@@ -160,13 +160,11 @@ class FeedbackReplay(HtmlReplay):
         assert 3950<leaving["at"]-ack["done"]<4290, leaving["at"]-ack["done"]
         assert 4150<log["frames"][-1]["at"]-ack["done"]<4600
         return {"clipboard":receipt,"write":ack,"initial":initial,"settled":settled,
-                "exit":leaving,"focus":eye,"trace":log}
+                "exit":leaving,"focus":row,"trace":log}
 
     def at_width(self,env):
         self.resize(env)
         row=self.select(FRAME)
-        eye=labeled(self.ui(),"button",FRAME+" · Toggle Visibility")
-        assert eye
         doc=self.document()
         self.key("ArrowRight")
         changed=until(self.document,lambda d:d!=doc,"prior edit must land before the copy checks")
@@ -175,7 +173,7 @@ class FeedbackReplay(HtmlReplay):
         receipts={}
         for index,name in enumerate(FORMATS):
             mode="pointer" if (index+(env["w"]==820))%2==0 else "keyboard"
-            receipts[name]=self.measure(env,row,eye,index,mode)
+            receipts[name]=self.measure(env,row,index,mode)
             assert self.document()==changed
             print(f"PASS {env['w']} {name} {mode}",flush=True)
         after=self.shot(f"{env['w']}-after",env)

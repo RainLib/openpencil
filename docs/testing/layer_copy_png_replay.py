@@ -126,8 +126,7 @@ class PngReplay(CopyReplay):
         self.resize(env)
         self.clear_copy_receipts()
         row=labeled(self.ui(),"treeitem","Copy target")
-        eye=labeled(self.ui(),"button","Copy target · Toggle Visibility")
-        assert row and eye
+        assert row
         self.click_id(row)
         until(self.selected,lambda ids:ids==[TARGET],"the canvas did not select the target")
         base=self.document()
@@ -148,7 +147,7 @@ class PngReplay(CopyReplay):
         self.shot(f"{w}-png-hover",env)
         self.click_id(PNG)
         pointer=self.confirmed(f"{w}-pointer")
-        self.focus(eye)
+        self.focus(row)
         self.unchanged(edited,f"{w}-pointer")
         self.shot(f"{w}-copy-feedback",env)
         self.clear_copy_receipts()
@@ -169,7 +168,7 @@ class PngReplay(CopyReplay):
         self.focus_png_after_open()
         self.key("Enter")
         keyboard=self.confirmed(f"{w}-keyboard")
-        self.focus(eye)
+        self.focus(row)
         self.unchanged(edited,f"{w}-keyboard")
         assert pointer["sha256"]==keyboard["sha256"]
 
@@ -180,7 +179,7 @@ class PngReplay(CopyReplay):
         self.wait_id(PNG)
         self.js("(document.querySelector('[data-op-a11y-id=\"71272\"]').click(),true)")
         semantic=self.confirmed(f"{w}-semantic")
-        self.focus(eye)
+        self.focus(row)
         assert semantic["sha256"]==pointer["sha256"]
         requests=until(self.render_fetches,lambda rows:len(rows)==before+3,
                        "the three real local selected raster requests did not resolve")[before:]
@@ -191,7 +190,7 @@ class PngReplay(CopyReplay):
         self.key("Meta+z")
         until(self.document,lambda doc:doc==base,"one Undo must remove precisely the prior nudge")
         self.receipts[str(w)]={"viewport":env,"child":box(steady,CHILD),"png":box(steady,PNG),
-            "svg":box(steady,SVG),"focusAfterCopy":eye,"pointer":pointer,"keyboard":keyboard,
+            "svg":box(steady,SVG),"focusAfterCopy":row,"pointer":pointer,"keyboard":keyboard,
             "semantic":semantic,"focusAfterChildEsc":OPENER,"oneUndo":True,"selection":[TARGET],
             "camera":{"zoom":zoom,"canvas":signature},"requests":requests,
             "daemonSelectionBeforeAndAfter":[sync_before,sync_after]}

@@ -90,7 +90,7 @@ try {
   await cdp('Page.navigate',{url:url.href});
   process.stdout.write('{"result":true}\n');
   let x=0,y=0,held=false;
-  const keycode = {Enter:13,Escape:27,ArrowUp:38,ArrowDown:40,ArrowRight:39,ArrowLeft:37,Home:36,End:35};
+  const keycode = {Enter:13,Escape:27,Tab:9,ArrowUp:38,ArrowDown:40,ArrowRight:39,ArrowLeft:37,Home:36,End:35};
   const modifierBits = {Alt:1,Control:2,Meta:4,Shift:8};
   const command = async ({cmd, value}) => {
     switch (cmd) {

@@ -40,10 +40,7 @@ fn native_feedback_tracks_only_the_acknowledged_format_and_paints_the_observed_m
             ui.editor_menus.layer_png_copy_available = true;
             frame(&mut host, size, 1_000, "copy-feedback-initial");
             let tr = tree(&mut host, size);
-            let (_, row) = item(&tr, Role::TreeItem, |name| name == "Rectangle");
-            let (eye, _) = item(&tr, Role::Button, |name| {
-                name == "Rectangle · Toggle Visibility"
-            });
+            let (row_id, row) = item(&tr, Role::TreeItem, |name| name == "Rectangle");
             let (_, y) = center(row);
             host.apply_cursor_move(199.0, y);
             assert!(host.apply_right_press(199.0, y, w, h));
@@ -104,7 +101,7 @@ fn native_feedback_tracks_only_the_acknowledged_format_and_paints_the_observed_m
             for ((b, m), a) in under.into_iter().zip(mid).zip(face) {
                 assert!((m as f32 - (b as f32 + (a as f32 - b as f32) * 0.4085)).abs() < 3.0);
             }
-            assert_eq!(tree(&mut host, size).focus.0, eye);
+            assert_eq!(tree(&mut host, size).focus.0, row_id);
             assert!(bounds(&tree(&mut host, size), opener).is_none());
             frame(&mut host, size, 5_600, "copy-feedback-exit");
             let leaving = status(&mut host, size, &text).unwrap();
@@ -116,7 +113,7 @@ fn native_feedback_tracks_only_the_acknowledged_format_and_paints_the_observed_m
             assert_eq!(host.editor_state().selection, selection);
             assert!(!host.editor_state().history.can_undo());
             println!(
-                "{w} {text}: enter {enter:?}, steady {steady:?}, exit {leaving:?}, focus {eye}"
+                "{w} {text}: enter {enter:?}, steady {steady:?}, exit {leaving:?}, focus {row_id}"
             );
         }
     }

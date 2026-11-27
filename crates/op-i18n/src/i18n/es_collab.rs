@@ -6,6 +6,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "layerMenu.copyAsHtml" => "Copiar como HTML + CSS",
         "layerMenu.copyAsTailwind" => "Copiar como HTML + Tailwind",
         "layerMenu.copiedAs" => "Copiado como {format}",
+        "layerMenu.bringToFront" => "Traer al frente",
+        "layerMenu.sendToBack" => "Enviar al fondo",
         "layerMenu.copyAsJson" => "Copiar como JSON",
         "layerMenu.copyAsPng" => "Copiar como PNG",
         "layerMenu.copyAsSvg" => "Copiar como SVG",

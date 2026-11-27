@@ -105,8 +105,6 @@ class JsonReplay(CopyReplay):
         self.resize(env)
         w=env["w"]
         row=self.select(FRAME)
-        eye=labeled(self.ui(),"button",FRAME+" · Toggle Visibility")
-        assert eye
         original=self.document()
         raw_doc=json.dumps(original)
         assert all(value in raw_doc for value in DENIED),"source fixture lost a privacy sentinel"
@@ -134,7 +132,7 @@ class JsonReplay(CopyReplay):
         assert any(frame["child"] and frame["child"][2]<cw-.15 for frame in escaped["frames"])
         self.key("Escape")
         self.gone(PARENT)
-        self.focus(eye)
+        self.focus(row)
         ledger=self.js("htmlClipboardAudit.writes.length")
 
         evidence={}
@@ -142,7 +140,6 @@ class JsonReplay(CopyReplay):
             rect=mode=="pointer"
             label=RECT if rect else FRAME
             active=self.select(label)
-            eye_for_row=labeled(self.ui(),"button",label+" · Toggle Visibility")
             if rect:
                 popup=self.hover(active)
                 self.move(*center(box(popup,JSON)))
@@ -159,7 +156,7 @@ class JsonReplay(CopyReplay):
                 self.key("Enter" if mode=="enter" else " ")
             shape="rectangle" if rect else "frame"
             evidence[mode]=self.receipt(f"{w}-{shape}-{mode}",ledger+len(evidence),current_x,rect)
-            self.focus(eye_for_row)
+            self.focus(active)
             self.selected(active)
             assert self.document()==edited
         assert len({r["payloads"]["text/plain"]["sha256"] for m,r in evidence.items() if m!="pointer"})==1

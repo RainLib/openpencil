@@ -12,6 +12,7 @@ use super::press_ctx::PressCtx;
 use super::WidgetHostNative;
 use op_editor_core::host_press_transitions as core_press;
 use op_editor_ui::widgets::press_flow::{self, LocalePickerPress, OpenLayerMenuPress};
+use op_editor_ui::widgets::{editor_menus::Effect, editor_navigation_host::NavigationHost};
 use op_editor_ui::widgets::{CollabPanel, ImportMenu, ImportMenuChoice};
 use op_editor_ui::{Point2D, Rect};
 
@@ -172,9 +173,7 @@ impl WidgetHostNative {
         ) {
             match press {
                 OpenLayerMenuPress::Action { action, target } => {
-                    self.dispatch_layer_context_action(action, target);
-                    self.editor_state.editor_ui.layer_context_menu = None;
-                    self.mark_dirty();
+                    self.navigation_menu_effect(Effect::Layer(action, target));
                 }
                 OpenLayerMenuPress::Swallow => {}
                 OpenLayerMenuPress::Outside => {

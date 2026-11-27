@@ -185,8 +185,6 @@ class HtmlReplay(CopyReplay):
         w=env["w"]
         self.resize(env)
         row=self.select(FRAME)
-        eye=labeled(self.ui(),"button",FRAME+" · Toggle Visibility")
-        assert eye
         base=self.document()
         old_x=next(n["x"] for n in all_nodes(base) if n["id"]=="html-frame")
         self.key("ArrowRight")
@@ -211,7 +209,7 @@ class HtmlReplay(CopyReplay):
         assert any(f["child"] and f["child"][2]<cw-.15 for f in escaped["frames"])
         self.key("Escape")
         self.gone(PARENT)
-        self.focus(eye)
+        self.focus(row)
         baseline=self.js("htmlClipboardAudit.writes.length")
 
         actions={}
@@ -230,7 +228,7 @@ class HtmlReplay(CopyReplay):
                 self.navigate(row)
                 self.key("Enter" if mode=="enter" else " ")
             receipt,file=self.confirmed(f"{w}-{mode}",baseline+len(actions),"frame")
-            self.focus(eye)
+            self.focus(row)
             self.selected(row)
             assert self.document()==edited
             actions[mode]=receipt
@@ -244,7 +242,7 @@ class HtmlReplay(CopyReplay):
         until(self.document,lambda doc:doc==base,"one undo must restore only the pre-copy nudge")
         self.receipts[str(w)]={"viewport":env,"open":opening,"childEscape":escaped,
             "rows":{str(id):box(panel,id) for id in (PARENT,CHILD,HTML,TAILWIND,JSON,PNG,SVG)},
-            "focusAfter":eye,"oneUndo":True,"zoom":zoom,"writes":actions,"offline":local}
+            "focusAfter":row,"oneUndo":True,"zoom":zoom,"writes":actions,"offline":local}
 
     def vector_and_guards(self):
         self.resize(WIDE)

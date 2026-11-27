@@ -23,6 +23,7 @@ pub enum MenuKind {
 pub enum MenuFocus {
     Primitives,
     MainShape,
+    LayerRow(NodeId),
     Eye(NodeId),
 }
 
@@ -197,7 +198,7 @@ pub fn tick(ui: &mut EditorUiState, now: u64) {
             MenuKind::Layer => {
                 ui.layer_context_menu = None;
                 menus.copy_as = CopyAsMenu::default();
-                menus.layer_row.take().map(MenuFocus::Eye)
+                menus.layer_row.take().map(MenuFocus::LayerRow)
             }
         };
         menus.row_focus = None;

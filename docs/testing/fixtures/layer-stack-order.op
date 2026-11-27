@@ -1,0 +1,57 @@
+{
+  "version": "1.1",
+  "name": "Layers stack order scratch",
+  "children": [],
+  "pages": [
+    {
+      "id": "stack-root-page",
+      "name": "Root stack",
+      "children": [
+        {
+          "type": "frame", "id": "stack-frame", "name": "Frame 1",
+          "x": 546, "y": 247, "width": 127, "height": 132, "layout": "none",
+          "fill": [{"type": "solid", "color": "#F5AB65"}], "children": []
+        },
+        {
+          "type": "ellipse", "id": "stack-ellipse", "name": "Ellipse",
+          "x": 604, "y": 285, "width": 176, "height": 120,
+          "fill": [{"type": "solid", "color": "#769CD2"}]
+        },
+        {
+          "type": "rectangle", "id": "stack-rect", "name": "Rectangle",
+          "x": 535, "y": 213, "width": 180, "height": 134,
+          "fill": [{"type": "solid", "color": "#CCCCCC"}]
+        }
+      ]
+    },
+    {
+      "id": "stack-nested-page",
+      "name": "Nested stack",
+      "children": [
+        {
+          "type": "frame", "id": "stack-nested", "name": "Frame 1",
+          "x": 515, "y": 212, "width": 499, "height": 396, "layout": "none",
+          "fill": [{"type": "solid", "color": "#334155"}],
+          "children": [
+            {
+              "type": "ellipse", "id": "stack-nested-ellipse", "name": "Ellipse",
+              "x": 95, "y": 75, "width": 190, "height": 133,
+              "fill": [{"type": "solid", "color": "#769CD2"}]
+            },
+            {
+              "type": "rectangle", "id": "stack-nested-rect", "name": "Rectangle",
+              "x": 25, "y": 40, "width": 198, "height": 133,
+              "fill": [{"type": "solid", "color": "#CCCCCC"}]
+            }
+          ]
+        },
+        {
+          "type": "rectangle", "id": "stack-outside", "name": "Outside reference", "locked": true,
+          "x": 455, "y": 95, "width": 60, "height": 70,
+          "fill": [{"type": "solid", "color": "#E4A8B8"}]
+        }
+      ]
+    }
+  ],
+  "editorMeta": {"activePageIndex": 0}
+}

@@ -11,6 +11,8 @@ use op_host_native::{NativeBackend, NativeFrameBackend, WidgetHostNative};
 
 #[path = "editor_menus/copy_feedback.rs"]
 mod copy_feedback;
+#[path = "editor_menus/stack_order.rs"]
+mod stack_order;
 #[path = "editor_menus/tailwind.rs"]
 mod tailwind;
 
@@ -156,7 +158,7 @@ fn rail_menus_run_real_skia_hit_and_key_paths_at_both_widths() {
         frame(&mut host, size, 1300, "primitives-escaped");
         assert_eq!(tree(&mut host, size).focus.0, PRIMITIVES_TRIGGER_ID);
 
-        let (_, row) = item(&tree(&mut host, size), Role::TreeItem, |label| {
+        let (row_id, row) = item(&tree(&mut host, size), Role::TreeItem, |label| {
             label == "Rectangle"
         });
         click(&mut host, size, row);
@@ -193,7 +195,7 @@ fn rail_menus_run_real_skia_hit_and_key_paths_at_both_widths() {
         assert_eq!(tree(&mut host, size).focus.0, LAYER_MENU_ID);
         frame(&mut host, size, 2300, "layer-escaped");
         let returned = tree(&mut host, size);
-        assert_eq!(returned.focus.0, eye);
+        assert_eq!(returned.focus.0, row_id);
         assert_eq!(
             returned
                 .nodes
@@ -219,7 +221,7 @@ fn rail_menus_run_real_skia_hit_and_key_paths_at_both_widths() {
         assert!(host.apply_right_press(199.0, y, w, h));
         assert_eq!(bounds(&tree(&mut host, size), LAYER_MENU_ID), Some(panel));
         key(&mut host, "Escape");
-        assert_eq!(tree(&mut host, size).focus.0, eye);
+        assert_eq!(tree(&mut host, size).focus.0, row_id);
         assert!(host
             .editor_state()
             .editor_ui
@@ -257,10 +259,7 @@ fn layers_copy_as_projects_the_child_and_delivers_selected_svg_without_history()
             .set_host_locale_override(Some(Locale::EnUs));
         frame(&mut host, size, 1000, "copy-as-before");
         let start = tree(&mut host, size);
-        let (_, layer) = item(&start, Role::TreeItem, |label| label == "Rectangle");
-        let (eye, _) = item(&start, Role::Button, |label| {
-            label.starts_with("Rectangle · ")
-        });
+        let (row_id, layer) = item(&start, Role::TreeItem, |label| label == "Rectangle");
         let (_, y) = center(layer);
         assert_eq!(host.editor_state().selection_count(), 0);
         host.apply_cursor_move(199.0, y);
@@ -315,7 +314,7 @@ fn layers_copy_as_projects_the_child_and_delivers_selected_svg_without_history()
         key(&mut host, "ArrowLeft");
         key(&mut host, "Escape");
         frame(&mut host, size, 1700, "copy-as-parent-closed");
-        assert_eq!(tree(&mut host, size).focus.0, eye);
+        assert_eq!(tree(&mut host, size).focus.0, row_id);
         if w == 520.0 {
             continue; // The Inspector can cover the source row at this width.
         }
@@ -359,7 +358,7 @@ fn layers_copy_as_projects_the_child_and_delivers_selected_svg_without_history()
             assert_eq!(state.selection, selection);
             assert_eq!(state.viewport, camera);
             assert!(!state.is_dirty() && !state.history.can_undo());
-            assert_eq!(tree(&mut host, size).focus.0, eye);
+            assert_eq!(tree(&mut host, size).focus.0, row_id);
             if let Some(dir) = std::env::var_os("OPENPENCIL_R8_SKIA_DIR") {
                 let path = std::path::PathBuf::from(dir).join(format!("native-{w}-{source}.svg"));
                 std::fs::write(path, payload).unwrap();
@@ -388,10 +387,7 @@ fn layers_png_routes_only_the_open_copy_as_item_to_native_delivery() {
         }
         frame(&mut host, size, 3000, "png-before");
         let start = tree(&mut host, size);
-        let (_, layer) = item(&start, Role::TreeItem, |label| label == "Copy target");
-        let (eye, _) = item(&start, Role::Button, |label| {
-            label.starts_with("Copy target · ")
-        });
+        let (row_id, layer) = item(&start, Role::TreeItem, |label| label == "Copy target");
         let (_, y) = center(layer);
         let id = NodeId::new("png-ellipse");
         let camera = host.editor_state().viewport;
@@ -440,7 +436,7 @@ fn layers_png_routes_only_the_open_copy_as_item_to_native_delivery() {
         key(&mut host, "Escape");
         assert_eq!(tree(&mut host, size).focus.0, opener);
         key(&mut host, "Escape");
-        assert_eq!(tree(&mut host, size).focus.0, eye);
+        assert_eq!(tree(&mut host, size).focus.0, row_id);
         if w == 520.0 {
             continue; // The Inspector can cover the source row after it is selected.
         }
@@ -473,7 +469,7 @@ fn layers_png_routes_only_the_open_copy_as_item_to_native_delivery() {
             assert_eq!(host.editor_state().viewport, camera);
             assert_eq!(host.editor_state().selection, selection);
             assert!(!host.editor_state().history.can_undo() && !host.editor_state().is_dirty());
-            assert_eq!(tree(&mut host, size).focus.0, eye);
+            assert_eq!(tree(&mut host, size).focus.0, row_id);
         }
 
         assert!(host.apply_right_press(199.0, y, w, h));
@@ -506,10 +502,7 @@ fn layers_html_delivers_static_selected_markup_through_the_text_queue() {
         ui.editor_menus.layer_png_copy_available = true;
         frame(&mut host, size, 4300, "html-before");
         let before = tree(&mut host, size);
-        let (_, row) = item(&before, Role::TreeItem, |label| label == "Copy HTML frame");
-        let (eye, _) = item(&before, Role::Button, |label| {
-            label.starts_with("Copy HTML frame · ")
-        });
+        let (row_id, row) = item(&before, Role::TreeItem, |label| label == "Copy HTML frame");
         let (_, y) = center(row);
         let camera = host.editor_state().viewport;
         let mut previous = None;
@@ -572,7 +565,7 @@ fn layers_html_delivers_static_selected_markup_through_the_text_queue() {
             assert_eq!(state.selection.set[0].as_str(), "html-frame");
             assert_eq!(state.viewport, camera);
             assert!(!state.history.can_undo() && !state.is_dirty());
-            assert_eq!(tree(&mut host, size).focus.0, eye);
+            assert_eq!(tree(&mut host, size).focus.0, row_id);
             assert!(bounds(&tree(&mut host, size), opener).is_none());
         }
     }
@@ -603,10 +596,7 @@ fn layers_json_keeps_selection_and_delivers_only_canonical_safe_data() {
             (caption, "semantic", "json-frame"),
         ] {
             let start = tree(&mut host, size);
-            let (_, row) = item(&start, Role::TreeItem, |name| name == label);
-            let (eye, _) = item(&start, Role::Button, |name| {
-                name.starts_with(&format!("{label} · "))
-            });
+            let (row_id, row) = item(&start, Role::TreeItem, |name| name == label);
             let (_, y) = center(row);
             host.apply_cursor_move(199.0, y);
             assert!(host.apply_right_press(199.0, y, w, h));
@@ -670,7 +660,7 @@ fn layers_json_keeps_selection_and_delivers_only_canonical_safe_data() {
             assert_eq!(host.editor_state().viewport, camera);
             assert_eq!(host.editor_state().selection, selection);
             assert!(!host.editor_state().history.can_undo() && !host.editor_state().is_dirty());
-            assert_eq!(tree(&mut host, size).focus.0, eye);
+            assert_eq!(tree(&mut host, size).focus.0, row_id);
             if let Some(folder) = std::env::var_os("OPENPENCIL_R8_SKIA_DIR") {
                 let file =
                     std::path::PathBuf::from(folder).join(format!("native-{w}-json-{mode}.json"));

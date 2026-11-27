@@ -22,6 +22,8 @@ pub const MAIN_SHAPE_ID: u64 = 71_002;
 pub const LAYER_MENU_ID: u64 = 71_003;
 const PRIMITIVES_ITEM: u64 = 71_100;
 const LAYER_ITEM: u64 = 71_200;
+const LAYER_STACK_FRONT: u64 = 71_260;
+const LAYER_STACK_BACK: u64 = 71_261;
 const COPY_MENU: u64 = 71_270;
 const COPY_SVG: u64 = 71_271;
 const COPY_PNG: u64 = 71_272;
@@ -46,6 +48,14 @@ fn row_id(id: &op_editor_core::NodeId, eye: bool) -> u64 {
     // Both variants fit in an exact JavaScript integer. The low bit is
     // reserved for the eye, so it cannot collide with its owning row.
     (1 << 51) | ((hasher.finish() & ((1 << 50) - 1)) << 1) | u64::from(eye)
+}
+
+fn layer_item_id(action: LayerContextAction, index: usize) -> NodeId {
+    NodeId(match action {
+        LayerContextAction::BringToFront => LAYER_STACK_FRONT,
+        LayerContextAction::SendToBack => LAYER_STACK_BACK,
+        _ => LAYER_ITEM + index as u64,
+    })
 }
 
 fn add_children(tree: &mut TreeUpdate, parent: u64, children: Vec<(NodeId, Node)>) {
@@ -117,10 +127,14 @@ pub fn return_target_contains(
     let Some(focus) = state.editor_ui.editor_menus.returned_focus.as_ref() else {
         return false;
     };
-    if let MenuFocus::Eye(id) = focus {
+    if let MenuFocus::LayerRow(id) | MenuFocus::Eye(id) = focus {
+        let on_eye = matches!(focus, MenuFocus::Eye(_));
         return layer_area(state, w, h).is_some_and(|rect| {
-            visible_layers(panel, rect)
-                .any(|(item, _, eye)| &item.node_id == id && !item.renaming && eye.contains(point))
+            visible_layers(panel, rect).any(|(item, row, eye)| {
+                &item.node_id == id
+                    && !item.renaming
+                    && (if on_eye { eye } else { row }).contains(point)
+            })
         });
     }
     let rail = canvas::toolbar_rect_for(state, w, h);
@@ -246,7 +260,7 @@ pub fn extend_accessibility(
                         item.push_controlled(NodeId(COPY_MENU));
                     }
                 }
-                (NodeId(LAYER_ITEM + index as u64), item)
+                (layer_item_id(action, index), item)
             })
             .collect();
         add_menu(
@@ -256,9 +270,11 @@ pub fn extend_accessibility(
             tr(state, "a11y.layerContextMenu"),
             menu.painted_rect(),
             rows,
-            ui.editor_menus
-                .row_focus
-                .map(|index| NodeId(LAYER_ITEM + index as u64)),
+            ui.editor_menus.row_focus.and_then(|index| {
+                menu.rows()
+                    .nth(index)
+                    .map(|(action, _, _)| layer_item_id(action, index))
+            }),
         );
         if let Some(child) = child {
             let parent_focus = tree.focus;
@@ -324,6 +340,7 @@ pub fn extend_accessibility(
         let id = NodeId(match target {
             MenuFocus::Primitives => PRIMITIVES_TRIGGER_ID,
             MenuFocus::MainShape => MAIN_SHAPE_ID,
+            MenuFocus::LayerRow(id) => row_id(id, false),
             MenuFocus::Eye(id) => row_id(id, true),
         });
         if tree.nodes.iter().any(|(node, _)| *node == id) {
@@ -395,10 +412,10 @@ pub fn action(
             return Some(Effect::Handled);
         }
         let menu = ui.layer_context_menu.clone()?;
-        let index = (id - LAYER_ITEM) as usize;
-        let (action, _, enabled) = LayerContextMenu::for_state(state, menu.clone())
+        let (index, (action, _, enabled)) = LayerContextMenu::for_state(state, menu.clone())
             .rows()
-            .nth(index)?;
+            .enumerate()
+            .find(|(index, (action, _, _))| layer_item_id(*action, *index).0 == id)?;
         if !enabled {
             return Some(Effect::Handled);
         }
@@ -464,6 +481,9 @@ pub fn action(
                 Some(MenuFocus::Eye(item.node_id.clone()));
         } else if !focus {
             return Some(Effect::Select(item.node_id.clone()));
+        } else if !item.renaming {
+            state.editor_ui.editor_menus.returned_focus =
+                Some(MenuFocus::LayerRow(item.node_id.clone()));
         }
         return Some(Effect::Handled);
     }
