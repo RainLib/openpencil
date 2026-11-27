@@ -8,7 +8,7 @@ use super::property_panel_shader_model::{ShaderEditError, ShaderSourceChoice};
 use super::property_panel_test_support::{state_from, CountingBackend};
 use super::{PaintCx, PropertyPanel, PropertyPanelAction, Widget};
 use crate::{Point2D, Rect};
-use jian_ops_schema::style::{PenFill, ShaderFillBody, ShaderUniformValue};
+use jian_ops_schema::style::{PenFill, ShaderFillBody, ShaderTexture, ShaderUniformValue};
 use op_editor_core::{EditorCommand, EditorState, NodeId, PropertyFocus};
 
 const PANEL: Rect = Rect {
@@ -276,4 +276,45 @@ fn source_rejection_keeps_original_and_success_exposes_typed_parameters() {
     assert!(shader(&state).sksl.is_none());
     assert!(state.apply(EditorCommand::Undo));
     assert_eq!(shader(&state), &authored);
+}
+
+#[test]
+fn scalar_inspector_edit_preserves_authored_texture_binding() {
+    let mut state = selected_state(
+        r##"{"version":"1.0.0","children":[{
+            "type":"rectangle","id":"shape","width":280,"height":240,
+            "fill":[{"type":"solid","color":"#203040"},
+                    {"type":"shader",
+                     "sksl":"uniform shader under; uniform float gain; half4 main(float2 p) { return under.eval(p) * half(gain); }",
+                     "uniforms":{"under":{"source":"previousFill"},"gain":0.75}}]
+        }]}"##,
+    );
+    let before = shader(&state).clone();
+    let panel = PropertyPanel::for_selection(&state).unwrap();
+    let focus = PropertyFocus::ShaderUniform(1, 0);
+    assert_eq!(property_focus_initial(focus, &panel), "0.75");
+    assert_eq!(
+        panel.snapshot.fills[1]
+            .shader
+            .as_ref()
+            .unwrap()
+            .parameters
+            .len(),
+        1
+    );
+    edit(&mut state, focus, "0.5", |_| {
+        panic!("scalar edits do not recompile SkSL")
+    });
+    let authored = shader(&state).clone();
+    let uniforms = authored.uniforms.as_ref().unwrap();
+    assert_eq!(uniforms["gain"], ShaderUniformValue::Float(0.5));
+    assert_eq!(
+        uniforms["under"],
+        ShaderUniformValue::Texture(ShaderTexture::PreviousFill)
+    );
+    assert!(state.apply(EditorCommand::Undo));
+    assert_eq!(shader(&state), &before);
+    assert!(state.apply(EditorCommand::Redo));
+    let reopened = selected_state(&serde_json::to_string(&state.doc).unwrap());
+    assert_eq!(shader(&reopened), &authored);
 }

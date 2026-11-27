@@ -91,6 +91,8 @@ impl ShaderParameter {
                 .collect::<Vec<_>>()
                 .join(", "),
             Value::Color(value) => value.clone(),
+            // Authored child bindings are preserved, but are not editable text rows.
+            Value::Texture(_) => "Texture".into(),
         }
     }
 
