@@ -52,25 +52,28 @@ fn no_cull() -> Rect {
 /// shared canvas painter (images, `clip_content`, styled text runs,
 /// gradients, effects — full live-canvas semantics).
 pub fn paint_node(canvas: &Canvas, node: &SceneNode) {
-    paint_nodes(canvas, std::slice::from_ref(node));
+    paint_with_images(canvas, |cx| {
+        canvas_viewport_paint::paint_node(cx, node, Point2D::ZERO, 1.0, no_cull());
+    });
 }
 
-/// Paint top-level page nodes in live-canvas z-order. Scene children
-/// are ordered topmost-first (layer-panel order), so the painter walks
-/// them in reverse — same as `canvas_viewport.rs`'s paint loop.
+/// Paint top-level page nodes as siblings, preserving the live canvas's
+/// draw order and mask scope.
 pub fn paint_nodes(canvas: &Canvas, nodes: &[SceneNode]) {
+    paint_with_images(canvas, |cx| {
+        canvas_viewport_paint::paint_scene_nodes(cx, nodes, Point2D::ZERO, 1.0, no_cull());
+    });
+}
+
+fn paint_with_images(canvas: &Canvas, paint: impl Fn(&mut PaintCx<'_>)) {
     EXPORT_BACKEND.with(|cell| {
         let mut backend = cell.borrow_mut();
-        ensure_images_decoded(&mut backend, nodes);
+        ensure_images_decoded(&mut backend, &paint);
         let mut frame = NativeFrameBackend::new(&mut backend, canvas);
         let mut cx = PaintCx {
             backend: &mut frame,
         };
-        for node in nodes.iter().rev() {
-            // `paint_node` is the off-canvas public entry: base scene only,
-            // no editor overlays (reveal/hover/selection/pen).
-            canvas_viewport_paint::paint_node(&mut cx, node, Point2D::ZERO, 1.0, no_cull());
-        }
+        paint(&mut cx);
     });
 }
 
@@ -106,7 +109,7 @@ static DECODE_PUMP: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// suppressed from re-recording the released id — the export returned
 /// without the bitmap and shipped placeholder art (windows-x86_64 CI,
 /// 2026-08-29, the stolen-decode regression test).
-fn ensure_images_decoded(backend: &mut NativeBackend, nodes: &[SceneNode]) {
+fn ensure_images_decoded(backend: &mut NativeBackend, paint: &impl Fn(&mut PaintCx<'_>)) {
     use op_editor_ui::widgets::canvas_viewport_image::{
         cached_bytes_for, has_in_flight_decodes, mark_decode_done, take_pending_decodes,
     };
@@ -127,9 +130,7 @@ fn ensure_images_decoded(backend: &mut NativeBackend, nodes: &[SceneNode]) {
             let mut cx = PaintCx {
                 backend: &mut frame,
             };
-            for node in nodes.iter().rev() {
-                canvas_viewport_paint::paint_node(&mut cx, node, Point2D::ZERO, 1.0, no_cull());
-            }
+            paint(&mut cx);
         }
         let pending = take_pending_decodes(usize::MAX);
         if pending.is_empty() {

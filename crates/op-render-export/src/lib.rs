@@ -1,7 +1,7 @@
 //! Mobile-safe raster, SVG, and PDF export.
 //!
 //! Raster (PNG/JPEG/WEBP) renders through the SAME scene painter the
-//! live editor canvas uses — `canvas_viewport_paint::paint_node`
+//! live editor canvas uses — `canvas_viewport_paint`
 //! driven over an offscreen `skia_safe::Surface` via
 //! `op_host_native::NativeFrameBackend` (see `scene_painter.rs`). The
 //! exported pixels therefore match the canvas exactly:

@@ -384,9 +384,33 @@ pub fn paint_scene_page_with_options(
     cull: Rect,
     edit_caret: Option<EditCaret>,
 ) {
+    paint_scene_nodes_base(cx, &page.children, viewport_origin, zoom, cull, edit_caret);
+}
+
+/// Paint a topmost-first slice through the shared sibling compositor,
+/// without edit chrome. Export must pass the whole slice so that masks
+/// can scope the siblings in front of them.
+pub fn paint_scene_nodes(
+    cx: &mut PaintCx<'_>,
+    nodes: &[SceneNode],
+    viewport_origin: Point2D,
+    zoom: f32,
+    cull: Rect,
+) {
+    paint_scene_nodes_base(cx, nodes, viewport_origin, zoom, cull, None);
+}
+
+fn paint_scene_nodes_base(
+    cx: &mut PaintCx<'_>,
+    nodes: &[SceneNode],
+    viewport_origin: Point2D,
+    zoom: f32,
+    cull: Rect,
+    edit_caret: Option<EditCaret>,
+) {
     let _ = paint_scene_nodes_with_options_hiding(
         cx,
-        &page.children,
+        nodes,
         viewport_origin,
         zoom,
         edit_caret,

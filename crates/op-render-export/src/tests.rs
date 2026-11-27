@@ -9,6 +9,8 @@ use op_editor_ui::layout_scene::{
 };
 use op_editor_ui::{Color, Rect};
 
+mod root_masks;
+
 #[test]
 fn raster_format_extension_lookup() {
     assert_eq!(RasterFormat::from_extension("png"), Some(RasterFormat::Png));
