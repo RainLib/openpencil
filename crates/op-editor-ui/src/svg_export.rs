@@ -2,17 +2,18 @@
 
 use crate::layout_scene::{
     regular_polygon_points, LayoutScene, NodeKind, SceneGradient, SceneImageFit, SceneNode,
-    ScenePage,
 };
-use crate::scene_bounds::node_transform;
+use crate::scene_bounds::{node_transform, normalize_rect, BoundsAcc};
 use crate::{Color, Rect};
 use std::fmt::Write as _;
 
+mod bounds;
 mod composite;
 #[cfg(test)]
 mod composite_tests;
 mod file;
 mod image_metadata;
+mod layer_blur;
 #[path = "svg_export_rect.rs"]
 mod rect;
 mod text_anchor;
@@ -20,11 +21,13 @@ mod transform;
 
 pub use file::{serialize_file_svg, SvgBitmap};
 
+use bounds::{collect_bounds, page_bounds};
+use layer_blur::LayerBlurs;
 use rect::{emit_rect, emit_rect_fill, emit_rect_stroke_overlay, emit_widget_frame_background};
 use transform::{
-    apply_ancestor_clip_bounds, apply_clip_bounds, close_ancestor_clip_groups,
-    emit_affine_group_start, emit_ancestor_clip_defs, emit_ancestor_clip_groups_start,
-    find_node_with_ancestor_context, svg_id, AncestorClip,
+    apply_ancestor_clip_bounds, close_ancestor_clip_groups, emit_affine_group_start,
+    emit_ancestor_clip_defs, emit_ancestor_clip_groups_start, find_node_with_ancestor_context,
+    svg_id, AncestorClip,
 };
 
 const MARGIN: f32 = 16.0;
@@ -113,6 +116,10 @@ impl From<SvgExportError> for String {
 
 /// Serialize the active page in `scene` as an SVG string.
 pub fn serialize_active_page_svg(scene: &LayoutScene) -> Result<String, SvgExportError> {
+    active_page_svg(scene, &LayerBlurs::new())
+}
+
+fn active_page_svg(scene: &LayoutScene, filters: &LayerBlurs) -> Result<String, SvgExportError> {
     let Some(page) = scene.active_page() else {
         return Err(SvgExportError::NoActivePage);
     };
@@ -120,15 +127,24 @@ pub fn serialize_active_page_svg(scene: &LayoutScene) -> Result<String, SvgExpor
     reject_sibling_masks(&page.children)?;
     serialize_svg(
         &page.children,
-        page_bounds(page).ok_or(SvgExportError::NothingToExport)?,
+        page_bounds(page, filters).ok_or(SvgExportError::NothingToExport)?,
         MARGIN,
         glam::Affine2::IDENTITY,
         &[],
+        filters,
     )
 }
 
 /// Serialize one active-page node and subtree, tightly cropped to its painted bounds.
 pub fn serialize_node_svg(scene: &LayoutScene, node_id: &str) -> Result<String, SvgExportError> {
+    node_svg(scene, node_id, &LayerBlurs::new())
+}
+
+fn node_svg(
+    scene: &LayoutScene,
+    node_id: &str,
+    filters: &LayerBlurs,
+) -> Result<String, SvgExportError> {
     let page = scene.active_page().ok_or(SvgExportError::NoActivePage)?;
     let (node, ancestor_xform, ancestor_clips) =
         find_node_with_ancestor_context(&page.children, node_id)
@@ -138,7 +154,7 @@ pub fn serialize_node_svg(scene: &LayoutScene, node_id: &str) -> Result<String, 
     // still run the sibling-mask painter, so preflight those recursively.
     reject_sibling_masks(node.visible_children())?;
     let mut acc = BoundsAcc::new();
-    collect_bounds(node, ancestor_xform, &mut acc);
+    collect_bounds(node, ancestor_xform, filters, &mut acc);
     let painted_bounds = acc
         .into_rect()
         .ok_or_else(|| SvgExportError::NodePaintsNothing(node_id.to_string()))?;
@@ -150,6 +166,7 @@ pub fn serialize_node_svg(scene: &LayoutScene, node_id: &str) -> Result<String, 
         0.0,
         ancestor_xform,
         &ancestor_clips,
+        filters,
     )
 }
 
@@ -185,6 +202,7 @@ fn serialize_svg(
     margin: f32,
     root_xform: glam::Affine2,
     ancestor_clips: &[AncestorClip],
+    filters: &LayerBlurs,
 ) -> Result<String, SvgExportError> {
     let view_x = bounds.origin.x - margin;
     let view_y = bounds.origin.y - margin;
@@ -198,14 +216,14 @@ fn serialize_svg(
         svg,
         r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{view_x} {view_y} {view_w} {view_h}" width="{view_w}" height="{view_h}">"#
     );
-    emit_defs(&mut svg, nodes, ancestor_clips);
+    emit_defs(&mut svg, nodes, ancestor_clips, filters);
     emit_ancestor_clip_groups_start(&mut svg, ancestor_clips);
     let wraps_root = root_xform != glam::Affine2::IDENTITY;
     if wraps_root {
         emit_affine_group_start(&mut svg, root_xform);
     }
     for node in nodes {
-        emit_node(&mut svg, node);
+        emit_node(&mut svg, node, filters);
     }
     if wraps_root {
         svg.push_str("</g>");
@@ -215,11 +233,16 @@ fn serialize_svg(
     Ok(svg)
 }
 
-fn emit_defs(out: &mut String, nodes: &[SceneNode], ancestor_clips: &[AncestorClip]) {
+fn emit_defs(
+    out: &mut String,
+    nodes: &[SceneNode],
+    ancestor_clips: &[AncestorClip],
+    filters: &LayerBlurs,
+) {
     let mut defs = String::new();
     emit_ancestor_clip_defs(&mut defs, ancestor_clips);
     for node in nodes {
-        emit_node_defs(&mut defs, node);
+        emit_node_defs(&mut defs, node, filters);
     }
     if !defs.is_empty() {
         out.push_str("<defs>");
@@ -228,8 +251,11 @@ fn emit_defs(out: &mut String, nodes: &[SceneNode], ancestor_clips: &[AncestorCl
     }
 }
 
-fn emit_node_defs(out: &mut String, n: &SceneNode) {
+fn emit_node_defs(out: &mut String, n: &SceneNode, filters: &LayerBlurs) {
     let id = svg_id(&n.id);
+    if let Some(filter) = filters.get(&n.id) {
+        filter.emit_def(out, &id);
+    }
     if let Some(gradient) = &n.gradient {
         emit_gradient(
             out,
@@ -257,7 +283,7 @@ fn emit_node_defs(out: &mut String, n: &SceneNode) {
         }
     }
     for child in &n.children {
-        emit_node_defs(out, child);
+        emit_node_defs(out, child, filters);
     }
 }
 
@@ -334,73 +360,7 @@ fn emit_stops(out: &mut String, stops: &[crate::layout_scene::SceneGradientStop]
     }
 }
 
-fn page_bounds(page: &ScenePage) -> Option<Rect> {
-    let mut acc = BoundsAcc::new();
-    for n in &page.children {
-        collect_bounds(n, glam::Affine2::IDENTITY, &mut acc);
-    }
-    acc.into_rect()
-}
-
-use crate::scene_bounds::{normalize_rect, BoundsAcc, PaintCornerRules};
-
-/// SVG export counts gradient and image fills as own paint.
-const SVG_PAINT_RULES: PaintCornerRules = PaintCornerRules {
-    gradient_paints: true,
-    image_paints: true,
-};
-
-fn collect_bounds(n: &SceneNode, parent_xform: glam::Affine2, acc: &mut BoundsAcc) {
-    if n.hidden {
-        return;
-    }
-    let local_xform = parent_xform * node_transform(n);
-    if let Some(local_corners) = own_paint_corners(n) {
-        for p in local_corners {
-            let w = local_xform.transform_point2(p);
-            acc.add(w.x, w.y, w.x, w.y);
-        }
-    }
-    if n.clip_content && !n.children.is_empty() && n.bounds.size.x > 0.0 && n.bounds.size.y > 0.0 {
-        let mut child_acc = BoundsAcc::new();
-        for child in n.visible_children() {
-            collect_bounds(child, local_xform, &mut child_acc);
-        }
-        if let Some(visible) = child_acc
-            .into_rect()
-            .and_then(|bounds| apply_clip_bounds(bounds, n.bounds, local_xform))
-        {
-            acc.add(
-                visible.origin.x,
-                visible.origin.y,
-                visible.origin.x + visible.size.x,
-                visible.origin.y + visible.size.y,
-            );
-        }
-        return;
-    }
-    for child in n.visible_children() {
-        collect_bounds(child, local_xform, acc);
-    }
-}
-
-fn own_paint_corners(n: &SceneNode) -> Option<Vec<glam::Vec2>> {
-    if composite::has_widget_visual(n) {
-        // An empty input still paints its surface, placeholder and icons.
-        // Its degraded Text kind must not make the export appear empty.
-        let r = normalize_rect(n.bounds);
-        let pad = n.stroke.map_or(0.0, |stroke| stroke.width.max(0.0) / 2.0);
-        return Some(vec![
-            glam::Vec2::new(r.origin.x - pad, r.origin.y - pad),
-            glam::Vec2::new(r.origin.x + r.size.x + pad, r.origin.y - pad),
-            glam::Vec2::new(r.origin.x + r.size.x + pad, r.origin.y + r.size.y + pad),
-            glam::Vec2::new(r.origin.x - pad, r.origin.y + r.size.y + pad),
-        ]);
-    }
-    crate::scene_bounds::own_paint_corners(n, SVG_PAINT_RULES)
-}
-
-fn emit_node(out: &mut String, n: &SceneNode) {
+fn emit_node(out: &mut String, n: &SceneNode, filters: &LayerBlurs) {
     if n.hidden {
         return;
     }
@@ -417,6 +377,10 @@ fn emit_node(out: &mut String, n: &SceneNode) {
     let needs_opacity_group = composite_opacity < 1.0;
     if needs_opacity_group {
         let _ = write!(out, r#"<g opacity="{composite_opacity}">"#);
+    }
+    let blur = filters.get(&n.id);
+    if let Some(blur) = blur {
+        blur.start_group(out, n);
     }
     let defers_rect_stroke = matches!(n.kind, NodeKind::Rect | NodeKind::Frame)
         && !n.children.is_empty()
@@ -453,13 +417,16 @@ fn emit_node(out: &mut String, n: &SceneNode) {
         let _ = write!(out, r#"<g clip-path="url(#clip-{})">"#, svg_id(&n.id));
     }
     for child in n.visible_children() {
-        emit_node(out, child);
+        emit_node(out, child, filters);
     }
     if clips_children {
         out.push_str("</g>");
     }
     if defers_rect_stroke && (!composite_painted || matches!(n.kind, NodeKind::Frame)) {
         emit_rect_stroke_overlay(out, n);
+    }
+    if blur.is_some() {
+        out.push_str("</g>");
     }
     if needs_opacity_group {
         out.push_str("</g>");

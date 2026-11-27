@@ -1,0 +1,92 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>R35 · Reopen the original Layer Blur SVGs</title>
+<style>
+  body { background: #222630; color: #ebf1fc; font: 15px system-ui, sans-serif; margin: 24px; }
+  main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  figure { margin: 0; padding: 12px; background: #303641; border-radius: 8px; }
+  a { color: #b7d6ff; }
+  img { max-width: 100%; display: block; margin-top: 8px; background: conic-gradient(#ddd 25%, #fff 0 50%, #ddd 0 75%, #fff 0) 0 0 / 16px 16px; }
+</style>
+<h1>R35 · The original SVG files reopened</h1>
+<p>Each panel loads the unchanged file. The swatch above the rotated blur and the hard frame cut remain vector.</p>
+<main></main>
+<script type="module">
+  const names = ['web-page', 'desktop-page', 'web-board', 'desktop-board', 'desktop-leaf',
+    'pen-r00', 'pen-r06', 'pen-r155', 'pen-r12-rot', 'pen-r12-rot-leaf'];
+  const general = {
+    blue: [222.5, 157.5], halo: [176.5, 157.5], clear: [166.5, 157.5],
+    path: [97.5, 194.5], overlay: [441.5, 187.5], zero: [250.5, 250.5],
+    outsideZero: [227.5, 250.5], beforeClip: [497.5, 191.5], pastClip: [502.5, 191.5],
+  };
+  const records = {};
+  const main = document.querySelector('main');
+
+  function probe(img, view, anchors, factor) {
+    const [x, y, vw, vh] = view;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(vw * factor);
+    canvas.height = Math.round(vh * factor);
+    const ctx = canvas.getContext('2d', {willReadFrequently: true});
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const k = Math.min(canvas.width / vw, canvas.height / vh);
+    const dx = (canvas.width - k * vw) / 2;
+    const dy = (canvas.height - k * vh) / 2;
+    const points = {};
+    for (const [key, [worldX, worldY]] of Object.entries(anchors)) {
+      const px = Math.floor((worldX - x) * k + dx);
+      const py = Math.floor((worldY - y) * k + dy);
+      if (px >= 0 && py >= 0 && px < canvas.width && py < canvas.height) {
+        points[key] = [...ctx.getImageData(px, py, 1, 1).data];
+      }
+    }
+    return {size: [canvas.width, canvas.height], points};
+  }
+
+  function assertOpenPencil(name, {points: p}) {
+    if (p.blue?.join() !== '49,95,223,255' || !(p.halo?.[3] > 8 && p.halo[3] < 115)
+        || (p.clear && p.clear[3] !== 0)) throw Error(`missing blue interior or halo in ${name}`);
+    if (name.endsWith('-leaf')) return;
+    if (p.path?.join() !== '45,181,121,255' || p.overlay?.join() !== '230,188,60,255'
+        || p.zero?.join() !== '219,87,108,255' || p.outsideZero?.[3] !== 0
+        || !(p.beforeClip?.[3] > 30) || (name.endsWith('-page') && p.pastClip?.[3] !== 0)) {
+      throw Error(`path, overlay, zero, or frame clip mismatch in ${name}: ${JSON.stringify(p)}`);
+    }
+  }
+
+  try {
+    await Promise.all(names.map(async name => {
+      const file = `${name}.svg`;
+      const figure = main.appendChild(document.createElement('figure'));
+      const link = figure.appendChild(document.createElement('a'));
+      link.textContent = file;
+      link.href = file;
+      const img = figure.appendChild(new Image());
+      img.alt = file;
+      img.src = file;
+      await img.decode();
+      const response = await fetch(file);
+      if (!response.ok) throw Error(`${file} missing`);
+      const svg = new DOMParser().parseFromString(await response.text(), 'image/svg+xml').documentElement;
+      const view = svg.getAttribute('viewBox').split(/\s+/).map(Number);
+      const anchors = /^pen-r(?:00|06|155)$/.test(name) ? {leftOfRect: [310.5,185.5]} :
+        name.startsWith('pen-') ? {} : general;
+      const one = probe(img, view, anchors, 1);
+      const two = probe(img, view, anchors, 2);
+      if (!name.startsWith('pen-')) for (const sample of [one, two]) assertOpenPencil(name, sample);
+      records[name] = {view, one, two};
+    }));
+    for (const scale of ['one', 'two']) {
+      const light = name => records[name][scale].points.leftOfRect[0];
+      if (!(light('pen-r155') < light('pen-r06') && light('pen-r06') < light('pen-r00') && light('pen-r00') === 255)) {
+        throw Error(`Pen reference halo did not track radius at ${scale}`);
+      }
+    }
+    window.r35Evidence = records;
+    document.documentElement.dataset.r35 = 'ok';
+  } catch (error) {
+    window.r35Evidence = {error: String(error), records};
+    document.documentElement.dataset.r35 = 'failed';
+    console.error(error);
+  }
+</script>

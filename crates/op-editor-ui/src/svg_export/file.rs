@@ -1,6 +1,6 @@
 //! File/Inspector SVG only. Keep clipboard and code generation on their existing path.
 
-use super::{serialize_active_page_svg, serialize_node_svg, SvgExportError};
+use super::{active_page_svg, layer_blur::LayerBlur, node_svg, LayerBlurs, SvgExportError};
 use crate::layout_scene::{
     stable_image_source_id, LayoutScene, NodeKind, SceneFillLayer, SceneFillType, SceneGradient,
     SceneImageFit, SceneNode,
@@ -26,10 +26,14 @@ pub struct SvgBitmap<'a> {
     pub png: &'a [u8],
 }
 
-/// Write a vector SVG with self-contained bitmap patches at their original
-/// paint positions. Only static source-over PNG leaves are admitted. Requiring
-/// a paintable source at this seam prevents an unresolved URI, a thumbnail,
-/// or the painter's placeholder from becoming the apparent export result.
+struct FilePlan {
+    remaining_pixels: u64,
+    filters: LayerBlurs,
+}
+
+/// Write vector SVG with admitted layer filters and self-contained PNG patches
+/// in paint order. Requiring a paintable PNG at this seam prevents exporting
+/// an unresolved URI, a thumbnail, or the painter's placeholder as the image.
 pub fn serialize_file_svg(
     mut scene: LayoutScene,
     selected: Option<&str>,
@@ -39,7 +43,10 @@ pub fn serialize_file_svg(
         .pages
         .get_mut(scene.active_page_index)
         .ok_or(SvgExportError::NoActivePage)?;
-    let mut remaining = MAX_TOTAL_PIXELS;
+    let mut plan = FilePlan {
+        remaining_pixels: MAX_TOTAL_PIXELS,
+        filters: LayerBlurs::new(),
+    };
     if let Some(id) = selected {
         let path = selection_path(&page.children, id)
             .ok_or_else(|| SvgExportError::NodeNotFound(id.to_string()))?;
@@ -54,19 +61,21 @@ pub fn serialize_file_svg(
             }
             let node = &mut nodes[index];
             if depth + 1 == path.len() {
-                prepare_node(node, &mut remaining, &mut rasterize)?;
+                prepare_node(node, &mut plan, &mut rasterize)?;
                 break;
             }
-            validate_operations(node)?;
+            if validate_operations(node)?.is_some() {
+                return Err(unsupported(node, "an ancestor Layer Blur"));
+            }
             if node.composite_opacity != 1.0 {
                 return Err(unsupported(node, "ancestor isolation opacity"));
             }
             nodes = visible_children_mut(node);
         }
-        serialize_node_svg(&scene, id)
+        node_svg(&scene, id, &plan.filters)
     } else {
-        prepare_nodes(&mut page.children, &mut remaining, &mut rasterize)?;
-        serialize_active_page_svg(&scene)
+        prepare_nodes(&mut page.children, &mut plan, &mut rasterize)?;
+        active_page_svg(&scene, &plan.filters)
     }
 }
 
@@ -103,11 +112,11 @@ fn active_tab(node: &SceneNode) -> Option<usize> {
 
 fn prepare_nodes(
     nodes: &mut [SceneNode],
-    remaining: &mut u64,
+    plan: &mut FilePlan,
     rasterize: &mut impl FnMut(SvgBitmap<'_>) -> Result<Vec<u8>, SvgExportError>,
 ) -> Result<(), SvgExportError> {
     for node in nodes.iter_mut() {
-        prepare_node(node, remaining, rasterize)?;
+        prepare_node(node, plan, rasterize)?;
     }
     // LayoutScene is front-to-back. SVG paints elements in markup order.
     // Reverse only this File export snapshot, never the clipboard serializer.
@@ -117,17 +126,20 @@ fn prepare_nodes(
 
 fn prepare_node(
     node: &mut SceneNode,
-    remaining: &mut u64,
+    plan: &mut FilePlan,
     rasterize: &mut impl FnMut(SvgBitmap<'_>) -> Result<Vec<u8>, SvgExportError>,
 ) -> Result<(), SvgExportError> {
     if node.hidden {
         discard_unpainted_defs(node);
         return Ok(());
     }
-    validate_operations(node)?;
+    if let Some(blur) = validate_operations(node)? {
+        plan.filters.insert(node.id.clone(), blur);
+        return Ok(());
+    }
     if let Some((src, source_id)) = bitmap_source(node)? {
         let png = parse_png(node, src)?;
-        let (bounds, size) = patch_geometry(node, remaining)?;
+        let (bounds, size) = patch_geometry(node, &mut plan.remaining_pixels)?;
         let output = rasterize(SvgBitmap {
             node,
             bounds,
@@ -148,14 +160,14 @@ fn prepare_node(
     if let Some(index) = active_tab(node) {
         for (i, child) in node.children.iter_mut().enumerate() {
             if i == index {
-                prepare_node(child, remaining, rasterize)?;
+                prepare_node(child, plan, rasterize)?;
             } else {
                 discard_unpainted_defs(child);
             }
         }
         Ok(())
     } else {
-        prepare_nodes(&mut node.children, remaining, rasterize)
+        prepare_nodes(&mut node.children, plan, rasterize)
     }
 }
 
@@ -206,7 +218,7 @@ fn bitmap_source(node: &SceneNode) -> Result<Option<(&str, u64)>, SvgExportError
     )))
 }
 
-fn validate_operations(node: &SceneNode) -> Result<(), SvgExportError> {
+fn validate_operations(node: &SceneNode) -> Result<Option<LayerBlur>, SvgExportError> {
     if is_mask(node) {
         return Err(mask_error(node));
     }
@@ -243,9 +255,7 @@ fn validate_operations(node: &SceneNode) -> Result<(), SvgExportError> {
     {
         return Err(SvgExportError::ShaderTextureUnsupported(node.id.clone()));
     }
-    if !node.effects.is_empty() {
-        return Err(unsupported(node, "layer effects"));
-    }
+    let blur = LayerBlur::plan(node).map_err(|reason| unsupported(node, reason))?;
     if node.blend_mode != ImageBlendMode::Normal
         || node.image_blend_mode != ImageBlendMode::Normal
         || node
@@ -266,7 +276,7 @@ fn validate_operations(node: &SceneNode) -> Result<(), SvgExportError> {
     if node.video.is_some() || matches!(node.gradient, Some(SceneGradient::Mesh { .. })) {
         return Err(unsupported(node, "video or mesh gradient paint"));
     }
-    Ok(())
+    Ok(blur)
 }
 
 fn is_mask(node: &SceneNode) -> bool {

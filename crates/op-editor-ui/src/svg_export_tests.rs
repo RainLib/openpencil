@@ -1,6 +1,6 @@
 use super::*;
 use crate::layout_scene::{
-    SceneFillType, SceneGradient, SceneGradientStop, SceneStroke, SceneStrokeAlign,
+    SceneFillType, SceneGradient, SceneGradientStop, ScenePage, SceneStroke, SceneStrokeAlign,
 };
 use crate::Point2D;
 
