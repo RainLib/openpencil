@@ -1,8 +1,8 @@
-//! Resolve only the active Layers selection for the offline HTML target.
+//! Resolve only the active Layers selection for either offline HTML format.
 
 use crate::layout_scene::{LayoutScene, SceneNode, ScenePage};
 use crate::Rect;
-use op_codegen::{ClipboardVector, Html};
+use op_codegen::{ClipboardVector, Html, ReactTailwind};
 use op_editor_core::NodeId;
 
 fn visible_node<'a>(nodes: &'a [SceneNode], id: &str) -> Option<&'a SceneNode> {
@@ -21,10 +21,14 @@ pub(in crate::widgets) fn available(scene: &LayoutScene, id: &NodeId) -> bool {
     })
 }
 
-pub(super) fn serialize(scene: &LayoutScene, id: &NodeId) -> Option<String> {
+pub(super) fn serialize(scene: &LayoutScene, id: &NodeId, tailwind: bool) -> Option<String> {
     let page = scene.active_page()?;
     let node = visible_node(&page.children, id.as_str())?;
-    Html.generate_clipboard_layer(node, vector)
+    if tailwind {
+        ReactTailwind.generate_clipboard_layer(node, vector)
+    } else {
+        Html.generate_clipboard_layer(node, vector)
+    }
 }
 
 fn vector(node: &SceneNode) -> Option<ClipboardVector> {

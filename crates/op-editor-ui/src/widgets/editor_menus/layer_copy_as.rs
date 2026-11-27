@@ -141,16 +141,23 @@ impl CopyAsPopup {
                     theme.foreground
                 };
                 let label = op_i18n::translate(ui.effective_locale(), label_key(format));
+                let (size, max_width) = if format == CopyAsFormat::Tailwind {
+                    // Keep the full format name at the reference width
+                    // without moving the shared hit, gap or flip geometry.
+                    let max_width = row.size.x - 12.0;
+                    let full = super::super::text_metrics::measure_chrome(backend, label, 12.0);
+                    let size = (12.0 * (max_width - 1.0) / full.max(1.0)).clamp(11.0, 12.0);
+                    (size, max_width)
+                } else {
+                    (12.0, row.size.x - 16.0)
+                };
                 let label = super::super::ai_chat_panel_footer::fit_footer_label(
-                    backend,
-                    label,
-                    12.0,
-                    row.size.x - 16.0,
+                    backend, label, size, max_width,
                 );
                 super::super::ai_chat_panel_controls::draw_label(
                     &mut PaintCx { backend },
                     &label,
-                    12.0,
+                    size,
                     ink,
                     row.origin.x + 8.0,
                     row.origin.y + 18.0,
@@ -163,6 +170,7 @@ impl CopyAsPopup {
 pub(super) fn label_key(format: CopyAsFormat) -> &'static str {
     match format {
         CopyAsFormat::Html => "layerMenu.copyAsHtml",
+        CopyAsFormat::Tailwind => "layerMenu.copyAsTailwind",
         CopyAsFormat::Json => "layerMenu.copyAsJson",
         CopyAsFormat::Png => "layerMenu.copyAsPng",
         CopyAsFormat::Svg => "layerMenu.copyAsSvg",
@@ -171,13 +179,13 @@ pub(super) fn label_key(format: CopyAsFormat) -> &'static str {
 
 pub(super) fn formats(state: &EditorState) -> &'static [CopyAsFormat] {
     let menus = &state.editor_ui.editor_menus;
-    use CopyAsFormat::{Html, Json, Png, Svg};
+    use CopyAsFormat::{Html, Json, Png, Svg, Tailwind};
     if state.active_text_input().is_some() {
         return &[Svg];
     }
     match (menus.copy_as.html_available, menus.layer_png_copy_available) {
-        (true, true) => &[Html, Json, Png, Svg],
-        (true, false) => &[Html, Json, Svg],
+        (true, true) => &[Html, Tailwind, Json, Png, Svg],
+        (true, false) => &[Html, Tailwind, Json, Svg],
         (false, true) => &[Json, Png, Svg],
         (false, false) => &[Json, Svg],
     }
@@ -239,9 +247,9 @@ pub fn copy_layer_text(
     let text = match format {
         CopyAsFormat::Png => return None,
         CopyAsFormat::Json => state.selected_layer_json(id),
-        CopyAsFormat::Html => {
+        CopyAsFormat::Html | CopyAsFormat::Tailwind => {
             let scene = op_pen_loader::editor_state_to_active_page_export_layout_scene(state);
-            super::layer_copy_html::serialize(&scene, id)
+            super::layer_copy_html::serialize(&scene, id, format == CopyAsFormat::Tailwind)
         }
         CopyAsFormat::Svg => {
             let scene = op_pen_loader::editor_state_to_active_page_export_layout_scene(state);

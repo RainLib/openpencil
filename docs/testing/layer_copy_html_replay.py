@@ -11,7 +11,7 @@ import subprocess
 from editor_menus_replay import NARROW, WIDE, ZOOM_TRIGGER
 from editor_navigation_replay import all_nodes
 from goodies_asset_center_replay import ROOT, preview_pixels, until
-from layer_copy_as_replay import CHILD, FLIP, HTML, JSON, OPENER, PARENT, PNG, SVG
+from layer_copy_as_replay import CHILD, FLIP, HTML, JSON, OPENER, PARENT, PNG, SVG, TAILWIND
 from layer_copy_as_replay import CopyReplay, PROBE as MOTION_PROBE, box, center, is_blue, labeled
 from layer_copy_html_probe import PROBE, own_text
 
@@ -23,6 +23,7 @@ MARKUP = r"""(() => {
     const e=node(id); if (!e) return null;
     const cs=getComputedStyle(e);
     return {bounds:bounds(e),bg:cs.backgroundColor, radius:cs.borderRadius, overflow:cs.overflow,
+      classes:[...e.classList],
       shadow:cs.boxShadow, text:e.textContent, font:cs.fontFamily, size:cs.fontSize,
       weight:cs.fontWeight, style:cs.fontStyle,height:cs.lineHeight, tracking:cs.letterSpacing,
       align:cs.textAlign,color:cs.color};
@@ -30,6 +31,8 @@ MARKUP = r"""(() => {
   const path=document.querySelector('svg path');
   return {file:location.href, offline:!navigator.onLine, ids:[...document.querySelectorAll('[data-op-layer]')].map(e=>e.dataset.opLayer),
     frame:inspect('html-frame'), rect:inspect('html-box'), caption:inspect('html-caption'),
+    wrapper:inspect('html-vector'), inlineStyles:document.querySelectorAll('body [style]').length,
+    utilityRules:document.querySelector('#op-tailwind-utilities')?.sheet?.cssRules.length || 0,
     vector:path&&{rect:bounds(path.ownerSVGElement), d:path.getAttribute('d'), length:path.getTotalLength(),
        fill:getComputedStyle(path).fill,winding:path.getAttribute('fill-rule')},
     resources:document.querySelectorAll('script,link,img,video,iframe').length,
@@ -72,6 +75,15 @@ def offline_file(path, image, env, kind):
             sample=[round(rect["bounds"][0]+25), round(rect["bounds"][1]+17)]
             assert tuple(preview_pixels(image,(*sample,sample[0]+1,sample[1]+1))[:3])==(244,162,93)
             dom["paintedSample"]={"point":sample,"rgb":[244,162,93]}
+        elif kind=="rectangle":
+            assert dom["ids"]==["html-box"] and dom["rect"],dom
+            rect=dom["rect"]
+            assert rect["bounds"][2:]==[220,106] and rect["radius"]=="8px"
+            assert rect["bg"]=="rgb(244, 162, 93)" and "2px" in rect["shadow"] and "inset" in rect["shadow"]
+            x,y=rect["bounds"][:2]
+            sample=[round(x+25),round(y+17)]
+            assert tuple(preview_pixels(image,(*sample,sample[0]+1,sample[1]+1))[:3])==(244,162,93)
+            dom["paintedSample"]={"point":sample,"rgb":[244,162,93]}
         else:
             assert dom["ids"]==["html-vector"] and dom["vector"],dom
             vector=dom["vector"]
@@ -102,6 +114,9 @@ def painted_signature(path, env):
 
 
 class HtmlReplay(CopyReplay):
+    entry_id=HTML
+    entry_name="html"
+
     def prepare(self):
         fixture=self.output/"clipboard-scratch.op"
         shutil.copyfile(ROOT/"docs/testing/fixtures/layer-copy-html.op",fixture)
@@ -131,15 +146,22 @@ class HtmlReplay(CopyReplay):
         self.key("ArrowDown")
         self.focus(OPENER)
         self.key("ArrowRight")
-        return self.focus(HTML)
+        self.focus(HTML)
+        if self.entry_id != HTML:
+            self.key("ArrowDown")
+        return self.focus(self.entry_id)
 
     def steady(self):
-        panel=until(self.ui,lambda u:box(u,CHILD) and box(u,CHILD)[3]==92+28*bool(box(u,JSON)),
+        extra=lambda u:28*sum(bool(box(u,id)) for id in (JSON,TAILWIND))
+        panel=until(self.ui,lambda u:box(u,CHILD) and box(u,CHILD)[3]==92+extra(u),
                     "real HTML/PNG/SVG rows did not settle")
         html,png,svg=[box(panel,id) for id in (HTML,PNG,SVG)]
-        assert html[1]+28+28*bool(box(panel,JSON))==png[1] and png[1]+28==svg[1]
+        assert html[1]+28+extra(panel)==png[1] and png[1]+28==svg[1]
         assert panel["ids"][str(HTML)]["role"]=="menuitem"
         return panel
+
+    def render_copy(self,file,image,env,kind):
+        return offline_file(file,image,env,kind)
 
     def confirmed(self, tag, index, kind):
         receipt,typed=own_text(self.js,self.output,tag,index)
@@ -150,6 +172,8 @@ class HtmlReplay(CopyReplay):
         if kind=="frame":
             assert "html-frame" in content and "html-vector" not in content
             assert "HTML &lt;R28&gt; &amp; local" in content and "background-color:" in content
+        elif kind=="rectangle":
+            assert "html-box" in content and not any(x in content for x in ("html-frame","html-caption","html-vector"))
         else:
             assert "html-vector" in content and "<path" in content and "html-frame" not in content
         file=self.output/f"{tag}.html"
@@ -177,10 +201,10 @@ class HtmlReplay(CopyReplay):
         cx,_,cw,_=box(panel,CHILD)
         assert abs(cx-(px+pw+4))<.025 and abs(cw-160.445)<.025
         assert any(f["child"] and f["child"][2]<cw-.15 for f in opening["frames"])
-        self.move(*center(box(panel,HTML)))
-        self.focus(HTML)
-        hover=self.shot(f"{w}-html-hover",env)
-        assert is_blue(hover,box(panel,HTML))
+        self.move(*center(box(panel,self.entry_id)))
+        self.focus(self.entry_id)
+        hover=self.shot(f"{w}-{self.entry_name}-hover",env)
+        assert is_blue(hover,box(panel,self.entry_id))
         escaped=self.record("keydown",lambda:self.key("Escape"))
         self.gone(CHILD)
         self.focus(OPENER)
@@ -196,12 +220,12 @@ class HtmlReplay(CopyReplay):
                 root=self.root(row)
                 self.move(*center(box(root,OPENER)))
                 self.steady()
-                self.click_id(HTML)
+                self.click_id(self.entry_id)
             elif mode=="semantic":
                 self.root(row)
                 self.click_id(OPENER)
                 self.steady()
-                self.js("(document.querySelector('[data-op-a11y-id=\"71273\"]').click(),true)")
+                self.js(f"(document.querySelector('[data-op-a11y-id=\"{self.entry_id}\"]').click(),true)")
             else:
                 self.navigate(row)
                 self.key("Enter" if mode=="enter" else " ")
@@ -211,7 +235,7 @@ class HtmlReplay(CopyReplay):
             assert self.document()==edited
             actions[mode]=receipt
             if mode=="pointer":
-                local=offline_file(file,self.output/f"{w}-offline-frame.png",env,"frame")
+                local=self.render_copy(file,self.output/f"{w}-offline-frame.png",env,"frame")
         assert len({x["payloads"]["text/plain"]["sha256"] for x in actions.values()})==1
         after=self.shot(f"{w}-editor-after",env)
         assert painted_signature(before,env)==painted_signature(after,env)
@@ -219,7 +243,7 @@ class HtmlReplay(CopyReplay):
         self.key("Meta+z")
         until(self.document,lambda doc:doc==base,"one undo must restore only the pre-copy nudge")
         self.receipts[str(w)]={"viewport":env,"open":opening,"childEscape":escaped,
-            "rows":{str(id):box(panel,id) for id in (PARENT,CHILD,HTML,PNG,SVG)},
+            "rows":{str(id):box(panel,id) for id in (PARENT,CHILD,HTML,TAILWIND,JSON,PNG,SVG)},
             "focusAfter":eye,"oneUndo":True,"zoom":zoom,"writes":actions,"offline":local}
 
     def vector_and_guards(self):
@@ -229,13 +253,13 @@ class HtmlReplay(CopyReplay):
         index=self.js("htmlClipboardAudit.writes.length")
         self.key("Enter")
         receipt,file=self.confirmed("1298-vector",index,"vector")
-        result=offline_file(file,self.output/"1298-offline-vector.png",WIDE,"vector")
+        result=self.render_copy(file,self.output/"1298-offline-vector.png",WIDE,"vector")
         self.receipts["vector"]={"write":receipt,"offline":result}
         row=self.select("Other shapes")
         root=self.root(row)
         self.move(*center(box(root,OPENER)))
         unsupported=until(self.ui,lambda u:box(u,PNG) and box(u,SVG),"PNG/SVG fallbacks missing")
-        assert not box(unsupported,HTML)
+        assert not box(unsupported,HTML) and not box(unsupported,TAILWIND) and box(unsupported,JSON)
         before=self.js("htmlClipboardAudit.writes.length")
         self.key("Escape")
         self.gone(CHILD)
@@ -243,7 +267,7 @@ class HtmlReplay(CopyReplay):
         self.gone(PARENT)
         self.key("Meta+Shift+C")
         assert self.js("htmlClipboardAudit.writes.length")==before
-        self.receipts["guard"]={"unsupportedHasOnlyPngSvg":True,"noGlobalChord":True}
+        self.receipts["guard"]={"unsupportedHasJsonPngSvg":True,"noGlobalChord":True}
         self.click(905,720)
         self.resize(FLIP)
         frame=self.row_named(FRAME)

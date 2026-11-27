@@ -12,7 +12,7 @@ from urllib.request import urlopen
 from editor_menus_replay import NARROW, WIDE, ZOOM_TRIGGER
 from editor_navigation_replay import all_nodes
 from goodies_asset_center_replay import ROOT, preview_pixels, until
-from layer_copy_as_replay import CHILD, DIALOG, FLIP, GOODIES, HTML, JSON, OPENER, PARENT, PNG, SVG
+from layer_copy_as_replay import CHILD, DIALOG, FLIP, GOODIES, HTML, JSON, OPENER, PARENT, PNG, SVG, TAILWIND
 from layer_copy_as_replay import CopyReplay, box, center, labeled
 from png_clipboard_probe import PROBE as CLIPBOARD_PROBE, own_png
 
@@ -92,7 +92,7 @@ class PngReplay(CopyReplay):
             self.focus(OPENER)
             self.key("ArrowRight")
         steady=until(self.ui,lambda u:box(u,CHILD) and
-                     abs(box(u,CHILD)[3]-(64+28*sum(bool(box(u,id)) for id in (HTML,JSON))))<.001,
+                     abs(box(u,CHILD)[3]-(64+28*sum(bool(box(u,id)) for id in (HTML,TAILWIND,JSON))))<.001,
                      "the PNG/SVG child did not settle")
         assert box(steady,PNG) and box(steady,SVG), steady["ids"].get(str(CHILD))
         assert steady["ids"][str(PNG)]["role"]=="menuitem"

@@ -104,6 +104,17 @@ pub(super) fn round_px(value: f64) -> f64 {
     (value * 100.0).round() / 100.0
 }
 
+/// A literal Tailwind arbitrary value, with whitespace represented by
+/// underscores and literal underscores escaped.
+pub(super) fn arbitrary(prefix: &str, value: &str) -> String {
+    let value = value.replace('_', "\\_").replace(char::is_whitespace, "_");
+    if prefix.is_empty() {
+        format!("[{value}]")
+    } else {
+        format!("{prefix}-[{value}]")
+    }
+}
+
 /// A spacing utility: `{prefix}-{step}` on-scale, `{prefix}-[Npx]`
 /// off-scale. Negative values use Tailwind's leading-dash form
 /// (`-left-4`, `left-[-13px]`).
@@ -112,12 +123,12 @@ pub(super) fn spacing(prefix: &str, value: f64) -> String {
     if value < 0.0 {
         return match lookup(SPACING, -value) {
             Some(step) => format!("-{prefix}-{step}"),
-            None => format!("{prefix}-[{}]", px(value)),
+            None => arbitrary(prefix, &px(value)),
         };
     }
     match lookup(SPACING, value) {
         Some(step) => format!("{prefix}-{step}"),
-        None => format!("{prefix}-[{}]", px(value)),
+        None => arbitrary(prefix, &px(value)),
     }
 }
 
@@ -125,7 +136,7 @@ pub(super) fn spacing(prefix: &str, value: f64) -> String {
 pub(super) fn font_size(value: f64) -> String {
     match lookup(FONT_SIZE, round_px(value)) {
         Some(step) => format!("text-{step}"),
-        None => format!("text-[{}]", px(value)),
+        None => arbitrary("text", &px(value)),
     }
 }
 

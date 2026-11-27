@@ -4,6 +4,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "layerMenu.copyAs" => "复制为",
         "layerMenu.copyAsHtml" => "复制为 HTML + CSS",
+        "layerMenu.copyAsTailwind" => "复制为 HTML + Tailwind",
         "layerMenu.copyAsJson" => "复制为 JSON",
         "layerMenu.copyAsPng" => "复制为 PNG",
         "layerMenu.copyAsSvg" => "复制为 SVG",

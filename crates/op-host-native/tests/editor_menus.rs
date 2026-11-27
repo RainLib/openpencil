@@ -9,6 +9,9 @@ use op_editor_ui::widgets::editor_menus::{
 use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 use op_host_native::{NativeBackend, NativeFrameBackend, WidgetHostNative};
 
+#[path = "editor_menus/tailwind.rs"]
+mod tailwind;
+
 const FIXTURE: &str = include_str!("../../../docs/testing/fixtures/editor-ux-pair.op");
 type Size = (f32, f32);
 
@@ -407,18 +410,23 @@ fn layers_png_routes_only_the_open_copy_as_item_to_native_delivery() {
         assert!(host.apply_a11y_action(opener, false));
         let open = tree(&mut host, size);
         let (html, _) = item(&open, Role::MenuItem, |label| label == "Copy as HTML + CSS");
+        let (tailwind, _) = item(&open, Role::MenuItem, |label| {
+            label == "Copy as HTML + Tailwind"
+        });
         let (json, _) = item(&open, Role::MenuItem, |label| label == "Copy as JSON");
         let (png, _) = item(&open, Role::MenuItem, |label| label == "Copy as PNG");
         let (svg, _) = item(&open, Role::MenuItem, |label| label == "Copy as SVG");
         let (_, submenu) = item(&open, Role::Menu, |label| label == "Copy as");
         assert_eq!(open.focus.0, html);
-        assert_eq!(submenu.height(), 120.0);
+        assert_eq!(submenu.height(), 148.0);
         let parent = bounds(&open, LAYER_MENU_ID).unwrap();
         if w == 520.0 {
             assert!(submenu.x1 <= parent.x0 - 3.99 && submenu.x0 >= 8.0);
         } else {
             assert!((submenu.x0 - parent.x1 - 4.0).abs() < 0.001);
         }
+        key(&mut host, "ArrowDown");
+        assert_eq!(tree(&mut host, size).focus.0, tailwind);
         key(&mut host, "ArrowDown");
         assert_eq!(tree(&mut host, size).focus.0, json);
         key(&mut host, "ArrowDown");
@@ -619,6 +627,7 @@ fn layers_json_keeps_selection_and_delivers_only_canonical_safe_data() {
                 click(&mut host, size, target);
             } else {
                 assert!(host.apply_a11y_action(opener, false));
+                key(&mut host, "ArrowDown");
                 key(&mut host, "ArrowDown");
             }
             let choices = tree(&mut host, size);

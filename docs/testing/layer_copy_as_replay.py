@@ -12,7 +12,7 @@ from editor_navigation_replay import all_nodes
 from goodies_asset_center_replay import ROOT, preview_pixels, until
 
 
-PARENT, CHILD, SVG, PNG, HTML, JSON = 71_003, 71_270, 71_271, 71_272, 71_273, 71_274
+PARENT, CHILD, SVG, PNG, HTML, JSON, TAILWIND = 71_003, 71_270, 71_271, 71_272, 71_273, 71_274, 71_275
 OPENER, GOODIES, DIALOG = 71_201, 42_100, 42_101
 FLIP = {**NARROW,"w":520}
 
@@ -24,7 +24,7 @@ PROBE = r"""(() => {
     return b ? [b[0],b[1],b[2]-b[0],b[3]-b[1]] : null;
   };
   const active = () => document.activeElement?.dataset.opA11yId || document.activeElement?.id;
-  const snapshot = () => ({parent:box(71003),child:box(71270),opener:box(71201),svg:box(71271),png:box(71272),html:box(71273),json:box(71274),
+  const snapshot = () => ({parent:box(71003),child:box(71270),opener:box(71201),svg:box(71271),png:box(71272),html:box(71273),json:box(71274),tailwind:box(71275),
     focus:active(),expanded:get(71201)?.getAttribute('aria-expanded')});
   audit.arm = name => {
     const trace = audit.trace = {before:snapshot(),frames:[],done:false,input:null};
@@ -167,7 +167,7 @@ class CopyReplay(MenusReplay):
         t0=next(f["at"] for f in opening["frames"] if f["child"] is not None)
         assert 75<=t0<=240, t0
         cp=final["child"]
-        expected_height=36+28*sum(final[k] is not None for k in ("html","json","png"))
+        expected_height=36+28*sum(final[k] is not None for k in ("html","tailwind","json","png"))
         assert abs(cp[2]-160.445)<.025 and cp[3]==expected_height and abs(cp[1]-box(root,OPENER)[1])<.025,final
         assert abs(cp[0]-box(root,PARENT)[0]-box(root,PARENT)[2]-4)<.025, final
         assert sum(f["child"] is not None and f["child"][2]<cp[2]-.08 for f in opening["frames"])>=2

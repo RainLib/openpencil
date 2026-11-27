@@ -9,13 +9,13 @@ import shutil
 from editor_menus_replay import NARROW, WIDE, ZOOM_TRIGGER
 from editor_navigation_replay import all_nodes
 from goodies_asset_center_replay import ROOT, until
-from layer_copy_as_replay import CHILD, DIALOG, FLIP, GOODIES, HTML, JSON, OPENER, PARENT, PNG, SVG
+from layer_copy_as_replay import CHILD, DIALOG, FLIP, GOODIES, HTML, JSON, OPENER, PARENT, PNG, SVG, TAILWIND
 from layer_copy_as_replay import CopyReplay, PROBE as MOTION_PROBE, box, center, is_blue, labeled
 from layer_copy_html_probe import PROBE, own_text
 from layer_copy_html_replay import painted_signature
 
 FRAME, RECT = "Copy JSON frame", "Copy JSON rectangle"
-LABELS = ("Copy as HTML + CSS","Copy as JSON","Copy as PNG","Copy as SVG")
+LABELS = ("Copy as HTML + CSS","Copy as HTML + Tailwind","Copy as JSON","Copy as PNG","Copy as SVG")
 DENIED = (
     "RUNTIME_BOUND_VALUE","RUNTIME_BOUND_EXPRESSION","R31_USER","R31_PASSWORD","R31_PATH",
     "R31_QUERY","DOC_HOST_ONLY","OTHER_LAYER","PAGE_ONLY","HIDDEN_ONLY",
@@ -51,11 +51,11 @@ class JsonReplay(CopyReplay):
         return row
 
     def steady(self):
-        ui=until(self.ui,lambda u:box(u,CHILD) and box(u,CHILD)[3]==120,"four real rows")
-        rows=[ui["ids"][str(i)] for i in (HTML,JSON,PNG,SVG)]
+        ui=until(self.ui,lambda u:box(u,CHILD) and box(u,CHILD)[3]==148,"five real rows")
+        rows=[ui["ids"][str(i)] for i in (HTML,TAILWIND,JSON,PNG,SVG)]
         assert tuple(r["name"] for r in rows)==LABELS
         assert all(r["role"]=="menuitem" for r in rows)
-        assert [row["box"][1]-rows[0]["box"][1] for row in rows]==[0,28,56,84]
+        assert [row["box"][1]-rows[0]["box"][1] for row in rows]==[0,28,56,84,112]
         return ui
 
     def hover(self,row):
@@ -70,6 +70,8 @@ class JsonReplay(CopyReplay):
         self.focus(OPENER)
         self.key("ArrowRight")
         self.focus(HTML)
+        self.key("ArrowDown")
+        self.focus(TAILWIND)
         self.key("ArrowDown")
         self.focus(JSON)
 
@@ -167,7 +169,7 @@ class JsonReplay(CopyReplay):
         self.key("Meta+z")
         until(self.document,lambda doc:doc==original,"copy must not add an Undo entry")
         self.receipts[str(w)]={"viewport":env,"open":opening,"childEsc":escaped,"writes":evidence,
-            "rects":{str(i):box(panel,i) for i in (PARENT,CHILD,HTML,JSON,PNG,SVG)},"oneUndo":True,"zoom":zoom}
+            "rects":{str(i):box(panel,i) for i in (PARENT,CHILD,HTML,TAILWIND,JSON,PNG,SVG)},"oneUndo":True,"zoom":zoom}
 
     def guards(self):
         self.resize(WIDE)
