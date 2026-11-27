@@ -1,0 +1,69 @@
+{
+  "stockBaseline": {
+    "git": "34b94d2e20a2ec0ccafaae296eeb2fcddefd07ee",
+    "profile": "release",
+    "wasm_sha256": "eeeff5d17e7f952479600bb5cc6b92cb1fddebf02d99db689d3709f805dfa6d0",
+    "canvaskit_sha256": "2abfa191f92f0aee6e0c8e3ff9612294a7721a40761216867c1c059e7993c9d3",
+    "bridge_original_sha256": "e60ff366aeea9635df669d151a78c3c4d41d42b879b04e2521eec78c04f5a1f0",
+    "bridge_observed_sha256": "485f3e952166c8a9f92a91964a8c25bec1effae24f780d55531e0504dbc2505e"
+  },
+  "fixedByteMatchedRestage": {
+    "git": "85bdbacd1bcf3c9b88867fcd830ef925c762ee55",
+    "profile": "release",
+    "wasm_sha256": "c3026e80011f4cd8df3613812e83816dcdf80f0cb7f6f22f7020db244716426d",
+    "canvaskit_sha256": "2abfa191f92f0aee6e0c8e3ff9612294a7721a40761216867c1c059e7993c9d3",
+    "bridge_original_sha256": "e60ff366aeea9635df669d151a78c3c4d41d42b879b04e2521eec78c04f5a1f0",
+    "bridge_observed_sha256": "485f3e952166c8a9f92a91964a8c25bec1effae24f780d55531e0504dbc2505e"
+  },
+  "namedAttribution": {
+    "variant": "release-with-names",
+    "engineWasmSha256": "861218690895679aa90b78f8862b913cb73a6916b19f8da7930630c04a93ae78",
+    "stockWasmSha256": "eeeff5d17e7f952479600bb5cc6b92cb1fddebf02d99db689d3709f805dfa6d0",
+    "sameExecutableSectionsAsStock": false,
+    "actorNonCustomSections": [
+      [
+        1,
+        "8a1b790fb974c06d8b1f39bc2668ca682d0badcaeeaa7c93b346ca82a828fe24"
+      ],
+      [
+        2,
+        "865248e1dc53cf65ad50b53cda368b88dda35254ef710c03b7457716ee3dd0c9"
+      ],
+      [
+        3,
+        "296944c655bfdc3ca478e71b6356d51cc9562a72cd447a542892e3e0982ffac7"
+      ],
+      [
+        4,
+        "e83adb43d23ea3dfae7bbd0b0db8e8537b6fc243fa8744f141ad120ad1dc7b64"
+      ],
+      [
+        5,
+        "065010ac6647e592f173948f404da3b370bb4b3f61d45939151be19b3bddc8a8"
+      ],
+      [
+        6,
+        "da3c74f89a28b8e9a570d349d0f0a216ef8e69818c7226007164845feaceaf63"
+      ],
+      [
+        7,
+        "9a71667a98d91b364a5790bd4b7c37dfe3117dd4f19d3219b29131f430c4f88d"
+      ],
+      [
+        9,
+        "0ec24fed37727a4e16d7359bb4e4dc087777d7cf217a75374420ce24a7f7602a"
+      ],
+      [
+        10,
+        "1c4883457658bf3c7706fabed1ccfa849bac22c23f60aa16a833067fd186bc50"
+      ],
+      [
+        11,
+        "a1bc2310c74949235c696f765fab889ead34a8c3baf714a6f1664c1166648c68"
+      ]
+    ],
+    "symbolsSha256": "8358889f303d0f93526359eae637e19d749ded81c518adb34289c074fe07730e",
+    "probeSha256": "56815c89149aa189d592567dd75236236097bd7eedf5300cd14b08b3107b5fa7",
+    "stageBridgeSha256": "5e05671f94a110973490df5a8cb8270ed1169cc45bf5a7290f2300011cb91d70"
+  }
+}
