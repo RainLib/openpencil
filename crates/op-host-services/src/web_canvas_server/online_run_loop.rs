@@ -195,12 +195,15 @@ pub fn run_online_web_canvas(options: ServeWebOptions) -> Result<()> {
         ),
     }
 
-    let registry = Arc::new(TenantRegistry::with_store(
-        bound,
-        limits,
-        allow_origins,
-        store,
-    ));
+    let mut registry = TenantRegistry::with_store(bound, limits, allow_origins, store);
+    if std::env::var_os(super::review::LOCAL_REVIEW_ENV).is_some_and(|value| value == "1") {
+        registry.reviews = Some(super::review::Reviews::local(
+            local_addr,
+            registry.allow_origins(),
+        )?);
+        eprintln!("openpencil --serve-web --online: local snapshot reviews available at /review (in memory)");
+    }
+    let registry = Arc::new(registry);
     let conn_count = Arc::new(AtomicUsize::new(0));
     let write_barrier = Arc::new(super::tenant::WriteBarrier::default());
     let shutdown = Arc::new(AtomicBool::new(false));
@@ -557,6 +560,10 @@ pub(super) fn serve_one_online<S: Read + Write>(
             .to_string(),
             cors_origin.as_deref(),
         )?;
+        return Ok(false);
+    }
+    if super::review::is_route(&req.path) {
+        super::review::serve(stream, &req, &identity, registry)?;
         return Ok(false);
     }
     // Which tenant is this request addressed to? The query names an OWNER;

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenPencil · Snapshot review</title>
+  <link rel="stylesheet" href="/review/style.css">
+  <script defer src="/review/client.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div><a href="/review" class="brand">OpenPencil</a><span class="divider">/</span> Snapshot review</div>
+    <span class="identity" id="identity">Verifying account…</span>
+  </header>
+  <main>
+    <section class="publisher panel" id="publisher" hidden>
+      <p class="eyebrow">PRIVATE · LOCAL DAEMON</p>
+      <h1>Publish a review snapshot</h1>
+      <p>Freeze the current canvas for one verified account. Draft edits do not reach that account until you update this snapshot.</p>
+      <form id="publish-form">
+        <label for="viewer">Viewer account ID</label>
+        <input id="viewer" name="viewer" required maxlength="256" autocomplete="off" spellcheck="false">
+        <label class="check"><input type="checkbox" name="comments" checked> Allow viewer comments</label>
+        <label class="check"><input type="checkbox" name="download"> Allow viewer to download the .op</label>
+        <button type="submit">Publish snapshot</button>
+      </form>
+      <div class="result" id="published" hidden>
+        <p id="published-version"></p>
+        <a id="published-link">Open review link</a>
+      </div>
+      <p class="fine">Links expire when this daemon stops. The preview shows only the active page. The optional .op download includes all pages and hidden layers. Images and timed media are not packaged in local reviews. No notification is sent.</p>
+    </section>
+    <section id="review" hidden>
+      <p class="eyebrow">PRIVATE SNAPSHOT</p>
+      <h1 id="review-title">Review snapshot</h1>
+      <div class="tags"><span id="version" class="badge"></span><span id="role" class="badge"></span><span id="revision" class="fine"></span></div>
+      <div class="workspace">
+        <figure class="panel preview">
+          <figcaption id="page-label"></figcaption>
+          <div class="image-well"><img id="preview" alt="Frozen design preview" hidden></div>
+          <p class="fine">Read-only preview. Use Refresh to check for a new version.</p>
+        </figure>
+        <aside class="panel controls">
+          <section id="owner-tools" hidden>
+            <h2>Manage snapshot</h2>
+            <p id="review-membership" class="fine"></p>
+            <form id="update-form">
+              <label class="check"><input type="checkbox" name="comments"> Allow viewer comments</label>
+              <label class="check"><input type="checkbox" name="download"> Allow viewer to download the .op</label>
+              <button type="submit">Update from current canvas</button>
+            </form>
+            <p class="fine">A source download includes all pages and hidden layers.</p>
+            <button type="button" class="danger" id="revoke">Revoke link</button>
+            <p class="fine">Revoking prevents further access. Previously downloaded copies cannot be recalled.</p>
+          </section>
+          <section>
+            <h2>Source file</h2>
+            <a id="download" class="button secondary" hidden>Download .op</a>
+            <p id="download-denied" class="fine" hidden>Source download is off for reviewers.</p>
+          </section>
+          <section>
+            <div class="section-title"><h2>Feedback</h2><button id="refresh" class="secondary" type="button">Refresh</button></div>
+            <p class="fine">Feedback belongs to this link and is labeled with the version reviewed.</p>
+            <ul class="comments" id="comments" aria-label="Snapshot comments"></ul>
+            <form id="comment-form" hidden>
+              <label for="comment">Your feedback</label>
+              <textarea id="comment" name="text" rows="3" maxlength="1000" required></textarea>
+              <button type="submit">Post comment</button>
+            </form>
+            <p id="comments-denied" class="fine" hidden>Posting comments is off for reviewers.</p>
+          </section>
+        </aside>
+      </div>
+    </section>
+    <p id="status" class="notice" role="status" aria-live="polite" hidden></p>
+  </main>
+</body>
+</html>

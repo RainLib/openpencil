@@ -400,6 +400,7 @@ pub struct TenantRegistry {
     allow_origins: Vec<String>,
     /// Where an evicted tenant is written and a returning one is read from.
     store: TenantStore,
+    pub(super) reviews: Option<super::review::Reviews>,
 }
 
 impl TenantRegistry {
@@ -419,6 +420,7 @@ impl TenantRegistry {
             port,
             allow_origins,
             store,
+            reviews: None,
         }
     }
 
