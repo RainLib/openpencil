@@ -41,6 +41,7 @@ pub mod table_filter_contract;
 pub mod table_pagination;
 pub mod text_effect_overlay;
 pub use chat_title::{is_default_chat_title, suggest_chat_title};
+pub mod canvas_line_box;
 pub mod clipboard;
 pub mod codegen;
 pub mod collab_admission_ui;

@@ -16,6 +16,9 @@
 use crate::layout_scene::{SceneNode, SceneTextAlign};
 use crate::{Point2D, Rect, RenderBackend};
 use jian_core::text_input::prev_char_boundary;
+use op_editor_core::canvas_line_box::{
+    canvas_line_box_candidate, is_plain_latin_canvas_text, CanvasLineBox,
+};
 
 const DEFAULT_CANVAS_LINE_HEIGHT: f32 = 1.2;
 
@@ -34,6 +37,9 @@ pub struct TextEditLayout {
     pub weight: u16,
     /// Line advance in doc px (`font_size × line-height factor`).
     pub line_h: f32,
+    /// Resolved baseline for face-measured Auto text. A draft with changed
+    /// script falls back to the existing styled/system extension path.
+    pub auto_baseline: Option<f32>,
     /// Extra tracking between glyphs (doc px).
     pub letter_spacing: f32,
     /// Width the per-line alignment distributes against.
@@ -54,7 +60,22 @@ pub struct TextEditLayout {
 /// wrap decision (`text_wrap` + 5% / half-font-size tolerance) as
 /// `paint_text_node`.
 pub fn text_edit_layout(backend: &mut dyn RenderBackend, node: &SceneNode) -> TextEditLayout {
+    text_edit_layout_with_line_box(backend, node, None)
+}
+
+pub fn text_edit_layout_with_line_box(
+    backend: &mut dyn RenderBackend,
+    node: &SceneNode,
+    line_box: Option<CanvasLineBox>,
+) -> TextEditLayout {
     let text = node.text.as_deref().unwrap_or("");
+    let line_box = line_box.filter(|_| {
+        node.text_wrap
+            && node.line_height == 0.0
+            && node.text_runs.is_empty()
+            && canvas_line_box_candidate(&node.font_family)
+            && is_plain_latin_canvas_text(text)
+    });
     let mut font_size = if node.font_size > 0.0 {
         node.font_size
     } else {
@@ -128,7 +149,8 @@ pub fn text_edit_layout(backend: &mut dyn RenderBackend, node: &SceneNode) -> Te
         line_starts,
         font_size,
         weight,
-        line_h: font_size * line_height,
+        line_h: line_box.map_or(font_size * line_height, |m| m.pitch),
+        auto_baseline: line_box.map(|m| m.baseline),
         letter_spacing,
         align_width: wrap_width_doc.unwrap_or(node.bounds.size.x),
         origin: node.bounds.origin,
@@ -160,6 +182,7 @@ pub fn measure_canvas_auto_wrap_height(
     family: &str,
     size: f32,
     width: f32,
+    line_box: Option<CanvasLineBox>,
     mut advance: impl FnMut(&str, &str, f32) -> f32,
 ) -> Option<f32> {
     let budget = canvas_wrap_budget(width, size);
@@ -180,7 +203,8 @@ pub fn measure_canvas_auto_wrap_height(
             0.0
         }
     });
-    let height = lines.len() as f32 * (size * DEFAULT_CANVAS_LINE_HEIGHT);
+    let height =
+        lines.len() as f32 * line_box.map_or(size * DEFAULT_CANVAS_LINE_HEIGHT, |m| m.pitch);
     (usable && height.is_finite()).then_some(height)
 }
 
@@ -188,16 +212,23 @@ pub fn measure_canvas_auto_wrap_height(
 #[test]
 fn auto_wrap_height_uses_the_paint_advance_and_tolerance() {
     let height = |width| {
-        measure_canvas_auto_wrap_height("Studio notes", "", 16.0, width, |run, family, size| {
-            assert_eq!((family, size), ("system-ui", 16.0));
-            run.len() as f32 * 7.5
-        })
+        measure_canvas_auto_wrap_height(
+            "Studio notes",
+            "",
+            16.0,
+            width,
+            None,
+            |run, family, size| {
+                assert_eq!((family, size), ("system-ui", 16.0));
+                run.len() as f32 * 7.5
+            },
+        )
         .unwrap()
     };
     assert_eq!(height(72.0), 2.0 * (16.0 * DEFAULT_CANVAS_LINE_HEIGHT));
     assert_eq!(height(87.0), 16.0 * DEFAULT_CANVAS_LINE_HEIGHT);
     assert_eq!(
-        measure_canvas_auto_wrap_height("Studio notes", "Roboto", 16.0, 72.0, |_, _, _| 0.0),
+        measure_canvas_auto_wrap_height("Studio notes", "Roboto", 16.0, 72.0, None, |_, _, _| 0.0),
         None,
     );
 }

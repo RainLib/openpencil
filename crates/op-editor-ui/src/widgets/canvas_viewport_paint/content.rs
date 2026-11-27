@@ -318,6 +318,10 @@ pub(super) fn paint_contents<'a>(
                 cx.backend.save();
                 cx.backend.translate(viewport_origin);
                 cx.backend.scale(Point2D::new(zoom, zoom), Point2D::ZERO);
+                let line_box = options
+                    .auto_line_boxes
+                    .and_then(|boxes| boxes.get(&node.id))
+                    .copied();
                 if options.clean_scene {
                     super::super::canvas_viewport_text::paint_text_contents(
                         cx,
@@ -325,9 +329,17 @@ pub(super) fn paint_contents<'a>(
                         node.bounds,
                         zoom,
                         edit_caret,
+                        line_box,
                     );
                 } else {
-                    paint_text_node(cx, node, node.bounds, zoom, edit_caret);
+                    paint_text_node_with_line_box(
+                        cx,
+                        node,
+                        node.bounds,
+                        zoom,
+                        edit_caret,
+                        line_box,
+                    );
                 }
                 cx.backend.restore();
             }

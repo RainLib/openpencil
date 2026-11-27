@@ -219,6 +219,7 @@ impl WidgetHostNative {
                         );
                     let canvas_scene = transition_scene.as_ref().unwrap_or(&self.layout_scene);
                     let mut canvas = CanvasViewport::from_editor(&self.editor_state, canvas_scene);
+                    canvas.set_auto_line_boxes(self.scene_cache.canvas_line_boxes());
                     canvas.now_ms = self.now_ms;
                     canvas.fast_interaction = self.canvas_fast_interaction_active();
                     canvas.set_node_drag_active(

@@ -1,0 +1,171 @@
+{
+  "chooser": {
+    "mode": "selectSingle",
+    "hasBackendNodeId": true
+  },
+  "before": [
+    {
+      "tag": "BUTTON",
+      "role": null,
+      "title": null,
+      "text": "Sign In",
+      "placeholder": null,
+      "value": null
+    },
+    {
+      "tag": "DIV",
+      "role": "dialog",
+      "title": null,
+      "text": "All Fonts\nCustom Fonts\nAdd custom fonts",
+      "placeholder": null,
+      "value": null
+    },
+    {
+      "tag": "INPUT",
+      "role": null,
+      "title": null,
+      "text": "",
+      "placeholder": "Search fonts...",
+      "value": ""
+    },
+    {
+      "tag": "BUTTON",
+      "role": null,
+      "title": null,
+      "text": "All Fonts",
+      "placeholder": null,
+      "value": null
+    },
+    {
+      "tag": "BUTTON",
+      "role": null,
+      "title": null,
+      "text": "Custom Fonts",
+      "placeholder": null,
+      "value": null
+    },
+    {
+      "tag": "BUTTON",
+      "role": null,
+      "title": null,
+      "text": "Add custom fonts",
+      "placeholder": null,
+      "value": null
+    },
+    {
+      "tag": "DIV",
+      "role": "dialog",
+      "title": null,
+      "text": "Custom Fonts\n\nFonts added here are only available in this document.\n\nImport custom fonts in .ttf, .o",
+      "placeholder": null,
+      "value": null
+    },
+    {
+      "tag": "INPUT",
+      "role": null,
+      "title": null,
+      "text": "",
+      "placeholder": "Font file path (.ttf, .otf, .woff, .woff2)",
+      "value": ""
+    },
+    {
+      "tag": "BUTTON",
+      "role": null,
+      "title": null,
+      "text": "Import font file",
+      "placeholder": null,
+      "value": null
+    },
+    {
+      "tag": "BUTTON",
+      "role": null,
+      "title": null,
+      "text": "Add new font",
+      "placeholder": null,
+      "value": null
+    }
+  ],
+  "fileInputError": "{\"code\":-32000,\"message\":\"No node found for given backend id\"}",
+  "after": [
+    {
+      "tag": "BUTTON",
+      "role": null,
+      "title": null,
+      "text": "Sign In",
+      "placeholder": null,
+      "value": null
+    },
+    {
+      "tag": "DIV",
+      "role": "dialog",
+      "title": null,
+      "text": "All Fonts\nCustom Fonts\nAdd custom fonts\nInter\nInter Tight\nIrish Grover\nIsland Moments\nIstok Web\nItal",
+      "placeholder": null,
+      "value": null
+    },
+    {
+      "tag": "INPUT",
+      "role": null,
+      "title": null,
+      "text": "",
+      "placeholder": "Search fonts...",
+      "value": ""
+    },
+    {
+      "tag": "BUTTON",
+      "role": null,
+      "title": null,
+      "text": "All Fonts",
+      "placeholder": null,
+      "value": null
+    },
+    {
+      "tag": "BUTTON",
+      "role": null,
+      "title": null,
+      "text": "Custom Fonts",
+      "placeholder": null,
+      "value": null
+    },
+    {
+      "tag": "BUTTON",
+      "role": null,
+      "title": null,
+      "text": "Add custom fonts",
+      "placeholder": null,
+      "value": null
+    },
+    {
+      "tag": "DIV",
+      "role": "dialog",
+      "title": null,
+      "text": "Custom Fonts\n\nFonts added here are only available in this document.\n\nImport custom fonts in .ttf, .o",
+      "placeholder": null,
+      "value": null
+    },
+    {
+      "tag": "INPUT",
+      "role": null,
+      "title": null,
+      "text": "",
+      "placeholder": "Font file path (.ttf, .otf, .woff, .woff2)",
+      "value": ""
+    },
+    {
+      "tag": "BUTTON",
+      "role": null,
+      "title": null,
+      "text": "Import font file",
+      "placeholder": null,
+      "value": null
+    },
+    {
+      "tag": "BUTTON",
+      "role": null,
+      "title": null,
+      "text": "Add new font",
+      "placeholder": null,
+      "value": null
+    }
+  ]
+}

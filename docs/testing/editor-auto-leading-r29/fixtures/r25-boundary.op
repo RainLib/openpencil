@@ -1,0 +1,96 @@
+{
+  "version": "1.1",
+  "name": "R29 r25-boundary",
+  "children": [],
+  "pages": [
+    {
+      "id": "matrix",
+      "name": "Studio",
+      "backgroundColor": "#18181B",
+      "children": [
+        {
+          "type": "frame",
+          "id": "board",
+          "name": "Frame 1",
+          "x": 0,
+          "y": 0,
+          "width": 546,
+          "height": 744,
+          "layout": "none",
+          "clipContent": true,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#FFFFFF"
+            }
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "16-r25-72-auto",
+              "name": "16-r25-72-auto",
+              "x": 300,
+              "y": 24,
+              "width": 72,
+              "content": "Studio notes",
+              "fontSize": 16,
+              "textGrowth": "fixed-width",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#000000"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "16-r25-72-150",
+              "name": "16-r25-72-150",
+              "x": 300,
+              "y": 144,
+              "width": 72,
+              "content": "Studio notes",
+              "fontSize": 16,
+              "textGrowth": "fixed-width",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#000000"
+                }
+              ],
+              "lineHeight": 1.5
+            },
+            {
+              "type": "text",
+              "id": "16-r25-92-roboto",
+              "name": "16-r25-92-roboto",
+              "x": 300,
+              "y": 264,
+              "width": 92,
+              "content": "Studio notes",
+              "fontSize": 16,
+              "textGrowth": "fixed-width",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#000000"
+                }
+              ],
+              "fontFamily": "Roboto",
+              "fontWeight": "400"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "untouched-r29",
+      "name": "Untouched page",
+      "backgroundColor": "#20202A",
+      "children": []
+    }
+  ],
+  "editorMeta": {
+    "activePageIndex": 0
+  }
+}

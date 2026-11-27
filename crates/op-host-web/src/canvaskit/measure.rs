@@ -83,3 +83,31 @@ impl MeasureBackend for BrowserMeasure {
         }
     }
 }
+
+/// Use the same registered-face metrics as CanvasKit's place-first-baseline
+/// path. No paragraph width or fallback CSS height is used for editor boxes.
+pub(super) fn editor_canvas_line_box(
+    ck: &OpCk,
+    text: &str,
+    family: &str,
+    size: f32,
+) -> Option<op_editor_core::canvas_line_box::CanvasLineBox> {
+    use op_editor_core::canvas_line_box::{canvas_line_box_candidate, CanvasLineBox};
+    if !canvas_line_box_candidate(family) || !size.is_finite() || size <= 0.0 {
+        return None;
+    }
+    let ascent = ck.text_ascent(family, size, 400);
+    // The bridge returns the same 'M' fallback as an empty family when the
+    // requested face is not registered. Keep its existing editor geometry.
+    if (ascent - ck.text_ascent("", size, 400)).abs() <= f32::EPSILON {
+        return None;
+    }
+    let sample = text.replace('\n', " ");
+    let natural_baseline = ck.text_first_baseline(&sample, family, size, 400, false, 0.0);
+    if (natural_baseline - ascent).abs() > 0.001 {
+        return None;
+    }
+    // For a 1em line, B = A + (size - natural_height) / 2.
+    let one_em_baseline = ck.text_first_baseline(&sample, family, size, 400, false, 1.0);
+    CanvasLineBox::from_face_metrics(ascent, size + 2.0 * (ascent - one_em_baseline))
+}

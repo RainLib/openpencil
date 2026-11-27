@@ -1,0 +1,252 @@
+{
+  "version": "1.1",
+  "name": "R29 size-16",
+  "children": [],
+  "pages": [
+    {
+      "id": "matrix",
+      "name": "Studio",
+      "backgroundColor": "#18181B",
+      "children": [
+        {
+          "type": "frame",
+          "id": "board",
+          "name": "Frame 1",
+          "x": 0,
+          "y": 0,
+          "width": 546,
+          "height": 744,
+          "layout": "none",
+          "clipContent": true,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#FFFFFF"
+            }
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "16-hard-1-auto",
+              "name": "16-hard-1-auto",
+              "x": 36,
+              "y": 24,
+              "width": 210,
+              "content": "Studio",
+              "fontSize": 16,
+              "textGrowth": "fixed-width",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#000000"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "16-hard-1-150",
+              "name": "16-hard-1-150",
+              "x": 36,
+              "y": 144,
+              "width": 210,
+              "content": "Studio",
+              "fontSize": 16,
+              "textGrowth": "fixed-width",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#000000"
+                }
+              ],
+              "lineHeight": 1.5
+            },
+            {
+              "type": "text",
+              "id": "16-soft-1-auto",
+              "name": "16-soft-1-auto",
+              "x": 300,
+              "y": 24,
+              "width": 72,
+              "content": "Studio",
+              "fontSize": 16,
+              "textGrowth": "fixed-width",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#000000"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "16-soft-1-150",
+              "name": "16-soft-1-150",
+              "x": 300,
+              "y": 144,
+              "width": 72,
+              "content": "Studio",
+              "fontSize": 16,
+              "textGrowth": "fixed-width",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#000000"
+                }
+              ],
+              "lineHeight": 1.5
+            },
+            {
+              "type": "text",
+              "id": "16-hard-2-auto",
+              "name": "16-hard-2-auto",
+              "x": 36,
+              "y": 264,
+              "width": 210,
+              "content": "Studio\nStudio",
+              "fontSize": 16,
+              "textGrowth": "fixed-width",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#000000"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "16-hard-2-150",
+              "name": "16-hard-2-150",
+              "x": 36,
+              "y": 384,
+              "width": 210,
+              "content": "Studio\nStudio",
+              "fontSize": 16,
+              "textGrowth": "fixed-width",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#000000"
+                }
+              ],
+              "lineHeight": 1.5
+            },
+            {
+              "type": "text",
+              "id": "16-soft-2-auto",
+              "name": "16-soft-2-auto",
+              "x": 300,
+              "y": 264,
+              "width": 72,
+              "content": "Studio Studio",
+              "fontSize": 16,
+              "textGrowth": "fixed-width",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#000000"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "16-soft-2-150",
+              "name": "16-soft-2-150",
+              "x": 300,
+              "y": 384,
+              "width": 72,
+              "content": "Studio Studio",
+              "fontSize": 16,
+              "textGrowth": "fixed-width",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#000000"
+                }
+              ],
+              "lineHeight": 1.5
+            },
+            {
+              "type": "text",
+              "id": "16-hard-3-auto",
+              "name": "16-hard-3-auto",
+              "x": 36,
+              "y": 504,
+              "width": 210,
+              "content": "Studio\nStudio\nStudio",
+              "fontSize": 16,
+              "textGrowth": "fixed-width",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#000000"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "16-hard-3-150",
+              "name": "16-hard-3-150",
+              "x": 36,
+              "y": 624,
+              "width": 210,
+              "content": "Studio\nStudio\nStudio",
+              "fontSize": 16,
+              "textGrowth": "fixed-width",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#000000"
+                }
+              ],
+              "lineHeight": 1.5
+            },
+            {
+              "type": "text",
+              "id": "16-soft-3-auto",
+              "name": "16-soft-3-auto",
+              "x": 300,
+              "y": 504,
+              "width": 72,
+              "content": "Studio Studio Studio",
+              "fontSize": 16,
+              "textGrowth": "fixed-width",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#000000"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "16-soft-3-150",
+              "name": "16-soft-3-150",
+              "x": 300,
+              "y": 624,
+              "width": 72,
+              "content": "Studio Studio Studio",
+              "fontSize": 16,
+              "textGrowth": "fixed-width",
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#000000"
+                }
+              ],
+              "lineHeight": 1.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "untouched-r29",
+      "name": "Untouched page",
+      "backgroundColor": "#20202A",
+      "children": []
+    }
+  ],
+  "editorMeta": {
+    "activePageIndex": 0
+  }
+}

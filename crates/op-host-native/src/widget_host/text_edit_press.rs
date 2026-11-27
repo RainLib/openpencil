@@ -11,7 +11,7 @@
 
 use super::{TextEditSelectionDragState, WidgetHostNative};
 use op_editor_ui::layout_scene::SceneNode;
-use op_editor_ui::widgets::canvas_text_edit::{text_edit_layout, TextEditLayout};
+use op_editor_ui::widgets::canvas_text_edit::{text_edit_layout_with_line_box, TextEditLayout};
 use op_editor_ui::widgets::host_canvas_geometry as canvas_geometry;
 use op_editor_ui::{Color, Point2D, Rect, RenderBackend, TextLayout};
 
@@ -161,8 +161,9 @@ impl WidgetHostNative {
         node: &SceneNode,
         f: impl FnOnce(&TextEditLayout, &mut dyn RenderBackend) -> R,
     ) -> R {
+        let line_box = self.scene_cache.canvas_line_boxes().get(&node.id).copied();
         self.with_measure_only(|backend| {
-            let layout = text_edit_layout(backend, node);
+            let layout = text_edit_layout_with_line_box(backend, node, line_box);
             f(&layout, backend)
         })
     }

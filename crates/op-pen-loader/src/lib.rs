@@ -84,7 +84,7 @@ mod widget_payload_tests;
 pub mod payload;
 pub mod variables;
 
-pub use canvas_text_height::CanvasTextHeight;
+pub use canvas_text_height::{CanvasTextHeight, CanvasTextMeasurement};
 /// Build a paint-only, layout-resolved `LayoutScene` from an
 /// `EditorState`. Reuses the same jian `LayoutEngine` + `SkiaMeasure`
 /// flex pass as the canonical `.op` loader (via

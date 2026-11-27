@@ -126,6 +126,7 @@ impl<'a> CanvasViewport<'a> {
                 .as_ref()
                 .map(|id| id.as_str().to_string()),
             text_edit_input: state.ui.text_edit_input.clone(),
+            auto_line_boxes: None,
             canvas_background,
             show_grid,
             theme,
@@ -196,6 +197,7 @@ impl<'a> CanvasViewport<'a> {
             node_drag_overlay: None,
             text_editing: None,
             text_edit_input: Default::default(),
+            auto_line_boxes: None,
             canvas_background,
             show_grid: true,
             theme,

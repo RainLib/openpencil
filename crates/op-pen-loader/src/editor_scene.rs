@@ -9,6 +9,7 @@ use jian_scene::layout_scene::{
     stable_image_source_id, LayoutScene, SceneEffectStage, SceneFillLayer, SceneNode, ScenePage,
     SceneShader,
 };
+use op_editor_core::canvas_line_box::CanvasLineBoxes;
 use op_editor_core::project_images::ProjectImages;
 use op_editor_core::scene_vars::VariableTable;
 
@@ -116,18 +117,19 @@ fn full_scene(state: &op_editor_core::EditorState, paged: bool, full_content: bo
 pub fn editor_state_to_active_page_layout_scene(
     state: &op_editor_core::EditorState,
 ) -> LayoutScene {
-    active_canvas_scene(state, None)
+    active_canvas_scene(state, None, &mut CanvasLineBoxes::new())
 }
 
 pub(crate) fn active_canvas_scene(
     state: &op_editor_core::EditorState,
     canvas_text_height: Option<&crate::CanvasTextHeight>,
+    canvas_line_boxes: &mut CanvasLineBoxes,
 ) -> LayoutScene {
     active_scene(
         state,
         state.editor_ui.workspace.visible,
         normal_presentation(state),
-        canvas_text_height,
+        canvas_text_height.map(|measure| (measure, canvas_line_boxes)),
     )
 }
 pub fn editor_state_to_active_page_export_layout_scene(
@@ -164,7 +166,7 @@ fn active_scene(
     state: &op_editor_core::EditorState,
     paged: bool,
     full_content: bool,
-    canvas_text_height: Option<&crate::CanvasTextHeight>,
+    canvas_text_height: Option<(&crate::CanvasTextHeight, &mut CanvasLineBoxes)>,
 ) -> LayoutScene {
     let (mut pages, active_page_index, roots): (
         Vec<ScenePage>,
@@ -257,8 +259,15 @@ fn active_scene(
     }
     let active_meta = &pages[active_page_index];
     // Measure the authored nodes, not Ref projections or resolved bindings.
-    let heights =
-        canvas_text_height.map(|measure| crate::canvas_text_height::collect(roots, measure));
+    let heights = canvas_text_height.map(|(measure, line_boxes)| {
+        let heights = crate::canvas_text_height::collect(roots, measure);
+        line_boxes.extend(
+            heights
+                .iter()
+                .filter_map(|(id, m)| m.line_box.map(|line_box| ((*id).to_owned(), line_box))),
+        );
+        heights
+    });
     let payload = match heights.as_ref().filter(|heights| !heights.is_empty()) {
         Some(heights) => crate::adapter::build_page_with_heights(
             &active_meta.id,

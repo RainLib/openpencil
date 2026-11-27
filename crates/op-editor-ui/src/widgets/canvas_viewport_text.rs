@@ -22,11 +22,12 @@
 //!   gap-free (e.g. CJK) lines are left-aligned.
 
 use crate::layout_scene::{SceneNode, SceneTextAlign, SceneTextRun};
-use crate::widgets::canvas_text_edit::text_edit_layout;
+use crate::widgets::canvas_text_edit::text_edit_layout_with_line_box;
 use crate::widgets::canvas_viewport::EditCaret;
 use crate::widgets::PaintCx;
 use crate::{Color, Point2D, Rect, RenderBackend, TextBaselineRequest, TextLayout};
 use jian_core::text_input::prev_char_boundary;
+use op_editor_core::canvas_line_box::CanvasLineBox;
 
 /// Fully resolved paint style for one line slice.
 #[derive(Clone, Copy)]
@@ -282,7 +283,18 @@ pub fn paint_text_node(
     zoom: f32,
     edit_caret: &Option<EditCaret>,
 ) {
-    paint_text_parts(cx, node, world_rect, zoom, edit_caret, TextParts::All);
+    paint_text_node_with_line_box(cx, node, world_rect, zoom, edit_caret, None);
+}
+
+pub(super) fn paint_text_node_with_line_box(
+    cx: &mut PaintCx<'_>,
+    node: &SceneNode,
+    world_rect: Rect,
+    zoom: f32,
+    caret: &Option<EditCaret>,
+    line_box: Option<CanvasLineBox>,
+) {
+    paint_text_parts(cx, node, world_rect, zoom, caret, TextParts::All, line_box);
 }
 
 pub(super) fn paint_text_contents(
@@ -291,8 +303,9 @@ pub(super) fn paint_text_contents(
     rect: Rect,
     zoom: f32,
     caret: &Option<EditCaret>,
+    line_box: Option<CanvasLineBox>,
 ) {
-    paint_text_parts(cx, node, rect, zoom, caret, TextParts::Content);
+    paint_text_parts(cx, node, rect, zoom, caret, TextParts::Content, line_box);
 }
 
 pub(super) fn paint_text_chrome(
@@ -300,8 +313,17 @@ pub(super) fn paint_text_chrome(
     node: &SceneNode,
     zoom: f32,
     caret: &Option<EditCaret>,
+    line_box: Option<CanvasLineBox>,
 ) {
-    paint_text_parts(cx, node, node.bounds, zoom, caret, TextParts::Chrome);
+    paint_text_parts(
+        cx,
+        node,
+        node.bounds,
+        zoom,
+        caret,
+        TextParts::Chrome,
+        line_box,
+    );
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -318,6 +340,7 @@ fn paint_text_parts(
     zoom: f32,
     edit_caret: &Option<EditCaret>,
     parts: TextParts,
+    line_box: Option<CanvasLineBox>,
 ) {
     let editing = edit_caret.as_ref().filter(|c| c.editing == node.id);
     let mut edit_node = None;
@@ -387,7 +410,7 @@ fn paint_text_parts(
     // viewport scale as a canvas transform. The layout (and therefore
     // the text editor) works on the FLAT string with node-level
     // metrics; styled runs only restyle the painted slices.
-    let layout = text_edit_layout(cx.backend, paint_node);
+    let layout = text_edit_layout_with_line_box(cx.backend, paint_node, line_box);
     let font_size = layout.font_size;
     let weight = layout.weight;
     let letter_spacing = layout.letter_spacing;
@@ -415,7 +438,9 @@ fn paint_text_parts(
         // middle/bottom again shifts imported labels away from their
         // TS positions.
         // Only authored line boxes opt into shaped fallback metrics.
-        let baseline_offset = if paint_node.line_height > 0.0 {
+        let baseline_offset = if let Some(baseline) = layout.auto_baseline {
+            baseline
+        } else if paint_node.line_height > 0.0 {
             cx.backend.text_first_baseline(&TextBaselineRequest {
                 text: layout.lines.first().map_or("", String::as_str),
                 font_family: family,

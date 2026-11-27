@@ -29,7 +29,7 @@ use crate::widgets::canvas_viewport_image::{paint_image_node, paint_image_node_w
 use crate::widgets::canvas_viewport_overlay::{
     paint_fill_then_stroke, paint_node_fill, paint_node_stroke, scaled_non_uniform_corner_radii,
 };
-use crate::widgets::canvas_viewport_text::paint_text_node;
+use crate::widgets::canvas_viewport_text::paint_text_node_with_line_box;
 use crate::widgets::canvas_viewport_widget::paint_widget_visual;
 use crate::widgets::PaintCx;
 use crate::{Point2D, Rect};
@@ -78,6 +78,9 @@ pub(crate) use entry::{
     paint_node_with_options, paint_node_with_options_hiding,
     paint_node_with_options_hiding_without_video_badge, paint_scene_nodes_with_options_hiding,
     paint_scene_nodes_with_options_hiding_without_video_badge,
+};
+pub(super) use entry::{
+    paint_node_with_options_hiding_mode, paint_scene_nodes_with_options_hiding_mode,
 };
 pub use hits::PaintNodeHits;
 use hits::PaintNodeOptions;

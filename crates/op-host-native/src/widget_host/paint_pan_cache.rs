@@ -161,6 +161,7 @@ impl WidgetHostNative {
         let strips = exposed_strips(expanded, Point2D::new(sdx, sdy), dpi);
         if !strips.is_empty() {
             let mut canvas = CanvasViewport::from_editor(&self.editor_state, &self.layout_scene);
+            canvas.set_auto_line_boxes(self.scene_cache.canvas_line_boxes());
             canvas.now_ms = self.now_ms;
             canvas.fast_interaction = true;
             canvas.offset_paint_origin(M - residual.x, M - residual.y);
@@ -312,6 +313,7 @@ impl WidgetHostNative {
                 {
                     let mut canvas =
                         CanvasViewport::from_editor(&self.editor_state, &self.layout_scene);
+                    canvas.set_auto_line_boxes(self.scene_cache.canvas_line_boxes());
                     canvas.now_ms = self.now_ms;
                     canvas.fast_interaction = false;
                     canvas.offset_paint_origin(M, M);

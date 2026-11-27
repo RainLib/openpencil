@@ -26,17 +26,17 @@ impl WidgetHostNative {
         let mut scene_cache = op_pen_loader::SceneBuildCache::new();
         let fonts = std::cell::OnceCell::new();
         scene_cache.set_canvas_text_height(std::rc::Rc::new(move |text, family, size, width| {
-            op_editor_ui::widgets::canvas_text_edit::measure_canvas_auto_wrap_height(
+            let fonts = fonts.get_or_init(crate::backend::skia::canvas_font_resolver);
+            let line_box = measure_canvas_line_box(fonts, text, family, size);
+            let height = op_editor_ui::widgets::canvas_text_edit::measure_canvas_auto_wrap_height(
                 text,
                 family,
                 size,
                 width,
-                |run, family, size| {
-                    fonts
-                        .get_or_init(crate::backend::skia::canvas_font_resolver)
-                        .measure_text(run, size, Some(family), 400, false)
-                },
-            )
+                line_box,
+                |run, family, size| fonts.measure_text(run, size, Some(family), 400, false),
+            )?;
+            Some(op_pen_loader::CanvasTextMeasurement { height, line_box })
         }));
         Self {
             editor_state,
@@ -296,6 +296,36 @@ impl WidgetHostNative {
             .as_mut()
             .is_some_and(|preview| preview.pump(now_ms).needs_redraw)
     }
+}
+
+fn measure_canvas_line_box(
+    fonts: &jian_skia::FontResolver,
+    text: &str,
+    family: &str,
+    size: f32,
+) -> Option<op_editor_core::canvas_line_box::CanvasLineBox> {
+    use op_editor_core::canvas_line_box::{canvas_line_box_candidate, CanvasLineBox};
+    if !canvas_line_box_candidate(family) || !size.is_finite() || size <= 0.0 {
+        return None;
+    }
+    jian_skia::with_font_lock(|| {
+        let runs = fonts.segment_text(&text.replace('\n', " "), Some(family), 400, false);
+        let [run] = runs.as_slice() else { return None };
+        if !run
+            .typeface
+            .family_name()
+            .eq_ignore_ascii_case(family.trim())
+            || run.synthetic_bold
+            || run.synthetic_italic
+        {
+            return None;
+        }
+        let (_, metrics) = skia_safe::Font::new(&run.typeface, size).metrics();
+        CanvasLineBox::from_face_metrics(
+            -metrics.ascent,
+            metrics.descent - metrics.ascent + metrics.leading,
+        )
+    })
 }
 
 impl Default for WidgetHostNative {

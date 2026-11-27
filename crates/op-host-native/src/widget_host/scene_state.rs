@@ -8,6 +8,10 @@
 use super::*;
 
 impl WidgetHostNative {
+    pub fn canvas_line_boxes(&self) -> &op_editor_core::canvas_line_box::CanvasLineBoxes {
+        self.scene_cache.canvas_line_boxes()
+    }
+
     /// Rebuild the layout-resolved `LayoutScene` from `editor_state`
     /// if `editor_state_dirty` is set; clear the flag. Cheap no-op
     /// when the scene is already current. The input hit-test + the

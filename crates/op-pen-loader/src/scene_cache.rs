@@ -15,6 +15,7 @@
 //! `O(variables)` rather than cloning and comparing the entire node tree.
 
 use jian_scene::layout_scene::LayoutScene;
+use op_editor_core::canvas_line_box::CanvasLineBoxes;
 use op_editor_core::scene_vars::VariableTable;
 use std::rc::Rc;
 
@@ -26,6 +27,7 @@ use crate::CanvasTextHeight;
 pub struct SceneBuildCache {
     last: Option<BuiltInputs>,
     canvas_text_height: Option<Rc<CanvasTextHeight>>,
+    canvas_line_boxes: CanvasLineBoxes,
 }
 
 /// Every value `editor_state_to_active_page_layout_scene` reads off the
@@ -62,6 +64,11 @@ impl SceneBuildCache {
     pub fn set_canvas_text_height(&mut self, measure: Rc<CanvasTextHeight>) {
         self.canvas_text_height = Some(measure);
         self.invalidate();
+    }
+
+    /// Resolved Auto metrics for the same active scene the cache last built.
+    pub fn canvas_line_boxes(&self) -> &CanvasLineBoxes {
+        &self.canvas_line_boxes
     }
 
     /// Build a fresh [`LayoutScene`] only if the scene-relevant inputs (doc,
@@ -102,7 +109,12 @@ impl SceneBuildCache {
                 return None;
             }
         }
-        let scene = crate::editor_scene::active_canvas_scene(state, canvas_text_height);
+        self.canvas_line_boxes.clear();
+        let scene = crate::editor_scene::active_canvas_scene(
+            state,
+            canvas_text_height,
+            &mut self.canvas_line_boxes,
+        );
         self.last = Some(BuiltInputs {
             document_generation,
             document_revision,
@@ -195,7 +207,12 @@ mod tests {
                 (text, family, size, width),
                 ("Studio notes", "", 16.0, 72.0)
             );
-            Some(57.0)
+            Some(crate::CanvasTextMeasurement {
+                height: 57.0,
+                line_box: op_editor_core::canvas_line_box::CanvasLineBox::from_face_metrics(
+                    15.5, 19.359375,
+                ),
+            })
         }));
 
         let measured = cache.maybe_rebuild(&state).unwrap();
@@ -203,6 +220,10 @@ mod tests {
         let measured = measured.active_page().unwrap();
         assert_eq!(calls.get(), 1);
         assert_eq!(measured.find("measured").unwrap().bounds.size.y, 57.0);
+        assert_eq!(
+            cache.canvas_line_boxes().get("measured").unwrap().pitch,
+            19.0
+        );
         for id in [
             "fixed",
             "explicit",
@@ -230,6 +251,7 @@ mod tests {
             plain.find("measured").unwrap().bounds
         );
         assert_eq!(calls.get(), 1);
+        assert!(cache.canvas_line_boxes().is_empty());
     }
 
     #[test]

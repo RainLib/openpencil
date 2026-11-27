@@ -9,12 +9,19 @@ use jian_ops_schema::{
     },
     sizing::{SizeLimits, SizingBehavior},
 };
+use op_editor_core::canvas_line_box::{is_plain_latin_canvas_text, CanvasLineBox};
 
 /// Measure a single plain 400/upright run with Auto leading (text, family,
 /// size, authored width). Hosts use their own paint font resolution.
-pub type CanvasTextHeight = dyn Fn(&str, &str, f32, f32) -> Option<f32>;
+pub type CanvasTextHeight = dyn Fn(&str, &str, f32, f32) -> Option<CanvasTextMeasurement>;
 
-pub(super) type CanvasTextHeights<'a> = BTreeMap<&'a str, f32>;
+#[derive(Clone, Copy)]
+pub struct CanvasTextMeasurement {
+    pub height: f32,
+    pub line_box: Option<CanvasLineBox>,
+}
+
+pub(super) type CanvasTextHeights<'a> = BTreeMap<&'a str, CanvasTextMeasurement>;
 
 pub(super) fn collect<'a>(
     roots: &'a [PenNode],
@@ -54,12 +61,7 @@ fn collect_node<'a>(
             // Complex scripts, rich text and runtime bindings have other
             // layout contracts. Do not opt them into the plain-run path.
             let family = text.font_family.as_deref().unwrap_or_default();
-            if content.trim().is_empty()
-                || !content
-                    .bytes()
-                    .all(|b| b.is_ascii_graphic() || b == b' ' || b == b'\n')
-                || family.starts_with('$')
-            {
+            if !is_plain_latin_canvas_text(content) || family.starts_with('$') {
                 return;
             }
             let (Some(size), Some(width)) = (text.font_size_px(), literal_size(&text.width)) else {
@@ -70,10 +72,10 @@ fn collect_node<'a>(
             if width.fract() != 0.0 {
                 return;
             }
-            if let Some(height) =
-                measure(content, family, size as f32, width).filter(|h| h.is_finite() && *h > 0.0)
+            if let Some(measured) = measure(content, family, size as f32, width)
+                .filter(|m| m.height.is_finite() && m.height > 0.0)
             {
-                heights.insert(&text.base.id, height);
+                heights.insert(&text.base.id, measured);
             }
         }
         _ => {}
@@ -90,8 +92,8 @@ pub(super) fn apply(node: &mut PenNode, heights: &CanvasTextHeights<'_>) {
             }
         }
         PenNode::Text(text) => {
-            if let Some(&height) = heights.get(text.base.id.as_str()) {
-                text.height = Some(SizingBehavior::Number(f64::from(height)));
+            if let Some(measured) = heights.get(text.base.id.as_str()) {
+                text.height = Some(SizingBehavior::Number(f64::from(measured.height)));
             }
         }
         _ => {}

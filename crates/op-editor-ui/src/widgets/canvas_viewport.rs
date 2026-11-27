@@ -73,6 +73,7 @@ pub struct CanvasViewport<'a> {
     pub(super) viewport: DocViewport,
     /// The resolved render scene — the node tree the painter walks.
     pub(super) scene: &'a LayoutScene,
+    pub(super) auto_line_boxes: Option<&'a op_editor_core::canvas_line_box::CanvasLineBoxes>,
     /// A normal reader or single-page workspace paints only this root subtree.
     pub(super) focused_board: Option<String>,
     /// Anchor-selected node id (scene-space string). Empty = none.
@@ -155,6 +156,17 @@ pub struct CanvasViewport<'a> {
 pub struct CanvasNodeDragOverlay {
     pub node_id: String,
     pub target_origin_doc: Point2D,
+}
+
+impl<'a> CanvasViewport<'a> {
+    /// Attach derived metrics to the design paint, without changing a preview,
+    /// export or other consumer of the same scene model.
+    pub fn set_auto_line_boxes(
+        &mut self,
+        line_boxes: &'a op_editor_core::canvas_line_box::CanvasLineBoxes,
+    ) {
+        self.auto_line_boxes = Some(line_boxes);
+    }
 }
 
 impl<'a> Widget for CanvasViewport<'a> {
@@ -292,26 +304,29 @@ impl<'a> Widget for CanvasViewport<'a> {
                 cx.backend
                     .draw_text(&label, Point2D::new(ghost.origin.x, ghost.origin.y - 6.0));
             }
-            let child_hits = super::canvas_viewport_paint::paint_scene_nodes_with_options_hiding(
-                cx,
-                roots,
-                viewport_origin,
-                viewport.zoom,
-                edit_caret.clone(),
-                cull,
-                reveal_schedule,
-                hovered_lookup,
-                selected_lookup,
-                self.pen_in_progress.as_deref(),
-                hidden_drag_node,
-                self.now_ms,
-                generation_sets.as_ref().map(|sets| &sets.scan),
-                generation_sets
-                    .as_ref()
-                    .map(|_| super::canvas_generation_scan::SKELETON_BLUE),
-                generation_sets.as_ref().map(|sets| &sets.queued),
-                self.fast_interaction,
-            );
+            let child_hits =
+                super::canvas_viewport_paint::paint_scene_nodes_with_options_hiding_mode(
+                    cx,
+                    roots,
+                    viewport_origin,
+                    viewport.zoom,
+                    edit_caret.clone(),
+                    cull,
+                    reveal_schedule,
+                    hovered_lookup,
+                    selected_lookup,
+                    self.pen_in_progress.as_deref(),
+                    hidden_drag_node,
+                    self.now_ms,
+                    generation_sets.as_ref().map(|sets| &sets.scan),
+                    generation_sets
+                        .as_ref()
+                        .map(|_| super::canvas_generation_scan::SKELETON_BLUE),
+                    generation_sets.as_ref().map(|sets| &sets.queued),
+                    self.fast_interaction,
+                    true,
+                    self.auto_line_boxes,
+                );
             paint_hits.merge_missing(child_hits);
             if let Some((node, transforms)) = &paint_hits.edit_text_chrome {
                 let transformed =
@@ -325,6 +340,9 @@ impl<'a> Widget for CanvasViewport<'a> {
                     node,
                     viewport.zoom,
                     &edit_caret,
+                    self.auto_line_boxes
+                        .and_then(|boxes| boxes.get(&node.id))
+                        .copied(),
                 );
                 cx.backend.restore();
                 if transformed {
@@ -340,7 +358,7 @@ impl<'a> Widget for CanvasViewport<'a> {
                         overlay.target_origin_doc.x - current.origin.x,
                         overlay.target_origin_doc.y - current.origin.y,
                     );
-                    let _ = super::canvas_viewport_paint::paint_node_with_options(
+                    let _ = super::canvas_viewport_paint::paint_node_with_options_hiding_mode(
                         cx,
                         &floating,
                         viewport_origin,
@@ -351,6 +369,14 @@ impl<'a> Widget for CanvasViewport<'a> {
                         None,
                         None,
                         None,
+                        None,
+                        0,
+                        None,
+                        None,
+                        None,
+                        false,
+                        true,
+                        self.auto_line_boxes,
                     );
                 }
             }
