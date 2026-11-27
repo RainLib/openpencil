@@ -6,6 +6,12 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "componentVariants.create" => "バリアントを作成",
+        "componentVariants.title" => "バリアントのプロパティ",
+        "componentVariants.insert" => "リンクされたインスタンスを挿入",
+        "componentVariants.text" => "インスタンスのテキスト",
+        "componentVariants.previewTheme" => "キャンバスのテーマプレビュー",
+        "componentVariants.format" => "プロパティ: 値, 値 | プロパティ: …",
         "effects.addAscii" => "ASCII",
         "effects.addDispersion" => "色分散",
         "effects.addGlass" => "背景ガラス",

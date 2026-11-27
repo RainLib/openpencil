@@ -88,7 +88,8 @@ pub fn editable_input_rects_with_interactions(
             visible.component_button,
         );
     }
-    y += SECTION_HEADER_HEIGHT;
+    let variant_y = y;
+    y += SECTION_HEADER_HEIGHT + visible.variant_rows.height();
     let x_rect = Rect {
         origin: Point2D::new(x0 + PAD_X, y),
         size: Point2D::new(half_w, INPUT_HEIGHT),
@@ -119,6 +120,9 @@ pub fn editable_input_rects_with_interactions(
         (PropertyFocus::PositionY, y_rect),
         (PropertyFocus::Rotation, rotation_rect),
     ];
+    visible
+        .variant_rows
+        .push_input_rects(&mut rects, x0, variant_y, w);
     if let Some(radius_rect) = radius_rect {
         rects.push((PropertyFocus::PositionR, radius_rect));
     }

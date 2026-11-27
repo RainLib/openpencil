@@ -123,6 +123,8 @@ pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> St
         F::GeneratorParam(index) => {
             crate::widgets::property_panel_generator::param_initial(&panel.snapshot, index)
         }
+        F::ComponentVariantAxes => panel.component_variants.definition().to_owned(),
+        F::ComponentVariantText(index) => panel.component_variants.text_at(index).to_owned(),
         F::MotionField(..) | F::TransitionDuration | F::MotionKeyframeValue(_) => {
             crate::widgets::property_panel_motion::field_initial(
                 focus,
@@ -334,6 +336,14 @@ pub fn commit_property_focus(
     state.ui.property_input.set_text("");
     state.ui.property_input_draft.clear();
     state.ui.property_caret_pos = 0;
+    if focus == PropertyFocus::ComponentVariantAxes {
+        state.configure_component_variant_axes(&draft);
+        return true;
+    }
+    if let PropertyFocus::ComponentVariantText(index) = focus {
+        state.set_variant_instance_text(index, &draft);
+        return true;
+    }
     // Instance-write redirect (GAP #10) — see `apply_property_action`
     // for the choke-point note.
     let before = state.snapshot_for_history();

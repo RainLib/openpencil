@@ -128,6 +128,10 @@ pub enum PropertyFocus {
     /// generator's declared `params` list. Free text for every kind; the
     /// commit parses it against the parameter's kind.
     GeneratorParam(usize),
+    /// Ordered component variant axes, one named list per axis.
+    ComponentVariantAxes,
+    /// Plain-text field inside a linked variant instance.
+    ComponentVariantText(usize),
     /// Interactions-section free-text parameter (toast text, URL, copy
     /// text, state key, delay ms) of action `index` under `trigger`.
     InteractionParam(crate::interaction_edit::InteractionTrigger, usize),
@@ -177,6 +181,8 @@ impl PropertyFocus {
                 | PropertyFocus::WidgetBindKey
                 | PropertyFocus::VideoSrc
                 | PropertyFocus::GeneratorParam(_)
+                | PropertyFocus::ComponentVariantAxes
+                | PropertyFocus::ComponentVariantText(_)
                 | PropertyFocus::ShaderSource(_)
                 | PropertyFocus::ShaderUniform(..)
                 | PropertyFocus::InteractionParam(..)

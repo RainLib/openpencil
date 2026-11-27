@@ -492,7 +492,8 @@ impl EditorState {
 
     /// Point an authored canonical Ref at another registered component.
     /// Direct instance geometry, descendants overrides, bindings, and
-    /// events stay on the Ref; only its existing `ref` target changes.
+    /// events stay on the Ref. Within a variant set the linked
+    /// descendant keys follow their corresponding authored nodes.
     pub fn set_instance_component(&mut self, node_id: &NodeId, component_id: &NodeId) -> bool {
         if !node_id.is_real()
             || !component_id.is_real()
@@ -507,6 +508,11 @@ impl EditorState {
         if reference.target == component_id.as_str() {
             return false;
         }
+        let remapped = crate::component_variants::remap_variant_overrides(
+            &self.doc,
+            reference,
+            component_id.as_str(),
+        );
 
         let snap = self.snapshot_for_history();
         let Some(PenNode::Ref(reference)) =
@@ -516,6 +522,9 @@ impl EditorState {
         };
         reference.target.clear();
         reference.target.push_str(component_id.as_str());
+        if let Some(descendants) = remapped {
+            reference.descendants = Some(descendants);
+        }
         self.history_push_past(snap);
         true
     }

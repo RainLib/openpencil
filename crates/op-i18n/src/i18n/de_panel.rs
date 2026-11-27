@@ -6,6 +6,12 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "componentVariants.create" => "Varianten erstellen",
+        "componentVariants.title" => "Varianteneigenschaften",
+        "componentVariants.insert" => "Verknüpfte Instanz einfügen",
+        "componentVariants.text" => "Instanztext",
+        "componentVariants.previewTheme" => "Design-Theme in der Vorschau",
+        "componentVariants.format" => "Eigenschaft: Wert, Wert | Eigenschaft: …",
         "effects.addAscii" => "ASCII",
         "effects.addDispersion" => "Farbdispersion",
         "effects.addGlass" => "Hintergrundglas",

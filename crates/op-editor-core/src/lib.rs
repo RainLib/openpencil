@@ -74,6 +74,7 @@ pub mod comments;
 mod component_backing;
 pub mod component_browser_state;
 pub mod component_recognition;
+pub mod component_variants;
 pub mod components;
 pub mod compositing;
 pub mod conversion;

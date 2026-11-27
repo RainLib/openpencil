@@ -24,7 +24,10 @@ pub(super) fn visible_for(panel: &PropertyPanel) -> sections::VisibleSections {
     let caps = SectionCapabilities::for_kind(&panel.snapshot.kind_variant);
     sections::VisibleSections {
         create_component: panel.snapshot.is_instance
-            || (caps.create_component && panel.snapshot.can_create_component),
+            || (caps.create_component
+                && panel.snapshot.can_create_component
+                && !panel.component_variants.is_set()),
+        variant_rows: panel.component_variants.rows(),
         component_button: if panel.snapshot.is_instance {
             crate::widgets::property_panel_visibility::ComponentButtonState::Instance {
                 component_count: panel.instance_component_options.len(),

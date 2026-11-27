@@ -6,6 +6,12 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "componentVariants.create" => "Tạo biến thể",
+        "componentVariants.title" => "Thuộc tính biến thể",
+        "componentVariants.insert" => "Chèn bản thể liên kết",
+        "componentVariants.text" => "Văn bản của bản thể",
+        "componentVariants.previewTheme" => "Xem trước chủ đề canvas",
+        "componentVariants.format" => "Thuộc tính: giá trị, giá trị | Thuộc tính: …",
         "effects.addAscii" => "ASCII",
         "effects.addDispersion" => "Tán sắc màu",
         "effects.addGlass" => "Kính nền",

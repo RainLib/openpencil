@@ -376,6 +376,7 @@ impl PropertyPanel {
             instance_component_options: std::sync::Arc::from([]),
             instance_component_target: None,
             instance_component_picker_open: false,
+            component_variants: crate::widgets::property_panel_variants::summary(state),
             corner_expand_open,
             effect_add_picker_open: ui.effect_add_picker_open,
             interaction_menu_open: ui.interaction_menu_open,

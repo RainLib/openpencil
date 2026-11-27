@@ -133,6 +133,7 @@ pub struct PropertyPanel {
     pub instance_component_target: Option<String>,
     /// Whether the inline component list is expanded for this anchor.
     pub instance_component_picker_open: bool,
+    pub(crate) component_variants: crate::widgets::property_panel_variants::VariantView,
     pub corner_expand_open: bool,
     /// Whether the Effects "+" add-menu is
     /// open.
@@ -339,8 +340,11 @@ impl PropertyPanel {
         };
         sections::VisibleSections {
             create_component: self.snapshot.is_instance
-                || (caps.create_component && self.snapshot.can_create_component),
+                || (caps.create_component
+                    && self.snapshot.can_create_component
+                    && !self.component_variants.is_set()),
             component_button,
+            variant_rows: self.component_variants.rows(),
             flex_layout: caps.flex_layout,
             flex_layout_mode: self.snapshot.flex_layout,
             padding_edit_mode: self.padding_edit_mode,

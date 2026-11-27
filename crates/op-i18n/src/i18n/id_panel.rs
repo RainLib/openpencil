@@ -6,6 +6,12 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "componentVariants.create" => "Buat varian",
+        "componentVariants.title" => "Properti varian",
+        "componentVariants.insert" => "Sisipkan instans tertaut",
+        "componentVariants.text" => "Teks instans",
+        "componentVariants.previewTheme" => "Pratinjau tema kanvas",
+        "componentVariants.format" => "Properti: nilai, nilai | Properti: …",
         "effects.addAscii" => "ASCII",
         "effects.addDispersion" => "Dispersi warna",
         "effects.addGlass" => "Kaca latar",

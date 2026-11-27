@@ -193,6 +193,7 @@ pub enum PropertyPanelAction {
     },
     /// User clicked the header "Create Component" affordance.
     CreateComponent,
+    ComponentVariant(super::property_panel_variants::VariantAction),
     /// User clicked "Detach component" on a reusable component —
     /// host sheds the `reusable` flag (TS `detachComponent` case 1).
     DetachComponent,

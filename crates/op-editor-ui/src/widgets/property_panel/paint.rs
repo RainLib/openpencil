@@ -144,6 +144,16 @@ impl Widget for PropertyPanel {
                 w,
             );
         }
+        y = crate::widgets::property_panel_variants::paint(
+            cx,
+            &self.theme,
+            &self.component_variants,
+            &edit_ctx,
+            self.locale,
+            x,
+            y,
+            w,
+        );
         y = sections::paint_position_section(
             cx,
             &self.theme,

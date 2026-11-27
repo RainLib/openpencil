@@ -6,6 +6,12 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "componentVariants.create" => "สร้างตัวแปรรูปแบบ",
+        "componentVariants.title" => "คุณสมบัติตัวแปรรูปแบบ",
+        "componentVariants.insert" => "แทรกอินสแตนซ์ที่เชื่อมโยง",
+        "componentVariants.text" => "ข้อความอินสแตนซ์",
+        "componentVariants.previewTheme" => "ตัวอย่างธีมแคนวาส",
+        "componentVariants.format" => "คุณสมบัติ: ค่า, ค่า | คุณสมบัติ: …",
         "effects.addAscii" => "ASCII",
         "effects.addDispersion" => "การกระจายสี",
         "effects.addGlass" => "กระจกพื้นหลัง",

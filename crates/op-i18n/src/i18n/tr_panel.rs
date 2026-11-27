@@ -6,6 +6,12 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "componentVariants.create" => "Varyant oluştur",
+        "componentVariants.title" => "Varyant özellikleri",
+        "componentVariants.insert" => "Bağlı örnek ekle",
+        "componentVariants.text" => "Örnek metni",
+        "componentVariants.previewTheme" => "Tuval teması önizlemesi",
+        "componentVariants.format" => "Özellik: değer, değer | Özellik: …",
         "effects.addAscii" => "ASCII",
         "effects.addDispersion" => "Renk dağılımı",
         "effects.addGlass" => "Arka plan camı",

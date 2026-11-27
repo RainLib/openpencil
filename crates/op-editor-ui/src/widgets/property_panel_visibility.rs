@@ -220,6 +220,7 @@ pub struct VisibleSections {
     /// Which Create-component variant paints (see
     /// [`ComponentButtonState`]). Only read when `create_component`.
     pub component_button: ComponentButtonState,
+    pub variant_rows: super::property_panel_variants::VariantRows,
     pub flex_layout: bool,
     pub flex_layout_mode: op_editor_core::FlexLayout,
     /// Resolved padding edit mode (UI pin or derived from values) —
@@ -288,6 +289,7 @@ impl VisibleSections {
     pub const ALL: Self = Self {
         create_component: true,
         component_button: ComponentButtonState::Create,
+        variant_rows: super::property_panel_variants::VariantRows::Hidden,
         flex_layout: true,
         flex_layout_mode: op_editor_core::FlexLayout::Free,
         padding_edit_mode: op_editor_core::PaddingEditMode::Individual,

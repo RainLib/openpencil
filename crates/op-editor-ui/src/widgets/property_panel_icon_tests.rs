@@ -18,6 +18,7 @@ fn visible_for(panel: &PropertyPanel) -> sections::VisibleSections {
     sections::VisibleSections {
         create_component: caps.create_component && panel.snapshot.can_create_component,
         component_button: crate::widgets::property_panel_visibility::ComponentButtonState::Create,
+        variant_rows: crate::widgets::property_panel_variants::VariantRows::Hidden,
         flex_layout: caps.flex_layout,
         flex_layout_mode: panel.snapshot.flex_layout,
         padding_edit_mode: op_editor_core::PaddingEditMode::from_values(

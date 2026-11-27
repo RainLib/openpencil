@@ -6,6 +6,12 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "componentVariants.create" => "建立變體",
+        "componentVariants.title" => "變體屬性",
+        "componentVariants.insert" => "插入連結實例",
+        "componentVariants.text" => "實例文案",
+        "componentVariants.previewTheme" => "畫布主題預覽",
+        "componentVariants.format" => "屬性: 值, 值 | 屬性: …",
         "effects.addAscii" => "ASCII 字元化",
         "effects.addDispersion" => "色散",
         "effects.addGlass" => "背景玻璃",

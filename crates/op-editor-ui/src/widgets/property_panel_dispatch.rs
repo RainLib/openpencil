@@ -126,6 +126,7 @@ pub fn apply_instance_lifecycle_action(
 ) -> InstanceLifecycleOutcome {
     use PropertyPanelAction as A;
     match action {
+        A::ComponentVariant(variant) => super::property_panel_variants::apply(state, *variant),
         A::GoToComponent => {
             let mut page_switched = false;
             let mut select = None;
@@ -201,7 +202,8 @@ pub fn apply_property_action(
         | A::DetachInstance
         | A::DetachComponent
         | A::ToggleInstanceComponentPicker
-        | A::SetInstanceComponent(_) => Handled,
+        | A::SetInstanceComponent(_)
+        | A::ComponentVariant(_) => Handled,
         A::SetPropertyTab(tab) => {
             state.editor_ui.set_property_tab(*tab);
             Handled

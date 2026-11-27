@@ -253,6 +253,8 @@ pub fn action_button_rects_with_fill_picker(
             visible.component_button,
         );
     }
+    super::property_panel_variants::push_action_rects(&mut out, visible.variant_rows, x0, y, w);
+    y += visible.variant_rows.height();
     // Position section.
     y += SECTION_HEADER_HEIGHT;
     y += INPUT_HEIGHT + 6.0;

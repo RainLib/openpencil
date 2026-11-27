@@ -93,8 +93,23 @@ impl PropertyPanel {
             return Some(PropertyPanelAction::SetPropertyTab(tab));
         }
         if self.is_multi {
-            // Multi-select inputs / toggles are inert in v1.
-            return None;
+            // The aggregate inspector is inert except for grouping a
+            // compatible selection of real component origins.
+            if self.tab != op_editor_core::PropertyTab::Design
+                || !self.point_in_section_viewport(panel_rect, point)
+            {
+                return None;
+            }
+            let rect = self.scrolled_rect(panel_rect);
+            let y = rect.origin.y
+                + super::super::property_panel_inputs::TAB_HEIGHT
+                + super::super::property_panel_inputs::HEADER_HEIGHT;
+            return self.component_variants.rows().create_action_at(
+                rect.origin.x,
+                y,
+                rect.size.x,
+                point,
+            );
         }
         if matches!(self.tab, op_editor_core::PropertyTab::Code) {
             return crate::widgets::property_panel_code::code_action_hit_with_locale_for_touch(

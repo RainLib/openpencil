@@ -16,6 +16,9 @@ use op_editor_ui::widgets::property_panel_action::{
 use op_editor_ui::widgets::{PropertyPanel, PropertyPanelAction};
 use op_editor_ui::{Point2D, Rect};
 
+#[path = "component_variants_host_tests.rs"]
+mod component_variants_host_tests;
+
 const VIEWPORT_W: f32 = 1200.0;
 const VIEWPORT_H: f32 = 800.0;
 

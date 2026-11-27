@@ -25,7 +25,11 @@ pub fn collab_gate_action(action: &PropertyPanelAction) -> op_editor_core::Colla
         A::SetPaddingMode(_) => G::Document(D::NodeProperty(F::Padding)),
         A::SetStrokeMode(_) => G::Document(D::NodeProperty(F::Stroke)),
 
+        A::ComponentVariant(super::property_panel_variants::VariantAction::CyclePreviewTheme(
+            _,
+        )) => G::LocalUi,
         A::CreateComponent
+        | A::ComponentVariant(_)
         | A::DetachComponent
         | A::DetachInstance
         | A::SetInstanceComponent(_) => G::Document(D::Unsupported(U::Components)),
