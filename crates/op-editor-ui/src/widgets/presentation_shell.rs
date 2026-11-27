@@ -165,11 +165,9 @@ impl PresentationShell {
 
     pub fn button_enabled(preview: &PreviewState, button: Button) -> bool {
         match button {
-            Button::Previous => preview.slideshow.as_ref().is_some_and(|s| s.can_go_back()),
-            Button::Next => preview
-                .slideshow
-                .as_ref()
-                .is_some_and(|s| s.can_go_forward()),
+            Button::Previous | Button::Next => {
+                preview.slideshow.as_ref().is_some_and(|s| s.can_cycle())
+            }
             _ => true,
         }
     }

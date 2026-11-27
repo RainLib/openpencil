@@ -75,8 +75,11 @@ fn a_deck_presents_from_board_zero_and_arrow_keys_move_through_it() {
     assert!(host.preview_dispatch_key("ArrowRight", false));
     assert_eq!(board_on_screen(&host).as_deref(), Some("slide-3"));
 
-    // The end of the deck holds, it does not wrap to the title slide.
+    // Explicit navigation cycles at both ends. Taps on the board have
+    // their own clamped behavior, covered separately below.
     assert!(host.preview_dispatch_key("ArrowRight", false));
+    assert_eq!(board_on_screen(&host).as_deref(), Some("slide-1"));
+    assert!(host.preview_dispatch_key("ArrowLeft", false));
     assert_eq!(board_on_screen(&host).as_deref(), Some("slide-3"));
 
     assert!(host.preview_dispatch_key("ArrowLeft", false));
@@ -153,15 +156,16 @@ fn the_shipped_slide_deck_template_presents_every_board() {
     assert_eq!(slideshow.len(), authored_boards);
     assert_eq!(slideshow.counter_label(), format!("1 / {authored_boards}"));
 
-    // Walking to the end lands on the last board and holds there.
-    for _ in 0..authored_boards {
-        host.preview_dispatch_key("ArrowRight", false);
+    // Walking every stop reaches each authored board before wrapping.
+    for index in 1..authored_boards {
+        assert!(host.preview_dispatch_key("ArrowRight", false));
+        assert_eq!(
+            host.editor_state.preview_slideshow().unwrap().index(),
+            index
+        );
     }
-    let slideshow = host
-        .editor_state
-        .preview_slideshow()
-        .expect("still present");
-    assert_eq!(slideshow.index(), authored_boards - 1);
+    assert!(host.preview_dispatch_key("ArrowRight", false));
+    assert_eq!(host.editor_state.preview_slideshow().unwrap().index(), 0);
 }
 
 /// A deck tag on a page with no boards must not panic or trap the user in
@@ -250,10 +254,27 @@ fn the_toolbar_steps_the_deck_and_exits() {
 #[test]
 fn controls_consume_disabled_clicks_and_fullscreen_is_a_host_intent() {
     let _guard = test_lock();
-    let mut host = presenting_host();
-    let previous = toolbar_point(&host, SlideshowToolbarButton::Previous);
-    click(&mut host, previous);
-    assert_eq!(board_on_screen(&host).as_deref(), Some("slide-1"));
+    let mut host = host_with(
+        r#"{"version":"1.0.0","children":[
+            {"type":"frame","id":"slide-1","x":0,"y":0,"width":640,"height":420}
+        ]}"#,
+        Some(TemplateScene::Slides),
+    );
+    host.last_viewport_w = VW;
+    host.last_viewport_h = VH;
+    assert!(host.enter_preview((VW, VH)));
+    for button in [
+        SlideshowToolbarButton::Previous,
+        SlideshowToolbarButton::Next,
+    ] {
+        assert!(!op_editor_ui::widgets::PresentationShell::button_enabled(
+            &host.editor_state.editor_ui.preview,
+            button,
+        ));
+        let point = toolbar_point(&host, button);
+        click(&mut host, point);
+        assert_eq!(board_on_screen(&host).as_deref(), Some("slide-1"));
+    }
 
     let zoom = toolbar_point(&host, SlideshowToolbarButton::Zoom);
     click(&mut host, zoom);

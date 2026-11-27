@@ -86,10 +86,10 @@ pub trait PresentationHost {
     fn activate_play_control(&mut self, button: Button) {
         match button {
             Button::Previous => {
-                self.play_state_mut().step_preview_slideshow(-1);
+                self.play_state_mut().cycle_preview_slideshow(-1);
             }
             Button::Next => {
-                self.play_state_mut().step_preview_slideshow(1);
+                self.play_state_mut().cycle_preview_slideshow(1);
             }
             Button::Zoom => {
                 self.play_state_mut()
@@ -116,7 +116,7 @@ pub trait PresentationHost {
             let state = self.play_state_mut();
             match slideshow_key(key) {
                 Some(SlideshowKey::Step(delta)) => {
-                    state.step_preview_slideshow(delta);
+                    state.cycle_preview_slideshow(delta);
                 }
                 Some(SlideshowKey::End(last)) => {
                     state.preview_slideshow_to_end(last);

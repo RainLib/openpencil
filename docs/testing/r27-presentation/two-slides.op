@@ -1,0 +1,34 @@
+{
+  "version": "1.1",
+  "name": "R27 two editable slides",
+  "children": [],
+  "pages": [
+    {
+      "id": "deck", "name": "Deck", "backgroundColor": "#18181B",
+      "children": [
+        {
+          "type": "frame", "id": "r27-board-a", "name": "Frame 1",
+          "x": 0, "y": 0, "width": 640, "height": 420, "layout": "none", "clipContent": true,
+          "fill": [{"type": "solid", "color": "#FFFFFF"}],
+          "children": [{
+            "type": "rectangle", "id": "r27-card-a", "name": "Rectangle A",
+            "x": 58, "y": 80, "width": 220, "height": 120,
+            "fill": [{"type": "solid", "color": "#CCCCCC"}]
+          }]
+        },
+        {
+          "type": "frame", "id": "r27-board-b", "name": "Frame 2",
+          "x": 0, "y": 458, "width": 640, "height": 420, "layout": "none", "clipContent": true,
+          "fill": [{"type": "solid", "color": "#FFFFFF"}],
+          "children": [{
+            "type": "rectangle", "id": "r27-card-b", "name": "Rectangle B",
+            "x": 362, "y": 195, "width": 220, "height": 120,
+            "fill": [{"type": "solid", "color": "#CCCCCC"}]
+          }]
+        }
+      ]
+    },
+    {"id": "spare", "name": "Spare document page", "backgroundColor": "#18181B", "children": []}
+  ],
+  "editorMeta": {"activePageIndex": 0, "scenario": "slides"}
+}

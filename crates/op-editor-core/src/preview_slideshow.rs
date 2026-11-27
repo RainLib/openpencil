@@ -120,6 +120,21 @@ impl SlideshowState {
         moved
     }
 
+    /// Step explicit previous/next controls around a multi-slide deck.
+    /// A board tap or swipe still uses the clamped `step` above.
+    pub fn cycle(&mut self, delta: i32) -> bool {
+        if !self.can_cycle() {
+            return false;
+        }
+        let target = (self.index as i64 + i64::from(delta)).rem_euclid(self.len() as i64);
+        self.go_to(target as usize)
+    }
+
+    /// A single slide has no other destination in either direction.
+    pub fn can_cycle(&self) -> bool {
+        self.len() > 1
+    }
+
     /// Jump straight to a board, clamped into the deck. Returns whether the
     /// board on screen changed. Backs Home / End, which a presenter uses to
     /// get to the title or the closing slide without walking the deck.
@@ -133,13 +148,12 @@ impl SlideshowState {
         moved
     }
 
-    /// Whether a board exists before / after the one on screen. Drives the
-    /// toolbar's disabled ends, so what the buttons look like and what they
-    /// do come from one answer.
+    /// Whether a board exists before the one on screen for clamped stepping.
     pub fn can_go_back(&self) -> bool {
         self.index > 0
     }
 
+    /// Whether a board exists after the one on screen for clamped stepping.
     pub fn can_go_forward(&self) -> bool {
         self.index + 1 < self.boards.len()
     }
@@ -242,6 +256,16 @@ impl EditorState {
             .is_some_and(|slideshow| slideshow.step(delta))
     }
 
+    /// Cycle only the live, transient slideshow state in response to an
+    /// explicit navigation control or key. Nothing is written to the deck.
+    pub fn cycle_preview_slideshow(&mut self, delta: i32) -> bool {
+        self.editor_ui
+            .preview
+            .slideshow
+            .as_mut()
+            .is_some_and(|slideshow| slideshow.cycle(delta))
+    }
+
     /// Jump the running slideshow to the first (`false`) or last (`true`)
     /// board — Home / End. Returns whether the board on screen changed.
     pub fn preview_slideshow_to_end(&mut self, last: bool) -> bool {
@@ -298,6 +322,25 @@ mod tests {
 
         assert!(slideshow.previous_board());
         assert_eq!(slideshow.current_board(), Some("b"));
+    }
+
+    #[test]
+    fn explicit_slide_navigation_cycles_at_both_ends_only_with_another_slide() {
+        let mut deck = SlideshowState::new(vec!["a".into(), "b".into(), "c".into()]).unwrap();
+        assert!(deck.can_cycle());
+        assert!(deck.cycle(-1));
+        assert_eq!(deck.current_board(), Some("c"));
+        assert!(deck.cycle(1));
+        assert_eq!(deck.current_board(), Some("a"));
+        assert!(deck.cycle(1));
+        assert_eq!(deck.current_board(), Some("b"));
+        assert!(!deck.cycle(0));
+
+        let mut one = SlideshowState::new(vec!["only".into()]).unwrap();
+        assert!(!one.can_cycle());
+        assert!(!one.cycle(1));
+        assert!(!one.cycle(-1));
+        assert_eq!(one.current_board(), Some("only"));
     }
 
     #[test]
