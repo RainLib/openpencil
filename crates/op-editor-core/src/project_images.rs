@@ -7,6 +7,8 @@ use std::sync::Arc;
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use jian_ops_schema::image_table::SaveImageOrder;
 use jian_ops_schema::node::{ImageSrc, PenNode};
+use jian_ops_schema::state_override::WidgetStates;
+use jian_ops_schema::style::{PenEffect, PenFill, ShaderTexture, ShaderUniformValue};
 use jian_ops_schema::PenDocument;
 use serde_json::Value;
 
@@ -209,8 +211,8 @@ fn percent_decode_segment(part: &str) -> Option<std::borrow::Cow<'_, str>> {
 }
 
 /// Find authored image references on all pages (not just the visible page).
-/// Use the schema's typed traversal for ordinary sources, and add the partial
-/// JSON overrides that it deliberately cannot treat as typed save sources.
+/// Use the schema's typed save-table traversal for ordinary sources. Add
+/// texture inputs and partial JSON overrides without changing save-table order.
 pub fn relative_image_sources(document: &PenDocument) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     let mut add = |source: &str| {
@@ -224,6 +226,32 @@ pub fn relative_image_sources(document: &PenDocument) -> BTreeSet<String> {
         nodes.extend(&page.children);
     }
     while let Some(node) = nodes.pop() {
+        use crate::fills::{node_effects, node_fills, node_stroke_fills};
+        visit_shader_fills(node_fills(node).into_iter().flatten(), &mut add);
+        visit_shader_fills(node_stroke_fills(node).into_iter().flatten(), &mut add);
+        visit_shader_effects(node_effects(node), &mut add);
+        if let Some(states) = widget_states(node) {
+            for style in [
+                states.hover.as_ref(),
+                states.pressed.as_ref(),
+                states.focused.as_ref(),
+                states.disabled.as_ref(),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                visit_shader_fills(style.fill.iter().flatten(), &mut add);
+                visit_shader_fills(
+                    style
+                        .stroke
+                        .iter()
+                        .filter_map(|stroke| stroke.fill.as_ref())
+                        .flatten(),
+                    &mut add,
+                );
+                visit_shader_effects(style.effects.as_deref().unwrap_or_default(), &mut add);
+            }
+        }
         if let Some(children) = node.children() {
             nodes.extend(children);
         }
@@ -234,6 +262,49 @@ pub fn relative_image_sources(document: &PenDocument) -> BTreeSet<String> {
         }
     }
     out
+}
+
+fn widget_states(node: &PenNode) -> Option<&WidgetStates> {
+    match node {
+        PenNode::TextInput(node) => node.states.as_ref(),
+        PenNode::TextArea(node) => node.states.as_ref(),
+        PenNode::Select(node) => node.states.as_ref(),
+        PenNode::Switch(node) => node.states.as_ref(),
+        PenNode::Checkbox(node) => node.states.as_ref(),
+        PenNode::Slider(node) => node.states.as_ref(),
+        PenNode::RadioGroup(node) => node.states.as_ref(),
+        PenNode::NumberInput(node) => node.states.as_ref(),
+        PenNode::Progress(node) => node.states.as_ref(),
+        PenNode::Tabs(node) => node.states.as_ref(),
+        _ => None,
+    }
+}
+
+fn visit_shader_fills<'a>(fills: impl Iterator<Item = &'a PenFill>, add: &mut impl FnMut(&str)) {
+    for fill in fills {
+        if let PenFill::Shader(body) = fill {
+            visit_texture_uniforms(body.uniforms.as_ref(), add);
+        }
+    }
+}
+
+fn visit_shader_effects(effects: &[PenEffect], add: &mut impl FnMut(&str)) {
+    for effect in effects {
+        if let PenEffect::Shader(body) = effect {
+            visit_texture_uniforms(body.uniforms.as_ref(), add);
+        }
+    }
+}
+
+fn visit_texture_uniforms(
+    uniforms: Option<&BTreeMap<String, ShaderUniformValue>>,
+    add: &mut impl FnMut(&str),
+) {
+    for uniform in uniforms.into_iter().flat_map(BTreeMap::values) {
+        if let ShaderUniformValue::Texture(ShaderTexture::Image { url }) = uniform {
+            add(url.as_str());
+        }
+    }
 }
 
 fn visit_overrides<'a>(overrides: impl Iterator<Item = &'a Value>, add: &mut impl FnMut(&str)) {
@@ -264,21 +335,46 @@ fn visit_overrides<'a>(overrides: impl Iterator<Item = &'a Value>, add: &mut imp
 }
 
 fn visit_style(style: &Value, add: &mut impl FnMut(&str)) {
-    for fill in [
+    for paint in [
         style.get("fill"),
         style.get("stroke").and_then(|stroke| stroke.get("fill")),
     ]
     .into_iter()
-    .flatten()
+    .flat_map(one_or_many)
     {
-        for paint in fill
-            .as_array()
-            .map_or(std::slice::from_ref(fill), Vec::as_slice)
-        {
-            if paint.get("type").and_then(Value::as_str) == Some("image") {
+        match paint.get("type").and_then(Value::as_str) {
+            Some("image") => {
                 if let Some(source) = paint.get("url").and_then(Value::as_str) {
                     add(source);
                 }
+            }
+            Some("shader") => visit_override_textures(paint, add),
+            _ => {}
+        }
+    }
+    for effect in one_or_many(style.get("effects")) {
+        if effect.get("type").and_then(Value::as_str) == Some("shader") {
+            visit_override_textures(effect, add);
+        }
+    }
+}
+
+fn one_or_many(value: Option<&Value>) -> &[Value] {
+    value.map_or(&[], |value| {
+        value
+            .as_array()
+            .map_or(std::slice::from_ref(value), Vec::as_slice)
+    })
+}
+
+fn visit_override_textures(shader: &Value, add: &mut impl FnMut(&str)) {
+    let Some(uniforms) = shader.get("uniforms").and_then(Value::as_object) else {
+        return;
+    };
+    for uniform in uniforms.values() {
+        if uniform.get("source").and_then(Value::as_str) == Some("image") {
+            if let Some(url) = uniform.get("url").and_then(Value::as_str) {
+                add(url);
             }
         }
     }
@@ -287,6 +383,67 @@ fn visit_style(style: &Value, add: &mut impl FnMut(&str)) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shader_references_are_discovered_on_pages_states_and_instance_styles() {
+        let doc: PenDocument = serde_json::from_value(serde_json::json!({
+            "version": "1.1",
+            "children": [{
+                "type": "ref", "id": "instance", "ref": "master",
+                "descendants": {
+                    "shape": {
+                        "fill": [{"type": "shader", "uniforms": {
+                            "image": {"source": "image", "url": "素材/实例.png"},
+                            "back": {"source": "backdrop", "url": "not-an-image.png"}
+                        }}],
+                        "effects": [{"type": "shader", "uniforms": {
+                            "image": {"source": "image", "url": "素材/实例效果.png"}
+                        }}],
+                        "metadata": {"uniforms": {"image": {"source": "image", "url": "not-a-style.png"}}}
+                    }
+                }
+            }],
+            "pages": [{
+                "id": "component-page", "name": "Components",
+                "children": [{
+                    "type": "frame", "id": "master", "reusable": true,
+                    "children": [{
+                        "type": "rectangle", "id": "shape",
+                        "fill": [
+                            {"type": "image", "url": "ordinary.png"},
+                            {"type": "shader", "uniforms": {
+                                "image": {"source": "image", "url": "./素材/图层.png"},
+                                "input": {"source": "previousFill"},
+                                "remote": {"source": "image", "url": "http://127.0.0.1:18842/cors-image.png"}
+                            }}
+                        ],
+                        "effects": [{"type": "shader", "visible": false, "uniforms": {
+                            "image": {"source": "image", "url": "./素材/效果.png"}
+                        }}]
+                    }, {
+                        "type": "switch", "id": "switch",
+                        "states": {"hover": {"fill": [{"type": "shader", "uniforms": {
+                            "image": {"source": "image", "url": "./素材/悬停.png"}
+                        }}]}}
+                    }]
+                }]
+            }]
+        }))
+        .unwrap();
+
+        let expected = [
+            "./素材/图层.png",
+            "./素材/悬停.png",
+            "./素材/效果.png",
+            "ordinary.png",
+            "素材/实例.png",
+            "素材/实例效果.png",
+        ]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+        assert_eq!(relative_image_sources(&doc), expected);
+    }
 
     #[test]
     fn paths_can_walk_up_within_the_grant_but_cannot_exit_it() {

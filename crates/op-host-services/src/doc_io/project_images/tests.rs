@@ -4,6 +4,9 @@ use op_editor_core::{project_images::relative_image_sources, Locale};
 use skia_safe::{Color, Data, EncodedImageFormat, Image, ImageInfo};
 use std::fs;
 
+#[path = "shader_texture_tests.rs"]
+mod shader_texture_tests;
+
 struct Fixture(PathBuf);
 
 impl Fixture {

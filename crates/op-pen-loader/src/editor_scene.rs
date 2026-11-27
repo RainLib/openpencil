@@ -4,7 +4,11 @@
 //! Interactive hosts use the active-page builder so inactive pages do not pay
 //! ref/token expansion, layout, payload, or scene-allocation costs.
 
-use jian_scene::layout_scene::{LayoutScene, SceneFillLayer, SceneNode, ScenePage};
+use jian_ops_schema::style::ShaderTexture;
+use jian_scene::layout_scene::{
+    stable_image_source_id, LayoutScene, SceneEffectStage, SceneFillLayer, SceneNode, ScenePage,
+    SceneShader,
+};
 use op_editor_core::project_images::ProjectImages;
 use op_editor_core::scene_vars::VariableTable;
 
@@ -283,18 +287,42 @@ fn apply_project_images(scene: &mut LayoutScene, images: &ProjectImages) {
             .as_deref()
             .and_then(|source| images.get(source))
         {
-            node.image_src_id = jian_scene::layout_scene::stable_image_source_id(image.as_str());
+            node.image_src_id = stable_image_source_id(image.as_str());
             node.image_src = Some(image.as_arc());
         }
         for fill in &mut node.fill_layers {
-            if let SceneFillLayer::Image { src, src_id, .. } = fill {
-                if let Some(image) = images.get(src) {
-                    *src_id = jian_scene::layout_scene::stable_image_source_id(image.as_str());
-                    *src = image.as_arc();
+            match fill {
+                SceneFillLayer::Image { src, src_id, .. } => {
+                    if let Some(image) = images.get(src) {
+                        *src_id = stable_image_source_id(image.as_str());
+                        *src = image.as_arc();
+                    }
                 }
+                SceneFillLayer::Shader { shader, .. } => bind_shader_images(shader, images),
+                _ => {}
+            }
+        }
+        if let Some(shader) = node.shader.as_mut() {
+            bind_shader_images(shader, images);
+        }
+        for stage in &mut node.effect_stack {
+            if let SceneEffectStage::Shader(shader) = stage {
+                bind_shader_images(shader, images);
             }
         }
         pending.extend(&mut node.children);
+    }
+}
+
+fn bind_shader_images(shader: &mut SceneShader, images: &ProjectImages) {
+    for texture in &mut shader.textures {
+        let ShaderTexture::Image { url } = &mut texture.input else {
+            continue;
+        };
+        if let Some(image) = images.get(url.as_str()) {
+            texture.image_id = stable_image_source_id(image.as_str());
+            *url = image.clone();
+        }
     }
 }
 

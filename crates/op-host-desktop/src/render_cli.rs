@@ -132,14 +132,16 @@ pub fn run_cli_if_requested() -> bool {
 fn load_render_state(file: &str) -> Result<op_editor_core::EditorState, RenderCliError> {
     // `doc_io` belongs to `op-host-services`, a crate this pass does not own;
     // carry its message inside the `render-shots:` envelope.
-    op_host_services::doc_io::load_editor_state(
-        std::path::Path::new(file),
-        op_editor_core::Locale::EnUs,
-    )
-    .map_err(|e| RenderCliError::LoadDocument {
-        file: file.to_string(),
-        message: e.to_string(),
-    })
+    let path = std::path::Path::new(file);
+    let mut state = op_host_services::doc_io::load_editor_state(path, op_editor_core::Locale::EnUs)
+        .map_err(|e| RenderCliError::LoadDocument {
+            file: file.to_string(),
+            message: e.to_string(),
+        })?;
+    // Match a normal desktop open. Do not widen the grant based on the
+    // document or an export option.
+    crate::persistence_project_assets::load_for_open(&mut state, path);
+    Ok(state)
 }
 
 /// Filesystem-safe filename from a node id (ids are short slugs like
