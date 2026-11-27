@@ -10,7 +10,7 @@ Open `crates/op-render-export/tests/fixtures/pen-dev-shader-effects.op` to try t
 | --- | --- |
 | `previousFill` | For shader fills only. Lower fills on this node, composited back-to-front, with no stroke, children, or unrelated scene pixels. |
 | `object` | For effects only. The node and its visible descendants, including child clips and masks. After the first stage, this reads the previous stage's result. |
-| `backdrop` | Pixels already drawn into the enclosing scene/composite scope immediately before the node or fill stack. A normal frame inherits its scope. Opacity/blend layers and pixel mask runs isolate their contents. Later siblings, editor grid, selection, caret, and other editor chrome never enter the sampled scene. |
+| `backdrop` | Pixels already drawn into the enclosing scene/composite scope immediately before the node or fill stack. A normal frame inherits its scope. Opacity/blend layers and masked runs isolate their contents. Even an otherwise opaque Alpha path mask isolates a run if it contains a backdrop reader. Later siblings, editor grid, selection, caret, and other editor chrome never enter the sampled scene. |
 | `image` | The existing image cache, keyed by `url`. An embedded `data:image/...` works on both backends and in export. A desktop HTTP(S) source follows the existing image loader. The effect renderer does not add a browser fetcher or resolve relative filesystem paths. |
 
 - `main(float2 p)` and child `.eval(p)` use top-left document pixels, positive X right and Y down. A fill is anchored to its shape bounds. An effect uses the unculled pre-transform visual AABB, including qualifying ordinary effect outsets. An image maps its entire dimensions into that box. Source and backdrop are sampled with the same active transform, including rotation, flips, export scale, and DPR. Outside the texture is transparent. DPR changes raster resolution, not the shader's coordinate units.
@@ -26,3 +26,5 @@ PNG export uses the shared painter and preserves stage order. For a backdrop eff
 - Native layout, edit/undo, canonical save/reopen, masks and PNG: `cargo test --locked -p op-render-export shader_effects`.
 - Shipped CanvasKit WASM, bridge captures, clips, DPR, failures and pixel order: `node --test crates/op-host-web/tests/op_ck_texture_pipeline.test.mjs`.
 - For the mounted WebGL editor test, build `op-host-web` for `wasm32-unknown-unknown` with `--no-default-features --features canvaskit`, generate a matching `wasm-bindgen --target web` package in `/pkg`, and serve `scripts/render-parity/shader-effects.html` with that package, the CanvasKit assets at `/canvaskit`, and the fixture at `/fixture.op`. Give the viewport at least 1280 CSS px width. `document.documentElement.dataset.fx` is `ok` after the order, image probes and pointer-drag checks pass.
+
+See [mask and export parity](mask-export.md) for the mask coverage contract and the browser/daemon PNG and MP4 comparison.

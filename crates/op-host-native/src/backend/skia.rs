@@ -359,7 +359,9 @@ impl NativeBackend {
 
     /// Push a clip region. Spec §5.2.1 / plan Step 14f.
     pub fn clip_rect(&self, canvas: &skia_safe::Canvas, rect: Rect) {
-        canvas.clip_rect(to_sk_rect(rect), None, None);
+        // CanvasKit intersects with AA. A rectangular clip can be diagonal
+        // in device space when its container is rotated or mirrored.
+        canvas.clip_rect(to_sk_rect(rect), skia_safe::ClipOp::Intersect, true);
     }
 
     /// Intersect the clip with a rounded rectangle — `clipContent`

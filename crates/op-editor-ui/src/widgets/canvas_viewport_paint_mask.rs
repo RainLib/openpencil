@@ -1,15 +1,14 @@
 //! Figma sibling masks for the shared canvas painter.
 //!
-//! Opaque path masks keep a cheap geometry-clip fast path. Every real ALPHA
-//! or LUMINANCE mask uses two save-layers: front siblings assemble into an
-//! isolated content layer, then the deferred mask subtree assembles in a
-//! second layer whose restore paint applies DstIn (plus luma conversion for
-//! LUMINANCE). Applying DstIn directly to the main canvas would erase the
-//! already-painted backdrop and is therefore never used here.
+//! A mask run assembles front siblings, then applies its independent mask
+//! source with DstIn (plus luma conversion for LUMINANCE). Never apply
+//! DstIn to the page itself. A backdrop reader in the run needs a sampleable
+//! surface, even when the same mask could otherwise use a geometry clip.
 
 use super::{
-    flatten_path_points, paint_node_inner, sibling_mask_layer_bounds, world_path_points, NodeKind,
-    OverlayTransform, PaintCx, PaintNodeHits, PaintNodeOptions, Point2D, Rect, SceneNode,
+    flatten_path_points, node_world_rect, paint_node_inner, sibling_mask_layer_bounds, vector_mask,
+    world_path_points, NodeKind, OverlayTransform, PaintCx, PaintNodeHits, PaintNodeOptions,
+    Point2D, Rect, SceneNode,
 };
 use crate::layout_scene::{MaskType, SceneFillLayer};
 use crate::render_backend::{TextureComposite, TextureLayer};
@@ -51,16 +50,13 @@ pub(super) fn paint_child_siblings<'a>(
         finish_active_mask(cx, active.take(), options, transforms);
         let hidden = child.hidden || options.hidden == Some(child.id.as_str());
         if !hidden {
-            if options.clean_scene
-                && kind != MaskType::Vector
-                && !(kind == MaskType::Alpha && alpha_clip_is_exact(child))
-            {
+            if options.clean_scene {
                 let start = children[..index]
                     .iter()
                     .rposition(|node| mask_type(node).is_some())
                     .map_or(0, |i| i + 1);
                 let run = &children[start..index];
-                if (child.needs_shader_backdrop
+                if ((kind != MaskType::Vector && child.needs_shader_backdrop)
                     || run.iter().any(|node| node.needs_shader_backdrop))
                     && paint_sampleable_mask(
                         cx,
@@ -135,13 +131,13 @@ fn paint_sampleable_mask<'a>(
             },
         };
         if with_layer(cx, layer, |cx| {
-            paint_mask_source(cx, mask, options, transforms)
+            paint_mask_source(cx, mask, kind, options, transforms)
         })
         .is_none()
         {
             cx.backend
                 .push_mask_source_layer(kind == MaskType::Luminance);
-            paint_mask_source(cx, mask, options, transforms);
+            paint_mask_source(cx, mask, kind, options, transforms);
             cx.backend.restore();
         }
     })
@@ -156,19 +152,19 @@ fn begin_mask<'a>(
     options: &PaintNodeOptions<'_, '_>,
     transforms: &[OverlayTransform],
 ) -> Option<ActiveMask<'a>> {
-    let clip_eligible = match kind {
-        MaskType::Alpha => alpha_clip_is_exact(mask),
-        MaskType::Vector => vector_clip_is_exact(mask),
-        MaskType::Luminance => false,
-    };
-    if clip_eligible && push_path_mask_clip(cx, mask, options) {
+    if kind == MaskType::Alpha
+        && alpha_clip_is_exact(mask)
+        && push_alpha_path_clip(cx, mask, options)
+    {
         return Some(ActiveMask::Clip);
     }
 
-    // General VECTOR masks need a dedicated opaque fill/stroke coverage
-    // renderer. Falling back to the node's alpha would be a different mask
-    // operation, so unsupported vector shapes stay explicitly unmasked.
-    if kind == MaskType::Vector || !cx.backend.supports_pixel_masks() {
+    if !cx.backend.supports_pixel_masks() {
+        if kind == MaskType::Vector {
+            cx.backend.save();
+            cx.backend.clip_rect(Rect::ZERO);
+            return Some(ActiveMask::Clip);
+        }
         return None;
     }
 
@@ -205,7 +201,7 @@ fn finish_active_mask(
         Some(ActiveMask::Pixel { node, kind }) => {
             cx.backend
                 .push_mask_source_layer(kind == MaskType::Luminance);
-            paint_mask_source(cx, node, options, transforms);
+            paint_mask_source(cx, node, kind, options, transforms);
             // First restore applies the assembled source to isolated content
             // with DstIn; second restore composites the result over backdrop.
             cx.backend.restore();
@@ -217,9 +213,17 @@ fn finish_active_mask(
 fn paint_mask_source(
     cx: &mut PaintCx<'_>,
     node: &SceneNode,
+    kind: MaskType,
     options: &PaintNodeOptions<'_, '_>,
     transforms: &mut Vec<OverlayTransform>,
 ) {
+    if kind == MaskType::Vector {
+        cx.backend.save();
+        apply_mask_transform(cx, node, options, false);
+        vector_mask::paint_coverage(cx, node, options.viewport_origin, options.zoom);
+        cx.backend.restore();
+        return;
+    }
     let mask_options = PaintNodeOptions {
         viewport_origin: options.viewport_origin,
         zoom: options.zoom,
@@ -248,31 +252,29 @@ fn paint_mask_source(
 
 fn alpha_clip_is_exact(mask: &SceneNode) -> bool {
     if mask.kind != NodeKind::Path
-        || mask.opacity < 0.999
-        || mask.composite_opacity < 0.999
+        || mask.opacity != 1.0
+        || mask.composite_opacity != 1.0
         || mask.stroke.is_some()
         || !mask.effects.is_empty()
+        || !mask.effect_stack.is_empty()
         || mask.uses_shader_textures
         || !mask.children.is_empty()
     {
         return false;
     }
     if mask.fill_layers.is_empty() {
-        return mask.fill.is_some_and(|color| color.a >= 0.999);
+        return mask.gradient.is_none()
+            && mask.shader.is_none()
+            && mask.image_src.is_none()
+            && mask.fill.is_some_and(|color| color.a == 1.0);
     }
     mask.fill_layers
         .iter()
-        .any(|layer| matches!(layer, SceneFillLayer::Solid { color, .. } if color.a >= 0.999))
-}
-
-fn vector_clip_is_exact(mask: &SceneNode) -> bool {
-    mask.kind == NodeKind::Path
-        && mask.stroke.is_none()
-        && mask.children.is_empty()
-        && (!mask.fill_layers.is_empty()
-            || mask.fill.is_some()
-            || mask.gradient.is_some()
-            || mask.image_src.is_some())
+        .all(|layer| layer.blend_mode() == ImageBlendMode::Normal)
+        && mask
+            .fill_layers
+            .iter()
+            .any(|layer| matches!(layer, SceneFillLayer::Solid { color, .. } if color.a == 1.0))
 }
 
 /// Install a path mask in device space while restoring the canvas
@@ -280,7 +282,7 @@ fn vector_clip_is_exact(mask: &SceneNode) -> bool {
 /// are captured in device coordinates, so applying the mask's own flip /
 /// rotation, clipping, then applying the inverse keeps the clip transformed
 /// without transforming the sibling content.
-fn push_path_mask_clip(
+fn push_alpha_path_clip(
     cx: &mut PaintCx<'_>,
     mask: &SceneNode,
     options: &PaintNodeOptions<'_, '_>,
@@ -295,13 +297,7 @@ fn push_path_mask_clip(
 
     let viewport_origin = options.viewport_origin;
     let zoom = options.zoom;
-    let world_rect = Rect {
-        origin: Point2D::new(
-            viewport_origin.x + mask.bounds.origin.x * zoom,
-            viewport_origin.y + mask.bounds.origin.y * zoom,
-        ),
-        size: Point2D::new(mask.bounds.size.x * zoom, mask.bounds.size.y * zoom),
-    };
+    let world_rect = node_world_rect(mask, viewport_origin, zoom);
     let svg_path = mask
         .svg_path
         .as_deref()
@@ -317,33 +313,36 @@ fn push_path_mask_clip(
     }
 
     cx.backend.save();
-    let pivot_doc = mask.aggregate_bounds();
-    let pivot = Point2D::new(
-        viewport_origin.x + (pivot_doc.origin.x + pivot_doc.size.x / 2.0) * zoom,
-        viewport_origin.y + (pivot_doc.origin.y + pivot_doc.size.y / 2.0) * zoom,
-    );
-    if mask.flip_x || mask.flip_y {
-        cx.backend.scale(
-            Point2D::new(
-                if mask.flip_x { -1.0 } else { 1.0 },
-                if mask.flip_y { -1.0 } else { 1.0 },
-            ),
-            pivot,
-        );
-    }
-    if mask.rotation.abs() > f32::EPSILON {
-        cx.backend.rotate(mask.rotation, pivot);
-    }
-
+    apply_mask_transform(cx, mask, options, false);
     if let Some(path) = svg_path {
         cx.backend
             .clip_svg_path_in_rect(path, world_rect, mask.even_odd_fill);
     } else if let Some(points) = polygon.as_ref() {
         cx.backend.clip_polygon(points.as_slice());
     }
-
     // Return to the parent's transform while retaining the device-space clip.
-    if mask.rotation.abs() > f32::EPSILON {
+    apply_mask_transform(cx, mask, options, true);
+    true
+}
+
+fn apply_mask_transform(
+    cx: &mut PaintCx<'_>,
+    mask: &SceneNode,
+    options: &PaintNodeOptions<'_, '_>,
+    inverse: bool,
+) {
+    if !mask.flip_x && !mask.flip_y && mask.rotation.abs() <= f32::EPSILON {
+        return;
+    }
+    let viewport_origin = options.viewport_origin;
+    let zoom = options.zoom;
+    let pivot_doc = mask.aggregate_bounds();
+    let pivot = Point2D::new(
+        viewport_origin.x + (pivot_doc.origin.x + pivot_doc.size.x / 2.0) * zoom,
+        viewport_origin.y + (pivot_doc.origin.y + pivot_doc.size.y / 2.0) * zoom,
+    );
+    let rotated = mask.rotation.abs() > f32::EPSILON;
+    if inverse && rotated {
         cx.backend.rotate(-mask.rotation, pivot);
     }
     if mask.flip_x || mask.flip_y {
@@ -355,5 +354,7 @@ fn push_path_mask_clip(
             pivot,
         );
     }
-    true
+    if !inverse && rotated {
+        cx.backend.rotate(mask.rotation, pivot);
+    }
 }

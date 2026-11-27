@@ -16,6 +16,27 @@
 use crate::layout_scene::{NodeKind, SceneNode};
 use crate::{Point2D, Rect};
 
+/// The canvas applies mirror then clockwise rotation around the node's
+/// aggregate centre. Crop calculations and SVG use this same matrix.
+pub fn node_transform(node: &SceneNode) -> glam::Affine2 {
+    let rotated = node.rotation.abs() > f32::EPSILON;
+    if !rotated && !node.flip_x && !node.flip_y {
+        return glam::Affine2::IDENTITY;
+    }
+    let bounds = node.aggregate_bounds();
+    let pivot = bounds.origin + bounds.size * 0.5;
+    let flip = glam::Affine2::from_scale(glam::Vec2::new(
+        if node.flip_x { -1.0 } else { 1.0 },
+        if node.flip_y { -1.0 } else { 1.0 },
+    ));
+    let rotate = if rotated {
+        glam::Affine2::from_angle(node.rotation)
+    } else {
+        glam::Affine2::IDENTITY
+    };
+    glam::Affine2::from_translation(pivot) * flip * rotate * glam::Affine2::from_translation(-pivot)
+}
+
 /// Min/max accumulator for world-space bounds.
 pub struct BoundsAcc {
     min_x: f32,

@@ -9,6 +9,7 @@ use op_editor_ui::layout_scene::{
 };
 use op_editor_ui::{Color, Rect};
 
+mod mask_export;
 mod root_masks;
 mod shader_effects;
 

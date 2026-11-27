@@ -1,0 +1,188 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>OpenPencil mask and export parity</title>
+<style>body { margin: 0 } #op { width: 100vw; height: 100vh; display: block }</style>
+<canvas id="op" width="1280" height="800"></canvas>
+<script src="/canvaskit/canvaskit.js"></script>
+<script type="module">
+// This harness mounts the production editor. It reads the display only to
+// collect test evidence and saves the real export dialog's download Blobs.
+const el = document.querySelector('canvas');
+const CK = await window.CanvasKitInit({ locateFile: file => `/canvaskit/${file}` });
+let surface;
+const makeWebGL = CK.MakeWebGLCanvasSurface;
+CK.MakeWebGLCanvasSurface = (id, colorSpace, options) => {
+  surface = makeWebGL.call(CK, id, colorSpace, { ...options, preserveDrawingBuffer: 1 });
+  return surface;
+};
+window.CanvasKitInit = async () => CK;
+const mod = await import('/pkg/op_host_web.js');
+await mod.default();
+await mod.mount_ck('op');
+
+const delay = () => new Promise(requestAnimationFrame);
+const fixture = await fetch('/fixture.op').then(r => r.text());
+async function save(name, data) {
+  const response = await fetch(`/receipts/${name}`, { method: 'POST', body: data });
+  if (!response.ok) throw new Error(`Could not save ${name}: ${response.status}`);
+}
+
+const objectUrls = new Map();
+const createObjectURL = URL.createObjectURL.bind(URL);
+const revokeObjectURL = URL.revokeObjectURL.bind(URL);
+URL.createObjectURL = blob => {
+  const url = createObjectURL(blob);
+  objectUrls.set(url, blob);
+  return url;
+};
+URL.revokeObjectURL = url => {
+  objectUrls.delete(url);
+  revokeObjectURL(url);
+};
+let captureName;
+const makeRasterDirect = CK.MakeRasterDirectSurface;
+CK.MakeRasterDirectSurface = (info, memory, rowBytes) => {
+  const raster = makeRasterDirect.call(CK, info, memory, rowBytes);
+  if (raster && captureName === 'web-mount.mp4' && info.width === 384 && info.height === 240) {
+    // Copy the exporter-owned buffer when the product takes its first video
+    // snapshot. The fixture is opaque, so premultiplied RGBA == straight RGBA.
+    const snapshot = raster.makeImageSnapshot.bind(raster);
+    raster.makeImageSnapshot = (...args) => {
+      raster.makeImageSnapshot = snapshot;
+      void save('web-mp4-t0.rgba', memory.toTypedArray().slice());
+      return snapshot(...args);
+    };
+  }
+  return raster;
+};
+const downloads = [];
+const originalClick = HTMLAnchorElement.prototype.click;
+HTMLAnchorElement.prototype.click = function () {
+  const blob = captureName && objectUrls.get(this.href);
+  if (!blob || !this.download || !this.download.endsWith(captureName.slice(-4))) {
+    return originalClick.call(this);
+  }
+  const saved = captureName;
+  captureName = undefined;
+  downloads.push({ saved, name: this.download, mime: blob.type, bytes: blob.size });
+  void save(saved, blob).then(() => save('web-downloads.json', JSON.stringify(downloads, null, 2)));
+};
+const motionRequests = [];
+const xhrOpen = XMLHttpRequest.prototype.open;
+XMLHttpRequest.prototype.open = function (method, url, ...rest) {
+  if (String(url).includes('/api/export/motion')) motionRequests.push(String(url));
+  return xhrOpen.call(this, method, url, ...rest);
+};
+
+function view() {
+  const { width, height } = el;
+  const pixels = surface.getCanvas().readPixels(0, 0, {
+    width, height, colorType: CK.ColorType.RGBA_8888,
+    alphaType: CK.AlphaType.Unpremul, colorSpace: CK.ColorSpace.SRGB,
+  });
+  let left = width, top = height, right = 0;
+  for (let i = 0; pixels && i < pixels.length; i += 4) {
+    if (pixels[i] !== 15 || pixels[i+1] !== 250 || pixels[i+2] !== 124 || pixels[i+3] !== 255) continue;
+    const at = i / 4;
+    left = Math.min(left, at % width);
+    top = Math.min(top, Math.floor(at / width));
+    right = Math.max(right, at % width + 1);
+  }
+  if (right <= left) return null;
+  const zoom = (right - left) / 16;
+  const ox = left - 8 * zoom, oy = top - 8 * zoom;
+  function index(x, y) {
+    return 4 * (Math.floor(oy + y * zoom) * width + Math.floor(ox + x * zoom));
+  }
+  function sample(x, y) {
+    const offset = index(x, y);
+    return Array.from(pixels.subarray(offset, offset + 4));
+  }
+  function point(x, y) {
+    return [(ox + x * zoom) * el.clientWidth / width, (oy + y * zoom) * el.clientHeight / height];
+  }
+  async function savePage(name, scale) {
+    // These are diagnostic samples, not a second product PNG renderer.
+    const image = new ImageData(384 * scale, 240 * scale);
+    for (let y = 0; y < image.height; y++) {
+      for (let x = 0; x < image.width; x++) {
+        const offset = index((x + 0.5) / scale, (y + 0.5) / scale);
+        image.data.set(pixels.subarray(offset, offset + 4), 4 * (y * image.width + x));
+      }
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    canvas.getContext('2d').putImageData(image, 0, 0);
+    await save(name, await new Promise(resolve => canvas.toBlob(resolve)));
+  }
+  return { width, height, zoom, point, sample, savePage };
+}
+
+async function open() {
+  const transfer = new DataTransfer();
+  transfer.items.add(new File([fixture], 'pen-dev-mask-export.op', { type: 'application/json' }));
+  el.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }));
+  for (let i = 0; i < 65; i++) {
+    await delay();
+    const image = view();
+    if (image && i > 3) return image;
+  }
+  throw new Error('The editable fixture registration mark was not drawn');
+}
+
+function nestedWorld(x, y) {
+  const cos = Math.cos(13 * Math.PI / 180), sin = Math.sin(13 * Math.PI / 180);
+  return [272 - (cos * (x - 72) - sin * (y - 83)), 107 + sin * (x - 72) + cos * (y - 83)];
+}
+
+function click(x, y) {
+  const rect = el.getBoundingClientRect();
+  for (const type of ['mousemove', 'mousedown', 'mouseup']) {
+    el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0,
+      buttons: type === 'mousedown' ? 1 : 0, clientX: rect.x + x, clientY: rect.y + y }));
+  }
+}
+
+async function evidence(label = 'design') {
+  const image = view();
+  const board = [16, 34, 64, 255], container = [35, 69, 58, 255];
+  const probes = [
+    ['root Alpha: 0.75 x 0.5', [30, 56], [100, 35, 60, 255]],
+    ['root Alpha: zero shader alpha', [76, 56], board],
+    ['root Luminance: white', [30, 112], [34, 135, 82, 255]],
+    ['root Luminance: gray', [62, 112], [25, 85, 73, 255]],
+    ['root Luminance: black', [96, 112], board],
+    ['root Vector: translucent fill', [29, 173], [247, 163, 74, 255]],
+    ['root Vector: centered stroke', [13, 174], [247, 163, 74, 255]],
+    ['root Vector: even-odd hole', [56, 176], board],
+    ['root Vector: outside stroke', [24, 155], board],
+    ['nested Alpha: red backdrop', nestedWorld(38, 28), [159, 14, 26, 255]],
+    ['nested Alpha: no parent green', nestedWorld(80, 28), [6, 14, 179, 255]],
+    ['nested Alpha: filtered pixels clip', nestedWorld(134, 28), container],
+    ['nested Luminance: white', nestedWorld(26, 78), [159, 148, 64, 255]],
+    ['nested Luminance: gray', nestedWorld(103, 78), [98, 108, 61, 255]],
+    ['nested Luminance: source clip', nestedWorld(6, 78), container],
+    ['nested Vector: orange backdrop', nestedWorld(33, 124), [159, 90, 26, 255]],
+    ['nested Vector: no parent green', nestedWorld(103, 139), [159, 14, 179, 255]],
+    ['nested Vector: donut hole', nestedWorld(58, 138), container],
+    ['nested Vector: parent clip', nestedWorld(-6, 128), board],
+    ['page glass: board backdrop', [50, 219], [64, 34, 16, 255]],
+  ].map(([name, at, expected]) => ({ name, at, expected, rgba: image.sample(...at) }));
+  const report = {
+    gpu: surface.reportBackendTypeIsGPU(), userAgent: navigator.userAgent, dpr: devicePixelRatio,
+    width: image.width, height: image.height, devicePixelsPerDocPixel: image.zoom, probes,
+  };
+  await save(label === 'design' ? 'web-gpu-probes.json' : 'web-gpu-zoom-probes.json', JSON.stringify(report, null, 2));
+  if (label === 'design') {
+    await image.savePage('web-gpu-design-t0.png', 1);
+    if (image.zoom === 2) await image.savePage('web-gpu-device-t0.png', 2);
+  }
+  return report;
+}
+
+await open();
+window.fx = { open, view, click, evidence, downloads, motionRequests, save,
+  captureNext: name => { captureName = name; } };
+document.documentElement.dataset.fx = 'ready';
+</script>

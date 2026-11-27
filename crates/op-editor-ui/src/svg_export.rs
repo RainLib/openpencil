@@ -4,6 +4,7 @@ use crate::layout_scene::{
     regular_polygon_points, LayoutScene, NodeKind, SceneGradient, SceneImageFit, SceneNode,
     ScenePage,
 };
+use crate::scene_bounds::node_transform;
 use crate::{Color, Rect};
 use std::fmt::Write as _;
 
@@ -20,7 +21,7 @@ use rect::{emit_rect, emit_rect_fill, emit_rect_stroke_overlay, emit_widget_fram
 use transform::{
     apply_ancestor_clip_bounds, apply_clip_bounds, close_ancestor_clip_groups,
     emit_affine_group_start, emit_ancestor_clip_defs, emit_ancestor_clip_groups_start,
-    find_node_with_ancestor_context, node_transform, svg_id, AncestorClip,
+    find_node_with_ancestor_context, svg_id, AncestorClip,
 };
 
 const MARGIN: f32 = 16.0;
@@ -50,6 +51,8 @@ pub enum SvgExportError {
     NodePaintsNothing(String),
     /// An ordered effect or texture-bound fill needs raster export.
     ShaderTextureUnsupported(String),
+    /// The emitter does not serialize the sibling-mask compositing plan.
+    SiblingMaskUnsupported(String),
 }
 
 impl std::fmt::Display for SvgExportError {
@@ -63,6 +66,9 @@ impl std::fmt::Display for SvgExportError {
             SvgExportError::NodePaintsNothing(id) => write!(f, "node {id} paints nothing"),
             SvgExportError::ShaderTextureUnsupported(id) => {
                 write!(f, "node {id} uses shader textures or effects that SVG cannot represent; export as PNG")
+            }
+            SvgExportError::SiblingMaskUnsupported(id) => {
+                write!(f, "node {id} is a sibling mask that this SVG exporter cannot preserve; export as PNG")
             }
         }
     }
@@ -82,6 +88,7 @@ pub fn serialize_active_page_svg(scene: &LayoutScene) -> Result<String, SvgExpor
         return Err(SvgExportError::NoActivePage);
     };
     reject_texture_shaders(&page.children)?;
+    reject_sibling_masks(&page.children)?;
     serialize_svg(
         &page.children,
         page_bounds(page).ok_or(SvgExportError::NothingToExport)?,
@@ -98,6 +105,9 @@ pub fn serialize_node_svg(scene: &LayoutScene, node_id: &str) -> Result<String, 
         find_node_with_ancestor_context(&page.children, node_id)
             .ok_or_else(|| SvgExportError::NodeNotFound(node_id.to_string()))?;
     reject_texture_shaders(std::slice::from_ref(node))?;
+    // An isolated mask node exports as its ordinary shape. Its own children
+    // still run the sibling-mask painter, so preflight those recursively.
+    reject_sibling_masks(node.visible_children())?;
     let mut acc = BoundsAcc::new();
     collect_bounds(node, ancestor_xform, &mut acc);
     let painted_bounds = acc
@@ -126,6 +136,16 @@ fn reject_texture_shaders(nodes: &[SceneNode]) -> Result<(), SvgExportError> {
             return Err(SvgExportError::ShaderTextureUnsupported(node.id.clone()));
         }
         reject_texture_shaders(&node.children)?;
+    }
+    Ok(())
+}
+
+fn reject_sibling_masks(nodes: &[SceneNode]) -> Result<(), SvgExportError> {
+    for node in nodes.iter().filter(|node| !node.hidden) {
+        if node.is_mask || node.mask_type.is_some() {
+            return Err(SvgExportError::SiblingMaskUnsupported(node.id.clone()));
+        }
+        reject_sibling_masks(node.visible_children())?;
     }
     Ok(())
 }

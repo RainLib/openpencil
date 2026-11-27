@@ -66,6 +66,8 @@ mod path_points;
 mod reveal;
 #[path = "canvas_viewport_paint/shapes.rs"]
 mod shapes;
+#[path = "canvas_viewport_paint/vector_mask.rs"]
+mod vector_mask;
 
 pub use entry::{
     paint_node, paint_scene_nodes, paint_scene_page, paint_scene_page_with_options,

@@ -173,32 +173,42 @@ pub(crate) fn paint_node_stroke(
     world_rect: Rect,
     zoom: f32,
 ) {
+    if let Some(stroke) = node.stroke {
+        paint_rect_stroke(cx, node, world_rect, zoom, stroke);
+    }
+}
+
+pub(super) fn paint_rect_stroke(
+    cx: &mut PaintCx<'_>,
+    node: &SceneNode,
+    world_rect: Rect,
+    zoom: f32,
+    stroke: crate::layout_scene::SceneStroke,
+) {
     let r = node.corner_radius * zoom;
     let use_round = r > 0.5;
     let per_corner = scaled_non_uniform_corner_radii(node, zoom);
-    if let Some(stroke) = node.stroke {
-        if let Some(sides) = stroke
-            .sides
-            .filter(|sides| !stroke_sides_are_uniform(*sides))
-        {
-            paint_sided_rect_stroke(cx, world_rect, stroke.color, sides, zoom);
-        } else {
-            let w = stroke.width * zoom;
-            let (rect, r) = align_stroke_rect(world_rect, r, w, stroke.align);
-            if use_round {
-                if let Some(radii) = per_corner {
-                    cx.backend.stroke_round_rect_per_corner(
-                        rect,
-                        align_corner_radii(radii, w, stroke.align),
-                        stroke.color,
-                        w,
-                    );
-                } else {
-                    cx.backend.stroke_round_rect(rect, r, stroke.color, w);
-                }
+    if let Some(sides) = stroke
+        .sides
+        .filter(|sides| !stroke_sides_are_uniform(*sides))
+    {
+        paint_sided_rect_stroke(cx, world_rect, stroke.color, sides, zoom);
+    } else {
+        let w = stroke.width * zoom;
+        let (rect, r) = align_stroke_rect(world_rect, r, w, stroke.align);
+        if use_round {
+            if let Some(radii) = per_corner {
+                cx.backend.stroke_round_rect_per_corner(
+                    rect,
+                    align_corner_radii(radii, w, stroke.align),
+                    stroke.color,
+                    w,
+                );
             } else {
-                cx.backend.stroke_rect(rect, stroke.color, w);
+                cx.backend.stroke_round_rect(rect, r, stroke.color, w);
             }
+        } else {
+            cx.backend.stroke_rect(rect, stroke.color, w);
         }
     }
 }

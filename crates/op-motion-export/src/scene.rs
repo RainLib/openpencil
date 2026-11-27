@@ -1,7 +1,7 @@
 use jian_core::motion::Clip;
 use jian_scene::layout_scene_motion::apply_motion_overrides;
 use op_editor_ui::layout_scene::{LayoutScene, SceneNode, ScenePage};
-use op_editor_ui::scene_bounds::{normalize_rect, BoundsAcc, PaintCornerRules};
+use op_editor_ui::scene_bounds::{node_transform, normalize_rect, BoundsAcc, PaintCornerRules};
 use op_editor_ui::Rect;
 
 use crate::{clamp_scale, raster_size, MotionError};
@@ -83,21 +83,7 @@ pub fn collect_raster_bounds(n: &SceneNode, parent_xform: glam::Affine2, acc: &m
     if n.hidden {
         return;
     }
-    let pivot_rect = n.aggregate_bounds();
-    let rotate_self =
-        n.rotation.abs() > f32::EPSILON && (pivot_rect.size.x != 0.0 || pivot_rect.size.y != 0.0);
-    let local_xform = if rotate_self {
-        let pivot = glam::Vec2::new(
-            pivot_rect.origin.x + pivot_rect.size.x * 0.5,
-            pivot_rect.origin.y + pivot_rect.size.y * 0.5,
-        );
-        parent_xform
-            * glam::Affine2::from_translation(pivot)
-            * glam::Affine2::from_angle(n.rotation)
-            * glam::Affine2::from_translation(-pivot)
-    } else {
-        parent_xform
-    };
+    let local_xform = parent_xform * node_transform(n);
     if let Some(bounds) =
         op_editor_ui::widgets::canvas_viewport_paint::ordered_effect_visual_bounds(n)
     {

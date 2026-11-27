@@ -4,14 +4,14 @@
 //! nodes. Pure code motion — behaviour is unchanged.
 
 use super::MIN_VISIBLE_EFFECT_DEVICE_PX;
-use crate::layout_scene::{Effect, NodeKind, SceneNode};
+use crate::layout_scene::{Effect, NodeKind, SceneNode, SceneStroke};
 use crate::widgets::canvas_viewport_fill_layers::{
     fill_layer_fallback_color, paint_clipped_fill_layers_with, paint_clipped_shape_rich_fill_layer,
     paint_svg_path_fill_layers, paint_svg_path_gradient,
 };
 use crate::widgets::canvas_viewport_overlay::{align_stroke_rect, scaled_non_uniform_corner_radii};
 use crate::widgets::PaintCx;
-use crate::{Point2D, Rect};
+use crate::{Color, Point2D, Rect};
 /// Paint every `Effect::DropShadow` on `node` as a blurred shape
 /// behind its fill. The shadow corner radius matches the node
 /// kind — `corner_radius` for Frame / Rect, min-half for an
@@ -95,6 +95,19 @@ pub(crate) fn arc_polygon(rect: Rect, start_deg: f32, sweep_deg: f32, inner: f32
 /// Paint an Ellipse node — a full oval when no arc geometry is
 /// authored, otherwise a tessellated pie / arc / donut sector.
 pub(super) fn paint_ellipse(cx: &mut PaintCx<'_>, node: &SceneNode, world_rect: Rect, zoom: f32) {
+    paint_ellipse_shape(cx, node, world_rect, zoom, None);
+}
+
+/// The coverage pass supplies flat opaque paints instead of evaluating the
+/// original fills. It uses the same ellipse, arc and stroke geometry.
+pub(super) fn paint_ellipse_shape(
+    cx: &mut PaintCx<'_>,
+    node: &SceneNode,
+    world_rect: Rect,
+    zoom: f32,
+    coverage: Option<(Option<Color>, Option<SceneStroke>)>,
+) {
+    let (fill, stroke) = coverage.unwrap_or((node.fill, node.stroke));
     let inner = node.arc_inner_radius.unwrap_or(0.0).clamp(0.0, 1.0);
     let has_arc = node.arc_start_angle.is_some() || node.arc_sweep_angle.is_some() || inner > 0.001;
     let sweep = node.arc_sweep_angle.unwrap_or(360.0);
@@ -107,38 +120,39 @@ pub(super) fn paint_ellipse(cx: &mut PaintCx<'_>, node: &SceneNode, world_rect: 
             inner,
         )
     });
-    let layered = paint_clipped_fill_layers_with(
-        cx,
-        node,
-        world_rect,
-        |backend| {
-            if let Some(poly) = arc.as_deref() {
-                backend.clip_polygon(poly);
-            } else {
-                backend.clip_oval(world_rect);
-            }
-        },
-        |cx, layer| {
-            if paint_clipped_shape_rich_fill_layer(cx, node, layer, world_rect, zoom) {
-                return;
-            }
-            let Some(fill) = fill_layer_fallback_color(layer) else {
-                return;
-            };
-            // The exact anti-aliased silhouette is already installed as the
-            // clip above. Painting that same edge a second time would multiply
-            // clip and draw coverage, leaving a dark/shrunken fringe.
-            cx.backend.fill_rect(world_rect, fill);
-        },
-    );
+    let layered = coverage.is_none()
+        && paint_clipped_fill_layers_with(
+            cx,
+            node,
+            world_rect,
+            |backend| {
+                if let Some(poly) = arc.as_deref() {
+                    backend.clip_polygon(poly);
+                } else {
+                    backend.clip_oval(world_rect);
+                }
+            },
+            |cx, layer| {
+                if paint_clipped_shape_rich_fill_layer(cx, node, layer, world_rect, zoom) {
+                    return;
+                }
+                let Some(fill) = fill_layer_fallback_color(layer) else {
+                    return;
+                };
+                // The exact anti-aliased silhouette is already installed as the
+                // clip above. Painting that same edge a second time would multiply
+                // clip and draw coverage, leaving a dark/shrunken fringe.
+                cx.backend.fill_rect(world_rect, fill);
+            },
+        );
 
     if plain_oval {
         if !layered {
-            if let Some(fill) = node.fill {
+            if let Some(fill) = fill {
                 cx.backend.fill_oval(world_rect, fill);
             }
         }
-        if let Some(stroke) = node.stroke {
+        if let Some(stroke) = stroke {
             let w = stroke.width * zoom;
             let (rect, _) = align_stroke_rect(world_rect, 0.0, w, stroke.align);
             cx.backend.stroke_oval(rect, stroke.color, w);
@@ -147,11 +161,11 @@ pub(super) fn paint_ellipse(cx: &mut PaintCx<'_>, node: &SceneNode, world_rect: 
     }
     let poly = arc.as_deref().expect("non-oval ellipse has arc geometry");
     if !layered {
-        if let Some(fill) = node.fill {
+        if let Some(fill) = fill {
             cx.backend.fill_polygon(poly, fill);
         }
     }
-    if let Some(stroke) = node.stroke {
+    if let Some(stroke) = stroke {
         let w = stroke.width * zoom;
         if sweep.abs() >= 359.9 && inner > 0.001 {
             // Full ring — stroke the two concentric ovals so the
