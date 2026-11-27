@@ -25,6 +25,14 @@ impl WidgetHost {
         if !self.over_canvas(x, y, viewport_width, viewport_height) {
             return None;
         }
+        #[cfg(feature = "canvaskit")]
+        if op_preview_core::presentation_handoff::settle_for_canvas_press(
+            &mut self.editor_state,
+            self.now_ms,
+        ) {
+            self.mark_dirty();
+            return Some(true);
+        }
         if matches!(self.editor_state.tool, op_editor_core::Tool::Hand) || self.space_pan {
             self.drag = Some(DragState {
                 last_x: x,

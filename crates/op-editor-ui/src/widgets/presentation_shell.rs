@@ -107,17 +107,35 @@ impl PresentationShell {
     }
 
     pub fn paint_stage(self, backend: &mut dyn RenderBackend, theme: &Theme, dark: bool) {
-        let color = if dark {
-            Color {
-                r: 24.0 / 255.0,
-                g: 24.0 / 255.0,
-                b: 27.0 / 255.0,
-                a: 1.0,
+        backend.fill_rect(self.stage, stage_color(theme, dark));
+    }
+
+    /// Dim only the scene outside the active board. Four disjoint strips
+    /// work on the same live scene without a second render or alpha layer.
+    pub fn paint_context_mask(
+        self,
+        backend: &mut dyn RenderBackend,
+        theme: &Theme,
+        dark: bool,
+        board: Rect,
+        opacity: f32,
+    ) {
+        let w = self.stage.size.x;
+        let h = self.stage.size.y;
+        let lo = board.origin.clamp(Point2D::ZERO, self.stage.size);
+        let hi = (board.origin + board.size).clamp(Point2D::ZERO, self.stage.size);
+        let mut color = stage_color(theme, dark);
+        color.a *= opacity;
+        for strip in [
+            Rect::xywh(0.0, 0.0, w, lo.y),
+            Rect::xywh(0.0, hi.y, w, h - hi.y),
+            Rect::xywh(0.0, lo.y, lo.x, hi.y - lo.y),
+            Rect::xywh(hi.x, lo.y, w - hi.x, hi.y - lo.y),
+        ] {
+            if strip.size.min_element() > 0.0 {
+                backend.fill_rect(strip, color);
             }
-        } else {
-            theme.canvas_surface
-        };
-        backend.fill_rect(self.stage, color);
+        }
     }
 
     pub fn paint_controls(
@@ -175,6 +193,19 @@ impl PresentationShell {
             }
             _ => true,
         }
+    }
+}
+
+fn stage_color(theme: &Theme, dark: bool) -> Color {
+    if dark {
+        Color {
+            r: 24.0 / 255.0,
+            g: 24.0 / 255.0,
+            b: 27.0 / 255.0,
+            a: 1.0,
+        }
+    } else {
+        theme.canvas_surface
     }
 }
 

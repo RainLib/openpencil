@@ -165,6 +165,12 @@ impl<'a> CanvasViewport<'a> {
         self.viewport.pan_y += dy;
     }
 
+    /// Reproject this paint instance during the Deck's return to editing.
+    /// Editor input still addresses its canonical viewport.
+    pub fn set_presentation_return_camera(&mut self, camera: DocViewport) {
+        self.viewport = camera;
+    }
+
     /// Read-only construction for the embedding SDK: paints `scene` at
     /// `viewport` with no selection / tool / editing affordances. Frame
     /// labels are derived from the scene's top-level node names rather

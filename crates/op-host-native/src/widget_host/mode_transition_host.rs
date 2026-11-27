@@ -13,6 +13,7 @@
 //! own transform, and why content never needs its own fade).
 
 use super::WidgetHostNative;
+use op_preview_core::{presentation_handoff, presentation_host::PresentationHost};
 
 impl WidgetHostNative {
     #[cfg(all(test, not(target_os = "windows")))]
@@ -86,6 +87,7 @@ impl WidgetHostNative {
         ) {
             self.finish_exit_teardown();
         }
+        let deck_source = presentation_handoff::entry_source(&self.editor_state, self.now_ms);
         // Preview owns the screen even when the runtime build fails. Commit
         // document drafts and release every editor input/capture first so the
         // builder reads the final document and failure cannot strand focus.
@@ -117,7 +119,9 @@ impl WidgetHostNative {
                 // APP MODE: center the viewport on the entry screen (a
                 // workbench-mode session has no screen rect, so this is
                 // a no-op there).
-                if !presenting {
+                if presenting {
+                    self.start_deck_entry(deck_source);
+                } else {
                     self.center_preview_entry_if_canvas(canvas_size);
                 }
                 // Only a FRAMED entry (Phone/Desktop) has a device
@@ -210,6 +214,20 @@ impl WidgetHostNative {
     /// the animation finishes. Calling `exit_preview` again while the
     /// exit animation is already playing is a no-op (idempotent).
     pub fn exit_preview(&mut self) {
+        let (w, h) = (self.last_viewport_w, self.last_viewport_h);
+        if let Some(exit) = self.deck_exit(w, h) {
+            self.finish_exit_teardown();
+            presentation_handoff::return_to_editor(
+                &mut self.editor_state,
+                &self.layout_scene,
+                exit,
+                w,
+                h,
+                self.now_ms,
+            );
+            self.mark_dirty();
+            return;
+        }
         let Some(settled) = self.preview_device_frame.as_ref().map(|f| f.frame) else {
             // No device frame on screen (Canvas-mode preview, or
             // preview was never entered) — nothing to merge back into,

@@ -1,12 +1,13 @@
 //! Shared Play-shell glue. Hosts provide their live session, pointer and
 //! fullscreen/exit boundaries. None of the shell controls mutate a document.
 
-use crate::PreviewSession;
+use crate::{presentation_handoff, PreviewSession};
 use op_editor_core::{
+    deck_camera_handoff::DeckCameraHandoff,
     preview_slideshow::{slideshow_key, SlideshowKey, SlideshowToolbarButton as Button},
     EditorState, Viewport,
 };
-use op_editor_ui::{widgets::PresentationShell, Point2D, Rect};
+use op_editor_ui::{widgets::PresentationShell, Point2D, Rect, RenderBackend, Theme};
 
 /// Adapter shared by native Skia and CanvasKit presentation surfaces.
 pub trait PresentationHost {
@@ -24,7 +25,7 @@ pub trait PresentationHost {
         PresentationShell::new(w, h, deck, self.play_state().editor_ui.touch_chrome())
     }
 
-    fn slideshow_camera(&self, w: f32, h: f32) -> Option<(Viewport, Rect)> {
+    fn slideshow_stage_camera(&self, w: f32, h: f32) -> Option<(Viewport, Rect)> {
         let state = self.play_state();
         let current = state.preview_slideshow()?.current_board()?;
         let board = self.play_session()?.root_scene_rect(current)?;
@@ -34,6 +35,120 @@ pub trait PresentationHost {
             .slideshow_zoom
             .amount(self.play_now_ms(), ui.reduced_motion);
         self.presentation_shell(w, h).deck_camera_at(board, amount)
+    }
+
+    fn slideshow_camera(&self, w: f32, h: f32) -> Option<(Viewport, Rect)> {
+        let target = self.slideshow_stage_camera(w, h)?;
+        let ui = &self.play_state().editor_ui;
+        let now = self.play_now_ms();
+        if let Some(track) = ui
+            .preview
+            .deck_handoff
+            .filter(|t| !t.is_returning() && !t.is_finished(now) && !ui.reduced_motion)
+        {
+            let current = self.play_state().preview_slideshow()?.current_board()?;
+            let board = self.play_session()?.root_scene_rect(current)?;
+            let camera = track.current(target.0, now);
+            Some((camera, presentation_handoff::project_board(camera, board)))
+        } else {
+            Some(target)
+        }
+    }
+
+    fn start_deck_entry(&mut self, source: Viewport) {
+        let now = self.play_now_ms();
+        let ui = &mut self.play_state_mut().editor_ui;
+        ui.preview.deck_handoff =
+            (!ui.reduced_motion).then(|| DeckCameraHandoff::enter(source, now));
+    }
+
+    fn start_deck_from_rail(&mut self, active: Option<usize>) {
+        let Some(index) = active else {
+            return;
+        };
+        let state = self.play_state_mut();
+        if let Some(slides) = state.editor_ui.preview.slideshow.as_mut() {
+            let selected = &state.selection;
+            let follow = selected.set.len() == 1
+                && slides
+                    .boards()
+                    .iter()
+                    .any(|board| board == selected.anchor.as_str());
+            slides.start_from_rail(index, follow);
+        }
+    }
+
+    fn deck_exit(&self, w: f32, h: f32) -> Option<presentation_handoff::DeckExit> {
+        self.play_session()?;
+        let slides = self.play_state().preview_slideshow()?;
+        Some(presentation_handoff::DeckExit {
+            from: self.slideshow_camera(w, h).map(|frame| frame.0),
+            rail_board: slides
+                .rail_return()
+                .map(|(board, changed)| (board.to_string(), changed)),
+        })
+    }
+
+    fn settle_deck_entry_for_paint(&mut self, w: f32, h: f32) {
+        if self.play_state().editor_ui.preview.deck_handoff.is_none() {
+            return;
+        }
+        let target = self.slideshow_stage_camera(w, h).map(|frame| frame.0);
+        let now = self.play_now_ms();
+        let ui = &mut self.play_state_mut().editor_ui;
+        let Some(mut track) = ui.preview.deck_handoff else {
+            return;
+        };
+        if let Some(target) = target.filter(|_| !ui.reduced_motion && !track.is_finished(now)) {
+            track.retarget(target, now);
+            ui.preview.deck_handoff = Some(track);
+        } else {
+            ui.preview.deck_handoff = None;
+        }
+    }
+
+    fn settle_deck_entry_for_navigation(&mut self) {
+        // An explicit slide/zoom command owns the next pose. Do not drive
+        // the handoff and the independent Fit/100% track at the same time.
+        self.play_state_mut().editor_ui.preview.deck_handoff = None;
+    }
+
+    fn paint_deck_scene(
+        &self,
+        backend: &mut dyn RenderBackend,
+        shell: PresentationShell,
+        theme: &Theme,
+        dark: bool,
+    ) {
+        let Some(session) = self.play_session() else {
+            return;
+        };
+        let Some((camera, board)) = self.slideshow_camera(shell.stage.size.x, shell.stage.size.y)
+        else {
+            return;
+        };
+        let now = self.play_now_ms();
+        let context = self
+            .play_state()
+            .editor_ui
+            .preview
+            .deck_handoff
+            .map_or(0.0, |track| track.context_opacity(now));
+        backend.save();
+        if context <= 0.0 {
+            backend.clip_rect(board);
+        }
+        session.paint_scene(
+            backend,
+            shell.stage,
+            (camera.pan_x, camera.pan_y),
+            camera.zoom,
+            now,
+        );
+        backend.restore();
+        if context > 0.0 {
+            shell.paint_context_mask(backend, theme, dark, board, 1.0 - context);
+        }
     }
 
     fn set_slideshow_zoom(&mut self, actual_size: bool) {
@@ -117,12 +232,17 @@ pub trait PresentationHost {
     fn activate_play_control(&mut self, button: Button) {
         match button {
             Button::Previous => {
-                self.play_state_mut().cycle_preview_slideshow(-1);
+                if self.play_state_mut().cycle_preview_slideshow(-1) {
+                    self.settle_deck_entry_for_navigation();
+                }
             }
             Button::Next => {
-                self.play_state_mut().cycle_preview_slideshow(1);
+                if self.play_state_mut().cycle_preview_slideshow(1) {
+                    self.settle_deck_entry_for_navigation();
+                }
             }
             Button::Zoom => {
+                self.settle_deck_entry_for_navigation();
                 let actual_size = self
                     .play_state()
                     .editor_ui
@@ -149,12 +269,17 @@ pub trait PresentationHost {
         if self.play_session().is_some() && self.play_state().preview_slideshow().is_some() {
             match slideshow_key(key) {
                 Some(SlideshowKey::Step(delta)) => {
-                    self.play_state_mut().cycle_preview_slideshow(delta);
+                    if self.play_state_mut().cycle_preview_slideshow(delta) {
+                        self.settle_deck_entry_for_navigation();
+                    }
                 }
                 Some(SlideshowKey::End(last)) => {
-                    self.play_state_mut().preview_slideshow_to_end(last);
+                    if self.play_state_mut().preview_slideshow_to_end(last) {
+                        self.settle_deck_entry_for_navigation();
+                    }
                 }
                 Some(SlideshowKey::ActualSize(actual)) => {
+                    self.settle_deck_entry_for_navigation();
                     self.set_slideshow_zoom(actual);
                 }
                 None => return false,

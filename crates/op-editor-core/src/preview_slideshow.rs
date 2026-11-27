@@ -59,6 +59,7 @@ pub fn slideshow_key(key: &str) -> Option<SlideshowKey> {
 pub struct SlideshowState {
     boards: Vec<String>,
     index: usize,
+    rail_start: Option<usize>,
 }
 
 impl SlideshowState {
@@ -66,7 +67,24 @@ impl SlideshowState {
     /// empty deck — there is nothing to present, and every method below
     /// would have to invent an answer.
     pub fn new(boards: Vec<String>) -> Option<Self> {
-        (!boards.is_empty()).then_some(Self { boards, index: 0 })
+        (!boards.is_empty()).then_some(Self {
+            boards,
+            index: 0,
+            rail_start: None,
+        })
+    }
+
+    /// The Slides navigator presents the slide at the editor camera. Only
+    /// an explicit board selection authorizes following a slide on return.
+    pub fn start_from_rail(&mut self, index: usize, follow_board: bool) {
+        self.go_to(index);
+        self.rail_start = follow_board.then_some(self.index);
+    }
+
+    /// The return target for a board-focused Slides launch. Reframe only
+    /// when the presentation changed slides, not when it returns in place.
+    pub fn rail_return(&self) -> Option<(&str, bool)> {
+        Some((self.current_board()?, self.rail_start? != self.index))
     }
 
     /// Node ids of the boards, in the order they are presented.

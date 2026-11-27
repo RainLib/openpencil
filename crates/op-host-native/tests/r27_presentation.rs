@@ -81,6 +81,7 @@ fn explicit_navigation_wraps_with_fixed_content_and_keeps_the_editor_undo_target
     paint(&mut host, "editor-before");
 
     assert!(host.enter_preview((W, H)));
+    host.set_now_ms(1_500);
     present(&mut host, false, false, "slide-a-fit");
     let tree = host.accessibility_tree_update(W, H);
     for label in ["Previous slide", "Next slide"] {
@@ -122,6 +123,7 @@ fn explicit_navigation_wraps_with_fixed_content_and_keeps_the_editor_undo_target
         LeftPanelTab::Slides
     );
     assert_eq!(host.editor_state().doc, doc);
+    host.set_now_ms(host.now_ms() + 500);
     paint(&mut host, "editor-returned");
     assert!(host.apply_nudge(1.0, 0.0));
     assert_ne!(host.editor_state().doc, doc);
@@ -129,5 +131,6 @@ fn explicit_navigation_wraps_with_fixed_content_and_keeps_the_editor_undo_target
     assert_eq!(host.editor_state().doc, doc);
     paint(&mut host, "editor-undone");
     assert!(host.enter_preview((W, H)));
+    host.set_now_ms(host.now_ms() + 500);
     present(&mut host, false, false, "reentered");
 }

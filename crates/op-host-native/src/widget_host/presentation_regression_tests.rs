@@ -64,11 +64,14 @@ fn r6_deck_paints_both_slides_and_restores_editor_on_reentry() {
     let camera = host.editor_state.viewport;
     let doc = host.editor_state.doc.clone();
 
+    host.set_now_ms(1_000);
     assert!(host.enter_preview(VIEW));
     assert_eq!(
         host.presentation_shell(VIEW.0, VIEW.1).stage,
         Rect::xywh(0.0, 0.0, VIEW.0, VIEW.1)
     );
+    // Stable stage pixels, after the separately tested editor handoff.
+    host.set_now_ms(1_500);
     let first = raster(&mut host, VIEW.0, VIEW.1);
     assert_eq!(rgb(&first, VIEW.0, 50.0, 140.0), [255; 3]);
     assert_eq!(rgb(&first, VIEW.0, 8.0, 200.0), [24, 24, 27]);

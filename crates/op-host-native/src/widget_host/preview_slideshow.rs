@@ -113,6 +113,7 @@ impl WidgetHostNative {
             return false;
         }
         // Paint frames the new board against the next frame's viewport.
+        self.settle_deck_entry_for_navigation();
         self.mark_dirty();
         true
     }
@@ -124,6 +125,7 @@ impl WidgetHostNative {
         h: f32,
     ) {
         self.settle_slideshow_zoom_for_paint();
+        self.settle_deck_entry_for_paint(w, h);
         let Some(session) = self.preview.as_ref() else {
             return;
         };
@@ -135,18 +137,12 @@ impl WidgetHostNative {
             ui.theme_mode == op_editor_core::ThemeMode::Dark,
         );
         if self.preview_slideshow_active() {
-            if let Some((camera, board)) = self.slideshow_camera(w, h) {
-                backend.save();
-                backend.clip_rect(board);
-                session.paint_scene(
-                    backend,
-                    shell.stage,
-                    (camera.pan_x, camera.pan_y),
-                    camera.zoom,
-                    self.now_ms,
-                );
-                backend.restore();
-            }
+            self.paint_deck_scene(
+                backend,
+                shell,
+                &self.theme,
+                ui.theme_mode == op_editor_core::ThemeMode::Dark,
+            );
         } else {
             if self.device_mode_active() {
                 self.paint_device_frame(backend, shell.stage);
@@ -181,6 +177,7 @@ impl WidgetHostNative {
         if !self.editor_state.preview_slideshow_to_end(last) {
             return false;
         }
+        self.settle_deck_entry_for_navigation();
         self.mark_dirty();
         true
     }

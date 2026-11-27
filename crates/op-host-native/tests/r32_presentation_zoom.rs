@@ -103,6 +103,8 @@ fn zoom_uses_the_deck_camera_and_native_wake_chain_without_touching_editor_state
     render(&mut host, WIDE, "editor-before");
     assert_eq!(host.next_animation_deadline_ms(), None);
     assert!(host.enter_preview(WIDE));
+    let zoom_start = 1_500;
+    host.set_now_ms(zoom_start);
     let fit_wide = (WIDE.0 - 80.0) / 640.0;
     let fit_narrow = (NARROW.0 - 80.0) / 640.0;
     board(&mut host, WIDE, fit_wide, false, "wide-fit");
@@ -112,9 +114,9 @@ fn zoom_uses_the_deck_camera_and_native_wake_chain_without_touching_editor_state
     host.apply_cursor_move(1208.0, 1003.0);
     assert!(host.apply_press(1208.0, 1003.0, WIDE.0, WIDE.1));
     assert!(host.apply_release_with_viewport(WIDE.0, WIDE.1));
-    assert_eq!(host.next_animation_deadline_ms(), Some(1_016));
+    assert_eq!(host.next_animation_deadline_ms(), Some(zoom_start + 16));
     board(&mut host, WIDE, fit_wide, false, "toggle-start");
-    host.set_now_ms(1_095);
+    host.set_now_ms(zoom_start + 95);
     let fraction = 1.0 - 0.75_f32.powi(4);
     board(
         &mut host,
@@ -142,7 +144,7 @@ fn zoom_uses_the_deck_camera_and_native_wake_chain_without_touching_editor_state
         "reversal-start",
     );
     assert!(host.preview_dispatch_key("ArrowLeft", false));
-    host.set_now_ms(1_185);
+    host.set_now_ms(zoom_start + 185);
     let reverse = fraction * 0.8_f32.powi(4);
     board(
         &mut host,
@@ -151,10 +153,10 @@ fn zoom_uses_the_deck_camera_and_native_wake_chain_without_touching_editor_state
         true,
         "reverse-on-b",
     );
-    host.set_now_ms(1_570);
+    host.set_now_ms(zoom_start + 570);
     assert_eq!(
         host.next_animation_deadline_ms(),
-        Some(1_571),
+        Some(zoom_start + 571),
         "late timer still owes final paint"
     );
     board(&mut host, NARROW, fit_narrow, true, "narrow-fit-terminal");
@@ -166,7 +168,7 @@ fn zoom_uses_the_deck_camera_and_native_wake_chain_without_touching_editor_state
     assert_eq!(host.next_animation_deadline_ms(), None);
     host.editor_state_mut().editor_ui.reduced_motion = false;
     assert!(host.preview_dispatch_key("0", false));
-    host.set_now_ms(1_660);
+    host.set_now_ms(zoom_start + 660);
     assert!(host.slideshow_zoom_deadline_ms().is_some());
     assert!(host.apply_escape());
     assert_eq!(host.slideshow_zoom_deadline_ms(), None);
@@ -177,9 +179,11 @@ fn zoom_uses_the_deck_camera_and_native_wake_chain_without_touching_editor_state
         LeftPanelTab::Slides
     );
     assert_eq!(host.editor_state().doc, doc);
+    host.set_now_ms(host.now_ms() + 500);
     render(&mut host, WIDE, "editor-returned");
     assert!(host.apply_nudge(1.0, 0.0) && host.apply_undo());
     assert_eq!(host.editor_state().doc, doc);
     assert!(host.enter_preview(WIDE));
+    host.set_now_ms(host.now_ms() + 500);
     board(&mut host, WIDE, fit_wide, false, "reopened-fit");
 }

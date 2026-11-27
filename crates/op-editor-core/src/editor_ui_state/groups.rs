@@ -34,6 +34,8 @@ pub struct PreviewState {
     pub canvas_camera: Option<crate::Viewport>,
     /// Fit / actual-size camera state scoped to the presentation shell.
     pub slideshow_zoom: crate::slideshow_zoom::SlideshowZoom,
+    /// Deck entry or paint-only return. May outlive Play's input mode.
+    pub deck_handoff: Option<crate::deck_camera_handoff::DeckCameraHandoff>,
     /// Fullscreen entered from the Play control is returned to windowed on exit.
     pub owns_fullscreen: bool,
     /// Non-fatal warnings raised when the runtime was last built from

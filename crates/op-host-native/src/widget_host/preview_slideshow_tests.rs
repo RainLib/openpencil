@@ -97,9 +97,9 @@ fn a_deck_presents_from_board_zero_and_arrow_keys_move_through_it() {
 fn the_presented_board_is_framed_by_the_viewport_fit() {
     let _guard = test_lock();
     let mut host = host_with(THREE_BOARD_DECK, Some(TemplateScene::Slides));
-
     let editor_camera = host.editor_state.viewport;
     host.enter_preview((1920.0, 1080.0));
+    host.set_now_ms(host.now_ms() + 500);
     let (first_camera, first_board) = host.slideshow_camera(1920.0, 1080.0).unwrap();
     assert_eq!(first_board.origin.y, 40.0);
     assert_eq!(first_board.size.y, 1000.0);
@@ -116,6 +116,7 @@ fn the_presented_board_is_framed_by_the_viewport_fit() {
     assert!(host.apply_escape());
     assert_eq!(host.editor_state.viewport, editor_camera);
     assert!(host.enter_preview((1920.0, 1080.0)));
+    host.set_now_ms(host.now_ms() + 500);
     assert_eq!(
         host.slideshow_camera(1920.0, 1080.0).unwrap().0,
         first_camera

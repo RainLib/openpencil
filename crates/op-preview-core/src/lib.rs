@@ -84,6 +84,7 @@ mod mode_transition;
 mod motion;
 mod motion_viewport;
 mod present;
+pub mod presentation_handoff;
 pub mod presentation_host;
 mod scene_helpers;
 mod session;

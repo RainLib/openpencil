@@ -13,6 +13,7 @@ use op_editor_ui::widgets::{
     Widget,
 };
 use op_editor_ui::{Point2D, Rect, RenderBackend};
+use op_preview_core::presentation_handoff;
 
 impl WidgetHostNative {
     /// Paint the editor-UI composition.
@@ -195,8 +196,13 @@ impl WidgetHostNative {
             canvas_geometry::canvas_rect(&self.editor_state, viewport_width, viewport_height);
         let canvas_w = canvas_rect.size.x;
         let canvas_h = canvas_rect.size.y;
+        let return_camera = presentation_handoff::editor_paint_camera(
+            &mut self.editor_state,
+            canvas_rect.origin,
+            self.now_ms,
+        );
         if canvas_w > 0.0 && canvas_h > 0.0 {
-            if self.serve_canvas_from_pan_cache(frame, canvas_rect) {
+            if return_camera.is_none() && self.serve_canvas_from_pan_cache(frame, canvas_rect) {
                 self.degraded_canvas_on_screen = self.pan_cache.as_ref().is_none_or(|c| !c.sharp);
             } else {
                 self.degraded_canvas_on_screen = self.fast_interaction_active();
@@ -207,7 +213,9 @@ impl WidgetHostNative {
                 // margin) so following pure-pan frames blit it above.
                 // Zoom ticks never build: the next tick's zoom change
                 // would invalidate the freshly built layer anyway.
-                let build_pan_cache = self.pan_cache_usable() && !self.last_gesture_was_zoom;
+                let build_pan_cache = return_camera.is_none()
+                    && self.pan_cache_usable()
+                    && !self.last_gesture_was_zoom;
                 let cached_layer = {
                     // Mid layout transition and/or at the timeline playhead.
                     let transition_scene =
@@ -219,6 +227,9 @@ impl WidgetHostNative {
                         );
                     let canvas_scene = transition_scene.as_ref().unwrap_or(&self.layout_scene);
                     let mut canvas = CanvasViewport::from_editor(&self.editor_state, canvas_scene);
+                    if let Some(camera) = return_camera {
+                        canvas.set_presentation_return_camera(camera);
+                    }
                     canvas.set_auto_line_boxes(self.scene_cache.canvas_line_boxes());
                     canvas.now_ms = self.now_ms;
                     canvas.fast_interaction = self.canvas_fast_interaction_active();

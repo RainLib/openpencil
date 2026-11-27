@@ -277,8 +277,22 @@ impl crate::repaint_ctx::RepaintContext for CkInner {
         self.backend.remove_imported_font(family);
     }
     fn repaint(&mut self) -> Result<(), JsValue> {
-        // CanvasKit present is infallible (GPU flush, no pixel round-trip).
-        CkInner::repaint(self);
+        // An async completion can land just after the first Deck frame,
+        // even with Reduce Motion. Hand its wake to the Deck's existing
+        // frame owner instead of submitting a second frame outside rAF.
+        if self.host.preview_slideshow_active()
+            || self
+                .host
+                .editor_state()
+                .editor_ui
+                .preview
+                .deck_handoff
+                .is_some()
+        {
+            crate::repaint_coalescer::request();
+        } else {
+            CkInner::repaint(self);
+        }
         Ok(())
     }
 }

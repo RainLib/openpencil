@@ -30,6 +30,13 @@ impl WidgetHostNative {
         if !self.over_canvas(x, y, viewport_width, viewport_height) {
             return None;
         }
+        if op_preview_core::presentation_handoff::settle_for_canvas_press(
+            &mut self.editor_state,
+            self.now_ms,
+        ) {
+            self.mark_dirty();
+            return Some(true);
+        }
         use op_editor_core::Tool;
         // Any canvas press blurs the chrome text inputs first —
         // node hit or not, the pointer left every input (DOM

@@ -17,7 +17,7 @@ use op_editor_ui::widgets::{
 };
 use op_editor_ui::{Point2D, Rect, RenderBackend};
 #[cfg(feature = "canvaskit")]
-use op_preview_core::presentation_host::PresentationHost;
+use op_preview_core::{presentation_handoff, presentation_host::PresentationHost};
 
 impl WidgetHost {
     /// Backend-generic public paint entry (used by the CanvasKit host).
@@ -222,6 +222,18 @@ impl WidgetHost {
             origin: Point2D::new(canvas_left, canvas_top),
             size: Point2D::new(canvas_w, canvas_h),
         };
+        #[cfg(feature = "canvaskit")]
+        let return_camera = {
+            let camera = presentation_handoff::editor_paint_camera(
+                &mut self.editor_state,
+                canvas_rect.origin,
+                self.now_ms,
+            );
+            if camera.is_some() {
+                crate::repaint_coalescer::request();
+            }
+            camera
+        };
         if canvas_w > 0.0 && canvas_h > 0.0 {
             {
                 // Mid layout transition and/or at the timeline playhead.
@@ -234,6 +246,10 @@ impl WidgetHost {
                     );
                 let canvas_scene = transition_scene.as_ref().unwrap_or(&self.layout_scene);
                 let mut canvas = CanvasViewport::from_editor(&self.editor_state, canvas_scene);
+                #[cfg(feature = "canvaskit")]
+                if let Some(camera) = return_camera {
+                    canvas.set_presentation_return_camera(camera);
+                }
                 canvas.set_auto_line_boxes(self.scene_cache.canvas_line_boxes());
                 canvas.now_ms = self.now_ms;
                 canvas.set_node_drag_active(self.node_drag.as_ref().is_some_and(|drag| drag.moved));
@@ -524,6 +540,7 @@ impl WidgetHost {
             || screen_animating
             || self.preview_wake_deadline_ms().is_some()
             || self.slideshow_zoom_deadline_ms().is_some()
+            || self.editor_state.editor_ui.preview.deck_handoff.is_some()
         {
             crate::repaint_coalescer::request();
         }

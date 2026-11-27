@@ -10,6 +10,8 @@ use op_editor_ui::widgets::host_canvas_geometry as canvas_geometry;
 use op_editor_ui::widgets::slides_panel_flow as flow;
 use op_editor_ui::widgets::{BoardChip, SlidesPanelLayout, SlidesPanelTabs};
 use op_editor_ui::{Point2D, Rect};
+#[cfg(feature = "canvaskit")]
+use op_preview_core::presentation_host::PresentationHost;
 
 /// Everything an event or a paint needs about the panel.
 pub(in crate::widget_host) struct SlidesFrame {
@@ -238,8 +240,14 @@ impl WidgetHost {
         if self.editor_state.editor_ui.slides_panel.pressed.is_none() {
             return false;
         }
+        #[cfg(feature = "canvaskit")]
+        let mut start = None;
         let outcome = match self.slides_panel_frame(viewport_w, viewport_h) {
             Some(slides) => {
+                #[cfg(feature = "canvaskit")]
+                {
+                    start = slides.active;
+                }
                 let outcome = flow::release(&mut self.editor_state, &slides.layout);
                 if let flow::SlidesRelease::Activate(index) = outcome {
                     if let Some(chip) = slides.chips.get(index) {
@@ -277,7 +285,9 @@ impl WidgetHost {
                 #[cfg(feature = "canvaskit")]
                 {
                     let op_ck = self.op_ck.clone();
-                    let _ = self.enter_preview_from_browser(viewport_w, viewport_h, op_ck.as_ref());
+                    if self.enter_preview_from_browser(viewport_w, viewport_h, op_ck.as_ref()) {
+                        self.start_deck_from_rail(start);
+                    }
                 }
                 #[cfg(not(feature = "canvaskit"))]
                 {

@@ -3,7 +3,7 @@
 
 use super::WidgetHost;
 use op_editor_core::preview_slideshow::SlideshowToolbarButton as Button;
-use op_preview_core::presentation_host::PresentationHost;
+use op_preview_core::{presentation_handoff, presentation_host::PresentationHost};
 
 /// Minimum screen-space travel before a presentation drag becomes a swipe.
 ///
@@ -200,6 +200,7 @@ impl WidgetHost {
         if self.preview.is_some() {
             return true;
         }
+        let deck_source = presentation_handoff::entry_source(&self.editor_state, self.now_ms);
         self.prepare_preview_entry();
         let (_canvas_left, _canvas_y, canvas_w, canvas_h) =
             self.canvas_region(viewport_w, viewport_h);
@@ -226,7 +227,9 @@ impl WidgetHost {
                 self.editor_state.editor_ui.preview.warnings = session.warnings().to_vec();
                 self.preview = Some(session);
                 self.initialize_device_preview(viewport_w, viewport_h);
-                if !self.begin_slideshow_if_deck() && !self.device_mode_active() {
+                if self.begin_slideshow_if_deck() {
+                    self.start_deck_entry(deck_source);
+                } else if !self.device_mode_active() {
                     self.center_canvas_on_preview_root(viewport_w, viewport_h);
                 }
                 if let Some(settled) = self.preview_device_frame.as_ref().map(|f| f.frame) {
@@ -272,6 +275,7 @@ impl WidgetHost {
             return false;
         }
         // Paint frames the new board against the next frame's viewport.
+        self.settle_deck_entry_for_navigation();
         self.mark_dirty();
         true
     }
@@ -283,6 +287,7 @@ impl WidgetHost {
         h: f32,
     ) {
         self.settle_slideshow_zoom_for_paint();
+        self.settle_deck_entry_for_paint(w, h);
         let Some(session) = self.preview.as_ref() else {
             return;
         };
@@ -294,18 +299,12 @@ impl WidgetHost {
             ui.theme_mode == op_editor_core::ThemeMode::Dark,
         );
         if self.preview_slideshow_active() {
-            if let Some((camera, board)) = self.slideshow_camera(w, h) {
-                backend.save();
-                backend.clip_rect(board);
-                session.paint_scene(
-                    backend,
-                    shell.stage,
-                    (camera.pan_x, camera.pan_y),
-                    camera.zoom,
-                    self.now_ms,
-                );
-                backend.restore();
-            }
+            self.paint_deck_scene(
+                backend,
+                shell,
+                &self.theme,
+                ui.theme_mode == op_editor_core::ThemeMode::Dark,
+            );
         } else {
             if self.device_mode_active() {
                 self.paint_device_frame(backend, shell.stage);

@@ -248,6 +248,15 @@ impl WidgetHostNative {
             self.slideshow_zoom_deadline_ms(),
             self.now_ms,
         );
+        next = bookkeeping::fold_preview_deadline(
+            next,
+            self.editor_state
+                .editor_ui
+                .preview
+                .deck_handoff
+                .map(|track| track.deadline(self.now_ms)),
+            self.now_ms,
+        );
         // Enter has no runtime animation deadline until the canvas/device
         // merge settles and begins lifecycle. Exit also needs its final frame
         // to tear down the runtime, even when the document itself is static.

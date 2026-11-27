@@ -16,6 +16,7 @@ use op_editor_ui::widgets::host_canvas_geometry as canvas_geometry;
 use op_editor_ui::widgets::slides_panel_flow as flow;
 use op_editor_ui::widgets::{BoardChip, SlidesPanelLayout, SlidesPanelTabs};
 use op_editor_ui::{Point2D, Rect, RenderBackend};
+use op_preview_core::presentation_host::PresentationHost;
 
 use crate::backend::NativeFrameBackend;
 
@@ -321,8 +322,10 @@ impl WidgetHostNative {
         if self.editor_state.editor_ui.slides_panel.pressed.is_none() {
             return false;
         }
+        let mut start = None;
         let outcome = match self.slides_panel_frame(viewport_w, viewport_h) {
             Some(slides) => {
+                start = slides.active;
                 let outcome = flow::release(&mut self.editor_state, &slides.layout);
                 if let flow::SlidesRelease::Activate(index) = outcome {
                     if let Some(chip) = slides.chips.get(index) {
@@ -346,11 +349,11 @@ impl WidgetHostNative {
                 true
             }
             flow::SlidesRelease::Present => {
-                // The same path the TopBar's Play button takes, so the
-                // action bar and the top bar cannot start two different
-                // kinds of presentation.
+                // Use the same Play session, at the rail's active board.
                 let (_x, _y, cw, ch) = self.canvas_region(viewport_w, viewport_h);
-                self.enter_preview((cw, ch));
+                if self.enter_preview((cw, ch)) {
+                    self.start_deck_from_rail(start);
+                }
                 self.mark_dirty();
                 true
             }
