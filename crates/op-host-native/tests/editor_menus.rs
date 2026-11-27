@@ -11,6 +11,8 @@ use op_host_native::{NativeBackend, NativeFrameBackend, WidgetHostNative};
 
 #[path = "editor_menus/copy_feedback.rs"]
 mod copy_feedback;
+#[path = "editor_menus/document_clipboard.rs"]
+mod document_clipboard;
 #[path = "editor_menus/stack_order.rs"]
 mod stack_order;
 #[path = "editor_menus/tailwind.rs"]
@@ -75,6 +77,16 @@ fn key(host: &mut WidgetHostNative, key: &str) {
         host.apply_editor_navigation_key(key, key, None, (false, false, false), false),
         Some(true)
     );
+}
+
+fn focus_menu_item(host: &mut WidgetHostNative, size: Size, action: u64) {
+    for _ in 0..16 {
+        if tree(host, size).focus.0 == action {
+            return;
+        }
+        key(host, "ArrowDown");
+    }
+    assert_eq!(tree(host, size).focus.0, action);
 }
 
 fn assert_alpha(
@@ -327,8 +339,7 @@ fn layers_copy_as_projects_the_child_and_delivers_selected_svg_without_history()
             if source == "pointer" {
                 click(&mut host, size, trigger);
             } else if source == "keyboard" {
-                key(&mut host, "ArrowDown");
-                key(&mut host, "ArrowDown");
+                focus_menu_item(&mut host, size, opener);
                 key(&mut host, "ArrowRight");
                 key(&mut host, "End");
             } else {
@@ -516,8 +527,7 @@ fn layers_html_delivers_static_selected_markup_through_the_text_queue() {
             if source == "pointer" {
                 click(&mut host, size, opener_rect);
             } else {
-                key(&mut host, "ArrowDown");
-                key(&mut host, "ArrowDown");
+                focus_menu_item(&mut host, size, opener);
                 key(&mut host, "ArrowRight");
             }
             let choices = tree(&mut host, size);

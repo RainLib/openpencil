@@ -33,28 +33,30 @@ impl WidgetHostNative {
 
         let mutation = match action {
             Action::CopyAs => return, // Shared disclosure routing owns this row.
-            Action::RenameLayer => Mutation::NodeProperty(Field::Name),
-            Action::BringToFront | Action::SendToBack => Mutation::NodeMove,
-            Action::Duplicate => Mutation::Unsupported(Unsupported::Duplicate),
-            Action::Delete => Mutation::NodeDelete,
-            Action::GroupSelection => Mutation::Group,
+            Action::Copy => None,     // Local document clipboard, not a mutation.
+            Action::Paste => Some(Mutation::Unsupported(Unsupported::ClipboardPaste)),
+            Action::RenameLayer => Some(Mutation::NodeProperty(Field::Name)),
+            Action::BringToFront | Action::SendToBack => Some(Mutation::NodeMove),
+            Action::Duplicate => Some(Mutation::Unsupported(Unsupported::Duplicate)),
+            Action::Delete => Some(Mutation::NodeDelete),
+            Action::GroupSelection => Some(Mutation::Group),
             Action::BooleanUnion
             | Action::BooleanSubtract
             | Action::BooleanIntersect
-            | Action::BooleanExclude => Mutation::Unsupported(Unsupported::NodeReplacement),
+            | Action::BooleanExclude => Some(Mutation::Unsupported(Unsupported::NodeReplacement)),
             Action::CreateComponent | Action::DetachComponent | Action::DetachInstance => {
-                Mutation::Unsupported(Unsupported::Components)
+                Some(Mutation::Unsupported(Unsupported::Components))
             }
             Action::ToggleLock | Action::ToggleVisibility => {
-                Mutation::Unsupported(Unsupported::VisibilityAndLocking)
+                Some(Mutation::Unsupported(Unsupported::VisibilityAndLocking))
             }
             Action::RenamePage
             | Action::DuplicatePage
             | Action::MovePageUp
             | Action::MovePageDown
-            | Action::DeletePage => Mutation::Unsupported(Unsupported::PageStructure),
+            | Action::DeletePage => Some(Mutation::Unsupported(Unsupported::PageStructure)),
         };
-        if !self.collab_allows_document_mutation(mutation) {
+        if mutation.is_some_and(|mutation| !self.collab_allows_document_mutation(mutation)) {
             return;
         }
         match press_flow::apply_layer_context_action(

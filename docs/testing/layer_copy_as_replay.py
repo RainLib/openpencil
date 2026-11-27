@@ -100,6 +100,17 @@ class CopyReplay(MenusReplay):
     def focus(self, ident):
         return until(self.ui,lambda u:u["focusId"]==str(ident),f"focus did not return to {ident}")
 
+    def focus_parent_item(self, ident):
+        visited=[]
+        for _ in range(16):
+            active=self.ui()["focusId"]
+            visited.append(active)
+            if active==str(ident):
+                return
+            self.key("ArrowDown")
+            self.js("new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))")
+        raise AssertionError((ident,visited))
+
     def focus_svg_after_open(self):
         self.wait_id(SVG)
         self.key("End")
@@ -220,9 +231,7 @@ class CopyReplay(MenusReplay):
         assert self.ui()["ids"][row]["selected"]=="true"
 
         self.root(row)
-        self.key("ArrowDown")
-        self.key("ArrowDown")
-        self.focus(OPENER)
+        self.focus_parent_item(OPENER)
         self.key("ArrowRight")
         self.focus_svg_after_open()
         self.key("Enter")

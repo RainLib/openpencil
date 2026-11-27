@@ -87,9 +87,7 @@ class PngReplay(CopyReplay):
         if pointer:
             self.move(*center(box(root,OPENER)))
         else:
-            self.key("ArrowDown")
-            self.key("ArrowDown")
-            self.focus(OPENER)
+            self.focus_parent_item(OPENER)
             self.key("ArrowRight")
         steady=until(self.ui,lambda u:box(u,CHILD) and
                      abs(box(u,CHILD)[3]-(64+28*sum(bool(box(u,id)) for id in (HTML,TAILWIND,JSON))))<.001,

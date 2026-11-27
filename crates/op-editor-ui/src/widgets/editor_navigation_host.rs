@@ -561,7 +561,7 @@ macro_rules! impl_professional_editor_host {
                     Effect::Layer(action, target) => {
                         self.dispatch_layer_context_action(action, target);
                         let ui = &mut self.editor_state.editor_ui;
-                        if !action.is_stack_order()
+                        if !action.restores_layer_row()
                             || !op_editor_core::editor_ui_state::editor_menus::dismiss(
                                 ui,
                                 op_editor_core::editor_ui_state::editor_menus::MenuKind::Layer,

@@ -1,7 +1,7 @@
 //! Editor clipboard ops — `Cmd+C` / `Cmd+X` / `Cmd+V` parity.
 //!
 //! The clipboard buffer is a `Vec<PenNode>` carried on
-//! `EditorState`. Copy / cut fill it; paste drains it (clones, so
+//! `EditorState`. Copy / cut fill it; paste reads it (clones, so
 //! repeated paste works). Cut is atomic — a failed delete leg
 //! restores the prior clipboard so a no-op cut looks like a no-op.
 
@@ -81,13 +81,10 @@ impl EditorState {
         if self.clipboard.is_empty() {
             return Ok(Vec::new());
         }
-        let mut taken = self.collect_node_ids();
-        let originals = self.clipboard.clone();
         let anchor = self.selection.set.first().cloned();
-        let mut staged_children = self.active_children().to_vec();
-        let children = &mut staged_children;
+        let children = self.active_children();
         // Resolve the paste target before any mutation.
-        let (parent, mut insert_index): (Option<NodeId>, Option<usize>) = match anchor
+        let (parent, insert_index) = match anchor
             .as_ref()
             .and_then(|a| walkers::find_node(children, a).map(|n| n.children().is_some()))
         {
@@ -102,6 +99,69 @@ impl EditorState {
             // Nothing selected (or stale id): top-level append.
             None => (None, None),
         };
+        self.paste_clipboard_to(
+            allocator,
+            Some(offset_doc_px),
+            parent.as_ref(),
+            insert_index,
+        )
+    }
+
+    /// The Layers menu supports one known shape pasted into its same sibling group.
+    /// Keep other clipboard/target combinations on the existing shortcut path.
+    pub fn can_paste_layer_clipboard(&self, target: &NodeId) -> bool {
+        self.layer_clipboard_parent(target).is_some()
+    }
+
+    fn layer_clipboard_parent(&self, target: &NodeId) -> Option<Option<NodeId>> {
+        if self.selection_count() != 1 || !self.is_selected(target) {
+            return None;
+        }
+        let [source] = self.clipboard.as_slice() else {
+            return None;
+        };
+        let ordinary_shape =
+            |node: &PenNode| matches!(node, PenNode::Rectangle(_) | PenNode::Ellipse(_));
+        let children = self.active_children();
+        if !ordinary_shape(source) || !find_node(children, target).is_some_and(ordinary_shape) {
+            return None;
+        }
+        let source = NodeId::new_opt(source.id_str())?;
+        let (source_parent, _) = walkers::find_parent_and_index(children, &source)?;
+        let (target_parent, _) = walkers::find_parent_and_index(children, target)?;
+        (source_parent == target_parent).then_some(target_parent)
+    }
+
+    /// Insert at the front of the clicked row's sibling group without moving
+    /// the copied coordinates. Record only a real insertion in history.
+    pub fn paste_layer_clipboard_with_allocator(
+        &mut self,
+        target: &NodeId,
+        allocator: &mut dyn IdAllocator,
+    ) -> Result<bool, IdAllocError> {
+        let Some(parent) = self.layer_clipboard_parent(target) else {
+            return Ok(false);
+        };
+        let snapshot = self.snapshot_for_history();
+        let ids = self.paste_clipboard_to(allocator, None, parent.as_ref(), Some(0))?;
+        if ids.is_empty() {
+            return Ok(false);
+        }
+        self.history_push_past(snapshot);
+        Ok(true)
+    }
+
+    fn paste_clipboard_to(
+        &mut self,
+        allocator: &mut dyn IdAllocator,
+        offset_doc_px: Option<f64>,
+        parent: Option<&NodeId>,
+        mut insert_index: Option<usize>,
+    ) -> Result<Vec<NodeId>, IdAllocError> {
+        let mut taken = self.collect_node_ids();
+        let originals = self.clipboard.clone();
+        let mut staged_children = self.active_children().to_vec();
+        let children = &mut staged_children;
         let mut new_ids: Vec<NodeId> = Vec::with_capacity(originals.len());
         for original in &originals {
             // TS quirk ported verbatim (use-clipboard-shortcuts.ts:
@@ -123,7 +183,7 @@ impl EditorState {
                             &cid,
                             allocator,
                             &mut taken,
-                            offset_doc_px,
+                            offset_doc_px.unwrap_or(0.0),
                         )? {
                             new_ids.push(minted);
                             continue;
@@ -132,9 +192,11 @@ impl EditorState {
                 }
             }
             let mut clone = walkers::deep_clone_with_allocator(original, allocator, &mut taken)?;
-            walkers::translate_subtree(&mut clone, offset_doc_px, offset_doc_px);
+            if let Some(offset) = offset_doc_px {
+                walkers::translate_subtree(&mut clone, offset, offset);
+            }
             let id = NodeId::new_opt(clone.id_str());
-            if !walkers::insert_into_parent(children, parent.as_ref(), insert_index, clone) {
+            if !walkers::insert_into_parent(children, parent, insert_index, clone) {
                 continue;
             }
             if let Some(id) = id {

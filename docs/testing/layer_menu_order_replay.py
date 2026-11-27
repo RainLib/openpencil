@@ -13,7 +13,7 @@ from layer_copy_as_replay import CHILD, OPENER, PARENT, PROBE, SVG, CopyReplay, 
 from layer_copy_html_probe import PROBE as TEXT_PROBE, own_text
 
 FRONT, BACK = "Bring to Front", "Send to Back"
-MENU = ["Rename","Copy as","Duplicate",FRONT,BACK,"Group Selection",
+MENU = ["Rename","Copy","Copy as","Paste","Duplicate",FRONT,BACK,"Group Selection",
         "Create Component","Toggle Lock","Toggle Visibility","Delete"]
 
 
@@ -107,9 +107,7 @@ class StackReplay(CopyReplay):
                 self.move(*center(box(steady,SVG)))
                 self.focus(SVG)
             else:
-                self.key("ArrowDown")
-                self.key("ArrowDown")
-                self.focus(OPENER)
+                self.focus_parent_item(OPENER)
                 self.key("ArrowRight")
                 self.focus_svg_after_open()
             index=self.js("htmlClipboardAudit.writes.length")
@@ -134,9 +132,7 @@ class StackReplay(CopyReplay):
         direct=self.record("keydown",lambda:self.key("Escape"))
         self.returned(row)
         self.root(row)
-        self.key("ArrowDown")
-        self.key("ArrowDown")
-        self.focus(OPENER)
+        self.focus_parent_item(OPENER)
         self.key("ArrowRight")
         self.focus_svg_after_open()
         self.shot(f"{env['w']}-child-open",env)

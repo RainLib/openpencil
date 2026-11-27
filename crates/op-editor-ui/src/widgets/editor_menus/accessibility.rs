@@ -22,6 +22,8 @@ pub const MAIN_SHAPE_ID: u64 = 71_002;
 pub const LAYER_MENU_ID: u64 = 71_003;
 const PRIMITIVES_ITEM: u64 = 71_100;
 const LAYER_ITEM: u64 = 71_200;
+const LAYER_COPY: u64 = 71_258;
+const LAYER_PASTE: u64 = 71_259;
 const LAYER_STACK_FRONT: u64 = 71_260;
 const LAYER_STACK_BACK: u64 = 71_261;
 const COPY_MENU: u64 = 71_270;
@@ -50,12 +52,30 @@ fn row_id(id: &op_editor_core::NodeId, eye: bool) -> u64 {
     (1 << 51) | ((hasher.finish() & ((1 << 50) - 1)) << 1) | u64::from(eye)
 }
 
-fn layer_item_id(action: LayerContextAction, index: usize) -> NodeId {
-    NodeId(match action {
-        LayerContextAction::BringToFront => LAYER_STACK_FRONT,
-        LayerContextAction::SendToBack => LAYER_STACK_BACK,
-        _ => LAYER_ITEM + index as u64,
-    })
+fn layer_items(
+    menu: &LayerContextMenu,
+) -> impl Iterator<Item = (usize, NodeId, LayerContextAction, &'static str, bool)> + '_ {
+    let mut legacy_index = 0;
+    menu.rows()
+        .enumerate()
+        .map(move |(index, (action, label, enabled))| {
+            let id = match action {
+                LayerContextAction::Copy => LAYER_COPY,
+                LayerContextAction::Paste => LAYER_PASTE,
+                _ => {
+                    // Preserve semantic IDs of every existing row even though
+                    // Copy and Paste occupy new visual and keyboard positions.
+                    let id = match action {
+                        LayerContextAction::BringToFront => LAYER_STACK_FRONT,
+                        LayerContextAction::SendToBack => LAYER_STACK_BACK,
+                        _ => LAYER_ITEM + legacy_index,
+                    };
+                    legacy_index += 1;
+                    id
+                }
+            };
+            (index, NodeId(id), action, label, enabled)
+        })
 }
 
 fn add_children(tree: &mut TreeUpdate, parent: u64, children: Vec<(NodeId, Node)>) {
@@ -244,10 +264,8 @@ pub fn extend_accessibility(
         let frame = menu.frame();
         let child = layer_copy_as::CopyAsPopup::resolve(state, &menu, size, now);
         let copy = &ui.editor_menus.copy_as;
-        let rows = menu
-            .rows()
-            .enumerate()
-            .map(|(index, (action, label, enabled))| {
+        let rows = layer_items(&menu)
+            .map(|(index, id, action, label, enabled)| {
                 let mut item = node(
                     Role::MenuItem,
                     label,
@@ -260,7 +278,7 @@ pub fn extend_accessibility(
                         item.push_controlled(NodeId(COPY_MENU));
                     }
                 }
-                (layer_item_id(action, index), item)
+                (id, item)
             })
             .collect();
         add_menu(
@@ -270,11 +288,9 @@ pub fn extend_accessibility(
             tr(state, "a11y.layerContextMenu"),
             menu.painted_rect(),
             rows,
-            ui.editor_menus.row_focus.and_then(|index| {
-                menu.rows()
-                    .nth(index)
-                    .map(|(action, _, _)| layer_item_id(action, index))
-            }),
+            ui.editor_menus
+                .row_focus
+                .and_then(|index| layer_items(&menu).nth(index).map(|(_, id, _, _, _)| id)),
         );
         if let Some(child) = child {
             let parent_focus = tree.focus;
@@ -412,10 +428,9 @@ pub fn action(
             return Some(Effect::Handled);
         }
         let menu = ui.layer_context_menu.clone()?;
-        let (index, (action, _, enabled)) = LayerContextMenu::for_state(state, menu.clone())
-            .rows()
-            .enumerate()
-            .find(|(index, (action, _, _))| layer_item_id(*action, *index).0 == id)?;
+        let panel = LayerContextMenu::for_state(state, menu.clone());
+        let (index, _, action, _, enabled) =
+            layer_items(&panel).find(|(_, item, _, _, _)| item.0 == id)?;
         if !enabled {
             return Some(Effect::Handled);
         }

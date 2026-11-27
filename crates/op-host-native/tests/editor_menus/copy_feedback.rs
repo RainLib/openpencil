@@ -56,8 +56,7 @@ fn native_feedback_tracks_only_the_acknowledged_format_and_paints_the_observed_m
                 let (_, rect) = item(&tree(&mut host, size), Role::MenuItem, |name| name == label);
                 click(&mut host, size, rect);
             } else {
-                key(&mut host, "ArrowDown");
-                key(&mut host, "ArrowDown");
+                focus_menu_item(&mut host, size, opener);
                 key(&mut host, "ArrowRight");
                 for _ in 0..index {
                     key(&mut host, "ArrowDown");

@@ -38,7 +38,9 @@ const GROUP_GAP: f32 = 9.0;
 pub enum LayerContextAction {
     // Layer-row actions
     RenameLayer,
+    Copy,
     CopyAs,
+    Paste,
     Duplicate,
     BringToFront,
     SendToBack,
@@ -69,8 +71,11 @@ pub enum LayerContextAction {
 }
 
 impl LayerContextAction {
-    pub fn is_stack_order(self) -> bool {
-        matches!(self, Self::BringToFront | Self::SendToBack)
+    pub fn restores_layer_row(self) -> bool {
+        matches!(
+            self,
+            Self::Copy | Self::Paste | Self::BringToFront | Self::SendToBack
+        )
     }
 }
 
@@ -94,9 +99,21 @@ const LAYER_ROWS: &[Row] = &[
         destructive: false,
     },
     Row {
+        icon: Icon::Copy,
+        action: LayerContextAction::Copy,
+        label_key: "menu.copy",
+        destructive: false,
+    },
+    Row {
         icon: Icon::ChevronRight,
         action: LayerContextAction::CopyAs,
         label_key: "layerMenu.copyAs",
+        destructive: false,
+    },
+    Row {
+        icon: Icon::Copy,
+        action: LayerContextAction::Paste,
+        label_key: "menu.paste",
         destructive: false,
     },
     Row {
@@ -215,6 +232,8 @@ pub struct LayerContextMenu {
     can_group: bool,
     key_row: Option<usize>,
     can_copy: bool,
+    can_copy_as: bool,
+    can_paste: bool,
     copy_open: bool,
     copy_item_focused: bool,
     alpha: f32,
@@ -244,7 +263,9 @@ impl LayerContextMenu {
                 .iter()
                 .copied()
                 .filter(|row| match row.action {
-                    LayerContextAction::CopyAs => rail,
+                    LayerContextAction::Copy
+                    | LayerContextAction::CopyAs
+                    | LayerContextAction::Paste => rail,
                     LayerContextAction::BringToFront | LayerContextAction::SendToBack => can_stack,
                     LayerContextAction::GroupSelection => rail || can_group,
                     // TS `requireBoolean` rows (`layer-context-menu.tsx:35-57`).
@@ -289,7 +310,12 @@ impl LayerContextMenu {
         let theme = theme_for(ui);
         let can_copy = rail
             && matches!(&menu.target, LayerContextTarget::Layer(id)
+                if super::layer_context_flow::can_copy_layer(state, id));
+        let can_copy_as = rail
+            && matches!(&menu.target, LayerContextTarget::Layer(id)
             if super::editor_menus::can_copy_layer_svg(state, id));
+        let can_paste = can_copy
+            && matches!(&menu.target, LayerContextTarget::Layer(id) if state.can_paste_layer_clipboard(id));
         Self {
             id: WidgetId::new(3000),
             theme: if rail {
@@ -302,6 +328,8 @@ impl LayerContextMenu {
             rail,
             can_group,
             can_copy,
+            can_copy_as,
+            can_paste,
             copy_open: ui.editor_menus.copy_as.open,
             copy_item_focused: ui.editor_menus.copy_as.item_focused.is_some(),
             key_row: if rail {
@@ -379,14 +407,16 @@ impl LayerContextMenu {
 
     fn enabled(&self, action: LayerContextAction) -> bool {
         match action {
-            LayerContextAction::CopyAs => self.can_copy,
+            LayerContextAction::Copy => self.can_copy,
+            LayerContextAction::CopyAs => self.can_copy_as,
+            LayerContextAction::Paste => self.can_paste,
             LayerContextAction::GroupSelection => !self.rail || self.can_group,
             _ => true,
         }
     }
 
     pub(super) fn copy_opener(&self) -> Option<usize> {
-        self.can_copy
+        self.can_copy_as
             .then(|| {
                 self.rows
                     .iter()

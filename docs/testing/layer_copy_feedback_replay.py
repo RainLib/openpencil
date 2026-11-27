@@ -89,9 +89,7 @@ class FeedbackReplay(HtmlReplay):
             self.steady()
             self.move(*center(box(self.ui(),ident)))
         else:
-            self.key("ArrowDown")
-            self.key("ArrowDown")
-            self.focus(OPENER)
+            self.focus_parent_item(OPENER)
             self.key("ArrowRight")
             self.focus(HTML)
             for _ in range(FORMAT_IDS.index(ident)):

@@ -3,6 +3,7 @@
 //! hosts keep their existing `press_flow::…` import paths.
 
 use op_editor_core::host_press_transitions as core_press;
+use op_editor_core::id_allocator::SequentialIdAllocator;
 use op_editor_core::ui_draft::LayerContextTarget;
 use op_editor_core::walkers::{find_node, find_parent_and_index};
 use op_editor_core::{BooleanOp, EditorState, IdAllocError, IdAllocator, NodeId, PenNodeExt};
@@ -23,9 +24,8 @@ pub enum LayerContextStep {
     Refit,
 }
 
-/// Id-minting policy for the context-menu dispatch. Duplicate is the only
-/// row that mints ids, so both hosts share one body instead of forking the
-/// whole match per policy.
+/// Id-minting policy for the context-menu dispatch. Both hosts share the
+/// duplicate and paste operations instead of forking the whole match.
 enum LayerContextIds<'a> {
     /// Standalone `n{counter}` allocation off the host counter.
     Sequential(&'a mut u64),
@@ -38,6 +38,13 @@ pub(super) fn can_stack_layer(state: &EditorState, id: &NodeId) -> bool {
         && state.selection_count() == 1
         && state.is_selected(id)
         && state.is_subtree_unlocked(id)
+}
+
+pub(super) fn can_copy_layer(state: &EditorState, id: &NodeId) -> bool {
+    state.editor_ui.editor_menus.layer_row.as_ref() == Some(id)
+        && state.selection_count() == 1
+        && state.is_selected(id)
+        && find_node(state.active_children(), id).is_some()
 }
 
 fn stack_layer(state: &mut EditorState, id: NodeId, front: bool) -> Option<bool> {
@@ -79,9 +86,7 @@ pub fn apply_layer_context_action(
     target: LayerContextTarget,
     now_ms: u64,
 ) -> LayerContextStep {
-    // The sequential policy is infallible: `duplicate_selected` already
-    // swallows an exhausted id space as a no-op, so the error arm below
-    // is unreachable from here.
+    // Standalone editors retain the normal exhausted-id no-op behavior.
     apply_layer_context_ids(
         state,
         &mut LayerContextIds::Sequential(next_node_id),
@@ -93,8 +98,7 @@ pub fn apply_layer_context_action(
 }
 
 /// Allocator-aware form of [`apply_layer_context_action`] — every fresh id
-/// comes from the collaboration session's namespace. Only the Duplicate row
-/// allocates, so it is the only source of an error.
+/// comes from the collaboration session's namespace.
 pub fn apply_layer_context_action_with_allocator(
     state: &mut EditorState,
     allocator: &mut dyn IdAllocator,
@@ -121,6 +125,31 @@ fn apply_layer_context_ids(
     use LayerContextAction as A;
     use LayerContextTarget as T;
     let step = match (action, target) {
+        (A::Copy, T::Layer(id)) => {
+            if can_copy_layer(state, &id) {
+                let _ = state.copy_selected();
+            }
+            LayerContextStep::Done
+        }
+        (A::Paste, T::Layer(id)) => {
+            if state.editor_ui.editor_menus.layer_row.as_ref() == Some(&id)
+                && state.can_paste_layer_clipboard(&id)
+            {
+                match ids {
+                    LayerContextIds::Sequential(next) => {
+                        let mut allocator =
+                            SequentialIdAllocator::for_document(&state.doc, **next)?;
+                        if state.paste_layer_clipboard_with_allocator(&id, &mut allocator)? {
+                            **next = allocator.next_counter();
+                        }
+                    }
+                    LayerContextIds::Allocator(allocator) => {
+                        let _ = state.paste_layer_clipboard_with_allocator(&id, *allocator)?;
+                    }
+                }
+            }
+            LayerContextStep::Done
+        }
         (A::Duplicate, T::Layer(id)) => {
             // Act on the whole multi-selection when the right-clicked
             // row is part of it; otherwise retarget to just this row.

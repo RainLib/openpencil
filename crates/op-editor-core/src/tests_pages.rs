@@ -220,6 +220,43 @@ fn paste_after_leaf_anchor_inserts_as_next_sibling() {
 }
 
 #[test]
+fn layer_menu_paste_rejects_empty_cross_parent_and_exhausted_clipboard_without_history() {
+    use crate::id_allocator::{IdAllocError, SequentialIdAllocator};
+    use crate::test_support::frame;
+    let mut s = state_with(vec![
+        frame(
+            "p",
+            "P",
+            20.0,
+            0.0,
+            160.0,
+            100.0,
+            vec![rect("child", "Child", 0.0, 0.0, 10.0, 10.0)],
+        ),
+        rect("root", "Root", 0.0, 0.0, 10.0, 10.0),
+    ]);
+    let root = NodeId::new("root");
+    let child = NodeId::new("child");
+    let initial = s.doc.clone();
+    s.set_single_selection(root.clone());
+    assert!(!s.can_paste_layer_clipboard(&root));
+    assert!(s.copy_selected());
+    s.set_single_selection(child.clone());
+    let mut ids = SequentialIdAllocator::new(u64::MAX);
+    assert!(!s
+        .paste_layer_clipboard_with_allocator(&child, &mut ids)
+        .unwrap());
+    s.set_single_selection(root.clone());
+    assert_eq!(
+        s.paste_layer_clipboard_with_allocator(&root, &mut ids),
+        Err(IdAllocError::CounterExhausted)
+    );
+    assert_eq!(s.doc, initial);
+    assert_eq!(s.selection.anchor, root);
+    assert!(!s.history.can_undo());
+}
+
+#[test]
 fn paste_reusable_component_mints_instance_next_to_component() {
     use crate::test_support::frame;
     let mut comp = frame("c1", "Button", 0.0, 0.0, 100.0, 40.0, vec![]);

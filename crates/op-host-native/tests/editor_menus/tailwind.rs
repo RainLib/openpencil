@@ -50,8 +50,7 @@ fn tailwind_copy_uses_the_static_selection_and_native_text_queue() {
             if activation == "pointer" {
                 click(&mut host, size, rect);
             } else {
-                key(&mut host, "ArrowDown");
-                key(&mut host, "ArrowDown");
+                focus_menu_item(&mut host, size, opener);
                 key(&mut host, "ArrowRight");
                 key(&mut host, "ArrowDown");
             }

@@ -65,9 +65,7 @@ class JsonReplay(CopyReplay):
 
     def navigate(self,row):
         self.root(row)
-        self.key("ArrowDown")
-        self.key("ArrowDown")
-        self.focus(OPENER)
+        self.focus_parent_item(OPENER)
         self.key("ArrowRight")
         self.focus(HTML)
         self.key("ArrowDown")
