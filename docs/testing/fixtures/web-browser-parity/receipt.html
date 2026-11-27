@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WEB-01 receipt</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="capture-card">
+    <p class="eyebrow">WEB-01 / SAME ORIGIN</p>
+    <h1>Receipt</h1>
+    <p id="receipt-label">Received label: empty</p>
+    <p id="receipt-clicks">Received clicks: 0</p>
+    <a href="./index.html">Back to interaction desk</a>
+  </main>
+  <script>
+    const submitted = new URLSearchParams(window.location.search);
+    const label = (submitted.get("label") || "empty").slice(0, 32);
+    const clicks = submitted.get("taps");
+    document.getElementById("receipt-label").textContent = "Received label: " + label;
+    document.getElementById("receipt-clicks").textContent =
+      "Received clicks: " + (/^\d{1,6}$/.test(clicks || "") ? clicks : "0");
+  </script>
+</body>
+</html>

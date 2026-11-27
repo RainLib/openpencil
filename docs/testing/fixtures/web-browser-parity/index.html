@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WEB-01 local interaction sample</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="capture-card">
+    <p class="eyebrow">WEB-01 / LOCAL SAMPLE</p>
+    <h1>Interaction desk</h1>
+    <p>Click once, type the test label, then open the receipt.</p>
+    <section aria-label="Click test">
+      <button type="button" id="count-click">Count click</button>
+      <p id="tap-status" role="status">Clicks 0</p>
+    </section>
+    <form action="./receipt.html" method="get">
+      <label for="label">Test label</label>
+      <input id="label" name="label" type="text" maxlength="32"
+             placeholder="WEB01-42" autocomplete="off" required>
+      <input id="taps" name="taps" type="hidden" value="0">
+      <p id="label-status" role="status">Draft label: empty</p>
+      <button type="submit">Open receipt</button>
+    </form>
+  </main>
+  <script>
+    const count = document.getElementById("taps");
+    const label = document.getElementById("label");
+    document.getElementById("count-click").addEventListener("click", () => {
+      count.value = String(Number(count.value) + 1);
+      document.getElementById("tap-status").textContent = "Clicks " + count.value;
+    });
+    label.addEventListener("input", () => {
+      document.getElementById("label-status").textContent = "Draft label: " + (label.value || "empty");
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+{
+  "version": "1.2",
+  "id": "web01-authored-prototype",
+  "app": {"name": "WEB-01 authored prototype", "id": "web01-authored-prototype", "version": "1"},
+  "state": {
+    "taps": {"type": "int", "default": 0},
+    "label": {"type": "string", "default": ""}
+  },
+  "children": [],
+  "pages": [
+    {
+      "id": "start-page",
+      "name": "Interaction desk",
+      "children": [{
+        "type": "frame", "id": "start", "name": "Interaction desk", "screen": "/",
+        "width": 390, "height": 440, "layout": "none",
+        "fill": [{"type": "solid", "color": "#eaf2fa"}],
+        "children": [
+          {"type": "text", "id": "start-title", "x": 24, "y": 22, "fontSize": 28, "fontWeight": 700,
+           "content": "Interaction desk", "fill": [{"type": "solid", "color": "#192d48"}]},
+          {"type": "text", "id": "start-caption", "x": 24, "y": 68, "fontSize": 14,
+           "content": "Authored as an .op prototype", "fill": [{"type": "solid", "color": "#31577e"}]},
+          {
+            "type": "frame", "id": "count-control", "name": "Count click",
+            "x": 24, "y": 106, "width": 144, "height": 40, "layout": "none", "cornerRadius": 8,
+            "fill": [{"type": "solid", "color": "#174e91"}],
+            "semantics": {"role": "button", "label": "Count click"},
+            "events": {"onTap": [{"set": {"$state.taps": "$state.taps + 1"}}]},
+            "children": [{"type": "text", "id": "count-text", "x": 14, "y": 10, "fontSize": 16,
+              "content": "Count click", "fill": [{"type": "solid", "color": "#ffffff"}]}]
+          },
+          {"type": "text", "id": "tap-status", "x": 24, "y": 159, "fontSize": 16,
+           "content": "Clicks 0", "bindings": {"content": "'Clicks ' + $state.taps"},
+           "fill": [{"type": "solid", "color": "#192d48"}]},
+          {"type": "text", "id": "field-label", "x": 24, "y": 203, "fontSize": 16,
+           "content": "Test label", "fill": [{"type": "solid", "color": "#192d48"}]},
+          {"type": "text_input", "id": "test-field", "name": "Test label",
+           "x": 24, "y": 232, "width": 342, "height": 42,
+           "placeholder": "WEB01-42", "bindings": {"bind:value": "$state.label"}},
+          {"type": "text", "id": "draft-status", "x": 24, "y": 290, "fontSize": 16,
+           "content": "Draft label: ", "bindings": {"content": "'Draft label: ' + $state.label"},
+           "fill": [{"type": "solid", "color": "#192d48"}]},
+          {
+            "type": "frame", "id": "open-receipt", "name": "Open receipt",
+            "x": 24, "y": 340, "width": 168, "height": 42, "layout": "none", "cornerRadius": 8,
+            "fill": [{"type": "solid", "color": "#174e91"}],
+            "semantics": {"role": "button", "label": "Open receipt"},
+            "events": {"onTap": [{"push": {"path": "'/receipt'", "transition": {"kind": "none"}}}]},
+            "children": [{"type": "text", "id": "open-text", "x": 14, "y": 10, "fontSize": 16,
+              "content": "Open receipt", "fill": [{"type": "solid", "color": "#ffffff"}]}]
+          }
+        ]
+      }]
+    },
+    {
+      "id": "receipt-page",
+      "name": "Receipt",
+      "children": [{
+        "type": "frame", "id": "receipt", "name": "Receipt", "screen": "/receipt",
+        "width": 390, "height": 440, "layout": "none",
+        "fill": [{"type": "solid", "color": "#edf7ef"}],
+        "children": [
+          {"type": "text", "id": "receipt-title", "x": 24, "y": 22, "fontSize": 28, "fontWeight": 700,
+           "content": "Receipt", "fill": [{"type": "solid", "color": "#192d48"}]},
+          {"type": "text", "id": "receipt-label", "x": 24, "y": 85, "fontSize": 18,
+           "content": "Received label: ", "bindings": {"content": "'Received label: ' + $state.label"},
+           "fill": [{"type": "solid", "color": "#192d48"}]},
+          {"type": "text", "id": "receipt-taps", "x": 24, "y": 124, "fontSize": 18,
+           "content": "Received clicks: 0", "bindings": {"content": "'Received clicks: ' + $state.taps"},
+           "fill": [{"type": "solid", "color": "#192d48"}]},
+          {
+            "type": "frame", "id": "go-back", "name": "Back to interaction desk",
+            "x": 24, "y": 180, "width": 220, "height": 42, "layout": "none", "cornerRadius": 8,
+            "fill": [{"type": "solid", "color": "#174e91"}],
+            "semantics": {"role": "button", "label": "Back to interaction desk"},
+            "events": {"onTap": [{"pop": {"transition": {"kind": "none"}}}]},
+            "children": [{"type": "text", "id": "back-text", "x": 14, "y": 10, "fontSize": 16,
+              "content": "Back to interaction desk", "fill": [{"type": "solid", "color": "#ffffff"}]}]
+          }
+        ]
+      }]
+    }
+  ]
+}
