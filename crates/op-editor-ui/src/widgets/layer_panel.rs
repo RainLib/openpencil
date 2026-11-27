@@ -87,6 +87,8 @@ pub struct LayerPanel {
     pub(crate) metrics: LayerPanelMetrics,
     pub pages_label: &'static str,
     pub layers_label: &'static str,
+    pub(super) empty_label: &'static str,
+    pub(super) empty_help: &'static str,
     pub drop_target: Option<DropTarget>,
     pub drag_ghost: Option<(LayerItem, f32)>,
     pub now_ms: u64,
@@ -169,14 +171,20 @@ impl LayerPanel {
         pages_content_width: f32,
         layers_content_width: f32,
     ) -> Self {
+        let mut theme = theme_for(&state.editor_ui);
+        if super::host_canvas_geometry::floating_layer_card(state) {
+            theme.card = theme.editor_panel_colors().0;
+        }
         Self {
             id: WidgetId::new(1000),
             pages,
             items,
-            theme: theme_for(&state.editor_ui),
+            theme,
             metrics,
             pages_label: t(&state.editor_ui, "pages.title"),
             layers_label: t(&state.editor_ui, "layers.title"),
+            empty_label: t(&state.editor_ui, "editorRail.emptyCanvas"),
+            empty_help: t(&state.editor_ui, "editorRail.emptyCanvasHelp"),
             drop_target: None,
             drag_ghost: None,
             now_ms: 0,
@@ -257,30 +265,6 @@ impl LayerPanel {
             pages_content_width,
             layers_content_width,
         )
-    }
-
-    pub fn empty() -> Self {
-        Self {
-            id: WidgetId::new(1000),
-            pages: Rc::new(Vec::new()),
-            items: Rc::new(Vec::new()),
-            theme: Theme::dark(),
-            metrics: LayerPanelMetrics::DESKTOP,
-            // No editor state (and therefore no locale) is reachable in
-            // the empty skeleton — route through the canonical English
-            // table instead of hardcoding literals.
-            pages_label: op_i18n::translate(op_editor_core::Locale::EnUs, "pages.title"),
-            layers_label: op_i18n::translate(op_editor_core::Locale::EnUs, "layers.title"),
-            drop_target: None,
-            drag_ghost: None,
-            now_ms: 0,
-            rename_input: None,
-            selection: SelectionState::empty(),
-            hovered_layer: None,
-            hovered_page: None,
-            pages_scroll: LayerScrollSnapshot::default(),
-            layers_scroll: LayerScrollSnapshot::default(),
-        }
     }
 
     pub(crate) fn intrinsic_height(&self) -> f32 {
@@ -548,6 +532,20 @@ impl Widget for LayerPanel {
             origin: Point2D::new(rect.origin.x, r.layers_rows_top),
             size: Point2D::new(rect.size.x, r.layers_view_h),
         });
+        if self.items.is_empty() {
+            super::layer_panel_paint::paint_empty_layers(
+                cx,
+                &self.theme,
+                Rect::xywh(
+                    rect.origin.x,
+                    r.layers_rows_top,
+                    rect.size.x,
+                    r.layers_view_h,
+                ),
+                self.empty_label,
+                self.empty_help,
+            );
+        }
         for index in visible_row_range(
             self.items.len(),
             r.layers.offset,
@@ -754,32 +752,14 @@ impl Widget for LayerPanel {
             paint_motion_mark(cx, item, lock_glyph, show_lock, trailing_default);
         }
 
-        // Drop-indicator — paints AFTER row chrome so it sits on top.
-        // Before/After: a 2 px horizontal line between rows.
-        // Into: a 1.5 px outline around the target row (signals
-        // "drop becomes child of this container").
         if let Some(drop) = &self.drop_target {
-            match drop.position {
-                DropPosition::Before | DropPosition::After => {
-                    let indicator_rect = Rect {
-                        origin: Point2D::new(
-                            rect.origin.x + self.metrics.row_pad_x,
-                            drop.indicator_y - 1.0,
-                        ),
-                        size: Point2D::new(rect.size.x - self.metrics.row_pad_x * 2.0, 2.0),
-                    };
-                    cx.backend.fill_rect(indicator_rect, self.theme.primary);
-                }
-                DropPosition::Into => {
-                    // 1.5 px outline rect spanning the full row.
-                    let outline = Rect {
-                        origin: Point2D::new(rect.origin.x + 6.0, drop.indicator_y + 2.0),
-                        size: Point2D::new(rect.size.x - 12.0, self.metrics.layer_row_height - 4.0),
-                    };
-                    cx.backend
-                        .stroke_round_rect(outline, 6.0, self.theme.primary, 1.5);
-                }
-            }
+            super::layer_panel_paint::paint_drop_indicator(
+                cx,
+                rect,
+                self.metrics,
+                &self.theme,
+                drop,
+            );
         }
 
         cx.backend.restore();

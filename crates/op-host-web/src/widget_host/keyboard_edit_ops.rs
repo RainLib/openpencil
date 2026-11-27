@@ -67,7 +67,7 @@ impl WidgetHost {
             "o" => op_editor_core::Tool::Ellipse,
             "l" => op_editor_core::Tool::Line,
             "t" => op_editor_core::Tool::Text,
-            "f" => op_editor_core::Tool::Frame,
+            "a" | "f" => op_editor_core::Tool::Frame,
             "p" => op_editor_core::Tool::Pen,
             "y" => op_editor_core::Tool::Polygon,
             "h" => op_editor_core::Tool::Hand,

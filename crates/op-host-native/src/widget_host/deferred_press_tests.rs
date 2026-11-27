@@ -496,16 +496,7 @@ fn font_weight_row_press_defers_selection_until_release() {
     host.editor_state_mut().editor_ui.enter_chat_tab();
     *host.editor_state_mut() = op_editor_core::EditorState::sample();
     host.editor_state_mut().editor_ui.font_weight_picker_open = true;
-    let property_rect = Rect {
-        origin: Point2D::new(
-            1200.0 - host.editor_state().editor_ui.property_panel_width,
-            TOP_BAR_HEIGHT,
-        ),
-        size: Point2D::new(
-            host.editor_state().editor_ui.property_panel_width,
-            800.0 - TOP_BAR_HEIGHT,
-        ),
-    };
+    let property_rect = host.property_rect(1200.0, 800.0);
     let panel = PropertyPanel::for_selection(host.editor_state()).unwrap();
     let before_weight = selected_font_weight(host.editor_state());
     let (point, choice) = find_font_weight_action_point(&panel, property_rect, before_weight);

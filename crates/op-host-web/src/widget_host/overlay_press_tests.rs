@@ -158,7 +158,7 @@ fn topmost_design_panel_cursor_move_does_not_hover_toolbar_underneath() {
     let mut host = WidgetHost::new();
     host.last_viewport_w = W;
     host.last_viewport_h = H;
-    let toolbar_rect = host.toolbar_rect(W);
+    let toolbar_rect = host.toolbar_rect(H);
     let toolbar = Toolbar::for_editor(&host.editor_state);
     let mut point = None;
     let mut y = toolbar_rect.origin.y;
@@ -503,11 +503,7 @@ fn color_picker_opens_from_swatch_press_and_paints() {
 
     let panel = PropertyPanel::for_selection(&host.editor_state)
         .expect("sample state selects a node so the right rail is up");
-    let pw = host.editor_state.editor_ui.property_panel_width;
-    let property_rect = Rect {
-        origin: Point2D::new(W - pw, TOP_BAR_HEIGHT),
-        size: Point2D::new(pw, H - TOP_BAR_HEIGHT),
-    };
+    let property_rect = host.property_rect(W, H);
     // Locate the fill/stroke swatch through the panel's own action
     // hit-test so the test doesn't bake in section layout math.
     let mut swatch = None;

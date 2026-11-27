@@ -1,0 +1,50 @@
+{
+  "version": "1.1",
+  "name": "UX-01 editor pair",
+  "children": [],
+  "pages": [
+    {
+      "id": "sample",
+      "name": "Editor sample",
+      "backgroundColor": "#18181B",
+      "children": [
+        {
+          "type": "frame", "id": "board-1", "name": "Frame 1",
+          "x": 0, "y": 0, "width": 640, "height": 420, "layout": "none", "clipContent": true,
+          "fill": [{"type": "solid", "color": "#FFFFFF"}],
+          "children": [
+            {
+              "type": "rectangle", "id": "square-card", "name": "Rectangle",
+              "x": 58, "y": 80, "width": 220, "height": 120,
+              "fill": [{"type": "solid", "color": "#CCCCCC"}]
+            }
+          ]
+        },
+        {
+          "type": "frame", "id": "board-2", "name": "Frame 2",
+          "x": 710, "y": 0, "width": 640, "height": 420, "layout": "none", "clipContent": true,
+          "fill": [{"type": "solid", "color": "#28375E"}],
+          "children": [
+            {
+              "type": "rectangle", "id": "accent-card", "name": "Accent",
+              "x": 58, "y": 80, "width": 220, "height": 120,
+              "fill": [{"type": "solid", "color": "#FD976C"}]
+            },
+            {
+              "type": "text", "id": "caption", "name": "Caption", "content": "Page two · 画布样本",
+              "x": 58, "y": 244, "width": 410, "height": 44, "fontSize": 24,
+              "fill": [{"type": "solid", "color": "#FFFFFF"}]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "empty",
+      "name": "Empty canvas",
+      "backgroundColor": "#18181B",
+      "children": []
+    }
+  ],
+  "editorMeta": {"activePageIndex": 0, "scenario": "slides"}
+}

@@ -3,7 +3,9 @@
 
 use super::WidgetHostNative;
 use crate::NativeFrameBackend;
-use op_editor_ui::widgets::{LayerPanel, PaintCx, Widget};
+use op_editor_ui::widgets::{
+    editor_panel_chrome, host_canvas_geometry, LayerPanel, PaintCx, Widget,
+};
 use op_editor_ui::Point2D;
 
 impl WidgetHostNative {
@@ -26,6 +28,11 @@ impl WidgetHostNative {
         //    Layers tree.
         let presenting = self.preview_slideshow_active();
         let rail_open = self.left_rail_visible() && !presenting;
+        let card = (rail_open && host_canvas_geometry::floating_layer_card(&self.editor_state))
+            .then(|| host_canvas_geometry::layer_panel_rect(&self.editor_state, viewport_height));
+        if let Some(card) = card {
+            editor_panel_chrome::begin_card(frame, card, 20.0);
+        }
         let slides_panel = if rail_open {
             self.slides_panel_frame(viewport_width, viewport_height)
         } else {
@@ -134,9 +141,12 @@ impl WidgetHostNative {
                 self.paint_slides_tab_row(frame, &tabs);
             }
         }
+        if let Some(card) = card {
+            editor_panel_chrome::end_card(frame, card, 20.0, &self.theme);
+        }
     }
 
-    /// One hard edge between the rail and the canvas.
+    /// One hard edge between a docked rail and the canvas.
     ///
     /// Painted AFTER the pinned chat, not at the end of the rail pass:
     /// the chat fills the rail's body with its own ground, which buried
@@ -151,6 +161,7 @@ impl WidgetHostNative {
         if !self.editor_state.editor_ui.sidebar_open
             || self.editor_state.editor_ui.touch_chrome()
             || self.editor_state.editor_ui.preview.mode
+            || host_canvas_geometry::floating_layer_card(&self.editor_state)
             // A drawer paints its own edge; the rail's would float over
             // the full-width canvas.
             || self.editor_state.editor_ui.workspace_drawer_active()

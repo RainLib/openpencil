@@ -12,7 +12,7 @@ use op_editor_core::ui_draft::LayerContextTarget;
 use op_editor_core::{editor_ui_state::EditorUiState, EditorState, ExportQuickRow, Locale, Tool};
 
 use crate::widgets::export_quick_menu::{ExportQuickMenu, ExportQuickMenuHit};
-use crate::widgets::layer_context_menu::LayerContextAction;
+use crate::widgets::layer_context_menu::{LayerContextAction, LayerContextMenu};
 use crate::widgets::property_panel_fill;
 use crate::widgets::{
     LayerPanelHit, LocalePicker, PropertyPanel, PropertyPanelAction, ShapeChoice, ShapePicker,
@@ -379,8 +379,7 @@ pub fn apply_shared_top_bar_hit(
 ) -> TopBarPress {
     match hit {
         TopBarHit::ToggleSidebar => {
-            let v = &mut state.editor_ui.sidebar_open;
-            *v = !*v;
+            crate::widgets::host_canvas_geometry::toggle_editor_sidebar(state);
             TopBarPress::Handled
         }
         TopBarHit::ToggleTheme => {
@@ -591,6 +590,63 @@ pub enum LayerContextMenuPress {
     Dismissed,
     /// Nothing was hit — the host treats it as a blank press.
     Missed,
+}
+
+/// Canvas and Layers use the same target depth and action handlers.
+/// Secondary presses never advance the primary double-click tracker.
+pub fn canvas_context_target(
+    state: &EditorState,
+    scene: &crate::layout_scene::LayoutScene,
+    point: Point2D,
+    width: f32,
+    height: f32,
+) -> Option<LayerPanelHit> {
+    if state.editor_ui.preview.mode
+        || state.editor_ui.workspace.visible
+        || state.editor_ui.home.visible
+    {
+        return None;
+    }
+    let point =
+        super::host_canvas_geometry::canvas_doc_point(state, point.x, point.y, width, height)?;
+    let path: Vec<_> = scene
+        .node_path_at_doc_point(point, state.viewport.zoom)?
+        .into_iter()
+        .map(op_editor_core::NodeId::new)
+        .collect();
+    let id = path
+        .iter()
+        .rev()
+        .find(|id| state.is_selected(id))
+        .cloned()
+        .or_else(|| {
+            op_editor_core::selection_resolve::resolve_canvas_depth_targets(
+                &path,
+                state.editor_ui.entered_container.as_ref(),
+            )
+            .map(|targets| targets.primary)
+        })?;
+    Some(LayerPanelHit::Layer(id))
+}
+
+pub fn open_context_menu_in_viewport(
+    state: &mut EditorState,
+    hit: Option<LayerPanelHit>,
+    point: Point2D,
+    width: f32,
+    height: f32,
+) -> LayerContextMenuPress {
+    let outcome = open_layer_context_menu(state, hit, point.x, point.y);
+    if outcome == LayerContextMenuPress::Opened {
+        if let Some(menu) = state.editor_ui.layer_context_menu.clone() {
+            let size = LayerContextMenu::for_state(state, menu).rect().size;
+            if let Some(menu) = state.editor_ui.layer_context_menu.as_mut() {
+                menu.anchor_x = menu.anchor_x.min((width - size.x - 8.0).max(0.0));
+                menu.anchor_y = menu.anchor_y.min((height - size.y - 8.0).max(0.0));
+            }
+        }
+    }
+    outcome
 }
 
 /// Open the layer / page context menu for a right-press hit, or

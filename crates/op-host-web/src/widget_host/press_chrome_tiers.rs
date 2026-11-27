@@ -8,9 +8,10 @@
 
 use super::press_ctx::PressCtx;
 use super::WidgetHost;
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 use op_editor_ui::widgets::press_flow::{self, TopBarPress};
 use op_editor_ui::widgets::{PropertyPanel, TopBarHit, TOP_BAR_HEIGHT};
-use op_editor_ui::{Point2D, Rect};
+use op_editor_ui::Point2D;
 
 impl WidgetHost {
     /// `None` — no rail overlay claimed the press.
@@ -27,16 +28,7 @@ impl WidgetHost {
         // refusal, while an outside press still commits and closes the popup.
         if self.editor_state.editor_ui.image_fill_popover_open {
             if let Some(panel) = PropertyPanel::for_selection(&self.editor_state) {
-                let property_rect = Rect {
-                    origin: Point2D::new(
-                        viewport_width - self.editor_state.editor_ui.property_panel_width,
-                        TOP_BAR_HEIGHT,
-                    ),
-                    size: Point2D::new(
-                        self.editor_state.editor_ui.property_panel_width,
-                        (viewport_height - TOP_BAR_HEIGHT).max(0.0),
-                    ),
-                };
+                let property_rect = self.property_rect(viewport_width, viewport_height);
                 let point = Point2D::new(x, y);
                 if panel.image_fill_popover_contains(property_rect, point) {
                     if let Some(focus) = panel.image_fill_popover_input_at(property_rect, point) {
@@ -58,7 +50,7 @@ impl WidgetHost {
             return Some(true);
         }
 
-        // StatusBar controls — Search frames content, `[-]` / `[+]`
+        // StatusBar controls — the percent label opens the zoom menu and `[-]` / `[+]`
         // step the zoom. The bar paints above the canvas / toolbar but below
         // the late PropertyPanel overlay pass.
         if let Some(r) = self.status_bar_rect(viewport_width, viewport_height) {
@@ -68,7 +60,15 @@ impl WidgetHost {
                 self.editor_state.editor_ui.pressed_button =
                     Some(op_editor_core::ButtonPressTarget::StatusBar(btn));
                 match btn {
-                    StatusBarButton::Search => self.zoom_to_fit(viewport_width, viewport_height),
+                    StatusBarButton::ZoomMenu => {
+                        if op_editor_ui::widgets::editor_navigation::available(&self.editor_state) {
+                            self.toggle_editor_navigation(
+                                op_editor_core::toolbar_state::EditorNavigationView::Zoom,
+                            );
+                        } else {
+                            self.zoom_to_fit(viewport_width, viewport_height);
+                        }
+                    }
                     StatusBarButton::ZoomOut => {
                         self.status_bar_zoom(false, viewport_width, viewport_height)
                     }

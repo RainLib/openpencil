@@ -11,7 +11,7 @@
 use op_editor_ui::widgets::press_flow::{
     self, LayerContextMenuPress, LayerContextStep, PropertyOverlayPress,
 };
-use op_editor_ui::Point2D;
+use op_editor_ui::{widgets::editor_navigation_host::NavigationHost, Point2D};
 
 /// Pointer id the mouse-driven preview wrappers dispatch under (R4 keeps
 /// real ids available for pointer-event-capable callers through `_id`
@@ -25,6 +25,9 @@ impl WidgetHost {
     /// Right-click handler — opens the LayerPanel context menu on
     /// a layer or page row.
     pub fn apply_right_press(&mut self, x: f32, y: f32, viewport_w: f32, viewport_h: f32) -> bool {
+        if self.dismiss_editor_navigation() {
+            return true;
+        }
         self.commit_variable_row_focus_if_any();
         self.close_image_popovers_for_higher_overlay();
         if self.over_topmost_panel(x, y, viewport_w, viewport_h) {
@@ -42,14 +45,14 @@ impl WidgetHost {
         if self.try_open_path_anchor_menu(x, y, viewport_w, viewport_h) {
             return true;
         }
-        if !self.editor_state.editor_ui.sidebar_open {
-            return self.blur_text_inputs_on_blank_press();
-        }
-        self.refresh_layout_scene();
-        let layer_rect = self.layer_panel_rect(viewport_h);
-        let panel = self.layer_panel();
-        let hit = panel.hit_test(layer_rect, Point2D::new(x, y));
-        match press_flow::open_layer_context_menu(&mut self.editor_state, hit, x, y) {
+        let point = Point2D::new(x, y);
+        let hit = if self.editor_state.editor_ui.sidebar_open {
+            let rect = self.layer_panel_rect(viewport_h);
+            self.layer_panel().hit_test(rect, point)
+        } else {
+            None
+        };
+        match self.open_editor_context_menu(hit, point, viewport_w, viewport_h) {
             LayerContextMenuPress::Opened | LayerContextMenuPress::Dismissed => {
                 self.mark_dirty();
                 true
@@ -164,6 +167,9 @@ impl WidgetHost {
         if rename_committed || text_edit_committed {
             self.mark_dirty();
         }
+        if self.press_editor_navigation(Point2D::new(x, y), viewport_width, viewport_height) {
+            return true;
+        }
         let mut ctx = PressCtx {
             x,
             y,
@@ -179,6 +185,13 @@ impl WidgetHost {
         // Tier 1 — top-most overlays / floating panels / context menus.
         if let Some(consumed) = self.press_topmost_overlay_tiers(&ctx) {
             return consumed;
+        }
+        // Match the presentation's paint. Editing chrome hidden while
+        // presenting cannot swallow pointer input meant for the slide.
+        if self.preview_slideshow_active() {
+            return self.press_top_bar_tier(&ctx).unwrap_or_else(|| {
+                self.preview_dispatch_press(x, y, viewport_width, viewport_height)
+            });
         }
         // Tier 2 — import dropdown + locale picker.
         if let Some(consumed) = self.press_import_locale_tiers(&ctx) {
@@ -223,6 +236,9 @@ impl WidgetHost {
         }
         if let Some(consumed) = self.press_font_and_picker_tiers(&ctx) {
             return consumed;
+        }
+        if self.press_inspector_disclosure(Point2D::new(x, y), viewport_width) {
+            return true;
         }
         // Tier 8 — PropertyPanel input row.
         if !workspace_docked {

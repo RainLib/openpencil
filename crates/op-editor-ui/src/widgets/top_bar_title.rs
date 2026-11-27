@@ -1,9 +1,7 @@
 //! Bounded file-title layout for the `TopBar`.
 //!
-//! The title lives in the center slot between the Home button and the
-//! agent chip. The visible file-name / edited-marker / Git-button group is
-//! centered against the full window whenever the slot has room; left/right
-//! chrome only clamps it in genuinely narrow layouts. Long file names are
+//! The file identity follows the workspace entry controls. Its left edge
+//! does not move as the file name changes. Long file names are
 //! middle-elided while the edited marker and Git button keep their own space.
 
 use crate::widgets::top_bar::*;
@@ -93,10 +91,7 @@ impl TopBar {
             0.0
         };
         let title_w = file_w + actual_edited_gap + edited_w;
-        let group_w = title_w + git_span;
-        let desired_group_left = top_bar_rect.origin.x + (top_bar_rect.size.x - group_w) / 2.0;
-        let max_group_left = (slot_right - group_w).max(slot_left);
-        let group_left = desired_group_left.clamp(slot_left, max_group_left);
+        let group_left = slot_left;
         let file_x = group_left;
         let edited_x = self.edited.then_some(file_x + file_w + actual_edited_gap);
         let git_rect = show_git.then_some(Rect {

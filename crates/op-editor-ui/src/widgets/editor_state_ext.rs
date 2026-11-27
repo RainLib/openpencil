@@ -77,21 +77,6 @@ pub fn doc_export_format(
 // so no conversion is needed. The remaining widget-local enums below
 // still need a one-arm-per-variant bridge into canonical state fields.
 
-/// Map the widget-layer `widgets::toolbar::ToolbarAction` onto the
-/// canonical `op_editor_core::ToolbarAction`. Variant-identical;
-/// bridges the toolbar hover state.
-pub fn toolbar_action(a: crate::widgets::toolbar::ToolbarAction) -> op_editor_core::ToolbarAction {
-    use crate::widgets::toolbar::ToolbarAction as W;
-    use op_editor_core::ToolbarAction as O;
-    match a {
-        W::Undo => O::Undo,
-        W::Redo => O::Redo,
-        W::ToggleVariablesPanel => O::ToggleVariablesPanel,
-        W::ToggleDesignPanel => O::ToggleDesignPanel,
-        W::ToggleComments => O::ToggleComments,
-    }
-}
-
 /// Map a widget-layer `ToolbarHit` onto the canonical
 /// `op_editor_core::ToolbarHover` so the host can store the
 /// hovered item on `EditorUiState.toolbar_hover`.
@@ -100,7 +85,7 @@ pub fn toolbar_hover(hit: crate::widgets::toolbar::ToolbarHit) -> op_editor_core
     use op_editor_core::ToolbarHover as O;
     match hit {
         W::Tool(t) => O::Tool(t),
-        W::Action(a) => O::Action(toolbar_action(a)),
+        W::Action(a) => O::Action(a),
         W::ToggleShapePicker => O::ShapeSlot,
     }
 }

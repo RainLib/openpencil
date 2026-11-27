@@ -37,7 +37,7 @@ impl WidgetHostNative {
                 origin: Point2D::new(0.0, 0.0),
                 size: Point2D::new(viewport_width, viewport_height),
             },
-            self.theme.background,
+            self.theme.canvas_surface,
         );
 
         if self.editor_state.editor_ui.home.visible {
@@ -378,6 +378,7 @@ impl WidgetHostNative {
                 panel.paint(&mut cx, property_rect);
             }
         }
+        self.paint_inspector_disclosure(frame, viewport_width);
 
         // 5b. VariablesPanel — mirrors TS' `{}` toolbar toggle as a
         //     floating canvas overlay next to the toolbar.
@@ -415,7 +416,8 @@ impl WidgetHostNative {
             .rect
             .size
             .y;
-        let toolbar_rect = canvas_geometry::toolbar_rect(&self.editor_state, toolbar_h);
+        let toolbar_rect =
+            canvas_geometry::toolbar_rect(&self.editor_state, toolbar_h, viewport_height);
         let touch_layout = self.editor_state.editor_ui.touch_chrome();
         if canvas_geometry::toolbar_fits(canvas_w)
             && !presenting
@@ -786,6 +788,8 @@ impl WidgetHostNative {
         // 13b. Mobile save-name dialog — modal above every touch surface;
         //      matches its tier-0 position in the press ladder.
         self.paint_save_name_dialog(frame, viewport_width, viewport_height);
+
+        self.paint_editor_navigation(frame, viewport_width, viewport_height);
 
         // Top-most overlay band — the diagnostics notice, the toast banner and
         // the missing-font modal, in that z-order. Split into a sibling at the

@@ -15,7 +15,7 @@ use super::WidgetHostNative;
 use op_editor_ui::widgets::press_flow::{
     self, LayerContextMenuPress, LayerContextStep, PropertyOverlayPress,
 };
-use op_editor_ui::Point2D;
+use op_editor_ui::{widgets::editor_navigation_host::NavigationHost, Point2D};
 
 impl WidgetHostNative {
     // `pub(in crate::widget_host)` so the instance-panel tests can
@@ -97,6 +97,9 @@ impl WidgetHostNative {
     /// Right-click handler — opens the LayerPanel context menu on
     /// a layer row OR page row.
     pub fn apply_right_press(&mut self, x: f32, y: f32, viewport_w: f32, viewport_h: f32) -> bool {
+        if self.dismiss_editor_navigation() {
+            return true;
+        }
         let cancelled = self.cancel_native_touch_gestures();
         if self.editor_state.editor_ui.agent_settings_open {
             return true;
@@ -124,15 +127,14 @@ impl WidgetHostNative {
         if self.try_open_path_anchor_menu(x, y, viewport_w, viewport_h) {
             return true;
         }
-        if !self.layers_panel_visible() {
-            // No layer panel to hit — the right press is blank chrome;
-            // blur inputs like the sidebar-open fall-through below.
-            return self.blur_text_inputs_on_blank_press() || cancelled;
-        }
-        let layer_rect = self.layers_content_rect(viewport_w, viewport_h);
-        let panel = self.layer_panel();
-        let hit = panel.hit_test(layer_rect, Point2D::new(x, y));
-        match press_flow::open_layer_context_menu(&mut self.editor_state, hit, x, y) {
+        let point = Point2D::new(x, y);
+        let hit = if self.layers_panel_visible() {
+            let rect = self.layers_content_rect(viewport_w, viewport_h);
+            self.layer_panel().hit_test(rect, point)
+        } else {
+            None
+        };
+        match self.open_editor_context_menu(hit, point, viewport_w, viewport_h) {
             LayerContextMenuPress::Opened | LayerContextMenuPress::Dismissed => true,
             // Right-press on blank chrome — blur inputs like a left press.
             LayerContextMenuPress::Missed => self.blur_text_inputs_on_blank_press() || cancelled,
@@ -295,6 +297,9 @@ impl WidgetHostNative {
             self.place_text_edit_caret(offset);
             return true;
         }
+        if self.press_editor_navigation(Point2D::new(x, y), viewport_width, viewport_height) {
+            return true;
+        }
         let mut ctx = PressCtx {
             x,
             y,
@@ -397,6 +402,10 @@ impl WidgetHostNative {
         // Tier 7 — model picker, theme presets, VariablesPanel.
         if let Some(consumed) = self.press_panel_dispatch_tiers(&ctx, allow_touch_panel_defer) {
             return consumed;
+        }
+        if !ctx.in_git_panel && self.press_inspector_disclosure(Point2D::new(x, y), viewport_width)
+        {
+            return true;
         }
         // Tier 8 — PropertyPanel input row.
         if let Some(consumed) = self.press_property_panel_tier(&ctx, allow_touch_panel_defer) {

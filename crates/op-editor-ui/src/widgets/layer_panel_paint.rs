@@ -4,16 +4,90 @@
 use crate::theme::Theme;
 use crate::widgets::icons::draw_icon;
 use crate::widgets::property_panel_text_input::paint_text_input_view_value;
-use crate::widgets::PaintCx;
+use crate::widgets::{PaintCx, WidgetId};
 use crate::{Color, Point2D, Rect, RenderBackend, TextLayout};
 use jian_core::text_input::TextInputState;
 
-use super::layer_panel::LayerItem;
+use super::layer_panel::{LayerItem, LayerPanel};
 use super::layer_panel_metrics::{
     glyph_rect_in, layer_action_targets, layer_drag_target, layer_node_icon_x, LayerPanelMetrics,
 };
+use super::layer_panel_walkers::LayerScrollSnapshot;
+use op_editor_core::SelectionState;
+use std::rc::Rc;
 
 pub(super) const ROW_FONT: f32 = 13.0;
+
+pub(super) fn paint_drop_indicator(
+    cx: &mut PaintCx<'_>,
+    rect: Rect,
+    metrics: LayerPanelMetrics,
+    theme: &Theme,
+    drop: &super::layer_panel::DropTarget,
+) {
+    use super::layer_panel::DropPosition;
+    match drop.position {
+        DropPosition::Before | DropPosition::After => {
+            let line = Rect::xywh(
+                rect.origin.x + metrics.row_pad_x,
+                drop.indicator_y - 1.0,
+                rect.size.x - metrics.row_pad_x * 2.0,
+                2.0,
+            );
+            cx.backend.fill_rect(line, theme.primary);
+        }
+        DropPosition::Into => {
+            let outline = Rect::xywh(
+                rect.origin.x + 6.0,
+                drop.indicator_y + 2.0,
+                rect.size.x - 12.0,
+                metrics.layer_row_height - 4.0,
+            );
+            cx.backend
+                .stroke_round_rect(outline, 6.0, theme.primary, 1.5);
+        }
+    }
+}
+
+pub(super) fn paint_empty_layers(
+    cx: &mut PaintCx<'_>,
+    theme: &Theme,
+    rect: Rect,
+    title: &str,
+    help: &str,
+) {
+    let width = (rect.size.x - 28.0).max(0.0);
+    let mut lines = Vec::new();
+    let mut line = String::new();
+    for word in help.split_whitespace() {
+        let next = if line.is_empty() {
+            word.to_owned()
+        } else {
+            format!("{line} {word}")
+        };
+        if !line.is_empty() && cx.backend.measure_text_family(&next, 12.0, "system-ui") > width {
+            lines.push(std::mem::replace(&mut line, word.to_owned()));
+        } else {
+            line = next;
+        }
+    }
+    if !line.is_empty() {
+        lines.push(line);
+    }
+    let x = rect.origin.x + 14.0;
+    let mut y =
+        rect.origin.y + (rect.size.y - 18.0 * (lines.len() + 1) as f32).max(0.0) / 2.0 + 13.0;
+    for (text, color) in std::iter::once((title, theme.foreground)).chain(
+        lines
+            .iter()
+            .map(|line| (line.as_str(), theme.muted_foreground)),
+    ) {
+        let layout =
+            TextLayout::single_run(text, "system-ui", 12.0, color.to_jian(), Point2D::ZERO);
+        cx.backend.draw_text(&layout, Point2D::new(x, y));
+        y += 18.0;
+    }
+}
 /// Heuristic avg-char-width factor for system-ui at the row font.
 /// 0.5 matches the rendered width closely enough that the caret
 /// sits flush against the last glyph without a visible gap.
@@ -352,4 +426,35 @@ pub(super) fn paint_section_header_with_metrics(
     };
     cx.backend
         .draw_text(&header_text, Point2D::new(x + metrics.row_pad_x, baseline));
+}
+
+impl LayerPanel {
+    pub fn empty() -> Self {
+        Self {
+            id: WidgetId::new(1000),
+            pages: Rc::new(Vec::new()),
+            items: Rc::new(Vec::new()),
+            theme: Theme::dark(),
+            metrics: LayerPanelMetrics::DESKTOP,
+            // No editor state (and therefore no locale) is reachable in
+            // the empty skeleton — route through the canonical English
+            // table instead of hardcoding literals.
+            pages_label: op_i18n::translate(op_editor_core::Locale::EnUs, "pages.title"),
+            layers_label: op_i18n::translate(op_editor_core::Locale::EnUs, "layers.title"),
+            empty_label: op_i18n::translate(op_editor_core::Locale::EnUs, "editorRail.emptyCanvas"),
+            empty_help: op_i18n::translate(
+                op_editor_core::Locale::EnUs,
+                "editorRail.emptyCanvasHelp",
+            ),
+            drop_target: None,
+            drag_ghost: None,
+            now_ms: 0,
+            rename_input: None,
+            selection: SelectionState::empty(),
+            hovered_layer: None,
+            hovered_page: None,
+            pages_scroll: LayerScrollSnapshot::default(),
+            layers_scroll: LayerScrollSnapshot::default(),
+        }
+    }
 }

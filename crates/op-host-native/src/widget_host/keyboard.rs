@@ -9,11 +9,15 @@
 use super::WidgetHostNative;
 use op_editor_core::host_keyboard_transitions as shared;
 use op_editor_core::host_preset_name_draft as preset_name;
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 
 impl WidgetHostNative {
     /// Typed-char router: settings → rename → text-edit → variable
     /// row → property → chat.
     pub fn apply_text(&mut self, c: char) -> bool {
+        if self.insert_editor_navigation_char(c) {
+            return true;
+        }
         if self.editor_state.editor_ui.home.visible
             && !self.editor_state.editor_ui.agent_settings_open
         {

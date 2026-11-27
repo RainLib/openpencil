@@ -131,7 +131,7 @@ impl WidgetHost {
                 origin: Point2D::new(0.0, 0.0),
                 size: Point2D::new(viewport_width, viewport_height),
             },
-            self.theme.background,
+            self.theme.canvas_surface,
         );
 
         let dpi = backend.dpi_scale();
@@ -179,14 +179,18 @@ impl WidgetHost {
         // and the pinned chat paint through the ordinary sections below at
         // the docked `canvas_region`, and the strip / banners / report paint
         // over them after the chat (native `paint.rs` §8.1).
-        let workspace_visible = self.workspace_visible() && !self.preview_slideshow_active();
+        let presenting = self.preview_slideshow_active();
+        let workspace_visible = self.workspace_visible() && !presenting;
         if workspace_visible {
             self.paint_workspace_chrome(&mut *backend, viewport_width, viewport_height);
         }
         // The rail's slides tab, resolved ahead of the long immutable
         // borrow below because deriving it needs `&mut self` (mirrors
         // native paint.rs), and it OWNS the rail when it is on show.
-        let rail_open = self.editor_state.editor_ui.sidebar_open && !workspace_visible;
+        let rail_open =
+            self.editor_state.editor_ui.sidebar_open && !workspace_visible && !presenting;
+        let layer_card = (rail_open && canvas_geometry::floating_layer_card(&self.editor_state))
+            .then(|| canvas_geometry::layer_panel_rect(&self.editor_state, viewport_height));
         let slides_panel = if rail_open {
             self.slides_panel_frame(viewport_width, viewport_height)
         } else {
@@ -196,7 +200,7 @@ impl WidgetHost {
         // Frame the slideshow board BEFORE the canvas painting so the camera
         // is ready.
         #[cfg(feature = "canvaskit")]
-        if self.preview_slideshow_active() {
+        if presenting {
             self.frame_slideshow_board((viewport_width, viewport_height));
         }
 
@@ -211,6 +215,9 @@ impl WidgetHost {
 
         // 3a. Slides tab — the same rail showing the deck's page
         //     navigator instead of the layer tree.
+        if let Some(card) = layer_card {
+            op_editor_ui::widgets::editor_panel_chrome::begin_card(backend, card, 20.0);
+        }
         if let Some(slides) = &slides_panel {
             self.paint_slides_panel(&mut *backend, slides);
         }
@@ -301,6 +308,9 @@ impl WidgetHost {
             }
         }
 
+        if let Some(card) = layer_card {
+            op_editor_ui::widgets::editor_panel_chrome::end_card(backend, card, 20.0, &self.theme);
+        }
         // The region's own top edge: the TopBar's bottom in the editor, the
         // workspace toolbar's bottom while the workspace is docked.
         let (canvas_left, canvas_top, canvas_w, canvas_h) =
@@ -319,7 +329,7 @@ impl WidgetHost {
                 backend.fill_rect(canvas_rect, self.theme.canvas_surface);
 
                 // Slideshow presentation paints the board letterboxed in the full viewport.
-                if self.preview_slideshow_active() {
+                if presenting {
                     let viewport_rect = Rect {
                         origin: Point2D::new(0.0, 0.0),
                         size: Point2D::new(viewport_width, viewport_height),
@@ -344,9 +354,10 @@ impl WidgetHost {
                         self.now_ms,
                     );
                 }
-                // Chrome paints over the presentation in every segment.
-                self.paint_preview_switcher(backend, canvas_rect);
-                self.paint_screen_switcher(backend, canvas_rect);
+                if !presenting {
+                    self.paint_preview_switcher(backend, canvas_rect);
+                    self.paint_screen_switcher(backend, canvas_rect);
+                }
             } else {
                 // NORMAL PAINT path — the canvas reads editor state + the
                 // layout-resolved render scene (`refresh_layout_scene`).
@@ -392,7 +403,7 @@ impl WidgetHost {
             }
         }
 
-        if !workspace_visible {
+        if !workspace_visible && !presenting {
             self.paint_comment_pins_layer(&mut *backend, viewport_width, viewport_height);
         }
         let property_panel = PropertyPanel::for_selection_at_with_scene(
@@ -400,7 +411,7 @@ impl WidgetHost {
             &self.layout_scene,
             self.now_ms,
         )
-        .filter(|_| !workspace_visible);
+        .filter(|_| !workspace_visible && !presenting);
         if let Some(panel) = property_panel.as_ref() {
             let property_rect = canvas_geometry::property_panel_rect(
                 &self.editor_state,
@@ -413,13 +424,19 @@ impl WidgetHost {
             panel.paint(&mut cx, property_rect);
         }
 
+        op_editor_ui::widgets::editor_panel_chrome::paint_inspector_button(
+            backend,
+            &self.editor_state,
+            viewport_width,
+        );
+
         // 5b. VariablesPanel — mirrors TS' `{}` toolbar toggle as a
         //     floating canvas overlay next to the toolbar (#21: same
         //     interactive grid as the native host; the old read-only
         //     right-rail copy is gone).
         if let Some(vars_rect) = self
             .variables_panel_rect(viewport_width, viewport_height)
-            .filter(|_| !workspace_visible)
+            .filter(|_| !workspace_visible && !presenting)
         {
             let vars = VariablesPanel::for_editor_at(&self.editor_state, self.now_ms);
             let mut cx = PaintCx {
@@ -433,7 +450,7 @@ impl WidgetHost {
         //       (variables_preset_press.rs owns the geometry).
         if let Some((preset_menu, preset_menu_rect)) = self
             .variables_preset_menu_with_rect(viewport_width, viewport_height)
-            .filter(|_| !workspace_visible)
+            .filter(|_| !workspace_visible && !presenting)
         {
             let mut cx = PaintCx {
                 backend: &mut *backend,
@@ -450,15 +467,19 @@ impl WidgetHost {
             .rect
             .size
             .y;
-        let toolbar_rect = canvas_geometry::toolbar_rect(&self.editor_state, toolbar_h);
-        if canvas_geometry::toolbar_fits(canvas_w) && !workspace_visible {
+        let toolbar_rect =
+            canvas_geometry::toolbar_rect(&self.editor_state, toolbar_h, viewport_height);
+        if canvas_geometry::toolbar_fits(canvas_w) && !workspace_visible && !presenting {
             let mut cx = PaintCx {
                 backend: &mut *backend,
             };
             toolbar.paint(&mut cx, toolbar_rect);
         }
 
-        if let Some(chat_rect) = self.ai_chat_rect(viewport_width, viewport_height) {
+        if let Some(chat_rect) = self
+            .ai_chat_rect(viewport_width, viewport_height)
+            .filter(|_| !presenting)
+        {
             // Owner-stamp so paint stores the canonical build under THIS host's
             // owner (mirrors native).
             let chat = AIChatPlaceholder::from_editor_at(&self.editor_state, self.now_ms)
@@ -470,16 +491,15 @@ impl WidgetHost {
         }
 
         // Motion timeline, docked under the canvas region (native §7.9).
-        motion_timeline::paint(backend, &self.editor_state, viewport_width, viewport_height);
-
-        if let Some(status_rect) =
-            canvas_geometry::status_bar_rect(&self.editor_state, viewport_width, viewport_height)
-        {
-            let status = StatusBar::for_editor(&self.editor_state);
-            let mut cx = PaintCx {
-                backend: &mut *backend,
-            };
-            status.paint(&mut cx, status_rect);
+        if !presenting {
+            motion_timeline::paint(backend, &self.editor_state, viewport_width, viewport_height);
+            if let Some(status_rect) = self.status_bar_rect(viewport_width, viewport_height) {
+                let status = StatusBar::for_editor(&self.editor_state);
+                let mut cx = PaintCx {
+                    backend: &mut *backend,
+                };
+                status.paint(&mut cx, status_rect);
+            }
         }
 
         // Workspace deck strip previews, canvas banners and the quality
@@ -492,7 +512,7 @@ impl WidgetHost {
         // Floating align/distribute toolbar — visible whenever 2+
         // nodes are selected. Sits above the canvas but below
         // marquee / pickers / modals.
-        if !workspace_visible {
+        if !workspace_visible && !presenting {
             use op_editor_ui::widgets::AlignToolbar;
             if let Some(tb) = AlignToolbar::for_canvas_region(canvas_rect, &self.editor_state) {
                 let hover = self.editor_state.editor_ui.align_toolbar_hover;
@@ -506,7 +526,7 @@ impl WidgetHost {
         if let Some(rect) = self
             .marquee_drag
             .as_ref()
-            .filter(|_| !workspace_visible)
+            .filter(|_| !workspace_visible && !presenting)
             .and_then(canvas_geometry::marquee_rect)
         {
             let primary = self.theme.primary;
@@ -614,6 +634,14 @@ impl WidgetHost {
         // method purely to keep this file under the repo's 800-line cap;
         // the call sits exactly where the moved block used to run.
         self.paint_menu_modal_and_panel_layers(&mut *backend, viewport_width, viewport_height);
+        op_editor_ui::widgets::editor_navigation::paint(
+            backend,
+            &self.editor_state,
+            &self.layout_scene,
+            viewport_width,
+            viewport_height,
+            self.now_ms,
+        );
 
         // Keep the frame loop alive while EITHER preview animation plays.
         // This host repaints only on request, so an animation that stops

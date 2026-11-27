@@ -104,6 +104,7 @@ mod design_md_press;
 mod design_md_press_tests;
 #[cfg(test)]
 mod document_epoch_tests;
+mod editor_navigation;
 #[cfg(test)]
 mod export_quick_menu_tests;
 mod figma_import_scroll;
@@ -305,7 +306,6 @@ mod works_reader;
 mod workspace;
 mod workspace_paint;
 mod workspace_share;
-
 /// Cursor affordance the host suggests for a given screen point — re-exported
 /// from `jian-core` so widgets (via `cursor_at`) and hosts share one vocabulary.
 /// The runner maps each variant to its native cursor (`CursorIcon` on desktop,

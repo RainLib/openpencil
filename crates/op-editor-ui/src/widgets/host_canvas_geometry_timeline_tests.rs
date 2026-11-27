@@ -57,7 +57,10 @@ fn the_wheel_anchor_and_toolbar_keep_their_place_while_the_status_bar_lifts() {
         canvas_doc_point_unclamped(&open, 600.0, 300.0),
         canvas_doc_point_unclamped(&closed, 600.0, 300.0)
     );
-    assert_eq!(toolbar_rect(&open, 300.0), toolbar_rect(&closed, 300.0));
+    assert_eq!(
+        toolbar_rect(&open, 300.0, H),
+        toolbar_rect(&closed, 300.0, H)
+    );
     let status_closed = status_bar_rect(&closed, W, H).expect("status bar");
     let status_open = status_bar_rect(&open, W, H).expect("status bar");
     assert_eq!(status_open.origin.y, status_closed.origin.y - 220.0);

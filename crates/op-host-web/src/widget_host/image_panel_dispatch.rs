@@ -9,8 +9,6 @@
 
 use super::WidgetHost;
 use op_editor_core::host_image_panel_transitions as image_ops;
-use op_editor_ui::widgets::{PropertyPanel, TOP_BAR_HEIGHT};
-use op_editor_ui::{Point2D, Rect};
 
 impl WidgetHost {
     pub(in crate::widget_host) fn toggle_image_search_popover(&mut self) {
@@ -145,60 +143,5 @@ impl WidgetHost {
             self.mark_dirty();
         }
         changed
-    }
-
-    pub(in crate::widget_host) fn dismiss_image_popovers_on_press(
-        &mut self,
-        x: f32,
-        y: f32,
-        viewport_width: f32,
-        viewport_height: f32,
-    ) -> bool {
-        use op_editor_ui::widgets::PropertyPanelAction as A;
-        let panel_state = &self.editor_state.editor_ui.image_panel;
-        if !panel_state.search_open && !panel_state.generate_open {
-            return false;
-        }
-        self.refresh_layout_scene();
-        if let Some(panel) = PropertyPanel::for_selection(&self.editor_state) {
-            let rect = Rect {
-                origin: Point2D::new(
-                    viewport_width - self.editor_state.editor_ui.property_panel_width,
-                    TOP_BAR_HEIGHT,
-                ),
-                size: Point2D::new(
-                    self.editor_state.editor_ui.property_panel_width,
-                    (viewport_height - TOP_BAR_HEIGHT).max(0.0),
-                ),
-            };
-            let point = Point2D::new(x, y);
-            if let Some(action) = panel.hit_test_action(rect, point) {
-                if matches!(
-                    action,
-                    A::RunImageSearch
-                        | A::SelectImageSearchResult(_)
-                        | A::RunImageGenerate
-                        | A::ApplyGeneratedImage
-                        | A::RetryImageGenerate
-                        | A::OpenImageGenSettings
-                        | A::ToggleImageSearchPopover
-                        | A::ToggleImageGeneratePopover
-                ) {
-                    self.apply_property_action(action);
-                    return true;
-                }
-            }
-            if let Some((kind, offset)) = self.image_popover_input_at(&panel, rect, point) {
-                self.begin_image_input_selection_drag(kind, offset);
-                return true;
-            }
-            if panel.image_popovers_contain(rect, point) {
-                return true;
-            }
-        }
-        self.clear_image_input_selection_drag();
-        self.editor_state.editor_ui.image_panel.close_popovers();
-        self.mark_dirty();
-        true
     }
 }

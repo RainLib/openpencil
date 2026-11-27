@@ -10,10 +10,14 @@
 
 use super::WidgetHost;
 use op_editor_core::host_escape_transitions as escape;
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 
 impl WidgetHost {
     /// Escape — handles one layer per press.
     pub fn apply_escape(&mut self) -> bool {
+        if self.dismiss_editor_navigation() {
+            return true;
+        }
         if self.editor_state.editor_ui.escape_missing_fonts() {
             self.mark_dirty();
             return true;

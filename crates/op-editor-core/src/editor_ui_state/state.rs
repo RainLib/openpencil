@@ -23,6 +23,9 @@ pub struct EditorUiState {
     pub sidebar_open: bool,
     pub layer_panel_width: f32,
     pub property_panel_width: f32,
+    /// User folded the professional editor's inspector without deselecting.
+    pub property_panel_collapsed: bool,
+    pub property_panel_disclosure_hovered: bool,
     /// Whether this session's Chat-tab width bump has run (`CHAT_TAB_MIN_WIDTH`).
     /// Transient; the user's own drag is never overridden after the first bump.
     pub chat_tab_width_bumped: bool,
@@ -294,6 +297,8 @@ pub struct EditorUiState {
     /// Toolbar button currently hovered — drives the per-button
     /// `theme.button_hover` wash on the vertical tool column.
     pub toolbar_hover: Option<crate::toolbar_state::ToolbarHover>,
+    pub editor_navigation: crate::toolbar_state::EditorNavigationState,
+    pub canvas_direct_select_held: bool,
     /// Last-selected shape tool — drives the toolbar shape slot's
     /// icon. Always one of Rect / Ellipse / Polygon / Line / Pen.
     pub shape_tool: Tool,

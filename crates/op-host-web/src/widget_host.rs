@@ -36,7 +36,6 @@
 //! in this file (per spec §1.4). Phase B4 boundary check enforces.
 
 use op_editor_ui::widgets::host_frame_bookkeeping as bookkeeping;
-use op_editor_ui::widgets::TOP_BAR_HEIGHT;
 use op_editor_ui::{Point2D, Rect, Theme};
 
 mod a11y_bridge;
@@ -94,6 +93,7 @@ mod deferred_press_tests;
 mod design_md_press;
 #[cfg(test)]
 mod design_md_press_tests;
+mod editor_navigation;
 pub(crate) mod icon_ingest;
 #[cfg(all(test, feature = "canvaskit"))]
 mod preview_asset_sync_tests;

@@ -2,6 +2,7 @@
 //! delegate to the shared `EditorUiState` transitions.
 
 use super::WidgetHostNative;
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 
 impl WidgetHostNative {
     pub(in crate::widget_host) fn dispatch_toolbar_action(
@@ -10,6 +11,25 @@ impl WidgetHostNative {
     ) -> bool {
         use op_editor_ui::widgets::ToolbarAction;
         match action {
+            ToolbarAction::ToggleSidebar => {
+                op_editor_ui::widgets::host_canvas_geometry::toggle_editor_sidebar(
+                    &mut self.editor_state,
+                );
+                self.mark_dirty();
+                true
+            }
+            ToolbarAction::FindLayers => {
+                self.toggle_editor_navigation(
+                    op_editor_core::toolbar_state::EditorNavigationView::Layers,
+                );
+                true
+            }
+            ToolbarAction::CommandPalette => {
+                self.toggle_editor_navigation(
+                    op_editor_core::toolbar_state::EditorNavigationView::Commands,
+                );
+                true
+            }
             ToolbarAction::Undo => self.apply_undo(),
             ToolbarAction::Redo => self.apply_redo(),
             ToolbarAction::ToggleVariablesPanel => {

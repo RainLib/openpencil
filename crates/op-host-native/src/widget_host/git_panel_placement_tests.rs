@@ -9,7 +9,9 @@ use super::helpers::GIT_PANEL_CARET_GAP;
 use super::{CursorHint, WidgetHostNative};
 use op_editor_core::chat::{AgentProvider, ModelEntry};
 use op_editor_core::{ButtonPressTarget, GitButton, GitFileEntry, GitPanelAction};
-use op_editor_ui::widgets::{ai_chat_model_picker, GitPanel, GitPanelHit, TopBar, TOP_BAR_HEIGHT};
+use op_editor_ui::widgets::{
+    ai_chat_model_picker, GitPanel, GitPanelHit, TopBar, GIT_PANEL_INSET, TOP_BAR_HEIGHT,
+};
 use op_editor_ui::{Point2D, Rect};
 
 /// A host with the Git panel open in its no-repo onboarding state
@@ -246,13 +248,13 @@ fn stale_git_popover_flag_does_not_dead_end_input() {
 }
 
 #[test]
-fn git_panel_hangs_centred_under_the_git_button() {
+fn git_panel_hangs_under_the_git_button_within_the_canvas_inset() {
     let host = host_with_git_panel_open();
     let (vw, vh) = (1400.0, 900.0);
     let r = host.git_panel_rect(vw, vh).expect("panel open => Some");
 
-    // Centre-x aligns with the Git button centre (a wide viewport
-    // leaves the centred panel un-clamped).
+    // The document title is left-aligned. The panel still follows the
+    // button when possible, without sliding under the layer rail.
     let top_bar_rect = Rect {
         origin: Point2D::new(0.0, 0.0),
         size: Point2D::new(vw, TOP_BAR_HEIGHT),
@@ -261,10 +263,13 @@ fn git_panel_hangs_centred_under_the_git_button() {
     let btn_cx = host
         .topbar_git_button_center_x(&top_bar, top_bar_rect)
         .expect("Git button is shown on desktop");
-    let panel_cx = r.origin.x + r.size.x / 2.0;
+    let (left, _, width, _) = host.canvas_region(vw, vh);
+    let min = left + GIT_PANEL_INSET;
+    let max = (left + width - r.size.x - GIT_PANEL_INSET).max(min);
+    let expected_left = (btn_cx - r.size.x / 2.0).clamp(min, max);
     assert!(
-        (panel_cx - btn_cx).abs() < 0.5,
-        "panel centre {panel_cx} should align with button centre {btn_cx}",
+        (r.origin.x - expected_left).abs() < 0.5,
+        "panel should follow the button, clamped to the canvas",
     );
 
     // Hangs just below the top bar, leaving room for the up-caret.

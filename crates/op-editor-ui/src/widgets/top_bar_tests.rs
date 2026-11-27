@@ -1,5 +1,5 @@
 use super::top_bar::*;
-use super::top_bar_title::{elide_filename_to_width, TopBarTitleLayout};
+use super::top_bar_title::elide_filename_to_width;
 use crate::theme::Theme;
 use crate::widgets::icons::Icon;
 use crate::widgets::{PaintCx, Widget};
@@ -66,21 +66,8 @@ fn long_dirty_title_stays_between_left_and_right_controls() {
     );
 }
 
-fn title_group_center_x(bar: &TopBar, layout: &TopBarTitleLayout) -> f32 {
-    let group_right = layout
-        .git_rect
-        .map(|git| git.origin.x + git.size.x)
-        .or_else(|| {
-            layout
-                .edited_x
-                .map(|edited_x| edited_x + title_test_width(bar.label_edited, 11.0))
-        })
-        .unwrap_or_else(|| layout.file_x + title_test_width(&layout.file_name, 13.0));
-    (layout.file_x + group_right) / 2.0
-}
-
 #[test]
-fn title_group_stays_at_window_center_for_short_and_long_names() {
+fn title_starts_after_workspace_entry_for_short_and_long_names() {
     let make_bar = |file_name: &str| {
         let mut bar = TopBar::new(file_name);
         bar.edited = true;
@@ -98,24 +85,17 @@ fn title_group_stays_at_window_center_for_short_and_long_names() {
     };
     let short_layout = short.title_layout(rect, title_test_width);
     let long_layout = long.title_layout(rect, title_test_width);
-    let window_center = rect.origin.x + rect.size.x / 2.0;
 
     assert!(short_layout.git_rect.is_some());
     assert!(long_layout.git_rect.is_some());
-    assert!(nearly_eq(
-        title_group_center_x(&short, &short_layout),
-        window_center
-    ));
-    assert!(nearly_eq(
-        title_group_center_x(&long, &long_layout),
-        window_center
-    ));
+    assert_eq!(short_layout.file_x, short_layout.slot.origin.x);
+    assert_eq!(long_layout.file_x, short_layout.file_x);
     assert!(long_layout.file_name.contains('…'), "{long_layout:?}");
     assert!(long_layout.file_name.ends_with(".op"));
 }
 
 #[test]
-fn title_group_center_is_independent_of_asymmetric_chrome() {
+fn file_start_is_independent_of_right_cluster_width() {
     let rect = Rect {
         origin: Point2D::ZERO,
         size: Point2D::new(1_600.0, TOP_BAR_HEIGHT),
@@ -135,16 +115,16 @@ fn title_group_center_is_independent_of_asymmetric_chrome() {
     for bar in [&compact, &crowded] {
         let layout = bar.title_layout(rect, title_test_width);
         assert!(layout.git_rect.is_some(), "{layout:?}");
-        assert!(nearly_eq(
-            title_group_center_x(bar, &layout),
-            rect.size.x / 2.0
-        ));
+        assert_eq!(
+            layout.file_x,
+            compact.title_layout(rect, title_test_width).file_x
+        );
     }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
-fn measured_git_hit_tracks_the_painted_centered_group() {
+fn measured_git_hit_tracks_the_painted_file_group() {
     let bar = TopBar::new("centered-document.op");
     let rect = Rect {
         origin: Point2D::ZERO,

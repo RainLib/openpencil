@@ -5,7 +5,7 @@
 //! sessions can route history to the runtime without teaching widgets about
 //! transport actors.
 
-use op_editor_ui::widgets::{MobileAppBar, MobileAppBarHit, Toolbar, ToolbarAction, ToolbarHit};
+use op_editor_ui::widgets::{editor_navigation, MobileAppBar, MobileAppBarHit, ToolbarAction};
 use op_editor_ui::Point2D;
 
 use super::WidgetHostNative;
@@ -54,10 +54,18 @@ impl WidgetHostNative {
             };
         }
 
-        let rect = self.toolbar_rect(viewport_width, viewport_height);
-        match Toolbar::for_editor(&self.editor_state).hit_test(rect, point) {
-            Some(ToolbarHit::Action(ToolbarAction::Undo)) => Some(CollabHistoryAction::Undo),
-            Some(ToolbarHit::Action(ToolbarAction::Redo)) => Some(CollabHistoryAction::Redo),
+        match editor_navigation::action_at(
+            &self.editor_state,
+            point,
+            viewport_width,
+            viewport_height,
+        ) {
+            Some(editor_navigation::Action::Toolbar(ToolbarAction::Undo)) => {
+                Some(CollabHistoryAction::Undo)
+            }
+            Some(editor_navigation::Action::Toolbar(ToolbarAction::Redo)) => {
+                Some(CollabHistoryAction::Redo)
+            }
             _ => None,
         }
     }
@@ -100,9 +108,17 @@ mod tests {
     }
 
     #[test]
-    fn desktop_toolbar_exposes_both_history_actions() {
-        let host = WidgetHostNative::new();
-        assert!(find_action(&host, 1200.0, 800.0, CollabHistoryAction::Undo).is_some());
-        assert!(find_action(&host, 1200.0, 800.0, CollabHistoryAction::Redo).is_some());
+    fn desktop_palette_does_not_route_disabled_history() {
+        let mut host = WidgetHostNative::new();
+        host.editor_state_mut().editor_ui.home.hide();
+        editor_navigation::toggle(
+            host.editor_state_mut(),
+            op_editor_core::toolbar_state::EditorNavigationView::Commands,
+            0,
+        );
+        assert_eq!(
+            host.collab_history_action_at(400.0, 271.0, 1200.0, 800.0),
+            None
+        );
     }
 }

@@ -38,6 +38,38 @@ pub(super) fn register_keyboard_listeners(
                 && !evt.alt_key();
             let is_mod = evt.meta_key() || evt.ctrl_key();
             let shift = evt.shift_key();
+            let dom_text = b.ime.as_ref().is_some_and(|ime| ime.owns_dom_focus());
+            let value = (key.chars().count() == 1).then_some(key.as_str());
+            if let Some(consumed) = b.host.apply_editor_navigation_key(
+                &key,
+                &evt.code(),
+                value,
+                (is_mod, shift, evt.alt_key()),
+                dom_text,
+            ) {
+                if consumed {
+                    evt.prevent_default();
+                    crate::repaint_coalescer::request();
+                }
+                return;
+            }
+            if is_mod
+                && !shift
+                && !evt.alt_key()
+                && key == "Enter"
+                && b.host.toggle_preview_shortcut()
+            {
+                evt.prevent_default();
+                crate::repaint_coalescer::request();
+                return;
+            }
+            if !is_mod && b.host.preview_slideshow_active() && matches!(key.as_str(), " " | "Enter")
+            {
+                b.host.preview_slideshow_step(1);
+                evt.prevent_default();
+                crate::repaint_coalescer::request();
+                return;
+            }
             let nudge = if shift { 10.0 } else { 1.0 };
             let image_popover_open = {
                 let panel = &b.host.editor_state().editor_ui.image_panel;
@@ -242,9 +274,7 @@ pub(super) fn register_keyboard_listeners(
                         // A resulting printable char still types via apply_text.
                         if !evt.alt_key() && b.host.apply_tool_shortcut(key.as_str()) {
                             consumed = true;
-                        } else if crate::event::ime::keydown_should_insert_text(
-                            b.ime.as_ref().is_some_and(|ime| ime.owns_dom_focus()),
-                        ) {
+                        } else if crate::event::ime::keydown_should_insert_text(dom_text) {
                             let mut chars = key.chars();
                             if let (Some(c), None) = (chars.next(), chars.next()) {
                                 if !c.is_control() && b.host.apply_text(c) {

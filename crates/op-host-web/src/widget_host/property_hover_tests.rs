@@ -8,16 +8,7 @@ use op_editor_ui::widgets::{PropertyPanel, TOP_BAR_HEIGHT};
 use op_editor_ui::{Point2D, Rect};
 
 fn property_rect(host: &WidgetHost) -> Rect {
-    Rect {
-        origin: Point2D::new(
-            host.last_viewport_w - host.editor_state.editor_ui.property_panel_width,
-            TOP_BAR_HEIGHT,
-        ),
-        size: Point2D::new(
-            host.editor_state.editor_ui.property_panel_width,
-            (host.last_viewport_h - TOP_BAR_HEIGHT).max(0.0),
-        ),
-    }
+    host.property_rect(host.last_viewport_w, host.last_viewport_h)
 }
 
 fn point_inside_property_panel_without_target(host: &WidgetHost) -> Point2D {
@@ -239,14 +230,14 @@ fn status_bar_press_sets_and_release_clears_pressed_button() {
     let r = host
         .status_bar_rect(viewport_w, viewport_h)
         .expect("status bar visible at this size");
-    let x = r.origin.x + 5.0;
+    let x = r.origin.x + r.size.x - op_editor_ui::widgets::STATUS_BAR_WIDTH / 2.0;
     let y = r.origin.y + r.size.y / 2.0;
 
     assert!(host.apply_press(x, y, viewport_w, viewport_h));
     assert_eq!(
         host.editor_state.editor_ui.pressed_button,
         Some(op_editor_core::ButtonPressTarget::StatusBar(
-            op_editor_core::StatusBarButton::Search
+            op_editor_core::StatusBarButton::ZoomMenu
         ))
     );
 

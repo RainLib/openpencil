@@ -4,6 +4,7 @@
 
 use crate::{html_import_session, persistence, DesktopApp};
 use base64::Engine as _;
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 use winit::keyboard::{Key, NamedKey};
 
 pub(crate) use crate::keyboard_clipboard_payload::ClipboardPayload;
@@ -18,8 +19,51 @@ impl DesktopApp {
         // several of them (Backspace, Enter, Home, End, Space) have an
         // earlier arm there that would otherwise win. See
         // `keyboard_presenting`.
+        let preview_shortcut = self.zoom_modifier
+            && !self.shift_modifier
+            && !self.alt_modifier
+            && matches!(logical_key, Key::Named(NamedKey::Enter));
+        if preview_shortcut && self.host.preview_active() {
+            let toggled = self.host.toggle_preview_with_cached_viewport();
+            self.request_redraw(toggled);
+            return;
+        }
         if self.handle_presenting_key(logical_key) {
             self.request_redraw(true);
+            return;
+        }
+        let navigation_key = match logical_key {
+            Key::Character(value) => value.as_str(),
+            Key::Named(NamedKey::ArrowUp) => "ArrowUp",
+            Key::Named(NamedKey::ArrowDown) => "ArrowDown",
+            Key::Named(NamedKey::ArrowLeft) => "ArrowLeft",
+            Key::Named(NamedKey::ArrowRight) => "ArrowRight",
+            Key::Named(NamedKey::Enter) => "Enter",
+            Key::Named(NamedKey::Escape) => "Escape",
+            Key::Named(NamedKey::Home) => "Home",
+            Key::Named(NamedKey::End) => "End",
+            Key::Named(NamedKey::Backspace) => "Backspace",
+            Key::Named(NamedKey::Delete) => "Delete",
+            Key::Named(NamedKey::Space) => " ",
+            _ => "",
+        };
+        if self.host.apply_editor_navigation_key(
+            navigation_key,
+            "",
+            text,
+            (self.zoom_modifier, self.shift_modifier, self.alt_modifier),
+            false,
+        ) == Some(true)
+        {
+            self.request_redraw(true);
+            return;
+        }
+        if preview_shortcut
+            && !self.host.input_active_pub()
+            && op_editor_ui::widgets::editor_navigation::available(self.host.editor_state())
+        {
+            let toggled = self.host.toggle_preview_with_cached_viewport();
+            self.request_redraw(toggled);
             return;
         }
         let mut consumed = false;
@@ -293,10 +337,6 @@ impl DesktopApp {
                         "a" => consumed = self.host.apply_select_all(),
                         _ if image_popover_open => consumed = true,
                         _ if settings_focused => {}
-                        // Cmd+P mirrors the TopBar Preview button.
-                        "p" => {
-                            consumed = self.host.toggle_preview_with_cached_viewport();
-                        }
                         "d" => consumed = self.host.apply_duplicate(),
                         "z" => {
                             consumed = self.collab_runtime.request_undo(&mut self.host)
@@ -374,7 +414,7 @@ impl DesktopApp {
                     "o" => self.host.apply_set_tool(op_editor_core::Tool::Ellipse),
                     "l" => self.host.apply_set_tool(op_editor_core::Tool::Line),
                     "t" => self.host.apply_set_tool(op_editor_core::Tool::Text),
-                    "f" => self.host.apply_set_tool(op_editor_core::Tool::Frame),
+                    "a" | "f" => self.host.apply_set_tool(op_editor_core::Tool::Frame),
                     "p" => self.host.apply_set_tool(op_editor_core::Tool::Pen),
                     "y" => self.host.apply_set_tool(op_editor_core::Tool::Polygon),
                     "h" => self.host.apply_set_tool(op_editor_core::Tool::Hand),

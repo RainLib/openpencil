@@ -61,11 +61,25 @@ fn toolbar_panel_actions_open_variables_and_design_panels() {
 
     let (design_x, design_y) = toolbar_action_point_for_test(
         &host,
-        op_editor_ui::widgets::ToolbarAction::ToggleDesignPanel,
+        op_editor_ui::widgets::ToolbarAction::CommandPalette,
         viewport_w,
         viewport_h,
     );
     assert!(host.apply_press(design_x, design_y, viewport_w, viewport_h));
+    use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
+    let unmodified = (false, false, false);
+    let design_notes = op_editor_ui::widgets::editor_state_ext::translate(
+        &host.editor_state().editor_ui,
+        "editorRail.designNotes",
+    );
+    assert_eq!(
+        host.apply_editor_navigation_key("d", "", Some(design_notes), unmodified, false),
+        Some(true),
+    );
+    assert_eq!(
+        host.apply_editor_navigation_key("Enter", "", None, unmodified, false),
+        Some(true),
+    );
     assert!(host.editor_state().editor_ui.design_md_panel.open);
 }
 
@@ -294,7 +308,8 @@ fn rename_caret_arrows_move_caret_then_fall_through() {
 }
 
 #[test]
-fn status_bar_search_click_frames_content_in_viewport() {
+fn status_bar_fit_command_frames_content_in_viewport() {
+    use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
     // Three rects spread across doc space (union ≈ x[100,400] y[100,300]).
     let mut host = WidgetHostNative::new();
     // The expanded chat panel lives in the rail's Agent tab; anywhere
@@ -321,10 +336,20 @@ fn status_bar_search_click_frames_content_in_viewport() {
     let r = host
         .status_bar_rect(vw, vh)
         .expect("status bar visible at this size");
-    // Click the search icon (left section of the pill).
-    let consumed = host.apply_press(r.origin.x + 5.0, r.origin.y + r.size.y / 2.0, vw, vh);
-
-    assert!(consumed, "search-icon click must be consumed");
+    let x = r.origin.x + r.size.x - op_editor_ui::widgets::STATUS_BAR_WIDTH / 2.0;
+    assert!(host.apply_press(x, r.origin.y + r.size.y / 2.0, vw, vh));
+    host.apply_release_with_viewport(vw, vh);
+    let unmodified = (false, false, false);
+    for _ in 0..3 {
+        assert_eq!(
+            host.apply_editor_navigation_key("ArrowDown", "", None, unmodified, false),
+            Some(true)
+        );
+    }
+    assert_eq!(
+        host.apply_editor_navigation_key("Enter", "", None, unmodified, false),
+        Some(true)
+    );
     let v = host.editor_state().viewport;
     let expected_pan_x = canvas_w / 2.0 - 250.0;
     let expected_pan_y = canvas_h / 2.0 - 200.0;
@@ -343,14 +368,14 @@ fn status_bar_press_sets_and_release_clears_pressed_button() {
     let r = host
         .status_bar_rect(vw, vh)
         .expect("status bar visible at this size");
-    let x = r.origin.x + 5.0;
+    let x = r.origin.x + r.size.x - op_editor_ui::widgets::STATUS_BAR_WIDTH / 2.0;
     let y = r.origin.y + r.size.y / 2.0;
 
     assert!(host.apply_press(x, y, vw, vh));
     assert_eq!(
         host.editor_state().editor_ui.pressed_button,
         Some(op_editor_core::ButtonPressTarget::StatusBar(
-            op_editor_core::StatusBarButton::Search
+            op_editor_core::StatusBarButton::ZoomMenu
         ))
     );
 

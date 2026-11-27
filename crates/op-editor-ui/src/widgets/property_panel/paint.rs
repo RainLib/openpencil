@@ -30,14 +30,21 @@ impl Widget for PropertyPanel {
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let rect = self.begin_density_paint(cx.backend, rect);
-        cx.backend.fill_rect(rect, self.theme.card);
-        cx.backend.fill_rect(
-            Rect {
-                origin: rect.origin,
-                size: Point2D::new(1.0, rect.size.y),
-            },
-            self.theme.border,
-        );
+        let floating = self.density_scale <= 1.0;
+        if floating {
+            crate::widgets::editor_panel_chrome::begin_card(cx.backend, rect, 14.0);
+            cx.backend
+                .fill_rect(rect, self.theme.editor_panel_colors().0);
+        } else {
+            cx.backend.fill_rect(rect, self.theme.card);
+            cx.backend.fill_rect(
+                Rect {
+                    origin: rect.origin,
+                    size: Point2D::new(1.0, rect.size.y),
+                },
+                self.theme.border,
+            );
+        }
 
         let x = rect.origin.x;
         let w = rect.size.x;
@@ -79,7 +86,7 @@ impl Widget for PropertyPanel {
                 self.codegen_pressed,
                 self.density_scale > 1.0,
             );
-            self.end_density_paint(cx.backend);
+            self.end_card(cx, rect, floating);
             return;
         }
         if self.page_only {
@@ -98,7 +105,7 @@ impl Widget for PropertyPanel {
                 rect,
             );
             cx.backend.restore();
-            self.end_density_paint(cx.backend);
+            self.end_card(cx, rect, floating);
             return;
         }
         // Section content scrolls below the pinned tab strip; clip it
@@ -567,7 +574,7 @@ impl Widget for PropertyPanel {
         }
         self.paint_compositing_picker(cx, rect);
         cx.backend.restore();
-        self.end_density_paint(cx.backend);
+        self.end_card(cx, rect, floating);
     }
 
     fn access_node(&self) -> accesskit::Node {
@@ -582,6 +589,13 @@ impl Widget for PropertyPanel {
 }
 
 impl PropertyPanel {
+    fn end_card(&self, cx: &mut PaintCx<'_>, rect: Rect, floating: bool) {
+        if floating {
+            crate::widgets::editor_panel_chrome::end_card(cx.backend, rect, 14.0, &self.theme);
+        }
+        self.end_density_paint(cx.backend);
+    }
+
     /// Paint inspector overlays that are allowed to extend out of the
     /// right rail. Hosts call this late in their composition pass so
     /// the image-fill / search / generate popovers sit above floating

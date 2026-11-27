@@ -17,16 +17,14 @@
 use op_editor_core::EditorState;
 
 use crate::layout_scene::LayoutScene;
-use crate::widgets::host_canvas_geometry::{
-    canvas_rect, canvas_region, TOOLBAR_INSET_X, TOOLBAR_INSET_Y,
-};
+use crate::widgets::host_canvas_geometry::{canvas_rect, canvas_region};
 use crate::widgets::{
-    ExportQuickMenu, ImportMenu, LayoutCx, LocalePicker, ShapePicker, Toolbar, TopBar, Widget,
+    ExportQuickMenu, ImportMenu, LocalePicker, ShapePicker, Toolbar, TopBar,
     COMPONENT_BROWSER_PANEL_H, COMPONENT_BROWSER_PANEL_W, DESIGN_MD_PANEL_H, DESIGN_MD_PANEL_W,
     ICON_PICKER_PANEL_H, ICON_PICKER_PANEL_W, IMPORT_MENU_WIDTH, LOCALE_PICKER_WIDTH,
     PROMPT_CENTER_MIN_H, PROMPT_CENTER_MIN_W, PROMPT_CENTER_VIEWPORT_H_RATIO,
     PROMPT_CENTER_VIEWPORT_W_RATIO, SCENE_TEMPLATE_GALLERY_INSET, SHAPE_PICKER_WIDTH,
-    TOOLBAR_WIDTH, TOP_BAR_HEIGHT,
+    TOP_BAR_HEIGHT,
 };
 use crate::{Point2D, Rect};
 
@@ -102,19 +100,6 @@ pub fn zoom_to_fit_node(
     state.viewport != before
 }
 
-/// Intrinsic height of the floating tool column for the current tool
-/// set, at `dpi`.
-fn toolbar_height(toolbar: &Toolbar, dpi: f32) -> f32 {
-    toolbar
-        .layout(&LayoutCx {
-            available_width: TOOLBAR_WIDTH,
-            dpi,
-        })
-        .rect
-        .size
-        .y
-}
-
 /// Shape-picker dropdown rect — anchored to the right of the toolbar's
 /// shape slot, clamped so it never overhangs the canvas right edge.
 pub fn shape_picker_rect(state: &EditorState, viewport_w: f32, viewport_h: f32) -> Rect {
@@ -139,17 +124,18 @@ pub fn shape_picker_rect(state: &EditorState, viewport_w: f32, viewport_h: f32) 
     }
     let (cx0, _cy, cw, _ch) = canvas_region(state, viewport_w, viewport_h);
     let toolbar = Toolbar::for_editor(state);
-    let toolbar_rect = Rect {
-        origin: Point2D::new(cx0 + TOOLBAR_INSET_X, TOP_BAR_HEIGHT + TOOLBAR_INSET_Y),
-        size: Point2D::new(TOOLBAR_WIDTH, toolbar_height(&toolbar, 1.0)),
-    };
+    let toolbar_rect = super::host_canvas_geometry::toolbar_rect_for(state, viewport_h);
     let slot = toolbar
         .shape_slot_rect(toolbar_rect)
         .unwrap_or(toolbar_rect);
     let max_x = cx0 + cw - SHAPE_PICKER_WIDTH - 4.0;
     let toolbar_right = toolbar_rect.origin.x + toolbar_rect.size.x;
     Rect {
-        origin: Point2D::new((toolbar_right + 8.0).min(max_x), slot.origin.y),
+        origin: Point2D::new(
+            (toolbar_right + 6.0).min(max_x).max(4.0),
+            (slot.origin.y + slot.size.y / 2.0)
+                .min((viewport_h - ShapePicker::panel_height() - 8.0).max(4.0)),
+        ),
         size: Point2D::new(SHAPE_PICKER_WIDTH, ShapePicker::panel_height()),
     }
 }

@@ -48,6 +48,8 @@ impl DesktopApp {
         // multi-select.
         self.host.set_modifier_shift(self.shift_modifier);
         self.host.set_modifier_alt(self.alt_modifier);
+        self.host
+            .set_modifier_direct_select(self.zoom_modifier && !self.alt_modifier);
     }
 
     pub(super) fn on_space_released(&mut self) {

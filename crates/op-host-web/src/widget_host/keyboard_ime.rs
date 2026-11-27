@@ -1,8 +1,9 @@
 //! IME and paste text routing for the web widget host.
 
 use super::WidgetHost;
-use op_editor_ui::widgets::{AIChatPlaceholder, PropertyPanel, TOP_BAR_HEIGHT};
-use op_editor_ui::{Point2D, Rect};
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
+use op_editor_ui::widgets::{AIChatPlaceholder, PropertyPanel};
+use op_editor_ui::Rect;
 
 impl WidgetHost {
     /// Whether the browser's hidden IME capture input should own DOM focus.
@@ -41,6 +42,13 @@ impl WidgetHost {
     /// and chat expose exact geometry; older fields fall back to the last
     /// pointer position so browser candidates never anchor at viewport (0, 0).
     pub(crate) fn ime_anchor_rect(&self) -> Option<Rect> {
+        if let Some(rect) = op_editor_ui::widgets::editor_navigation::ime_anchor(
+            &self.editor_state,
+            self.last_viewport_w,
+            self.last_viewport_h,
+        ) {
+            return Some(rect);
+        }
         if self.home_composer_owns_keyboard() {
             return self.home_ime_anchor_rect();
         }
@@ -72,16 +80,7 @@ impl WidgetHost {
                 return Some(rect);
             }
             let panel = PropertyPanel::for_selection(&self.editor_state)?;
-            let property_rect = Rect {
-                origin: Point2D::new(
-                    self.last_viewport_w - self.editor_state.editor_ui.property_panel_width,
-                    TOP_BAR_HEIGHT,
-                ),
-                size: Point2D::new(
-                    self.editor_state.editor_ui.property_panel_width,
-                    (self.last_viewport_h - TOP_BAR_HEIGHT).max(0.0),
-                ),
-            };
+            let property_rect = self.property_rect(self.last_viewport_w, self.last_viewport_h);
             return panel.image_popover_input_caret_rect(property_rect);
         }
         if self.editor_state.chat.focused && !self.non_chat_input_owns_keyboard() {
@@ -113,6 +112,9 @@ impl WidgetHost {
     /// list preserves normalized newlines; all other fields retain their
     /// existing single-line and per-character filters.
     pub fn apply_paste_text(&mut self, text: &str) -> bool {
+        if self.insert_editor_navigation_text(text) {
+            return true;
+        }
         if self.editor_state.editor_ui.agent_settings.focus.is_some() {
             return self.apply_settings_text_payload(text);
         }

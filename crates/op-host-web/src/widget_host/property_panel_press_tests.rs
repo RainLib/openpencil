@@ -13,7 +13,7 @@ use op_editor_ui::widgets::property_panel_action::CodegenAction;
 use op_editor_ui::widgets::property_panel_action::{
     LayoutAlignValue, LayoutJustifyValue, TextAlignValue, TextGrowthValue,
 };
-use op_editor_ui::widgets::{PropertyPanel, PropertyPanelAction, TOP_BAR_HEIGHT};
+use op_editor_ui::widgets::{PropertyPanel, PropertyPanelAction};
 use op_editor_ui::{Point2D, Rect};
 
 const VIEWPORT_W: f32 = 1200.0;
@@ -84,11 +84,7 @@ fn seed(host: &mut WidgetHost, json: &str) {
 }
 
 fn property_rect(host: &WidgetHost) -> Rect {
-    let width = host.editor_state.editor_ui.property_panel_width;
-    Rect {
-        origin: Point2D::new(VIEWPORT_W - width, TOP_BAR_HEIGHT),
-        size: Point2D::new(width, VIEWPORT_H - TOP_BAR_HEIGHT),
-    }
+    host.property_rect(VIEWPORT_W, VIEWPORT_H)
 }
 
 fn point_for_action(host: &WidgetHost, want: impl Fn(&PropertyPanelAction) -> bool) -> Point2D {

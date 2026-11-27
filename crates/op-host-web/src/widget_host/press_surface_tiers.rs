@@ -77,7 +77,6 @@ impl WidgetHost {
     /// `None` — the toolbar did not claim the press.
     pub(in crate::widget_host) fn press_toolbar_tier(&mut self, ctx: &PressCtx) -> Option<bool> {
         let (x, y) = (ctx.x, ctx.y);
-        let viewport_width = ctx.viewport_width;
         let property_focus_committed = ctx.property_focus_committed;
         let rename_committed = ctx.rename_committed;
         let text_edit_committed = ctx.text_edit_committed;
@@ -85,7 +84,7 @@ impl WidgetHost {
         //    consumes all clicks (gaps + padding too) so it
         //    never falls through to the canvas for tool gaps
         //    that lie outside the chat panel.
-        let toolbar_rect = self.toolbar_rect(viewport_width);
+        let toolbar_rect = self.toolbar_rect(ctx.viewport_height);
         let toolbar = Toolbar::for_editor(&self.editor_state);
         if (toolbar_rect).contains(Point2D::new(x, y)) {
             if let Some(hit) = toolbar.hit_test(toolbar_rect, Point2D::new(x, y)) {

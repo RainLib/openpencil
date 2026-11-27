@@ -46,13 +46,16 @@ pub fn resolve_canvas_press(
     let deepest = hit_path.last()?.clone();
     let targets =
         resolve_canvas_depth_targets(hit_path, state.editor_ui.entered_container.as_ref())?;
-    let is_double = matches!(
-        &state.editor_ui.last_canvas_click,
-        Some((prev, t)) if *prev == deepest
-            && now_ms.saturating_sub(*t) < CANVAS_DOUBLE_CLICK_MS
-    ) && !shift_held
+    let direct = state.editor_ui.canvas_direct_select_held;
+    let is_double = !direct
+        && matches!(
+            &state.editor_ui.last_canvas_click,
+            Some((prev, t)) if *prev == deepest
+                && now_ms.saturating_sub(*t) < CANVAS_DOUBLE_CLICK_MS
+        )
+        && !shift_held
         && state.selection_count() <= 1;
-    state.editor_ui.last_canvas_click = if shift_held || is_double {
+    state.editor_ui.last_canvas_click = if direct || shift_held || is_double {
         None
     } else {
         Some((deepest.clone(), now_ms))
@@ -65,7 +68,7 @@ pub fn resolve_canvas_press(
     let selected_crop_is_deepest = deepest == state.selection.anchor
         && state.selection_count() == 1
         && state.can_edit_selected_image_crop();
-    let primary = if selected_crop_is_deepest {
+    let primary = if direct || selected_crop_is_deepest {
         deepest
     } else {
         targets.primary.clone()

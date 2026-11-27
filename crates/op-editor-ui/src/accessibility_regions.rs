@@ -21,8 +21,8 @@ use op_editor_core::EditorState;
 use crate::accessibility::{assemble_tree_update, PlacedWidget};
 use crate::layout_scene::LayoutScene;
 use crate::widgets::{
-    AIChatPlaceholder, CanvasViewport, LayerPanel, LayoutCx, PropertyPanel, StatusBar, Toolbar,
-    TopBar, Widget, WidgetId, ROOT_WIDGET_ID, TOOLBAR_WIDTH, TOP_BAR_HEIGHT,
+    AIChatPlaceholder, CanvasViewport, LayerPanel, PropertyPanel, StatusBar, Toolbar, TopBar,
+    WidgetId, ROOT_WIDGET_ID, TOP_BAR_HEIGHT,
 };
 use crate::{Point2D, Rect};
 
@@ -36,11 +36,6 @@ pub const PROPERTY_PANEL_WIDGET_ID: u64 = 2000;
 pub const CANVAS_WIDGET_ID: u64 = 4000;
 /// Toolbar region id.
 pub const TOOLBAR_WIDGET_ID: u64 = 3000;
-
-/// Toolbar layout is dpi-independent (fixed button metrics), so a 1.0
-/// scale is exact for the a11y pass; the real value is only threaded
-/// through paint for parity.
-const TOOLBAR_LAYOUT_DPI: f32 = 1.0;
 
 /// Host-resolved placement of the floating / band regions.
 ///
@@ -65,12 +60,6 @@ pub struct RegionPlacement {
     pub ai_chat_rect: Option<Rect>,
     /// Floating status pill rect, `None` when the canvas is too narrow.
     pub status_bar_rect: Option<Rect>,
-    /// Host toolbar inset from the canvas band's top-left corner (the
-    /// hosts own these constants, so they stay the single source of
-    /// truth rather than being re-spelled here).
-    pub toolbar_inset_x: f32,
-    /// Vertical half of [`Self::toolbar_inset_x`].
-    pub toolbar_inset_y: f32,
 }
 
 /// Assemble the accessibility tree for the current editor frame.
@@ -94,8 +83,6 @@ pub fn editor_tree_update(
         canvas_height,
         ai_chat_rect,
         status_bar_rect,
-        toolbar_inset_x,
-        toolbar_inset_y,
     } = placement;
 
     let window_bounds = Rect {
@@ -115,13 +102,8 @@ pub fn editor_tree_update(
     };
 
     // 2. LayerPanel — left rail, only when the sidebar is open.
-    let layer_panel_rect = Rect {
-        origin: Point2D::new(0.0, TOP_BAR_HEIGHT),
-        size: Point2D::new(
-            ui.layer_panel_width,
-            (viewport_height - TOP_BAR_HEIGHT).max(0.0),
-        ),
-    };
+    let layer_panel_rect =
+        crate::widgets::host_canvas_geometry::layer_panel_rect(state, viewport_height);
 
     // 3. CanvasViewport — middle band (sidebar / right-rail aware).
     let canvas = CanvasViewport::from_editor(state, scene);
@@ -132,32 +114,17 @@ pub fn editor_tree_update(
 
     // 4. PropertyPanel — right rail, only with a selection.
     let property_panel = PropertyPanel::for_selection_at(state, now_ms);
-    let property_rect = Rect {
-        origin: Point2D::new(viewport_width - ui.property_panel_width, TOP_BAR_HEIGHT),
-        size: Point2D::new(
-            ui.property_panel_width,
-            (viewport_height - TOP_BAR_HEIGHT).max(0.0),
-        ),
-    };
+    let property_rect = crate::widgets::host_canvas_geometry::property_panel_rect(
+        state,
+        viewport_width,
+        viewport_height,
+    );
 
     // 5. Toolbar — floating vertical column over the canvas.
     let toolbar = Toolbar::for_editor(state);
-    let toolbar_h = toolbar
-        .layout(&LayoutCx {
-            available_width: TOOLBAR_WIDTH,
-            dpi: TOOLBAR_LAYOUT_DPI,
-        })
-        .rect
-        .size
-        .y;
-    let toolbar_rect = Rect {
-        origin: Point2D::new(
-            canvas_left + toolbar_inset_x,
-            TOP_BAR_HEIGHT + toolbar_inset_y,
-        ),
-        size: Point2D::new(TOOLBAR_WIDTH, toolbar_h),
-    };
-    let toolbar_visible = canvas_width > TOOLBAR_WIDTH + toolbar_inset_x * 2.0;
+    let toolbar_rect =
+        crate::widgets::host_canvas_geometry::toolbar_rect_for(state, viewport_height);
+    let toolbar_visible = crate::widgets::host_canvas_geometry::toolbar_fits(canvas_width);
 
     // 6. AIChatPlaceholder — floating chat panel.
     let chat = AIChatPlaceholder::from_editor_at(state, now_ms);

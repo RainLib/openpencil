@@ -99,6 +99,16 @@ pub struct Theme {
 }
 
 impl Theme {
+    /// Surface and hairline for chrome that floats on the infinite canvas.
+    /// Keep these separate from the home, settings, and chat tokens.
+    pub(crate) fn editor_panel_colors(&self) -> (Color, Color) {
+        if self.background.r < 0.5 {
+            (rgb(0x26, 0x26, 0x28), rgb(0x39, 0x39, 0x3d))
+        } else {
+            (self.popover, self.border)
+        }
+    }
+
     /// Dark palette tuned to the TS screenshot. Values eyeballed from
     /// the screenshot + apps/web/src/styles.css `.dark` block — exact
     /// hex parity isn't a goal, semantic parity is.
@@ -126,8 +136,7 @@ impl Theme {
             button_hover: rgba(0xff, 0xff, 0xff, 0.06),
             row_selected: rgb(0x30, 0x30, 0x30),
             row_selected_primary: rgba(0x3b, 0x82, 0xf6, 0.22),
-            // Pencil-like dark canvas, kept slightly warmer/lighter than the shell.
-            canvas_surface: rgb(0x1b, 0x1b, 0x1b),
+            canvas_surface: rgb(0x18, 0x18, 0x1b),
             user_bubble: rgb(0x50, 0x52, 0x60),
             user_bubble_foreground: rgb(0xff, 0xff, 0xff),
             // GitHub-style success green ~#3FB950 for completed ✓ rings.

@@ -1,0 +1,294 @@
+//! Common routing for the two professional-editor hosts. The trait methods
+//! at the end of the pipeline keep platform focus, clipboard, and history
+//! ownership with the hosts.
+
+use super::editor_navigation::{self as nav, Action, Outcome};
+use super::press_flow;
+use super::LayerPanelHit;
+use crate::{layout_scene::LayoutScene, Point2D};
+use op_editor_core::{
+    toolbar_state::EditorNavigationView as View, EditorState, Tool, ToolbarAction,
+};
+
+pub trait NavigationHost {
+    fn navigation_state(&mut self) -> &mut EditorState;
+    fn navigation_scene(&mut self) -> (&mut EditorState, &LayoutScene);
+    fn navigation_metrics(&self) -> (f32, f32, u64);
+    fn navigation_input_active(&self) -> bool;
+    fn navigation_blur(&mut self);
+    fn navigation_invalidate(&mut self);
+    fn navigation_tool(&mut self, tool: Tool);
+    fn navigation_toolbar(&mut self, action: ToolbarAction);
+
+    fn toggle_editor_navigation(&mut self, view: View) {
+        if !nav::available(self.navigation_state()) {
+            return;
+        }
+        self.navigation_blur();
+        let (_, _, now) = self.navigation_metrics();
+        nav::toggle(self.navigation_state(), view, now);
+        self.navigation_invalidate();
+    }
+
+    fn press_editor_navigation(&mut self, point: Point2D, w: f32, h: f32) -> bool {
+        let outcome = nav::press(self.navigation_state(), point, w, h);
+        self.finish_editor_navigation(outcome, w, h) == Some(true)
+    }
+
+    fn dismiss_editor_navigation(&mut self) -> bool {
+        let was_visible = nav::available(self.navigation_state());
+        let active = &mut self.navigation_state().editor_ui.editor_navigation;
+        if active.view.is_none() {
+            return false;
+        }
+        active.close();
+        self.navigation_invalidate();
+        was_visible
+    }
+
+    fn insert_editor_navigation_text(&mut self, text: &str) -> bool {
+        let (_, _, now) = self.navigation_metrics();
+        if !nav::text(self.navigation_state(), text, now) {
+            return false;
+        }
+        self.navigation_invalidate();
+        true
+    }
+
+    fn insert_editor_navigation_char(&mut self, ch: char) -> bool {
+        self.insert_editor_navigation_text(ch.encode_utf8(&mut [0; 4]))
+    }
+
+    fn press_inspector_disclosure(&mut self, point: Point2D, width: f32) -> bool {
+        if !super::editor_panel_chrome::inspector_button(self.navigation_state(), width)
+            .is_some_and(|rect| rect.contains(point))
+        {
+            return false;
+        }
+        self.navigation_blur();
+        let ui = &mut self.navigation_state().editor_ui;
+        ui.property_panel_collapsed = !ui.property_panel_collapsed;
+        ui.property_panel_disclosure_hovered = false;
+        self.navigation_invalidate();
+        true
+    }
+
+    fn hover_editor_navigation(&mut self, point: Point2D) -> Option<bool> {
+        let (w, h, _) = self.navigation_metrics();
+        if super::editor_panel_chrome::inspector_hover(self.navigation_state(), point, w) {
+            self.navigation_invalidate();
+            return Some(true);
+        }
+        let changed = nav::hover(self.navigation_state(), point, w, h)?;
+        if changed {
+            self.navigation_invalidate();
+        }
+        Some(changed)
+    }
+
+    fn scroll_editor_navigation(
+        &mut self,
+        point: Point2D,
+        delta: f32,
+        w: f32,
+        h: f32,
+    ) -> Option<bool> {
+        let changed = nav::scroll(self.navigation_state(), point, delta, w, h)?;
+        if changed {
+            self.navigation_invalidate();
+        }
+        Some(changed)
+    }
+
+    fn open_editor_context_menu(
+        &mut self,
+        hit: Option<LayerPanelHit>,
+        point: Point2D,
+        w: f32,
+        h: f32,
+    ) -> press_flow::LayerContextMenuPress {
+        let is_canvas = hit.is_none();
+        let target = hit.or_else(|| {
+            let (state, scene) = self.navigation_scene();
+            press_flow::canvas_context_target(state, scene, point, w, h)
+        });
+        // A canvas context menu claims focus, including when the context
+        // target was already selected. Layer rows keep their existing flow.
+        if is_canvas && target.is_some() {
+            self.navigation_blur();
+        }
+        press_flow::open_context_menu_in_viewport(self.navigation_state(), target, point, w, h)
+    }
+
+    /// `None` means the editor may keep dispatching. `Some(false)` means
+    /// the navigation surface owns this input but needs its platform text
+    /// or paste event rather than a second insertion on keydown.
+    fn apply_editor_navigation_key(
+        &mut self,
+        key: &str,
+        code: &str,
+        value: Option<&str>,
+        modifiers: (bool, bool, bool),
+        dom_text: bool,
+    ) -> Option<bool> {
+        let (w, h, now) = self.navigation_metrics();
+        let outcome = nav::key(
+            self.navigation_state(),
+            key,
+            value,
+            modifiers,
+            dom_text,
+            h,
+            now,
+        );
+        if let Some(handled) = self.finish_editor_navigation(outcome, w, h) {
+            return Some(handled);
+        }
+        if self.navigation_input_active() || !nav::available(self.navigation_state()) {
+            return None;
+        }
+        let (modified, shift, alt) = modifiers;
+        if modified && !shift && !alt {
+            let view = if key.eq_ignore_ascii_case("p") {
+                Some(View::Commands)
+            } else if key.eq_ignore_ascii_case("f") {
+                Some(View::Layers)
+            } else {
+                None
+            };
+            if let Some(view) = view {
+                self.toggle_editor_navigation(view);
+                return Some(true);
+            }
+        }
+        let action = nav::zoom_shortcut(key, code, modified, shift, alt)?;
+        self.finish_editor_navigation(Outcome::Run(action), w, h)
+    }
+
+    fn finish_editor_navigation(&mut self, outcome: Outcome, w: f32, h: f32) -> Option<bool> {
+        match outcome {
+            Outcome::Ignored => return None,
+            Outcome::DeferText => return Some(false),
+            Outcome::Handled => {}
+            Outcome::Run(action) => match action {
+                Action::Toolbar(button) => self.navigation_toolbar(button),
+                Action::Tool(tool) => self.navigation_tool(tool),
+                Action::MotionTimeline => self.navigation_state().toggle_motion_timeline(),
+                Action::ZoomPercent(percent) => {
+                    nav::zoom_percent(self.navigation_state(), percent, w, h)
+                }
+                _ => {
+                    let (state, scene) = self.navigation_scene();
+                    match action {
+                        Action::ZoomFit => {
+                            super::host_overlay_geometry::zoom_to_fit(state, scene, w, h)
+                        }
+                        Action::ZoomSelection => nav::zoom_selection(state, scene, w, h),
+                        Action::SelectLayer(id) => nav::select_result(state, scene, id, w, h),
+                        _ => unreachable!(),
+                    }
+                }
+            },
+        }
+        self.navigation_invalidate();
+        Some(true)
+    }
+}
+
+/// Both host skins expose the same state and event hooks. Expand the
+/// adapters next to each host so the shared widget code does not depend on
+/// host crates or require exposing their private fields as public API.
+#[macro_export]
+macro_rules! impl_professional_editor_host {
+    ($host:ty) => {
+        impl $crate::widgets::editor_navigation_host::NavigationHost for $host {
+            fn navigation_state(&mut self) -> &mut op_editor_core::EditorState {
+                &mut self.editor_state
+            }
+
+            fn navigation_scene(
+                &mut self,
+            ) -> (
+                &mut op_editor_core::EditorState,
+                &$crate::layout_scene::LayoutScene,
+            ) {
+                self.refresh_layout_scene();
+                (&mut self.editor_state, &self.layout_scene)
+            }
+
+            fn navigation_metrics(&self) -> (f32, f32, u64) {
+                (self.last_viewport_w, self.last_viewport_h, self.now_ms)
+            }
+
+            fn navigation_input_active(&self) -> bool {
+                self.input_active()
+            }
+            fn navigation_invalidate(&mut self) {
+                self.mark_dirty();
+            }
+            fn navigation_tool(&mut self, tool: op_editor_core::Tool) {
+                self.apply_set_tool(tool);
+            }
+            fn navigation_toolbar(&mut self, action: op_editor_core::ToolbarAction) {
+                self.dispatch_toolbar_action(action);
+            }
+
+            fn navigation_blur(&mut self) {
+                self.blur_text_inputs_on_blank_press();
+                self.set_space_pan(false);
+            }
+        }
+
+        impl $host {
+            pub fn set_modifier_direct_select(&mut self, held: bool) {
+                self.editor_state.editor_ui.canvas_direct_select_held = held;
+            }
+
+            // Same inspector rect and image-popover dispatch on both hosts.
+            // The cached caret/selection geometry remains host-owned.
+            pub(in crate::widget_host) fn dismiss_image_popovers_on_press(
+                &mut self,
+                x: f32,
+                y: f32,
+                w: f32,
+                h: f32,
+            ) -> bool {
+                use $crate::widgets::{PropertyPanel, PropertyPanelAction as A};
+                let panel_state = &self.editor_state.editor_ui.image_panel;
+                if !panel_state.search_open && !panel_state.generate_open {
+                    return false;
+                }
+                self.refresh_layout_scene();
+                if let Some(panel) = PropertyPanel::for_selection(&self.editor_state) {
+                    let rect = self.property_rect(w, h);
+                    let point = $crate::Point2D::new(x, y);
+                    if let Some(
+                        action @ (A::RunImageSearch
+                        | A::SelectImageSearchResult(_)
+                        | A::RunImageGenerate
+                        | A::ApplyGeneratedImage
+                        | A::RetryImageGenerate
+                        | A::OpenImageGenSettings
+                        | A::ToggleImageSearchPopover
+                        | A::ToggleImageGeneratePopover),
+                    ) = panel.hit_test_action(rect, point)
+                    {
+                        self.apply_property_action(action);
+                        return true;
+                    }
+                    if let Some((kind, offset)) = self.image_popover_input_at(&panel, rect, point) {
+                        self.begin_image_input_selection_drag(kind, offset);
+                        return true;
+                    }
+                    if panel.image_popovers_contain(rect, point) {
+                        return true;
+                    }
+                }
+                self.clear_image_input_selection_drag();
+                self.editor_state.editor_ui.image_panel.close_popovers();
+                self.mark_dirty();
+                true
+            }
+        }
+    };
+}

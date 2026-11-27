@@ -16,15 +16,7 @@ use op_editor_core::TopBarButton;
 
 impl TopBar {
     pub(super) fn paint_chrome(&self, cx: &mut PaintCx<'_>, rect: Rect) {
-        cx.backend.fill_rect(rect, self.theme.background);
-        // Bottom hairline.
-        cx.backend.fill_rect(
-            Rect {
-                origin: Point2D::new(rect.origin.x, rect.origin.y + rect.size.y - 1.0),
-                size: Point2D::new(rect.size.x, 1.0),
-            },
-            self.theme.border,
-        );
+        cx.backend.fill_rect(rect, self.theme.canvas_surface);
 
         let center_y = rect.origin.y + rect.size.y / 2.0;
         // ── Window-control dots ────────────────────────────────
@@ -94,16 +86,15 @@ impl TopBar {
                 &self.theme,
                 home.origin.x,
                 center_y,
-                Icon::Home,
+                Icon::LayoutGrid,
                 self.is_hovered(TopBarButton::Home),
                 self.is_pressed(TopBarButton::Home),
             );
 
-            // ── Bounded centered file title ─────────────────────
-            // File name, dirty marker, and Git button form one visual group
-            // centered against the full window. The slot between the Home
-            // control and agent chip only clamps that group when the viewport
-            // is too narrow. Paint uses the same family metrics as the text
+            // File identity sits next to Home. Paint uses the same metrics as
+            // the title hit-test and reserves room for the dirty marker and
+            // Git button before eliding a long file name.
+            // Measure using the same family as the text
             // runs, so the title ends exactly at the reserved Git gap instead
             // of inheriting a conservative estimate. Clipping remains a hard
             // guard against platform-font differences.

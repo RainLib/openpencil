@@ -59,24 +59,27 @@ fn update_interaction_hover(host: &mut WidgetHostNative, point: Point2D) -> bool
 /// Find a point where an Effects popover row visually covers one of the
 /// inspector body's action buttons. This is the exact geometry that used to
 /// leave the covered button's stale hover wash visible through the popover.
-fn point_where_effect_menu_overlaps_action(host: &WidgetHostNative) -> (Point2D, usize, usize) {
+fn point_where_effect_menu_overlaps_action(
+    host: &WidgetHostNative,
+    base_panel: &PropertyPanel,
+) -> (Point2D, usize, usize) {
     let panel = PropertyPanel::for_selection(host.editor_state()).expect("property panel");
-    let rect = host.property_rect(VIEWPORT_W, VIEWPORT_H);
+    let rect = host.property_rect(host.last_viewport_w, host.last_viewport_h);
     let popup = panel
         .effect_add_menu_rect(rect)
         .expect("open effect menu has painted bounds");
-    for y in (0..popup.size.y as usize).step_by(2) {
-        for x in (0..popup.size.x as usize).step_by(2) {
-            let point = Point2D::new(popup.origin.x + x as f32, popup.origin.y + y as f32);
+    for dy in 0..popup.size.y.ceil() as i32 {
+        for dx in 0..popup.size.x.ceil() as i32 {
+            let point = popup.origin + Point2D::new(dx as f32 + 0.5, dy as f32 + 0.5);
             if let (Some(row), Some(action)) = (
                 panel.effect_add_menu_row_at(rect, point),
-                panel.action_hover_index(rect, point),
+                base_panel.action_hover_index(rect, point),
             ) {
                 return (point, action, row);
             }
         }
     }
-    panic!("an Effects menu row must overlap an inspector action");
+    panic!("fixture must place an effect row over an inspector action");
 }
 
 const TWO_SCREENS: &str = r#"{ "version": "1.0.0", "children": [
@@ -251,8 +254,13 @@ fn interaction_menu_hover_tracks_the_row_under_the_cursor() {
     assert_eq!(host.editor_state().editor_ui.interaction_menu_hover, None);
 
     // Pressing row 0 ("On tap") writes the trigger and closes the menu.
-    host.apply_press(point.x, point.y, VIEWPORT_W, VIEWPORT_H);
-    assert!(!host.editor_state().editor_ui.interaction_menu_open);
+    let consumed = host.apply_press(point.x, point.y, VIEWPORT_W, VIEWPORT_H);
+    assert!(
+        !host.editor_state().editor_ui.interaction_menu_open,
+        "row at {point:?}, consumed {consumed}, pressed {:?}, rect {:?}",
+        host.editor_state().editor_ui.pressed_button,
+        host.property_rect(VIEWPORT_W, VIEWPORT_H)
+    );
     let value = node_events_json(&host, "btn");
     assert!(value["events"]["onTap"].is_array(), "{value}");
 }
@@ -274,12 +282,14 @@ fn effect_popover_hover_clears_the_covered_inspector_action_hover() {
         ]}"#,
     );
     host.last_viewport_w = VIEWPORT_W;
-    host.last_viewport_h = VIEWPORT_H;
+    host.last_viewport_h = 1180.0;
     host.editor_state_mut()
         .set_single_selection(NodeId::new("f1"));
+    let base_panel = PropertyPanel::for_selection(host.editor_state()).expect("property panel");
     host.apply_property_action(PropertyPanelAction::ToggleEffectAddPicker);
 
-    let (point, covered_action, effect_row) = point_where_effect_menu_overlaps_action(&host);
+    let (point, covered_action, effect_row) =
+        point_where_effect_menu_overlaps_action(&host, &base_panel);
     host.editor_state_mut().editor_ui.property_action_hover = Some(covered_action);
 
     assert!(host.apply_cursor_move(point.x, point.y));

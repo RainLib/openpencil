@@ -23,9 +23,11 @@ use crate::{Point2D, Rect};
 /// asked for a little vertical spacing under the chat pill).
 pub const AICHAT_INSET_BOTTOM: f32 = 12.0;
 pub const AICHAT_INSET_LEFT: f32 = 12.0;
-pub const TOOLBAR_INSET_X: f32 = 12.0;
+pub const TOOLBAR_INSET_X: f32 = 8.0;
 pub const TOOLBAR_INSET_Y: f32 = 12.0;
-pub const STATUS_INSET: f32 = 16.0;
+pub const STATUS_INSET: f32 = 10.0;
+pub const EDITOR_PANEL_INSET: f32 = 8.0;
+pub const EDITOR_PANEL_TOP: f32 = TOP_BAR_HEIGHT + 12.0;
 /// Width of the composer-only card docked at the canvas floor. Wide
 /// enough for a sentence and the control row, narrow enough that it
 /// never reads as a panel covering the design.
@@ -467,6 +469,14 @@ pub fn layer_panel_rect(state: &EditorState, viewport_h: f32) -> Rect {
             size: Point2D::new(tablet_layer_width(state), (viewport_h - top).max(0.0)),
         };
     }
+    if floating_layer_card(state) {
+        return Rect::xywh(
+            EDITOR_PANEL_INSET,
+            EDITOR_PANEL_TOP,
+            (state.editor_ui.layer_panel_width - EDITOR_PANEL_INSET).max(0.0),
+            (viewport_h - EDITOR_PANEL_TOP - EDITOR_PANEL_INSET).max(0.0),
+        );
+    }
     Rect {
         origin: Point2D::new(0.0, TOP_BAR_HEIGHT),
         size: Point2D::new(
@@ -474,6 +484,13 @@ pub fn layer_panel_rect(state: &EditorState, viewport_h: f32) -> Rect {
             (viewport_h - TOP_BAR_HEIGHT).max(0.0),
         ),
     }
+}
+
+/// In the editor, Layers and Slides float. Chat and Studio own their own
+/// column geometry and the touch layouts continue to use sheets.
+pub fn floating_layer_card(state: &EditorState) -> bool {
+    let ui = &state.editor_ui;
+    !ui.touch_chrome() && !workspace_docked(state) && !slides_panel_flow::chat_tab_active(state)
 }
 
 /// Right rail. Callers gate on the panel actually resolving for the
@@ -505,10 +522,12 @@ pub fn property_panel_rect(state: &EditorState, viewport_w: f32, viewport_h: f32
             size: Point2D::new(panel_w, (viewport_h - top).max(0.0)),
         }
     } else {
-        Rect {
-            origin: Point2D::new(viewport_w - width, TOP_BAR_HEIGHT),
-            size: Point2D::new(width, (viewport_h - TOP_BAR_HEIGHT).max(0.0)),
-        }
+        Rect::xywh(
+            viewport_w - width,
+            EDITOR_PANEL_TOP,
+            (width - EDITOR_PANEL_INSET).max(0.0),
+            (viewport_h - EDITOR_PANEL_TOP - EDITOR_PANEL_INSET).max(0.0),
+        )
     }
 }
 
@@ -538,15 +557,18 @@ pub fn mobile_sheet_close_rect(sheet: Rect) -> Rect {
     }
 }
 
-/// Floating vertical toolbar, inset from the canvas top-left. `toolbar_h`
-/// comes from the widget's own layout pass (it depends on how many tool
-/// slots are live), which is why it is a parameter rather than derived.
-pub fn toolbar_rect(state: &EditorState, toolbar_h: f32) -> Rect {
+/// Center the rail against the window, not the selection inspector or
+/// timeline. Short windows redistribute the slots in the available height.
+pub fn toolbar_rect(state: &EditorState, toolbar_h: f32, viewport_h: f32) -> Rect {
     let (canvas_left, canvas_top) = canvas_origin(state);
-    Rect {
-        origin: Point2D::new(canvas_left + TOOLBAR_INSET_X, canvas_top + TOOLBAR_INSET_Y),
-        size: Point2D::new(TOOLBAR_WIDTH, toolbar_h),
-    }
+    let top = canvas_top + TOOLBAR_INSET_Y;
+    let height = toolbar_h.min((viewport_h - top - TOOLBAR_INSET_Y).max(0.0));
+    Rect::xywh(
+        canvas_left + TOOLBAR_INSET_X,
+        ((viewport_h - height) / 2.0).max(top),
+        TOOLBAR_WIDTH,
+        height,
+    )
 }
 
 /// Whether the canvas is wide enough to float the toolbar without it
@@ -573,8 +595,16 @@ pub fn toolbar_layout_height(state: &EditorState) -> f32 {
 /// [`toolbar_rect`] measured against the live [`toolbar_layout_height`]
 /// — the form every hit-test / hover site wants (paint already has the
 /// height in hand from its own layout pass).
-pub fn toolbar_rect_for(state: &EditorState) -> Rect {
-    toolbar_rect(state, toolbar_layout_height(state))
+pub fn toolbar_rect_for(state: &EditorState, viewport_h: f32) -> Rect {
+    toolbar_rect(state, toolbar_layout_height(state), viewport_h)
+}
+
+/// A sidebar toggle changes the unobscured canvas width, not the document
+/// point under the cursor. Compensate for the host's local canvas origin.
+pub fn toggle_editor_sidebar(state: &mut EditorState) {
+    let (x, _) = canvas_origin(state);
+    state.editor_ui.sidebar_open = !state.editor_ui.sidebar_open;
+    state.viewport.pan_x += x - canvas_origin(state).0;
 }
 
 /// Bottom-right floating StatusBar pill. `None` when the canvas is too

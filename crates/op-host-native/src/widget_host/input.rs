@@ -8,6 +8,7 @@
 use super::cursor_move_ctx::CursorMoveCtx;
 use super::WidgetHostNative;
 use op_editor_core::codegen::CodeSelection;
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 use op_editor_ui::widgets::{motion_timeline_flow, AIChatHit, AIChatPlaceholder, PropertyPanel};
 use op_editor_ui::{Point2D, Rect};
 
@@ -30,7 +31,8 @@ impl WidgetHostNative {
             return true;
         }
         let ui = &self.editor_state.ui;
-        self.editor_state.editor_ui.save_name_dialog.open
+        op_editor_ui::widgets::editor_navigation::owns_text(&self.editor_state)
+            || self.editor_state.editor_ui.save_name_dialog.open
             || self.editor_state.editor_ui.comments.owns_keyboard()
             || self.editor_state.editor_ui.collab_join_input_active()
             || ui.layer_rename.is_some()
@@ -580,6 +582,9 @@ impl WidgetHostNative {
     }
 
     fn apply_cursor_move_inner(&mut self, x: f32, y: f32) -> bool {
+        if let Some(changed) = self.hover_editor_navigation(Point2D::new(x, y)) {
+            return changed;
+        }
         if let Some(changed) = self.update_agent_settings_touch_gesture(x, y) {
             return changed;
         }

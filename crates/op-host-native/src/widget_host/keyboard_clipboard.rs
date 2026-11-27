@@ -5,6 +5,7 @@
 //! 800-line cap.
 
 use super::WidgetHostNative;
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 
 impl WidgetHostNative {
     /// Paste `text` into the focused chat input — appended at the
@@ -31,6 +32,9 @@ impl WidgetHostNative {
     /// field's `!cloning` lock) still applies. Returns `true` if anything was
     /// inserted.
     pub fn apply_input_paste(&mut self, text: &str) -> bool {
+        if self.insert_editor_navigation_text(text) {
+            return true;
+        }
         // The save-name dialog is modal and filters characters a file name
         // cannot carry, so it takes the paste as a unit.
         if let Some(changed) =

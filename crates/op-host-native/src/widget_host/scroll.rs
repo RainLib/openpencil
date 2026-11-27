@@ -5,10 +5,10 @@ mod pan_gesture;
 
 use super::WidgetHostNative;
 use op_editor_ui::util::scroll_by_max;
-use op_editor_ui::widgets::motion_timeline_flow;
 use op_editor_ui::widgets::press_flow;
 use op_editor_ui::widgets::scroll_flow;
 use op_editor_ui::widgets::GitPanel;
+use op_editor_ui::widgets::{editor_navigation_host::NavigationHost, motion_timeline_flow};
 use op_editor_ui::Point2D;
 impl WidgetHostNative {
     pub(in crate::widget_host) fn refresh_agent_settings_hover_after_scroll(
@@ -482,6 +482,14 @@ impl WidgetHostNative {
         viewport_height: f32,
         zoom_intent: bool,
     ) -> bool {
+        if let Some(changed) = self.scroll_editor_navigation(
+            Point2D::new(x, y),
+            delta_y,
+            viewport_width,
+            viewport_height,
+        ) {
+            return changed;
+        }
         if let Some(scrolled) =
             self.scroll_home_surface(x, y, delta_y, viewport_width, viewport_height)
         {

@@ -10,11 +10,15 @@
 use super::WidgetHost;
 use op_editor_core::host_keyboard_transitions as shared;
 use op_editor_core::host_preset_name_draft as preset_name;
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 
 impl WidgetHost {
     /// Push a typed character into the focused chat / settings input.
     /// Returns true if anything changed.
     pub fn apply_text(&mut self, c: char) -> bool {
+        if self.insert_editor_navigation_char(c) {
+            return true;
+        }
         // Studio Home IS the composer while it is up (the settings modal
         // over it keeps its own fields — `home_text` declines then).
         if let Some(consumed) = self.home_text(c) {

@@ -393,6 +393,9 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                 };
                 b.host.set_modifier_shift(evt.shift_key());
                 b.host.set_modifier_alt(evt.alt_key());
+                b.host.set_modifier_direct_select(
+                    (evt.meta_key() || evt.ctrl_key()) && !evt.alt_key(),
+                );
                 b.host.set_clocks(now_ms_perf(), now_unix_secs());
                 let (w, h) = b.backend.logical_size();
                 let (x, y) =

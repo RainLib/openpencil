@@ -50,7 +50,11 @@ impl WidgetHostNative {
                 return Some(PanelResizeKind::LayerRight);
             }
         }
-        if self.editor_state.property_panel_visible() {
+        // The interactions menu can reach the card edge. Its row is
+        // painted above the resize gutter and must receive that press.
+        if self.editor_state.property_panel_visible()
+            && !self.editor_state.editor_ui.interaction_menu_open
+        {
             let edge = viewport_w - self.editor_state.editor_ui.property_panel_width;
             if (x - edge).abs() <= PANEL_RESIZE_GUTTER {
                 return Some(PanelResizeKind::PropertyLeft);

@@ -5,8 +5,8 @@ use jian_ops_schema::variable::{VariableKind, VariableScalar};
 use op_editor_core::editor_ui_state::EffectParamFocus;
 use op_editor_core::ui_draft::PropertyFocus;
 use op_editor_core::{own_bounds, EffectField, NodeId, PropertyTab, Tool};
-use op_editor_ui::widgets::{PropertyPanel, PropertyPanelAction, Toolbar, TOP_BAR_HEIGHT};
-use op_editor_ui::{Point2D, Rect};
+use op_editor_ui::widgets::{PropertyPanel, PropertyPanelAction, Toolbar};
+use op_editor_ui::Point2D;
 
 const W: f32 = 1280.0;
 const H: f32 = 900.0;
@@ -119,11 +119,7 @@ fn web_move_fill_action_dispatches_as_one_undoable_edit() {
 fn point_for_property_focus(host: &WidgetHost, want: PropertyFocus) -> (f32, f32) {
     let panel = PropertyPanel::for_selection(&host.editor_state)
         .expect("fixture selection shows property panel");
-    let pw = host.editor_state.editor_ui.property_panel_width;
-    let rect = Rect {
-        origin: Point2D::new(W - pw, TOP_BAR_HEIGHT),
-        size: Point2D::new(pw, H - TOP_BAR_HEIGHT),
-    };
+    let rect = host.property_rect(W, H);
     let mut y = rect.origin.y + 2.0;
     while y < rect.origin.y + rect.size.y {
         let mut x = rect.origin.x + 2.0;
@@ -144,11 +140,7 @@ fn point_for_property_action(
 ) -> (f32, f32) {
     let panel = PropertyPanel::for_selection(&host.editor_state)
         .expect("fixture selection shows property panel");
-    let pw = host.editor_state.editor_ui.property_panel_width;
-    let rect = Rect {
-        origin: Point2D::new(W - pw, TOP_BAR_HEIGHT),
-        size: Point2D::new(pw, H - TOP_BAR_HEIGHT),
-    };
+    let rect = host.property_rect(W, H);
     let mut y = rect.origin.y + 2.0;
     while y < rect.origin.y + rect.size.y {
         let mut x = rect.origin.x + 2.0;
@@ -168,7 +160,7 @@ fn point_for_property_action(
 }
 
 fn point_for_toolbar_tool(host: &mut WidgetHost, want: Tool) -> (f32, f32) {
-    let rect = host.toolbar_rect(W);
+    let rect = host.toolbar_rect(H);
     let toolbar = Toolbar::for_editor(&host.editor_state);
     let mut y = rect.origin.y + 2.0;
     while y < rect.origin.y + rect.size.y {

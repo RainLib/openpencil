@@ -20,15 +20,10 @@ impl WidgetHost {
         {
             return None;
         }
-        let pw = self.editor_state.editor_ui.property_panel_width;
-        let panel_x = self.last_viewport_w - pw;
-        if x < panel_x || x > self.last_viewport_w {
+        let panel_rect = self.property_rect(self.last_viewport_w, self.last_viewport_h);
+        if !panel_rect.contains(Point2D::new(x, y)) {
             return None;
         }
-        let panel_rect = Rect {
-            origin: Point2D::new(panel_x, TOP_BAR_HEIGHT),
-            size: Point2D::new(pw, (self.last_viewport_h - TOP_BAR_HEIGHT).max(0.0)),
-        };
         op_editor_ui::widgets::PropertyPanel::for_selection(&self.editor_state)?
             .code_text_offset_at(panel_rect, Point2D::new(x, y))
     }

@@ -5,7 +5,7 @@
 //! 800-line cap.
 
 use super::*;
-use op_editor_ui::widgets::motion_timeline_flow;
+use op_editor_ui::widgets::{editor_navigation_host::NavigationHost, motion_timeline_flow};
 
 impl WidgetHost {
     /// Scroll the chat transcript message list when a wheel / trackpad
@@ -177,6 +177,14 @@ impl WidgetHost {
         viewport_height: f32,
     ) -> bool {
         self.last_viewport_w = viewport_width;
+        if let Some(changed) = self.scroll_editor_navigation(
+            Point2D::new(x, y),
+            delta_y,
+            viewport_width,
+            viewport_height,
+        ) {
+            return changed;
+        }
         // Studio Home is a takeover: its overlays and page own every wheel.
         if let Some(scrolled) = self.wheel_home(x, y, delta_y, viewport_width, viewport_height) {
             return scrolled;
