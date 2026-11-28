@@ -2,7 +2,6 @@
 //! floating fallback for selections whose authored bounds are not equivalent.
 
 use super::{alignment::AlignmentSection, alignment_input, shape, shape_paint, PropertyPanel};
-use crate::widgets::icons::Icon;
 use crate::widgets::property_panel_inputs::{HEADER_HEIGHT, TAB_HEIGHT};
 use crate::widgets::property_panel_layout::VisibleSections;
 use crate::widgets::PaintCx;

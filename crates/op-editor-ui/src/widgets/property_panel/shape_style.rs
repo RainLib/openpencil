@@ -239,7 +239,7 @@ pub(crate) fn push_code_action(out: &mut Vec<(A, Rect)>, panel: Rect, y: f32) {
     out.push((A::SetPropertyTab(PropertyTab::Code), code_button(panel, y)));
 }
 
-pub(super) fn control_text(
+pub(in crate::widgets) fn control_text(
     locale: op_editor_core::Locale,
     en: &'static str,
     zh: &'static str,
