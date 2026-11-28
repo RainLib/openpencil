@@ -17,12 +17,13 @@ PANE, HEADER, SIDEBAR, TOOLS, CANVAS, ZOOM = "2000", "2010", "3010", "3000", "40
 
 
 class Replay:
-    def __init__(self, browser, url, width, legacy):
+    def __init__(self, browser, url, width, legacy, *, expect_r134=False):
         self.b = browser
         self.url = url
         self.w = width
         self.h = 720
         self.legacy = legacy
+        self.expect_r134 = expect_r134
         self.receipt = {}
         self.size(width)
         self.b.call("goto")  # Start the workspace at its actual CSS viewport.
@@ -160,6 +161,12 @@ class Replay:
         self.receipt["placement"] = {"preselection":pre, "authored-projection":projected}
         expect = self.center(after) if self.legacy else pre
         assert all(math.isclose(a, b, abs_tol=.05) for a, b in zip(projected, expect)), self.receipt["placement"]
+        if self.expect_r134:
+            # Separate from Inspector presentation, check the observed
+            # absolute rail and projected centre, not just self-consistency.
+            edges = (l, self.box(before, TOOLS)[2])
+            assert edges == (386,430), (self.w, edges)
+            assert pre == [(438+self.w)/2,360.0], pre
         if not self.legacy:
             assert self.box(before, CANVAS) == self.box(after, CANVAS), "Insertion added a rail"
         x = round(projected[0])
@@ -267,14 +274,17 @@ def main():
     parser.add_argument("--daemon", type=Path, required=True)
     parser.add_argument("--bundle", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--legacy", action="store_true", help="Expect the old R123-only package")
+    version = parser.add_mutually_exclusive_group()
+    version.add_argument("--legacy", action="store_true", help="Expect the old R123-only package")
+    version.add_argument("--expect-r134", action="store_true",
+                         help="Also assert R134's absolute sidebar and shader geometry")
     parser.add_argument("--case", choices=("all", "shader562", "shader760", "shape562", "shape760", "shape820"),
                         default="all")
     args = parser.parse_args()
     args.out = args.out.resolve()
     args.out.mkdir(parents=True, exist_ok=True)
     report = {"bundle-sha256": hashlib.sha256((args.bundle/"op_host_web_bg.wasm").read_bytes()).hexdigest(),
-              "legacy": args.legacy, "lanes": {}}
+              "legacy": args.legacy, "expect-r134": args.expect_r134, "lanes": {}}
     try:
         for kind, width in (("shader",562), ("shader",760), ("shape",562), ("shape",760), ("shape",820)):
             label = f"{kind}{width}"
@@ -284,9 +294,10 @@ def main():
             case.out = args.out/label
             case.out.mkdir(exist_ok=True)
             with local_daemon(case, blank=kind == "shader") as url:
+                assert int(url.split(":")[-1].strip("/")) not in range(4310,4317)
                 browser = LocalChrome(case.out, url)
                 try:
-                    run = Replay(browser, url, width, args.legacy)
+                    run = Replay(browser, url, width, args.legacy, expect_r134=args.expect_r134)
                     report["lanes"][label] = run.receipt
                     (run.shader if kind == "shader" else run.ordinary)()
                 finally:
