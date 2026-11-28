@@ -1,0 +1,45 @@
+{
+  "version": "1.1",
+  "name": "Layer container paste scratch",
+  "children": [
+    {
+      "id": "root-shape", "type": "rectangle", "name": "Root Shape",
+      "x": -152, "y": -85, "width": 33, "height": 25,
+      "fill": [{"type": "solid", "color": "#91A8EC"}]
+    },
+    {
+      "id": "frame-b", "type": "frame", "name": "Frame B",
+      "x": -197, "y": -36, "width": 248, "height": 227, "layout": "none",
+      "fill": [{"type": "solid", "color": "#303943"}],
+      "children": [
+        {
+          "id": "target-front", "type": "rectangle", "name": "Target Front",
+          "x": 58, "y": 144, "width": 39, "height": 34,
+          "fill": [{"type": "solid", "color": "#A0A8BC"}]
+        },
+        {
+          "id": "target-back", "type": "rectangle", "name": "Target Back",
+          "x": 26, "y": 41, "width": 36, "height": 30,
+          "fill": [{"type": "solid", "color": "#74ACC1"}]
+        }
+      ]
+    },
+    {
+      "id": "frame-a", "type": "frame", "name": "Frame A",
+      "x": -213, "y": -342, "width": 233, "height": 233, "layout": "none",
+      "fill": [{"type": "solid", "color": "#34323D"}],
+      "children": [
+        {
+          "id": "source-far", "type": "rectangle", "name": "Source Far",
+          "x": 72, "y": 143, "width": 35, "height": 40,
+          "fill": [{"type": "solid", "color": "#71BB94"}]
+        },
+        {
+          "id": "source-near", "type": "rectangle", "name": "Source Near",
+          "x": 38, "y": 37, "width": 45, "height": 33,
+          "fill": [{"type": "solid", "color": "#E09C61"}]
+        }
+      ]
+    }
+  ]
+}

@@ -238,21 +238,21 @@ fn layer_menu_paste_rejects_empty_cross_parent_and_exhausted_clipboard_without_h
     let root = NodeId::new("root");
     let child = NodeId::new("child");
     let initial = s.doc.clone();
-    s.set_single_selection(root.clone());
-    assert!(!s.can_paste_layer_clipboard(&root));
-    assert!(s.copy_selected());
     s.set_single_selection(child.clone());
+    assert!(!s.can_paste_layer_clipboard(&child));
+    assert!(s.copy_selected());
+    s.set_single_selection(root.clone());
     let mut ids = SequentialIdAllocator::new(u64::MAX);
     assert!(!s
-        .paste_layer_clipboard_with_allocator(&child, &mut ids, None)
+        .paste_layer_clipboard_with_allocator(&root, &mut ids, None)
         .unwrap());
-    s.set_single_selection(root.clone());
+    s.set_single_selection(child.clone());
     assert_eq!(
-        s.paste_layer_clipboard_with_allocator(&root, &mut ids, None),
+        s.paste_layer_clipboard_with_allocator(&child, &mut ids, None),
         Err(IdAllocError::CounterExhausted)
     );
     assert_eq!(s.doc, initial);
-    assert_eq!(s.selection.anchor, root);
+    assert_eq!(s.selection.anchor, child);
     assert!(!s.history.can_undo());
 }
 

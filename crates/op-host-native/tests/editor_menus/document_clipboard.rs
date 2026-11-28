@@ -14,7 +14,7 @@ fn siblings(host: &WidgetHostNative, nested: bool) -> &[jian_ops_schema::node::P
     }
 }
 
-fn open(host: &mut WidgetHostNative, size: Size, name: &str, clock: &mut u64) -> u64 {
+pub(super) fn open(host: &mut WidgetHostNative, size: Size, name: &str, clock: &mut u64) -> u64 {
     let (row, bounds) = item(&tree(host, size), Role::TreeItem, |label| label == name);
     let (_, y) = center(bounds);
     host.apply_cursor_move(199.0, y);
@@ -24,7 +24,7 @@ fn open(host: &mut WidgetHostNative, size: Size, name: &str, clock: &mut u64) ->
     row
 }
 
-fn member(tree: &TreeUpdate, id: u64) -> &accesskit::Node {
+pub(super) fn member(tree: &TreeUpdate, id: u64) -> &accesskit::Node {
     &tree.nodes.iter().find(|(node, _)| node.0 == id).unwrap().1
 }
 

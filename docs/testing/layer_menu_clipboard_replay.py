@@ -36,14 +36,15 @@ def siblings(doc,page):
 
 
 class DocumentClipboardReplay(CopyReplay):
-    def prepare(self,document):
+    def prepare(self,document,ready_labels=("Rectangle",)):
         self.file=self.output/"fixture.op"
         shutil.copyfile(document,self.file)
         self.launch("r45",self.file)
         self.js("(localStorage.setItem('openpencil-rust-web-settings::anon',"
                 "'{\"version\":1,\"locale\":\"en-US\"}'),true)")
         self.input("goto","--url",self.url)
-        until(self.ui,lambda u:labeled(u,"treeitem","Rectangle"),"fixture Layers did not mount")
+        until(self.ui,lambda u:any(labeled(u,"treeitem",name) for name in ready_labels),
+              "fixture Layers did not mount")
         self.browser("clipboard-read-permission")
         assert self.js(IO) and self.js(PROBE) and self.js(TEXT_PROBE)
 
