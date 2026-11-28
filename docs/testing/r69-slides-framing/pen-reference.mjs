@@ -10,9 +10,9 @@ import {chrome,json,media,viewport,wide} from '../r32-presentation-camera/captur
 import {photograph} from './optics.mjs';
 import {framingDraft,palette,sizes} from './matrix.mjs';
 
-const [dir,size,shape='original']=process.argv.slice(2);
-assert(dir&&sizes[size]&&['original','portrait'].includes(shape),
-  'Usage: pen-reference.mjs /new-output wide|narrow|holdout original|portrait');
+const [dir,size,shape='original',probe]=process.argv.slice(2);
+assert(dir&&sizes[size]&&['original','portrait'].includes(shape)&&(!probe||['--r72','--r72-sweep'].includes(probe)),
+  'Usage: pen-reference.mjs /new-output wide|narrow|holdout original|portrait [--r72|--r72-sweep]');
 const out=resolve(dir), view=sizes[size], spec=framingDraft(shape);
 const primary=process.platform==='darwin'?4:2, phases={};
 await mkdir(out);
@@ -109,9 +109,9 @@ async function record(tag,want,{stage=false,shot=false,wait=540}={}) {
   await json(out,'partial.json',{view,shape,spec,phases});
   return phases[tag];
 }
-async function wheel(dx,dy) {
+async function wheel(dx,dy,modifiers=0) {
   await b.call('Input.dispatchMouseEvent',{type:'mouseWheel',x:view[0]>1000?802:516,y:view[1]*.56,
-    deltaX:dx,deltaY:dy,modifiers:0});
+    deltaX:dx,deltaY:dy,modifiers});
 }
 const select=async id=>point(await row(id));
 async function selectedPdf() {
@@ -124,23 +124,7 @@ async function selectedPdf() {
   assert.deepEqual(boxes,[[0,0,...spec.boards.C.slice(2)]]);
   return {leaf,boxes,length:text.length};
 }
-try {
-  await b.call('Page.enable');await viewport(b,wide);await media(b,false);
-  const nav=await b.call('Page.navigate',{url:'https://app.pen.dev/'});
-  assert(!nav.errorText);
-  await waitFor(()=>ev(`location.origin==='https://app.pen.dev'&&!!document.querySelector('canvas')&&
-    /Sign In/.test(document.body.innerText)&&!!document.querySelector('[aria-label=Frame]')`),'anonymous blank editor',26000);
-  await observe(b);
-  const initial=await snapshot(b);
-  assert(/untitled\.pen/i.test(initial.text)&&!initial.controls.some(c=>c.role==='treeitem'));
-  await b.call('Network.enable');
-  await b.call('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
-  assert(!(await snapshot(b)).online);
-  await build();await viewport(b,view);
-  if(!await find('Layers')){await control('Sidebar');await sleep(380);}
-  await control('Slides');await waitFor(()=>find(named('A')),'Slides with our frames',6500);
-  await ev(`(${instrument})()`);
-
+async function calibrateRowClick() {
   await press('Escape');await record('initial-none',[],{shot:true});
   const a=await row('A');await move(b,...a);await button(b,...a,true);
   await record('first-a-held',[],{wait:260});await button(b,...a,false);
@@ -189,6 +173,36 @@ try {
     offline:!(await snapshot(b)).online});
   console.log(JSON.stringify({shape,size,open:opened.panel,inspectorTest,
     phases:Object.fromEntries(Object.entries(phases).map(([n,v])=>[n,{zoom:v.zoom,plates:v.plates}]))}));
+}
+
+try {
+  await b.call('Page.enable');await viewport(b,wide);await media(b,false);
+  const nav=await b.call('Page.navigate',{url:'https://app.pen.dev/'});
+  assert(!nav.errorText);
+  await waitFor(()=>ev(`location.origin==='https://app.pen.dev'&&!!document.querySelector('canvas')&&
+    /Sign In/.test(document.body.innerText)&&!!document.querySelector('[aria-label=Frame]')`),'anonymous blank editor',26000);
+  await observe(b);
+  const initial=await snapshot(b);
+  assert(/untitled\.pen/i.test(initial.text)&&!initial.controls.some(c=>c.role==='treeitem'));
+  await b.call('Network.enable');
+  await b.call('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
+  assert(!(await snapshot(b)).online);
+  await build();await viewport(b,view);
+  if(!await find('Layers')){await control('Sidebar');await sleep(380);}
+  await control('Slides');await waitFor(()=>find(named('A')),'Slides with our frames',6500);
+  await ev(`(${instrument})()`);
+
+  if(probe) {
+    const {exercise,sweep}=await import('../r72-slides-escape/pen-cases.mjs');
+    const run=probe==='--r72-sweep'?sweep:exercise;
+    const measures=await run({
+      b,out,view,size,shape,record,select,press,point,control,find,wheel,selectedPdf,
+    });
+    await json(out,'complete.json',{view,shape,spec,phases,measures,browser:b.meta,
+      offline:!(await snapshot(b)).online});
+  } else {
+    await calibrateRowClick();
+  }
 } catch(error) {
   await json(out,'failed.json',{error:String(error),snapshot:await snapshot(b).catch(()=>null)});
   throw error;

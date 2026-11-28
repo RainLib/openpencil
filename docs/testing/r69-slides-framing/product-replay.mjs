@@ -12,9 +12,10 @@ import {fixture,get,repo} from '../r60-slides-rail/harness.mjs';
 import {photograph} from './optics.mjs';
 import {framingDraft,portraitFixture,sizes} from './matrix.mjs';
 
-const [bundleArg,dir,size,shape='original',lane='after']=process.argv.slice(2);
+const [bundleArg,dir,size,shape='original',lane='after',probe]=process.argv.slice(2);
 assert(bundleArg&&dir&&sizes[size]&&['original','portrait'].includes(shape)&&
-  ['before','after'].includes(lane),'Usage: product-replay.mjs /staged/pkg /new-output wide|narrow|holdout original|portrait before|after');
+  ['before','after'].includes(lane)&&(!probe||probe==='--r72'),
+  'Usage: product-replay.mjs /staged/pkg /new-output wide|narrow|holdout original|portrait before|after [--r72]');
 const [w,h,dpr]=sizes[size];
 const bundle=await realpath(bundleArg),out=resolve(dir),spec=framingDraft(shape);
 const rectMid=([x,y,r,b])=>[(x+r)/2,(y+b)/2];
@@ -58,7 +59,9 @@ async function run(b,base,disk) {
   const hit=async(name,role)=>b.click(rectMid((await until(()=>find(name,role),name)).box));
   const target=async id=>rectMid((await until(()=>find('R48 '+id,'treeitem'),'row '+id)).box);
   const select=async id=>b.click(await target(id));
-  const apiDocument=async()=>(await get(base,'/api/mcp/document')).document;
+  const apiState=()=>get(base,'/api/mcp/document');
+  const apiDocument=async()=>(await apiState()).document;
+  const mirror=async()=>(await get(base,'/api/mcp/selection')).selectedIds;
   const zoomNative=async()=> (await list()).find(e=>/^\d+(?:\.\d+)?%$/.test(e.name||''))?.name??null;
   const focus=()=>b.js(`({label:document.activeElement.getAttribute('aria-label'),id:document.activeElement.id,
     node:document.activeElement.dataset.opA11yId,visible:document.activeElement.matches(':focus-visible')})`);
@@ -69,10 +72,10 @@ async function run(b,base,disk) {
     for(const id in a.plates)assert(a.plates[id].bounds.every((v,i)=>Math.abs(v-c.plates[id].bounds[i])<=tolerance),
       'same visible board envelopes: '+JSON.stringify([a.plates,c.plates]));
   };
-  const wheel=(dx,dy)=>b.cdp('Input.dispatchMouseEvent',{type:'mouseWheel',x:w>1000?802:516,y:h*.56,
-    deltaX:dx,deltaY:dy,modifiers:0});
-  async function record(name,want,{shot=false,stage=false}={}) {
-    await delay(380);await b.stable();
+  const wheel=(dx,dy,modifiers=0)=>b.cdp('Input.dispatchMouseEvent',{type:'mouseWheel',x:w>1000?802:516,y:h*.56,
+    deltaX:dx,deltaY:dy,modifiers});
+  async function record(name,want,{shot=false,stage=false,wait=380}={}) {
+    await delay(wait);await b.stable();
     const nodes=await list(), canvas=nodes.find(e=>e.id==='4000'),inspector=nodes.find(e=>e.id==='2000');
     const rows=nodes.filter(e=>e.role==='treeitem'&&e.pos);
     const selected=rows.filter(e=>e.selected==='true').map(e=>e.name);
@@ -82,9 +85,35 @@ async function run(b,base,disk) {
     phase[name]={rows,selected,zoom:await zoomNative(),plates,mask,
       panel:{canvas:canvas?.box??null,inspector:inspector?.box??null},
       focus:await focus(),events:await b.js('r69.events.splice(0)'),stage,
-      actorSelection:(await get(base,'/api/mcp/selection')).selectedIds};
+      actorSelection:await mirror()};
     await write('partial.json',trace);
     return phase[name];
+  }
+  async function downloadSelected() {
+    const downloads=join(scratch,'downloads');await mkdir(downloads);
+    await b.cdp('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:downloads});
+    await hit('Export PDF','button');
+    await hit('Export selected slides (1)','menuitem');
+    const leaf=await until(async()=> (await readdir(downloads)).find(x=>x.endsWith('.pdf')),'selected PDF',13000);
+    const bytes=await readFile(join(downloads,leaf)),raw=bytes.toString('latin1');
+    const boxes=[...raw.matchAll(/\/MediaBox\s*\[([^\]]+)\]/g)].map(m=>m[1].trim().split(/\s+/).map(Number));
+    assert.deepEqual(boxes,[[0,0,500,260]]);
+    assert.equal([...raw.matchAll(/\/Type\s*\/Page\b/g)].length,1);
+    await writeFile(join(out,'selected.pdf'),bytes);
+    return {boxes,bytes:bytes.length};
+  }
+  async function finish(original) {
+    assert.deepEqual(await apiDocument(),original,'camera/input did not edit JSON');
+    assert.deepEqual(await readFile(file),disk,'file bytes unchanged');
+    trace.contexts=await b.js('r69.contexts');
+    assert(trace.contexts.some(c=>/^webgl2?$/.test(c.kind)&&c.ok),'real CanvasKit GL context');
+    const transfers=b.events.filter(({method})=>method==='Network.responseReceived').map(e=>e.params.response.url);
+    trace.wasm=transfers.filter(url=>/\.wasm(?:$|\?)/.test(url));
+    assert(trace.wasm.some(url=>url.includes('canvaskit')),'actual CanvasKit module loaded');
+    trace.browser=await b.cdp('Browser.getVersion');
+    trace.trusted=Object.values(phase).flatMap(p=>p.events).filter(e=>e.trusted).length;
+    assert(trace.trusted>35);
+    await write('complete.json',trace);
   }
   try {
     await b.cdp('Page.addScriptToEvaluateOnNewDocument',{source:`
@@ -107,6 +136,13 @@ async function run(b,base,disk) {
     if(!await find('Layers'))await hit('Sidebar');
     await hit('Slides','button');await until(()=>find('R48 A','treeitem'),'actual Slides rail');
     const original=await apiDocument();
+    if(probe==='--r72') {
+      const {exercise}=await import('../r72-slides-escape/product-cases.mjs');
+      trace.measures=await exercise({b,size,shape,view:[w,h,dpr],record,select,hit,find,focus,wheel,mirror,apiState,
+        downloadSelected});
+      await finish(original);
+      return;
+    }
     await b.key('Escape');
     const initial=await record('initial-none',[],{shot:true});
     const a=await target('A'),c=await target('C');
@@ -142,19 +178,7 @@ async function run(b,base,disk) {
     await select('C');await record('c-with-hidden-inspector',['C'],{shot:true});
     await b.click(toggle);
     assert((await record('inspector-reopen',['C'],{shot:true})).panel.inspector);
-    if(shape==='original') {
-      const downloads=join(scratch,'downloads');await mkdir(downloads);
-      await b.cdp('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:downloads});
-      await hit('Export PDF','button');
-      await hit('Export selected slides (1)','menuitem');
-      const leaf=await until(async()=> (await readdir(downloads)).find(x=>x.endsWith('.pdf')),'selected PDF',13000);
-      const bytes=await readFile(join(downloads,leaf)),raw=bytes.toString('latin1');
-      const boxes=[...raw.matchAll(/\/MediaBox\s*\[([^\]]+)\]/g)].map(m=>m[1].trim().split(/\s+/).map(Number));
-      assert.deepEqual(boxes,[[0,0,500,260]]);
-      assert.equal([...raw.matchAll(/\/Type\s*\/Page\b/g)].length,1);
-      await writeFile(join(out,'selected.pdf'),bytes);
-      trace.pdf={boxes,bytes:bytes.length};
-    }
+    if(shape==='original')trace.pdf=await downloadSelected();
     async function play(prefix='') {
       const before=await record(prefix+'before-play',['C']);
       await hit('Present','button');
@@ -176,17 +200,7 @@ async function run(b,base,disk) {
     await select('C');await b.key('Escape');
     await record('esc-from-row',[],{shot:true});
     await select('A');await record('a-after-esc',['A'],{shot:true});
-    assert.deepEqual(await apiDocument(),original,'camera/input did not edit JSON');
-    assert.deepEqual(await readFile(file),disk,'file bytes unchanged');
-    trace.contexts=await b.js('r69.contexts');
-    assert(trace.contexts.some(c=>/^webgl2?$/.test(c.kind)&&c.ok),'real CanvasKit GL context');
-    const transfers=b.events.filter(({method})=>method==='Network.responseReceived').map(e=>e.params.response.url);
-    trace.wasm=transfers.filter(url=>/\.wasm(?:$|\?)/.test(url));
-    assert(trace.wasm.some(url=>url.includes('canvaskit')),'actual CanvasKit module loaded');
-    trace.browser=await b.cdp('Browser.getVersion');
-    trace.trusted=Object.values(phase).flatMap(p=>p.events).filter(e=>e.trusted).length;
-    assert(trace.trusted>35);
-    await write('complete.json',trace);
+    await finish(original);
   } catch(error) {
     await write('failed.json',{error:String(error),nodes:await list().catch(()=>null)});
     throw error;

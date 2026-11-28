@@ -90,8 +90,11 @@ host tests also checked unchanged document and empty history for this
 route, and exact pre-Play pan/zoom restoration.
 
 Escape **while editing with a Slides row focused**, not Escape from Play,
-is separate. Pen cleared selection and reframed original C to 156% wide
-and 60% narrow. OpenPencil clears selection without that second fit.
+is separate. Immediately after re-clicking C following the deck return,
+Pen cleared selection and reframed original C to 156% wide and 60% narrow.
+OpenPencil cleared selection without that second fit. R72 later isolated
+this as an interrupted row-fit transition, not the behavior of a settled
+selection. [R72 timing and stable controls](../r72-slides-escape/README.md).
 No change was made to that keyboard behavior, focus ordering or R54's
 blank-screen return. No new policy is inferred for other panels, live
 sidebar motion, blocked apertures, touch, tiny zoom limits, unclipped

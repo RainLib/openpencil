@@ -13,6 +13,8 @@ use skia_safe::{surfaces, AlphaType, ColorType, EncodedImageFormat, ImageInfo, S
 mod r66_selection;
 #[path = "r60_slides_rail/r69_framing.rs"]
 mod r69_framing;
+#[path = "r60_slides_rail/r72_escape.rs"]
+mod r72_escape;
 
 const EAST: &str = include_str!("../../../docs/testing/r48-deck-fallback/east.op");
 const VIEWS: [(f32, f32); 2] = [(1298.0, 1029.0), (820.0, 900.0)];
