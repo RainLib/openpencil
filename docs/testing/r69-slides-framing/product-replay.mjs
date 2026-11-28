@@ -15,8 +15,8 @@ import {append,longFixture} from '../r76-slides-keyboard/long-draft.mjs';
 
 const [bundleArg,dir,size,shape='original',lane='after',probe]=process.argv.slice(2);
 assert(bundleArg&&dir&&sizes[size]&&(['original','portrait'].includes(shape)||shape==='long'&&['--r76','--r77'].includes(probe))&&
-  ['before','after'].includes(lane)&&(!probe||['--r72','--r73','--r76','--r77','--r81','--r111'].includes(probe)),
-  'Usage: product-replay.mjs /staged/pkg /new-output wide|narrow|holdout original|portrait|long before|after [--r72|--r73|--r76|--r77|--r81|--r111]');
+  ['before','after'].includes(lane)&&(!probe||['--r72','--r73','--r76','--r77','--r81','--r111','--r113'].includes(probe)),
+  'Usage: product-replay.mjs /staged/pkg /new-output wide|narrow|holdout original|portrait|long before|after [--r72|--r73|--r76|--r77|--r81|--r111|--r113]');
 const [w,h,dpr]=sizes[size];
 const theme=probe==='--r77'&&process.env.R77_THEME==='light'?'light':'dark';
 const bundle=await realpath(bundleArg),out=resolve(dir),spec=shape==='long'?append(framingDraft('original')):framingDraft(shape);
@@ -122,6 +122,9 @@ async function run(b,base,disk) {
     await write('complete.json',trace);
   }
   try {
+    const assetPin=probe==='--r113'?await import('../r113-fitted-slide-escape/asset-pin.mjs'):null;
+    if(assetPin)await b.cdp('Network.setBlockedURLs',{urls:['https://*']});
+    const pin=await assetPin?.start(base,bundle,out,daemon);
     if(probe==='--r73') {
       const raw=await readFile(join(repo,'docs/testing/r15-play-frame-owner/browser-probe.js'),'utf8');
       const {install}=await import('../r73-slides-camera/bridge-trace.mjs');
@@ -149,7 +152,8 @@ async function run(b,base,disk) {
     await hit('Slides','button');await until(()=>find('R48 A','treeitem'),'actual Slides rail');
     const original=await apiDocument();
     if(probe) {
-      const {exercise}=probe==='--r111'?await import('../r111-slides-easing/paired-optics.mjs'):
+      const {exercise}=probe==='--r113'?await import('../r113-fitted-slide-escape/cases.mjs'):
+        probe==='--r111'?await import('../r111-slides-easing/paired-optics.mjs'):
         probe==='--r81'?await import('../r81-canvas-wheel-pose/cases.mjs'):
         probe==='--r77'?await import('../r77-slide-card-visual/cases.mjs'):
         probe==='--r76'?await import('../r76-slides-keyboard/cases.mjs'):
@@ -157,6 +161,7 @@ async function run(b,base,disk) {
           await import('../r72-slides-escape/product-cases.mjs');
       trace.measures=await exercise({b,out,base,lane,size,shape,spec,theme,view:[w,h,dpr],record,select,locate:target,hit,find,focus,wheel,
         mirror,apiState,downloadSelected});
+      if(pin)await pin.finish(b.events);
       await finish(original);
       return;
     }
