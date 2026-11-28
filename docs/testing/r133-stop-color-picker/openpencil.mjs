@@ -35,7 +35,7 @@ function visible() {
     combo:role('combobox')&&describes(role('combobox')),list:box(role('listbox')),
     options:owned.filter(e=>e.getAttribute('role')==='option').map(describes),
     swatches:owned.filter(e=>/^Stop \d+ color$/.test(label(e))).map(describes),
-    active:{tag:a.tagName,label:label(a),value:a.value,role:a.getAttribute('role'),box:box(a)}};
+    active:{id:a.id,tag:a.tagName,label:label(a),role:a.getAttribute('role'),box:box(a)}};
 }
 
 const relative = (rect,panel) => [rect[0]-panel[0],rect[1]-panel[1],...rect.slice(2)];
@@ -54,6 +54,15 @@ async function exercise(b, localFile, base, lane, old) {
   const {step,receipt,mod,pickPath,undo,settled,done}=await browserRun(
     b,join(out,lane),'r133b',view,gate,base+'/?locale=en-US&theme=dark');
   receipt.artifacts=artifacts;
+  receipt.drafts=[];
+  // The hidden IME element is a composition buffer, not the Rust draft.
+  // Observe the real Copy command without writing the system clipboard.
+  await b.js(`(() => {
+    window.r133Copies=[];
+    Object.defineProperty(navigator.clipboard,'writeText',{configurable:true,value:async text=>{
+      window.r133Copies.push(text);
+    }});
+  })()`);
   const read=()=>b.js(`(${visible})()`);
   const wait=(fn,name)=>until(async()=>fn(await read()),name,15000);
   const click=box=>b.click(center(box));
@@ -82,7 +91,17 @@ async function exercise(b, localFile, base, lane, old) {
   const left=()=>pane[0]-268-28;
   const right=()=>receipt.artworkOrigin[0]+Math.max(...editWitness.map(q=>q[0]));
   if(right()>=left()){
-    await pan(Math.min(w-260,400),right()-left()+22);
+    const at=[Math.min(w-260,400),205];
+    const dx=left()-22-right();
+    const space=type=>b.cdp('Input.dispatchKeyEvent',{type,key:' ',code:'Space',windowsVirtualKeyCode:32});
+    await space('rawKeyDown');
+    try { await b.drag(at,[at[0]+dx,at[1]]); }
+    finally { await space('keyUp'); }
+    assert.equal((await read()).selection,'Path','panning preserves the selection');
+    // The baseline includes edge pixels. Remove the selection handles only
+    // for the clean snapshot and reselect the same Path for the actual edits.
+    await b.click([110,210]);
+    await wait(s=>s.selection!=='Path','no selection handles in the paint baseline');
     await step('uncovered-artwork',read,{locate:true});
     await pickPath();
     pane=await wait(s=>s.selection==='Path'&&s.pane,'Path remains selected after pan');
@@ -105,8 +124,16 @@ async function exercise(b, localFile, base, lane, old) {
   assert.deepEqual(relative(combo.box,panel),offset);
   receipt.picker={panel,combo:combo.box};
   const fields = format => p.modes[format].map(f=>absolute(relative(f.box,p.panel),panel));
-  const input = (name, expected)=>wait(s=>s.active.tag==='INPUT'&&
-    (expected===undefined || s.active.value===expected)&&s.active,name);
+  const input = async(name, expected)=>{
+    await wait(s=>s.active.id==='op-ime-input',name+' focus');
+    if(expected===undefined)return;
+    const at=await b.js('r133Copies.length');
+    await b.key('a','KeyA',mod);
+    await b.key('c','KeyC',mod);
+    const actual=await until(()=>b.js(`r133Copies[${at}]`),name+' actual copied draft');
+    assert.equal(actual,expected,name);
+    receipt.drafts.push({step:name,value:actual});
+  };
   const set=async text=>{
     await b.key('a','KeyA',mod);
     await b.cdp('Input.insertText',{text});

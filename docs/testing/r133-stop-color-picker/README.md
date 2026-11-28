@@ -79,7 +79,37 @@ OPENPENCIL_R131_ISOLATED=1 node docs/testing/r127-primary-gradient-inspector/rep
 The new replay uses the same copied R122 artwork, both viewport widths,
 trusted browser inputs, static-only loopback traffic, pixel probes and
 screenshots. It checks menu geometry, actual swatch focus, all four fields,
-opacity preservation, invalid drafts and single Undo. The Rust cases
-also check serialized color after cold load. The Pen reference passed at
-both widths. Rust execution, candidate browser results and the existing
-bundle gate remain for fixed-target integration.
+opacity preservation, invalid drafts and single Undo. For actual text values
+it reads a trusted Select All and Copy of the focused Rust draft, with the
+system clipboard write intercepted in the disposable tab. The hidden IME
+DOM value is not the editor's document draft. The Rust cases also check
+serialized color after cold load.
+
+## Integrated verification
+
+`46e52a2a7`, `9032624e4` and `8a0a83c28` passed the two Chrome widths with
+282 trusted inputs and 48 readbacks of actual field drafts. Changing
+the format leaves the painted Path and stop bytes unchanged. The four
+editors respond to Tab and pointer input, independent alpha is retained or
+edited according to the representation, invalid CSS creates no history
+entry, and one Undo reverses each tested edit. The R127 gradient regression
+passed both widths. The R122 SVG re-import, true Save HTTP 200 and cold reopen
+also passed, with 155,705 of 156,000 crop pixels still differing by at most
+one per channel from its original oracle.
+
+Both widths match the selector and list geometry **relative to the nested
+card**. The absolute card top is still **y256.5 here versus y335.5 in Pen**
+with this Path fixture. Resolve that upstream Inspector/Fill placement
+separately from the format list. The pipette, canvas handles and other
+gradient kinds are still not implemented by this change.
+
+The fixed-target release passed at **6,154,600** gzip bytes and zero `env.*`
+imports. The final Rust checks passed all 480 HTML tests, 34 utility tests,
+13 gradient tests and 28 host keyboard tests. The pinned 4318 preview
+remains the earlier Shader, Settings and responsive build, not this
+format integration artifact.
+
+[Integrated receipts](integrated-receipts.json) ·
+[OpenPencil format list at 760](openpencil-format-list.png) ·
+[OpenPencil CSS field at 760](openpencil-css-narrow.png) ·
+[Canvas handle reference](../r135-gradient-handles/README.md)

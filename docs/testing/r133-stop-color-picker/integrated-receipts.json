@@ -1,0 +1,289 @@
+{
+  "wasm": "606297645406e1fea916ba56b085377c4f6918810a9b5644e9bf3179d61676c5",
+  "gzipBytes": 6154600,
+  "gzipLimit": 6291456,
+  "envImports": 0,
+  "rustPasses": {
+    "html": 480,
+    "util": 34,
+    "gradient": 13,
+    "hostsKeyboard": 28
+  },
+  "browser": {
+    "wide": {
+      "view": [
+        1100,
+        760,
+        2
+      ],
+      "trustedInputs": 138,
+      "picker": {
+        "panel": [
+          575,
+          256.5,
+          226,
+          298
+        ],
+        "combo": [
+          618,
+          481.5,
+          60,
+          24
+        ]
+      },
+      "drafts": [
+        {
+          "step": "first editable RGBA field",
+          "value": "8"
+        },
+        {
+          "step": "first editable HEX field",
+          "value": "08BB68"
+        },
+        {
+          "step": "first editable CSS field",
+          "value": "rgba(8, 187, 104, 1)"
+        },
+        {
+          "step": "first editable HSL field",
+          "value": "152"
+        },
+        {
+          "step": "red field",
+          "value": "8"
+        },
+        {
+          "step": "actual editable draft equals the typed text",
+          "value": "64"
+        },
+        {
+          "step": "Tab committed red and focused green",
+          "value": "187"
+        },
+        {
+          "step": "nested hex",
+          "value": "08BB68"
+        },
+        {
+          "step": "actual editable draft equals the typed text",
+          "value": "11223340"
+        },
+        {
+          "step": "read CSS after the eight-digit HEX edit",
+          "value": "rgba(17, 34, 51, 0.25098039215686274)"
+        },
+        {
+          "step": "actual editable draft equals the typed text",
+          "value": "rgb(200, 60, 50)"
+        },
+        {
+          "step": "CSS without alpha preserves HEX alpha",
+          "value": "rgba(200, 60, 50, 0.25098039215686274)"
+        },
+        {
+          "step": "actual editable draft equals the typed text",
+          "value": "notacolor"
+        },
+        {
+          "step": "invalid CSS did not change anything",
+          "value": "rgba(200, 60, 50, 0.25098039215686274)"
+        },
+        {
+          "step": "actual editable draft equals the typed text",
+          "value": "rgba(32, 96, 224, 0.5)"
+        },
+        {
+          "step": "explicit CSS color and alpha",
+          "value": "rgba(32, 96, 224, 0.5019607843137255)"
+        },
+        {
+          "step": "one Undo skipped the invalid draft",
+          "value": "rgba(200, 60, 50, 0.25098039215686274)"
+        },
+        {
+          "step": "HSL uses original RGB",
+          "value": "152"
+        },
+        {
+          "step": "actual editable draft equals the typed text",
+          "value": "180"
+        },
+        {
+          "step": "HSL Tab focused saturation",
+          "value": "92"
+        },
+        {
+          "step": "HSL alpha",
+          "value": "1"
+        },
+        {
+          "step": "actual editable draft equals the typed text",
+          "value": "0.625"
+        },
+        {
+          "step": "HSL replaced hue and alpha without altering the other components",
+          "value": "rgba(8, 187, 187, 0.6235294117647059)"
+        },
+        {
+          "step": "one Undo only restored alpha",
+          "value": "rgba(8, 187, 187, 1)"
+        }
+      ],
+      "R127ScopedUndo": {
+        "undo": "only stop drag",
+        "keptSelection": true,
+        "keptPopover": true
+      }
+    },
+    "narrow": {
+      "view": [
+        760,
+        760,
+        2
+      ],
+      "trustedInputs": 144,
+      "picker": {
+        "panel": [
+          235,
+          256.5,
+          226,
+          298
+        ],
+        "combo": [
+          278,
+          481.5,
+          60,
+          24
+        ]
+      },
+      "drafts": [
+        {
+          "step": "first editable RGBA field",
+          "value": "8"
+        },
+        {
+          "step": "first editable HEX field",
+          "value": "08BB68"
+        },
+        {
+          "step": "first editable CSS field",
+          "value": "rgba(8, 187, 104, 1)"
+        },
+        {
+          "step": "first editable HSL field",
+          "value": "152"
+        },
+        {
+          "step": "red field",
+          "value": "8"
+        },
+        {
+          "step": "actual editable draft equals the typed text",
+          "value": "64"
+        },
+        {
+          "step": "Tab committed red and focused green",
+          "value": "187"
+        },
+        {
+          "step": "nested hex",
+          "value": "08BB68"
+        },
+        {
+          "step": "actual editable draft equals the typed text",
+          "value": "11223340"
+        },
+        {
+          "step": "read CSS after the eight-digit HEX edit",
+          "value": "rgba(17, 34, 51, 0.25098039215686274)"
+        },
+        {
+          "step": "actual editable draft equals the typed text",
+          "value": "rgb(200, 60, 50)"
+        },
+        {
+          "step": "CSS without alpha preserves HEX alpha",
+          "value": "rgba(200, 60, 50, 0.25098039215686274)"
+        },
+        {
+          "step": "actual editable draft equals the typed text",
+          "value": "notacolor"
+        },
+        {
+          "step": "invalid CSS did not change anything",
+          "value": "rgba(200, 60, 50, 0.25098039215686274)"
+        },
+        {
+          "step": "actual editable draft equals the typed text",
+          "value": "rgba(32, 96, 224, 0.5)"
+        },
+        {
+          "step": "explicit CSS color and alpha",
+          "value": "rgba(32, 96, 224, 0.5019607843137255)"
+        },
+        {
+          "step": "one Undo skipped the invalid draft",
+          "value": "rgba(200, 60, 50, 0.25098039215686274)"
+        },
+        {
+          "step": "HSL uses original RGB",
+          "value": "152"
+        },
+        {
+          "step": "actual editable draft equals the typed text",
+          "value": "180"
+        },
+        {
+          "step": "HSL Tab focused saturation",
+          "value": "92"
+        },
+        {
+          "step": "HSL alpha",
+          "value": "1"
+        },
+        {
+          "step": "actual editable draft equals the typed text",
+          "value": "0.625"
+        },
+        {
+          "step": "HSL replaced hue and alpha without altering the other components",
+          "value": "rgba(8, 187, 187, 0.6235294117647059)"
+        },
+        {
+          "step": "one Undo only restored alpha",
+          "value": "rgba(8, 187, 187, 1)"
+        }
+      ],
+      "R127ScopedUndo": {
+        "undo": "only stop drag",
+        "keptSelection": true,
+        "keptPopover": true
+      }
+    }
+  },
+  "svgRegression": {
+    "cropDiff": {
+      "size": [
+        520,
+        300
+      ],
+      "total": 156000,
+      "maxChannelDelta0": 152480,
+      "maxChannelDelta1": 3225,
+      "maxChannelDelta2": 0,
+      "maxChannelDeltaOver2": 295
+    },
+    "layerEdit": {
+      "id": "n4",
+      "property": "x",
+      "before": 39,
+      "after": 40,
+      "undo": 39
+    },
+    "saved": {
+      "status": 200,
+      "sha256": "ea844cef59585acf9a425cc2749b30996769fc1eff2fdbc8c1f5c081435a7c90"
+    },
+    "coldReopen": true
+  }
+}
