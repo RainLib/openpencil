@@ -37,15 +37,13 @@ class LocalChrome(Scratch):
 
 
 @contextmanager
-def local_daemon(args, *, blank=False, saved_document=None):
+def local_daemon(args, *, blank=False, source=None):
     copy = args.out / "editable.op"
-    if saved_document is not None:
-        assert not blank
-        shutil.copyfile(saved_document, copy)
-    elif blank:
+    if blank:
+        assert source is None
         copy.write_text('{"version":"1.0","children":[]}\n')
     else:
-        shutil.copyfile(ROOT / "docs/testing/fixtures/goodies-shader-shape.op", copy)
+        shutil.copyfile(source or ROOT / "docs/testing/fixtures/goodies-shader-shape.op", copy)
     with (args.out / "daemon.log").open("wb") as log:
         daemon = subprocess.Popen(
             [args.daemon.resolve(), "--serve-web", "--managed", "--port", "0", "--host", "127.0.0.1",
@@ -57,7 +55,7 @@ def local_daemon(args, *, blank=False, saved_document=None):
         try:
             assert select.select([daemon.stdout], [], [], 20)[0], "No daemon handshake"
             port = json.loads(daemon.stdout.readline())["port"]
-            assert port not in range(4310, 4316), "Never drive the shared previews"
+            assert port not in range(4310, 4317), "Never drive the shared previews"
             yield f"http://127.0.0.1:{port}/"
         finally:
             daemon.stdin.close()

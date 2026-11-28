@@ -1,0 +1,644 @@
+{
+  "date": "2026-11-29",
+  "pen": {
+    "multi": {
+      "trusted-click": true,
+      "clicked-css-px": [
+        212.281,
+        621.286
+      ],
+      "selection-before": [
+        [
+          "Rectangle",
+          "true"
+        ],
+        [
+          "Rectangle",
+          "true"
+        ]
+      ],
+      "selection-after": [
+        [
+          "Rectangle",
+          "true"
+        ],
+        [
+          "Rectangle",
+          "true"
+        ]
+      ],
+      "selection-after-one-undo": [
+        [
+          "Rectangle",
+          "true"
+        ],
+        [
+          "Rectangle",
+          "true"
+        ]
+      ],
+      "toast": "Applied ASCII Echo — Shader only to 2 layers",
+      "visibility": [],
+      "paint-witnesses": [
+        {
+          "roi": [
+            471,
+            242,
+            549,
+            284
+          ],
+          "changed-rgb-after-and-undo": [
+            9828,
+            0
+          ]
+        },
+        {
+          "roi": [
+            649,
+            280,
+            731,
+            330
+          ],
+          "changed-rgb-after-and-undo": [
+            12300,
+            0
+          ]
+        }
+      ],
+      "screenshots": {
+        "pen-multi/before.png": "8ba9d227ea9e306d36755fe2fa33211865c78093aaa50f807b129668eccdf080",
+        "pen-multi/after.png": "e2ad443955b0f20da9f690517f1135654053c8ff87a46ecc5eeac2905a3c8014",
+        "pen-multi/undo.png": "4ac0750e6366583797269ea9366529a8c9c0e1057db7460ced9180b279ca94ab"
+      }
+    },
+    "hidden": {
+      "trusted-click": true,
+      "clicked-css-px": [
+        212.281,
+        621.286
+      ],
+      "selection-before": [
+        [
+          "Rectangle",
+          "true"
+        ]
+      ],
+      "selection-after": [
+        [
+          "Rectangle",
+          "true"
+        ]
+      ],
+      "selection-after-one-undo": [
+        [
+          "Rectangle",
+          "true"
+        ]
+      ],
+      "toast": "Applied ASCII Echo — Shader only to 1 layer",
+      "visibility": [
+        "lucide-eye-off",
+        "lucide-eye-off",
+        "lucide-eye-off"
+      ],
+      "paint-witnesses": [
+        {
+          "roi": [
+            471,
+            242,
+            549,
+            284
+          ],
+          "changed-rgb-after-and-undo": [
+            0,
+            0
+          ]
+        }
+      ],
+      "screenshots": {
+        "pen-hidden/before.png": "9aed65d83a278d49c2b590dd780708af391d753ee5b4c0ed7c84ac57a8d30b2b",
+        "pen-hidden/after.png": "55799d01b9a37f7a96e9948ef47858f3a5492b185151dfa8968915c75c781a31",
+        "pen-hidden/undo.png": "b8c5779b701642f72a705505449ad7a9be5b392e3d98363fffb23ef6526336c1"
+      }
+    },
+    "mixed-group": {
+      "trusted-click": true,
+      "clicked-css-px": [
+        212.281,
+        621.286
+      ],
+      "selection-before": [
+        [
+          "Group",
+          "true"
+        ],
+        [
+          "Rectangle",
+          "true"
+        ]
+      ],
+      "selection-after": [
+        [
+          "Group",
+          "true"
+        ],
+        [
+          "Rectangle",
+          "true"
+        ]
+      ],
+      "selection-after-one-undo": [
+        [
+          "Group",
+          "true"
+        ],
+        [
+          "Rectangle",
+          "true"
+        ]
+      ],
+      "toast": "Applied ASCII Echo — Shader only to 1 layer — 1 skipped",
+      "visibility": [],
+      "paint-witnesses": [
+        {
+          "roi": [
+            471,
+            242,
+            549,
+            284
+          ],
+          "changed-rgb-after-and-undo": [
+            9828,
+            0
+          ]
+        },
+        {
+          "roi": [
+            649,
+            280,
+            731,
+            330
+          ],
+          "changed-rgb-after-and-undo": [
+            0,
+            0
+          ]
+        },
+        {
+          "roi": [
+            814,
+            275,
+            870,
+            330
+          ],
+          "changed-rgb-after-and-undo": [
+            0,
+            0
+          ]
+        }
+      ],
+      "screenshots": {
+        "pen-group-final/before.png": "010efcdfaec1d6474ba6e49e0a53134d275b0b8759fdc5bd752bafd6e98414b7",
+        "pen-group-final/after.png": "94c7cc4d280a16be232c56eae330b7fd13b299507592e6135c13ee79093e2047",
+        "pen-group-final/undo.png": "6bf49993a00a253e722e2b1e3b5ee3e7fe39d13dd7d7214929b0e44a6346d99e"
+      }
+    },
+    "mixed-text": {
+      "trusted-click": true,
+      "clicked-css-px": [
+        212.281,
+        621.286
+      ],
+      "selection-before": [
+        [
+          "Mixed synthetic text",
+          "true"
+        ],
+        [
+          "Rectangle",
+          "true"
+        ]
+      ],
+      "selection-after": [
+        [
+          "Mixed synthetic text",
+          "true"
+        ],
+        [
+          "Rectangle",
+          "true"
+        ]
+      ],
+      "selection-after-one-undo": [
+        [
+          "Mixed synthetic text",
+          "true"
+        ],
+        [
+          "Rectangle",
+          "true"
+        ]
+      ],
+      "toast": "Applied ASCII Echo — Shader only to 2 layers",
+      "visibility": [],
+      "paint-witnesses": [
+        {
+          "roi": [
+            471,
+            242,
+            549,
+            284
+          ],
+          "changed-rgb-after-and-undo": [
+            9828,
+            0
+          ]
+        },
+        {
+          "roi": [
+            645,
+            253,
+            778,
+            262
+          ],
+          "changed-rgb-after-and-undo": [
+            1692,
+            0
+          ]
+        }
+      ],
+      "screenshots": {
+        "pen-text-final/before.png": "c235e30aab2e9d863c60bb0883da0625f6c42fcffbfb711db9e20881c7ace846",
+        "pen-text-final/after.png": "88f615af5f9d9387953d00ba7fba8a48f86308e5f81af3cb2a84a944cdfebcfe",
+        "pen-text-final/undo.png": "50769bf73cf156899a698c3b706ff4a1399a01a350d97cc474f8e7a1f84f719d"
+      }
+    },
+    "narrow-placement": {
+      "trusted-click": true,
+      "zoom-before-and-after": [
+        "100%",
+        "100%"
+      ],
+      "layer-after": [
+        [
+          "ASCII Echo — Shader only",
+          "true"
+        ]
+      ],
+      "layers-after-undo": [],
+      "observed-xywh-in-disclosed-inspector": [
+        -63,
+        -144,
+        512,
+        288
+      ],
+      "frame-top-left-after-closing-sidebar-css-px": [
+        244,
+        216
+      ],
+      "sidebar-open-inspector": [
+        [
+          562,
+          720,
+          "none",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          760,
+          720,
+          "none",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          1100,
+          720,
+          "flex",
+          [
+            871,
+            52,
+            221,
+            40
+          ]
+        ],
+        [
+          562,
+          720,
+          "none",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      ],
+      "sidebar-closed-inspector": [
+        [
+          562,
+          720,
+          "flex",
+          [
+            333,
+            52,
+            221,
+            40
+          ]
+        ],
+        [
+          760,
+          720,
+          "flex",
+          [
+            531,
+            52,
+            221,
+            40
+          ]
+        ]
+      ],
+      "screenshots": {
+        "pen-narrow-measured/after.png": "d9512280dc252cbacf402fb5338c285e057c9b47576d1b05d7c758cdf822b98b",
+        "pen-narrow-measured/width-2-760.png": "3c375360010d0efa6f2af3f120587287fb720b7ebf6932c8146cc0cbe6a3cadb",
+        "pen-narrow-measured/sidebar-closed-562.png": "4472b598b7d1e29dd18d7391e3cbf1918b69b9c658a6d69ff5c82a44dd4d0507",
+        "pen-narrow-measured/expanded-after-resize.png": "663c99eb20a358caf5ca1d9c76cf49e6a9c5ff02334098693e390bef8e4cd2d6",
+        "pen-narrow-measured/undo.png": "a603edcf3b045be51babf7f81c6749ab60164896036ec4e24d3ccc43c571d56d"
+      }
+    }
+  },
+  "openpencil-r123": {
+    "wasm-sha256": "c487be3404e70d992671b5ee2420bd912f705bb6bd9dfad827544924f14db95d",
+    "selection-baseline": {
+      "multi": {
+        "selection": [
+          "Visible A",
+          "Visible B"
+        ],
+        "pointer": [
+          true,
+          170,
+          622
+        ],
+        "result": "blocked, same layers and selection",
+        "blocked-screenshot": "69fc3bc241f6e074bcaf615918139d536dae2dc8df47d954a5eb45afd48a3890"
+      },
+      "hidden": {
+        "selection": [
+          "Hidden Rectangle"
+        ],
+        "pointer": [
+          true,
+          170,
+          622
+        ],
+        "result": "blocked, same layers and selection",
+        "blocked-screenshot": "15fa87a741a69206f1aaaaabea7d78f36afc7b54c7cedf965571726f9e9aee9f"
+      },
+      "mixed-visible-hidden": {
+        "selection": [
+          "Hidden Rectangle",
+          "Visible B"
+        ],
+        "pointer": [
+          true,
+          170,
+          622
+        ],
+        "result": "blocked, same layers and selection",
+        "blocked-screenshot": "7d0b323a41093655de672d4cd457ffc8a1cd7bd3cb141e843c563f8a92fc9988"
+      },
+      "mixed-group": {
+        "selection": [
+          "Skipped Group",
+          "Visible A"
+        ],
+        "pointer": [
+          true,
+          170,
+          622
+        ],
+        "result": "blocked, same layers and selection",
+        "blocked-screenshot": "91a5f69b5145619eb233dbe6ccbaa73b18dd6255b7acbf438bf9a2d44b96c4da"
+      },
+      "group-only": {
+        "selection": [
+          "Skipped Group"
+        ],
+        "pointer": [
+          true,
+          170,
+          622
+        ],
+        "result": "blocked, same layers and selection",
+        "blocked-screenshot": "ceeb060a6b4ea9596de2fbb80254d73dd3010926a1ee6fcd4495a598438f5a60"
+      },
+      "locked": {
+        "selection": [
+          "Locked Rectangle"
+        ],
+        "pointer": [
+          true,
+          170,
+          622
+        ],
+        "result": "blocked, same layers and selection",
+        "blocked-screenshot": "ee49bde71cb75e3cc2459bbb6654e56b61adf5f5d85f3d157ddf266132a5384d"
+      },
+      "mixed-locked": {
+        "selection": [
+          "Locked Rectangle",
+          "Visible A"
+        ],
+        "pointer": [
+          true,
+          170,
+          622
+        ],
+        "result": "blocked, same layers and selection",
+        "blocked-screenshot": "4e0fc3c1b459b834bab19ec30d252d39ff5a78f463d920c28a898c353c3c655e"
+      },
+      "mixed-text": {
+        "selection": [
+          "Unsupported Text",
+          "Visible A"
+        ],
+        "pointer": [
+          true,
+          170,
+          622
+        ],
+        "result": "blocked, same layers and selection",
+        "blocked-screenshot": "ba290862490e49b81ff6a7b5e0d1766ca3a18c625280a2ecd58ab776e9cb34ce"
+      }
+    },
+    "placement-wide": {
+      "chrome-before": {
+        "canvas": [
+          386,
+          52,
+          1298,
+          1029
+        ],
+        "tools": [
+          394,
+          312.5,
+          430,
+          716.5
+        ],
+        "inspector": null,
+        "disclosure": null
+      },
+      "chrome-after": {
+        "canvas": [
+          386,
+          52,
+          1069,
+          1029
+        ],
+        "tools": [
+          394,
+          312.5,
+          430,
+          716.5
+        ],
+        "inspector": [
+          1069,
+          52,
+          1290,
+          1021
+        ],
+        "disclosure": [
+          1252,
+          60,
+          1276,
+          84
+        ]
+      },
+      "chrome-after-manual-collapse": null,
+      "centre": {
+        "preselection": [
+          868.0,
+          514.5
+        ],
+        "projected-frame": [
+          868.0,
+          514.5
+        ]
+      },
+      "document-xy": [
+        226.0,
+        318.5
+      ],
+      "screenshots": {
+        "local-placement-r123/wide/after.png": "b103f1d8e7d6aa28b33c78a361e48cf41df2519c794b9ef8e5996a3449a8e56e"
+      }
+    },
+    "placement-narrow": {
+      "chrome-before": {
+        "canvas": [
+          362,
+          52,
+          562,
+          720
+        ],
+        "tools": [
+          370,
+          158,
+          406,
+          562
+        ],
+        "inspector": null,
+        "disclosure": null
+      },
+      "chrome-after": {
+        "canvas": [
+          175.83999633789062,
+          52,
+          351.67999267578125,
+          720
+        ],
+        "tools": [
+          183.83999633789062,
+          158,
+          219.83999633789062,
+          562
+        ],
+        "inspector": [
+          351.67999267578125,
+          52,
+          554,
+          712
+        ],
+        "disclosure": [
+          516,
+          60,
+          540,
+          84
+        ]
+      },
+      "chrome-after-manual-collapse": {
+        "canvas": [
+          362,
+          52,
+          562,
+          720
+        ],
+        "tools": [
+          370,
+          158,
+          406,
+          562
+        ],
+        "inspector": null,
+        "disclosure": [
+          516,
+          60,
+          540,
+          84
+        ]
+      },
+      "centre": {
+        "preselection": [
+          488.0,
+          360.0
+        ],
+        "projected-frame": [
+          289.760009765625,
+          360.0
+        ]
+      },
+      "document-xy": [
+        -328.239990234375,
+        164.0
+      ],
+      "screenshots": {
+        "local-placement-r123/narrow/after.png": "24917c5d364f139f7e36e1b10ccd544a2a302eb4d7d3492caea9588eb3bb6984",
+        "local-placement-r123/narrow/manual-collapse.png": "6f357f61a0f53084a65c52e0e3d422aa3de59be2ed6bae6b3faa531091dba10f"
+      }
+    },
+    "synthetic-art-at-preselection-centre": {
+      "roi": [
+        430,
+        260,
+        539,
+        460
+      ],
+      "changed-rgb-bytes": 60445,
+      "note": "The R123 editor opened an owned frame at (-130,164). This verifies existing artwork visibility and motion after manual disclosure, not the candidate click path.",
+      "screenshots": {
+        "local-preselection-synthetic/before-disclosure.png": "09a9661f0fe918003bcec1402111e41ee2881f43f7ee40903846dd9f81b79d23",
+        "local-preselection-synthetic/motion-a.png": "e98a722f0a45573d020610367fb77210d91e7eccc01c629d03d7e913f9d2e2b1",
+        "local-preselection-synthetic/motion-b.png": "a34c54a13b9340aae361f5ed11ec62e2083ca2a2b1c9c881a90286026c3e995a"
+      }
+    }
+  }
+}

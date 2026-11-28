@@ -1,5 +1,8 @@
 # R123 · Goodies Shader example insertion
 
+This records the original R123 behavior. R128 extends selected-layer
+application and removes the compact recentering workaround. [R128 evidence and replay](goodies-shader-selection-r128.md)
+
 ## Directly observed
 
 On November 29, 2026, fresh dark Chrome profiles opened the public Pen

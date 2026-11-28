@@ -205,8 +205,13 @@ fn a_preview_applies_its_preset_without_hover_or_extra_history() {
 
 #[test]
 fn a_shader_example_inserts_once_in_the_existing_camera_and_selects_the_frame() {
-    for ((w, h), center) in [(WIDE, 868.0), (NARROW, 289.76)] {
+    for ((w, h), center, inspector_collapsed) in [
+        (WIDE, 868.0, false),
+        (NARROW, 488.0, false),
+        (NARROW, 488.0, true),
+    ] {
         let mut editor = EditorState::new();
+        editor.editor_ui.property_panel_collapsed = inspector_collapsed;
         editor.viewport = Viewport {
             pan_x: 109.0,
             pan_y: 90.0,
@@ -252,11 +257,19 @@ fn a_shader_example_inserts_once_in_the_existing_camera_and_selects_the_frame() 
             Focus::Editor
         );
         assert_eq!(editor.viewport, camera);
+        assert_eq!(
+            editor.editor_ui.property_panel_collapsed,
+            inspector_collapsed
+        );
         assert_eq!(editor.history.past.len(), 1);
         assert!(editor.apply(EditorCommand::Undo));
         assert!(editor.active_children().is_empty());
         assert_eq!(editor.selection_count(), 0);
         assert_eq!(editor.viewport, camera);
+        assert_eq!(
+            editor.editor_ui.property_panel_collapsed,
+            inspector_collapsed
+        );
         assert!(!editor.history.can_undo());
         assert!(editor.apply(EditorCommand::Redo));
         assert!(matches!(editor.selected_node(), Some(PenNode::Frame(_))));
@@ -297,28 +310,146 @@ fn a_shader_example_is_reachable_by_keyboard_and_preserves_an_empty_existing_fra
     assert_eq!(editor.doc, before);
 }
 
+fn assert_selected_shader_fills(mut editor: EditorState, target_indices: &[usize]) {
+    let before = editor.doc.clone();
+    let selection = editor.selection.clone();
+    let panel = gallery(&mut editor, WIDE.0, WIDE.1);
+    goodies_keyboard::activate(&mut editor, Focus::Tab(Tab::Shaders), WIDE, 1_150);
+    let view = SceneTemplatePanel::for_editor(&editor).unwrap();
+    let preview = view.shader_layout(panel).cards[0].previews[1];
+    let image = preview.origin + preview.size * 0.25;
+    assert!(matches!(
+        view.hit_test(panel, image),
+        Some(SceneTemplateHit::ActivateShader(0))
+    ));
+    assert_eq!(
+        press_flow::press_scene_template_center(&mut editor, panel, image, WIDE, 1_175),
+        Some(true)
+    );
+    assert!(!editor.editor_ui.scene_template_center.open);
+    assert_eq!(editor.selection, selection);
+    assert_eq!(editor.active_children().len(), before.children.len());
+    let mut expected = before.clone();
+    for &index in target_indices {
+        let fills = op_editor_core::fills::node_fills(&editor.active_children()[index]).unwrap();
+        assert!(matches!(&fills[0], PenFill::Shader(body)
+            if body.preset.as_deref() == Some("iridescent_glass") && body.sksl.is_none()));
+        op_editor_core::fills::node_fills_mut(&mut expected.children[index])
+            .unwrap()
+            .insert(0, fills[0].clone());
+    }
+    assert_eq!(
+        editor.doc, expected,
+        "the only changes are the expected fills"
+    );
+    assert_eq!(editor.history.past.len(), 1);
+    assert!(editor.apply(EditorCommand::Undo));
+    assert_eq!(editor.doc, before);
+    assert_eq!(editor.selection, selection);
+    assert!(!editor.history.can_undo());
+    assert!(editor.apply(EditorCommand::Redo));
+    assert_eq!(editor.doc, expected);
+    assert_eq!(editor.selection, selection);
+}
+
+fn second_rectangle() -> PenNode {
+    serde_json::from_value(serde_json::json!({
+        "type": "rectangle", "id": "second", "width": 100, "height": 60,
+        "fill": [
+            {"type": "solid", "color": "#123456", "opacity": 0.5},
+            {"type": "solid", "color": "#903056"}
+        ]
+    }))
+    .unwrap()
+}
+
+#[test]
+fn two_selected_rectangles_receive_one_fill_each_in_one_undo_group() {
+    for second_visible in [true, false] {
+        let mut editor = state();
+        let mut second = second_rectangle();
+        second.base_mut().visible = Some(second_visible);
+        editor.doc.children.push(second);
+        editor.toggle_selection(NodeId::new("second"));
+        assert_selected_shader_fills(editor, &[0, 1]);
+    }
+}
+
+#[test]
+fn a_hidden_selected_rectangle_gets_a_fill_without_changing_visibility() {
+    let mut editor = state();
+    editor.doc.children[0].base_mut().visible = Some(false);
+    assert_selected_shader_fills(editor, &[0]);
+}
+
+#[test]
+fn mixed_group_selection_only_changes_the_selected_rectangle() {
+    let mut editor = state();
+    editor.doc.children.push(
+        serde_json::from_value(serde_json::json!({
+            "type": "group", "id": "group",
+            "children": [second_rectangle()]
+        }))
+        .unwrap(),
+    );
+    editor.toggle_selection(NodeId::new("group"));
+    assert_selected_shader_fills(editor, &[0]);
+}
+
 #[test]
 fn ineligible_selected_layers_do_not_fall_back_to_examples() {
-    for guard in ["locked", "hidden", "multiple", "text"] {
+    for guard in [
+        "locked",
+        "locked-ancestor",
+        "mixed-locked",
+        "hidden-ancestor",
+        "text",
+        "group-only",
+        "mixed-text",
+        "missing",
+        "stale-anchor",
+    ] {
         let mut editor = state();
         match guard {
             "locked" => editor.doc.children[0].base_mut().locked = Some(true),
-            "hidden" => editor.doc.children[0].base_mut().visible = Some(false),
-            "multiple" => {
+            "locked-ancestor" | "hidden-ancestor" => {
+                let shape = editor.doc.children.pop().unwrap();
                 editor.doc.children.push(
                     serde_json::from_value(serde_json::json!({
-                        "type": "rectangle", "id": "second", "width": 100, "height": 60
+                        "type": "frame", "id": "ancestor", "width": 300, "height": 240,
+                        "locked": guard == "locked-ancestor", "visible": guard != "hidden-ancestor",
+                        "children": [shape]
                     }))
                     .unwrap(),
                 );
+            }
+            "mixed-locked" => {
+                let mut second = second_rectangle();
+                second.base_mut().locked = Some(true);
+                editor.doc.children.push(second);
                 editor.toggle_selection(NodeId::new("second"));
             }
-            _ => {
-                editor.doc.children[0] = serde_json::from_value(serde_json::json!({
-                    "type": "text", "id": "sample", "content": "Synthetic text",
-                }))
+            "group-only" => {
+                editor.doc.children[0] = serde_json::from_value(
+                    serde_json::json!({"type": "group", "id": "sample", "children": []}),
+                )
                 .unwrap();
             }
+            "missing" => editor.toggle_selection(NodeId::new("missing")),
+            "stale-anchor" => editor.selection.set.clear(),
+            "text" | "mixed-text" => {
+                let text = serde_json::from_value(serde_json::json!({
+                    "type": "text", "id": "text", "content": "Synthetic text",
+                }))
+                .unwrap();
+                editor.doc.children.push(text);
+                if guard == "text" {
+                    editor.set_single_selection(NodeId::new("text"));
+                } else {
+                    editor.toggle_selection(NodeId::new("text"));
+                }
+            }
+            _ => unreachable!(),
         }
         let before = editor.doc.clone();
         let selection = editor.selection.clone();

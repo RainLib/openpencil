@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay R123 in an already-built local editor with fresh Chrome and an empty .op."""
+"""Replay shader example placement in an already-built local editor and empty .op."""
 
 import argparse
 import hashlib
@@ -14,6 +14,9 @@ from goodies_asset_center_replay import (
     ADD_MATERIAL, DIALOG, FILE_SAVE, FILE_TRIGGER, TABS, TRIGGER, preview_pixels, until,
 )
 from goodies_shader_tiles_replay import LocalChrome, click, local_daemon
+
+
+CANVAS, TOOLS, INSPECTOR, DISCLOSURE = "4000", "3000", "2000", "2010"
 
 
 def setup_viewport(browser, size, reduced):
@@ -57,15 +60,28 @@ def replay(browser, url, args, size):
     def focus():
         return browser.js("[document.activeElement.tagName, document.activeElement.id]")
 
+    def chrome(nodes):
+        return {label: nodes[ident]["box"] if ident in nodes else None for label, ident in [
+            ("canvas", CANVAS), ("tools", TOOLS), ("inspector", INSPECTOR), ("disclosure", DISCLOSURE)
+        ]}
+
+    def stage_center(placement):
+        l, _, r, _ = placement["canvas"]
+        tools = placement["tools"]
+        return [(tools[2] + 8 + r) / 2 if tools else (l + r) / 2, h / 2]
+
     before = doc()
     assert not before["children"], "Expected only the disposable empty document"
+    ready = until(ui, lambda nodes: CANVAS in nodes and str(TRIGGER) in nodes, "Editor did not mount")
+    before_chrome = chrome(ready)
     click_id(TRIGGER)
     click_id(TABS[-1])
     items = until(ui, lambda nodes: nodes.get(str(TABS[-1]), {}).get("selected") == "true",
                   "Shaders did not open")
     box = items[str(DIALOG)]["box"]
     assert box == [16, 66, w-16, h-66], box
-    report = {"viewport": viewport, "dialog-edges": box, "focus-before": focus()}
+    report = {"viewport": viewport, "dialog-edges": box, "focus-before": focus(),
+              "before-chrome": before_chrome}
     point = [170, 622] if w >= 650 else [166, 586]
     time.sleep(.3)
     browser.call("move", point)
@@ -99,18 +115,54 @@ def replay(browser, url, args, size):
     report["authored"] = frame
     report["focus-after"] = until(focus, lambda value: value[1] == "op-a11y-mirror",
                                   "Focus did not return to the editor keyboard domain")
-    # Test the canvas, not the removed gallery or an entrance animation.
-    time.sleep(.4)
+    after_chrome = chrome(ui())
+    report["after-chrome"] = after_chrome
+    # The blank fixture's initial 100% camera is anchored to the working
+    # band's origin when opened. Never use the post-selection rail as pan.
+    l, t, _, _ = before_chrome["canvas"]
+    projected = [frame["x"] + 256 + l, frame["y"] + 144 + t]
+    preselection = stage_center(before_chrome)
+    expected = stage_center(after_chrome) if args.r123 and w < 650 else preselection
+    report["canvas-center"] = {"preselection": preselection, "projected-frame": projected}
+    assert all(math.isclose(a, b, abs_tol=.05) for a, b in zip(projected, expected)), report
     browser.snapshot("after")
+
+    # With the old full narrow Inspector the preselection centre is under
+    # chrome. Expose its paint in this scratch window using the existing
+    # disclosure, leaving the authored position alone and restoring the
+    # prior disclosure state. A common responsive fix can leave it closed.
+    had_narrow_inspector = w < 650 and after_chrome["inspector"] is not None
+    if args.expect_responsive_inspector:
+        assert not had_narrow_inspector, "The full Inspector opened in the narrow workspace"
+    if had_narrow_inspector and not args.r123:
+        click_id(DISCLOSURE)
+        collapsed = until(ui, lambda nodes: INSPECTOR not in nodes, "Inspector did not collapse")
+        report["narrow-inspector-manual-collapse"] = chrome(collapsed)
+        assert doc()["children"] == [frame]
+        browser.snapshot("manual-collapse")
+    time.sleep(.4)
+    browser.snapshot("motion-a")
     time.sleep(.45)
-    browser.snapshot("after-motion")
-    roi = (665, 410, 965, 600) if w >= 650 else (260, 260, 335, 460)
+    browser.snapshot("motion-b")
+    roi = (665, 410, 965, 600) if w >= 650 else (
+        (260, 260, 335, 460) if args.r123 else (430, 260, 539, 460))
     changes = sum(a != b for a, b in zip(
-        preview_pixels(browser.out / "after.png", roi),
-        preview_pixels(browser.out / "after-motion.png", roi),
+        preview_pixels(browser.out / "motion-a.png", roi),
+        preview_pixels(browser.out / "motion-b.png", roi),
     ))
     report["canvas-motion"] = {"region": roi, "changed-rgb-bytes": changes}
     assert changes > 100, "The authored ambient shader did not advance"
+
+    if had_narrow_inspector:
+        if args.r123:
+            click_id(DISCLOSURE)
+            collapsed = until(ui, lambda nodes: INSPECTOR not in nodes, "Inspector did not collapse")
+            report["narrow-inspector-manual-collapse"] = chrome(collapsed)
+            assert doc()["children"] == [frame]
+            browser.snapshot("manual-collapse")
+        click_id(DISCLOSURE)
+        until(ui, lambda nodes: INSPECTOR in nodes, "Inspector state was not restored")
+        assert doc()["children"] == [frame]
 
     # Follow File > Save, not a test-only write, then freeze the exact bytes
     # for startup in another daemon and another browser profile.
@@ -138,7 +190,7 @@ def cold_reopen(args, size, report):
     saved = args.out / "saved.op"
     args.out = args.out / "cold"
     args.out.mkdir(exist_ok=True)
-    with local_daemon(args, saved_document=saved) as url:
+    with local_daemon(args, source=saved) as url:
         browser = LocalChrome(args.out, url)
         try:
             setup_viewport(browser, size, args.reduce)
@@ -158,13 +210,17 @@ def main():
     parser.add_argument("--daemon", type=Path, required=True)
     parser.add_argument("--bundle", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--baseline", action="store_true", help="Expect no insertion")
+    version = parser.add_mutually_exclusive_group()
+    version.add_argument("--baseline", action="store_true", help="Expect no insertion")
+    version.add_argument("--r123", action="store_true", help="Expect the old R123 narrow recentering")
     parser.add_argument("--reduce", action="store_true", help="Set reduced motion in Chrome")
+    parser.add_argument("--expect-responsive-inspector", action="store_true",
+                        help="Require the common narrow Inspector fix instead of toggling it for motion")
     args = parser.parse_args()
     args.out = args.out.resolve()
     args.out.mkdir(parents=True, exist_ok=True)
     bundle_sha = hashlib.sha256((args.bundle / "op_host_web_bg.wasm").read_bytes()).hexdigest()
-    report = {"bundle-sha256": bundle_sha, "baseline": args.baseline}
+    report = {"bundle-sha256": bundle_sha, "baseline": args.baseline, "r123": args.r123}
     try:
         for tag, size in [("wide", (1298, 1029)), ("narrow", (562, 720))]:
             case = argparse.Namespace(**vars(args))

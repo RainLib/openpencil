@@ -60,20 +60,27 @@ impl ShaderAction {
 
 pub(crate) fn action_for(state: &EditorState) -> Option<ShaderAction> {
     if state.selection_count() == 0 {
-        // The shared protocol does not carry shader artwork inserts.
-        let phase = state.editor_ui.collab.phase;
-        (!phase.is_authenticated() && !phase.freezes_document()).then_some(ShaderAction::UseExample)
+        can_insert_example(state).then_some(ShaderAction::UseExample)
     } else {
-        can_add(state).then_some(ShaderAction::AddFill)
+        fill_targets(state)
+            .is_some()
+            .then_some(ShaderAction::AddFill)
     }
 }
 
 pub(crate) fn activate(state: &mut EditorState, index: usize, viewport: (f32, f32)) -> bool {
-    match action_for(state) {
-        Some(ShaderAction::AddFill) => add_fill(state, index),
-        Some(ShaderAction::UseExample) => insert_example(state, index, viewport),
-        None => false,
+    if state.selection_count() == 0 {
+        can_insert_example(state) && insert_example(state, index, viewport)
+    } else {
+        add_fill(state, index)
     }
+}
+
+fn can_insert_example(state: &EditorState) -> bool {
+    // The shared protocol does not carry shader artwork inserts. A stale
+    // anchor is not a genuinely empty selection either.
+    let phase = state.editor_ui.collab.phase;
+    !state.selection.anchor.is_real() && !phase.is_authenticated() && !phase.freezes_document()
 }
 
 pub(crate) fn category_label(category: AssetShaderCategory) -> &'static str {
@@ -119,53 +126,71 @@ fn preset_fill(index: usize, author: bool) -> Option<PenFill> {
     }))
 }
 
-fn is_unlocked_path(state: &EditorState, nodes: &[PenNode], id: &NodeId) -> bool {
-    nodes.iter().any(|node| {
-        node.id_str() == id.as_str()
-            || node.children_ref().is_some_and(|children| {
-                NodeId::new_opt(node.id_str()).is_some_and(|ancestor| state.is_editable(&ancestor))
-                    && is_unlocked_path(state, children, id)
-            })
+fn unlocked_shader_target<'a>(nodes: &'a [PenNode], id: &NodeId) -> Option<&'a PenNode> {
+    if !id.is_real() {
+        return None;
+    }
+    nodes.iter().find_map(|node| {
+        let base = node.base();
+        if base.locked == Some(true) {
+            return None;
+        }
+        if node.id_str() == id.as_str() {
+            // Layers can select an individual hidden shape. Author its
+            // fill without changing visibility or relaxing locked paths.
+            return Some(node);
+        }
+        if base.visible == Some(false) {
+            return None;
+        }
+        unlocked_shader_target(node.children_ref()?, id)
     })
 }
 
-fn can_add(state: &EditorState) -> bool {
-    let id = &state.selection.anchor;
-    state.selection_count() == 1
-        && state.is_editable(id)
-        && matches!(
-            state.selected_node(),
-            Some(
-                PenNode::Frame(_)
-                    | PenNode::Rectangle(_)
-                    | PenNode::Ellipse(_)
-                    | PenNode::Polygon(_)
-                    | PenNode::Path(_)
-            )
-        )
-        && is_unlocked_path(state, state.active_children(), id)
+fn fill_targets(state: &EditorState) -> Option<Vec<&PenNode>> {
+    let selected = &state.selection.set;
+    if selected.last() != Some(&state.selection.anchor) {
+        return None;
+    }
+    let mut targets = Vec::new();
+    for id in selected {
+        let node = unlocked_shader_target(state.active_children(), id)?;
+        match node {
+            PenNode::Frame(_)
+            | PenNode::Rectangle(_)
+            | PenNode::Ellipse(_)
+            | PenNode::Polygon(_)
+            | PenNode::Path(_) => targets.push(node),
+            // Pen leaves the selected Group and its children intact when
+            // applying to a paintable shape selected alongside that Group.
+            PenNode::Group(_) => {}
+            _ => return None,
+        }
+    }
+    (!targets.is_empty()).then_some(targets)
 }
 
-/// Insert one new front-most fill in one normal editor command. The document
-/// stores its layers front-to-back, so push would hide it behind the old fill.
+/// Insert a front-most fill on each target in one normal undo step.
+/// Front-to-back ordering keeps the existing fills intact and beneath it.
 pub(crate) fn add_fill(state: &mut EditorState, index: usize) -> bool {
-    if !can_add(state) {
-        return false;
-    }
-    let Some(new_fill) = preset_fill(index, true) else {
+    let (Some(targets), Some(new_fill)) = (fill_targets(state), preset_fill(index, true)) else {
         return false;
     };
-    let node = state.selected_node().expect("eligible shape");
-    let mut fills = op_editor_core::fills::node_fills(node)
-        .cloned()
-        .unwrap_or_default();
-    fills.insert(0, new_fill);
-    let command = EditorCommand::PatchNodeData {
-        node_id: state.selection.anchor.clone(),
-        patch_json: serde_json::json!({ "fill": fills }).to_string(),
-        page_id: None,
-    };
-    state.with_history_group(|state| state.apply(command))
+    let commands = targets
+        .into_iter()
+        .map(|node| {
+            let mut fills = op_editor_core::fills::node_fills(node)
+                .cloned()
+                .unwrap_or_default();
+            fills.insert(0, new_fill.clone());
+            EditorCommand::PatchNodeData {
+                node_id: NodeId::new(node.id_str()),
+                patch_json: serde_json::json!({ "fill": fills }).to_string(),
+                page_id: None,
+            }
+        })
+        .collect();
+    state.apply(EditorCommand::Batch { commands })
 }
 
 fn example_center(state: &EditorState, (w, h): (f32, f32)) -> Option<Point2D> {
@@ -196,6 +221,7 @@ fn insert_example(state: &mut EditorState, index: usize, viewport: (f32, f32)) -
     let Some(fill) = preset_fill(index, true) else {
         return false;
     };
+    // The Inspector that opens on selection must not move the new layer.
     let Some(center) = example_center(state, viewport) else {
         return false;
     };
@@ -213,22 +239,6 @@ fn insert_example(state: &mut EditorState, index: usize, viewport: (f32, f32)) -
         return false;
     };
     state.set_single_selection(NodeId::new(ids[0].as_str()));
-    if editor_workspace::active(state) {
-        // Match the centre of the canvas before selection unless the newly
-        // opened Inspector on a compact window would cover the artwork's
-        // centre. Keep it visible without changing the user's camera.
-        let canvas = geometry::usable_canvas_rect(state, viewport.0, viewport.1);
-        let right = canvas.origin.x + canvas.size.x;
-        if center.x >= geometry::canvas_doc_point_unclamped(state, right, 0.0).x {
-            if let Some(visible) = example_center(state, viewport) {
-                let frame = state
-                    .active_children_mut()
-                    .last_mut()
-                    .expect("appended example");
-                frame.base_mut().x = Some(f64::from(visible.x - WIDTH * 0.5));
-            }
-        }
-    }
     state.history_push_past(before);
     true
 }
@@ -418,7 +428,7 @@ impl SceneTemplatePanel<'_> {
             Some(ShaderAction::UseExample) => {
                 "Built-in SkSL · click a preview to insert its example"
             }
-            None => "Select one editable shape to add a shader fill.",
+            None => "Select unlocked, supported shapes to add a shader fill.",
         };
         if layout.viewport.size.x >= 900.0 {
             let x = layout
@@ -508,7 +518,7 @@ impl SceneTemplatePanel<'_> {
                 cx.backend.fill_round_rect(button, 6.0, bg);
                 self.paint_text(
                     cx,
-                    action.map_or("Select an editable shape", ShaderAction::label),
+                    action.map_or("Select editable shapes", ShaderAction::label),
                     button.origin + Point2D::new(8.0, button.size.y / 2.0 + 4.0),
                     11.0,
                     if action.is_some() {
