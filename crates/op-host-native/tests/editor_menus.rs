@@ -9,6 +9,8 @@ use op_editor_ui::widgets::editor_menus::{
 use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 use op_host_native::{NativeBackend, NativeFrameBackend, WidgetHostNative};
 
+#[path = "editor_menus/add_flex.rs"]
+mod add_flex;
 #[path = "editor_menus/container_clipboard.rs"]
 mod container_clipboard;
 #[path = "editor_menus/copy_feedback.rs"]

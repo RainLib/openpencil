@@ -86,6 +86,7 @@ pub mod document_install;
 pub mod drag_mutators;
 pub mod edit_transaction;
 pub mod editor_toast;
+mod layer_add_flex;
 mod layer_frame_selection;
 pub mod quality_report;
 pub mod size_class;

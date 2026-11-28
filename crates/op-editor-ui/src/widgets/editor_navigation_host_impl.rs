@@ -91,6 +91,18 @@ macro_rules! impl_professional_editor_host {
                     Effect::Tool(tool) => self.apply_set_tool(tool),
                     Effect::RailAction(action) => return self.dispatch_toolbar_action(action),
                     Effect::Layer(action, target) => {
+                        use $crate::widgets::layer_context_menu::LayerContextAction;
+                        // Shift+A can arrive while the pointer still owns a
+                        // geometry gesture against the pre-edit tree.
+                        if action == LayerContextAction::AddFlexLayout
+                            && (self.node_drag.is_some()
+                                || self.handle_drag.is_some()
+                                || self.scale_gesture.is_some()
+                                || self.move_selection.is_some()
+                                || self.marquee_drag.is_some())
+                        {
+                            return true;
+                        }
                         self.dispatch_layer_context_action(action, target);
                         let ui = &mut self.editor_state.editor_ui;
                         if !action.restores_layer_row()

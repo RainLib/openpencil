@@ -47,6 +47,7 @@ const RAIL_CONTROLS: [(MenuFocus, u64); 10] = [
 ];
 const PRIMITIVES_ITEM: u64 = 71_100;
 const LAYER_ITEM: u64 = 71_200;
+const LAYER_ADD_FLEX: u64 = 71_257;
 const LAYER_COPY: u64 = 71_258;
 const LAYER_PASTE: u64 = 71_259;
 const LAYER_STACK_FRONT: u64 = 71_260;
@@ -106,6 +107,7 @@ fn layer_items(
                 LayerContextAction::CopyAs => 71_201,
                 LayerContextAction::GroupSelection => 71_205,
                 LayerContextAction::FrameSelection => LAYER_FRAME,
+                LayerContextAction::AddFlexLayout => LAYER_ADD_FLEX,
                 LayerContextAction::DistributeHorizontal => 71_267,
                 LayerContextAction::DistributeVertical => 71_268,
                 LayerContextAction::CreateComponent

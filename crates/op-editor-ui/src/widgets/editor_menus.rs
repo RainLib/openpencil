@@ -478,6 +478,17 @@ pub fn keyboard(
         }
     }
     let ui = &state.editor_ui;
+    if kind == MenuKind::Layer && shift && key.eq_ignore_ascii_case("a") {
+        let id = ui.editor_menus.layer_row.as_ref()?;
+        return Some(if super::layer_context_flow::can_add_flex(state, id) {
+            Effect::Layer(
+                LayerContextAction::AddFlexLayout,
+                LayerContextTarget::Layer(id.clone()),
+            )
+        } else {
+            Effect::Handled
+        });
+    }
     if kind == MenuKind::Layer && matches!(key, "ArrowRight" | "Enter" | " ") {
         if let Some(menu) = ui.layer_context_menu.clone() {
             let panel = LayerContextMenu::for_state(state, menu);

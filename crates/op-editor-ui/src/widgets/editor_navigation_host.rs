@@ -594,6 +594,32 @@ pub trait NavigationHost {
         if let Some(result) = path_inspector::key(self, key, modifiers) {
             return Some(result);
         }
+        if modifiers == (false, true, false) && key.eq_ignore_ascii_case("a") {
+            if dom_text {
+                return Some(false);
+            }
+            if self.navigation_input_active() {
+                return None;
+            }
+            let state = self.navigation_state();
+            let target = state.selection.anchor.clone();
+            if nav::search_available(state)
+                && !super::editor_menus::higher_surface(state, now)
+                && state.editor_ui.layer_context_menu.is_none()
+                && state.ui.path_anchor_menu.is_none()
+                && super::layer_context_flow::can_add_flex(state, &target)
+            {
+                return Some(
+                    self.navigation_menu_effect(super::editor_menus::Effect::Layer(
+                        super::layer_context_menu::LayerContextAction::AddFlexLayout,
+                        op_editor_core::editor_ui_state::LayerContextTarget::Layer(target),
+                    )),
+                );
+            }
+            // Shift+A is reserved for Add. It must not fall through to
+            // the unshifted Frame tool on a selection we can't convert.
+            return Some(true);
+        }
         if self.navigation_input_active() || !nav::search_available(self.navigation_state()) {
             return None;
         }

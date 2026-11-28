@@ -58,7 +58,7 @@ fn layer_parent_mirrors_one_selected_frame_and_keeps_existing_tools() {
             let parent = bounds(&active, LAYER_MENU_ID).unwrap();
             assert_eq!(
                 (parent.x0, parent.y0, parent.y1 - parent.y0),
-                (201.0, copy.y0 - 4.0, 426.0)
+                (201.0, copy.y0 - 4.0, 454.0)
             );
             assert_eq!(last.y1 + 4.0, parent.y1);
             if horizontal == (w > 1000.0) {

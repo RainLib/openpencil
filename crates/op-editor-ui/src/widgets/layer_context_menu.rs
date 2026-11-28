@@ -53,6 +53,7 @@ pub enum LayerContextAction {
     Delete,
     GroupSelection,
     FrameSelection,
+    AddFlexLayout,
     DistributeHorizontal,
     DistributeVertical,
     /// Boolean path ops — TS `boolean-union` etc. rows
@@ -88,6 +89,7 @@ impl LayerContextAction {
                 | Self::Paste
                 | Self::PasteToReplace
                 | Self::FrameSelection
+                | Self::AddFlexLayout
                 | Self::DistributeHorizontal
                 | Self::DistributeVertical
                 | Self::BringToFront
@@ -109,6 +111,7 @@ impl LayerContextAction {
         match self {
             Self::Copy => Some(("⌘C", "Meta+C Control+C")),
             Self::Delete => Some(("⌫", "Backspace Delete")),
+            Self::AddFlexLayout => Some(("⇧A", "Shift+A")),
             _ => None,
         }
     }
@@ -215,6 +218,12 @@ const LAYER_ROWS: &[Row] = &[
         destructive: false,
     },
     Row {
+        icon: Icon::Frame,
+        action: LayerContextAction::AddFlexLayout,
+        label_key: "layerMenu.addFlexLayout",
+        destructive: false,
+    },
+    Row {
         icon: Icon::DistributeH,
         action: LayerContextAction::DistributeHorizontal,
         label_key: "",
@@ -289,6 +298,7 @@ fn rail_group(action: LayerContextAction) -> u8 {
         A::BringToFront | A::SendToBack => 1,
         A::GroupSelection
         | A::FrameSelection
+        | A::AddFlexLayout
         | A::DistributeHorizontal
         | A::DistributeVertical
         | A::BooleanUnion
@@ -355,6 +365,7 @@ pub struct LayerContextMenu {
     rail: bool,
     can_group: bool,
     can_frame: bool,
+    can_add_flex: bool,
     key_row: Option<usize>,
     can_copy: bool,
     can_copy_as: bool,
@@ -404,6 +415,7 @@ impl LayerContextMenu {
                     | LayerContextAction::FlipHorizontal
                     | LayerContextAction::FlipVertical
                     | LayerContextAction::FrameSelection
+                    | LayerContextAction::AddFlexLayout
                     | LayerContextAction::LayerTools => rail,
                     LayerContextAction::RenameLayer
                     | LayerContextAction::Duplicate
@@ -468,6 +480,8 @@ impl LayerContextMenu {
             && matches!(&menu.target, LayerContextTarget::Layer(id) if state.can_replace_layer_from_clipboard(id));
         let can_frame = rail
             && matches!(&menu.target, LayerContextTarget::Layer(id) if state.can_frame_layer_selection(id));
+        let can_add_flex = rail
+            && matches!(&menu.target, LayerContextTarget::Layer(id) if super::layer_context_flow::can_add_flex(state, id));
         let can_flip = rail
             && matches!(&menu.target, LayerContextTarget::Layer(id) if super::layer_context_flow::can_flip_layer(state, id));
         let can_delete = !rail || super::layer_context_flow::can_delete_layers(state);
@@ -483,6 +497,7 @@ impl LayerContextMenu {
             rail,
             can_group,
             can_frame,
+            can_add_flex,
             can_copy,
             can_copy_as,
             can_paste,
@@ -560,6 +575,7 @@ impl LayerContextMenu {
             LayerContextAction::Delete => self.can_delete,
             LayerContextAction::GroupSelection => !self.rail || self.can_group,
             LayerContextAction::FrameSelection => self.can_frame,
+            LayerContextAction::AddFlexLayout => self.can_add_flex,
             _ => true,
         }
     }

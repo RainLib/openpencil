@@ -204,7 +204,7 @@ fn plan(state: &EditorState, target: &NodeId) -> Option<FramePlan> {
 #[path = "layer_frame_selection_tests.rs"]
 mod tests;
 
-fn frame_name(roots: &[PenNode]) -> String {
+pub(super) fn frame_name(roots: &[PenNode]) -> String {
     fn collect<'a>(nodes: &'a [PenNode], names: &mut HashSet<&'a str>) {
         for node in nodes {
             if let Some(name) = node.base().name.as_deref() {

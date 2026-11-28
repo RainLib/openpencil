@@ -49,6 +49,7 @@ impl WidgetHostNative {
             Action::Delete => Some(Mutation::NodeDelete),
             Action::GroupSelection => Some(Mutation::Group),
             Action::FrameSelection
+            | Action::AddFlexLayout
             | Action::BooleanUnion
             | Action::BooleanSubtract
             | Action::BooleanIntersect

@@ -4,6 +4,7 @@
 
 use jian_ops_schema::node::PenNode;
 use op_editor_core::clipboard::LayerPasteView;
+use op_editor_core::editor_ui_state::editor_menus::MenuFocus;
 use op_editor_core::host_press_transitions as core_press;
 use op_editor_core::id_allocator::SequentialIdAllocator;
 use op_editor_core::ui_draft::LayerContextTarget;
@@ -70,6 +71,26 @@ pub(super) fn can_group_root_layers(state: &EditorState) -> bool {
                 .iter()
                 .any(|node| node.id_str() == id.as_str())
         })
+}
+
+fn allows_add_flex(state: &EditorState) -> bool {
+    use op_editor_core::{
+        CollabDocumentMutation, CollabEditSource, CollabGateAction, CollabUnsupportedFeature,
+    };
+    state
+        .editor_ui
+        .collab
+        .gate(
+            CollabGateAction::Document(CollabDocumentMutation::Unsupported(
+                CollabUnsupportedFeature::NodeReplacement,
+            )),
+            CollabEditSource::User,
+        )
+        .is_ok()
+}
+
+pub(super) fn can_add_flex(state: &EditorState, id: &NodeId) -> bool {
+    allows_add_flex(state) && state.can_add_flex_layout(id)
 }
 
 pub(super) fn can_flip_layer(state: &EditorState, id: &NodeId) -> bool {
@@ -343,6 +364,27 @@ fn apply_layer_context_ids(
                     .editor_ui
                     .editor_menus
                     .return_to_layer_row_on_dismissal(frame);
+            }
+            LayerContextStep::Done
+        }
+        (A::AddFlexLayout, T::Layer(id)) => {
+            if !allows_add_flex(state) {
+                return Ok(LayerContextStep::Done);
+            }
+            let frame = match ids {
+                LayerContextIds::Sequential(next) => {
+                    state.add_flex_layout_sequential(&id, *next)?
+                }
+                LayerContextIds::Allocator(allocator) => state.add_flex_layout(&id, *allocator)?,
+            };
+            if let Some(frame) = frame {
+                let menus = &mut state.editor_ui.editor_menus;
+                if menus.layer_row.as_ref() == Some(&id) {
+                    menus.return_to_layer_row_on_dismissal(frame);
+                } else if matches!(&menus.returned_focus, Some(MenuFocus::LayerRow(row) | MenuFocus::Eye(row)) if row == &id)
+                {
+                    menus.returned_focus = Some(MenuFocus::LayerRow(frame));
+                }
             }
             LayerContextStep::Done
         }
