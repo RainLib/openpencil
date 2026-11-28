@@ -114,7 +114,7 @@ def pairs(root, evidence):
     write_facts(evidence / "measurements.json", facts)
 
 
-def candidate(root, evidence):
+def candidate(root, evidence, with_r83_navigation=False):
     for size, (w, h) in SIZES.items():
         for theme in THEMES:
             case = f"{size}-{theme}"
@@ -132,7 +132,14 @@ def candidate(root, evidence):
             assert (185 <= high <= 205 if theme == "dark" else low <= 24), f"neutral file label ink {case}: {low}–{high}"
             changed(crop(base, 0, 12, 137, 40), crop(cur, 0, 12, 137, 40), f"document group must visibly change {case}")
             no_change(crop(base, 300, 0, w, 52), crop(cur, 300, 0, w, 52), f"right app row changed {case}")
-            no_change(crop(base, 0, 52, 380, 96), crop(cur, 0, 52, 380, 96), f"rest sidebar shoulder changed {case}")
+            if with_r83_navigation:
+                # R83 owns the left sidebar pixels below the app bar. Keep a
+                # separate negative over the neighboring canvas instead.
+                no_change(crop(base, 386, 52, w, 96), crop(cur, 386, 52, w, 96),
+                          f"paint outside the new sidebar changed {case}")
+            else:
+                no_change(crop(base, 0, 52, 380, 96), crop(cur, 0, 52, 380, 96),
+                          f"rest sidebar shoulder changed {case}")
             for x in (54, 96, 133.5, 145):
                 gap = image(root / case / f"gap-{x}.png")
                 no_change(crop(cur, 0, 41, 260, 90), crop(gap, 0, 41, 260, 90), f"unexpected popup at {x}, {case}")
@@ -153,8 +160,15 @@ def main():
     parser.add_argument("mode", choices=("pairs", "check"))
     parser.add_argument("root", type=Path)
     parser.add_argument("--evidence", type=Path, default=Path(__file__).with_name("evidence"))
+    parser.add_argument("--with-r83-navigation", action="store_true",
+                        help="Use with the separately verified R83 sidebar redesign")
     args = parser.parse_args()
-    (pairs if args.mode == "pairs" else candidate)(args.root, args.evidence)
+    if args.mode == "pairs":
+        if args.with_r83_navigation:
+            parser.error("--with-r83-navigation applies only to candidate checks")
+        pairs(args.root, args.evidence)
+    else:
+        candidate(args.root, args.evidence, args.with_r83_navigation)
 
 
 if __name__ == "__main__":

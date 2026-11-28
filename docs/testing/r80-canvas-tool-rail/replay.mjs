@@ -12,8 +12,10 @@ import {get, withDaemon} from '../r60-slides-rail/harness.mjs';
 import {ink} from '../r69-slides-framing/optics.mjs';
 
 const [bundle, output, mode = 'verify'] = process.argv.slice(2);
-assert(bundle && output && ['baseline','verify'].includes(mode),
-  'Usage: node replay.mjs /staged/web-package /new-output [baseline|verify]');
+assert(bundle && output && ['baseline','verify','verify-scale'].includes(mode),
+  'Usage: node replay.mjs /staged/web-package /new-output [baseline|verify|verify-scale]');
+const verify = mode !== 'baseline';
+const scaleEnabled = mode === 'verify-scale';
 const out = resolve(output);
 await mkdir(out);
 const digest = createHash('sha256').update(await readFile(join(bundle,'op_host_web_bg.wasm'))).digest('hex');
@@ -21,7 +23,8 @@ const views = [['wide',1298,1029],['narrow',820,900]];
 const point = ([x,y,w,h]) => [x+w/2,y+h/2];
 const phase = {};
 const slots = [
-  ['Sidebar',4],['Move',48],['Rectangle',92],['Primitives',120,12],['Pen',136],['Text',168],
+  ['Sidebar',4],['Move',48],...(scaleEnabled ? [['Move Tools',76,12]] : []),
+  ['Rectangle',92],['Primitives',120,12],['Pen',136],['Text',168],
   ['Frame',200],['Comment mode',232],['Hand',264],['Variables',296],['Find layers',328],['Command palette',372],
 ];
 const telemetry = (l) => l.filter(n=>n.parent==='3000'||n.id==='3000'||n.name==='Sidebar');
@@ -105,7 +108,7 @@ await withDaemon(bundle, false, base => withChrome(async b => {
     const samples = {surface:pick(idle.image,x+7,y+83), active:pick(idle.image,x+18,y+50),
       outline:pick(idle.image,x+18,y+48.5), band:pick(idle.image,x+18,y+0.5),
       hover:pick(hover.image,x+18,y+202), unhovered:pick(idle.image,x+18,y+202)};
-    if (mode === 'verify') {
+    if (verify) {
       assert.deepEqual(toolbar,[394,(h-404)/2,36,404]);
       for (const [label,dy,dh=28] of slots) {
         const e = start.find(n=>n.name===label);
@@ -114,7 +117,8 @@ await withDaemon(bundle, false, base => withChrome(async b => {
         assert.deepEqual(e.box,[x+4,y+dy,28,dh],label+' shared slot');
       }
       assert.deepEqual(start.filter(e=>e.parent==='3000').map(e=>e.name),slots.slice(1).map(([label])=>label));
-      assert(!start.some(n=>n.name==='Move Tools'||n.name==='Scale'));
+      assert(!start.some(n=>n.name==='Scale'));
+      if (!scaleEnabled) assert(!start.some(n=>n.name==='Move Tools'));
       nearColor(samples.surface,[39,39,42],'rail surface');
       nearColor(samples.active,[46,46,50],'selected Move wash');
       nearColor(samples.outline,[63,63,70],'inner active stroke');
@@ -134,22 +138,41 @@ await withDaemon(bundle, false, base => withChrome(async b => {
     assert(Object.keys(beforeCamera).length, 'a synthetic board is visible in the shared camera sample');
     assert.deepEqual(afterCamera,beforeCamera,'visible document pixels stay pinned when Sidebar closes');
     const result = phase[name] = {view,start,end,samples,camera:{mask,expanded:beforeCamera,closed:afterCamera}};
-    if (mode === 'verify') {
+    if (verify) {
       for (const item of start) {
         const closedItem = end.find(n=>n.id===item.id);
         assert.deepEqual(closedItem.box,[item.box[0]-386,...item.box.slice(1)],item.name+' follows the sidebar');
       }
       await hit('Frame');
       await pressed('Frame',true);
-      await b.click([26,y+82]); // deliberately no fake Move Tools control
-      assert.equal((await match('Frame','button')).pressed,'true');
-      assert(!await match('Primitives','menu'));
-      await b.key('k','KeyK');
-      assert.equal((await match('Frame','button')).pressed,'true','no invented Scale shortcut');
+      if (scaleEnabled) {
+        const disclosure = await match('Move Tools','button');
+        await b.click([26,y+82]);
+        const scaleRow = async () => (await list())
+          .find(n=>n.role?.startsWith('menuitem') && /^Scale\b/.test(n.name));
+        await until(scaleRow,'the old Move gap now opens the real Scale row');
+        assert(!await match('Primitives','menu'));
+        await b.key('Escape');
+        await waitFocus(disclosure.id);
+        assert(!await scaleRow());
+        await hit('Move Tools');
+        await b.click(point((await until(scaleRow,'clicks the Scale row')).box));
+        const armed = await pressed('Scale',true);
+        assert.equal(armed.shortcut,'K');
+        await b.key('v','KeyV');
+        await pressed('Move',true);
+        assert.deepEqual(await doc(),original,'arming either tool is not a document edit');
+        result.moveTools = {bounds:disclosure.box,scaleShortcut:armed.shortcut};
+      } else {
+        await b.click([26,y+82]); // Historical negative for the old package only.
+        assert.equal((await match('Frame','button')).pressed,'true');
+        assert(!await match('Primitives','menu'));
+        await b.key('k','KeyK');
+        assert.equal((await match('Frame','button')).pressed,'true','no invented Scale shortcut');
+      }
 
       // One physical click opens Primitives and keyboard Escape returns to
-      // its actual chevron. The adjacent new Move node can be reached only
-      // by crossing the actual main shape slot with two Shift+Tabs.
+      // its actual chevron. Traverse the real controls back to Move.
       await hit('Primitives');
       await waitFocus('71001');
       await delay(170);
@@ -162,6 +185,10 @@ await withDaemon(bundle, false, base => withChrome(async b => {
       result.escape = {focus:await focus(),menu:menu.box};
       await b.key('Tab','Tab',8);
       await waitFocus('71002');
+      if (scaleEnabled) {
+        await b.key('Tab','Tab',8);
+        await waitFocus((await match('Move Tools','button')).id);
+      }
       await b.key('Tab','Tab',8);
       await waitFocus('71004');
       await b.key('Enter','Enter');
@@ -208,7 +235,7 @@ await withDaemon(bundle, false, base => withChrome(async b => {
     }
     result.trusted = await b.js('r80Events.filter(e=>e.trusted)');
     assert(result.trusted.some(e=>e.type==='pointerdown'));
-    if (mode==='verify') {
+    if (verify) {
       for (const key of ['Enter','Tab','Escape','ArrowDown','z']) {
         assert(result.trusted.some(e=>e.type==='keydown'&&e.key===key), 'trusted '+key);
       }
