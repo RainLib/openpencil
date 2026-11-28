@@ -78,6 +78,7 @@ impl WidgetHost {
                 action,
                 target,
                 self.now_ms,
+                (self.last_viewport_w, self.last_viewport_h),
             ) {
                 Ok(step) => step,
                 Err(error) => {
@@ -92,6 +93,7 @@ impl WidgetHost {
                 action,
                 target,
                 self.now_ms,
+                (self.last_viewport_w, self.last_viewport_h),
             )
         };
         match step {

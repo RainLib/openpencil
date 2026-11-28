@@ -244,16 +244,72 @@ fn layer_menu_paste_rejects_empty_cross_parent_and_exhausted_clipboard_without_h
     s.set_single_selection(child.clone());
     let mut ids = SequentialIdAllocator::new(u64::MAX);
     assert!(!s
-        .paste_layer_clipboard_with_allocator(&child, &mut ids)
+        .paste_layer_clipboard_with_allocator(&child, &mut ids, None)
         .unwrap());
     s.set_single_selection(root.clone());
     assert_eq!(
-        s.paste_layer_clipboard_with_allocator(&root, &mut ids),
+        s.paste_layer_clipboard_with_allocator(&root, &mut ids, None),
         Err(IdAllocError::CounterExhausted)
     );
     assert_eq!(s.doc, initial);
     assert_eq!(s.selection.anchor, root);
     assert!(!s.history.can_undo());
+}
+
+#[test]
+fn layer_menu_paste_revalidates_locks_and_stale_copied_sources() {
+    use crate::id_allocator::SequentialIdAllocator;
+    use crate::test_support::frame;
+    use crate::walkers;
+    for fault in ["target", "parent", "outer", "deleted", "retagged"] {
+        let mut s = state_with(vec![frame(
+            "outer",
+            "Outer",
+            20.0,
+            30.0,
+            200.0,
+            120.0,
+            vec![frame(
+                "parent",
+                "Parent",
+                10.0,
+                10.0,
+                160.0,
+                100.0,
+                vec![
+                    rect("source", "Source", 0.0, 0.0, 10.0, 10.0),
+                    rect("target", "Target", 30.0, 0.0, 10.0, 10.0),
+                ],
+            )],
+        )]);
+        let target = NodeId::new("target");
+        let source = NodeId::new("source");
+        s.set_single_selection(source.clone());
+        assert!(s.copy_selected());
+        s.set_single_selection(target.clone());
+        assert!(s.can_paste_layer_clipboard(&target));
+        match fault {
+            "deleted" => assert!(walkers::remove_from_children(
+                s.active_children_mut(),
+                &source
+            )),
+            "retagged" => {
+                *walkers::find_node_mut(s.active_children_mut(), &source).unwrap() =
+                    frame("source", "Replacement", 0.0, 0.0, 10.0, 10.0, vec![]);
+            }
+            lock_id => assert!(s.toggle_node_locked(&NodeId::new(lock_id))),
+        }
+        let old = s.doc.clone();
+        let mut allocator = SequentialIdAllocator::new(100);
+        assert!(!s.can_paste_layer_clipboard(&target), "{fault}");
+        assert!(!s
+            .paste_layer_clipboard_with_allocator(&target, &mut allocator, None)
+            .unwrap());
+        assert_eq!(s.doc, old);
+        assert_eq!(s.selection.anchor, target);
+        assert_eq!(allocator.next_counter(), 100);
+        assert!(!s.history.can_undo());
+    }
 }
 
 #[test]

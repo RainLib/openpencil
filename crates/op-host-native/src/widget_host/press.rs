@@ -65,6 +65,7 @@ impl WidgetHostNative {
             action,
             target,
             self.now_ms,
+            (self.last_viewport_w, self.last_viewport_h),
         ) {
             LayerContextStep::Done => {}
             LayerContextStep::Group => {

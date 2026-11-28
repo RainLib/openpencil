@@ -1,7 +1,7 @@
 //! Native Layers clipboard menu. Clipboard traffic stays in the editor.
 
 use super::*;
-use op_editor_core::{pen_node_ext::PenNodeExt, NodeId};
+use op_editor_core::{pen_node_ext::PenNodeExt, NodeId, Viewport};
 
 const STACKS: &str = include_str!("../../../../docs/testing/fixtures/layer-stack-order.op");
 
@@ -39,6 +39,10 @@ fn document_clipboard_layer_menu_pastes_in_place_at_front_once() {
             }
             let mut host = WidgetHostNative::new();
             host.install_imported_state(state);
+            if w == 820.0 {
+                // Keep the R45 source intersecting the working band here.
+                host.editor_state_mut().viewport.pan_x = -145.0;
+            }
             let ui = &mut host.editor_state_mut().editor_ui;
             ui.home.hide();
             ui.set_host_locale_override(Some(Locale::EnUs));
@@ -145,5 +149,145 @@ fn document_clipboard_layer_menu_pastes_in_place_at_front_once() {
                 saved.id_str()
             );
         }
+    }
+}
+
+fn test_host(nested: bool, camera: Viewport) -> WidgetHostNative {
+    let original = op_pen_loader::load_canonical(STACKS).unwrap().value;
+    let mut state = EditorState::from_document(original);
+    if nested {
+        assert!(state.set_active_page(1));
+    }
+    let mut host = WidgetHostNative::new();
+    host.install_imported_state(state);
+    let editor = host.editor_state_mut();
+    editor.viewport = camera;
+    editor.editor_ui.home.hide();
+    editor
+        .editor_ui
+        .set_host_locale_override(Some(Locale::EnUs));
+    host
+}
+
+#[test]
+fn offscreen_root_paste_renders_at_the_current_viewport_centre() {
+    for (size, camera, screen_x) in [
+        (
+            (1298.0, 1029.0),
+            Viewport {
+                pan_x: -310.0,
+                pan_y: -1024.0,
+                zoom: 1.5,
+            },
+            753.5,
+        ),
+        ((820.0, 760.0), Viewport::IDENTITY, 514.5),
+    ] {
+        let screen_y = size.1 * 0.5;
+        let w = size.0;
+        let mut host = test_host(false, camera);
+        let mut now = 9000;
+        frame(&mut host, size, now, "offscreen-before");
+        let initial = host.editor_state().doc.clone();
+        let source_row = open(&mut host, size, "Ellipse", &mut now);
+        let (_, copy) = item(&tree(&mut host, size), Role::MenuItem, |n| n == "Copy");
+        click(&mut host, size, copy);
+        now += 151;
+        frame(&mut host, size, now, "offscreen-copied");
+        assert_eq!(tree(&mut host, size).focus.0, source_row);
+        let clipboard = host.editor_state().clipboard[0].clone();
+        let row = open(&mut host, size, "Rectangle", &mut now);
+        let (paste, hit) = item(&tree(&mut host, size), Role::MenuItem, |n| n == "Paste");
+        assert!(!member(&tree(&mut host, size), paste).is_disabled());
+        frame(&mut host, size, now, "offscreen-menu");
+        if w == 1298.0 {
+            click(&mut host, size, hit);
+        } else {
+            focus_menu_item(&mut host, size, paste);
+            key(&mut host, "Enter");
+        }
+        now += 151;
+        let image = frame(&mut host, size, now, "offscreen-pasted");
+        assert_eq!(tree(&mut host, size).focus.0, row);
+        assert_eq!(
+            member(&tree(&mut host, size), row).is_selected(),
+            Some(false)
+        );
+        let node = &host.editor_state().active_children()[0];
+        let id = NodeId::new(node.id_str());
+        assert_eq!(host.editor_state().selection.anchor, id);
+        assert_ne!(node.base().x, clipboard.base().x);
+        let mut expected = clipboard.clone();
+        expected.base_mut().id = id.as_str().to_owned();
+        expected.base_mut().x = Some(
+            f64::from((screen_x - camera.pan_x) / camera.zoom)
+                - clipboard.width_px().unwrap() / 2.0,
+        );
+        expected.base_mut().y = Some(
+            f64::from((screen_y - camera.pan_y) / camera.zoom)
+                - clipboard.height_px().unwrap() / 2.0,
+        );
+        assert_eq!(node, &expected);
+        assert_eq!(host.editor_state().viewport, camera);
+        assert_eq!(host.editor_state().clipboard, vec![clipboard]);
+        let color = image.peek_pixels().unwrap().get_color((
+            ((screen_x + 16.0) * 2.0) as i32,
+            ((screen_y + 12.0) * 2.0) as i32,
+        ));
+        assert_eq!([color.r(), color.g(), color.b()], [0x76, 0x9c, 0xd2]);
+        let doc = host.editor_state().doc.clone();
+        assert!(host.apply_undo());
+        assert_eq!(host.editor_state().doc, initial);
+        assert!(!host.editor_state().history.can_undo());
+        assert!(host.apply_redo());
+        assert_eq!(host.editor_state().doc, doc);
+        println!("{w} CSS px: rendered {id} at {screen_x},{screen_y} with an unchanged camera");
+    }
+}
+
+#[test]
+fn layer_paste_rechecks_a_locked_target_parent_and_removed_source_at_activation() {
+    use op_editor_core::walkers::remove_from_children;
+    let size = (820.0, 760.0);
+    for changed in ["stack-nested-rect", "stack-nested", "stack-nested-ellipse"] {
+        let mut host = test_host(true, Viewport::IDENTITY);
+        let mut now = 12000;
+        frame(
+            &mut host,
+            size,
+            now,
+            &format!("paste-guard-{changed}-before"),
+        );
+        open(&mut host, size, "Ellipse", &mut now);
+        let (_, copy) = item(&tree(&mut host, size), Role::MenuItem, |n| n == "Copy");
+        click(&mut host, size, copy);
+        now += 151;
+        frame(&mut host, size, now, "paste-guard-copied");
+        let row = open(&mut host, size, "Rectangle", &mut now);
+        let (paste, hit) = item(&tree(&mut host, size), Role::MenuItem, |n| n == "Paste");
+        assert!(!member(&tree(&mut host, size), paste).is_disabled());
+        // The menu was open and actionable, then an authored edit invalidated
+        // it. A stale pointer or semantic request must not consume history.
+        let id = NodeId::new(changed);
+        if changed.ends_with("ellipse") {
+            assert!(remove_from_children(
+                host.editor_state_mut().active_children_mut(),
+                &id
+            ));
+        } else {
+            assert!(host.editor_state_mut().toggle_node_locked(&id));
+        }
+        let doc = host.editor_state().doc.clone();
+        let selection = host.editor_state().selection.clone();
+        assert!(host.apply_a11y_action(paste, false));
+        click(&mut host, size, hit);
+        assert_eq!(host.editor_state().doc, doc);
+        assert_eq!(host.editor_state().selection, selection);
+        assert!(!host.editor_state().history.can_undo());
+        assert!(member(&tree(&mut host, size), paste).is_disabled());
+        frame(&mut host, size, now, &format!("paste-guard-{changed}"));
+        key(&mut host, "Escape");
+        frame(&mut host, size, now + 151, "paste-guard-dismissed");
+        assert_eq!(tree(&mut host, size).focus.0, row);
     }
 }

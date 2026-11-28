@@ -10,10 +10,69 @@ use crate::node_id::NodeId;
 use crate::pen_node_ext::PenNodeExt;
 use crate::state::EditorState;
 use crate::walkers::{self, find_node};
+use crate::{Point2D, Rect};
 use jian_ops_schema::node::PenNode;
 
 #[path = "clipboard_layer_json.rs"]
 mod layer_json;
+
+#[path = "clipboard_layer_position.rs"]
+mod layer_position;
+
+/// Current professional editor aperture, mapped to document space at
+/// activation. The top chrome clips visibility without offsetting the
+/// placement centre vertically.
+#[derive(Clone, Copy)]
+pub struct LayerPasteView {
+    pub visible: Rect,
+    pub centre: Point2D,
+}
+
+#[derive(Clone, Copy)]
+enum PastePlacement {
+    ShortcutOffset(f64),
+    InPlace,
+    AtRoot([f64; 2]),
+}
+
+impl PastePlacement {
+    fn apply(self, clone: &mut PenNode) {
+        match self {
+            Self::ShortcutOffset(offset) => walkers::translate_subtree(clone, offset, offset),
+            Self::InPlace => {}
+            Self::AtRoot([x, y]) => {
+                clone.base_mut().x = Some(x);
+                clone.base_mut().y = Some(y);
+            }
+        }
+    }
+}
+
+fn ordinary_layer_paste_shape(node: &PenNode) -> bool {
+    matches!(node, PenNode::Rectangle(_) | PenNode::Ellipse(_))
+}
+
+fn unlocked_shape_siblings<'a>(
+    children: &'a [PenNode],
+    id: &NodeId,
+    parent: Option<&'a PenNode>,
+) -> Option<(&'a [PenNode], Option<&'a PenNode>)> {
+    for node in children {
+        if node.base().locked == Some(true) {
+            continue;
+        }
+        if node.id_str() == id.as_str() {
+            return ordinary_layer_paste_shape(node).then_some((children, parent));
+        }
+        if let Some(found) = node
+            .children()
+            .and_then(|children| unlocked_shape_siblings(children, id, Some(node)))
+        {
+            return Some(found);
+        }
+    }
+    None
+}
 
 impl EditorState {
     /// `Cmd+C`: deep-clone the selected nodes (ids preserved) into
@@ -101,7 +160,7 @@ impl EditorState {
         };
         self.paste_clipboard_to(
             allocator,
-            Some(offset_doc_px),
+            PastePlacement::ShortcutOffset(offset_doc_px),
             parent.as_ref(),
             insert_index,
         )
@@ -120,30 +179,43 @@ impl EditorState {
         let [source] = self.clipboard.as_slice() else {
             return None;
         };
-        let ordinary_shape =
-            |node: &PenNode| matches!(node, PenNode::Rectangle(_) | PenNode::Ellipse(_));
-        let children = self.active_children();
-        if !ordinary_shape(source) || !find_node(children, target).is_some_and(ordinary_shape) {
+        if !ordinary_layer_paste_shape(source) {
             return None;
         }
-        let source = NodeId::new_opt(source.id_str())?;
-        let (source_parent, _) = walkers::find_parent_and_index(children, &source)?;
-        let (target_parent, _) = walkers::find_parent_and_index(children, target)?;
-        (source_parent == target_parent).then_some(target_parent)
+        let (siblings, parent) = unlocked_shape_siblings(self.active_children(), target, None)?;
+        let live = siblings
+            .iter()
+            .find(|node| node.id_str() == source.id_str())?;
+        if std::mem::discriminant(live) != std::mem::discriminant(source) {
+            return None;
+        }
+        match parent {
+            Some(parent) => NodeId::new_opt(parent.id_str()).map(Some),
+            None => Some(None),
+        }
     }
 
-    /// Insert at the front of the clicked row's sibling group without moving
-    /// the copied coordinates. Record only a real insertion in history.
+    /// Insert at the front of the clicked row's sibling group. Keep authored
+    /// coordinates except for the measured offscreen root case. Record only
+    /// a real insertion in history.
     pub fn paste_layer_clipboard_with_allocator(
         &mut self,
         target: &NodeId,
         allocator: &mut dyn IdAllocator,
+        view: Option<LayerPasteView>,
     ) -> Result<bool, IdAllocError> {
         let Some(parent) = self.layer_clipboard_parent(target) else {
             return Ok(false);
         };
+        let placement = match (parent.as_ref(), view) {
+            (None, Some(view)) => layer_position::offscreen_root_origin(&self.clipboard[0], view)
+                .map_or(PastePlacement::InPlace, PastePlacement::AtRoot),
+            // Pen does not consistently use the root placement for nested
+            // samples. Preserve the existing parent-local coordinates.
+            _ => PastePlacement::InPlace,
+        };
         let snapshot = self.snapshot_for_history();
-        let ids = self.paste_clipboard_to(allocator, None, parent.as_ref(), Some(0))?;
+        let ids = self.paste_clipboard_to(allocator, placement, parent.as_ref(), Some(0))?;
         if ids.is_empty() {
             return Ok(false);
         }
@@ -154,7 +226,7 @@ impl EditorState {
     fn paste_clipboard_to(
         &mut self,
         allocator: &mut dyn IdAllocator,
-        offset_doc_px: Option<f64>,
+        placement: PastePlacement,
         parent: Option<&NodeId>,
         mut insert_index: Option<usize>,
     ) -> Result<Vec<NodeId>, IdAllocError> {
@@ -171,7 +243,9 @@ impl EditorState {
             // does not advance the sibling insert cursor. A deleted
             // or no-longer-reusable component falls through to a
             // plain clone at the anchor.
-            if let PenNode::Frame(f) = original {
+            if let (PastePlacement::ShortcutOffset(offset), PenNode::Frame(f)) =
+                (placement, original)
+            {
                 if f.reusable == Some(true) {
                     let cid = NodeId::new(f.base.id.clone());
                     let live_reusable = walkers::find_node(children, &cid).is_some_and(
@@ -179,11 +253,7 @@ impl EditorState {
                     );
                     if live_reusable {
                         if let Some(minted) = crate::mutators::duplicate_in_children_with_allocator(
-                            children,
-                            &cid,
-                            allocator,
-                            &mut taken,
-                            offset_doc_px.unwrap_or(0.0),
+                            children, &cid, allocator, &mut taken, offset,
                         )? {
                             new_ids.push(minted);
                             continue;
@@ -192,9 +262,7 @@ impl EditorState {
                 }
             }
             let mut clone = walkers::deep_clone_with_allocator(original, allocator, &mut taken)?;
-            if let Some(offset) = offset_doc_px {
-                walkers::translate_subtree(&mut clone, offset, offset);
-            }
+            placement.apply(&mut clone);
             let id = NodeId::new_opt(clone.id_str());
             if !walkers::insert_into_parent(children, parent, insert_index, clone) {
                 continue;

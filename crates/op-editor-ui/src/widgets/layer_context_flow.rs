@@ -2,13 +2,15 @@
 //! to honor the 800-line cap. Re-exported from `press_flow` so both
 //! hosts keep their existing `press_flow::…` import paths.
 
+use op_editor_core::clipboard::LayerPasteView;
 use op_editor_core::host_press_transitions as core_press;
 use op_editor_core::id_allocator::SequentialIdAllocator;
 use op_editor_core::ui_draft::LayerContextTarget;
 use op_editor_core::walkers::{find_node, find_parent_and_index};
-use op_editor_core::{BooleanOp, EditorState, IdAllocError, IdAllocator, NodeId, PenNodeExt};
+use op_editor_core::{BooleanOp, EditorState, IdAllocError, IdAllocator, NodeId, PenNodeExt, Rect};
 
 use crate::widgets::layer_context_menu::LayerContextAction;
+use crate::widgets::{editor_workspace, host_canvas_geometry as geometry};
 
 /// Residual host work after [`apply_layer_context_action`]. Both hosts
 /// mark dirty afterwards regardless of the variant.
@@ -45,6 +47,34 @@ pub(super) fn can_copy_layer(state: &EditorState, id: &NodeId) -> bool {
         && state.selection_count() == 1
         && state.is_selected(id)
         && find_node(state.active_children(), id).is_some()
+}
+
+fn layer_paste_view(state: &EditorState, (w, h): (f32, f32)) -> Option<LayerPasteView> {
+    if !editor_workspace::active(state) {
+        return None;
+    }
+    let band = geometry::usable_canvas_rect(state, w, h);
+    let stage = geometry::canvas_rect(state, w, h);
+    let right = band.origin.x + band.size.x;
+    let bottom = band.origin.y + band.size.y;
+    // A floating tool column and its gutter sit inside the usable band.
+    // Its width is independent of the toolbar's current vertical contents.
+    let left = if geometry::toolbar_fits(band.size.x) {
+        let tools = geometry::toolbar_rect(state, 0.0, w, h);
+        tools.origin.x + tools.size.x + editor_workspace::INSET
+    } else {
+        band.origin.x
+    };
+    if left >= right || band.origin.y >= bottom {
+        return None;
+    }
+    let doc = |x, y| geometry::canvas_doc_point_unclamped(state, x, y);
+    let tl = doc(left, band.origin.y);
+    let br = doc(right, bottom);
+    Some(LayerPasteView {
+        visible: Rect::xywh(tl.x, tl.y, br.x - tl.x, br.y - tl.y),
+        centre: doc((left + right) * 0.5, stage.origin.y + stage.size.y * 0.5),
+    })
 }
 
 fn stack_layer(state: &mut EditorState, id: NodeId, front: bool) -> Option<bool> {
@@ -85,6 +115,7 @@ pub fn apply_layer_context_action(
     action: LayerContextAction,
     target: LayerContextTarget,
     now_ms: u64,
+    viewport: (f32, f32),
 ) -> LayerContextStep {
     // Standalone editors retain the normal exhausted-id no-op behavior.
     apply_layer_context_ids(
@@ -93,6 +124,7 @@ pub fn apply_layer_context_action(
         action,
         target,
         now_ms,
+        viewport,
     )
     .unwrap_or(LayerContextStep::Done)
 }
@@ -105,6 +137,7 @@ pub fn apply_layer_context_action_with_allocator(
     action: LayerContextAction,
     target: LayerContextTarget,
     now_ms: u64,
+    viewport: (f32, f32),
 ) -> Result<LayerContextStep, IdAllocError> {
     apply_layer_context_ids(
         state,
@@ -112,6 +145,7 @@ pub fn apply_layer_context_action_with_allocator(
         action,
         target,
         now_ms,
+        viewport,
     )
 }
 
@@ -121,6 +155,7 @@ fn apply_layer_context_ids(
     action: LayerContextAction,
     target: LayerContextTarget,
     now_ms: u64,
+    viewport: (f32, f32),
 ) -> Result<LayerContextStep, IdAllocError> {
     use LayerContextAction as A;
     use LayerContextTarget as T;
@@ -135,16 +170,18 @@ fn apply_layer_context_ids(
             if state.editor_ui.editor_menus.layer_row.as_ref() == Some(&id)
                 && state.can_paste_layer_clipboard(&id)
             {
+                let view = layer_paste_view(state, viewport);
                 match ids {
                     LayerContextIds::Sequential(next) => {
                         let mut allocator =
                             SequentialIdAllocator::for_document(&state.doc, **next)?;
-                        if state.paste_layer_clipboard_with_allocator(&id, &mut allocator)? {
+                        if state.paste_layer_clipboard_with_allocator(&id, &mut allocator, view)? {
                             **next = allocator.next_counter();
                         }
                     }
                     LayerContextIds::Allocator(allocator) => {
-                        let _ = state.paste_layer_clipboard_with_allocator(&id, *allocator)?;
+                        let _ =
+                            state.paste_layer_clipboard_with_allocator(&id, *allocator, view)?;
                     }
                 }
             }
