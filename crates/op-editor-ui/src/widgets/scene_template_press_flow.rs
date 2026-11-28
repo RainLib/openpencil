@@ -7,6 +7,18 @@ use super::scene_template_panel::goodies_shaders;
 use crate::widgets::{SceneTemplateHit, SceneTemplatePanel};
 use crate::{Point2D, Rect};
 
+/// Use the gallery's shared on-screen bounds and the current event viewport.
+pub fn press_scene_template_center_in_viewport(
+    state: &mut EditorState,
+    point: Point2D,
+    viewport: (f32, f32),
+    now_ms: u64,
+) -> Option<bool> {
+    let panel_rect =
+        super::host_overlay_geometry::scene_template_panel_rect(state, viewport.0, viewport.1)?;
+    press_scene_template_center(state, panel_rect, point, viewport, now_ms)
+}
+
 /// Route one pointer press to the Asset Center gallery.
 ///
 /// `Some(changed)` means the gallery swallowed the press; hosts repaint when

@@ -13,13 +13,8 @@ impl WidgetHostNative {
         viewport_width: f32,
         viewport_height: f32,
     ) -> bool {
-        let Some(panel_rect) = self.scene_template_panel_rect(viewport_width, viewport_height)
-        else {
-            return false;
-        };
-        let Some(changed) = press_flow::press_scene_template_center(
+        let Some(changed) = press_flow::press_scene_template_center_in_viewport(
             &mut self.editor_state,
-            panel_rect,
             Point2D::new(x, y),
             (viewport_width, viewport_height),
             self.now_ms,

@@ -375,19 +375,23 @@ pub fn focus_target(
 /// activation. v1 handles focusing the chat input (and activating it)
 /// plus blurring the chat when focus moves to the canvas / a panel.
 pub fn apply_region_action(
-    state: &mut EditorState,
+    host: &mut (impl crate::widgets::editor_navigation_host::NavigationHost + ?Sized),
     target: u64,
     is_focus: bool,
-    viewport: (f32, f32),
-    now_ms: u64,
 ) -> bool {
+    let (w, h, now_ms) = host.navigation_metrics();
+    let state = host.navigation_state();
     if let Some(changed) =
         crate::widgets::dashboard::accessibility_action(state, target, is_focus, now_ms)
     {
         return changed;
     }
     if let Some(changed) = crate::widgets::scene_template_panel::goodies_accessibility::action(
-        state, target, is_focus, viewport, now_ms,
+        state,
+        target,
+        is_focus,
+        (w, h),
+        now_ms,
     ) {
         return changed;
     }
