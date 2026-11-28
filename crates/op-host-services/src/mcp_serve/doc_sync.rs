@@ -31,6 +31,7 @@ pub struct DocumentSyncRequest<'a> {
     pub active_page_index: Option<usize>,
     pub preserve_authored_geometry: Option<bool>,
     pub metadata_only: bool,
+    pub(crate) file_bound_edit: bool,
     pub embedded_editor_meta: Option<op_pen_loader::EditorMeta>,
     pub scenario: ScenarioUpdate,
 }
@@ -103,6 +104,9 @@ pub(crate) struct BorrowedDocumentEnvelope<'a> {
     pub active_page_index: Option<u64>,
     pub preserve_authored_geometry: Option<bool>,
     pub metadata_only: bool,
+    /// An update to the file this browser originally pulled, not an Open or
+    /// external document replacement. A transport hint, never document data.
+    pub file_bound_edit: bool,
     pub scenario: ScenarioUpdate,
 }
 
@@ -118,6 +122,7 @@ struct BorrowedJsonFields<'a> {
     active_page_index: Option<&'a RawValue>,
     preserve_authored_geometry: Option<&'a RawValue>,
     metadata_only: Option<&'a RawValue>,
+    file_bound_edit: Option<&'a RawValue>,
     scenario: Option<&'a RawValue>,
 }
 
@@ -150,6 +155,7 @@ impl<'de> Visitor<'de> for BorrowedJsonFieldsVisitor {
                 "activePageIndex" => fields.active_page_index = Some(value),
                 "preserveAuthoredGeometry" => fields.preserve_authored_geometry = Some(value),
                 "metadataOnly" => fields.metadata_only = Some(value),
+                "fileBoundEdit" => fields.file_bound_edit = Some(value),
                 "scenario" => fields.scenario = Some(value),
                 _ => {}
             }
@@ -237,6 +243,7 @@ pub(crate) fn parse_borrowed_document_envelope(
         active_page_index: raw_u64(fields.active_page_index),
         preserve_authored_geometry: raw_bool(fields.preserve_authored_geometry),
         metadata_only: raw_bool(fields.metadata_only).unwrap_or(false),
+        file_bound_edit: raw_bool(fields.file_bound_edit).unwrap_or(false),
         scenario: fields
             .scenario
             .and_then(|value| serde_json::from_str(value.get()).ok())
@@ -284,6 +291,7 @@ pub fn parse_document_sync_request(body: &str) -> Result<DocumentSyncRequest<'_>
             .preserve_authored_geometry
             .or(nested_view.preserve_authored_geometry),
         metadata_only: envelope.metadata_only,
+        file_bound_edit: envelope.file_bound_edit,
         scenario: envelope.scenario,
         embedded_editor_meta: document
             .editor_meta

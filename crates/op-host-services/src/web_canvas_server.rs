@@ -316,6 +316,7 @@ impl WebCanvasState {
                 current_version: self.version,
             });
         };
+        let selection = self.file_update_selection(push.file_bound_edit);
         let editor_meta = push.take_editor_meta();
         let version = if self.collab_session_is_active() {
             // Inside the session's local-edit capture: the session core diffs
@@ -358,6 +359,9 @@ impl WebCanvasState {
             self.replace_document(prepared.into_document())
         };
         op_pen_loader::apply_editor_meta(&mut self.editor, editor_meta);
+        if let Some(selection) = selection {
+            selection.restore(&mut self.editor);
+        }
         Ok(PushOutcome {
             applied: true,
             current_version: version,

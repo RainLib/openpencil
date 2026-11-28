@@ -5,8 +5,27 @@
 //! cap.
 
 use super::*;
+use op_editor_core::SelectionState;
 
 impl WebCanvasState {
+    /// Capture the current MCP mirror under the document lock. Do not infer
+    /// selection from the incoming file or ask the browser to reassert it
+    /// after the write: a separate client may already have cleared it.
+    pub(super) fn file_update_selection(
+        &self,
+        file_bound_edit: bool,
+    ) -> Option<FileUpdateSelection> {
+        (file_bound_edit
+            && self.mode.allows_local_file_routes()
+            && self.current_path.is_some()
+            && !self.collab_session_is_active()
+            && !self.editor.selection.is_empty())
+        .then(|| FileUpdateSelection {
+            page: active_page_id(&self.editor).map(str::to_owned),
+            selection: self.editor.selection.clone(),
+        })
+    }
+
     pub(super) fn refresh_project_images(&mut self) -> std::io::Result<()> {
         self.project_images = Default::default();
         if let Some(path) = self.current_path.as_deref() {
@@ -19,6 +38,41 @@ impl WebCanvasState {
         }
         Ok(())
     }
+}
+
+pub(super) struct FileUpdateSelection {
+    page: Option<String>,
+    selection: SelectionState,
+}
+
+impl FileUpdateSelection {
+    pub(super) fn restore(self, editor: &mut EditorState) {
+        // A revision can reorder pages, so compare stable page ids rather
+        // than indices. Only ids that actually resolve in that page survive.
+        if self.page.as_deref() != active_page_id(editor) {
+            return;
+        }
+        let mut selection = self.selection;
+        let mut surviving = std::collections::HashSet::new();
+        op_editor_core::walkers::collect_ids(editor.active_children(), &mut surviving);
+        selection.set.retain(|id| surviving.contains(id));
+        if !selection.set.contains(&selection.anchor) {
+            selection.anchor = selection.set.last().cloned().unwrap_or_default();
+        }
+        editor.selection = selection;
+    }
+}
+
+fn active_page_id(editor: &EditorState) -> Option<&str> {
+    let pages = editor.doc.pages.as_deref()?;
+    pages
+        .get(
+            editor
+                .ui
+                .active_page_index
+                .min(pages.len().saturating_sub(1)),
+        )
+        .map(|page| page.id.as_str())
 }
 
 /// The editor gets bindings with the exact version of the document they
@@ -207,6 +261,10 @@ pub(super) fn preserve_web_canvas_preferences(previous: &EditorState, next: &mut
 #[cfg(test)]
 #[path = "doc_routes_hosted_tests.rs"]
 mod hosted_tests;
+
+#[cfg(test)]
+#[path = "file_update_selection_tests.rs"]
+mod file_update_selection_tests;
 
 pub(super) fn set_file_name_display(state: &mut EditorState, path: &std::path::Path) {
     state.editor_ui.file_name_display = path.file_name().map(|n| n.to_string_lossy().into_owned());

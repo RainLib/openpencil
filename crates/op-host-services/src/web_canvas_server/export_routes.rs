@@ -346,8 +346,13 @@ pub(super) fn save_current_file(body: &str, state: &mut WebCanvasState) -> WebRe
     {
         return version_conflict_reply(state.version);
     }
+    let selection =
+        state.file_update_selection(payload.file_bound_edit && payload.base_version.is_some());
     match save_editor_from_payload(payload, &state.editor, &path) {
-        Ok(next) => {
+        Ok(mut next) => {
+            if let Some(selection) = selection {
+                selection.restore(&mut next);
+            }
             state.editor = next;
             state.version += 1;
             let file_name = path

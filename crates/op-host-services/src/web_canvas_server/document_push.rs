@@ -16,6 +16,7 @@ use crate::mcp_serve::DocumentViewPatch;
 /// outside the lock leaves only the install under it.
 pub(crate) struct PendingDocumentPush {
     pub(super) base_version: Option<u64>,
+    pub(super) file_bound_edit: bool,
     pub(super) editor_meta: op_pen_loader::EditorMeta,
     pub(super) view_patch: DocumentViewPatch,
     /// `None` for a metadata-only push (an active-page switch), which carries
@@ -62,6 +63,7 @@ impl PendingDocumentPush {
         if request.metadata_only {
             return Ok(Self {
                 base_version,
+                file_bound_edit: false,
                 editor_meta: Default::default(),
                 view_patch: request.view_patch(),
                 prepared: None,
@@ -91,6 +93,7 @@ impl PendingDocumentPush {
             .map_err(|e| WebCanvasError::Document(e.to_string()))?;
         Ok(Self {
             base_version,
+            file_bound_edit: request.file_bound_edit && base_version.is_some(),
             editor_meta: request.resolved_editor_meta(request.embedded_editor_meta.clone()),
             view_patch: DocumentViewPatch::default(),
             prepared: Some(prepared),

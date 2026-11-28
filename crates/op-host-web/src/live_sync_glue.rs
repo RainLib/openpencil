@@ -365,12 +365,14 @@ fn apply_document_response<C: RepaintContext + 'static>(
     // The `WebSyncClient::sync_snapshot` closure runs while `sync` is held
     // mutably borrowed (via `s` below) — it must never itself touch `sync`;
     // it only touches `inner_ref`, which is a separate RefCell.
+    let mut file_bound = false;
     let applied = sync
         .try_borrow_mut()
         .ok()
         .and_then(|mut s| {
             s.client
                 .sync_snapshot(body, |next| {
+                    file_bound = next.project_file_name.is_some();
                     let (viewport_w, viewport_h) = inner_ref.viewport_size();
                     let host = inner_ref.host_mut();
                     let scenario = next
@@ -427,10 +429,15 @@ fn apply_document_response<C: RepaintContext + 'static>(
         // push tick compares apples to apples (serde normalization differs
         // from the daemon's wire bytes).
         let state = inner_ref.host().editor_state();
+        let file_identity = (
+            inner_ref.host().document_epoch(),
+            state.document_generation(),
+        );
         let active_page_index = state.ui.active_page_index;
         let preserve_authored_geometry = state.editor_ui.preserve_authored_geometry;
         let serialized = serialize_sync_document(&state.doc);
         if let Ok(mut s) = sync.try_borrow_mut() {
+            s.bound_file_identity = file_bound.then_some(file_identity);
             // Always baseline the two scalar fields. Oversized documents skip
             // their byte hash, but must not look metadata-dirty forever.
             s.client
@@ -595,7 +602,7 @@ fn push_document_if_changed<C: RepaintContext + 'static>(
     sync.borrow_mut().oversize_identity = None;
     oversize_warned.set(false);
     let base_version = sync.borrow().client.last_version();
-    let body = WebSyncClient::wrap_push_body_with_scenario(
+    let mut body = WebSyncClient::wrap_push_body_with_scenario(
         &doc_json,
         base_version,
         active_page_index,
@@ -603,6 +610,10 @@ fn push_document_if_changed<C: RepaintContext + 'static>(
         !reasons.content,
         ScenarioUpdate::Set(scenario),
     );
+    let identity = (inner.borrow().host().document_epoch(), pair.0);
+    if reasons.content && sync.borrow().bound_file_identity == Some(identity) {
+        mark_bound_file_edit(&mut body);
+    }
     sync.borrow_mut().push_busy = true;
     let sync_done = sync.clone();
     // The pair captured AT SERIALIZATION TIME (above), not whatever the
@@ -767,7 +778,8 @@ thread_local! {
 #[path = "live_sync_controller.rs"]
 mod live_sync_controller;
 pub(crate) use live_sync_controller::{
-    acknowledge_daemon_save, daemon_save_base_version, SharedSync, SyncController,
+    acknowledge_daemon_save, daemon_save_sync_context, mark_bound_file_edit, SharedSync,
+    SyncController,
 };
 // Spine-local: the two identity pairs every gating decision here is keyed on.
 use live_sync_controller::{current_oversize_identity, current_pair};

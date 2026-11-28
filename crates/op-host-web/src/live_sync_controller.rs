@@ -22,6 +22,9 @@ pub(crate) struct SyncController {
     pub gate: SyncGate,
     pub client: WebSyncClient,
     pub push_busy: bool,
+    /// Host replacement epoch and editor generation of the last daemon
+    /// snapshot that proved this browser is editing a bound file.
+    pub(super) bound_file_identity: Option<(u64, u64)>,
     /// A document identity already measured above the periodic push limit.
     /// WASM linear memory does not shrink after a giant temporary JSON string,
     /// so do not rebuild the same oversized snapshot every two seconds.
@@ -34,6 +37,7 @@ impl SyncController {
             gate: SyncGate::default(),
             client: WebSyncClient::new(),
             push_busy: false,
+            bound_file_identity: None,
             oversize_identity: None,
         }
     }
@@ -41,16 +45,26 @@ impl SyncController {
 
 pub(crate) type SharedSync = Rc<RefCell<SyncController>>;
 
-/// The daemon revision represented by the editor's last successful sync.
-/// Before bootstrap there is no safe base for replacing a bound file.
-pub(crate) fn daemon_save_base_version() -> Option<u64> {
+/// The last acknowledged daemon version and whether the Save is an edit
+/// of the established file. Before bootstrap there is no safe save base.
+pub(crate) fn daemon_save_sync_context(identity: (u64, u64)) -> Option<(u64, bool)> {
     ACTIVE_SYNC.with(|slot| {
         let sync = slot.borrow().as_ref().and_then(Weak::upgrade)?;
         let sync = sync.borrow();
-        sync.client
-            .initialized()
-            .then(|| sync.client.last_version())
+        sync.client.initialized().then(|| {
+            (
+                sync.client.last_version(),
+                sync.bound_file_identity == Some(identity),
+            )
+        })
     })
+}
+
+/// Tag an already serialized request object, without re-parsing a large
+/// document or storing this transport hint in the document itself.
+pub(crate) fn mark_bound_file_edit(body: &mut String) {
+    debug_assert!(body.ends_with('}'));
+    body.insert_str(body.len() - 1, r#","fileBoundEdit":true"#);
 }
 
 /// Commit a successful daemon Save as a sync acknowledgement.

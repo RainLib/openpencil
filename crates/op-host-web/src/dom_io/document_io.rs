@@ -277,16 +277,21 @@ fn start_daemon_save<C: RepaintContext + 'static>(
             finish_daemon_save();
             return;
         }
-        let Some(base_version) = crate::live_sync_glue::daemon_save_base_version() else {
+        let Some((base_version, bound_file_edit)) =
+            crate::live_sync_glue::daemon_save_sync_context((snap_epoch, snap_gen))
+        else {
             drop(b);
             save_to_browser(inner);
             finish_daemon_save();
             return;
         };
-        let body = file_actions::serialize_save_payload(
+        let mut body = file_actions::serialize_save_payload(
             state,
             file_actions::SavePayloadTarget::Daemon { base_version },
         );
+        if let (true, Ok(body)) = (bound_file_edit, &mut body) {
+            crate::live_sync_glue::mark_bound_file_edit(body);
+        }
         let snap_rev = state.document_revision();
         (
             body,

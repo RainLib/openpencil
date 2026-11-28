@@ -1,0 +1,7 @@
+{
+  "beforeCanvasKitWasm": "b1f762d3f598f29586758e1304789c1d208af18c815cd4e1484630f06275c7b2",
+  "afterCanvasKitWasm": "6447e67a7cc3fc53cfec200df7e4ef4ff78dafcb2c0674a13b0cab8114bc7bd5",
+  "beforeDaemon": "fb9d83b21b21f7250d3d13a78df3c67d5aa1abb35a1e07a69b8189f9d204b5f6",
+  "afterDaemon": "cc342b9f244dc1fbe1e98564a5d2a3a457d077fde5c2390fbee3d77d40411052",
+  "baseline": "44a4d39a0"
+}
