@@ -190,6 +190,7 @@ pub mod share_routes;
 pub mod slideshow_zoom;
 pub mod state;
 pub mod statusbar_state;
+pub mod svg_generation_session;
 pub mod svg_import;
 pub mod svg_path_bounds;
 mod svg_path_data;

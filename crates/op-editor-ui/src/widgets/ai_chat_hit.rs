@@ -50,6 +50,7 @@ pub enum AIChatHit {
     /// Click on the clear affordance inside the model-picker search.
     ClearModelSearch,
     ToggleImageModelMenu,
+    ToggleSvgModelMenu,
     InactiveModelPickerRow,
     /// The model picker's 接入更多模型 footer action. Chrome as far as
     /// the row hit-test is concerned, so it needs its own variant or it

@@ -92,7 +92,10 @@ pub(super) fn compute_root_scale(root_attrs: &[(String, String)]) -> (f64, Style
 /// `parse_svg_elements`. Each opening tag pairs with its matching
 /// `</tag>` so `<g>` children land under the right parent. Skip
 /// tags (`defs` / `style` / …) are filtered out before recursion.
-pub(super) fn parse_svg_tree(body: &str) -> Vec<SvgTree> {
+pub(super) fn parse_svg_tree(body: &str, depth: u8) -> Option<Vec<SvgTree>> {
+    if depth == 0 && !body.trim().is_empty() {
+        return None;
+    }
     let bytes = body.as_bytes();
     let mut out = Vec::new();
     let mut i = 0usize;
@@ -154,7 +157,7 @@ pub(super) fn parse_svg_tree(body: &str) -> Vec<SvgTree> {
         out.push(SvgTree {
             tag: tag_lower,
             attrs,
-            children: parse_svg_tree(inner_body),
+            children: parse_svg_tree(inner_body, depth.saturating_sub(1))?,
         });
         // Advance past the close tag itself.
         i = match body[body_end..].find('>') {
@@ -162,7 +165,7 @@ pub(super) fn parse_svg_tree(body: &str) -> Vec<SvgTree> {
             None => body.len(),
         };
     }
-    out
+    Some(out)
 }
 
 /// Index just past the `</tag>` that closes the given open tag at
@@ -174,53 +177,30 @@ fn find_matching_close(body: &str, from: usize, tag: &str) -> Option<usize> {
     let bytes = body.as_bytes();
     let mut depth = 1usize;
     let mut i = from;
-    let open_pat = format!("<{tag}");
-    let close_pat = format!("</{tag}");
     while i < bytes.len() {
-        let rest = &body[i..];
-        let lower = rest.to_ascii_lowercase();
-        let next_open = lower.find(&open_pat);
-        let next_close = lower.find(&close_pat);
-        let (idx, is_close) = match (next_open, next_close) {
-            (None, None) => return None,
-            (Some(o), None) => (o, false),
-            (None, Some(c)) => (c, true),
-            (Some(o), Some(c)) => {
-                if o < c {
-                    (o, false)
-                } else {
-                    (c, true)
-                }
-            }
-        };
-        // Confirm the match is followed by `>` or whitespace (so
-        // `<rectangle>` doesn't false-match a `<rect>` close).
-        let abs = i + idx;
-        let after = abs
-            + if is_close {
-                close_pat.len()
-            } else {
-                open_pat.len()
-            };
-        let next_char = body.as_bytes().get(after).copied();
-        let valid = matches!(
-            next_char,
-            Some(b'>') | Some(b' ') | Some(b'\t') | Some(b'\n') | Some(b'\r') | Some(b'/')
-        );
-        if !valid {
-            i = abs + 1;
+        let start = i + body[i..].find('<')?;
+        if body[start..].starts_with("<!--") {
+            i = start + 4 + body[start + 4..].find("-->")? + 3;
             continue;
         }
-        if is_close {
-            depth -= 1;
-            if depth == 0 {
-                return Some(abs);
+        let end = find_tag_end(bytes, start + 1)?;
+        let inner = body[start + 1..end].trim();
+        let (name, closes) = match inner.strip_prefix('/') {
+            Some(name) => (name, true),
+            None => (inner, false),
+        };
+        let name = name.split(|c: char| c.is_whitespace() || c == '/').next()?;
+        if name.eq_ignore_ascii_case(tag) {
+            if closes {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(start);
+                }
+            } else if !inner.ends_with('/') {
+                depth += 1;
             }
-            i = abs + close_pat.len();
-        } else {
-            depth += 1;
-            i = abs + open_pat.len();
         }
+        i = end + 1;
     }
     None
 }

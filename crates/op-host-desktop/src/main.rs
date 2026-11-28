@@ -108,6 +108,7 @@ mod site_import_host;
 mod style_import_host;
 mod sub_agent_session;
 mod sub_agent_spawn_error;
+mod svg_generation_host;
 mod tcc_selftest;
 mod test_config_root;
 mod theme_preset_host;

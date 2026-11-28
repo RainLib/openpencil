@@ -116,6 +116,7 @@ pub struct WebCanvasState {
     pub(crate) collab: collab_state::WebCollabState,
     /// Mode-specific authorization and capability policy.
     pub(crate) mode: ServeMode,
+    quiver_svg_key: Option<Arc<str>>,
     pub(crate) active_ai_teams: crate::web_chat_team_control::ActiveAiTeams,
 }
 
@@ -171,6 +172,7 @@ impl WebCanvasState {
             auth_login_handle: None,
             collab: collab_state::WebCollabState::default(),
             mode: ServeMode::Local,
+            quiver_svg_key: None,
             active_ai_teams: Default::default(),
         }
     }
@@ -446,6 +448,35 @@ where
     reply
 }
 
+fn server_status_reply(state: &WebCanvasState, trusted_svg_client: bool) -> WebReply {
+    WebReply {
+        status: "200 OK",
+        // `{running,port,localIp}` matches TS `server.get.ts`; the daemon
+        // binds 127.0.0.1 (localhost-only) so localIp is loopback. Extra
+        // `server`/`mode` fields are additive diagnostics.
+        // `serveMode` is additive: the browser reads it to learn whether
+        // the daemon is the sole sequencer for this document (online) or
+        // merely a peer holding the operator's file (local/managed). That
+        // decides whether a sync conflict may be auto-resolved — see
+        // `op-host-web/src/live_sync_glue.rs::auto_resolve_is_safe`.
+        // `fileBound`: a file backs this document (`--file` or a recent
+        // open), so the browser opens onto its canvas rather than Home.
+        // `siteImport`: `/api/ai/site-import` is served (Home offers it).
+        // `variants`: `/api/ai/standard` runs side-by-side directions.
+        body: format!(
+            r#"{{"running":true,"port":{},"localIp":"127.0.0.1","server":"openpencil-mcp","mode":"web-canvas","serveMode":"{}","fileBound":{},"siteImport":{},"variants":{},"generators":{},"motionMp4":{},"svgQuiver":{}}}"#,
+            state.port,
+            state.mode.wire_name(),
+            state.current_path.is_some(),
+            state.mode.allows_site_import(),
+            state.mode.allows_design_variants(),
+            crate::generator_run_route::SERVED,
+            crate::export::motion::mp4_available(),
+            trusted_svg_client && state.mode == ServeMode::Local && state.quiver_svg_key.is_some()
+        ),
+    }
+}
+
 /// Handle one parsed web-canvas REST request against the in-memory state. Pure
 /// w.r.t. IO — fully unit-testable without a socket. Mirrors the TS Nitro
 /// routes:
@@ -474,31 +505,7 @@ pub fn handle_web_canvas_request(
     state: &mut WebCanvasState,
 ) -> WebReply {
     match (method, path) {
-        ("GET", "/api/mcp/server") => WebReply {
-            status: "200 OK",
-            // `{running,port,localIp}` matches TS `server.get.ts`; the daemon
-            // binds 127.0.0.1 (localhost-only) so localIp is loopback. Extra
-            // `server`/`mode` fields are additive diagnostics.
-            // `serveMode` is additive: the browser reads it to learn whether
-            // the daemon is the sole sequencer for this document (online) or
-            // merely a peer holding the operator's file (local/managed). That
-            // decides whether a sync conflict may be auto-resolved — see
-            // `op-host-web/src/live_sync_glue.rs::auto_resolve_is_safe`.
-            // `fileBound`: a file backs this document (`--file` or a recent
-            // open), so the browser opens onto its canvas rather than Home.
-            // `siteImport`: `/api/ai/site-import` is served (Home offers it).
-            // `variants`: `/api/ai/standard` runs side-by-side directions.
-            body: format!(
-                r#"{{"running":true,"port":{},"localIp":"127.0.0.1","server":"openpencil-mcp","mode":"web-canvas","serveMode":"{}","fileBound":{},"siteImport":{},"variants":{},"generators":{},"motionMp4":{}}}"#,
-                state.port,
-                state.mode.wire_name(),
-                state.current_path.is_some(),
-                state.mode.allows_site_import(),
-                state.mode.allows_design_variants(),
-                crate::generator_run_route::SERVED,
-                crate::export::motion::mp4_available()
-            ),
-        },
+        ("GET", "/api/mcp/server") => server_status_reply(state, true),
         ("POST", "/api/mcp/server") => update_mcp_server_settings(body, state),
         ("GET", "/api/mcp/document") => document_reply(state, false),
         ("POST", "/api/mcp/document") => match state.apply_document_push(body, None) {
@@ -737,6 +744,7 @@ mod hub_verifier;
 pub mod online_policy;
 mod online_run_loop;
 mod origin_guard;
+mod quiver_svg_route;
 mod review;
 mod run_loop;
 mod serve_options;

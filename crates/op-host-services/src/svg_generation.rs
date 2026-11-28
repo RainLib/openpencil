@@ -6,17 +6,27 @@
 
 use std::{fmt, time::Duration};
 
+use op_editor_core::svg_generation_session::MAX_SVG_PROMPT_CHARS as MAX_PROMPT_CHARS;
 use reqwest::{header, Client, ClientBuilder, Request};
 use serde::{Deserialize, Serialize};
 
 const QUIVER_ENDPOINT: &str = "https://api.quiver.ai/v1/svgs/generations";
 const QUIVER_MODEL: &str = "arrow-2";
 const SVG_MIME_TYPE: &str = "image/svg+xml";
-const MAX_PROMPT_CHARS: usize = 10_000;
 const MAX_RESPONSE_MIB: usize = 4;
 const MAX_RESPONSE_BYTES: usize = MAX_RESPONSE_MIB * 1024 * 1024;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
+
+/// Explicit operator opt-in. Kept on the host, outside shared editor state.
+pub fn operator_quiver_api_key() -> Option<String> {
+    let key = std::env::var("OPENPENCIL_QUIVER_API_KEY").ok()?;
+    valid_key(key.trim()).then_some(key)
+}
+
+fn valid_key(key: &str) -> bool {
+    !key.is_empty() && key.bytes().all(|b| b.is_ascii_graphic())
+}
 
 /// Safe to surface at the host boundary. No variant stores input, a response
 /// body, or raw transport/parser diagnostics.
@@ -111,7 +121,7 @@ fn validate_inputs<'key>(
     if api_key.is_empty() {
         return Err(SvgGenerationError::MissingApiKey);
     }
-    if !api_key.bytes().all(|b| b.is_ascii_graphic()) {
+    if !valid_key(api_key) {
         return Err(SvgGenerationError::InvalidApiKey);
     }
     if prompt.trim().is_empty() {

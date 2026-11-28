@@ -84,6 +84,9 @@ pub fn run_web_canvas(options: ServeWebOptions) -> Result<()> {
         credential_persistence,
     );
     state.asset_root = asset_root;
+    if quiver_svg_route::allows_operator_key(mode, local_addr.ip()) {
+        state.quiver_svg_key = crate::svg_generation::operator_quiver_api_key().map(Into::into);
+    }
     if let Err(error) = state.refresh_project_images() {
         if state.asset_root.is_some() {
             return Err(WebCanvasError::Config(format!("--asset-root: {error}")));

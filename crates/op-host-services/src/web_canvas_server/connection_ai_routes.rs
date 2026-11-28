@@ -60,6 +60,16 @@ pub(super) fn serve_ai_route<S: Read + Write>(
     }
     let state = ctx.state;
     match req.path.as_str() {
+        op_editor_core::svg_generation_session::QUIVER_SVG_ROUTE => {
+            let reply = quiver_svg_route::serve(req, state, ctx.mode);
+            crate::mcp_serve::write_mcp_http_response_with_origin(
+                stream,
+                reply.status,
+                &reply.body,
+                cors_origin,
+            )?;
+            Ok(Some(false))
+        }
         op_editor_core::agent_team::STOP_TEAM_MEMBER_ROUTE => {
             // Same sensitive-POST and online tenant/write-scope admission as
             // the standard stream. A per-stream token is additionally needed.

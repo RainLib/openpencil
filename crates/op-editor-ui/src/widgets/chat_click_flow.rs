@@ -263,6 +263,10 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
             super::ai_chat_model_picker::composer::toggle_image_menu(state);
             ChatClickStep::Dirty
         }
+        AIChatHit::ToggleSvgModelMenu => {
+            super::ai_chat_model_picker::composer::toggle_svg_menu(state);
+            ChatClickStep::Dirty
+        }
         AIChatHit::InactiveModelPickerRow => ChatClickStep::Clean,
         AIChatHit::ConnectMoreModels => {
             // Same destination Home's picker sends it to: the agent

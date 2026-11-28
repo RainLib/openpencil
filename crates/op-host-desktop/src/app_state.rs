@@ -50,6 +50,10 @@ impl DesktopApp {
         host.editor_state_mut().editor_ui.home.brand.available = true;
         // …and the one-click website import (fetch + post-import pipeline).
         host.editor_state_mut().editor_ui.home.site_import.available = true;
+        if !cfg!(test) {
+            host.editor_state_mut().svg_generation.quiver_available =
+                op_host_services::svg_generation::operator_quiver_api_key().is_some();
+        }
         // Zode is a desktop-local integration. Keep it out of the shared
         // settings loader so `--serve-web` never exposes machine-local Zode
         // providers that the browser settings UI cannot manage.

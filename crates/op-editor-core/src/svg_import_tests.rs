@@ -44,7 +44,7 @@ fn imports_basic_shapes() {
     assert_eq!(n, 3);
     let kids = imported_nodes(&s);
     assert_eq!(kids.len(), 3);
-    match kids[0] {
+    match kids[2] {
         PenNode::Rectangle(r) => {
             assert_eq!(r.base.x, Some(10.0));
             assert_eq!(r.base.y, Some(20.0));
@@ -52,7 +52,27 @@ fn imports_basic_shapes() {
         other => panic!("expected rect, got {other:?}"),
     }
     assert!(matches!(kids[1], PenNode::Ellipse(_)));
-    assert!(matches!(kids[2], PenNode::Ellipse(_)));
+    assert!(matches!(kids[0], PenNode::Ellipse(_)));
+}
+
+#[test]
+fn overlapping_svg_siblings_paint_in_markup_order_at_each_depth() {
+    let svg = r#"<svg><rect width="30" height="30"/>
+      <g id="Layered"><circle cx="10" cy="10" r="9"/>
+        <path id="Cover" d="M0 0H20V20H0Z"/></g></svg>"#;
+    let mut state = state_with(vec![]);
+    assert_eq!(state.import_svg(&mut 1, svg, (0.0, 0.0)), 2);
+    let root = imported_nodes(&state);
+    assert!(matches!(
+        root.as_slice(),
+        [PenNode::Group(_), PenNode::Rectangle(_)]
+    ));
+    let nested = root[0].children().unwrap();
+    assert!(matches!(
+        nested.as_slice(),
+        [PenNode::Path(_), PenNode::Ellipse(_)]
+    ));
+    assert_eq!(nested[0].base().name.as_deref(), Some("Cover"));
 }
 
 #[test]

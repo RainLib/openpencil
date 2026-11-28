@@ -215,7 +215,9 @@ impl EditorState {
             None => return Ok(0),
         };
         let (scale, root_ctx) = compute_root_scale(&root_attrs);
-        let tree = parse_svg_tree(body);
+        let Some(tree) = parse_svg_tree(body, 64) else {
+            return Ok(0);
+        };
         if tree.is_empty() {
             return Ok(0);
         }
@@ -231,6 +233,9 @@ impl EditorState {
         if built.is_empty() {
             return Ok(0);
         }
+        // SVG paints later siblings over earlier ones. The document stores
+        // the frontmost node first, so invert each imported sibling list.
+        built.reverse();
         let count = built.len();
         // Wrap the imported nodes in a Group so the user can move /
         // delete the SVG as a unit instead of `count` flat siblings

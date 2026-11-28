@@ -13,6 +13,9 @@ use crate::widgets::icons::{draw_icon, Icon};
 use crate::widgets::{text_metrics, AIChatHit, AIChatPlaceholder, PaintCx, TOP_BAR_HEIGHT};
 use crate::{Color, Point2D, Rect, TextLayout};
 
+#[path = "composer_model_svg.rs"]
+pub(super) mod svg;
+
 const BORDER: f32 = 1.0;
 const SEARCH_H: f32 = 33.0;
 const EMPTY_H: f32 = 36.0;
@@ -42,7 +45,7 @@ pub(super) fn height(models: &[op_editor_core::chat::ModelEntry], query: &str) -
 pub(super) struct Bands {
     pub(super) picker: PickerLayout,
     pub(super) image: Option<Rect>,
-    svg: Option<Rect>,
+    pub(super) svg: Option<Rect>,
 }
 
 impl Bands {
@@ -76,11 +79,15 @@ impl Bands {
         }
     }
 
-    pub(super) fn hit(self, point: Point2D) -> Option<AIChatHit> {
+    pub(super) fn hit(self, point: Point2D, quiver: bool) -> Option<AIChatHit> {
         if self.image.is_some_and(|r| r.contains(point)) {
             Some(AIChatHit::ToggleImageModelMenu)
         } else if self.svg.is_some_and(|r| r.contains(point)) {
-            Some(AIChatHit::InactiveModelPickerRow)
+            Some(if quiver {
+                AIChatHit::ToggleSvgModelMenu
+            } else {
+                AIChatHit::InactiveModelPickerRow
+            })
         } else if self.picker.footer.size.y > 0.0 && self.picker.footer.contains(point) {
             Some(AIChatHit::ConnectMoreModels)
         } else {
@@ -148,6 +155,31 @@ struct Menu {
     visible: usize,
 }
 
+fn menu_horizontal(parent: Rect, width: f32, preferred: f32) -> (f32, f32) {
+    let right = parent.origin.x + parent.size.x + MENU_GAP;
+    let right_room = (width - MENU_GAP - right).max(0.0);
+    let left_room = (parent.origin.x - 2.0 * MENU_GAP).max(0.0);
+    // Pen places the child on the right when it fits, otherwise on the left.
+    if right_room >= preferred {
+        (right, preferred)
+    } else if left_room >= preferred {
+        (parent.origin.x - MENU_GAP - preferred, preferred)
+    } else if right_room >= 120.0 && right_room >= left_room {
+        (right, right_room)
+    } else if left_room >= 120.0 {
+        (MENU_GAP, left_room)
+    } else {
+        (parent.origin.x, parent.size.x)
+    }
+}
+
+fn over_child_or_bridge(trigger: Rect, child: Rect, point: Point2D) -> bool {
+    let left = trigger.origin.x.min(child.origin.x);
+    let right = (trigger.origin.x + trigger.size.x).max(child.origin.x + child.size.x);
+    child.contains(point)
+        || Rect::xywh(left, trigger.origin.y, right - left, trigger.size.y).contains(point)
+}
+
 impl Menu {
     fn new(panel: &AIChatPlaceholder<'_>, bands: Bands, width: f32) -> Option<Self> {
         let (hot, scroll) = match panel.composer_model_focus {
@@ -156,23 +188,7 @@ impl Menu {
             _ => return None,
         };
         let anchor = bands.image?;
-        let parent = bands.picker.card;
-        let right = parent.origin.x + parent.size.x + MENU_GAP;
-        let right_room = (width - MENU_GAP - right).max(0.0);
-        let left_room = (parent.origin.x - 2.0 * MENU_GAP).max(0.0);
-        // Pen places the child to the right when it fits and flips to the
-        // left when it does not. On a very narrow sheet keep it on screen.
-        let (x, w) = if right_room >= MENU_W {
-            (right, MENU_W)
-        } else if left_room >= MENU_W {
-            (parent.origin.x - MENU_GAP - MENU_W, MENU_W)
-        } else if right_room >= 120.0 && right_room >= left_room {
-            (right, right_room)
-        } else if left_room >= 120.0 {
-            (MENU_GAP, left_room)
-        } else {
-            (parent.origin.x, parent.size.x)
-        };
+        let (x, w) = menu_horizontal(bands.picker.card, width, MENU_W);
         let profile_count = profiles(panel.agent_settings).count();
         let count = profile_count.max(1);
         let empty = profile_count == 0;
@@ -246,11 +262,7 @@ pub(super) fn hover(state: &mut EditorState, bands: Bands, width: f32, point: Po
             let Some(menu) = Menu::new(&panel, bands, width) else {
                 return false;
             };
-            let left = trigger.origin.x.min(menu.panel.origin.x);
-            let right =
-                (trigger.origin.x + trigger.size.x).max(menu.panel.origin.x + menu.panel.size.x);
-            menu.panel.contains(point)
-                || Rect::xywh(left, trigger.origin.y, right - left, trigger.size.y).contains(point)
+            over_child_or_bridge(trigger, menu.panel, point)
         });
     if (on_trigger || on_child_or_gap) == preview {
         return false;
@@ -343,6 +355,8 @@ pub(super) fn key(
         "Tab" => {
             if shift {
                 super::focus_search(state, now);
+            } else if bands.svg.is_some() && state.quiver_svg_allowed() {
+                state.editor_ui.composer_model_focus = Some(Focus::Svg);
             } else {
                 state.editor_ui.composer_model_focus = Some(Focus::Connect);
             }
@@ -450,11 +464,7 @@ pub(super) fn extend(
         tree.nodes.push((NodeId(IMAGE), image));
     }
     if let Some(rect) = bands.svg {
-        let mut svg = node(Role::Button, tr(SVG_LABEL), rect);
-        svg.set_disabled();
-        svg.set_description(tr(NO_SVG));
-        tree.nodes.push((NodeId(SVG), svg));
-        children.push(NodeId(SVG));
+        focus = svg::extend(tree, children, panel, bands, rect, width).or(focus);
     }
     let footer = bands.picker.footer;
     if footer.size.y > 0.0 {
@@ -495,15 +505,26 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, bands: 
         }
     }
     if let Some(rect) = bands.svg {
+        let active = svg::active(panel.composer_model_focus);
+        if active {
+            cx.backend.fill_rect(rect, tokens.hover_fill);
+        }
         paint_groups_row(
             cx,
             rect,
             &tokens,
             Icon::PenTool,
             tr(SVG_LABEL),
-            tr(NO_SVG),
-            false,
+            if panel.quiver_available {
+                svg::QUIVER
+            } else {
+                tr(NO_SVG)
+            },
+            panel.quiver_available,
         );
+        if active && panel.composer_model_focus != Some(Focus::SvgPreview) {
+            focus_ring(cx, rect, panel.theme.ring);
+        }
     }
     let footer = bands.picker.footer;
     if footer.size.y > 0.0 {

@@ -391,6 +391,9 @@ pub(super) fn dispatch<S: Read + Write>(
                 // The pre-parsed push installs directly; the generic handler
                 // never sees this route's body twice.
                 Some(parsed) => document_push_reply(parsed, &mut guard),
+                None if req.method == "GET" && req.path == "/api/mcp/server" => {
+                    server_status_reply(&guard, quiver_svg_route::request_allowed(req, ctx.mode))
+                }
                 None if req.method == "GET"
                     && req.path == "/api/mcp/document"
                     && ctx.mode.allows_local_file_routes()

@@ -32,6 +32,7 @@ pub struct ImagePanelJobs {
     search_job: Option<Receiver<SearchOutcome>>,
     generate_spawned: u64,
     generate_job: Option<Receiver<Result<String, AssetFetchError>>>,
+    pub(crate) svg: crate::svg_generation_host::SvgGenerationJobs,
 }
 
 impl ImagePanelJobs {
@@ -41,7 +42,7 @@ impl ImagePanelJobs {
 
     /// Whether a worker is in flight (keeps the winit loop waking).
     pub fn is_pending(&self) -> bool {
-        self.search_job.is_some() || self.generate_job.is_some()
+        self.search_job.is_some() || self.generate_job.is_some() || self.svg.is_pending()
     }
 
     /// Per-frame pump: refresh the asset check, spawn newly requested

@@ -108,6 +108,8 @@ pub struct AIChatPlaceholder<'a> {
     pub(super) composer_model_focus:
         Option<op_editor_core::editor_ui_state::pickers::ComposerModelFocus>,
     pub(super) agent_settings: &'a op_editor_core::agent_settings::AgentSettings,
+    pub(super) quiver_available: bool,
+    pub(super) quiver_busy: bool,
     pub design_hover: Option<(usize, usize)>,
     /// Empty-state quick action card under the cursor.
     pub example_hover: Option<usize>,
@@ -255,6 +257,8 @@ impl<'a> AIChatPlaceholder<'a> {
             model_picker_input: &ui.chat_model_picker_input,
             composer_model_focus: ui.composer_model_focus,
             agent_settings: &ui.agent_settings,
+            quiver_available: state.quiver_svg_allowed(),
+            quiver_busy: state.svg_generation.is_busy(),
             design_hover: ui.chat_design_block_hover,
             example_hover: ui.chat_example_hover,
             example_pressed: match ui.pressed_button {

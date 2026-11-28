@@ -41,6 +41,71 @@ fn press(state: &mut EditorState, dock: Rect, pressed: &str) {
 }
 
 #[test]
+fn configured_svg_hover_keeps_ime_and_one_explicit_click_captures_the_draft() {
+    for (w, h) in [(820.0, 900.0), (1298.0, 1029.0)] {
+        let mut state = editor();
+        state.svg_generation.quiver_available = true;
+        state.chat.set_input_text("Vector fox 线条");
+        state.chat.input.set_caret(3, 0);
+        let dock = canvas_composer_rect(&state, w, h).unwrap();
+        open(&mut state, dock);
+        let card = AIChatPlaceholder::from_editor(&state)
+            .model_picker_bounds(dock)
+            .unwrap();
+        let bands = Bands::new(card);
+        let trigger = bands.svg.unwrap();
+        assert!(hover(
+            &mut state,
+            dock,
+            w,
+            trigger.origin + trigger.size / 2.0
+        ));
+        assert!(search_focused(&state));
+        assert!(text(&mut state, "search only", 12));
+        let tree = chooser_tree(&state, dock, w);
+        assert_eq!(tree.focus, NodeId(SEARCH));
+        assert_eq!(tree_node(&tree, SVG).has_popup(), Some(HasPopup::Menu));
+        assert!(!state.svg_generation.is_busy());
+
+        let menu = svg::popup_bounds(&AIChatPlaceholder::from_editor(&state), bands, w).unwrap();
+        let action = menu.origin + crate::Point2D::new(20.0, 45.0);
+        assert_eq!(menu.size.x, 150.0);
+        assert!(child_contains(&state, dock, w, action));
+        assert!(press_child_or_dismiss(&mut state, dock, w, action, 13));
+        assert!(!state.editor_ui.chat_model_picker.open);
+        assert!(state.chat.pending_send.is_none());
+        assert_eq!(state.chat.input.caret(), 3);
+        assert_eq!(
+            state.svg_generation.take_request().unwrap().prompt,
+            "Vector fox 线条"
+        );
+        assert!(state.svg_generation.take_request().is_none());
+    }
+}
+
+#[test]
+fn svg_keyboard_escape_is_nested_and_empty_draft_never_queues() {
+    let mut state = editor();
+    state.svg_generation.quiver_available = true;
+    let dock = canvas_composer_rect(&state, 820.0, 900.0).unwrap();
+    open(&mut state, dock);
+    for key in ["Tab", "Tab", "Enter"] {
+        press(&mut state, dock, key);
+    }
+    assert_eq!(state.editor_ui.composer_model_focus, Some(Focus::SvgMenu));
+    assert_eq!(
+        chooser_tree(&state, dock, 820.0).focus,
+        NodeId(svg::GENERATE)
+    );
+    press(&mut state, dock, "Escape");
+    assert_eq!(state.editor_ui.composer_model_focus, Some(Focus::Svg));
+    press(&mut state, dock, "Enter");
+    press(&mut state, dock, "Enter");
+    assert!(state.svg_generation.take_request().is_none());
+    assert!(!owns_keyboard(&state));
+}
+
+#[test]
 fn composer_model_picker_keeps_r94_bounds_in_blank_selected_and_multiline_draft() {
     for (w, h) in [(820.0, 900.0), (1298.0, 1029.0)] {
         let mut state = editor();

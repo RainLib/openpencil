@@ -28,6 +28,7 @@ pub(super) fn element_to_node_ctx(
         if kids.len() == 1 {
             return Ok(kids.into_iter().next());
         }
+        kids.reverse(); // See the root list's SVG-to-canonical paint order.
         let id = allocator.allocate(taken)?;
         use jian_ops_schema::node::container::ContainerProps;
         use jian_ops_schema::node::GroupNode;

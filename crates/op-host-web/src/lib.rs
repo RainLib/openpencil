@@ -138,6 +138,8 @@ mod web_image_panel;
 mod web_model_catalog;
 #[cfg(feature = "canvaskit")]
 mod web_settings;
+#[cfg(feature = "canvaskit")]
+mod web_svg_generation;
 // The Styles tab's DESIGN.md file pick — the browser half of the import the
 // paste box shares (desktop `style_import_host` counterpart).
 #[cfg(feature = "canvaskit")]

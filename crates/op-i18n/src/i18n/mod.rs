@@ -432,6 +432,41 @@ fn composer_model_copy(locale: Locale, key: &str) -> Option<&'static str> {
         "ai.svgProvider" => ("SVG provider", "SVG 提供商", "SVG 供應商"),
         "ai.addMoreProviders" => ("Add more providers", "添加更多提供商", "新增更多供應商"),
         "ai.svgProviderUnavailable" => ("Unavailable", "暂不可用", "暫不可用"),
+        "ai.generateSvg" => ("Generate SVG", "生成 SVG", "生成 SVG"),
+        "ai.svgGenerationNeedsPrompt" => (
+            "Write a prompt in the composer first.",
+            "请先在输入框写下提示词。",
+            "請先在輸入框寫下提示詞。",
+        ),
+        "ai.svgGenerationBusy" => ("Generating SVG…", "正在生成 SVG…", "正在生成 SVG…"),
+        "ai.svgGenerationUnavailable" => (
+            "SVG generation is unavailable here.",
+            "当前无法生成 SVG。",
+            "目前無法生成 SVG。",
+        ),
+        "ai.svgGenerationPromptTooLong" => (
+            "The SVG prompt must be 10,000 characters or fewer.",
+            "SVG 提示词不能超过 10,000 个字符。",
+            "SVG 提示詞不能超過 10,000 個字元。",
+        ),
+        "ai.svgGenerationFailed" => (
+            "QuiverAI could not generate an SVG. Your draft is unchanged.",
+            "QuiverAI 未能生成 SVG，草稿未改动。",
+            "QuiverAI 未能生成 SVG，草稿未變更。",
+        ),
+        "ai.svgGenerationEmpty" => (
+            "The SVG returned no editable shapes. The canvas is unchanged.",
+            "返回的 SVG 没有可编辑图形，画布未改动。",
+            "傳回的 SVG 沒有可編輯圖形，畫布未變更。",
+        ),
+        "ai.svgGenerationTargetChanged" => (
+            "The destination page changed. No SVG was added.",
+            "目标页面已变更，未插入 SVG。",
+            "目標頁面已變更，未插入 SVG。",
+        ),
+        "ai.svgGenerationInserted" => {
+            ("Editable SVG added", "已插入可编辑 SVG", "已插入可編輯 SVG")
+        }
         "ai.noImageModels" => (
             "No image models configured",
             "未配置图像模型",

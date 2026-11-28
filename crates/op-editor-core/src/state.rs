@@ -105,6 +105,7 @@ pub struct EditorState {
     /// `Deref`/`DerefMut` forward to the active tab, so all existing
     /// `state.chat.*` call sites compile unchanged.
     pub chat: ChatSessions,
+    pub svg_generation: crate::svg_generation_session::SvgGenerationSession,
     /// Code-generation sub-state — framework selection, phase,
     /// progress, generated code, and pending-action flags. Read by
     /// the Code panel painter; drained by the host codegen session.
@@ -163,6 +164,7 @@ impl EditorState {
             ui: UiDraftState::new(),
             editor_ui: EditorUiState::new(),
             chat: ChatSessions::default(),
+            svg_generation: Default::default(),
             codegen: CodegenState::default(),
             components,
             ui_kits: crate::uikit::builtin_kits(),
@@ -215,6 +217,7 @@ impl EditorState {
         self.saved_revision = 0;
         self.revision_counter = 0;
         self.document_generation = self.document_generation.saturating_add(1);
+        self.svg_generation.invalidate_document();
         self.clear_document_chat_layers();
         self.history_push_count = 0;
         self.ui = UiDraftState::new();

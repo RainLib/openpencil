@@ -13,7 +13,7 @@ use crate::{Point2D, Rect};
 
 #[path = "composer_model_groups.rs"]
 mod groups;
-use groups::Bands;
+use groups::{svg, Bands};
 
 const WIDTH: f32 = 240.0;
 const GAP: f32 = 4.0;
@@ -36,7 +36,7 @@ pub fn owns_id(id: u64) -> bool {
 }
 
 pub fn sequential_focus(id: u64) -> bool {
-    matches!(id, TRIGGER | SEARCH | IMAGE | CONNECT)
+    matches!(id, TRIGGER | SEARCH | IMAGE | SVG | CONNECT)
 }
 
 pub(crate) fn popup_rect(dock: Rect, panel: &AIChatPlaceholder<'_>) -> Rect {
@@ -62,7 +62,7 @@ pub fn search_focused(state: &EditorState) -> bool {
     owns_keyboard(state)
         && matches!(
             state.editor_ui.composer_model_focus,
-            Some(Focus::Search | Focus::ImagePreview)
+            Some(Focus::Search | Focus::ImagePreview | Focus::SvgPreview)
         )
 }
 
@@ -113,13 +113,14 @@ pub(crate) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, picker:
         panel.locale,
         matches!(
             panel.composer_model_focus,
-            Some(Focus::Search | Focus::ImagePreview)
+            Some(Focus::Search | Focus::ImagePreview | Focus::SvgPreview)
         ) || panel.composer_model_focus == Some(Focus::Connect)
             && bands.picker.footer.size.y <= 0.0
             || matches!(
                 panel.composer_model_focus,
                 Some(Focus::Image | Focus::ImageMenu { .. })
-            ) && bands.image.is_none(),
+            ) && bands.image.is_none()
+            || svg::active(panel.composer_model_focus) && bands.svg.is_none(),
     );
     groups::paint(panel, cx, bands);
 }
@@ -131,7 +132,9 @@ impl AIChatPlaceholder<'_> {
         self.paint(cx, dock);
         if self.floating_draft() {
             if let Some(card) = self.model_picker_bounds(dock) {
-                groups::paint_child(self, cx, Bands::new(card), width);
+                let bands = Bands::new(card);
+                groups::paint_child(self, cx, bands, width);
+                svg::paint_child(self, cx, bands, width);
             }
         }
     }
@@ -141,7 +144,9 @@ pub(crate) fn child_open(state: &EditorState) -> bool {
     owns_keyboard(state)
         && matches!(
             state.editor_ui.composer_model_focus,
-            Some(Focus::ImageMenu { .. } | Focus::ImagePreview)
+            Some(
+                Focus::ImageMenu { .. } | Focus::ImagePreview | Focus::SvgMenu | Focus::SvgPreview
+            )
         )
 }
 
@@ -153,13 +158,17 @@ pub(crate) fn child_contains(state: &EditorState, dock: Rect, width: f32, point:
     panel.floating_draft()
         && panel
             .model_picker_bounds(dock)
-            .and_then(|card| groups::popup_bounds(&panel, Bands::new(card), width))
+            .and_then(|card| {
+                let bands = Bands::new(card);
+                svg::popup_bounds(&panel, bands, width)
+                    .or_else(|| groups::popup_bounds(&panel, bands, width))
+            })
             .is_some_and(|r| r.contains(point))
 }
 
 pub(crate) fn hit(panel: &AIChatPlaceholder<'_>, card: Rect, point: Point2D) -> Option<AIChatHit> {
     let bands = Bands::new(card);
-    if let Some(hit) = bands.hit(point) {
+    if let Some(hit) = bands.hit(point, panel.quiver_available) {
         return Some(hit);
     }
     let query = panel.model_picker_input.text();
@@ -183,6 +192,10 @@ pub(crate) fn toggle_image_menu(state: &mut EditorState) {
     groups::toggle(state);
 }
 
+pub(crate) fn toggle_svg_menu(state: &mut EditorState) {
+    svg::toggle(state);
+}
+
 pub(crate) fn hover(state: &mut EditorState, dock: Rect, width: f32, point: Point2D) -> bool {
     if !search_focused(state) || state.editor_ui.touch_chrome() {
         return false;
@@ -194,7 +207,11 @@ pub(crate) fn hover(state: &mut EditorState, dock: Rect, width: f32, point: Poin
     let Some(card) = panel.model_picker_bounds(dock) else {
         return false;
     };
-    groups::hover(state, Bands::new(card), width, point)
+    let bands = Bands::new(card);
+    let svg_changed = svg::hover(state, bands, width, point);
+    let image_changed = state.editor_ui.composer_model_focus != Some(Focus::SvgPreview)
+        && groups::hover(state, bands, width, point);
+    svg_changed || image_changed
 }
 
 pub fn catalog_hover(state: &EditorState, card: Rect, point: Point2D) -> Option<usize> {
@@ -244,7 +261,9 @@ pub(crate) fn press_child_or_dismiss(
     let Some(card) = panel.model_picker_bounds(dock) else {
         return false;
     };
-    if groups::press(state, Bands::new(card), width, point, now) {
+    let bands = Bands::new(card);
+    if svg::press(state, bands, width, point, now) || groups::press(state, bands, width, point, now)
+    {
         return true;
     }
     if dock.contains(point) || card.contains(point) {
@@ -269,6 +288,9 @@ pub(crate) fn scroll(
         return None;
     }
     let bands = Bands::new(panel.model_picker_bounds(dock)?);
+    if svg::popup_bounds(&panel, bands, width).is_some_and(|r| r.contains(point)) {
+        return Some(false);
+    }
     if let Some(changed) = groups::scroll(state, bands, width, point, delta) {
         return Some(changed);
     }
@@ -353,8 +375,22 @@ pub(crate) fn key(
         groups::key(state, bands, width, key, shift, now);
         return Some(true);
     }
+    if focus == Focus::SvgMenu && !modified && !alt {
+        match key {
+            "Escape" | "ArrowLeft" => state.editor_ui.composer_model_focus = Some(Focus::Svg),
+            "Tab" if shift => state.editor_ui.composer_model_focus = Some(Focus::Image),
+            "Tab" => state.editor_ui.composer_model_focus = Some(Focus::Connect),
+            "Enter" | " " if !state.svg_generation.is_busy() && bands.svg.is_some() => {
+                svg::generate(state, now)
+            }
+            _ => {}
+        }
+        return Some(true);
+    }
     match key {
-        "Escape" if !modified && focus == Focus::ImagePreview => focus_search(state, now),
+        "Escape" if !modified && matches!(focus, Focus::ImagePreview | Focus::SvgPreview) => {
+            focus_search(state, now)
+        }
         "Escape" if !modified => {
             state.editor_ui.close_chat_model_picker();
             state.chat.input.touch(now);
@@ -363,6 +399,9 @@ pub(crate) fn key(
             let mut order = vec![Focus::Search];
             if bands.image.is_some() {
                 order.push(Focus::Image);
+            }
+            if bands.svg.is_some() && state.quiver_svg_allowed() {
+                order.push(Focus::Svg);
             }
             if layout.footer.size.y > 0.0 {
                 order.push(Focus::Connect);
@@ -382,6 +421,11 @@ pub(crate) fn key(
                 groups::toggle(state);
             }
         }
+        "Enter" | " " | "ArrowRight" | "ArrowDown" if !modified && !alt && focus == Focus::Svg => {
+            if bands.svg.is_some() {
+                svg::toggle(state);
+            }
+        }
         "Enter" | " "
             if !modified && !alt && focus == Focus::Connect && layout.footer.size.y > 0.0 =>
         {
@@ -395,7 +439,7 @@ pub(crate) fn key(
             }
         }
         "ArrowDown" | "ArrowUp" if !modified && !alt => {
-            if focus == Focus::ImagePreview {
+            if matches!(focus, Focus::ImagePreview | Focus::SvgPreview) {
                 focus_search(state, now);
             }
             let options = rows(state, layout.list);
@@ -610,6 +654,28 @@ pub(crate) fn host_action<H: NavigationHost>(
                 state.editor_ui.chat_model_picker.hover = None;
             } else {
                 groups::toggle(state);
+            }
+        }
+        SVG if picker.is_some_and(|bands| bands.svg.is_some()) && state.quiver_svg_allowed() => {
+            if is_focus {
+                state.editor_ui.composer_model_focus = Some(Focus::Svg);
+                state.editor_ui.chat_model_picker.hover = None;
+            } else {
+                svg::toggle(state);
+            }
+        }
+        svg::GENERATE => {
+            if state.svg_generation.is_busy()
+                || !picker.is_some_and(|bands| {
+                    svg::popup_bounds(&AIChatPlaceholder::from_editor(state), bands, w).is_some()
+                })
+            {
+                return Some(false);
+            }
+            if is_focus {
+                state.editor_ui.composer_model_focus = Some(Focus::SvgMenu);
+            } else {
+                svg::generate(state, now);
             }
         }
         CONNECT if picker.is_some_and(|bands| bands.picker.footer.size.y > 0.0) => {

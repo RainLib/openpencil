@@ -20,6 +20,9 @@ pub enum ComposerModelFocus {
         hot: usize,
         scroll: usize,
     },
+    Svg,
+    SvgPreview,
+    SvgMenu,
     Connect,
 }
 

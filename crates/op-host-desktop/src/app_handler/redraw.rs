@@ -438,6 +438,13 @@ impl DesktopApp {
         if self.image_panel.pump(&mut self.host, &self.current_path) {
             self.redraw_dirty = true;
         }
+        if self
+            .image_panel
+            .svg
+            .pump(&mut self.host, self.viewport_width, self.viewport_height)
+        {
+            self.redraw_dirty = true;
+        }
         // Drain paint-recorded remote image misses → spawn
         // fetches; store landed bytes into the painter's
         // shared cache so this frame (or the next) draws them.

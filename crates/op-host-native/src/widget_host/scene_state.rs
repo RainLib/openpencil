@@ -267,6 +267,7 @@ impl WidgetHostNative {
             return false;
         }
         self.drop_preview_runtime();
+        state.svg_generation.quiver_available = self.editor_state.svg_generation.quiver_available;
         state.editor_ui.editor_menus.layer_png_copy_available = self
             .editor_state
             .editor_ui
@@ -405,6 +406,7 @@ impl WidgetHostNative {
         // replaced; drop it before the shell UI is cloned so the retained
         // `editor_ui` carries no preview-mode state into the import.
         self.drop_preview_runtime();
+        state.svg_generation.quiver_available = self.editor_state.svg_generation.quiver_available;
         let mut preserved = self.editor_state.editor_ui.clone();
         preserved.figma_import_in_progress = false;
         preserved.file_name_display = state.editor_ui.file_name_display.take();
