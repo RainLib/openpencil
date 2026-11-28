@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="230" height="138" viewBox="100 50 230 138">
+  <defs>
+    <linearGradient id="stops">
+      <stop offset="0" stop-color="#08bb68"/>
+      <stop offset="27%" stop-color="#f39027"/>
+      <stop offset="78%" stop-color="#2255dd"/>
+      <stop offset="1" stop-color="#d92bfc"/>
+    </linearGradient>
+    <linearGradient id="outside" href="#stops" x1="-25%" y1="12.5%" x2="75%" y2="12.5%"/>
+    <linearGradient id="diagonal" href="#stops" x1="15%" y1="90%" x2="95%" y2="10%"/>
+    <linearGradient id="transformed" href="#stops" gradientUnits="userSpaceOnUse"
+      x1="132" y1="125" x2="202" y2="161" gradientTransform="matrix(1 -.12 .18 .9 -13 25)"/>
+  </defs>
+  <path id="origin-marker" d="M100 50H108V58H100Z" fill="#159f88"/>
+  <path id="end-marker" d="M322 180H330V188H322Z" fill="#159f88"/>
+  <path id="outside-path" d="M121 67H209V101H121Z" fill="url(#outside) #ff00ae"/>
+  <path id="diagonal-path" d="M229 67H309V105H229Z" fill="url(#diagonal) #ff00ae"/>
+  <g transform="matrix(1 .15 .25 1 4 -16)">
+    <path id="transformed-path" d="M121 125H215V164H121Z" fill="url(#transformed) #ff00ae"/>
+  </g>
+</svg>

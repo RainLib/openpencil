@@ -76,6 +76,11 @@ fn named_svg_matches_pen_viewport_baked_bounds_and_editable_stops() {
         panic!("editable gradient")
     };
     assert_eq!(fill.angle, Some(90.0));
+    let placed = fill
+        .box_geometry
+        .expect("authoring keeps both SVG endpoints");
+    assert_eq!(placed.center, [0.5, 0.0]);
+    assert!((placed.length - 1.0).abs() < 1e-12);
     assert_eq!(
         fill.stops
             .iter()
@@ -85,6 +90,84 @@ fn named_svg_matches_pen_viewport_baked_bounds_and_editable_stops() {
     );
     assert!(s.undo());
     assert!(s.active_children().is_empty());
+}
+
+#[test]
+fn named_svg_keeps_off_box_and_affine_linear_placement_with_untrimmed_stops() {
+    use crate::geometry::own_bounds;
+    use glam::DVec2;
+    use jian_ops_schema::style::PenFill;
+
+    let src = include_str!("../../../docs/testing/r139-svg-linear-import/linear-geometry.svg");
+    let mut s = state_with(vec![]);
+    assert_eq!(
+        s.import_svg_named(&mut 1, src, (245.0, 123.0), Some("placed.svg")),
+        5
+    );
+    let PenNode::Frame(frame) = &s.active_children()[0] else {
+        panic!("SVG viewport")
+    };
+    let children = frame.children.as_deref().unwrap();
+    let paint = |name| {
+        let n = children
+            .iter()
+            .find(|n| n.base().name.as_deref() == Some(name))
+            .unwrap();
+        let [PenFill::LinearGradient(fill)] = crate::fills::node_fills(n).unwrap().as_slice()
+        else {
+            panic!("{name}: editable paint")
+        };
+        assert_eq!(
+            fill.stops
+                .iter()
+                .map(|s| (s.offset, s.color.as_str()))
+                .collect::<Vec<_>>(),
+            [
+                (0., "#08bb68"),
+                (0.27, "#f39027"),
+                (0.78, "#2255dd"),
+                (1., "#d92bfc")
+            ]
+        );
+        (
+            own_bounds(n),
+            fill.angle.unwrap(),
+            fill.box_geometry.unwrap(),
+        )
+    };
+    let near = |actual: f64, expected: f64| {
+        assert!((actual - expected).abs() < 1e-10, "{actual} != {expected}");
+    };
+    let (_, angle, placed) = paint("outside-path");
+    near(angle, 90.0);
+    near(placed.center[0], 0.25);
+    near(placed.center[1], 0.125);
+    near(placed.length, 1.0);
+
+    let (_, angle, placed) = paint("diagonal-path");
+    near(angle, 45.0);
+    near(placed.center[0], 0.55);
+    near(placed.center[1], 0.5);
+    near(placed.length, 0.8 * 2f64.sqrt());
+
+    let (bounds, angle, placed) = paint("transformed-path");
+    let (sin, cos) = angle.to_radians().sin_cos();
+    let axis = DVec2::new(sin, -cos);
+    for (t, normal) in [(0.17, 0.13), (0.49, -0.2), (0.83, 0.05)] {
+        // Same iso-colour line in the actual userSpaceOnUse paint coordinates.
+        let [x, y] = [
+            132.0 + 70.0 * t - 36.0 * normal,
+            125.0 + 36.0 * t + 70.0 * normal,
+        ];
+        let [gx, gy] = [x + 0.18 * y - 13.0, -0.12 * x + 0.9 * y + 25.0];
+        let px = gx + 0.25 * gy + 4.0 - 100.0;
+        let py = 0.15 * gx + gy - 16.0 - 50.0;
+        let q = DVec2::new((px - bounds.x) / bounds.w, (py - bounds.y) / bounds.h);
+        near(
+            0.5 + (q - DVec2::from_array(placed.center)).dot(axis) / placed.length,
+            t,
+        );
+    }
 }
 
 #[test]

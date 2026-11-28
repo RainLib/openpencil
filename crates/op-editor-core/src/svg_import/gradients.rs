@@ -1,8 +1,7 @@
-//! Local SVG linear paint servers as editable gradient fills. Resolve their
-//! SVG coordinate system before fitting the editor's angle/stop representation.
+//! Local SVG linear paint servers as placed, editable gradient fills.
 
 use glam::{DAffine2, DVec2};
-use jian_ops_schema::style::{GradientStop, LinearGradientBody};
+use jian_ops_schema::style::{GradientStop, LinearBoxGeometry, LinearGradientBody};
 use op_util::hex_color::{parse_hex_rgba8, HexOptions};
 use std::collections::HashMap;
 
@@ -102,36 +101,57 @@ impl<'a> Gradients<'a> {
             )
         };
         let map = world * space * transform(attr("gradienttransform"));
-        if !map.is_finite() || map.matrix2.determinant() == 0.0 {
-            return None;
-        }
-        // t(p) is a covector. Mapping endpoints alone would tilt the
-        // iso-colour lines incorrectly after a skew or nonuniform scale.
-        let g = map.matrix2.inverse().transpose() * (v / v.length_squared());
-        let dir = g.try_normalize()?;
-        let dims = DVec2::new(painted.w, painted.h);
-        let centre = DVec2::new(painted.x, painted.y) + dims * 0.5;
-        // Both canvas backends place native angle endpoints on the bounding
-        // ellipse. Invert that per-axis scaling before choosing the angle.
-        let unscaled = dir / dims;
-        let angle = (90.0 + unscaled.y.atan2(unscaled.x).to_degrees()).rem_euclid(360.0);
-        let radius = 0.5 / unscaled.length();
-        let mid = g.dot(centre - map.transform_point2(a));
-        let half = radius * g.length();
-        let (lo, hi) = (mid - half, mid + half);
-        if !lo.is_finite() || !hi.is_finite() || lo >= hi {
-            return None;
-        }
-        let stops = fit_stops(&stops, lo, hi);
+        let (angle, box_geometry) = placed_geometry(map, a, v, painted)?;
         Some(PenFill::LinearGradient(LinearGradientBody {
-            angle: Some(f64::from(angle as f32)),
-            box_geometry: None,
-            stops,
+            angle: Some(angle),
+            box_geometry: Some(box_geometry),
+            stops: stops
+                .into_iter()
+                .map(|(offset, color)| GradientStop {
+                    offset: offset as f32,
+                    color: hex(color),
+                })
+                .collect(),
             explain: None,
             opacity,
             blend_mode: None,
         }))
     }
+}
+
+fn placed_geometry(
+    map: DAffine2,
+    start: DVec2,
+    vector: DVec2,
+    painted: DocRect,
+) -> Option<(f64, LinearBoxGeometry)> {
+    let dims = DVec2::new(painted.w, painted.h);
+    if !map.is_finite()
+        || map.matrix2.determinant() == 0.0
+        || !dims.is_finite()
+        || dims.min_element() <= 0.0
+    {
+        return None;
+    }
+    // Preserve the SVG scalar field in the final Path's box. After baking a
+    // skew or nonuniform scale, the gradient normal transforms by inverse
+    // transpose, not by drawing a new line through the transformed endpoints.
+    let gradient_space = vector / vector.length_squared();
+    let box_axis = (map.matrix2.inverse().transpose() * gradient_space) * dims;
+    let length = box_axis.x.hypot(box_axis.y).recip();
+    let center =
+        (map.transform_point2(start + vector * 0.5) - DVec2::new(painted.x, painted.y)) / dims;
+    if !length.is_finite() || length <= 0.0 || !center.is_finite() {
+        return None;
+    }
+    let angle = box_axis.x.atan2(-box_axis.y).to_degrees().rem_euclid(360.0);
+    Some((
+        if angle == 360.0 { 0.0 } else { angle },
+        LinearBoxGeometry {
+            center: center.to_array(),
+            length,
+        },
+    ))
 }
 
 /// Only a fragment is a local paint server. Never resolve a file or URL.
@@ -179,62 +199,37 @@ pub(super) fn hex([r, g, b, a]: [u8; 4]) -> String {
     }
 }
 
-fn fit_stops(stops: &[(f64, [u8; 4])], lo: f64, hi: f64) -> Vec<GradientStop> {
-    let edge = |t| {
-        let end = stops.partition_point(|(pos, _)| *pos <= t);
-        if end == 0 {
-            return stops[0].1;
-        }
-        if end == stops.len() {
-            return stops[end - 1].1;
-        }
-        let (ta, a) = stops[end - 1];
-        let (tb, b) = stops[end];
-        let f = (t - ta) / (tb - ta);
-        let alpha = f64::from(a[3]) * (1.0 - f) + f64::from(b[3]) * f;
-        if alpha <= 0.0 {
-            return [0; 4];
-        }
-        let mut c = [0, 0, 0, alpha.round() as u8];
-        for i in 0..3 {
-            c[i] = ((f64::from(a[3]) * f64::from(a[i]) * (1.0 - f)
-                + f64::from(b[3]) * f64::from(b[i]) * f)
-                / alpha)
-                .round() as u8;
-        }
-        c
-    };
-    let gradient_stop = |offset, color| GradientStop {
-        offset,
-        color: hex(color),
-    };
-    let eps = 1e-8 * (hi - lo);
-    let mut out = Vec::new();
-    if !stops.iter().any(|(pos, _)| (*pos - lo).abs() <= eps) {
-        out.push(gradient_stop(0.0, edge(lo)));
-    }
-    out.extend(stops.iter().filter_map(|&(pos, color)| {
-        (pos >= lo - eps && pos <= hi + eps)
-            .then(|| gradient_stop(((pos - lo) / (hi - lo)).clamp(0.0, 1.0) as f32, color))
-    }));
-    if !stops.iter().any(|(pos, _)| (*pos - hi).abs() <= eps) {
-        out.push(gradient_stop(1.0, edge(hi)));
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn partial_linear_paint_adds_only_the_needed_padded_edges() {
-        let colors = [(0.0, [0, 0, 0, 255]), (1.0, [255, 255, 255, 255])];
-        let fitted = fit_stops(&colors, -0.5, 1.5);
-        assert_eq!(
-            fitted.iter().map(|s| s.offset).collect::<Vec<_>>(),
-            [0.0, 0.25, 0.75, 1.0]
-        );
-        assert_eq!(fit_stops(&colors, 0.0, 0.5)[1].color, "#808080");
+    fn placed_geometry_preserves_iso_color_lines_after_nonuniform_affine() {
+        let map = DAffine2::from_cols_array(&[1.3, 0.25, 0.7, 0.85, -32.0, 13.0]);
+        let a = DVec2::new(0.1, -8.5);
+        let v = DVec2::new(38.0, 13.0);
+        let bounds = DocRect {
+            x: -40.0,
+            y: 6.0,
+            w: 124.0,
+            h: 39.0,
+        };
+        let (angle, box_geometry) = placed_geometry(map, a, v, bounds).unwrap();
+        let (sin, cos) = angle.to_radians().sin_cos();
+        let orth = DVec2::new(-v.y, v.x);
+        for (t, side) in [
+            (-0.1, 0.45),
+            (0.0, 0.0),
+            (0.4, -0.8),
+            (0.9, 0.13),
+            (1.3, -0.55),
+        ] {
+            let p = map.transform_point2(a + t * v + side * orth);
+            let q = (p - DVec2::new(bounds.x, bounds.y)) / DVec2::new(bounds.w, bounds.h);
+            let actual = 0.5
+                + (q - DVec2::from_array(box_geometry.center)).dot(DVec2::new(sin, -cos))
+                    / box_geometry.length;
+            assert!((actual - t).abs() < 1e-12, "{p:?}: {actual} != {t}");
+        }
     }
 }
