@@ -284,11 +284,14 @@ impl EditorState {
                 if !value.is_finite() {
                     return false;
                 }
-                let mut values = self
-                    .selected_node()
-                    .map(container_padding_values)
-                    .unwrap_or([0.0; 4]);
+                let padding = self.selected_node().and_then(container_padding);
                 let v = value.max(0.0) as f64;
+                // The Inspector displays absent padding as 0. Traversing
+                // that field must not author an explicit four-sided value.
+                if padding.is_none() && v == 0.0 {
+                    return false;
+                }
+                let mut values = container_padding_values(padding);
                 // Fan the edit out to the sides the active mode binds
                 // together (TS: Single writes all four; Axis-V =
                 // top+bottom, Axis-H = right+left).
@@ -774,13 +777,16 @@ fn corner_radii_uniform(values: [f64; 4]) -> bool {
         .all(|value| (*value - values[0]).abs() < f64::EPSILON)
 }
 
-fn container_padding_values(node: &PenNode) -> [f64; 4] {
-    let padding = match node {
+fn container_padding(node: &PenNode) -> Option<&Padding> {
+    match node {
         PenNode::Frame(n) => n.container.padding.as_ref(),
         PenNode::Group(n) => n.container.padding.as_ref(),
         PenNode::Rectangle(n) => n.container.padding.as_ref(),
         _ => None,
-    };
+    }
+}
+
+fn container_padding_values(padding: Option<&Padding>) -> [f64; 4] {
     match padding {
         Some(Padding::Uniform(v)) => [*v, *v, *v, *v],
         Some(Padding::XY(v)) => [v[0], v[1], v[0], v[1]],

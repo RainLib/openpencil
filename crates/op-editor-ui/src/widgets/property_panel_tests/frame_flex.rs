@@ -143,6 +143,26 @@ fn frame_flex_disclosure_is_view_only_and_alignment_undo_restores_both_axes() {
 }
 
 #[test]
+fn frame_flex_traversing_a_default_padding_draft_does_not_author_padding() {
+    use crate::widgets::property_panel_commit::{commit_property_focus, seed_workspace_input};
+
+    let mut state = vertical_frame();
+    let saved = serde_json::to_value(&state.doc).unwrap();
+    let revision = state.document_revision();
+    seed_workspace_input(&mut state, PropertyFocus::PaddingTop, "0".into(), 10);
+    assert!(commit_property_focus(&mut state, |_| Ok(())));
+    assert_eq!(serde_json::to_value(&state.doc).unwrap(), saved);
+    assert_eq!(state.document_revision(), revision);
+    assert!(!state.history.can_undo());
+
+    seed_workspace_input(&mut state, PropertyFocus::PaddingTop, "12".into(), 20);
+    assert!(commit_property_focus(&mut state, |_| Ok(())));
+    assert_ne!(serde_json::to_value(&state.doc).unwrap(), saved);
+    assert!(state.undo());
+    assert_eq!(serde_json::to_value(&state.doc).unwrap(), saved);
+}
+
+#[test]
 fn frame_flex_scrolled_hit_and_ime_anchor_follow_the_same_field() {
     let mut state = vertical_frame();
     state.editor_ui.property_panel_scroll.offset = 180.0;
