@@ -2,7 +2,7 @@
 
 use super::editor_chrome_motion::bezier;
 use super::EditorUiState;
-use crate::NodeId;
+use crate::{NodeId, Tool, ToolbarAction};
 
 #[path = "layer_copy_menu.rs"]
 mod copy_menu;
@@ -23,6 +23,8 @@ pub enum MenuKind {
 pub enum MenuFocus {
     Primitives,
     MainShape,
+    RailTool(Tool),
+    RailAction(ToolbarAction),
     LayerRow(NodeId),
     Eye(NodeId),
 }

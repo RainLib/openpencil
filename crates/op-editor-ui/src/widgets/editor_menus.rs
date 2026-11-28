@@ -5,11 +5,12 @@ use op_editor_core::editor_ui_state::editor_menus::{
     self as motion, CopyAsFormat, MenuFocus, MenuKind,
 };
 use op_editor_core::editor_ui_state::LayerContextTarget;
-use op_editor_core::{EditorState, NodeId, Tool};
+use op_editor_core::{EditorState, NodeId, Tool, ToolbarAction};
 
 use super::host_overlay_geometry::shape_picker_frame;
 use super::layer_context_menu::{LayerContextAction, LayerContextMenu};
 use super::press_flow::{self, ShapePickerPress};
+use super::toolbar::main_shape_tool;
 use super::{PaintCx, ShapeChoice, ShapePicker, Widget};
 use crate::{Point2D, Rect, RenderBackend};
 
@@ -262,11 +263,25 @@ pub enum Effect {
     Handled,
     Shape(ShapeChoice),
     Tool(Tool),
+    RailAction(ToolbarAction),
     Layer(LayerContextAction, LayerContextTarget),
     CopyAsText(CopyAsFormat, NodeId),
     CopyAsPng(NodeId),
     Eye(NodeId),
     Select(NodeId),
+}
+
+fn activate_rail(state: &mut EditorState, focus: &MenuFocus, now: u64) -> Option<Effect> {
+    Some(match *focus {
+        MenuFocus::Primitives => {
+            toggle_shape(state, now);
+            Effect::Handled
+        }
+        MenuFocus::MainShape => Effect::Tool(main_shape_tool(&state.editor_ui)),
+        MenuFocus::RailTool(tool) => Effect::Tool(tool),
+        MenuFocus::RailAction(action) => Effect::RailAction(action),
+        MenuFocus::LayerRow(_) | MenuFocus::Eye(_) => return None,
+    })
 }
 
 pub fn keyboard(
@@ -292,19 +307,20 @@ pub fn keyboard(
             return None;
         }
         if !modified && !alt && matches!(key, "Enter" | " ") {
-            match state.editor_ui.editor_menus.returned_focus.clone()? {
-                MenuFocus::Primitives => toggle_shape(state, now),
-                MenuFocus::MainShape => return Some(Effect::Tool(main_shape(state))),
+            let focus = state.editor_ui.editor_menus.returned_focus.clone()?;
+            return match focus {
                 MenuFocus::LayerRow(node) => {
                     if !state.is_selected(&node)
                         && op_editor_core::walkers::contains_node(state.active_children(), &node)
                     {
-                        return Some(Effect::Select(node));
+                        Some(Effect::Select(node))
+                    } else {
+                        Some(Effect::Handled)
                     }
                 }
-                MenuFocus::Eye(node) => return Some(Effect::Eye(node)),
-            }
-            return Some(Effect::Handled);
+                MenuFocus::Eye(node) => Some(Effect::Eye(node)),
+                _ => activate_rail(state, &focus, now),
+            };
         }
         return None;
     };
@@ -445,11 +461,4 @@ pub fn keyboard(
     }
     menus.row_focus = Some(row);
     Some(Effect::Handled)
-}
-
-fn main_shape(state: &EditorState) -> Tool {
-    match state.editor_ui.shape_tool {
-        t @ (Tool::Rect | Tool::Ellipse | Tool::Polygon | Tool::Line) => t,
-        _ => Tool::Rect,
-    }
 }

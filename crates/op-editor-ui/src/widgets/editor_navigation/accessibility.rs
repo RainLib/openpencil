@@ -170,14 +170,14 @@ pub(crate) fn extend_accessibility(
     let toolbar = Toolbar::for_editor(state);
     for (id, action, key) in [
         (
-            COMMAND_TRIGGER,
-            ToolbarAction::CommandPalette,
-            "editorRail.commands",
-        ),
-        (
             FIND_TRIGGER,
             ToolbarAction::FindLayers,
             "editorRail.findLayers",
+        ),
+        (
+            COMMAND_TRIGGER,
+            ToolbarAction::CommandPalette,
+            "editorRail.commands",
         ),
     ] {
         let Some(rect) = toolbar.navigation_action_rect(toolbar_rect, action) else {

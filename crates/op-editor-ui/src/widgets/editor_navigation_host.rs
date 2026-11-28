@@ -587,6 +587,7 @@ macro_rules! impl_professional_editor_host {
                         return self.finish_shape_picker_press(action);
                     }
                     Effect::Tool(tool) => self.apply_set_tool(tool),
+                    Effect::RailAction(action) => return self.dispatch_toolbar_action(action),
                     Effect::Layer(action, target) => {
                         self.dispatch_layer_context_action(action, target);
                         let ui = &mut self.editor_state.editor_ui;

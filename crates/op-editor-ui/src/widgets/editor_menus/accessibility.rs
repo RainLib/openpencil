@@ -2,18 +2,17 @@
 
 use accesskit::{Action, Node, NodeId, Role, Toggled, TreeUpdate};
 use op_editor_core::editor_ui_state::editor_menus::{CopyAsFormat, MenuFocus, MenuKind};
-use op_editor_core::EditorState;
+use op_editor_core::{EditorState, Tool, ToolbarAction};
 
 use super::{
-    higher_surface, layer_copy_as, layer_open, layer_tools, main_shape, shape_open, toggle_shape,
-    Effect,
+    activate_rail, higher_surface, layer_copy_as, layer_open, layer_tools, shape_open, Effect,
 };
 use crate::widgets::layer_context_menu::{layer_tool_label, LayerContextAction, LayerContextMenu};
 use crate::widgets::layer_panel_metrics::layer_action_targets;
 use crate::widgets::layer_panel_walkers::visible_row_range;
 use crate::widgets::{
     host_canvas_geometry as canvas, host_overlay_geometry, slides_panel_flow, LayerItem,
-    LayerPanel, ShapeChoice, ShapePicker, Toolbar,
+    LayerPanel, ShapeChoice, ShapePicker, Toolbar, ToolbarHit,
 };
 use crate::Rect;
 
@@ -21,6 +20,20 @@ pub const PRIMITIVES_TRIGGER_ID: u64 = 71_000;
 pub const PRIMITIVES_MENU_ID: u64 = 71_001;
 pub const MAIN_SHAPE_ID: u64 = 71_002;
 pub const LAYER_MENU_ID: u64 = 71_003;
+const RAIL_CONTROLS: [(MenuFocus, u64); 9] = [
+    (MenuFocus::Primitives, PRIMITIVES_TRIGGER_ID),
+    (MenuFocus::MainShape, MAIN_SHAPE_ID),
+    (MenuFocus::RailTool(Tool::Select), 71_004),
+    (MenuFocus::RailTool(Tool::Pen), 71_005),
+    (MenuFocus::RailTool(Tool::Text), 71_006),
+    (MenuFocus::RailTool(Tool::Frame), 71_007),
+    (MenuFocus::RailTool(Tool::Hand), 71_008),
+    (MenuFocus::RailAction(ToolbarAction::ToggleComments), 71_009),
+    (
+        MenuFocus::RailAction(ToolbarAction::ToggleVariablesPanel),
+        71_010,
+    ),
+];
 const PRIMITIVES_ITEM: u64 = 71_100;
 const LAYER_ITEM: u64 = 71_200;
 const LAYER_COPY: u64 = 71_258;
@@ -40,6 +53,12 @@ const COPY_JSON: u64 = 71_274;
 const COPY_TAILWIND: u64 = 71_275;
 const TOOLS_MENU: u64 = 71_280;
 const TOOL_ITEM: u64 = 71_281;
+
+fn rail_control_id(focus: &MenuFocus) -> Option<u64> {
+    RAIL_CONTROLS
+        .iter()
+        .find_map(|(candidate, id)| (candidate == focus).then_some(*id))
+}
 
 fn copy_item_id(format: CopyAsFormat) -> NodeId {
     NodeId(match format {
@@ -173,12 +192,11 @@ pub fn return_target_contains(
         });
     }
     let rail = canvas::toolbar_rect_for(state, w, h);
-    let toolbar = Toolbar::for_editor(state);
-    match focus {
-        MenuFocus::Primitives => toolbar.primitives_disclosure_rect(rail),
-        _ => toolbar.main_shape_rect(rail),
-    }
-    .contains(point)
+    Toolbar::for_editor(state)
+        .hit_test(rail, point)
+        .and_then(Toolbar::menu_focus)
+        .as_ref()
+        == Some(focus)
 }
 
 fn tr(state: &EditorState, key: &'static str) -> &'static str {
@@ -198,43 +216,45 @@ pub fn extend_accessibility(
         return;
     }
     let (w, h) = size;
-    if let Some(rect) = toolbar {
-        let toolbar = Toolbar::for_editor(state);
-        let mut primitives = node(
-            Role::Button,
-            tr(state, "editorRail.primitives"),
-            toolbar.primitives_disclosure_rect(rect),
-            true,
-        );
-        primitives.set_expanded(shape_open(state));
-        if shape_open(state) {
-            primitives.push_controlled(NodeId(PRIMITIVES_MENU_ID));
-        }
-        let key = match main_shape(state) {
-            op_editor_core::Tool::Ellipse => "shapes.ellipse",
-            op_editor_core::Tool::Polygon => "shapes.polygon",
-            op_editor_core::Tool::Line => "shapes.line",
-            _ => "shapes.rectangle",
-        };
-        let mut main = node(
-            Role::Button,
-            tr(state, key),
-            toolbar.main_shape_rect(rect),
-            true,
-        );
-        main.set_toggled(if state.tool == main_shape(state) {
-            Toggled::True
-        } else {
-            Toggled::False
-        });
-        add_children(
-            tree,
-            3000,
-            vec![
-                (NodeId(MAIN_SHAPE_ID), main),
-                (NodeId(PRIMITIVES_TRIGGER_ID), primitives),
-            ],
-        );
+    if let Some((rect, (_, root))) = toolbar.zip(
+        tree.nodes
+            .iter_mut()
+            .find(|(id, _)| id.0 == crate::accessibility_regions::TOOLBAR_WIDGET_ID),
+    ) {
+        let bar = Toolbar::for_editor(state);
+        let slots: Vec<_> = bar
+            .menu_controls(rect)
+            .filter_map(|(focus, hit, bounds)| {
+                let id = rail_control_id(&focus)?;
+                let (label, shortcut) = bar.label(hit)?;
+                let mut control = node(Role::Button, label, bounds, true);
+                if let Some(shortcut) = shortcut {
+                    control.set_keyboard_shortcut(shortcut);
+                }
+                if hit == ToolbarHit::ToggleShapePicker {
+                    control.set_expanded(shape_open(state));
+                    if shape_open(state) {
+                        control.push_controlled(NodeId(PRIMITIVES_MENU_ID));
+                    }
+                } else {
+                    control.set_toggled(if bar.active_slot(hit) {
+                        Toggled::True
+                    } else {
+                        Toggled::False
+                    });
+                }
+                Some((NodeId(id), control))
+            })
+            .collect();
+        // The navigation nodes are already registered. Place the tool and
+        // toggle slots before them, in the visible order of the shared rail.
+        let children: Vec<_> = slots
+            .iter()
+            .map(|(id, _)| *id)
+            .chain(root.children().iter().copied())
+            .collect();
+        root.set_children(children);
+        tree.nodes.extend(slots);
     }
     if let Some(rect) = layer_area(state, w, h) {
         let mut rows = Vec::new();
@@ -413,13 +433,13 @@ pub fn extend_accessibility(
                 .map(|index| NodeId(PRIMITIVES_ITEM + index as u64)),
         );
     } else if let Some(target) = &ui.editor_menus.returned_focus {
-        let id = NodeId(match target {
-            MenuFocus::Primitives => PRIMITIVES_TRIGGER_ID,
-            MenuFocus::MainShape => MAIN_SHAPE_ID,
-            MenuFocus::LayerRow(id) => row_id(id, false),
-            MenuFocus::Eye(id) => row_id(id, true),
-        });
-        if tree.nodes.iter().any(|(node, _)| *node == id) {
+        let id = match target {
+            MenuFocus::LayerRow(id) => Some(row_id(id, false)),
+            MenuFocus::Eye(id) => Some(row_id(id, true)),
+            _ => rail_control_id(target),
+        }
+        .map(NodeId);
+        if let Some(id) = id.filter(|id| tree.nodes.iter().any(|(node, _)| node == id)) {
             tree.focus = id;
         }
     }
@@ -550,20 +570,14 @@ pub fn action(
         state.editor_ui.editor_menus.row_focus = Some(index);
         return Some(Effect::Handled);
     }
-    if matches!(id, PRIMITIVES_TRIGGER_ID | MAIN_SHAPE_ID) {
+    if let Some((target, _)) = RAIL_CONTROLS.iter().find(|(_, node)| *node == id) {
         if !canvas::toolbar_fits(canvas::usable_canvas_rect(state, w, h).size.x) {
             return None;
         }
         if focus {
-            state.editor_ui.editor_menus.returned_focus = Some(if id == MAIN_SHAPE_ID {
-                MenuFocus::MainShape
-            } else {
-                MenuFocus::Primitives
-            });
-        } else if id == MAIN_SHAPE_ID {
-            return Some(Effect::Tool(main_shape(state)));
+            state.editor_ui.editor_menus.returned_focus = Some(target.clone());
         } else {
-            toggle_shape(state, now);
+            return activate_rail(state, target, now);
         }
         return Some(Effect::Handled);
     }

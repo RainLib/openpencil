@@ -1,0 +1,987 @@
+{
+  "reference": {
+    "browser": {
+      "protocolVersion": "1.3",
+      "product": "Chrome/158.0.8127.37",
+      "revision": "@b8c2be851f62f6a394ec57955d7f31335d7cb6d4",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+      "jsVersion": "15.8.62.31"
+    },
+    "offline": true,
+    "sameTab": true
+  },
+  "productBaseline": {
+    "wasmSha256": "c20a2ec6ff516ea1ba942dc9c3d3e5642f176a4c7cfb206132bb0c822838b32b",
+    "browser": "Chrome/158.0.8127.37"
+  },
+  "matchedR77": {
+    "c-away.png": {
+      "sha256": "2996bb13950ec1d602c8e62242bbf8a22aad764c70a12089e56a11c9bfeb0881",
+      "samples": {
+        "surface": [
+          38,
+          38,
+          40
+        ],
+        "move": [
+          48,
+          48,
+          48
+        ],
+        "moveEdge": [
+          48,
+          48,
+          48
+        ],
+        "bandEdge": [
+          38,
+          38,
+          40
+        ],
+        "frame": [
+          38,
+          38,
+          40
+        ]
+      }
+    },
+    "pen-c-away.png": {
+      "sha256": "042e97d6315b4ac4ebd8de39f1a23a79de3d6c43b7d6c9f20663435ba8035357",
+      "samples": {
+        "surface": [
+          39,
+          39,
+          42
+        ],
+        "move": [
+          46,
+          46,
+          50
+        ],
+        "moveEdge": [
+          63,
+          63,
+          70
+        ],
+        "bandEdge": [
+          55,
+          57,
+          63
+        ],
+        "frame": [
+          39,
+          39,
+          42
+        ]
+      }
+    }
+  },
+  "view": {
+    "wide": {
+      "viewport": [
+        1298,
+        1029,
+        2
+      ],
+      "bands": [
+        [
+          8,
+          312.5,
+          36,
+          36
+        ],
+        [
+          8,
+          356.5,
+          36,
+          316
+        ],
+        [
+          8,
+          680.5,
+          36,
+          36
+        ]
+      ],
+      "closedSlots": {
+        "Sidebar": [
+          12,
+          316.5,
+          28,
+          28
+        ],
+        "Move": [
+          12,
+          360.5,
+          28,
+          28
+        ],
+        "Move Tools": [
+          12,
+          388.5,
+          28,
+          12
+        ],
+        "Rectangle": [
+          12,
+          404.5,
+          28,
+          28
+        ],
+        "Primitives": [
+          12,
+          432.5,
+          28,
+          12
+        ],
+        "Pen": [
+          12,
+          448.5,
+          28,
+          28
+        ],
+        "Text": [
+          12,
+          480.5,
+          28,
+          28
+        ],
+        "Frame": [
+          12,
+          512.5,
+          28,
+          28
+        ],
+        "Sticky Note": [
+          12,
+          544.5,
+          28,
+          28
+        ],
+        "Hand": [
+          12,
+          576.5,
+          28,
+          28
+        ],
+        "Variables": [
+          12,
+          608.5,
+          28,
+          28
+        ],
+        "Find layers": [
+          12,
+          640.5,
+          28,
+          28
+        ],
+        "Command palette": [
+          12,
+          684.5,
+          28,
+          28
+        ]
+      },
+      "expandedSlots": {
+        "Sidebar": [
+          398,
+          316.5,
+          28,
+          28
+        ],
+        "Move": [
+          398,
+          360.5,
+          28,
+          28
+        ],
+        "Move Tools": [
+          398,
+          388.5,
+          28,
+          12
+        ],
+        "Rectangle": [
+          398,
+          404.5,
+          28,
+          28
+        ],
+        "Primitives": [
+          398,
+          432.5,
+          28,
+          12
+        ],
+        "Pen": [
+          398,
+          448.5,
+          28,
+          28
+        ],
+        "Text": [
+          398,
+          480.5,
+          28,
+          28
+        ],
+        "Frame": [
+          398,
+          512.5,
+          28,
+          28
+        ],
+        "Sticky Note": [
+          398,
+          544.5,
+          28,
+          28
+        ],
+        "Hand": [
+          398,
+          576.5,
+          28,
+          28
+        ],
+        "Variables": [
+          398,
+          608.5,
+          28,
+          28
+        ],
+        "Find layers": [
+          398,
+          640.5,
+          28,
+          28
+        ],
+        "Command palette": [
+          398,
+          684.5,
+          28,
+          28
+        ]
+      },
+      "moveTools": {
+        "menu": [
+          50,
+          388.5,
+          128,
+          66
+        ],
+        "rows": [
+          {
+            "text": "Move V",
+            "box": [
+              55,
+              393.5,
+              118,
+              28
+            ],
+            "checked": "true"
+          },
+          {
+            "text": "Scale K",
+            "box": [
+              55,
+              421.5,
+              118,
+              28
+            ],
+            "checked": "false"
+          }
+        ],
+        "escape": "Move Tools",
+        "scaleClick": "Scale",
+        "letterV": "Move",
+        "trusted": [
+          {
+            "type": "keydown",
+            "key": "Escape",
+            "trusted": true,
+            "label": null
+          },
+          {
+            "type": "focusin",
+            "trusted": true,
+            "label": "Move Tools"
+          },
+          {
+            "type": "pointerup",
+            "x": 26,
+            "y": 394.5,
+            "trusted": true,
+            "label": "Move Tools"
+          },
+          {
+            "type": "focusin",
+            "trusted": true,
+            "label": null
+          },
+          {
+            "type": "focusin",
+            "trusted": true,
+            "label": null
+          },
+          {
+            "type": "pointerup",
+            "x": 114,
+            "y": 435.5,
+            "trusted": true,
+            "label": null
+          },
+          {
+            "type": "focusin",
+            "trusted": true,
+            "label": "Move Tools"
+          }
+        ]
+      },
+      "primitives": {
+        "box": [
+          436,
+          432.5,
+          185.875,
+          206
+        ],
+        "rows": [
+          "Rectangle R",
+          "Ellipse O",
+          "Polygon",
+          "Icon",
+          "Script",
+          "Import Image or SVG…",
+          "Import Figma"
+        ],
+        "escape": "Primitives"
+      },
+      "primitiveEdit": {
+        "from": [
+          805,
+          576
+        ],
+        "to": [
+          863,
+          620
+        ],
+        "sample": {
+          "previous": [
+            24,
+            24,
+            27
+          ],
+          "added": [
+            204,
+            204,
+            204
+          ],
+          "undone": [
+            24,
+            24,
+            27
+          ]
+        },
+        "trusted": [
+          {
+            "type": "pointerup",
+            "x": 528.9375,
+            "y": 479.5,
+            "trusted": true,
+            "label": null
+          },
+          {
+            "type": "pointerup",
+            "x": 863,
+            "y": 620,
+            "trusted": true,
+            "label": null
+          },
+          {
+            "type": "keydown",
+            "key": "z",
+            "trusted": true,
+            "label": null
+          },
+          {
+            "type": "keydown",
+            "key": "r",
+            "trusted": true,
+            "label": null
+          },
+          {
+            "type": "keydown",
+            "key": "v",
+            "trusted": true,
+            "label": null
+          }
+        ]
+      },
+      "pen": {
+        "surface": [
+          39,
+          39,
+          42
+        ],
+        "move": [
+          46,
+          46,
+          50
+        ],
+        "moveEdge": [
+          63,
+          63,
+          70
+        ],
+        "bandEdge": [
+          55,
+          57,
+          63
+        ],
+        "frame": [
+          39,
+          39,
+          42
+        ],
+        "frameHover": [
+          55,
+          55,
+          58
+        ],
+        "sha256": {
+          "rail": "a77205507376ff819a2171a23a7b56e6998131ae279506aaf6f0dbcfb8fed0ff",
+          "expanded": "e31331b12b927ade9ef855451d3c16cfb95dcd00997327aedf00be696e8c4a9f",
+          "hover": "fd7ccc3b718990e2252186904ed406eebfa3352470e1c74e366eae73cd76cdf6",
+          "selection-menu": "4f352998cad731fe511ac3c032c26e046d5a9d1449308e9807880803d0682464",
+          "scale": "971936a66e03331ef597bb33185ba871cb1db2b24b2c959aed2ea849f2e0c5b0",
+          "ellipse": "adbe18a954e1ee04b9727505c269054fa02d658fd6851d39d8d46d4376dc4e8e",
+          "ellipse-undo": "295f25e7bcfcc4718223c50b9e6aaaf84b2deb2e1edd63baf383338ac03e550f"
+        }
+      },
+      "productBaseline": {
+        "surface": [
+          38,
+          38,
+          40
+        ],
+        "move": [
+          48,
+          48,
+          48
+        ],
+        "moveEdge": [
+          48,
+          48,
+          48
+        ],
+        "bandEdge": [
+          38,
+          38,
+          40
+        ],
+        "frame": [
+          38,
+          38,
+          40
+        ],
+        "frameHover": [
+          51,
+          51,
+          53
+        ],
+        "sha256": "bf7a0067fd903f16304a859a7003efbf8eddb54e63269e8e0eb9f08590d1bc2f",
+        "slots": {
+          "Sidebar": [
+            398,
+            316.5,
+            28,
+            28
+          ],
+          "Toolbar": [
+            394,
+            312.5,
+            36,
+            404
+          ],
+          "Command palette": [
+            398,
+            684.5,
+            28,
+            28
+          ],
+          "Find layers": [
+            398,
+            640.5,
+            28,
+            28
+          ],
+          "Rectangle": [
+            398,
+            404.5,
+            28,
+            28
+          ],
+          "Primitives": [
+            398,
+            432.5,
+            28,
+            12
+          ]
+        }
+      }
+    },
+    "narrow": {
+      "viewport": [
+        820,
+        900,
+        2
+      ],
+      "bands": [
+        [
+          8,
+          248,
+          36,
+          36
+        ],
+        [
+          8,
+          292,
+          36,
+          316
+        ],
+        [
+          8,
+          616,
+          36,
+          36
+        ]
+      ],
+      "closedSlots": {
+        "Sidebar": [
+          12,
+          252,
+          28,
+          28
+        ],
+        "Move": [
+          12,
+          296,
+          28,
+          28
+        ],
+        "Move Tools": [
+          12,
+          324,
+          28,
+          12
+        ],
+        "Rectangle": [
+          12,
+          340,
+          28,
+          28
+        ],
+        "Primitives": [
+          12,
+          368,
+          28,
+          12
+        ],
+        "Pen": [
+          12,
+          384,
+          28,
+          28
+        ],
+        "Text": [
+          12,
+          416,
+          28,
+          28
+        ],
+        "Frame": [
+          12,
+          448,
+          28,
+          28
+        ],
+        "Sticky Note": [
+          12,
+          480,
+          28,
+          28
+        ],
+        "Hand": [
+          12,
+          512,
+          28,
+          28
+        ],
+        "Variables": [
+          12,
+          544,
+          28,
+          28
+        ],
+        "Find layers": [
+          12,
+          576,
+          28,
+          28
+        ],
+        "Command palette": [
+          12,
+          620,
+          28,
+          28
+        ]
+      },
+      "expandedSlots": {
+        "Sidebar": [
+          398,
+          252,
+          28,
+          28
+        ],
+        "Move": [
+          398,
+          296,
+          28,
+          28
+        ],
+        "Move Tools": [
+          398,
+          324,
+          28,
+          12
+        ],
+        "Rectangle": [
+          398,
+          340,
+          28,
+          28
+        ],
+        "Primitives": [
+          398,
+          368,
+          28,
+          12
+        ],
+        "Pen": [
+          398,
+          384,
+          28,
+          28
+        ],
+        "Text": [
+          398,
+          416,
+          28,
+          28
+        ],
+        "Frame": [
+          398,
+          448,
+          28,
+          28
+        ],
+        "Sticky Note": [
+          398,
+          480,
+          28,
+          28
+        ],
+        "Hand": [
+          398,
+          512,
+          28,
+          28
+        ],
+        "Variables": [
+          398,
+          544,
+          28,
+          28
+        ],
+        "Find layers": [
+          398,
+          576,
+          28,
+          28
+        ],
+        "Command palette": [
+          398,
+          620,
+          28,
+          28
+        ]
+      },
+      "moveTools": {
+        "menu": [
+          50,
+          324,
+          128,
+          66
+        ],
+        "rows": [
+          {
+            "text": "Move V",
+            "box": [
+              55,
+              329,
+              118,
+              28
+            ],
+            "checked": "true"
+          },
+          {
+            "text": "Scale K",
+            "box": [
+              55,
+              357,
+              118,
+              28
+            ],
+            "checked": "false"
+          }
+        ],
+        "escape": "Move Tools",
+        "scaleClick": "Scale",
+        "letterV": "Move",
+        "trusted": [
+          {
+            "type": "keydown",
+            "key": "Escape",
+            "trusted": true,
+            "label": null
+          },
+          {
+            "type": "focusin",
+            "trusted": true,
+            "label": "Move Tools"
+          },
+          {
+            "type": "pointerup",
+            "x": 26,
+            "y": 330,
+            "trusted": true,
+            "label": "Move Tools"
+          },
+          {
+            "type": "focusin",
+            "trusted": true,
+            "label": null
+          },
+          {
+            "type": "focusin",
+            "trusted": true,
+            "label": null
+          },
+          {
+            "type": "pointerup",
+            "x": 114,
+            "y": 371,
+            "trusted": true,
+            "label": null
+          },
+          {
+            "type": "focusin",
+            "trusted": true,
+            "label": "Move Tools"
+          }
+        ]
+      },
+      "primitives": {
+        "box": [
+          436,
+          368,
+          185.875,
+          206
+        ],
+        "rows": [
+          "Rectangle R",
+          "Ellipse O",
+          "Polygon",
+          "Icon",
+          "Script",
+          "Import Image or SVG…",
+          "Import Figma"
+        ],
+        "escape": "Primitives"
+      },
+      "primitiveEdit": {
+        "from": [
+          508,
+          504
+        ],
+        "to": [
+          566,
+          548
+        ],
+        "sample": {
+          "previous": [
+            24,
+            24,
+            27
+          ],
+          "added": [
+            204,
+            204,
+            204
+          ],
+          "undone": [
+            24,
+            24,
+            27
+          ]
+        },
+        "trusted": [
+          {
+            "type": "pointerup",
+            "x": 528.9375,
+            "y": 415,
+            "trusted": true,
+            "label": null
+          },
+          {
+            "type": "pointerup",
+            "x": 566,
+            "y": 548,
+            "trusted": true,
+            "label": null
+          },
+          {
+            "type": "keydown",
+            "key": "z",
+            "trusted": true,
+            "label": null
+          },
+          {
+            "type": "keydown",
+            "key": "r",
+            "trusted": true,
+            "label": null
+          },
+          {
+            "type": "keydown",
+            "key": "v",
+            "trusted": true,
+            "label": null
+          }
+        ]
+      },
+      "pen": {
+        "surface": [
+          39,
+          39,
+          42
+        ],
+        "move": [
+          46,
+          46,
+          50
+        ],
+        "moveEdge": [
+          63,
+          63,
+          70
+        ],
+        "bandEdge": [
+          55,
+          57,
+          63
+        ],
+        "frame": [
+          39,
+          39,
+          42
+        ],
+        "frameHover": [
+          55,
+          55,
+          58
+        ],
+        "sha256": {
+          "rail": "7254c6c887035ad0b497a5b2703add96d3c42530316981e4e27e7ecdc0ebc16b",
+          "expanded": "2225b4d9aee130ab0468b8ed87a30265f4e89b3f9ecc642e1c105dadcf55c43c",
+          "hover": "6fe3fbc5a752b05809650d5d681c098d4a61425e438cbe212a4fa04d5909af11",
+          "selection-menu": "8e9dbafed3104580a84ebdd953efbe4896285adf8014d295a886358d2326185f",
+          "scale": "3293280101f1f57c681767726fc6c5c89e9c512ad4b4b0ca56a3b559efcfbfa7",
+          "ellipse": "b0d159afe1aaaa760c53383f5dac50895a64354e8f444b6cf0951d6c5f039f60",
+          "ellipse-undo": "b331df9eac85442c7cf27a609f14c5307906d052c13295994b3f2a7209096ff6"
+        }
+      },
+      "productBaseline": {
+        "surface": [
+          38,
+          38,
+          40
+        ],
+        "move": [
+          48,
+          48,
+          48
+        ],
+        "moveEdge": [
+          48,
+          48,
+          48
+        ],
+        "bandEdge": [
+          38,
+          38,
+          40
+        ],
+        "frame": [
+          38,
+          38,
+          40
+        ],
+        "frameHover": [
+          51,
+          51,
+          53
+        ],
+        "sha256": "26ab2d61223c3d2581426fd27376e0fbf998a15cdd8f6690ffa81cb1b92c6ee9",
+        "slots": {
+          "Sidebar": [
+            398,
+            252,
+            28,
+            28
+          ],
+          "Toolbar": [
+            394,
+            248,
+            36,
+            404
+          ],
+          "Command palette": [
+            398,
+            620,
+            28,
+            28
+          ],
+          "Find layers": [
+            398,
+            576,
+            28,
+            28
+          ],
+          "Rectangle": [
+            398,
+            340,
+            28,
+            28
+          ],
+          "Primitives": [
+            398,
+            368,
+            28,
+            12
+          ]
+        }
+      }
+    }
+  }
+}

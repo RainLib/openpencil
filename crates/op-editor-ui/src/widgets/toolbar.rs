@@ -3,13 +3,18 @@
 
 use crate::theme::Theme;
 use crate::widgets::editor_state_ext::{theme_for, toolbar_hover, translate};
-use crate::widgets::icons::{draw_icon, Icon};
+use crate::widgets::icons::Icon;
 use crate::widgets::{tooltip, LayoutBox, LayoutCx, PaintCx, Widget, WidgetId};
-use crate::{Point2D, Rect};
+use crate::{Color, Point2D, Rect, RenderBackend};
 use op_editor_core::editor_ui_state::editor_chrome_motion::ChromeHover;
+use op_editor_core::editor_ui_state::editor_menus::{MenuFocus, MenuKind};
+use op_editor_core::editor_ui_state::EditorUiState;
 use op_editor_core::{ButtonPressTarget, EditorState, Tool, ToolbarHover};
 
 pub use op_editor_core::ToolbarAction;
+
+#[path = "toolbar_glyphs.rs"]
+mod glyphs;
 
 pub const TOOLBAR_WIDTH: f32 = 36.0;
 const BUTTON: f32 = 28.0;
@@ -17,12 +22,14 @@ const INSET: f32 = 4.0;
 const GAP: f32 = 8.0;
 const DISCLOSURE: f32 = 12.0;
 const TOOL_COUNT: usize = 9;
-const SELECT_SPACING: f32 = 12.0;
+// Pen uses this space for Move Tools (Move/Scale). There is no equivalent
+// Scale mode here, so preserve the measured layout without a dead control.
+const MOVE_SPACING: f32 = 12.0;
 const COLUMN_HEIGHT: f32 = INSET * 2.0
     + TOOL_COUNT as f32 * BUTTON
     + (TOOL_COUNT - 1) as f32 * INSET
     + DISCLOSURE
-    + SELECT_SPACING;
+    + MOVE_SPACING;
 const HEIGHT: f32 = TOOLBAR_WIDTH * 2.0 + GAP * 2.0 + COLUMN_HEIGHT;
 const BANDS: [(f32, f32); 3] = [
     (0.0, TOOLBAR_WIDTH),
@@ -38,7 +45,7 @@ pub enum ToolbarHit {
 }
 
 pub struct Toolbar<'a> {
-    ui: &'a op_editor_core::editor_ui_state::EditorUiState,
+    ui: &'a EditorUiState,
     active: Tool,
     theme: Theme,
     hover: Option<ToolbarHover>,
@@ -48,8 +55,15 @@ pub struct Toolbar<'a> {
 #[derive(Clone, Copy)]
 struct Slot {
     hit: ToolbarHit,
-    icon: Icon,
     rect: Rect,
+}
+
+impl Slot {
+    fn contains(self, point: Point2D) -> bool {
+        self.rect.contains(point)
+            && point.x < self.rect.origin.x + self.rect.size.x
+            && point.y < self.rect.origin.y + self.rect.size.y
+    }
 }
 
 impl<'a> Toolbar<'a> {
@@ -77,49 +91,42 @@ impl<'a> Toolbar<'a> {
     fn slots(&self, rect: Rect) -> [Slot; TOOL_COUNT + 3] {
         use ToolbarAction::*;
         use ToolbarHit::{Action, ToggleShapePicker};
-        let shape = match self.ui.shape_tool {
-            Tool::Rect | Tool::Ellipse | Tool::Polygon | Tool::Line => self.ui.shape_tool,
-            _ => Tool::Rect,
-        };
+        let shape = main_shape_tool(self.ui);
         let tools = [
-            (ToolbarHit::Tool(Tool::Select), Icon::Cursor),
-            (ToolbarHit::Tool(shape), icon_for_shape(shape)),
-            (ToolbarHit::Tool(Tool::Pen), Icon::PenTool),
-            (ToolbarHit::Tool(Tool::Text), Icon::Type),
-            (ToolbarHit::Tool(Tool::Frame), Icon::Frame),
-            (Action(ToggleComments), Icon::MessageSquare),
-            (ToolbarHit::Tool(Tool::Hand), Icon::Hand),
-            (Action(ToggleVariablesPanel), Icon::Braces),
-            (Action(FindLayers), Icon::Search),
+            ToolbarHit::Tool(Tool::Select),
+            ToolbarHit::Tool(shape),
+            ToolbarHit::Tool(Tool::Pen),
+            ToolbarHit::Tool(Tool::Text),
+            ToolbarHit::Tool(Tool::Frame),
+            Action(ToggleComments),
+            ToolbarHit::Tool(Tool::Hand),
+            Action(ToggleVariablesPanel),
+            Action(FindLayers),
         ];
-        let slot = |hit, icon, y, h| Slot {
+        let slot = |hit, y, h| Slot {
             hit,
-            icon,
             rect: Self::band(rect, INSET, y, BUTTON, h),
         };
         let top = TOOLBAR_WIDTH + GAP + INSET;
         std::array::from_fn(|i| match i {
-            0 => slot(Action(ToggleSidebar), Icon::PanelLeft, INSET, BUTTON),
+            0 => slot(Action(ToggleSidebar), INSET, BUTTON),
             3 => slot(
                 ToggleShapePicker,
-                Icon::ChevronDown,
-                top + BUTTON * 2.0 + INSET + SELECT_SPACING,
+                top + BUTTON * 2.0 + INSET + MOVE_SPACING,
                 DISCLOSURE,
             ),
             i if i == TOOL_COUNT + 2 => slot(
                 Action(CommandPalette),
-                Icon::MoreHorizontal,
                 HEIGHT - TOOLBAR_WIDTH + INSET,
                 BUTTON,
             ),
             i => {
                 let j = if i < 3 { i - 1 } else { i - 2 };
-                let (hit, icon) = tools[j];
                 let y = top
                     + j as f32 * (BUTTON + INSET)
-                    + if j > 0 { SELECT_SPACING } else { 0.0 }
+                    + if j > 0 { MOVE_SPACING } else { 0.0 }
                     + if j > 1 { DISCLOSURE } else { 0.0 };
-                slot(hit, icon, y, BUTTON)
+                slot(tools[j], y, BUTTON)
             }
         })
     }
@@ -145,13 +152,39 @@ impl<'a> Toolbar<'a> {
 
     pub fn hit_test(&self, rect: Rect, point: Point2D) -> Option<ToolbarHit> {
         let slots = self.slots(rect);
-        if slots[3].rect.contains(point) {
+        // At the split seam the chevron owns its top edge, including in
+        // compressed windows where the scaled offsets can round differently.
+        if slots[3].contains(point) {
             return Some(ToolbarHit::ToggleShapePicker);
         }
         slots
-            .iter()
-            .find(|slot| slot.rect.contains(point))
+            .into_iter()
+            .find(|slot| slot.contains(point))
             .map(|slot| slot.hit)
+    }
+
+    pub(super) fn menu_focus(hit: ToolbarHit) -> Option<MenuFocus> {
+        match hit {
+            ToolbarHit::Tool(Tool::Rect | Tool::Ellipse | Tool::Polygon | Tool::Line) => {
+                Some(MenuFocus::MainShape)
+            }
+            ToolbarHit::Tool(tool) => Some(MenuFocus::RailTool(tool)),
+            ToolbarHit::ToggleShapePicker => Some(MenuFocus::Primitives),
+            ToolbarHit::Action(
+                action @ (ToolbarAction::ToggleComments | ToolbarAction::ToggleVariablesPanel),
+            ) => Some(MenuFocus::RailAction(action)),
+            // Sidebar and navigation already own their semantic controls.
+            ToolbarHit::Action(_) => None,
+        }
+    }
+
+    pub(super) fn menu_controls(
+        &self,
+        rect: Rect,
+    ) -> impl Iterator<Item = (MenuFocus, ToolbarHit, Rect)> {
+        self.slots(rect)
+            .into_iter()
+            .filter_map(|slot| Some((Self::menu_focus(slot.hit)?, slot.hit, slot.rect)))
     }
 
     pub(super) fn navigation_action_rect(&self, rect: Rect, action: ToolbarAction) -> Option<Rect> {
@@ -167,12 +200,15 @@ impl<'a> Toolbar<'a> {
             .any(|(y, h)| Self::band(rect, 0.0, y, TOOLBAR_WIDTH, h).contains(point))
     }
 
-    fn active_slot(&self, hit: ToolbarHit) -> bool {
+    pub(super) fn active_slot(&self, hit: ToolbarHit) -> bool {
         use op_editor_core::toolbar_state::EditorNavigationView;
         match hit {
-            ToolbarHit::Tool(tool) => tool == self.active,
-            ToolbarHit::ToggleShapePicker => self.ui.shape_picker.open,
+            ToolbarHit::Tool(tool) => tool == self.active && !self.ui.comments.mode,
+            ToolbarHit::ToggleShapePicker => {
+                self.ui.shape_picker.open && !self.ui.editor_menus.closing(MenuKind::Primitives)
+            }
             ToolbarHit::Action(ToolbarAction::ToggleVariablesPanel) => self.ui.variables_panel_open,
+            ToolbarHit::Action(ToolbarAction::ToggleComments) => self.ui.comments.mode,
             ToolbarHit::Action(ToolbarAction::FindLayers) => {
                 self.ui.editor_navigation.view == Some(EditorNavigationView::Layers)
             }
@@ -183,7 +219,7 @@ impl<'a> Toolbar<'a> {
         }
     }
 
-    fn tooltip(&self, hit: ToolbarHit) -> Option<(&'static str, Option<&'static str>)> {
+    pub(super) fn label(&self, hit: ToolbarHit) -> Option<(&'static str, Option<&'static str>)> {
         let (key, shortcut) = match hit {
             ToolbarHit::Tool(Tool::Select) => ("editorRail.move", Some("V")),
             ToolbarHit::Tool(Tool::Rect) => ("shapes.rectangle", Some("R")),
@@ -196,6 +232,7 @@ impl<'a> Toolbar<'a> {
             ToolbarHit::Tool(Tool::Hand) => ("toolbar.hand", Some("H")),
             ToolbarHit::ToggleShapePicker => ("editorRail.primitives", None),
             ToolbarHit::Action(ToolbarAction::ToggleSidebar) => ("editorRail.sidebar", None),
+            ToolbarHit::Action(ToolbarAction::ToggleComments) => ("editorRail.comments", Some("C")),
             ToolbarHit::Action(ToolbarAction::ToggleVariablesPanel) => ("toolbar.variables", None),
             ToolbarHit::Action(ToolbarAction::FindLayers) => ("editorRail.findLayers", None),
             ToolbarHit::Action(ToolbarAction::CommandPalette) => ("editorRail.commands", None),
@@ -216,6 +253,28 @@ pub fn icon_for_shape(tool: Tool) -> Icon {
     }
 }
 
+pub(super) fn main_shape_tool(ui: &EditorUiState) -> Tool {
+    match ui.shape_tool {
+        t @ (Tool::Rect | Tool::Ellipse | Tool::Polygon | Tool::Line) => t,
+        _ => Tool::Rect,
+    }
+}
+
+/// A stroke wholly inside the shared slot instead of straddling its hit box.
+fn paint_hairline(backend: &mut dyn RenderBackend, rect: Rect, radius: f32, color: Color) {
+    if rect.size.min_element() > 1.0 {
+        backend.stroke_round_rect(
+            Rect {
+                origin: rect.origin + Point2D::splat(0.5),
+                size: rect.size - Point2D::ONE,
+            },
+            (radius - 0.5).max(0.0),
+            color,
+            1.0,
+        );
+    }
+}
+
 impl Widget for Toolbar<'_> {
     fn id(&self) -> WidgetId {
         WidgetId::new(3000)
@@ -228,13 +287,25 @@ impl Widget for Toolbar<'_> {
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
-        let (surface, border) = self.theme.editor_panel_colors();
+        let (mut surface, mut border) = self.theme.editor_panel_colors();
+        let mut feedback = self.theme;
+        let mut selection_border = border;
+        if self.theme.background.r < 0.5 {
+            // Stable DPR2 samples of the public rail. Local to this chrome;
+            // panel, document and mobile icon tokens are deliberately untouched.
+            surface = Color::rgb_u8(39, 39, 42);
+            border = Color::rgb_u8(55, 57, 63);
+            feedback.foreground = Color::rgb_u8(244, 244, 245);
+            feedback.muted_foreground = Color::rgb_u8(200, 200, 200);
+            feedback.button_hover = Color::rgba_u8(200, 200, 200, 0.1);
+            feedback.row_selected = Color::rgb_u8(46, 46, 50);
+            selection_border = Color::rgb_u8(63, 63, 70);
+        }
         for (y, h) in BANDS {
             let band = Self::band(rect, 0.0, y, TOOLBAR_WIDTH, h);
-            cx.backend
-                .fill_round_rect(band, TOOLBAR_WIDTH / 2.0, surface);
-            cx.backend
-                .stroke_round_rect(band, TOOLBAR_WIDTH / 2.0, border, 1.0);
+            let radius = band.size.min_element() / 2.0;
+            cx.backend.fill_round_rect(band, radius, surface);
+            paint_hairline(cx.backend, band, radius, border);
         }
 
         let mut tooltip_slot = None;
@@ -243,27 +314,24 @@ impl Widget for Toolbar<'_> {
             let hovered = self.hover == Some(target);
             let pressed = self.pressed == Some(target);
             let active = self.active_slot(slot.hit);
-            let size: f32 = if slot.hit == ToolbarHit::ToggleShapePicker {
-                10.0
-            } else {
-                16.0
-            };
-            let size = size.min(slot.rect.size.y);
-            let radius = slot.rect.size.y * 0.5;
-            if active {
+            let disclosure = slot.hit == ToolbarHit::ToggleShapePicker;
+            let radius = slot.rect.size.min_element() / 2.0;
+            if active && !disclosure {
                 cx.backend
-                    .fill_round_rect(slot.rect, radius, self.theme.row_selected);
-                cx.backend.stroke_round_rect(slot.rect, radius, border, 1.0);
+                    .fill_round_rect(slot.rect, radius, feedback.row_selected);
+                paint_hairline(cx.backend, slot.rect, radius, selection_border);
             }
+            let mut ink = feedback.foreground;
             if slot.hit == ToolbarHit::Action(ToolbarAction::ToggleSidebar) {
+                let amount = self.ui.editor_chrome_motion.hover(ChromeHover::Sidebar);
                 super::button::paint_hover_amount(
-                    cx.backend,
-                    &self.theme,
-                    slot.rect,
-                    16.0,
-                    self.ui.editor_chrome_motion.hover(ChromeHover::Sidebar),
-                    pressed,
+                    cx.backend, &feedback, slot.rect, radius, amount, pressed,
                 );
+                ink = if pressed {
+                    feedback.foreground
+                } else {
+                    super::button::hover_foreground(&feedback, amount)
+                };
                 use op_editor_core::editor_ui_state::editor_chrome_motion::ChromeControl;
                 if self.ui.editor_chrome_motion.keyboard_focus == Some(ChromeControl::Sidebar) {
                     crate::workspace_accessibility::paint_focus(
@@ -276,19 +344,19 @@ impl Widget for Toolbar<'_> {
             } else {
                 super::button::paint_button_feedback_wash(
                     cx.backend,
-                    &self.theme,
+                    &feedback,
                     slot.rect,
                     radius,
-                    hovered && !active,
+                    if disclosure {
+                        hovered || active
+                    } else {
+                        hovered && !active
+                    },
                     pressed,
                 );
             }
-            use op_editor_core::editor_ui_state::editor_menus::MenuFocus;
-            let focused = match &self.ui.editor_menus.returned_focus {
-                Some(MenuFocus::Primitives) => slot.hit == ToolbarHit::ToggleShapePicker,
-                Some(MenuFocus::MainShape) => slot.rect == self.main_shape_rect(rect),
-                _ => false,
-            };
+            let focused = Self::menu_focus(slot.hit)
+                .is_some_and(|focus| Some(&focus) == self.ui.editor_menus.returned_focus.as_ref());
             if focused {
                 crate::workspace_accessibility::paint_focus(
                     cx.backend,
@@ -297,24 +365,14 @@ impl Widget for Toolbar<'_> {
                     &self.theme,
                 );
             }
-            draw_icon(
-                cx.backend,
-                slot.icon,
-                Point2D::new(
-                    slot.rect.origin.x + (slot.rect.size.x - size) * 0.5,
-                    slot.rect.origin.y + (slot.rect.size.y - size) * 0.5,
-                ),
-                size,
-                self.theme.foreground,
-                1.35,
-            );
+            glyphs::paint(cx.backend, slot.hit, slot.rect, ink);
             if hovered && !pressed {
                 tooltip_slot = Some(slot);
             }
         }
         if let Some(slot) = tooltip_slot {
             if !self.ui.shape_picker.open && self.ui.editor_navigation.view.is_none() {
-                if let Some((label, shortcut)) = self.tooltip(slot.hit) {
+                if let Some((label, shortcut)) = self.label(slot.hit) {
                     let frame = Rect::xywh(
                         rect.origin.x + rect.size.x + GAP,
                         slot.rect.origin.y + (slot.rect.size.y - tooltip::TOOLTIP_HEIGHT) / 2.0,
@@ -339,6 +397,11 @@ impl Widget for Toolbar<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::accessibility_regions::{editor_tree_update, RegionPlacement};
+    use crate::layout_scene::LayoutScene;
+    use crate::widgets::editor_menus::{self, Effect};
+    use crate::widgets::host_canvas_geometry as geometry;
+    use crate::widgets::{test_capture_backend::CaptureBackend, LayerPanel};
 
     fn center(rect: Rect) -> Point2D {
         Point2D::new(
@@ -384,5 +447,154 @@ mod tests {
             assert!(rect.contains(center(slot.rect)));
             assert_eq!(toolbar.hit_test(rect, center(slot.rect)), Some(slot.hit));
         }
+        let trigger = toolbar.primitives_disclosure_rect(rect);
+        assert_eq!(
+            toolbar.hit_test(rect, Point2D::new(center(trigger).x, trigger.origin.y)),
+            Some(ToolbarHit::ToggleShapePicker)
+        );
+    }
+
+    #[test]
+    fn r80_shared_rail_slots_expose_only_real_controls_and_paint_their_states() {
+        for (w, h, rail_y) in [(1298.0, 1029.0, 312.5), (820.0, 900.0, 248.0)] {
+            for (sidebar, rail_x) in [(true, 394.0), (false, 8.0)] {
+                let mut state = EditorState::new();
+                state.editor_ui.home.hide();
+                state.editor_ui.sidebar_open = sidebar;
+                state
+                    .editor_ui
+                    .set_host_locale_override(Some(op_i18n::Locale::EnUs));
+                let rail = geometry::toolbar_rect_for(&state, w, h);
+                assert_eq!(rail, Rect::xywh(rail_x, rail_y, 36.0, 404.0));
+                let toolbar = Toolbar::for_editor(&state);
+                let panel = LayerPanel::from_editor(&state);
+                let scene = LayoutScene {
+                    pages: Vec::new(),
+                    active_page_index: 0,
+                };
+                let semantic = editor_tree_update(
+                    &state,
+                    &scene,
+                    &panel,
+                    0,
+                    RegionPlacement {
+                        viewport_width: w,
+                        viewport_height: h,
+                        ai_chat_rect: None,
+                        status_bar_rect: None,
+                        slides_rail: None,
+                        dashboard_trigger: Rect::ZERO,
+                        file_menu_trigger: Rect::ZERO,
+                    },
+                );
+                let mut backend = CaptureBackend::default();
+                toolbar.paint(
+                    &mut PaintCx {
+                        backend: &mut backend,
+                    },
+                    rail,
+                );
+                assert_eq!(
+                    backend.round_fills[0],
+                    (
+                        Rect::xywh(rail_x, rail_y, 36.0, 36.0),
+                        18.0,
+                        Color::rgb_u8(39, 39, 42)
+                    )
+                );
+
+                let labels = [
+                    "Sidebar",
+                    "Move",
+                    "Rectangle",
+                    "Primitives",
+                    "Pen",
+                    "Text",
+                    "Frame",
+                    "Comment mode",
+                    "Hand",
+                    "Variables",
+                    "Find layers",
+                    "Command palette",
+                ];
+                for ((slot, label), y) in toolbar.slots(rail).into_iter().zip(labels).zip([
+                    4.0, 48.0, 92.0, 120.0, 136.0, 168.0, 200.0, 232.0, 264.0, 296.0, 328.0, 372.0,
+                ]) {
+                    let height = if label == "Primitives" { 12.0 } else { 28.0 };
+                    let expect = Rect::xywh(rail_x + 4.0, rail_y + y, 28.0, height);
+                    assert_eq!(slot.rect, expect);
+                    assert_eq!(toolbar.hit_test(rail, center(expect)), Some(slot.hit));
+                    let (_, node) = semantic
+                        .nodes
+                        .iter()
+                        .find(|(_, n)| {
+                            n.role() == accesskit::Role::Button && n.label() == Some(label)
+                        })
+                        .unwrap_or_else(|| panic!("missing semantic rail control {label}"));
+                    assert_eq!(
+                        node.bounds(),
+                        Some(accesskit::Rect::new(
+                            expect.origin.x.into(),
+                            expect.origin.y.into(),
+                            (expect.origin.x + expect.size.x).into(),
+                            (expect.origin.y + expect.size.y).into(),
+                        ))
+                    );
+                    if label == "Move" {
+                        assert_eq!(node.toggled(), Some(accesskit::Toggled::True));
+                        assert_eq!(node.keyboard_shortcut(), Some("V"));
+                        assert!(backend.round_fills.contains(&(
+                            expect,
+                            14.0,
+                            Color::rgb_u8(46, 46, 50)
+                        )));
+                    }
+                    if matches!(label, "Frame" | "Variables" | "Primitives") {
+                        let size = height.min(16.0);
+                        let at = center(expect) - Point2D::splat(size * 0.5);
+                        assert!(backend.svg_strokes.iter().any(
+                            |(_, origin, scale, ink, stroke)| (*origin, *scale, *ink, *stroke)
+                                == (at, size, Color::rgb_u8(244, 244, 245), 1.0)
+                        ));
+                    }
+                }
+                let gap = Point2D::new(rail_x + 18.0, rail_y + 82.0);
+                assert!(Toolbar::owns_surface(rail, gap));
+                assert_eq!(toolbar.hit_test(rail, gap), None);
+                assert!(semantic
+                    .nodes
+                    .iter()
+                    .all(|(_, n)| n.label() != Some("Move Tools")));
+            }
+        }
+    }
+
+    #[test]
+    fn r80_rail_focus_uses_existing_tool_and_toggle_effects() {
+        let mut state = EditorState::new();
+        state.editor_ui.home.hide();
+        let panel = LayerPanel::from_editor(&state);
+        let size = (820.0, 900.0);
+        assert!(matches!(
+            editor_menus::accessibility_action(&mut state, &panel, size, 71_004, true, 0),
+            Some(Effect::Handled)
+        ));
+        assert_eq!(
+            state.editor_ui.editor_menus.returned_focus,
+            Some(MenuFocus::RailTool(Tool::Select))
+        );
+        assert!(matches!(
+            editor_menus::keyboard(&mut state, "Enter", (false, false, false), 0),
+            Some(Effect::Tool(Tool::Select))
+        ));
+        assert!(editor_menus::keyboard(&mut state, "k", (false, false, false), 0).is_none());
+        assert!(matches!(
+            editor_menus::accessibility_action(&mut state, &panel, size, 71_009, false, 0),
+            Some(Effect::RailAction(ToolbarAction::ToggleComments))
+        ));
+        assert!(matches!(
+            editor_menus::accessibility_action(&mut state, &panel, size, 71_010, false, 0),
+            Some(Effect::RailAction(ToolbarAction::ToggleVariablesPanel))
+        ));
     }
 }
