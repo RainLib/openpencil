@@ -10,12 +10,15 @@ import { chrome,json,media,narrow,viewport,wide } from '../r32-presentation-came
 import { cases,controls,draft,palette,sweep } from './matrix.mjs';
 import { photograph,rank,rimDestination,translation } from './optics.mjs';
 
-const [folder,name,width,caseFilter]=process.argv.slice(2);
+const [folder,name,width,caseFilter,revealFilter]=process.argv.slice(2);
 assert(folder && ['west','east'].includes(name) && ['wide','narrow'].includes(width),
-  'Usage: pen-reference.mjs /new-output west|east wide|narrow [case-key]');
+  'Usage: pen-reference.mjs /new-output west|east wide|narrow [case-key|--r54 [reveal-case]]');
 const out=resolve(folder), view=width==='wide'?wide:narrow;
 const spec=draft(name), origin='https://app.pen.dev';
-const pick=caseFilter==='--controls'?controls(name):caseFilter==='--sweep'?sweep(name):cases(name).filter(c=>!caseFilter||caseFilter===c.key);
+const reveal=caseFilter==='--r54'?await import('../r54-blank-return/wheel-reveal.mjs'):null;
+const pick=reveal?(await import('../r54-blank-return/matrix.mjs')).returnCases(name)
+  .filter(c=>!revealFilter||revealFilter===c.key):
+  caseFilter==='--controls'?controls(name):caseFilter==='--sweep'?sweep(name):cases(name).filter(c=>!caseFilter||caseFilter===c.key);
 assert(pick.length);
 const primary=process.platform==='darwin'?4:2;
 await mkdir(out);
@@ -95,11 +98,13 @@ async function zoomTo(z) {
   assert.equal(zoomOf(await state()),z);
 }
 
-async function pan(dx,dy) {
-  const n=Math.max(4,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/170));
+async function pan(dx,dy,serial=!!reveal) {
+  const n=Math.max(4,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/(serial?90:170)));
   for(let i=0;i<n;i++) {
     await browser.call('Input.dispatchMouseEvent',{type:'mouseWheel',x:510,y:455,deltaX:dx/n,deltaY:dy/n,modifiers:0});
-    await sleep(18);
+    if(serial) {
+      await evaluate(browser,'new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
+    } else await sleep(18);
   }
   await sleep(320);
 }
@@ -187,6 +192,11 @@ async function run(t,orders) {
   const before=await snap(`${t.key}-before`);
   assert(!before.selected.length && !named(before.fields[0]) && before.zoom===t.zoom);
   before.ranking=rank(spec.boards,pose.chosen,t.zoom,view,before.plates,orders.slides);
+  const probe={browser,out,boards:spec.boards,view,pose,before,wheel:pan};
+  const entryRecovery=reveal?await reveal.revealCamera({
+    ...probe,key:`${t.key}-entry`,after:before,entry:true
+  }):null;
+  if(reveal)await json(out,`${t.key}.entry-recovery.json`,entryRecovery);
   const launchInput=await cast.watch(browser,join(out,`${t.key}-launch`),()=>ctrl(t.route==='rail'?'Present':'Start presentation'),620);
   const stage=await snap(`${t.key}-stage`);
   assert(stage.playing&&launchInput.events.some(e=>e.trusted));
@@ -196,8 +206,16 @@ async function run(t,orders) {
   const after=await snap(`${t.key}-return`);
   assert(!after.playing && exitInput.events.some(e=>e.trusted && e.key==='Escape'));
   const returned=named(after.fields[0]);
+  const recovery=reveal?await reveal.revealCamera({
+    ...probe,key:t.key,after,entryFit:reveal.qualified(entryRecovery)?entryRecovery.fit:undefined
+  }):null;
+  if(reveal) {
+    assert.equal(returned,shown,'Escape did not select the displayed board');
+    assert.deepEqual((await fields()).slice(0,6).map(f=>f.value),after.fields,'reveal changed selection or content');
+    await json(out,`${t.key}.recovery.json`,recovery);
+  }
   let edit=null;
-  if(returned && ['gap-last-c','edge-pair','blank-split','gap-half'].includes(t.key)) {
+  if(returned && (reveal || ['gap-last-c','edge-pair','blank-split','gap-half'].includes(t.key))) {
     await press('ArrowRight');await sleep(230);
     const changed=(await fields()).slice(0,6).map(f=>f.value);
     await press('z',primary);await sleep(250);
@@ -210,7 +228,9 @@ async function run(t,orders) {
   await json(out,`${t.key}.json`,summary);
   const r=before.ranking;
   console.log(t.key,JSON.stringify({source:pose.source,pan:pose.chosen,seen:Object.keys(before.plates),
-    centre:r.center[0],edge:r.edge[0],raw:r.raw[0],ink:r.ink[0],last:t.last,shown,returned,z:after.zoom}));
+    centre:r.center[0],edge:r.edge[0],raw:r.raw[0],ink:r.ink[0],last:t.last,shown,returned,z:after.zoom,
+    recovered:reveal?[reveal.qualified(entryRecovery),reveal.qualified(recovery)]:undefined,
+    composition:recovery?.model?.inspector?.residual}));
 }
 
 try {

@@ -15,7 +15,7 @@ import {launchPredictions,returnPrediction,returnResiduals} from './models.mjs';
 
 const [url,scratch,folder,name,width,...flags]=process.argv.slice(2);
 assert(folder&&['west','east'].includes(name)&&['wide','narrow'].includes(width),
-  'Usage: replay.mjs http://127.0.0.1:PORT /scratch/deck.op /new-output west|east wide|narrow [--fixed] [--reduce] [--case=KEY|--compat] [--save|--reopened]');
+  'Usage: replay.mjs http://127.0.0.1:PORT /scratch/deck.op /new-output west|east wide|narrow [--fixed] [--reduce] [--case=KEY|--compat] [--save|--reopened] [--r54=fit|composition]');
 const view=width==='wide'?wide:narrow, spec=draft(name),out=resolve(folder);
 const origin=new URL(url);
 assert(origin.protocol==='http:'&&origin.hostname==='127.0.0.1'&&origin.pathname==='/');
@@ -25,6 +25,9 @@ assert(!file.startsWith(await realpath(fileURLToPath(new URL('../../../',import.
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const authored=await readFile(source), original=await readFile(file), digest=hash(authored);
 const fixed=flags.includes('--fixed'), save=flags.includes('--save'), reopened=flags.includes('--reopened');
+const recoveryMode=flags.find(f=>f.startsWith('--r54='))?.slice(6);
+assert(!recoveryMode||(['fit','composition'].includes(recoveryMode)&&fixed));
+const reveal=recoveryMode?await import('../r54-blank-return/wheel-reveal.mjs'):null;
 assert(!(save&&reopened));
 if(reopened)assert.deepEqual(JSON.parse(original).pages,JSON.parse(authored).pages);
 else assert.equal(hash(original),digest);
@@ -35,8 +38,10 @@ if(compat)assert(name==='east'&&!reduced&&!save);
 const chosen=flags.find(f=>f.startsWith('--case='))?.slice(7);
 const maskCases=['inside-large-edge','gap-last-b','gap-last-c','gap-clear-chrome','gap-half','edge-only-open',
   'edge-only-clear','blank-split-certified','blank-other-side','edge-pair'];
-const pick=cases(name).concat(controls(name)).filter(t=>chosen?t.key===chosen:
-  reduced||reopened||compat?t.key==='gap-last-c':maskCases.includes(t.key));
+const pick=reveal?(await import('../r54-blank-return/matrix.mjs')).returnCases(name)
+  .filter(t=>chosen?t.key===chosen:!reduced||t.key==='blank-split-certified'):
+  cases(name).concat(controls(name)).filter(t=>chosen?t.key===chosen:
+    reduced||reopened||compat?t.key==='gap-last-c':maskCases.includes(t.key));
 assert(pick.length);
 const get=async p=>{const resp=await fetch(new URL(p,origin));assert(resp.ok,p);return resp.json();};
 const doc=()=>get('/api/mcp/document');
@@ -101,12 +106,14 @@ async function zoom(item) {
 }
 
 async function wheel(dx,dy) {
-  const count=Math.max(4,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/150));
+  const count=Math.max(4,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/(reveal?90:150)));
   for(let i=0;i<count;i++) {
     // Chromium classifies the two-axis trackpad lane separately from the
     // vertical mouse-wheel zoom command. Alternate the tiny unused axis.
     await browser.call('Input.dispatchMouseEvent',{type:'mouseWheel',x:518,y:453,deltaX:dx?dx/count:i%2?-2:2,deltaY:dy/count,modifiers:0});
-    await sleep(15);
+    if(reveal) {
+      await evaluate(browser,'new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
+    } else await sleep(15);
   }
   await sleep(290);
 }
@@ -183,6 +190,14 @@ async function run(t) {
   else if(t.route==='top-closed')await sidebar(false);
   const before=await shot(`${t.key}-before`,await state());
   assert.equal(before.zoom,t.zoom);assert.deepEqual(before.selected,[]);
+  const probeArgs={browser,out,boards:spec.boards,view,pose,before,wheel};
+  const entryRecovery=reveal?await reveal.revealCamera({
+    ...probeArgs,key:`${t.key}-entry`,after:before,entry:true
+  }):null;
+  if(reveal) {
+    await json(out,`${t.key}.entry-recovery.json`,entryRecovery);
+    assert(reveal.qualified(entryRecovery),`${t.key}: qualified pre-launch camera`);
+  }
   const ranks=rank(spec.boards,pose.chosen,t.zoom,view,before.plates,spec.order);
   const initial=await doc();
   const route=t.route==='rail'?()=>point(100,view[1]-128):()=>point(view[0]-34,26);
@@ -195,11 +210,23 @@ async function run(t) {
     assert.equal(shown,models.winner[fixed?'strip':'fullCenter'],`${t.key}: verified launch model`);
   }
   await idle(`${t.key}-stage-idle`);
-  if(t.key==='gap-last-c') {await press('Tab');assert.equal((await state()).focus?.label,'Exit presentation');}
+  const focusCheck=t.key==='gap-last-c'||!!reveal;
+  if(focusCheck) {await press('Tab');assert.equal((await state()).focus?.label,'Exit presentation');}
   const exit=await segment(`${t.key}-escape`,()=>press('Escape'),'keydown',650);
   const ended=await state();assert(!play(ended));
   const after=await shot(`${t.key}-return`,ended,true);
-  if(t.key==='gap-last-c')assert.equal(after.focus?.label,'Canvas');
+  if(focusCheck)assert.equal(after.focus?.label,'Canvas');
+  const recovery=reveal?await reveal.revealCamera({
+    ...probeArgs,key:t.key,after,entryFit:entryRecovery.fit
+  }):null;
+  if(reveal) {
+    await json(out,`${t.key}.recovery.json`,recovery);
+    assert(reveal.qualified(recovery),`${t.key}: qualified return camera`);
+    if(recoveryMode==='composition') {
+      const error=recovery.model.inspector.residual;
+      assert(Math.abs(error.zoom)<.012 && Math.max(...error.pan.map(Math.abs))<=6,`${t.key}: recovered return pose`);
+    }
+  }
   const remit=returnPrediction(ranks,before.mask.left,view,t.zoom);
   const residuals=returnResiduals(after,remit,view);
   const returnsComposition=remit.editable(shown);
@@ -209,7 +236,7 @@ async function run(t) {
     // Surviving fill edges differ by stroke coverage, labels or clipping.
     const matches=residuals.filter(r=>r.id===shown&&Math.abs(r.residual)<=3);
     assert(matches.length>=2,`${t.key}: return camera composition`);
-  } else if(fixed&&!returnsComposition) {
+  } else if(fixed&&!returnsComposition&&recoveryMode!=='composition') {
     assert(after.plates[shown],`${t.key}: blank exit must expose an editing target`);
   }
   await idle(`${t.key}-editor-idle`);
@@ -295,7 +322,7 @@ try {
     assert.equal(stored.editorMeta.scenario,'slides');
   }
   assert.equal(hash(await readFile(source)),digest);
-  await json(out,'complete.json',{view,name,reduced,fixed,save,reopened,compat,cases:pick.map(t=>t.key),digest,
+  await json(out,'complete.json',{view,name,reduced,fixed,save,reopened,compat,recoveryMode,cases:pick.map(t=>t.key),digest,
     original:hash(original),final:hash(await readFile(file)),mtime:await stat(file).then(s=>s.mtimeMs)});
 } catch(error) {
   await json(out,'failed.json',{error:String(error),state:await state().catch(()=>null)});

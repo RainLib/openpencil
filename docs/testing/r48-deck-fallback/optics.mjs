@@ -18,7 +18,8 @@ async function decode(data, colors, mask) {
   const colorsRgb=keys.map(key=>colors[key]);
   const sx=innerWidth/w,sy=innerHeight/h;
   for (let y=0;y<h;y++) {
-    const panelBand=mask && y*sy>=mask.top;
+    if(mask?.strict&&(y*sy<mask.top||y*sy>=mask.bottom))continue;
+    const panelBand=mask && (mask.strict||y*sy>=mask.top);
     const min=panelBand ? Math.ceil(mask.left/sx):0;
     const max=panelBand ? Math.min(w,Math.floor(mask.right/sx)):w;
     for(let x=min,i=(y*w+x)*4;x<max;x++,i+=4) {

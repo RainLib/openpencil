@@ -1,0 +1,418 @@
+{
+  "reference": {
+    "trials": 17,
+    "qualified": 16,
+    "priorCases": 6,
+    "byVisibility": {
+      "target": 4,
+      "other-only": 2,
+      "no-board": 10
+    },
+    "worstAbsolutePan": 6.943,
+    "worstZoomPercent": 0.429,
+    "worstRepeatedLanding": 0,
+    "medianAbsolutePanByModel": {
+      "inspector": [
+        1.713,
+        0.832
+      ],
+      "center": [
+        53.861,
+        0.832
+      ],
+      "chrome-mid": [
+        1.713,
+        9.178
+      ],
+      "full-width": [
+        70.906,
+        32.948
+      ],
+      "keep": [
+        235.552,
+        87.072
+      ]
+    }
+  },
+  "product": {
+    "base": {
+      "trials": 16,
+      "qualified": 16,
+      "hidden": 0,
+      "worstAbsolutePan": 967.915
+    },
+    "fixed": {
+      "trials": 16,
+      "qualified": 16,
+      "hidden": 12,
+      "worstAbsolutePan": 5.879
+    },
+    "reduced": {
+      "trials": 2,
+      "qualified": 2,
+      "hidden": 2,
+      "worstAbsolutePan": 2.029
+    },
+    "saved": {
+      "trials": 1,
+      "qualified": 1,
+      "hidden": 1,
+      "worstAbsolutePan": 2.029
+    },
+    "reopened": {
+      "trials": 1,
+      "qualified": 1,
+      "hidden": 1,
+      "worstAbsolutePan": 0.068
+    }
+  },
+  "compare": {
+    "sharedLaunches": 16,
+    "sameSlide": 16,
+    "worstPrelaunchPanDifference": 0.126,
+    "baseline": {
+      "target": 16,
+      "other-only": 0,
+      "no-board": 0
+    },
+    "candidate": {
+      "target": 4,
+      "other-only": 2,
+      "no-board": 10
+    }
+  },
+  "reduction": [
+    {
+      "lane": "reduced-east-narrow",
+      "launchSubmits": 1,
+      "returnSubmits": 1
+    },
+    {
+      "lane": "reduced-east-wide",
+      "launchSubmits": 1,
+      "returnSubmits": 1
+    }
+  ],
+  "motion": [
+    {
+      "trial": 1,
+      "phase": "a-replay",
+      "submits": 50,
+      "observerRaf": 50
+    },
+    {
+      "trial": 1,
+      "phase": "a-to-b",
+      "submits": 51,
+      "observerRaf": 51
+    },
+    {
+      "trial": 1,
+      "phase": "b-settled",
+      "submits": 84,
+      "observerRaf": 84
+    },
+    {
+      "trial": 1,
+      "phase": "b-to-a",
+      "submits": 58,
+      "observerRaf": 58
+    },
+    {
+      "trial": 1,
+      "phase": "closed-idle",
+      "submits": 0,
+      "observerRaf": 18
+    },
+    {
+      "trial": 2,
+      "phase": "a-replay",
+      "submits": 50,
+      "observerRaf": 50
+    },
+    {
+      "trial": 2,
+      "phase": "a-to-b",
+      "submits": 51,
+      "observerRaf": 51
+    },
+    {
+      "trial": 2,
+      "phase": "b-settled",
+      "submits": 84,
+      "observerRaf": 84
+    },
+    {
+      "trial": 2,
+      "phase": "b-to-a",
+      "submits": 58,
+      "observerRaf": 58
+    },
+    {
+      "trial": 2,
+      "phase": "closed-idle",
+      "submits": 0,
+      "observerRaf": 18
+    },
+    {
+      "trial": 3,
+      "phase": "a-replay",
+      "submits": 50,
+      "observerRaf": 50
+    },
+    {
+      "trial": 3,
+      "phase": "a-to-b",
+      "submits": 50,
+      "observerRaf": 50
+    },
+    {
+      "trial": 3,
+      "phase": "b-settled",
+      "submits": 84,
+      "observerRaf": 84
+    },
+    {
+      "trial": 3,
+      "phase": "b-to-a",
+      "submits": 58,
+      "observerRaf": 58
+    },
+    {
+      "trial": 3,
+      "phase": "closed-idle",
+      "submits": 0,
+      "observerRaf": 18
+    }
+  ],
+  "priorCases": [
+    {
+      "lane": "pen-east-narrow",
+      "key": "blank-split-certified",
+      "visibility": "other-only",
+      "shown": "B",
+      "entry": {
+        "pan": [
+          460.169,
+          114.005
+        ],
+        "zoom": 0.999982,
+        "gain": [
+          1.5,
+          1.504
+        ],
+        "edges": 30
+      },
+      "exit": {
+        "pan": [
+          447.115,
+          314.686
+        ],
+        "zoom": 0.401176,
+        "gain": [
+          1.507,
+          1.5
+        ],
+        "edges": 31
+      },
+      "effectiveInset": 228.748,
+      "modelResidual": {
+        "zoom": 0.00066,
+        "pan": [
+          0.236,
+          -0.741
+        ]
+      }
+    },
+    {
+      "lane": "pen-east-wide",
+      "key": "blank-split-certified",
+      "visibility": "other-only",
+      "shown": "B",
+      "entry": {
+        "pan": [
+          700,
+          179.5
+        ],
+        "zoom": 1,
+        "gain": [
+          1.503,
+          1.504
+        ],
+        "edges": 49
+      },
+      "exit": {
+        "pan": [
+          631.465,
+          269.393
+        ],
+        "zoom": 0.73133,
+        "gain": [
+          1.5,
+          1.505
+        ],
+        "edges": 49
+      },
+      "effectiveInset": 231.056,
+      "modelResidual": {
+        "zoom": -0.002391,
+        "pan": [
+          1.23,
+          0.689
+        ]
+      }
+    },
+    {
+      "lane": "pen-east-wide",
+      "key": "blank-above",
+      "visibility": "no-board",
+      "shown": "A",
+      "entry": {
+        "pan": [
+          -551.266,
+          1271.5
+        ],
+        "zoom": 1,
+        "gain": [
+          1.5,
+          1.504
+        ],
+        "edges": 41
+      },
+      "exit": {
+        "pan": [
+          -285.03,
+          1064.833
+        ],
+        "zoom": 0.731442,
+        "gain": [
+          1.498,
+          1.493
+        ],
+        "edges": 41
+      },
+      "effectiveInset": 230.96,
+      "modelResidual": {
+        "zoom": -0.00228,
+        "pan": [
+          2.815,
+          -5.093
+        ]
+      }
+    },
+    {
+      "lane": "pen-west-narrow",
+      "key": "blank-split-certified",
+      "visibility": "no-board",
+      "shown": "C",
+      "entry": {
+        "pan": [
+          -1239.675,
+          171.498
+        ],
+        "zoom": 1.000002,
+        "gain": [
+          1.5,
+          1.504
+        ],
+        "edges": 18
+      },
+      "exit": {
+        "pan": [
+          -234.681,
+          335.925
+        ],
+        "zoom": 0.399927,
+        "gain": [
+          1.508,
+          1.49
+        ],
+        "edges": 23
+      },
+      "effectiveInset": 229.228,
+      "modelResidual": {
+        "zoom": -0.000598,
+        "pan": [
+          -0.733,
+          -2.528
+        ]
+      }
+    },
+    {
+      "lane": "pen-west-wide",
+      "key": "blank-above",
+      "visibility": "no-board",
+      "shown": "A",
+      "entry": {
+        "pan": [
+          249.031,
+          1326.5
+        ],
+        "zoom": 1,
+        "gain": [
+          1.5,
+          1.504
+        ],
+        "edges": 41
+      },
+      "exit": {
+        "pan": [
+          300.807,
+          1112.248
+        ],
+        "zoom": 0.73138,
+        "gain": [
+          1.498,
+          1.507
+        ],
+        "edges": 41
+      },
+      "effectiveInset": 231.014,
+      "modelResidual": {
+        "zoom": -0.002341,
+        "pan": [
+          1.457,
+          1.966
+        ]
+      }
+    },
+    {
+      "lane": "pen-west-wide",
+      "key": "blank-half",
+      "visibility": "no-board",
+      "shown": "C",
+      "entry": {
+        "pan": [
+          -534.548,
+          409.506
+        ],
+        "zoom": 0.500027,
+        "gain": [
+          1.501,
+          1.483
+        ],
+        "edges": 61
+      },
+      "exit": {
+        "pan": [
+          -273.747,
+          442.073
+        ],
+        "zoom": 0.366443,
+        "gain": [
+          1.497,
+          1.504
+        ],
+        "edges": 74
+      },
+      "effectiveInset": 229.752,
+      "modelResidual": {
+        "zoom": -0.000437,
+        "pan": [
+          1.832,
+          4.609
+        ]
+      }
+    }
+  ]
+}
