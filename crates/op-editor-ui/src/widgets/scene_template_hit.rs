@@ -10,7 +10,7 @@
 use op_editor_core::AssetCenterTab;
 
 use super::scene_template_card_actions::SCENE_TEMPLATE_BASIS_CHIP_HOVER;
-use super::scene_template_panel::goodies_shaders::{card_hover, category_hover};
+use super::scene_template_panel::goodies_shaders::{can_add, category_hover, preview_hover};
 use super::scene_template_panel::{
     filter_hover_token, tab_hover_token, SceneTemplateHit, SceneTemplatePanel,
     GENERATE_INPUT_PAD_X, GENERATE_TEXT_SIZE, SCENE_TEMPLATE_CLOSE_HOVER,
@@ -66,16 +66,8 @@ impl SceneTemplatePanel<'_> {
                 return Some(category_hover(index));
             }
             return gallery
-                .viewport
-                .contains(point)
-                .then(|| {
-                    gallery
-                        .cards
-                        .iter()
-                        .find(|card| card.rect.contains(point))
-                        .map(|card| card_hover(card.index))
-                })
-                .flatten();
+                .preview_at(point)
+                .map(|(index, sample)| preview_hover(index, sample));
         }
         if !self.tab().has_search() {
             return None;
@@ -152,12 +144,8 @@ impl SceneTemplatePanel<'_> {
             {
                 return Some(SceneTemplateHit::SelectShaderCategory(*category));
             }
-            if gallery.viewport.contains(point) {
-                if let Some(card) = gallery.cards.iter().find(|card| {
-                    self.shader_action_visible(card.index) && card.action.contains(point)
-                }) {
-                    return Some(SceneTemplateHit::AddShaderFill(card.index));
-                }
+            if let Some((index, _)) = gallery.preview_at(point).filter(|_| can_add(self.state)) {
+                return Some(SceneTemplateHit::AddShaderFill(index));
             }
             return Some(SceneTemplateHit::Inside);
         }

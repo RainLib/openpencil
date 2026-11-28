@@ -39,7 +39,8 @@ const CARD_GAP: f32 = 32.0;
 const TITLE_H: f32 = 40.0;
 const CAPTION_H: f32 = 35.0;
 const CATEGORY_HOVER: usize = 100_000;
-const CARD_HOVER: usize = 100_020;
+const PREVIEW_HOVER: usize = 100_020;
+const PREVIEWS_PER_CARD: usize = 3;
 
 pub(crate) fn category_label(category: AssetShaderCategory) -> &'static str {
     match category {
@@ -64,8 +65,8 @@ pub(crate) fn category_hover(index: usize) -> usize {
     CATEGORY_HOVER + index
 }
 
-pub(crate) fn card_hover(index: usize) -> usize {
-    CARD_HOVER + index
+pub(crate) fn preview_hover(index: usize, sample: usize) -> usize {
+    PREVIEW_HOVER + index * PREVIEWS_PER_CARD + sample
 }
 
 fn preset_fill(index: usize, author: bool) -> Option<PenFill> {
@@ -166,10 +167,16 @@ thread_local! {
 
 pub(crate) struct ShaderCard {
     pub(crate) index: usize,
-    pub(crate) rect: Rect,
-    pub(crate) preview: Rect,
-    pub(crate) action: Rect,
-    pub(crate) details: [Rect; 2],
+    rect: Rect,
+    pub(crate) previews: [Rect; PREVIEWS_PER_CARD],
+}
+
+impl ShaderCard {
+    // All samples of this preset perform the same action. Keep one keyboard
+    // and accessibility stop per preset, at the primary sample's button.
+    pub(crate) fn action(&self) -> Rect {
+        preview_action(self.previews[0])
+    }
 }
 
 pub(crate) struct ShaderLayout {
@@ -178,6 +185,29 @@ pub(crate) struct ShaderLayout {
     pub(crate) cards: Vec<ShaderCard>,
     pub(crate) max_scroll: f32,
     pub(crate) offset: f32,
+}
+
+impl ShaderLayout {
+    pub(crate) fn preview_at(&self, point: Point2D) -> Option<(usize, usize)> {
+        if !self.viewport.contains(point) {
+            return None;
+        }
+        self.cards.iter().find_map(|card| {
+            card.previews
+                .iter()
+                .position(|&rect| rect.contains(point) && intersects(rect, self.viewport))
+                .map(|sample| (card.index, sample))
+        })
+    }
+}
+
+fn preview_action(rect: Rect) -> Rect {
+    Rect::xywh(
+        rect.origin.x + 8.0,
+        rect.origin.y + (rect.size.y - 38.0).max(0.0),
+        (rect.size.x - 16.0).clamp(0.0, 166.0),
+        rect.size.y.min(30.0),
+    )
 }
 
 pub(crate) fn intersects(a: Rect, b: Rect) -> bool {
@@ -242,21 +272,12 @@ impl SceneTemplatePanel<'_> {
             .map(|(i, index)| {
                 let x = viewport.origin.x + (i % columns) as f32 * (w + CARD_GAP);
                 let y = viewport.origin.y + (i / columns) as f32 * stride - offset;
-                let preview = Rect::xywh(x, y + TITLE_H, w, h);
-                let action_w = (w - 16.0).clamp(0.0, 166.0);
-                let action = Rect::xywh(
-                    x + 8.0,
-                    preview.origin.y + (h - 38.0).max(0.0),
-                    action_w,
-                    h.min(30.0),
-                );
-                let detail_top = preview.origin.y + h + CAPTION_H;
+                let detail_top = y + TITLE_H + h + CAPTION_H;
                 ShaderCard {
                     index,
                     rect: Rect::xywh(x, y, w, card_h),
-                    preview,
-                    action,
-                    details: [
+                    previews: [
+                        Rect::xywh(x, y + TITLE_H, w, h),
                         Rect::xywh(x, detail_top, detail_w, detail_h),
                         Rect::xywh(x + detail_w + 12.0, detail_top, detail_w, detail_h),
                     ],
@@ -270,13 +291,6 @@ impl SceneTemplatePanel<'_> {
             max_scroll,
             offset,
         }
-    }
-
-    pub(crate) fn shader_action_visible(&self, index: usize) -> bool {
-        let center = &self.state.editor_ui.scene_template_center;
-        self.touch_density_active()
-            || center.hover == Some(card_hover(index))
-            || center.chrome_focus == AssetCenterFocus::AddShader(index)
     }
 
     pub(crate) fn paint_shader_gallery(&self, cx: &mut PaintCx<'_>, panel: Rect) {
@@ -301,7 +315,7 @@ impl SceneTemplatePanel<'_> {
         }
         let eligible = can_add(self.state);
         let guidance = if eligible {
-            "Built-in SkSL · hover a preview to see its actions"
+            "Built-in SkSL · click a preview to add its fill"
         } else {
             "Select one editable shape to add a shader fill."
         };
@@ -352,8 +366,6 @@ impl SceneTemplatePanel<'_> {
         eligible: bool,
     ) {
         let center = &self.state.editor_ui.scene_template_center;
-        let hovered = center.hover == Some(card_hover(card.index));
-        let focused = center.chrome_focus == AssetCenterFocus::AddShader(card.index);
         self.paint_text(
             cx,
             preset_name(card.index),
@@ -361,26 +373,38 @@ impl SceneTemplatePanel<'_> {
             23.0,
             self.theme.foreground,
         );
-        if intersects(card.preview, viewport) {
-            let preview_ms = self
-                .now_ms()
-                .saturating_sub(center.entrance_started_ms.unwrap_or(0))
-                % 1_600;
+        let preview_ms = self
+            .now_ms()
+            .saturating_sub(center.entrance_started_ms.unwrap_or(0))
+            % 1_600;
+        for (sample, preview) in card.previews.into_iter().enumerate() {
+            if !intersects(preview, viewport) {
+                continue;
+            }
+            let hovered = center.hover == Some(preview_hover(card.index, sample));
+            let focused =
+                sample == 0 && center.chrome_focus == AssetCenterFocus::AddShader(card.index);
             let live = paint_sample(
                 cx,
-                card.preview,
+                preview,
                 card.index,
-                0,
+                sample,
                 preview_ms,
                 hovered && !self.state.editor_ui.reduced_motion,
             );
             if hovered || focused {
                 cx.backend
-                    .stroke_round_rect(card.preview, 6.0, self.theme.ring, 1.0);
+                    .stroke_round_rect(preview, 6.0, self.theme.ring, 1.0);
             }
-            if self.shader_action_visible(card.index) {
+            let show_action = if sample == 0 {
+                hovered || focused || self.touch_density_active()
+            } else {
+                hovered && eligible
+            };
+            if show_action {
+                let action = preview_action(preview);
                 let bg = self.theme.popover.with_alpha(0.94);
-                cx.backend.fill_round_rect(card.action, 6.0, bg);
+                cx.backend.fill_round_rect(action, 6.0, bg);
                 self.paint_text(
                     cx,
                     if eligible {
@@ -388,7 +412,7 @@ impl SceneTemplatePanel<'_> {
                     } else {
                         "Select an editable shape"
                     },
-                    card.action.origin + Point2D::new(8.0, card.action.size.y / 2.0 + 4.0),
+                    action.origin + Point2D::new(8.0, action.size.y / 2.0 + 4.0),
                     11.0,
                     if eligible {
                         self.theme.foreground
@@ -397,36 +421,19 @@ impl SceneTemplatePanel<'_> {
                     },
                 );
             }
+            let (label, gap, size) = match sample {
+                0 if live => ("Live preview · SkSL", 18.0, 11.0),
+                0 => ("Still preview · SkSL", 18.0, 11.0),
+                1 => ("Shader only", 14.0, 10.0),
+                _ => ("Detail", 14.0, 10.0),
+            };
             self.paint_text(
                 cx,
-                if live {
-                    "Live preview · SkSL"
-                } else {
-                    "Still preview · SkSL"
-                },
-                card.preview.origin + Point2D::new(0.0, card.preview.size.y + 18.0),
-                11.0,
+                label,
+                preview.origin + Point2D::new(0.0, preview.size.y + gap),
+                size,
                 self.theme.muted_foreground,
             );
-        }
-        for (detail, label) in card.details.iter().zip(["Shader only", "Detail"]) {
-            if intersects(*detail, viewport) {
-                paint_sample(
-                    cx,
-                    *detail,
-                    card.index,
-                    if label == "Detail" { 2 } else { 1 },
-                    0,
-                    false,
-                );
-                self.paint_text(
-                    cx,
-                    label,
-                    detail.origin + Point2D::new(0.0, detail.size.y + 14.0),
-                    10.0,
-                    self.theme.muted_foreground,
-                );
-            }
         }
     }
 }

@@ -30,7 +30,7 @@ impl SceneTemplatePanel<'_> {
                     gallery
                         .cards
                         .into_iter()
-                        .map(|card| (Focus::AddShader(card.index), card.action)),
+                        .map(|card| (Focus::AddShader(card.index), card.action())),
                 );
             }
         }
@@ -64,11 +64,12 @@ pub(crate) fn set_focus(state: &mut EditorState, focus: Focus, panel: Rect) {
         if let Some(view) = SceneTemplatePanel::for_editor(state) {
             let layout = view.shader_layout(panel);
             if let Some(card) = layout.cards.iter().find(|c| c.index == index) {
+                let action = card.action();
                 let top = layout.viewport.origin.y;
                 let visible_bottom = top + layout.viewport.size.y;
-                let bottom = card.action.origin.y + card.action.size.y;
-                let shift = if card.action.origin.y < top {
-                    card.action.origin.y - top
+                let bottom = action.origin.y + action.size.y;
+                let shift = if action.origin.y < top {
+                    action.origin.y - top
                 } else {
                     (bottom - visible_bottom).max(0.0)
                 };
