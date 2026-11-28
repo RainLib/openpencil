@@ -134,13 +134,17 @@ fn replacement_conflict_external_clear_and_non_file_modes_keep_their_contracts()
     }
 }
 
-#[test]
-fn bound_save_keeps_only_live_selection_in_memory_not_on_disk() {
+fn bound_save_path() -> std::path::PathBuf {
     let nonce = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    let path = std::env::temp_dir().join(format!("op-r68-{}-{nonce}.op", std::process::id()));
+    std::env::temp_dir().join(format!("op-bound-{}-{nonce}.op", std::process::id()))
+}
+
+#[test]
+fn bound_save_keeps_only_live_selection_in_memory_not_on_disk() {
+    let path = bound_save_path();
     let mut state = bound(&path);
     let mut doc = deck();
     doc["pages"][0]["children"].as_array_mut().unwrap().pop();
@@ -161,4 +165,35 @@ fn bound_save_keeps_only_live_selection_in_memory_not_on_disk() {
     assert!(saved.get("fileBoundEdit").is_none());
     assert!(saved.get("selectedIds").is_none());
     assert!(reloaded.unwrap().selection.is_empty());
+}
+
+#[test]
+fn bound_save_roundtrips_placed_linear_geometry() {
+    let path = bound_save_path();
+    let mut state = bound(&path);
+    let mut doc = deck();
+    let fill = json!([{
+        "type": "linear_gradient",
+        "angle": 118.61045966596521_f64,
+        "boxGeometry": {"center": [0.375, -0.3409090909090909], "length": 1.4238595552433713},
+        "stops": [{"offset": 0.0, "color": "#08bb68"}, {"offset": 1.0, "color": "#d92bfc"}]
+    }]);
+    doc["pages"][0]["children"][0]["fill"] = fill.clone();
+    let reply = handle_web_canvas_request(
+        "POST",
+        "/api/file/save",
+        &json!({"baseVersion":0,"document":doc,"fileBoundEdit":true}).to_string(),
+        &mut state,
+    );
+    let bytes = std::fs::read_to_string(&path);
+    let reopened = crate::mcp_serve::load_editor_state(&path);
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(reply.status, "200 OK", "{}", reply.body);
+    let bytes = bytes.unwrap();
+    // The old best-effort reader wrote 118.6104596659652, one f64 step away.
+    assert!(bytes.contains("118.61045966596521"));
+    for state in [state.editor, reopened.unwrap()] {
+        let roundtrip = serde_json::to_value(state.doc).unwrap();
+        assert_eq!(roundtrip["pages"][0]["children"][0]["fill"], fill);
+    }
 }

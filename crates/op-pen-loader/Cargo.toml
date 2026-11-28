@@ -32,7 +32,8 @@ op-editor-core = { path = "../op-editor-core" }
 op-util = { path = "../op-util" }
 # Payload DTOs round-trip through serde JSON.
 serde = { workspace = true }
-serde_json = { workspace = true }
+# Browser sync, Save and Open must recover the exact authored f64 geometry.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 serde_stacker = { workspace = true }
 
 [dev-dependencies]

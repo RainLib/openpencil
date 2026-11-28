@@ -126,6 +126,17 @@ impl WidgetHost {
         true
     }
 
+    #[cfg(test)]
+    pub fn apply_press(
+        &mut self,
+        x: f32,
+        y: f32,
+        viewport_width: f32,
+        viewport_height: f32,
+    ) -> bool {
+        self.apply_press_with_gradient_point(x, y, viewport_width, viewport_height, None)
+    }
+
     /// Mouse-press handler. Returns whether anything visible changed.
     ///
     /// A strictly ordered hit-test ladder: overlays before panels before
@@ -137,16 +148,6 @@ impl WidgetHost {
     /// the `press_*_tiers.rs` siblings only to respect the per-file line
     /// cap. This ladder is deliberately NOT shared with the native host:
     /// the two differ in tier order and gating in several places.
-    pub fn apply_press(
-        &mut self,
-        x: f32,
-        y: f32,
-        viewport_width: f32,
-        viewport_height: f32,
-    ) -> bool {
-        self.apply_press_with_gradient_point(x, y, viewport_width, viewport_height, None)
-    }
-
     pub(crate) fn apply_press_with_gradient_point(
         &mut self,
         x: f32,

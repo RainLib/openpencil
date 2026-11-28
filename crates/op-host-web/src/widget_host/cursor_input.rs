@@ -10,7 +10,7 @@ use super::WidgetHost;
 use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 
 impl WidgetHost {
-    /// Apply canvas/panel drag and chrome hover.
+    #[cfg(test)]
     pub fn apply_cursor_move(&mut self, x: f32, y: f32) -> bool {
         self.apply_cursor_move_with_drag_point(x, y, None, None)
     }
