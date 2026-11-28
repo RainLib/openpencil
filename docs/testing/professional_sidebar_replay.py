@@ -121,7 +121,7 @@ def main():
     report={"baseline":args.baseline,"wasm":hashlib.sha256((args.bundle/"op_host_web_bg.wasm").read_bytes()).hexdigest()}
     try:
         with local_daemon(args,blank=True) as url:
-            assert int(url.split(":")[-1].strip("/")) not in range(4310,4317)
+            assert int(url.split(":")[-1].strip("/")) not in range(4310,4319)
             with urlopen(url+"pkg/op_host_web_bg.wasm",timeout=10) as response:
                 assert hashlib.sha256(response.read()).hexdigest() == report["wasm"]
             b=LocalChrome(args.out,url)

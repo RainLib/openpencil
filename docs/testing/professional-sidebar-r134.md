@@ -93,7 +93,7 @@ observed `(362, 406)` edges.
 
 Use supplied prebuilt assets and a new output directory. Each replay
 starts a private Chrome and daemon on an OS-selected loopback port and
-rejects 4310–4316. Add `--baseline` to the first command only when using
+rejects 4310–4318. Add `--baseline` to the first command only when using
 the old R130 bundle. The focused R130 check is opt-in so its previous lanes
 still replay against their original packages.
 
@@ -122,3 +122,29 @@ The child's old base already reports 3,558 duplicate host lines against
 baseline was changed. The application check found no cherry-pick overlap
 with that integration head.
 Raw scratch receipts and PNGs are under `/tmp/op-r134-sidebar.tENj9v`.
+
+## Integrated result
+
+At the same 100% authored camera, the **562 × 720** insertion centre is
+now **(500, 360)**, from **(488, 360)** before R134. At **760 × 720** it
+stays **(599, 360)**. The live Pen badge centres are x500 and x599. The
+Shader art, world origin, first-open preference and complete chrome are
+not the same. [Pen at 562](r128-r132-integration/pen-562-selected.png) ·
+[Integrated OpenPencil at 562](professional-sidebar-r134-562.png)
+
+Chrome passed all 12 sidebar widths, the five stricter responsive Inspector
+and Shader lanes, actual painted animation, File → Save HTTP 200, the cold
+reopen in a different profile and daemon, and one Undo. In the 562 sidebar
+test the x384 press stayed in the sidebar and x395 picked the Rectangle.
+The test confirmed paint in both regions and did not move the document.
+The shared Rust tests plus the Native Skia menu suite passed **50 test
+executions** on the one existing `target`. The optimized Web release,
+which includes R129 Settings and snapping, is **6,146,655 gzip bytes**
+with zero `env.*` imports. No prior preview was replaced.
+
+The **4318** loopback preview uses that exact release and a copied animation
+sample. Fresh Chrome downloaded the verified Wasm and painted the actual
+moving animation. The preview inspection did not write the sample file.
+[Open in Chrome](http://127.0.0.1:4318/) ·
+[Integrated machine receipts](professional-sidebar-r134-integrated.json) ·
+[Settings and snapping verification](r129-context-settings/implementation.md#integrated-build-and-actual-browser-result)

@@ -1,0 +1,274 @@
+{
+  "wasm": "345f66950289bea83d715aa9042338d870381c15a7ebd353f91c27bff69a1369",
+  "gzipBytes": 6146655,
+  "gzipLimit": 6291456,
+  "envImports": 0,
+  "rustExecutionsPassed": 50,
+  "fixedCargoTarget": "target",
+  "preview": {
+    "url": "http://127.0.0.1:4318/",
+    "wasmSha256": "345f66950289bea83d715aa9042338d870381c15a7ebd353f91c27bff69a1369",
+    "viewport": [
+      1298,
+      1029,
+      2
+    ],
+    "region": [
+      665,
+      410,
+      965,
+      600
+    ],
+    "changedRgb": 102152,
+    "screenshotSha256": "fd807b858817a0c992843d7088e874cab2dacfca6e683e95039e09c94af1641d",
+    "readOnly": true,
+    "unchangedFile": "74f1447354b73b4d988796737bda2ec7bc51c3e5ca0ae4685f7d1af8a1d68ef8"
+  },
+  "sidebarWidths": {
+    "820": {
+      "sidebarRight": 386,
+      "toolsRight": 430,
+      "canvas": [
+        386,
+        52,
+        591,
+        720
+      ],
+      "inspector": [
+        591,
+        52,
+        812,
+        712
+      ]
+    },
+    "768": {
+      "sidebarRight": 386,
+      "toolsRight": 430,
+      "canvas": [
+        386,
+        52,
+        539,
+        720
+      ],
+      "inspector": [
+        539,
+        52,
+        760,
+        712
+      ]
+    },
+    "767": {
+      "sidebarRight": 386,
+      "toolsRight": 430,
+      "canvas": [
+        386,
+        52,
+        767,
+        720
+      ],
+      "inspector": null
+    },
+    "640": {
+      "sidebarRight": 386,
+      "toolsRight": 430,
+      "canvas": [
+        386,
+        52,
+        640,
+        720
+      ],
+      "inspector": null
+    },
+    "600": {
+      "sidebarRight": 386,
+      "toolsRight": 430,
+      "canvas": [
+        386,
+        52,
+        600,
+        720
+      ],
+      "inspector": null
+    },
+    "562": {
+      "sidebarRight": 386,
+      "toolsRight": 430,
+      "canvas": [
+        386,
+        52,
+        562,
+        720
+      ],
+      "inspector": null
+    },
+    "548": {
+      "sidebarRight": 386,
+      "toolsRight": 430,
+      "canvas": [
+        386,
+        52,
+        548,
+        720
+      ],
+      "inspector": null
+    },
+    "443": {
+      "sidebarRight": 386,
+      "toolsRight": 430,
+      "canvas": [
+        386,
+        52,
+        443,
+        720
+      ],
+      "inspector": null
+    },
+    "442": {
+      "sidebarRight": 386,
+      "toolsRight": 430,
+      "canvas": [
+        386,
+        52,
+        442,
+        720
+      ],
+      "inspector": null
+    },
+    "441": {
+      "sidebarRight": 385,
+      "toolsRight": 429,
+      "canvas": [
+        385,
+        52,
+        441,
+        720
+      ],
+      "inspector": null
+    },
+    "440": {
+      "sidebarRight": 384,
+      "toolsRight": 428,
+      "canvas": [
+        384,
+        52,
+        440,
+        720
+      ],
+      "inspector": null
+    },
+    "128": {
+      "sidebarRight": 72,
+      "toolsRight": 116,
+      "canvas": [
+        72,
+        52,
+        128,
+        720
+      ],
+      "inspector": null
+    }
+  },
+  "inspectorLanes": [
+    "shader562",
+    "shader760",
+    "shape562",
+    "shape760",
+    "shape820"
+  ],
+  "sidebarHitWitness": {
+    "paint": {
+      "at-384": [
+        39,
+        39,
+        42
+      ],
+      "at-431": [
+        189,
+        199,
+        217
+      ],
+      "diff": 485
+    },
+    "sidebar-body-pointer": [
+      true,
+      384,
+      590
+    ],
+    "canvas-pointer": [
+      true,
+      395,
+      590
+    ],
+    "undo": "empty scratch document"
+  },
+  "shader": {
+    "shader562": {
+      "placement": {
+        "preselection": [
+          500.0,
+          360.0
+        ],
+        "authored-projection": [
+          500.0,
+          360.0
+        ]
+      },
+      "motion-rgb-changes": 23521,
+      "inspectorHidden": true
+    },
+    "shader760": {
+      "placement": {
+        "preselection": [
+          599.0,
+          360.0
+        ],
+        "authored-projection": [
+          599.0,
+          360.0
+        ]
+      },
+      "motion-rgb-changes": 23544,
+      "inspectorHidden": true
+    },
+    "fileRoundTrip": {
+      "wide": {
+        "viewport": [
+          1298,
+          1029,
+          2,
+          false
+        ],
+        "save": {
+          "statuses": [
+            200
+          ],
+          "sha256": "74f1447354b73b4d988796737bda2ec7bc51c3e5ca0ae4685f7d1af8a1d68ef8"
+        },
+        "cold-reopen": {
+          "layer": "Iridescent Glass \u2014 Shader Example",
+          "all-authored-fields-match": true
+        },
+        "undo": "empty document and no selection"
+      },
+      "narrow": {
+        "viewport": [
+          562,
+          720,
+          2,
+          false
+        ],
+        "save": {
+          "statuses": [
+            200
+          ],
+          "sha256": "cbd65d63c19dc3df5c74fbb8c4f37514d54a0956d80f03ad3a1dc97828fc0f86"
+        },
+        "cold-reopen": {
+          "layer": "Iridescent Glass \u2014 Shader Example",
+          "all-authored-fields-match": true
+        },
+        "undo": "empty document and no selection"
+      }
+    }
+  }
+}
