@@ -122,7 +122,7 @@ pub fn editor_state_to_active_page_layout_scene(
 
 pub(crate) fn active_canvas_scene(
     state: &op_editor_core::EditorState,
-    canvas_text_height: Option<&crate::CanvasTextHeight>,
+    canvas_text_measure: Option<&crate::CanvasTextMeasure>,
     canvas_line_boxes: &mut CanvasLineBoxes,
     draft_roots: Option<&[jian_ops_schema::node::PenNode]>,
 ) -> LayoutScene {
@@ -130,7 +130,7 @@ pub(crate) fn active_canvas_scene(
         state,
         state.editor_ui.workspace.visible,
         normal_presentation(state),
-        canvas_text_height.map(|measure| (measure, canvas_line_boxes)),
+        canvas_text_measure.map(|measure| (measure, canvas_line_boxes)),
         draft_roots,
     )
 }
@@ -168,7 +168,7 @@ fn active_scene(
     state: &op_editor_core::EditorState,
     paged: bool,
     full_content: bool,
-    canvas_text_height: Option<(&crate::CanvasTextHeight, &mut CanvasLineBoxes)>,
+    canvas_text_measure: Option<(&crate::CanvasTextMeasure, &mut CanvasLineBoxes)>,
     draft_roots: Option<&[jian_ops_schema::node::PenNode]>,
 ) -> LayoutScene {
     let (mut pages, active_page_index, roots): (
@@ -263,22 +263,22 @@ fn active_scene(
     }
     let active_meta = &pages[active_page_index];
     // Measure the authored nodes, not Ref projections or resolved bindings.
-    let heights = canvas_text_height.map(|(measure, line_boxes)| {
-        let heights = crate::canvas_text_height::collect(roots, measure);
+    let measurements = canvas_text_measure.map(|(measure, line_boxes)| {
+        let measurements = crate::canvas_text_metrics::collect(roots, measure);
         line_boxes.extend(
-            heights
+            measurements
                 .iter()
                 .filter_map(|(id, m)| m.line_box.map(|line_box| ((*id).to_owned(), line_box))),
         );
-        heights
+        measurements
     });
-    let payload = match heights.as_ref().filter(|heights| !heights.is_empty()) {
-        Some(heights) => crate::adapter::build_page_with_heights(
+    let payload = match measurements.as_ref().filter(|sizes| !sizes.is_empty()) {
+        Some(measurements) => crate::adapter::build_page_with_canvas_text(
             &active_meta.id,
             &active_meta.name,
             prepared.as_ref(),
             crate::adapter::layout_measure_backend(),
-            Some(heights),
+            Some(measurements),
         ),
         None => crate::adapter::pen_roots_to_page_payload(
             &active_meta.id,

@@ -25,18 +25,15 @@ impl WidgetHostNative {
         let last_chat_session_index = editor_state.chat.active_index();
         let mut scene_cache = op_pen_loader::SceneBuildCache::new();
         let fonts = std::cell::OnceCell::new();
-        scene_cache.set_canvas_text_height(std::rc::Rc::new(move |text, family, size, width| {
+        scene_cache.set_canvas_text_measure(std::rc::Rc::new(move |request| {
             let fonts = fonts.get_or_init(crate::backend::skia::canvas_font_resolver);
-            let line_box = measure_canvas_line_box(fonts, text, family, size);
-            let height = op_editor_ui::widgets::canvas_text_edit::measure_canvas_auto_wrap_height(
-                text,
-                family,
-                size,
-                width,
-                line_box,
-                |run, family, size| fonts.measure_text(run, size, Some(family), 400, false),
-            )?;
-            Some(op_pen_loader::CanvasTextMeasurement { height, line_box })
+            op_editor_ui::widgets::canvas_text_edit::measure_canvas_text(
+                request,
+                |run, family, size, weight, italic| {
+                    fonts.measure_text(run, size, Some(family), weight, italic)
+                },
+                |text, family, size| measure_canvas_line_box(fonts, text, family, size),
+            )
         }));
         Self {
             editor_state,

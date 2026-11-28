@@ -19,14 +19,14 @@ use op_editor_core::canvas_line_box::CanvasLineBoxes;
 use op_editor_core::scene_vars::VariableTable;
 use std::rc::Rc;
 
-use crate::{CanvasStrokeGeometry, CanvasTextHeight};
+use crate::{CanvasStrokeGeometry, CanvasTextMeasure};
 
 /// The inputs of the last layout-scene build, retained so an unchanged refresh
 /// can skip the (taffy + reshape) rebuild.
 #[derive(Default)]
 pub struct SceneBuildCache {
     last: Option<BuiltInputs>,
-    canvas_text_height: Option<Rc<CanvasTextHeight>>,
+    canvas_text_measure: Option<Rc<CanvasTextMeasure>>,
     canvas_line_boxes: CanvasLineBoxes,
     canvas_stroke_geometry: CanvasStrokeGeometry,
 }
@@ -62,8 +62,8 @@ impl SceneBuildCache {
 
     /// Supply the professional canvas's own paint measurement. Read-only,
     /// preview, authored geometry, and export keep their existing layout.
-    pub fn set_canvas_text_height(&mut self, measure: Rc<CanvasTextHeight>) {
-        self.canvas_text_height = Some(measure);
+    pub fn set_canvas_text_measure(&mut self, measure: Rc<CanvasTextMeasure>) {
+        self.canvas_text_measure = Some(measure);
         self.invalidate();
     }
 
@@ -91,8 +91,8 @@ impl SceneBuildCache {
         let normal_presentation = crate::editor_scene::normal_presentation(state);
         let professional_canvas =
             !normal_table_view && !state.editor_ui.preview.mode && !preserve_authored_geometry;
-        let canvas_text_height = self
-            .canvas_text_height
+        let canvas_text_measure = self
+            .canvas_text_measure
             .as_deref()
             .filter(|_| professional_canvas);
         // Resolves the active theme + transient fill/stroke ref caches + the
@@ -119,7 +119,7 @@ impl SceneBuildCache {
         self.canvas_line_boxes.clear();
         let scene = crate::editor_scene::active_canvas_scene(
             state,
-            canvas_text_height,
+            canvas_text_measure,
             &mut self.canvas_line_boxes,
             None,
         );
@@ -157,7 +157,7 @@ impl SceneBuildCache {
             && !state.editor_ui.preserve_authored_geometry;
         let scene = crate::editor_scene::active_canvas_scene(
             state,
-            self.canvas_text_height
+            self.canvas_text_measure
                 .as_deref()
                 .filter(|_| professional_canvas),
             &mut details.canvas_line_boxes,
@@ -241,13 +241,14 @@ mod tests {
         let plain = cache.maybe_rebuild(&state).unwrap();
         let calls = Rc::new(std::cell::Cell::new(0));
         let observed = Rc::clone(&calls);
-        cache.set_canvas_text_height(Rc::new(move |text, family, size, width| {
+        cache.set_canvas_text_measure(Rc::new(move |request| {
             observed.set(observed.get() + 1);
             assert_eq!(
-                (text, family, size, width),
-                ("Studio notes", "", 16.0, 72.0)
+                (request.text, request.family, request.size, request.width),
+                ("Studio notes", "", 16.0, crate::CanvasTextWidth::Wrap(72.0))
             );
             Some(crate::CanvasTextMeasurement {
+                width: None,
                 height: 57.0,
                 line_box: op_editor_core::canvas_line_box::CanvasLineBox::from_face_metrics(
                     15.5, 19.359375,
@@ -292,6 +293,142 @@ mod tests {
         );
         assert_eq!(calls.get(), 1);
         assert!(cache.canvas_line_boxes().is_empty());
+    }
+
+    #[test]
+    fn intrinsic_canvas_dimensions_follow_paint_without_writing_the_document() {
+        use crate::{CanvasTextMeasurement, CanvasTextWidth};
+        use op_editor_core::{EditorCommand, NodeId};
+
+        let doc = jian_ops_schema::load_str(
+            r#"{"version":"1.0","children":[
+              {"type":"text","id":"single","x":23,"y":-76,"textGrowth":"auto","fontSize":16,"content":"Text for alignment"},
+              {"type":"frame","id":"board","x":50,"y":60,"layout":"none","width":400,"height":200,"children":[
+                {"type":"text","id":"hard","x":12,"y":5,"textGrowth":"auto","fontFamily":"Inter","fontWeight":"700","fontStyle":"italic","lineHeight":1.5,"content":"Short\n\nLonger line"},
+                {"type":"text","id":"stored","textGrowth":"auto","width":150,"height":44,"content":"Keep stored box"},
+                {"type":"text","id":"limit","textGrowth":"auto","maxWidth":70,"content":"Keep max W"},
+                {"type":"text","id":"constraint","textGrowth":"auto","constraints":{"h":"right","v":"top"},"content":"Keep constraints"},
+                {"type":"text","id":"styled","textGrowth":"auto","content":[{"text":"Keep rich"}]},
+                {"type":"text","id":"cjk","textGrowth":"auto","content":"Studio 笔记"},
+                {"type":"text","id":"tracking","textGrowth":"auto","letterSpacing":2,"content":"Keep tracking"},
+                {"type":"text","id":"justify","textGrowth":"auto","textAlign":"justify","content":"Keep justify\nSecond"},
+                {"type":"text","id":"content-token","textGrowth":"auto","content":"$label"},
+                {"type":"text","id":"weight-token","textGrowth":"auto","fontWeight":"$weight","content":"Keep token"},
+                {"type":"text","id":"legacy","content":"Keep omitted mode"}
+              ]},
+              {"type":"frame","id":"flow","layout":"vertical","width":400,"height":200,"children":[
+                {"type":"text","id":"flow-label","textGrowth":"auto","content":"Keep flow"}
+              ]}
+            ]}"#,
+        )
+        .unwrap()
+        .value;
+        let original = doc.clone();
+        let mut state = EditorState::from_document(doc);
+        state.editor_ui.workspace.visible = false;
+        let mut cache = SceneBuildCache::new();
+        let before = cache.maybe_rebuild(&state).unwrap();
+        let face_width = Rc::new(std::cell::Cell::new(130.09375));
+        let ready = Rc::clone(&face_width);
+        cache.set_canvas_text_measure(Rc::new(move |r| {
+            assert_eq!(r.width, CanvasTextWidth::Intrinsic);
+            let (width, height) = match r.text {
+                "Text for alignment" => {
+                    assert_eq!((r.family, r.size), ("", 16.0));
+                    (ready.get(), 19.2_f32)
+                }
+                "Short\n\nLonger line" => {
+                    assert_eq!(
+                        (r.family, r.size, r.weight, r.italic),
+                        ("Inter", 0.0, 700, true)
+                    );
+                    assert_eq!(r.line_height, 1.5);
+                    (75.25, 58.5)
+                }
+                "Edit using a wider run" => (174.75, 19.2_f32),
+                _ => panic!("unexpected paint request: {}", r.text),
+            };
+            Some(CanvasTextMeasurement {
+                width: Some(width),
+                height,
+                line_box: None,
+            })
+        }));
+
+        let scene = cache.maybe_rebuild(&state).unwrap();
+        let page = scene.active_page().unwrap();
+        let single = page.find("single").unwrap();
+        assert_eq!(
+            (single.bounds.origin.x, single.bounds.origin.y),
+            (23.0, -76.0)
+        );
+        assert_eq!(
+            (single.bounds.size.x, single.bounds.size.y),
+            (130.09375, 19.2)
+        );
+        assert!(!single.text_wrap);
+        let hard = page.find("hard").unwrap();
+        assert_eq!((hard.bounds.origin.x, hard.bounds.origin.y), (62.0, 65.0));
+        assert_eq!((hard.bounds.size.x, hard.bounds.size.y), (75.25, 58.5));
+        for id in [
+            "stored",
+            "limit",
+            "constraint",
+            "styled",
+            "cjk",
+            "tracking",
+            "justify",
+            "content-token",
+            "weight-token",
+            "legacy",
+            "flow-label",
+        ] {
+            assert_eq!(
+                page.find(id).unwrap().bounds,
+                before.active_page().unwrap().find(id).unwrap().bounds,
+                "{id}"
+            );
+        }
+        assert!(cache.maybe_rebuild(&state).is_none());
+        assert_eq!(state.doc, original);
+
+        // The web font-ready path invalidates the same cache without a doc edit.
+        face_width.set(138.25);
+        cache.invalidate();
+        let ready = cache.maybe_rebuild(&state).unwrap();
+        assert_eq!(
+            ready
+                .active_page()
+                .unwrap()
+                .find("single")
+                .unwrap()
+                .bounds
+                .size
+                .x,
+            138.25
+        );
+        assert_eq!(state.doc, original);
+
+        assert!(state.apply(EditorCommand::SetNodeText {
+            node_id: NodeId::new("single"),
+            text: "Edit using a wider run".to_owned(),
+        }));
+        let edited = cache.maybe_rebuild(&state).unwrap();
+        assert_eq!(
+            edited
+                .active_page()
+                .unwrap()
+                .find("single")
+                .unwrap()
+                .bounds
+                .size
+                .x,
+            174.75
+        );
+        let jian_ops_schema::node::PenNode::Text(text) = &state.active_children()[0] else {
+            panic!("expected Text");
+        };
+        assert!(text.width.is_none() && text.height.is_none() && text.font_family.is_none());
     }
 
     #[test]

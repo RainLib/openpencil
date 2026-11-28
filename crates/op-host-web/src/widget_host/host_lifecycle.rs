@@ -273,20 +273,18 @@ impl WidgetHost {
     #[cfg(feature = "canvaskit")]
     pub(crate) fn set_canvas_text_advance(
         &mut self,
-        advance: impl Fn(&str, &str, f32) -> f32 + 'static,
+        advance: impl Fn(&str, &str, f32, u16, bool) -> f32 + 'static,
         line_metrics: impl Fn(&str, &str, f32) -> Option<op_editor_core::canvas_line_box::CanvasLineBox>
             + 'static,
     ) {
-        self.scene_cache.set_canvas_text_height(std::rc::Rc::new(
-            move |text, family, size, width| {
-                let line_box = line_metrics(text, family, size);
-                let height =
-                    op_editor_ui::widgets::canvas_text_edit::measure_canvas_auto_wrap_height(
-                        text, family, size, width, line_box, &advance,
-                    )?;
-                Some(op_pen_loader::CanvasTextMeasurement { height, line_box })
-            },
-        ));
+        self.scene_cache
+            .set_canvas_text_measure(std::rc::Rc::new(move |request| {
+                op_editor_ui::widgets::canvas_text_edit::measure_canvas_text(
+                    request,
+                    &advance,
+                    &line_metrics,
+                )
+            }));
         self.editor_state_dirty = true;
     }
 }

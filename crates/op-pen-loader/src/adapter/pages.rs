@@ -2,7 +2,7 @@
 //! the taffy layout pass that harvests computed rects.
 
 use super::*;
-use crate::canvas_text_height::{self, CanvasTextHeights};
+use crate::canvas_text_metrics::{self, CanvasTextMeasurements};
 
 /// Resolve one page into the paint payload used by the editor scene.
 ///
@@ -34,19 +34,19 @@ pub(super) fn build_page_with_measure(
     roots: &[PenNode],
     measure: Rc<dyn MeasureBackend>,
 ) -> PagePayload {
-    build_page_with_heights(id, name, roots, measure, None)
+    build_page_with_canvas_text(id, name, roots, measure, None)
 }
 
-pub(crate) fn build_page_with_heights(
+pub(crate) fn build_page_with_canvas_text(
     id: &str,
     name: &str,
     roots: &[PenNode],
     measure: Rc<dyn MeasureBackend>,
-    canvas_heights: Option<&CanvasTextHeights<'_>>,
+    canvas_text: Option<&CanvasTextMeasurements<'_>>,
 ) -> PagePayload {
     let mut layout_rects: BTreeMap<String, [f32; 4]> = BTreeMap::new();
     for root in roots {
-        compute_layout(root, &mut layout_rects, Rc::clone(&measure), canvas_heights);
+        compute_layout(root, &mut layout_rects, Rc::clone(&measure), canvas_text);
     }
     let mut children: Vec<NodePayload> = roots
         .iter()
@@ -120,13 +120,13 @@ fn compute_layout(
     root: &PenNode,
     out: &mut BTreeMap<String, [f32; 4]>,
     measure: Rc<dyn MeasureBackend>,
-    canvas_heights: Option<&CanvasTextHeights<'_>>,
+    canvas_text: Option<&CanvasTextMeasurements<'_>>,
 ) {
     let (root_w, root_h) = root_available_size(root);
     let mut tree = NodeTree::new();
     let mut layout_node = root.clone();
-    if let Some(heights) = canvas_heights {
-        canvas_text_height::apply(&mut layout_node, heights);
+    if let Some(measurements) = canvas_text {
+        canvas_text_metrics::apply(&mut layout_node, measurements);
     }
     tree.insert_subtree(layout_node, None);
     // Preview must use its injected runtime backend for paint geometry too.
@@ -148,14 +148,15 @@ fn compute_layout(
     // further adjustment here.
     for (id_str, node_key) in tree.by_id.iter() {
         if let Some(rect) = engine.node_rect(*node_key) {
+            // Keep Taffy's placement, but not its pixel rounding of the
+            // intrinsic box. Rounding down the advance can shrink the paint.
+            let exact_size = canvas_text
+                .and_then(|measurements| measurements.get(id_str.as_str()))
+                .and_then(|m| m.width.map(|width| (width, m.height)));
+            let (width, height) = exact_size.unwrap_or((rect.size.width, rect.size.height));
             out.insert(
                 id_str.clone(),
-                [
-                    rect.origin.x,
-                    rect.origin.y,
-                    rect.size.width,
-                    rect.size.height,
-                ],
+                [rect.origin.x, rect.origin.y, width, height],
             );
         }
     }

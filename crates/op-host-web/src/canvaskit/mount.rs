@@ -110,8 +110,8 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
     let measure_ck = backend.op_ck().clone();
     let line_ck = measure_ck.clone();
     host.set_canvas_text_advance(
-        move |run, family, size| {
-            measure_ck.measure_text_family_styled(run, family, size, 400, false)
+        move |run, family, size, weight, italic| {
+            measure_ck.measure_text_family_styled(run, family, size, i32::from(weight), italic)
         },
         move |text, family, size| {
             super::measure::editor_canvas_line_box(&line_ck, text, family, size)

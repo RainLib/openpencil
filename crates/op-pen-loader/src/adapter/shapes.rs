@@ -255,7 +255,7 @@ pub(super) fn text_to_payload(n: &TextNode) -> NodePayload {
 /// when the JSON type is a string, even with numeric contents).
 /// Parse numeric keywords first, then fall back to lucide-style
 /// named weights. Stays in sync with `jian_core::layout::resolve_weight`.
-fn resolve_font_weight(w: Option<&FontWeight>) -> u16 {
+pub(crate) fn resolve_font_weight(w: Option<&FontWeight>) -> u16 {
     match w {
         Some(FontWeight::Number(n)) => *n as u16,
         Some(FontWeight::Keyword(s)) => {

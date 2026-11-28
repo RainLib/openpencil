@@ -396,11 +396,6 @@ fn paint_text_parts(
             return;
         }
     }
-    let family = if paint_node.font_family.trim().is_empty() {
-        "system-ui"
-    } else {
-        paint_node.font_family.as_str()
-    };
     // Shared line layout — the same resolution the inline text editor
     // hit-tests against (`canvas_text_edit`), so caret / selection /
     // click-to-caret geometry always matches the painted glyphs.
@@ -411,6 +406,7 @@ fn paint_text_parts(
     // the text editor) works on the FLAT string with node-level
     // metrics; styled runs only restyle the painted slices.
     let layout = text_edit_layout_with_line_box(cx.backend, paint_node, line_box);
+    let family = layout.family.as_str();
     let font_size = layout.font_size;
     let weight = layout.weight;
     let letter_spacing = layout.letter_spacing;
