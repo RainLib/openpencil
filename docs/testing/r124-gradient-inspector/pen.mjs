@@ -73,7 +73,7 @@ function stageStops(stage) {
   return stage.gradient?.rows.map(row=>row.fields.map(field=>field.value));
 }
 
-export async function pen(out, view) {
+export async function pen(out, view, observe = null) {
   await withChrome(async b=>{
     await b.size(...view);
     const gate = await guardNetwork(b,publicStatic);
@@ -147,6 +147,14 @@ export async function pen(out, view) {
     const samePaint = stage => assert(delta(stage.paint,original.paint)<=1,'paint is restored');
     const originalStops = stage => assert.deepEqual(stageStops(stage), initialPenStops);
     originalStops(original);
+
+    if (observe) {
+      await observe({ b, read, at, mod, enter, esc, wait, click, replace, ensureEditor, pickPath, undo,
+        receipt, original, samePaint, originalStops, stageStops });
+      assert(await b.js(guest));
+      await done();
+      return;
+    }
 
     await click(g.type.box);
     await wait(s=>s.typeMenu,'gradient type options');

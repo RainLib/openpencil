@@ -156,6 +156,18 @@ async function exercise(b,view,dir,base,localFile,old) {
   assert(outsideCanvas.probes.every(colorful),'empty canvas preserves the open editor');
   await undo(); originalPaint(await take('position-undo'));
 
+  if(process.env.OPENPENCIL_R131_ISOLATED==='1'){
+    await b.drag(g.handle(1),g.handle(.72));
+    const isolated=await take('isolated-existing-stop-drag',railProbes);
+    assert(delta(isolated.paint,original.paint)>15,'independent handle drag changes the authored Path');
+    await undo();
+    const reversed=await take('isolated-existing-stop-single-undo',railProbes);
+    originalPaint(reversed);
+    assert.equal(reversed.selection,'Path');
+    assert(reversed.probes.every(colorful),'Undo keeps the present Gradient editor');
+    receipt.isolatedExistingStop={undo:'only stop drag',keptSelection:true,keptPopover:true};
+  }
+
   await b.click(g.rail(.37));
   const inserted=await take('rail-insert',[grow.chip(1)]);
   assert.deepEqual(inserted.probes[0],[85,134,159]);

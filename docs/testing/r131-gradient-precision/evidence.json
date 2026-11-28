@@ -1,0 +1,314 @@
+{
+  "wide": {
+    "viewport": [
+      1100,
+      760,
+      2
+    ],
+    "pen": {
+      "opacity": {
+        "valueBefore": "100",
+        "valueAfter": "50",
+        "firstHueBefore": "08BB68",
+        "firstHueAfter": "08BB68",
+        "wire": {
+          "type": "gradient",
+          "gradientType": "linear",
+          "enabled": true,
+          "rotation": -90,
+          "size": {
+            "height": 1
+          },
+          "colors": [
+            {
+              "color": "#08bb6880",
+              "position": 0
+            },
+            {
+              "color": "#d92bfc",
+              "position": 1
+            }
+          ],
+          "center": {
+            "y": 0
+          }
+        }
+      },
+      "nestedColorControls": {
+        "buttons": [
+          "RGBA"
+        ],
+        "fields": [
+          [
+            null,
+            "1"
+          ],
+          [
+            null,
+            "7"
+          ],
+          [
+            null,
+            "186"
+          ],
+          [
+            null,
+            "103"
+          ],
+          [
+            null,
+            "1"
+          ]
+        ]
+      },
+      "isolatedDrag": {
+        "from": [
+          854,
+          573.5
+        ],
+        "to": [
+          787.36,
+          573.5
+        ],
+        "railHeight": 24,
+        "after": [
+          [
+            "0%",
+            "08BB68",
+            "100"
+          ],
+          [
+            "72%",
+            "D92BFC",
+            "100"
+          ]
+        ],
+        "firstUndoPaint": [
+          [
+            24,
+            24,
+            27
+          ],
+          [
+            24,
+            24,
+            27
+          ],
+          [
+            24,
+            24,
+            27
+          ]
+        ],
+        "blankAfterUndo": true,
+        "editorStayedOpen": false,
+        "entryStayedVisible": false,
+        "redoPixelDelta": 0
+      },
+      "trustedInputCount": 20
+    },
+    "openpencil": {
+      "artifacts": {
+        "wasm": "b86cf9b3634b654140081508b7773ec3e11f287c43d5e0c2e3311e91adc287c4",
+        "server": "9f899b88efec32aa776fb139c4362a435f8a486c9dbddf4a3fa528a8e417af72"
+      },
+      "isolatedDrag": {
+        "undo": "only stop drag",
+        "keptSelection": true,
+        "keptPopover": true
+      },
+      "beforeUndo": [
+        [
+          52,
+          157,
+          135
+        ],
+        [
+          137,
+          98,
+          195
+        ],
+        [
+          217,
+          43,
+          252
+        ]
+      ],
+      "afterUndo": [
+        [
+          40,
+          165,
+          126
+        ],
+        [
+          101,
+          123,
+          170
+        ],
+        [
+          187,
+          64,
+          231
+        ]
+      ]
+    }
+  },
+  "narrow": {
+    "viewport": [
+      760,
+      760,
+      2
+    ],
+    "pen": {
+      "opacity": {
+        "valueBefore": "100",
+        "valueAfter": "50",
+        "firstHueBefore": "08BB68",
+        "firstHueAfter": "08BB68",
+        "wire": {
+          "type": "gradient",
+          "gradientType": "linear",
+          "enabled": true,
+          "rotation": -90,
+          "size": {
+            "height": 1
+          },
+          "colors": [
+            {
+              "color": "#08bb6880",
+              "position": 0
+            },
+            {
+              "color": "#d92bfc",
+              "position": 1
+            }
+          ],
+          "center": {
+            "y": 0
+          }
+        }
+      },
+      "nestedColorControls": {
+        "buttons": [
+          "RGBA"
+        ],
+        "fields": [
+          [
+            null,
+            "1"
+          ],
+          [
+            null,
+            "7"
+          ],
+          [
+            null,
+            "186"
+          ],
+          [
+            null,
+            "103"
+          ],
+          [
+            null,
+            "1"
+          ]
+        ]
+      },
+      "isolatedDrag": {
+        "from": [
+          514,
+          573.5
+        ],
+        "to": [
+          447.36,
+          573.5
+        ],
+        "railHeight": 24,
+        "after": [
+          [
+            "0%",
+            "08BB68",
+            "100"
+          ],
+          [
+            "72%",
+            "D92BFC",
+            "100"
+          ]
+        ],
+        "firstUndoPaint": [
+          [
+            24,
+            24,
+            27
+          ],
+          [
+            24,
+            24,
+            27
+          ],
+          [
+            24,
+            24,
+            27
+          ]
+        ],
+        "blankAfterUndo": true,
+        "editorStayedOpen": false,
+        "entryStayedVisible": false,
+        "redoPixelDelta": 0
+      },
+      "trustedInputCount": 21
+    },
+    "openpencil": {
+      "artifacts": {
+        "wasm": "b86cf9b3634b654140081508b7773ec3e11f287c43d5e0c2e3311e91adc287c4",
+        "server": "9f899b88efec32aa776fb139c4362a435f8a486c9dbddf4a3fa528a8e417af72"
+      },
+      "isolatedDrag": {
+        "undo": "only stop drag",
+        "keptSelection": true,
+        "keptPopover": true
+      },
+      "beforeUndo": [
+        [
+          54,
+          155,
+          136
+        ],
+        [
+          139,
+          97,
+          197
+        ],
+        [
+          217,
+          43,
+          252
+        ]
+      ],
+      "afterUndo": [
+        [
+          41,
+          164,
+          127
+        ],
+        [
+          103,
+          122,
+          171
+        ],
+        [
+          189,
+          63,
+          232
+        ]
+      ]
+    }
+  },
+  "screenshotsSha256": {
+    "openpencil-after-undo.png": "43811b44cd08263d4de0bb5b4f931653fc36f87a138833ae477dcef6804baa4b",
+    "pen-after-undo.png": "05c68aaa58f10631efec0e51ded19d0d414a51706e44248d6b6e68fe7c8a8b89"
+  }
+}
