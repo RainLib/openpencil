@@ -1,0 +1,394 @@
+{
+  "wide": {
+    "browser": "Chrome/158.0.8127.37",
+    "viewport": [
+      1298,
+      1029,
+      2
+    ],
+    "factorBox": [
+      1085,
+      230,
+      78,
+      24
+    ],
+    "factorDraft": "1x",
+    "anchorRects": [
+      [
+        1190,
+        230,
+        26,
+        20
+      ],
+      [
+        1220,
+        230,
+        26,
+        20
+      ],
+      [
+        1250,
+        230,
+        26,
+        20
+      ],
+      [
+        1190,
+        254,
+        26,
+        20
+      ],
+      [
+        1220,
+        254,
+        26,
+        20
+      ],
+      [
+        1250,
+        254,
+        26,
+        20
+      ],
+      [
+        1190,
+        278,
+        26,
+        20
+      ],
+      [
+        1220,
+        278,
+        26,
+        20
+      ],
+      [
+        1250,
+        278,
+        26,
+        20
+      ]
+    ],
+    "fieldRects": [
+      {
+        "value": "100",
+        "rect": [
+          1085,
+          200,
+          92.5,
+          24
+        ],
+        "focused": false,
+        "selectionRange": [
+          3,
+          3
+        ]
+      },
+      {
+        "value": "60",
+        "rect": [
+          1183.5,
+          200,
+          92.5,
+          24
+        ],
+        "focused": false,
+        "selectionRange": [
+          2,
+          2
+        ]
+      },
+      {
+        "value": "1x",
+        "rect": [
+          1085,
+          230,
+          78,
+          24
+        ],
+        "focused": true,
+        "selectionRange": [
+          0,
+          2
+        ]
+      }
+    ],
+    "cases": [
+      {
+        "name": "center",
+        "edit": "factor",
+        "literal": "200%",
+        "before": {
+          "X": -117,
+          "Y": -144,
+          "W": 100,
+          "H": 60
+        },
+        "after": {
+          "X": -167,
+          "Y": -174,
+          "W": 200,
+          "H": 120
+        },
+        "restored": {
+          "X": -117,
+          "Y": -144,
+          "W": 100,
+          "H": 60
+        },
+        "drafting": "200%"
+      },
+      {
+        "name": "top-left",
+        "edit": "factor",
+        "literal": "2",
+        "before": {
+          "X": -117,
+          "Y": -144,
+          "W": 100,
+          "H": 60
+        },
+        "after": {
+          "X": -117,
+          "Y": -144,
+          "W": 200,
+          "H": 120
+        },
+        "restored": {
+          "X": -117,
+          "Y": -144,
+          "W": 100,
+          "H": 60
+        },
+        "drafting": "2"
+      },
+      {
+        "name": "bottom-right",
+        "edit": "width",
+        "literal": "150",
+        "before": {
+          "X": -117,
+          "Y": -144,
+          "W": 100,
+          "H": 60
+        },
+        "after": {
+          "X": -167,
+          "Y": -174,
+          "W": 150,
+          "H": 90
+        },
+        "restored": {
+          "X": -117,
+          "Y": -144,
+          "W": 100,
+          "H": 60
+        },
+        "drafting": "150"
+      }
+    ],
+    "trustedActions": {
+      "pointerdown": 6,
+      "pointerup": 6,
+      "keydown": 12,
+      "focusin": 7,
+      "input": 3
+    }
+  },
+  "narrow": {
+    "browser": "Chrome/158.0.8127.37",
+    "viewport": [
+      820,
+      900,
+      2
+    ],
+    "factorBox": [
+      607,
+      230,
+      78,
+      24
+    ],
+    "factorDraft": "1x",
+    "anchorRects": [
+      [
+        712,
+        230,
+        26,
+        20
+      ],
+      [
+        742,
+        230,
+        26,
+        20
+      ],
+      [
+        772,
+        230,
+        26,
+        20
+      ],
+      [
+        712,
+        254,
+        26,
+        20
+      ],
+      [
+        742,
+        254,
+        26,
+        20
+      ],
+      [
+        772,
+        254,
+        26,
+        20
+      ],
+      [
+        712,
+        278,
+        26,
+        20
+      ],
+      [
+        742,
+        278,
+        26,
+        20
+      ],
+      [
+        772,
+        278,
+        26,
+        20
+      ]
+    ],
+    "fieldRects": [
+      {
+        "value": "100",
+        "rect": [
+          607,
+          200,
+          92.5,
+          24
+        ],
+        "focused": false,
+        "selectionRange": [
+          3,
+          3
+        ]
+      },
+      {
+        "value": "60",
+        "rect": [
+          705.5,
+          200,
+          92.5,
+          24
+        ],
+        "focused": false,
+        "selectionRange": [
+          2,
+          2
+        ]
+      },
+      {
+        "value": "1x",
+        "rect": [
+          607,
+          230,
+          78,
+          24
+        ],
+        "focused": true,
+        "selectionRange": [
+          0,
+          2
+        ]
+      }
+    ],
+    "cases": [
+      {
+        "name": "center",
+        "edit": "factor",
+        "literal": "200%",
+        "before": {
+          "X": -83,
+          "Y": -126,
+          "W": 100,
+          "H": 60
+        },
+        "after": {
+          "X": -133,
+          "Y": -156,
+          "W": 200,
+          "H": 120
+        },
+        "restored": {
+          "X": -83,
+          "Y": -126,
+          "W": 100,
+          "H": 60
+        },
+        "drafting": "200%"
+      },
+      {
+        "name": "top-left",
+        "edit": "factor",
+        "literal": "2",
+        "before": {
+          "X": -83,
+          "Y": -126,
+          "W": 100,
+          "H": 60
+        },
+        "after": {
+          "X": -83,
+          "Y": -126,
+          "W": 200,
+          "H": 120
+        },
+        "restored": {
+          "X": -83,
+          "Y": -126,
+          "W": 100,
+          "H": 60
+        },
+        "drafting": "2"
+      },
+      {
+        "name": "bottom-right",
+        "edit": "width",
+        "literal": "150",
+        "before": {
+          "X": -83,
+          "Y": -126,
+          "W": 100,
+          "H": 60
+        },
+        "after": {
+          "X": -133,
+          "Y": -156,
+          "W": 150,
+          "H": 90
+        },
+        "restored": {
+          "X": -83,
+          "Y": -126,
+          "W": 100,
+          "H": 60
+        },
+        "drafting": "150"
+      }
+    ],
+    "trustedActions": {
+      "pointerdown": 6,
+      "pointerup": 6,
+      "keydown": 12,
+      "focusin": 7,
+      "input": 3
+    }
+  }
+}
