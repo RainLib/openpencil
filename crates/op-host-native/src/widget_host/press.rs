@@ -32,13 +32,16 @@ impl WidgetHostNative {
         use op_editor_ui::widgets::layer_context_menu::LayerContextAction as Action;
 
         let mutation = match action {
-            Action::CopyAs => return, // Shared disclosure routing owns this row.
-            Action::Copy => None,     // Local document clipboard, not a mutation.
+            Action::CopyAs | Action::LayerTools => return, // Shared disclosure routing owns these rows.
+            Action::Copy => None, // Local document clipboard, not a mutation.
             Action::Paste | Action::PasteToReplace => {
                 Some(Mutation::Unsupported(Unsupported::ClipboardPaste))
             }
             Action::RenameLayer => Some(Mutation::NodeProperty(Field::Name)),
             Action::BringToFront | Action::SendToBack => Some(Mutation::NodeMove),
+            Action::FlipHorizontal | Action::FlipVertical => {
+                Some(Mutation::Unsupported(Unsupported::UnsupportedNodeProperty))
+            }
             Action::Duplicate => Some(Mutation::Unsupported(Unsupported::Duplicate)),
             Action::Delete => Some(Mutation::NodeDelete),
             Action::GroupSelection => Some(Mutation::Group),

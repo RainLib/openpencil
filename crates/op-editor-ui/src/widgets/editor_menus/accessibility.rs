@@ -5,9 +5,10 @@ use op_editor_core::editor_ui_state::editor_menus::{CopyAsFormat, MenuFocus, Men
 use op_editor_core::EditorState;
 
 use super::{
-    higher_surface, layer_copy_as, layer_open, main_shape, shape_open, toggle_shape, Effect,
+    higher_surface, layer_copy_as, layer_open, layer_tools, main_shape, shape_open, toggle_shape,
+    Effect,
 };
-use crate::widgets::layer_context_menu::{LayerContextAction, LayerContextMenu};
+use crate::widgets::layer_context_menu::{layer_tool_label, LayerContextAction, LayerContextMenu};
 use crate::widgets::layer_panel_metrics::layer_action_targets;
 use crate::widgets::layer_panel_walkers::visible_row_range;
 use crate::widgets::{
@@ -27,12 +28,17 @@ const LAYER_PASTE: u64 = 71_259;
 const LAYER_STACK_FRONT: u64 = 71_260;
 const LAYER_STACK_BACK: u64 = 71_261;
 const LAYER_PASTE_REPLACE: u64 = 71_262;
+const LAYER_TOOLS: u64 = 71_263;
+const LAYER_FLIP_X: u64 = 71_264;
+const LAYER_FLIP_Y: u64 = 71_265;
 const COPY_MENU: u64 = 71_270;
 const COPY_SVG: u64 = 71_271;
 const COPY_PNG: u64 = 71_272;
 const COPY_HTML: u64 = 71_273;
 const COPY_JSON: u64 = 71_274;
 const COPY_TAILWIND: u64 = 71_275;
+const TOOLS_MENU: u64 = 71_280;
+const TOOL_ITEM: u64 = 71_281;
 
 fn copy_item_id(format: CopyAsFormat) -> NodeId {
     NodeId(match format {
@@ -56,25 +62,30 @@ fn row_id(id: &op_editor_core::NodeId, eye: bool) -> u64 {
 fn layer_items(
     menu: &LayerContextMenu,
 ) -> impl Iterator<Item = (usize, NodeId, LayerContextAction, &'static str, bool)> + '_ {
-    let mut legacy_index = 0;
     menu.rows()
         .enumerate()
-        .map(move |(index, (action, label, enabled))| {
+        .map(|(index, (action, label, enabled))| {
             let id = match action {
                 LayerContextAction::Copy => LAYER_COPY,
                 LayerContextAction::Paste => LAYER_PASTE,
                 LayerContextAction::PasteToReplace => LAYER_PASTE_REPLACE,
-                _ => {
-                    // Preserve semantic IDs of every existing row even though
-                    // clipboard actions occupy new visual and keyboard positions.
-                    let id = match action {
-                        LayerContextAction::BringToFront => LAYER_STACK_FRONT,
-                        LayerContextAction::SendToBack => LAYER_STACK_BACK,
-                        _ => LAYER_ITEM + legacy_index,
-                    };
-                    legacy_index += 1;
-                    id
-                }
+                LayerContextAction::BringToFront => LAYER_STACK_FRONT,
+                LayerContextAction::SendToBack => LAYER_STACK_BACK,
+                // The IDs track operations, not newly grouped row positions.
+                LayerContextAction::CopyAs => 71_201,
+                LayerContextAction::GroupSelection => 71_205,
+                LayerContextAction::CreateComponent
+                | LayerContextAction::DetachComponent
+                | LayerContextAction::DetachInstance => 71_206,
+                LayerContextAction::Delete => 71_209,
+                LayerContextAction::BooleanUnion => 71_230,
+                LayerContextAction::BooleanSubtract => 71_231,
+                LayerContextAction::BooleanIntersect => 71_232,
+                LayerContextAction::BooleanExclude => 71_233,
+                LayerContextAction::LayerTools => LAYER_TOOLS,
+                LayerContextAction::FlipHorizontal => LAYER_FLIP_X,
+                LayerContextAction::FlipVertical => LAYER_FLIP_Y,
+                _ => unreachable!("only professional Layers rows are registered here"),
             };
             (index, NodeId(id), action, label, enabled)
         })
@@ -266,6 +277,8 @@ pub fn extend_accessibility(
         let frame = menu.frame();
         let child = layer_copy_as::CopyAsPopup::resolve(state, &menu, size, now);
         let copy = &ui.editor_menus.copy_as;
+        let tools_child = layer_tools::resolve(state, &menu, size, now);
+        let tools = &ui.editor_menus.layer_tools;
         let rows = layer_items(&menu)
             .map(|(index, id, action, label, enabled)| {
                 let mut item = node(
@@ -279,6 +292,15 @@ pub fn extend_accessibility(
                     if child.is_some() {
                         item.push_controlled(NodeId(COPY_MENU));
                     }
+                }
+                if action == LayerContextAction::LayerTools {
+                    item.set_expanded(tools.open && tools_child.is_some());
+                    if tools_child.is_some() {
+                        item.push_controlled(NodeId(TOOLS_MENU));
+                    }
+                }
+                if let Some((_, keys)) = action.shortcut().filter(|_| enabled) {
+                    item.set_keyboard_shortcut(keys);
                 }
                 (id, item)
             })
@@ -320,6 +342,36 @@ pub fn extend_accessibility(
                 copy.item_focused.map(copy_item_id),
             );
             if !copy.open || copy.item_focused.is_none() || tree.focus == NodeId(COPY_MENU) {
+                tree.focus = parent_focus;
+            }
+        }
+        if let Some(child) = tools_child {
+            let parent_focus = tree.focus;
+            let rows = layer_tools::ACTIONS
+                .into_iter()
+                .enumerate()
+                .map(|(i, action)| {
+                    (
+                        NodeId(TOOL_ITEM + i as u64),
+                        node(
+                            Role::MenuItem,
+                            layer_tool_label(action, ui.effective_locale()),
+                            child.frame.project(child.row(i)),
+                            tools.open && layer_tools::effect(state, i).is_some(),
+                        ),
+                    )
+                })
+                .collect();
+            add_menu(
+                tree,
+                window.0,
+                TOOLS_MENU,
+                tr(state, layer_tools::LABEL),
+                child.bounds(),
+                rows,
+                tools.item_focused.map(|i| NodeId(TOOL_ITEM + i as u64)),
+            );
+            if !tools.open || tools.item_focused.is_none() || tree.focus == NodeId(TOOLS_MENU) {
                 tree.focus = parent_focus;
             }
         }
@@ -401,6 +453,21 @@ pub fn action(
     }
     let (w, h) = size;
     if layer_open(state) {
+        if (TOOL_ITEM..TOOL_ITEM + layer_tools::ACTIONS.len() as u64).contains(&id) {
+            let menus = &state.editor_ui.editor_menus;
+            if !menus.layer_tools.open || menus.closing(MenuKind::Layer) {
+                return Some(Effect::Handled);
+            }
+            let index = (id - TOOL_ITEM) as usize;
+            let effect = layer_tools::effect(state, index);
+            if focus {
+                if effect.is_some() {
+                    state.editor_ui.editor_menus.layer_tools.item_focused = Some(index);
+                }
+                return Some(Effect::Handled);
+            }
+            return effect.or(Some(Effect::Handled));
+        }
         if let Some(format) = match id {
             COPY_HTML => Some(CopyAsFormat::Html),
             COPY_TAILWIND => Some(CopyAsFormat::Tailwind),
@@ -422,7 +489,7 @@ pub fn action(
             }
             return effect.or(Some(Effect::Handled));
         }
-        if !(LAYER_ITEM..LAYER_ITEM + 64).contains(&id) {
+        if !(LAYER_ITEM..=LAYER_FLIP_Y).contains(&id) {
             return None;
         }
         let ui = &state.editor_ui;
@@ -441,11 +508,18 @@ pub fn action(
                 layer_copy_as::open(state, index, true, now);
                 return Some(Effect::Handled);
             }
+            if action == LayerContextAction::LayerTools {
+                layer_tools::open(state, index, true, now);
+                return Some(Effect::Handled);
+            }
             return Some(Effect::Layer(action, menu.target));
         }
         let ui = &mut state.editor_ui;
         if action != LayerContextAction::CopyAs {
             ui.editor_menus.copy_as.close(now, ui.reduced_motion);
+        }
+        if action != LayerContextAction::LayerTools {
+            ui.editor_menus.layer_tools.close(now, ui.reduced_motion);
         }
         ui.editor_menus.row_focus = Some(index);
         return Some(Effect::Handled);

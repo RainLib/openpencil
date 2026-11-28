@@ -2,6 +2,9 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "layerMenu.tools" => "レイヤー操作",
+        "layerMenu.flipHorizontal" => "左右反転",
+        "layerMenu.flipVertical" => "上下反転",
         "layerMenu.pasteToReplace" => "ペーストして置換",
         "layerMenu.copyAs" => "形式を指定してコピー",
         "layerMenu.copyAsHtml" => "HTML + CSS としてコピー",

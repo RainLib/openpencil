@@ -15,6 +15,8 @@ mod container_clipboard;
 mod copy_feedback;
 #[path = "editor_menus/document_clipboard.rs"]
 mod document_clipboard;
+#[path = "editor_menus/parent_layers.rs"]
+mod parent_layers;
 #[path = "editor_menus/replace_clipboard.rs"]
 mod replace_clipboard;
 #[path = "editor_menus/stack_order.rs"]
@@ -192,8 +194,9 @@ fn rail_menus_run_real_skia_hit_and_key_paths_at_both_widths() {
         let settled = frame(&mut host, size, 2150, "layer-open");
         let active = tree(&mut host, size);
         let panel = bounds(&active, LAYER_MENU_ID).unwrap();
-        assert_eq!((panel.x0, panel.y0), (199.0, f64::from(y)));
-        assert_alpha(&prior, &half, &settled, (panel.x0 + 145.0, panel.y0 + 14.0));
+        assert_eq!((panel.x0, panel.y0), (201.0, f64::from(y - 5.0)));
+        // Sample empty menu fill between the Copy label and its shortcut.
+        assert_alpha(&prior, &half, &settled, (panel.x0 + 115.0, panel.y0 + 14.0));
         let (group, group_rect) = item(&active, Role::MenuItem, |label| {
             label.eq_ignore_ascii_case("group selection")
         });

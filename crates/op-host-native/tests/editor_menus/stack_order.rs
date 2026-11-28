@@ -108,7 +108,7 @@ fn stack_menu_uses_the_whole_sibling_cohort_and_one_history_entry_on_both_sizes(
 
         let menu = tree(&mut host, size);
         let find = |name| item(&menu, Role::MenuItem, |n| n == name).1;
-        assert_eq!(find(FRONT).y0 - find("Duplicate").y1, 9.0);
+        assert_eq!(find(FRONT).y0 - find("Paste to replace").y1, 9.0);
         assert_eq!(find(BACK).y0, find(FRONT).y1);
         assert_eq!(find("Group Selection").y0 - find(BACK).y1, 9.0);
         let front_image = choose(&mut host, size, FRONT, "pointer", row, &mut now);

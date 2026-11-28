@@ -198,6 +198,8 @@ class ViewportReplay(DocumentClipboardReplay):
 
     def choose_named(self, row, name):
         self.root(row)
+        if name in ("Rename", "Duplicate", "Toggle Lock", "Toggle Visibility"):
+            self.open_layer_actions()
         action = labeled(self.ui(), "menuitem", name)
         assert action, name
         self.click_id(action)

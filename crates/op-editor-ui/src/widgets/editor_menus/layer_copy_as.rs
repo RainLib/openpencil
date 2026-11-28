@@ -1,84 +1,22 @@
 //! The Layers-row Copy as popup. One projection owns paint, hit and a11y.
 
 use super::super::layer_context_menu::{LayerContextAction, LayerContextMenu};
-use super::super::{editor_menu_popup::MenuFrame, PaintCx, Widget};
-use super::{higher_surface, layer_open, Effect};
+use super::super::{PaintCx, Widget};
+use super::layer_submenu_geometry::LayerSubmenuGeometry;
+use super::{higher_surface, layer_open, layer_tools, Effect};
 use crate::{Point2D, Rect, RenderBackend};
 use op_editor_core::editor_ui_state::editor_menus::{
     self as motion, CopyAsFormat, CopyAsPointer, MenuKind,
 };
 use op_editor_core::{EditorState, NodeId};
 
-const WIDTH: f32 = 160.445;
-const PAD: f32 = 4.0;
-const ROW: f32 = 28.0;
-const EDGE: f32 = 8.0;
-const OFFSET: f32 = 4.0;
-const PIVOT_OUTSET: f32 = 8.0;
-
 #[derive(Clone, Copy)]
 pub(super) struct CopyAsPopup {
-    frame: MenuFrame,
-    // The stationary gap belongs to the pointer path between both roots.
-    cross: Rect,
+    geometry: LayerSubmenuGeometry,
     formats: &'static [CopyAsFormat],
 }
 
 impl CopyAsPopup {
-    fn new(
-        parent: &LayerContextMenu,
-        opener: usize,
-        size: (f32, f32),
-        alpha: f32,
-        formats: &'static [CopyAsFormat],
-    ) -> Option<Self> {
-        let (w, h) = size;
-        let root = parent.rect();
-        let opener = parent.row_rect(opener);
-        let height = ROW * formats.len() as f32 + 2.0 * PAD;
-        if h < height {
-            return None;
-        }
-        let right = root.origin.x + root.size.x;
-        let left_space = root.origin.x - OFFSET - EDGE;
-        let right_space = w - EDGE - right - OFFSET;
-        let flip = right_space < WIDTH && left_space > right_space;
-        let width = WIDTH.min(if flip { left_space } else { right_space });
-        if width <= 2.0 * PAD {
-            return None;
-        }
-        let x = if flip {
-            root.origin.x - OFFSET - width
-        } else {
-            right + OFFSET
-        };
-        let y = opener.origin.y.clamp(0.0, (h - EDGE - height).max(0.0));
-        let rect = Rect::xywh(x, y, width, height);
-        let (lo, hi) = if flip {
-            (x + width, root.origin.x)
-        } else {
-            (right, x)
-        };
-        let top = y.min(opener.origin.y);
-        let bottom = (y + height).max(opener.origin.y + opener.size.y);
-        Some(Self {
-            frame: MenuFrame {
-                rect,
-                pivot: Point2D::new(
-                    if flip {
-                        x + width + PIVOT_OUTSET
-                    } else {
-                        x - PIVOT_OUTSET
-                    },
-                    y,
-                ),
-                alpha,
-            },
-            cross: Rect::xywh(lo, top, (hi - lo).max(0.0), bottom - top),
-            formats,
-        })
-    }
-
     pub(super) fn resolve(
         state: &EditorState,
         parent: &LayerContextMenu,
@@ -87,28 +25,20 @@ impl CopyAsPopup {
     ) -> Option<Self> {
         let ui = &state.editor_ui;
         let child = &ui.editor_menus.copy_as;
-        (child.shown() && size.0 > 2.0 * EDGE).then_some(())?;
-        Self::new(
-            parent,
-            parent.copy_opener()?,
+        child.shown().then_some(())?;
+        let formats = formats(state);
+        let geometry = LayerSubmenuGeometry::new(
+            parent.rect(),
+            parent.row_rect(parent.copy_opener()?),
             size,
             child.amount(now, ui.reduced_motion),
-            formats(state),
-        )
-    }
-
-    fn row(&self, index: usize) -> Rect {
-        let rect = self.frame.rect;
-        Rect::xywh(
-            rect.origin.x + PAD,
-            rect.origin.y + PAD + ROW * index as f32,
-            rect.size.x - 2.0 * PAD,
-            ROW,
-        )
+            formats.len(),
+        )?;
+        Some(Self { geometry, formats })
     }
 
     pub(super) fn bounds(&self) -> Rect {
-        self.frame.project(self.frame.rect)
+        self.geometry.bounds()
     }
 
     pub(super) fn items(&self) -> impl Iterator<Item = (CopyAsFormat, Rect)> + '_ {
@@ -116,24 +46,23 @@ impl CopyAsPopup {
             .iter()
             .copied()
             .enumerate()
-            .map(|(i, format)| (format, self.frame.project(self.row(i))))
+            .map(|(i, format)| (format, self.geometry.frame.project(self.geometry.row(i))))
     }
 
     fn item_at(&self, point: Point2D) -> Option<CopyAsFormat> {
-        self.items()
-            .find_map(|(format, rect)| rect.contains(point).then_some(format))
+        self.geometry.item_at(point).map(|i| self.formats[i])
     }
 
     fn paint(self, backend: &mut dyn RenderBackend, state: &EditorState) {
         let ui = &state.editor_ui;
         let theme =
             super::super::editor_menu_popup::palette(super::super::editor_state_ext::theme_for(ui));
-        let rect = self.frame.rect;
-        self.frame.paint(backend, |backend| {
+        let rect = self.geometry.frame.rect;
+        self.geometry.frame.paint(backend, |backend| {
             backend.fill_round_rect(rect, 8.0, theme.popover);
             backend.stroke_round_rect(rect, 8.0, theme.border, 1.0);
             for (i, &format) in self.formats.iter().enumerate() {
-                let row = self.row(i);
+                let row = self.geometry.row(i);
                 let ink = if ui.editor_menus.copy_as.item_focused == Some(format) {
                     backend.fill_round_rect(row, 6.0, theme.primary);
                     theme.primary_foreground
@@ -191,14 +120,10 @@ pub(super) fn formats(state: &EditorState) -> &'static [CopyAsFormat] {
     }
 }
 
-pub(super) fn opener(state: &EditorState) -> Option<usize> {
-    let menu = state.editor_ui.layer_context_menu.clone()?;
-    LayerContextMenu::for_state(state, menu).copy_opener()
-}
-
 pub(super) fn open(state: &mut EditorState, row: usize, focus_item: bool, now: u64) {
     let focus = focus_item.then(|| formats(state)[0]);
     let ui = &mut state.editor_ui;
+    ui.editor_menus.layer_tools.close(now, ui.reduced_motion);
     ui.editor_menus.row_focus = Some(row);
     ui.editor_menus.copy_as.open(now, ui.reduced_motion, focus);
 }
@@ -281,6 +206,9 @@ pub fn paint_layer_menu(
             if let Some(child) = CopyAsPopup::resolve(state, &parent, size, now) {
                 child.paint(backend, state);
             }
+            if let Some(child) = layer_tools::resolve(state, &parent, size, now) {
+                layer_tools::paint(child, backend, state);
+            }
         }
     }
 }
@@ -300,14 +228,19 @@ pub fn hover_layer_menu(
     let popup = CopyAsPopup::resolve(state, &parent, size, now);
     let opener = parent.copy_opener();
     let layer = layer_open(state) && !higher_surface(state, now);
+    let tools = if layer {
+        layer_tools::hover(state, &parent, point, size, now)
+    } else {
+        (false, false)
+    };
     let ui = &mut state.editor_ui;
-    let mut changed = false;
+    let mut changed = tools.1;
     let pointer = if layer && !ui.editor_menus.closing(MenuKind::Layer) {
         let pointer = if let Some(child) = popup.filter(|c| c.bounds().contains(point)) {
             child
                 .item_at(point)
                 .map_or(CopyAsPointer::Child, CopyAsPointer::Item)
-        } else if popup.is_some_and(|child| child.cross.contains(point)) {
+        } else if popup.is_some_and(|child| child.geometry.cross.contains(point)) {
             CopyAsPointer::Crossing
         } else if opener.is_some() && parent_hover == opener {
             CopyAsPointer::Opener
@@ -315,9 +248,15 @@ pub fn hover_layer_menu(
             CopyAsPointer::Outside
         };
         changed |= ui.editor_menus.copy_as.pointer(pointer, now);
-        if pointer == CopyAsPointer::Opener && ui.editor_menus.row_focus != opener {
-            ui.editor_menus.row_focus = opener;
-            changed = true;
+        if let Some(row) = parent_hover.filter(|_| !tools.0 || pointer == CopyAsPointer::Opener) {
+            let focused = parent
+                .rows()
+                .nth(row)
+                .and_then(|(_, _, enabled)| enabled.then_some(row));
+            if ui.editor_menus.row_focus != focused {
+                ui.editor_menus.row_focus = focused;
+                changed = true;
+            }
         }
         pointer
     } else {
@@ -329,7 +268,10 @@ pub fn hover_layer_menu(
             changed = true;
         }
     }
-    Some((over || pointer != CopyAsPointer::Outside, changed))
+    Some((
+        over || tools.0 || pointer != CopyAsPointer::Outside,
+        changed,
+    ))
 }
 
 pub fn press_copy_as(
@@ -346,6 +288,9 @@ pub fn press_copy_as(
     }
     let menu = state.editor_ui.layer_context_menu.clone()?;
     let parent = LayerContextMenu::for_state_at(state, menu, Some(now));
+    if let Some(effect) = layer_tools::press(state, &parent, point, size, now) {
+        return Some(effect);
+    }
     if let Some(child) = CopyAsPopup::resolve(state, &parent, size, now) {
         if child.bounds().contains(point) {
             let action = child.item_at(point);

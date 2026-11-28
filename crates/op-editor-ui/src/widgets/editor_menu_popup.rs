@@ -32,6 +32,15 @@ impl MenuFrame {
         backend: &mut dyn RenderBackend,
         draw: impl FnOnce(&mut dyn RenderBackend),
     ) {
+        self.paint_with_outset(backend, 2.0, draw);
+    }
+
+    pub(super) fn paint_with_outset(
+        self,
+        backend: &mut dyn RenderBackend,
+        outset: f32,
+        draw: impl FnOnce(&mut dyn RenderBackend),
+    ) {
         if self.alpha <= 0.0 {
             return;
         }
@@ -43,8 +52,8 @@ impl MenuFrame {
         backend.scale(Point2D::splat(self.scale()), self.pivot);
         backend.push_composite_layer(
             Rect {
-                origin: self.rect.origin - Point2D::splat(2.0),
-                size: self.rect.size + Point2D::splat(4.0),
+                origin: self.rect.origin - Point2D::splat(outset),
+                size: self.rect.size + Point2D::splat(outset * 2.0),
             },
             self.alpha,
             ImageBlendMode::Normal,

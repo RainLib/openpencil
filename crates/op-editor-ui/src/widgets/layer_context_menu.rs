@@ -23,6 +23,9 @@ use op_editor_core::editor_ui_state::editor_menus::MenuKind;
 use op_editor_core::editor_ui_state::{LayerContextMenuState, LayerContextTarget};
 use op_editor_core::EditorState;
 
+#[path = "layer_context_rail_paint.rs"]
+mod rail_paint;
+
 pub const LAYER_CONTEXT_MENU_WIDTH: f32 = 168.0;
 const ROW_HEIGHT: f32 = 32.0;
 const PAD_Y: f32 = 6.0;
@@ -30,7 +33,7 @@ const ROW_FONT: f32 = 13.0;
 const ICON_SIZE: f32 = 14.0;
 const RAIL_WIDTH: f32 = 176.4375;
 const RAIL_ROW: f32 = 28.0;
-const RAIL_PAD: f32 = 5.0;
+const RAIL_PAD: f32 = 4.0;
 const GROUP_GAP: f32 = 9.0;
 
 /// All actions either menu can emit. Host dispatches each on click.
@@ -45,6 +48,8 @@ pub enum LayerContextAction {
     Duplicate,
     BringToFront,
     SendToBack,
+    FlipHorizontal,
+    FlipVertical,
     Delete,
     GroupSelection,
     /// Boolean path ops — TS `boolean-union` etc. rows
@@ -63,6 +68,7 @@ pub enum LayerContextAction {
     DetachInstance,
     ToggleLock,
     ToggleVisibility,
+    LayerTools,
     // Page-row actions
     RenamePage,
     DuplicatePage,
@@ -75,8 +81,30 @@ impl LayerContextAction {
     pub fn restores_layer_row(self) -> bool {
         matches!(
             self,
-            Self::Copy | Self::Paste | Self::PasteToReplace | Self::BringToFront | Self::SendToBack
+            Self::Copy
+                | Self::Paste
+                | Self::PasteToReplace
+                | Self::BringToFront
+                | Self::SendToBack
+                | Self::FlipHorizontal
+                | Self::FlipVertical
+                | Self::ToggleLock
+                | Self::ToggleVisibility
         )
+    }
+
+    pub(super) fn disclosure(self) -> bool {
+        matches!(self, Self::CopyAs | Self::LayerTools)
+    }
+
+    pub(super) fn shortcut(self) -> Option<(&'static str, &'static str)> {
+        // Front/Back do not have the stepwise bracket commands' semantics.
+        // No shortcuts have been registered for the new flip/replace rows.
+        match self {
+            Self::Copy => Some(("⌘C", "Meta+C Control+C")),
+            Self::Delete => Some(("⌫", "Backspace Delete")),
+            _ => None,
+        }
     }
 }
 
@@ -142,6 +170,18 @@ const LAYER_ROWS: &[Row] = &[
         destructive: false,
     },
     Row {
+        icon: Icon::ArrowUp,
+        action: LayerContextAction::FlipHorizontal,
+        label_key: "layerMenu.flipHorizontal",
+        destructive: false,
+    },
+    Row {
+        icon: Icon::ArrowDown,
+        action: LayerContextAction::FlipVertical,
+        label_key: "layerMenu.flipVertical",
+        destructive: false,
+    },
+    Row {
         icon: Icon::Component,
         action: LayerContextAction::GroupSelection,
         label_key: "layerMenu.groupSelection",
@@ -195,7 +235,42 @@ const LAYER_ROWS: &[Row] = &[
         label_key: "common.delete",
         destructive: true,
     },
+    Row {
+        icon: Icon::ChevronRight,
+        action: LayerContextAction::LayerTools,
+        label_key: "layerMenu.tools",
+        destructive: false,
+    },
 ];
+
+fn rail_group(action: LayerContextAction) -> u8 {
+    use LayerContextAction as A;
+    match action {
+        A::Copy | A::CopyAs | A::Paste | A::PasteToReplace => 0,
+        A::BringToFront | A::SendToBack => 1,
+        A::GroupSelection
+        | A::BooleanUnion
+        | A::BooleanSubtract
+        | A::BooleanIntersect
+        | A::BooleanExclude => 2,
+        A::CreateComponent | A::DetachComponent | A::DetachInstance => 3,
+        A::FlipHorizontal | A::FlipVertical => 4,
+        A::Delete => 5,
+        A::LayerTools => 6,
+        _ => unreachable!("non-rail action in a Layers menu"),
+    }
+}
+
+pub(super) fn layer_tool_label(
+    action: LayerContextAction,
+    locale: op_editor_core::Locale,
+) -> &'static str {
+    let row = LAYER_ROWS
+        .iter()
+        .find(|row| row.action == action)
+        .expect("existing Layers command");
+    op_i18n::translate(locale, row.label_key)
+}
 
 const PAGE_ROWS: &[Row] = &[
     Row {
@@ -242,8 +317,10 @@ pub struct LayerContextMenu {
     can_copy_as: bool,
     can_paste: bool,
     can_replace: bool,
-    copy_open: bool,
+    can_flip: bool,
+    can_delete: bool,
     copy_item_focused: bool,
+    tool_item_focused: bool,
     alpha: f32,
     /// Active UI locale — drives row-label translation in `paint`.
     locale: op_editor_core::Locale,
@@ -261,7 +338,11 @@ impl LayerContextMenu {
     ) -> Self {
         let ui = &state.editor_ui;
         let rail = matches!(&menu.target, LayerContextTarget::Layer(id) if ui.editor_menus.layer_row.as_ref() == Some(id));
-        let can_group = state.selection_count() > 1;
+        let can_group = if rail {
+            super::layer_context_flow::can_group_root_layers(state)
+        } else {
+            state.selection_count() > 1
+        };
         let boolean_ok = super::align_toolbar::can_boolean_op(state);
         let can_stack = rail
             && matches!(&menu.target, LayerContextTarget::Layer(id)
@@ -274,7 +355,14 @@ impl LayerContextMenu {
                     LayerContextAction::Copy
                     | LayerContextAction::CopyAs
                     | LayerContextAction::Paste
-                    | LayerContextAction::PasteToReplace => rail,
+                    | LayerContextAction::PasteToReplace
+                    | LayerContextAction::FlipHorizontal
+                    | LayerContextAction::FlipVertical
+                    | LayerContextAction::LayerTools => rail,
+                    LayerContextAction::RenameLayer
+                    | LayerContextAction::Duplicate
+                    | LayerContextAction::ToggleLock
+                    | LayerContextAction::ToggleVisibility => !rail,
                     LayerContextAction::BringToFront | LayerContextAction::SendToBack => can_stack,
                     LayerContextAction::GroupSelection => rail || can_group,
                     // TS `requireBoolean` rows (`layer-context-menu.tsx:35-57`).
@@ -316,6 +404,9 @@ impl LayerContextMenu {
                 }
             }
         }
+        if rail {
+            rows.sort_by_key(|row| rail_group(row.action));
+        }
         let theme = theme_for(ui);
         let can_copy = rail
             && matches!(&menu.target, LayerContextTarget::Layer(id)
@@ -327,6 +418,9 @@ impl LayerContextMenu {
             && matches!(&menu.target, LayerContextTarget::Layer(id) if state.can_paste_layer_clipboard(id));
         let can_replace = can_copy
             && matches!(&menu.target, LayerContextTarget::Layer(id) if state.can_replace_layer_from_clipboard(id));
+        let can_flip = rail
+            && matches!(&menu.target, LayerContextTarget::Layer(id) if super::layer_context_flow::can_flip_layer(state, id));
+        let can_delete = !rail || super::layer_context_flow::can_delete_layers(state);
         Self {
             id: WidgetId::new(3000),
             theme: if rail {
@@ -342,8 +436,10 @@ impl LayerContextMenu {
             can_copy_as,
             can_paste,
             can_replace,
-            copy_open: ui.editor_menus.copy_as.open,
+            can_flip,
+            can_delete,
             copy_item_focused: ui.editor_menus.copy_as.item_focused.is_some(),
+            tool_item_focused: ui.editor_menus.layer_tools.item_focused.is_some(),
             key_row: if rail {
                 ui.editor_menus.row_focus
             } else {
@@ -357,15 +453,10 @@ impl LayerContextMenu {
         }
     }
 
-    fn gap_before(&self, row: Row) -> f32 {
+    fn gap_before(&self, index: usize) -> f32 {
         if self.rail
-            && matches!(
-                row.action,
-                LayerContextAction::BringToFront
-                    | LayerContextAction::GroupSelection
-                    | LayerContextAction::ToggleLock
-                    | LayerContextAction::Delete
-            )
+            && index > 0
+            && rail_group(self.rows[index - 1].action) != rail_group(self.rows[index].action)
         {
             GROUP_GAP
         } else {
@@ -395,14 +486,9 @@ impl LayerContextMenu {
         let y = panel.origin.y
             + self.pad()
             + index as f32 * h
-            + self
-                .rows
-                .iter()
-                .take(index + 1)
-                .copied()
-                .map(|row| self.gap_before(row))
-                .sum::<f32>();
-        Rect::xywh(panel.origin.x, y, panel.size.x, h)
+            + (0..=index).map(|i| self.gap_before(i)).sum::<f32>();
+        let inset = if self.rail { RAIL_PAD } else { 0.0 };
+        Rect::xywh(panel.origin.x + inset, y, panel.size.x - 2.0 * inset, h)
     }
 
     pub(super) fn rows(
@@ -423,19 +509,21 @@ impl LayerContextMenu {
             LayerContextAction::CopyAs => self.can_copy_as,
             LayerContextAction::Paste => self.can_paste,
             LayerContextAction::PasteToReplace => self.can_replace,
+            LayerContextAction::FlipHorizontal | LayerContextAction::FlipVertical => self.can_flip,
+            LayerContextAction::Delete => self.can_delete,
             LayerContextAction::GroupSelection => !self.rail || self.can_group,
             _ => true,
         }
     }
 
     pub(super) fn copy_opener(&self) -> Option<usize> {
-        self.can_copy_as
-            .then(|| {
-                self.rows
-                    .iter()
-                    .position(|row| row.action == LayerContextAction::CopyAs)
-            })
-            .flatten()
+        self.opener(LayerContextAction::CopyAs)
+    }
+
+    pub(super) fn opener(&self, action: LayerContextAction) -> Option<usize> {
+        self.rows
+            .iter()
+            .position(|row| row.action == action && self.enabled(action))
     }
 
     pub fn frame(&self) -> MenuFrame {
@@ -473,11 +561,8 @@ impl LayerContextMenu {
                 },
                 self.pad() * 2.0
                     + self.rows.len() as f32 * self.height()
-                    + self
-                        .rows
-                        .iter()
-                        .copied()
-                        .map(|row| self.gap_before(row))
+                    + (0..self.rows.len())
+                        .map(|i| self.gap_before(i))
                         .sum::<f32>(),
             ),
         }
@@ -506,83 +591,6 @@ impl LayerContextMenu {
             .find(|&index| self.row_rect(index).contains(point))
             .map_or(MenuHit::Inside, MenuHit::Row)
     }
-
-    fn paint_rail(&self, cx: &mut PaintCx<'_>, rect: Rect) {
-        cx.backend.fill_round_rect(rect, 8.0, self.theme.popover);
-        cx.backend
-            .stroke_round_rect(rect, 8.0, self.theme.border, 1.0);
-        for (index, row) in self.rows.iter().copied().enumerate() {
-            let slot = self.row_rect(index);
-            if self.gap_before(row) != 0.0 {
-                let y = slot.origin.y - GROUP_GAP * 0.5;
-                cx.backend.stroke_line(
-                    Point2D::new(rect.origin.x + 4.0, y),
-                    Point2D::new(rect.origin.x + rect.size.x - 4.0, y),
-                    self.theme.border,
-                    1.0,
-                );
-            }
-            let disclosure = row.action == LayerContextAction::CopyAs;
-            let selected = !(disclosure && self.copy_item_focused)
-                && (self.state.menu.hover == Some(index)
-                    || self.key_row == Some(index)
-                    || (disclosure && self.copy_open));
-            if selected && self.enabled(row.action) {
-                cx.backend.fill_round_rect(
-                    Rect::xywh(
-                        slot.origin.x + 4.0,
-                        slot.origin.y,
-                        slot.size.x - 8.0,
-                        slot.size.y,
-                    ),
-                    if disclosure { 6.0 } else { 4.0 },
-                    if disclosure {
-                        self.theme.primary
-                    } else {
-                        self.theme.button_hover.with_alpha(0.12)
-                    },
-                );
-            }
-            let color = if row.destructive {
-                self.theme.destructive
-            } else if !self.enabled(row.action) {
-                self.theme.muted_foreground.with_alpha(0.65)
-            } else if disclosure && selected {
-                self.theme.primary_foreground
-            } else {
-                self.theme.foreground
-            };
-            let name = op_i18n::translate(self.locale, row.label_key);
-            let label = super::ai_chat_panel_footer::fit_footer_label(
-                cx.backend,
-                name,
-                12.0,
-                slot.size.x - if disclosure { 34.0 } else { 24.0 },
-            );
-            super::ai_chat_panel_controls::draw_label(
-                cx,
-                &label,
-                12.0,
-                color,
-                slot.origin.x + 12.0,
-                slot.origin.y + 18.0,
-            );
-            if disclosure {
-                draw_icon(
-                    cx.backend,
-                    row.icon,
-                    Point2D::new(slot.origin.x + slot.size.x - 26.0, slot.origin.y + 7.0),
-                    14.0,
-                    if selected && self.enabled(row.action) {
-                        self.theme.primary_foreground.with_alpha(0.7)
-                    } else {
-                        self.theme.muted_foreground
-                    },
-                    1.5,
-                );
-            }
-        }
-    }
 }
 
 impl Widget for LayerContextMenu {
@@ -594,8 +602,8 @@ impl Widget for LayerContextMenu {
     }
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         if self.rail {
-            self.frame().paint(cx.backend, |backend| {
-                self.paint_rail(&mut PaintCx { backend }, rect)
+            self.frame().paint_with_outset(cx.backend, 26.0, |backend| {
+                rail_paint::paint(self, &mut PaintCx { backend }, rect)
             });
             return;
         }

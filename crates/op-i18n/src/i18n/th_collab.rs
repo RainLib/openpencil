@@ -2,6 +2,9 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "layerMenu.tools" => "การดำเนินการกับเลเยอร์",
+        "layerMenu.flipHorizontal" => "พลิกแนวนอน",
+        "layerMenu.flipVertical" => "พลิกแนวตั้ง",
         "layerMenu.pasteToReplace" => "วางเพื่อแทนที่",
         "layerMenu.copyAs" => "คัดลอกเป็น",
         "layerMenu.copyAsHtml" => "คัดลอกเป็น HTML + CSS",

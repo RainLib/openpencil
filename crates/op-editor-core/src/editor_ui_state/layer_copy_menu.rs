@@ -1,7 +1,8 @@
-//! Transient state of the Layers-only Copy as disclosure.
+//! Transient Layers submenu motion and Copy as delivery state.
 
 use super::{Transition, MENU_DURATION_MS};
 use crate::NodeId;
+use std::ops::{Deref, DerefMut};
 
 const HOVER_OPEN_MS: u64 = 100;
 const HOVER_CLOSE_MS: u64 = 40;
@@ -36,28 +37,41 @@ pub struct PendingLayerPngCopy {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum CopyAsPointer {
+pub enum LayerSubmenuPointer<Item> {
     #[default]
     Outside,
     Opener,
     Crossing,
     Child,
-    Item(CopyAsFormat),
+    Item(Item),
 }
 
-#[derive(Clone, Debug, Default)]
-pub struct CopyAsMenu {
+pub type CopyAsPointer = LayerSubmenuPointer<CopyAsFormat>;
+
+#[derive(Clone, Debug)]
+pub struct LayerSubmenu<Item> {
     pub open: bool,
-    /// Availability of both HTML formats from the last drawn scene.
-    pub html_available: bool,
-    pub item_focused: Option<CopyAsFormat>,
+    pub item_focused: Option<Item>,
     track: Option<Transition>,
     pending_open: Option<u64>,
     pending_close: Option<u64>,
-    pointer: CopyAsPointer,
+    pointer: LayerSubmenuPointer<Item>,
 }
 
-impl CopyAsMenu {
+impl<Item> Default for LayerSubmenu<Item> {
+    fn default() -> Self {
+        Self {
+            open: false,
+            item_focused: None,
+            track: None,
+            pending_open: None,
+            pending_close: None,
+            pointer: LayerSubmenuPointer::Outside,
+        }
+    }
+}
+
+impl<Item: Copy + Eq> LayerSubmenu<Item> {
     pub fn shown(&self) -> bool {
         self.open || self.track.is_some()
     }
@@ -69,7 +83,7 @@ impl CopyAsMenu {
             })
     }
 
-    pub fn open(&mut self, now: u64, reduced: bool, focus_item: Option<CopyAsFormat>) {
+    pub fn open(&mut self, now: u64, reduced: bool, focus_item: Option<Item>) {
         self.pending_open = None;
         self.pending_close = None;
         if !self.open {
@@ -101,28 +115,33 @@ impl CopyAsMenu {
         true
     }
 
-    pub fn pointer(&mut self, target: CopyAsPointer, now: u64) -> bool {
+    pub fn hovering_opener(&self) -> bool {
+        self.pointer == LayerSubmenuPointer::Opener
+    }
+
+    pub fn pointer(&mut self, target: LayerSubmenuPointer<Item>, now: u64) -> bool {
+        use LayerSubmenuPointer as P;
         let focus_changed = self.open
             && match target {
-                CopyAsPointer::Opener => self.item_focused.take().is_some(),
-                CopyAsPointer::Item(format) => self.item_focused.replace(format) != Some(format),
+                P::Opener => self.item_focused.take().is_some(),
+                P::Item(item) => self.item_focused.replace(item) != Some(item),
                 _ => false,
             };
         if self.pointer == target {
             return focus_changed;
         }
         self.pointer = target;
-        if target != CopyAsPointer::Opener {
+        if target != P::Opener {
             self.pending_open = None;
         }
-        if target != CopyAsPointer::Outside {
+        if target != P::Outside {
             self.pending_close = None;
         }
         match target {
-            CopyAsPointer::Opener if !self.open => {
+            P::Opener if !self.open => {
                 self.pending_open = Some(now.saturating_add(HOVER_OPEN_MS));
             }
-            CopyAsPointer::Outside if self.open => {
+            P::Outside if self.open => {
                 self.pending_close = Some(now.saturating_add(HOVER_CLOSE_MS));
             }
             _ => {}
@@ -154,5 +173,26 @@ impl CopyAsMenu {
             }))
             .map(|deadline| deadline.max(now.saturating_add(1)))
             .min()
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct CopyAsMenu {
+    /// Availability of both HTML formats from the last drawn scene.
+    pub html_available: bool,
+    disclosure: LayerSubmenu<CopyAsFormat>,
+}
+
+impl Deref for CopyAsMenu {
+    type Target = LayerSubmenu<CopyAsFormat>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.disclosure
+    }
+}
+
+impl DerefMut for CopyAsMenu {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.disclosure
     }
 }

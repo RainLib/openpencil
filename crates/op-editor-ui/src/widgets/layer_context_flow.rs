@@ -2,6 +2,7 @@
 //! to honor the 800-line cap. Re-exported from `press_flow` so both
 //! hosts keep their existing `press_flow::…` import paths.
 
+use jian_ops_schema::node::PenNode;
 use op_editor_core::clipboard::LayerPasteView;
 use op_editor_core::host_press_transitions as core_press;
 use op_editor_core::id_allocator::SequentialIdAllocator;
@@ -47,6 +48,57 @@ pub(super) fn can_copy_layer(state: &EditorState, id: &NodeId) -> bool {
         && state.selection_count() == 1
         && state.is_selected(id)
         && find_node(state.active_children(), id).is_some()
+}
+
+pub(super) fn can_delete_layers(state: &EditorState) -> bool {
+    !state.selection.is_empty()
+        && state
+            .selection
+            .set
+            .iter()
+            .all(|id| state.is_subtree_unlocked(id))
+}
+
+pub(super) fn can_group_root_layers(state: &EditorState) -> bool {
+    state.selection_count() > 1
+        && can_delete_layers(state)
+        && state.selection.set.iter().all(|id| {
+            state
+                .active_children()
+                .iter()
+                .any(|node| node.id_str() == id.as_str())
+        })
+}
+
+pub(super) fn can_flip_layer(state: &EditorState, id: &NodeId) -> bool {
+    if !can_stack_layer(state, id) || !state.is_editable(id) {
+        return false;
+    }
+    let roots = state.active_children();
+    let Some(node) = find_node(roots, id) else {
+        return false;
+    };
+    if !matches!(node, PenNode::Rectangle(_) | PenNode::Frame(_))
+        || node.base().rotation.unwrap_or(0.0).rem_euclid(360.0) != 0.0
+    {
+        return false;
+    }
+    // We observed an unturned rectangle under one plain frame and a
+    // root frame. Do not reinterpret a rotated/nested coordinate basis.
+    match find_parent_and_index(roots, id) {
+        Some((None, _)) => true,
+        Some((Some(parent), _)) => roots.iter().any(|n| {
+            let b = n.base();
+            n.id_str() == parent.as_str()
+                && matches!(n, PenNode::Frame(f) if f.reusable != Some(true))
+                && b.locked != Some(true)
+                && b.visible != Some(false)
+                && b.flip_x != Some(true)
+                && b.flip_y != Some(true)
+                && b.rotation.unwrap_or(0.0).rem_euclid(360.0) == 0.0
+        }),
+        None => false,
+    }
 }
 
 fn layer_paste_view(state: &EditorState, (w, h): (f32, f32)) -> Option<LayerPasteView> {
@@ -242,6 +294,11 @@ fn apply_layer_context_ids(
             LayerContextStep::Done
         }
         (A::Delete, T::Layer(id)) => {
+            if state.editor_ui.editor_menus.layer_row.as_ref() == Some(&id)
+                && !can_delete_layers(state)
+            {
+                return Ok(LayerContextStep::Done);
+            }
             // Keep the multi-selection so Delete removes every selected
             // layer, not just the right-clicked one.
             if !state.is_selected(&id) {
@@ -251,9 +308,31 @@ fn apply_layer_context_ids(
             let _ = state.delete_selected();
             LayerContextStep::Done
         }
-        (A::GroupSelection, T::Layer(_)) => LayerContextStep::Group,
+        (A::GroupSelection, T::Layer(id)) => {
+            if state.editor_ui.editor_menus.layer_row.as_ref() == Some(&id)
+                && !can_group_root_layers(state)
+            {
+                LayerContextStep::Done
+            } else {
+                LayerContextStep::Group
+            }
+        }
         (A::BringToFront | A::SendToBack, T::Layer(id)) => {
             let _ = stack_layer(state, id, action == A::BringToFront);
+            LayerContextStep::Done
+        }
+        (A::FlipHorizontal | A::FlipVertical, T::Layer(id)) => {
+            if can_flip_layer(state, &id) {
+                use super::property_panel::shape::{self, ShapeAction};
+                shape::apply(
+                    state,
+                    if action == A::FlipHorizontal {
+                        ShapeAction::FlipX
+                    } else {
+                        ShapeAction::FlipY
+                    },
+                );
+            }
             LayerContextStep::Done
         }
         // TS boolean rows act on the current selection and push history

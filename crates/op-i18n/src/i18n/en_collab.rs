@@ -2,6 +2,9 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "layerMenu.tools" => "Layer actions",
+        "layerMenu.flipHorizontal" => "Flip horizontal",
+        "layerMenu.flipVertical" => "Flip vertical",
         "layerMenu.pasteToReplace" => "Paste to replace",
         "layerMenu.copyAs" => "Copy as",
         "layerMenu.copyAsHtml" => "Copy as HTML + CSS",

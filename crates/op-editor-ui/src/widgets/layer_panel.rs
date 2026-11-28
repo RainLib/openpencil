@@ -97,6 +97,7 @@ pub struct LayerPanel {
     /// hit-test time so they never invalidate the cached row model.
     pub selection: SelectionState,
     pub hovered_layer: Option<NodeId>,
+    pub(super) menu_selection_colors: Option<(Color, Color)>,
     pub(super) focused_eye: Option<NodeId>,
     pub hovered_page: Option<usize>,
     /// Scroll state for the bounded Pages / Layers regions.
@@ -176,11 +177,15 @@ impl LayerPanel {
         if super::host_canvas_geometry::floating_layer_card(state) {
             theme.card = theme.editor_panel_colors().0;
         }
+        let menu_selection_colors = (theme.background.r < 0.5
+            && super::editor_menus::layer_open(state))
+        .then_some((Color::rgb_u8(40, 55, 81), Color::rgb_u8(191, 219, 254)));
         Self {
             id: WidgetId::new(1000),
             pages,
             items,
             theme,
+            menu_selection_colors,
             metrics,
             pages_label: t(&state.editor_ui, "pages.title"),
             layers_label: t(&state.editor_ui, "layers.title"),
@@ -553,6 +558,9 @@ impl Widget for LayerPanel {
                 self.empty_help,
             );
         }
+        let (selection_fill, selection_ink) = self
+            .menu_selection_colors
+            .unwrap_or((self.theme.row_selected_primary, self.theme.primary));
         for index in visible_row_range(
             self.items.len(),
             r.layers.offset,
@@ -568,8 +576,15 @@ impl Widget for LayerPanel {
             if selected {
                 // TS uses bg-blue-500/15 + primary text + primary
                 // icon for the selected layer row.
-                cx.backend
-                    .fill_round_rect(row, 6.0, self.theme.row_selected_primary);
+                cx.backend.fill_round_rect(
+                    row,
+                    if self.menu_selection_colors.is_some() {
+                        4.0
+                    } else {
+                        6.0
+                    },
+                    selection_fill,
+                );
             } else if hovered {
                 cx.backend
                     .fill_round_rect(row, 6.0, self.theme.button_hover);
@@ -596,7 +611,7 @@ impl Widget for LayerPanel {
                 None
             };
             let icon_color = if selected {
-                dim(self.theme.primary, dim_factor)
+                dim(selection_ink, dim_factor)
             } else if let Some(tint) = component_tint {
                 dim(tint, dim_factor)
             } else {
@@ -642,7 +657,7 @@ impl Widget for LayerPanel {
                 1.4,
             );
             let label_color = if selected {
-                dim(self.theme.primary, dim_factor)
+                dim(selection_ink, dim_factor)
             } else if let Some(tint) = component_tint {
                 dim(tint, dim_factor)
             } else {
@@ -729,6 +744,7 @@ impl Widget for LayerPanel {
                 row,
                 self.metrics,
                 &self.theme,
+                selection_fill,
                 selected,
                 hovered,
                 drag_target.is_some() || show_eye || show_lock,

@@ -263,6 +263,7 @@ pub(super) fn paint_layer_action_backing(
     row: Rect,
     metrics: LayerPanelMetrics,
     theme: &Theme,
+    selection_fill: Color,
     selected: bool,
     hovered: bool,
     visible: bool,
@@ -277,7 +278,7 @@ pub(super) fn paint_layer_action_backing(
     };
     cx.backend.fill_rect(backing, theme.card);
     if selected {
-        cx.backend.fill_rect(backing, theme.row_selected_primary);
+        cx.backend.fill_rect(backing, selection_fill);
     } else if hovered {
         cx.backend.fill_rect(backing, theme.button_hover);
     }
@@ -496,6 +497,7 @@ impl LayerPanel {
             rename_input: None,
             selection: SelectionState::empty(),
             hovered_layer: None,
+            menu_selection_colors: None,
             focused_eye: None,
             hovered_page: None,
             pages_scroll: LayerScrollSnapshot::default(),

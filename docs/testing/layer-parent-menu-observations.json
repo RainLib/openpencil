@@ -1,0 +1,201 @@
+{
+  "base": "56bd723a7474c03d844063825a70df1feb94a268",
+  "reference": {
+    "1298": {
+      "viewport": {"w": 1298, "h": 1029, "dpr": 2},
+      "cases": {
+        "center": {"point": [199, 219], "box": [201, 214, 176.453125, 454]},
+        "left": {"point": [83, 219], "box": [85, 214, 176.453125, 454]},
+        "right": {"point": [315, 219], "box": [317, 214, 176.453125, 454]},
+        "near-bottom": {"point": [310, 891], "box": [312, 570, 176.453125, 454]},
+        "multi-nested": {"point": [199, 219], "box": [201, 214, 176.453125, 454]},
+        "multi-root": {"point": [199, 303], "box": [201, 298, 176.453125, 454]},
+        "settings-pointer": {
+          "point": [199, 219],
+          "box": [201, 214, 176.453125, 454],
+          "childBox": [381.5, 636, 160.40625, 129],
+          "childFocus": {"tag": "DIV", "role": "menuitem", "label": null, "text": "Settings"},
+          "childEsc": {"tag": "DIV", "role": "menuitem", "label": null, "text": "Settings"},
+          "parentEsc": {"tag": "DIV", "role": "treeitem", "label": "Nested Target", "text": "Nested Target"}
+        },
+        "settings-keyboard": {
+          "point": [199, 219],
+          "box": [201, 214, 176.453125, 454],
+          "childBox": [381.5, 636, 160.40625, 129],
+          "childFocus": {"tag": "DIV", "role": "menuitemcheckbox", "label": null, "text": "Show pixel grid"},
+          "childEsc": {"tag": "DIV", "role": "menuitem", "label": null, "text": "Settings"},
+          "parentEsc": {"tag": "BUTTON", "role": null, "label": null, "text": ""}
+        }
+      },
+      "rows": [
+        {"label": "Copy⌘C", "role": "menuitem", "disabled": false},
+        {"label": "Copy as", "role": "menuitem", "disabled": false},
+        {"label": "Paste", "role": "menuitem", "disabled": false},
+        {"label": "Paste to replace⌘⇧R", "role": "menuitem", "disabled": false},
+        {"label": "", "role": "separator", "disabled": false},
+        {"label": "Bring to Front]", "role": "menuitem", "disabled": false},
+        {"label": "Send to Back[", "role": "menuitem", "disabled": false},
+        {"label": "", "role": "separator", "disabled": false},
+        {"label": "Group selection⌘G", "role": "menuitem", "disabled": false},
+        {"label": "Frame selection⌘⌥G", "role": "menuitem", "disabled": false},
+        {"label": "Add flex layout⇧A", "role": "menuitem", "disabled": false},
+        {"label": "", "role": "separator", "disabled": false},
+        {"label": "Create Component⌘⌥K", "role": "menuitem", "disabled": false},
+        {"label": "", "role": "separator", "disabled": false},
+        {"label": "Flip horizontal⇧H", "role": "menuitem", "disabled": false},
+        {"label": "Flip vertical⇧V", "role": "menuitem", "disabled": false},
+        {"label": "", "role": "separator", "disabled": false},
+        {"label": "Delete⌫", "role": "menuitem", "disabled": false},
+        {"label": "", "role": "separator", "disabled": false},
+        {"label": "Settings", "role": "menuitem", "disabled": false}
+      ],
+      "settings": [
+        ["Show pixel grid", "menuitemcheckbox", "true"],
+        ["Snap to pixel grid", "menuitemcheckbox", "true"],
+        ["Snap to objects", "menuitemcheckbox", "true"],
+        ["", "separator", null],
+        ["Open settings…", "menuitem", null]
+      ],
+      "transition": ["0.15s", "cubic-bezier(0.4, 0, 0.2, 1)"],
+      "actions": {
+        "flip-horizontal": {"before": "rectangle", "after": "rectangle", "undo": true},
+        "flip-vertical": {"before": "rectangle", "after": "rectangle", "undo": true},
+        "frame-selection": {"before": "rectangle", "after": "frame", "undo": true},
+        "add-flex-layout": {"before": "frame", "after": "frame", "undo": true},
+        "frame-flip-horizontal": {"before": "frame", "after": "frame", "undo": true},
+        "frame-flip-vertical": {"before": "frame", "after": "frame", "undo": true}
+      }
+    },
+    "820": {
+      "viewport": {"w": 820, "h": 760, "dpr": 2},
+      "cases": {
+        "center": {"point": [199, 219], "box": [201, 214, 176.453125, 454]},
+        "left": {"point": [83, 219], "box": [85, 214, 176.453125, 454]},
+        "right": {"point": [315, 219], "box": [317, 214, 176.453125, 454]},
+        "near-bottom": {"point": [310, 635], "box": [312, 301, 176.453125, 454]},
+        "multi-nested": {"point": [199, 219], "box": [201, 214, 176.453125, 454]},
+        "multi-root": {"point": [199, 303], "box": [201, 298, 176.453125, 454]},
+        "settings-pointer": {
+          "point": [199, 219],
+          "box": [201, 214, 176.453125, 454],
+          "childBox": [381.5, 535, 160.40625, 129],
+          "childFocus": {"tag": "DIV", "role": "menuitem", "label": null, "text": "Settings"},
+          "childEsc": {"tag": "DIV", "role": "menuitem", "label": null, "text": "Settings"},
+          "parentEsc": {"tag": "DIV", "role": "treeitem", "label": "Nested Target", "text": "Nested Target"}
+        },
+        "settings-keyboard": {
+          "point": [199, 219],
+          "box": [201, 214, 176.453125, 454],
+          "childBox": [381.5, 535, 160.40625, 129],
+          "childFocus": {"tag": "DIV", "role": "menuitemcheckbox", "label": null, "text": "Show pixel grid"},
+          "childEsc": {"tag": "DIV", "role": "menuitem", "label": null, "text": "Settings"},
+          "parentEsc": {"tag": "BUTTON", "role": null, "label": null, "text": ""}
+        }
+      },
+      "rows": [
+        {"label": "Copy⌘C", "role": "menuitem", "disabled": false},
+        {"label": "Copy as", "role": "menuitem", "disabled": false},
+        {"label": "Paste", "role": "menuitem", "disabled": false},
+        {"label": "Paste to replace⌘⇧R", "role": "menuitem", "disabled": false},
+        {"label": "", "role": "separator", "disabled": false},
+        {"label": "Bring to Front]", "role": "menuitem", "disabled": false},
+        {"label": "Send to Back[", "role": "menuitem", "disabled": false},
+        {"label": "", "role": "separator", "disabled": false},
+        {"label": "Group selection⌘G", "role": "menuitem", "disabled": false},
+        {"label": "Frame selection⌘⌥G", "role": "menuitem", "disabled": false},
+        {"label": "Add flex layout⇧A", "role": "menuitem", "disabled": false},
+        {"label": "", "role": "separator", "disabled": false},
+        {"label": "Create Component⌘⌥K", "role": "menuitem", "disabled": false},
+        {"label": "", "role": "separator", "disabled": false},
+        {"label": "Flip horizontal⇧H", "role": "menuitem", "disabled": false},
+        {"label": "Flip vertical⇧V", "role": "menuitem", "disabled": false},
+        {"label": "", "role": "separator", "disabled": false},
+        {"label": "Delete⌫", "role": "menuitem", "disabled": false},
+        {"label": "", "role": "separator", "disabled": false},
+        {"label": "Settings", "role": "menuitem", "disabled": false}
+      ],
+      "settings": [
+        ["Show pixel grid", "menuitemcheckbox", "true"],
+        ["Snap to pixel grid", "menuitemcheckbox", "true"],
+        ["Snap to objects", "menuitemcheckbox", "true"],
+        ["", "separator", null],
+        ["Open settings…", "menuitem", null]
+      ],
+      "transition": ["0.15s", "cubic-bezier(0.4, 0, 0.2, 1)"],
+      "actions": {
+        "flip-horizontal": {"before": "rectangle", "after": "rectangle", "undo": true},
+        "flip-vertical": {"before": "rectangle", "after": "rectangle", "undo": true},
+        "frame-selection": {"before": "rectangle", "after": "frame", "undo": true},
+        "add-flex-layout": {"before": "frame", "after": "frame", "undo": true},
+        "frame-flip-horizontal": {"before": "frame", "after": "frame", "undo": true},
+        "frame-flip-vertical": {"before": "frame", "after": "frame", "undo": true}
+      }
+    }
+  },
+  "canvaskit": {
+    "1298": {
+      "center": {
+        "pointer": [199, 270.0],
+        "box": [201, 265, 176.4375, 398],
+        "groups": [0, 0, 0, 9, 0, 9, 9, 9, 0, 9, 9],
+        "disabled": ["Paste", "Paste to replace", "Group Selection"]
+      },
+      "left": {
+        "pointer": [83, 270.0],
+        "box": [85, 265, 176.4375, 398],
+        "groups": [0, 0, 0, 9, 0, 9, 9, 9, 0, 9, 9],
+        "disabled": ["Paste", "Paste to replace", "Group Selection"]
+      },
+      "bottom": {
+        "pointer": [199, 900.0],
+        "box": [201, 626, 176.4375, 398],
+        "groups": [0, 0, 0, 9, 0, 9, 9, 9, 0, 9, 9],
+        "disabled": ["Paste to replace", "Group Selection"]
+      },
+      "tools": {
+        "box": [381.4375, 631, 160.44500732421875, 120],
+        "names": ["Rename", "Duplicate", "Toggle Lock", "Toggle Visibility"],
+        "firstFocus": 71281,
+        "twoEsc": [71263, "3707422495874398"]
+      },
+      "existing": ["lock", "visibility", "rename", "duplicate"],
+      "rootGroup": ["root-target", "root-source"],
+      "mirror": {
+        "x": {"sourcePixels": [531, 314, 606, 408], "mirroredPixels": [849, 314, 924, 408], "exactSingleStep": true},
+        "y": {"sourcePixels": [531, 314, 606, 408], "mirroredPixels": [531, 673, 606, 767], "exactSingleStep": true}
+      }
+    },
+    "820": {
+      "center": {
+        "pointer": [199, 270.0],
+        "box": [201, 265, 176.4375, 398],
+        "groups": [0, 0, 0, 9, 0, 9, 9, 9, 0, 9, 9],
+        "disabled": ["Paste to replace", "Group Selection"]
+      },
+      "left": {
+        "pointer": [83, 270.0],
+        "box": [85, 265, 176.4375, 398],
+        "groups": [0, 0, 0, 9, 0, 9, 9, 9, 0, 9, 9],
+        "disabled": ["Paste to replace", "Group Selection"]
+      },
+      "bottom": {
+        "pointer": [199, 631.0],
+        "box": [201, 357, 176.4375, 398],
+        "groups": [0, 0, 0, 9, 0, 9, 9, 9, 0, 9, 9],
+        "disabled": ["Paste to replace", "Group Selection"]
+      },
+      "tools": {
+        "box": [381.4375, 631, 160.44500732421875, 120],
+        "names": ["Rename", "Duplicate", "Toggle Lock", "Toggle Visibility"],
+        "firstFocus": 71263,
+        "twoEsc": [71263, "3707422495874398"]
+      },
+      "existing": ["lock", "visibility", "rename", "duplicate"],
+      "rootGroup": ["root-target", "root-source"],
+      "mirror": {
+        "x": {"sourcePixels": [462, 375, 471, 387], "mirroredPixels": [506, 375, 515, 387], "exactSingleStep": true},
+        "y": {"sourcePixels": [462, 375, 471, 387], "mirroredPixels": [462, 425, 471, 437], "exactSingleStep": true}
+      }
+    }
+  }
+}

@@ -16,6 +16,8 @@ use crate::{Point2D, Rect, RenderBackend};
 mod accessibility;
 mod layer_copy_as;
 mod layer_copy_html;
+mod layer_submenu_geometry;
+mod layer_tools;
 pub use accessibility::{
     action as accessibility_action, extend_accessibility, return_target_contains, LAYER_MENU_ID,
     MAIN_SHAPE_ID, PRIMITIVES_MENU_ID, PRIMITIVES_TRIGGER_ID,
@@ -45,7 +47,8 @@ pub fn escape(
 ) -> bool {
     if kind == MenuKind::Layer
         && ui.editor_menus.layer_row.is_some()
-        && ui.editor_menus.copy_as.close(now, ui.reduced_motion)
+        && (ui.editor_menus.copy_as.close(now, ui.reduced_motion)
+            || ui.editor_menus.layer_tools.close(now, ui.reduced_motion))
     {
         return true;
     }
@@ -313,6 +316,9 @@ pub fn keyboard(
     if modified || alt || ui.editor_menus.closing(kind) {
         return Some(Effect::Handled);
     }
+    if kind == MenuKind::Layer && ui.editor_menus.layer_tools.open {
+        return layer_tools::keyboard(state, key, shift, now);
+    }
     if kind == MenuKind::Layer && ui.editor_menus.copy_as.open {
         let formats = layer_copy_as::formats(state);
         let focused = ui
@@ -366,11 +372,21 @@ pub fn keyboard(
     }
     let ui = &state.editor_ui;
     if kind == MenuKind::Layer && matches!(key, "ArrowRight" | "Enter" | " ") {
-        if let Some(opener) =
-            layer_copy_as::opener(state).filter(|i| ui.editor_menus.row_focus == Some(*i))
-        {
-            layer_copy_as::open(state, opener, true, now);
-            return Some(Effect::Handled);
+        if let Some(menu) = ui.layer_context_menu.clone() {
+            let panel = LayerContextMenu::for_state(state, menu);
+            for action in [LayerContextAction::CopyAs, LayerContextAction::LayerTools] {
+                if let Some(index) = panel
+                    .opener(action)
+                    .filter(|i| ui.editor_menus.row_focus == Some(*i))
+                {
+                    if action == LayerContextAction::CopyAs {
+                        layer_copy_as::open(state, index, true, now);
+                    } else {
+                        layer_tools::open(state, index, true, now);
+                    }
+                    return Some(Effect::Handled);
+                }
+            }
         }
     }
     let choices: Vec<(usize, Effect)> = match kind {

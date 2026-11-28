@@ -13,8 +13,8 @@ from layer_copy_as_replay import CHILD, OPENER, PARENT, PROBE, SVG, CopyReplay, 
 from layer_copy_html_probe import PROBE as TEXT_PROBE, own_text
 
 FRONT, BACK = "Bring to Front", "Send to Back"
-MENU = ["Rename","Copy","Copy as","Paste","Paste to replace","Duplicate",FRONT,BACK,"Group Selection",
-        "Create Component","Toggle Lock","Toggle Visibility","Delete"]
+MENU = ["Copy","Copy as","Paste","Paste to replace",FRONT,BACK,"Group Selection",
+        "Create Component","Flip horizontal","Flip vertical","Delete","Layer actions"]
 
 
 def reordered(doc, page, front, nested=False):
@@ -67,7 +67,7 @@ class StackReplay(CopyReplay):
         bottom=lambda name:items[name][1]+items[name][3]
         assert items["Paste to replace"][1]-bottom("Paste")==0
         assert next(off for _,name,_,off in layout if name=="Paste to replace")
-        assert items[FRONT][1]-bottom("Duplicate")==9
+        assert items[FRONT][1]-bottom("Paste to replace")==9
         assert items[BACK][1]-bottom(FRONT)==0
         assert items["Group Selection"][1]-bottom(BACK)==9
         return layout
@@ -215,7 +215,8 @@ class StackReplay(CopyReplay):
         assert hidden["pages"][0]["children"][-1].get("visible") is False
         self.key("Meta+z")
         self.doc(base,"one Undo must restore layer visibility")
-        lock=labeled(self.root(row),"menuitem","Toggle Lock")
+        self.root(row)
+        lock=labeled(self.open_layer_actions(),"menuitem","Toggle Lock")
         assert lock
         self.click_id(lock)
         self.gone(PARENT)

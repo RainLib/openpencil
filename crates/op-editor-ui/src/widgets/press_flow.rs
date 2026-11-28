@@ -651,9 +651,18 @@ pub fn open_context_menu_in_viewport(
     if outcome == LayerContextMenuPress::Opened {
         if let Some(menu) = state.editor_ui.layer_context_menu.clone() {
             let size = LayerContextMenu::for_state(state, menu).rect().size;
+            let rail = super::editor_menus::layer_open(state);
             if let Some(menu) = state.editor_ui.layer_context_menu.as_mut() {
-                menu.anchor_x = menu.anchor_x.min((width - size.x - 8.0).max(0.0));
-                menu.anchor_y = menu.anchor_y.min((height - size.y - 8.0).max(0.0));
+                if rail {
+                    let edge = 5.0;
+                    menu.anchor_x =
+                        (menu.anchor_x + 2.0).clamp(edge, (width - size.x - edge).max(edge));
+                    menu.anchor_y =
+                        (menu.anchor_y - 5.0).clamp(edge, (height - size.y - edge).max(edge));
+                } else {
+                    menu.anchor_x = menu.anchor_x.min((width - size.x - 8.0).max(0.0));
+                    menu.anchor_y = menu.anchor_y.min((height - size.y - 8.0).max(0.0));
+                }
             }
         }
     }
@@ -748,7 +757,7 @@ pub fn press_open_layer_context_menu_at(
     let menu = LayerContextMenu::for_state_at(state, menu_state.clone(), now);
     Some(match menu.hit(point) {
         MenuHit::Row(_) => match menu.hit_test(point) {
-            Some(LayerContextAction::CopyAs) => OpenLayerMenuPress::Swallow,
+            Some(action) if action.disclosure() => OpenLayerMenuPress::Swallow,
             Some(action) => OpenLayerMenuPress::Action {
                 action,
                 target: menu_state.target,

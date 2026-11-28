@@ -14,6 +14,7 @@ from goodies_asset_center_replay import ROOT, preview_pixels, until
 
 PARENT, CHILD, SVG, PNG, HTML, JSON, TAILWIND = 71_003, 71_270, 71_271, 71_272, 71_273, 71_274, 71_275
 OPENER, GOODIES, DIALOG = 71_201, 42_100, 42_101
+LAYER_ACTIONS, ACTIONS_CHILD = 71_263, 71_280
 FLIP = {**NARROW,"w":520}
 
 PROBE = r"""(() => {
@@ -125,6 +126,11 @@ class CopyReplay(MenusReplay):
         self.right(199,y)
         return until(self.ui,lambda u:box(u,PARENT) and box(u,PARENT)[2]==176.4375,"parent never settled")
 
+    def open_layer_actions(self):
+        self.click_id(LAYER_ACTIONS)
+        return until(self.ui, lambda u: box(u, ACTIONS_CHILD) and box(u, ACTIONS_CHILD)[2] > 160.4,
+                     "Layer actions submenu did not settle")
+
     def record(self,event,action):
         self.js(f"(r18.arm({json.dumps(event)}),true)")
         action()
@@ -207,9 +213,9 @@ class CopyReplay(MenusReplay):
         root=self.root(row)
         self.click_id(OPENER)
         until(self.ui,lambda u:box(u,CHILD) and abs(box(u,CHILD)[2]-cp[2])<.002,"child before sibling move")
-        sibling=labeled(root,"menuitem","Duplicate")
+        sibling=labeled(root,"menuitem","Bring to Front")
         leave=self.record("pointermove",lambda:self.move(*center(box(root,sibling))))
-        assert leave["frames"][-1]["child"] is None and leave["frames"][-1]["focus"]==str(PARENT)
+        assert leave["frames"][-1]["child"] is None and leave["frames"][-1]["focus"]==sibling
         assert any(f["child"] and f["child"][2]<cp[2]-.08 for f in leave["frames"])
         self.key("Escape")
         self.gone(PARENT)

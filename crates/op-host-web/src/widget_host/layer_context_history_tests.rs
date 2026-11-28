@@ -158,6 +158,19 @@ fn click_layer_context_action_for(host: &mut WidgetHost, id: &str, action: Layer
         .expect("right press opens layer context menu");
     assert_eq!(state.target, LayerContextTarget::Layer(NodeId::new(id)));
 
+    let child_item = match action {
+        LayerContextAction::RenameLayer => Some(71_281),
+        LayerContextAction::Duplicate => Some(71_282),
+        LayerContextAction::ToggleLock => Some(71_283),
+        LayerContextAction::ToggleVisibility => Some(71_284),
+        _ => None,
+    };
+    if let Some(item) = child_item {
+        let opener = point_for_context_action(host, state, LayerContextAction::LayerTools);
+        assert!(host.apply_press(opener.x, opener.y, VIEWPORT_W, VIEWPORT_H));
+        assert!(host.apply_a11y_action(item, false));
+        return;
+    }
     let action_point = point_for_context_action(host, state, action);
     assert!(host.apply_press(action_point.x, action_point.y, VIEWPORT_W, VIEWPORT_H,));
 }

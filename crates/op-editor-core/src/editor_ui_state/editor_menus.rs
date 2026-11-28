@@ -7,8 +7,8 @@ use crate::NodeId;
 #[path = "layer_copy_menu.rs"]
 mod copy_menu;
 pub use copy_menu::{
-    CopyAsFormat, CopyAsMenu, CopyAsPointer, PendingLayerPngCopy, PendingLayerTextCopy,
-    LAYER_PNG_COPY_SCALE,
+    CopyAsFormat, CopyAsMenu, CopyAsPointer, LayerSubmenu, LayerSubmenuPointer,
+    PendingLayerPngCopy, PendingLayerTextCopy, LAYER_PNG_COPY_SCALE,
 };
 
 pub const MENU_DURATION_MS: u64 = 150;
@@ -59,6 +59,7 @@ pub struct EditorMenus {
     // anchor through exit, but hand focus to the surviving source.
     replacement_source: Option<NodeId>,
     pub copy_as: CopyAsMenu,
+    pub layer_tools: LayerSubmenu<usize>,
     /// Set by a host with a real, supported PNG clipboard destination.
     pub layer_png_copy_available: bool,
     pub pending_layer_png_copy: Option<PendingLayerPngCopy>,
@@ -100,6 +101,7 @@ impl EditorMenus {
                     .max(now.saturating_add(1))
             })
             .chain(self.copy_as.deadline(now))
+            .chain(self.layer_tools.deadline(now))
             .min()
     }
 
@@ -119,6 +121,7 @@ impl EditorMenus {
             self.shape_first = 0;
         } else {
             self.copy_as = CopyAsMenu::default();
+            self.layer_tools = LayerSubmenu::default();
             self.replacement_source = None;
         }
         self.set_motion(
@@ -151,6 +154,7 @@ pub fn dismiss(ui: &mut EditorUiState, kind: MenuKind, restore: bool, now: u64) 
     let menus = &mut ui.editor_menus;
     if kind == MenuKind::Layer {
         menus.copy_as.close(now, ui.reduced_motion);
+        menus.layer_tools.close(now, ui.reduced_motion);
     }
     if !menus.closing(kind) {
         let from = menus.amount(kind, now, ui.reduced_motion);
@@ -182,8 +186,22 @@ pub fn tick(ui: &mut EditorUiState, now: u64) {
     }
     if menus.layer_row.is_none() || ui.layer_context_menu.is_none() {
         menus.copy_as = CopyAsMenu::default();
-    } else if menus.copy_as.tick(now, ui.reduced_motion) {
-        menus.row_focus = None;
+        menus.layer_tools = LayerSubmenu::default();
+    } else {
+        let copy_left = menus.copy_as.tick(now, ui.reduced_motion);
+        let tools_left = menus.layer_tools.tick(now, ui.reduced_motion);
+        if (copy_left || tools_left)
+            && !menus.copy_as.open
+            && !menus.layer_tools.open
+            && !menus.copy_as.hovering_opener()
+            && !menus.layer_tools.hovering_opener()
+            && ui
+                .layer_context_menu
+                .as_ref()
+                .is_none_or(|menu| menu.menu.hover.is_none())
+        {
+            menus.row_focus = None;
+        }
     }
     for kind in [MenuKind::Primitives, MenuKind::Layer] {
         let Some(track) = menus
@@ -207,6 +225,7 @@ pub fn tick(ui: &mut EditorUiState, now: u64) {
             MenuKind::Layer => {
                 ui.layer_context_menu = None;
                 menus.copy_as = CopyAsMenu::default();
+                menus.layer_tools = LayerSubmenu::default();
                 menus
                     .replacement_source
                     .take()
