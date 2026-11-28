@@ -208,6 +208,11 @@ impl WidgetHost {
             &self.layout_scene,
             scene_rebuilt,
         );
+        op_editor_ui::widgets::property_panel::scale::sync(
+            &mut self.editor_state,
+            &self.layout_scene,
+            scene_rebuilt,
+        );
     }
 
     pub(in crate::widget_host) fn start_layout_transition_from_scene(

@@ -42,9 +42,10 @@ use crate::ime_input::{SEARCH_COMPOSITION_ATTR, SEARCH_VALUE_ATTR};
 use op_editor_ui::accessibility_regions::{
     is_file_menu_id, is_zoom_menu_id, slides_a11y_ids as slides, DASHBOARD_DIALOG_ID,
     DASHBOARD_TRIGGER_ID, EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID, FILE_MENU_ID,
-    FILE_MENU_TRIGGER_ID, GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID,
-    RUN_SETTINGS_DIALOG_ID, RUN_SETTINGS_SEARCH_ID, ZOOM_MENU_ID, ZOOM_TRIGGER_ID,
+    FILE_MENU_TRIGGER_ID, GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID, RUN_SETTINGS_DIALOG_ID,
+    RUN_SETTINGS_SEARCH_ID, ZOOM_MENU_ID, ZOOM_TRIGGER_ID,
 };
+use op_editor_ui::widgets::property_panel::scale_accessibility as scale;
 
 /// `data-*` attribute holding the stable `accesskit::NodeId` of a mirror
 /// element. The event-routing layer reads it back to map a DOM event to a
@@ -165,10 +166,11 @@ impl A11yDomMirror {
                 .then(|| Self::node_id_for_target(&element))
                 .flatten()
         });
-        let path_focus = |id| {
+        let inspector_focus = |id| {
             op_editor_ui::accessibility_regions::is_path_alignment_focus(id)
                 || op_editor_ui::accessibility_regions::is_path_context_focus(id)
                 || op_editor_ui::accessibility_regions::is_path_appearance_focus(id)
+                || scale::owns_focus(id)
         };
 
         // The mirror container stands in for the synthetic root. Remove
@@ -245,7 +247,8 @@ impl A11yDomMirror {
         }
         if (run_settings && tree.focus.0 == RUN_SETTINGS_SEARCH_ID
             || op_editor_ui::accessibility_regions::is_path_context_text_focus(tree.focus.0)
-            || op_editor_ui::accessibility_regions::is_path_appearance_text_focus(tree.focus.0))
+            || op_editor_ui::accessibility_regions::is_path_appearance_text_focus(tree.focus.0)
+            || scale::text_focus(tree.focus.0))
             && self
                 .document
                 .active_element()
@@ -263,8 +266,8 @@ impl A11yDomMirror {
             || focus_file
             || focus_zoom
             || focus_stroke_edge
-            || path_focus(tree.focus.0)
-            || focused_id.is_some_and(|id| path_focus(id.0))
+            || inspector_focus(tree.focus.0)
+            || focused_id.is_some_and(|id| inspector_focus(id.0))
             || slides::is_control(tree.focus.0)
             || focused_id.is_some_and(|id| slides::is_control(id.0))
         {
@@ -424,6 +427,7 @@ impl A11yDomMirror {
         let property_input = node.role() == Role::MultilineTextInput
             || Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
                 op_editor_ui::accessibility_regions::is_path_appearance_text_focus(id.0)
+                    || scale::text_focus(id.0)
             });
         let can_focus = !node.is_disabled() && !(property_input && node.is_read_only());
         let _ = el.set_attribute("tabindex", if can_focus { "0" } else { "-1" });

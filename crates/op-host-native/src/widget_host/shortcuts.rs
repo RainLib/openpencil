@@ -671,6 +671,7 @@ impl WidgetHostNative {
             return;
         }
         shared::set_active_tool(&mut self.editor_state, tool);
+        self.focus_numeric_scale_if_selected();
         self.mark_dirty();
     }
 

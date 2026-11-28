@@ -37,6 +37,9 @@ pub trait NavigationHost {
     fn navigation_delete(&mut self);
     fn navigation_play(&mut self) -> bool;
     fn navigation_menu_effect(&mut self, effect: super::editor_menus::Effect) -> bool;
+    fn navigation_scale_key(&mut self, _: &str, _: (bool, bool, bool)) -> Option<bool> {
+        None
+    }
     fn clear_editor_menu_focus_on_press(&mut self, point: Point2D, w: f32, h: f32);
     fn navigation_file_anchor(&self, w: f32) -> Rect;
     fn navigation_file_choice(&mut self, choice: FileMenuChoice);
@@ -429,6 +432,9 @@ pub trait NavigationHost {
         {
             return Some(self.navigation_menu_effect(effect));
         }
+        if let Some(result) = self.navigation_scale_key(key, modifiers) {
+            return Some(result);
+        }
         if let Some(result) =
             super::property_panel::mixed_stroke_edges::key(self, key, modifiers, w, h, now)
         {
@@ -569,6 +575,14 @@ macro_rules! impl_professional_editor_host {
 
             fn navigation_play(&mut self) -> bool {
                 self.activate_top_bar_play()
+            }
+
+            fn navigation_scale_key(
+                &mut self,
+                key: &str,
+                modifiers: (bool, bool, bool),
+            ) -> Option<bool> {
+                self.numeric_scale_key(key, modifiers)
             }
 
             fn navigation_menu_effect(

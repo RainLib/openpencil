@@ -209,6 +209,12 @@ pub fn editor_tree_update(
         );
     }
     if let Some(panel) = property_panel.as_ref() {
+        crate::widgets::property_panel::scale_accessibility::extend(
+            &mut tree,
+            state,
+            panel,
+            property_rect,
+        );
         crate::widgets::property_panel::path_alignment::extend(
             &mut tree,
             state,

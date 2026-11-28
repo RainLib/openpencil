@@ -8,8 +8,8 @@ import {until, withChrome} from '../../../tools/replay-layer-tree-browser.mjs';
 
 const [dir, size = 'wide', motionOption] = process.argv.slice(2);
 const view = {wide:[1298,1029,2], narrow:[820,900,2]}[size];
-assert(dir && view && [undefined,'--motion'].includes(motionOption),
-  'Usage: node pen-reference.mjs /output wide|narrow [--motion]');
+assert(dir && view && [undefined,'--motion','--workflow'].includes(motionOption),
+  'Usage: node pen-reference.mjs /output wide|narrow [--motion|--workflow]');
 const out = resolve(dir);
 await mkdir(out, {recursive:true});
 
@@ -89,6 +89,11 @@ await withChrome(async b => {
       return snap.tool.some(t=>t.label==='Move') && d && Object.keys(expected).every(k=>d[k]===expected[k]);
     }, label);
     return dimensions(await snapshot());
+  }
+  if (motionOption==='--workflow') {
+    const {runWorkflow} = await import('../r85-scale-panel/reference-workflow.mjs');
+    await runWorkflow({b, out, before, snapshot, dimensions, enterScale, read, click, w});
+    return;
   }
   const cases = [];
   const motion = {};

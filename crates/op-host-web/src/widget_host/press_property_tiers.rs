@@ -22,6 +22,9 @@ impl WidgetHost {
         let (x, y) = (ctx.x, ctx.y);
         let viewport_width = ctx.viewport_width;
         let viewport_height = ctx.viewport_height;
+        if self.press_numeric_scale_popup(Point2D::new(x, y), viewport_width, viewport_height) {
+            return Some(true);
+        }
         // 0c0. Fill-type picker — outside-click dismiss. A row
         // click applies the fill type; a click inside the popup body
         // is swallowed; any outside click closes the picker.

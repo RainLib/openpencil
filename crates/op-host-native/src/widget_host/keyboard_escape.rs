@@ -307,7 +307,9 @@ impl WidgetHostNative {
             self.mark_dirty();
             return true;
         }
-        if escape::escape_effect_param_focus(&mut self.editor_state) {
+        if self.close_numeric_scale_presets(true)
+            || escape::escape_effect_param_focus(&mut self.editor_state)
+        {
             self.mark_dirty();
             return true;
         }
@@ -424,6 +426,10 @@ impl WidgetHostNative {
         if let Some(kind) = self.editor_state.editor_ui.mobile_sheet {
             self.toggle_mobile_sheet(kind);
             self.mark_dirty();
+            return true;
+        }
+        if self.editor_state.tool == op_editor_core::Tool::Scale {
+            self.apply_set_tool(op_editor_core::Tool::Select);
             return true;
         }
         if op_editor_ui::widgets::slides_panel_framing::escape_selection(self) {

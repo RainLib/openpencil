@@ -190,6 +190,8 @@ pub fn apply_property_action(
             super::property_panel::shape::apply(state, *action);
             Handled
         }
+        // Its transaction is applied before either host opens an instance scope.
+        A::Scale(_) => Handled,
         // Dispatched by `apply_instance_lifecycle_action` before the
         // instance-write scope opened; unreachable here.
         A::GoToComponent

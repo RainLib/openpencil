@@ -106,6 +106,7 @@ mod design_md_press_tests;
 mod document_epoch_tests;
 mod editor_navigation;
 op_editor_ui::impl_selection_scale_gesture!(WidgetHostNative);
+op_editor_ui::impl_scale_inspector!(WidgetHostNative);
 #[cfg(test)]
 mod export_quick_menu_tests;
 mod figma_import_scroll;

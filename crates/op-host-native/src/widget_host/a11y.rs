@@ -112,6 +112,9 @@ impl WidgetHostNative {
         if let Some(result) = self.apply_editor_menu_a11y(target, is_focus) {
             return result;
         }
+        if let Some(result) = self.numeric_scale_a11y(target, is_focus) {
+            return result;
+        }
         if let Some(result) = op_editor_ui::widgets::slides_panel_accessibility::host_access_action(
             self, target, is_focus,
         ) {

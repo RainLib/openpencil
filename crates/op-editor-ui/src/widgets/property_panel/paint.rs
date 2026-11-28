@@ -82,6 +82,10 @@ impl Widget for PropertyPanel {
                 w,
             )
         };
+        if self.paint_scale_if_any(cx, rect, &edit_ctx) {
+            self.end_card(cx, rect, floating);
+            return;
+        }
         let caps = self.capabilities();
         if matches!(self.tab, op_editor_core::PropertyTab::Code) {
             crate::widgets::property_panel_code::paint_code_panel_in_panel_with_locale_pressed_and_touch(
@@ -721,6 +725,9 @@ impl PropertyPanel {
     /// the image-fill / search / generate popovers sit above floating
     /// canvas controls.
     pub fn paint_overlays(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        if self.paint_scale_overlay_if_any(cx, rect) {
+            return;
+        }
         if self.page_only {
             return;
         }

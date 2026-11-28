@@ -45,6 +45,8 @@ pub enum PropertyFocus {
     EffectRadius(usize),
     SizeW,
     SizeH,
+    /// Uniform Scale tool inputs; never route through ordinary Move resize.
+    Scale(crate::selection_scale::ScaleField),
     /// Container flex-layout gap in document px.
     LayoutGap,
     /// Container padding values, shown in top/right/bottom/left order.
@@ -208,6 +210,7 @@ impl PropertyFocus {
         matches!(
             self,
             PropertyFocus::Rotation
+                | PropertyFocus::Scale(_)
                 | PropertyFocus::PositionR
                 | PropertyFocus::Opacity
                 | PropertyFocus::FillOpacity(_)
@@ -401,6 +404,8 @@ pub struct UiDraftState {
     pub active_page_index: usize,
     /// Property-panel input with keyboard focus; `None` = no focus.
     pub property_focus: Option<PropertyFocus>,
+    /// Numeric Scale controls are owned by the currently resolved selection.
+    pub scale_inspector: crate::selection_scale::ScaleInspector,
     /// Draft, caret, selection, and blink state for the focused
     /// property-panel input.
     pub property_input: jian_core::text_input::TextInputState,

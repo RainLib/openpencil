@@ -292,6 +292,10 @@ pub fn property_focus_accepts(focus: PropertyFocus, input: &TextInputState, c: c
             && (c.is_ascii_hexdigit() || (c == '#' && pos == 0 && !draft.starts_with('#')))
     } else {
         c.is_ascii_digit()
+            || (matches!(
+                focus,
+                PropertyFocus::Scale(crate::selection_scale::ScaleField::Factor)
+            ) && matches!(c, 'x' | 'X' | '×' | '%' | ' '))
             || (c == '-' && pos == 0 && (replacing_all || !draft.starts_with('-')))
             || (c == '.' && focus.accepts_decimal() && (replacing_all || !draft.contains('.')))
     }

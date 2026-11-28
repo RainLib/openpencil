@@ -24,6 +24,11 @@ impl WidgetHostNative {
         let viewport_width = ctx.viewport_width;
         let viewport_height = ctx.viewport_height;
         let in_git_panel = ctx.in_git_panel;
+        if !in_git_panel
+            && self.press_numeric_scale_popup(Point2D::new(x, y), viewport_width, viewport_height)
+        {
+            return Some(true);
+        }
         // 0c0. Fill-type picker — outside-click dismiss.
         if self.editor_state.editor_ui.fill_type_picker.open && !in_git_panel {
             self.refresh_layout_scene();

@@ -22,7 +22,9 @@ impl WidgetHostNative {
             InstanceLifecycleOutcome, PropertyActionFollowUp as F, PropertyActionOutcome as O,
         };
         use PropertyPanelAction as A;
-        if !self.collab_allows_user_action(dispatch::collab_gate_action(&action)) {
+        if !self.collab_allows_user_action(dispatch::collab_gate_action(&action))
+            || self.apply_numeric_scale_action(&action)
+        {
             return;
         }
         // ImageTileScale lives in the floating image-fill editor. Any button

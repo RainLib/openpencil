@@ -72,7 +72,7 @@ impl EditorState {
             return false;
         }
         match focus {
-            PropertyFocus::PageBackgroundHex => return false,
+            PropertyFocus::PageBackgroundHex | PropertyFocus::Scale(_) => return false,
             PropertyFocus::ImageTileScale => {
                 return self.set_selected_image_tile_scale(value);
             }
@@ -421,6 +421,7 @@ impl EditorState {
             }
             PropertyFocus::GradientStopHex(_)
             | PropertyFocus::ShaderEffectTexture(..)
+            | PropertyFocus::Scale(_)
             | PropertyFocus::NodeName
             | PropertyFocus::NodeContext => {}
         }

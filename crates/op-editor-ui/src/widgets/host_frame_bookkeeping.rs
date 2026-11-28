@@ -149,6 +149,9 @@ pub fn base_animation_deadline_ms(
     if let Some(deadline) = state.editor_ui.editor_menus.deadline(now_ms) {
         next = earliest(next, deadline);
     }
+    if let Some(deadline) = state.ui.scale_inspector.preset_deadline(now_ms) {
+        next = earliest(next, deadline);
+    }
     if let Some(deadline) = state
         .editor_ui
         .editor_menus

@@ -32,23 +32,34 @@ pub enum MenuFocus {
 }
 
 #[derive(Debug, Clone, Copy)]
-struct Transition {
+pub(crate) struct Transition {
     started: u64,
     from: f32,
     to: f32,
 }
 
 impl Transition {
-    fn done(self, now: u64) -> bool {
+    pub(crate) fn between(started: u64, from: f32, to: f32) -> Self {
+        Self { started, from, to }
+    }
+
+    pub(crate) fn done(self, now: u64) -> bool {
         now.saturating_sub(self.started) >= MENU_DURATION_MS || self.from == self.to
     }
 
-    fn amount(self, now: u64, reduced: bool) -> f32 {
+    pub(crate) fn amount(self, now: u64, reduced: bool) -> f32 {
         if reduced || self.done(now) {
             return self.to;
         }
         let t = now.saturating_sub(self.started) as f32 / MENU_DURATION_MS as f32;
         self.from + (self.to - self.from) * bezier(t, 0.4, 0.0, 0.2, 1.0)
+    }
+
+    pub(crate) fn deadline(self, now: u64) -> u64 {
+        self.started
+            .saturating_add(MENU_DURATION_MS)
+            .min(now.saturating_add(16))
+            .max(now.saturating_add(1))
     }
 }
 
@@ -111,13 +122,7 @@ impl EditorMenus {
             .into_iter()
             .chain(self.layer)
             .chain(self.move_tools_motion)
-            .map(|track| {
-                track
-                    .started
-                    .saturating_add(MENU_DURATION_MS)
-                    .min(now.saturating_add(16))
-                    .max(now.saturating_add(1))
-            })
+            .map(|track| track.deadline(now))
             .chain(self.copy_as.deadline(now))
             .chain(self.layer_tools.deadline(now))
             .min()

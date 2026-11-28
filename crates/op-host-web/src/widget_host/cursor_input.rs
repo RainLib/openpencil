@@ -89,6 +89,11 @@ impl WidgetHost {
         }
         let picker_open = self.editor_state.editor_ui.chat_model_picker.open;
         let point = Point2D::new(x, y);
+        if let Some(changed) =
+            self.hover_numeric_scale_popup(point, self.last_viewport_w, self.last_viewport_h)
+        {
+            return changed;
+        }
         // Cheap transcript-free ownership probe used only to keep lower
         // floating panels and stale higher-hover exits from returning before
         // the exact combined Chat probe below. The exact ownership decision

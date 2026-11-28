@@ -184,13 +184,14 @@ impl EditorWorkspaceLayout {
                 state.editor_ui.effective_property_tab(),
                 op_editor_core::PropertyTab::Design
             )
-            && matches!(
+            && (matches!(
                 state.selected_node(),
                 Some(
                     jian_ops_schema::node::PenNode::Rectangle(_)
                         | jian_ops_schema::node::PenNode::Frame(_)
                 )
-            )
+            ) || (state.tool == op_editor_core::Tool::Scale
+                && state.ui.scale_inspector.source(state).is_some()))
         {
             if let Some(panel) =
                 super::PropertyPanel::for_selection(state).filter(|panel| panel.content_sized())

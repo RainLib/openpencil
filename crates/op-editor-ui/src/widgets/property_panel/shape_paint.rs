@@ -276,7 +276,7 @@ impl PropertyPanel {
         }
     }
 
-    pub(super) fn paint_shape_prefix(
+    pub(super) fn paint_shape_context_and_component(
         &self,
         cx: &mut PaintCx<'_>,
         l: &ShapeLayout,
@@ -284,8 +284,6 @@ impl PropertyPanel {
     ) {
         let t = &self.theme;
         let p = l.panel;
-        let s = &self.snapshot;
-        let v = self.visible_sections();
         let translate = |en, zh| control_text(self.locale, en, zh);
         if let Some(r) = l.component {
             button(
@@ -331,6 +329,20 @@ impl PropertyPanel {
                 8.0,
             );
         }
+    }
+
+    pub(super) fn paint_shape_prefix(
+        &self,
+        cx: &mut PaintCx<'_>,
+        l: &ShapeLayout,
+        edit: &EditContext<'_>,
+    ) {
+        self.paint_shape_context_and_component(cx, l, edit);
+        let t = &self.theme;
+        let p = l.panel;
+        let s = &self.snapshot;
+        let v = self.visible_sections();
+        let translate = |en, zh| control_text(self.locale, en, zh);
         if let Some(y) = l.behavior {
             header_label(
                 cx,

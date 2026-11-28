@@ -53,6 +53,9 @@ impl WidgetHost {
             InstanceLifecycleOutcome, PropertyActionFollowUp as F, PropertyActionOutcome as O,
         };
         use PropertyPanelAction as A;
+        if self.apply_numeric_scale_action(&action) {
+            return;
+        }
         // ImageTileScale lives in the floating image-fill editor. Any button
         // action may close that editor (or switch away from Tile), so commit
         // its draft before the instance-write scope and before the input can

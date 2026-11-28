@@ -85,11 +85,16 @@ for (const [lane,w,h] of viewports) await withDaemon(bundle,false,(base,file)=>w
   };
   const inspector = name => until(async()=> (await find('2000'))?.name===name && await find('2000'),name+' picked on canvas');
   const deselect = async () => {
-    await b.key('Escape');
+    // Numeric Scale introduced Pen's two-step Escape behavior. A blank
+    // canvas click deselects without disarming the persistent tool.
+    if ((await namedTool())==='Scale') await b.click([100,h-140]);
+    else await b.key('Escape');
     await until(async()=>!await find('2000'),'canvas selection cleared');
     await b.move([80,70]);
     await b.stable();
   };
+  const namedTool = async () => (await list()).find(e=>['Scale','Move'].includes(e.name)
+    && e.role==='button' && e.pressed==='true')?.name;
   const readSample = async img => measure(img,rgb,(await find('2000'))?.box[0]);
   const heading = (p) => [p.box[0]+91,p.box[1]+21];
   const toolPressed = async (label,shortcut) => assert.equal((await active(label)).shortcut,shortcut);

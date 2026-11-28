@@ -221,6 +221,7 @@ impl PropertyFocus {
             }
             P::SizeW => D::NodeProperty(F::Width),
             P::SizeH => D::NodeProperty(F::Height),
+            P::Scale(_) => D::Unsupported(U::UnsupportedNodeProperty),
             P::LayoutGap => D::NodeProperty(F::Gap),
             P::PaddingTop | P::PaddingRight | P::PaddingBottom | P::PaddingLeft => {
                 D::NodeProperty(F::Padding)

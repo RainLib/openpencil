@@ -11,6 +11,9 @@ use jian_ops_schema::node::PenNode;
 use jian_ops_schema::sizing::{SizeLimits, SizingBehavior};
 use jian_ops_schema::style::{PenEffect, PenFill, PenStroke, StrokeThickness};
 
+mod inspector;
+pub use inspector::{ScaleButton, ScaleField, ScaleInspector, ScalePivot, SCALE_PRESETS};
+
 /// A point in the selected rectangle, expressed in fractions of its size.
 /// Pointer handles use the opposing corner or side midpoint, and a discrete
 /// action can use the same seam for a 3×3 anchor (including the center).
@@ -62,8 +65,11 @@ impl ScaleSelection {
     }
 
     pub fn current(&self, state: &EditorState) -> bool {
+        state.document_revision() == self.revision && self.same_target(state)
+    }
+
+    fn same_target(&self, state: &EditorState) -> bool {
         state.document_generation() == self.generation
-            && state.document_revision() == self.revision
             && state.ui.active_page_index == self.page
             && state.selection_count() == 1
             && state.selection.anchor == self.target

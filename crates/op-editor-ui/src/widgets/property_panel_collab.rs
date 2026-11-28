@@ -15,6 +15,10 @@ pub fn collab_gate_action(action: &PropertyPanelAction) -> op_editor_core::Colla
     use PropertyPanelAction as A;
 
     match action {
+        A::Scale(super::property_panel::scale::ScaleAction::Preset(_)) => {
+            G::Document(D::Unsupported(U::UnsupportedNodeProperty))
+        }
+        A::Scale(_) => G::LocalUi,
         A::Shape(action) => {
             use super::property_panel::shape::ShapeAction as S;
             match action {

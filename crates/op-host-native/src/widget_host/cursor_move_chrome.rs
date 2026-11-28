@@ -161,6 +161,13 @@ impl WidgetHostNative {
         let point = ctx.point;
         let property_rect = ctx.property_rect;
         let over_topmost = ctx.over_topmost;
+        if !over_topmost {
+            if let Some(changed) =
+                self.hover_numeric_scale_popup(point, self.last_viewport_w, self.last_viewport_h)
+            {
+                return ctx.upper_hover_changed || changed;
+            }
+        }
         if chat_owns_point {
             let lower_changed = self.clear_hover_below_chat_panel();
             return ctx.upper_hover_changed || lower_changed;

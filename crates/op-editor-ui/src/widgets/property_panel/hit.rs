@@ -84,6 +84,12 @@ impl PropertyPanel {
         if let Some(tab) = self.tab_at_logical(panel_rect, point) {
             return Some(PropertyPanelAction::SetPropertyTab(tab));
         }
+        if self.scale.is_some() {
+            return self
+                .point_in_section_viewport(panel_rect, point)
+                .then(|| self.scale_action_at(self.scrolled_rect(panel_rect), point))
+                .flatten();
+        }
         if self.is_multi && self.mixed.is_none() {
             // The aggregate inspector is inert except for grouping a
             // compatible selection of real component origins.
@@ -424,6 +430,9 @@ impl PropertyPanel {
         if !self.point_in_section_viewport(panel_rect, point) {
             return None;
         }
+        if self.scale.is_some() {
+            return self.scale_input_at(self.scrolled_rect(panel_rect), point);
+        }
         for (focus, rect) in sections::editable_input_rects_with_interactions(
             self.scrolled_rect(panel_rect),
             self.visible_sections(),
@@ -453,7 +462,7 @@ impl PropertyPanel {
         if self.is_multi || matches!(self.tab, op_editor_core::PropertyTab::Code) {
             return None;
         }
-        if self.page_only {
+        if self.page_only || self.scale.is_some() {
             return None;
         }
         if self.fill_type_picker.open

@@ -162,6 +162,7 @@ pub enum CodegenAction {
 #[derive(Debug, Clone, PartialEq)]
 pub enum PropertyPanelAction {
     Shape(super::property_panel::ShapeAction),
+    Scale(super::property_panel::scale::ScaleAction),
     /// User clicked a tab in the pinned Design / Code strip — the host
     /// switches `editor_ui.property_tab`.
     SetPropertyTab(op_editor_core::PropertyTab),

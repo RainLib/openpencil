@@ -26,6 +26,7 @@ use crate::util::{
 use crate::widgets::{property_panel_corner, property_panel_fill, PropertyPanel};
 use crate::Color;
 
+pub use super::property_panel::workspace_ime::workspace_text_inspector_ime_rect;
 pub use super::property_panel::workspace_text_fields::step_workspace_line_height;
 
 /// Seed the property-input draft from the panel snapshot for the
@@ -36,6 +37,7 @@ pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> St
         return mixed.initial_draft(focus, panel.locale);
     }
     match focus {
+        F::Scale(field) => panel.scale_input_value(field),
         F::PageBackgroundHex => panel.page_background.clone().unwrap_or_default(),
         F::PositionX => panel.snapshot.x.to_string(),
         F::PositionY => panel.snapshot.y.to_string(),
@@ -302,16 +304,30 @@ pub(crate) fn step_workspace_stop(
     if !panel.has_ordered_tab_stops() {
         return None;
     }
-    let mut fields: Vec<_> = editable_input_rects_with_interactions(
-        panel_rect,
-        panel.visible_sections(),
-        &panel.snapshot.fills,
-        &panel.snapshot.effects,
-        &panel.snapshot.interactions,
-    )
-    .into_iter()
-    .map(|(field, rect)| (Input(field), rect))
-    .collect();
+    let mut fields: Vec<_> = if let Some(scale) = panel.scale_layout(panel_rect) {
+        let mut fields: Vec<_> = scale
+            .fields()
+            .map(|(field, rect)| (Input(PropertyFocus::Scale(field)), rect))
+            .collect();
+        if scale.shape.profile.context_open {
+            fields.push((
+                Input(PropertyFocus::NodeContext),
+                scale.shape.context_input(),
+            ));
+        }
+        fields
+    } else {
+        editable_input_rects_with_interactions(
+            panel_rect,
+            panel.visible_sections(),
+            &panel.snapshot.fills,
+            &panel.snapshot.effects,
+            &panel.snapshot.interactions,
+        )
+        .into_iter()
+        .map(|(field, rect)| (Input(field), rect))
+        .collect()
+    };
     if edges::tab_enabled(&panel, state) {
         fields.extend(
             edges::rects(&panel, panel_rect, false).map(|(edge, rect)| (StrokeEdge(edge), rect)),
@@ -354,64 +370,6 @@ pub(crate) fn step_workspace_stop(
         );
     }
     Some(focus)
-}
-
-/// Follow the active compact Inspector field, even after Tab or scroll.
-pub fn workspace_text_inspector_ime_rect(
-    state: &EditorState,
-    w: f32,
-    h: f32,
-) -> Option<crate::Rect> {
-    use super::property_panel::shape::ShapeLayout;
-    use PropertyFocus as F;
-    let focus = state.ui.property_focus?;
-    if !state.property_panel_visible() {
-        return None;
-    }
-    let panel = PropertyPanel::for_selection(state)?;
-    let physical = super::host_canvas_geometry::property_panel_rect(state, w, h);
-    let logical = panel.logical_rect(physical);
-    let visible = panel.visible_sections();
-    let scrolled = panel.scrolled_rect(logical);
-    let open_stroke = visible.open_stroke_cap && matches!(focus, F::StrokeHex | F::StrokeWidth);
-    let frame_flex = super::property_panel::shape::frame_flex_ime_rect(&panel, scrolled, focus);
-    let row = if focus == F::NodeContext && visible.path_context.is_some() {
-        super::property_panel::path_context::section(scrolled, visible)?
-            .input()?
-            .1
-    } else if focus == F::Opacity && visible.path_appearance.is_some() {
-        super::property_panel::path_appearance::focused_input_rect(&panel, scrolled)?
-    } else if open_stroke {
-        super::property_panel::open_stroke_cap::focused_input_rect(&panel, scrolled, focus)?
-    } else if let Some((rect, _)) = frame_flex {
-        rect
-    } else if panel.mixed.is_some() {
-        ShapeLayout::new(scrolled, visible)?
-            .input_rects(visible, &panel.snapshot.interactions)
-            .into_iter()
-            .find_map(|(key, rect)| (key == focus).then_some(rect))?
-    } else if matches!(focus, F::FontSize | F::LineHeight | F::LetterSpacing) {
-        ShapeLayout::new(scrolled, visible)?
-            .typography()?
-            .inputs()
-            .into_iter()
-            .find_map(|(key, rect)| (key == focus).then_some(rect))?
-    } else {
-        return None;
-    };
-    if row.origin.y < logical.origin.y + panel.pinned_height()
-        || row.origin.y + row.size.y > logical.origin.y + logical.size.y
-    {
-        return None;
-    }
-    let inset = frame_flex.map(|(_, inset)| inset).unwrap_or(match focus {
-        F::StrokeOpacity => 7.0,
-        F::NodeContext => 8.0,
-        F::StrokeHex if open_stroke => 30.0,
-        _ => 24.0,
-    });
-    let caret = crate::Rect::xywh(row.origin.x + inset, row.origin.y, 1.5, row.size.y);
-    Some(panel.physical_rect(logical, caret))
 }
 
 pub(crate) fn seed_workspace_input(
@@ -527,6 +485,10 @@ pub fn commit_property_focus(
     state.ui.property_input.set_text("");
     state.ui.property_input_draft.clear();
     state.ui.property_caret_pos = 0;
+    if let PropertyFocus::Scale(field) = focus {
+        super::property_panel::scale::commit_field(state, field, &draft);
+        return true;
+    }
     if super::property_panel::path_appearance::unchanged_draft(state, focus, &draft) {
         return true;
     }

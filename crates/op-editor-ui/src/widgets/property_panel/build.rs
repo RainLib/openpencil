@@ -263,6 +263,7 @@ impl PropertyPanel {
                 panel.shape_context = node.base().explain.clone().unwrap_or_default();
             }
             if panel.shape.is_some() {
+                panel.scale = super::scale::ScaleView::for_state(state, now_ms);
                 super::shape_paint::style_theme(&mut panel.theme);
             }
             if let Some(target) = authored_ref_target {
@@ -398,6 +399,7 @@ impl PropertyPanel {
             id: WidgetId::new(2000),
             density_scale,
             shape: None,
+            scale: None,
             path_alignment,
             path_appearance: path_alignment.and_then(|_| super::path_appearance::for_state(state)),
             path_context: path_alignment.map(|_| super::path_context::for_state(state)),

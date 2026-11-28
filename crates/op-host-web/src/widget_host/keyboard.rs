@@ -375,6 +375,9 @@ impl WidgetHost {
             self.commit_effect_param_focus_if_any();
             return true;
         }
+        if self.commit_numeric_scale_on_enter() {
+            return true;
+        }
         if self.editor_state.ui.property_focus.is_some() {
             self.commit_property_focus_if_any();
             return true;

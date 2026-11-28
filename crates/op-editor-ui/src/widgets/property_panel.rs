@@ -54,9 +54,13 @@ pub(crate) mod path_alignment;
 pub(crate) mod path_appearance;
 pub(crate) mod path_context;
 pub(crate) mod path_inspector;
+pub mod scale;
+pub mod scale_accessibility;
+mod scale_host;
 pub(crate) mod shape;
 mod shape_paint;
 pub(crate) mod shape_style;
+pub(crate) mod workspace_ime;
 pub(crate) mod workspace_text;
 pub(crate) mod workspace_text_fields;
 
@@ -99,6 +103,7 @@ pub struct PropertyPanel {
     pub id: WidgetId,
     pub snapshot: NodeSnapshot,
     shape: Option<shape::ShapeProfile>,
+    scale: Option<scale::ScaleView>,
     path_alignment: Option<path_alignment::PathAlignment>,
     path_appearance: Option<path_appearance::PathAppearance>,
     path_context: Option<path_context::PathContext>,
@@ -377,6 +382,9 @@ impl PropertyPanel {
     }
 
     fn logical_content_height(&self, panel_rect: Rect) -> f32 {
+        if let Some(layout) = self.scale_layout(panel_rect) {
+            return layout.height();
+        }
         if self.page_only {
             return crate::widgets::property_panel_page::content_height();
         }
