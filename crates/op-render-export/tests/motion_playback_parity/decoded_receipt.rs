@@ -55,3 +55,43 @@ fn capture_r46_decoded_i420() {
     )
     .unwrap();
 }
+
+#[test]
+#[ignore = "requires the two real R55 worker exports in OP_R55_WORKER_PROOF"]
+fn capture_r55_relative_image_pixels() {
+    let root = PathBuf::from(std::env::var_os("OP_R55_WORKER_PROOF").unwrap());
+    let rgb_left = [232, 42, 36, 255].repeat(super::WIDTH * 2);
+    let rgb_right = [20, 198, 246, 255].repeat(super::WIDTH * 2);
+    let expected = [rgb_left, rgb_right].map(|rgba| super::reference_yuv(&rgba).map(|p| p[0]));
+    let mut notes = Vec::new();
+    for (name, swapped) in [("relative.mp4", false), ("relative-changed.mp4", true)] {
+        let (timing, frames) = decode(fs::read(root.join(name)).unwrap());
+        assert_eq!(timing.timescale, 12);
+        assert_eq!(frames.len(), 13);
+        for (index, &(pts, ticks, offset, sync)) in timing.samples.iter().enumerate() {
+            assert_eq!((pts, ticks, offset, sync), (index as u64, 1, 0, index == 0));
+        }
+        for i in [0, 6, 12] {
+            let frame = &frames[i];
+            assert_eq!((frame.width, frame.height), (640, 240));
+            for (x, y, side) in [(444, 60, 0), (564, 60, 1), (444, 176, 0), (564, 176, 1)] {
+                let at = y * frame.width + x;
+                let uv_at = (y / 2) * (frame.width / 2) + x / 2;
+                let actual = [frame.y[at], frame.u[uv_at], frame.v[uv_at]];
+                let want = expected[if swapped { 1 - side } else { side }];
+                assert!(
+                    actual.iter().zip(want).all(|(&a, b)| a.abs_diff(b) <= 6),
+                    "{name} frame {i} at {x},{y}: {actual:?} vs {want:?}"
+                );
+                notes.push(
+                    json!({"file":name,"frame":i,"point":[x,y],"i420":actual,"expected":want}),
+                );
+            }
+        }
+    }
+    fs::write(
+        root.join("relative-pixels.json"),
+        serde_json::to_vec_pretty(&notes).unwrap(),
+    )
+    .unwrap();
+}

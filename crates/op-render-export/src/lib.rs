@@ -32,6 +32,8 @@ use std::path::Path as StdPath;
 mod editor;
 mod error;
 pub mod motion;
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+pub mod native_mp4_worker;
 pub mod pdf;
 mod scene_painter;
 mod svg;

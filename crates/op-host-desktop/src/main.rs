@@ -83,6 +83,7 @@ mod mcp_serve;
 mod menu;
 mod menu_action;
 mod message_dialog;
+mod mp4_worker_cli;
 mod persistence;
 mod persistence_error;
 mod persistence_export_batch;
@@ -611,6 +612,11 @@ where
 }
 
 fn main() {
+    // The explicitly opted-in local CPU MP4 path needs no profile, single
+    // instance, daemon, agent, or native window initialization.
+    if mp4_worker_cli::run_if_requested() {
+        return;
+    }
     // FIRST, before any thread exists: graft the login-shell PATH and proxy
     // exports onto this process. A Dock/Finder launch inherits launchd's
     // minimal environment — CLI agents (codex is a node-shebang script) and

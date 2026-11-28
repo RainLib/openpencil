@@ -2,10 +2,12 @@
 
 use std::path::Path;
 
+use jian_ops_schema::node::PenNode;
 use op_editor_core::motion_export::{MotionExportFormat, MotionExportRequest};
 use op_editor_core::scene_template_catalog::TemplateScene;
 use op_editor_core::walkers::find_node;
 use op_editor_core::{EditorState, ExportFormat, HomeFamily};
+use op_editor_ui::layout_scene::LayoutScene;
 
 use crate::motion::{export_motion_bytes, MotionExportOptions, MotionFormat};
 use crate::pdf::{render_deck_pdf_boards_bytes, render_deck_pdf_bytes, render_pdf_bytes};
@@ -85,12 +87,21 @@ fn render_motion(
     state: &EditorState,
     request: &MotionExportRequest,
 ) -> Result<(&'static str, Vec<u8>), ExportError> {
+    render_motion_checked(state, request, |_, _| Ok(()))
+}
+
+pub(crate) fn render_motion_checked(
+    state: &EditorState,
+    request: &MotionExportRequest,
+    check: impl FnOnce(&LayoutScene, &PenNode) -> Result<(), ExportError>,
+) -> Result<(&'static str, Vec<u8>), ExportError> {
     let root = op_editor_core::NodeId::new_opt(request.root_id.clone())
         .and_then(|id| find_node(state.active_children(), &id))
         .ok_or_else(|| ExportError::NodeNotFoundOnActivePage {
             node_id: request.root_id.clone(),
         })?;
     let scene = op_pen_loader::editor_state_to_active_page_export_layout_scene(state);
+    check(&scene, root)?;
     let (format, mime) = match request.format {
         MotionExportFormat::Gif => (MotionFormat::Gif, "image/gif"),
         MotionExportFormat::Apng => (MotionFormat::Apng, "image/apng"),

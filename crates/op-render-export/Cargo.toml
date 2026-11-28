@@ -10,12 +10,23 @@ description = "Mobile-safe OpenPencil raster, SVG, and PDF export core"
 name = "op_render_export"
 path = "src/lib.rs"
 
+[[bin]]
+name = "openpencil-mp4-worker"
+path = "src/bin/native_mp4_worker.rs"
+required-features = ["native-mp4-worker"]
+test = false
+bench = false
+
 [features]
 default = []
 raster-trace = ["op-host-native/raster-trace"]
 # Enables only the Apple Silicon test which links the pinned Skia test flags.
 raster-build-control = ["raster-trace"]
 pinned-skia-binaries = ["skia-safe/no-compile"]
+native-mp4-worker = ["op-host-native/bundled-design-fonts"]
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(op_mp4_pinned_objects)'] }
 
 [dependencies]
 op-editor-core = { path = "../op-editor-core" }
@@ -44,6 +55,9 @@ op-preview-core = { path = "../op-preview-core" }
 
 [target.'cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))'.dependencies]
 op-audio = { path = "../op-audio" }
+
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
+serde = { workspace = true }
 
 [target.'cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))'.dev-dependencies]
 mp4 = "0.14.0"

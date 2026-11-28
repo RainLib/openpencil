@@ -296,6 +296,9 @@ socket2 = "0.6"
 subtle = "2.6"
 if-addrs = "0.13"
 
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
+tempfile = "3"
+
 # Native menu bar (`src/menu.rs`). winit owns the window but has no
 # menu primitive, so `muda` builds the NSMenu and routes selections
 # through its global event channel. macOS only — Windows and Linux
