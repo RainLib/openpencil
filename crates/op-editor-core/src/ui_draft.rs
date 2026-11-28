@@ -202,43 +202,48 @@ impl PropertyFocus {
         )
     }
 
-    /// True when the focused row accepts a decimal point — used by
-    /// the numeric input validator. Position / Size / corner radius
-    /// reject `.` (integer doc px); rotation / opacity / stroke width
-    /// / gradient angle / gradient offset accept it.
-    pub fn accepts_decimal(self) -> bool {
+    pub fn is_canvas_geometry(self) -> bool {
         matches!(
             self,
-            PropertyFocus::Rotation
-                | PropertyFocus::Scale(_)
-                | PropertyFocus::PositionR
-                | PropertyFocus::Opacity
-                | PropertyFocus::FillOpacity(_)
-                | PropertyFocus::StrokeOpacity
-                | PropertyFocus::ImageTileScale
-                | PropertyFocus::LayoutGap
-                | PropertyFocus::PaddingTop
-                | PropertyFocus::PaddingRight
-                | PropertyFocus::PaddingBottom
-                | PropertyFocus::PaddingLeft
-                | PropertyFocus::StrokeWidth
-                | PropertyFocus::StrokeTopWidth
-                | PropertyFocus::StrokeRightWidth
-                | PropertyFocus::StrokeBottomWidth
-                | PropertyFocus::StrokeLeftWidth
-                | PropertyFocus::GradientAngle
-                | PropertyFocus::GradientStopOffset(_)
-                | PropertyFocus::EllipseStart
-                | PropertyFocus::EllipseSweep
-                | PropertyFocus::EllipseInnerRadius
-                | PropertyFocus::FontSize
-                | PropertyFocus::LineHeight
-                | PropertyFocus::LetterSpacing
-                | PropertyFocus::WidgetMin
-                | PropertyFocus::WidgetMax
-                | PropertyFocus::WidgetStep
-                | PropertyFocus::MotionField(_, crate::motion_summary::MotionField::Curve(_))
+            Self::PositionX | Self::PositionY | Self::SizeW | Self::SizeH
         )
+    }
+
+    /// True when the focused row accepts a decimal point.
+    pub fn accepts_decimal(self) -> bool {
+        self.is_canvas_geometry()
+            || matches!(
+                self,
+                PropertyFocus::Rotation
+                    | PropertyFocus::Scale(_)
+                    | PropertyFocus::PositionR
+                    | PropertyFocus::Opacity
+                    | PropertyFocus::FillOpacity(_)
+                    | PropertyFocus::StrokeOpacity
+                    | PropertyFocus::ImageTileScale
+                    | PropertyFocus::LayoutGap
+                    | PropertyFocus::PaddingTop
+                    | PropertyFocus::PaddingRight
+                    | PropertyFocus::PaddingBottom
+                    | PropertyFocus::PaddingLeft
+                    | PropertyFocus::StrokeWidth
+                    | PropertyFocus::StrokeTopWidth
+                    | PropertyFocus::StrokeRightWidth
+                    | PropertyFocus::StrokeBottomWidth
+                    | PropertyFocus::StrokeLeftWidth
+                    | PropertyFocus::GradientAngle
+                    | PropertyFocus::GradientStopOffset(_)
+                    | PropertyFocus::EllipseStart
+                    | PropertyFocus::EllipseSweep
+                    | PropertyFocus::EllipseInnerRadius
+                    | PropertyFocus::FontSize
+                    | PropertyFocus::LineHeight
+                    | PropertyFocus::LetterSpacing
+                    | PropertyFocus::WidgetMin
+                    | PropertyFocus::WidgetMax
+                    | PropertyFocus::WidgetStep
+                    | PropertyFocus::MotionField(_, crate::motion_summary::MotionField::Curve(_))
+            )
     }
 }
 
@@ -409,6 +414,9 @@ pub struct UiDraftState {
     /// Draft, caret, selection, and blink state for the focused
     /// property-panel input.
     pub property_input: jian_core::text_input::TextInputState,
+    /// Seed shown by a rounded geometry field. Committing the same label
+    /// must not overwrite the exact document value.
+    pub property_geometry_initial: Option<(PropertyFocus, String)>,
     /// Legacy compatibility mirror for focused property / variables
     /// inputs while older paint and preset-name paths are being
     /// migrated. New focused property edits live in `property_input`.

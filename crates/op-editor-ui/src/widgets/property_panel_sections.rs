@@ -484,7 +484,7 @@ pub fn paint_position_section(
         origin: Point2D::new(x + PAD_X + half_w + 8.0, y),
         size: Point2D::new(half_w, INPUT_HEIGHT),
     };
-    let x_value = snapshot.x.to_string();
+    let x_value = crate::util::format_canvas_geometry_number(snapshot.x);
     paint_input_with_prefix_focused_state(
         cx,
         theme,
@@ -497,7 +497,7 @@ pub fn paint_position_section(
         edit.input_at(PropertyFocus::PositionX),
         edit.now_ms,
     );
-    let y_value = snapshot.y.to_string();
+    let y_value = crate::util::format_canvas_geometry_number(snapshot.y);
     paint_input_with_prefix_focused_state(
         cx,
         theme,
@@ -624,7 +624,7 @@ pub fn paint_size_section(
     // Sizing mode and the numeric editor are complementary. Fill / Hug
     // stays selected below while this row exposes the resolved snapshot
     // size; committing a number replaces that axis with fixed sizing.
-    let w_value = snapshot.width.to_string();
+    let w_value = crate::util::format_canvas_geometry_number(snapshot.width);
     paint_input_with_prefix_focused_state(
         cx,
         theme,
@@ -637,7 +637,7 @@ pub fn paint_size_section(
         edit.input_at(PropertyFocus::SizeW),
         edit.now_ms,
     );
-    let h_value = snapshot.height.to_string();
+    let h_value = crate::util::format_canvas_geometry_number(snapshot.height);
     paint_input_with_prefix_focused_state(
         cx,
         theme,

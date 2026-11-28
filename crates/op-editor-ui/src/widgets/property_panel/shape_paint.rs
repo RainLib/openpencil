@@ -424,7 +424,7 @@ impl PropertyPanel {
             F::PositionX,
             x,
             "X",
-            s.x.to_string(),
+            crate::util::format_canvas_geometry_number(s.x),
             field_enabled(F::PositionX),
         );
         self.paint_shared_number(
@@ -433,7 +433,7 @@ impl PropertyPanel {
             F::PositionY,
             y,
             "Y",
-            s.y.to_string(),
+            crate::util::format_canvas_geometry_number(s.y),
             field_enabled(F::PositionY),
         );
         let r = l.halves(l.position + 66.0)[0];
@@ -509,7 +509,7 @@ impl PropertyPanel {
             F::SizeW,
             w,
             "W",
-            s.width.to_string(),
+            crate::util::format_canvas_geometry_number(s.width),
             l.profile.dimension_editable(F::SizeW),
         );
         self.paint_shared_number(
@@ -518,7 +518,7 @@ impl PropertyPanel {
             F::SizeH,
             h,
             "H",
-            s.height.to_string(),
+            crate::util::format_canvas_geometry_number(s.height),
             l.profile.dimension_editable(F::SizeH),
         );
         for (a, r) in l.sizing_toggle_rects(v) {

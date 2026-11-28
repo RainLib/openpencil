@@ -79,7 +79,8 @@ pub fn measure_canvas_text(
             }
             (Some(widest), count)
         }
-        CanvasTextWidth::Wrap(width) => {
+        CanvasTextWidth::Wrap(authored_width) => {
+            let width = authored_width as f32;
             let budget = canvas_wrap_budget(width, size);
             if !budget.is_finite() || width <= 0.0 {
                 return None;
@@ -89,10 +90,11 @@ pub fn measure_canvas_text(
             // exact fractional width. Never snap the scene or authored W.
             // Store the same byte slices for measurement, paint and caret.
             if request.emergency_wrap && line_box.is_some() {
-                if let Some(plan) = emergency_ranges(request.text, family, size, width.ceil())
-                    .and_then(|ranges| {
-                        CanvasEmergencyWrap::from_ranges(request.text, width, ranges)
-                    })
+                if let Some(plan) =
+                    emergency_ranges(request.text, family, size, authored_width.ceil() as f32)
+                        .and_then(|ranges| {
+                            CanvasEmergencyWrap::from_ranges(request.text, width, ranges)
+                        })
                 {
                     let height = plan.line_count() as f32
                         * canvas_line_pitch(size, request.line_height, line_box.as_ref());
@@ -103,7 +105,7 @@ pub fn measure_canvas_text(
                     });
                 }
             }
-            if width.fract() != 0.0 {
+            if authored_width.fract() != 0.0 {
                 // No emergency. Preserve the existing fractional layout
                 // instead of introducing a separate Auto-leading change.
                 return None;
@@ -280,9 +282,11 @@ mod tests {
     }
 
     #[test]
-    fn snaps_only_the_emergency_budget_and_leaves_fractional_ordinary_wrap_untouched() {
+    fn snaps_authored_width_before_narrowing_and_leaves_fractional_ordinary_wrap_untouched() {
         let text = "alignment";
-        let width = 68.01;
+        let width = 68.000_001_f64;
+        let scene_width = width as f32;
+        assert_eq!(scene_width, 68.0);
         let spec = CanvasTextMeasureRequest {
             family: "Inter",
             emergency_wrap: true,
@@ -302,10 +306,12 @@ mod tests {
         assert_eq!((result.width, result.height), (None, 38.0));
         let metrics = result.line_box.unwrap();
         assert_eq!(
-            metrics.emergency_ranges(text, width),
+            metrics.emergency_ranges(text, scene_width),
             Some(&[0..8, 8..9][..])
         );
-        assert!(metrics.emergency_ranges(text, width.ceil()).is_none());
+        assert!(metrics
+            .emergency_ranges(text, width.ceil() as f32)
+            .is_none());
         assert!(measure_canvas_text(
             spec,
             |_, _, _, _, _| 73.0,

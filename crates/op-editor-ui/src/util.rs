@@ -94,6 +94,16 @@ pub fn format_panel_number_roundtrip(value: f32) -> String {
     value.to_string()
 }
 
+/// Compact geometry labels are rounded independently of the authored value.
+pub(crate) fn format_canvas_geometry_number(value: f64) -> String {
+    let rounded = (value * 100.0).round() / 100.0;
+    if rounded == 0.0 {
+        "0".into()
+    } else {
+        rounded.to_string()
+    }
+}
+
 /// Resize `start` by `(dx, dy)` document px in the direction `handle`
 /// controls. Negative widths/heights are clamped to 1 px so the bounds never
 /// collapse to zero or invert — the user sees a thin sliver instead. Mirrors

@@ -41,8 +41,8 @@ fn instance_snapshot_merges_display_node_and_flags_instance() {
     assert!(snap.is_instance, "Ref selection flags is_instance");
     assert!(!snap.is_reusable);
     // Merged display node: component geometry + instance position.
-    assert_eq!(snap.x, 300);
-    assert_eq!(snap.width, 200);
+    assert_eq!(snap.x, 300.0);
+    assert_eq!(snap.width, 200.0);
     // descendants[card] top-level fill override shows in the panel.
     let fill = snap.fill.expect("merged fill present");
     assert!(fill.r > 0.9 && fill.g > 0.4 && fill.b < 0.1, "#ff8800");

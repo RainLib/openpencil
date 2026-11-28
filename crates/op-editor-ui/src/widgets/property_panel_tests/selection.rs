@@ -20,10 +20,10 @@ fn for_selection_with_real_node_builds_snapshot() {
     assert_eq!(panel.snapshot.kind, "Text");
     assert_eq!(panel.snapshot.name, "Title");
     // Title node bounds: (60, 60, 240, 28).
-    assert_eq!(panel.snapshot.x, 60);
-    assert_eq!(panel.snapshot.y, 60);
-    assert_eq!(panel.snapshot.width, 240);
-    assert_eq!(panel.snapshot.height, 28);
+    assert_eq!(panel.snapshot.x, 60.0);
+    assert_eq!(panel.snapshot.y, 60.0);
+    assert_eq!(panel.snapshot.width, 240.0);
+    assert_eq!(panel.snapshot.height, 28.0);
 }
 
 #[test]
@@ -62,7 +62,10 @@ fn scene_aware_panel_reports_resolved_fill_and_hug_dimensions() {
 
     let panel = PropertyPanel::for_selection_with_scene(&state, &scene)
         .expect("scene-aware fill/hug panel");
-    assert_eq!((panel.snapshot.width, panel.snapshot.height), (390, 710));
+    assert_eq!(
+        (panel.snapshot.width, panel.snapshot.height),
+        (390.0, 710.0)
+    );
     assert!(panel.snapshot.size_fill_width);
     assert!(panel.snapshot.size_hug_height);
 }
@@ -93,7 +96,7 @@ fn scene_aware_panel_keeps_unbounded_group_aggregate_dimensions() {
 
     let panel =
         PropertyPanel::for_selection_with_scene(&state, &scene).expect("scene-aware group panel");
-    assert_eq!((panel.snapshot.width, panel.snapshot.height), (70, 30));
+    assert_eq!((panel.snapshot.width, panel.snapshot.height), (70.0, 30.0));
 }
 
 #[test]
@@ -230,8 +233,8 @@ fn group_snapshot_aggregates_child_bounds() {
     state.set_single_selection(NodeId::new("n12"));
     let panel = PropertyPanel::for_selection(&state).unwrap();
     assert_eq!(panel.snapshot.kind, "Group");
-    assert_eq!(panel.snapshot.x, 60);
-    assert_eq!(panel.snapshot.y, 130);
-    assert!(panel.snapshot.width > 0);
-    assert!(panel.snapshot.height > 0);
+    assert_eq!(panel.snapshot.x, 60.0);
+    assert_eq!(panel.snapshot.y, 130.0);
+    assert!(panel.snapshot.width > 0.0);
+    assert!(panel.snapshot.height > 0.0);
 }

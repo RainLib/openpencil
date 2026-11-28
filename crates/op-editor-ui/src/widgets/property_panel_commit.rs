@@ -20,8 +20,8 @@ use op_editor_core::{EditorState, PenNodeExt, PropertyFocus};
 
 use super::property_panel_shader_model::{self as shader, ShaderEditError};
 use crate::util::{
-    color_to_hex, color_to_hex_with_alpha, format_panel_number, format_panel_number_roundtrip,
-    parse_hex_color,
+    color_to_hex, color_to_hex_with_alpha, format_canvas_geometry_number, format_panel_number,
+    format_panel_number_roundtrip, parse_hex_color,
 };
 use crate::widgets::{property_panel_corner, property_panel_fill, PropertyPanel};
 use crate::Color;
@@ -39,10 +39,10 @@ pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> St
     match focus {
         F::Scale(field) => panel.scale_input_value(field),
         F::PageBackgroundHex => panel.page_background.clone().unwrap_or_default(),
-        F::PositionX => panel.snapshot.x.to_string(),
-        F::PositionY => panel.snapshot.y.to_string(),
-        F::SizeW => panel.snapshot.width.to_string(),
-        F::SizeH => panel.snapshot.height.to_string(),
+        F::PositionX => format_canvas_geometry_number(panel.snapshot.x),
+        F::PositionY => format_canvas_geometry_number(panel.snapshot.y),
+        F::SizeW => format_canvas_geometry_number(panel.snapshot.width),
+        F::SizeH => format_canvas_geometry_number(panel.snapshot.height),
         F::LayoutGap => format_panel_number(panel.snapshot.layout_gap),
         F::PaddingTop | F::PaddingRight | F::PaddingBottom | F::PaddingLeft => panel
             .snapshot
@@ -369,7 +369,7 @@ pub(crate) fn step_workspace_stop(
     Some(focus)
 }
 
-pub(crate) fn seed_workspace_input(
+pub fn seed_workspace_input(
     state: &mut EditorState,
     focus: PropertyFocus,
     initial: String,
@@ -377,6 +377,8 @@ pub(crate) fn seed_workspace_input(
 ) {
     state.editor_ui.mixed_stroke_edge = None;
     state.ui.property_focus = Some(focus);
+    state.ui.property_geometry_initial =
+        focus.is_canvas_geometry().then(|| (focus, initial.clone()));
     state.ui.property_caret_pos = initial.len();
     state.ui.property_input.set_text(initial.clone());
     state.ui.property_input.touch(now_ms);
@@ -459,6 +461,7 @@ pub fn discard_property_focus(state: &mut EditorState) -> bool {
 
 fn clear_property_draft(state: &mut EditorState) {
     state.ui.property_draft_select_all = false;
+    state.ui.property_geometry_initial = None;
     state.ui.property_input.set_text("");
     state.ui.property_input_draft.clear();
     state.ui.property_caret_pos = 0;
@@ -477,11 +480,16 @@ pub fn commit_property_focus(
     let Some(focus) = state.ui.property_focus.take() else {
         return false;
     };
-    state.ui.property_draft_select_all = false;
     let draft = state.ui.property_input.text().to_owned();
-    state.ui.property_input.set_text("");
-    state.ui.property_input_draft.clear();
-    state.ui.property_caret_pos = 0;
+    let unchanged_geometry = state
+        .ui
+        .property_geometry_initial
+        .as_ref()
+        .is_some_and(|(field, initial)| *field == focus && *initial == draft);
+    clear_property_draft(state);
+    if unchanged_geometry {
+        return true;
+    }
     if let PropertyFocus::Scale(field) = focus {
         super::property_panel::scale::commit_field(state, field, &draft);
         return true;
@@ -676,6 +684,11 @@ pub fn commit_property_focus(
         }
         PropertyFocus::LineHeight if super::editor_workspace::active(state) => {
             super::property_panel::workspace_text_fields::commit_line_height(state, &draft);
+        }
+        field if field.is_canvas_geometry() => {
+            if let Ok(value) = draft.trim().parse::<f64>() {
+                let _ = state.commit_property_edit(field, value);
+            }
         }
         _ => {
             if let Ok(value) = draft.trim().parse::<f32>() {

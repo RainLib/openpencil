@@ -22,7 +22,8 @@ pub type CanvasTextMeasure =
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum CanvasTextWidth {
     Intrinsic,
-    Wrap(f32),
+    /// Authored width, before the scene narrows it to f32.
+    Wrap(f64),
 }
 
 #[derive(Clone, Copy)]
@@ -202,12 +203,12 @@ fn freeform(frame: &FrameNode) -> bool {
         && frame.breakpoint.is_none()
 }
 
-fn literal_size(behavior: &Option<SizingBehavior>) -> Option<f32> {
+fn literal_size(behavior: &Option<SizingBehavior>) -> Option<f64> {
     let Some(SizingBehavior::Number(n)) = behavior else {
         return None;
     };
-    let n = *n as f32;
-    (n.is_finite() && n > 0.0).then_some(n)
+    let scene_size = *n as f32;
+    (scene_size.is_finite() && scene_size > 0.0).then_some(*n)
 }
 
 fn regular(weight: Option<&FontWeight>) -> bool {

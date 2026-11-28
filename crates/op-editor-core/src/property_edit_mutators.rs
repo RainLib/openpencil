@@ -56,19 +56,23 @@ fn stroke_values_for_mode_update(
 
 impl EditorState {
     /// Apply a parsed numeric property edit to the anchor node.
-    /// True on a real, editable selection.
-    pub fn commit_property_edit(&mut self, focus: PropertyFocus, value: f32) -> bool {
+    /// Geometry keeps its document precision. Other fields use f32 as before.
+    pub fn commit_property_edit(&mut self, focus: PropertyFocus, value: impl Into<f64>) -> bool {
         let instance_scope = self.begin_instance_write_for_anchor();
-        let wrote = self.commit_property_edit_inner(focus, value);
+        let wrote = self.commit_property_edit_inner(focus, value.into());
         if let Some(scope) = instance_scope {
             self.finish_instance_write(scope);
         }
         wrote
     }
 
-    fn commit_property_edit_inner(&mut self, focus: PropertyFocus, value: f32) -> bool {
+    fn commit_property_edit_inner(&mut self, focus: PropertyFocus, v: f64) -> bool {
+        let value = v as f32;
         let sel = self.selection.anchor.clone();
-        if !sel.is_real() || !self.is_editable(&sel) {
+        if !sel.is_real()
+            || !self.is_editable(&sel)
+            || (focus.is_canvas_geometry() && !value.is_finite())
+        {
             return false;
         }
         match focus {
@@ -335,13 +339,12 @@ impl EditorState {
         let Some(node) = find_node_mut(self.active_children_mut(), &sel) else {
             return false;
         };
-        let v = value as f64;
         match focus {
             PropertyFocus::PositionX => node.base_mut().x = Some(v),
             PropertyFocus::PositionY => node.base_mut().y = Some(v),
             PropertyFocus::SizeW => node.set_width_px(v.max(0.0)),
             PropertyFocus::SizeH => node.set_height_px(v.max(0.0)),
-            PropertyFocus::Rotation => node.base_mut().rotation = Some(v),
+            PropertyFocus::Rotation => node.base_mut().rotation = Some(f64::from(value)),
             PropertyFocus::PositionR
             | PropertyFocus::CornerTL
             | PropertyFocus::CornerTR

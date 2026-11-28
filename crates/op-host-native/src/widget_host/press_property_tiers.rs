@@ -320,20 +320,12 @@ impl WidgetHostNative {
                     .as_ref()
                     .map(|panel| super::press_helpers::property_focus_initial(focus, panel))
                     .unwrap_or_default();
-                // shell-core `PropertyFocus` → op-editor-core.
-                self.editor_state.ui.property_focus = Some(focus);
-                self.editor_state
-                    .ui
-                    .property_input
-                    .set_text(initial.clone());
-                self.editor_state.ui.property_input.touch(self.now_ms);
-                self.editor_state.ui.property_input_draft = initial;
-                // Caret starts at the end of the seeded draft.
-                self.editor_state.ui.property_caret_pos =
-                    self.editor_state.ui.property_input_draft.len();
-                self.editor_state.ui.property_caret_anchor_ms = self.now_ms;
-                self.editor_state.ui.property_draft_select_all = false;
-                self.editor_state.chat.focused = false;
+                op_editor_ui::widgets::property_panel_commit::seed_workspace_input(
+                    &mut self.editor_state,
+                    focus,
+                    initial,
+                    self.now_ms,
+                );
                 self.reveal_property_keyboard_owner();
                 self.mark_dirty();
                 return Some(true);

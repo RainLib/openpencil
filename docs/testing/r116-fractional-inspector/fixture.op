@@ -1,0 +1,8 @@
+{
+  "version": "1.0.0",
+  "pages": [{"id":"fractional","name":"Fractional geometry","children":[
+    {"id":"geometry","name":"Fractional geometry","type":"text","x":40,"y":70,
+     "width":68,"content":"alignment","textGrowth":"fixed-width","fontFamily":"Inter",
+     "fontSize":16,"fill":[{"type":"solid","color":"#FFFFFF"}]}
+  ]}]
+}

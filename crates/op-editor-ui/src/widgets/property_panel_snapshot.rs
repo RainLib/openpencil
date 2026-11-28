@@ -83,10 +83,10 @@ pub(crate) fn stroke_sides_for_scene(node: &PenNode) -> Option<[f32; 4]> {
 pub struct NodeSnapshot {
     pub kind: String,
     pub name: String,
-    pub x: i32,
-    pub y: i32,
-    pub width: i32,
-    pub height: i32,
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
     /// Complete-node opacity as the percentage shown in the Layer section.
     /// An absent or expression-backed value falls back to the schema default.
     pub opacity_percent: f32,
