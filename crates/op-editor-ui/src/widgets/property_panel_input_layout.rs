@@ -12,7 +12,7 @@ use crate::widgets::property_panel_inputs::{
     SECTION_HEADER_HEIGHT, TAB_HEIGHT,
 };
 use crate::widgets::property_panel_layout::VisibleSections;
-use crate::widgets::property_panel_stroke::stroke_side_input_rects;
+use crate::widgets::property_panel_stroke::{stroke_side_input_rects, StrokeFieldsLayout};
 use crate::{Point2D, Rect};
 use op_editor_core::{FillType, PropertyFocus};
 
@@ -383,35 +383,19 @@ pub fn editable_input_rects_with_interactions(
         }
         y += SECTION_HEADER_HEIGHT;
         let show_var = visible.color_variable_count > 0 || visible.stroke_variable_bound;
-        let variable_w = if show_var {
-            COLOR_VARIABLE_BUTTON_W + COLOR_VARIABLE_GAP
-        } else {
-            0.0
-        };
-        // Inline width only in Single mode (Axis/Individual use the per-side
-        // grid); must match paint_stroke_main_row so the hit rects don't
-        // linger where the width is no longer painted.
-        let inline = visible.stroke_edit_mode == op_editor_core::PaddingEditMode::Single;
-        let stroke_width_w = if inline { 60.0 } else { 0.0 };
-        let stroke_width_gap = if inline { 8.0 } else { 0.0 };
-        let stroke_hex_w = usable_w - stroke_width_w - stroke_width_gap - variable_w;
+        let fields = StrokeFieldsLayout::new(
+            x0,
+            y,
+            w,
+            visible.stroke_edit_mode,
+            show_var,
+            visible.open_stroke_cap,
+        );
         if !visible.stroke_variable_bound {
-            rects.push((
-                PropertyFocus::StrokeHex,
-                Rect {
-                    origin: Point2D::new(x0 + PAD_X, y),
-                    size: Point2D::new(stroke_hex_w, INPUT_HEIGHT),
-                },
-            ));
+            rects.push((PropertyFocus::StrokeHex, fields.paint));
         }
-        if inline {
-            rects.push((
-                PropertyFocus::StrokeWidth,
-                Rect {
-                    origin: Point2D::new(x0 + PAD_X + stroke_hex_w + variable_w + 8.0, y),
-                    size: Point2D::new(stroke_width_w, INPUT_HEIGHT),
-                },
-            ));
+        if let Some(width) = fields.width {
+            rects.push((PropertyFocus::StrokeWidth, width));
         }
         rects.extend(stroke_side_input_rects(x0, y, w, visible.stroke_edit_mode));
         y += crate::widgets::property_panel_stroke::stroke_section_body_height(

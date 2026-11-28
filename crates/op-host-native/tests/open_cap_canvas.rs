@@ -16,6 +16,8 @@ use std::{fs, path::PathBuf};
 
 #[path = "open_cap_inspector/replay.rs"]
 mod inspector;
+#[path = "open_cap_inspector/upstream.rs"]
+mod upstream;
 
 const FIXTURE: &str = include_str!("../../../docs/testing/fixtures/editor-open-cap-geometry.op");
 const TARGETS: [&str; 5] = [

@@ -370,7 +370,7 @@ impl Widget for PropertyPanel {
         let stroke_section_y = y;
         if caps.stroke && self.shape.is_none_or(|profile| profile.has_stroke) {
             let open_cap = self.open_stroke_cap.is_some();
-            y = crate::widgets::property_panel_stroke::paint_stroke_section(
+            let (bottom, cap_row) = crate::widgets::property_panel_stroke::paint_stroke_section(
                 cx,
                 &self.theme,
                 &self.snapshot,
@@ -384,10 +384,9 @@ impl Widget for PropertyPanel {
                 self.stroke_edit_mode,
                 open_cap,
             );
-            if open_cap {
-                let width_top =
-                    stroke_section_y + crate::widgets::property_panel_inputs::SECTION_HEADER_HEIGHT;
-                super::open_stroke_cap::OpenCapRow::new(rect, width_top).paint(cx, self);
+            y = bottom;
+            if let Some(row) = cap_row {
+                row.paint(cx, self);
             }
         }
         if shape_layout.is_some() && caps.effects && self.snapshot.effects.is_empty() {

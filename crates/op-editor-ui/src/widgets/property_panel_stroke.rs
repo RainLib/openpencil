@@ -33,12 +33,12 @@ struct StrokeSideGridRefs<'a, 'b> {
 pub(crate) fn stroke_section_body_height(mode: PaddingEditMode, open_cap: bool) -> f32 {
     // Single mode has no per-side grid. Only confirmed open segments add Cap.
     if mode == PaddingEditMode::Single {
-        let cap_row = if open_cap {
-            OpenCapRow::EXTRA_BODY
+        let rows = if open_cap {
+            OpenCapRow::BODY_HEIGHT
         } else {
-            0.0
+            INPUT_HEIGHT
         };
-        return INPUT_HEIGHT + cap_row + SECTION_TRAILING_GAP;
+        return rows + SECTION_TRAILING_GAP;
     }
     let rows = if mode == PaddingEditMode::Individual {
         2.0
@@ -50,6 +50,63 @@ pub(crate) fn stroke_section_body_height(mode: PaddingEditMode, open_cap: bool) 
         + INPUT_HEIGHT * rows
         + SIDE_GRID_GAP * (rows - 1.0)
         + SECTION_TRAILING_GAP
+}
+
+/// Shared anchors for paint, pointer hit and keyboard travel.
+/// Ordinary strokes keep their inline width or per-side grid.
+pub(crate) struct StrokeFieldsLayout {
+    pub paint: Rect,
+    pub width: Option<Rect>,
+    pub variable: Option<Rect>,
+    cap: Option<OpenCapRow>,
+}
+
+impl StrokeFieldsLayout {
+    pub(crate) fn new(
+        x: f32,
+        y: f32,
+        width: f32,
+        mode: PaddingEditMode,
+        show_variable: bool,
+        open_cap: bool,
+    ) -> Self {
+        let panel = Rect::xywh(x, y, width, 0.0);
+        let grouped =
+            (mode == PaddingEditMode::Single && open_cap).then(|| OpenCapRow::width_rect(panel, y));
+        let inline = mode == PaddingEditMode::Single && grouped.is_none();
+        let variable_space = if show_variable {
+            COLOR_VARIABLE_BUTTON_W + COLOR_VARIABLE_GAP
+        } else {
+            0.0
+        };
+        let paint_right = grouped.map_or(x + width - PAD_X, |r| r.origin.x + r.size.x);
+        let paint_left = x + PAD_X;
+        let inline_space = if inline { 68.0 } else { 0.0 };
+        let height = grouped.map_or(INPUT_HEIGHT, |r| r.size.y);
+        let paint = Rect::xywh(
+            paint_left,
+            y,
+            (paint_right - paint_left - inline_space - variable_space).max(0.0),
+            height,
+        );
+        let width = grouped
+            .or_else(|| inline.then(|| Rect::xywh(paint_right - 60.0, y, 60.0, INPUT_HEIGHT)));
+        let variable = show_variable.then(|| {
+            Rect::xywh(
+                paint.origin.x + paint.size.x + COLOR_VARIABLE_GAP,
+                y,
+                COLOR_VARIABLE_BUTTON_W,
+                height,
+            )
+        });
+        let cap = grouped.map(|r| OpenCapRow::new(panel, r.origin.y));
+        Self {
+            paint,
+            width,
+            variable,
+            cap,
+        }
+    }
 }
 
 fn side_grid_y(row_y: f32) -> f32 {
@@ -159,7 +216,7 @@ pub fn paint_stroke_mode_popover(
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn paint_stroke_section(
+pub(crate) fn paint_stroke_section(
     cx: &mut PaintCx<'_>,
     theme: &Theme,
     snapshot: &NodeSnapshot,
@@ -172,7 +229,7 @@ pub fn paint_stroke_section(
     width: f32,
     mode: PaddingEditMode,
     open_cap: bool,
-) -> f32 {
+) -> (f32, Option<OpenCapRow>) {
     let section_y = y;
     let mut y = paint_section_label(cx, theme, labels.stroke, x, y, width);
     draw_icon(
@@ -185,20 +242,9 @@ pub fn paint_stroke_section(
         theme.muted_foreground,
         1.5,
     );
-    paint_stroke_main_row(
-        cx,
-        theme,
-        snapshot,
-        edit,
-        stroke_variable_ref,
-        show_variable_button,
-        x,
-        y,
-        width,
-        mode,
-    );
-    // Per-side grid only in Axis / Individual mode; Single keeps the width
-    // inline on the main row above (no duplicate input).
+    let fields = StrokeFieldsLayout::new(x, y, width, mode, show_variable_button, open_cap);
+    paint_stroke_fields(cx, theme, snapshot, edit, stroke_variable_ref, &fields);
+    // Per-side grid only in Axis / Individual mode.
     if mode != PaddingEditMode::Single {
         paint_stroke_side_grid(
             cx,
@@ -215,40 +261,25 @@ pub fn paint_stroke_section(
     }
     y += stroke_section_body_height(mode, open_cap);
     paint_section_divider(cx, theme, x, y, width);
-    y + SECTION_GAP
+    (y + SECTION_GAP, fields.cap)
 }
 
-#[allow(clippy::too_many_arguments)]
-fn paint_stroke_main_row(
+fn paint_stroke_fields(
     cx: &mut PaintCx<'_>,
     theme: &Theme,
     snapshot: &NodeSnapshot,
     edit: &EditContext<'_>,
     stroke_variable_ref: Option<&str>,
-    show_variable_button: bool,
-    x: f32,
-    y: f32,
-    width: f32,
-    mode: PaddingEditMode,
+    fields: &StrokeFieldsLayout,
 ) {
-    let usable_w = width - PAD_X * 2.0;
+    let grouped_theme = fields.cap.is_some().then(|| Theme {
+        muted: theme.input,
+        ..*theme
+    });
+    let theme = grouped_theme.as_ref().unwrap_or(theme);
     let stroke_color = snapshot.stroke_swatch_color();
     let stroke_width = snapshot.stroke.map(|s| s.width).unwrap_or(0.0);
-    // Inline width only in Single mode; Axis / Individual put the widths in
-    // the per-side grid below, so the main row is colour-only there and the
-    // hex fills the freed space.
-    let inline_width = mode == PaddingEditMode::Single;
-    let width_w = if inline_width { 60.0 } else { 0.0 };
-    let width_gap = if inline_width { 8.0 } else { 0.0 };
-    let variable_w = if show_variable_button {
-        COLOR_VARIABLE_BUTTON_W + COLOR_VARIABLE_GAP
-    } else {
-        0.0
-    };
-    let hex_rect = Rect {
-        origin: Point2D::new(x + PAD_X, y),
-        size: Point2D::new(usable_w - width_w - width_gap - variable_w, INPUT_HEIGHT),
-    };
+    let hex_rect = fields.paint;
     let hex_focused = edit.focus == Some(PropertyFocus::StrokeHex);
     cx.backend
         .fill_round_rect(hex_rect, INPUT_RADIUS, theme.muted);
@@ -258,37 +289,26 @@ fn paint_stroke_main_row(
     }
     cx.backend.fill_round_rect(
         Rect {
-            origin: Point2D::new(hex_rect.origin.x + 6.0, hex_rect.origin.y + 7.0),
+            origin: Point2D::new(
+                hex_rect.origin.x + 6.0,
+                hex_rect.origin.y + (hex_rect.size.y - 16.0) * 0.5,
+            ),
             size: Point2D::new(16.0, 16.0),
         },
         3.0,
         stroke_color,
     );
     paint_stroke_hex_text(cx, theme, edit, stroke_variable_ref, stroke_color, hex_rect);
-    if show_variable_button {
-        paint_color_variable_button(
-            cx,
-            theme,
-            Rect {
-                origin: Point2D::new(hex_rect.origin.x + hex_rect.size.x + COLOR_VARIABLE_GAP, y),
-                size: Point2D::new(COLOR_VARIABLE_BUTTON_W, INPUT_HEIGHT),
-            },
-            stroke_variable_ref.is_some(),
-        );
+    if let Some(variable) = fields.variable {
+        paint_color_variable_button(cx, theme, variable, stroke_variable_ref.is_some());
     }
-    // Inline stroke-width input — Single mode only (Axis/Individual put the
-    // widths in the per-side grid). PropertyFocus::StrokeWidth edit path.
-    if inline_width {
-        let width_rect = Rect {
-            origin: Point2D::new(hex_rect.origin.x + hex_rect.size.x + variable_w + 8.0, y),
-            size: Point2D::new(width_w, INPUT_HEIGHT),
-        };
+    if let Some(width_rect) = fields.width {
         let wval = format_panel_number(stroke_width);
         paint_input_with_prefix_focused_state(
             cx,
             theme,
             width_rect,
-            "",
+            if fields.cap.is_some() { "W" } else { "" },
             edit.value_for(PropertyFocus::StrokeWidth, &wval),
             edit.focus == Some(PropertyFocus::StrokeWidth),
             edit.caret_at(PropertyFocus::StrokeWidth),
@@ -313,6 +333,7 @@ fn paint_stroke_hex_text(
         .as_deref()
         .unwrap_or_else(|| edit.value_for(PropertyFocus::StrokeHex, &hex_owned));
     let hex_x = hex_rect.origin.x + 30.0;
+    let baseline = hex_rect.origin.y + 19.0 + (hex_rect.size.y - INPUT_HEIGHT) * 0.5;
     let painted_hex = stroke_variable_ref.is_none()
         && edit.paint_input_view_at(
             cx,
@@ -327,7 +348,7 @@ fn paint_stroke_hex_text(
             },
             12.0,
             0.0,
-            hex_rect.origin.y + 19.0,
+            baseline,
         );
     if painted_hex {
         return;
@@ -346,13 +367,13 @@ fn paint_stroke_hex_text(
             PropertyFocus::StrokeHex,
             hex_text,
             hex_x,
-            hex_rect.origin.y + 19.0,
+            baseline,
             12.0,
             hex_rect.origin.x + hex_rect.size.x - 8.0,
         );
     }
     cx.backend
-        .draw_text(&hex_layout, Point2D::new(hex_x, hex_rect.origin.y + 19.0));
+        .draw_text(&hex_layout, Point2D::new(hex_x, baseline));
     if stroke_variable_ref.is_none() {
         if let Some(pos) = edit.caret_at(PropertyFocus::StrokeHex) {
             let w = text_metrics::measure_chrome(

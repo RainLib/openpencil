@@ -98,6 +98,34 @@ export async function replayOpenCapInspector({b,trace,fixture,out,work,tag,paths
   const ctrl=(value,shift=false)=>key(value,value==='z'?'KeyZ':value,2|(shift?8:0));
   const view=async stage=>{await clear();return capture(stage);};
 
+  // Distinguish the split form from empty padding: both fields must still
+  // author their real channels, and Tab must travel from colour to Width.
+  await select(PATH);
+  const split=await showCap('None');
+  const splitRail=await by(2000);
+  await click([splitRail.b[0]+56,split.b[1]-92+12]);
+  const paintFocus=await ime();
+  await key('a','KeyA',2);await cdp('Input.insertText',{text:'A9234F'});
+  await key('Tab');
+  const widthFocus=await until(async()=>{
+    const next=await active();
+    return next.id==='op-ime-input'&&next.box[1]>paintFocus.box[1]+32&&next;
+  },'real Colour to Width tab');
+  await key('a','KeyA',2);await cdp('Input.insertText',{text:'18'});await key('Enter');
+  const tinted=structuredClone(fixture);
+  children(tinted)[0].stroke.fill[0].color='#A9234F';
+  const recoloured=structuredClone(tinted);
+  children(recoloured)[0].stroke.thickness=18;
+  await saved('split-colour-and-width',recoloured);
+  const tintedPixels=await view('r70-colour-and-width');
+  assert.equal(tintedPixels.measured.path[0].probes.body,86,'the chosen RGB reaches the real canvas');
+  await ctrl('z');await saved('split-undo-width',tinted);
+  await ctrl('z');await saved('split-undo-colour',fixture);
+  records.splitEdit={paintFocus,widthFocus,bodyCoverage:tintedPixels.measured.path[0].probes.body,
+    colour:'#A9234F',width:18,exactUndo:true};
+  await open(paths.none);await clear();
+  assert.equal(await paletteUndo(),false);
+
   assert.equal(await by(CAP),undefined);
   stages.original=await capture('r64-original');doProbes(stages.original,'none','none');
   await select(PATH);
@@ -109,16 +137,19 @@ export async function replayOpenCapInspector({b,trace,fixture,out,work,tag,paths
   assert.equal(trigger.b[2]-trigger.b[0],78.5);
   assert.equal(trigger.b[3]-trigger.b[1],24);
   const widthTop=trigger.b[1]-46;
-  const widthPoint=[rail.b[2]-46,widthTop+15];
-  records.geometry={widthTop,widthPoint,sectionTop:widthTop-24,capBottom:trigger.b[3]};
-  await click([point(trigger)[0],widthTop-13]);await stable();
+  const widthPoint=[point(trigger)[0],widthTop+12];
+  const paintTop=widthTop-46;
+  records.geometry={widthTop,widthPoint,paintTop,sectionTop:paintTop-24,capBottom:trigger.b[3]};
+  await click([point(trigger)[0],paintTop-13]);await stable();
   assert.equal(await by(LIST),undefined,'the old Stroke header no longer opens Cap');
   if(reduce){
     const short=578;
     await b.size(width,short,dpr);await reduceMotion();
     await until(async()=>await js('innerHeight')===short&&!(await by(CAP)),'Cap below the short rail fold');
     await screen('r67-below-fold');
-    await click(widthPoint);await ime();
+    await wheel(92,short);
+    assert.equal(await by(CAP),undefined,'scroll Width into view before Cap');
+    await click([widthPoint[0],widthPoint[1]-46]);await ime();
     await key('Tab');await focus(CAP);
     const tabBox=(await by(CAP)).b;
     assert.ok(tabBox[1]<trigger.b[1]&&tabBox[3]<=short-8);
@@ -127,14 +158,14 @@ export async function replayOpenCapInspector({b,trace,fixture,out,work,tag,paths
     await key('Escape');await focus(CAP);
     await wheel(-1600,short);
     await until(async()=>!await by(CAP),'back at the top of the short rail');
-    await wheel(150,short);
+    await wheel(190,short);
     const wheelBox=(await until(()=>by(CAP),'wheel exposes the clipped Cap')).b;
     assert.equal(wheelBox[2]-wheelBox[0],78.5);
     assert.equal(wheelBox[3]-wheelBox[1],24);
     await click(point({b:wheelBox}));await confirmMenu('None');
     await screen('r67-wheel-into-view');
     await key('Escape');await focus(CAP);
-    records.moreCompact={viewport:[width,short],hiddenAtStart:true,tabBox,wheelBox};
+    records.moreCompact={viewport:[width,short],hiddenAtStart:true,wheelToWidth:46,tabBox,wheelBox};
     await b.size(width,height,dpr);await reduceMotion();
     await stable();
     await wheel(-1600);

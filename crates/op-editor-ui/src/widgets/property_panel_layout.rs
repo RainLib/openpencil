@@ -12,13 +12,14 @@ use crate::widgets::property_panel::{
 };
 use crate::widgets::property_panel_fill::fill_row_height;
 use crate::widgets::property_panel_inputs::{
-    COLOR_VARIABLE_BUTTON_W, COLOR_VARIABLE_GAP, HEADER_HEIGHT, INPUT_HEIGHT, PAD_X, SECTION_GAP,
-    SECTION_HEADER_HEIGHT, TAB_HEIGHT,
+    HEADER_HEIGHT, INPUT_HEIGHT, PAD_X, SECTION_GAP, SECTION_HEADER_HEIGHT, TAB_HEIGHT,
 };
 use crate::widgets::property_panel_interactions::{
     interactions_section_height, push_interaction_action_rects, InteractionSummary,
 };
-use crate::widgets::property_panel_stroke::{push_stroke_action_rects, stroke_section_body_height};
+use crate::widgets::property_panel_stroke::{
+    push_stroke_action_rects, stroke_section_body_height, StrokeFieldsLayout,
+};
 use crate::{Point2D, Rect};
 use op_editor_core::property_panel_state::InspectorDisclosure;
 use op_editor_core::FillType;
@@ -529,40 +530,32 @@ pub fn action_button_rects_with_fill_picker(
         y += SECTION_HEADER_HEIGHT;
         // The stroke hex row's leading colour swatch opens the picker.
         let show_var = visible.color_variable_count > 0 || visible.stroke_variable_bound;
-        let variable_w = if show_var {
-            COLOR_VARIABLE_BUTTON_W + COLOR_VARIABLE_GAP
-        } else {
-            0.0
-        };
-        // Inline width only in Single mode (matches paint_stroke_main_row);
-        // in per-side mode the hex fills the row so the variable button +
-        // colour-picker anchor stay aligned.
-        let inline = visible.stroke_edit_mode == op_editor_core::PaddingEditMode::Single;
-        let width_w = if inline { 60.0 } else { 0.0 };
-        let width_gap = if inline { 8.0 } else { 0.0 };
-        let hex_w = usable_w - width_w - width_gap - variable_w;
+        let fields = StrokeFieldsLayout::new(
+            x0,
+            y,
+            w,
+            visible.stroke_edit_mode,
+            show_var,
+            visible.open_stroke_cap,
+        );
         if !visible.stroke_variable_bound {
             out.push((
                 PropertyPanelAction::OpenColorPicker(op_editor_core::ColorTarget::Stroke),
                 Rect {
-                    origin: Point2D::new(x0 + PAD_X, y),
+                    origin: fields.paint.origin,
                     size: Point2D::new(
                         crate::widgets::property_panel_inputs::color_swatch_action_width(
                             visible.touch_controls,
                         ),
-                        INPUT_HEIGHT,
+                        fields.paint.size.y,
                     ),
                 },
             ));
         }
-        if show_var {
-            let var_rect = Rect {
-                origin: Point2D::new(x0 + PAD_X + hex_w + COLOR_VARIABLE_GAP, y),
-                size: Point2D::new(COLOR_VARIABLE_BUTTON_W, INPUT_HEIGHT),
-            };
+        if let Some(variable) = fields.variable {
             out.push((
                 PropertyPanelAction::ToggleColorVariablePicker(op_editor_core::ColorTarget::Stroke),
-                var_rect,
+                variable,
             ));
         }
         y += stroke_section_body_height(visible.stroke_edit_mode, visible.open_stroke_cap);

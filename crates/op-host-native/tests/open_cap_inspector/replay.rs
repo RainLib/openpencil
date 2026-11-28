@@ -174,12 +174,12 @@ fn open_segment_cap_real_pointer_keys_transaction_and_reopened_skia() {
         let cap = r.cap_trigger("None");
         let b = cap.bounds().unwrap();
         let rail = r.rail();
-        // The actual Width control is still in its existing row. Both
-        // scene-aware paint and legacy pointer routes must agree below it.
+        // The actual Width control has its own row, aligned with Cap.
+        // Scene-aware paint and legacy pointer routes must agree.
         let width_top = b.y0 as f32 - 46.0;
         assert_eq!(b.x0, f64::from(rail.origin.x + 100.5));
         assert_eq!(b.x1 - b.x0, 78.5);
-        let width = Point2D::new(rail.origin.x + rail.size.x - 46.0, width_top + 15.0);
+        let width = Point2D::new(center(&cap).x, width_top + 12.0);
         let effects_add = Point2D::new(rail.origin.x + rail.size.x - 24.0, b.y1 as f32 + 32.0);
         let panel = PropertyPanel::for_selection(r.host.editor_state()).unwrap();
         assert_eq!(
@@ -198,7 +198,7 @@ fn open_segment_cap_real_pointer_keys_transaction_and_reopened_skia() {
             panel.hit_test_action(rail, effects_add),
             Some(PropertyPanelAction::ToggleEffectAddPicker)
         );
-        r.click(Point2D::new(center(&cap).x, width_top - 13.0));
+        r.click(Point2D::new(center(&cap).x, width_top - 59.0));
         assert_eq!(
             r.cap_trigger("None").is_expanded(),
             Some(false),
@@ -373,7 +373,11 @@ fn clipped_cap_row_can_scroll_into_view_by_tab_and_wheel() {
     r.capture(Some("r67-below-fold"));
     assert!(r.a11y(Role::ComboBox, "Cap").is_none());
     let rail = r.rail();
-    let width = Point2D::new(rail.origin.x + rail.size.x - 46.0, 549.0);
+    let width = Point2D::new(rail.origin.x + 139.75, 546.0);
+    // At this short height the new split Width row also starts below the
+    // fold. Scroll Width into reach without exposing Cap yet.
+    assert!(r.host.apply_wheel(width.x, 500.0, -46.0, view.0, view.1));
+    assert!(r.a11y(Role::ComboBox, "Cap").is_none());
     let panel = PropertyPanel::for_selection(r.host.editor_state()).unwrap();
     assert_eq!(
         panel.hit_test(rail, width),
@@ -385,7 +389,7 @@ fn clipped_cap_row_can_scroll_into_view_by_tab_and_wheel() {
     let offset = |r: &Replay| r.host.editor_state().editor_ui.property_panel_scroll.offset;
     let tab_scroll = offset(&r);
     assert!(tab_scroll > 0.0);
-    assert_eq!(by_tab.y0 + f64::from(tab_scroll), 580.0);
+    assert_eq!(by_tab.y0 + f64::from(tab_scroll), 626.0);
     r.capture(Some("r67-tab-into-view"));
     r.cap_key(" ", false);
     r.focused(Role::ListBoxOption, "None");
@@ -399,14 +403,14 @@ fn clipped_cap_row_can_scroll_into_view_by_tab_and_wheel() {
     wheel(&mut r, -150.0);
     let by_wheel = r.cap_trigger("None").bounds().unwrap();
     let wheel_scroll = offset(&r);
-    assert_eq!(by_wheel.y0 + f64::from(wheel_scroll), 580.0);
+    assert_eq!(by_wheel.y0 + f64::from(wheel_scroll), 626.0);
     r.capture(Some("r67-wheel-into-view"));
 
     // At the scroll cap, use the actual shifted Effects hit geometry as
     // a regression control for the section directly after Stroke.
     wheel(&mut r, -1600.0);
     let max_scroll = offset(&r);
-    let effects = Point2D::new(rail.origin.x + rail.size.x - 24.0, 636.0 - max_scroll);
+    let effects = Point2D::new(rail.origin.x + rail.size.x - 24.0, 682.0 - max_scroll);
     r.click(effects);
     assert!(r.host.editor_state().editor_ui.effect_add_picker_open);
     assert!(r.host.apply_escape());
@@ -414,10 +418,10 @@ fn clipped_cap_row_can_scroll_into_view_by_tab_and_wheel() {
     r.choose_cap("None", "Round");
     assert_eq!(r.history_depths(), (1, 0));
     fs::write(
-        out.join("820-short-r67.json"),
+        out.join("820-short-r70.json"),
         serde_json::to_vec_pretty(&json!({
-            "viewport":[view.0,view.1],"dpr":2,"unscrolledTop":580,
-            "hiddenAtStart":true,"tabScroll":tab_scroll,
+            "viewport":[view.0,view.1],"dpr":2,"unscrolledTop":626,
+            "hiddenAtStart":true,"wheelToWidth":46,"tabScroll":tab_scroll,
             "tabBox":[by_tab.x0,by_tab.y0,by_tab.x1,by_tab.y1],
             "wheelScroll":wheel_scroll,
             "wheelBox":[by_wheel.x0,by_wheel.y0,by_wheel.x1,by_wheel.y1],
@@ -426,6 +430,76 @@ fn clipped_cap_row_can_scroll_into_view_by_tab_and_wheel() {
         .unwrap(),
     )
     .unwrap();
+    if provided.is_none() {
+        fs::remove_dir_all(out).unwrap();
+    }
+}
+
+#[test]
+fn split_rows_edit_real_colour_and_width_only_and_undo_each_field() {
+    #[cfg(feature = "bundled-design-fonts")]
+    op_host_native::bundled_design_fonts::register();
+    let provided = std::env::var_os("OPENPENCIL_R64_SKIA_DIR");
+    let out = provided.as_ref().map_or_else(
+        || std::env::temp_dir().join(format!("op-r70-fields-{}", std::process::id())),
+        PathBuf::from,
+    );
+    fs::create_dir_all(&out).unwrap();
+    for view in [(1298.0, 1029.0), (820.0, 700.0)] {
+        let mut r = Replay::new(view, 2.0, &out);
+        r.host
+            .editor_state_mut()
+            .editor_ui
+            .set_host_locale_override(Some(Locale::EnUs));
+        let original = r.document();
+        for (name, label, index) in [("path", PATH, 0), ("line", LINE, 1)] {
+            r.inspector_layer(label, false);
+            let cap = r.cap_trigger("None").bounds().unwrap();
+            let at = Point2D::new(r.rail().origin.x + 56.0, cap.y0 as f32 - 92.0 + 12.0);
+            r.click(at);
+            assert_eq!(
+                r.host.editor_state().ui.property_focus,
+                Some(PropertyFocus::StrokeHex)
+            );
+            let draft = |r: &mut Replay, text: &str| {
+                assert!(r.host.apply_select_all());
+                for ch in text.chars() {
+                    assert!(r.host.apply_text(ch));
+                }
+            };
+            let paint_caret = r.host.ime_anchor_rect(view.0, view.1).unwrap();
+            assert_eq!(paint_caret.origin.y, cap.y0 as f32 - 92.0);
+            draft(&mut r, "A9234F");
+            assert!(r.host.apply_workspace_property_tab(false));
+            assert_eq!(
+                r.host.editor_state().ui.property_focus,
+                Some(PropertyFocus::StrokeWidth)
+            );
+            let width_caret = r.host.ime_anchor_rect(view.0, view.1).unwrap();
+            assert_eq!(width_caret.origin.y, cap.y0 as f32 - 46.0);
+            let mut tinted = original.clone();
+            tinted["pages"][0]["children"][0]["children"][index]["stroke"]["fill"][0]["color"] =
+                json!("#A9234F");
+            assert_eq!(r.document(), tinted);
+            assert_eq!(r.history_depths().0, 1);
+            draft(&mut r, "18");
+            assert!(r.host.apply_send());
+            let mut narrowed = tinted.clone();
+            narrowed["pages"][0]["children"][0]["children"][index]["stroke"]["thickness"] =
+                json!(18.0);
+            assert_eq!(r.document(), narrowed);
+            assert_eq!(r.history_depths(), (2, 0));
+            r.clear_selection();
+            let painted = r
+                .capture(Some(&format!("r70-colour-and-width-{name}")))
+                .unwrap();
+            assert_eq!(painted.probes[index * 2][2], 86);
+            assert!(r.host.apply_undo());
+            assert_eq!(r.document(), tinted);
+            assert!(r.host.apply_undo());
+            assert_eq!(r.document(), original);
+        }
+    }
     if provided.is_none() {
         fs::remove_dir_all(out).unwrap();
     }

@@ -32,20 +32,25 @@ fn effect_anchor(panel: &PropertyPanel) -> Rect {
 }
 
 #[test]
-fn cap_uses_the_measured_column_and_only_pushes_rows_below_width() {
+fn open_stroke_fields_use_measured_anchors_without_affecting_the_legacy_shape() {
     let mut state = fixture();
     let scene = op_pen_loader::editor_state_to_active_page_layout_scene(&state);
     let bare = PropertyPanel::for_selection(&state).unwrap();
     let full = PropertyPanel::for_selection_with_scene(&state, &scene).unwrap();
-    let width = |panel: &PropertyPanel| {
+    let fields = |panel: &PropertyPanel, target: PropertyFocus| {
         editable_input_rects(RAIL, panel.visible_sections(), &panel.snapshot.fills, &[])
             .into_iter()
-            .find(|(field, _)| *field == PropertyFocus::StrokeWidth)
+            .find(|(field, _)| *field == target)
             .unwrap()
             .1
     };
-    assert_eq!(width(&full), width(&bare));
-    assert_eq!(width(&full), Rect::xywh(1214.0, 534.0, 60.0, 30.0));
+    let width = |panel: &PropertyPanel| fields(panel, PropertyFocus::StrokeWidth);
+    assert_eq!(width(&bare), Rect::xywh(1214.0, 534.0, 60.0, 30.0));
+    assert_eq!(width(&full), Rect::xywh(1169.5, 580.0, 78.5, 24.0));
+    assert_eq!(
+        fields(&full, PropertyFocus::StrokeHex),
+        Rect::xywh(1085.0, 534.0, 163.0, 24.0)
+    );
     let (edge, cap) = edges::rects(&full, RAIL, false).next().unwrap();
     assert_eq!(edge, edges::Edge::Cap);
     assert_eq!(
@@ -59,13 +64,13 @@ fn cap_uses_the_measured_column_and_only_pushes_rows_below_width() {
     );
     assert_eq!(
         effect_anchor(&full).origin.y - effect_anchor(&bare).origin.y,
-        40.0
+        86.0
     );
     assert_eq!(
         effect_anchor(&full).origin.y - cap.origin.y - cap.size.y,
         20.0
     );
-    assert_eq!(full.content_height(RAIL) - bare.content_height(RAIL), 40.0);
+    assert_eq!(full.content_height(RAIL) - bare.content_height(RAIL), 86.0);
 
     sync_layout(&mut state, &scene, true);
     state.editor_ui.property_panel_scroll.offset = 1000.0;

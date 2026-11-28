@@ -1,0 +1,21 @@
+{
+  "version": "1.1",
+  "name": "R70 Stroke Upstream",
+  "editorMeta": {"activePageIndex": 0},
+  "pages": [
+    {"id":"r70-page","name":"Stroke rail","backgroundColor":"#18181B","children":[
+      {"type":"frame","id":"r56-board","name":"Cap Board","x":0,"y":0,"width":252,"height":240,
+        "layout":"none","clipContent":true,"fill":[{"type":"solid","color":"#FFFFFF"}],
+        "children":[
+          {"type":"rectangle","id":"r70-rect","name":"Filled Rectangle","x":157,"y":12,"width":80,"height":42,
+            "fill":[{"type":"solid","color":"#CCCCCC"}],
+            "stroke":{"align":"inside","thickness":3,"fill":[{"type":"solid","color":"#111111"}]}},
+          {"type":"path","id":"r56-path","name":"Open Horizontal","x":50,"y":56,"width":142,"height":1,
+            "closed":false,"d":"M12 -5 L154 -5",
+            "stroke":{"align":"center","thickness":24,"cap":"none","fill":[{"type":"solid","color":"#000000"}]}},
+          {"type":"line","id":"r56-line","name":"Open Diagonal","x":53,"y":108,"x2":105,"y2":68,
+            "stroke":{"align":"center","thickness":24,"cap":"none","fill":[{"type":"solid","color":"#000000"}]}}
+        ]}
+    ]}
+  ]
+}

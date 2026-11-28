@@ -2,18 +2,15 @@
 
 use super::{mixed_stroke_edges as edges, shape_paint as paint, PropertyPanel};
 use crate::layout_scene::LayoutScene;
-use crate::widgets::{
-    property_panel_inputs::{INPUT_HEIGHT, PAD_X},
-    PaintCx,
-};
+use crate::widgets::{property_panel_inputs::PAD_X, PaintCx};
 use crate::{Color, Point2D, Rect};
 use jian_ops_schema::node::PenNode;
 use op_editor_core::{
     editor_ui_state::mixed_stroke_edges::OpenStrokeCapLayout, EditorState, PaddingEditMode,
-    PropertyTab,
+    PropertyFocus, PropertyTab,
 };
 
-const WIDTH_TO_CAP: f32 = 46.0;
+const ROW_STEP: f32 = 46.0;
 const HEIGHT: f32 = 24.0;
 const LABEL_OFFSET: f32 = 16.0;
 const LABEL_HEIGHT: f32 = 12.0;
@@ -27,22 +24,46 @@ pub(crate) struct OpenCapRow {
 }
 
 impl OpenCapRow {
-    pub(crate) const EXTRA_BODY: f32 = WIDTH_TO_CAP + HEIGHT - INPUT_HEIGHT;
+    pub(crate) const BODY_HEIGHT: f32 = 2.0 * ROW_STEP + HEIGHT;
+
+    pub(crate) fn width_rect(panel: Rect, paint_top: f32) -> Rect {
+        Self::column(panel, paint_top + ROW_STEP)
+    }
 
     /// The measured Cap column starts one row step below the Width control.
     /// The left column has no control in this supported subset.
     pub(crate) fn new(panel: Rect, width_top: f32) -> Self {
+        let trigger = Self::column(panel, width_top + ROW_STEP);
+        let label = Rect::xywh(
+            trigger.origin.x,
+            trigger.origin.y - LABEL_OFFSET,
+            trigger.size.x,
+            LABEL_HEIGHT,
+        );
+        Self { trigger, label }
+    }
+
+    fn column(panel: Rect, y: f32) -> Rect {
         let right = panel.origin.x + panel.size.x - PAD_X - TRAILING_RAIL;
         let width = ((panel.size.x - 2.0 * PAD_X - TRAILING_RAIL - COLUMN_GAP) * 0.5).max(0.0);
-        let x = right - width;
-        let y = width_top + WIDTH_TO_CAP;
-        Self {
-            trigger: Rect::xywh(x, y, width, HEIGHT),
-            label: Rect::xywh(x, y - LABEL_OFFSET, width, LABEL_HEIGHT),
-        }
+        Rect::xywh(right - width, y, width, HEIGHT)
     }
 
     pub(super) fn paint(self, cx: &mut PaintCx<'_>, panel: &PropertyPanel) {
+        let width_label = Rect::xywh(
+            self.label.origin.x,
+            self.label.origin.y - ROW_STEP,
+            self.label.size.x,
+            self.label.size.y,
+        );
+        paint::text(
+            cx,
+            width_label,
+            super::shape_style::control_text(panel.locale, "Width", "宽度"),
+            0.0,
+            10.0,
+            panel.theme.muted_foreground,
+        );
         paint::text(
             cx,
             self.label,
@@ -53,6 +74,21 @@ impl OpenCapRow {
         );
         edges::paint_trigger(cx, panel, edges::Edge::Cap, self.trigger);
     }
+}
+
+pub(crate) fn focused_input_rect(
+    panel: &PropertyPanel,
+    scrolled: Rect,
+    focus: PropertyFocus,
+) -> Option<Rect> {
+    crate::widgets::property_panel_input_layout::editable_input_rects(
+        scrolled,
+        panel.visible_sections(),
+        &panel.snapshot.fills,
+        &panel.snapshot.effects,
+    )
+    .into_iter()
+    .find_map(|(key, rect)| (key == focus).then_some(rect))
 }
 
 pub(super) fn paint_icon(cx: &mut PaintCx<'_>, index: usize, origin: Point2D, color: Color) {

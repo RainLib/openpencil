@@ -359,8 +359,7 @@ pub(crate) fn step_workspace_stop(
     Some(focus)
 }
 
-/// Keep the host IME on the active compact row after keyboard traversal,
-/// even when the pointer is still at the previous input or the rail scrolls.
+/// Follow the active compact text or Stroke row, even after Tab or scroll.
 pub fn workspace_text_inspector_ime_rect(
     state: &EditorState,
     w: f32,
@@ -376,14 +375,17 @@ pub fn workspace_text_inspector_ime_rect(
     let physical = super::host_canvas_geometry::property_panel_rect(state, w, h);
     let logical = panel.logical_rect(physical);
     let visible = panel.visible_sections();
-    let layout = ShapeLayout::new(panel.scrolled_rect(logical), visible)?;
-    let row = if panel.mixed.is_some() {
-        layout
+    let scrolled = panel.scrolled_rect(logical);
+    let open_stroke = visible.open_stroke_cap && matches!(focus, F::StrokeHex | F::StrokeWidth);
+    let row = if open_stroke {
+        super::property_panel::open_stroke_cap::focused_input_rect(&panel, scrolled, focus)?
+    } else if panel.mixed.is_some() {
+        ShapeLayout::new(scrolled, visible)?
             .input_rects(visible, &panel.snapshot.interactions)
             .into_iter()
             .find_map(|(key, rect)| (key == focus).then_some(rect))?
     } else if matches!(focus, F::FontSize | F::LineHeight | F::LetterSpacing) {
-        layout
+        ShapeLayout::new(scrolled, visible)?
             .typography()?
             .inputs()
             .into_iter()
@@ -396,14 +398,14 @@ pub fn workspace_text_inspector_ime_rect(
     {
         return None;
     }
+    let inset = match focus {
+        F::StrokeOpacity => 7.0,
+        F::StrokeHex if open_stroke => 30.0,
+        _ => 24.0,
+    };
     Some(panel.physical_rect(
         logical,
-        crate::Rect::xywh(
-            row.origin.x + if focus == F::StrokeOpacity { 7.0 } else { 24.0 },
-            row.origin.y,
-            1.5,
-            row.size.y,
-        ),
+        crate::Rect::xywh(row.origin.x + inset, row.origin.y, 1.5, row.size.y),
     ))
 }
 
