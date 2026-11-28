@@ -2,6 +2,7 @@
 //! The same validated replacement can be used in an isolated paint draft or
 //! applied as one history transaction. Nothing in a rejected subtree is edited.
 
+use crate::geometry::union_of;
 use crate::pen_node_ext::PenNodeExt;
 use crate::walkers::{find_node, find_node_mut, find_parent_and_index};
 use crate::{DocRect, EditorState, NodeId};
@@ -27,36 +28,49 @@ pub struct ScaleAnchor {
 /// different selection invalidates the gesture rather than replaying over it.
 #[derive(Debug, Clone)]
 pub struct ScaleSelection {
-    target: NodeId,
+    selection: Vec<NodeId>,
+    targets: Vec<(NodeId, DocRect)>,
     generation: u64,
     revision: u64,
     page: usize,
     bounds: DocRect,
+    radians: f64,
 }
 
 #[derive(Debug)]
 pub struct ScaleEdit {
     source: ScaleSelection,
-    replacement: PenNode,
+    replacements: Vec<(NodeId, PenNode)>,
 }
 
 impl ScaleSelection {
-    pub fn capture(state: &EditorState, bounds: DocRect) -> Option<Self> {
-        if ![bounds.x, bounds.y, bounds.w, bounds.h]
-            .into_iter()
-            .all(fits_scene)
-            || bounds.w <= 0.0
-            || bounds.h <= 0.0
-            || !can_scale_selection(state)
-        {
+    /// `layout` supplies each selected root's unrotated, document-space
+    /// bounds. The overlay, Scale inspector and gesture share this snapshot.
+    pub fn capture(
+        state: &EditorState,
+        mut layout: impl FnMut(&NodeId) -> Option<DocRect>,
+    ) -> Option<Self> {
+        let mut targets = Vec::new();
+        let mut world = Vec::new();
+        let mut radians = 0.0;
+        for (id, rotation) in scale_roots(state)? {
+            let rect = layout(id).filter(|r| valid_bounds(*r))?;
+            targets.push((id.clone(), rect));
+            world.push(rotated_bounds(rect, rotation));
+            radians = rotation;
+        }
+        let bounds = union_of(world.into_iter());
+        if !valid_bounds(bounds) {
             return None;
         }
         Some(Self {
-            target: state.selection.anchor.clone(),
+            selection: state.selection.set.clone(),
+            targets,
             generation: state.document_generation(),
             revision: state.document_revision(),
             page: state.ui.active_page_index,
             bounds,
+            radians,
         })
     }
 
@@ -64,15 +78,26 @@ impl ScaleSelection {
         self.bounds
     }
 
+    /// The inspector displays the AABB, while a single rotated object's
+    /// pointer grips follow its local axes. Multi-selection uses the union.
+    pub fn handle_geometry(&self) -> (DocRect, f64) {
+        match self.targets.as_slice() {
+            [(_, rect)] if self.selection.len() == 1 => (*rect, self.radians),
+            _ => (self.bounds, 0.0),
+        }
+    }
+
     pub fn current(&self, state: &EditorState) -> bool {
-        state.document_revision() == self.revision && self.same_target(state)
+        state.document_revision() == self.revision
+            && self.same_target(state)
+            && scale_write_allowed(state)
     }
 
     fn same_target(&self, state: &EditorState) -> bool {
         state.document_generation() == self.generation
             && state.ui.active_page_index == self.page
-            && state.selection_count() == 1
-            && state.selection.anchor == self.target
+            && state.selection_count() == self.selection.len()
+            && self.selection.iter().all(|id| state.is_selected(id))
     }
 
     /// Build a detached edit. A unit factor returns no edit and leaves both
@@ -83,6 +108,27 @@ impl ScaleSelection {
         factor: f64,
         anchor: ScaleAnchor,
     ) -> Option<ScaleEdit> {
+        self.prepare_with_axes(state, factor, anchor, self.bounds, 0.0)
+    }
+
+    pub fn prepare_from_handle(
+        &self,
+        state: &EditorState,
+        factor: f64,
+        anchor: ScaleAnchor,
+    ) -> Option<ScaleEdit> {
+        let (rect, radians) = self.handle_geometry();
+        self.prepare_with_axes(state, factor, anchor, rect, radians)
+    }
+
+    fn prepare_with_axes(
+        &self,
+        state: &EditorState,
+        factor: f64,
+        anchor: ScaleAnchor,
+        axes: DocRect,
+        radians: f64,
+    ) -> Option<ScaleEdit> {
         if !self.current(state)
             || !factor.is_finite()
             || factor <= 0.0
@@ -92,18 +138,31 @@ impl ScaleSelection {
         {
             return None;
         }
-        let mut replacement = state.selected_node()?.clone();
-        scale_node(
-            &mut replacement,
-            factor,
-            Some((
-                self.bounds.w * anchor.x * (1.0 - factor),
-                self.bounds.h * anchor.y * (1.0 - factor),
-            )),
-        )?;
+        let dx = axes.w * (anchor.x - 0.5);
+        let dy = axes.h * (anchor.y - 0.5);
+        let (sin, cos) = radians.sin_cos();
+        let px = axes.x + axes.w * 0.5 + dx * cos - dy * sin;
+        let py = axes.y + axes.h * 0.5 + dx * sin + dy * cos;
+        let scale = |v: f64, p: f64| (v - p) * (factor - 1.0);
+        let scaled_bounds = DocRect {
+            x: self.bounds.x + scale(self.bounds.x, px),
+            y: self.bounds.y + scale(self.bounds.y, py),
+            w: self.bounds.w * factor,
+            h: self.bounds.h * factor,
+        };
+        if !valid_bounds(scaled_bounds) {
+            return None;
+        }
+        let mut replacements = Vec::with_capacity(self.targets.len());
+        for (id, rect) in &self.targets {
+            let delta = (scale(rect.x, px), scale(rect.y, py));
+            let mut node = find_node(state.active_children(), id)?.clone();
+            scale_node(&mut node, factor, Some(delta))?;
+            replacements.push((id.clone(), node));
+        }
         Some(ScaleEdit {
             source: self.clone(),
-            replacement,
+            replacements,
         })
     }
 }
@@ -116,36 +175,62 @@ impl ScaleEdit {
             return None;
         }
         let mut roots = state.active_children().to_vec();
-        *find_node_mut(&mut roots, &self.source.target)? = self.replacement.clone();
+        for (id, node) in &self.replacements {
+            *find_node_mut(&mut roots, id)? = node.clone();
+        }
         Some(roots)
     }
 
     pub fn commit(self, state: &mut EditorState) -> bool {
-        if !self.source.current(state) || !can_scale_selection(state) {
+        if !self.source.current(state) || scale_roots(state).is_none() {
             return false;
         }
-        // Capture the ordinary undo snapshot once, immediately before writing.
-        // Validation above requires this same real authored node to exist.
+        let mut changed = false;
+        for (id, replacement) in &self.replacements {
+            let Some(node) = find_node(state.active_children(), id) else {
+                return false;
+            };
+            changed |= node != replacement;
+        }
+        if !changed {
+            return false;
+        }
         let before = state.snapshot_for_history();
-        let Some(node) = find_node_mut(state.active_children_mut(), &self.source.target) else {
-            return false;
-        };
-        if *node == self.replacement {
-            return false;
+        for (id, replacement) in self.replacements {
+            // Root normalization removes any descendant of a replacement.
+            *find_node_mut(state.active_children_mut(), &id).expect("validated Scale root") =
+                replacement;
         }
-        *node = self.replacement;
         state.history_push_past(before);
         true
     }
 }
 
-/// Scale has no partial fallback to Move resize. Withhold its handles on a
-/// selection whose authored geometry cannot be transformed as a unit.
-pub fn can_scale_selection(state: &EditorState) -> bool {
+fn valid_bounds(r: DocRect) -> bool {
+    (r.w as f32) > 0.0
+        && (r.h as f32) > 0.0
+        && [r.x, r.y, r.w, r.h, r.x + r.w, r.y + r.h]
+            .into_iter()
+            .all(fits_scene)
+}
+
+fn rotated_bounds(r: DocRect, radians: f64) -> DocRect {
+    let (sin, cos) = radians.sin_cos();
+    let w = r.w * cos.abs() + r.h * sin.abs();
+    let h = r.w * sin.abs() + r.h * cos.abs();
+    DocRect {
+        x: r.x + (r.w - w) * 0.5,
+        y: r.y + (r.h - h) * 0.5,
+        w,
+        h,
+    }
+}
+
+fn scale_write_allowed(state: &EditorState) -> bool {
     use crate::collab_gate::{
         CollabDocumentMutation, CollabEditSource, CollabGateAction, CollabUnsupportedFeature,
     };
-    if state
+    state
         .editor_ui
         .collab
         .gate(
@@ -154,49 +239,62 @@ pub fn can_scale_selection(state: &EditorState) -> bool {
             )),
             CollabEditSource::User,
         )
-        .is_err()
-    {
-        return false;
-    }
-    let roots = state.active_children();
-    let target = &state.selection.anchor;
-    if state.selection_count() != 1 || !state.is_editable(target) {
-        return false;
-    }
-    let Some(node) = state.selected_node() else {
-        return false;
-    };
-    if !supports_node(node) {
-        return false;
-    }
-    let mut cursor = target.clone();
-    while let Some((Some(id), _)) = find_parent_and_index(roots, &cursor) {
-        let Some(parent) = find_node(roots, &id) else {
-            return false;
-        };
-        if !base_supported(parent) || parent.base().visible == Some(false) {
-            return false;
-        }
-        // Parent bounds and origin must not depend on this child's size.
-        let container = match parent {
-            PenNode::Frame(n) if n.reusable != Some(true) && n.bindings.is_none() => &n.container,
-            PenNode::Rectangle(n) if n.bindings.is_none() => &n.container,
-            _ => return false,
-        };
-        if !free_fixed(container) {
-            return false;
-        }
-        cursor = id;
-    }
-    true
+        .is_ok()
 }
 
-fn base_supported(node: &PenNode) -> bool {
+/// No partial fallback to Move. A selected ancestor owns its descendants;
+/// otherwise a selected node needs a fixed, untransformed parental plane.
+fn scale_roots(state: &EditorState) -> Option<Vec<(&NodeId, f64)>> {
+    if state.selection.is_empty() || !scale_write_allowed(state) {
+        return None;
+    }
+    let roots = state.active_children();
+    let mut out = Vec::new();
+    'targets: for target in &state.selection.set {
+        let node = find_node(roots, target)?;
+        if !target.is_real()
+            || node.base().visible == Some(false)
+            || node.base().locked == Some(true)
+        {
+            return None;
+        }
+        let mut cursor = target.clone();
+        let mut supported_plane = true;
+        while let Some((Some(id), _)) = find_parent_and_index(roots, &cursor) {
+            if state.is_selected(&id) {
+                continue 'targets;
+            }
+            supported_plane &= supports_parent_plane(find_node(roots, &id)?);
+            cursor = id;
+        }
+        if !supported_plane || !supports_node(node, true) {
+            return None;
+        }
+        out.push((target, node.base().rotation.unwrap_or(0.0).to_radians()));
+    }
+    Some(out)
+}
+
+fn supports_parent_plane(node: &PenNode) -> bool {
+    // Parent bounds and origin must not depend on this child's size.
+    base_supported(node, false)
+        && node.base().visible != Some(false)
+        && match node {
+            PenNode::Frame(n) if n.reusable != Some(true) && n.bindings.is_none() => {
+                free_fixed(&n.container)
+            }
+            PenNode::Rectangle(n) if n.bindings.is_none() => free_fixed(&n.container),
+            _ => false,
+        }
+}
+
+fn base_supported(node: &PenNode, allow_rotation: bool) -> bool {
     let b = node.base();
     b.locked != Some(true)
         && b.flip_x != Some(true)
         && b.flip_y != Some(true)
-        && b.rotation.is_none_or(|r| r == 0.0)
+        && b.rotation
+            .is_none_or(|r| r == 0.0 || (allow_rotation && fits_scene(r)))
         && b.constraints.is_none()
         && b.pin != Some(true)
         && b.mask_type.is_none()
@@ -206,8 +304,8 @@ fn base_supported(node: &PenNode) -> bool {
         && b.y.is_none_or(fits_scene)
 }
 
-fn supports_node(node: &PenNode) -> bool {
-    base_supported(node)
+fn supports_node(node: &PenNode, selected_root: bool) -> bool {
+    base_supported(node, selected_root && matches!(node, PenNode::Rectangle(_)))
         && match node {
             PenNode::Frame(n) if n.reusable != Some(true) && n.bindings.is_none() => {
                 supports_container(&n.container)
@@ -233,7 +331,7 @@ fn supports_node(node: &PenNode) -> bool {
         }
         && node
             .children()
-            .is_none_or(|children| children.iter().all(supports_node))
+            .is_none_or(|children| children.iter().all(|node| supports_node(node, false)))
 }
 
 fn free_fixed(c: &ContainerProps) -> bool {

@@ -1,6 +1,6 @@
 //! Canvas Scale pointer handling shared by both hosts.
 
-use super::{selection_handle_at_point, SelectionHandle};
+use super::SelectionHandle;
 use crate::layout_scene::LayoutScene;
 use crate::{Point2D, Rect};
 use op_editor_core::selection_scale::{ScaleAnchor, ScaleEdit, ScaleSelection};
@@ -19,19 +19,17 @@ pub struct ScaleGesture {
 
 /// Shared entry for handle drags and discrete factor/anchor controls.
 pub fn capture(state: &EditorState, scene: &LayoutScene) -> Option<ScaleSelection> {
-    let r = scene
-        .active_page()?
-        .find(state.selection.anchor.as_str())?
-        .aggregate_bounds();
-    ScaleSelection::capture(
-        state,
-        DocRect {
+    let page = scene.active_page()?;
+    ScaleSelection::capture(state, |id| {
+        let node = page.find(id.as_str())?;
+        let r = node.aggregate_bounds();
+        (!node.hidden).then_some(DocRect {
             x: r.origin.x.into(),
             y: r.origin.y.into(),
             w: r.size.x.into(),
             h: r.size.y.into(),
-        },
-    )
+        })
+    })
 }
 
 impl ScaleGesture {
@@ -44,8 +42,8 @@ impl ScaleGesture {
         if !scale_canvas_active(state) {
             return None;
         }
-        let handle = selection_handle_at_point(canvas, scene, state, start)?;
         let source = capture(state, scene)?;
+        let handle = super::canvas_viewport::scale_handle_at_point(canvas, &source, state, start)?;
         Some(Self {
             handle,
             source,
@@ -59,9 +57,12 @@ impl ScaleGesture {
     pub fn update(&mut self, state: &EditorState, point: Point2D) {
         let delta = (point - self.start) / self.zoom;
         self.draft = if scale_canvas_active(state) && delta.is_finite() {
-            let (factor, anchor) = factor_and_anchor(self.source.bounds(), self.handle, delta);
+            let (bounds, radians) = self.source.handle_geometry();
+            let (sin, cos) = (radians as f32).sin_cos();
+            let local = Point2D::new(delta.x * cos + delta.y * sin, delta.y * cos - delta.x * sin);
+            let (factor, anchor) = factor_and_anchor(bounds, self.handle, local);
             self.factor = factor;
-            self.source.prepare(state, factor, anchor)
+            self.source.prepare_from_handle(state, factor, anchor)
         } else {
             None
         };
@@ -76,6 +77,10 @@ impl ScaleGesture {
             return None;
         }
         scene_cache.scale_preview(state, self.draft.as_ref()?)
+    }
+
+    pub fn preview_factor(&self) -> Option<f64> {
+        self.draft.as_ref().map(|_| self.factor)
     }
 
     pub fn commit(self, state: &mut EditorState) -> bool {
@@ -165,6 +170,7 @@ macro_rules! impl_selection_scale_gesture {
                     return false;
                 };
                 gesture.update(&self.editor_state, $crate::Point2D::new(x, y));
+                self.editor_state.ui.scale_inspector.drag_factor = gesture.preview_factor();
                 self.mark_dirty();
                 true
             }
@@ -173,6 +179,7 @@ macro_rules! impl_selection_scale_gesture {
                 let Some(gesture) = self.scale_gesture.take() else {
                     return false;
                 };
+                self.editor_state.ui.scale_inspector.drag_factor = None;
                 gesture.commit(&mut self.editor_state);
                 self.mark_dirty();
                 true
@@ -182,6 +189,7 @@ macro_rules! impl_selection_scale_gesture {
                 if self.scale_gesture.take().is_none() {
                     return false;
                 }
+                self.editor_state.ui.scale_inspector.drag_factor = None;
                 self.mark_dirty();
                 true
             }

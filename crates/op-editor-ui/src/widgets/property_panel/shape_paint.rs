@@ -190,8 +190,27 @@ impl PropertyPanel {
         panel: Rect,
         edit: &EditContext<'_>,
     ) {
-        let profile = self.shape.expect("shape header");
         let theme = &self.theme;
+        if self.is_multi && self.scale.is_some() {
+            draw_icon(
+                cx.backend,
+                Icon::Copy,
+                panel.origin + Point2D::new(16.0, 13.0),
+                14.0,
+                theme.foreground,
+                1.4,
+            );
+            text(
+                cx,
+                shape::row(panel, panel.origin.y + 7.0),
+                &self.snapshot.name,
+                20.0,
+                11.0,
+                theme.foreground,
+            );
+            return;
+        }
+        let profile = self.shape.expect("shape header");
         draw_icon(
             cx.backend,
             if profile.frame {

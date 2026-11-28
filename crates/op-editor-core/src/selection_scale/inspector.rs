@@ -88,6 +88,8 @@ pub struct ScaleInspector {
     /// Scale session. Opening the picker resets its label, not this base.
     pub applied_factor: f64,
     pub last_factor: f64,
+    /// Relative to the captured document, only while a detached drag is held.
+    pub drag_factor: Option<f64>,
     pub button_focus: Option<ScaleButton>,
     pub preset_hover: Option<usize>,
     pub preset_focus: Option<usize>,
@@ -103,6 +105,7 @@ impl Default for ScaleInspector {
             pivot: ScalePivot::default(),
             applied_factor: 1.0,
             last_factor: 1.0,
+            drag_factor: None,
             button_focus: None,
             preset_hover: None,
             preset_focus: None,
@@ -123,6 +126,9 @@ impl ScaleInspector {
     }
 
     pub fn replace_source(&mut self, source: Option<ScaleSelection>, retain_pivot: bool) {
+        if self.source.as_ref().map(|s| s.revision) != source.as_ref().map(|s| s.revision) {
+            self.drag_factor = None;
+        }
         if retain_pivot && source.is_some() {
             let revision = source.as_ref().map(|s| s.revision);
             if revision != self.source.as_ref().map(|s| s.revision)

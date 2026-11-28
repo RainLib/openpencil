@@ -8,6 +8,13 @@ use crate::theme::Theme;
 use crate::widgets::PaintCx;
 use crate::{Color, Point2D, Rect};
 
+pub(super) const SCALE_ACCENT: Color = Color {
+    r: 61.0 / 255.0,
+    g: 153.0 / 255.0,
+    b: 1.0,
+    a: 1.0,
+};
+
 // The legacy `paint_pen_rubber_band` (node-stroke-colored straight
 // line) was retired in favor of `canvas_path_overlay.rs`, which ports
 // the TS pen preview verbatim (dashed selection-blue rubber band +
@@ -35,15 +42,18 @@ pub fn paint_selection_overlay(
     let top = world_rect.origin.y;
     let bottom = world_rect.origin.y + world_rect.size.y;
     let stroke_w = 1.0;
-    let outline_color = if is_container {
-        crate::Color {
-            r: theme.primary.r,
-            g: theme.primary.g,
-            b: theme.primary.b,
-            a: theme.primary.a * 0.55,
-        }
+    let primary = if corners_only {
+        SCALE_ACCENT
     } else {
         theme.primary
+    };
+    let outline_color = if is_container {
+        crate::Color {
+            a: primary.a * 0.55,
+            ..primary
+        }
+    } else {
+        primary
     };
     cx.backend.stroke_line(
         Point2D::new(left, top),
@@ -96,13 +106,19 @@ pub fn paint_selection_overlay(
         if corners_only && i % 2 != 0 {
             continue;
         }
+        if corners_only {
+            cx.backend
+                .fill_rect(Rect::xywh(x - 4.0, y - 4.0, 8.0, 8.0), primary);
+            cx.backend
+                .fill_rect(Rect::xywh(x - 3.0, y - 3.0, 6.0, 6.0), bg);
+            continue;
+        }
         let rect = Rect {
             origin: Point2D::new(x - half, y - half),
             size: Point2D::new(handle_size, handle_size),
         };
         cx.backend.fill_round_rect(rect, radius, bg);
-        cx.backend
-            .stroke_round_rect(rect, radius, theme.primary, 1.0);
+        cx.backend.stroke_round_rect(rect, radius, primary, 1.0);
     }
 }
 

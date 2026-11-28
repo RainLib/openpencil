@@ -50,7 +50,7 @@ pub fn inspector_button(state: &EditorState, width: f32) -> Option<Rect> {
     {
         return None;
     }
-    if shape_title(state).is_some() {
+    if shape_title(state).is_some() || multi_scale_header(state) {
         return Some(Rect::xywh(
             width - EDITOR_PANEL_INSET - 38.0,
             EDITOR_PANEL_TOP + 8.0,
@@ -127,7 +127,7 @@ pub fn paint_inspector_button(backend: &mut dyn RenderBackend, state: &EditorSta
     } else {
         Icon::ChevronRight
     };
-    if shape.is_some() {
+    if shape.is_some() || multi_scale_header(state) {
         let p = rect.origin + Point2D::splat(6.0);
         let color = theme.muted_foreground;
         backend.stroke_round_rect(Rect::xywh(p.x, p.y, 12.0, 12.0), 1.3, color, 1.2);
@@ -168,6 +168,13 @@ fn shape_title(state: &EditorState) -> Option<(&str, Icon)> {
         _ => return None,
     };
     Some((node.base().name.as_deref().unwrap_or(fallback), icon))
+}
+
+fn multi_scale_header(state: &EditorState) -> bool {
+    state.tool == op_editor_core::Tool::Scale
+        && state.selection_count() > 1
+        && !state.editor_ui.property_panel_collapsed
+        && state.ui.scale_inspector.source(state).is_some()
 }
 
 pub(crate) fn collapsed_inspector_header(state: &EditorState, width: f32) -> Option<Rect> {

@@ -75,6 +75,13 @@ impl<'a> CanvasViewport<'a> {
         if let Some(id) = focused_board.as_deref() {
             frame_labels.retain(|label| label.id == id);
         }
+        let selection_scale_bounds = (!reading && state.tool == op_editor_core::Tool::Scale)
+            .then(|| super::super::selection_scale::capture(state, scene))
+            .flatten()
+            .map(|source| {
+                let b = source.bounds();
+                Rect::xywh(b.x as f32, b.y as f32, b.w as f32, b.h as f32)
+            });
         Self {
             id: WidgetId::new(4000),
             viewport,
@@ -97,12 +104,13 @@ impl<'a> CanvasViewport<'a> {
             },
             selection_label: if reading {
                 None
+            } else if let Some(b) = selection_scale_bounds.filter(|_| state.selection_count() > 1) {
+                Some(format_dimension_label(b.size.x, b.size.y, true))
             } else {
                 selection_size_label(state, scene)
             },
             tool: state.tool,
-            selection_scale_supported: state.tool == op_editor_core::Tool::Scale
-                && op_editor_core::selection_scale::can_scale_selection(state),
+            selection_scale_bounds,
             pen_in_progress: state
                 .ui
                 .pen_in_progress
@@ -192,7 +200,7 @@ impl<'a> CanvasViewport<'a> {
             selected_set: Vec::new(),
             selection_label: None,
             tool: op_editor_core::Tool::Select,
-            selection_scale_supported: false,
+            selection_scale_bounds: None,
             pen_in_progress: None,
             starter_ghost: None,
             pencil_cursor_style: Default::default(),
@@ -348,12 +356,17 @@ fn selection_size_label(state: &EditorState, scene: &LayoutScene) -> Option<Stri
     if rect.size.x <= 0.0 || rect.size.y <= 0.0 {
         return None;
     }
-    Some(format_dimension_label(rect.size.x, rect.size.y))
+    Some(format_dimension_label(
+        rect.size.x,
+        rect.size.y,
+        state.tool == op_editor_core::Tool::Scale,
+    ))
 }
 
-fn format_dimension_label(width: f32, height: f32) -> String {
+fn format_dimension_label(width: f32, height: f32, scale: bool) -> String {
+    let separator = if scale { 'x' } else { '×' };
     format!(
-        "{} × {}",
+        "{} {separator} {}",
         width.round().max(0.0) as i32,
         height.round().max(0.0) as i32
     )

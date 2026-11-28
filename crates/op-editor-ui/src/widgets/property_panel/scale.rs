@@ -1,6 +1,6 @@
 //! Numeric Scale uses the same resolved bounds and transaction as the handles.
 
-use super::shape::{ShapeLayout, COLLAPSED};
+use super::shape::{self, ShapeLayout, COLLAPSED};
 use super::shape_paint::{
     self as paint, compact_field, divider, field_value, header_label, surface,
 };
@@ -45,9 +45,17 @@ impl ScaleView {
             return None;
         }
         let ui = &state.ui.scale_inspector;
+        let mut bounds = ui.source(state)?.bounds();
+        let factor = if let Some(relative) = ui.drag_factor {
+            bounds.w *= relative;
+            bounds.h *= relative;
+            ui.applied_factor * relative
+        } else {
+            ui.last_factor
+        };
         Some(Self {
-            bounds: ui.source(state)?.bounds(),
-            factor: ui.last_factor,
+            bounds,
+            factor,
             pivot: ui.pivot,
             presets_open: ui.presets_open,
             preset_hover: ui.preset_hover,
@@ -102,7 +110,7 @@ pub fn sync(state: &mut EditorState, scene: &crate::layout_scene::LayoutScene, r
     let source = selection_scale::capture(state, scene);
     let retain_pivot = state.ui.scale_inspector.retains_pivot(state);
     if matches!(state.ui.property_focus, Some(F::Scale(_)))
-        && previous != source.as_ref().map(|s| s.bounds())
+        && (previous.is_none() || previous != source.as_ref().map(|s| s.bounds()))
     {
         commit::discard_property_focus(state);
     }
@@ -188,7 +196,8 @@ pub fn apply(state: &mut EditorState, action: ScaleAction, now: u64) {
 }
 
 pub(in crate::widgets) struct ScaleLayout {
-    pub(in crate::widgets) shape: ShapeLayout,
+    panel: Rect,
+    pub(in crate::widgets) shape: Option<ShapeLayout>,
     header: f32,
     fields: [Rect; 3],
     group: Rect,
@@ -198,25 +207,34 @@ pub(in crate::widgets) struct ScaleLayout {
 }
 
 impl ScaleLayout {
-    fn new(shape: ShapeLayout) -> Self {
-        let header = shape.context
-            + if shape.profile.context_open {
-                90.0
-            } else {
-                COLLAPSED
-            };
-        let p = shape.panel;
-        let dimensions = shape.halves(header + 37.0);
+    fn new(panel: Rect, shape: Option<ShapeLayout>) -> Self {
+        let header = shape
+            .as_ref()
+            .map_or(panel.origin.y + shape::HEADER_H, |s| {
+                s.context
+                    + if s.profile.context_open {
+                        90.0
+                    } else {
+                        COLLAPSED
+                    }
+            });
+        let dimensions = shape::halves(panel, header + 37.0);
         let x = dimensions[0].origin.x;
         let y = header + 67.0;
-        let inner_w = shape.row(y).size.x;
+        let inner_w = shape::row(panel, y).size.x;
         let group = Rect::xywh(x, y, (inner_w - 92.0).max(24.0), 24.0);
         let right = x + group.size.x;
         let preset_button = Rect::xywh(right - 20.0, y, 20.0, 24.0);
         let factor = Rect::xywh(x, y, group.size.x - 21.0, 24.0);
         let grid = Rect::xywh(right + 6.0, y, 86.0, 68.0);
-        let close = Rect::xywh(p.origin.x + p.size.x - 38.0, header + 8.0, 24.0, 24.0);
+        let close = Rect::xywh(
+            panel.origin.x + panel.size.x - 38.0,
+            header + 8.0,
+            24.0,
+            24.0,
+        );
         Self {
+            panel,
             shape,
             header,
             fields: [dimensions[0], dimensions[1], factor],
@@ -228,7 +246,7 @@ impl ScaleLayout {
     }
 
     pub(super) fn height(&self) -> f32 {
-        self.header - self.shape.panel.origin.y + 150.0
+        self.header - self.panel.origin.y + 150.0
     }
 
     pub(in crate::widgets) fn fields(&self) -> impl Iterator<Item = (Field, Rect)> + use<> {
@@ -279,7 +297,12 @@ impl ScaleLayout {
 impl PropertyPanel {
     pub(in crate::widgets) fn scale_layout(&self, rect: Rect) -> Option<ScaleLayout> {
         self.scale?;
-        ShapeLayout::new(rect, self.visible_sections()).map(ScaleLayout::new)
+        let shape = if self.is_multi {
+            None
+        } else {
+            Some(ShapeLayout::new(rect, self.visible_sections())?)
+        };
+        Some(ScaleLayout::new(rect, shape))
     }
 
     pub(in crate::widgets) fn scale_input_value(&self, field: Field) -> String {
@@ -294,7 +317,10 @@ impl PropertyPanel {
 
     pub(super) fn scale_input_at(&self, scrolled: Rect, point: Point2D) -> Option<F> {
         let l = self.scale_layout(scrolled)?;
-        if l.shape.profile.context_open && l.shape.context_input().contains(point) {
+        if l.shape
+            .as_ref()
+            .is_some_and(|s| s.profile.context_open && s.context_input().contains(point))
+        {
             return Some(F::NodeContext);
         }
         l.fields()
@@ -309,11 +335,13 @@ impl PropertyPanel {
         if l.preset_button.contains(point) {
             return Some(A::Scale(ScaleAction::TogglePresets));
         }
-        if l.shape.component.is_some_and(|r| r.contains(point)) {
-            return Some(A::CreateComponent);
-        }
-        if l.shape.row(l.shape.context + 7.0).contains(point) {
-            return Some(A::Shape(ShapeAction::Toggle(InspectorDisclosure::Context)));
+        if let Some(shape) = l.shape.as_ref() {
+            if shape.component.is_some_and(|r| r.contains(point)) {
+                return Some(A::CreateComponent);
+            }
+            if shape.row(shape.context + 7.0).contains(point) {
+                return Some(A::Shape(ShapeAction::Toggle(InspectorDisclosure::Context)));
+            }
         }
         l.pivots().find_map(|(pivot, r)| {
             r.contains(point)
@@ -372,8 +400,10 @@ impl PropertyPanel {
     ) {
         let view = self.scale.expect("scale layout");
         let theme = &self.theme;
-        let panel = l.shape.panel;
-        self.paint_shape_context_and_component(cx, &l.shape, edit);
+        let panel = l.panel;
+        if let Some(shape) = l.shape.as_ref() {
+            self.paint_shape_context_and_component(cx, shape, edit);
+        }
         divider(cx, theme, panel, l.header);
         header_label(cx, theme, panel, l.header, view.label);
         paint::button_icon(cx, theme, l.close, crate::widgets::icons::Icon::Close, true);

@@ -51,10 +51,13 @@ pub(super) fn paint_selected_node(
         show_handles,
         input.corners_only,
     );
+    if let (true, true, Some(label)) = (show_handles, input.corners_only, input.selection_label) {
+        paint_selection_label(cx, input, world_rect, label);
+    }
     if transformed {
         cx.backend.restore();
     }
-    if let (true, Some(label)) = (show_handles, input.selection_label) {
+    if let (true, false, Some(label)) = (show_handles, input.corners_only, input.selection_label) {
         paint_selection_label(cx, input, world_rect, label);
     }
 }
@@ -84,6 +87,7 @@ pub(super) fn paint_multi_selection_overlays(
     roots: &[SceneNode],
     selected_ids: &[String],
     input: &SelectionPaintInput<'_>,
+    scale_bounds: Option<Rect>,
 ) {
     if selected_ids.is_empty() {
         return;
@@ -96,6 +100,18 @@ pub(super) fn paint_multi_selection_overlays(
             union_rect,
             paint_selected_subtree(cx, root, &selected, input, &mut transforms),
         );
+    }
+    if let Some(bounds) = scale_bounds {
+        let r = project_bounds(bounds, input);
+        super::canvas_viewport_overlay::paint_selection_overlay(
+            cx,
+            r,
+            input.theme,
+            false,
+            true,
+            true,
+        );
+        union_rect = Some(r);
     }
     if let (Some(world_rect), Some(label)) = (union_rect, input.selection_label) {
         paint_selection_label(cx, input, world_rect, label);
@@ -168,7 +184,11 @@ fn selection_world_rect(node: &SceneNode, input: &SelectionPaintInput<'_>) -> Op
     if bounds.size.x <= 0.0 || bounds.size.y <= 0.0 {
         return None;
     }
-    Some(Rect {
+    Some(project_bounds(bounds, input))
+}
+
+fn project_bounds(bounds: Rect, input: &SelectionPaintInput<'_>) -> Rect {
+    Rect {
         origin: Point2D::new(
             input.canvas_rect.origin.x
                 + input.viewport.pan_x
@@ -181,7 +201,7 @@ fn selection_world_rect(node: &SceneNode, input: &SelectionPaintInput<'_>) -> Op
             bounds.size.x * input.viewport.zoom,
             bounds.size.y * input.viewport.zoom,
         ),
-    })
+    }
 }
 
 fn union_optional_rects(a: Option<Rect>, b: Option<Rect>) -> Option<Rect> {
@@ -207,11 +227,14 @@ fn paint_selection_label(
     world_rect: Rect,
     label: &str,
 ) {
+    let scale = input.corners_only;
+    let pad_x = if scale { 4.0 } else { LABEL_PAD_X };
+    let height = if scale { 20.0 } else { LABEL_HEIGHT };
     let max_label_width = (input.canvas_rect.size.x - LABEL_MARGIN * 2.0).max(32.0);
-    let max_text_width = (max_label_width - LABEL_PAD_X * 2.0).max(0.0);
+    let max_text_width = (max_label_width - pad_x * 2.0).max(0.0);
     let text = truncate_label_to_width(cx, label, max_text_width);
     let text_width = measure_label(cx, &text);
-    let label_width = (text_width + LABEL_PAD_X * 2.0).min(max_label_width);
+    let label_width = (text_width + pad_x * 2.0).min(max_label_width);
     let canvas_left = input.canvas_rect.origin.x + LABEL_MARGIN;
     let canvas_top = input.canvas_rect.origin.y + LABEL_MARGIN;
     let canvas_right = input.canvas_rect.origin.x + input.canvas_rect.size.x - LABEL_MARGIN;
@@ -224,30 +247,31 @@ fn paint_selection_label(
     let y = clamp_to_range(
         world_rect.origin.y + world_rect.size.y + LABEL_GAP,
         canvas_top,
-        canvas_bottom - LABEL_HEIGHT,
+        canvas_bottom - height,
     );
-    let pill = Rect::xywh(x, y, label_width, LABEL_HEIGHT);
-    let bg = Color {
-        a: 0.95,
-        ..input.theme.card
+    let pill = Rect::xywh(x, y, label_width, height);
+    let foreground = if scale {
+        let accent = super::canvas_viewport_overlay::SCALE_ACCENT;
+        cx.backend.fill_round_rect(pill, 4.0, accent);
+        Color::WHITE
+    } else {
+        let bg = input.theme.card.with_alpha(0.95);
+        let stroke = input.theme.primary.with_alpha(0.85);
+        cx.backend.fill_round_rect(pill, 7.0, bg);
+        cx.backend.stroke_round_rect(pill, 7.0, stroke, 1.0);
+        input.theme.primary
     };
-    let stroke = Color {
-        a: 0.85,
-        ..input.theme.primary
-    };
-    cx.backend.fill_round_rect(pill, 7.0, bg);
-    cx.backend.stroke_round_rect(pill, 7.0, stroke, 1.0);
     let layout = TextLayout::single_run(
         &text,
         "system-ui",
         LABEL_FONT_SIZE,
-        input.theme.primary.to_jian(),
+        foreground.to_jian(),
         Point2D::ZERO,
     )
     .with_font_weight(LABEL_FONT_WEIGHT);
     cx.backend.draw_text(
         &layout,
-        Point2D::new(pill.origin.x + LABEL_PAD_X, pill.origin.y + 15.0),
+        Point2D::new(pill.origin.x + pad_x, pill.origin.y + 15.0),
     );
 }
 

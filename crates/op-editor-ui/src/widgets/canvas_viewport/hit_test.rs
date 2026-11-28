@@ -230,16 +230,52 @@ pub fn selection_handle_at_point(
     state: &EditorState,
     point: Point2D,
 ) -> Option<SelectionHandle> {
-    // Handles are only painted on single-select (the multi-select
-    // overlay is outline-only — Figma parity), so gate the hit-
-    // test to match. Otherwise the "anchor's handles" would hit-
-    // test even though no handles are visible anywhere.
-    let node = selected_scene_node(scene, state)?;
-    let scale = state.tool == op_editor_core::Tool::Scale;
-    if scale && !op_editor_core::selection_scale::can_scale_selection(state) {
-        return None;
+    if state.tool == op_editor_core::Tool::Scale {
+        let source = super::super::selection_scale::capture(state, scene)?;
+        return scale_handle_at_point(canvas_rect, &source, state, point);
     }
-    let bounds = node.aggregate_bounds();
+    // Move only paints handles on single selection.
+    let node = selected_scene_node(scene, state)?;
+    handle_at_point(
+        canvas_rect,
+        state,
+        point,
+        node.aggregate_bounds(),
+        node.rotation,
+        false,
+    )
+}
+
+pub(in crate::widgets) fn scale_handle_at_point(
+    canvas_rect: Rect,
+    source: &op_editor_core::selection_scale::ScaleSelection,
+    state: &EditorState,
+    point: Point2D,
+) -> Option<SelectionHandle> {
+    let (bounds, angle) = source.handle_geometry();
+    handle_at_point(
+        canvas_rect,
+        state,
+        point,
+        Rect::xywh(
+            bounds.x as f32,
+            bounds.y as f32,
+            bounds.w as f32,
+            bounds.h as f32,
+        ),
+        angle as f32,
+        true,
+    )
+}
+
+fn handle_at_point(
+    canvas_rect: Rect,
+    state: &EditorState,
+    point: Point2D,
+    bounds: Rect,
+    angle: f32,
+    scale: bool,
+) -> Option<SelectionHandle> {
     if bounds.size.x <= 0.0 || bounds.size.y <= 0.0 {
         return None;
     }
@@ -256,7 +292,7 @@ pub fn selection_handle_at_point(
     let mid_y = (top + bottom) / 2.0;
     // Inverse-rotate the cursor so handle hit-test tracks rendered
     // (rotated) handle positions.
-    let local = inverse_rotate(point, Point2D::new(mid_x, mid_y), node.rotation);
+    let local = inverse_rotate(point, Point2D::new(mid_x, mid_y), angle);
     let slop = 6.0;
     let anchors = [
         (SelectionHandle::TopLeft, left, top),

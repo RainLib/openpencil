@@ -309,11 +309,8 @@ pub(crate) fn step_workspace_stop(
             .fields()
             .map(|(field, rect)| (Input(PropertyFocus::Scale(field)), rect))
             .collect();
-        if scale.shape.profile.context_open {
-            fields.push((
-                Input(PropertyFocus::NodeContext),
-                scale.shape.context_input(),
-            ));
+        if let Some(shape) = scale.shape.filter(|s| s.profile.context_open) {
+            fields.push((Input(PropertyFocus::NodeContext), shape.context_input()));
         }
         fields
     } else {
@@ -333,7 +330,7 @@ pub(crate) fn step_workspace_stop(
             edges::rects(&panel, panel_rect, false).map(|(edge, rect)| (StrokeEdge(edge), rect)),
         );
     }
-    if panel.content_sized() && panel.mixed.is_none() {
+    if panel.content_sized() && !panel.is_multi {
         fields.push((
             Input(PropertyFocus::NodeName),
             super::property_panel::shape::name_rect(panel_rect),

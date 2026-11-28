@@ -1,0 +1,41 @@
+{
+  "view": [
+    820,
+    900,
+    2
+  ],
+  "digest": "11801aa5b55b491cb3759dbb1c8c850e49f31d8e03853de439bb3f5674ee7c3a",
+  "mode": "baseline",
+  "rotated": {
+    "exposed": false
+  },
+  "group": {
+    "exposed": false
+  },
+  "inView": {
+    "rotated": [
+      344.5,
+      283.5,
+      111,
+      96
+    ],
+    "first": [
+      270,
+      466.5,
+      100,
+      60
+    ],
+    "second": [
+      401,
+      546.5,
+      58,
+      40
+    ],
+    "witness": [
+      516,
+      316.5,
+      34,
+      24
+    ]
+  }
+}

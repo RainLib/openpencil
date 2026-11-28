@@ -46,6 +46,7 @@ mod overlays;
 
 #[cfg(test)]
 use builders::generating_label_text;
+pub(super) use hit_test::scale_handle_at_point;
 pub use hit_test::{
     arc_handle_positions, path_handle_positions, rotate_point, rotation_corner_at_point,
     selection_handle_at_point, ArcHandle, SelectionHandle, PATH_HANDLE_GHOST_PX,
@@ -90,7 +91,7 @@ pub struct CanvasViewport<'a> {
     pub(super) selection_label: Option<String>,
     /// Active canvas tool — gates the per-anchor Path handles.
     pub(super) tool: op_editor_core::Tool,
-    pub(super) selection_scale_supported: bool,
+    pub(super) selection_scale_bounds: Option<Rect>,
     /// Pen-tool draft: the in-progress path id + last cursor doc
     /// coord, used to paint the rubber-band preview.
     pub(super) pen_in_progress: Option<String>,
@@ -529,7 +530,7 @@ impl<'a> Widget for CanvasViewport<'a> {
             );
         }
 
-        // 4. Selection overlay — outlines + handles (single-select only).
+        // 4. Selection overlay — Move uses single handles, Scale also has a group box.
         let active_page = self.scene.active_page();
         let single_selected_node = if show_handles {
             paint_hits.selected_node
@@ -558,7 +559,8 @@ impl<'a> Widget for CanvasViewport<'a> {
                         node,
                         &selection_input,
                         show_handles
-                            && (!selection_input.corners_only || self.selection_scale_supported),
+                            && (!selection_input.corners_only
+                                || self.selection_scale_bounds.is_some()),
                         &paint_hits.selected_transforms,
                     );
                 } else if !self.selected_set.is_empty() {
@@ -567,6 +569,7 @@ impl<'a> Widget for CanvasViewport<'a> {
                         self.focused_roots(page),
                         &self.selected_set,
                         &selection_input,
+                        self.selection_scale_bounds,
                     );
                 }
             }

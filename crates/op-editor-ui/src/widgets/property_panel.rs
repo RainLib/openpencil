@@ -346,7 +346,7 @@ impl PropertyPanel {
     }
 
     pub(crate) fn pinned_height(&self) -> f32 {
-        if self.shape.is_some() {
+        if self.content_sized() {
             shape::HEADER_H
         } else {
             crate::widgets::property_panel_inputs::TAB_HEIGHT
@@ -365,7 +365,7 @@ impl PropertyPanel {
 
     /// Whether this selection uses the compact, content-sized workspace plan.
     pub fn content_sized(&self) -> bool {
-        self.shape.is_some()
+        self.shape.is_some() || self.scale.is_some()
     }
 
     pub fn has_ordered_tab_stops(&self) -> bool {

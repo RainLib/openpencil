@@ -265,6 +265,9 @@ impl PropertyPanel {
             if panel.shape.is_some() {
                 panel.scale = super::scale::ScaleView::for_state(state, now_ms);
                 super::shape_paint::style_theme(&mut panel.theme);
+                if panel.scale.is_some() {
+                    panel.theme.primary = super::super::canvas_viewport_overlay::SCALE_ACCENT;
+                }
             }
             if let Some(target) = authored_ref_target {
                 let options = state.components.sorted_options();
@@ -294,6 +297,11 @@ impl PropertyPanel {
                 None,
                 None,
             );
+            if panel.scale.is_some() {
+                super::shape_paint::style_theme(&mut panel.theme);
+                panel.theme.primary = super::super::canvas_viewport_overlay::SCALE_ACCENT;
+                return Some(panel);
+            }
             if let Some(fields) = super::mixed::MixedFields::from_state(state) {
                 panel.shape = Some(super::shape::ShapeProfile::for_mixed(
                     &fields,
@@ -395,11 +403,17 @@ impl PropertyPanel {
         let action_hover_blocked =
             ui.effect_add_picker_open || ui.interaction_menu_open || ui.compositing_picker.open;
         let path_alignment = super::path_alignment::for_selection(state);
+        let scale = if is_multi {
+            super::scale::ScaleView::for_state(state, now_ms)
+        } else {
+            None
+        };
+        let inert = is_multi && scale.is_none();
         Self {
             id: WidgetId::new(2000),
             density_scale,
             shape: None,
-            scale: None,
+            scale,
             path_alignment,
             path_appearance: path_alignment.and_then(|_| super::path_appearance::for_state(state)),
             path_context: path_alignment.map(|_| super::path_context::for_state(state)),
@@ -416,31 +430,25 @@ impl PropertyPanel {
             page_name: String::new(),
             page_background: None,
             labels: sections::PropertyLabels::for_editor_ui(ui),
-            // Multi-select inputs are inert in v1 — broadcast edits
-            // to all selected nodes lands later. Force focus to None
-            // so the panel paints all values muted and hit_test
-            // returns None (see `hit_test` is_multi short-circuit).
-            focus: if is_multi {
-                None
-            } else {
-                state.ui.property_focus
-            },
-            draft: if is_multi {
+            // The aggregate fallback is inert. The mixed and Scale
+            // inspectors each install their own active input rows.
+            focus: if inert { None } else { state.ui.property_focus },
+            draft: if inert {
                 String::new()
             } else {
                 state.ui.property_input.text().to_owned()
             },
-            input: if is_multi {
+            input: if inert {
                 jian_core::text_input::TextInputState::default()
             } else {
                 state.ui.property_input.clone()
             },
-            caret_pos: if is_multi {
+            caret_pos: if inert {
                 0
             } else {
                 state.ui.property_input.caret()
             },
-            select_all: !is_multi && state.ui.property_input.is_select_all(),
+            select_all: !inert && state.ui.property_input.is_select_all(),
             now_ms,
             flex_layout,
             size_flags,
