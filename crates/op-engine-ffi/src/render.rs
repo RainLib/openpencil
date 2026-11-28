@@ -555,7 +555,7 @@ mod editor_viewport_tests {
     }
 
     #[test]
-    fn touch_canvas_grid_continues_into_right_safe_band() {
+    fn professional_touch_canvas_stays_flat_through_the_right_safe_band() {
         let mut session = Session::new(CreateOptions {
             document: r#"{"version":"1.0.0","children":[]}"#.into(),
             width: 480.0,
@@ -585,24 +585,17 @@ mod editor_viewport_tests {
             [pixels[i], pixels[i + 1], pixels[i + 2]]
         };
 
-        // One grid period straddles the canvas edge; the color and the
-        // placement of the individual dots must stay continuous.
-        let mut colors = std::collections::HashSet::new();
+        // Sample one old grid period on both sides of the canvas edge.
+        // The background must be continuous without any decorative dots.
         for y in 130..162 {
-            for x in 368..400 {
-                let inside = sample(x, y);
-                colors.insert(inside);
+            for x in 368..432 {
                 assert_eq!(
-                    inside,
-                    sample(x + 32, y),
-                    "side-band mismatch at ({x}, {y})"
+                    sample(x, y),
+                    [0x18, 0x18, 0x1b],
+                    "non-background pixel at ({x}, {y})"
                 );
             }
         }
-        assert!(
-            colors.len() > 1,
-            "the tested area must contain visible grid dots"
-        );
         assert_eq!(sample(390, 5), sample(405, 5));
         assert_eq!(sample(390, 450), sample(405, 450));
     }

@@ -39,26 +39,46 @@ fn from_sample_scene_paints_expected_primitives() {
 }
 
 #[test]
-fn empty_scene_paints_canvas_background_and_grid_only() {
-    let state = sample_state();
+fn professional_canvas_paints_a_flat_theme_surface_at_common_zooms() {
+    use op_editor_core::ThemeMode;
+
+    let mut state = sample_state();
+    state.doc.pages = None;
     let scene = LayoutScene::default();
-    let viewport = CanvasViewport::from_editor(&state, &scene);
-    let mut backend = RecordingBackend::default();
-    {
-        let mut cx = PaintCx {
-            backend: &mut backend,
-        };
-        viewport.paint(&mut cx, Rect::xywh(0.0, 0.0, 100.0, 100.0));
+    let rect = Rect::xywh(0.0, 0.0, 320.0, 240.0);
+    state.viewport.pan_x = 13.0;
+    state.viewport.pan_y = -9.0;
+    for workspace_active in [false, true] {
+        state.editor_ui.workspace.active = workspace_active;
+        assert!(!state.editor_ui.workspace.visible);
+        for (mode, expected) in [
+            (ThemeMode::Dark, Color::rgb_u8(0x18, 0x18, 0x1b)),
+            (ThemeMode::Light, Color::rgb_u8(0xf6, 0xf6, 0xf6)),
+        ] {
+            // The host theme override must still win over the saved preference.
+            state.editor_ui.set_host_theme_override(Some(mode));
+            for zoom in [0.5, 1.0, 2.0] {
+                state.viewport.zoom = zoom;
+                let mut backend = RecordingBackend::default();
+                CanvasViewport::from_editor(&state, &scene).paint(
+                    &mut PaintCx {
+                        backend: &mut backend,
+                    },
+                    rect,
+                );
+                assert_eq!(backend.fill_colors, [expected]);
+                assert_eq!(backend.dots, 0);
+                assert_eq!(backend.strokes, 0);
+                assert_eq!(backend.text, 0);
+            }
+        }
     }
-    // Infinite-canvas: bg + grid dots, no document-side strokes
-    // / text.
-    assert!(backend.rects >= 1, "canvas bg + grid dots");
-    assert_eq!(backend.strokes, 0);
-    assert_eq!(backend.text, 0);
 }
 
 #[test]
 fn authored_page_background_fills_canvas_and_suppresses_grid() {
+    let _guard = crate::agent_indicator_test_support::lock();
+    op_editor_core::agent_indicators::clear();
     let mut state = sample_state();
     state.doc.pages = Some(vec![PenPage {
         id: "page-1".into(),
@@ -68,31 +88,36 @@ fn authored_page_background_fills_canvas_and_suppresses_grid() {
         state: None,
         lifecycle: None,
     }]);
-    let scene = LayoutScene::default();
-    let viewport = CanvasViewport::from_editor(&state, &scene);
+    let scene = sample_scene();
     let expected = Color {
         r: 215.0 / 255.0,
         g: 228.0 / 255.0,
         b: 243.0 / 255.0,
         a: 128.0 / 255.0,
     };
-    assert_eq!(viewport.canvas_background, expected);
-    assert!(!viewport.show_grid);
-
-    let mut backend = RecordingBackend::default();
-    {
-        let mut cx = PaintCx {
-            backend: &mut backend,
-        };
-        viewport.paint(&mut cx, Rect::xywh(0.0, 0.0, 100.0, 100.0));
+    for in_workspace in [false, true] {
+        state.editor_ui.workspace.active = in_workspace;
+        state.editor_ui.workspace.visible = in_workspace;
+        state.editor_ui.workspace.view = op_editor_core::WorkspaceView::AllBoards;
+        let viewport = CanvasViewport::from_editor(&state, &scene);
+        let mut backend = RecordingBackend::default();
+        viewport.paint(
+            &mut PaintCx {
+                backend: &mut backend,
+            },
+            Rect::xywh(0.0, 0.0, 800.0, 600.0),
+        );
+        assert_eq!(backend.fill_colors.first(), Some(&expected));
+        assert!(backend.fill_colors.contains(&Color::BLUE), "child fill");
+        assert_eq!(backend.dots, 0);
     }
-    assert_eq!(backend.fill_colors.first(), Some(&expected));
-    assert_eq!(backend.dots, 0);
 }
 
 #[test]
-fn grid_dot_count_matches_painted_dot_batch() {
-    let state = sample_state();
+fn studio_and_viewer_dot_count_matches_painted_dot_batch() {
+    let mut state = sample_state();
+    state.editor_ui.workspace.active = true;
+    state.editor_ui.workspace.visible = true;
     let scene = LayoutScene::default();
     let rect = Rect::xywh(0.0, 0.0, 320.0, 240.0);
     let paint_dots = |viewport: &CanvasViewport<'_>| -> usize {
@@ -113,7 +138,7 @@ fn grid_dot_count_matches_painted_dot_batch() {
         "grid allocation capacity should match the dot batch exactly"
     );
 
-    let mut viewport = CanvasViewport::from_editor(&state, &scene);
+    let mut viewport = CanvasViewport::from_scene(&scene, state.viewport, Theme::default());
     viewport.viewport.pan_x = 17.0;
     viewport.viewport.pan_y = -23.0;
     viewport.viewport.zoom = 0.37;
@@ -122,6 +147,38 @@ fn grid_dot_count_matches_painted_dot_batch() {
         crate::widgets::canvas_viewport_grid::grid_dot_count(rect, &viewport.viewport),
         "panned and zoomed grid count should still match the painted batch"
     );
+}
+
+#[test]
+fn system_owned_canvas_margin_uses_editor_surface_but_not_authored_color() {
+    let mut state = sample_state();
+    state.editor_ui.theme_mode = op_editor_core::ThemeMode::Light;
+    let paint_margin = |state: &EditorState| {
+        let mut backend = RecordingBackend::default();
+        crate::widgets::paint_canvas_background_extension(
+            &mut PaintCx {
+                backend: &mut backend,
+            },
+            state,
+            Rect::xywh(320.0, 0.0, 80.0, 240.0),
+            Point2D::new(0.0, 0.0),
+        );
+        (backend.fill_colors[0], backend.dots)
+    };
+    assert_eq!(paint_margin(&state), (Color::rgb_u8(0xf6, 0xf6, 0xf6), 0));
+
+    state.editor_ui.preview.mode = true;
+    assert_eq!(paint_margin(&state), (Theme::light().canvas_surface, 0));
+
+    state.editor_ui.preview.mode = false;
+    state.editor_ui.workspace.active = true;
+    state.editor_ui.workspace.visible = true;
+    let studio = crate::widgets::home_surface::StudioPalette::light().canvas;
+    let (color, dots) = paint_margin(&state);
+    assert_eq!(color, studio);
+    assert!(dots > 0);
+    assert!(state.set_active_page_background_color(Some("#10203080".into())));
+    assert_eq!(paint_margin(&state), (studio, 0));
 }
 
 #[test]
@@ -245,8 +302,7 @@ fn group_kind_recurses_without_own_paint() {
         };
         viewport.paint(&mut cx, Rect::xywh(0.0, 0.0, 200.0, 200.0));
     }
-    // canvas bg (1) + grid dots (variable) + leaf rect fill (1)
-    // — group fill skipped.
+    // Canvas bg (1) + leaf rect fill (1) — group fill skipped.
     assert!(backend.rects >= 2, "canvas bg + at least the leaf");
 }
 

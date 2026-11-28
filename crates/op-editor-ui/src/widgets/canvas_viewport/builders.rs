@@ -23,13 +23,8 @@ impl<'a> CanvasViewport<'a> {
     /// refreshing on `editor_state_dirty`.
     pub fn from_editor(state: &EditorState, scene: &'a LayoutScene) -> Self {
         let theme = theme_for(&state.editor_ui);
-        // The normal-mode workspace recedes behind the work on its own
-        // studio backdrop; the professional editor keeps the editor
-        // theme's canvas surface unchanged.
-        let fallback =
-            crate::widgets::canvas_viewport_background::editor_canvas_surface(state, &theme);
         let (canvas_background, show_grid) =
-            crate::widgets::canvas_viewport_background::resolve(state, fallback);
+            crate::widgets::canvas_viewport_background::resolve(state, &theme);
         let viewport = DocViewport {
             pan_x: state.viewport.pan_x,
             pan_y: state.viewport.pan_y,
