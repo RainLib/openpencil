@@ -5,7 +5,7 @@
 use crate::geometry::union_of;
 use crate::pen_node_ext::PenNodeExt;
 use crate::walkers::{find_node, find_node_mut, find_parent_and_index};
-use crate::{DocRect, EditorState, NodeId};
+use crate::{own_bounds, DocRect, EditorState, NodeId};
 use jian_ops_schema::node::container::{ContainerProps, CornerRadius, LayoutMode};
 use jian_ops_schema::node::text::{TextContent, TextGrowth};
 use jian_ops_schema::node::PenNode;
@@ -44,8 +44,8 @@ pub struct ScaleEdit {
 }
 
 impl ScaleSelection {
-    /// `layout` supplies each selected root's unrotated, document-space
-    /// bounds. The overlay, Scale inspector and gesture share this snapshot.
+    /// `layout` resolves visible roots and intrinsic text dimensions. Fixed
+    /// boxes and positions keep their authored precision in the free plane.
     pub fn capture(
         state: &EditorState,
         mut layout: impl FnMut(&NodeId) -> Option<DocRect>,
@@ -53,11 +53,22 @@ impl ScaleSelection {
         let mut targets = Vec::new();
         let mut world = Vec::new();
         let mut radians = 0.0;
-        for (id, rotation) in scale_roots(state)? {
-            let rect = layout(id).filter(|r| valid_bounds(*r))?;
-            targets.push((id.clone(), rect));
-            world.push(rotated_bounds(rect, rotation));
-            radians = rotation;
+        for root in scale_roots(state)? {
+            let mut rect = layout(root.id)?;
+            (rect.x, rect.y) = root.position;
+            // The renderer can snap resolved layout to pixels. Use the
+            // literal size of fixed geometry so a saved fractional drag
+            // does not jump in the inspector or rebase the next edit.
+            if matches!(root.node, PenNode::Rectangle(_) | PenNode::Frame(_)) {
+                let authored = own_bounds(root.node);
+                (rect.w, rect.h) = (authored.w, authored.h);
+            }
+            if !valid_bounds(rect) {
+                return None;
+            }
+            radians = root.node.base().rotation.unwrap_or(0.0).to_radians();
+            targets.push((root.id.clone(), rect));
+            world.push(rotated_bounds(rect, radians));
         }
         let bounds = union_of(world.into_iter());
         if !valid_bounds(bounds) {
@@ -244,7 +255,13 @@ fn scale_write_allowed(state: &EditorState) -> bool {
 
 /// No partial fallback to Move. A selected ancestor owns its descendants;
 /// otherwise a selected node needs a fixed, untransformed parental plane.
-fn scale_roots(state: &EditorState) -> Option<Vec<(&NodeId, f64)>> {
+struct ScaleRoot<'a> {
+    id: &'a NodeId,
+    node: &'a PenNode,
+    position: (f64, f64),
+}
+
+fn scale_roots(state: &EditorState) -> Option<Vec<ScaleRoot<'_>>> {
     if state.selection.is_empty() || !scale_write_allowed(state) {
         return None;
     }
@@ -259,18 +276,27 @@ fn scale_roots(state: &EditorState) -> Option<Vec<(&NodeId, f64)>> {
             return None;
         }
         let mut cursor = target.clone();
+        let mut x = node.base().x.unwrap_or_default();
+        let mut y = node.base().y.unwrap_or_default();
         let mut supported_plane = true;
         while let Some((Some(id), _)) = find_parent_and_index(roots, &cursor) {
             if state.is_selected(&id) {
                 continue 'targets;
             }
-            supported_plane &= supports_parent_plane(find_node(roots, &id)?);
+            let parent = find_node(roots, &id)?;
+            supported_plane &= supports_parent_plane(parent);
+            x += parent.base().x.unwrap_or_default();
+            y += parent.base().y.unwrap_or_default();
             cursor = id;
         }
         if !supported_plane || !supports_node(node, true) {
             return None;
         }
-        out.push((target, node.base().rotation.unwrap_or(0.0).to_radians()));
+        out.push(ScaleRoot {
+            id: target,
+            node,
+            position: (x, y),
+        });
     }
     Some(out)
 }

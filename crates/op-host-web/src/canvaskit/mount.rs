@@ -403,8 +403,11 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
         }
     }
 
-    let node_drag_pointer =
-        super::node_drag_pointer::NodeDragPointer::install(&canvas_target, &mut listeners)?;
+    let node_drag_pointer = super::node_drag_pointer::NodeDragPointer::install(
+        &canvas_target,
+        &win_target,
+        &mut listeners,
+    )?;
     // mousedown → press / right-press
     {
         let inner = inner.clone();
@@ -530,10 +533,11 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
             }
             if evt.button() == 1 {
                 evt.prevent_default();
-            } else {
-                node_drag_pointer.release();
             }
             let Ok(mut b) = inner.try_borrow_mut() else {
+                if evt.button() == 0 {
+                    node_drag_pointer.release();
+                }
                 return;
             };
             b.host.set_modifier_shift(evt.shift_key());
@@ -542,14 +546,20 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
             let (w, h) = b.backend.logical_size();
             if evt.button() == 0 {
                 let bounds = b.canvas.get_bounding_client_rect();
+                let client = [evt.client_x(), evt.client_y()];
+                let origin = [bounds.left(), bounds.top()];
+                let precise = node_drag_pointer.release_point(evt.time_stamp(), client, origin);
+                node_drag_pointer.release();
                 let (x, y) = b.event_offset_to_logical(
-                    evt.client_x() as f32 - bounds.left() as f32,
-                    evt.client_y() as f32 - bounds.top() as f32,
+                    client[0] as f32 - origin[0] as f32,
+                    client[1] as f32 - origin[1] as f32,
                 );
                 if b.host.is_preview_active() {
                     b.host.preview_slideshow_release_point(x, y, w, h);
                 } else {
-                    b.host.update_scale_gesture(x, y);
+                    let (sx, sy) =
+                        precise.map_or((x, y), |(px, py)| b.event_offset_to_logical(px, py));
+                    b.host.update_scale_gesture(sx, sy);
                 }
             } else if b.host.is_preview_active() {
                 return; // middle-button release does not end a primary Play gesture

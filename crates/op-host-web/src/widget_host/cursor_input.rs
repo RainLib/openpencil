@@ -29,7 +29,8 @@ impl WidgetHost {
     ) -> bool {
         self.last_cursor_x = x;
         self.last_cursor_y = y;
-        if self.update_scale_gesture(x, y) {
+        let (scale_x, scale_y) = node_drag_point.unwrap_or((x, y));
+        if self.update_scale_gesture(scale_x, scale_y) {
             return true;
         }
         #[cfg(feature = "canvaskit")]

@@ -156,6 +156,36 @@ fn scale_rotated_rect_uses_display_aabb_and_local_handle_anchor() {
 }
 
 #[test]
+fn scale_fractional_geometry_does_not_rebase_on_rounded_layout() {
+    let mut state = complex();
+    let source = fixture_selection(&state).unwrap();
+    let factor = 1.497767;
+    let edit = source
+        .prepare(&state, factor, ScaleAnchor { x: 0.5, y: 0.5 })
+        .unwrap();
+    assert!(edit.commit(&mut state));
+    let result = ScaleSelection::capture(&state, |_| {
+        Some(DocRect {
+            x: -108.0,
+            y: -141.0,
+            w: 150.0,
+            h: 90.0,
+        })
+    })
+    .unwrap();
+    near(result.bounds().w, source.bounds().w * factor);
+    near(result.bounds().h, source.bounds().h * factor);
+    near(
+        result.bounds().x + result.bounds().w * 0.5,
+        source.bounds().x + source.bounds().w * 0.5,
+    );
+    near(
+        result.bounds().y + result.bounds().h * 0.5,
+        source.bounds().y + source.bounds().h * 0.5,
+    );
+}
+
+#[test]
 fn scale_multiple_roots_uses_one_pivot_and_one_undo() {
     let mut state = complex();
     state.active_children_mut()[0].base_mut().rotation = None;

@@ -18,6 +18,10 @@ extern "C" {
     fn fractional_x(this: &PointerOffsets) -> f64;
     #[wasm_bindgen(method, getter, structural, js_name = offsetY)]
     fn fractional_y(this: &PointerOffsets) -> f64;
+    #[wasm_bindgen(method, getter, structural, js_name = clientX)]
+    fn client_x(this: &PointerOffsets) -> f64;
+    #[wasm_bindgen(method, getter, structural, js_name = clientY)]
+    fn client_y(this: &PointerOffsets) -> f64;
 }
 
 #[derive(Clone, Copy)]
@@ -28,7 +32,7 @@ struct Sample {
 }
 
 impl Sample {
-    fn from_event(event: &PointerEvent) -> Option<Self> {
+    fn from_event(event: &PointerEvent, client: bool) -> Option<Self> {
         if !event.is_trusted() || !event.is_primary() || event.pointer_type() != "mouse" {
             return None;
         }
@@ -36,7 +40,11 @@ impl Sample {
         Some(Self {
             time: event.time_stamp(),
             pointer: event.pointer_id(),
-            offset: [exact.fractional_x(), exact.fractional_y()],
+            offset: if client {
+                [exact.client_x(), exact.client_y()]
+            } else {
+                [exact.fractional_x(), exact.fractional_y()]
+            },
         })
     }
 
@@ -54,25 +62,33 @@ impl Sample {
 pub(super) struct NodeDragPointer {
     down: Cell<Option<Sample>>,
     step: Cell<Option<Sample>>,
+    up: Cell<Option<Sample>>,
     origin: Cell<Option<(Sample, [i32; 2])>>,
 }
 
 impl NodeDragPointer {
     pub(super) fn install(
         target: &EventTarget,
+        window: &EventTarget,
         listeners: &mut Vec<Listener>,
     ) -> Result<Rc<Self>, JsValue> {
         let signal = Rc::new(Self::default());
         let press = signal.clone();
         add_listener::<PointerEvent, _, _>(target, "pointerdown", listeners, move |e| {
             if e.button() == 0 && e.buttons() == 1 {
-                press.down.set(Sample::from_event(&e));
+                press.down.set(Sample::from_event(&e, false));
             }
         })?;
         let motion = signal.clone();
         add_listener::<PointerEvent, _, _>(target, "pointermove", listeners, move |e| {
             if motion.origin.get().is_some() && e.buttons() == 1 {
-                motion.step.set(Sample::from_event(&e));
+                motion.step.set(Sample::from_event(&e, false));
+            }
+        })?;
+        let release = signal.clone();
+        add_listener::<PointerEvent, _, _>(window, "pointerup", listeners, move |e| {
+            if e.button() == 0 && release.origin.get().is_some() {
+                release.up.set(Sample::from_event(&e, true));
             }
         })?;
         Ok(signal)
@@ -81,6 +97,7 @@ impl NodeDragPointer {
     pub(super) fn press(&self, time: f64, legacy: [i32; 2], primary_editor_press: bool) {
         let down = self.down.take();
         self.step.set(None);
+        self.up.set(None);
         self.origin.set(
             down.filter(|p| primary_editor_press && p.matches(time, legacy))
                 .map(|p| (p, legacy)),
@@ -93,18 +110,39 @@ impl NodeDragPointer {
         if buttons != 1 || next.pointer != start.pointer || !next.matches(time, legacy) {
             return None;
         }
-        // Keep the press used by the existing hit test. Apply only the
-        // fractional displacement, so horizontal motion at a half-pixel
-        // press does not push the node up or down.
-        let x = f64::from(anchor[0]) + next.offset[0] - start.offset[0];
-        let y = f64::from(anchor[1]) + next.offset[1] - start.offset[1];
-        Some((x as f32, y as f32))
+        Some(relative_to_press(anchor, start.offset, next.offset))
+    }
+
+    pub(super) fn release_point(
+        &self,
+        time: f64,
+        legacy_client: [i32; 2],
+        canvas_origin: [f64; 2],
+    ) -> Option<(f32, f32)> {
+        let end = self.up.take()?;
+        let (start, anchor) = self.origin.get()?;
+        if end.pointer != start.pointer || !end.matches(time, legacy_client) {
+            return None;
+        }
+        let local = [
+            end.offset[0] - canvas_origin[0],
+            end.offset[1] - canvas_origin[1],
+        ];
+        Some(relative_to_press(anchor, start.offset, local))
     }
 
     pub(super) fn release(&self) {
         self.step.set(None);
+        self.up.set(None);
         self.origin.set(None);
     }
+}
+
+fn relative_to_press(anchor: [i32; 2], start: [f64; 2], local: [f64; 2]) -> (f32, f32) {
+    // Keep the original legacy hit-test point. Moves and releases from the
+    // same position must use the same fractional displacement from that press.
+    let project = |i: usize| (f64::from(anchor[i]) + local[i] - start[i]) as f32;
+    (project(0), project(1))
 }
 
 #[cfg(test)]
@@ -147,5 +185,24 @@ mod tests {
         cursor.down.set(Some(sample(8.0, 1, [4.0, 8.0])));
         cursor.press(8.0, [4, 8], false);
         assert!(cursor.origin.get().is_none());
+    }
+
+    #[test]
+    fn scaled_drag_release_matches_precise_hold_and_accepts_outside_canvas() {
+        let cursor = NodeDragPointer::default();
+        cursor.down.set(Some(sample(2.0, 1, [10.25, 30.75])));
+        cursor.press(2.0, [10, 31], true);
+        cursor.step.set(Some(sample(3.0, 1, [68.5, 31.5])));
+        let held = cursor.moved(3.0, [69, 32], 1);
+        assert_eq!(held, Some((68.25, 31.75)));
+        cursor.up.set(Some(sample(4.0, 1, [108.5, 83.5])));
+        assert_eq!(cursor.release_point(4.0, [108, 83], [40.0, 52.0]), held);
+        cursor.up.set(Some(sample(5.0, 1, [-19.25, 102.25])));
+        assert_eq!(
+            cursor.release_point(5.0, [-19, 102], [40.0, 52.0]),
+            Some((-59.5, 50.5))
+        );
+        cursor.release();
+        assert_eq!(cursor.release_point(6.0, [0, 0], [0.0, 0.0]), None);
     }
 }

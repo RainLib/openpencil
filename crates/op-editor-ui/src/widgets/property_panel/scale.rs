@@ -5,7 +5,6 @@ use super::shape_paint::{
     self as paint, compact_field, divider, field_value, header_label, surface,
 };
 use super::{PropertyPanel, PropertyPanelAction as A, ShapeAction};
-use crate::util::format_panel_number;
 use crate::widgets::editor_menu_popup::MenuFrame;
 use crate::widgets::{
     editor_state_ext::translate, editor_workspace, property_panel_commit as commit,
@@ -68,11 +67,17 @@ impl ScaleView {
 
     fn value(self, field: Field) -> String {
         match field {
-            Field::Width => format_panel_number(self.bounds.w as f32),
-            Field::Height => format_panel_number(self.bounds.h as f32),
+            Field::Width => extent_label(self.bounds.w),
+            Field::Height => extent_label(self.bounds.h),
             Field::Factor => factor_label(self.factor),
         }
     }
+}
+
+fn extent_label(value: f64) -> String {
+    let mut label = format!("{value:.2}");
+    label.truncate(label.trim_end_matches('0').trim_end_matches('.').len());
+    label
 }
 
 pub(super) fn factor_label(factor: f64) -> String {
