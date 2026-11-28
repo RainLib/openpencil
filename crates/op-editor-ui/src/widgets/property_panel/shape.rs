@@ -604,8 +604,12 @@ pub(crate) fn apply(state: &mut EditorState, action: ShapeAction) {
     if let ShapeAction::Toggle(section) = action {
         let path_context =
             section == D::Context && super::path_alignment::for_selection(state).is_some();
+        let path_compositing =
+            section == D::Compositing && super::path_appearance::for_selection(state).is_some();
         let default = if path_context {
             super::path_context::default_open(state)
+        } else if path_compositing {
+            super::path_appearance::default_open(state)
         } else {
             section == D::Layout
                 && state.selected_node().is_some_and(|node| {
@@ -619,6 +623,11 @@ pub(crate) fn apply(state: &mut EditorState, action: ShapeAction) {
             .toggle(&anchor, section, default);
         if path_context {
             super::path_context::remember_focus(state);
+        } else if path_compositing {
+            super::path_appearance::remember_focus(
+                state,
+                op_editor_core::property_panel_state::PathAppearanceButton::Compositing,
+            );
         }
         state.editor_ui.close_compositing_picker();
         state.editor_ui.close_fill_type_picker();
@@ -631,7 +640,16 @@ pub(crate) fn apply(state: &mut EditorState, action: ShapeAction) {
         }
         return;
     }
-    let Some(node) = state.selected_node().filter(|_| state.is_editable(&anchor)) else {
+    // Hidden Paths remain selected in Layers and the same eye can show
+    // them again. Their other property edits still use is_editable.
+    let path_visibility = (action == ShapeAction::ToggleVisibility)
+        .then(|| super::path_appearance::for_selection(state))
+        .flatten();
+    let editable = path_visibility.map_or_else(
+        || state.is_editable(&anchor),
+        |profile| profile.visibility_editable,
+    );
+    let Some(node) = state.selected_node().filter(|_| editable) else {
         return;
     };
     let base = node.base();
@@ -656,6 +674,12 @@ pub(crate) fn apply(state: &mut EditorState, action: ShapeAction) {
                 flag: op_editor_core::NodeFlag::Hidden,
                 value: base.visible != Some(false),
             });
+            if path_visibility.is_some() {
+                super::path_appearance::remember_focus(
+                    state,
+                    op_editor_core::property_panel_state::PathAppearanceButton::Visibility,
+                );
+            }
         }
         ShapeAction::SetStroke(add) => {
             if add {

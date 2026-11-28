@@ -9,6 +9,15 @@ pub enum InspectorDisclosure {
     Fill,
 }
 
+/// Keyboard focus for the compact Path appearance buttons, not document state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PathAppearanceButton {
+    Visibility,
+    Compositing,
+}
+
+pub type PathAppearanceFocus = (crate::NodeId, PathAppearanceButton);
+
 /// UI-only expansion state scoped to the last node whose sections were opened.
 #[derive(Debug, Clone, Default)]
 pub struct InspectorSections {

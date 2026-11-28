@@ -12,11 +12,8 @@
 //! they live here; the hosts keep only the surrounding glue (the
 //! variables-panel commits that run first, and `mark_dirty`).
 //!
-//! Keeping seed and commit in one module is deliberate: several rows
-//! rely on the two agreeing (e.g. `StrokeHex` seeds exactly the colour
-//! the swatch paints so focusing an unset stroke doesn't flip it to
-//! `#000000`), and that invariant is easiest to hold when both halves
-//! are read side by side.
+//! Both paths use the same displayed defaults so a focus alone need not
+//! materialize an unstyled field.
 
 use jian_ops_schema::node::PenNode;
 use op_editor_core::{EditorState, PenNodeExt, PropertyFocus};
@@ -381,6 +378,8 @@ pub fn workspace_text_inspector_ime_rect(
         super::property_panel::path_context::section(scrolled, visible)?
             .input()?
             .1
+    } else if focus == F::Opacity && visible.path_appearance.is_some() {
+        super::property_panel::path_appearance::focused_input_rect(&panel, scrolled)?
     } else if open_stroke {
         super::property_panel::open_stroke_cap::focused_input_rect(&panel, scrolled, focus)?
     } else if panel.mixed.is_some() {
@@ -527,6 +526,9 @@ pub fn commit_property_focus(
     state.ui.property_input.set_text("");
     state.ui.property_input_draft.clear();
     state.ui.property_caret_pos = 0;
+    if super::property_panel::path_appearance::unchanged_draft(state, focus, &draft) {
+        return true;
+    }
     if state.selection_count() >= 2 {
         super::property_panel::mixed::commit(state, focus, &draft);
         return true;

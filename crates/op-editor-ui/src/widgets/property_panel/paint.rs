@@ -295,7 +295,11 @@ impl Widget for PropertyPanel {
                     w,
                 );
             }
-            if caps.opacity {
+            if let Some(profile) = self.path_appearance {
+                let section = super::path_appearance::Section::new(scrolled, y, profile);
+                super::path_appearance::paint(cx, self, section, &edit_ctx);
+                y = section.bottom();
+            } else if caps.opacity {
                 y = sections::paint_layer_section(
                     cx,
                     &self.theme,

@@ -17,6 +17,7 @@ fn visible_for(panel: &PropertyPanel) -> sections::VisibleSections {
     let caps = SectionCapabilities::for_kind(&panel.snapshot.kind_variant);
     sections::VisibleSections {
         path_alignment: None,
+        path_appearance: None,
         path_context: None,
         shape: None,
         create_component: caps.create_component && panel.snapshot.can_create_component,

@@ -399,6 +399,7 @@ impl PropertyPanel {
             density_scale,
             shape: None,
             path_alignment,
+            path_appearance: path_alignment.and_then(|_| super::path_appearance::for_state(state)),
             path_context: path_alignment.map(|_| super::path_context::for_state(state)),
             mixed: None,
             open_stroke_cap: None,

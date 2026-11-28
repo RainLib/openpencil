@@ -213,5 +213,7 @@ fn record_selected_open_folded_reopened_and_scrolled_stroke_rails() {
 
 #[path = "alignment.rs"]
 mod alignment;
+#[path = "appearance.rs"]
+mod appearance;
 #[path = "context.rs"]
 mod context;

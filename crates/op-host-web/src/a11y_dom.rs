@@ -168,6 +168,7 @@ impl A11yDomMirror {
         let path_focus = |id| {
             op_editor_ui::accessibility_regions::is_path_alignment_focus(id)
                 || op_editor_ui::accessibility_regions::is_path_context_focus(id)
+                || op_editor_ui::accessibility_regions::is_path_appearance_focus(id)
         };
 
         // The mirror container stands in for the synthetic root. Remove
@@ -243,7 +244,8 @@ impl A11yDomMirror {
             return;
         }
         if (run_settings && tree.focus.0 == RUN_SETTINGS_SEARCH_ID
-            || op_editor_ui::accessibility_regions::is_path_context_text_focus(tree.focus.0))
+            || op_editor_ui::accessibility_regions::is_path_context_text_focus(tree.focus.0)
+            || op_editor_ui::accessibility_regions::is_path_appearance_text_focus(tree.focus.0))
             && self
                 .document
                 .active_element()
@@ -418,8 +420,11 @@ impl A11yDomMirror {
                 }
             }
         }
-        let text_area = node.role() == Role::MultilineTextInput;
-        let can_focus = !node.is_disabled() && !(text_area && node.is_read_only());
+        let property_input = node.role() == Role::MultilineTextInput
+            || Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
+                op_editor_ui::accessibility_regions::is_path_appearance_text_focus(id.0)
+            });
+        let can_focus = !node.is_disabled() && !(property_input && node.is_read_only());
         let _ = el.set_attribute("tabindex", if can_focus { "0" } else { "-1" });
         if node.role() == Role::MenuItem {
             let _ = el.set_attribute("tabindex", "-1");
@@ -485,10 +490,10 @@ impl A11yDomMirror {
             && Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
                 op_editor_ui::accessibility_regions::is_mixed_stroke_edge_focus(id.0)
             });
-        if stroke_edge || text_area {
+        if stroke_edge || property_input {
             let _ = el.set_attribute("aria-description", node.value().unwrap_or(""));
         }
-        let label = if editor_search || stroke_edge || text_area {
+        let label = if editor_search || stroke_edge || property_input {
             node.label()
         } else {
             node.value().or_else(|| node.label())

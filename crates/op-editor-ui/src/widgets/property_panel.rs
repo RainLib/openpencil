@@ -51,6 +51,7 @@ mod mixed_typography;
 pub(crate) mod open_stroke_cap;
 mod paint;
 pub(crate) mod path_alignment;
+pub(crate) mod path_appearance;
 pub(crate) mod path_context;
 pub(crate) mod path_inspector;
 pub(crate) mod shape;
@@ -99,6 +100,7 @@ pub struct PropertyPanel {
     pub snapshot: NodeSnapshot,
     shape: Option<shape::ShapeProfile>,
     path_alignment: Option<path_alignment::PathAlignment>,
+    path_appearance: Option<path_appearance::PathAppearance>,
     path_context: Option<path_context::PathContext>,
     pub(crate) mixed: Option<mixed::MixedFields>,
     open_stroke_cap: Option<mixed_stroke_edges::CurrentValue>,
@@ -364,6 +366,7 @@ impl PropertyPanel {
     pub fn has_ordered_tab_stops(&self) -> bool {
         self.content_sized()
             || self.path_context.is_some_and(|p| p.expanded && p.editable)
+            || self.path_appearance.is_some_and(|p| p.opacity_editable)
             || (self.open_stroke_cap.is_some() && self.stroke_edges_enabled)
     }
 
@@ -403,6 +406,7 @@ impl PropertyPanel {
         sections::VisibleSections {
             shape: self.shape,
             path_alignment: self.path_alignment,
+            path_appearance: self.path_appearance,
             path_context: self.path_context,
             create_component: self.snapshot.is_instance
                 || (caps.create_component

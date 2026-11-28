@@ -162,10 +162,8 @@ pub struct EditorUiState {
     /// (drives the row hover highlight). `None` when no popup is
     /// open or the cursor is off every row.
     pub export_picker_hover: Option<usize>,
-    /// Index into the PropertyPanel's `action_button_rects_with_fill_picker`
-    /// walker of the action button the cursor is over — drives its
-    /// `theme.button_hover` wash. Stable per frame (same VisibleSections
-    /// + fill-picker state feed paint + the host hover update).
+    /// Hovered Inspector action index in the shared paint and hit-test
+    /// geometry, stable within a frame.
     pub property_action_hover: Option<usize>,
     /// PropertyPanel Design / Code tab currently under the cursor. Drives a
     /// visible pill on inactive tabs.
@@ -177,6 +175,7 @@ pub struct EditorUiState {
     pub mixed_stroke_edge: Option<super::mixed_stroke_edges::StrokeEdgeFocus>,
     pub path_alignment_focus: Option<(crate::NodeId, crate::AlignAction)>,
     pub path_context_focus: Option<crate::NodeId>,
+    pub path_appearance_focus: Option<crate::property_panel_state::PathAppearanceFocus>,
     pub open_stroke_cap_layout: Option<super::mixed_stroke_edges::OpenStrokeCapLayout>,
     /// Vertical scroll offset (px, ≥ 0) of the LayerPanel's 页面
     /// (Pages) section — that section has a bounded height, so a

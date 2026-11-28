@@ -76,7 +76,7 @@ export async function replayOpenPathContext({b,trace,fixture,paths,out,work,tag,
     await click([x,y-46]);await ime();
     const imeY=await js('document.activeElement.getBoundingClientRect().y');
     assert.equal(imeY+scroll,widthTop+24);
-    assert.equal(capTop,expanded?810:741);
+    assert.equal(capTop,expanded?776:707);
     await key('Escape');await wheel(-1600);await stable();
     await trigger(expanded);
     return {alignmentTop:expectedAlign,capTop,widthTop,scroll,capAtTop:before,visibleCap:cap.b,imeY};
@@ -133,7 +133,7 @@ export async function replayOpenPathContext({b,trace,fixture,paths,out,work,tag,
   if(short){
     await b.size(width,short,dpr);await reduce();await wheel(-1600,short);await stable();
     assert.equal(await by(CAP),undefined);
-    await wheel(460,short);await stable();
+    await wheel(392,short);await stable();
     assert.equal(await by(CAP),undefined);
     assert.equal(await by(TRIGGER),undefined,'offscreen Context never steals the Width key');
     await click([730.75,546]);await ime();await key('Tab');await focus(CAP);

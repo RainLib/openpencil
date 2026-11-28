@@ -227,7 +227,12 @@ pub fn editable_input_rects_with_interactions(
             );
             y += crate::widgets::property_panel_generator::generator_section_height(rows);
         }
-        if visible.opacity {
+        if let Some(profile) = visible.path_appearance {
+            let section =
+                super::property_panel::path_appearance::Section::new(panel_rect, y, profile);
+            rects.extend(section.input());
+            y = section.bottom();
+        } else if visible.opacity {
             y += SECTION_HEADER_HEIGHT;
             rects.push((
                 PropertyFocus::Opacity,

@@ -125,6 +125,20 @@ pub fn paint_node_triggers(
     y: f32,
     width: f32,
 ) {
+    paint_node_triggers_with_editability(cx, theme, snapshot, locale, x, y, width, true);
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn paint_node_triggers_with_editability(
+    cx: &mut PaintCx<'_>,
+    theme: &Theme,
+    snapshot: &NodeSnapshot,
+    locale: op_editor_core::Locale,
+    x: f32,
+    y: f32,
+    width: f32,
+    editable: bool,
+) {
     let blend = translated(locale, blend_key(snapshot.blend_mode.as_ref()));
     let mask = translated(locale, mask_key(snapshot.mask_type));
     let labels = [
@@ -135,7 +149,7 @@ pub fn paint_node_triggers(
         .into_iter()
         .zip(labels.iter())
     {
-        paint_trigger(cx, theme, rect, label);
+        paint_trigger(cx, theme, rect, label, editable);
     }
 }
 
@@ -150,12 +164,12 @@ pub fn paint_fill_trigger(
 ) {
     let value = translated(locale, blend_key(mode));
     let label = trigger_label(locale, "fill.blendMode", value);
-    paint_trigger(cx, theme, fill_trigger_rect(x, y, width), &label);
+    paint_trigger(cx, theme, fill_trigger_rect(x, y, width), &label, true);
 }
 
 const TRIGGER_FONT_SIZE: f32 = 11.0;
 
-fn paint_trigger(cx: &mut PaintCx<'_>, theme: &Theme, rect: Rect, label: &str) {
+fn paint_trigger(cx: &mut PaintCx<'_>, theme: &Theme, rect: Rect, label: &str, editable: bool) {
     // jian's SelectTrigger clips its value instead of ellipsizing it — see
     // `text_metrics::fit_select_trigger_label`.
     let label = crate::widgets::text_metrics::fit_select_trigger_label(
@@ -170,7 +184,7 @@ fn paint_trigger(cx: &mut PaintCx<'_>, theme: &Theme, rect: Rect, label: &str) {
         placeholder: "",
         hovered: false,
         pressed: false,
-        enabled: true,
+        enabled: editable,
         font_size: TRIGGER_FONT_SIZE,
         bordered: true,
     }

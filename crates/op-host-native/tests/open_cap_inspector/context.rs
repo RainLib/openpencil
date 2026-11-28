@@ -156,7 +156,7 @@ impl Scenario {
         self.r.capture("short-expanded-top");
         self.r.wheel(1800.0);
         assert!(self.node(2025).is_none());
-        self.r.wheel(-230.0);
+        self.r.wheel(-196.0);
         assert!(self.node(TRIGGER).is_none());
         assert!(self.node(2025).is_none());
         assert!(self.r.host.apply_press(730.75, 546.0, 820.0, 578.0));

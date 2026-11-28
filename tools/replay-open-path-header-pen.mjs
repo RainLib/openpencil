@@ -24,7 +24,7 @@ export async function probeOpenPathHeader({log,save,rows,guard,click,stable,cdp,
   await js(`(()=>{
     const box=e=>{const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height];};
     const text=e=>e.textContent.trim().replace(/\\s+/g,' ').slice(0,90);
-    const names=new Set(['Context','Alignment','Position','Stroke']);
+    const names=new Set(['Context','Alignment','Position','Layout','Dimensions','Appearance','Fill','Stroke','Effects','Code','Export']);
     const read=e=>{
       const s=getComputedStyle(e);
       return {text:text(e),box:box(e),tag:e.tagName,role:e.getAttribute('role'),

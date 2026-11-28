@@ -44,6 +44,9 @@ pub const AI_CHAT_WIDGET_ID: u64 = 7000;
 pub const PROPERTY_PANEL_WIDGET_ID: u64 = 2000;
 pub use crate::widgets::property_panel::mixed_stroke_edges::accessibility::owns_focus as is_mixed_stroke_edge_focus;
 pub use crate::widgets::property_panel::path_alignment::owns_focus as is_path_alignment_focus;
+pub use crate::widgets::property_panel::path_appearance::input::{
+    owns_focus as is_path_appearance_focus, text_focus as is_path_appearance_text_focus,
+};
 pub use crate::widgets::property_panel::path_context::input::{
     owns_focus as is_path_context_focus, text_focus as is_path_context_text_focus,
 };
@@ -213,6 +216,12 @@ pub fn editor_tree_update(
             property_rect,
         );
         crate::widgets::property_panel::path_context::input::extend(
+            &mut tree,
+            state,
+            panel,
+            property_rect,
+        );
+        crate::widgets::property_panel::path_appearance::input::extend(
             &mut tree,
             state,
             panel,

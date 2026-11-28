@@ -45,11 +45,11 @@ fn open_stroke_fields_use_measured_anchors_without_affecting_the_legacy_shape() 
             .1
     };
     let width = |panel: &PropertyPanel| fields(panel, PropertyFocus::StrokeWidth);
-    assert_eq!(width(&bare), Rect::xywh(1214.0, 649.0, 60.0, 30.0));
-    assert_eq!(width(&full), Rect::xywh(1169.5, 695.0, 78.5, 24.0));
+    assert_eq!(width(&bare), Rect::xywh(1214.0, 615.0, 60.0, 30.0));
+    assert_eq!(width(&full), Rect::xywh(1169.5, 661.0, 78.5, 24.0));
     assert_eq!(
         fields(&full, PropertyFocus::StrokeHex),
-        Rect::xywh(1085.0, 649.0, 163.0, 24.0)
+        Rect::xywh(1085.0, 615.0, 163.0, 24.0)
     );
     let (edge, cap) = edges::rects(&full, RAIL, false).next().unwrap();
     assert_eq!(edge, edges::Edge::Cap);

@@ -218,6 +218,7 @@ pub enum ComponentButtonState {
 pub struct VisibleSections {
     pub(crate) shape: Option<super::property_panel::shape::ShapeProfile>,
     pub(crate) path_alignment: Option<super::property_panel::path_alignment::PathAlignment>,
+    pub(crate) path_appearance: Option<super::property_panel::path_appearance::PathAppearance>,
     pub(crate) path_context: Option<super::property_panel::path_context::PathContext>,
     pub create_component: bool,
     /// Which Create-component variant paints (see
@@ -293,6 +294,7 @@ impl VisibleSections {
     pub const ALL: Self = Self {
         shape: None,
         path_alignment: None,
+        path_appearance: None,
         path_context: None,
         create_component: true,
         component_button: ComponentButtonState::Create,

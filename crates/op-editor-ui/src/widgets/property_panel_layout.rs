@@ -443,7 +443,12 @@ pub fn action_button_rects_with_fill_picker(
             y += crate::widgets::property_panel_generator::generator_section_height(rows);
         }
 
-        if visible.opacity {
+        if let Some(profile) = visible.path_appearance {
+            let section =
+                super::property_panel::path_appearance::Section::new(panel_rect, y, profile);
+            section.push_actions(&mut out);
+            y = section.bottom();
+        } else if visible.opacity {
             if visible.compositing {
                 let mut compositing_y = y + SECTION_HEADER_HEIGHT + INPUT_HEIGHT;
                 if visible.ellipse_arc {
