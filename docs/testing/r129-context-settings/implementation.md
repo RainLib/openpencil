@@ -95,3 +95,32 @@ have **2308** keys. Update the hard-coded 2305 in
 `crates/op-i18n/src/i18n/catalog_integrity_tests.rs` at integration. A
 temporary catalog check with the parent's Flex entries verified all 15
 key sets at 2308 without editing the parent checkout.
+
+## Integrated build and actual browser result
+
+`4274ee6dc`, `ad7e4c10c`, `e20c172d7` and `db8d004b6` were verified on the
+same fixed Rust target. The release editor Wasm was 6,146,359 gzip bytes and
+zero `env.*` imports under the unchanged 6,291,456 limit. All 15 catalogs
+contain the same 2308 keys. **93 focused Rust test executions** passed across
+the shared code and hosts, including the real Skia menu tests and the
+`settings-io` round-trip test. No native desktop window was operated.
+
+At **1298 × 1029** and **820 × 760**, Chrome verified the real Layers Settings
+and empty-canvas menus, checked values, right/left flip, keyboard and two-Esc
+focus, in-place toggles, persisted reload, and actual System tab actions.
+At 100% zoom the object snaps landed at Y178 for ±4.75 px and not for ±5 px.
+Without pixel snapping the resize was 41.25 × 55.25. With it enabled the same
+gesture authored 41 × 55 while leaving (148.11, 287.68) intact. The real
+orange guide disappeared after the held pointer left its range. One Undo
+restored each gesture and preference changes did not write the `.op` file.
+The two existing R8 menu lanes and 22 R114 held-Move/Escape cases passed.
+
+This product menu still uses the existing Layer actions row and a 482 px
+root. The 160.40625 × 129 Settings child matches the measured size, not the
+entire parent menu or its animation details. Pen's Paste here, snapping
+on nested or rotated content, and full guide endpoints remain outside
+this slice. This package is later than the preserved 4317 Shader preview.
+
+[Trusted browser receipts](integrated-receipt.json) ·
+[Compact empty-canvas Settings](openpencil-narrow-settings.png) ·
+[Live alignment guide](openpencil-live-guide.png)
