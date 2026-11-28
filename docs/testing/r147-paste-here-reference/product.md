@@ -80,8 +80,31 @@ PYTHONDONTWRITEBYTECODE=1 python3 tools/test_export_i18n_catalogs.py
 bash tools/check-widget-boundary.sh
 ```
 
-No Cargo, native or Wasm build was run in the worker. Candidate browser
-and focused Rust execution are integrator checks. R148 independently added
-one catalog key on main. After applying both changes, set the intentional
-counts in `catalog_integrity_tests.rs` and `tools/export-i18n-catalogs.py`
-to **2310** even if Git merges the identical standalone 2309 edits cleanly.
+## Integrated result
+
+The merged Rust tree passed all **1,673** editor-core tests and **29**
+native Skia editor-menu tests. Canvas Paste here preserves the copied
+node's authored child-list presence. The older Layers and shortcut
+paths keep their existing normalization. The same fixed Cargo target
+produced the **6,233,884** byte gzipped Web package with no `env.*`
+imports and **2,310** keys in each of 15 locales.
+
+Actual Chrome at 1298 × 1029 and 760 × 760, DPR 2, passed all seven
+measured rectangle placements. Menu geometry and sampled idle/hover
+RGB matched Pen on both widths. All tested clones landed with **0 CSS
+px** placement delta from the original context point after registering
+the rendered canvas. At 760 px the menu opened at x=500 from a click
+at x=662. It still pasted at the click, not the left-flipped menu. Fresh
+IDs, copied fields, selection, reverse stacking, intact originals and
+one Undo were verified. Escape returned to the local canvas, and the
+empty clipboard stayed a no-op. Neither browser lane used the system
+clipboard. The preceding 4322 package still showed only Settings in
+the independent negative control.
+
+[Integrated receipt](release.json) · [Compact left flip](760-selectedContainer-left-flip.png) ·
+[Compact pasted result](760-selectedContainer-pasted.png) ·
+[Wide reverse-order result](1298-multiReverse-pasted.png)
+
+This is the measured internal-copy rectangle scope. Normal desktop OS
+events, Text, Frame, transforms, nesting and system clipboard inputs are
+not demonstrated by these tests. R150 tracks the next geometry slice.

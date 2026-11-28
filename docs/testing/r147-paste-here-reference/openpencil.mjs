@@ -153,16 +153,20 @@ async function observe(b,base,reference,r) {
     return;
   }
   await focused(MASTER);
-  assert(delta(await swatch(empty.row),reference.empty.idle.swatch)<=1,'idle canvas row');
+  const idle=await swatch(empty.row);
+  assert(delta(idle,reference.empty.idle.swatch)<=1,'idle canvas row');
   await b.move(center(empty.row.box));
   await settle();
   await focused(empty.row.id);
-  assert(delta(await swatch(empty.row),reference.empty.hover.swatch)<=1,'hovered canvas row');
+  const hover=await swatch(empty.row);
+  assert(delta(hover,reference.empty.hover.swatch)<=1,'hovered canvas row');
+  if(w===760)await shot('empty-hover');
   await b.click(center(empty.row.box));
   await absent();
   await returnsToCanvas();
   assert.deepEqual(await doc(),beforeEmpty,'empty clipboard closes but does not mutate');
   r.empty=true;
+  r.menu={box:empty.master.box,row:empty.row.box,settings:empty.settings.box,idle,hover};
 
   const drawn=[];
   for(const {tool,drag} of reference.drawn){
@@ -216,8 +220,10 @@ async function observe(b,base,reference,r) {
       assert.deepEqual(await doc(),before,'Escape does not consume the copied payload or write');
       r.escape={row:row.id,focus:CANVAS,selection:afterBlankSelection,unchanged:true};
     }
-    const {row}=await openCanvas(trial.menu);
+    const {row,master}=await openCanvas(trial.menu);
     await sel([],'blank right click clears selection, including frame');
+    const leftFlip=master.box[0]<trial.menu.point[0];
+    if(leftFlip)await shot(name+'-left-flip');
     if(name==='keyboard'){
       await b.key('ArrowDown');
       await until(async()=>await focus()===row.id,'arrow focuses Paste here');
@@ -240,12 +246,15 @@ async function observe(b,base,reference,r) {
       const actual=clones.map(node=>sources.findIndex(n=>n.width===node.width&&n.height===node.height));
       assert.deepEqual(actual,expected,'frontmost order matches the two actual clipboard orders');
     }
+    let maximumOffsetError=0;
     for(const node of clones) {
       const original=sources.find(n=>n.width===node.width&&n.height===node.height);
       assert(original&&original.type===node.type,'editable copy with original size');
       assert.deepEqual(payload(node),payload(original),'copy preserves authored content');
-      assert(delta(shape(node),[cursor[0]+original.x-minimum[0],cursor[1]+original.y-minimum[1],
-        original.width,original.height])<=0.51,'root box follows the original context point, not the menu row');
+      const error=delta(shape(node),[cursor[0]+original.x-minimum[0],cursor[1]+original.y-minimum[1],
+        original.width,original.height]);
+      assert(error<=0.51,'root box follows the original context point, not the menu row');
+      maximumOffsetError=Math.max(maximumOffsetError,error);
     }
     await sel(clones.map(n=>n.id),'new clones selected');
     await returnsToCanvas();
@@ -254,7 +263,8 @@ async function observe(b,base,reference,r) {
     await until(async()=>{
       try{assert.deepEqual(await doc(),before);return true;}catch{return false;}
     },'one Undo removes the complete paste batch');
-    r[name]={cursor,origin,clones:clones.map(shape),ids:clones.map(n=>n.id),undo:true};
+    r[name]={cursor,origin,menu:master.box,leftFlip,maximumOffsetError,
+      clones:clones.map(shape),ids:clones.map(n=>n.id),undo:true};
   }
   assert.deepEqual(await b.js('r147ExternalClipboard'),[],'no system clipboard path for internal Copy and Paste here');
   assert(gate.result().delivered.every(e=>e[1]===base));

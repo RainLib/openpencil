@@ -1,0 +1,388 @@
+{
+  "wasmGzipBytes": 6233884,
+  "wasmGzipCeiling": 6291456,
+  "wasmEnvImports": 0,
+  "localeKeys": 2310,
+  "rust": {
+    "editorCore": 1673,
+    "nativeEditorMenus": 29
+  },
+  "prior": {
+    "mode": "baseline",
+    "artifacts": {
+      "wasm": "d938cb623d9e74d0c895068a42c8537e2078c9423199c91591fdbde8450dbf0f",
+      "daemon": "d79f17d2ed16fb86303e8579e5dd13175c4da993958b1eecbe7d99d58de3c7bd"
+    },
+    "lanes": {
+      "760": {
+        "view": [
+          760,
+          760,
+          2
+        ],
+        "baseline": {
+          "root": {
+            "id": 71003,
+            "name": "Canvas",
+            "role": "menu",
+            "disabled": false,
+            "box": [
+              488,
+              405,
+              160.40625,
+              36
+            ]
+          },
+          "rows": [
+            "Settings"
+          ],
+          "unchanged": true
+        }
+      },
+      "1298": {
+        "view": [
+          1298,
+          1029,
+          2
+        ],
+        "baseline": {
+          "root": {
+            "id": 71003,
+            "name": "Canvas",
+            "role": "menu",
+            "disabled": false,
+            "box": [
+              833,
+              551,
+              160.40625,
+              36
+            ]
+          },
+          "rows": [
+            "Settings"
+          ],
+          "unchanged": true
+        }
+      }
+    }
+  },
+  "mode": "candidate",
+  "artifacts": {
+    "wasm": "d4a1a14e7c2c3872aec8e176b49694843b166e93648da32be4936cae374c0f0c",
+    "daemon": "d79f17d2ed16fb86303e8579e5dd13175c4da993958b1eecbe7d99d58de3c7bd"
+  },
+  "lanes": {
+    "760": {
+      "view": [
+        760,
+        760,
+        2
+      ],
+      "empty": true,
+      "menu": {
+        "box": [
+          488,
+          405,
+          160,
+          73
+        ],
+        "row": [
+          492,
+          409,
+          152,
+          28
+        ],
+        "settings": [
+          492,
+          446,
+          152,
+          28
+        ],
+        "idle": [
+          39,
+          39,
+          42
+        ],
+        "hover": [
+          59,
+          130,
+          246
+        ]
+      },
+      "escape": {
+        "row": 71269,
+        "focus": 4000,
+        "selection": [],
+        "unchanged": true
+      },
+      "single": {
+        "cursor": [
+          115,
+          370
+        ],
+        "origin": [
+          386,
+          52
+        ],
+        "menu": [
+          503,
+          417,
+          160,
+          73
+        ],
+        "leftFlip": false,
+        "maximumOffsetError": 0,
+        "clones": [
+          [
+            115,
+            370,
+            74,
+            46
+          ]
+        ],
+        "ids": [
+          "n103"
+        ],
+        "undo": true
+      },
+      "selectedContainer": {
+        "cursor": [
+          276,
+          533
+        ],
+        "origin": [
+          386,
+          52
+        ],
+        "menu": [
+          500,
+          580,
+          160,
+          73
+        ],
+        "leftFlip": true,
+        "maximumOffsetError": 0,
+        "clones": [
+          [
+            276,
+            533,
+            74,
+            46
+          ]
+        ],
+        "ids": [
+          "n104"
+        ],
+        "undo": true
+      }
+    },
+    "1298": {
+      "view": [
+        1298,
+        1029,
+        2
+      ],
+      "empty": true,
+      "menu": {
+        "box": [
+          833,
+          551,
+          160,
+          73
+        ],
+        "row": [
+          837,
+          555,
+          152,
+          28
+        ],
+        "settings": [
+          837,
+          592,
+          152,
+          28
+        ],
+        "idle": [
+          39,
+          39,
+          42
+        ],
+        "hover": [
+          59,
+          130,
+          246
+        ]
+      },
+      "escape": {
+        "row": 71269,
+        "focus": 4000,
+        "selection": [],
+        "unchanged": true
+      },
+      "single": {
+        "cursor": [
+          338,
+          356
+        ],
+        "origin": [
+          386,
+          52
+        ],
+        "menu": [
+          726,
+          403,
+          160,
+          73
+        ],
+        "leftFlip": false,
+        "maximumOffsetError": 0,
+        "clones": [
+          [
+            338,
+            356,
+            74,
+            46
+          ]
+        ],
+        "ids": [
+          "n103"
+        ],
+        "undo": true
+      },
+      "selectedContainer": {
+        "cursor": [
+          544,
+          726
+        ],
+        "origin": [
+          386,
+          52
+        ],
+        "menu": [
+          932,
+          773,
+          160,
+          73
+        ],
+        "leftFlip": false,
+        "maximumOffsetError": 0,
+        "clones": [
+          [
+            544,
+            726,
+            74,
+            46
+          ]
+        ],
+        "ids": [
+          "n104"
+        ],
+        "undo": true
+      },
+      "multi": {
+        "cursor": [
+          405,
+          477
+        ],
+        "origin": [
+          386,
+          52
+        ],
+        "menu": [
+          793,
+          524,
+          160,
+          73
+        ],
+        "leftFlip": false,
+        "maximumOffsetError": 0,
+        "clones": [
+          [
+            543,
+            477,
+            45,
+            30
+          ],
+          [
+            405,
+            509,
+            74,
+            46
+          ]
+        ],
+        "ids": [
+          "n106",
+          "n105"
+        ],
+        "undo": true
+      },
+      "multiReverse": {
+        "cursor": [
+          426,
+          595
+        ],
+        "origin": [
+          386,
+          52
+        ],
+        "menu": [
+          814,
+          642,
+          160,
+          73
+        ],
+        "leftFlip": false,
+        "maximumOffsetError": 0,
+        "clones": [
+          [
+            426,
+            627,
+            74,
+            46
+          ],
+          [
+            564,
+            595,
+            45,
+            30
+          ]
+        ],
+        "ids": [
+          "n108",
+          "n107"
+        ],
+        "undo": true
+      },
+      "keyboard": {
+        "cursor": [
+          412,
+          808
+        ],
+        "origin": [
+          386,
+          52
+        ],
+        "menu": [
+          800,
+          855,
+          160,
+          73
+        ],
+        "leftFlip": false,
+        "maximumOffsetError": 0,
+        "clones": [
+          [
+            412,
+            808,
+            74,
+            46
+          ]
+        ],
+        "ids": [
+          "n109"
+        ],
+        "undo": true
+      }
+    }
+  }
+}
