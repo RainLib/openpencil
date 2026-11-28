@@ -236,7 +236,11 @@ impl EditorState {
                     }
                 }
             }
-            let mut clone = walkers::deep_clone_with_allocator(original, allocator, &mut taken)?;
+            let mut clone = if matches!(placement, PastePlacement::CanvasOffset(_)) {
+                walkers::deep_clone_preserving_children(original, allocator, &mut taken)?
+            } else {
+                walkers::deep_clone_with_allocator(original, allocator, &mut taken)?
+            };
             placement.apply(&mut clone);
             let id = NodeId::new_opt(clone.id_str());
             let inserted = if let (PastePlacement::AtLocal(_), Some(frame_id)) = (placement, parent)

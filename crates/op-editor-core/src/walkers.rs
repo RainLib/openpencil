@@ -338,15 +338,39 @@ pub fn deep_clone_with_allocator(
     allocator: &mut dyn IdAllocator,
     taken: &mut HashSet<NodeId>,
 ) -> Result<PenNode, IdAllocError> {
+    clone_with_children_policy(node, allocator, taken, true)
+}
+
+/// Preserve authored child-list presence for a canvas-positioned paste.
+pub(crate) fn deep_clone_preserving_children(
+    node: &PenNode,
+    allocator: &mut dyn IdAllocator,
+    taken: &mut HashSet<NodeId>,
+) -> Result<PenNode, IdAllocError> {
+    clone_with_children_policy(node, allocator, taken, false)
+}
+
+fn clone_with_children_policy(
+    node: &PenNode,
+    allocator: &mut dyn IdAllocator,
+    taken: &mut HashSet<NodeId>,
+    normalize_empty_children: bool,
+) -> Result<PenNode, IdAllocError> {
     let mut clone = node.clone();
     let new_id = allocator.allocate(taken)?;
     clone.base_mut().id = new_id.into();
+    // `children_mut` creates an empty list on demand. Canvas paste only
+    // changes identity and position, unlike the older normalization path.
+    if !normalize_empty_children && node.children().is_none() {
+        return Ok(clone);
+    }
     if let Some(children) = clone.children_mut() {
-        let fresh: Result<Vec<PenNode>, IdAllocError> = children
+        *children = children
             .iter()
-            .map(|child| deep_clone_with_allocator(child, allocator, taken))
-            .collect();
-        *children = fresh?;
+            .map(|child| {
+                clone_with_children_policy(child, allocator, taken, normalize_empty_children)
+            })
+            .collect::<Result<_, _>>()?;
     }
     Ok(clone)
 }
