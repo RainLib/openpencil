@@ -47,12 +47,13 @@ fn add_flex_dispatches_real_layer_hit_and_builds_the_hugging_scene() {
     assert_eq!(tree(&mut host, size).focus.0, frame_row);
     assert_ne!(source, frame_row);
     let scene = op_pen_loader::editor_state_to_active_page_layout_scene(host.editor_state());
+    let page = scene.active_page().expect("fixture active page");
     assert_eq!(
-        scene.find(wrapper.as_str()).unwrap().bounds,
+        page.find(wrapper.as_str()).unwrap().bounds,
         SceneRect::xywh(55.0, -92.0, 94.0, 67.0)
     );
     assert_eq!(
-        scene.find("sample-rectangle").unwrap().bounds,
+        page.find("sample-rectangle").unwrap().bounds,
         SceneRect::xywh(65.0, -82.0, 74.0, 47.0)
     );
 
@@ -97,22 +98,23 @@ fn shift_a_converts_the_existing_frame_and_respects_input_and_modal_priority() {
     );
     frame(&mut host, size, 55_151, "flex-existing-after");
     let scene = op_pen_loader::editor_state_to_active_page_layout_scene(host.editor_state());
-    let resolved = scene.find("sample-frame").unwrap();
+    let page = scene.active_page().expect("fixture active page");
+    let resolved = page.find("sample-frame").unwrap();
     assert_eq!(
         resolved.bounds,
         SceneRect::xywh(-219.0, -56.0, 249.0, 265.0)
     );
     assert!(resolved.clip_content);
     assert_eq!(
-        scene.find("source").unwrap().bounds,
+        page.find("source").unwrap().bounds,
         SceneRect::xywh(-201.0, -25.0, 41.0, 33.0)
     );
     assert_eq!(
-        scene.find("target").unwrap().bounds,
+        page.find("target").unwrap().bounds,
         SceneRect::xywh(-201.0, 41.0, 54.0, 53.0)
     );
     assert_eq!(
-        scene.find("neighbor").unwrap().bounds,
+        page.find("neighbor").unwrap().bounds,
         SceneRect::xywh(-201.0, 127.0, 35.0, 34.0)
     );
 

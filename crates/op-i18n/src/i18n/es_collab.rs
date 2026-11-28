@@ -3,6 +3,7 @@
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "layerMenu.frameSelection" => "Enmarcar selección",
+        "layerMenu.addFlexLayout" => "Añadir diseño flexible",
         "layerMenu.tools" => "Acciones de capa",
         "layerMenu.flipHorizontal" => "Voltear horizontalmente",
         "layerMenu.flipVertical" => "Voltear verticalmente",

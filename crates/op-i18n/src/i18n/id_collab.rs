@@ -3,6 +3,7 @@
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "layerMenu.frameSelection" => "Bingkai pilihan",
+        "layerMenu.addFlexLayout" => "Tambahkan tata letak fleksibel",
         "layerMenu.tools" => "Tindakan lapisan",
         "layerMenu.flipHorizontal" => "Balik horizontal",
         "layerMenu.flipVertical" => "Balik vertikal",

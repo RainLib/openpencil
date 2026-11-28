@@ -3,6 +3,7 @@
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "layerMenu.frameSelection" => "Поместить выбранное во фрейм",
+        "layerMenu.addFlexLayout" => "Добавить гибкую компоновку",
         "layerMenu.tools" => "Действия со слоем",
         "layerMenu.flipHorizontal" => "Отразить по горизонтали",
         "layerMenu.flipVertical" => "Отразить по вертикали",

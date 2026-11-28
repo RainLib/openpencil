@@ -3,6 +3,7 @@
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "layerMenu.frameSelection" => "चयन को फ़्रेम में रखें",
+        "layerMenu.addFlexLayout" => "फ़्लेक्स लेआउट जोड़ें",
         "layerMenu.tools" => "परत की कार्रवाइयाँ",
         "layerMenu.flipHorizontal" => "क्षैतिज रूप से पलटें",
         "layerMenu.flipVertical" => "लंबवत रूप से पलटें",
