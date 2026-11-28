@@ -1,0 +1,25 @@
+{
+  "hash": "7ac2a104be4262b2c618aca41dd8ecb369571a2d1eadf083e7ed562b9ac76fea",
+  "layout": [
+    167,
+    21
+  ],
+  "paints": [
+    {
+      "source": "measureText",
+      "font": "16px -apple-system, \"system-ui\", \"Segoe UI\", \"Helvetica Neue\", Arial, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Noto Color Emoji\", \"PingFang SC\", \"PingFang TC\", \"Hiragino Sans\", \"Hiragino Kaku Gothic ProN\", \"Yu Gothic\", \"Yu Mincho\", Meiryo, \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Noto Sans CJK SC\", \"Noto Sans CJK TC\", \"Noto Sans CJK JP\", \"Noto Sans CJK KR\", \"Kohinoor Devanagari\", \"Devanagari Sangam MN\", \"ITF Devanagari\", ITFDevanagari, \"Mukta Mahee\", MuktaMahee, \"Noto Sans Devanagari\", \"Nirmala UI\", Mangal, \"SF Hebrew\", SFHebrew, \"Arial Hebrew\", \"Geeza Pro\", \"Al Nile\", \"SF Georgian\", SFGeorgian, Thonburi, \"Sukhumvit Set\", SukhumvitSet, \"Noto Sans Thai\", \"Noto Sans Thai UI\", \"Leelawadee UI\", \"Arial Unicode MS\", \"Noto Sans\", sans-serif",
+      "px": 16,
+      "width": 130.09375,
+      "advance16": 130.09375,
+      "ink16": 128.90625
+    },
+    {
+      "source": "fillText",
+      "font": "16px -apple-system, \"system-ui\", \"Segoe UI\", \"Helvetica Neue\", Arial, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Noto Color Emoji\", \"PingFang SC\", \"PingFang TC\", \"Hiragino Sans\", \"Hiragino Kaku Gothic ProN\", \"Yu Gothic\", \"Yu Mincho\", Meiryo, \"Apple SD Gothic Neo\", \"Malgun Gothic\", \"Noto Sans CJK SC\", \"Noto Sans CJK TC\", \"Noto Sans CJK JP\", \"Noto Sans CJK KR\", \"Kohinoor Devanagari\", \"Devanagari Sangam MN\", \"ITF Devanagari\", ITFDevanagari, \"Mukta Mahee\", MuktaMahee, \"Noto Sans Devanagari\", \"Nirmala UI\", Mangal, \"SF Hebrew\", SFHebrew, \"Arial Hebrew\", \"Geeza Pro\", \"Al Nile\", \"SF Georgian\", SFGeorgian, Thonburi, \"Sukhumvit Set\", SukhumvitSet, \"Noto Sans Thai\", \"Noto Sans Thai UI\", \"Leelawadee UI\", \"Arial Unicode MS\", \"Noto Sans\", sans-serif",
+      "px": 16,
+      "width": 130.09375,
+      "advance16": 130.09375,
+      "ink16": 128.90625
+    }
+  ]
+}
