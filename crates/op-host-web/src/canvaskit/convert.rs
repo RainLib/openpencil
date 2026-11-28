@@ -10,6 +10,7 @@ use op_editor_ui::{Color, ImageBlendMode, ImageDrawMode};
 /// Some embedded browsers report a DPR of 1 even on a HiDPI display. Text in
 /// the web host is rasterized through a browser canvas before CanvasKit draws
 /// it, so a 1x backing store leaves small glyphs visibly softer than native.
+#[cfg(any(feature = "canvaskit", test))]
 const MIN_WEB_RENDER_DPR: f32 = 2.0;
 
 /// Use the browser's full device-pixel ratio for the CanvasKit backing store,
@@ -19,6 +20,7 @@ const MIN_WEB_RENDER_DPR: f32 = 2.0;
 /// their native resolution and left CSS to upscale the result. That saved GPU
 /// memory, but it also softened every glyph and one-pixel chrome edge. Native
 /// hosts render at the display scale, so the web host must do the same.
+#[cfg(any(feature = "canvaskit", test))]
 pub(super) fn display_dpr(native_dpr: f32) -> f32 {
     (if native_dpr.is_finite() {
         native_dpr
