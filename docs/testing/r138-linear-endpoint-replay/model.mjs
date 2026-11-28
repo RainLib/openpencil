@@ -13,8 +13,10 @@ export const path=d=>d.pages[0].children.find(n=>n.id===board.id)?.children.find
 export const primary=d=>path(d)?.fill?.[0];
 
 export function fixture() {
+  // Use canonical empty container children from the start. The initial
+  // bound snapshot and the first whole-document push must compare exactly.
   const nodes=markers.map(({id,at:[x,y],color})=>({
-    type:'rectangle',id,name:id,x,y,width:6,height:6,fill:[{type:'solid',color}],
+    type:'rectangle',id,name:id,x,y,width:6,height:6,children:[],fill:[{type:'solid',color}],
   }));
   const {id,name,x,y,width,height,angle,boxGeometry}=witness;
   nodes.push({type:'path',id,name,x,y,width,height,d:'M 0 0 L 68 0 L 68 22 L 0 22 Z',closed:true,
@@ -44,10 +46,11 @@ export function cases(lane) {
   });
   const centers=c.trials.filter(t=>t.edge===11&&t.mode==='default');
   const controls=[...r.trials,...c.trials].filter(t=>t.mode==='snap-to-objects-off');
+  const shifted=r.trials.filter(t=>t.modifier==='Shift').map(t=>({...snapSpec(t),shift:true}));
   const anchors=['start-r135-free','end-bottom-below-9-r135-free','end-bottom-above-3-r135-near']
     .map(tag=>snapSpec(named(r,tag)));
   const mid=named(r,'white-midpoint'), held=named(r,'escape-and-move');
-  return {anchors,edges:pairs.map(snapSpec),centers:centers.map(snapSpec),objectsOff:controls.map(snapSpec),
+  return {anchors,edges:pairs.map(snapSpec),centers:centers.map(snapSpec),objectsOff:controls.map(snapSpec),shifted,
     midpoint:{...snapSpec(mid),from:mid.from},escape:{...snapSpec(held),to:held.to,afterEscape:held.afterEscape}};
 }
 

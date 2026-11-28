@@ -3,12 +3,13 @@
 This replay exercises the white Linear endpoint controls through the
 actual browser UI. It uses both **1100 × 760** and **760 × 760** at DPR 2
 and the editor’s real 100% zoom. It does not require a build in this
-worktree. **The integrated endpoint package has not been tested in
-this lane.**
+worktree. The fixed release passed both lanes.
 
 [Measured Pen inputs and Copy fills](../r138-linear-endpoint-reference/README.md) ·
 [R135 paint model](../r135-gradient-handles/source-audit.md) ·
-[Pre-endpoint transport control](predecessor.json)
+[Pre-endpoint transport control](predecessor.json) ·
+[Integrated receipts](integrated-receipts.json) ·
+[Held drag at 760 CSS px](held-narrow.png) · [Fresh File Open](cold-narrow.png)
 
 ## What the candidate checks
 
@@ -29,10 +30,10 @@ this lane.**
 - Turn off **Snap to objects** using the real canvas Settings menu.
   Leave **Snap to pixel grid** and **Show pixel grid** checked. Repeat
   the measured off runs, including the fractional center controls,
-  and restore object snapping. A drag on the white guide midpoint
-  must leave the document unchanged. Its popup and selection outcome
-  is recorded separately. This is not a colored stop or interior
-  insertion gesture.
+  and restore object snapping. Reproduce Pen's three end-grip routes with
+  Shift held during each trusted event. The white guide midpoint must
+  dismiss the popup and deselect without editing the document. This is
+  not a colored stop or interior insertion gesture.
 - Observe both visible white grips while held, including the fixed
   opposite grip. Sample the live underlying gradient at device-pixel
   centers, excluding the line, white/colored controls and connectors.
@@ -56,7 +57,7 @@ this lane.**
   with the exact canonical fill. File metadata is compared separately
   from authored scene content.
 
-The comparison does not infer X snapping, modifier, transform, mask,
+The comparison does not infer X snapping, other modifiers, transform, mask,
 different zoom, native OS input or rotated colored-grip hit parity.
 The R136 stop editor remains a separate replay.
 
@@ -102,3 +103,34 @@ replay’s transport and witness, **not** positive endpoint behavior.
 Pass `both r136-control` to replay that exact predecessor package, or
 `wide r137-control` if the older R137 artifact is available. Candidate
 mode refuses those known predecessor hashes.
+
+## Integrated release
+
+The two real Chrome lanes confirmed 38 endpoint gestures each,
+including both grips, the strict 4.75/5 CSS px boundary, Settings,
+held Shift, and the ownership transfer on Escape. The no-edit midpoint
+was a separate control. Together they recorded 652 trusted gesture
+events including that control. The 794 sampled live paint sites stayed within one
+RGB level of the normalized oracle. Held paint changed before any
+authored write. One Undo restored the exact baseline and one Redo
+replayed the same placement. Both bound Save calls returned 200.
+
+The first integrated replay caught an actual Save discrepancy. The
+client posted angle `118.61045966596521` but the daemon wrote
+`118.6104596659652`, one representable f64 away. With
+`float_roundtrip` on the canonical loader in `3f226eeab`, both lanes
+require exact agreement between the live model, posted payload, disk,
+and cold Save As. The two cold downloads are byte-identical to the
+corresponding original saves. All 70 reopened Web samples also match
+native Skia using those exact browser-saved files. Native OS pointer
+input was not tested. [Serde JSON precision feature](https://docs.rs/crate/serde_json/1.0.149/source/Cargo.toml.orig)
+
+The release measures **6,216,180 gzip bytes** and zero `env.*` imports.
+The same Wasm and paired daemon are serving the [local Chrome
+preview](http://127.0.0.1:4319/) with its previous example preserved. The
+R136 stop route and R139 SVG import also pass on this package.
+
+~~~sh
+node docs/testing/r138-linear-endpoint-replay/native.mjs \
+  "$DESKTOP" "$WIDE_OUT/wide" "$NARROW_OUT/narrow" "$NEW_SKIA_OUT"
+~~~

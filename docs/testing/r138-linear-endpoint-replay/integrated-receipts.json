@@ -1,0 +1,532 @@
+{
+  "gzipBytes": 6216180,
+  "envImports": 0,
+  "lanes": {
+    "wide": {
+      "view": [
+        1100,
+        760,
+        2
+      ],
+      "chrome": "Chrome/158.0.8127.37",
+      "artifacts": {
+        "wasm": "4dcb3bed58322c1b5182dc91338f9367a8eb40ba01f1ef2b6caef576101997b0",
+        "daemon": "8b6813ca3c010cc48120a3a1d507c1c91054643bc14d473a906a5dff191c7199"
+      },
+      "authoredGestures": 38,
+      "trustedGestureEvents": 326,
+      "shift": [
+        {
+          "to": [
+            86,
+            19
+          ],
+          "landed": [
+            [
+              0,
+              0
+            ],
+            [
+              86,
+              22
+            ]
+          ]
+        },
+        {
+          "to": [
+            86,
+            31
+          ],
+          "landed": [
+            [
+              0,
+              0
+            ],
+            [
+              86,
+              31
+            ]
+          ]
+        },
+        {
+          "to": [
+            86,
+            3
+          ],
+          "landed": [
+            [
+              0,
+              0
+            ],
+            [
+              86,
+              0
+            ]
+          ]
+        }
+      ],
+      "whiteGripPixels": [
+        49,
+        49
+      ],
+      "midpoint": {
+        "popup": false,
+        "selection": []
+      },
+      "settings": [
+        {
+          "before": [
+            "true",
+            "true",
+            "true"
+          ],
+          "after": [
+            "true",
+            "true",
+            "false"
+          ]
+        },
+        {
+          "before": [
+            "true",
+            "true",
+            "false"
+          ],
+          "after": [
+            "true",
+            "true",
+            "true"
+          ]
+        }
+      ],
+      "held": [
+        {
+          "tag": "start-r135-free-held",
+          "whiteGripPixels": [
+            86,
+            52
+          ],
+          "samples": 30,
+          "png": "3a5cc3d564923a7011ff897a357e503f5d656633e2edc52338193007d3300ebd",
+          "maxError": 0,
+          "baselineGap": 115,
+          "physicalGap": 73
+        },
+        {
+          "tag": "end-bottom-below-9-r135-free-held",
+          "whiteGripPixels": [
+            48,
+            80
+          ],
+          "samples": 22,
+          "png": "d20ecb1f97e439c40480c19a0248d6ca445b21588ca0379abdc71596269cc8a5",
+          "maxError": 1,
+          "baselineGap": 90,
+          "physicalGap": 43
+        },
+        {
+          "tag": "escape-and-move-held",
+          "whiteGripPixels": [
+            86,
+            52
+          ],
+          "samples": 30,
+          "png": "3a5cc3d564923a7011ff897a357e503f5d656633e2edc52338193007d3300ebd",
+          "maxError": 0,
+          "baselineGap": 115,
+          "physicalGap": 73
+        }
+      ],
+      "checkedPaintSamples": 397,
+      "maxPaintError": 1,
+      "save": {
+        "status": 200,
+        "sha256": "3bec52168994474aa8a3f7eb78d43364451f273f3f512d97d9ca783d4e28b664",
+        "fill": {
+          "type": "linear_gradient",
+          "angle": 118.61045966596521,
+          "boxGeometry": {
+            "center": [
+              0.375,
+              -0.3409090909090909
+            ],
+            "length": 1.4238595552433713
+          },
+          "stops": [
+            {
+              "offset": 0,
+              "color": "#08bb68"
+            },
+            {
+              "offset": 1,
+              "color": "#d92bfc"
+            }
+          ]
+        },
+        "segment": [
+          [
+            -17,
+            -14.999999999999996
+          ],
+          [
+            68,
+            -2.4424906541753444E-15
+          ]
+        ]
+      },
+      "cold": {
+        "sourceSha256": "3bec52168994474aa8a3f7eb78d43364451f273f3f512d97d9ca783d4e28b664",
+        "chooser": {
+          "mode": "selectSingle",
+          "events": [
+            {
+              "kind": "input",
+              "trusted": true,
+              "files": [
+                [
+                  "saved.op",
+                  "",
+                  2382
+                ]
+              ]
+            },
+            {
+              "kind": "change",
+              "trusted": true,
+              "files": [
+                [
+                  "saved.op",
+                  "",
+                  2382
+                ]
+              ]
+            }
+          ]
+        },
+        "savedAs": {
+          "name": "saved.op",
+          "sha256": "3bec52168994474aa8a3f7eb78d43364451f273f3f512d97d9ca783d4e28b664",
+          "fill": {
+            "type": "linear_gradient",
+            "angle": 118.61045966596521,
+            "boxGeometry": {
+              "center": [
+                0.375,
+                -0.3409090909090909
+              ],
+              "length": 1.4238595552433713
+            },
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#08bb68"
+              },
+              {
+                "offset": 1,
+                "color": "#d92bfc"
+              }
+            ]
+          },
+          "segment": [
+            [
+              -17,
+              -14.999999999999996
+            ],
+            [
+              68,
+              -2.4424906541753444E-15
+            ]
+          ]
+        },
+        "samples": 35,
+        "maxPaintError": 0
+      },
+      "priorWithoutRoundtrip": {
+        "artifacts": {
+          "wasm": "26c5f474d9df5e3883b14e1930f31926c033b6f86f7119f88878feefb965bc46",
+          "daemon": "7f94d74d1ec8c7fbb9dab20c85e84c5ec57780fdc79aebbeb82dbefeeadb9506"
+        },
+        "anglePosted": 118.61045966596521,
+        "angleOnDisk": 118.6104596659652
+      }
+    },
+    "narrow": {
+      "view": [
+        760,
+        760,
+        2
+      ],
+      "chrome": "Chrome/158.0.8127.37",
+      "artifacts": {
+        "wasm": "4dcb3bed58322c1b5182dc91338f9367a8eb40ba01f1ef2b6caef576101997b0",
+        "daemon": "8b6813ca3c010cc48120a3a1d507c1c91054643bc14d473a906a5dff191c7199"
+      },
+      "authoredGestures": 38,
+      "trustedGestureEvents": 326,
+      "shift": [
+        {
+          "to": [
+            86,
+            19
+          ],
+          "landed": [
+            [
+              0,
+              0
+            ],
+            [
+              86,
+              22
+            ]
+          ]
+        },
+        {
+          "to": [
+            86,
+            31
+          ],
+          "landed": [
+            [
+              0,
+              0
+            ],
+            [
+              86,
+              31
+            ]
+          ]
+        },
+        {
+          "to": [
+            86,
+            3
+          ],
+          "landed": [
+            [
+              0,
+              0
+            ],
+            [
+              86,
+              0
+            ]
+          ]
+        }
+      ],
+      "whiteGripPixels": [
+        49,
+        49
+      ],
+      "midpoint": {
+        "popup": false,
+        "selection": []
+      },
+      "settings": [
+        {
+          "before": [
+            "true",
+            "true",
+            "true"
+          ],
+          "after": [
+            "true",
+            "true",
+            "false"
+          ]
+        },
+        {
+          "before": [
+            "true",
+            "true",
+            "false"
+          ],
+          "after": [
+            "true",
+            "true",
+            "true"
+          ]
+        }
+      ],
+      "held": [
+        {
+          "tag": "start-r135-free-held",
+          "whiteGripPixels": [
+            86,
+            52
+          ],
+          "samples": 30,
+          "png": "ee07a469add79bb0e2d0b585db1a237585749ba10d28990baa05dbdf110c4c0d",
+          "maxError": 0,
+          "baselineGap": 115,
+          "physicalGap": 73
+        },
+        {
+          "tag": "end-bottom-below-9-r135-free-held",
+          "whiteGripPixels": [
+            48,
+            80
+          ],
+          "samples": 22,
+          "png": "f86350030e54d9c070598bf5bedd36895c48d5abf4082c243d19c468f4640532",
+          "maxError": 1,
+          "baselineGap": 90,
+          "physicalGap": 43
+        },
+        {
+          "tag": "escape-and-move-held",
+          "whiteGripPixels": [
+            86,
+            52
+          ],
+          "samples": 30,
+          "png": "ee07a469add79bb0e2d0b585db1a237585749ba10d28990baa05dbdf110c4c0d",
+          "maxError": 0,
+          "baselineGap": 115,
+          "physicalGap": 73
+        }
+      ],
+      "checkedPaintSamples": 397,
+      "maxPaintError": 1,
+      "save": {
+        "status": 200,
+        "sha256": "3bec52168994474aa8a3f7eb78d43364451f273f3f512d97d9ca783d4e28b664",
+        "fill": {
+          "type": "linear_gradient",
+          "angle": 118.61045966596521,
+          "boxGeometry": {
+            "center": [
+              0.375,
+              -0.3409090909090909
+            ],
+            "length": 1.4238595552433713
+          },
+          "stops": [
+            {
+              "offset": 0,
+              "color": "#08bb68"
+            },
+            {
+              "offset": 1,
+              "color": "#d92bfc"
+            }
+          ]
+        },
+        "segment": [
+          [
+            -17,
+            -14.999999999999996
+          ],
+          [
+            68,
+            -2.4424906541753444E-15
+          ]
+        ]
+      },
+      "cold": {
+        "sourceSha256": "3bec52168994474aa8a3f7eb78d43364451f273f3f512d97d9ca783d4e28b664",
+        "chooser": {
+          "mode": "selectSingle",
+          "events": [
+            {
+              "kind": "input",
+              "trusted": true,
+              "files": [
+                [
+                  "saved.op",
+                  "",
+                  2382
+                ]
+              ]
+            },
+            {
+              "kind": "change",
+              "trusted": true,
+              "files": [
+                [
+                  "saved.op",
+                  "",
+                  2382
+                ]
+              ]
+            }
+          ]
+        },
+        "savedAs": {
+          "name": "saved.op",
+          "sha256": "3bec52168994474aa8a3f7eb78d43364451f273f3f512d97d9ca783d4e28b664",
+          "fill": {
+            "type": "linear_gradient",
+            "angle": 118.61045966596521,
+            "boxGeometry": {
+              "center": [
+                0.375,
+                -0.3409090909090909
+              ],
+              "length": 1.4238595552433713
+            },
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#08bb68"
+              },
+              {
+                "offset": 1,
+                "color": "#d92bfc"
+              }
+            ]
+          },
+          "segment": [
+            [
+              -17,
+              -14.999999999999996
+            ],
+            [
+              68,
+              -2.4424906541753444E-15
+            ]
+          ]
+        },
+        "samples": 35,
+        "maxPaintError": 0
+      },
+      "priorWithoutRoundtrip": {
+        "artifacts": {
+          "wasm": "26c5f474d9df5e3883b14e1930f31926c033b6f86f7119f88878feefb965bc46",
+          "daemon": "7f94d74d1ec8c7fbb9dab20c85e84c5ec57780fdc79aebbeb82dbefeeadb9506"
+        },
+        "anglePosted": 118.61045966596521,
+        "angleOnDisk": 118.6104596659652
+      }
+    }
+  },
+  "native": {
+    "desktop": "31262f6ceeb8a56f58f0cc536ce1c76fe5f69d807f7ea3681bcb90e9b94e002f",
+    "liveNativeInput": false,
+    "lanes": {
+      "wide": {
+        "savedSha256": "3bec52168994474aa8a3f7eb78d43364451f273f3f512d97d9ca783d4e28b664",
+        "pngSha256": "b023bc4a220d6489975b1b1829c90f4105cbde55cfa32f817b08ca5b9ec451b1",
+        "samples": 35,
+        "maxAgainstOracle": 0,
+        "maxAgainstWeb": 0
+      },
+      "narrow": {
+        "savedSha256": "3bec52168994474aa8a3f7eb78d43364451f273f3f512d97d9ca783d4e28b664",
+        "pngSha256": "b023bc4a220d6489975b1b1829c90f4105cbde55cfa32f817b08ca5b9ec451b1",
+        "samples": 35,
+        "maxAgainstOracle": 0,
+        "maxAgainstWeb": 0
+      }
+    }
+  },
+  "localPreview": {
+    "base": "http://127.0.0.1:4319",
+    "wasm": "4dcb3bed58322c1b5182dc91338f9367a8eb40ba01f1ef2b6caef576101997b0",
+    "document": "f8798893ac49f6765f6495d36be8e0cb0dcec9c83855cd129374c75d89f468f7",
+    "liveVersion": 0,
+    "savedDocumentUnchanged": true,
+    "board": "R137 Linear Geometry",
+    "chrome": "Chrome/158.0.8127.37",
+    "png": "ad151c3e3a052893580d690fbe31b453e8c9f3e21db3d9e0d5a4edfd71226c2b"
+  }
+}

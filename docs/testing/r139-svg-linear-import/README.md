@@ -43,6 +43,11 @@ The fixed-target package measured **6,168,624 gzip bytes** and had zero
 Repeat, reflect, radial, external paint servers and new color interpolation
 modes are outside the verified scope.
 
+The paired R138 precision release re-ran the same real browser lanes
+and native Skia paint. Both width-specific saves and cold opens passed,
+and the 28 shared Skia/Web samples were still identical.
+[Paired release receipt](roundtrip-release.json)
+
 ## Pen comparison
 
 The independent Pen guest run used the same SHA-256-pinned SVG and its

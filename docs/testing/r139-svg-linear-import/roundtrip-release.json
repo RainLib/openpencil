@@ -1,0 +1,400 @@
+{
+  "fixtureSha256": "e2b55d3163b05198ddde1829adf4ced381f2b98e80ab8eb171f6976763bf6c2c",
+  "artifacts": {
+    "wasm": "4dcb3bed58322c1b5182dc91338f9367a8eb40ba01f1ef2b6caef576101997b0",
+    "daemon": "8b6813ca3c010cc48120a3a1d507c1c91054643bc14d473a906a5dff191c7199"
+  },
+  "lanes": {
+    "wide": {
+      "view": [
+        1100,
+        760,
+        2
+      ],
+      "save": null,
+      "cold": {
+        "origins": [
+          641,
+          610
+        ],
+        "pixels": {
+          "outside-path": [
+            [
+              222,
+              138,
+              57
+            ],
+            [
+              92,
+              101,
+              171
+            ],
+            [
+              144,
+              60,
+              240
+            ],
+            [
+              217,
+              43,
+              252
+            ]
+          ],
+          "diagonal-path": [
+            [
+              193,
+              130,
+              82
+            ],
+            [
+              148,
+              161,
+              65
+            ],
+            [
+              66,
+              78,
+              226
+            ],
+            [
+              125,
+              111,
+              142
+            ],
+            [
+              126,
+              111,
+              141
+            ]
+          ],
+          "transformed-path": [
+            [
+              8,
+              187,
+              104
+            ],
+            [
+              227,
+              147,
+              43
+            ],
+            [
+              55,
+              91,
+              203
+            ],
+            [
+              156,
+              57,
+              242
+            ],
+            [
+              159,
+              120,
+              112
+            ]
+          ]
+        },
+        "error": {
+          "outside-path": 1,
+          "diagonal-path": 1,
+          "transformed-path": 2
+        }
+      },
+      "pixels": null
+    },
+    "narrow": {
+      "view": [
+        760,
+        760,
+        2
+      ],
+      "save": null,
+      "cold": {
+        "origins": [
+          530,
+          610
+        ],
+        "pixels": {
+          "outside-path": [
+            [
+              222,
+              138,
+              57
+            ],
+            [
+              92,
+              101,
+              171
+            ],
+            [
+              144,
+              60,
+              240
+            ],
+            [
+              217,
+              43,
+              252
+            ]
+          ],
+          "diagonal-path": [
+            [
+              193,
+              130,
+              82
+            ],
+            [
+              148,
+              161,
+              65
+            ],
+            [
+              66,
+              78,
+              226
+            ],
+            [
+              125,
+              111,
+              142
+            ],
+            [
+              126,
+              111,
+              141
+            ]
+          ],
+          "transformed-path": [
+            [
+              8,
+              187,
+              104
+            ],
+            [
+              227,
+              147,
+              43
+            ],
+            [
+              55,
+              91,
+              203
+            ],
+            [
+              156,
+              57,
+              242
+            ],
+            [
+              159,
+              120,
+              112
+            ]
+          ]
+        },
+        "error": {
+          "outside-path": 1,
+          "diagonal-path": 1,
+          "transformed-path": 2
+        }
+      },
+      "pixels": null
+    }
+  },
+  "skia": {
+    "fixtureSha256": "e2b55d3163b05198ddde1829adf4ced381f2b98e80ab8eb171f6976763bf6c2c",
+    "desktop": "31262f6ceeb8a56f58f0cc536ce1c76fe5f69d807f7ea3681bcb90e9b94e002f",
+    "liveNativeInput": false,
+    "lanes": {
+      "wide": {
+        "cases": {
+          "outside-path": {
+            "samples": [
+              [
+                222,
+                138,
+                57
+              ],
+              [
+                92,
+                101,
+                171
+              ],
+              [
+                144,
+                60,
+                240
+              ],
+              [
+                217,
+                43,
+                252
+              ]
+            ],
+            "maxChannelError": 1,
+            "maxAgainstWeb": 0
+          },
+          "diagonal-path": {
+            "samples": [
+              [
+                193,
+                130,
+                82
+              ],
+              [
+                148,
+                161,
+                65
+              ],
+              [
+                66,
+                78,
+                226
+              ],
+              [
+                125,
+                111,
+                142
+              ],
+              [
+                126,
+                111,
+                141
+              ]
+            ],
+            "maxChannelError": 1,
+            "maxAgainstWeb": 0
+          },
+          "transformed-path": {
+            "samples": [
+              [
+                8,
+                187,
+                104
+              ],
+              [
+                227,
+                147,
+                43
+              ],
+              [
+                55,
+                91,
+                203
+              ],
+              [
+                156,
+                57,
+                242
+              ],
+              [
+                159,
+                120,
+                112
+              ]
+            ],
+            "maxChannelError": 2,
+            "maxAgainstWeb": 0
+          }
+        },
+        "pngSha256": "975df9df7c98314edb0914e7a850e491674d9ea174b5179a2d9430ff109795a4",
+        "savedSha256": "9bb166a7d46bdfcb5aa8f369b686f04e7b45c1456aef147e10eda7c8f3c01e26"
+      },
+      "narrow": {
+        "cases": {
+          "outside-path": {
+            "samples": [
+              [
+                222,
+                138,
+                57
+              ],
+              [
+                92,
+                101,
+                171
+              ],
+              [
+                144,
+                60,
+                240
+              ],
+              [
+                217,
+                43,
+                252
+              ]
+            ],
+            "maxChannelError": 1,
+            "maxAgainstWeb": 0
+          },
+          "diagonal-path": {
+            "samples": [
+              [
+                193,
+                130,
+                82
+              ],
+              [
+                148,
+                161,
+                65
+              ],
+              [
+                66,
+                78,
+                226
+              ],
+              [
+                125,
+                111,
+                142
+              ],
+              [
+                126,
+                111,
+                141
+              ]
+            ],
+            "maxChannelError": 1,
+            "maxAgainstWeb": 0
+          },
+          "transformed-path": {
+            "samples": [
+              [
+                8,
+                187,
+                104
+              ],
+              [
+                227,
+                147,
+                43
+              ],
+              [
+                55,
+                91,
+                203
+              ],
+              [
+                156,
+                57,
+                242
+              ],
+              [
+                159,
+                120,
+                112
+              ]
+            ],
+            "maxChannelError": 2,
+            "maxAgainstWeb": 0
+          }
+        },
+        "pngSha256": "975df9df7c98314edb0914e7a850e491674d9ea174b5179a2d9430ff109795a4",
+        "savedSha256": "466068f710b957ea95c0033813ead494cee7cca52c2ff3f7b48e2fd831ebc1e3"
+      }
+    }
+  }
+}

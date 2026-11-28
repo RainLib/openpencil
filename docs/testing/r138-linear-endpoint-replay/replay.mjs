@@ -45,6 +45,10 @@ async function traceDrag(s,before,spec,escaped) {
   assert([down[0],...moved,up[0]].every(onCanvas),'trusted gesture belongs to actual canvas');
   assert(down[0].buttons===1&&up[0].buttons===0&&moved.every(p=>p.buttons===1));
   assert(nearPoint(s.local(down[0].at),spec.from),'press is at the visible white grip or midpoint');
+  if(spec.shift) {
+    assert([down[0],...moved,up[0]].every(e=>e.modifiers&8),'Shift is held on each trusted pointer event');
+    assert.deepEqual(route.filter(e=>e.key==='Shift').map(e=>e.type),['keydown','keyup']);
+  }
   const ended=escaped?spec.afterEscape:spec.to;
   assert(nearPoint(s.local(up[0].at),ended)&&nearPoint(s.local(moved.at(-1).at),ended),'fractional final CSS position observed');
   if(escaped) {
@@ -130,9 +134,9 @@ async function verify(view,lane,dir) {
           }
         },label,8000);
       }
-      const moves=async(from,to)=>{
+      const moves=async(from,to,modifiers=0)=>{
         for(let i=1;i<=6;i++) {
-          await b.move(from.map((v,j)=>v+(to[j]-v)*i/6),{buttons:1});
+          await b.move(from.map((v,j)=>v+(to[j]-v)*i/6),{buttons:1,modifiers});
           await b.stable();
         }
       };
@@ -143,9 +147,14 @@ async function verify(view,lane,dir) {
           landmark:spec.landmark,side:spec.side};
         r.trials.push(stage);
         const since=await s.dirtyCount();
-        await b.move(s.at(spec.from));
-        await b.down(s.at(spec.from));
-        await moves(s.at(spec.from),s.at(spec.to));
+        const modifiers=spec.shift?8:0;
+        const shiftKey=async(type,keys)=>b.cdp('Input.dispatchKeyEvent',{
+          type,key:'Shift',code:'ShiftLeft',modifiers:keys,windowsVirtualKeyCode:16,
+        });
+        if(spec.shift)await shiftKey('rawKeyDown',modifiers);
+        await b.move(s.at(spec.from),{modifiers});
+        await b.down(s.at(spec.from),{modifiers});
+        await moves(s.at(spec.from),s.at(spec.to),modifiers);
         if(livePaint || escaped) {
           assert(await s.isOpen()&&await s.isPath(),'held endpoint owns the existing editor and Path');
           await raster(s,r,spec.tag+'-held',spec.landed,{overlay:true,closedAtBaseline:closed});
@@ -161,7 +170,8 @@ async function verify(view,lane,dir) {
           sameSamples(p,await raster(s,r,'escape-six-further-held-moves',spec.landed),'held travel after Escape leaves paint identical');
           await waitDoc(applied.doc,'held motion after Escape has no document effect');
         }
-        await b.up(s.at(escaped?spec.afterEscape:spec.to));
+        await b.up(s.at(escaped?spec.afterEscape:spec.to),{modifiers});
+        if(spec.shift)await shiftKey('keyUp',0);
         stage.route=await traceDrag(s,since,spec,escaped);
         await s.pathSelected();
         const edit=await pose(spec.landed,spec.tag+' authored fill');
@@ -189,6 +199,7 @@ async function verify(view,lane,dir) {
       for(const spec of specs.objectsOff)await gesture(spec);
       r.settingsOn=await s.settings(true,'restored');
       assert.deepEqual(r.settingsOn.before,['true','true','false']);
+      for(const spec of specs.shifted)await gesture(spec);
 
       const mid=specs.midpoint;
       r.phase=mid.tag;
@@ -197,6 +208,8 @@ async function verify(view,lane,dir) {
       await b.drag(s.at(mid.from),s.at(mid.to),{steps:6});
       await s.settle();
       r.midpoint={route:await traceDrag(s,since,mid,false),selection:await s.selected(),popup:await s.isOpen()};
+      assert.deepEqual(r.midpoint.selection,[],'white midpoint deselects the Path as in Pen');
+      assert.equal(r.midpoint.popup,false,'white midpoint dismisses the Linear popup');
       assert.deepEqual(await s.doc(),initial,'white midpoint is no geometry, stop, or node edit');
       const midpointShot=await s.capture('midpoint-released');
       s.stableOrigin(midpointShot);

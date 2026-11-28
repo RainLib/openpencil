@@ -20,6 +20,8 @@ test('both reference lanes supply both grips, both sides, and both actual sides 
   }
   assert.equal(wide.objectsOff.length,7);
   for(const t of wide.objectsOff)assert.deepEqual(t.landed[t.grip==='start'?0:1],t.to);
+  assert.deepEqual(wide.shifted.map(t=>[t.to[1],t.landed[1][1],t.shift]),
+    [[19,22,true],[31,31,true],[3,0,true]]);
   assert.deepEqual(wide.escape.landed,[[-17,-15],[68,0]]);
   assert.deepEqual(wide.escape.afterEscape,[-30,-25]);
   assert.deepEqual(wide.midpoint.landed,baseline);
@@ -43,6 +45,9 @@ test('canonical readback rejects rounded angle, moved opposite point, and replac
   path(edited).x+=1;
   assert.throws(()=>checkDocument(edited,initial,normal.landed),/no node/);
   path(edited).x-=1;
+  const siblingAdded=structuredClone(edited);
+  siblingAdded.pages[0].children[0].children[0].children.push({type:'rectangle',id:'unexpected'});
+  assert.throws(()=>checkDocument(siblingAdded,initial,normal.landed),/no node/);
   primary(edited).stops[1].offset=.95;
   assert.throws(()=>checkDocument(edited,initial,normal.landed),/no stop/);
 });
