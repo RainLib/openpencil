@@ -258,12 +258,19 @@ fn layers_sheet_scrolls_and_reveals_while_sidebar_is_closed() {
 }
 
 #[test]
-fn desktop_metrics_and_hover_gates_remain_unchanged() {
+fn desktop_workbench_keeps_density_and_hover_gates() {
     let mut state = touch_state();
     state.editor_ui.touch = false;
     state.editor_ui.sidebar_open = true;
     let panel = LayerPanel::from_editor(&state);
-    assert_eq!(panel.metrics, LayerPanelMetrics::DESKTOP);
+    assert!(panel.metrics.workbench);
+    assert_eq!(
+        LayerPanelMetrics {
+            workbench: false,
+            ..panel.metrics
+        },
+        LayerPanelMetrics::DESKTOP
+    );
     let rect = panel_rect();
     let regions = panel.regions(rect);
     let delete = delete_page_target(rect, regions.pages_rows_top, panel.metrics);
