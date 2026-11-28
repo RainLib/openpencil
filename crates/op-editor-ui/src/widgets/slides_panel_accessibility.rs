@@ -11,7 +11,8 @@ use op_editor_core::{
 
 use super::{
     deck_boards::{self, BoardChip},
-    host_canvas_geometry as geometry, slides_panel_flow as flow, SlidesPanelLayout,
+    host_canvas_geometry as geometry, slides_panel_flow as flow, slides_panel_framing,
+    SlidesPanelLayout,
 };
 use crate::{layout_scene::LayoutScene, Rect};
 
@@ -42,10 +43,9 @@ pub struct SlidesFrame {
     pub layout: SlidesPanelLayout,
 }
 
-/// Platform tails retain their camera and file-action implementations.
+/// Platform tails retain their preview and file-action implementations.
 pub struct HostRoutes<H> {
     pub panel: fn(&mut H, f32, f32) -> Option<SlidesFrame>,
-    pub frame_board: fn(&mut H, &str, f32, f32),
     pub finish: fn(&mut H, flow::SlidesRelease, f32, f32, Option<usize>) -> bool,
     pub manual_tab: bool,
 }
@@ -61,11 +61,7 @@ fn finish_host_action<H: Host>(
     w: f32,
     h: f32,
 ) -> bool {
-    if let flow::SlidesRelease::Activate(index) = outcome {
-        if let Some(chip) = slides.chips.get(index) {
-            (H::ROUTES.frame_board)(host, &chip.id, w, h);
-        }
-    }
+    slides_panel_framing::frame_activated_board(host, outcome, &slides.chips, (w, h));
     (H::ROUTES.finish)(host, outcome, w, h, slides.active)
 }
 

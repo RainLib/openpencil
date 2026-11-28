@@ -11,6 +11,8 @@ use skia_safe::{surfaces, AlphaType, ColorType, EncodedImageFormat, ImageInfo, S
 
 #[path = "r60_slides_rail/r66_selection.rs"]
 mod r66_selection;
+#[path = "r60_slides_rail/r69_framing.rs"]
+mod r69_framing;
 
 const EAST: &str = include_str!("../../../docs/testing/r48-deck-fallback/east.op");
 const VIEWS: [(f32, f32); 2] = [(1298.0, 1029.0), (820.0, 900.0)];
@@ -28,11 +30,11 @@ fn new_host(longer: bool) -> WidgetHostNative {
             children.push(extra);
         }
     }
-    let mut state = EditorState::from_document(
-        jian_ops_schema::load_str(&sample.to_string())
-            .unwrap()
-            .value,
-    );
+    host_from_sample(&sample.to_string())
+}
+
+fn host_from_sample(sample: &str) -> WidgetHostNative {
+    let mut state = EditorState::from_document(jian_ops_schema::load_str(sample).unwrap().value);
     state.editor_ui.scenario = Some(op_editor_core::scene_template_catalog::TemplateScene::Slides);
     state.editor_ui.home.hide();
     let mut host = WidgetHostNative::new();

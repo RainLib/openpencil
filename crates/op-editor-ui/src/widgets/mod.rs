@@ -463,6 +463,7 @@ pub mod slides_panel;
 pub mod slides_panel_accessibility;
 pub mod slides_panel_actions;
 pub mod slides_panel_flow;
+pub mod slides_panel_framing;
 pub mod status_bar;
 pub mod tooltip;
 pub mod top_bar;

@@ -50,7 +50,7 @@ pub enum SlidesRelease {
     /// Show this tab.
     SelectTab(LeftPanelTab),
     /// Frame this slide's board.
-    Activate(usize),
+    Activate { index: usize, framing: SlideFraming },
     /// Move the board at `from` to child index `to`.
     Reorder { from: usize, to: usize },
     /// Start presenting.
@@ -65,6 +65,14 @@ pub enum SlidesRelease {
     /// [`selected_slides_export_supported`] is true**, which no host
     /// enables today — see that function for what has to land first.
     ExportSelectedSlides,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SlideFraming {
+    /// Keyboard, semantic activation, touch or a modified pointer gesture.
+    Navigate,
+    /// A completed plain desktop click that also selected the board.
+    PointerSelection,
 }
 
 /// What the navigator tab is called for this document.
@@ -506,6 +514,7 @@ pub fn release(
     if hover != Some(pressed) {
         return SlidesRelease::Cancelled;
     }
+    let mut framing = SlideFraming::Navigate;
     if let SlidesPanelTarget::Slide(index) = pressed {
         let Some(chip) = chips.get(index) else {
             return SlidesRelease::Cancelled;
@@ -515,9 +524,10 @@ pub fn release(
             && !state.editor_ui.touch_chrome()
         {
             state.set_single_selection(NodeId::new(chip.id.clone()));
+            framing = SlideFraming::PointerSelection;
         }
     }
-    activate(state, pressed, false)
+    activate_with_framing(state, pressed, false, framing)
 }
 
 /// Resolve the host action shared by pointer and keyboard. This does not
@@ -526,6 +536,15 @@ pub fn activate(
     state: &mut EditorState,
     target: SlidesPanelTarget,
     keyboard: bool,
+) -> SlidesRelease {
+    activate_with_framing(state, target, keyboard, SlideFraming::Navigate)
+}
+
+fn activate_with_framing(
+    state: &mut EditorState,
+    target: SlidesPanelTarget,
+    keyboard: bool,
+    framing: SlideFraming,
 ) -> SlidesRelease {
     use SlidesPanelTarget::*;
     let panel = &mut state.editor_ui.slides_panel;
@@ -540,7 +559,7 @@ pub fn activate(
         SlidesPanelTarget::ChatTab => SlidesRelease::SelectTab(LeftPanelTab::Chat),
         SlidesPanelTarget::LayersTab => SlidesRelease::SelectTab(LeftPanelTab::Layers),
         SlidesPanelTarget::SlidesTab => SlidesRelease::SelectTab(LeftPanelTab::Slides),
-        SlidesPanelTarget::Slide(index) => SlidesRelease::Activate(index),
+        SlidesPanelTarget::Slide(index) => SlidesRelease::Activate { index, framing },
         SlidesPanelTarget::Present => SlidesRelease::Present,
         SlidesPanelTarget::ExportMenu => {
             let ui = &mut state.editor_ui.slides_panel;

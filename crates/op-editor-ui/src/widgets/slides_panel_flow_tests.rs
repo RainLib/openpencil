@@ -213,11 +213,36 @@ fn pointer_release_selects_and_activates_that_slide() {
     assert!(deck.selection.is_empty(), "press only seeds the gesture");
     assert_eq!(
         release_plain(&mut deck, &layout),
-        SlidesRelease::Activate(1)
+        SlidesRelease::Activate {
+            index: 1,
+            framing: SlideFraming::PointerSelection,
+        }
     );
     assert_eq!(deck.selection.set, [NodeId::new("slide-2")]);
     assert_eq!(deck.editor_ui.slides_panel.pressed, None);
     assert!(deck.history.past.is_empty(), "selection is not an edit");
+}
+
+#[test]
+fn only_plain_pointer_selection_uses_the_selection_framing() {
+    let mut deck = deck_state(THREE_BOARDS);
+    let (chips, layout) = laid_out(&deck);
+    let target = SlidesPanelTarget::Slide(1);
+    let navigate = SlidesRelease::Activate {
+        index: 1,
+        framing: SlideFraming::Navigate,
+    };
+    assert_eq!(activate(&mut deck, target, true), navigate);
+    press(&mut deck, &layout, row_centre(&layout, 1));
+    assert_eq!(release(&mut deck, &layout, &chips, true), navigate);
+    deck.editor_ui.canvas_direct_select_held = true;
+    press(&mut deck, &layout, row_centre(&layout, 1));
+    assert_eq!(release(&mut deck, &layout, &chips, false), navigate);
+    deck.editor_ui.canvas_direct_select_held = false;
+    deck.editor_ui.touch = true;
+    press(&mut deck, &layout, row_centre(&layout, 1));
+    assert_eq!(release(&mut deck, &layout, &chips, false), navigate);
+    assert!(deck.selection.is_empty());
 }
 
 #[test]

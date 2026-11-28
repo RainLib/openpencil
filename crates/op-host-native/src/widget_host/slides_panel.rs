@@ -360,11 +360,12 @@ impl WidgetHostNative {
                     &slides.chips,
                     self.shift_held || self.alt_held,
                 );
-                if let flow::SlidesRelease::Activate(index) = outcome {
-                    if let Some(chip) = slides.chips.get(index) {
-                        self.frame_slide_board(&chip.id.clone(), viewport_w, viewport_h);
-                    }
-                }
+                op_editor_ui::widgets::slides_panel_framing::frame_activated_board(
+                    self,
+                    outcome,
+                    &slides.chips,
+                    (viewport_w, viewport_h),
+                );
                 if let flow::SlidesRelease::Reorder { from, to } = outcome {
                     if let Some(chip) = slides.chips.get(from) {
                         self.apply_slides_reorder(&chip.id.clone(), to);
@@ -440,19 +441,6 @@ impl WidgetHostNative {
         a11y::host_key(self, key, shift)
     }
 
-    /// Frame one board in the canvas region using its current selection
-    /// layout. The pointer flow has already applied any selection change.
-    fn frame_slide_board(&mut self, board_id: &str, viewport_w: f32, viewport_h: f32) {
-        self.refresh_layout_scene();
-        op_editor_ui::widgets::host_overlay_geometry::zoom_to_fit_node(
-            &mut self.editor_state,
-            &self.layout_scene,
-            board_id,
-            viewport_w,
-            viewport_h,
-        );
-    }
-
     /// Move a board to a new position in the page's child order, through
     /// the shared deck reorder so the rail can never write the deck order
     /// differently from the presentation that reads it.
@@ -479,7 +467,6 @@ impl WidgetHostNative {
 impl a11y::Host for WidgetHostNative {
     const ROUTES: a11y::HostRoutes<Self> = a11y::HostRoutes {
         panel: Self::slides_panel_frame,
-        frame_board: Self::frame_slide_board,
         finish: Self::finish_slides_action,
         manual_tab: true,
     };
