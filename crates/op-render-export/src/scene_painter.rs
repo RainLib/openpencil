@@ -84,19 +84,19 @@ pub fn paint_nodes(canvas: &Canvas, nodes: &[SceneNode]) {
     });
 }
 
-pub(super) fn paint_nodes_with_rect_strokes(
+pub(super) fn paint_nodes_with_stroke_geometry(
     canvas: &Canvas,
     nodes: &[SceneNode],
-    rect_strokes: &op_pen_loader::CanvasRectStrokes,
+    stroke_geometry: &op_pen_loader::CanvasStrokeGeometry,
 ) {
     paint_with_images(canvas, |cx| {
-        canvas_viewport_paint::paint_scene_nodes_with_rect_strokes(
+        canvas_viewport_paint::paint_scene_nodes_with_stroke_geometry(
             cx,
             nodes,
             Point2D::ZERO,
             1.0,
             no_cull(),
-            rect_strokes,
+            stroke_geometry,
             true,
         );
     });

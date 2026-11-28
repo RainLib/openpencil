@@ -13,7 +13,7 @@ pub(super) fn paint(
     }
     let Some((path, outer)) = options
         .details
-        .rect_strokes
+        .stroke_geometry
         .and_then(|paths| paths.placed_outline(node, rect, options.zoom))
     else {
         return false;

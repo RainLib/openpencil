@@ -19,7 +19,7 @@ use op_editor_core::canvas_line_box::CanvasLineBoxes;
 use op_editor_core::scene_vars::VariableTable;
 use std::rc::Rc;
 
-use crate::{CanvasRectStrokes, CanvasTextHeight};
+use crate::{CanvasStrokeGeometry, CanvasTextHeight};
 
 /// The inputs of the last layout-scene build, retained so an unchanged refresh
 /// can skip the (taffy + reshape) rebuild.
@@ -28,7 +28,7 @@ pub struct SceneBuildCache {
     last: Option<BuiltInputs>,
     canvas_text_height: Option<Rc<CanvasTextHeight>>,
     canvas_line_boxes: CanvasLineBoxes,
-    canvas_rect_strokes: CanvasRectStrokes,
+    canvas_stroke_geometry: CanvasStrokeGeometry,
 }
 
 /// Every value `editor_state_to_active_page_layout_scene` reads off the
@@ -72,8 +72,8 @@ impl SceneBuildCache {
         &self.canvas_line_boxes
     }
 
-    pub fn canvas_rect_strokes(&self) -> &CanvasRectStrokes {
-        &self.canvas_rect_strokes
+    pub fn canvas_stroke_geometry(&self) -> &CanvasStrokeGeometry {
+        &self.canvas_stroke_geometry
     }
 
     /// Build a fresh [`LayoutScene`] only if the scene-relevant inputs (doc,
@@ -122,10 +122,10 @@ impl SceneBuildCache {
             canvas_text_height,
             &mut self.canvas_line_boxes,
         );
-        self.canvas_rect_strokes = if professional_canvas {
-            CanvasRectStrokes::compile(state.active_children(), scene.active_page())
+        self.canvas_stroke_geometry = if professional_canvas {
+            CanvasStrokeGeometry::compile(state.active_children(), scene.active_page())
         } else {
-            CanvasRectStrokes::default()
+            CanvasStrokeGeometry::default()
         };
         self.last = Some(BuiltInputs {
             document_generation,

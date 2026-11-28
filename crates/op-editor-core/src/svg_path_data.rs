@@ -52,6 +52,21 @@ pub(crate) fn svg_path_bounds(d: &str) -> Option<SvgPathBounds> {
     segment_bounds(&absolute_segments(d)?)
 }
 
+pub(crate) fn single_segment(d: &str) -> Option<[crate::Point2D; 2]> {
+    use PathToken::{Cmd, Num};
+
+    let tokens = tokenize_path_impl(d, true)?;
+    let [Cmd(b'M' | b'm'), Num(x), Num(y), Cmd(line @ (b'L' | b'l')), Num(u), Num(v)] =
+        tokens.as_slice()
+    else {
+        return None;
+    };
+    let (u, v) = abs_pt(line.is_ascii_lowercase(), *x, *y, *u, *v);
+    let from = crate::Point2D::new(*x as f32, *y as f32);
+    let to = crate::Point2D::new(u as f32, v as f32);
+    (from.is_finite() && to.is_finite() && from != to).then_some([from, to])
+}
+
 fn absolute_segments(d: &str) -> Option<Vec<Segment>> {
     let tokens = tokenize_path(d);
     if tokens.is_empty() {
@@ -414,12 +429,20 @@ fn abs_pt(rel: bool, cx: f64, cy: f64, x: f64, y: f64) -> (f64, f64) {
 }
 
 fn tokenize_path(d: &str) -> Vec<PathToken> {
+    tokenize_path_impl(d, false).unwrap_or_default()
+}
+
+fn tokenize_path_impl(d: &str, strict: bool) -> Option<Vec<PathToken>> {
     let bytes = d.as_bytes();
     let mut out = Vec::new();
     let mut i = 0usize;
+    let mut comma = false;
     while i < bytes.len() {
         let c = bytes[i];
         if c.is_ascii_alphabetic() {
+            if comma {
+                return None;
+            }
             out.push(PathToken::Cmd(c));
             i += 1;
         } else if c == b'-' || c == b'+' || c == b'.' || c.is_ascii_digit() {
@@ -446,12 +469,21 @@ fn tokenize_path(d: &str) -> Vec<PathToken> {
             }
             if let Ok(n) = d[start..i].parse::<f64>() {
                 out.push(PathToken::Num(n));
+                comma = false;
+            } else if strict {
+                return None;
             }
         } else {
+            if strict && !c.is_ascii_whitespace() {
+                if c != b',' || comma || !matches!(out.last(), Some(PathToken::Num(_))) {
+                    return None;
+                }
+                comma = true;
+            }
             i += 1;
         }
     }
-    out
+    (!comma).then_some(out)
 }
 
 #[cfg(test)]
@@ -465,5 +497,32 @@ mod tests {
         assert_eq!(d.matches('M').count(), 2);
         assert_eq!(bounds.x, 5.0);
         assert_eq!(bounds.y, 5.0);
+    }
+
+    #[test]
+    fn cap_projection_reads_only_well_formed_explicit_move_and_line() {
+        use crate::Point2D;
+
+        assert_eq!(
+            super::single_segment("M12 -5L154 -5"),
+            Some([Point2D::new(12., -5.), Point2D::new(154., -5.)])
+        );
+        assert_eq!(
+            super::single_segment("m12,-5 l142 0"),
+            super::single_segment("M12 -5L154 -5")
+        );
+        for d in [
+            "M0 0, L2 3",
+            "M0,,0 L2 3",
+            "M0 0 L2 3,",
+            "M0 0 2 3",
+            "M0 0 H2",
+            "M0 0L2 3Z",
+            "M0 0L2 3L3 1",
+            "M0 0L0 0",
+            "M0 0L2 $3",
+        ] {
+            assert!(super::single_segment(d).is_none(), "{d}");
+        }
     }
 }

@@ -5,7 +5,7 @@ use crate::layout_scene::{
 };
 use crate::scene_bounds::{node_transform, normalize_rect, BoundsAcc};
 use crate::{Color, Rect};
-use op_pen_loader::CanvasRectStrokes;
+use op_pen_loader::CanvasStrokeGeometry;
 use std::fmt::Write as _;
 
 mod bounds;
@@ -15,6 +15,7 @@ mod composite_tests;
 mod file;
 mod image_metadata;
 mod layer_blur;
+mod open_stroke;
 #[path = "svg_export_rect.rs"]
 mod rect;
 mod text_anchor;
@@ -126,7 +127,7 @@ pub fn serialize_active_page_svg(scene: &LayoutScene) -> Result<String, SvgExpor
 fn active_page_svg(
     scene: &LayoutScene,
     filters: &LayerBlurs,
-    rect_strokes: Option<&CanvasRectStrokes>,
+    stroke_geometry: Option<&CanvasStrokeGeometry>,
 ) -> Result<String, SvgExportError> {
     let Some(page) = scene.active_page() else {
         return Err(SvgExportError::NoActivePage);
@@ -140,7 +141,7 @@ fn active_page_svg(
         glam::Affine2::IDENTITY,
         &[],
         filters,
-        rect_strokes,
+        stroke_geometry,
     )
 }
 
@@ -230,7 +231,7 @@ fn serialize_svg(
     root_xform: glam::Affine2,
     ancestor_clips: &[AncestorClip],
     filters: &LayerBlurs,
-    rect_strokes: Option<&CanvasRectStrokes>,
+    stroke_geometry: Option<&CanvasStrokeGeometry>,
 ) -> Result<String, SvgExportError> {
     let view_x = bounds.origin.x - margin;
     let view_y = bounds.origin.y - margin;
@@ -251,7 +252,7 @@ fn serialize_svg(
         emit_affine_group_start(&mut svg, root_xform);
     }
     for node in nodes {
-        emit_node(&mut svg, node, filters, rect_strokes);
+        emit_node(&mut svg, node, filters, stroke_geometry);
     }
     if wraps_root {
         svg.push_str("</g>");
@@ -392,7 +393,7 @@ fn emit_node(
     out: &mut String,
     n: &SceneNode,
     filters: &LayerBlurs,
-    rect_strokes: Option<&CanvasRectStrokes>,
+    stroke_geometry: Option<&CanvasStrokeGeometry>,
 ) {
     if n.hidden {
         return;
@@ -427,10 +428,12 @@ fn emit_node(
         match &n.kind {
             NodeKind::Rect | NodeKind::Frame if defers_rect_stroke => emit_rect_fill(out, n),
             NodeKind::Rect
-                if rect_strokes.is_some_and(|paths| emit_rect_with_join(out, n, paths)) => {}
+                if stroke_geometry.is_some_and(|paths| emit_rect_with_join(out, n, paths)) => {}
             NodeKind::Rect | NodeKind::Frame => emit_rect(out, n),
             NodeKind::Ellipse => emit_ellipse(out, n),
             NodeKind::Polygon => emit_polygon(out, n),
+            NodeKind::Line | NodeKind::Path
+                if stroke_geometry.is_some_and(|paths| open_stroke::emit(out, n, paths)) => {}
             NodeKind::Line => emit_line(out, n),
             NodeKind::Path => emit_path(out, n),
             NodeKind::Text => emit_text(out, n),
@@ -452,7 +455,7 @@ fn emit_node(
         let _ = write!(out, r#"<g clip-path="url(#clip-{})">"#, svg_id(&n.id));
     }
     for child in n.visible_children() {
-        emit_node(out, child, filters, rect_strokes);
+        emit_node(out, child, filters, stroke_geometry);
     }
     if clips_children {
         out.push_str("</g>");

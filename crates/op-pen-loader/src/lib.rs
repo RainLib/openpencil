@@ -36,6 +36,7 @@ mod layout_repair;
 mod layout_scene;
 mod legacy_payload_repair;
 mod library;
+mod open_segment_cap;
 mod table_default_snapshot;
 // Only the real-shaper (`skia-measure`) build benefits from caching; the
 // estimate backend is already cheap, so the module is gated to avoid dead code
@@ -85,7 +86,7 @@ mod widget_payload_tests;
 pub mod payload;
 pub mod variables;
 
-pub use canvas_stroke_geometry::CanvasRectStrokes;
+pub use canvas_stroke_geometry::CanvasStrokeGeometry;
 pub use canvas_text_height::{CanvasTextHeight, CanvasTextMeasurement};
 /// Build a paint-only, layout-resolved `LayoutScene` from an
 /// `EditorState`. Reuses the same jian `LayoutEngine` + `SkiaMeasure`
@@ -105,6 +106,7 @@ pub use layout_scene::{
     pen_document_to_layout_scene_for_preview_with_measure,
     pen_document_to_layout_scene_with_geometry_mode,
 };
+pub use open_segment_cap::OpenSegmentOutline;
 /// Skips the layout-scene rebuild when the document / active theme / active page
 /// are unchanged — the hosts hold one and drive `refresh_layout_scene` through it.
 pub use scene_cache::SceneBuildCache;

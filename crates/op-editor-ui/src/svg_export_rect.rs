@@ -2,7 +2,7 @@
 
 use super::{
     color_to_rgb, fill_attrs, fill_stroke_attrs, normalize_rect, stroke_attrs, xml_escape,
-    CanvasRectStrokes,
+    CanvasStrokeGeometry,
 };
 use crate::layout_scene::{NodeKind, SceneNode};
 use std::fmt::Write as _;
@@ -25,7 +25,7 @@ pub(super) fn emit_rect_fill(out: &mut String, node: &SceneNode) {
 pub(super) fn emit_rect_with_join(
     out: &mut String,
     node: &SceneNode,
-    paths: &CanvasRectStrokes,
+    paths: &CanvasStrokeGeometry,
 ) -> bool {
     let Some((path, bounds)) = paths.placed_outline(node, node.bounds, 1.0) else {
         return false;

@@ -115,6 +115,12 @@ fn masked_effect_and_non_centered_strokes_keep_exact_old_file_png() {
     };
     let mut source: Value = serde_json::from_str(SOURCE).unwrap();
     let target = "/pages/0/children/0/children/1";
+    // This is the rectangle fallback check. R56 independently projects
+    // eligible open caps, so leave the unrelated control unauthored here.
+    source["pages"][0]["children"][0]["children"][3]["stroke"]
+        .as_object_mut()
+        .unwrap()
+        .remove("cap");
     source.pointer_mut(target).unwrap()["stroke"]["join"] = json!("bevel");
     for (group, key, value) in [
         ("/stroke", "align", json!("inside")),

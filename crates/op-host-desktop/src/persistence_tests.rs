@@ -525,7 +525,7 @@ fn desktop_file_page_keeps_join_pixels_vector_and_editable_source() {
         assert!(!svg.contains("<image"));
         let scene = op_pen_loader::editor_state_to_active_page_export_layout_scene(state);
         let page = scene.active_page().unwrap();
-        let contours = op_pen_loader::CanvasRectStrokes::for_whole_page_output(
+        let contours = op_pen_loader::CanvasStrokeGeometry::for_whole_page_output(
             &state.doc,
             state.ui.active_page_index,
             page,

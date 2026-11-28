@@ -205,6 +205,12 @@ pub fn svg_path_data_bounds(d: &str) -> Option<(f32, f32, f32, f32)> {
         bounds.h as f32,
     ))
 }
+
+/// The source endpoints of one explicit M/m followed by one L/l. Other
+/// path commands keep their existing geometry and paint handling.
+pub fn svg_path_single_segment(d: &str) -> Option<[render_backend::Point2D; 2]> {
+    svg_path_data::single_segment(d)
+}
 pub mod screen_sets;
 pub mod text_edit;
 pub mod text_input_focus;

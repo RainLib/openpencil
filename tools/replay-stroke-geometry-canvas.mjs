@@ -10,8 +10,7 @@ import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
 import {isDeepStrictEqual} from 'node:util';
 import {until,withChrome} from './replay-layer-tree-browser.mjs';
-import {screenPng} from './replay-editor-pixels.mjs';
-import {corners,strokePixels} from './replay-stroke-geometry-pixels.mjs';
+import {captureCalibrated,corners,strokePixels} from './replay-stroke-geometry-pixels.mjs';
 import {strokeFileOutputs} from './replay-stroke-file-output.mjs';
 
 const [,,arg,bundleArg,mode='verify']=process.argv;
@@ -119,10 +118,10 @@ for(const [width,height] of [[1298,1029],[820,700]])for(const dpr of [1,2]){
     };
     const clear=async()=>{await key('Escape');await until(noSelection,'closed selector / no selection paint');};
     const capture=async(name,zoom=1)=>{
-      await until(noSelection,'unselected canvas');await move([25,9]);await stable();
-      const data=await shot(), decoded=screenPng(data);
+      await until(noSelection,'unselected canvas');await move([25,9]);
+      const {data,img:decoded,cal}=await captureCalibrated(stable,shot,img=>marker(img,dpr,zoom));
       assert.deepEqual([decoded.width,decoded.height],[width*dpr,height*dpr]);
-      const cal=marker(decoded,dpr,zoom),[x,y]=cal.origin;
+      const [x,y]=cal.origin;
       const p=corners(x+42*zoom,y+58*zoom,zoom);
       const [lx,ly]=[x+148*zoom,y+185*zoom];
       const legacy=zoom===1?strokePixels(decoded,dpr,[lx-8,ly-8,8,8],{}):null;

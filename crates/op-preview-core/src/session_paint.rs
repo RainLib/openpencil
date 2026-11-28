@@ -26,7 +26,7 @@ use op_editor_ui::layout_scene::{
     BlurEffect, DropShadow, Effect, LayoutScene, SceneNode, SceneStroke, SceneStrokeAlign,
     SceneVideo,
 };
-use op_editor_ui::widgets::canvas_viewport_paint::paint_scene_nodes_with_rect_strokes;
+use op_editor_ui::widgets::canvas_viewport_paint::paint_scene_nodes_with_stroke_geometry;
 use op_editor_ui::widgets::{paint_scene_page_without_video_badge, PaintCx};
 use op_editor_ui::{Color, Point2D, Rect, RenderBackend};
 
@@ -179,14 +179,14 @@ impl PreviewSession {
             // Only a static editor stage uses the authored projection. The
             // promoted/routed or animated runtime can apply its own styles.
             if editor_play && std::ptr::eq(scene, &self.scene) && !self.is_app_mode() {
-                let paths = self.play_rect_strokes.get_or_init(|| {
-                    op_pen_loader::CanvasRectStrokes::for_whole_page_output(
+                let paths = self.play_stroke_geometry.get_or_init(|| {
+                    op_pen_loader::CanvasStrokeGeometry::for_whole_page_output(
                         &self.reset_seed.document,
                         self.reset_seed.active_page_index,
                         page,
                     )
                 });
-                paint_scene_nodes_with_rect_strokes(
+                paint_scene_nodes_with_stroke_geometry(
                     &mut cx,
                     &page.children,
                     viewport_origin,

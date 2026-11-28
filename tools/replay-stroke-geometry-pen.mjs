@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {until,withChrome} from './replay-layer-tree-browser.mjs';
-import {capEnd,corners,strokePixels} from './replay-stroke-geometry-pixels.mjs';
+import {capEnd,corners,directedCapEnd,strokePixels} from './replay-stroke-geometry-pixels.mjs';
 
 const [,,out]=process.argv;
 assert.ok(out,'Usage: node tools/replay-stroke-geometry-pen.mjs OUTPUT');
@@ -185,6 +185,33 @@ await withChrome(async({cdp,js,size,stable,move,click,drag,key,shot})=>{
     await key('z','KeyZ',4);await stable();
     assert.deepEqual(await capture('cap-undo',path.label,regions),caps[1]);
     assert.deepEqual(caps.map(p=>p.map(s=>[s.probes.extension,s.probes.corner])),[[[0,0],[0,0]],[[255,0],[255,0]],[[255,255],[255,255]]]);
+    if(process.env.OPENPENCIL_R56_REFERENCE){
+      await key('Escape');await stable();
+      const before=(await rows()).length;
+      const diagonal=[[595,446],[715,526]];
+      await press('Pen');
+      for(const p of diagonal){await click(p);await stable();}
+      if(await named('Done'))await press('Done');
+      await press('Move');
+      const tilted=await until(async()=>{
+        const current=await rows();
+        return current.length===before+1&&current.find(r=>r.level===2&&r.selected==='true');
+      },'fresh diagonal open path');
+      await chooseRow(tilted.label);await ensureStroke();
+      assert.equal((await alignment()).text,'Center');
+      await log('r56-diagonal-control',{diagonal,stroke:await stroke(),rows:await rows()});
+      const zones=diagonal.map((p,i)=>directedCapEnd(p,diagonal[1-i]));
+      const expected={None:[0,0],Round:[255,0],Square:[255,255]};
+      let round;
+      for(const name of ['None','Round','Square']){
+        const choices=await option(()=>edge('cap'),name);
+        const read=await capture('r56-diagonal-'+name.toLowerCase(),tilted.label,zones,choices);
+        for(const {probes:p} of read)assert.deepEqual([p.extension,p.corner,p.body,p.white,p.normal],[...expected[name],255,0,0]);
+        if(name==='Round')round=read;
+      }
+      await key('z','KeyZ',4);await stable();
+      assert.deepEqual(await capture('r56-diagonal-undo',tilted.label,zones),round);
+    }
   } catch(error) {
     await log('diagnostic',{rows:await rows(),all:await controls(),headers:await headers()});
     await save('diagnostic');

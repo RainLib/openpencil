@@ -226,6 +226,8 @@ pub(super) fn paint_contents<'a>(
                     .stroke_polygon(&pts, stroke.color, stroke.width * zoom);
             }
         }
+        NodeKind::Line | NodeKind::Path
+            if super::segment_cap::paint(cx, node, world_rect, options) => {}
         NodeKind::Line => {
             // Top-left → bottom-right diagonal across the bounds,
             // stroked at the stroke width (or 1.5 if no stroke).

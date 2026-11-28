@@ -230,7 +230,7 @@ pub fn render_file_page_png(
     let bounds = page_bounds(page).ok_or_else(|| ExportError::PageEmpty {
         page_id: page.id.clone(),
     })?;
-    let rect_strokes = op_pen_loader::CanvasRectStrokes::for_whole_page_output(
+    let stroke_geometry = op_pen_loader::CanvasStrokeGeometry::for_whole_page_output(
         &state.doc,
         state.ui.active_page_index,
         page,
@@ -241,7 +241,11 @@ pub fn render_file_page_png(
         clamp_scale(scale),
         MARGIN,
         |canvas| {
-            scene_painter::paint_nodes_with_rect_strokes(canvas, &page.children, &rect_strokes);
+            scene_painter::paint_nodes_with_stroke_geometry(
+                canvas,
+                &page.children,
+                &stroke_geometry,
+            );
         },
     )
 }

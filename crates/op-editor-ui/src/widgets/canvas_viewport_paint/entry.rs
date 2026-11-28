@@ -452,15 +452,15 @@ pub fn paint_scene_nodes(
     paint_scene_nodes_base(cx, nodes, viewport_origin, zoom, cull, None, None, true);
 }
 
-/// Opt in to a whole page's projected authored joins. Editor Play supplies
+/// Opt in to a whole page's projected authored contours. Editor Play supplies
 /// its own video overlay; static raster keeps its ordinary poster chrome.
-pub fn paint_scene_nodes_with_rect_strokes(
+pub fn paint_scene_nodes_with_stroke_geometry(
     cx: &mut PaintCx<'_>,
     nodes: &[SceneNode],
     viewport_origin: Point2D,
     zoom: f32,
     cull: Rect,
-    rect_strokes: &op_pen_loader::CanvasRectStrokes,
+    stroke_geometry: &op_pen_loader::CanvasStrokeGeometry,
     show_video_badge: bool,
 ) {
     paint_scene_nodes_base(
@@ -470,7 +470,7 @@ pub fn paint_scene_nodes_with_rect_strokes(
         zoom,
         cull,
         None,
-        Some(rect_strokes),
+        Some(stroke_geometry),
         show_video_badge,
     );
 }
@@ -483,7 +483,7 @@ fn paint_scene_nodes_base(
     zoom: f32,
     cull: Rect,
     edit_caret: Option<EditCaret>,
-    rect_strokes: Option<&op_pen_loader::CanvasRectStrokes>,
+    stroke_geometry: Option<&op_pen_loader::CanvasStrokeGeometry>,
     show_video_badge: bool,
 ) {
     let _ = paint_scene_nodes_with_options_hiding_mode(
@@ -505,7 +505,7 @@ fn paint_scene_nodes_base(
         false,
         show_video_badge,
         CanvasPaintDetails {
-            rect_strokes,
+            stroke_geometry,
             ..CanvasPaintDetails::default()
         },
     );

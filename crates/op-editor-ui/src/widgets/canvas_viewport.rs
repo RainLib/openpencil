@@ -70,7 +70,7 @@ pub struct EditCaret {
 #[derive(Clone, Copy, Default)]
 pub(crate) struct CanvasPaintDetails<'a> {
     pub(crate) auto_line_boxes: Option<&'a op_editor_core::canvas_line_box::CanvasLineBoxes>,
-    pub(crate) rect_strokes: Option<&'a op_pen_loader::CanvasRectStrokes>,
+    pub(crate) stroke_geometry: Option<&'a op_pen_loader::CanvasStrokeGeometry>,
 }
 
 pub struct CanvasViewport<'a> {
@@ -178,7 +178,7 @@ impl<'a> CanvasViewport<'a> {
     /// Play, export and other consumers can keep the unmodified Jian scene.
     pub fn set_professional_paint_details(&mut self, cache: &'a op_pen_loader::SceneBuildCache) {
         self.set_auto_line_boxes(cache.canvas_line_boxes());
-        self.details.rect_strokes = Some(cache.canvas_rect_strokes());
+        self.details.stroke_geometry = Some(cache.canvas_stroke_geometry());
     }
 }
 

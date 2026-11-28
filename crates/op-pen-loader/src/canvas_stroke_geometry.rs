@@ -1,20 +1,36 @@
-//! Optional rectangle stroke geometry absent from the shared Jian scene types.
-//! Only authored, centered, scalar, solid joins on sharp leaf rectangles
-//! have a measured contour here. Nothing is written back to the document.
+//! Optional authored stroke geometry absent from the shared Jian scene types.
+//! Nothing is written back to the editable document or the legacy scene.
 
 use std::{borrow::Cow, collections::HashMap, fmt::Write};
 
 use jian_ops_schema::{
     node::PenNode,
-    style::{PenFill, StrokeAlign, StrokeJoin, StrokeThickness},
+    style::{PenFill, StrokeAlign, StrokeCap, StrokeJoin, StrokeThickness},
     PenDocument,
 };
 use jian_scene::layout_scene::{NodeKind, SceneNode, ScenePage, SceneStrokeAlign};
 use op_editor_core::render_backend::Rect;
-use op_editor_core::PenNodeExt;
+use op_editor_core::{ImageBlendMode, PenNodeExt};
+
+use crate::open_segment_cap::{authored_cap, OpenSegmentOutline};
 
 #[derive(Default)]
-pub struct CanvasRectStrokes(HashMap<String, PreparedJoin>);
+pub struct CanvasStrokeGeometry {
+    rects: HashMap<String, PreparedJoin>,
+    segments: HashMap<String, OpenSegmentOutline>,
+}
+
+enum AuthoredStyle<'a> {
+    Rect(&'a StrokeJoin),
+    Open(&'a StrokeCap),
+}
+
+#[derive(Clone, Copy)]
+struct Scope {
+    plain_output_only: bool,
+    caps: bool,
+    direct_frame: Option<Rect>,
+}
 
 struct PreparedJoin {
     join: StrokeJoin,
@@ -24,7 +40,7 @@ struct PreparedJoin {
     path: String,
 }
 
-impl CanvasRectStrokes {
+impl CanvasStrokeGeometry {
     pub(crate) fn compile(roots: &[PenNode], page: Option<&ScenePage>) -> Self {
         let Some(page) = page else {
             return Self::default();
@@ -46,25 +62,47 @@ impl CanvasRectStrokes {
     fn compile_page(roots: &[PenNode], page: &ScenePage, plain_output_only: bool) -> Self {
         let mut authored = HashMap::new();
         collect_authored(roots, &mut authored);
-        let mut paths = HashMap::new();
-        if !authored.is_empty() && (!plain_output_only || !page.children.iter().any(reads_backdrop))
-        {
-            compile_scene(&page.children, &authored, &mut paths, plain_output_only);
+        let mut paths = Self::default();
+        if authored.is_empty() {
+            return paths;
         }
-        Self(paths)
+        let has_caps = authored
+            .values()
+            .any(|style| matches!(style, AuthoredStyle::Open(_)));
+        let backdrop = (plain_output_only || has_caps) && page.children.iter().any(reads_backdrop);
+        if !plain_output_only || !backdrop {
+            compile_scene(
+                &page.children,
+                &authored,
+                &mut paths,
+                Scope {
+                    plain_output_only,
+                    caps: has_caps && !backdrop,
+                    direct_frame: None,
+                },
+            );
+        }
+        paths
     }
 
     /// Pair a cached authored join with the actual rectangle being painted.
     /// A transient layout interpolation can resize the scene node but must
     /// still use the same document-pixel stroke thickness.
     pub fn outline(&self, node: &SceneNode) -> Option<Cow<'_, str>> {
-        let entry = self.0.get(node.id.as_str())?;
+        let entry = self.rects.get(node.id.as_str())?;
         let shape = simple_scene_rect(node)?;
         if shape == entry.shape {
             Some(Cow::Borrowed(&entry.path))
         } else {
             outline(&entry.join, shape).map(Cow::Owned)
         }
+    }
+
+    /// Cap geometry is compiled for the resolved leaf and its current size.
+    pub fn open_segment(&self, node: &SceneNode) -> Option<&OpenSegmentOutline> {
+        self.segments
+            .get(node.id.as_str())
+            .filter(|path| path.is_current(node))
     }
 
     /// The shared path lives in a local box that includes its outside half
@@ -92,7 +130,7 @@ impl CanvasRectStrokes {
     }
 }
 
-fn collect_authored<'a>(nodes: &'a [PenNode], out: &mut HashMap<&'a str, &'a StrokeJoin>) {
+fn collect_authored<'a>(nodes: &'a [PenNode], out: &mut HashMap<&'a str, AuthoredStyle<'a>>) {
     for node in nodes {
         if let PenNode::Rectangle(rect) = node {
             if let Some(stroke) = &rect.container.stroke {
@@ -112,10 +150,12 @@ fn collect_authored<'a>(nodes: &'a [PenNode], out: &mut HashMap<&'a str, &'a Str
                         && paint.blend_mode.is_none()
                         && stroke.dash_pattern.as_ref().is_none_or(Vec::is_empty)
                     {
-                        out.insert(node.id_str(), join);
+                        out.insert(node.id_str(), AuthoredStyle::Rect(join));
                     }
                 }
             }
+        } else if let Some(cap) = authored_cap(node) {
+            out.insert(node.id_str(), AuthoredStyle::Open(cap));
         }
         if let Some(children) = node.children() {
             collect_authored(children, out);
@@ -125,40 +165,85 @@ fn collect_authored<'a>(nodes: &'a [PenNode], out: &mut HashMap<&'a str, &'a Str
 
 fn compile_scene(
     nodes: &[SceneNode],
-    authored: &HashMap<&str, &StrokeJoin>,
-    out: &mut HashMap<String, PreparedJoin>,
-    plain_output_only: bool,
+    authored: &HashMap<&str, AuthoredStyle<'_>>,
+    out: &mut CanvasStrokeGeometry,
+    scope: Scope,
 ) {
-    // Leave sibling-mask stacks intact in static outputs.
-    if plain_output_only
+    let masked = (scope.plain_output_only || scope.caps)
         && nodes
             .iter()
-            .any(|node| !node.hidden && (node.is_mask || node.mask_type.is_some()))
-    {
+            .any(|node| !node.hidden && (node.is_mask || node.mask_type.is_some()));
+    if scope.plain_output_only && masked {
         return;
     }
     for node in nodes {
-        if plain_output_only
-            && (node.hidden || !node.effects.is_empty() || !node.effect_stack.is_empty())
-        {
+        let plain = !node.hidden && node.effects.is_empty() && node.effect_stack.is_empty();
+        if scope.plain_output_only && !plain {
             continue;
         }
-        if let Some(&join) = authored.get(node.id.as_str()) {
-            if let Some(shape) = simple_scene_rect(node) {
-                if let Some(path) = outline(join, shape) {
-                    out.insert(
-                        node.id.clone(),
-                        PreparedJoin {
-                            join: join.clone(),
-                            shape,
-                            path,
-                        },
-                    );
+        let caps = scope.caps
+            && plain
+            && !masked
+            && node.composite_opacity == 1.0
+            && node.blend_mode == ImageBlendMode::Normal;
+        match authored.get(node.id.as_str()) {
+            Some(&AuthoredStyle::Rect(join)) => {
+                if let Some(shape) = simple_scene_rect(node) {
+                    if let Some(path) = outline(join, shape) {
+                        out.rects.insert(
+                            node.id.clone(),
+                            PreparedJoin {
+                                join: join.clone(),
+                                shape,
+                                path,
+                            },
+                        );
+                    }
                 }
             }
+            Some(&AuthoredStyle::Open(cap)) if caps => {
+                if let Some(path) = OpenSegmentOutline::compile(cap, node) {
+                    if !scope.plain_output_only
+                        || scope
+                            .direct_frame
+                            .is_some_and(|frame| path.stays_inside(node, frame))
+                    {
+                        out.segments.insert(node.id.clone(), path);
+                    }
+                }
+            }
+            _ => {}
         }
-        compile_scene(&node.children, authored, out, plain_output_only);
+        compile_scene(
+            &node.children,
+            authored,
+            out,
+            Scope {
+                caps,
+                direct_frame: (scope.plain_output_only && caps)
+                    .then(|| output_frame(node))
+                    .flatten(),
+                ..scope
+            },
+        );
     }
+}
+
+fn output_frame(node: &SceneNode) -> Option<Rect> {
+    // A painted, unrounded clipping Frame already owns these output bounds.
+    // Admit only fully contained direct children, without borrowing space
+    // outside the previously validated File or Play crop.
+    (node.kind == NodeKind::Frame
+        && node.clip_content
+        && node.bounds.size.min_element() > 0.0
+        && node.fill.is_some_and(|fill| fill.a > 0.0)
+        && node.gradient.is_none()
+        && node.corner_radius == 0.0
+        && node.corner_radii.is_none_or(|r| r == [0.0; 4])
+        && node.widget.is_none()
+        && node.image_src.is_none()
+        && node.video.is_none())
+    .then_some(node.bounds)
 }
 
 fn reads_backdrop(node: &SceneNode) -> bool {
@@ -246,12 +331,12 @@ mod tests {
         let scene = cache.maybe_rebuild(&state).unwrap();
         let page = scene.active_page().unwrap();
         assert!(cache
-            .canvas_rect_strokes()
+            .canvas_stroke_geometry()
             .outline(page.find("r50-join").unwrap())
             .is_some());
         for id in ["r50-legacy", "r50-cap", "r50-board"] {
             assert!(cache
-                .canvas_rect_strokes()
+                .canvas_stroke_geometry()
                 .outline(page.find(id).unwrap())
                 .is_none());
         }
@@ -266,7 +351,7 @@ mod tests {
             let state = fixture(|node| *node.pointer_mut(field).unwrap() = value);
             let scene = crate::editor_state_to_active_page_layout_scene(&state);
             let page = scene.active_page();
-            let paths = CanvasRectStrokes::compile(state.active_children(), page);
+            let paths = CanvasStrokeGeometry::compile(state.active_children(), page);
             assert!(
                 paths
                     .outline(page.unwrap().find("r50-join").unwrap())
@@ -277,7 +362,7 @@ mod tests {
         let state = fixture(|node| node["stroke"]["dashPattern"] = json!([6, 2]));
         let scene = crate::editor_state_to_active_page_layout_scene(&state);
         let page = scene.active_page();
-        assert!(CanvasRectStrokes::compile(state.active_children(), page)
+        assert!(CanvasStrokeGeometry::compile(state.active_children(), page)
             .outline(page.unwrap().find("r50-join").unwrap())
             .is_none());
     }
@@ -289,20 +374,20 @@ mod tests {
         let scene = cache.maybe_rebuild(&state).unwrap();
         let n = scene.active_page().unwrap().find("r50-join").unwrap();
         assert!(cache
-            .canvas_rect_strokes()
+            .canvas_stroke_geometry()
             .outline(n)
             .unwrap()
             .contains("A12 12"));
         assert!(cache.maybe_rebuild(&state).is_none());
         state.editor_ui.preview.mode = true;
         assert!(cache.maybe_rebuild(&state).is_some());
-        assert!(cache.canvas_rect_strokes().outline(n).is_none());
+        assert!(cache.canvas_stroke_geometry().outline(n).is_none());
         state.editor_ui.preview.mode = false;
         state.set_active_page(1);
         assert!(cache.maybe_rebuild(&state).is_some());
-        assert!(cache.canvas_rect_strokes().outline(n).is_none());
+        assert!(cache.canvas_stroke_geometry().outline(n).is_none());
         state.set_active_page(0);
         assert!(cache.maybe_rebuild(&state).is_some());
-        assert!(cache.canvas_rect_strokes().outline(n).is_some());
+        assert!(cache.canvas_stroke_geometry().outline(n).is_some());
     }
 }

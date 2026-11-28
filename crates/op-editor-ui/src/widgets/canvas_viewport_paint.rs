@@ -66,6 +66,8 @@ mod path_points;
 mod rect_join;
 #[path = "canvas_viewport_paint/reveal.rs"]
 mod reveal;
+#[path = "canvas_viewport_paint/segment_cap.rs"]
+mod segment_cap;
 #[path = "canvas_viewport_paint/shapes.rs"]
 mod shapes;
 #[path = "canvas_viewport_paint/vector_mask.rs"]
@@ -74,7 +76,7 @@ mod vector_mask;
 #[cfg(test)]
 pub(crate) use entry::paint_scene_nodes_with_options_hiding;
 pub use entry::{
-    paint_node, paint_scene_nodes, paint_scene_nodes_with_rect_strokes, paint_scene_page,
+    paint_node, paint_scene_nodes, paint_scene_nodes_with_stroke_geometry, paint_scene_page,
     paint_scene_page_with_options, paint_scene_page_without_video_badge,
 };
 #[allow(unused_imports)]

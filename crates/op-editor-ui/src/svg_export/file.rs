@@ -1,8 +1,8 @@
 //! File/Inspector SVG only. Keep clipboard and code generation on their existing path.
 
 use super::{
-    active_page_svg, layer_blur::LayerBlur, node_svg, CanvasRectStrokes, LayerBlurs, SelectionClip,
-    SvgExportError,
+    active_page_svg, layer_blur::LayerBlur, node_svg, CanvasStrokeGeometry, LayerBlurs,
+    SelectionClip, SvgExportError,
 };
 use crate::layout_scene::{
     stable_image_source_id, LayoutScene, NodeKind, SceneFillLayer, SceneFillType, SceneGradient,
@@ -54,20 +54,24 @@ pub fn serialize_editor_file_svg(
 ) -> Result<String, SvgExportError> {
     let selected = (state.selection_count() == 1 && state.selection.anchor.is_real())
         .then(|| state.selection.anchor.as_str());
-    let rect_strokes = if selected.is_none() {
+    let stroke_geometry = if selected.is_none() {
         scene.active_page().map(|page| {
-            CanvasRectStrokes::for_whole_page_output(&state.doc, state.ui.active_page_index, page)
+            CanvasStrokeGeometry::for_whole_page_output(
+                &state.doc,
+                state.ui.active_page_index,
+                page,
+            )
         })
     } else {
         None
     };
-    serialize_file(scene, selected, rect_strokes.as_ref(), rasterize)
+    serialize_file(scene, selected, stroke_geometry.as_ref(), rasterize)
 }
 
 fn serialize_file(
     mut scene: LayoutScene,
     selected: Option<&str>,
-    rect_strokes: Option<&CanvasRectStrokes>,
+    stroke_geometry: Option<&CanvasStrokeGeometry>,
     mut rasterize: impl FnMut(SvgBitmap<'_>) -> Result<Vec<u8>, SvgExportError>,
 ) -> Result<String, SvgExportError> {
     let page = scene
@@ -112,7 +116,7 @@ fn serialize_file(
         node_svg(&scene, id, &plan.filters, clip)
     } else {
         prepare_nodes(&mut page.children, &mut plan, &mut rasterize)?;
-        active_page_svg(&scene, &plan.filters, rect_strokes)
+        active_page_svg(&scene, &plan.filters, stroke_geometry)
     }
 }
 
