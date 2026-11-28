@@ -1,0 +1,12 @@
+{
+  "source": "f46f50879",
+  "packagePath": "target/web-package/op_host_web_bg.wasm",
+  "sha256": "8b29bd8b905d3835605f168192cba0815f00835d982bdaf549b0d3c7a139cbaf",
+  "gzipBytes": 6285751,
+  "limit": 6291456,
+  "margin": 5705,
+  "envImports": 0,
+  "publishedWasm": [
+    "op_host_web_bg.wasm"
+  ]
+}

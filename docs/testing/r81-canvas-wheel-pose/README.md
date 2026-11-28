@@ -1,6 +1,6 @@
 # R81 · 比同一个镜头，再比较放映起始板
 
-[对照结论](report.md) · [参考与旧包](evidence/baseline.json) · [可复算的基线截图与回执](evidence/baseline-traces.tar.gz)
+[对照结论](report.md) · [基线汇总](evidence/baseline.json) · [候选严格汇总](evidence/verified.json) · [基线原始回执](evidence/baseline-traces.tar.gz) · [候选原始回执](evidence/verified-traces.tar.gz)
 
 使用 [同一个 A/C/B 可编辑稿](../r48-deck-fallback/east.op)。Pen 在匿名空白会话建三块板，先断网再写入。OpenPencil 实际从回环 daemon 打开独立副本。两端只取合成截图、可见 UI 和可信滚轮事件的实际交付数值。记录 CDP 输入与 DOM 收到的值，不假设 DPR 2 时它们相等。
 
@@ -25,3 +25,5 @@ node "$r81/analyze.mjs" "$proof" --strict > "$proof/comparison.json"
 CARGO_BUILD_JOBS=2 bash scripts/cargo-local-verify.sh test --locked --offline --release \
   -p op-host-web --no-default-features --features canvaskit --lib pan_tests
 ```
+
+离线复算只需把 `baseline-traces.tar.gz` 与 `verified-traces.tar.gz` 解压到同一目录，运行 `--strict` 并与 `evidence/verified.json` 逐字节比较。 [正式包指纹](evidence/package.json)

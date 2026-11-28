@@ -91,4 +91,4 @@ const evidence = await Promise.all(['wide', 'narrow'].map(async lane => {
   return {lane, qualified, maximumModelError, maximumCandidateDelta: mode ? maximumCandidateDelta : null,
     measurements, launches};
 }));
-console.log(JSON.stringify(evidence, null, 2));
+console.log('[\n' + evidence.map(item => JSON.stringify(item)).join(',\n') + '\n]');
