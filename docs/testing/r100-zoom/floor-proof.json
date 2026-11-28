@@ -1,0 +1,87 @@
+{
+  "label": "2%",
+  "dragCss": [
+    30,
+    20
+  ],
+  "size": [
+    1500,
+    1000
+  ],
+  "scale": [
+    0.02,
+    0.02
+  ],
+  "fields": [
+    {
+      "value": "Rectangle",
+      "name": null,
+      "title": "",
+      "nearby": "",
+      "label": ""
+    },
+    {
+      "value": "-2900",
+      "name": null,
+      "title": "",
+      "nearby": "X",
+      "label": "X\nY"
+    },
+    {
+      "value": "300",
+      "name": null,
+      "title": "",
+      "nearby": "Y",
+      "label": "X\nY"
+    },
+    {
+      "value": "0°",
+      "name": null,
+      "title": "",
+      "nearby": "",
+      "label": "X\nY"
+    },
+    {
+      "value": "1500",
+      "name": null,
+      "title": "",
+      "nearby": "W",
+      "label": "W\nH"
+    },
+    {
+      "value": "1000",
+      "name": null,
+      "title": "",
+      "nearby": "H",
+      "label": "W\nH"
+    },
+    {
+      "value": "100",
+      "name": null,
+      "title": "",
+      "nearby": "",
+      "label": ""
+    },
+    {
+      "value": "0",
+      "name": null,
+      "title": "",
+      "nearby": "",
+      "label": ""
+    },
+    {
+      "value": "CCCCCC",
+      "name": null,
+      "title": "",
+      "nearby": "",
+      "label": "%"
+    },
+    {
+      "value": "100",
+      "name": null,
+      "title": "",
+      "nearby": "%",
+      "label": "%"
+    }
+  ]
+}

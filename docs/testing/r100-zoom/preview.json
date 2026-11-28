@@ -1,0 +1,13 @@
+{
+  "url": "http://127.0.0.1:4310/pkg/op_host_web_bg.wasm",
+  "priorWasmSha256": "82e4bab7147a5a01475c47b7bd7e64651bba68b850089c3632fa0982a921a9ce",
+  "servedWasmSha256": "f08e3568db472a9369c0c3d504b908126df76c8e4bf7e2fd0badb9a90fd0fceb",
+  "projectSha256BeforeAndAfter": "952c362a879e107a085bbb5672f7e86212381577984b5e3830a11ca245c7a9b9",
+  "browser": {
+    "width": 2596,
+    "height": 2058,
+    "tool": "Move",
+    "served": "http://127.0.0.1:4310/pkg/op_host_web_bg.wasm",
+    "actualFetch": true
+  }
+}
