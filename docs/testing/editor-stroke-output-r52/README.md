@@ -8,7 +8,7 @@ ED-01 / FX-06，从 `7b5c04112` 起。专业画布、整活跃页 File PNG、整
 | --- | --- |
 | 专业画布 | `SceneBuildCache` 继续把原稿的 Join 配到 resolved page，由共享矩形 painter 单次 even-odd 抗锯齿画出外角和内孔。轮廓与摆放逻辑都在 `op-pen-loader::CanvasRectStrokes` |
 | Web File PNG / 桌面 File PNG | 浏览器真实 File 下载经 `/api/export/raster`，桌面经 `persistence::export_editor_state_to_path`。无单选的 PNG 进入同一个 `render_file_page_png`，复用共享 painter 和原来的 raster bounds、scale、Skia 编码。选单层/画板 PNG、Layers Copy PNG、场景级 PNG API、JPEG/WebP/PDF 继续原入口 |
-| Web File SVG / 桌面 File SVG | 两端调用 `serialize_editor_file_svg`。整页把同一轮廓写成一条填色的 `<path fill-rule="evenodd">`，原矩形填充、透明度、变换及 Frame 裁剪仍走原 writer。未引入位图、滤镜或 SVG 裁剪改写。不变更单层 SVG（含 R47 隔离）、既有位图 patch 和复制 SVG |
+| Web File SVG / 桌面 File SVG | 两端调用 `serialize_editor_file_svg`。整页把同一轮廓写成一条填色的 `<path fill-rule="evenodd">`，原矩形填充、透明度、变换及 Frame 裁剪仍走原 writer。未引入位图、滤镜或 SVG 裁剪改写。不变更单层 SVG（含 R42 单叶隔离）、既有位图 patch 和复制 SVG |
 | 编辑器 Play | Canvas 段和静态 Deck 走 `PresentationHost::paint_editor_play_stage`，在实际会话的原始活跃页快照上按需编译一次轮廓。不改变普通 `PreviewSession::paint_scene`、路由/转场、设备框或已由运行时样式覆盖的帧。MP4、动效出图及基础播放时钟未改 |
 
 新输出不进入带效果的子树或遮罩兄弟栈。有读取背景的效果时，整页保留旧画法，避免把变化传给背景采样。默认/未设 Join、Inside/Outside、零宽与现有非合格描边继续走原 painter。未改 Jian 或 gitlink。
