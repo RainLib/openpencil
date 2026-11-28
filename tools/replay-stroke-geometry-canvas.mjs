@@ -205,10 +205,20 @@ for(const [width,height] of [[1298,1029],[820,700]])for(const dpr of [1,2]){
       const dl=join(work,'downloads');await mkdir(dl);
       await cdp('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:dl});
       await fileChoice(/^Save$/);
-      const name=await until(async()=> (await readdir(dl)).find(e=>e.endsWith('.op')),'detached real Save');
-      const reopened=JSON.parse(await readFile(join(dl,name),'utf8'));
+      const {download,reopened}=await until(async()=>{
+        const name=(await readdir(dl)).find(e=>e.endsWith('.op'));
+        if(!name)return null;
+        const download=join(dl,name);
+        // Chrome can create the final path before the download is readable.
+        try {
+          return {download,reopened:JSON.parse(await readFile(download,'utf8'))};
+        } catch(error) {
+          if(error instanceof SyntaxError||error.code==='ENOENT')return null;
+          throw error;
+        }
+      },'complete detached real Save');
       assert.deepEqual(reopened.pages,disk.pages);
-      await copyFile(join(dl,name),join(out,tag+'-reopened.op'));
+      await copyFile(download,join(out,tag+'-reopened.op'));
       checks.file={status:200,undoBeforeAfter:[false,true,false],join:target(reopened).stroke.join,
         cap:children(reopened).find(n=>n.id==='r50-cap').stroke.cap,cleanReopen:true};
       compareStages(stages);
