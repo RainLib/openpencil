@@ -42,7 +42,7 @@ use crate::ime_input::{SEARCH_COMPOSITION_ATTR, SEARCH_VALUE_ATTR};
 use op_editor_ui::accessibility_regions::{
     is_file_menu_id, is_zoom_menu_id, slides_a11y_ids as slides, DASHBOARD_DIALOG_ID,
     DASHBOARD_TRIGGER_ID, EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID, FILE_MENU_ID,
-    FILE_MENU_TRIGGER_ID, GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID, LAYER_MENU_ID, PRIMITIVES_MENU_ID,
+    FILE_MENU_TRIGGER_ID, GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID,
     RUN_SETTINGS_DIALOG_ID, RUN_SETTINGS_SEARCH_ID, ZOOM_MENU_ID, ZOOM_TRIGGER_ID,
 };
 
@@ -156,7 +156,7 @@ impl A11yDomMirror {
         if was_search && !is_search {
             self.release_editor_search_input(search_id);
         }
-        let menu = |id: NodeId| matches!(id.0, PRIMITIVES_MENU_ID | LAYER_MENU_ID);
+        let menu = |id: NodeId| op_editor_ui::widgets::editor_menus::is_rail_menu_root(id.0);
         let was_rail_menu = self.elements.keys().copied().any(menu);
         let is_rail_menu = tree.nodes.iter().any(|(id, _)| menu(*id));
         let focused_id = self.document.active_element().and_then(|element| {

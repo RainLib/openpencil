@@ -24,6 +24,12 @@ pub const LAYER_MENU_ID: u64 = 71_003;
 pub const MOVE_TOOLS_TRIGGER_ID: u64 = 71_011;
 const MOVE_TOOLS_MENU_ID: u64 = 71_012;
 const MOVE_TOOL_ITEM: u64 = 71_013;
+
+/// The browser mirror takes focus for the same hosted rail roots it paints.
+pub fn is_rail_menu_root(id: u64) -> bool {
+    matches!(id, MOVE_TOOLS_MENU_ID | PRIMITIVES_MENU_ID | LAYER_MENU_ID)
+}
+
 const RAIL_CONTROLS: [(MenuFocus, u64); 10] = [
     (MenuFocus::MoveTools, MOVE_TOOLS_TRIGGER_ID),
     (MenuFocus::Primitives, PRIMITIVES_TRIGGER_ID),

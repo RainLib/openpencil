@@ -42,7 +42,7 @@ function observe() {
       focusVisible:el.matches(':focus-visible'), tab:el.tabIndex};
   };
   for (const type of ['pointermove','pointerdown','pointerup','click','keydown','keyup','focusin']) addEventListener(type,e =>
-    events.push({type,key:e.key,x:e.clientX,y:e.clientY,trusted:e.isTrusted,
+    events.push({type,key:e.key,x:e.clientX,y:e.clientY,offsetX:e.offsetX,offsetY:e.offsetY,trusted:e.isTrusted,
       target:e.target.getAttribute?.('aria-label'),shift:e.shiftKey||false}),true);
   window.r83 = {
     read() {
@@ -227,9 +227,17 @@ async function run(b, base) {
     assert.equal(hover.tabs.Layers.pressed,'true');
     await resting();
     if (mode === 'verify') {
-      await b.click([284.5,78.5]); // the measured 1px gap, not a tab
-      await b.click([329,78.5]); // no pretend Components destination in OpenPencil
-      await until(async()=>(await art())?.selected==='true','no selection side effect');
+      // The CanvasKit listener receives integer offsetX/Y, so choose an
+      // integral pixel inside the half-open 1px gap.
+      for (const [point,tag] of [[[284,78],'gap'],[[329,78],'empty-destination']]) {
+        await b.click(point);
+        await resting();
+        const [after] = await record(view,tag,false);
+        assert.equal(after.tabs.Layers.pressed,'true',tag+' must not activate a tab');
+        assert.deepEqual(after.rows.filter(row=>row.selected==='true').map(row=>row.name),[selectionName],
+          tag+' must not clear or change canvas selection');
+        assert.deepEqual((await mirror()).selectedIds,selection.selectedIds);
+      }
     }
 
     // Pen starts Tab on the clicked button. OP's semantic mirror accepts a

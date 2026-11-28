@@ -321,7 +321,14 @@ impl SlidesPanelTabs {
             LeftPanelTab::Layers,
             LeftPanelTab::Slides,
         ] {
-            if contains(self.rect_of(tab), point) {
+            let rect = self.rect_of(tab);
+            // The workbench targets are half-open, including when the
+            // browser delivers an integer offset on the 1px separator.
+            if contains(rect, point)
+                && (!self.workspace_strip
+                    || (point.x < rect.origin.x + rect.size.x
+                        && point.y < rect.origin.y + rect.size.y))
+            {
                 return Some(match tab {
                     LeftPanelTab::Chat => SlidesPanelTarget::ChatTab,
                     LeftPanelTab::Layers => SlidesPanelTarget::LayersTab,

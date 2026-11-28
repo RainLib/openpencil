@@ -42,7 +42,7 @@ fn workbench_navigation_keeps_tab_hit_regions_fixed_when_the_body_switches() {
         assert_eq!(state.editor_ui.slides_panel.tab, LeftPanelTab::Layers);
         assert!(row().press(&mut state, slides));
         assert_eq!(state.editor_ui.slides_panel.tab, LeftPanelTab::Layers);
-        let gap = Point2D::new(284.5, 78.5);
+        let gap = Point2D::new(284.0, 78.0);
         assert!(layers.hit(gap).is_none());
         let blank = Point2D::new(329.0, 78.5);
         assert!(layers.hit(blank).is_none());
