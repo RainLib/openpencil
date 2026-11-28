@@ -186,40 +186,52 @@ fn pixel_grid_only_paints_in_professional_editing_above_the_threshold() {
     let mut state = sample_state();
     state.editor_ui.home.visible = false;
     let scene = LayoutScene::default();
-    let shader_fills = |viewport: CanvasViewport<'_>| {
-        let mut backend = RecordingBackend::default();
-        viewport.paint(
-            &mut PaintCx {
-                backend: &mut backend,
-            },
-            Rect::xywh(0.0, 0.0, 320.0, 240.0),
-        );
-        backend.shader_fills
+    let assert_grid = |viewport: CanvasViewport<'_>, visible: bool| {
+        let viewport_rect = Rect::xywh(0.0, 0.0, 320.0, 240.0);
+        for supported in [false, true] {
+            let mut backend = RecordingBackend {
+                adaptive_grid_supported: supported,
+                ..Default::default()
+            };
+            viewport.paint(
+                &mut PaintCx {
+                    backend: &mut backend,
+                },
+                viewport_rect,
+            );
+            assert_eq!(backend.adaptive_grid_attempts, usize::from(visible));
+            if !supported && visible {
+                assert_eq!(backend.shader_fills, 1);
+                assert_eq!(backend.difference_layers, [0.15]);
+            } else {
+                assert_eq!(backend.shader_fills, 0);
+                assert!(backend.difference_layers.is_empty());
+            }
+        }
     };
 
     state.viewport.zoom = 4.0;
-    assert_eq!(shader_fills(CanvasViewport::from_editor(&state, &scene)), 0);
+    assert_grid(CanvasViewport::from_editor(&state, &scene), false);
     state.viewport.zoom = 8.0;
-    assert_eq!(shader_fills(CanvasViewport::from_editor(&state, &scene)), 1);
+    assert_grid(CanvasViewport::from_editor(&state, &scene), true);
     assert!(state.set_active_page_background_color(Some("#222244".into())));
-    assert_eq!(shader_fills(CanvasViewport::from_editor(&state, &scene)), 1);
+    assert_grid(CanvasViewport::from_editor(&state, &scene), true);
 
     state.editor_ui.agent_settings.show_pixel_grid = false;
-    assert_eq!(shader_fills(CanvasViewport::from_editor(&state, &scene)), 0);
+    assert_grid(CanvasViewport::from_editor(&state, &scene), false);
     state.editor_ui.agent_settings.show_pixel_grid = true;
     state.editor_ui.preview.mode = true;
-    assert_eq!(shader_fills(CanvasViewport::from_editor(&state, &scene)), 0);
+    assert_grid(CanvasViewport::from_editor(&state, &scene), false);
     state.editor_ui.preview.mode = false;
+    state.editor_ui.home.visible = true;
+    assert_grid(CanvasViewport::from_editor(&state, &scene), false);
+    state.editor_ui.home.visible = false;
     state.editor_ui.workspace.active = true;
     state.editor_ui.workspace.visible = true;
-    assert_eq!(shader_fills(CanvasViewport::from_editor(&state, &scene)), 0);
-    assert_eq!(
-        shader_fills(CanvasViewport::from_scene(
-            &scene,
-            state.viewport,
-            Theme::light()
-        )),
-        0
+    assert_grid(CanvasViewport::from_editor(&state, &scene), false);
+    assert_grid(
+        CanvasViewport::from_scene(&scene, state.viewport, Theme::light()),
+        false,
     );
 }
 

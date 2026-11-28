@@ -67,6 +67,7 @@ pub(super) fn jian_color_to_color4f(c: Color) -> skia_safe::Color4f {
 // / `_radial_gradient`) and their helpers live in the sibling
 // `gradient.rs` so this spine stays under the 800-line cap. The
 // methods are added to `NativeBackend` via a sibling `impl` block.
+mod adaptive_contrast;
 mod caches;
 mod gradient;
 mod image;
@@ -131,6 +132,8 @@ pub struct NativeBackend {
     /// cache above): compile-once-per-unique-source so per-frame
     /// repaints reuse the program instead of recompiling.
     shader_cache: jian_skia::ShaderCache,
+    /// Lazy, including a failed compile on an unsupported Skia build.
+    adaptive_contrast_effect: Option<Result<skia_safe::RuntimeEffect, String>>,
 }
 
 /// One resident raster image and its LRU accounting. `covers_edge_px`
@@ -263,6 +266,7 @@ impl NativeBackend {
             svg_raster_cache_order: std::collections::VecDeque::new(),
             dot_point_buffer: Vec::new(),
             shader_cache: jian_skia::ShaderCache::new(),
+            adaptive_contrast_effect: None,
         };
         // Pre-warm the per-codepoint typeface cache with every CJK
         // glyph that appears in the chrome (top bar, layer panel,

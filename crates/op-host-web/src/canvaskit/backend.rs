@@ -12,13 +12,18 @@ use op_editor_ui::{
 };
 use wasm_bindgen::prelude::*;
 
-use super::bindings::{op_ck_init, set_image_cache_factory, web_image_cache_factory, OpCk};
+use super::bindings::{
+    adaptive_contrast_mask_factory, op_ck_init, set_adaptive_contrast_mask_factory,
+    set_image_cache_factory, web_image_cache_factory, OpCk,
+};
 use super::convert::{
     image_blend_mode_code, image_draw_mode_code, normalized_tile_scale, svg_path_even_odd,
     valid_original_size,
 };
 use super::ops;
-use op_editor_ui::render_backend::{TextureFilter, TextureLayer, TextureShader};
+use op_editor_ui::render_backend::{
+    TextureFilter, TextureLayer, TextureShader, ADAPTIVE_CONTRAST_BLENDER_SKSL,
+};
 
 /// `RenderBackend` over CanvasKit. Paints in logical (CSS) pixels; `begin_frame`
 /// applies the device-pixel-ratio so output matches the native backend.
@@ -162,6 +167,16 @@ impl RenderBackend for CanvasKitBackend {
             &self.ck, rect, radii, rows, cols, colors, opacity,
         );
     }
+    fn try_fill_adaptive_contrast_mask(
+        &mut self,
+        rect: Rect,
+        mask_sksl: &'static str,
+        uniforms: &[(&str, &[f32])],
+        opacity: f32,
+    ) -> bool {
+        ops::try_fill_adaptive_contrast_mask(&self.ck, rect, mask_sksl, uniforms, opacity)
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn fill_round_rect_shader(
         &mut self,
@@ -750,6 +765,10 @@ pub async fn init_backend(
     let image_cache_factory = web_image_cache_factory();
     set_image_cache_factory(&image_cache_factory);
     super::texture::install_factory();
+    set_adaptive_contrast_mask_factory(
+        &adaptive_contrast_mask_factory(),
+        ADAPTIVE_CONTRAST_BLENDER_SKSL,
+    );
     let promise = op_ck_init(canvas_id)?;
     let ck_val = wasm_bindgen_futures::JsFuture::from(promise).await?;
     let ck: OpCk = ck_val.unchecked_into();

@@ -27,3 +27,7 @@ pub use jian_widgets::painter::{
     TextLayout, TextureBlend, TextureComposite, TextureFilter, TextureInput, TextureLayer,
     TextureShader,
 };
+
+/// Internal destination blender for the editor's adaptive coverage mask.
+/// Native Skia and CanvasKit consume the same source on sRGB targets.
+pub const ADAPTIVE_CONTRAST_BLENDER_SKSL: &str = include_str!("adaptive_contrast.sksl");

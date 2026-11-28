@@ -23,9 +23,14 @@ function copyBytes(u8) {
 
 let createWebImageCaches = null;
 let createTexturePipeline = null;
+let createAdaptiveContrastMask = null;
 
 export function setTexturePipelineFactory(factory) {
   createTexturePipeline = factory;
+}
+
+export function setAdaptiveContrastMaskFactory(factory, blenderSksl) {
+  createAdaptiveContrastMask = (CK, makeMask) => factory(CK, makeMask, blenderSksl);
 }
 
 const TEXT_SCALE_STEPS_PER_OCTAVE = 4;
@@ -323,6 +328,9 @@ export async function opCkInit(canvasId) {
   let canvas = surface.getCanvas();
   const el = document.getElementById(canvasId);
   const runtimeEffects = opCkCreateRuntimeEffectCache(CK);
+  const makeRectShader = (sksl, names, values, arities, x, y, w, h) =>
+    opCkMakeRuntimeShaderForRect(runtimeEffects.get(sksl), names, values, arities, x, y, w, h);
+  const paintAdaptiveContrastMask = createAdaptiveContrastMask?.(CK, makeRectShader);
 
   const systemTypefaces = [];
   const systemTypefaceKeys = new Set();
@@ -722,16 +730,7 @@ export async function opCkInit(canvasId) {
     fallback,
   ) => {
     const alpha = opCkClampUnit(opacity);
-    const shader = opCkMakeRuntimeShaderForRect(
-      runtimeEffects.get(sksl),
-      uniformNames,
-      uniforms,
-      uniformArities,
-      x,
-      y,
-      w,
-      h,
-    );
+    const shader = makeRectShader(sksl, uniformNames, uniforms, uniformArities, x, y, w, h);
     if (!shader) {
       canvas.drawRRect(rrect, fillPaint(
         opCkClampUnit(fallback[0]),
@@ -1137,6 +1136,9 @@ export async function opCkInit(canvasId) {
     finishTextureLayer(...args) { textures?.finish(...args); },
     drawTextureShader(...args) { return textures?.drawShader(...args) ?? false; },
     filterTextureLayer(...args) { textures?.filter(...args); },
+    tryFillAdaptiveContrastMask(...args) {
+      return paintAdaptiveContrastMask?.(canvas, ...args) ?? false;
+    },
     createExportSurface(width, height) {
       // Match the daemon's premultiplied raster. CanvasKit.MakeSurface uses
       // an unpremultiplied buffer, which can round translucent blends

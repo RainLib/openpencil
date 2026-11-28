@@ -16,6 +16,11 @@ extern "C" {
     pub(super) fn set_image_cache_factory(factory: &js_sys::Function);
     #[wasm_bindgen(js_name = setTexturePipelineFactory)]
     pub(super) fn set_texture_pipeline_factory(factory: &js_sys::Function);
+    #[wasm_bindgen(js_name = setAdaptiveContrastMaskFactory)]
+    pub(super) fn set_adaptive_contrast_mask_factory(
+        factory: &js_sys::Function,
+        blender_sksl: &str,
+    );
 
     /// The bridge object: flat scalar-arg ops over a CanvasKit canvas.
     ///
@@ -265,6 +270,19 @@ extern "C" {
         colors: &[f32],
         opacity: f32,
     );
+    #[wasm_bindgen(method, js_name = tryFillAdaptiveContrastMask)]
+    pub(super) fn try_fill_adaptive_contrast_mask(
+        this: &OpCk,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        mask_sksl: &str,
+        names: &js_sys::Array,
+        values: &[f32],
+        arities: &[u32],
+        opacity: f32,
+    ) -> bool;
     #[wasm_bindgen(method, js_name = fillRoundRectShader)]
     pub(super) fn fill_round_rect_shader(
         this: &OpCk,
@@ -715,4 +733,10 @@ extern "C" {
 extern "C" {
     #[wasm_bindgen(js_name = texturePipelineFactory)]
     pub(super) fn texture_pipeline_factory() -> js_sys::Function;
+}
+
+#[wasm_bindgen(module = "/src/op_ck_adaptive_contrast.js")]
+extern "C" {
+    #[wasm_bindgen(js_name = adaptiveContrastMaskFactory)]
+    pub(super) fn adaptive_contrast_mask_factory() -> js_sys::Function;
 }

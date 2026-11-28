@@ -62,8 +62,13 @@ pub(super) fn paint(cx: &mut PaintCx<'_>, rect: Rect, canvas_origin: Point2D, vi
         ("pitch", &pitch),
         ("physicalScale", &physical_scale),
     ];
-    // Difference uses the actual rendered backdrop in both existing
-    // compositors. Pen's line tint instead chooses black or white by luma.
+    if cx
+        .backend
+        .try_fill_adaptive_contrast_mask(rect, MASK, &uniforms, opacity)
+    {
+        return;
+    }
+    // Preserve the previous approximation on non-participating painters.
     cx.backend
         .push_composite_layer(rect, opacity, ImageBlendMode::Difference);
     cx.backend

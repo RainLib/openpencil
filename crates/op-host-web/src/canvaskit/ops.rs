@@ -24,6 +24,27 @@ pub(super) fn flatten_shader_uniforms(uniforms: &[(&str, &[f32])]) -> (Array, Ve
     (names, values, arities)
 }
 
+pub(super) fn try_fill_adaptive_contrast_mask(
+    ck: &OpCk,
+    rect: Rect,
+    mask_sksl: &'static str,
+    uniforms: &[(&str, &[f32])],
+    opacity: f32,
+) -> bool {
+    let (names, values, arities) = flatten_shader_uniforms(uniforms);
+    ck.try_fill_adaptive_contrast_mask(
+        rect.origin.x,
+        rect.origin.y,
+        rect.size.x,
+        rect.size.y,
+        mask_sksl,
+        &names,
+        &values,
+        &arities,
+        opacity,
+    )
+}
+
 pub(super) fn fill_rect(ck: &OpCk, rect: Rect, color: Color) {
     ck.fill_rect(
         rect.origin.x,

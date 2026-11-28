@@ -72,6 +72,9 @@ struct RecordingBackend {
     dots: usize,
     mesh_fills: usize,
     shader_fills: usize,
+    adaptive_grid_supported: bool,
+    adaptive_grid_attempts: usize,
+    difference_layers: Vec<f32>,
     /// One `(radians, pivot)` per [`Op::Rotate`], in op order.
     rotations: Vec<(f32, Point2D)>,
     /// One `(scale, pivot)` per [`Op::Scale`], in op order.
@@ -188,6 +191,22 @@ impl crate::RenderBackend for RecordingBackend {
     ) {
         self.shader_fills += 1;
         self.ops.push(Op::Fill);
+    }
+    fn try_fill_adaptive_contrast_mask(
+        &mut self,
+        _: Rect,
+        _: &'static str,
+        _: &[(&str, &[f32])],
+        _: f32,
+    ) -> bool {
+        self.adaptive_grid_attempts += 1;
+        self.adaptive_grid_supported
+    }
+    fn push_composite_layer(&mut self, _: Rect, opacity: f32, mode: crate::ImageBlendMode) {
+        if mode == crate::ImageBlendMode::Difference {
+            self.difference_layers.push(opacity);
+        }
+        self.save();
     }
     fn resize(&mut self, _: u32, _: u32) {}
     fn dpi_scale(&self) -> f32 {
