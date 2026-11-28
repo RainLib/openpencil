@@ -13,20 +13,14 @@ use super::WidgetHostNative;
 use op_editor_core::size_class::MobileSheetKind;
 use op_editor_core::LeftPanelTab;
 use op_editor_ui::widgets::host_canvas_geometry as canvas_geometry;
+use op_editor_ui::widgets::SlidesPanelTabs;
 use op_editor_ui::widgets::{slides_panel_accessibility as a11y, slides_panel_flow as flow};
-use op_editor_ui::widgets::{BoardChip, SlidesPanelLayout, SlidesPanelTabs};
 use op_editor_ui::{Point2D, Rect, RenderBackend};
 use op_preview_core::presentation_host::PresentationHost;
 
 use crate::backend::NativeFrameBackend;
 
-/// Everything an event or a paint needs about the panel: the slides,
-/// the one the camera is on, and where the rows are.
-pub(in crate::widget_host) struct SlidesFrame {
-    pub(in crate::widget_host) chips: Vec<BoardChip>,
-    pub(in crate::widget_host) active: Option<usize>,
-    pub(in crate::widget_host) layout: SlidesPanelLayout,
-}
+pub(in crate::widget_host) use a11y::SlidesFrame;
 
 impl WidgetHostNative {
     /// Whether the left rail is actually visible on the current surface.
@@ -438,82 +432,7 @@ impl WidgetHostNative {
 
     /// Route deck-local keyboard navigation after the editor's modal tiers.
     pub fn apply_slides_key(&mut self, key: &str, shift: bool) -> bool {
-        if !a11y::available(&self.editor_state, self.now_ms) {
-            return false;
-        }
-        let panel = self.editor_state.editor_ui.slides_panel;
-        let current_tab = self
-            .editor_state
-            .editor_ui
-            .editor_chrome_motion
-            .keyboard_focus;
-        if panel.focus.is_none() && !panel.export_menu_open && !(key == "Tab" && true
-            && current_tab == Some(op_editor_core::editor_ui_state::editor_chrome_motion::ChromeControl::WorkspaceTab(op_editor_core::LeftPanelTab::Slides)))
-        {
-            return false;
-        }
-        let (w, h) = (self.last_viewport_w, self.last_viewport_h);
-        let Some(slides) = self.slides_panel_frame(w, h) else {
-            return false;
-        };
-        let Some(outcome) = a11y::key(
-            &mut self.editor_state,
-            &slides.layout,
-            slides.active,
-            key,
-            shift,
-            true,
-        ) else {
-            return false;
-        };
-        self.finish_semantic_slides_action(outcome, &slides, w, h)
-    }
-
-    pub(in crate::widget_host) fn apply_slides_a11y(
-        &mut self,
-        id: u64,
-        focus: bool,
-    ) -> Option<bool> {
-        use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
-        if !a11y::is_control(id) {
-            if focus && a11y::blur(&mut self.editor_state) {
-                self.mark_dirty();
-            }
-            return None;
-        }
-        if !a11y::available(&self.editor_state, self.now_ms) {
-            return Some(false);
-        }
-        let (w, h) = (self.last_viewport_w, self.last_viewport_h);
-        let Some(slides) = self.slides_panel_frame(w, h) else {
-            return Some(false);
-        };
-        let Some(target) = a11y::resolve(id, &slides.layout, &slides.chips) else {
-            return Some(false);
-        };
-        self.navigation_blur();
-        a11y::focus(&mut self.editor_state, &slides.layout, target);
-        if focus {
-            self.mark_dirty();
-            return Some(true);
-        }
-        let outcome = flow::activate(&mut self.editor_state, target, true);
-        Some(self.finish_semantic_slides_action(outcome, &slides, w, h))
-    }
-
-    fn finish_semantic_slides_action(
-        &mut self,
-        outcome: flow::SlidesRelease,
-        slides: &SlidesFrame,
-        w: f32,
-        h: f32,
-    ) -> bool {
-        if let flow::SlidesRelease::Activate(index) = outcome {
-            if let Some(chip) = slides.chips.get(index) {
-                self.frame_slide_board(&chip.id, w, h);
-            }
-        }
-        self.finish_slides_action(outcome, w, h, slides.active)
+        a11y::host_key(self, key, shift)
     }
 
     /// Frame one board in the canvas region. Camera only — navigating a
@@ -550,6 +469,15 @@ impl WidgetHostNative {
         let slides = self.slides_panel_frame(viewport_w, viewport_h)?;
         flow::scroll(&mut self.editor_state, Some(&slides.layout), point, delta_y)
     }
+}
+
+impl a11y::Host for WidgetHostNative {
+    const ROUTES: a11y::HostRoutes<Self> = a11y::HostRoutes {
+        panel: Self::slides_panel_frame,
+        frame_board: Self::frame_slide_board,
+        finish: Self::finish_slides_action,
+        manual_tab: true,
+    };
 }
 
 #[cfg(test)]

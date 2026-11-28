@@ -35,6 +35,100 @@ pub fn is_control(id: u64) -> bool {
     matches!(id, PRESENT | EXPORT | EXPORT_ALL | EXPORT_SELECTED) || is_row(id)
 }
 
+/// Paint geometry and identity resolved by the current platform host.
+pub struct SlidesFrame {
+    pub chips: Vec<BoardChip>,
+    pub active: Option<usize>,
+    pub layout: SlidesPanelLayout,
+}
+
+/// Platform tails retain their camera and file-action implementations.
+pub struct HostRoutes<H> {
+    pub panel: fn(&mut H, f32, f32) -> Option<SlidesFrame>,
+    pub frame_board: fn(&mut H, &str, f32, f32),
+    pub finish: fn(&mut H, flow::SlidesRelease, f32, f32, Option<usize>) -> bool,
+    pub manual_tab: bool,
+}
+
+pub trait Host: super::editor_navigation_host::NavigationHost + Sized {
+    const ROUTES: HostRoutes<Self>;
+}
+
+fn finish_host_action<H: Host>(
+    host: &mut H,
+    outcome: flow::SlidesRelease,
+    slides: &SlidesFrame,
+    w: f32,
+    h: f32,
+) -> bool {
+    if let flow::SlidesRelease::Activate(index) = outcome {
+        if let Some(chip) = slides.chips.get(index) {
+            (H::ROUTES.frame_board)(host, &chip.id, w, h);
+        }
+    }
+    (H::ROUTES.finish)(host, outcome, w, h, slides.active)
+}
+
+/// Desktop owns the Tab handoff from the selected navigator tab. The
+/// Web host lets its DOM mirror give the first visible row focus.
+pub fn host_key<H: Host>(host: &mut H, key_text: &str, shift: bool) -> bool {
+    let (w, h, now_ms) = host.navigation_metrics();
+    let state = host.navigation_state();
+    if !available(state, now_ms) {
+        return false;
+    }
+    let panel = state.editor_ui.slides_panel;
+    let tab_entry = H::ROUTES.manual_tab
+        && key_text == "Tab"
+        && state.editor_ui.editor_chrome_motion.keyboard_focus
+            == Some(ChromeControl::WorkspaceTab(LeftPanelTab::Slides));
+    if panel.focus.is_none() && !panel.export_menu_open && !tab_entry {
+        return false;
+    }
+    let Some(slides) = (H::ROUTES.panel)(host, w, h) else {
+        return false;
+    };
+    let Some(outcome) = key(
+        host.navigation_state(),
+        &slides.layout,
+        slides.active,
+        key_text,
+        shift,
+        H::ROUTES.manual_tab,
+    ) else {
+        return false;
+    };
+    finish_host_action(host, outcome, &slides, w, h)
+}
+
+/// Validate the live panel before moving semantic focus or running its action.
+pub fn host_access_action<H: Host>(host: &mut H, id: u64, focus_only: bool) -> Option<bool> {
+    if !is_control(id) {
+        if focus_only && blur(host.navigation_state()) {
+            host.navigation_invalidate();
+        }
+        return None;
+    }
+    let (w, h, now_ms) = host.navigation_metrics();
+    if !available(host.navigation_state(), now_ms) {
+        return Some(false);
+    }
+    let Some(slides) = (H::ROUTES.panel)(host, w, h) else {
+        return Some(false);
+    };
+    let Some(target) = resolve(id, &slides.layout, &slides.chips) else {
+        return Some(false);
+    };
+    host.navigation_blur();
+    focus(host.navigation_state(), &slides.layout, target);
+    if focus_only {
+        host.navigation_invalidate();
+        return Some(true);
+    }
+    let outcome = flow::activate(host.navigation_state(), target, true);
+    Some(finish_host_action(host, outcome, &slides, w, h))
+}
+
 fn row_id(board: &BoardChip) -> u64 {
     let mut hash = DefaultHasher::new();
     board.id.hash(&mut hash);

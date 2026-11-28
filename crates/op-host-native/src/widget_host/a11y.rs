@@ -107,7 +107,9 @@ impl WidgetHostNative {
         if let Some(result) = self.apply_editor_menu_a11y(target, is_focus) {
             return result;
         }
-        if let Some(result) = self.apply_slides_a11y(target, is_focus) {
+        if let Some(result) = op_editor_ui::widgets::slides_panel_accessibility::host_access_action(
+            self, target, is_focus,
+        ) {
             return result;
         }
         if op_editor_ui::workspace_accessibility::control_for_id(target).is_some() {
