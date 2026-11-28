@@ -12,6 +12,8 @@ use skia_safe::{surfaces, AlphaType, Color, ColorSpace, ColorType, ImageInfo, Su
 
 #[path = "mp4_clip_probe_tests.rs"]
 mod clip_probe;
+#[path = "mp4_shadow_tests.rs"]
+mod mp4_shadow;
 #[cfg(feature = "raster-trace")]
 #[path = "raster_tail_tests.rs"]
 mod raster_tail;

@@ -15,6 +15,12 @@ CASES = {
     "vector-mask-native-input": ("aa", "hard", "none", "coverage"),
     "vector-mask-web-input": ("aa", "hard", "none", "coverage"),
 }
+FULL_TRACE_CASES = {
+    **CASES,
+    **{name: ("aa", "hard", "none", "coverage") for name in (
+        "motion-glass", "backdrop-sample", "vector-native-input", "vector-web-input",
+    )},
+}
 IDENTITY = [1, 0, 0, 0, 1, 0, 0, 0, 1]
 NATIVE_ARMS = ("native-rebuilt", "native-portable-row", "native-scalar-pipeline", "native-both")
 
@@ -23,13 +29,13 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def prepare(r46, root):
+def prepare(r46, root, full_trace=False):
     cases = json.loads((r46 / "restore-inputs.json").read_text())
     cases = {c["name"]: c for c in cases}
     inputs = root / "inputs"
     inputs.mkdir(parents=True, exist_ok=True)
     rows = []
-    for name, modes in CASES.items():
+    for name, modes in (FULL_TRACE_CASES if full_trace else CASES).items():
         c = cases[name]
         parent = (r46 / c["parentFile"]).read_bytes()
         source = (r46 / c["childFile"]).read_bytes()
@@ -50,7 +56,8 @@ def prepare(r46, root):
             data = header + dst + src
             (inputs / f"{stem}.bin").write_bytes(data)
             rows.append({"name": stem, "size": [w, h], "probeByteOffset": 4 * (y * w + x),
-                         "boardPoint": c["probePoint"], "specSha256": sha(data),
+                         "boardPoint": c["probePoint"], "parentOrigin": c["parentOrigin"],
+                         "specSha256": sha(data),
                          "parentSha256": sha(dst), "sourceSha256": sha(src)})
     (root / "cases.json").write_text(json.dumps(rows, indent=2) + "\n")
 
@@ -129,6 +136,8 @@ if __name__ == "__main__":
         cmd.add_argument("root", type=Path)
         if name == "compare":
             cmd.add_argument("--native-controls", action="store_true")
+        else:
+            cmd.add_argument("--full-trace", action="store_true", help="include all R46 restore sites and modes")
     runner = sub.add_parser("run")
     runner.add_argument("root", type=Path)
     runner.add_argument("label", choices=("native", "wasm", *NATIVE_ARMS))
@@ -141,4 +150,4 @@ if __name__ == "__main__":
     elif args.command == "compare":
         compare(args.r46, args.root, args.native_controls)
     else:
-        prepare(args.r46, args.root)
+        prepare(args.r46, args.root, args.full_trace)
