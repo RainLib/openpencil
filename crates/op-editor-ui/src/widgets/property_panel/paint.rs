@@ -170,6 +170,11 @@ impl Widget for PropertyPanel {
                 y,
                 w,
             );
+            if let Some(section) = super::path_alignment::section(scrolled, self.visible_sections())
+            {
+                super::path_alignment::paint(cx, self, section);
+                y = section.bottom();
+            }
             y = sections::paint_position_section(
                 cx,
                 &self.theme,

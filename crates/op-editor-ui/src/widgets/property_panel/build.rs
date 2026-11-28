@@ -395,6 +395,7 @@ impl PropertyPanel {
             id: WidgetId::new(2000),
             density_scale,
             shape: None,
+            path_alignment: super::path_alignment::for_selection(state),
             mixed: None,
             open_stroke_cap: None,
             stroke_edge_focus: None,

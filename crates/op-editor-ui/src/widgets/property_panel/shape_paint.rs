@@ -374,21 +374,8 @@ impl PropertyPanel {
                 );
             }
         }
-        divider(cx, t, p, l.alignment);
-        header_label(cx, t, p, l.alignment, translate("Alignment", "对齐"));
-        for r in l.align_boxes() {
-            surface(cx, t, r);
-        }
-        for (r, icon) in l.align_cells().zip([
-            Icon::AlignLeft,
-            Icon::AlignCenterH,
-            Icon::AlignRight,
-            Icon::AlignTop,
-            Icon::AlignCenterV,
-            Icon::AlignBottom,
-        ]) {
-            button_icon(cx, t, r, icon, l.profile.can_align);
-        }
+        l.alignment_section()
+            .paint(cx, t, self.locale, l.profile.can_align, None);
         divider(cx, t, p, l.position);
         header_label(cx, t, p, l.position, self.labels.position);
         let [x, y] = l.halves(l.position + 36.0);

@@ -39,6 +39,7 @@ use op_editor_core::PropertyFocus;
 // `impl PropertyPanel` — sibling submodules kept under the 800-line
 // ceiling. They contribute inherent methods, so every existing call
 // site resolves unchanged.
+mod alignment;
 mod build;
 mod density;
 mod hit;
@@ -49,6 +50,7 @@ pub(crate) mod mixed_stroke_edges;
 mod mixed_typography;
 pub(crate) mod open_stroke_cap;
 mod paint;
+pub(crate) mod path_alignment;
 pub(crate) mod shape;
 mod shape_paint;
 pub(crate) mod shape_style;
@@ -94,6 +96,7 @@ pub struct PropertyPanel {
     pub id: WidgetId,
     pub snapshot: NodeSnapshot,
     shape: Option<shape::ShapeProfile>,
+    path_alignment: Option<path_alignment::PathAlignment>,
     pub(crate) mixed: Option<mixed::MixedFields>,
     open_stroke_cap: Option<mixed_stroke_edges::CurrentValue>,
     stroke_edge_focus: Option<(
@@ -394,6 +397,7 @@ impl PropertyPanel {
         };
         sections::VisibleSections {
             shape: self.shape,
+            path_alignment: self.path_alignment,
             create_component: self.snapshot.is_instance
                 || (caps.create_component
                     && self.snapshot.can_create_component

@@ -43,6 +43,7 @@ pub const AI_CHAT_WIDGET_ID: u64 = 7000;
 /// Property-panel region id.
 pub const PROPERTY_PANEL_WIDGET_ID: u64 = 2000;
 pub use crate::widgets::property_panel::mixed_stroke_edges::accessibility::owns_focus as is_mixed_stroke_edge_focus;
+pub use crate::widgets::property_panel::path_alignment::owns_focus as is_path_alignment_focus;
 /// Canvas region id.
 pub const CANVAS_WIDGET_ID: u64 = 4000;
 /// Toolbar region id.
@@ -202,6 +203,12 @@ pub fn editor_tree_update(
         );
     }
     if let Some(panel) = property_panel.as_ref() {
+        crate::widgets::property_panel::path_alignment::extend(
+            &mut tree,
+            state,
+            panel,
+            property_rect,
+        );
         crate::widgets::property_panel::mixed_stroke_edges::accessibility::extend(
             &mut tree,
             state,

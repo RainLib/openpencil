@@ -1,7 +1,10 @@
 //! The compact, selection-driven workspace inspector. The prefix is a
 //! single layout shared by paint, hit testing, scrolling, and popup anchors.
 
-use super::{mixed::MixedFields, PropertyPanel, PropertyPanelAction as A, TextGrowthValue};
+use super::{
+    alignment::AlignmentSection, mixed::MixedFields, PropertyPanel, PropertyPanelAction as A,
+    TextGrowthValue,
+};
 use crate::widgets::property_panel_compositing as compositing;
 use crate::widgets::property_panel_corner as corners;
 use crate::widgets::property_panel_flex as flex;
@@ -172,15 +175,6 @@ impl ShapeProfile {
     }
 }
 
-pub(super) const ALIGNMENTS: [AlignAction; 6] = [
-    AlignAction::Left,
-    AlignAction::CenterH,
-    AlignAction::Right,
-    AlignAction::Top,
-    AlignAction::CenterV,
-    AlignAction::Bottom,
-];
-
 pub(crate) fn name_rect(panel: Rect) -> Rect {
     Rect::xywh(
         panel.origin.x + PAD + 18.0,
@@ -233,7 +227,7 @@ impl ShapeLayout {
         } else {
             context_end
         };
-        let position = alignment + 76.0;
+        let position = alignment + AlignmentSection::HEIGHT;
         let layout = position + 106.0;
         let layout_base = layout
             + 114.0
@@ -305,12 +299,8 @@ impl ShapeLayout {
         self.row(self.context + 53.0)
     }
 
-    pub fn align_boxes(&self) -> [Rect; 2] {
-        self.halves(self.alignment + 36.0)
-    }
-
-    pub fn align_cells(&self) -> impl Iterator<Item = Rect> {
-        self.align_boxes().into_iter().flat_map(three)
+    pub(super) fn alignment_section(&self) -> AlignmentSection {
+        AlignmentSection::new(self.panel, self.alignment)
     }
 
     pub fn transform_box(&self) -> Rect {
@@ -501,12 +491,7 @@ impl ShapeLayout {
             }
         }
         if self.profile.can_align {
-            out.extend(
-                ALIGNMENTS
-                    .into_iter()
-                    .zip(self.align_cells())
-                    .map(|(a, r)| (A::Shape(ShapeAction::Align(a)), r)),
-            );
+            out.extend(self.alignment_section().actions());
         }
         if self.profile.editable {
             out.extend(
@@ -630,6 +615,7 @@ pub(crate) fn apply(state: &mut EditorState, action: ShapeAction) {
         return;
     }
     if let ShapeAction::Align(alignment) = action {
+        super::path_alignment::remember_focus(state, alignment);
         if state.align_selected(alignment) {
             state.mark_document_changed();
         }

@@ -175,6 +175,7 @@ pub struct EditorUiState {
     /// shift content up by this amount so tall inspectors stay reachable.
     pub property_panel_scroll: jian_core::scroll::ScrollState,
     pub mixed_stroke_edge: Option<super::mixed_stroke_edges::StrokeEdgeFocus>,
+    pub path_alignment_focus: Option<(crate::NodeId, crate::AlignAction)>,
     pub open_stroke_cap_layout: Option<super::mixed_stroke_edges::OpenStrokeCapLayout>,
     /// Vertical scroll offset (px, ≥ 0) of the LayerPanel's 页面
     /// (Pages) section — that section has a bounded height, so a

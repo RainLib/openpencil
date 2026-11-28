@@ -50,10 +50,12 @@ export async function replayStrokeUpstream({b,trace,paths,open,ui,by,row,saveSho
       return entry;
     };
     const top=await capture('open');
-    assert.equal(!!top.cap,kind!=='rect');
+    const clipped=kind==='path'&&height<=700&&!!(await by(2030));
+    assert.equal(!!top.cap,kind!=='rect'&&!clipped);
     assert.deepEqual(top.selection,[label]);
     await wheel(height<=700?240:76);
     const scrolled=await capture('scrolled');
+    if(clipped)assert.ok(scrolled.cap,'scroll exposes Cap below Alignment');
     assert.deepEqual(scrolled.selection,[label]);
     await wheel(-1800);
     await toggle();

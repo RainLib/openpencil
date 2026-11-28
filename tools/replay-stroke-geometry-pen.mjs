@@ -7,6 +7,7 @@ import {until,withChrome} from './replay-layer-tree-browser.mjs';
 import {capEnd,corners,directedCapEnd,strokePixels} from './replay-stroke-geometry-pixels.mjs';
 import {probeOpenCapInspector} from './replay-open-cap-inspector-pen.mjs';
 import {probeStrokeUpstream} from './replay-stroke-upstream-pen.mjs';
+import {probeOpenPathHeader} from './replay-open-path-header-pen.mjs';
 
 const [,,out]=process.argv;
 assert.ok(out,'Usage: node tools/replay-stroke-geometry-pen.mjs OUTPUT');
@@ -217,6 +218,10 @@ await withChrome(async({cdp,js,size,stable,move,click,drag,key,shot})=>{
     }
     if(process.env.OPENPENCIL_R70_REFERENCE){
       await probeStrokeUpstream({log,save,rows,controls,guard,click,stable,cdp,js,size});
+    }
+    if(process.env.OPENPENCIL_R71_REFERENCE){
+      await probeOpenPathHeader({log,save,rows,guard,click,stable,cdp,js,size,key,press,ensureStroke,
+        nested:path,rectangle:shape});
     }
     if(process.env.OPENPENCIL_R64_REFERENCE){
       await probeOpenCapInspector({log,save,rows,controls,headers,stroke,widthField,edge,

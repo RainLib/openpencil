@@ -165,6 +165,7 @@ impl A11yDomMirror {
                 .then(|| Self::node_id_for_target(&element))
                 .flatten()
         });
+        let alignment_focus = op_editor_ui::accessibility_regions::is_path_alignment_focus;
 
         // The mirror container stands in for the synthetic root. Remove
         // obsolete nodes from their actual parent, including modal children.
@@ -257,6 +258,8 @@ impl A11yDomMirror {
             || focus_file
             || focus_zoom
             || focus_stroke_edge
+            || alignment_focus(tree.focus.0)
+            || focused_id.is_some_and(|id| alignment_focus(id.0))
             || slides::is_control(tree.focus.0)
             || focused_id.is_some_and(|id| slides::is_control(id.0))
         {

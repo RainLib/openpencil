@@ -145,11 +145,15 @@ export async function replayOpenCapInspector({b,trace,fixture,out,work,tag,paths
   if(reduce){
     const short=578;
     await b.size(width,short,dpr);await reduceMotion();
+    await wheel(-1600,short);
     await until(async()=>await js('innerHeight')===short&&!(await by(CAP)),'Cap below the short rail fold');
     await screen('r67-below-fold');
-    await wheel(92,short);
+    // Real short rail: scroll only as far as Width. Cap still cannot
+    // receive a pointer press until the host moves it into view.
+    const shortWidthScroll=122;
+    await wheel(shortWidthScroll*2,short);
     assert.equal(await by(CAP),undefined,'scroll Width into view before Cap');
-    await click([widthPoint[0],widthPoint[1]-46]);await ime();
+    await click([widthPoint[0],546]);await ime();
     await key('Tab');await focus(CAP);
     const tabBox=(await by(CAP)).b;
     assert.ok(tabBox[1]<trigger.b[1]&&tabBox[3]<=short-8);
@@ -158,25 +162,25 @@ export async function replayOpenCapInspector({b,trace,fixture,out,work,tag,paths
     await key('Escape');await focus(CAP);
     await wheel(-1600,short);
     await until(async()=>!await by(CAP),'back at the top of the short rail');
-    await wheel(190,short);
+    await wheel(342,short);
     const wheelBox=(await until(()=>by(CAP),'wheel exposes the clipped Cap')).b;
     assert.equal(wheelBox[2]-wheelBox[0],78.5);
     assert.equal(wheelBox[3]-wheelBox[1],24);
     await click(point({b:wheelBox}));await confirmMenu('None');
     await screen('r67-wheel-into-view');
     await key('Escape');await focus(CAP);
-    records.moreCompact={viewport:[width,short],hiddenAtStart:true,wheelToWidth:46,tabBox,wheelBox};
+    records.moreCompact={viewport:[width,short],hiddenAtStart:true,wheelToWidth:shortWidthScroll,tabBox,wheelBox};
     await b.size(width,height,dpr);await reduceMotion();
     await stable();
     await wheel(-1600);
-    await until(async()=> (await by(CAP))?.b[1]===trigger.b[1],'return to normal measured narrow window');
+    assert.equal((await showCap('None')).b[1],trigger.b[1],'return to normal measured narrow window');
     await wheel(160);
     records.scrolled=await until(async()=>{
       const n=await by(CAP);return n&&n.b[1]<trigger.b[1]&&n.b;
     },'narrow Inspector scroll moves real Cap');
     await screen('r64-scrolled');
     await wheel(-1600);
-    await until(async()=> (await by(CAP))?.b[1]===trigger.b[1],'narrow Inspector scroll resets');
+    assert.equal((await showCap('None')).b[1],trigger.b[1],'narrow Inspector scroll resets');
   }
   await click(widthPoint);
   records.from=await ime();

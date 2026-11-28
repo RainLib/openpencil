@@ -6,6 +6,7 @@ use super::ai_chat_run_settings as run_settings;
 use super::editor_navigation::{self as nav, Action, Outcome};
 use super::file_menu::{self, FileMenu, FileMenuChoice, FileMenuKey, MenuHit};
 use super::press_flow;
+use super::property_panel::path_alignment;
 use super::LayerPanelHit;
 use crate::{layout_scene::LayoutScene, Point2D, Rect};
 use op_editor_core::{
@@ -141,6 +142,7 @@ pub trait NavigationHost {
     }
 
     fn press_editor_navigation(&mut self, point: Point2D, w: f32, h: f32) -> bool {
+        path_alignment::blur(self);
         self.clear_editor_menu_focus_on_press(point, w, h);
         self.navigation_state().editor_ui.file_menu_return_focus = false;
         let (_, _, now) = self.navigation_metrics();
@@ -181,6 +183,9 @@ pub trait NavigationHost {
     }
 
     fn editor_navigation_a11y_action(&mut self, id: u64, focus: bool) -> Option<bool> {
+        if let Some(result) = path_alignment::access_action(self, id, focus) {
+            return Some(result);
+        }
         if let Some(result) =
             super::property_panel::mixed_stroke_edges::access_action(self, id, focus)
         {
@@ -428,6 +433,9 @@ pub trait NavigationHost {
         {
             return Some(result);
         }
+        if let Some(result) = path_alignment::key(self, key, modifiers) {
+            return Some(result);
+        }
         if self.navigation_input_active() || !nav::search_available(self.navigation_state()) {
             return None;
         }
@@ -634,6 +642,7 @@ macro_rules! impl_professional_editor_host {
 
             fn navigation_blur(&mut self) {
                 self.editor_state.editor_ui.mixed_stroke_edge = None;
+                self.editor_state.editor_ui.path_alignment_focus = None;
                 self.blur_text_inputs_on_blank_press();
                 self.set_space_pan(false);
             }

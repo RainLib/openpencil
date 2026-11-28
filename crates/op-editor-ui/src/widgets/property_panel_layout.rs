@@ -276,6 +276,12 @@ pub fn action_button_rects_with_fill_picker(
         }
         super::property_panel_variants::push_action_rects(&mut out, visible.variant_rows, x0, y, w);
         y += visible.variant_rows.height();
+        if let Some(section) = super::property_panel::path_alignment::section(panel_rect, visible) {
+            if visible.path_alignment.is_some_and(|p| p.enabled) {
+                out.extend(section.actions());
+            }
+            y = section.bottom();
+        }
         // Position section.
         y += SECTION_HEADER_HEIGHT;
         y += INPUT_HEIGHT + 6.0;

@@ -57,6 +57,26 @@ struct RailCapture {
 }
 
 impl RailCapture {
+    fn new(view: (f32, f32), source: &str, out: PathBuf) -> Self {
+        let mut state =
+            EditorState::from_document(op_pen_loader::load_canonical(source).unwrap().value);
+        state.editor_ui.home.hide();
+        let mut host = WidgetHostNative::new();
+        host.install_imported_state(state);
+        let ui = &mut host.editor_state_mut().editor_ui;
+        ui.set_host_locale_override(Some(Locale::EnUs));
+        ui.set_host_theme_override(Some(ThemeMode::Dark));
+        ui.reduced_motion = true;
+        let mut r = Self {
+            host,
+            view,
+            now: 1000,
+            out,
+        };
+        r.capture("ready");
+        r
+    }
+
     fn tree(&mut self) -> TreeUpdate {
         self.host
             .accessibility_tree_update(self.view.0, self.view.1)
@@ -151,22 +171,7 @@ fn record_selected_open_folded_reopened_and_scrolled_stroke_rails() {
     #[cfg(feature = "bundled-design-fonts")]
     op_host_native::bundled_design_fonts::register();
     for view in [(1298.0, 1029.0), (820.0, 700.0)] {
-        let mut state =
-            EditorState::from_document(op_pen_loader::load_canonical(SOURCE).unwrap().value);
-        state.editor_ui.home.hide();
-        let mut host = WidgetHostNative::new();
-        host.install_imported_state(state);
-        let ui = &mut host.editor_state_mut().editor_ui;
-        ui.set_host_locale_override(Some(Locale::EnUs));
-        ui.set_host_theme_override(Some(ThemeMode::Dark));
-        ui.reduced_motion = true;
-        let mut r = RailCapture {
-            host,
-            view,
-            now: 1000,
-            out: out.clone(),
-        };
-        r.capture("ready");
+        let mut r = RailCapture::new(view, SOURCE, out.clone());
         let mut results = json!({});
         for (kind, label, id) in [
             ("path", "Open Horizontal", "r56-path"),
@@ -177,9 +182,15 @@ fn record_selected_open_folded_reopened_and_scrolled_stroke_rails() {
             r.wheel(1800.0);
             let open = r.capture(&format!("{kind}-open"));
             assert_eq!(open["selection"], id);
-            assert_eq!(open["cap"].is_null(), kind == "rect");
+            let clipped = kind == "path"
+                && view.1 <= 700.0
+                && r.tree().nodes.iter().any(|(id, _)| *id == AccessId(2030));
+            assert_eq!(open["cap"].is_null(), kind == "rect" || clipped);
             r.wheel(if view.1 <= 700.0 { -180.0 } else { -76.0 });
             let scrolled = r.capture(&format!("{kind}-scrolled"));
+            if clipped {
+                assert!(!scrolled["cap"].is_null());
+            }
             assert_eq!(scrolled["selection"], id);
             r.wheel(1800.0);
             r.click(|key, _| key == AccessId(2010));
@@ -199,3 +210,6 @@ fn record_selected_open_folded_reopened_and_scrolled_stroke_rails() {
         .unwrap();
     }
 }
+
+#[path = "alignment.rs"]
+mod alignment;

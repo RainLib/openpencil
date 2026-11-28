@@ -376,7 +376,10 @@ fn clipped_cap_row_can_scroll_into_view_by_tab_and_wheel() {
     let width = Point2D::new(rail.origin.x + 139.75, 546.0);
     // At this short height the new split Width row also starts below the
     // fold. Scroll Width into reach without exposing Cap yet.
-    assert!(r.host.apply_wheel(width.x, 500.0, -46.0, view.0, view.1));
+    let width_scroll = 122.0;
+    assert!(r
+        .host
+        .apply_wheel(width.x, 500.0, -width_scroll, view.0, view.1));
     assert!(r.a11y(Role::ComboBox, "Cap").is_none());
     let panel = PropertyPanel::for_selection(r.host.editor_state()).unwrap();
     assert_eq!(
@@ -389,7 +392,7 @@ fn clipped_cap_row_can_scroll_into_view_by_tab_and_wheel() {
     let offset = |r: &Replay| r.host.editor_state().editor_ui.property_panel_scroll.offset;
     let tab_scroll = offset(&r);
     assert!(tab_scroll > 0.0);
-    assert_eq!(by_tab.y0 + f64::from(tab_scroll), 626.0);
+    assert_eq!(by_tab.y0 + f64::from(tab_scroll), 702.0);
     r.capture(Some("r67-tab-into-view"));
     r.cap_key(" ", false);
     r.focused(Role::ListBoxOption, "None");
@@ -400,17 +403,17 @@ fn clipped_cap_row_can_scroll_into_view_by_tab_and_wheel() {
     };
     wheel(&mut r, 1600.0);
     assert!(r.a11y(Role::ComboBox, "Cap").is_none());
-    wheel(&mut r, -150.0);
+    wheel(&mut r, -226.0);
     let by_wheel = r.cap_trigger("None").bounds().unwrap();
     let wheel_scroll = offset(&r);
-    assert_eq!(by_wheel.y0 + f64::from(wheel_scroll), 626.0);
+    assert_eq!(by_wheel.y0 + f64::from(wheel_scroll), 702.0);
     r.capture(Some("r67-wheel-into-view"));
 
     // At the scroll cap, use the actual shifted Effects hit geometry as
     // a regression control for the section directly after Stroke.
     wheel(&mut r, -1600.0);
     let max_scroll = offset(&r);
-    let effects = Point2D::new(rail.origin.x + rail.size.x - 24.0, 682.0 - max_scroll);
+    let effects = Point2D::new(rail.origin.x + rail.size.x - 24.0, 758.0 - max_scroll);
     r.click(effects);
     assert!(r.host.editor_state().editor_ui.effect_add_picker_open);
     assert!(r.host.apply_escape());
@@ -418,10 +421,10 @@ fn clipped_cap_row_can_scroll_into_view_by_tab_and_wheel() {
     r.choose_cap("None", "Round");
     assert_eq!(r.history_depths(), (1, 0));
     fs::write(
-        out.join("820-short-r70.json"),
+        out.join("820-short-r71.json"),
         serde_json::to_vec_pretty(&json!({
-            "viewport":[view.0,view.1],"dpr":2,"unscrolledTop":626,
-            "hiddenAtStart":true,"wheelToWidth":46,"tabScroll":tab_scroll,
+            "viewport":[view.0,view.1],"dpr":2,"unscrolledTop":702,
+            "hiddenAtStart":true,"wheelToWidth":width_scroll,"tabScroll":tab_scroll,
             "tabBox":[by_tab.x0,by_tab.y0,by_tab.x1,by_tab.y1],
             "wheelScroll":wheel_scroll,
             "wheelBox":[by_wheel.x0,by_wheel.y0,by_wheel.x1,by_wheel.y1],

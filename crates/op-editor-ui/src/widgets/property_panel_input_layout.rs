@@ -98,6 +98,9 @@ pub fn editable_input_rects_with_interactions(
         }
         let variant_y = y;
         y += SECTION_HEADER_HEIGHT + visible.variant_rows.height();
+        if let Some(section) = super::property_panel::path_alignment::section(panel_rect, visible) {
+            y = section.bottom() + SECTION_HEADER_HEIGHT;
+        }
         let x_rect = Rect {
             origin: Point2D::new(x0 + PAD_X, y),
             size: Point2D::new(half_w, INPUT_HEIGHT),
