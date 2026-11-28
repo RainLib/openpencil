@@ -10,9 +10,9 @@ import { guardNetwork, localBoot } from '../r118-model-picker/network.mjs';
 import { get, withDaemon } from '../r60-slides-rail/harness.mjs';
 import { digest, sha } from '../r124-gradient-inspector/browser.mjs';
 
-const [output, pkg, server, mode = 'candidate'] = process.argv.slice(2);
-assert(output && pkg && server && ['candidate', 'predecessor'].includes(mode),
-  'Usage: node replay.mjs NEW_OUT PACKAGE WEB_SERVER [candidate|predecessor]');
+const [output, pkg, server, mode = 'candidate', route = 'picker'] = process.argv.slice(2);
+assert(output && pkg && server && ['candidate', 'predecessor'].includes(mode) && ['picker', 'drop'].includes(route),
+  'Usage: node replay.mjs NEW_OUT PACKAGE WEB_SERVER [candidate|predecessor] [picker|drop]');
 const out = resolve(output), bundle = await realpath(pkg), daemon = await realpath(server);
 process.env.OPENPENCIL_REPLAY_DAEMON = daemon;
 await mkdir(out);
@@ -32,7 +32,7 @@ const starter = join(out, 'starter.op');
 await writeFile(starter, JSON.stringify({ version: '1.0.0', pages: [{ id: 'r139-page', name: 'Reference', children: [
   { type: 'rectangle', id: 'r139-starter', name: 'R139 Starter', x: 0, y: 0, width: 10, height: 10, visible: false },
 ] }] }));
-const receipt = { mode, fixtureSha256: sha(svg), artifacts: { wasm, daemon: await digest(daemon) }, samples, lanes: {} };
+const receipt = { mode, route, fixtureSha256: sha(svg), artifacts: { wasm, daemon: await digest(daemon) }, samples, lanes: {} };
 
 function triplets(image, origin = [0, 0]) {
   return Object.fromEntries(Object.entries(samples).map(([name, points]) => [name,
@@ -100,6 +100,9 @@ async function boot(b, base, view) {
     window.r139File=[];
     for(const type of ['input','change']) addEventListener(type,e=>{
       if(e.isTrusted&&e.target?.files?.length) r139File.push([type,...[...e.target.files].map(f=>[f.name,f.type,f.size])]);
+    },true);
+    addEventListener('drop',e=>{
+      if(e.isTrusted&&e.dataTransfer?.files?.length) r139File.push(['drop',...[...e.dataTransfer.files].map(f=>[f.name,f.type,f.size])]);
     },true);`});
   assert(!(await b.cdp('Page.navigate', {url:base+'/?locale=en-US&theme=dark'})).errorText);
   const response = await fetch(base+'/pkg/op_host_web_bg.wasm', { cache:'no-store', redirect:'error' });
@@ -143,15 +146,20 @@ for (const [lane, view] of [['wide',[1100,760]],['narrow',[760,760]]]) {
   const r = receipt.lanes[lane] = { view: [...view,dpr] };
   await withDaemon(bundle,false,(base,file)=>withChrome(async b => {
     const network = await boot(b,base,view);
-    await b.cdp('Page.setInterceptFileChooserDialog',{enabled:true});
-    const from = b.events.length;
-    await click(b,71000);
-    await click(b,71105);
-    const {params:{backendNodeId}} = await until(() => b.events.slice(from).find(e=>e.method==='Page.fileChooserOpened'),'real SVG chooser');
-    await b.cdp('DOM.setFileInputFiles',{backendNodeId,files:[source]});
+    if (route === 'drop') {
+      const data = {items:[],files:[source],dragOperationsMask:1};
+      for (const type of ['dragEnter','dragOver','drop']) await b.cdp('Input.dispatchDragEvent',{type,x:320,y:270,data});
+    } else {
+      await b.cdp('Page.setInterceptFileChooserDialog',{enabled:true});
+      const from = b.events.length;
+      await click(b,71000);
+      await click(b,71105);
+      const {params:{backendNodeId}} = await until(() => b.events.slice(from).find(e=>e.method==='Page.fileChooserOpened'),'real SVG chooser');
+      await b.cdp('DOM.setFileInputFiles',{backendNodeId,files:[source]});
+    }
     const art = await until(async () => artwork(await model(base)),'imported editable SVG frame',16000);
-    r.chooser = await b.js('window.r139File');
-    for(const event of ['input','change']) assert(r.chooser.some(([kind, f])=>kind === event &&
+    r[route === 'drop' ? 'drop' : 'chooser'] = await b.js('window.r139File');
+    for(const event of route === 'drop' ? ['drop'] : ['input','change']) assert((r.drop ?? r.chooser).some(([kind, f])=>kind === event &&
       f[0] === label && f[1] === 'image/svg+xml' && f[2] === svg.length));
     r.authored = canonical(art);
     await b.click([110,185]);
@@ -176,7 +184,7 @@ for (const [lane, view] of [['wide',[1100,760]],['narrow',[760,760]]]) {
     r.cold = await measure(b,folder,'cold');
     assert(Math.max(...Object.keys(samples).map(name => delta(r.mounted.pixels[name], r.cold.pixels[name]))) <= 2);
   }),saved);
-  console.log(`PASS ${mode} ${lane}: real SVG chooser, ${Object.values(samples).flat().length} pixels, Save 200 and cold load`);
+  console.log(`PASS ${mode} ${lane}: trusted SVG ${route}, ${Object.values(samples).flat().length} pixels, Save 200 and cold load`);
 }
 assert.equal(await digest(source), receipt.fixtureSha256);
 await writeFile(join(out,'receipt.json'),JSON.stringify(receipt,null,2)+'\n');

@@ -43,6 +43,9 @@ tested Inter style, not an assertion of byte-identical antialiasing.
   combined R143/R145 Web package passed the 6,291,456-byte gzip and zero
   `env.*` import gates at 6,217,392 bytes. Separate SVG colour acceptance is
   tracked with R143.
+- The published R146 geometry preview kept the exact same measured Web
+  400 and 700 area and undo/save/reopen behavior at both widths. Its native
+  Skia rerender stays 2.79% apart in 700 weighted ink. [Final release retest](geometry-release.json)
 
 [Old Web, Bold selected](web-before.png) · [New Web, Bold selected](web-after.png) ·
 [Native Skia artwork](native-bold.png) · [Before receipt](before.json) · [After receipt](after.json)

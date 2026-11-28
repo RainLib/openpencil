@@ -1,0 +1,785 @@
+{
+  "mode": "candidate",
+  "route": "drop",
+  "fixtureSha256": "e2b55d3163b05198ddde1829adf4ced381f2b98e80ab8eb171f6976763bf6c2c",
+  "artifacts": {
+    "wasm": "ecbbe6d68a9df01b4d51606eb61bbcb6fa320f0e5c8c8839074dd2bb1812823e",
+    "daemon": "d4840283d5e3d2b497e781b24eec70283fe17a5fcb0653d8d3388bab9ea17525"
+  },
+  "samples": {
+    "outside-path": [
+      [
+        27,
+        27
+      ],
+      [
+        55,
+        41
+      ],
+      [
+        79,
+        24
+      ],
+      [
+        102,
+        43
+      ]
+    ],
+    "diagonal-path": [
+      [
+        132,
+        23
+      ],
+      [
+        153,
+        47
+      ],
+      [
+        193,
+        26
+      ],
+      [
+        204,
+        47
+      ],
+      [
+        172,
+        32
+      ]
+    ],
+    "transformed-path": [
+      [
+        68,
+        88
+      ],
+      [
+        95,
+        98
+      ],
+      [
+        135,
+        110
+      ],
+      [
+        151,
+        120
+      ],
+      [
+        112,
+        120
+      ]
+    ]
+  },
+  "lanes": {
+    "wide": {
+      "view": [
+        1100,
+        760,
+        2
+      ],
+      "drop": [
+        [
+          "drop",
+          [
+            "linear-geometry.svg",
+            "image/svg+xml",
+            1155
+          ]
+        ]
+      ],
+      "authored": {
+        "outside-path": {
+          "id": "n3",
+          "bounds": [
+            21,
+            17,
+            88,
+            34
+          ],
+          "fill": {
+            "type": "linear_gradient",
+            "angle": 90,
+            "boxGeometry": {
+              "center": [
+                0.25,
+                0.125
+              ],
+              "length": 1.0000000000000002
+            },
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#08bb68"
+              },
+              {
+                "offset": 0.27,
+                "color": "#f39027"
+              },
+              {
+                "offset": 0.78,
+                "color": "#2255dd"
+              },
+              {
+                "offset": 1,
+                "color": "#d92bfc"
+              }
+            ]
+          }
+        },
+        "diagonal-path": {
+          "id": "n4",
+          "bounds": [
+            129,
+            17,
+            80,
+            38
+          ],
+          "fill": {
+            "type": "linear_gradient",
+            "angle": 44.99999999999999,
+            "boxGeometry": {
+              "center": [
+                0.55,
+                0.5
+              ],
+              "length": 1.1313708498984762
+            },
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#08bb68"
+              },
+              {
+                "offset": 0.27,
+                "color": "#f39027"
+              },
+              {
+                "offset": 0.78,
+                "color": "#2255dd"
+              },
+              {
+                "offset": 1,
+                "color": "#d92bfc"
+              }
+            ]
+          }
+        },
+        "transformed-path": {
+          "id": "n5",
+          "bounds": [
+            56.25,
+            77.15,
+            103.75,
+            53.099999999999994
+          ],
+          "fill": {
+            "type": "linear_gradient",
+            "angle": 93.01650571955267,
+            "boxGeometry": {
+              "center": [
+                0.5870361445783135,
+                0.329020715630885
+              ],
+              "length": 0.8290402092510393
+            },
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#08bb68"
+              },
+              {
+                "offset": 0.27,
+                "color": "#f39027"
+              },
+              {
+                "offset": 0.78,
+                "color": "#2255dd"
+              },
+              {
+                "offset": 1,
+                "color": "#d92bfc"
+              }
+            ]
+          }
+        }
+      },
+      "mounted": {
+        "origins": [
+          641,
+          610
+        ],
+        "pixels": {
+          "outside-path": [
+            [
+              222,
+              138,
+              57
+            ],
+            [
+              92,
+              101,
+              171
+            ],
+            [
+              144,
+              60,
+              240
+            ],
+            [
+              217,
+              43,
+              252
+            ]
+          ],
+          "diagonal-path": [
+            [
+              193,
+              130,
+              82
+            ],
+            [
+              148,
+              161,
+              65
+            ],
+            [
+              66,
+              78,
+              226
+            ],
+            [
+              125,
+              111,
+              142
+            ],
+            [
+              126,
+              111,
+              141
+            ]
+          ],
+          "transformed-path": [
+            [
+              8,
+              187,
+              104
+            ],
+            [
+              226,
+              147,
+              44
+            ],
+            [
+              55,
+              91,
+              203
+            ],
+            [
+              156,
+              57,
+              242
+            ],
+            [
+              160,
+              120,
+              112
+            ]
+          ]
+        },
+        "error": {
+          "outside-path": 1,
+          "diagonal-path": 1,
+          "transformed-path": 1
+        }
+      },
+      "saved": {
+        "status": 200,
+        "sha256": "9bb166a7d46bdfcb5aa8f369b686f04e7b45c1456aef147e10eda7c8f3c01e26",
+        "frameId": "n6"
+      },
+      "cold": {
+        "origins": [
+          641,
+          610
+        ],
+        "pixels": {
+          "outside-path": [
+            [
+              222,
+              138,
+              57
+            ],
+            [
+              92,
+              101,
+              171
+            ],
+            [
+              144,
+              60,
+              240
+            ],
+            [
+              217,
+              43,
+              252
+            ]
+          ],
+          "diagonal-path": [
+            [
+              193,
+              130,
+              82
+            ],
+            [
+              148,
+              161,
+              65
+            ],
+            [
+              66,
+              78,
+              226
+            ],
+            [
+              125,
+              111,
+              142
+            ],
+            [
+              126,
+              111,
+              141
+            ]
+          ],
+          "transformed-path": [
+            [
+              8,
+              187,
+              104
+            ],
+            [
+              226,
+              147,
+              44
+            ],
+            [
+              55,
+              91,
+              203
+            ],
+            [
+              156,
+              57,
+              242
+            ],
+            [
+              160,
+              120,
+              112
+            ]
+          ]
+        },
+        "error": {
+          "outside-path": 1,
+          "diagonal-path": 1,
+          "transformed-path": 1
+        }
+      }
+    },
+    "narrow": {
+      "view": [
+        760,
+        760,
+        2
+      ],
+      "drop": [
+        [
+          "drop",
+          [
+            "linear-geometry.svg",
+            "image/svg+xml",
+            1155
+          ]
+        ]
+      ],
+      "authored": {
+        "outside-path": {
+          "id": "n3",
+          "bounds": [
+            21,
+            17,
+            88,
+            34
+          ],
+          "fill": {
+            "type": "linear_gradient",
+            "angle": 90,
+            "boxGeometry": {
+              "center": [
+                0.25,
+                0.125
+              ],
+              "length": 1.0000000000000002
+            },
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#08bb68"
+              },
+              {
+                "offset": 0.27,
+                "color": "#f39027"
+              },
+              {
+                "offset": 0.78,
+                "color": "#2255dd"
+              },
+              {
+                "offset": 1,
+                "color": "#d92bfc"
+              }
+            ]
+          }
+        },
+        "diagonal-path": {
+          "id": "n4",
+          "bounds": [
+            129,
+            17,
+            80,
+            38
+          ],
+          "fill": {
+            "type": "linear_gradient",
+            "angle": 44.99999999999999,
+            "boxGeometry": {
+              "center": [
+                0.55,
+                0.5
+              ],
+              "length": 1.1313708498984762
+            },
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#08bb68"
+              },
+              {
+                "offset": 0.27,
+                "color": "#f39027"
+              },
+              {
+                "offset": 0.78,
+                "color": "#2255dd"
+              },
+              {
+                "offset": 1,
+                "color": "#d92bfc"
+              }
+            ]
+          }
+        },
+        "transformed-path": {
+          "id": "n5",
+          "bounds": [
+            56.25,
+            77.15,
+            103.75,
+            53.099999999999994
+          ],
+          "fill": {
+            "type": "linear_gradient",
+            "angle": 93.01650571955267,
+            "boxGeometry": {
+              "center": [
+                0.5870361445783135,
+                0.329020715630885
+              ],
+              "length": 0.8290402092510393
+            },
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#08bb68"
+              },
+              {
+                "offset": 0.27,
+                "color": "#f39027"
+              },
+              {
+                "offset": 0.78,
+                "color": "#2255dd"
+              },
+              {
+                "offset": 1,
+                "color": "#d92bfc"
+              }
+            ]
+          }
+        }
+      },
+      "mounted": {
+        "origins": [
+          530,
+          610
+        ],
+        "pixels": {
+          "outside-path": [
+            [
+              222,
+              138,
+              57
+            ],
+            [
+              92,
+              101,
+              171
+            ],
+            [
+              144,
+              60,
+              240
+            ],
+            [
+              217,
+              43,
+              252
+            ]
+          ],
+          "diagonal-path": [
+            [
+              193,
+              130,
+              82
+            ],
+            [
+              148,
+              161,
+              65
+            ],
+            [
+              66,
+              78,
+              226
+            ],
+            [
+              125,
+              111,
+              142
+            ],
+            [
+              126,
+              111,
+              141
+            ]
+          ],
+          "transformed-path": [
+            [
+              8,
+              187,
+              104
+            ],
+            [
+              226,
+              147,
+              44
+            ],
+            [
+              55,
+              91,
+              203
+            ],
+            [
+              156,
+              57,
+              242
+            ],
+            [
+              160,
+              120,
+              112
+            ]
+          ]
+        },
+        "error": {
+          "outside-path": 1,
+          "diagonal-path": 1,
+          "transformed-path": 1
+        }
+      },
+      "saved": {
+        "status": 200,
+        "sha256": "466068f710b957ea95c0033813ead494cee7cca52c2ff3f7b48e2fd831ebc1e3",
+        "frameId": "n6"
+      },
+      "cold": {
+        "origins": [
+          530,
+          610
+        ],
+        "pixels": {
+          "outside-path": [
+            [
+              222,
+              138,
+              57
+            ],
+            [
+              92,
+              101,
+              171
+            ],
+            [
+              144,
+              60,
+              240
+            ],
+            [
+              217,
+              43,
+              252
+            ]
+          ],
+          "diagonal-path": [
+            [
+              193,
+              130,
+              82
+            ],
+            [
+              148,
+              161,
+              65
+            ],
+            [
+              66,
+              78,
+              226
+            ],
+            [
+              125,
+              111,
+              142
+            ],
+            [
+              126,
+              111,
+              141
+            ]
+          ],
+          "transformed-path": [
+            [
+              8,
+              187,
+              104
+            ],
+            [
+              226,
+              147,
+              44
+            ],
+            [
+              55,
+              91,
+              203
+            ],
+            [
+              156,
+              57,
+              242
+            ],
+            [
+              160,
+              120,
+              112
+            ]
+          ]
+        },
+        "error": {
+          "outside-path": 1,
+          "diagonal-path": 1,
+          "transformed-path": 1
+        }
+      }
+    }
+  },
+  "oracle": {
+    "outside-path": [
+      [
+        222,
+        138,
+        57
+      ],
+      [
+        91,
+        101,
+        170
+      ],
+      [
+        143,
+        59,
+        239
+      ],
+      [
+        217,
+        43,
+        252
+      ]
+    ],
+    "diagonal-path": [
+      [
+        193,
+        130,
+        82
+      ],
+      [
+        148,
+        161,
+        65
+      ],
+      [
+        66,
+        77,
+        226
+      ],
+      [
+        124,
+        110,
+        142
+      ],
+      [
+        125,
+        111,
+        141
+      ]
+    ],
+    "transformed-path": [
+      [
+        8,
+        187,
+        104
+      ],
+      [
+        225,
+        147,
+        43
+      ],
+      [
+        55,
+        90,
+        202
+      ],
+      [
+        155,
+        57,
+        241
+      ],
+      [
+        159,
+        120,
+        111
+      ]
+    ]
+  }
+}

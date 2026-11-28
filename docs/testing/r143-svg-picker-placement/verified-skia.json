@@ -1,0 +1,94 @@
+{
+  "desktop": "5b57c4c972bc0b2f29cb2847b674e86fa8115310d54367a5bb7a7aabb6fd9023",
+  "nativeOsInput": false,
+  "widths": {
+    "760": {
+      "webArtifacts": {
+        "wasm": "ecbbe6d68a9df01b4d51606eb61bbcb6fa320f0e5c8c8839074dd2bb1812823e",
+        "daemon": "d4840283d5e3d2b497e781b24eec70283fe17a5fcb0653d8d3388bab9ea17525"
+      },
+      "lanes": {
+        "r139": {
+          "saved": "78a192995a1eeca1c8f1386f842a5dd71eb5055ca72d40001306bcfa1f3fb4ac",
+          "sha256": "11379b76e86a52fe7f3c6ba38396af509a444684a8d769df0447c5db448672f4",
+          "paths": {
+            "outside": {
+              "endpointError": 0,
+              "pixelError": 1
+            },
+            "diagonal": {
+              "endpointError": 0,
+              "pixelError": 1
+            },
+            "transformed": {
+              "endpointError": 7.105427357601002e-14,
+              "pixelError": 1
+            }
+          }
+        },
+        "isolates": {
+          "saved": "d38484a32b63b652bc877205fe0cbbc59f6557a71fb82eb3fc8c9188b260c149",
+          "sha256": "f5d48ecc24cd177fab543505b318d73356e1113c9a6ab0aced2f2f8561e3a9ed",
+          "paths": {
+            "box-gradient": {
+              "endpointError": 0.010817270839083903,
+              "pixelError": 1
+            },
+            "box-shape": {
+              "endpointError": 0.0002222522128647597,
+              "pixelError": 1
+            },
+            "user-shape": {
+              "endpointError": 0.0003782724311633956,
+              "pixelError": 1
+            }
+          }
+        }
+      }
+    },
+    "1100": {
+      "webArtifacts": {
+        "wasm": "ecbbe6d68a9df01b4d51606eb61bbcb6fa320f0e5c8c8839074dd2bb1812823e",
+        "daemon": "d4840283d5e3d2b497e781b24eec70283fe17a5fcb0653d8d3388bab9ea17525"
+      },
+      "lanes": {
+        "r139": {
+          "saved": "76d84e384095893a8fd6de242f5df5fea225f9a6889705bd8adda3f11ae790cf",
+          "sha256": "2e9d2cbd93b3c8f2ae0963b4d5235a609ef2867998854975258ffece7d44956d",
+          "paths": {
+            "outside": {
+              "endpointError": 0,
+              "pixelError": 1
+            },
+            "diagonal": {
+              "endpointError": 0,
+              "pixelError": 1
+            },
+            "transformed": {
+              "endpointError": 7.105427357601002e-14,
+              "pixelError": 1
+            }
+          }
+        },
+        "isolates": {
+          "saved": "ba5e63212f4d25610ec14c184835a8f8f86c398516eb390195b6843232e3c22d",
+          "sha256": "93e3bd46fb1457cee3e08058737910f23b63ab3e2bb817bc63c36eeedc5afb04",
+          "paths": {
+            "box-gradient": {
+              "endpointError": 0.010817270839083903,
+              "pixelError": 1
+            },
+            "box-shape": {
+              "endpointError": 0.0002222522128647597,
+              "pixelError": 1
+            },
+            "user-shape": {
+              "endpointError": 0.0003782724311633956,
+              "pixelError": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}

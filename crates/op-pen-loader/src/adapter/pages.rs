@@ -3,6 +3,9 @@
 
 use super::*;
 use crate::canvas_text_metrics::{self, CanvasTextMeasurements};
+use jian_core::document::NodeKey;
+use jian_core::layout::resolve::node_is_stack_container;
+use op_editor_core::PenNodeExt;
 
 /// Resolve one page into the paint payload used by the editor scene.
 ///
@@ -146,7 +149,11 @@ fn compute_layout(
     // the root's authored canvas offset (see the merge note above),
     // so each design sits where the file placed it without any
     // further adjustment here.
+    let mut exact_paths = Vec::new();
     for (id_str, node_key) in tree.by_id.iter() {
+        if uses_exact_svg_bounds(&tree, *node_key) {
+            exact_paths.push(*node_key);
+        }
         if let Some(rect) = engine.node_rect(*node_key) {
             // Keep Taffy's placement, but preserve the dimensions measured
             // by the painter. A prepared break plan requires the same box
@@ -164,7 +171,42 @@ fn compute_layout(
             );
         }
     }
+    if !exact_paths.is_empty() {
+        for (key, rect) in engine.node_rects_unrounded(&exact_paths) {
+            let id = &tree.nodes[key].schema.base().id;
+            if let Some(bounds) = out.get_mut(id) {
+                *bounds = [
+                    rect.origin.x,
+                    rect.origin.y,
+                    rect.size.width,
+                    rect.size.height,
+                ];
+            }
+        }
+    }
     crate::layout_repair::repair_fit_content_layout(root, out);
+}
+
+/// An imported SVG `d` and its box-relative paints share the solved box.
+/// Integer Taffy bounds would stretch/shift the silhouette and its gradient
+/// independently of the editable values. Keep flow and token-sized children
+/// on their existing layout policy.
+fn uses_exact_svg_bounds(tree: &NodeTree, key: NodeKey) -> bool {
+    let data = &tree.nodes[key];
+    let PenNode::Path(path) = &data.schema else {
+        return false;
+    };
+    let numeric = |s: &Option<SizingBehavior>| matches!(s, Some(SizingBehavior::Number(v)) if v.is_finite() && *v > 0.0);
+    path.d.is_some()
+        && numeric(&path.width)
+        && numeric(&path.height)
+        // Taffy treats either coordinate as an absolute inset even when the
+        // wrapping Frame omits `layout`, as the SVG picker does.
+        && (path.base.x.is_some()
+            || path.base.y.is_some()
+            || data
+                .parent
+                .is_none_or(|parent| node_is_stack_container(&tree.nodes[parent].schema)))
 }
 
 /// The canvas's selected backend, also used by runtimes that share its geometry.

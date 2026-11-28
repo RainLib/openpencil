@@ -1,6 +1,8 @@
 // Compare ideal (unrounded) mapped endpoints with the recorded R140 pixels.
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import test from 'node:test';
+import {screenPng} from '../../../tools/replay-editor-pixels.mjs';
 import {reference} from '../r140-affine-svg-reference/check-pen-import.mjs';
 
 const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
@@ -28,4 +30,28 @@ for(const lane of ['r139','isolates'])test('ideal endpoint paint meets the exist
     t.diagnostic(id+' max RGB channel delta '+error);
     assert(error<=2,id+' exceeds the existing Pen pixel tolerance');
   }
+});
+
+test('the first integrated picker crop reproduces Taffy rounding rather than Pen endpoint drift',async()=>{
+  const ref=await reference('r139'), c=ref.comparison.transformed;
+  const png=await readFile(new URL('rounded-pre-fix.png',import.meta.url));
+  const {width,height,pixel}=screenPng(png.toString('base64'));
+  assert.deepEqual([width,height],[460,276]);
+  assert.deepEqual([...pixel(4,4)],[21,159,136]);
+  const local=([u,v],[x,y,w,h])=>[(u-x)/w,(v-y)/h];
+  const [a,b]=c.svgGeometricEndsCss.map(p=>local(p,c.chromiumBox));
+  const [dx,dy]=b.map((v,i)=>v-a[i]);
+  const stops=ref.chromium.gradients.transformed.stops;
+  const fit=(p,box)=>{
+    const [x,y]=local(p,box);
+    return paint(stops,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy));
+  };
+  let max=0;
+  for(const {css,pen} of c.samples) {
+    const actual=[...pixel(...css.map(n=>Math.floor(n*2)))];
+    assert.deepEqual(actual,fit(css,[56,77,104,53]),'old crop is the rounded Path box');
+    assert(fit(css,c.chromiumBox).every((v,i)=>Math.abs(v-pen[i])<=1),'fractional box matches Pen');
+    max=Math.max(max,...actual.map((v,i)=>Math.abs(v-pen[i])));
+  }
+  assert.equal(max,3,'the first integrated capture had a real three-level residual');
 });
