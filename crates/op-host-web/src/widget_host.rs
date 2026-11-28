@@ -205,7 +205,6 @@ mod property_panel_press_tests;
 mod release_input;
 mod resize_drag;
 op_editor_ui::impl_selection_scale_gesture!(WidgetHost);
-op_editor_ui::impl_scale_inspector!(WidgetHost);
 #[cfg(test)]
 mod resize_drag_tests;
 #[cfg(test)]

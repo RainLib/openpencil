@@ -143,6 +143,8 @@ fn factor_and_anchor(
 #[macro_export]
 macro_rules! impl_selection_scale_gesture {
     ($host:ty) => {
+        $crate::impl_scale_inspector!($host);
+
         impl $host {
             fn start_scale_gesture(&mut self, canvas: $crate::Rect, x: f32, y: f32) -> bool {
                 self.scale_gesture = $crate::widgets::selection_scale::ScaleGesture::begin(

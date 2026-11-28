@@ -46,4 +46,10 @@ bash scripts/cargo-local-verify.sh test --locked -p op-host-native \
   --features gl-host --test r88_agent_team
 ```
 
-Still open are after-build verification, native OS assistive-technology behavior, and Hosted/Online behavioral verification. This change does not add a provider conversation history or layer links to committed results.
+The combined CanvasKit package passes the positive replay. The queued member's
+Stop returns a real 202 while A is held. The sequential scheduler confirms B's
+Stopped outcome once A settles and B's slot is reached. The recorded provider
+calls include A and C only. The terminal receipt removes B's Stop and restores
+focus to B's record. Native OS assistive technology and Hosted/Online user
+flows still require separate verification. This change does not add a provider
+conversation history or layer links to committed results.

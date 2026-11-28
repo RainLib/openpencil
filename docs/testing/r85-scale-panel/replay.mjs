@@ -138,12 +138,21 @@ for(const [lane,w,h] of [['wide',1298,1029],['narrow',820,900]]) {
       }
       await b.key('Tab','Tab',8); await hasFocus(topLeft);
       await b.key('Tab','Tab',8); await hasFocus(presets);
+      await b.js(
+        "(() => {const start=performance.now(), rows=window.scalePopupFrames=[];" +
+        "function frame(t){const list=document.querySelector('[data-op-a11y-id=\"2075\"]');" +
+        "if(list)rows.push([t-start,list.dataset.opBounds.split(',').map(Number)]);" +
+        "if(t-start<500)requestAnimationFrame(frame);}requestAnimationFrame(frame);})()");
       await b.key('Enter','Enter');
       const menu = () => until(async()=> same((await byId(2075))?.box,[right-12,259,126,260]),'settled preset geometry');
       await menu();
       assert.equal((await ready(2075)).role, 'listbox');
       assert.deepEqual((await controls()).filter(e=>e.id>=2090&&e.id<=2098).map(e=>e.label),ratios);
-      await shot('presets');
+      const menuImg = await shot('presets');
+      assert.deepEqual(Array.from(menuImg.pixel((right+68)*2,360*2)).slice(0,3),[38,38,40]);
+      const frames = await b.js('scalePopupFrames');
+      assert(frames.some(([,r])=>r[2]-r[0]>119 && r[2]-r[0]<126), 'popup travels between endpoints');
+      receipt.menuFrames = frames.map(([time,[x,y,r,b]])=>[Math.round(time),x,y,r-x,b-y]);
       await b.key('ArrowDown','ArrowDown'); await hasFocus(2090);
       await b.key('Home','Home'); await hasFocus(2090);
       await b.key('ArrowDown','ArrowDown'); await hasFocus(2091);
