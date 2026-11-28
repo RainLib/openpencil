@@ -223,6 +223,9 @@ pub mod canvas_overlay_transform;
 pub mod canvas_paint_scene;
 mod canvas_path_overlay;
 mod canvas_pixel_grid;
+pub mod canvas_snapping;
+#[cfg(test)]
+mod canvas_snapping_tests;
 pub use canvas_pixel_grid::editor_pixel_grid_active;
 mod canvas_move_selection_overlay;
 mod canvas_selection_overlay;

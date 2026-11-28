@@ -284,6 +284,7 @@ pub enum ColorTarget {
 pub enum LayerContextTarget {
     Layer(NodeId),
     Page(usize),
+    Canvas,
 }
 
 /// Right-click context menu on a path anchor / handle (Select tool).

@@ -6,6 +6,9 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "settings.system.snapToPixelGrid" => "Привязка к пиксельной сетке",
+        "settings.system.snapToObjects" => "Привязка к объектам",
+        "layerMenu.openSettings" => "Открыть настройки…",
         "componentVariants.create" => "Создать варианты",
         "componentVariants.title" => "Свойства вариантов",
         "componentVariants.insert" => "Вставить связанный экземпляр",

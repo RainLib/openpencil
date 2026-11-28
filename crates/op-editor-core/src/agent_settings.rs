@@ -50,7 +50,44 @@ pub enum AgentSettingsTab {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SystemSwitchFocus {
     PixelGrid,
+    SnapPixelGrid,
+    SnapObjects,
     WheelZoom,
+}
+
+/// Local canvas preferences shared by the System tab and context menus.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CanvasPreference {
+    PixelGrid,
+    SnapPixelGrid,
+    SnapObjects,
+}
+
+impl CanvasPreference {
+    pub const fn label_key(self) -> &'static str {
+        match self {
+            Self::PixelGrid => "settings.system.showPixelGrid",
+            Self::SnapPixelGrid => "settings.system.snapToPixelGrid",
+            Self::SnapObjects => "settings.system.snapToObjects",
+        }
+    }
+
+    pub fn enabled(self, settings: &AgentSettings) -> bool {
+        match self {
+            Self::PixelGrid => settings.show_pixel_grid,
+            Self::SnapPixelGrid => settings.snap_to_pixel_grid,
+            Self::SnapObjects => settings.snap_to_objects,
+        }
+    }
+
+    pub fn toggle(self, settings: &mut AgentSettings) {
+        let value = match self {
+            Self::PixelGrid => &mut settings.show_pixel_grid,
+            Self::SnapPixelGrid => &mut settings.snap_to_pixel_grid,
+            Self::SnapObjects => &mut settings.snap_to_objects,
+        };
+        *value = !*value;
+    }
 }
 
 impl AgentSettingsTab {
@@ -355,6 +392,8 @@ pub struct AgentSettings {
     pub auto_update_enabled: bool,
     /// Show the document-pixel grid when zoomed in on the professional canvas.
     pub show_pixel_grid: bool,
+    pub snap_to_pixel_grid: bool,
+    pub snap_to_objects: bool,
     /// Opt into zoom instead of pan for unmodified pixel wheels on the Web canvas.
     pub scroll_wheel_zoom: bool,
     /// Opt-in gate for experimental surfaces (canvas Preview mode +
@@ -445,6 +484,8 @@ impl Default for AgentSettings {
             next_image_gen_profile_id: 1,
             auto_update_enabled: true,
             show_pixel_grid: true,
+            snap_to_pixel_grid: true,
+            snap_to_objects: true,
             scroll_wheel_zoom: false,
             experimental_features_enabled: false,
             focus: None,

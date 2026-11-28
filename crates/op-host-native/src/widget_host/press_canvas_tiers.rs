@@ -204,6 +204,10 @@ impl WidgetHostNative {
                 // Only handle-drag on nodes with real bounds.
                 let raw = node.bounds;
                 if raw.size.x > 0.0 || raw.size.y > 0.0 {
+                    self.canvas_snap = op_editor_ui::widgets::canvas_snapping::CanvasSnap::capture(
+                        &self.editor_state,
+                        &self.layout_scene,
+                    );
                     self.editor_state.commit_history();
                     self.handle_drag = Some(HandleDragState {
                         handle,

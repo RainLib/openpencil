@@ -444,10 +444,10 @@ pub struct WidgetHostNative {
     pub(in crate::widget_host) variables_resize:
         Option<op_editor_ui::widgets::variables_panel::VariablesResizeEdge>,
     /// Active node-drag — set when the user presses on a node in
-    /// the canvas with the Select tool. Tracks the document-space
-    /// cursor anchor so each `apply_cursor_move` translates the
-    /// selected node by the delta.
+    /// the canvas with the Select tool. Keeps unsnapped pointer travel
+    /// separate from the last authored position.
     pub(in crate::widget_host) node_drag: Option<NodeDragState>,
+    canvas_snap: Option<op_editor_ui::widgets::canvas_snapping::CanvasSnap>,
     /// Gesture-scoped drop-target index reused across pointer frames.
     pub(in crate::widget_host) canvas_drop_index: Option<CanvasDropIndex>,
     /// Original selected ids for an active Option-drag clone move.

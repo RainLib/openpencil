@@ -286,6 +286,8 @@ impl AgentSettingsPanel<'_> {
             ) {
                 SystemHit::SelectThemeMode(mode) => return AgentSettingsHit::SelectThemeMode(mode),
                 SystemHit::TogglePixelGrid => return AgentSettingsHit::TogglePixelGrid,
+                SystemHit::ToggleSnapPixelGrid => return AgentSettingsHit::ToggleSnapPixelGrid,
+                SystemHit::ToggleSnapObjects => return AgentSettingsHit::ToggleSnapObjects,
                 SystemHit::ToggleWheelZoom => return AgentSettingsHit::ToggleWheelZoom,
                 SystemHit::ToggleAutoUpdate => return AgentSettingsHit::ToggleAutoUpdate,
                 SystemHit::ToggleExperimental => return AgentSettingsHit::ToggleExperimental,

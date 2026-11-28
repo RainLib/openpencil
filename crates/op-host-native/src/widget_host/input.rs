@@ -8,6 +8,7 @@
 use super::cursor_move_ctx::CursorMoveCtx;
 use super::WidgetHostNative;
 use op_editor_core::codegen::CodeSelection;
+use op_editor_ui::widgets::canvas_snapping;
 use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 use op_editor_ui::widgets::{motion_timeline_flow, AIChatHit, AIChatPlaceholder, PropertyPanel};
 use op_editor_ui::{Point2D, Rect};
@@ -17,7 +18,6 @@ use op_preview_core::presentation_host::PresentationHost;
 /// before a move is committed. A pure click with sub-pixel jitter then
 /// never mutates the document — kills "first click breaks the layout".
 pub(in crate::widget_host) const NODE_DRAG_THRESHOLD_PX: f32 = 4.0;
-const MAX_SMART_GUIDE_NODES: usize = 1_000;
 
 impl WidgetHostNative {
     /// True iff a text-input surface owns the keyboard.
@@ -164,52 +164,6 @@ impl WidgetHostNative {
         panel.open && panel.clone_form.is_some()
     }
 
-    /// Snap node drags to nearby top-level edge/centre guides.
-    fn apply_smart_guides(&mut self) -> (f64, f64) {
-        use op_editor_core::{
-            aggregate_bounds, align_guides::compute_alignment_guides, PenNodeExt,
-        };
-        /// Snap range in doc-px.
-        const GUIDE_THRESHOLD: f64 = 6.0;
-
-        if self.editor_state.active_children().len() > MAX_SMART_GUIDE_NODES {
-            self.editor_state.editor_ui.active_guides.clear();
-            return (0.0, 0.0);
-        }
-
-        let selected = self.editor_state.selection.anchor.as_str().to_string();
-        // Smart guides are a drag-time affordance, so keep them off the
-        // layout-scene hot path. The previous version refreshed the whole
-        // layout scene on every cursor move; with 100+ nodes that made node
-        // movement feel stuck. This mirrors the prior top-level-only behavior
-        // but reads the current canonical tree directly after translation.
-        let mut moving = None;
-        let mut others = Vec::new();
-        for node in self.editor_state.active_children() {
-            let b = aggregate_bounds(node);
-            let aabb = [b.x, b.y, b.w, b.h];
-            if node.id_str() == selected {
-                moving = Some(aabb);
-            } else {
-                others.push(aabb);
-            }
-        }
-        let Some(m) = moving else {
-            self.editor_state.editor_ui.active_guides.clear();
-            return (0.0, 0.0);
-        };
-        let others: Vec<(f64, f64, f64, f64)> =
-            others.iter().map(|a| (a[0], a[1], a[2], a[3])).collect();
-        let result = compute_alignment_guides((m[0], m[1], m[2], m[3]), &others, GUIDE_THRESHOLD);
-        let snap = (result.snap_dx, result.snap_dy);
-        if result.snap_dx != 0.0 || result.snap_dy != 0.0 {
-            self.editor_state
-                .translate_selected(result.snap_dx, result.snap_dy);
-        }
-        self.editor_state.editor_ui.active_guides = result.guides;
-        snap
-    }
-
     pub(in crate::widget_host) fn apply_node_drag_cursor_move(
         &mut self,
         x: f32,
@@ -241,6 +195,8 @@ impl WidgetHostNative {
                 self.node_drag = None;
                 return Some(true);
             }
+            self.canvas_snap =
+                canvas_snapping::CanvasSnap::capture(&self.editor_state, &self.layout_scene);
             let before = self.editor_state.snapshot_for_history();
             let result = if let Some(allocator) = self.collab_id_allocator.as_mut() {
                 op_editor_core::host_drag_transitions::activate_node_drag_with_allocator(
@@ -263,6 +219,7 @@ impl WidgetHostNative {
                 Ok(activation) => activation,
                 Err(error) => {
                     self.node_drag = None;
+                    self.canvas_snap = None;
                     self.show_collab_id_error(error);
                     return Some(true);
                 }
@@ -280,17 +237,13 @@ impl WidgetHostNative {
         }
         // Net doc-space travel since the press — the release commit
         // uses it to locate dropped flex children (which never
-        // doc-translate during the drag). Recomputed from the press
-        // anchor so smart-guide rewinds of `last_screen_*` can't
-        // double-count.
+        // doc-translate during the drag). Keep that travel unsnapped.
         if let Some(d) = self.node_drag.as_mut() {
             d.total_dx = total_dx;
             d.total_dy = total_dy;
         }
-        let prev_screen_x = drag.last_screen_x;
-        let prev_screen_y = drag.last_screen_y;
-        let dx = (x - prev_screen_x) / zoom;
-        let dy = (y - prev_screen_y) / zoom;
+        let dx = (x - drag.last_screen_x) / zoom;
+        let dy = (y - drag.last_screen_y) / zoom;
         if dx != 0.0 || dy != 0.0 {
             // Re-check at the mutation sink. A role downgrade, disconnect, or
             // session end can arrive after the drag crossed its threshold.
@@ -298,6 +251,7 @@ impl WidgetHostNative {
                 .collab_allows_document_mutation(op_editor_core::CollabDocumentMutation::NodeMove)
             {
                 self.node_drag = None;
+                self.canvas_snap = None;
                 self.canvas_drop_index = None;
                 self.editor_state.editor_ui.active_guides.clear();
                 self.editor_state.editor_ui.canvas_drop_indicator = None;
@@ -307,15 +261,16 @@ impl WidgetHostNative {
                 drag.last_screen_x = x;
                 drag.last_screen_y = y;
             }
-            let translated = self.editor_state.translate_selected(dx as f64, dy as f64);
-            let (snap_dx, snap_dy) = if translated {
-                self.apply_smart_guides()
-            } else {
+            let (scene_dx, scene_dy) = canvas_snapping::move_delta(
+                &mut self.editor_state,
+                self.canvas_snap.as_ref(),
+                (total_dx, total_dy),
+                (dx.into(), dy.into()),
+            );
+            let translated = self.editor_state.translate_selected(scene_dx, scene_dy);
+            if !translated && (scene_dx != 0.0 || scene_dy != 0.0) {
                 self.editor_state.editor_ui.active_guides.clear();
-                (0.0, 0.0)
-            };
-            let scene_dx = dx as f64 + snap_dx;
-            let scene_dy = dy as f64 + snap_dy;
+            }
             if translated && !self.editor_state_dirty {
                 let ids =
                     op_editor_ui::widgets::drag_flow::drag_scene_translate_ids(&self.editor_state);
@@ -332,14 +287,6 @@ impl WidgetHostNative {
                 self.scene_cache.invalidate();
             } else if translated {
                 self.mark_dirty();
-            }
-            if let Some(drag) = self.node_drag.as_mut() {
-                if snap_dx != 0.0 {
-                    drag.last_screen_x = prev_screen_x;
-                }
-                if snap_dy != 0.0 {
-                    drag.last_screen_y = prev_screen_y;
-                }
             }
             if let Some(drag) = self.node_drag {
                 self.apply_live_node_drag_preview(&drag);

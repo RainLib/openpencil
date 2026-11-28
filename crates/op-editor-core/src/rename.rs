@@ -115,6 +115,7 @@ impl EditorState {
         let snap = self.snapshot_for_history();
         let mut changed = false;
         match state.target {
+            LayerContextTarget::Canvas => {}
             LayerContextTarget::Page(idx) => {
                 if let Some(pages) = self.doc.pages.as_mut() {
                     if let Some(page) = pages.get_mut(idx) {

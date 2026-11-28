@@ -96,6 +96,8 @@ impl WidgetHostNative {
             return true;
         }
         if self.handle_drag.take().is_some() {
+            self.canvas_snap = None;
+            self.editor_state.editor_ui.active_guides.clear();
             self.invalidate_live_scene_for_rebuild();
             return true;
         }
@@ -109,6 +111,7 @@ impl WidgetHostNative {
             return true;
         }
         if let Some(drag) = self.node_drag.take() {
+            self.canvas_snap = None;
             self.canvas_drop_index = None;
             // Drag ended — drop the transient smart-guide lines, then
             // run the drop policy (auto-layout reorder / reparent).
@@ -290,6 +293,8 @@ impl WidgetHostNative {
             return true;
         }
         if self.handle_drag.take().is_some() {
+            self.canvas_snap = None;
+            self.editor_state.editor_ui.active_guides.clear();
             self.invalidate_live_scene_for_rebuild();
             return true;
         }
@@ -302,6 +307,7 @@ impl WidgetHostNative {
             return true;
         }
         if let Some(drag) = self.node_drag.take() {
+            self.canvas_snap = None;
             self.canvas_drop_index = None;
             // Drag ended — drop the transient smart-guide lines, then
             // run the drop policy (auto-layout reorder / reparent).

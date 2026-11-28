@@ -1,14 +1,13 @@
 //! Free-standing helpers used across the `widget_host` submodules:
-//! hex-color parsing, color formatting, rect containment, and the
-//! resize-bounds math. Pulled out of `widget_host.rs` to keep the
+//! hex-color parsing, color formatting and rect containment. Pulled out of `widget_host.rs` to keep the
 //! spine file under the 800-line ceiling.
 
-// Shared color / number / resize helpers now live in the wasm-clean UI
+// Shared color helpers now live in the wasm-clean UI
 // crate so the native + web hosts can't drift. Re-exported here under the
 // historical `widget_host` paths so call sites stay unchanged.
 #[allow(unused_imports)]
 pub(in crate::widget_host) use op_editor_ui::util::{
-    color_to_hex, color_to_hex_with_alpha, parse_hex_color, resize_bounds,
+    color_to_hex, color_to_hex_with_alpha, parse_hex_color,
 };
 
 // Floating-chrome insets live with the canvas-region math they are

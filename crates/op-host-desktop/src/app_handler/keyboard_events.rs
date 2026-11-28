@@ -77,10 +77,11 @@ impl DesktopApp {
                 _ => None,
             };
             if key.is_some_and(|key| {
-                op_editor_ui::widgets::agent_settings_system::apply_pixel_grid_key(
+                op_editor_ui::widgets::agent_settings_system::apply_native_system_switch_key(
                     self.host.editor_state_mut(),
                     key,
                     repeat,
+                    self.shift_modifier,
                 )
             }) {
                 self.host.mark_editor_state_dirty();

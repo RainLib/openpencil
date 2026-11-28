@@ -5,8 +5,8 @@ use op_editor_core::editor_ui_state::editor_menus::{CopyAsFormat, MenuFocus, Men
 use op_editor_core::{EditorState, Tool, ToolbarAction};
 
 use super::{
-    activate_rail, higher_surface, layer_copy_as, layer_open, layer_tools, move_tools, shape_open,
-    Effect,
+    activate_rail, context_settings, higher_surface, layer_copy_as, layer_open, layer_tools,
+    move_tools, shape_open, Effect,
 };
 use crate::widgets::layer_context_menu::{layer_tool_label, LayerContextAction, LayerContextMenu};
 use crate::widgets::layer_panel_metrics::layer_action_targets;
@@ -47,6 +47,7 @@ const RAIL_CONTROLS: [(MenuFocus, u64); 10] = [
 ];
 const PRIMITIVES_ITEM: u64 = 71_100;
 const LAYER_ITEM: u64 = 71_200;
+const SETTINGS_OPENER: u64 = 71_256;
 const LAYER_ADD_FLEX: u64 = 71_257;
 const LAYER_COPY: u64 = 71_258;
 const LAYER_PASTE: u64 = 71_259;
@@ -65,6 +66,8 @@ const COPY_JSON: u64 = 71_274;
 const COPY_TAILWIND: u64 = 71_275;
 const TOOLS_MENU: u64 = 71_280;
 const TOOL_ITEM: u64 = 71_281;
+const SETTINGS_MENU: u64 = 71_290;
+const SETTINGS_ITEM: u64 = 71_291;
 
 fn rail_control_id(focus: &MenuFocus) -> Option<u64> {
     RAIL_CONTROLS
@@ -119,6 +122,7 @@ fn layer_items(
                 LayerContextAction::BooleanIntersect => 71_232,
                 LayerContextAction::BooleanExclude => 71_233,
                 LayerContextAction::LayerTools => LAYER_TOOLS,
+                LayerContextAction::Settings => SETTINGS_OPENER,
                 LayerContextAction::FlipHorizontal => LAYER_FLIP_X,
                 LayerContextAction::FlipVertical => LAYER_FLIP_Y,
                 _ => unreachable!("only professional Layers rows are registered here"),
@@ -336,6 +340,8 @@ pub fn extend_accessibility(
         let copy = &ui.editor_menus.copy_as;
         let tools_child = layer_tools::resolve(state, &menu, size, now);
         let tools = &ui.editor_menus.layer_tools;
+        let settings_child = context_settings::resolve(state, &menu, size, now);
+        let settings = &ui.editor_menus.context_settings;
         let rows = layer_items(&menu)
             .map(|(index, id, action, label, enabled)| {
                 let mut item = node(
@@ -356,6 +362,13 @@ pub fn extend_accessibility(
                         item.push_controlled(NodeId(TOOLS_MENU));
                     }
                 }
+                if action == LayerContextAction::Settings {
+                    item.set_has_popup(accesskit::HasPopup::Menu);
+                    item.set_expanded(settings.open && settings_child.is_some());
+                    if settings_child.is_some() {
+                        item.push_controlled(NodeId(SETTINGS_MENU));
+                    }
+                }
                 if let Some((_, keys)) = action.shortcut().filter(|_| enabled) {
                     item.set_keyboard_shortcut(keys);
                 }
@@ -366,7 +379,14 @@ pub fn extend_accessibility(
             tree,
             window.0,
             LAYER_MENU_ID,
-            tr(state, "a11y.layerContextMenu"),
+            tr(
+                state,
+                if menu.state.target == op_editor_core::LayerContextTarget::Canvas {
+                    "preview.device.canvas"
+                } else {
+                    "a11y.layerContextMenu"
+                },
+            ),
             menu.painted_rect(),
             rows,
             ui.editor_menus
@@ -429,6 +449,43 @@ pub fn extend_accessibility(
                 tools.item_focused.map(|i| NodeId(TOOL_ITEM + i as u64)),
             );
             if !tools.open || tools.item_focused.is_none() || tree.focus == NodeId(TOOLS_MENU) {
+                tree.focus = parent_focus;
+            }
+        }
+        if let Some(child) = settings_child {
+            let parent_focus = tree.focus;
+            let rows = (0..context_settings::COUNT)
+                .map(|index| {
+                    let checked = context_settings::checked(state, index);
+                    let role = if checked.is_some() {
+                        Role::MenuItemCheckBox
+                    } else {
+                        Role::MenuItem
+                    };
+                    let mut item = node(
+                        role,
+                        tr(state, context_settings::label(index)),
+                        child.frame.project(child.row(index)),
+                        settings.open,
+                    );
+                    if let Some(on) = checked {
+                        item.set_toggled(if on { Toggled::True } else { Toggled::False });
+                    }
+                    (NodeId(SETTINGS_ITEM + index as u64), item)
+                })
+                .collect();
+            add_menu(
+                tree,
+                window.0,
+                SETTINGS_MENU,
+                tr(state, context_settings::LABEL),
+                child.bounds(),
+                rows,
+                settings
+                    .item_focused
+                    .map(|i| NodeId(SETTINGS_ITEM + i as u64)),
+            );
+            if !settings.open || settings.item_focused.is_none() {
                 tree.focus = parent_focus;
             }
         }
@@ -504,6 +561,7 @@ pub fn extend_accessibility(
         let id = match target {
             MenuFocus::LayerRow(id) => Some(row_id(id, false)),
             MenuFocus::Eye(id) => Some(row_id(id, true)),
+            MenuFocus::Canvas => Some(crate::accessibility_regions::CANVAS_WIDGET_ID),
             _ => rail_control_id(target),
         }
         .map(NodeId);
@@ -547,6 +605,18 @@ pub fn action(
     }
     let (w, h) = size;
     if layer_open(state) {
+        if (SETTINGS_ITEM..SETTINGS_ITEM + context_settings::COUNT as u64).contains(&id) {
+            let index = (id - SETTINGS_ITEM) as usize;
+            let menus = &mut state.editor_ui.editor_menus;
+            if !menus.context_settings.open || menus.closing(MenuKind::Layer) {
+                return Some(Effect::Handled);
+            }
+            if focus {
+                menus.context_settings.item_focused = Some(index);
+                return Some(Effect::Handled);
+            }
+            return Some(context_settings::activate(state, index));
+        }
         if (TOOL_ITEM..TOOL_ITEM + layer_tools::ACTIONS.len() as u64).contains(&id) {
             let menus = &state.editor_ui.editor_menus;
             if !menus.layer_tools.open || menus.closing(MenuKind::Layer) {
@@ -606,6 +676,10 @@ pub fn action(
                 layer_tools::open(state, index, true, now);
                 return Some(Effect::Handled);
             }
+            if action == LayerContextAction::Settings {
+                context_settings::open(state, index, true, now);
+                return Some(Effect::Handled);
+            }
             return Some(Effect::Layer(action, menu.target));
         }
         let ui = &mut state.editor_ui;
@@ -614,6 +688,11 @@ pub fn action(
         }
         if action != LayerContextAction::LayerTools {
             ui.editor_menus.layer_tools.close(now, ui.reduced_motion);
+        }
+        if action != LayerContextAction::Settings {
+            ui.editor_menus
+                .context_settings
+                .close(now, ui.reduced_motion);
         }
         ui.editor_menus.row_focus = Some(index);
         return Some(Effect::Handled);

@@ -47,9 +47,9 @@ class ParentReplay(ViewportReplay):
                       for ident, entry in opened["ids"].items() if entry["role"] == "menuitem")
         assert [r[1] for r in rows] == MENU, rows
         assert [r[3][3] for r in rows] == [28] * len(MENU)
-        assert root[3] == 454 and rows[0][3][:2] == [root[0] + 4, root[1] + 4]
+        assert root[3] == 482 and rows[0][3][:2] == [root[0] + 4, root[1] + 4]
         groups = [rows[i + 1][0] - row[0] - 28 for i, row in enumerate(rows[:-1])]
-        assert groups == [0, 0, 0, 9, 0, 9, 0, 0, 9, 9, 0, 9, 9], groups
+        assert groups == [0, 0, 0, 9, 0, 9, 0, 0, 9, 9, 0, 9, 9, 0], groups
         self.shot(tag + "-menu", env)
         self.receipts[tag] = {"pointer": pointer, "box": root, "groups": groups, "rows": rows,
                               "disabled": [r[1] for r in rows if self.disabled(r[2])]}
@@ -78,6 +78,8 @@ class ParentReplay(ViewportReplay):
         self.root(row)
         if env["w"] == 1298:
             self.key("End")
+            self.focus(71_256)  # Settings is the new last root row.
+            self.key("ArrowUp")
             self.focus(LAYER_ACTIONS)
             self.key("ArrowRight")
             expected_focus = 71_281

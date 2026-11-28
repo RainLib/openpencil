@@ -502,15 +502,10 @@ impl<'a> Widget for CanvasViewport<'a> {
             );
         }
 
-        // 3a. Smart-guide alignment lines (magenta) — painted over the
-        // nodes during a node drag, cleared on release.
+        // 3a. Pen's orange alignment line over the two participants
+        // during either gesture, cleared on release.
         if !self.active_guides.is_empty() {
-            const GUIDE_COLOR: Color = Color {
-                r: 0.93,
-                g: 0.12,
-                b: 0.55,
-                a: 1.0,
-            };
+            const GUIDE_COLOR: Color = Color::rgb_u8(242, 69, 24);
             for g in &self.active_guides {
                 let (from, to) = if g.vertical {
                     let x = rect.origin.x + viewport.pan_x + (g.pos as f32) * viewport.zoom;

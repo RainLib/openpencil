@@ -201,6 +201,8 @@ fn settings_payload_with_legacy_model_card_migration(
             "openverse_oauth",
             "auto_update_enabled",
             "show_pixel_grid",
+            "snap_to_pixel_grid",
+            "snap_to_objects",
             "scroll_wheel_zoom",
             "experimental_features_enabled",
             "builtin_agents",

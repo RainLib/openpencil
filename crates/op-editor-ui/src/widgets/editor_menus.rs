@@ -15,6 +15,7 @@ use super::{PaintCx, ShapeChoice, ShapePicker, Widget};
 use crate::{Point2D, Rect, RenderBackend};
 
 mod accessibility;
+mod context_settings;
 mod layer_copy_as;
 mod layer_copy_html;
 mod layer_submenu_geometry;
@@ -39,8 +40,9 @@ pub fn shape_open(state: &EditorState) -> bool {
 
 pub fn layer_open(state: &EditorState) -> bool {
     let ui = &state.editor_ui;
-    matches!(ui.layer_context_menu.as_ref().map(|menu| &menu.target),
-        Some(LayerContextTarget::Layer(id)) if ui.editor_menus.layer_row.as_ref() == Some(id))
+    ui.layer_context_menu
+        .as_ref()
+        .is_some_and(|menu| ui.editor_menus.owns_context(&menu.target))
 }
 
 pub fn escape(
@@ -49,8 +51,15 @@ pub fn escape(
     now: u64,
 ) -> bool {
     if kind == MenuKind::Layer
-        && ui.editor_menus.layer_row.is_some()
-        && (ui.editor_menus.copy_as.close(now, ui.reduced_motion)
+        && ui
+            .layer_context_menu
+            .as_ref()
+            .is_some_and(|menu| ui.editor_menus.owns_context(&menu.target))
+        && (ui
+            .editor_menus
+            .context_settings
+            .close(now, ui.reduced_motion)
+            || ui.editor_menus.copy_as.close(now, ui.reduced_motion)
             || ui.editor_menus.layer_tools.close(now, ui.reduced_motion))
     {
         return true;
@@ -189,6 +198,8 @@ pub fn higher_surface(state: &EditorState, now: u64) -> bool {
     ui.preview.mode
         || ui.home.visible
         || ui.agent_settings_open
+        || ui.save_name_dialog.open
+        || ui.missing_fonts_modal_open
         || ui.file_menu_open
         || ui.figma_import_open
         || ui.export_dialog_open
@@ -321,6 +332,7 @@ pub enum Effect {
     Tool(Tool),
     RailAction(ToolbarAction),
     Layer(LayerContextAction, LayerContextTarget),
+    OpenCanvasSettings,
     CopyAsText(CopyAsFormat, NodeId),
     CopyAsPng(NodeId),
     Eye(NodeId),
@@ -343,7 +355,7 @@ fn activate_rail(state: &mut EditorState, focus: &MenuFocus, now: u64) -> Option
         }
         MenuFocus::RailTool(tool) => Effect::Tool(tool),
         MenuFocus::RailAction(action) => Effect::RailAction(action),
-        MenuFocus::LayerRow(_) | MenuFocus::Eye(_) => return None,
+        MenuFocus::LayerRow(_) | MenuFocus::Eye(_) | MenuFocus::Canvas => return None,
     })
 }
 
@@ -426,6 +438,9 @@ pub fn keyboard(
     if kind == MenuKind::Layer && ui.editor_menus.layer_tools.open {
         return layer_tools::keyboard(state, key, shift, now);
     }
+    if kind == MenuKind::Layer && ui.editor_menus.context_settings.open {
+        return Some(context_settings::keyboard(state, key, shift, now));
+    }
     if kind == MenuKind::Layer && ui.editor_menus.copy_as.open {
         let formats = layer_copy_as::formats(state);
         let focused = ui
@@ -478,8 +493,12 @@ pub fn keyboard(
         }
     }
     let ui = &state.editor_ui;
-    if kind == MenuKind::Layer && shift && key.eq_ignore_ascii_case("a") {
-        let id = ui.editor_menus.layer_row.as_ref()?;
+    if let Some(id) = ui
+        .editor_menus
+        .layer_row
+        .as_ref()
+        .filter(|_| kind == MenuKind::Layer && shift && key.eq_ignore_ascii_case("a"))
+    {
         return Some(if super::layer_context_flow::can_add_flex(state, id) {
             Effect::Layer(
                 LayerContextAction::AddFlexLayout,
@@ -492,15 +511,21 @@ pub fn keyboard(
     if kind == MenuKind::Layer && matches!(key, "ArrowRight" | "Enter" | " ") {
         if let Some(menu) = ui.layer_context_menu.clone() {
             let panel = LayerContextMenu::for_state(state, menu);
-            for action in [LayerContextAction::CopyAs, LayerContextAction::LayerTools] {
+            for action in [
+                LayerContextAction::CopyAs,
+                LayerContextAction::LayerTools,
+                LayerContextAction::Settings,
+            ] {
                 if let Some(index) = panel
                     .opener(action)
                     .filter(|i| ui.editor_menus.row_focus == Some(*i))
                 {
                     if action == LayerContextAction::CopyAs {
                         layer_copy_as::open(state, index, true, now);
-                    } else {
+                    } else if action == LayerContextAction::LayerTools {
                         layer_tools::open(state, index, true, now);
+                    } else {
+                        context_settings::open(state, index, true, now);
                     }
                     return Some(Effect::Handled);
                 }

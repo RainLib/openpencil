@@ -171,6 +171,7 @@ fn rename_fingerprint(state: &EditorState) -> u64 {
                     1u8.hash(&mut h);
                     i.hash(&mut h);
                 }
+                LayerContextTarget::Canvas => 2u8.hash(&mut h),
             }
             rename.input.text().hash(&mut h);
         }

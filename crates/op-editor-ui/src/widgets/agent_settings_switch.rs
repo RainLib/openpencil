@@ -16,9 +16,8 @@ pub(super) const SETTINGS_SWITCH_H: f32 = 20.0;
 /// same green the status pills and the MCP running dot use, and it keeps
 /// primary reserved for actions. jian's `Switch` paints its ON track from
 /// the `primary` token, so the green is injected by overriding that one
-/// token instead of forking the component. This is the only caller of
-/// jian's `Switch` in the workspace, so every settings toggle moves
-/// together and nothing outside the modal is touched.
+/// token instead of forking the component. The context menu uses the
+/// same switch at its compact size.
 pub(super) fn paint_settings_switch(
     cx: &mut PaintCx<'_>,
     theme: &Theme,

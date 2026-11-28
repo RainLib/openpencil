@@ -40,8 +40,46 @@ pub struct AlignmentResult {
 
 /// The three alignment lines of a rect on one axis: near edge,
 /// centre, far edge. For x that is `(left, center_x, right)`.
-fn axis_lines(origin: f64, extent: f64) -> [f64; 3] {
+pub fn axis_lines(origin: f64, extent: f64) -> [f64; 3] {
     [origin, origin + extent / 2.0, origin + extent]
+}
+
+/// Closest guide for a set of moving lines on one axis. Resize supplies
+/// only its moving edge. The segment joins the two actual participants.
+pub fn align_moving_lines(
+    moving_lines: &[f64],
+    moving: Aabb,
+    others: &[Aabb],
+    vertical: bool,
+    threshold: f64,
+) -> Option<(f64, AlignmentGuide)> {
+    let mut best = None;
+    let mut gap = threshold;
+    for &(x, y, w, h) in others {
+        let (origin, extent, near, far) = if vertical {
+            (x, w, moving.1.min(y), (moving.1 + moving.3).max(y + h))
+        } else {
+            (y, h, moving.0.min(x), (moving.0 + moving.2).max(x + w))
+        };
+        for &from in moving_lines {
+            for to in axis_lines(origin, extent) {
+                let delta = to - from;
+                if delta.abs() < gap {
+                    gap = delta.abs();
+                    best = Some((
+                        delta,
+                        AlignmentGuide {
+                            vertical,
+                            pos: to,
+                            start: near,
+                            end: far,
+                        },
+                    ));
+                }
+            }
+        }
+    }
+    best
 }
 
 /// Best single-axis match: the moving-line / other-line pair with the

@@ -65,8 +65,22 @@ fn system_switch_keys_preserve_the_grid_target_and_add_wheel_zoom() {
     assert!(!host.editor_state.editor_ui.agent_settings.show_pixel_grid);
     assert!(host.apply_system_switch_settings_key("Tab", false, false));
     assert!(host.apply_system_switch_settings_key("Enter", false, false));
+    assert!(
+        !host
+            .editor_state
+            .editor_ui
+            .agent_settings
+            .snap_to_pixel_grid
+    );
+    assert!(host.apply_system_switch_settings_key("Tab", false, false));
+    assert!(host.apply_system_switch_settings_key(" ", false, false));
+    assert!(!host.editor_state.editor_ui.agent_settings.snap_to_objects);
+    assert!(host.apply_system_switch_settings_key("Tab", false, false));
+    assert!(host.apply_system_switch_settings_key("Enter", false, false));
     assert!(host.editor_state.editor_ui.agent_settings.scroll_wheel_zoom);
-    assert!(host.apply_system_switch_settings_key("Tab", false, true));
+    for _ in 0..3 {
+        assert!(host.apply_system_switch_settings_key("Tab", false, true));
+    }
     assert!(host.apply_system_switch_settings_key("Enter", false, false));
     assert!(host.editor_state.editor_ui.agent_settings.show_pixel_grid);
     assert_eq!(host.editor_state.document_revision(), revision);

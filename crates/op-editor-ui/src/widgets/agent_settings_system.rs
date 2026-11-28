@@ -17,7 +17,7 @@ use crate::widgets::agent_settings_switch::{
 use crate::widgets::icons::{draw_icon, Icon};
 use crate::widgets::PaintCx;
 use crate::{Color, Point2D, Rect, TextLayout};
-use op_editor_core::agent_settings::{AgentSettings, SystemSwitchFocus};
+use op_editor_core::agent_settings::{AgentSettings, CanvasPreference, SystemSwitchFocus};
 use op_editor_core::editor_ui_state::{EditorUiState, ThemeMode, UpdateStatus};
 use op_editor_core::{AgentSettingsTab, EditorState, EmbedHost};
 
@@ -35,6 +35,8 @@ const CURSOR_SWATCH_GAP: f32 = 8.0;
 pub enum SystemHit {
     SelectThemeMode(ThemeMode),
     TogglePixelGrid,
+    ToggleSnapPixelGrid,
+    ToggleSnapObjects,
     ToggleWheelZoom,
     ToggleAutoUpdate,
     ToggleExperimental,
@@ -55,6 +57,8 @@ pub(super) const AUTO_UPDATE_AVAILABLE: bool = !cfg!(target_arch = "wasm32");
 enum SystemRow {
     Appearance,
     PixelGrid,
+    SnapPixelGrid,
+    SnapObjects,
     WheelZoom,
     AutoUpdate,
     Experimental,
@@ -66,6 +70,8 @@ fn visible_rows(wheel_zoom: bool) -> impl Iterator<Item = SystemRow> {
     [
         SystemRow::Appearance,
         SystemRow::PixelGrid,
+        SystemRow::SnapPixelGrid,
+        SystemRow::SnapObjects,
         SystemRow::WheelZoom,
         SystemRow::AutoUpdate,
         SystemRow::Experimental,
@@ -91,6 +97,8 @@ impl SystemRow {
             }
             SystemRow::Appearance
             | SystemRow::PixelGrid
+            | SystemRow::SnapPixelGrid
+            | SystemRow::SnapObjects
             | SystemRow::WheelZoom
             | SystemRow::PencilCursor => RowLines::One,
         }
@@ -150,12 +158,16 @@ fn switch_track(row: Rect) -> Rect {
     row_control_rect(row, SETTINGS_SWITCH_W, SETTINGS_SWITCH_H)
 }
 
-/// Keep the desktop's existing single switch keyboard behavior.
-pub fn apply_pixel_grid_key(state: &mut EditorState, key: &str, repeat: bool) -> bool {
-    apply_system_switch_key(state, key, repeat, false, false)
+pub fn apply_native_system_switch_key(
+    state: &mut EditorState,
+    key: &str,
+    repeat: bool,
+    reverse_tab: bool,
+) -> bool {
+    apply_system_switch_key(state, key, repeat, false, reverse_tab)
 }
 
-/// Web's two System switches share non-text keyboard focus.
+/// Web additionally exposes the wheel zoom preference.
 pub fn apply_web_system_switch_key(
     state: &mut EditorState,
     key: &str,
@@ -185,15 +197,16 @@ fn apply_system_switch_key(
     match key {
         "Tab" => {
             if !repeat {
-                use SystemSwitchFocus::{PixelGrid, WheelZoom};
-                let focus = settings.system_switch_focus;
-                settings.system_switch_focus = match (wheel_zoom, reverse_tab, focus) {
-                    (false, _, Some(PixelGrid)) => None,
-                    (false, _, _) => Some(PixelGrid),
-                    (true, false, None) | (true, true, Some(WheelZoom)) => Some(PixelGrid),
-                    (true, false, Some(PixelGrid)) | (true, true, None) => Some(WheelZoom),
-                    (true, false, Some(WheelZoom)) | (true, true, Some(PixelGrid)) => None,
-                };
+                use SystemSwitchFocus::{PixelGrid, SnapObjects, SnapPixelGrid, WheelZoom};
+                let order = [PixelGrid, SnapPixelGrid, SnapObjects, WheelZoom];
+                let order = &order[..if wheel_zoom { 4 } else { 3 }];
+                let count = order.len();
+                let index = order
+                    .iter()
+                    .position(|item| Some(*item) == settings.system_switch_focus)
+                    .unwrap_or(count);
+                let next = (index + if reverse_tab { count } else { 1 }) % (count + 1);
+                settings.system_switch_focus = order.get(next).copied();
                 if settings.system_switch_focus.is_some() {
                     settings.scroll_y.offset = 0.0;
                 }
@@ -201,9 +214,18 @@ fn apply_system_switch_key(
             true
         }
         " " | "Enter" => match settings.system_switch_focus {
-            Some(SystemSwitchFocus::PixelGrid) => {
+            Some(
+                focus @ (SystemSwitchFocus::PixelGrid
+                | SystemSwitchFocus::SnapPixelGrid
+                | SystemSwitchFocus::SnapObjects),
+            ) => {
                 if !repeat {
-                    settings.show_pixel_grid = !settings.show_pixel_grid;
+                    let preference = match focus {
+                        SystemSwitchFocus::PixelGrid => CanvasPreference::PixelGrid,
+                        SystemSwitchFocus::SnapPixelGrid => CanvasPreference::SnapPixelGrid,
+                        _ => CanvasPreference::SnapObjects,
+                    };
+                    preference.toggle(settings);
                 }
                 true
             }
@@ -243,6 +265,12 @@ pub fn hit_test(content: Rect, scrolled: Point2D, wheel_zoom: bool) -> SystemHit
     }
     if on_switch(SystemRow::PixelGrid) {
         return SystemHit::TogglePixelGrid;
+    }
+    if on_switch(SystemRow::SnapPixelGrid) {
+        return SystemHit::ToggleSnapPixelGrid;
+    }
+    if on_switch(SystemRow::SnapObjects) {
+        return SystemHit::ToggleSnapObjects;
     }
     if wheel_zoom && on_switch(SystemRow::WheelZoom) {
         return SystemHit::ToggleWheelZoom;
@@ -293,6 +321,22 @@ pub(super) fn paint_system_tab(
                 t_settings(ui, "settings.system.showPixelGrid"),
                 settings.show_pixel_grid,
                 settings.system_switch_focus == Some(SystemSwitchFocus::PixelGrid),
+            ),
+            SystemRow::SnapPixelGrid => paint_keyboard_switch(
+                cx,
+                theme,
+                rect,
+                t_settings(ui, CanvasPreference::SnapPixelGrid.label_key()),
+                settings.snap_to_pixel_grid,
+                settings.system_switch_focus == Some(SystemSwitchFocus::SnapPixelGrid),
+            ),
+            SystemRow::SnapObjects => paint_keyboard_switch(
+                cx,
+                theme,
+                rect,
+                t_settings(ui, CanvasPreference::SnapObjects.label_key()),
+                settings.snap_to_objects,
+                settings.system_switch_focus == Some(SystemSwitchFocus::SnapObjects),
             ),
             SystemRow::WheelZoom => paint_keyboard_switch(
                 cx,

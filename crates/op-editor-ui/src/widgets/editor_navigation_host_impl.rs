@@ -90,6 +90,22 @@ macro_rules! impl_professional_editor_host {
                     }
                     Effect::Tool(tool) => self.apply_set_tool(tool),
                     Effect::RailAction(action) => return self.dispatch_toolbar_action(action),
+                    Effect::OpenCanvasSettings => {
+                        self.navigation_blur();
+                        self.close_image_popovers_for_higher_overlay();
+                        let ui = &mut self.editor_state.editor_ui;
+                        ui.layer_context_menu = None;
+                        op_editor_core::editor_ui_state::editor_menus::tick(ui, self.now_ms);
+                        ui.blur_collab_join_input();
+                        ui.agent_settings.tab = op_editor_core::AgentSettingsTab::System;
+                        ui.agent_settings.scroll_y.offset = 0.0;
+                        ui.agent_settings.system_switch_focus = None;
+                        $crate::widgets::press_flow::apply_shared_top_bar_hit(
+                            &mut self.editor_state,
+                            $crate::widgets::TopBarHit::OpenAgentSettings,
+                            self.now_ms,
+                        );
+                    }
                     Effect::Layer(action, target) => {
                         use $crate::widgets::layer_context_menu::LayerContextAction;
                         // Shift+A can arrive while the pointer still owns a

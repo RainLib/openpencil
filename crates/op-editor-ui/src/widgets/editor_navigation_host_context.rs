@@ -3,7 +3,7 @@
 use op_editor_core::editor_ui_state::editor_menus::MenuKind;
 
 use super::NavigationHost;
-use crate::widgets::{editor_menus, press_flow, LayerPanelHit};
+use crate::widgets::{editor_menus, host_canvas_geometry as canvas, press_flow, LayerPanelHit};
 use crate::Point2D;
 
 pub(super) fn open(
@@ -24,27 +24,37 @@ pub(super) fn open(
         _ => None,
     };
     let is_canvas = hit.is_none();
+    let composer = host.navigation_composer(w, h);
     let target = hit.or_else(|| {
         let (state, scene) = host.navigation_scene();
         press_flow::canvas_context_target(state, scene, point, w, h)
     });
+    let blank = is_canvas && target.is_none() && {
+        let state = host.navigation_state();
+        state.editor_ui.professional_canvas_visible()
+            && canvas::over_canvas(state, point.x, point.y, w, h)
+            && !composer.is_some_and(|rect| rect.contains(point))
+    };
     // Canvas context menus claim focus even when the node was already selected.
-    if (is_canvas && target.is_some()) || row.is_some() {
+    if (is_canvas && target.is_some()) || blank || row.is_some() {
         host.navigation_blur();
     }
     let state = host.navigation_state();
-    if target.is_some() {
+    if target.is_some() || blank {
         state.editor_ui.editor_menus.reset_move_tools();
     }
-    if row.is_some() {
+    if row.is_some() || blank {
         op_editor_core::host_press_transitions::close_shape_picker(&mut state.editor_ui);
         let _ = state.rename_commit();
     }
     state.editor_ui.editor_menus.layer_row = row;
-    let outcome = press_flow::open_context_menu_in_viewport(state, target, point, w, h);
-    if outcome == press_flow::LayerContextMenuPress::Opened
-        && state.editor_ui.editor_menus.layer_row.is_some()
-    {
+    let outcome = if blank {
+        press_flow::open_canvas_context_menu(state, point, w, h);
+        press_flow::LayerContextMenuPress::Opened
+    } else {
+        press_flow::open_context_menu_in_viewport(state, target, point, w, h)
+    };
+    if outcome == press_flow::LayerContextMenuPress::Opened && editor_menus::layer_open(state) {
         // The last painted scene is enough to advertise the option. The
         // clipboard action validates the current export scene again.
         let (state, scene) = host.navigation_cached_scene();

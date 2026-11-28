@@ -6,6 +6,9 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "settings.system.snapToPixelGrid" => "Jepret ke kisi piksel",
+        "settings.system.snapToObjects" => "Jepret ke objek",
+        "layerMenu.openSettings" => "Buka pengaturan…",
         "componentVariants.create" => "Buat varian",
         "componentVariants.title" => "Properti varian",
         "componentVariants.insert" => "Sisipkan instans tertaut",

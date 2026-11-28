@@ -15,6 +15,7 @@ pub(super) struct LayerSubmenuGeometry {
     pub frame: MenuFrame,
     pub cross: Rect,
     rows: usize,
+    before_last: f32,
 }
 
 impl LayerSubmenuGeometry {
@@ -25,16 +26,28 @@ impl LayerSubmenuGeometry {
         alpha: f32,
         rows: usize,
     ) -> Option<Self> {
+        Self::styled(root, opener, size, alpha, rows, WIDTH, 0.0)
+    }
+
+    pub fn styled(
+        root: Rect,
+        opener: Rect,
+        size: (f32, f32),
+        alpha: f32,
+        rows: usize,
+        desired_width: f32,
+        before_last: f32,
+    ) -> Option<Self> {
         let (w, h) = size;
-        let height = ROW * rows as f32 + 2.0 * PAD;
+        let height = ROW * rows as f32 + 2.0 * PAD + before_last;
         if h < height || w <= 2.0 * EDGE {
             return None;
         }
         let right = root.origin.x + root.size.x;
         let left_space = root.origin.x - OFFSET - EDGE;
         let right_space = w - EDGE - right - OFFSET;
-        let flip = right_space < WIDTH && left_space > right_space;
-        let width = WIDTH.min(if flip { left_space } else { right_space });
+        let flip = right_space < desired_width && left_space > right_space;
+        let width = desired_width.min(if flip { left_space } else { right_space });
         if width <= 2.0 * PAD {
             return None;
         }
@@ -67,6 +80,7 @@ impl LayerSubmenuGeometry {
             },
             cross: Rect::xywh(lo, top, (hi - lo).max(0.0), bottom - top),
             rows,
+            before_last,
         })
     }
 
@@ -74,7 +88,14 @@ impl LayerSubmenuGeometry {
         let rect = self.frame.rect;
         Rect::xywh(
             rect.origin.x + PAD,
-            rect.origin.y + PAD + ROW * index as f32,
+            rect.origin.y
+                + PAD
+                + ROW * index as f32
+                + if index + 1 == self.rows {
+                    self.before_last
+                } else {
+                    0.0
+                },
             rect.size.x - 2.0 * PAD,
             ROW,
         )

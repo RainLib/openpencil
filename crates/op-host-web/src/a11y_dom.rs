@@ -393,7 +393,7 @@ impl A11yDomMirror {
     }
 
     fn update_node_element(el: &HtmlElement, node: &accesskit::Node) {
-        let is_menu_radio = node.role() == Role::MenuItemRadio;
+        let is_menu_checkable = matches!(node.role(), Role::MenuItemRadio | Role::MenuItemCheckBox);
         let toggled = node
             .toggled()
             .map(|value| value == accesskit::Toggled::True);
@@ -407,8 +407,8 @@ impl A11yDomMirror {
             ("aria-readonly", node.is_read_only().then_some(true)),
             ("aria-modal", node.is_modal().then_some(true)),
             ("aria-disabled", node.is_disabled().then_some(true)),
-            ("aria-pressed", toggled.filter(|_| !is_menu_radio)),
-            ("aria-checked", toggled.filter(|_| is_menu_radio)),
+            ("aria-pressed", toggled.filter(|_| !is_menu_checkable)),
+            ("aria-checked", toggled.filter(|_| is_menu_checkable)),
         ] {
             if let Some(value) = value {
                 let _ = el.set_attribute(name, if value { "true" } else { "false" });
@@ -439,12 +439,13 @@ impl A11yDomMirror {
         let can_focus = !node.is_disabled()
             && !(node.role() == Role::Label || property_input && node.is_read_only());
         let _ = el.set_attribute("tabindex", if can_focus { "0" } else { "-1" });
-        if matches!(node.role(), Role::MenuItem | Role::MenuItemRadio)
-            || Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
-                (model::owns_id(id.0) && !model::sequential_focus(id.0))
-                    || (context::owns_id(id.0) && node.role() == Role::Menu)
-            })
-        {
+        if matches!(
+            node.role(),
+            Role::MenuItem | Role::MenuItemRadio | Role::MenuItemCheckBox
+        ) || Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
+            (model::owns_id(id.0) && !model::sequential_focus(id.0))
+                || (context::owns_id(id.0) && node.role() == Role::Menu)
+        }) {
             let _ = el.set_attribute("tabindex", "-1");
         }
         if node.has_popup() == Some(accesskit::HasPopup::Menu)
@@ -631,6 +632,7 @@ fn aria_role_for(role: Role) -> &'static str {
         Role::Label => "note",
         Role::Menu => "menu",
         Role::MenuItem => "menuitem",
+        Role::MenuItemCheckBox => "menuitemcheckbox",
         Role::MenuItemRadio => "menuitemradio",
         Role::TreeItem => "treeitem",
         // PropertyPanel / AIChat / StatusBar all advertise `Group`; a plain

@@ -14,10 +14,35 @@
 //! serde only).
 
 use op_editor_core::{
-    normalize_builtin_models, BuiltinAgentConfig, BuiltinAgentKind, BuiltinAgentPresetKey,
-    ImageGenProfile, ImageGenProvider, ThemeMode,
+    normalize_builtin_models, AgentSettings, BuiltinAgentConfig, BuiltinAgentKind,
+    BuiltinAgentPresetKey, ImageGenProfile, ImageGenProvider, ThemeMode,
 };
 use serde::{Deserialize, Serialize};
+
+/// Flattened into either host's settings snapshot. The absent fields in a
+/// legacy snapshot all mean on, matching a fresh editor.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CanvasPreferencesPayload {
+    show_pixel_grid: Option<bool>,
+    snap_to_pixel_grid: Option<bool>,
+    snap_to_objects: Option<bool>,
+}
+
+impl CanvasPreferencesPayload {
+    pub fn capture(settings: &AgentSettings) -> Self {
+        Self {
+            show_pixel_grid: Some(settings.show_pixel_grid),
+            snap_to_pixel_grid: Some(settings.snap_to_pixel_grid),
+            snap_to_objects: Some(settings.snap_to_objects),
+        }
+    }
+
+    pub fn apply_to(&self, settings: &mut AgentSettings) {
+        settings.show_pixel_grid = self.show_pixel_grid.unwrap_or(true);
+        settings.snap_to_pixel_grid = self.snap_to_pixel_grid.unwrap_or(true);
+        settings.snap_to_objects = self.snap_to_objects.unwrap_or(true);
+    }
+}
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct RecentFilePayload {

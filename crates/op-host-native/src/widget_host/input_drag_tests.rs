@@ -589,6 +589,13 @@ fn node_drag_snap_does_not_trap_incremental_cursor_motion() {
     host.editor_state_mut()
         .set_single_selection(NodeId::new("moving"));
     host.editor_state_mut().viewport.zoom = 1.0;
+    host.editor_state_mut().editor_ui.home.hide();
+    let _ = host.layout_scene();
+    host.canvas_snap = op_editor_ui::widgets::canvas_snapping::CanvasSnap::capture(
+        &host.editor_state,
+        &host.layout_scene,
+    );
+    assert!(host.canvas_snap.is_some());
     host.node_drag = Some(NodeDragState {
         last_screen_x: 500.0,
         last_screen_y: 500.0,
@@ -602,7 +609,11 @@ fn node_drag_snap_does_not_trap_incremental_cursor_motion() {
         overlay_bounds: None,
     });
 
-    for x in (502..=522).step_by(2) {
+    assert!(host.apply_cursor_move(502.0, 500.0));
+    assert_eq!(node_xy(&host, "moving").0, 95.0);
+    assert!(!host.editor_state().editor_ui.active_guides.is_empty());
+
+    for x in (504..=522).step_by(2) {
         host.apply_cursor_move(x as f32, 500.0);
     }
 
@@ -634,6 +645,13 @@ fn node_drag_skips_smart_guides_for_large_documents() {
     host.editor_state_mut()
         .set_single_selection(NodeId::new("moving"));
     host.editor_state_mut().viewport.zoom = 1.0;
+    host.editor_state_mut().editor_ui.home.hide();
+    let _ = host.layout_scene();
+    host.canvas_snap = op_editor_ui::widgets::canvas_snapping::CanvasSnap::capture(
+        &host.editor_state,
+        &host.layout_scene,
+    );
+    assert!(host.canvas_snap.is_some());
     host.node_drag = Some(NodeDragState {
         last_screen_x: 500.0,
         last_screen_y: 500.0,

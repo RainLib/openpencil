@@ -40,6 +40,9 @@ pub(super) fn resolve(
 pub(super) fn open(state: &mut EditorState, row: usize, keyboard: bool, now: u64) {
     let ui = &mut state.editor_ui;
     ui.editor_menus.copy_as.close(now, ui.reduced_motion);
+    ui.editor_menus
+        .context_settings
+        .close(now, ui.reduced_motion);
     ui.editor_menus.row_focus = Some(row);
     ui.editor_menus
         .layer_tools

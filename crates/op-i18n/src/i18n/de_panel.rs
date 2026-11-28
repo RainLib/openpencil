@@ -6,6 +6,9 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "settings.system.snapToPixelGrid" => "Am Pixelraster ausrichten",
+        "settings.system.snapToObjects" => "An Objekten ausrichten",
+        "layerMenu.openSettings" => "Einstellungen öffnen…",
         "componentVariants.create" => "Varianten erstellen",
         "componentVariants.title" => "Varianteneigenschaften",
         "componentVariants.insert" => "Verknüpfte Instanz einfügen",

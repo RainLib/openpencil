@@ -167,6 +167,8 @@ impl WidgetHost {
         self.icon_picker_drag = None;
         self.variables_resize = None;
         self.handle_drag = None;
+        self.canvas_snap = None;
+        self.editor_state.editor_ui.active_guides.clear();
         self.cancel_move_selection();
         self.cancel_scale_gesture();
         self.node_drag = None;

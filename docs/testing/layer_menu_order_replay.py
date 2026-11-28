@@ -14,7 +14,7 @@ from layer_copy_html_probe import PROBE as TEXT_PROBE, own_text
 
 FRONT, BACK = "Bring to Front", "Send to Back"
 MENU = ["Copy","Copy as","Paste","Paste to replace",FRONT,BACK,"Group Selection","Frame selection",
-        "Add flex layout","Create Component","Flip horizontal","Flip vertical","Delete","Layer actions"]
+        "Add flex layout","Create Component","Flip horizontal","Flip vertical","Delete","Layer actions","Settings"]
 
 
 def reordered(doc, page, front, nested=False):

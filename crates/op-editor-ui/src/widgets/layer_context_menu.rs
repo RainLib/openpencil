@@ -32,6 +32,7 @@ const PAD_Y: f32 = 6.0;
 const ROW_FONT: f32 = 13.0;
 const ICON_SIZE: f32 = 14.0;
 const RAIL_WIDTH: f32 = 176.4375;
+const CANVAS_WIDTH: f32 = 160.40625;
 const RAIL_ROW: f32 = 28.0;
 const RAIL_PAD: f32 = 4.0;
 const GROUP_GAP: f32 = 9.0;
@@ -73,6 +74,7 @@ pub enum LayerContextAction {
     ToggleLock,
     ToggleVisibility,
     LayerTools,
+    Settings,
     // Page-row actions
     RenamePage,
     DuplicatePage,
@@ -102,7 +104,7 @@ impl LayerContextAction {
     }
 
     pub(super) fn disclosure(self) -> bool {
-        matches!(self, Self::CopyAs | Self::LayerTools)
+        matches!(self, Self::CopyAs | Self::LayerTools | Self::Settings)
     }
 
     pub(super) fn shortcut(self) -> Option<(&'static str, &'static str)> {
@@ -143,6 +145,13 @@ impl Row {
         }
     }
 }
+
+const SETTINGS_ROW: Row = Row {
+    icon: Icon::ChevronRight,
+    action: LayerContextAction::Settings,
+    label_key: "settings.title",
+    destructive: false,
+};
 
 const LAYER_ROWS: &[Row] = &[
     Row {
@@ -289,6 +298,7 @@ const LAYER_ROWS: &[Row] = &[
         label_key: "layerMenu.tools",
         destructive: false,
     },
+    SETTINGS_ROW,
 ];
 
 fn rail_group(action: LayerContextAction) -> u8 {
@@ -308,7 +318,7 @@ fn rail_group(action: LayerContextAction) -> u8 {
         A::CreateComponent | A::DetachComponent | A::DetachInstance => 3,
         A::FlipHorizontal | A::FlipVertical => 4,
         A::Delete => 5,
-        A::LayerTools => 6,
+        A::LayerTools | A::Settings => 6,
         _ => unreachable!("non-rail action in a Layers menu"),
     }
 }
@@ -375,6 +385,7 @@ pub struct LayerContextMenu {
     can_delete: bool,
     copy_item_focused: bool,
     tool_item_focused: bool,
+    settings_item_focused: bool,
     alpha: f32,
     /// Active UI locale — drives row-label translation in `paint`.
     locale: op_editor_core::Locale,
@@ -391,7 +402,7 @@ impl LayerContextMenu {
         now: Option<u64>,
     ) -> Self {
         let ui = &state.editor_ui;
-        let rail = matches!(&menu.target, LayerContextTarget::Layer(id) if ui.editor_menus.layer_row.as_ref() == Some(id));
+        let rail = ui.editor_menus.owns_context(&menu.target);
         let can_group = if rail {
             super::layer_context_flow::can_group_root_layers(state)
         } else {
@@ -416,6 +427,7 @@ impl LayerContextMenu {
                     | LayerContextAction::FlipVertical
                     | LayerContextAction::FrameSelection
                     | LayerContextAction::AddFlexLayout
+                    | LayerContextAction::Settings
                     | LayerContextAction::LayerTools => rail,
                     LayerContextAction::RenameLayer
                     | LayerContextAction::Duplicate
@@ -434,6 +446,7 @@ impl LayerContextMenu {
                 })
                 .collect(),
             LayerContextTarget::Page(_) => PAGE_ROWS.to_vec(),
+            LayerContextTarget::Canvas => vec![SETTINGS_ROW],
         };
         // Stateful component slot — a reusable component / Ref
         // instance swaps "Create component" for the matching detach
@@ -506,6 +519,7 @@ impl LayerContextMenu {
             can_delete,
             copy_item_focused: ui.editor_menus.copy_as.item_focused.is_some(),
             tool_item_focused: ui.editor_menus.layer_tools.item_focused.is_some(),
+            settings_item_focused: ui.editor_menus.context_settings.item_focused.is_some(),
             key_row: if rail {
                 ui.editor_menus.row_focus
             } else {
@@ -618,7 +632,9 @@ impl LayerContextMenu {
         Rect {
             origin: Point2D::new(self.state.anchor_x, self.state.anchor_y),
             size: Point2D::new(
-                if self.rail {
+                if self.state.target == LayerContextTarget::Canvas {
+                    CANVAS_WIDTH
+                } else if self.rail {
                     RAIL_WIDTH
                 } else {
                     LAYER_CONTEXT_MENU_WIDTH

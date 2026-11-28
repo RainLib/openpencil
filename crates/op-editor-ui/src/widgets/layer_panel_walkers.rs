@@ -50,6 +50,7 @@ impl<'a> RenameView<'a> {
                     page: None,
                     layer: Some((id.as_str(), s.input.text())),
                 },
+                LayerContextTarget::Canvas => Self::default(),
             },
             None => Self::default(),
         }

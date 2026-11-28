@@ -6,6 +6,9 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "settings.system.snapToPixelGrid" => "吸附到像素网格",
+        "settings.system.snapToObjects" => "吸附到对象",
+        "layerMenu.openSettings" => "打开设置…",
         "componentVariants.create" => "创建变体",
         "componentVariants.title" => "变体属性",
         "componentVariants.insert" => "插入关联实例",

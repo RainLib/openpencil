@@ -9,6 +9,7 @@
 use super::WidgetHost;
 use op_editor_core::host_drag_transitions as core_drag;
 use op_editor_core::NodeId;
+use op_editor_ui::widgets::canvas_snapping;
 use op_editor_ui::widgets::drag_flow;
 use op_editor_ui::widgets::CanvasNodeDragOverlay;
 use op_editor_ui::Rect;
@@ -131,6 +132,8 @@ impl WidgetHost {
         let total_dx = ((x - drag.press_screen_x) / zoom) as f64;
         let total_dy = ((y - drag.press_screen_y) / zoom) as f64;
         if !drag.moved {
+            self.canvas_snap =
+                canvas_snapping::CanvasSnap::capture(&self.editor_state, &self.layout_scene);
             let before = self.editor_state.snapshot_for_history();
             let result = if let Some(allocator) = self.collab_id_allocator.as_mut() {
                 core_drag::activate_node_drag_with_allocator(
@@ -155,6 +158,7 @@ impl WidgetHost {
                     // Abandon the gesture: the alt-clone never landed, so
                     // there is nothing to translate on the following moves.
                     self.node_drag = None;
+                    self.canvas_snap = None;
                     self.show_collab_id_error(error);
                     return Some(true);
                 }
@@ -185,7 +189,13 @@ impl WidgetHost {
             drag.last_screen_x = x;
             drag.last_screen_y = y;
         }
-        if self.editor_state.translate_selected(dx as f64, dy as f64) {
+        let (dx, dy) = canvas_snapping::move_delta(
+            &mut self.editor_state,
+            self.canvas_snap.as_ref(),
+            (total_dx, total_dy),
+            (dx.into(), dy.into()),
+        );
+        if self.editor_state.translate_selected(dx, dy) {
             // Incremental scene patch instead of a full serde reconversion per
             // moved pixel (mirrors the native host). A plain node drag only
             // moves absolute-positioned nodes, so translate just those scene
@@ -194,7 +204,9 @@ impl WidgetHost {
             // (`editor_state_dirty`).
             if !self.editor_state_dirty {
                 let ids = drag_flow::drag_scene_translate_ids(&self.editor_state);
-                let _ = self.layout_scene.translate_nodes(&ids, dx, dy);
+                let _ = self
+                    .layout_scene
+                    .translate_nodes(&ids, dx as f32, dy as f32);
                 // The scene is now patched away from the last cached build while
                 // `scene_cache.last` still holds the pre-drag inputs. Invalidate
                 // so a later refresh always rebuilds — otherwise a doc returning
@@ -204,7 +216,7 @@ impl WidgetHost {
             } else {
                 self.mark_dirty();
             }
-        } else {
+        } else if dx != 0.0 || dy != 0.0 {
             self.editor_state.editor_ui.active_guides.clear();
         }
         if let Some(drag) = self.node_drag {
@@ -217,6 +229,7 @@ impl WidgetHost {
         let Some(drag) = self.node_drag.take() else {
             return false;
         };
+        self.canvas_snap = None;
         self.refresh_layout_scene();
         let before_scene = self.layout_scene.clone();
         let release_overlay = (self.editor_state.selection_count() == 1)

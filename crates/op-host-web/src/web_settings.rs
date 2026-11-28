@@ -16,8 +16,8 @@ use op_editor_host_core::settings_payload::{
     builtin_agent_from_payload, builtin_agent_to_payload, dedupe_builtin_agents,
     image_gen_profile_from_payload, image_gen_profile_to_payload, migrate_mcp_cli_flags,
     next_builtin_agent_id, next_image_gen_profile_id, openverse_oauth_to_payload, str_to_theme,
-    theme_to_str, BuiltinAgentPayload, ImageGenProfilePayload, OpenverseOAuthPayload,
-    RecentFilePayload,
+    theme_to_str, BuiltinAgentPayload, CanvasPreferencesPayload, ImageGenProfilePayload,
+    OpenverseOAuthPayload, RecentFilePayload,
 };
 use serde::{Deserialize, Serialize};
 
@@ -84,7 +84,7 @@ pub(super) fn reset_account_scoped_settings(state: &mut EditorState) {
     eui.agent_settings.openverse_client_id = defaults.openverse_client_id;
     eui.agent_settings.openverse_client_secret = defaults.openverse_client_secret;
     eui.agent_settings.auto_update_enabled = defaults.auto_update_enabled;
-    eui.agent_settings.show_pixel_grid = defaults.show_pixel_grid;
+    CanvasPreferencesPayload::default().apply_to(&mut eui.agent_settings);
     eui.agent_settings.scroll_wheel_zoom = defaults.scroll_wheel_zoom;
     eui.agent_settings.experimental_features_enabled = defaults.experimental_features_enabled;
     eui.agent_settings.builtin_agents = defaults.builtin_agents;
@@ -215,7 +215,7 @@ pub(crate) struct Fingerprint {
     cli: [bool; 13],
     images_adv: bool,
     auto_update_enabled: bool,
-    show_pixel_grid: bool,
+    canvas: CanvasPreferencesPayload,
     scroll_wheel_zoom: bool,
     experimental_features_enabled: bool,
     recent_files: Vec<RecentFile>,
@@ -261,8 +261,8 @@ struct SettingsPayload {
     openverse_oauth: Option<OpenverseOAuthPayload>,
     #[serde(default)]
     auto_update_enabled: Option<bool>,
-    #[serde(default)]
-    show_pixel_grid: Option<bool>,
+    #[serde(flatten)]
+    canvas: CanvasPreferencesPayload,
     #[serde(default)]
     scroll_wheel_zoom: Option<bool>,
     #[serde(default)]
@@ -300,7 +300,7 @@ pub(crate) fn fingerprint(state: &EditorState) -> Fingerprint {
         cli: eui.agent_settings.mcp_cli_enabled,
         images_adv: eui.agent_settings.images_advanced_open,
         auto_update_enabled: eui.agent_settings.auto_update_enabled,
-        show_pixel_grid: eui.agent_settings.show_pixel_grid,
+        canvas: CanvasPreferencesPayload::capture(&eui.agent_settings),
         scroll_wheel_zoom: eui.agent_settings.scroll_wheel_zoom,
         experimental_features_enabled: eui.agent_settings.experimental_features_enabled,
         recent_files: eui.recent_files.clone(),
@@ -388,7 +388,7 @@ fn to_payload(state: &EditorState) -> SettingsPayload {
         images_advanced_open: Some(eui.agent_settings.images_advanced_open),
         openverse_oauth: None,
         auto_update_enabled: Some(eui.agent_settings.auto_update_enabled),
-        show_pixel_grid: Some(eui.agent_settings.show_pixel_grid),
+        canvas: CanvasPreferencesPayload::capture(&eui.agent_settings),
         scroll_wheel_zoom: Some(eui.agent_settings.scroll_wheel_zoom),
         experimental_features_enabled: Some(eui.agent_settings.experimental_features_enabled),
         builtin_agents: None,
@@ -456,7 +456,7 @@ fn apply_payload(state: &mut EditorState, payload: SettingsPayload) {
     if let Some(enabled) = payload.auto_update_enabled {
         eui.agent_settings.auto_update_enabled = enabled;
     }
-    eui.agent_settings.show_pixel_grid = payload.show_pixel_grid.unwrap_or(true);
+    payload.canvas.apply_to(&mut eui.agent_settings);
     eui.agent_settings.scroll_wheel_zoom = payload.scroll_wheel_zoom.unwrap_or_default();
     if let Some(enabled) = payload.experimental_features_enabled {
         eui.agent_settings.experimental_features_enabled = enabled;

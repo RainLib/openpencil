@@ -25,6 +25,29 @@ fn pixel_grid_preference_is_partitioned_and_never_leaks_into_an_empty_account() 
 }
 
 #[test]
+fn snapping_preferences_are_independent_and_partitioned() {
+    let mut state = EditorState::new();
+    let before = fingerprint(&state);
+    for (pixel, objects) in [(false, true), (true, false)] {
+        state.editor_ui.agent_settings.snap_to_pixel_grid = pixel;
+        state.editor_ui.agent_settings.snap_to_objects = objects;
+        assert_ne!(fingerprint(&state), before);
+        let saved = serde_json::to_string(&to_payload(&state)).unwrap();
+        reset_account_scoped_settings(&mut state);
+        assert!(state.editor_ui.agent_settings.snap_to_pixel_grid);
+        assert!(state.editor_ui.agent_settings.snap_to_objects);
+        apply_json(&mut state, &saved).unwrap();
+        assert_eq!(state.editor_ui.agent_settings.snap_to_pixel_grid, pixel);
+        assert_eq!(state.editor_ui.agent_settings.snap_to_objects, objects);
+        assert!(state.editor_ui.agent_settings.show_pixel_grid);
+    }
+    assert!(apply_json(&mut state, r#"{"version":1,"snap_to_objects":"true"}"#).is_err());
+    apply_json(&mut state, r#"{"version":1}"#).unwrap();
+    assert!(state.editor_ui.agent_settings.snap_to_pixel_grid);
+    assert!(state.editor_ui.agent_settings.snap_to_objects);
+}
+
+#[test]
 fn scroll_wheel_zoom_defaults_off_and_round_trips_in_its_own_partition() {
     let mut state = EditorState::new();
     let off = fingerprint(&state);

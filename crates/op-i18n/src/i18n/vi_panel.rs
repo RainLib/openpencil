@@ -6,6 +6,9 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "settings.system.snapToPixelGrid" => "Bám vào lưới pixel",
+        "settings.system.snapToObjects" => "Bám vào đối tượng",
+        "layerMenu.openSettings" => "Mở cài đặt…",
         "componentVariants.create" => "Tạo biến thể",
         "componentVariants.title" => "Thuộc tính biến thể",
         "componentVariants.insert" => "Chèn bản thể liên kết",

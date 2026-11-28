@@ -239,8 +239,16 @@ pub fn apply_agent_settings_hit(
             state.editor_ui.theme_mode = mode;
             SettingsPressOutcome::handled()
         }
-        AgentSettingsHit::TogglePixelGrid => {
-            state.editor_ui.agent_settings.show_pixel_grid ^= true;
+        AgentSettingsHit::TogglePixelGrid
+        | AgentSettingsHit::ToggleSnapPixelGrid
+        | AgentSettingsHit::ToggleSnapObjects => {
+            use op_editor_core::agent_settings::CanvasPreference;
+            let preference = match hit {
+                AgentSettingsHit::TogglePixelGrid => CanvasPreference::PixelGrid,
+                AgentSettingsHit::ToggleSnapPixelGrid => CanvasPreference::SnapPixelGrid,
+                _ => CanvasPreference::SnapObjects,
+            };
+            preference.toggle(&mut state.editor_ui.agent_settings);
             SettingsPressOutcome::handled()
         }
         AgentSettingsHit::ToggleWheelZoom => {

@@ -123,6 +123,9 @@ pub(super) fn formats(state: &EditorState) -> &'static [CopyAsFormat] {
 pub(super) fn open(state: &mut EditorState, row: usize, focus_item: bool, now: u64) {
     let focus = focus_item.then(|| formats(state)[0]);
     let ui = &mut state.editor_ui;
+    ui.editor_menus
+        .context_settings
+        .close(now, ui.reduced_motion);
     ui.editor_menus.layer_tools.close(now, ui.reduced_motion);
     ui.editor_menus.row_focus = Some(row);
     ui.editor_menus.copy_as.open(now, ui.reduced_motion, focus);
@@ -209,6 +212,9 @@ pub fn paint_layer_menu(
             if let Some(child) = layer_tools::resolve(state, &parent, size, now) {
                 layer_tools::paint(child, backend, state);
             }
+            if let Some(child) = super::context_settings::resolve(state, &parent, size, now) {
+                super::context_settings::paint(child, backend, state);
+            }
         }
     }
 }
@@ -228,14 +234,19 @@ pub fn hover_layer_menu(
     let popup = CopyAsPopup::resolve(state, &parent, size, now);
     let opener = parent.copy_opener();
     let layer = layer_open(state) && !higher_surface(state, now);
-    let tools = if layer {
+    let settings = if layer {
+        super::context_settings::hover(state, &parent, point, size, now)
+    } else {
+        (false, false)
+    };
+    let tools = if layer && !settings.0 {
         layer_tools::hover(state, &parent, point, size, now)
     } else {
         (false, false)
     };
     let ui = &mut state.editor_ui;
-    let mut changed = tools.1;
-    let pointer = if layer && !ui.editor_menus.closing(MenuKind::Layer) {
+    let mut changed = tools.1 || settings.1;
+    let pointer = if layer && !settings.0 && !ui.editor_menus.closing(MenuKind::Layer) {
         let pointer = if let Some(child) = popup.filter(|c| c.bounds().contains(point)) {
             child
                 .item_at(point)
@@ -269,7 +280,7 @@ pub fn hover_layer_menu(
         }
     }
     Some((
-        over || tools.0 || pointer != CopyAsPointer::Outside,
+        over || settings.0 || tools.0 || pointer != CopyAsPointer::Outside,
         changed,
     ))
 }
@@ -288,6 +299,9 @@ pub fn press_copy_as(
     }
     let menu = state.editor_ui.layer_context_menu.clone()?;
     let parent = LayerContextMenu::for_state_at(state, menu, Some(now));
+    if let Some(effect) = super::context_settings::press(state, &parent, point, size, now) {
+        return Some(effect);
+    }
     if let Some(effect) = layer_tools::press(state, &parent, point, size, now) {
         return Some(effect);
     }

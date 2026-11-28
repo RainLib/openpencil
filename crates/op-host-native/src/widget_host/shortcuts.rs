@@ -542,7 +542,8 @@ impl WidgetHostNative {
                 .layer_rename
                 .as_ref()
                 .map(|rename| match &rename.target {
-                    op_editor_core::ui_draft::LayerContextTarget::Layer(_) => {
+                    op_editor_core::ui_draft::LayerContextTarget::Layer(_)
+                    | op_editor_core::ui_draft::LayerContextTarget::Canvas => {
                         op_editor_core::CollabDocumentMutation::NodeProperty(
                             op_editor_core::CollabNodeField::Name,
                         )

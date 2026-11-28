@@ -7,10 +7,10 @@ use super::*;
 use crate::widgets::agent_settings_metrics::CONTENT_TAIL_PAD;
 use crate::widgets::agent_settings_rows::{row_height, tab_intro_height, RowLines, FOOTNOTE_H};
 
-/// Row order and shape on the System tab: Appearance and Pixel grid (one line),
-/// Auto-update (two), Experimental (two), Pencil cursor (one),
-/// Cursor swarm (two).
-const SYSTEM_ROWS: [RowLines; 6] = [
+/// System row heights, including the three independent canvas preferences.
+const SYSTEM_ROWS: [RowLines; 8] = [
+    RowLines::One,
+    RowLines::One,
     RowLines::One,
     RowLines::One,
     RowLines::Two,
@@ -39,11 +39,9 @@ fn system_auto_update_switch_has_click_target() {
     let panel = AgentSettingsPanel::for_editor(&state);
     let rect = panel.rect(1200.0, 800.0);
     let content = crate::widgets::agent_settings_panel::content_viewport(rect);
-    // Row order is Appearance, Pixel grid, Auto-update, Experimental, Pencil cursor,
-    // Cursor swarm.
     let point = crate::Point2D::new(
         content.origin.x + content.size.x - 18.0,
-        system_row_mid_y(rect, 2),
+        system_row_mid_y(rect, 4),
     );
 
     assert_eq!(
@@ -65,7 +63,7 @@ fn system_agent_swarm_switch_toggles_the_flag() {
     let content = crate::widgets::agent_settings_panel::content_viewport(rect);
     let point = crate::Point2D::new(
         content.origin.x + content.size.x - 18.0,
-        system_row_mid_y(rect, 5),
+        system_row_mid_y(rect, 7),
     );
     let hit = panel.hit_test(rect, point);
     assert_eq!(hit, AgentSettingsHit::ToggleAgentSwarm);
@@ -93,14 +91,16 @@ fn system_tab_reserves_space_for_update_status() {
             + SYSTEM_ROWS.iter().copied().map(row_height).sum::<f32>()
             + FOOTNOTE_H
             + CONTENT_TAIL_PAD,
-        "System tab = heading + Appearance/Pixel-grid/Auto-update/Experimental/Pencil-cursor/\
-         Cursor-swarm rows + version footnote + bottom pad"
+        "System tab includes all eight desktop rows and the version footnote"
     );
 }
 
 #[test]
 fn pixel_grid_switch_is_labelled_clickable_and_keyboard_focusable() {
-    use crate::widgets::agent_settings_system::apply_pixel_grid_key;
+    use crate::widgets::agent_settings_system::apply_native_system_switch_key;
+    let press = |state: &mut EditorState, key, repeat| {
+        apply_native_system_switch_key(state, key, repeat, false)
+    };
     use op_editor_core::agent_settings::SystemSwitchFocus;
 
     let mut state = EditorState::default();
@@ -138,25 +138,42 @@ fn pixel_grid_switch_is_labelled_clickable_and_keyboard_focusable() {
         0,
     );
     assert!(!state.editor_ui.agent_settings.show_pixel_grid);
-    assert!(!apply_pixel_grid_key(&mut state, " ", false));
-    assert!(apply_pixel_grid_key(&mut state, "Tab", false));
+    assert!(!press(&mut state, " ", false));
+    assert!(press(&mut state, "Tab", false));
     assert_eq!(
         state.editor_ui.agent_settings.system_switch_focus,
         Some(SystemSwitchFocus::PixelGrid)
     );
-    assert!(apply_pixel_grid_key(&mut state, " ", false));
-    assert!(apply_pixel_grid_key(&mut state, " ", true));
+    assert!(press(&mut state, " ", false));
+    assert!(press(&mut state, " ", true));
     assert!(state.editor_ui.agent_settings.show_pixel_grid);
-    assert!(apply_pixel_grid_key(&mut state, "Enter", false));
+    assert!(press(&mut state, "Enter", false));
     assert!(!state.editor_ui.agent_settings.show_pixel_grid);
-    assert!(apply_pixel_grid_key(&mut state, "Tab", false));
+    let revision = state.document_revision();
+    assert!(press(&mut state, "Tab", false));
+    assert_eq!(
+        state.editor_ui.agent_settings.system_switch_focus,
+        Some(SystemSwitchFocus::SnapPixelGrid)
+    );
+    assert!(press(&mut state, "Enter", false));
+    assert!(!state.editor_ui.agent_settings.snap_to_pixel_grid);
+    assert!(state.editor_ui.agent_settings.snap_to_objects);
+    assert!(press(&mut state, "Tab", false));
+    assert_eq!(
+        state.editor_ui.agent_settings.system_switch_focus,
+        Some(SystemSwitchFocus::SnapObjects)
+    );
+    assert!(press(&mut state, " ", false));
+    assert!(!state.editor_ui.agent_settings.snap_to_objects);
+    assert_eq!(state.document_revision(), revision);
+    assert!(press(&mut state, "Tab", false));
     assert_eq!(state.editor_ui.agent_settings.system_switch_focus, None);
-    assert!(!apply_pixel_grid_key(&mut state, "Enter", false));
+    assert!(!press(&mut state, "Enter", false));
 
-    assert!(apply_pixel_grid_key(&mut state, "Tab", false));
+    assert!(press(&mut state, "Tab", false));
     assert!(state.editor_ui.escape_agent_settings_modal());
     assert_eq!(state.editor_ui.agent_settings.system_switch_focus, None);
-    assert!(!apply_pixel_grid_key(&mut state, " ", false));
+    assert!(!press(&mut state, " ", false));
 }
 
 #[test]
@@ -174,7 +191,7 @@ fn web_system_wheel_zoom_switch_is_labelled_and_clickable_not_a_desktop_control(
         let content = web.resolved_content_viewport(rect);
         let point = crate::Point2D::new(
             content.origin.x + content.size.x - 18.0,
-            content.origin.y + tab_intro_height(true) + 2.5 * row_height(RowLines::One),
+            content.origin.y + tab_intro_height(true) + 4.5 * row_height(RowLines::One),
         );
         assert_eq!(
             web.content_total_height() - desktop.content_total_height(),

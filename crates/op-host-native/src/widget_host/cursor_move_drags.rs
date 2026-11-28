@@ -4,7 +4,7 @@
 //! itself on them being idle) and before the base canvas tier. Each one
 //! owns the cursor for the duration of its gesture.
 
-use super::helpers::{resize_bounds, PANEL_MAX_WIDTH, PANEL_MIN_WIDTH};
+use super::helpers::{PANEL_MAX_WIDTH, PANEL_MIN_WIDTH};
 use super::input::rect_to_doc_rect;
 use super::{PanelResizeKind, WidgetHostNative};
 use op_editor_ui::widgets::host_canvas_geometry as canvas_geometry;
@@ -73,6 +73,8 @@ impl WidgetHostNative {
             )
         {
             self.handle_drag = None;
+            self.canvas_snap = None;
+            self.editor_state.editor_ui.active_guides.clear();
             return Some(true);
         }
         if let Some(drag) = self.handle_drag {
@@ -80,20 +82,13 @@ impl WidgetHostNative {
             let zoom = self.editor_state.viewport.zoom.max(0.0001);
             let dx = (x - drag.start_screen_x) / zoom;
             let dy = (y - drag.start_screen_y) / zoom;
-            let new_bounds = resize_bounds(drag.start_bounds, drag.handle, dx, dy);
-            let new_x = drag.handle.moves_left_edge().then(|| {
-                drag.start_authored_x.unwrap_or(0.0)
-                    + f64::from(new_bounds.origin.x - drag.start_bounds.origin.x)
-            });
-            let new_y = drag.handle.moves_top_edge().then(|| {
-                drag.start_authored_y.unwrap_or(0.0)
-                    + f64::from(new_bounds.origin.y - drag.start_bounds.origin.y)
-            });
-            self.editor_state.resize_selected_bounds(
-                rect_to_doc_rect(new_bounds),
-                drag.handle.resize_axes(),
-                new_x,
-                new_y,
+            let new_bounds = op_editor_ui::widgets::canvas_snapping::resize(
+                &mut self.editor_state,
+                self.canvas_snap.as_ref(),
+                drag.start_bounds,
+                drag.handle,
+                (dx, dy),
+                (drag.start_authored_x, drag.start_authored_y),
             );
             self.finish_live_bounds_update(new_bounds, patch_scene);
             return Some(true);

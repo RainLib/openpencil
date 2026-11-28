@@ -6,6 +6,9 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "settings.system.snapToPixelGrid" => "ピクセルグリッドにスナップ",
+        "settings.system.snapToObjects" => "オブジェクトにスナップ",
+        "layerMenu.openSettings" => "設定を開く…",
         "componentVariants.create" => "バリアントを作成",
         "componentVariants.title" => "バリアントのプロパティ",
         "componentVariants.insert" => "リンクされたインスタンスを挿入",

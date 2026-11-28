@@ -144,6 +144,7 @@ impl WidgetHostNative {
         cancelled |= self.variables_resize.take().is_some();
         cancelled |= self.node_drag.take().is_some();
         cancelled |= self.handle_drag.take().is_some();
+        self.canvas_snap = None;
         cancelled |= self.cancel_move_selection();
         cancelled |= self.cancel_scale_gesture();
         cancelled |= self.rotate_drag.take().is_some();

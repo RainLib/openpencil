@@ -6,6 +6,9 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "settings.system.snapToPixelGrid" => "픽셀 격자에 맞추기",
+        "settings.system.snapToObjects" => "개체에 맞추기",
+        "layerMenu.openSettings" => "설정 열기…",
         "componentVariants.create" => "변형 만들기",
         "componentVariants.title" => "변형 속성",
         "componentVariants.insert" => "연결된 인스턴스 삽입",

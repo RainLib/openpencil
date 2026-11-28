@@ -34,6 +34,7 @@ pub(super) fn paint(menu: &LayerContextMenu, cx: &mut PaintCx<'_>, rect: Rect) {
         let inside_child = match row.action {
             LayerContextAction::CopyAs => menu.copy_item_focused,
             LayerContextAction::LayerTools => menu.tool_item_focused,
+            LayerContextAction::Settings => menu.settings_item_focused,
             _ => false,
         };
         let enabled = menu.enabled(row.action);

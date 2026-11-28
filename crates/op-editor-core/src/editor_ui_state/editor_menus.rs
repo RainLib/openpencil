@@ -2,7 +2,7 @@
 
 use super::editor_chrome_motion::bezier;
 use super::EditorUiState;
-use crate::{NodeId, Tool, ToolbarAction};
+use crate::{LayerContextTarget, NodeId, Tool, ToolbarAction};
 
 #[path = "layer_copy_menu.rs"]
 mod copy_menu;
@@ -29,6 +29,7 @@ pub enum MenuFocus {
     RailAction(ToolbarAction),
     LayerRow(NodeId),
     Eye(NodeId),
+    Canvas,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -79,6 +80,7 @@ pub struct EditorMenus {
     layer_return_row: Option<NodeId>,
     pub copy_as: CopyAsMenu,
     pub layer_tools: LayerSubmenu<usize>,
+    pub context_settings: LayerSubmenu<usize>,
     /// Set by a host with a real, supported PNG clipboard destination.
     pub layer_png_copy_available: bool,
     pub pending_layer_png_copy: Option<PendingLayerPngCopy>,
@@ -91,6 +93,14 @@ pub struct EditorMenus {
 }
 
 impl EditorMenus {
+    pub fn owns_context(&self, target: &LayerContextTarget) -> bool {
+        match target {
+            LayerContextTarget::Layer(id) => self.layer_row.as_ref() == Some(id),
+            LayerContextTarget::Canvas => true,
+            LayerContextTarget::Page(_) => false,
+        }
+    }
+
     pub fn selection_tool(&self, active: Tool) -> Tool {
         if active.is_selection() {
             active
@@ -125,6 +135,7 @@ impl EditorMenus {
             .map(|track| track.deadline(now))
             .chain(self.copy_as.deadline(now))
             .chain(self.layer_tools.deadline(now))
+            .chain(self.context_settings.deadline(now))
             .min()
     }
 
@@ -146,6 +157,7 @@ impl EditorMenus {
         } else if kind == MenuKind::Layer {
             self.copy_as = CopyAsMenu::default();
             self.layer_tools = LayerSubmenu::default();
+            self.context_settings = LayerSubmenu::default();
             self.layer_return_row = None;
         }
         self.set_motion(
@@ -169,15 +181,18 @@ impl EditorMenus {
     }
 }
 
-/// Close only a covered R8 root. Legacy touch, page and canvas menus retain
-/// their existing dismissal and no invented return target.
+/// Close an animated editor root. Legacy touch, page and selected-canvas
+/// menus retain their existing dismissal.
 pub fn dismiss(ui: &mut EditorUiState, kind: MenuKind, restore: bool, now: u64) -> bool {
     let present = match kind {
         MenuKind::MoveTools => ui.editor_menus.move_tools_open && !ui.touch_chrome(),
         MenuKind::Primitives => {
             ui.shape_picker.open && ui.editor_menus.shape_shelf && !ui.touch_chrome()
         }
-        MenuKind::Layer => ui.layer_context_menu.is_some() && ui.editor_menus.layer_row.is_some(),
+        MenuKind::Layer => ui
+            .layer_context_menu
+            .as_ref()
+            .is_some_and(|menu| ui.editor_menus.owns_context(&menu.target)),
     };
     if !present {
         return false;
@@ -186,6 +201,7 @@ pub fn dismiss(ui: &mut EditorUiState, kind: MenuKind, restore: bool, now: u64) 
     if kind == MenuKind::Layer {
         menus.copy_as.close(now, ui.reduced_motion);
         menus.layer_tools.close(now, ui.reduced_motion);
+        menus.context_settings.close(now, ui.reduced_motion);
     }
     if !menus.closing(kind) {
         let from = menus.amount(kind, now, ui.reduced_motion);
@@ -214,6 +230,9 @@ pub fn tick(ui: &mut EditorUiState, now: u64) {
         menus.layer = None;
         menus.layer_row = None;
         menus.layer_return_row = None;
+        menus.context_settings = LayerSubmenu::default();
+    } else {
+        menus.context_settings.tick(now, ui.reduced_motion);
     }
     if menus.layer_row.is_none() || ui.layer_context_menu.is_none() {
         menus.copy_as = CopyAsMenu::default();
@@ -224,6 +243,7 @@ pub fn tick(ui: &mut EditorUiState, now: u64) {
         if (copy_left || tools_left)
             && !menus.copy_as.open
             && !menus.layer_tools.open
+            && !menus.context_settings.open
             && !menus.copy_as.hovering_opener()
             && !menus.layer_tools.hovering_opener()
             && ui
@@ -258,14 +278,19 @@ pub fn tick(ui: &mut EditorUiState, now: u64) {
                 Some(MenuFocus::Primitives)
             }
             MenuKind::Layer => {
-                ui.layer_context_menu = None;
+                let canvas = ui
+                    .layer_context_menu
+                    .take()
+                    .is_some_and(|menu| menu.target == LayerContextTarget::Canvas);
                 menus.copy_as = CopyAsMenu::default();
                 menus.layer_tools = LayerSubmenu::default();
+                menus.context_settings = LayerSubmenu::default();
                 menus
                     .layer_return_row
                     .take()
                     .or(menus.layer_row.take())
                     .map(MenuFocus::LayerRow)
+                    .or(canvas.then_some(MenuFocus::Canvas))
             }
         };
         menus.row_focus = None;

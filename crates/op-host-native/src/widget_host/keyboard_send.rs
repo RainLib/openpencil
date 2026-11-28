@@ -252,7 +252,7 @@ impl WidgetHostNative {
                         op_editor_core::CollabUnsupportedFeature::PageStructure,
                     )
                 }
-                None => return false,
+                Some(op_editor_core::ui_draft::LayerContextTarget::Canvas) | None => return false,
             };
             if !self.collab_allows_document_mutation(mutation) {
                 let _ = self.editor_state.rename_cancel();

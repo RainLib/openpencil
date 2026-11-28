@@ -510,6 +510,7 @@ pub fn apply_layer_panel_click(
                 let started = match &target {
                     LayerContextTarget::Layer(id) => state.start_rename_layer(id.clone()),
                     LayerContextTarget::Page(idx) => state.start_rename_page(*idx),
+                    LayerContextTarget::Canvas => false,
                 };
                 if started {
                     if let Some(rename) = state.ui.layer_rename.as_mut() {
@@ -651,24 +652,37 @@ pub fn open_context_menu_in_viewport(
 ) -> LayerContextMenuPress {
     let outcome = open_layer_context_menu(state, hit, point.x, point.y);
     if outcome == LayerContextMenuPress::Opened {
-        if let Some(menu) = state.editor_ui.layer_context_menu.clone() {
-            let size = LayerContextMenu::for_state(state, menu).rect().size;
-            let rail = super::editor_menus::layer_open(state);
-            if let Some(menu) = state.editor_ui.layer_context_menu.as_mut() {
-                if rail {
-                    let edge = 5.0;
-                    menu.anchor_x =
-                        (menu.anchor_x + 2.0).clamp(edge, (width - size.x - edge).max(edge));
-                    menu.anchor_y =
-                        (menu.anchor_y - 5.0).clamp(edge, (height - size.y - edge).max(edge));
-                } else {
-                    menu.anchor_x = menu.anchor_x.min((width - size.x - 8.0).max(0.0));
-                    menu.anchor_y = menu.anchor_y.min((height - size.y - 8.0).max(0.0));
-                }
-            }
-        }
+        anchor_context_menu(state, width, height);
     }
     outcome
+}
+
+pub(super) fn open_canvas_context_menu(state: &mut EditorState, point: Point2D, w: f32, h: f32) {
+    state.editor_ui.layer_context_menu =
+        Some(op_editor_core::editor_ui_state::LayerContextMenuState {
+            target: LayerContextTarget::Canvas,
+            anchor_x: point.x,
+            anchor_y: point.y,
+            menu: Default::default(),
+        });
+    anchor_context_menu(state, w, h);
+}
+
+fn anchor_context_menu(state: &mut EditorState, width: f32, height: f32) {
+    let Some(menu) = state.editor_ui.layer_context_menu.clone() else {
+        return;
+    };
+    let size = LayerContextMenu::for_state(state, menu).rect().size;
+    let rail = super::editor_menus::layer_open(state);
+    let menu = state.editor_ui.layer_context_menu.as_mut().unwrap();
+    if rail {
+        let edge = 5.0;
+        menu.anchor_x = (menu.anchor_x + 2.0).clamp(edge, (width - size.x - edge).max(edge));
+        menu.anchor_y = (menu.anchor_y - 5.0).clamp(edge, (height - size.y - edge).max(edge));
+    } else {
+        menu.anchor_x = menu.anchor_x.min((width - size.x - 8.0).max(0.0));
+        menu.anchor_y = menu.anchor_y.min((height - size.y - 8.0).max(0.0));
+    }
 }
 
 /// Open the layer / page context menu for a right-press hit, or

@@ -13,6 +13,8 @@ use op_host_native::{NativeBackend, NativeFrameBackend, WidgetHostNative};
 mod add_flex;
 #[path = "editor_menus/container_clipboard.rs"]
 mod container_clipboard;
+#[path = "editor_menus/context_settings.rs"]
+mod context_settings;
 #[path = "editor_menus/copy_feedback.rs"]
 mod copy_feedback;
 #[path = "editor_menus/document_clipboard.rs"]

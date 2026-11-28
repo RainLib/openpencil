@@ -6,6 +6,9 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "settings.system.snapToPixelGrid" => "पिक्सेल ग्रिड पर स्नैप करें",
+        "settings.system.snapToObjects" => "ऑब्जेक्ट पर स्नैप करें",
+        "layerMenu.openSettings" => "सेटिंग्स खोलें…",
         "componentVariants.create" => "वेरिएंट बनाएँ",
         "componentVariants.title" => "वेरिएंट गुण",
         "componentVariants.insert" => "लिंक किया गया इंस्टेंस डालें",

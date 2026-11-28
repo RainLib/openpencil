@@ -32,7 +32,7 @@ impl WidgetHostNative {
         use op_editor_ui::widgets::layer_context_menu::LayerContextAction as Action;
 
         let mutation = match action {
-            Action::CopyAs | Action::LayerTools => return, // Shared disclosure routing owns these rows.
+            Action::CopyAs | Action::LayerTools | Action::Settings => return, // Shared disclosure routing.
             Action::Copy => None, // Local document clipboard, not a mutation.
             Action::Paste | Action::PasteToReplace => {
                 Some(Mutation::Unsupported(Unsupported::ClipboardPaste))
@@ -292,7 +292,8 @@ impl WidgetHostNative {
                 .layer_rename
                 .as_ref()
                 .map(|rename| match &rename.target {
-                    op_editor_core::ui_draft::LayerContextTarget::Layer(_) => {
+                    op_editor_core::ui_draft::LayerContextTarget::Layer(_)
+                    | op_editor_core::ui_draft::LayerContextTarget::Canvas => {
                         op_editor_core::CollabDocumentMutation::NodeProperty(
                             op_editor_core::CollabNodeField::Name,
                         )

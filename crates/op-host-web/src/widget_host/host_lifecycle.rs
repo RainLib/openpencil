@@ -53,6 +53,7 @@ impl WidgetHost {
             scale_gesture: None,
             move_selection: None,
             node_drag: None,
+            canvas_snap: None,
             option_drag_source_ids: Vec::new(),
             next_node_id: 100,
             collab_id_allocator: None,

@@ -301,8 +301,11 @@ try {
     await openContext();
     await focus(LAYERS);
     const layerActions=await find('menuitem','Layer actions');
+    const settings=await find('menuitem','Settings');
     await key('End');
-    await until(async()=>await active()===layerActions.id,'End focuses the Layer actions row');
+    await until(async()=>await active()===settings.id,'End focuses Settings');
+    await key('ArrowUp');
+    await until(async()=>await active()===layerActions.id,'Up returns to Layer actions');
     await key('ArrowRight');
     const rename=await until(()=>find('menuitem','Rename'),'Layer actions opens the real Rename row');
     await until(async()=>await active()===rename.id,'keyboard focus enters Rename');

@@ -374,6 +374,7 @@ pub struct WidgetHost {
     /// selection live on cursor move, then end the transient state on
     /// release.
     pub(in crate::widget_host) node_drag: Option<node_drag::NodeDragState>,
+    canvas_snap: Option<op_editor_ui::widgets::canvas_snapping::CanvasSnap>,
     /// Original selected ids for an active Option-drag clone move.
     /// Drop hit-testing skips these so a fresh clone does not
     /// immediately reparent back into the source it overlaps.
