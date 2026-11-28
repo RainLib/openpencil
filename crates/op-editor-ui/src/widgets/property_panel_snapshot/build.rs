@@ -12,7 +12,7 @@ use super::{fill_props, node_kind_of, stroke_sides_for_scene};
 use crate::layout_scene::{NodeKind, SceneStroke, SceneStrokeAlign};
 use crate::widgets::property_panel_action::{LayoutAlignValue, LayoutJustifyValue};
 use crate::Color;
-use jian_ops_schema::node::PenNode;
+use jian_ops_schema::node::{PenNode, TextGrowth};
 use jian_ops_schema::sizing::SizingKeyword;
 use op_editor_core::pen_node_ext::PenNodeExt;
 use op_editor_core::EditorState;
@@ -84,6 +84,7 @@ impl NodeSnapshot {
             y: 0.0,
             width: 0.0,
             height: 0.0,
+            authored_size: [false; 2],
             opacity_percent: 100.0,
             blend_mode: None,
             mask_type: None,
@@ -155,6 +156,7 @@ impl NodeSnapshot {
             y: bounds.y.round(),
             width: bounds.w.round(),
             height: bounds.h.round(),
+            authored_size: [false; 2],
             opacity_percent: 100.0,
             blend_mode: None,
             mask_type: None,
@@ -223,6 +225,14 @@ impl NodeSnapshot {
         let base = node.base();
         let kind = node_kind_of(node);
         let bounds = op_editor_core::aggregate_bounds(node);
+        let (width, height) = (node.width_px(), node.height_px());
+        let authored_size = match node {
+            PenNode::Text(text) if text.text_growth == Some(TextGrowth::Auto) => [false; 2],
+            PenNode::Text(text) if text.text_growth == Some(TextGrowth::FixedWidth) => {
+                [width.is_some(), false]
+            }
+            _ => [width.is_some(), height.is_some()],
+        };
         // Corner radius — only the container variants carry one;
         // a `PerCorner` radius reports its top-left corner.
         let corner_radius = container_corner_radius(node);
@@ -258,8 +268,9 @@ impl NodeSnapshot {
             name: base.name.clone().unwrap_or_default(),
             x: base.x.unwrap_or(bounds.x),
             y: base.y.unwrap_or(bounds.y),
-            width: bounds.w,
-            height: bounds.h,
+            width: width.unwrap_or(bounds.w),
+            height: height.unwrap_or(bounds.h),
+            authored_size,
             opacity_percent: node_opacity_percent(node),
             blend_mode: op_editor_core::node_blend_mode(node),
             mask_type: op_editor_core::node_mask_type(node),

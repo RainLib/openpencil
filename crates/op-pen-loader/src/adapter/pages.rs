@@ -148,11 +148,15 @@ fn compute_layout(
     // further adjustment here.
     for (id_str, node_key) in tree.by_id.iter() {
         if let Some(rect) = engine.node_rect(*node_key) {
-            // Keep Taffy's placement, but not its pixel rounding of the
-            // intrinsic box. Rounding down the advance can shrink the paint.
+            // Keep Taffy's placement, but preserve the dimensions measured
+            // by the painter. A prepared break plan requires the same box
+            // width for scene paint and caret, not Taffy's integer width.
             let exact_size = canvas_text
                 .and_then(|measurements| measurements.get(id_str.as_str()))
-                .and_then(|m| m.width.map(|width| (width, m.height)));
+                .and_then(|m| {
+                    let width = m.width.or_else(|| m.line_box.as_ref()?.emergency_width())?;
+                    Some((width, m.height))
+                });
             let (width, height) = exact_size.unwrap_or((rect.size.width, rect.size.height));
             out.insert(
                 id_str.clone(),

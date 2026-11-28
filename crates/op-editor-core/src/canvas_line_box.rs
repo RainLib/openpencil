@@ -71,6 +71,11 @@ impl CanvasLineBox {
         self
     }
 
+    /// Scene width associated with the prepared fixed-width lines.
+    pub fn emergency_width(&self) -> Option<f32> {
+        self.emergency_wrap.as_deref().map(|plan| plan.width)
+    }
+
     pub fn emergency_ranges(&self, text: &str, width: f32) -> Option<&[Range<usize>]> {
         self.emergency_wrap
             .as_deref()

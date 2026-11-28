@@ -30,7 +30,7 @@ const replace = (source, seam, action) => {
 const single = 'Text for alignment';
 const hard = 'R105 short\n\nR105 wider hard-break line\n';
 const edited = 'R105 typed a wider line using real input\n\nR105 second line';
-const traceWords = Array.from(new Set([single, 'Text', 'Text for', 'for', 'for alignment', 'alignment',
+const traceWords = Array.from(new Set([single, 'Text', 'Text for', 'for', 'for alignment', 'alignment', 'alignme', 'nt',
   ...hard.split('\n'), ...edited.split('\n')])).filter(Boolean);
 const traceStart = '    drawText(t, family, x, y, sz, weight, italic, r, g, b, a) {';
 const fallback = '        drawScriptRun(t, x, y, sz, weight, italic, r, g, b, a);';

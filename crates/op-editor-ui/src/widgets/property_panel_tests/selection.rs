@@ -71,6 +71,29 @@ fn scene_aware_panel_reports_resolved_fill_and_hug_dimensions() {
 }
 
 #[test]
+fn authored_fractional_width_wins_over_the_rounded_layout_box() {
+    let mut state = state_from(
+        r#"{"version":"1.0.0","children":[{"type":"text","id":"t",
+          "x":17.25,"y":-12.75,"width":67.99,"textGrowth":"fixed-width",
+          "content":"alignment"}]}"#,
+    );
+    state.set_single_selection(NodeId::new("t"));
+    let mut child = SceneNode::leaf("t", NodeKind::Text);
+    child.bounds = Rect::xywh(17.0, -13.0, 68.0, 38.0);
+    let scene = LayoutScene {
+        pages: vec![ScenePage {
+            id: "p1".into(),
+            name: "Page 1".into(),
+            children: vec![child],
+        }],
+        active_page_index: 0,
+    };
+    let panel = PropertyPanel::for_selection_with_scene(&state, &scene).unwrap();
+    assert_eq!((panel.snapshot.x, panel.snapshot.y), (17.25, -12.75));
+    assert_eq!((panel.snapshot.width, panel.snapshot.height), (67.99, 38.0));
+}
+
+#[test]
 fn scene_aware_panel_keeps_unbounded_group_aggregate_dimensions() {
     let mut state = state_from(
         r##"{ "version": "1.0.0", "children": [

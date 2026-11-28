@@ -28,10 +28,10 @@ fn image_fill_popover_paints_above_status_bar() {
     .expect("paint source is readable");
 
     let status = source
-        .find("StatusBar::for_editor")
+        .rfind("StatusBar::paint_editor_layer(")
         .expect("status paint block marker exists");
     let overlays = source
-        .find("PropertyPanel overlays")
+        .find("panel.paint_overlays(")
         .expect("property overlay paint block marker exists");
 
     assert!(

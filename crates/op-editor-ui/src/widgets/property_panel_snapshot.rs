@@ -87,6 +87,7 @@ pub struct NodeSnapshot {
     pub y: f64,
     pub width: f64,
     pub height: f64,
+    pub(crate) authored_size: [bool; 2],
     /// Complete-node opacity as the percentage shown in the Layer section.
     /// An absent or expression-backed value falls back to the schema default.
     pub opacity_percent: f32,

@@ -95,15 +95,17 @@ impl PropertyPanel {
             if let Some(page) = scene.active_page() {
                 if let Some(node) = page.find(state.selection.anchor.as_str()) {
                     let bounds = node.aggregate_bounds();
-                    for (authored, resolved) in [
+                    for ((value, resolved), authored) in [
                         (&mut panel.snapshot.width, bounds.size.x),
                         (&mut panel.snapshot.height, bounds.size.y),
-                    ] {
-                        // Use the whole-pixel measured label only when layout
-                        // supplies a different size. A matching scene value is
-                        // f32 and must not overwrite a precise authored number.
-                        if resolved.is_finite() && resolved >= 0.0 && *authored as f32 != resolved {
-                            *authored = f64::from(resolved.round());
+                    ]
+                    .into_iter()
+                    .zip(panel.snapshot.authored_size)
+                    {
+                        // Automatic dimensions show the measured box. A fixed
+                        // axis instead keeps the exact authored value.
+                        if !authored && resolved.is_finite() && resolved >= 0.0 {
+                            *value = f64::from(resolved.round());
                         }
                     }
                 }

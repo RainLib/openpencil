@@ -306,6 +306,59 @@ mod tests {
     }
 
     #[test]
+    fn prepared_emergency_lines_and_scene_use_the_same_fractional_width() {
+        use crate::{CanvasTextMeasurement, CanvasTextWidth};
+        use op_editor_core::canvas_line_box::{CanvasEmergencyWrap, CanvasLineBox};
+        use op_editor_core::PenNodeExt;
+
+        let doc = jian_ops_schema::load_str(
+            r#"{"version":"1.0","children":[
+              {"type":"text","id":"below","x":24,"y":40,"width":67.99,"fontSize":16,
+               "fontFamily":"Inter","textGrowth":"fixed-width","content":"alignment"},
+              {"type":"text","id":"above","width":68.000001,"fontSize":16,
+               "fontFamily":"Inter","textGrowth":"fixed-width","content":"alignment"}
+            ]}"#,
+        )
+        .unwrap()
+        .value;
+        let mut state = EditorState::from_document(doc);
+        state.editor_ui.workspace.visible = false;
+        let mut cache = SceneBuildCache::new();
+        cache.set_canvas_text_measure(Rc::new(|request| {
+            let CanvasTextWidth::Wrap(width) = request.width else {
+                panic!("fixed-width text measurement expected");
+            };
+            assert!(request.emergency_wrap);
+            let end = if width > 68.0 { 8 } else { 7 };
+            let plan =
+                CanvasEmergencyWrap::from_ranges(request.text, width as f32, vec![0..end, end..9])
+                    .unwrap();
+            Some(CanvasTextMeasurement {
+                width: None,
+                height: 38.0,
+                line_box: CanvasLineBox::from_face_metrics(16.0, 19.0)
+                    .map(|line_box| line_box.with_emergency_wrap(plan)),
+            })
+        }));
+        let scene = cache.maybe_rebuild(&state).unwrap();
+        let page = scene.active_page().unwrap();
+        for (i, (id, width, end)) in [("below", 67.99_f64, 7), ("above", 68.000_001_f64, 8)]
+            .into_iter()
+            .enumerate()
+        {
+            let bounds = page.find(id).unwrap().bounds;
+            assert_eq!((bounds.size.x, bounds.size.y), (width as f32, 38.0));
+            assert_eq!(
+                cache.canvas_line_boxes()[id].emergency_ranges("alignment", bounds.size.x),
+                Some(&[0..end, end..9][..])
+            );
+            assert_eq!(state.active_children()[i].width_px(), Some(width));
+            assert_eq!(state.active_children()[i].height_px(), None);
+        }
+        assert_eq!(page.find("below").unwrap().bounds.origin.x, 24.0);
+    }
+
+    #[test]
     fn intrinsic_canvas_dimensions_follow_paint_without_writing_the_document() {
         use crate::{CanvasTextMeasurement, CanvasTextWidth};
         use op_editor_core::{EditorCommand, NodeId};
