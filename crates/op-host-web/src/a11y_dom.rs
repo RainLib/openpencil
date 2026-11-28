@@ -271,6 +271,7 @@ impl A11yDomMirror {
             || focus_file
             || focus_zoom
             || focus_stroke_edge
+            || op_editor_ui::widgets::primary_gradient::is_picker_control(tree.focus.0)
             || inspector_focus(tree.focus.0)
             || focused_id.is_some_and(|id| inspector_focus(id.0))
             || slides::is_control(tree.focus.0)

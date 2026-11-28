@@ -163,7 +163,11 @@ impl PropertyFocus {
     /// the paint body's separate opacity field.
     pub fn hex_max_len(self) -> Option<usize> {
         match self {
-            PropertyFocus::PageBackgroundHex | PropertyFocus::FillHex(_) => Some(9),
+            PropertyFocus::PageBackgroundHex
+            | PropertyFocus::FillHex(_)
+            | PropertyFocus::LinearGradient(crate::primary_gradient::GradientField::PickerHex(_)) => {
+                Some(9)
+            }
             PropertyFocus::StrokeHex
             | PropertyFocus::GradientStopHex(_)
             | PropertyFocus::LinearGradient(crate::primary_gradient::GradientField::Hex(_)) => {
@@ -205,6 +209,7 @@ impl PropertyFocus {
                 | PropertyFocus::InteractionParam(..)
                 | PropertyFocus::MotionField(_, crate::motion_summary::MotionField::Id)
                 | PropertyFocus::MotionKeyframeValue(_)
+                | PropertyFocus::LinearGradient(crate::primary_gradient::GradientField::Css(_))
         )
     }
 

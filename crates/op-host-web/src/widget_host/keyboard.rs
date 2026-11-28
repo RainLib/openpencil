@@ -151,6 +151,9 @@ impl WidgetHost {
     }
 
     pub fn apply_backspace(&mut self) -> bool {
+        if self.primary_gradient_format_has_focus() {
+            return true;
+        }
         if let Some(consumed) = self.home_backspace() {
             return consumed;
         }
@@ -291,7 +294,7 @@ impl WidgetHost {
     }
 
     pub(crate) fn apply_enter(&mut self, line_break: bool) -> bool {
-        if self.activate_primary_gradient_swatch()
+        if self.activate_primary_gradient_control()
             || self.editor_state.editor_ui.composer_context_focus.open()
         {
             return true;
@@ -423,6 +426,9 @@ impl WidgetHost {
     /// drafts unless rename / text-edit owns the keyboard. Mirrors
     /// the native shell's `apply_delete`.
     pub fn apply_delete(&mut self) -> bool {
+        if self.primary_gradient_format_has_focus() {
+            return true;
+        }
         if let Some(consumed) = self.home_delete() {
             return consumed;
         }

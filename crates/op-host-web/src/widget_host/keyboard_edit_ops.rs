@@ -194,6 +194,9 @@ impl WidgetHost {
     /// `(dx, dy)` document px. Shift-arrow callers pass 10 px;
     /// plain arrows pass 1 px.
     pub fn apply_nudge(&mut self, dx: f32, dy: f32) -> bool {
+        if self.step_primary_gradient_format(dy) {
+            return true;
+        }
         if self.input_active() {
             return false;
         }

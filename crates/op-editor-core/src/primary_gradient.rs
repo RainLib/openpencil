@@ -7,37 +7,8 @@ use crate::walkers::find_node_mut;
 use crate::{EditorSnapshot, EditorState, NodeId, PropertyFocus};
 use jian_ops_schema::style::{GradientStop, PenFill};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum GradientField {
-    Position(usize),
-    Hex(usize),
-    Opacity(usize),
-    Red(usize),
-    Green(usize),
-    Blue(usize),
-    Alpha(usize),
-}
-
-impl GradientField {
-    pub fn row(self) -> usize {
-        match self {
-            Self::Position(i)
-            | Self::Hex(i)
-            | Self::Opacity(i)
-            | Self::Red(i)
-            | Self::Green(i)
-            | Self::Blue(i)
-            | Self::Alpha(i) => i,
-        }
-    }
-
-    pub fn nested(self) -> bool {
-        matches!(
-            self,
-            Self::Red(_) | Self::Green(_) | Self::Blue(_) | Self::Alpha(_)
-        )
-    }
-}
+mod formats;
+pub use formats::{GradientField, StopColorFormat};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GradientDragKind {
@@ -55,6 +26,9 @@ pub struct GradientInspector {
     pub active_stop: Option<usize>,
     pub nested_stop: Option<usize>,
     pub swatch_focus: Option<usize>,
+    pub color_format: StopColorFormat,
+    pub format_focus: bool,
+    pub format_menu: Option<StopColorFormat>,
     pub type_menu_open: bool,
     pub scroll: f32,
     pub drag_origin_x: f32,
@@ -122,6 +96,9 @@ pub fn open(state: &mut EditorState) -> bool {
         active_stop: None,
         nested_stop: None,
         swatch_focus: None,
+        color_format: StopColorFormat::default(),
+        format_focus: false,
+        format_menu: None,
         type_menu_open: false,
         scroll: 0.0,
         drag_origin_x: 0.0,
@@ -129,6 +106,19 @@ pub fn open(state: &mut EditorState) -> bool {
         drag: None,
     });
     state.chat.focused = false;
+    true
+}
+
+/// Presentation only. Do not reproject an existing stop into the document.
+pub fn set_color_format(state: &mut EditorState, format: StopColorFormat) -> bool {
+    if session(state).and_then(|ui| ui.nested_stop).is_none() {
+        return false;
+    }
+    discard_draft(state);
+    let ui = state.ui.gradient_inspector.as_mut().unwrap();
+    ui.color_format = format;
+    ui.format_focus = true;
+    ui.format_menu = None;
     true
 }
 
@@ -151,20 +141,15 @@ pub fn discard_draft(state: &mut EditorState) {
 }
 
 pub fn field_value(field: GradientField, stop: &GradientStop) -> String {
-    let [r, g, b, a] = rgba(&stop.color);
-    match field {
-        GradientField::Position(_) => decimal(stop.offset.clamp(0.0, 1.0) * 100.0),
-        GradientField::Hex(_) => format!("{r:02X}{g:02X}{b:02X}"),
-        GradientField::Opacity(_) => ((f32::from(a) * 100.0 / 255.0).round() as u8).to_string(),
-        GradientField::Red(_) => r.to_string(),
-        GradientField::Green(_) => g.to_string(),
-        GradientField::Blue(_) => b.to_string(),
-        GradientField::Alpha(_) => decimal(f32::from(a) / 255.0),
+    if matches!(field, GradientField::Position(_)) {
+        decimal(stop.offset.clamp(0.0, 1.0) * 100.0, 3)
+    } else {
+        formats::color_value(field, rgba(&stop.color))
     }
 }
 
-fn decimal(value: f32) -> String {
-    format!("{value:.3}")
+fn decimal(value: f32, precision: usize) -> String {
+    format!("{value:.precision$}")
         .trim_end_matches('0')
         .trim_end_matches('.')
         .to_owned()
@@ -175,7 +160,9 @@ pub fn commit_field(state: &mut EditorState, field: GradientField, draft: &str) 
     let Some(ui) = session(state) else {
         return false;
     };
-    if field.nested() && ui.nested_stop != Some(i) {
+    if field.nested()
+        && (ui.nested_stop != Some(i) || !ui.color_format.fields(i).any(|f| f == field))
+    {
         return false;
     }
     let mut next = stops(state).unwrap().to_vec();
@@ -186,57 +173,24 @@ pub fn commit_field(state: &mut EditorState, field: GradientField, draft: &str) 
     if field_value(field, stop) == draft {
         return false;
     }
-    let mut color = rgba(&stop.color);
-    let at = match field {
-        GradientField::Hex(_) => {
-            let digits = draft.trim_start_matches('#');
-            if digits.len() != 6 || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
-                return false;
-            }
-            let [r, g, b, _] = rgba(digits);
-            color[..3].copy_from_slice(&[r, g, b]);
-            None
+    let active = if matches!(field, GradientField::Position(_)) {
+        let Ok(n) = draft.trim_end_matches('%').parse::<f32>() else {
+            return false;
+        };
+        if !n.is_finite() {
+            return false;
         }
-        _ => {
-            let Ok(n) = draft.trim_end_matches('%').parse::<f32>() else {
-                return false;
-            };
-            if !n.is_finite() {
-                return false;
-            }
-            match field {
-                GradientField::Position(_) => Some((n / 100.0).clamp(0.0, 1.0)),
-                GradientField::Opacity(_) => {
-                    color[3] = unit_byte(n / 100.0);
-                    None
-                }
-                GradientField::Alpha(_) => {
-                    color[3] = unit_byte(n);
-                    None
-                }
-                GradientField::Red(_) => {
-                    color[0] = unit_byte(n / 255.0);
-                    None
-                }
-                GradientField::Green(_) => {
-                    color[1] = unit_byte(n / 255.0);
-                    None
-                }
-                GradientField::Blue(_) => {
-                    color[2] = unit_byte(n / 255.0);
-                    None
-                }
-                GradientField::Hex(_) => unreachable!(),
-            }
-        }
-    };
-    let active = if let Some(at) = at {
+        let at = (n / 100.0).clamp(0.0, 1.0);
         if (stop.offset - at).abs() <= f32::EPSILON {
             return false;
         }
         move_stop(&mut next, i, at)
     } else {
-        if rgba(&stop.color) == color {
+        let old = rgba(&stop.color);
+        let Some(color) = formats::edit_color(field, old, draft) else {
+            return false;
+        };
+        if old == color {
             return false;
         }
         stop.color = hex(color);

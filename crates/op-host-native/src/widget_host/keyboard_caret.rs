@@ -245,6 +245,9 @@ impl WidgetHostNative {
 
     /// Arrow-key nudge — translate selection by (dx, dy) doc px.
     pub fn apply_nudge(&mut self, dx: f32, dy: f32) -> bool {
+        if self.step_primary_gradient_format(dy) {
+            return true;
+        }
         if self.input_active() {
             return false;
         }

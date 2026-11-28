@@ -4,7 +4,9 @@ use crate::widgets::icons::{draw_icon, Icon};
 use crate::widgets::property_panel_sections::EditContext;
 use crate::widgets::{PaintCx, PropertyPanel};
 use crate::{Color, Point2D, Rect, TextLayout};
-use op_editor_core::primary_gradient::{self as model, GradientField};
+use op_editor_core::primary_gradient::{
+    self as model, GradientField, GradientInspector, StopColorFormat,
+};
 use op_editor_core::{EditorState, PropertyFocus};
 
 fn text(cx: &mut PaintCx<'_>, value: &str, at: Point2D, color: Color) {
@@ -329,7 +331,7 @@ pub fn paint(
         }
     }
     if let Some(i) = ui.nested_stop.filter(|&i| i < raw.len()) {
-        paint_nested(cx, theme, &edit, layout, i, &raw[i]);
+        paint_nested(cx, theme, &edit, layout, i, &raw[i], ui);
     }
 }
 
@@ -340,6 +342,7 @@ fn paint_nested(
     layout: Layout,
     i: usize,
     stop: &jian_ops_schema::style::GradientStop,
+    ui: &GradientInspector,
 ) {
     let g = layout.nested(i);
     let [r, gc, b, a] = model::rgba(&stop.color).map(|v| f32::from(v) / 255.0);
@@ -397,25 +400,24 @@ fn paint_nested(
         cx.backend.fill_round_rect(dot, 5.0, color);
         cx.backend.stroke_round_rect(dot, 5.0, Color::WHITE, 2.0);
     }
-    label(
+    cx.backend.fill_round_rect(g.format, 6.0, theme.muted);
+    if ui.format_focus && ui.format_menu.is_none() {
+        cx.backend
+            .stroke_round_rect(g.format, 6.0, theme.primary, 1.0);
+    }
+    label(cx, g.format, ui.color_format.name(), 8.0, theme.foreground);
+    icon(
         cx,
-        Rect::xywh(
-            g.frame.origin.x + 13.0,
-            g.frame.origin.y + 224.0,
-            60.0,
-            24.0,
-        ),
-        "RGBA",
-        0.0,
+        Rect::xywh(g.format.origin.x + 38.0, g.format.origin.y, 20.0, 24.0),
+        Icon::ChevronDown,
         theme.muted_foreground,
     );
-    let rgba = [
-        GradientField::Red(i),
-        GradientField::Green(i),
-        GradientField::Blue(i),
-        GradientField::Alpha(i),
-    ];
-    for (rect, which) in g.inputs.into_iter().zip(rgba) {
+    for (column, which) in ui.color_format.fields(i).enumerate() {
+        let rect = g.input(ui.color_format, column);
+        // CSS can have a long alpha value. Keep inactive and edited text
+        // inside the same field rather than painting across sibling chrome.
+        cx.backend.save();
+        cx.backend.clip_rect(rect);
         field(
             cx,
             theme,
@@ -426,5 +428,24 @@ fn paint_nested(
             8.0,
             "",
         );
+        cx.backend.restore();
+    }
+    if let Some(highlight) = ui.format_menu {
+        frame(cx, theme, g.format_menu);
+        for (index, format) in StopColorFormat::ALL.into_iter().enumerate() {
+            let r = g.format_option(index);
+            if format == highlight {
+                cx.backend.fill_round_rect(r, 4.0, theme.accent);
+            }
+            label(cx, r, format.name(), 8.0, theme.foreground);
+            if format == ui.color_format {
+                icon(
+                    cx,
+                    Rect::xywh(r.origin.x + 90.0, r.origin.y, 24.0, r.size.y),
+                    Icon::Check,
+                    theme.muted_foreground,
+                );
+            }
+        }
     }
 }

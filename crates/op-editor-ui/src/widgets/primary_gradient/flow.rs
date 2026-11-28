@@ -5,7 +5,7 @@ use crate::widgets::{
 };
 use crate::{Point2D, Rect};
 use op_editor_core::primary_gradient::{
-    self as model, GradientDragKind as Drag, GradientField as F,
+    self as model, GradientDragKind as Drag, GradientField as F, StopColorFormat,
 };
 use op_editor_core::{EditorState, FillType, PropertyFocus};
 
@@ -52,6 +52,7 @@ fn focus(state: &mut EditorState, field: F, now: u64) {
     let ui = state.ui.gradient_inspector.as_mut().unwrap();
     ui.active_stop = Some(field.row());
     ui.swatch_focus = None;
+    ui.format_focus = false;
     draft::seed_workspace_input(state, PropertyFocus::LinearGradient(field), value, now);
 }
 
@@ -63,6 +64,8 @@ fn close_nested(state: &mut EditorState) -> bool {
         return false;
     };
     ui.swatch_focus = Some(row);
+    ui.format_focus = false;
+    ui.format_menu = None;
     model::discard_draft(state);
     true
 }
@@ -108,6 +111,29 @@ pub fn press(
             Press::Pass
         };
     };
+    let ui = model::session(state).unwrap();
+    let nested_stop = ui.nested_stop;
+    let format = ui.color_format;
+    let list_open = ui.format_menu.is_some();
+    if let Some(i) = nested_stop.filter(|_| list_open) {
+        let picker = current.nested(i);
+        // The list visually overhangs the nested picker and the stop rows.
+        // Its options must win over both of those lower press surfaces.
+        if picker.format_menu.contains(point) {
+            if let Some(which) = StopColorFormat::ALL
+                .into_iter()
+                .enumerate()
+                .find_map(|(i, f)| picker.format_option(i).contains(point).then_some(f))
+            {
+                model::set_color_format(state, which);
+            }
+            return Press::Handled;
+        }
+        state.ui.gradient_inspector.as_mut().unwrap().format_menu = None;
+        if picker.format.contains(point) {
+            return Press::Handled;
+        }
+    }
     if inspector.contains(point) {
         commit(state);
         model::close(state);
@@ -117,16 +143,17 @@ pub fn press(
             Press::Closed
         };
     }
-    let nested = model::session(state).unwrap().nested_stop;
-    if let Some(i) = nested {
+    if let Some(i) = nested_stop {
         let nested = current.nested(i);
         if nested.frame.contains(point) {
+            if nested.format.contains(point) {
+                open_format_menu(state);
+                return Press::Handled;
+            }
             commit(state);
-            for (field, rect) in [F::Red(i), F::Green(i), F::Blue(i), F::Alpha(i)]
-                .into_iter()
-                .zip(nested.inputs)
-            {
-                if rect.contains(point) {
+            state.ui.gradient_inspector.as_mut().unwrap().format_focus = false;
+            for (column, field) in format.fields(i).enumerate() {
+                if nested.input(format, column).contains(point) {
                     focus(state, field, now);
                     return Press::Handled;
                 }
@@ -335,20 +362,34 @@ pub fn tab(
     if model::drag_kind(state).is_some() {
         return true;
     }
+    if model::session(state).unwrap().format_menu.is_some() {
+        return true;
+    }
     let previous = match state.ui.property_focus {
         Some(PropertyFocus::LinearGradient(f)) => Some(f),
         _ => None,
     };
     commit(state);
     let ui = model::session(state).unwrap();
-    let mut fields = Vec::new();
     if let Some(i) = ui.nested_stop {
-        fields.extend([F::Red(i), F::Green(i), F::Blue(i), F::Alpha(i)]);
-    } else {
-        for i in 0..layout.count {
-            fields.extend([F::Position(i), F::Hex(i), F::Opacity(i)]);
+        let fields: Vec<_> = ui.color_format.fields(i).collect();
+        let from = fields.iter().position(|&f| Some(f) == previous);
+        let to = match (from, backward) {
+            (Some(i), true) => i.checked_sub(1).and_then(|i| fields.get(i)),
+            (Some(i), false) => fields.get(i + 1),
+            (None, true) => fields.last(),
+            (None, false) => fields.first(),
+        };
+        if let Some(&which) = to {
+            focus(state, which, now);
+        } else {
+            focus_format(state);
         }
+        return true;
     }
+    let fields: Vec<_> = (0..layout.count)
+        .flat_map(|i| [F::Position(i), F::Hex(i), F::Opacity(i)])
+        .collect();
     let from = if let Some(F::Position(i)) = previous {
         Some(F::Position(ui.active_stop.unwrap_or(i)))
     } else {
@@ -371,13 +412,65 @@ pub fn tab(
     true
 }
 
-pub fn activate_swatch(state: &mut EditorState) -> bool {
+pub(super) fn focus_format(state: &mut EditorState) -> bool {
+    if model::session(state)
+        .and_then(|ui| ui.nested_stop)
+        .is_none()
+    {
+        return false;
+    }
+    // Moving into the representation selector is not a text commit.
+    model::discard_draft(state);
+    state.ui.gradient_inspector.as_mut().unwrap().format_focus = true;
+    true
+}
+
+fn open_format_menu(state: &mut EditorState) -> bool {
+    if !focus_format(state) {
+        return false;
+    }
+    let ui = state.ui.gradient_inspector.as_mut().unwrap();
+    ui.format_menu = Some(ui.color_format);
+    true
+}
+
+pub fn owns_format_keyboard(state: &EditorState) -> bool {
+    model::session(state).is_some_and(|ui| ui.format_focus && ui.nested_stop.is_some())
+}
+
+/// Arrow keys on the combo/list never nudge the selected artwork.
+pub fn step_format(state: &mut EditorState, dy: f32) -> bool {
+    if !owns_format_keyboard(state) {
+        return false;
+    }
+    if dy == 0.0 {
+        return true;
+    }
+    let ui = state.ui.gradient_inspector.as_mut().unwrap();
+    let Some(current) = ui.format_menu else {
+        return open_format_menu(state);
+    };
+    let all = StopColorFormat::ALL;
+    let index = all.iter().position(|&f| f == current).unwrap();
+    let advance = if dy > 0.0 { 1 } else { all.len() - 1 };
+    ui.format_menu = Some(all[(index + advance) % all.len()]);
+    true
+}
+
+pub fn activate_focused(state: &mut EditorState) -> bool {
+    if owns_format_keyboard(state) {
+        if let Some(format) = model::session(state).unwrap().format_menu {
+            return model::set_color_format(state, format);
+        }
+        return open_format_menu(state);
+    }
     let Some(i) = model::session(state).and_then(|ui| ui.swatch_focus) else {
         return false;
     };
     let ui = state.ui.gradient_inspector.as_mut().unwrap();
     ui.swatch_focus = None;
     ui.nested_stop = Some(i);
+    ui.active_stop = Some(i);
     true
 }
 
@@ -393,11 +486,11 @@ pub fn wheel(
     let Some(layout) = layout(state, scene, inspector, w, h) else {
         return false;
     };
-    if model::session(state)
-        .unwrap()
-        .nested_stop
-        .is_some_and(|i| layout.nested(i).frame.contains(point))
-    {
+    let ui = model::session(state).unwrap();
+    if ui.nested_stop.is_some_and(|i| {
+        let g = layout.nested(i);
+        g.frame.contains(point) || (ui.format_menu.is_some() && g.format_menu.contains(point))
+    }) {
         return true;
     }
     if !layout.frame.contains(point) {

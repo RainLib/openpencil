@@ -132,6 +132,101 @@ fn primary_linear_draft_and_held_preview_do_not_follow_selection() {
 }
 
 #[test]
+fn stop_color_formats_only_project_the_authored_color_until_edit() {
+    use GradientField as F;
+    use StopColorFormat as Mode;
+
+    let mut s = fixture();
+    assert!(commit_field(&mut s, F::Opacity(0), "50"));
+    let revision = s.document_revision();
+    s.ui.gradient_inspector.as_mut().unwrap().nested_stop = Some(0);
+    for (format, expected) in [
+        (Mode::Rgba, vec!["8", "187", "104", "0.5"]),
+        (Mode::Hex, vec!["08BB68"]),
+        (Mode::Css, vec!["rgba(8, 187, 104, 0.5019607843137255)"]),
+        (Mode::Hsl, vec!["152", "92", "38", "0.5"]),
+    ] {
+        assert!(set_color_format(&mut s, format));
+        let stop = &stops(&s).unwrap()[0];
+        let values: Vec<_> = format.fields(0).map(|f| field_value(f, stop)).collect();
+        assert_eq!(values, expected, "{format:?}");
+        assert_eq!(stop.color, "#08bb6880");
+        assert_eq!(s.document_revision(), revision);
+        assert_eq!(s.history.past.len(), 1);
+    }
+    assert!(!commit_field(&mut s, F::Hue(0), "152.0"));
+    assert!(!commit_field(&mut s, F::PickerHex(0), "#fc0024"));
+    assert!(!commit_field(&mut s, F::Lightness(1), "100"));
+    assert!(s.undo());
+    assert_eq!(stops(&s).unwrap()[0].color, "#08bb68");
+}
+
+#[test]
+fn stop_color_formats_commit_only_the_intended_channels_once() {
+    use GradientField as F;
+    use StopColorFormat as Mode;
+
+    for (mode, field, text, expected) in [
+        (Mode::Rgba, F::Red(0), "64", "#40bb6880"),
+        (Mode::Hex, F::PickerHex(0), "FF8426", "#ff842680"),
+        (Mode::Hex, F::PickerHex(0), "#11223340", "#11223340"),
+        (Mode::Css, F::Css(0), "rgb(200, 60, 50)", "#c83c3280"),
+        (Mode::Css, F::Css(0), "rgba(32, 96, 224, .25)", "#2060e040"),
+        (Mode::Css, F::Css(0), "rgba(32, 96, 224, 1)", "#2060e0"),
+        (Mode::Hsl, F::Hue(0), "180", "#08bbbb80"),
+        (Mode::Hsl, F::Alpha(0), "0.625", "#08bb689f"),
+    ] {
+        let mut s = fixture();
+        assert!(commit_field(&mut s, F::Opacity(0), "50"));
+        s.ui.gradient_inspector.as_mut().unwrap().nested_stop = Some(0);
+        assert!(set_color_format(&mut s, mode));
+        assert!(commit_field(&mut s, field, text), "{text}");
+        let raw = stops(&s).unwrap();
+        assert_eq!(raw[0].color, expected, "{text}");
+        assert_eq!(raw[1].color, "#d92bfc", "{text}");
+        assert_eq!(s.history.past.len(), 2);
+        assert!(s.undo());
+        assert_eq!(stops(&s).unwrap()[0].color, "#08bb6880");
+        assert_eq!(s.selection.anchor, NodeId::new("gradient"));
+    }
+}
+
+#[test]
+fn stop_color_formats_reject_invalid_drafts_and_persist_real_edits_cold() {
+    use GradientField as F;
+    use StopColorFormat as Mode;
+
+    let mut s = fixture();
+    s.ui.gradient_inspector.as_mut().unwrap().nested_stop = Some(0);
+    let revision = s.document_revision();
+    for (mode, field, text) in [
+        (Mode::Hex, F::PickerHex(0), "11223"),
+        (Mode::Hex, F::PickerHex(0), "not-hex"),
+        (Mode::Css, F::Css(0), "notacolor"),
+        (Mode::Css, F::Css(0), "rgba(1, 2, 3, NaN)"),
+        (Mode::Hsl, F::Hue(0), "NaN"),
+        (Mode::Hsl, F::Lightness(0), "invalid"),
+    ] {
+        set_color_format(&mut s, mode);
+        assert!(!commit_field(&mut s, field, text), "{text}");
+        assert_eq!(s.document_revision(), revision);
+        assert!(s.history.past.is_empty());
+    }
+    set_color_format(&mut s, Mode::Css);
+    assert!(commit_field(&mut s, F::Css(0), "rgba(8, 187, 104, .5)"));
+    let raw = serde_json::to_string(&s.doc).unwrap();
+    assert!(!raw.contains("color_format"));
+    let doc = jian_ops_schema::load_str(&raw).unwrap().value;
+    let mut cold = EditorState::from_document(doc);
+    cold.set_single_selection(NodeId::new("gradient"));
+    assert_eq!(stops(&cold).unwrap(), stops(&s).unwrap());
+    assert_eq!(stops(&cold).unwrap()[0].color, "#08bb6880");
+    s.set_single_selection(NodeId::new("other"));
+    assert!(!commit_field(&mut s, F::Css(0), "red"));
+    assert!(!set_color_format(&mut s, Mode::Hex));
+}
+
+#[test]
 fn primary_linear_loses_edit_ownership_when_inspector_folds() {
     use crate::editor_ui_state::inspector_presentation::InspectorPresentation;
 

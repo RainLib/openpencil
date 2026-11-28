@@ -12,7 +12,7 @@ impl WidgetHostNative {
     }
 
     pub fn apply_enter(&mut self, line_break: bool) -> bool {
-        if self.activate_primary_gradient_swatch()
+        if self.activate_primary_gradient_control()
             || self.editor_state.editor_ui.composer_context_focus.open()
         {
             return true;

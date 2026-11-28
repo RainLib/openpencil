@@ -1,6 +1,7 @@
 use crate::widgets::property_panel_sections as sections;
 use crate::widgets::{PropertyPanel, PropertyPanelAction};
 use crate::{Point2D, Rect};
+use op_editor_core::primary_gradient::StopColorFormat;
 use op_editor_core::{primary_gradient as model, EditorState};
 
 const WIDTH: f32 = 264.0;
@@ -70,7 +71,33 @@ pub(super) struct Nested {
     pub sv: Rect,
     pub hue: Rect,
     pub alpha: Rect,
-    pub inputs: [Rect; 4],
+    pub format: Rect,
+    pub format_menu: Rect,
+}
+
+impl Nested {
+    pub fn input(self, format: StopColorFormat, index: usize) -> Rect {
+        let (x, width) = match format {
+            StopColorFormat::Rgba | StopColorFormat::Hsl => (index as f32 * 51.5, 45.5),
+            StopColorFormat::Hex => (0.0, 80.0),
+            StopColorFormat::Css => (0.0, 168.0),
+        };
+        Rect::xywh(
+            self.frame.origin.x + 13.0 + x,
+            self.frame.origin.y + 261.0,
+            width,
+            24.0,
+        )
+    }
+
+    pub fn format_option(self, index: usize) -> Rect {
+        Rect::xywh(
+            self.format_menu.origin.x + 4.0,
+            self.format_menu.origin.y + 4.0 + index as f32 * 28.0,
+            118.0,
+            28.0,
+        )
+    }
 }
 
 impl Layout {
@@ -184,7 +211,13 @@ impl Layout {
             sv: rect(13.0, 13.0, 200.0, 156.0),
             hue: rect(13.0, 175.0, 200.0, 16.0),
             alpha: rect(13.0, 197.0, 200.0, 16.0),
-            inputs: std::array::from_fn(|c| rect(13.0 + c as f32 * 52.0, 261.0, 45.0, 24.0)),
+            format: rect(43.0, 225.0, 60.0, 24.0),
+            format_menu: Rect::xywh(
+                x + 39.0,
+                (y + 218.0).min((self.viewport.1 - 128.0).max(8.0)),
+                126.0,
+                120.0,
+            ),
         }
     }
 

@@ -254,6 +254,14 @@ pub fn editor_tree_update(
             panel,
             property_rect,
         );
+        crate::widgets::primary_gradient::accessibility::extend(
+            &mut tree,
+            state,
+            panel,
+            property_rect,
+            viewport_width,
+            viewport_height,
+        );
     }
     if !ui.preview.mode {
         crate::widgets::scene_template_panel::goodies_accessibility::extend(
@@ -442,6 +450,7 @@ pub fn editor_control_action<H: crate::widgets::slides_panel_accessibility::Host
         .or_else(|| composer_model_a11y::host_action(host, id, focus))
         .or_else(|| team::host_action(host, chat_owner, id, focus))
         .or_else(|| host.apply_run_settings_a11y(id, focus))
+        .or_else(|| crate::widgets::primary_gradient::accessibility::host_action(host, id, focus))
         .or_else(|| host.editor_file_menu_a11y_action(id, focus))
         .or_else(|| host.editor_navigation_a11y_action(id, focus))
         .or_else(|| host.apply_editor_menu_a11y(id, focus))

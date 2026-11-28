@@ -11,6 +11,9 @@ use op_editor_core::host_preset_name_draft as preset_name;
 
 impl WidgetHostNative {
     pub fn apply_backspace(&mut self) -> bool {
+        if self.primary_gradient_format_has_focus() {
+            return true;
+        }
         // Home's overlays own Backspace above the sheet draft (the same
         // precedence `apply_text` gives them).
         if self.editor_state.editor_ui.home.visible
@@ -301,6 +304,9 @@ impl WidgetHostNative {
     /// Delete — pops a char from rename / text-edit when active;
     /// otherwise deletes the selected node.
     pub fn apply_delete(&mut self) -> bool {
+        if self.primary_gradient_format_has_focus() {
+            return true;
+        }
         if let Some(changed) = self.home_delete() {
             return changed;
         }

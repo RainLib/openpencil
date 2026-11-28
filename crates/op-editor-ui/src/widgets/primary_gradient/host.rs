@@ -31,12 +31,24 @@ macro_rules! impl_primary_gradient_host {
                 }
             }
 
-            pub(in crate::widget_host) fn activate_primary_gradient_swatch(&mut self) -> bool {
-                if !$crate::widgets::primary_gradient::activate_swatch(&mut self.editor_state) {
+            pub(in crate::widget_host) fn activate_primary_gradient_control(&mut self) -> bool {
+                if !$crate::widgets::primary_gradient::activate_focused(&mut self.editor_state) {
                     return false;
                 }
                 self.mark_dirty();
                 true
+            }
+
+            pub(in crate::widget_host) fn step_primary_gradient_format(&mut self, dy: f32) -> bool {
+                if !$crate::widgets::primary_gradient::step_format(&mut self.editor_state, dy) {
+                    return false;
+                }
+                self.mark_dirty();
+                true
+            }
+
+            pub(in crate::widget_host) fn primary_gradient_format_has_focus(&self) -> bool {
+                $crate::widgets::primary_gradient::owns_format_keyboard(&self.editor_state)
             }
 
             pub(in crate::widget_host) fn press_primary_gradient(
