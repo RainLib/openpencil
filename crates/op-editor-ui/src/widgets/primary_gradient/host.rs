@@ -1,10 +1,44 @@
 //! Keep the native and browser adapters identical without changing their
 //! unrelated modal, canvas or Inspector dispatch tiers.
 
+use crate::widgets::property_panel_image_assets::ImagePopoverInputGeometry;
+use crate::widgets::{PaintCx, PropertyPanel};
+use crate::{Rect, RenderBackend};
+use op_editor_core::EditorState;
+
+/// Paint the late Inspector overlay pass in the same order on both platforms.
+pub fn paint_inspector_overlays(
+    backend: &mut dyn RenderBackend,
+    state: &EditorState,
+    panel: &PropertyPanel,
+    inspector: Rect,
+    viewport: (f32, f32),
+) -> Option<ImagePopoverInputGeometry> {
+    let mut cx = PaintCx { backend };
+    panel.paint_overlays(&mut cx, inspector);
+    super::paint(&mut cx, state, panel, inspector, viewport.0, viewport.1);
+    panel.image_popover_input_geometry(inspector, backend)
+}
+
 #[macro_export]
 macro_rules! impl_primary_gradient_host {
     ($host:ty) => {
         impl $host {
+            pub(in crate::widget_host) fn sync_primary_gradient(&mut self) {
+                if $crate::widgets::primary_gradient::sync(&mut self.editor_state) {
+                    self.scene_cache.invalidate();
+                    self.mark_dirty();
+                }
+            }
+
+            pub(in crate::widget_host) fn activate_primary_gradient_swatch(&mut self) -> bool {
+                if !$crate::widgets::primary_gradient::activate_swatch(&mut self.editor_state) {
+                    return false;
+                }
+                self.mark_dirty();
+                true
+            }
+
             pub(in crate::widget_host) fn press_primary_gradient(
                 &mut self,
                 x: f32,
@@ -86,6 +120,24 @@ macro_rules! impl_primary_gradient_host {
                 self.scene_cache.invalidate();
                 self.mark_dirty();
                 true
+            }
+
+            pub(in crate::widget_host) fn escape_inspector_inputs(&mut self) -> bool {
+                use op_editor_core::host_escape_transitions as escape;
+                if self.close_numeric_scale_presets(true)
+                    || escape::escape_effect_param_focus(&mut self.editor_state)
+                {
+                    self.mark_dirty();
+                    return true;
+                }
+                if self.escape_primary_gradient() {
+                    return true;
+                }
+                if escape::escape_property_focus(&mut self.editor_state) {
+                    self.mark_dirty();
+                    return true;
+                }
+                false
             }
 
             pub(in crate::widget_host) fn tab_primary_gradient(&mut self, backward: bool) -> bool {

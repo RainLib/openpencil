@@ -17,10 +17,7 @@ impl WidgetHostNative {
     /// when the scene is already current. The input hit-test + the
     /// paint pass both call this before reading `layout_scene`.
     pub(in crate::widget_host) fn refresh_layout_scene(&mut self) {
-        if op_editor_ui::widgets::primary_gradient::sync(&mut self.editor_state) {
-            self.scene_cache.invalidate();
-            self.mark_dirty();
-        }
+        self.sync_primary_gradient();
         // A runtime font import/removal advances the font-registry generation
         // without dirtying `editor_state`, so watch it directly — otherwise
         // the early-out below skips the rebuild and the open document keeps

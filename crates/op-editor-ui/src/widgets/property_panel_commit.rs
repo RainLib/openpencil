@@ -270,6 +270,18 @@ pub enum InspectorTabStop {
     StrokeEdge(op_editor_core::editor_ui_state::mixed_stroke_edges::StrokeEdge),
 }
 
+/// A focused field uses the ordered workspace traversal only for panels
+/// that actually expose its sequence of inputs and combo boxes.
+pub fn workspace_tab_anchor(
+    state: &EditorState,
+    scene: &crate::layout_scene::LayoutScene,
+) -> Option<PropertyFocus> {
+    state.ui.property_focus.filter(|_| {
+        PropertyPanel::for_selection_with_scene(state, scene)
+            .is_some_and(|panel| panel.has_ordered_tab_stops())
+    })
+}
+
 /// The host commits the current draft with its own compiler before calling.
 pub fn step_workspace_input(
     state: &mut EditorState,

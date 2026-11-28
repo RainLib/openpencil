@@ -511,13 +511,19 @@ pub(crate) fn push_fill_action_rects(
         let head = fill_head_rects(x0, y, w, visible.touch_controls, fi, fills.len());
         let live_entry =
             is_primary && visible.primary_linear_editor && fill_type == FillType::LinearGradient;
-        if live_entry {
-            out.push((
-                PropertyPanelAction::TogglePrimaryLinearGradient,
-                super::property_panel_fill::primary_linear_entry(&head),
-            ));
-        }
-        let dropdown_rect = head.dropdown;
+        let dropdown_rect = if live_entry {
+            let entry = super::property_panel_fill::primary_linear_entry(&head);
+            out.push((PropertyPanelAction::TogglePrimaryLinearGradient, entry));
+            let x = head.dropdown.origin.x.max(entry.origin.x + entry.size.x);
+            Rect::xywh(
+                x,
+                head.dropdown.origin.y,
+                (head.dropdown.origin.x + head.dropdown.size.x - x).max(0.0),
+                head.dropdown.size.y,
+            )
+        } else {
+            head.dropdown
+        };
         out.push((PropertyPanelAction::ToggleFillTypePicker(fi), dropdown_rect));
         if fi > 0 {
             out.push((

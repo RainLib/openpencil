@@ -359,6 +359,12 @@ macro_rules! impl_selection_move_gesture {
                 true
             }
 
+            fn release_selection_edit_gesture(&mut self) -> bool {
+                self.release_primary_gradient()
+                    || self.release_move_selection()
+                    || self.release_scale_gesture()
+            }
+
             fn release_move_selection(&mut self) -> bool {
                 let Some(gesture) = self.move_selection.take() else {
                     return false;

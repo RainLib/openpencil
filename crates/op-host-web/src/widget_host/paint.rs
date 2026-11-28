@@ -440,20 +440,14 @@ impl WidgetHost {
                 viewport_width,
                 viewport_height,
             );
-            let mut cx = PaintCx {
-                backend: &mut *backend,
-            };
-            panel.paint_overlays(&mut cx, property_rect);
-            op_editor_ui::widgets::primary_gradient::paint(
-                &mut cx,
-                &self.editor_state,
-                panel,
-                property_rect,
-                viewport_width,
-                viewport_height,
-            );
             self.image_input_geometry =
-                panel.image_popover_input_geometry(property_rect, &mut *backend);
+                op_editor_ui::widgets::primary_gradient::paint_inspector_overlays(
+                    backend,
+                    &self.editor_state,
+                    panel,
+                    property_rect,
+                    (viewport_width, viewport_height),
+                );
         }
 
         // TopBar hover tooltip — hangs off a chrome button into whatever

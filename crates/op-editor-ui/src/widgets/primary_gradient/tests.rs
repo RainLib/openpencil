@@ -69,6 +69,13 @@ fn primary_linear_entry_and_dismissal_keep_the_real_path_and_refocus_name() {
         ),
         Some(PropertyPanelAction::TogglePrimaryLinearGradient)
     );
+    assert_eq!(
+        panel.hit_test_action(
+            pane,
+            Point2D::new(entry.origin.x + entry.size.x + 6.0, entry.origin.y + 12.0)
+        ),
+        Some(PropertyPanelAction::ToggleFillTypePicker(0))
+    );
     assert!(model::open(&mut state));
     assert!(keep_empty_canvas(&mut state));
     assert!(model::session(&state).is_some());

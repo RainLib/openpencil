@@ -347,7 +347,7 @@ pub fn update_drag(state: &mut EditorState, x: f32, y: f32) -> bool {
                 color[3] = unit_byte(x);
             } else {
                 let [r, g, b, _] = color.map(|v| f32::from(v) / 255.0);
-                let (h, s, v) = crate::rgb_to_hsv(r, g, b);
+                let (h, s, v) = crate::rgb_to_hsv((r, g, b));
                 let (r, g, b) = match kind {
                     GradientDragKind::SaturationValue => {
                         crate::hsv_to_rgb(h, x.clamp(0.0, 1.0), 1.0 - y.clamp(0.0, 1.0))

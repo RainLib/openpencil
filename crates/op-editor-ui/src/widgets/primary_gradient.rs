@@ -11,6 +11,7 @@ pub use flow::{
 };
 pub(crate) use geometry::name_rect;
 pub use geometry::{entry_rect, Layout};
+pub use host::paint_inspector_overlays;
 pub use paint::paint;
 pub(crate) use paint::{field as paint_field, paint_entry};
 

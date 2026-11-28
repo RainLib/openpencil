@@ -58,6 +58,7 @@ fn visible_for(panel: &PropertyPanel) -> sections::VisibleSections {
         polygon_sides: panel.snapshot.polygon_sides.is_some(),
         ellipse_arc: panel.snapshot.ellipse_arc.is_some(),
         fill: caps.fill,
+        primary_linear_editor: false,
         stroke: caps.stroke,
         open_stroke_cap: false,
         stroke_edit_mode: panel.stroke_edit_mode,

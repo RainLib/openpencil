@@ -9,17 +9,10 @@ impl WidgetHostNative {
         if self.tab_primary_gradient(backward) {
             return true;
         }
-        let Some(current) = self.editor_state.ui.property_focus else {
+        let Some(current) = commit::workspace_tab_anchor(&self.editor_state, &self.layout_scene)
+        else {
             return false;
         };
-        if !op_editor_ui::widgets::PropertyPanel::for_selection_with_scene(
-            &self.editor_state,
-            &self.layout_scene,
-        )
-        .is_some_and(|panel| panel.has_ordered_tab_stops())
-        {
-            return false;
-        }
         self.commit_property_focus_if_any();
         self.refresh_layout_scene();
         let rect = self.property_rect(self.last_viewport_w, self.last_viewport_h);

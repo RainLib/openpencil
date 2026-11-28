@@ -311,17 +311,7 @@ impl WidgetHostNative {
             self.mark_dirty();
             return true;
         }
-        if self.close_numeric_scale_presets(true)
-            || escape::escape_effect_param_focus(&mut self.editor_state)
-        {
-            self.mark_dirty();
-            return true;
-        }
-        if self.escape_primary_gradient() {
-            return true;
-        }
-        if escape::escape_property_focus(&mut self.editor_state) {
-            self.mark_dirty();
+        if self.escape_inspector_inputs() {
             return true;
         }
         if self.editor_state.editor_ui.escape_locale_picker() {

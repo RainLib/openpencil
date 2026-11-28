@@ -343,7 +343,7 @@ fn paint_nested(
 ) {
     let g = layout.nested(i);
     let [r, gc, b, a] = model::rgba(&stop.color).map(|v| f32::from(v) / 255.0);
-    let (h, s, v) = op_editor_core::rgb_to_hsv(r, gc, b);
+    let (h, s, v) = op_editor_core::rgb_to_hsv((r, gc, b));
     let (hr, hg, hb) = op_editor_core::hsv_to_rgb(h, 1.0, 1.0);
     let hue_color = Color {
         r: hr,
