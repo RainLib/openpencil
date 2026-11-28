@@ -39,3 +39,7 @@ node docs/testing/r132-style-catalogue/replay.mjs "$OUT" "$OPENPENCIL_WASM_PKG_D
 ```
 
 Keep the minimum acceptance on the default gate at **6,291,456 gzip bytes and zero `env.*` imports**. Record the measured candidate size. The browser first-use lane holds the request, verifies the editor and tabs still respond without another GET, releases the real archive, and checks the visible cards, search and pinned composer receipt. The failure lane imports a local guide with the request still held, returns HTTP 503, and checks that the local pin still paints with no automatic retries. A later Styles entry must recover with one GET and show both local and shipped guides. Successful response bytes are hashed through Chromium and compared against the staged archive.
+
+The integrated release passed at **6,136,841** gzip bytes with zero `env.*`
+imports. The first-use, failure and retry replays and the generated Web SDK
+browser smoke passed. [Integrated results and machine receipts](../r128-r132-integration/README.md)

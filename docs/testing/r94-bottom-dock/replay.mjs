@@ -30,6 +30,8 @@ for(const [lane,w,h] of [['wide',1298,1029],['narrow',820,900]]) {
     })`);
     const by=id=>until(async()=> (await nodes()).find(n=>n.id===id||n.label===id),String(id));
     const tap=async id=>b.click(center((await by(id)).box));
+    // Older pinned binaries marked the disclosure as pressed instead of expanded.
+    const inspectorExpanded=async()=>{const button=await by(2010);return button.open??button.pressed;};
     const zoom=async()=> (await by(43510)).label;
     const project=async()=> (await get(base,'/api/mcp/document')).document;
     const focus=()=>b.js('document.activeElement.id');
@@ -68,10 +70,10 @@ for(const [lane,w,h] of [['wide',1298,1029],['narrow',820,900]]) {
       await until(async()=> (await by(3010)).box[0]<20,'sidebar close');
       const move=await snapshot('move');
       await tap(2010);
-      await until(async()=> (await by(2010)).pressed==='false','reduce Move Inspector');
+      await until(async()=> await inspectorExpanded()==='false','reduce Move Inspector');
       const collapsed=await snapshot('move-inspector-closed');
       await tap(2010);
-      await until(async()=> (await by(2010)).pressed==='true','reopen Move Inspector');
+      await until(async()=> await inspectorExpanded()==='true','reopen Move Inspector');
       if(mode==='verify' && lane==='narrow') {
         // The old underlying percentage button sat at the same point. It
         // must no longer open Zoom or focus the draft from its blank footer.

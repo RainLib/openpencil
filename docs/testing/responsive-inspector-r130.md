@@ -107,3 +107,6 @@ replay, and the current R127 760 Gradient and R118 820 model replays on the
 existing diagnostic bundle
 `b86cf9b3634b654140081508b7773ec3e11f287c43d5e0c2e3311e91adc287c4`.
 Raw Chrome screenshots and receipts remain in `/tmp/op-r130-inspector.hhw1sb`.
+
+The integrated package has since passed all five responsive lanes and the
+broader browser regressions. [Integrated result with screenshots](r128-r132-integration/README.md)

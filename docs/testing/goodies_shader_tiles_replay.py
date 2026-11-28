@@ -55,7 +55,7 @@ def local_daemon(args, *, blank=False, source=None):
         try:
             assert select.select([daemon.stdout], [], [], 20)[0], "No daemon handshake"
             port = json.loads(daemon.stdout.readline())["port"]
-            assert port not in range(4310, 4317), "Never drive the shared previews"
+            assert port not in range(4310, 4318), "Never drive the shared previews"
             yield f"http://127.0.0.1:{port}/"
         finally:
             daemon.stdin.close()
