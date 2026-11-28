@@ -39,6 +39,7 @@ fn tree(state: &EditorState, (w, h): (f32, f32)) -> accesskit::TreeUpdate {
             accesskit::Node::new(accesskit::Role::Window),
         )],
         tree: None,
+        tree_id: accesskit::TreeId::ROOT,
         focus: accesskit::NodeId(1),
     };
     goodies_accessibility::extend(

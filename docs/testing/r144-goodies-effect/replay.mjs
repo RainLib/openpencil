@@ -30,7 +30,7 @@ const source=join(out,'registered-witness.op'), landing=join(out,'unrelated-land
 const writeJson=(path,value)=>writeFile(path,JSON.stringify(value,null,2)+'\n');
 await writeJson(source,fixture(original));
 await writeJson(landing,{version:'1.0.0',pages:[{id:'r144-cold-page',name:'Before File Open',children:[
-  {type:'rectangle',id:'cold-landing',width:72,height:60},
+  {type:'rectangle',id:'cold-landing',name:'R144 Cold Landing',width:72,height:60},
 ]}]});
 
 const submit='/api/file/save';
@@ -58,7 +58,7 @@ const modal='Goodies', preview='Shader only · ASCII', example='Use Shader Examp
 const shown=[preview,example,effect,fill,badge];
 
 async function session(base,b,view,folder,r,bound) {
-  assert(new URL(base).hostname==='127.0.0.1'&&!/^43(?:1[0-9]|20)$/.test(new URL(base).port),
+  assert(new URL(base).hostname==='127.0.0.1'&&!/^43(?:1[0-9]|2[0-3])$/.test(new URL(base).port),
     'disposable loopback, not a stable preview');
   await b.size(...view);
   await b.cdp('Emulation.setFocusEmulationEnabled',{enabled:true});
@@ -67,7 +67,7 @@ async function session(base,b,view,folder,r,bound) {
   const gate=await guardNetwork(b,(url,method)=>url.origin===base&&(
     method==='GET'&&(readRoutes.has(url.pathname)||localStatic(url.pathname))||
     method==='POST'&&(bound?(syncRoutes.has(url.pathname)||saving&&url.pathname===submit):
-      ['/api/mcp/selection','/api/file/unbind'].includes(url.pathname))));
+      ['/api/mcp/sync-reset','/api/mcp/selection','/api/file/unbind'].includes(url.pathname))));
   await b.cdp('Page.addScriptToEvaluateOnNewDocument',{source:`(${input})()`});
   await b.cdp('Page.navigate',{url:base+'/?locale=en-US&theme=dark'});
   assert.deepEqual(await b.js('[innerWidth,innerHeight,devicePixelRatio]'),view);
@@ -114,10 +114,13 @@ async function session(base,b,view,folder,r,bound) {
     if((await find(4000)).box[0]>0)await click(3010);
     await until(async()=>(await lookup(4000))?.box[0]===0,'sidebar folded');
   }
-  async function selectChildren(ids) {
+  async function showLayers(){
     if((await find(4000)).box[0]===0)await click(3010);
     await pause();
     if(!(await lookup(1000)))await click(1011);
+  }
+  async function selectChildren(ids) {
+    await showLayers();
     if(!(await lookup('ECHO 144','treeitem'))) {
       await click('R144 Frame','treeitem');
       await key('ArrowRight');
@@ -127,8 +130,13 @@ async function session(base,b,view,folder,r,bound) {
     await selection(ids);
     await closeLayers();
   }
-  async function position() {
+  async function position(refit=false) {
     await closeLayers();
+    if(refit) {
+      await pause();
+      await key('!','Digit1',8);
+      await pause();
+    }
     await key('0','Digit0',mod);
     await until(async()=>(await lookup(43510))?.name==='100%','100% canvas zoom');
     const first=await until(async()=>firstMark((await shot(null,{registered:false})).image),
@@ -147,7 +155,8 @@ async function session(base,b,view,folder,r,bound) {
   async function selectFrame() {
     const p=[16,136].map((v,i)=>v+origin[i]/dpr);
     await b.click(p);
-    await selection([frame]);
+    if(bound)await selection([frame]);
+    else await find(badge,'button');
   }
   async function gallery(onlyEffects=true) {
     await click(42100,'button');
@@ -193,7 +202,7 @@ async function session(base,b,view,folder,r,bound) {
     assert.deepEqual(page(JSON.parse(bytes)),page(expected));
     return {name,sha256:sha(bytes)};
   }
-  return {lookup,find,click,key,mod,snapshot,trace,shot,doc,waitDoc,selection,selectFrame,selectChildren,
+  return {lookup,find,click,key,mod,snapshot,trace,shot,doc,waitDoc,selection,selectFrame,selectChildren,showLayers,
     position,gallery,closed,openFile,save,saveAs,pause,network:()=>gate.result().delivered};
 }
 
@@ -353,6 +362,29 @@ async function verify(lane,view) {
         await observe('15-text-effect','text');
         await s.key('z','KeyZ',s.mod);
         await s.waitDoc(before,'one Undo restores Text exactly');
+
+        r.phase='trusted ASCII example insertion';
+        await s.gallery();
+        const tile=(await s.find(preview,'button')).box;
+        await b.move([tile[0]+tile[2]*0.5,tile[1]+9]);
+        await s.click(example,'button');
+        await s.closed();
+        const placed=await until(async()=>{
+          const actual=await s.doc();
+          const item=page(actual).children.find(n=>n.name==='ASCII — Shader Example');
+          return item&&{actual,item};
+        },'actual authored ASCII example');
+        assert.deepEqual([placed.item.width,placed.item.height],[512,288]);
+        assert.equal(placed.item.children.length,3);
+        assert.deepEqual(placed.item.effects,[{type:'shader',preset:'ascii'}]);
+        await s.selection([placed.item.id]);
+        const without=structuredClone(placed.actual);
+        page(without).children=page(without).children.filter(n=>n.id!==placed.item.id);
+        assert.deepEqual(without,before,'the example does not rewrite the previously selected layer');
+        await png('15b-ascii-example');
+        await s.key('z','KeyZ',s.mod);
+        await s.waitDoc(before,'one Undo removes the example');
+        r.example={id:placed.item.id,undo:true};
       }
       r.warmInput=await s.trace();
       r.routes=s.network();
@@ -361,15 +393,31 @@ async function verify(lane,view) {
       r.phase='cold File Open';
       assert.equal(await digest(r.savedPath),r.save.sha256);
       const s=await session(base,b,view,folder,r,false);
-      await until(async()=>node(await s.doc(),'cold-landing'),'different initial document mounted');
+      await s.showLayers();
+      await s.find('R144 Cold Landing','treeitem');
       const initialHash=await digest(unrelated);
+      const eventsBefore=b.events.length;
       r.coldPicker=await s.openFile();
-      await s.position();
+      const unbind=await until(()=>b.events.slice(eventsBefore).find(e=>e.method==='Network.responseReceived'
+        &&e.params.response.url===base+'/api/file/unbind'),'opened document unbinds the previous file');
+      assert.equal(unbind.params.response.status,200);
+      await s.find('R144 Frame','treeitem');
+      assert.equal(await s.lookup('R144 Cold Landing','treeitem'),undefined);
+      r.coldOpened={unbind:unbind.params.response.status,layer:'R144 Frame'};
+      try {
+        await s.position(true);
+      } catch(error) {
+        await s.shot('cold-camera-failure',{registered:false});
+        r.coldCamera=(await s.snapshot()).filter(n=>n.id===43510||n.id===4000||n.role==='treeitem');
+        r.coldRoutes=s.network();
+        throw error;
+      }
       await s.selectFrame();
       const cold=await s.shot('16-cold-open',{semantics:true});
       r.frames['16-cold-open'].paint=paintDiff(baseline.image,cold.image,baseline.origin,cold.origin);
       verifyPaint(r.frames['16-cold-open'].paint,'effect');
       r.coldSaveAs=await s.saveAs(expected);
+      assert.equal(r.coldSaveAs.sha256,r.save.sha256,'the cold save preserves exact authored bytes');
       assert.equal(await digest(unrelated),initialHash,'cold Open does not change the prior bound file');
       r.coldInput=await s.trace();
       r.coldRoutes=s.network();

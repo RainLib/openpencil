@@ -71,10 +71,14 @@ export function register(image,expected) {
   return origins[0];
 }
 
-const zones={
-  glyph:{rect:[42,50,192,53],eligible:p=>Math.max(...p)<7,min:1000},
+export const zones={
+  // A background fill legitimately shows through near-black antialiasing.
+  // Use only fully opaque black ink for the exact child-color invariant.
+  glyph:{rect:[42,50,192,53],eligible:p=>p.every(v=>v===0),min:1000},
   vector:{rect:[84,167,126,48],eligible:p=>maximum([204,204,204],p)<=2,min:1000},
-  paper:{rect:[9,122,40,49],eligible:p=>maximum([230,223,213],p)<=2,min:1000},
+  // Sample the glass center in the clear strip below the selected text's
+  // size label and above the vector, so editor chrome is never counted.
+  paper:{rect:[9,132,180,14],eligible:p=>maximum([230,223,213],p)<=2,min:1000},
   outside:{rect:[-47,80,26,100],eligible:()=>true,min:1000},
 };
 

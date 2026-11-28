@@ -6,7 +6,7 @@ use std::{cell::LazyCell, collections::BTreeMap};
 use jian_ops_schema::{node::PenNode, PenDocument};
 use op_editor_core::{
     editor_ui_state::{AssetCenterFocus as Focus, SceneTemplateCenterState},
-    EditorState, NodeId, PenNodeExt,
+    EditorState, NodeId,
 };
 
 use super::{goodies_shaders, SceneTemplateHit, SceneTemplatePanel};

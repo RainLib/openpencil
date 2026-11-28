@@ -41,7 +41,7 @@ test('two real-size markers and sampled masks can distinguish an effect from a f
     for(const m of markers)if(inside([...m.at,6,6]))return m.rgb;
     if(inside([42,50,192,53]))return kind==='effect'? [60,60,60]:[0,0,0];
     if(inside([84,167,126,48]))return kind==='effect'? [180,180,180]:[204,204,204];
-    if(inside([9,122,40,49]))return kind==='base'?[230,223,213]:[151,128,190];
+    if(inside([9,132,180,14]))return kind==='base'?[230,223,213]:[151,128,190];
     return [34,34,34];
   };
   const img=kind=>({width:760*2,height:760*2,pixel:(x,y)=>get(x,y,kind)});

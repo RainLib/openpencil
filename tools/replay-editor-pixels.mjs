@@ -38,7 +38,8 @@ export function screenPng(base64) {
     const i = (y*width+x)*components;
     return decoded.subarray(i,i+3);
   };
-  return {width,height,pixel};
+  const alpha = (x,y) => components===4 ? decoded[(y*width+x)*components+3] : 255;
+  return {width,height,pixel,alpha};
 }
 
 function longestRun(length, accepts) {

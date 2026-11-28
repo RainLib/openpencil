@@ -24,23 +24,25 @@ The local ASCII pattern is static and is not Pen's animated
 composition and edit ownership, not exact output color, glyph pattern,
 alpha edges or parity for rotated, clipped or mirrored badge placement.
 
-## Evidence status
+## Integrated browser and desktop evidence
 
 | Step | Evidence |
 | --- | --- |
-| Idle → hover → row hover → leave → Tab → Escape | Live Pen screenshots and trusted input at both sizes. Candidate canvas pixel changes, bounds and untouched document/history are asserted in `replay.mjs`. Rust widget cases cover hidden hit/semantic routing and Tab/Escape. |
-| Frame Effect → badge → child selection | Live Pen rich Copy and registered pixels. Candidate replay checks the whole saved page and detects changes to paper, originally black glyphs and the vector core, while an outside region remains exact. It requires the actual Inspector focus and independently selected Text child. |
-| Undo → Redo → Save → cold File Open | Rust state cases assert the full document for Undo/Redo and shader projection with Object input. Candidate replay requires one Undo/Redo, same selection, Save HTTP 200, a fresh isolated browser and trusted File picker loading those exact bytes, repeated composed pixel checks, and exact page readback via File Save As. |
-| Direct Fill and Text / mixed-selection controls | Candidate replay runs the old Iridescent Glass direct Fill on the Frame and the mixed Text/vector selection, verifies the unrelated stack stays intact, and separately runs ASCII Effect on Text. The standalone Text sample need not match Pen's solid rectangular band. |
+| Idle → hover → row highlight → leave → Tab → Escape | Actual Chrome at 1298 × 1029 and 760 × 760, DPR 2. The hover menu changes the captured pixels in both widths and closes without writing. |
+| Frame Effect → badge → child selection | The trusted click changes only the selected Frame's stack. It affects the paper, all 5,694 solid ink samples, and all 24,192 vector-core samples at each width. The outside region remains exact. The badge reveals the scoped Effects row and the Text child remains independently editable. |
+| Undo → Redo → Save → cold File Open | One Undo restores the whole page and its pixels, and one Redo restores the effect. Save returned HTTP 200. A second isolated Chrome loaded an unrelated file, opened the saved `.op` through the real picker, and verified the same effect pixels. File Save As produced byte-identical output. |
+| Fill, mixed selection and editable example | Direct Iridescent Glass Fill changes the Frame background but leaves opaque glyph and vector cores exact. Mixed selection cannot receive this Effect, but the old Fill flow still works. Text-only Effect leaves the sibling vector and paper exact. Use Shader Example inserts a 512 × 288 editable Frame with three children and one Undo removes it. |
+| Desktop Skia on the same saved bytes | The release `openpencil-desktop` headlessly rendered both saved files. Registration accounts for the authored shadow's asymmetric crop. After compositing native alpha onto the measured Web canvas background, 44,672 paper, vector and exterior pixels exactly match CanvasKit in each lane. The ink region still differs. 36,096 of 40,704 sampled pixels are exact, with a mean maximum-channel delta of 1.663 and a worst delta of 193. This proves rendering, not native OS pointer interaction. |
 
-Build-free validation covers changed Rust source parsing with rustfmt,
-Node syntax and three replay-oracle tests. The duplication ratchet
-could not start because this worktree has no `vendor/jian/crates`.
-Those tests aren't app runtime evidence. The candidate Chrome lanes and
-Rust tests are prepared for the coordinator's fixed target. No Cargo,
-native, or Wasm build ran in this worktree, and no shared preview or
-user document was accessed. The optional frozen R142 control was not
-run from this worktree.
+[Web before](web-before.png) · [Goodies hover](web-goodies-hover.png) ·
+[Whole-layer effect](web-effect.png) · [Focused row](web-focused-row.png) ·
+[Native transparent raster](native-effect.png) ·
+[Web release receipt](release.json) · [Desktop receipt](native.json)
+
+The fixed-target release pair passed 19 Goodies widget tests, five raster
+effect tests, 26 native menu tests and the three Node oracle tests. The
+CanvasKit package was 6,232,383 bytes gzipped with zero `env.*` imports.
+The frozen R142 variant remains an optional negative control for this replay.
 
 ## Run against an explicitly supplied release pair
 
@@ -57,6 +59,7 @@ base=docs/testing/r144-goodies-effect
 out=$(mktemp -d)
 node --test "$base/model.test.mjs"
 node "$base/replay.mjs" "$out/candidate" "$WEB_PACKAGE" "$WEB_SERVER" both
+node "$base/native.mjs" "$out/native" "$DESKTOP" "$out/candidate"
 ```
 
 The optional `both r142` suffix requires the exact immutable R142 Wasm
