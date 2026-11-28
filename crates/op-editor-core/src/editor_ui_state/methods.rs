@@ -506,7 +506,8 @@ impl EditorUiState {
     }
 
     pub fn close_chat_model_picker(&mut self) -> bool {
-        let changed = self.chat_model_picker.open
+        let changed = self.composer_model_focus.take().is_some()
+            || self.chat_model_picker.open
             || self.chat_model_picker.hover.is_some()
             || self.chat_model_picker.pressed.is_some()
             || self.chat_model_picker.scroll.offset != 0.0

@@ -17,7 +17,7 @@
 //!   carets; the desktop shell supplies a cursor-position fallback for older
 //!   focused fields that have not yet published their own geometry.
 
-use op_editor_ui::widgets::PropertyPanel;
+use op_editor_ui::widgets::{editor_navigation_host::NavigationHost, PropertyPanel};
 use op_editor_ui::Rect;
 
 use super::WidgetHostNative;
@@ -58,6 +58,10 @@ impl WidgetHostNative {
     /// desktop Home composer accepts typing without a prior click; touch
     /// Home follows its field's explicit focus.
     pub fn text_input_focus_active(&self) -> bool {
+        use op_editor_ui::widgets::ai_chat_model_picker::composer;
+        if composer::owns_keyboard(&self.editor_state) {
+            return composer::search_focused(&self.editor_state);
+        }
         use op_editor_ui::widgets::ai_chat_run_settings as run_settings;
         if run_settings::visible(&self.editor_state) {
             return run_settings::search_active(&self.editor_state);
@@ -195,6 +199,10 @@ impl WidgetHostNative {
         if self.editor_state.editor_ui.ime_preedit.take().is_some() {
             self.mark_dirty();
         }
+        if op_editor_ui::widgets::ai_chat_model_picker::composer::owns_keyboard(&self.editor_state)
+        {
+            return self.insert_editor_navigation_text(text);
+        }
         // Modal save-name dialog first — same priority as `apply_text`.
         if self.editor_state.editor_ui.save_name_dialog.open {
             let mut consumed = false;
@@ -311,6 +319,13 @@ impl WidgetHostNative {
     /// Focused-input caret rect for candidate-window anchoring. Persistent
     /// image-popover inputs take priority over a stale chat-focus bit.
     pub fn ime_anchor_rect(&mut self, viewport_w: f32, viewport_h: f32) -> Option<Rect> {
+        use op_editor_ui::widgets::ai_chat_model_picker::composer;
+        if composer::search_focused(&self.editor_state) {
+            return composer::ime_anchor(
+                &self.editor_state,
+                self.ai_chat_rect(viewport_w, viewport_h)?,
+            );
+        }
         if let Some(rect) = self.run_settings_ime_anchor(viewport_w, viewport_h) {
             return Some(rect);
         }

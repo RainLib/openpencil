@@ -23,6 +23,9 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         if self.docks_as_card(rect) {
             super::super::editor_composer_card::paint(self, cx, rect);
+            if self.floating_draft() {
+                self.paint_model_picker_overlay(cx, rect);
+            }
             return;
         }
         // Minimized: the compact input bar replaces the whole panel.
@@ -322,7 +325,7 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
             self.state,
             input_rect,
             input_area_h,
-            self.now_ms,
+            self.state.focused.then_some(self.now_ms),
             &self.label_input_placeholder,
         );
 
@@ -349,19 +352,7 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
         paint_bottom_toolbar(cx, self, &footer, toolbar_center_y, streaming, send_active);
 
         // Model-picker dropdown paints above other panel content.
-        if let Some(picker) = self.model_picker_bounds(rect) {
-            crate::widgets::ai_chat_model_picker::paint_model_picker(
-                cx,
-                &self.theme,
-                picker,
-                &self.state.available_models,
-                self.state.selected_model,
-                self.model_picker,
-                self.model_picker_input,
-                self.now_ms,
-                self.locale,
-            );
-        }
+        self.paint_model_picker_overlay(cx, rect);
 
         let team_tooltip = match self.footer_hover {
             Some(op_editor_core::ChatFooterButton::SpeedChip)
@@ -465,5 +456,13 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
         let mut node = accesskit::Node::new(accesskit::Role::Group);
         node.set_label(op_i18n::translate(self.locale, "a11y.aiChat"));
         node
+    }
+}
+
+impl AIChatPlaceholder<'_> {
+    fn paint_model_picker_overlay(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        if let Some(picker) = self.model_picker_bounds(rect) {
+            crate::widgets::ai_chat_model_picker::composer::paint(self, cx, picker);
+        }
     }
 }

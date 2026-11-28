@@ -12,6 +12,10 @@ impl WidgetHostNative {
     }
 
     pub fn apply_enter(&mut self, line_break: bool) -> bool {
+        if op_editor_ui::widgets::ai_chat_model_picker::composer::owns_keyboard(&self.editor_state)
+        {
+            return true;
+        }
         if self.editor_state.editor_ui.home.visible {
             // The overlays Home opens own Enter above the sheet: the
             // settings modal falls through to its own ladder arm, the

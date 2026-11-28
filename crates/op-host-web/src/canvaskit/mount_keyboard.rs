@@ -1,6 +1,6 @@
 //! Keyboard listener registration for the CanvasKit web mount.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use wasm_bindgen::{prelude::*, JsCast};
@@ -20,6 +20,7 @@ pub(super) fn register_keyboard_listeners(
     // mount in lib.rs). Mod = Cmd/Ctrl; named-key shortcuts gate on `!is_mod`.
     {
         let inner = Rc::clone(inner);
+        let model_enter = Cell::new(false);
         add_listener::<KeyboardEvent, _, _>(win_target, "keydown", listeners, move |evt| {
             use op_editor_core::ReorderDirection;
             if pixel_grid_key(&inner, &evt) {
@@ -30,6 +31,15 @@ pub(super) fn register_keyboard_listeners(
                 return;
             }
             let key = evt.key();
+            if key == "Enter" {
+                if evt.repeat() && model_enter.get() {
+                    evt.prevent_default();
+                    return;
+                }
+                if !evt.repeat() {
+                    model_enter.set(false);
+                }
+            }
             if matches!(key.as_str(), "Enter" | " ")
                 && !evt.meta_key()
                 && !evt.ctrl_key()
@@ -98,6 +108,10 @@ pub(super) fn register_keyboard_listeners(
             let rail_menu_action = b.host.editor_rail_menu_active();
             let ui = &b.host.editor_state().editor_ui;
             let file_overlay_active = ui.home.dashboard.interactive() || ui.file_menu_open;
+            let choosing_model = key == "Enter"
+                && op_editor_ui::accessibility_regions::composer_model_a11y::owns_keyboard(
+                    b.host.editor_state(),
+                );
             if let Some(consumed) = b.host.apply_editor_navigation_key(
                 &key,
                 &evt.code(),
@@ -106,6 +120,9 @@ pub(super) fn register_keyboard_listeners(
                 dom_text,
             ) {
                 if consumed {
+                    if choosing_model {
+                        model_enter.set(true);
+                    }
                     evt.prevent_default();
                     crate::repaint_coalescer::request();
                 }
@@ -114,6 +131,18 @@ pub(super) fn register_keyboard_listeners(
                     crate::dom_io::drain_pending_file_action(&inner);
                 }
                 return;
+            }
+            if key == "Tab" && !is_mod && !shift && !evt.alt_key() && dom_text {
+                if let Some(trigger) = composer_settings_tab_target(&b) {
+                    // Leave the draft caret alone. The mirror button, not
+                    // the hidden text field, now owns keyboard activation.
+                    b.host.editor_state_mut().chat.focused = false;
+                    drop(b);
+                    let _ = trigger.focus();
+                    evt.prevent_default();
+                    crate::repaint_coalescer::request();
+                    return;
+                }
             }
             if !is_mod
                 && !evt.alt_key()
@@ -338,6 +367,21 @@ pub(super) fn register_keyboard_listeners(
     }
 
     Ok(())
+}
+
+fn composer_settings_tab_target(inner: &CkInner) -> Option<web_sys::HtmlElement> {
+    use op_editor_ui::accessibility_regions::{
+        composer_model_a11y as model, RUN_SETTINGS_TRIGGER_ID,
+    };
+    if !inner.host.editor_state().chat.focused || inner.host.non_chat_input_owns_keyboard() {
+        return None;
+    }
+    let document = inner.canvas.owner_document()?;
+    document.get_element_by_id(&format!("op-accesskit-{}", model::TRIGGER))?;
+    document
+        .get_element_by_id(&format!("op-accesskit-{RUN_SETTINGS_TRIGGER_ID}"))?
+        .dyn_into()
+        .ok()
 }
 
 fn pixel_grid_key(inner: &Rc<RefCell<CkInner>>, event: &KeyboardEvent) -> bool {

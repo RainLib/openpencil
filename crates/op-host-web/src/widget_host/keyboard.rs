@@ -294,6 +294,10 @@ impl WidgetHost {
         if let Some(consumed) = self.home_enter() {
             return consumed;
         }
+        if op_editor_ui::widgets::ai_chat_model_picker::composer::owns_keyboard(&self.editor_state)
+        {
+            return true;
+        }
         if self.editor_state.editor_ui.prompt_center.open {
             return true;
         }

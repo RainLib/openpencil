@@ -319,7 +319,7 @@ pub(crate) fn paint_input_text_area(
     state: &ChatState,
     input_rect: Rect,
     input_area_h: f32,
-    now_ms: u64,
+    focused_at_ms: Option<u64>,
     placeholder: &str,
 ) {
     let mut backend = BaselineAdjustingBackend {
@@ -330,9 +330,9 @@ pub(crate) fn paint_input_text_area(
     let area = TextArea {
         state: &state.input,
         placeholder,
-        focused: state.focused,
+        focused: focused_at_ms.is_some(),
         font_size: INPUT_FONT,
-        now_ms,
+        now_ms: focused_at_ms.unwrap_or_default(),
         pad_x: INPUT_TEXT_X_PAD,
         // The view owns the window; `TextArea` paints the whole block into
         // the rect it was already shifted by, and the clip below crops it.

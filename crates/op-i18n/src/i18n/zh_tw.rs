@@ -310,6 +310,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.loadingModels" => "正在載入模型...",
         "ai.noModelsConnected" => "尚未連線模型",
         "ai.searchModels" => "搜尋模型...",
+        "ai.chooseModel" => "選擇模型",
+        "ai.models" => "模型",
         "ai.noModelsFound" => "未找到匹配的模型",
         "ai.modificationApplied" => "已修改",
         "ai.designElement" => "元素",

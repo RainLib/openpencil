@@ -104,6 +104,8 @@ pub struct AIChatPlaceholder<'a> {
     pub model_picker: &'a SelectState,
     /// Text state for the model-picker search query.
     pub model_picker_input: &'a TextInputState,
+    pub(super) composer_model_focus:
+        Option<op_editor_core::editor_ui_state::pickers::ComposerModelFocus>,
     pub design_hover: Option<(usize, usize)>,
     /// Empty-state quick action card under the cursor.
     pub example_hover: Option<usize>,
@@ -247,6 +249,7 @@ impl<'a> AIChatPlaceholder<'a> {
             style_card: crate::widgets::ai_chat_style_card::StyleCard::for_state(state, now_ms),
             model_picker: &ui.chat_model_picker,
             model_picker_input: &ui.chat_model_picker_input,
+            composer_model_focus: ui.composer_model_focus,
             design_hover: ui.chat_design_block_hover,
             example_hover: ui.chat_example_hover,
             example_pressed: match ui.pressed_button {
@@ -561,6 +564,9 @@ impl<'a> AIChatPlaceholder<'a> {
             &self.state.available_models,
             self.model_picker_input.text(),
         );
+        if self.floating_draft() {
+            return super::ai_chat_model_picker::composer::popup_rect(rect, height);
+        }
         let toolbar_top = input_rect.origin.y
             + self.chip_row_h()
             + self.input_area_height_for_rect(rect)

@@ -649,7 +649,7 @@ pub fn toggle_editor_sidebar(state: &mut EditorState) {
     state.viewport.pan_x += x - canvas_origin(state).0;
     if !state.editor_ui.sidebar_open && editor_workspace::active(state) {
         state.chat.focused = false;
-        state.editor_ui.chat_model_picker.open = false;
+        state.editor_ui.close_chat_model_picker();
         state.editor_ui.slides_panel.clear_pointer();
     }
 }

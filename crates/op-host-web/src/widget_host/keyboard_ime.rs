@@ -15,6 +15,10 @@ impl WidgetHost {
     /// owns the keyboard, while a touch shell's software keyboard follows
     /// the composer's own focus or it could never be dismissed.
     pub(crate) fn text_input_focus_active(&self) -> bool {
+        use op_editor_ui::widgets::ai_chat_model_picker::composer;
+        if composer::owns_keyboard(&self.editor_state) {
+            return composer::search_focused(&self.editor_state);
+        }
         use op_editor_ui::widgets::ai_chat_run_settings as run_settings;
         if run_settings::visible(&self.editor_state) {
             return run_settings::search_active(&self.editor_state);
@@ -49,6 +53,11 @@ impl WidgetHost {
         if let Some(rect) = self.run_settings_ime_anchor(self.last_viewport_w, self.last_viewport_h)
         {
             return Some(rect);
+        }
+        use op_editor_ui::widgets::ai_chat_model_picker::composer;
+        if composer::search_focused(&self.editor_state) {
+            let dock = self.ai_chat_rect(self.last_viewport_w, self.last_viewport_h)?;
+            return composer::ime_anchor(&self.editor_state, dock);
         }
         if let Some(rect) = op_editor_ui::widgets::editor_navigation::ime_anchor(
             &self.editor_state,

@@ -62,8 +62,10 @@ pub const TOOLBAR_WIDGET_ID: u64 = 3000;
 /// Asset-center entry and dialog IDs shared by native and DOM focus adapters.
 pub const GOODIES_TRIGGER_ID: u64 = 42_100;
 pub const GOODIES_DIALOG_ID: u64 = 42_101;
+pub use crate::widgets::ai_chat_model_picker::composer as composer_model_a11y;
 pub use crate::widgets::ai_chat_run_settings::accessibility::{
     ROOT_ID as RUN_SETTINGS_DIALOG_ID, SEARCH_ID as RUN_SETTINGS_SEARCH_ID,
+    TRIGGER_ID as RUN_SETTINGS_TRIGGER_ID,
 };
 pub use crate::widgets::ai_chat_team_navigation::{
     is_control as is_team_roster_control, is_stop as is_team_roster_stop,
@@ -286,6 +288,7 @@ pub fn editor_tree_update(
                     (viewport_width, viewport_height),
                     now_ms,
                 );
+                composer_model_a11y::extend(&mut tree, &chat, state, rect);
             }
         }
         crate::widgets::editor_navigation::extend_accessibility(
@@ -426,7 +429,8 @@ pub fn editor_control_action<H: crate::widgets::slides_panel_accessibility::Host
     focus: bool,
 ) -> Option<bool> {
     use crate::widgets::{ai_chat_team_navigation as team, slides_panel_accessibility as slides};
-    team::host_action(host, chat_owner, id, focus)
+    composer_model_a11y::host_action(host, id, focus)
+        .or_else(|| team::host_action(host, chat_owner, id, focus))
         .or_else(|| host.apply_run_settings_a11y(id, focus))
         .or_else(|| host.editor_file_menu_a11y_action(id, focus))
         .or_else(|| host.editor_navigation_a11y_action(id, focus))

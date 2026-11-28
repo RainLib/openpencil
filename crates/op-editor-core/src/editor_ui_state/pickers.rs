@@ -8,6 +8,14 @@
 
 use crate::ui_draft::LayerContextTarget;
 
+/// Focus in the floating editor's shared model picker, not the Agent sidebar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ComposerModelFocus {
+    Trigger,
+    Search,
+    Connect,
+}
+
 /// Surface that opened the shared searchable font picker.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MissingFontSurface {

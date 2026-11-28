@@ -17,7 +17,7 @@ use super::{
 };
 use crate::theme::Theme;
 use crate::widgets::icons::{draw_icon, Icon};
-use crate::widgets::property_panel_text_input::paint_text_input_view_value;
+use crate::widgets::property_panel_text_input::paint_text_input_view;
 use crate::widgets::text_metrics;
 use crate::widgets::PaintCx;
 use crate::{Color, Point2D, Rect, RenderBackend, TextLayout};
@@ -229,6 +229,24 @@ pub fn paint_model_picker(
     now_ms: u64,
     locale: Locale,
 ) {
+    paint_model_picker_with_focus(
+        cx, theme, rect, models, selected, state, input, now_ms, locale, true,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn paint_model_picker_with_focus(
+    cx: &mut PaintCx<'_>,
+    theme: &Theme,
+    rect: Rect,
+    models: &[ModelEntry],
+    selected: usize,
+    state: &SelectState,
+    input: &TextInputState,
+    now_ms: u64,
+    locale: Locale,
+    search_focused: bool,
+) {
     let tokens = PickerTokens::for_theme(theme);
     let search = input.text();
     let scroll = state
@@ -256,7 +274,16 @@ pub fn paint_model_picker(
     // natural height. Keep every painted control inside the resolved card.
     cx.backend.save();
     cx.backend.clip_rect(rect);
-    paint_search_row(cx, theme, &tokens, rect, input, now_ms, locale);
+    paint_search_row(
+        cx,
+        theme,
+        &tokens,
+        rect,
+        input,
+        now_ms,
+        locale,
+        search_focused,
+    );
     let list_rect = model_list_rect(rect);
     if visible_model_indices(models, search).is_empty() {
         let empty = op_i18n::translate(locale, "ai.noModelsFound");
@@ -474,6 +501,7 @@ fn paint_model_row(
 /// is engaged (text present or caret moved) — the popover's search
 /// owns editor focus whenever it is open, so a fresh untouched field
 /// is the only state that shows the rest border.
+#[allow(clippy::too_many_arguments)]
 fn paint_search_row(
     cx: &mut PaintCx<'_>,
     theme: &Theme,
@@ -482,11 +510,12 @@ fn paint_search_row(
     input: &TextInputState,
     now_ms: u64,
     locale: Locale,
+    focused: bool,
 ) {
     let raw = input.text();
     let well = search_field_rect(rect);
     cx.backend.fill_round_rect(well, 8.0, tokens.search_well);
-    let engaged = !raw.is_empty() || input.caret() > 0;
+    let engaged = focused && (!raw.is_empty() || input.caret() > 0);
     let border = if engaged {
         tokens.search_focus_border
     } else {
@@ -525,7 +554,9 @@ fn paint_search_row(
         cx.backend
             .draw_text(&layout, Point2D::new(text_x, baseline));
     }
-    paint_text_input_view_value(cx, theme, input, input_rect, 12.0, 0.0, baseline, now_ms);
+    paint_text_input_view(
+        cx, theme, input, input_rect, 12.0, 0.0, baseline, now_ms, "", focused,
+    );
     if !raw.is_empty() {
         draw_icon(
             cx.backend,

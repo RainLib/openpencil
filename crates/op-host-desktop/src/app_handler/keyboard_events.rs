@@ -59,6 +59,16 @@ impl DesktopApp {
     }
 
     pub(super) fn on_key_pressed(&mut self, logical_key: &Key, text: Option<&str>, repeat: bool) {
+        // After model selection, holding the same Enter must not send the
+        // draft that just regained focus. A fresh press still acts normally.
+        if repeat
+            && !self.shift_modifier
+            && matches!(logical_key, Key::Named(NamedKey::Enter))
+            && self.host.editor_state().editor_ui.chat_composer_only()
+            && self.host.chat_input_owns_keyboard_pub()
+        {
+            return;
+        }
         if !self.zoom_modifier && !self.alt_modifier && !self.host.preview_active() {
             let key = match logical_key {
                 Key::Named(NamedKey::Tab) => Some("Tab"),

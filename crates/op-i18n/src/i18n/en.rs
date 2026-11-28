@@ -1,5 +1,4 @@
 //! Canonical hand-maintained OpenPencil locale catalog.
-
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "common.rename" => "Rename",
@@ -316,6 +315,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.loadingModels" => "Loading models...",
         "ai.noModelsConnected" => "No models connected",
         "ai.searchModels" => "Search models...",
+        "ai.chooseModel" => "Choose model",
+        "ai.models" => "Models",
         "ai.noModelsFound" => "No models found",
         "ai.modificationApplied" => "Modified",
         "ai.designElement" => "element",

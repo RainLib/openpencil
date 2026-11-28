@@ -40,11 +40,11 @@ use web_sys::{Document, Element, HtmlElement};
 
 use crate::ime_input::{SEARCH_COMPOSITION_ATTR, SEARCH_VALUE_ATTR};
 use op_editor_ui::accessibility_regions::{
-    is_file_menu_id, is_rail_menu_root, is_team_roster_control, is_zoom_menu_id,
-    scale_a11y_ids as scale, slides_a11y_ids as slides, DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID,
-    EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID, FILE_MENU_ID, FILE_MENU_TRIGGER_ID,
-    GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID, MOVE_TOOLS_TRIGGER_ID, RUN_SETTINGS_DIALOG_ID,
-    RUN_SETTINGS_SEARCH_ID, ZOOM_MENU_ID, ZOOM_TRIGGER_ID,
+    composer_model_a11y as model, is_file_menu_id, is_rail_menu_root, is_team_roster_control,
+    is_zoom_menu_id, scale_a11y_ids as scale, slides_a11y_ids as slides, DASHBOARD_DIALOG_ID,
+    DASHBOARD_TRIGGER_ID, EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID, FILE_MENU_ID,
+    FILE_MENU_TRIGGER_ID, GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID, MOVE_TOOLS_TRIGGER_ID,
+    RUN_SETTINGS_DIALOG_ID, RUN_SETTINGS_SEARCH_ID, ZOOM_MENU_ID, ZOOM_TRIGGER_ID,
 };
 
 /// `data-*` attribute holding the stable `accesskit::NodeId` of a mirror
@@ -154,8 +154,10 @@ impl A11yDomMirror {
         let search_id = NodeId(EDITOR_NAV_INPUT_ID);
         let is_search = tree.nodes.iter().any(|(id, _)| *id == search_id);
         let was_search = self.elements.contains_key(&search_id);
-        if was_search && !is_search {
-            self.release_editor_search_input(search_id);
+        for id in [search_id, NodeId(model::SEARCH)] {
+            if self.elements.contains_key(&id) && !tree.nodes.iter().any(|(next, _)| *next == id) {
+                self.release_editor_search_input(id);
+            }
         }
         let menu = |id: NodeId| is_rail_menu_root(id.0);
         let was_rail_menu = self.elements.keys().copied().any(menu);
@@ -262,6 +264,7 @@ impl A11yDomMirror {
             || is_dashboard
             || run_settings
             || is_search
+            || model::owns_id(tree.focus.0)
             || is_rail_menu
             || focus_file
             || focus_zoom
@@ -360,7 +363,7 @@ impl A11yDomMirror {
         } else {
             "div"
         };
-        let el: HtmlElement = if id.0 == EDITOR_NAV_INPUT_ID {
+        let el: HtmlElement = if is_search_input_id(id) {
             // Reparent the actual input into its semantic dialog/search
             // region. Existing composition listeners stay on the same node.
             self.document
@@ -377,7 +380,7 @@ impl A11yDomMirror {
         }
         let _ = el.set_attribute("tabindex", "0");
         let _ = el.set_attribute(NODE_ID_ATTR, &id.0.to_string());
-        if id.0 == EDITOR_NAV_INPUT_ID {
+        if is_search_input_id(id) {
             let _ = el.remove_attribute("aria-hidden");
             let _ = el.set_attribute("aria-autocomplete", "list");
         } else {
@@ -433,7 +436,10 @@ impl A11yDomMirror {
             });
         let can_focus = !node.is_disabled() && !(property_input && node.is_read_only());
         let _ = el.set_attribute("tabindex", if can_focus { "0" } else { "-1" });
-        if matches!(node.role(), Role::MenuItem | Role::MenuItemRadio) {
+        if matches!(node.role(), Role::MenuItem | Role::MenuItemRadio)
+            || Self::node_id_for_target(el.as_ref())
+                .is_some_and(|id| model::owns_id(id.0) && !model::sequential_focus(id.0))
+        {
             let _ = el.set_attribute("tabindex", "-1");
         }
         if Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
@@ -443,6 +449,9 @@ impl A11yDomMirror {
             )
         }) {
             let _ = el.set_attribute("aria-haspopup", "menu");
+        }
+        if node.has_popup() == Some(accesskit::HasPopup::Dialog) {
+            let _ = el.set_attribute("aria-haspopup", "dialog");
         }
         if node.controls().is_empty() {
             let _ = el.remove_attribute("aria-controls");
@@ -477,8 +486,8 @@ impl A11yDomMirror {
                 }
             }
         }
-        if let Some(id) =
-            Self::node_id_for_target(el.as_ref()).filter(|id| is_editor_navigation_node(id.0))
+        if let Some(id) = Self::node_id_for_target(el.as_ref())
+            .filter(|id| is_editor_navigation_node(id.0) || id.0 == model::SEARCH)
         {
             if let Some(active) = node.active_descendant() {
                 let _ = el.set_attribute("aria-activedescendant", &mirror_dom_id(active));
@@ -500,7 +509,9 @@ impl A11yDomMirror {
         if stroke_edge || property_input {
             let _ = el.set_attribute("aria-description", node.value().unwrap_or(""));
         }
-        if Self::node_id_for_target(el.as_ref()).is_some_and(|id| is_team_roster_control(id.0)) {
+        if Self::node_id_for_target(el.as_ref())
+            .is_some_and(|id| is_team_roster_control(id.0) || model::owns_id(id.0))
+        {
             if let Some(description) = node.description() {
                 let _ = el.set_attribute("aria-description", description);
             } else {
@@ -553,8 +564,12 @@ fn is_editor_navigation_node(id: u64) -> bool {
         || is_zoom_menu_id(id)
 }
 
+fn is_search_input_id(id: NodeId) -> bool {
+    matches!(id.0, EDITOR_NAV_INPUT_ID | model::SEARCH)
+}
+
 fn mirror_dom_id(id: NodeId) -> String {
-    if id.0 == EDITOR_NAV_INPUT_ID {
+    if is_search_input_id(id) {
         crate::ime_input::INPUT_ID.to_owned()
     } else if is_editor_navigation_node(id.0) {
         format!("op-editor-nav-{}", id.0)
@@ -645,7 +660,7 @@ fn tree_signature(tree: &TreeUpdate) -> u64 {
             node.position_in_set().hash(&mut h);
             node.size_of_set().hash(&mut h);
         }
-        if is_editor_navigation_node(id.0) || is_team_roster_control(id.0) {
+        if is_editor_navigation_node(id.0) || is_team_roster_control(id.0) || model::owns_id(id.0) {
             node.description().unwrap_or("").hash(&mut h);
             node.active_descendant().hash(&mut h);
         }

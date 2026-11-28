@@ -569,6 +569,12 @@ impl<'a> AIChatPlaceholder<'a> {
         rect: Rect,
         point: Point2D,
     ) -> Option<op_editor_core::ChatFooterButton> {
+        if self.floating_draft()
+            && !self.model_picker.open
+            && super::editor_composer_card::model_trigger(rect).contains(point)
+        {
+            return Some(op_editor_core::ChatFooterButton::ModelPicker);
+        }
         if self.state.is_minimized() || self.model_picker.open {
             return None;
         }

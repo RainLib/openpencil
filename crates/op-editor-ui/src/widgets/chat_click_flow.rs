@@ -221,6 +221,8 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
             ChatClickStep::RotateChatOwner
         }
         AIChatHit::ToggleModelPicker => {
+            use super::ai_chat_model_picker::composer;
+            let floating = super::AIChatPlaceholder::from_editor(state).floating_draft();
             let opening = state.editor_ui.toggle_chat_model_picker();
             if opening {
                 // The chat picker is a read-only view of models already saved
@@ -230,16 +232,32 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
                 // Close the parallel-agents picker when model picker opens.
                 state.editor_ui.close_parallel_agents_picker();
                 state.editor_ui.chat_model_picker_input.touch(now_ms);
+                if floating {
+                    // The search now owns input, but the draft keeps its
+                    // caret and selection for Escape or choosing a model.
+                    state.chat.focused = true;
+                    composer::focus_search(state, now_ms);
+                }
+            } else if floating {
+                state.chat.input.touch(now_ms);
             }
             ChatClickStep::ModelPickerToggled { opening }
         }
         AIChatHit::FocusModelSearch => {
-            state.editor_ui.chat_model_picker_input.touch(now_ms);
+            use super::ai_chat_model_picker::composer;
+            if composer::owns_keyboard(state) {
+                composer::focus_search(state, now_ms);
+            } else {
+                state.editor_ui.chat_model_picker_input.touch(now_ms);
+            }
             ChatClickStep::Dirty
         }
         AIChatHit::ConnectMoreModels => {
             // Same destination Home's picker sends it to: the agent
             // settings, on the tab that lists agents.
+            if super::ai_chat_model_picker::composer::owns_keyboard(state) {
+                state.chat.focused = false;
+            }
             state.editor_ui.close_chat_model_picker();
             state.editor_ui.agent_settings_open = true;
             state.editor_ui.agent_settings.tab = op_editor_core::AgentSettingsTab::Agents;
@@ -251,6 +269,9 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
             state.editor_ui.chat_model_picker.hover = None;
             state.editor_ui.chat_model_picker.pressed = None;
             state.editor_ui.chat_model_picker_input.touch(now_ms);
+            if super::ai_chat_model_picker::composer::owns_keyboard(state) {
+                super::ai_chat_model_picker::composer::focus_search(state, now_ms);
+            }
             ChatClickStep::Dirty
         }
         AIChatHit::SelectModel(idx) => {
@@ -258,6 +279,9 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
             // appear in the first repaint. A deferred bare index could
             // also target the wrong row if saved provider settings changed
             // before pointer release.
+            if super::ai_chat_model_picker::composer::owns_keyboard(state) {
+                state.chat.input.touch(now_ms);
+            }
             state.select_chat_model(idx);
             // The consumed press schedules the repaint; the document
             // layout scene is NOT stale for this UI-only preference

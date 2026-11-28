@@ -22,6 +22,36 @@ fn seed_text_edit(host: &mut WidgetHost, content: &str) {
 }
 
 #[test]
+fn composer_model_picker_enter_and_ime_never_reach_a_configured_draft() {
+    use op_editor_ui::accessibility_regions::composer_model_a11y as model;
+    let mut host = WidgetHost::new();
+    host.editor_state.editor_ui.home.hide();
+    host.editor_state.editor_ui.sidebar_open = false;
+    host.editor_state
+        .editor_ui
+        .agent_settings
+        .add_builtin_agent_config(
+            "Local test provider",
+            "fixture-only",
+            "local-model",
+            op_editor_core::BuiltinAgentKind::OpenAiCompat,
+            "http://127.0.0.1:9/v1",
+        );
+    host.editor_state.chat.set_input_text("unsent draft");
+    host.accessibility_tree_update(820.0, 900.0);
+    assert!(host.apply_a11y_action(model::TRIGGER, false));
+    assert!(model::search_focused(&host.editor_state));
+    assert!(host.apply_paste_text("search-only 文"));
+    assert!(host.apply_enter(false));
+    assert!(host.apply_enter(true));
+    assert!(host.apply_escape());
+    assert!(host.editor_state.chat.focused);
+    assert_eq!(host.editor_state.chat.input.text(), "unsent draft");
+    assert!(host.editor_state.chat.pending_send.is_none());
+    assert!(!host.editor_state.editor_ui.sidebar_open);
+}
+
+#[test]
 fn pixel_grid_settings_key_only_claims_focused_system_switch() {
     let mut host = WidgetHost::new();
     let revision = host.editor_state.document_revision();

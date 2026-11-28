@@ -19,7 +19,7 @@ impl AIChatPlaceholder<'_> {
             && self.state.pending_attachments.is_empty()
             && self.mcp_notice.is_none()
             && self.style_receipt.is_none()
-            && !self.model_picker.open
+            && (!self.model_picker.open || self.composer_model_focus.is_some())
     }
 
     pub(super) fn docks_as_card(&self, rect: Rect) -> bool {
@@ -113,7 +113,7 @@ fn draft_layout(rect: Rect) -> Layout {
     }
 }
 
-fn tools(rect: Rect) -> Rect {
+pub(super) fn model_trigger(rect: Rect) -> Rect {
     let send = draft_layout(rect).send;
     Rect::xywh(send.origin.x - 26.0, send.origin.y + 2.0, 18.0, 16.0)
 }
@@ -145,12 +145,12 @@ pub(super) fn hit(panel: &AIChatPlaceholder<'_>, rect: Rect, point: Point2D) -> 
     } else {
         layout(rect)
     };
-    if controls.add.contains(point) {
+    if floating && (panel.model_picker.open || model_trigger(rect).contains(point)) {
+        AIChatHit::ToggleModelPicker
+    } else if controls.add.contains(point) {
         AIChatHit::AddAttachment
     } else if run_trigger(panel, rect).contains(point) {
         AIChatHit::ToggleParallelAgentsPicker
-    } else if floating && tools(rect).contains(point) {
-        AIChatHit::ToggleMaximize
     } else if floating && controls.send.contains(point) && panel.draft_can_send() {
         AIChatHit::Send
     } else if floating {
@@ -221,10 +221,21 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, rect: R
         1.4,
     );
     if floating {
+        let trigger = model_trigger(rect);
+        let active = panel.model_picker.open
+            || panel.footer_hover == Some(op_editor_core::ChatFooterButton::ModelPicker);
+        if active {
+            cx.backend.fill_round_rect(trigger, 4.0, theme.button_hover);
+        }
+        if panel.composer_model_focus
+            == Some(op_editor_core::editor_ui_state::pickers::ComposerModelFocus::Trigger)
+        {
+            cx.backend.stroke_round_rect(trigger, 4.0, theme.ring, 1.0);
+        }
         draw_icon(
             cx.backend,
             Icon::ChevronDown,
-            tools(rect).origin + Point2D::new(4.0, 3.0),
+            trigger.origin + Point2D::new(4.0, 3.0),
             10.0,
             theme.muted_foreground,
             1.4,
@@ -298,7 +309,7 @@ fn paint_draft(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, rect: Rect, 
         panel.state,
         input,
         panel.draft_text_budget(input),
-        panel.now_ms,
+        (panel.state.focused && !panel.model_picker.open).then_some(panel.now_ms),
         placeholder,
     );
 }

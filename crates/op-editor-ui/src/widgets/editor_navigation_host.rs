@@ -2,6 +2,7 @@
 //! at the end of the pipeline keep platform focus, clipboard, and history
 //! ownership with the hosts.
 
+use super::ai_chat_model_picker::composer as model_picker;
 use super::ai_chat_run_settings as run_settings;
 use super::editor_navigation::{self as nav, Action, Outcome};
 use super::file_menu::{self, FileMenu, FileMenuChoice, FileMenuKey, MenuHit};
@@ -180,6 +181,11 @@ pub trait NavigationHost {
     }
 
     fn press_editor_navigation(&mut self, point: Point2D, w: f32, h: f32) -> bool {
+        let focus = &mut self.navigation_state().editor_ui.composer_model_focus;
+        if *focus == Some(op_editor_core::editor_ui_state::pickers::ComposerModelFocus::Trigger) {
+            *focus = None;
+            self.navigation_invalidate();
+        }
         path_inspector::blur(self);
         super::ai_chat_team_navigation::clear_focus(self);
         self.clear_editor_menu_focus_on_press(point, w, h);
@@ -196,6 +202,10 @@ pub trait NavigationHost {
                 self.commit_inputs_for_run_settings();
             }
             if run_settings::press(self.navigation_state(), composer, (w, h), point, now) {
+                self.navigation_invalidate();
+                return true;
+            }
+            if model_picker::dismiss_outside(self.navigation_state(), composer, point, now) {
                 self.navigation_invalidate();
                 return true;
             }
@@ -245,7 +255,8 @@ pub trait NavigationHost {
 
     fn insert_editor_navigation_text(&mut self, text: &str) -> bool {
         let (_, _, now) = self.navigation_metrics();
-        if !run_settings::text(self.navigation_state(), text, now)
+        if !model_picker::text(self.navigation_state(), text, now)
+            && !run_settings::text(self.navigation_state(), text, now)
             && !nav::text(self.navigation_state(), text, now)
         {
             return false;
@@ -427,6 +438,20 @@ pub trait NavigationHost {
             return Some(handled);
         }
         if let Some(composer) = self.navigation_composer(w, h) {
+            if let Some(handled) = model_picker::key(
+                self.navigation_state(),
+                composer,
+                key,
+                value,
+                modifiers,
+                dom_text,
+                now,
+            ) {
+                if handled {
+                    self.navigation_invalidate();
+                }
+                return Some(handled);
+            }
             if let Some(handled) = run_settings::key(
                 self.navigation_state(),
                 composer,

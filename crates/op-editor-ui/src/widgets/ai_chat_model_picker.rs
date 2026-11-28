@@ -21,6 +21,8 @@ pub use jian_widgets::components::select::SelectHit;
 use jian_widgets::components::select::SelectState;
 use op_editor_core::chat::{AgentProvider, ModelEntry};
 
+#[path = "composer_model_picker.rs"]
+pub mod composer;
 #[path = "ai_chat_model_picker_paint.rs"]
 mod paint;
 
