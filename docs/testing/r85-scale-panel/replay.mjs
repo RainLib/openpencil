@@ -97,7 +97,7 @@ for(const [lane,w,h] of [['wide',1298,1029],['narrow',820,900]]) {
       const img = await shot('center');
       assert.deepEqual([img.width,img.height],[w*2,h*2]);
       receipt.palette.pixels = [[right+175,237],[right+12,310],[right+45,211]]
-        .map(([x,y])=>img.pixel(x*2,y*2));
+        .map(([x,y])=>Array.from(img.pixel(x*2,y*2)));
       assert.deepEqual(receipt.palette.pixels[0].slice(0,3),[55,55,57],'painted anchor grid surface');
       await literal('200%');
       await until(async()=> (await byId(factor))?.value==='200%', 'automatic K focus replaced selected 1x');

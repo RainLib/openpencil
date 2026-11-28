@@ -80,3 +80,18 @@ fn next_animation_deadline_tracks_text_input_blink_boundary() {
     host.set_now_ms(1_500);
     assert_eq!(host.next_animation_deadline_ms(), Some(2_000));
 }
+
+#[test]
+fn scale_presets_keep_the_live_browser_chrome_pump_awake() {
+    let mut host = WidgetHost::new();
+    host.editor_state
+        .ui
+        .scale_inspector
+        .open_presets(1_000, false);
+    host.set_now_ms(1_008);
+    assert!(host.chrome_motion_pending());
+    host.set_now_ms(1_149);
+    assert!(host.chrome_motion_pending());
+    host.set_now_ms(1_150);
+    assert!(!host.chrome_motion_pending());
+}

@@ -95,3 +95,17 @@ fn r86_light_move_tools_reuses_the_rail_cursor_and_paints_local_row_feedback() {
                     )
         }));
 }
+
+#[test]
+fn r86_light_frame_has_filled_crossings_on_the_measured_half_pixel_grid() {
+    let backend = painted(&editor(), Rect::xywh(8.0, 248.0, 36.0, 404.0));
+    let ink = Color::rgb_u8(39, 39, 42);
+    for rect in [
+        Rect::xywh(21.5, 456.0, 1.0, 12.0),
+        Rect::xywh(29.5, 456.0, 1.0, 12.0),
+        Rect::xywh(20.0, 457.5, 12.0, 1.0),
+        Rect::xywh(20.0, 465.5, 12.0, 1.0),
+    ] {
+        assert!(backend.rect_fills.contains(&(rect, ink)), "{rect:?}");
+    }
+}

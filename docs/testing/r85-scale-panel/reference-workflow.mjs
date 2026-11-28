@@ -125,6 +125,16 @@ export async function runWorkflow({b, out, before, snapshot, dimensions, enterSc
   assertScale(brief(await settled()),['100','60','1x']);
   await b.key('v','KeyV');
   assert.equal(brief(await settled()).tool,'Move');
+  const active = await enterScale();
+  await click(pivots[2].box);
+  await click(active.entries.find(e=>e.tag==='INPUT'&&e.parent==='H').box);
+  const select = {key:'a', code:'KeyA', modifiers:cmd, windowsVirtualKeyCode:65};
+  await b.cdp('Input.dispatchKeyEvent',{...select,type:'rawKeyDown',commands:['selectAll']});
+  await b.cdp('Input.dispatchKeyEvent',{...select,type:'keyUp'});
+  await field('90');
+  await b.key('Enter','Enter');
+  receipt.editing.height = dimensions(await settled());
+  geometryClose(receipt.editing.height,{X:before.X-50,Y:before.Y,W:150,H:90});
   await writeFile(join(out,'workflow.json'),JSON.stringify(receipt,null,2)+'\n');
   console.log(JSON.stringify({geometry:g,keyboard:receipt.keyboard.geometry,menu:receipt.menu.options}));
 }

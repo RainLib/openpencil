@@ -558,7 +558,14 @@ impl WidgetHost {
     }
 
     pub(crate) fn chrome_motion_pending(&self) -> bool {
-        if self.editor_state.editor_ui.slide_camera.is_some() {
+        if self.editor_state.editor_ui.slide_camera.is_some()
+            || self
+                .editor_state
+                .ui
+                .scale_inspector
+                .preset_deadline(self.now_ms)
+                .is_some()
+        {
             return true;
         }
         if self

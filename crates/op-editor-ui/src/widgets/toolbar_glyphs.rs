@@ -55,14 +55,15 @@ pub(super) fn paint(
             return;
         }
         Tool(CanvasTool::Frame) if light => {
-            // Four flat-ended 1px rails instead of the shorter round-capped hash.
-            backend.fill_svg_path(
-                "M5.25 3h1.5v18h-1.5Z M17.25 3h1.5v18h-1.5Z M3 5.25h18v1.5H3Z M3 17.25h18v1.5H3Z",
-                at,
-                size,
-                24.0,
-                ink,
-            );
+            // Independent rectangles keep the junctions filled on both
+            // backends; the compound SVG used even-odd at intersections.
+            let u = size / 16.0;
+            for (x, y, w, h) in [
+                (3.5, 2.0, 1.0, 12.0), (11.5, 2.0, 1.0, 12.0),
+                (2.0, 3.5, 12.0, 1.0), (2.0, 11.5, 12.0, 1.0),
+            ] {
+                backend.fill_rect(Rect::xywh(at.x + x * u, at.y + y * u, w * u, h * u), ink);
+            }
             return;
         }
         Tool(CanvasTool::Frame) => "M6 4v16 M18 4v16 M4 6h16 M4 18h16",

@@ -168,6 +168,9 @@ for (const [lane,w,h] of viewports) await withDaemon(bundle,false,(base,file)=>w
     await toolPressed('Scale','K');
     await b.key('v','KeyV'); await toolPressed('Move','V');
     await b.key('k','KeyK'); await toolPressed('Scale','K');
+    // K now gives the numeric input focus if the previous Undo left a
+    // valid selection. Release it before the non-text R shortcut.
+    if (await focus()==='op-ime-input') await b.key('Escape');
     await b.key('r','KeyR'); await active('Rectangle');
     assert.equal((await find('Scale','button')).pressed,'false','selection slot remembers Scale');
     await hit('Scale','button'); await toolPressed('Scale','K');

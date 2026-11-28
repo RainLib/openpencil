@@ -1,6 +1,6 @@
 //! Numeric Scale uses the same resolved bounds and transaction as the handles.
 
-use super::shape::{self, ShapeLayout, COLLAPSED};
+use super::shape::{ShapeLayout, COLLAPSED};
 use super::shape_paint::{
     self as paint, compact_field, divider, field_value, header_label, surface,
 };
