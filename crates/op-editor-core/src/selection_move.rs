@@ -50,6 +50,7 @@ pub struct MoveSelection {
     revision: u64,
     page: usize,
     resize_mutation: Mutation,
+    deselected_while_held: bool,
 }
 
 pub struct MoveSelectionEdit {
@@ -123,7 +124,6 @@ fn supports_root(node: &PenNode) -> bool {
 fn canvas_active(state: &EditorState) -> bool {
     let ui = &state.editor_ui;
     state.tool == Tool::Select
-        && state.selection_count() >= 2
         && ui.professional_canvas_visible()
         && !ui.preserve_authored_geometry
         && !ui.comments.mode
@@ -146,7 +146,7 @@ fn collect<'a>(
     state: &'a EditorState,
     mut layout: impl FnMut(&NodeId) -> Option<DocRect>,
 ) -> Option<(Vec<Root<'a>>, DocRect, Mutation)> {
-    if !canvas_active(state) {
+    if !canvas_active(state) || state.selection_count() < 2 {
         return None;
     }
     let mut roots = Vec::with_capacity(state.selection_count());
@@ -214,6 +214,7 @@ impl MoveSelection {
             revision: state.document_revision(),
             page: state.ui.active_page_index,
             resize_mutation,
+            deselected_while_held: false,
         })
     }
 
@@ -222,16 +223,40 @@ impl MoveSelection {
     }
 
     pub fn current(&self, state: &EditorState) -> bool {
+        let selection_matches = if self.deselected_while_held {
+            state.selection.is_empty()
+        } else {
+            self.targets.len() == state.selection_count()
+                && self.targets.iter().all(|t| state.is_selected(&t.id))
+        };
         canvas_active(state)
             && allowed(state, self.resize_mutation)
             && self.generation == state.document_generation()
             && self.revision == state.document_revision()
             && self.page == state.ui.active_page_index
-            && self.targets.len() == state.selection_count()
-            && self.targets.iter().all(|t| {
-                state.is_selected(&t.id)
-                    && state.active_children().get(t.index) == Some(&t.original)
-            })
+            && selection_matches
+            && self
+                .targets
+                .iter()
+                .all(|t| state.active_children().get(t.index) == Some(&t.original))
+    }
+
+    pub fn deselected_while_held(&self) -> bool {
+        self.deselected_while_held
+    }
+
+    /// Only the owning gesture can keep using its frozen targets after clearing
+    /// selection. An unrelated deselection still invalidates an ordinary capture.
+    /// The history snapshot is taken at commit, after this view-only change.
+    pub fn deselect_while_held(&mut self, state: &mut EditorState) -> bool {
+        if !self.current(state) {
+            return false;
+        }
+        if !self.deselected_while_held {
+            state.deselect_all();
+            self.deselected_while_held = true;
+        }
+        true
     }
 
     pub fn prepare(

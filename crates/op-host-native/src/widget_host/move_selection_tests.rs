@@ -57,7 +57,7 @@ fn pose(host: &WidgetHostNative, id: &str) -> Value {
     .unwrap()
 }
 
-fn preview_a(host: &WidgetHostNative) -> (f32, f32) {
+fn preview_pose_a(host: &WidgetHostNative) -> (f32, f32, f32, f32) {
     let (scene, _) = host
         .move_selection
         .as_ref()
@@ -70,7 +70,12 @@ fn preview_a(host: &WidgetHostNative) -> (f32, f32) {
         .find("a")
         .unwrap()
         .aggregate_bounds();
-    (r.size.x, r.size.y)
+    (r.origin.x, r.origin.y, r.size.x, r.size.y)
+}
+
+fn preview_a(host: &WidgetHostNative) -> (f32, f32) {
+    let (_, _, w, h) = preview_pose_a(host);
+    (w, h)
 }
 
 #[test]
@@ -105,7 +110,7 @@ fn move_group_corner_owns_the_pointer_and_live_shift_with_the_inspector_closed()
 }
 
 #[test]
-fn move_blank_tap_slop_shift_translation_and_escape_do_not_arm_a_marquee() {
+fn move_blank_tap_slop_and_shift_translation_do_not_arm_a_marquee() {
     let mut host = host(false, 1.0);
     let before = host.editor_state().doc.clone();
     let p = screen(&host, Point2D::new(-84.0, -66.0), NARROW);
@@ -135,18 +140,143 @@ fn move_blank_tap_slop_shift_translation_and_escape_do_not_arm_a_marquee() {
         assert_eq!(host.editor_state().doc, before);
         assert!(!host.editor_state().history.can_undo());
     }
-    host.set_modifier_shift(false);
-    for start in [p, screen(&host, Point2D::new(-7.0, -12.0), NARROW)] {
-        select_pair(&mut host);
-        assert!(host.apply_press(start.x, start.y, NARROW.0, NARROW.1));
-        assert!(host.apply_cursor_move(start.x + 36.0, start.y + 26.0));
+}
+
+#[test]
+fn move_held_escape_follows_translation_and_freezes_resize_until_release() {
+    for view in [NARROW, WIDE] {
+        for resize in [false, true] {
+            let mut host = host(false, 1.0);
+            let (point, first_pose, final_pose) = if resize {
+                (
+                    (-7.0, -12.0),
+                    (-196.0, -132.0, 119.0, 71.0),
+                    (-196.0, -132.0, 119.0, 71.0),
+                )
+            } else {
+                (
+                    (-84.0, -66.0),
+                    (-161.0, -110.0, 100.0, 60.0),
+                    (-136.0, -90.0, 100.0, 60.0),
+                )
+            };
+            let before = host.editor_state().doc.clone();
+            let revision = host.editor_state().document_revision();
+            let start = screen(&host, Point2D::new(point.0, point.1), view);
+            assert!(host.apply_press(start.x, start.y, view.0, view.1));
+            assert!(host.apply_cursor_move(start.x + 35.0, start.y + 22.0));
+            assert_eq!(preview_pose_a(&host), first_pose);
+            assert_eq!(host.editor_state().selection_count(), 2);
+            assert!(host.apply_escape());
+            assert_eq!(host.editor_state().selection_count(), 0);
+            assert_eq!(host.has_escaped_move_resize(), resize);
+            assert_eq!(preview_pose_a(&host), first_pose);
+            assert!(host.apply_cursor_move(start.x + 60.0, start.y + 42.0));
+            host.set_modifier_shift(true);
+            assert_eq!(preview_pose_a(&host), final_pose);
+            assert_eq!(host.editor_state().doc, before);
+            assert_eq!(host.editor_state().document_revision(), revision);
+            assert!(!host.editor_state().is_dirty());
+            assert!(!host.editor_state().history.can_undo());
+            assert!(host.apply_release_with_viewport(view.0, view.1));
+            assert!(!host.has_escaped_move_resize());
+            let a = pose(&host, "a");
+            assert_eq!(
+                [&a["x"], &a["y"], &a["width"], &a["height"]],
+                [
+                    &json!(final_pose.0),
+                    &json!(final_pose.1),
+                    &json!(final_pose.2),
+                    &json!(final_pose.3)
+                ]
+            );
+            assert_eq!(host.editor_state().selection_count(), 0);
+            assert!(host.editor_state().is_dirty());
+            assert!(host.editor_state_mut().undo());
+            assert_eq!(host.editor_state().doc, before);
+            assert_eq!(host.editor_state().selection_count(), 0);
+            assert!(!host.editor_state().is_dirty());
+            assert!(!host.editor_state().history.can_undo());
+        }
+    }
+}
+
+#[test]
+fn move_pressed_escape_and_a_translation_returned_to_origin_make_no_history() {
+    for (point, delta, after) in [
+        ((-84.0, -66.0), (0.0, 0.0), (60.0, 42.0)),
+        ((-84.0, -66.0), (3.0, 3.0), (60.0, 42.0)),
+        ((-84.0, -66.0), (35.0, 22.0), (0.0, 0.0)),
+        ((-7.0, -12.0), (0.0, 0.0), (60.0, 42.0)),
+    ] {
+        let mut host = host(false, 1.0);
+        let before = host.editor_state().doc.clone();
+        let p = screen(&host, Point2D::new(point.0, point.1), NARROW);
+        assert!(host.apply_press(p.x, p.y, NARROW.0, NARROW.1));
+        assert!(host.apply_cursor_move(p.x + delta.0, p.y + delta.1));
         assert!(host.apply_escape());
+        assert!(host.apply_cursor_move(p.x + after.0, p.y + after.1));
+        assert!(host.apply_release_with_viewport(NARROW.0, NARROW.1));
         assert!(host.move_selection.is_none());
-        host.apply_release_with_viewport(NARROW.0, NARROW.1);
-        assert_eq!(host.editor_state().selection_count(), 2);
+        assert_eq!(host.editor_state().selection_count(), 0);
         assert_eq!(host.editor_state().doc, before);
         assert!(!host.editor_state().history.can_undo());
+        assert!(!host.editor_state().is_dirty());
     }
+}
+
+#[test]
+fn move_genuine_pointer_cancellation_removes_the_draft_even_after_escape() {
+    for point in [(-84.0, -66.0), (-7.0, -12.0)] {
+        for escape in [false, true] {
+            let mut host = host(false, 1.0);
+            let before = host.editor_state().doc.clone();
+            let start = screen(&host, Point2D::new(point.0, point.1), NARROW);
+            assert!(host.apply_press(start.x, start.y, NARROW.0, NARROW.1));
+            assert!(host.apply_cursor_move(start.x + 35.0, start.y + 22.0));
+            if escape {
+                assert!(host.apply_escape());
+            }
+            assert!(host.cancel_native_touch_gestures());
+            assert!(host.move_selection.is_none());
+            host.apply_release_with_viewport(NARROW.0, NARROW.1);
+            assert_eq!(
+                host.editor_state().selection_count(),
+                if escape { 0 } else { 2 }
+            );
+            assert_eq!(host.editor_state().doc, before);
+            assert!(!host.editor_state().history.can_undo());
+        }
+    }
+}
+
+#[test]
+fn without_move_capture_escape_keeps_scale_and_composer_keyboard_routing() {
+    let mut host = host(false, 1.0);
+    let before = host.editor_state().doc.clone();
+    host.apply_set_tool(Tool::Scale);
+    let start = screen(&host, Point2D::new(-7.0, -12.0), NARROW);
+    assert!(host.apply_press(start.x, start.y, NARROW.0, NARROW.1));
+    assert!(host.apply_cursor_move(start.x + 35.0, start.y + 22.0));
+    assert!(host.scale_gesture.is_some());
+    assert!(host.move_selection.is_none());
+    assert!(host.apply_escape());
+    assert!(host.scale_gesture.is_none());
+    host.apply_release_with_viewport(NARROW.0, NARROW.1);
+    assert_eq!(host.editor_state().tool, Tool::Scale);
+    assert_eq!(host.editor_state().selection_count(), 2);
+    assert_eq!(host.editor_state().doc, before);
+    assert!(!host.editor_state().history.can_undo());
+
+    host.apply_set_tool(Tool::Select);
+    host.editor_state_mut().sync_chat_draft_layers(0);
+    host.editor_state_mut().chat.focus_input_at_end(0);
+    assert!(host.apply_escape());
+    assert!(!host.editor_state().chat.focused);
+    assert_eq!(host.editor_state().selection_count(), 2);
+    assert!(host.apply_escape());
+    assert_eq!(host.editor_state().selection_count(), 0);
+    assert_eq!(host.editor_state().doc, before);
 }
 
 #[test]

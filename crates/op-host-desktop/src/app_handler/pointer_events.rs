@@ -460,9 +460,13 @@ impl DesktopApp {
         if self.drain_pending_cursor_move() {
             self.redraw_dirty = true;
         }
+        let clear_move_cursor = self.host.has_escaped_move_resize();
         let consumed = self
             .host
             .apply_release_with_viewport(self.viewport_width, self.viewport_height);
+        if let Some(window) = self.window.as_ref().filter(|_| clear_move_cursor) {
+            window.set_cursor(winit::window::CursorIcon::Default);
+        }
         self.drain_fullscreen_toggle(event_loop);
         self.collab_runtime.finish_local_edit(&mut self.host);
         self.sync_native_ime();

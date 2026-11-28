@@ -203,10 +203,30 @@ impl MoveGesture {
         matches!(self.press, MovePress::Blank) && self.dragged && self.current(state)
     }
 
+    pub fn escape(&mut self, state: &mut EditorState) -> bool {
+        self.viewport == state.viewport && self.source.deselect_while_held(state)
+    }
+
+    pub fn is_escaped_resize(&self) -> bool {
+        matches!(self.press, MovePress::Handle(_)) && self.source.deselected_while_held()
+    }
+
     pub fn update(&mut self, state: &EditorState, point: Point2D, shift: bool) {
+        if !self.current(state) {
+            self.draft = None;
+            return;
+        }
+        // Only an already-started translation keeps following after Escape.
+        // Resize keeps its last draft, including Shift, and a press that
+        // never armed an edit cannot start one after the pair is deselected.
+        if self.source.deselected_while_held()
+            && !matches!(self.press, MovePress::Blank if self.dragged)
+        {
+            return;
+        }
         self.last = point;
         let travelled = point - self.start;
-        if !self.current(state) || !travelled.is_finite() {
+        if !travelled.is_finite() {
             self.draft = None;
             return;
         }
@@ -252,7 +272,11 @@ impl MoveGesture {
         if let Some(draft) = self.draft {
             return self.source.commit(state, draft);
         }
-        if matches!(self.press, MovePress::Blank) && self.tap_possible && !self.dragged {
+        if matches!(self.press, MovePress::Blank)
+            && self.tap_possible
+            && !self.dragged
+            && !self.source.deselected_while_held()
+        {
             return op_editor_core::host_press_transitions::clear_selection_on_empty_canvas_press(
                 state,
                 self.shift_on_press,
@@ -342,6 +366,25 @@ macro_rules! impl_selection_move_gesture {
                 gesture.finish(&mut self.editor_state);
                 self.mark_dirty();
                 true
+            }
+
+            fn escape_move_selection(&mut self) -> bool {
+                let Some(gesture) = self.move_selection.as_mut() else {
+                    return false;
+                };
+                if !gesture.escape(&mut self.editor_state) {
+                    return self.cancel_move_selection();
+                }
+                self.mark_dirty();
+                true
+            }
+
+            /// The resize cursor still belongs to the held input after Escape.
+            /// Pointer runners clear that last cursor on release, without a move.
+            pub fn has_escaped_move_resize(&self) -> bool {
+                self.move_selection
+                    .as_ref()
+                    .is_some_and($crate::widgets::selection_move::MoveGesture::is_escaped_resize)
             }
 
             pub fn cancel_move_selection(&mut self) -> bool {

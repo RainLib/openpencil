@@ -558,6 +558,7 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
             b.host.set_modifier_alt(evt.alt_key());
             b.host.set_clocks(now_ms_perf(), now_unix_secs());
             let (w, h) = b.backend.logical_size();
+            let clear_move_cursor = evt.button() == 0 && b.host.has_escaped_move_resize();
             if evt.button() == 0 {
                 let bounds = b.canvas.get_bounding_client_rect();
                 let client = [evt.client_x(), evt.client_y()];
@@ -590,6 +591,9 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                 );
             if b.host.apply_release_with_viewport(w, h) {
                 crate::repaint_coalescer::request();
+            }
+            if clear_move_cursor {
+                let _ = b.canvas.style().remove_property("cursor");
             }
             if was_middle {
                 b.host.set_space_pan(false);

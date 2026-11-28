@@ -234,3 +234,56 @@ fn move_union_rejects_rotated_locked_hidden_protected_or_stale_sources() {
     assert!(!captured.commit(&mut s, edit));
     assert!(!s.history.can_undo());
 }
+
+#[test]
+fn held_escape_keeps_only_the_intentional_empty_selection_binding() {
+    let mut s = state(false);
+    let before = s.doc.clone();
+    let revision = s.document_revision();
+    let mut captured = source(&s, false).unwrap();
+    assert!(captured.deselect_while_held(&mut s));
+    assert!(captured.deselect_while_held(&mut s));
+    assert!(s.selection.is_empty());
+    assert_eq!(s.doc, before);
+    assert_eq!(s.document_revision(), revision);
+    assert!(!s.history.can_undo());
+    let edit = captured
+        .prepare(&s, MoveOperation::Translate, (60.0, 42.0), false)
+        .unwrap();
+    let roots = captured.preview_roots(&s, &edit).unwrap();
+    assert_pose(&shape(&roots, 0), [-136.0, -90.0, 100.0, 60.0]);
+    assert_pose(&shape(&roots, 1), [-5.0, -10.0, 58.0, 40.0]);
+    assert!(captured.commit(&mut s, edit));
+    assert!(s.selection.is_empty());
+    assert!(s.undo());
+    assert_eq!(s.doc, before);
+    assert!(s.selection.is_empty());
+    assert!(!s.history.can_undo());
+}
+
+#[test]
+fn held_escape_does_not_authorize_stale_targets_or_another_selection() {
+    for invalidation in ["selection", "tool", "geometry", "revision", "page"] {
+        let mut s = state(false);
+        let mut captured = source(&s, false).unwrap();
+        assert!(captured.deselect_while_held(&mut s));
+        let edit = captured
+            .prepare(&s, MoveOperation::Translate, (60.0, 42.0), false)
+            .unwrap();
+        match invalidation {
+            "selection" => s.set_single_selection(NodeId::new("untouched")),
+            "tool" => s.tool = Tool::Scale,
+            "geometry" => s.active_children_mut()[1].base_mut().x = Some(20.0),
+            "revision" => s.mark_document_changed(),
+            "page" => s.ui.active_page_index += 1,
+            _ => unreachable!(),
+        }
+        assert!(!captured.current(&s), "{invalidation}");
+        assert!(
+            captured.preview_roots(&s, &edit).is_none(),
+            "{invalidation}"
+        );
+        assert!(!captured.commit(&mut s, edit), "{invalidation}");
+        assert!(!s.history.can_undo(), "{invalidation}");
+    }
+}
