@@ -115,6 +115,121 @@ extern "C" {
     pub(super) fn end_frame(this: &OpCk);
     #[wasm_bindgen(method)]
     pub(super) fn clear(this: &OpCk, r: f32, g: f32, b: f32, a: f32);
+    #[wasm_bindgen(method, js_name = tryFillAdaptiveContrastMask)]
+    pub(super) fn try_fill_adaptive_contrast_mask(
+        this: &OpCk,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        mask_sksl: &str,
+        names: &js_sys::Array,
+        values: &[f32],
+        arities: &[u32],
+        opacity: f32,
+    ) -> bool;
+    #[wasm_bindgen(method, js_name = drawImageWithOptions)]
+    pub(super) fn draw_image_with_options(
+        this: &OpCk,
+        image_id_lo: u32,
+        image_id_hi: u32,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        mode: u8,
+        transform: &[f32],
+        adjustments: &[f32],
+        opacity: f32,
+        corner_radius: f32,
+        blend_mode: u8,
+        original_width: f32,
+        original_height: f32,
+        tile_scale: f32,
+    );
+    #[wasm_bindgen(method, js_name = imageDecoded)]
+    pub(super) fn image_decoded(
+        this: &OpCk,
+        image_id_lo: u32,
+        image_id_hi: u32,
+        max_edge_px: u32,
+    ) -> bool;
+    #[wasm_bindgen(method, js_name = decodeImage)]
+    pub(super) fn decode_image(
+        this: &OpCk,
+        image_id_lo: u32,
+        image_id_hi: u32,
+        encoded: &[u8],
+        max_edge_px: u32,
+    ) -> bool;
+    #[wasm_bindgen(method, js_name = drawImageThumb)]
+    pub(super) fn draw_image_thumb(
+        this: &OpCk,
+        image_id_lo: u32,
+        image_id_hi: u32,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        jpeg: &[u8],
+    );
+    #[wasm_bindgen(method, js_name = clipRect)]
+    pub(super) fn clip_rect(this: &OpCk, x: f32, y: f32, w: f32, h: f32);
+    #[wasm_bindgen(method, js_name = clipRoundRect)]
+    pub(super) fn clip_round_rect(this: &OpCk, x: f32, y: f32, w: f32, h: f32, rad: f32);
+    #[wasm_bindgen(method, js_name = clipRoundRectPerCorner)]
+    pub(super) fn clip_round_rect_per_corner(
+        this: &OpCk,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        top_left: f32,
+        top_right: f32,
+        bottom_right: f32,
+        bottom_left: f32,
+    );
+    #[wasm_bindgen(method, js_name = clipOval)]
+    pub(super) fn clip_oval(this: &OpCk, x: f32, y: f32, w: f32, h: f32);
+    #[wasm_bindgen(method, js_name = clipPolygon)]
+    pub(super) fn clip_polygon(this: &OpCk, points: &[f32]);
+    #[wasm_bindgen(method)]
+    pub(super) fn save(this: &OpCk);
+    #[wasm_bindgen(method, js_name = pushBlurLayer)]
+    pub(super) fn push_blur_layer(this: &OpCk, sigma: f32);
+    #[wasm_bindgen(method, js_name = pushCompositeLayer)]
+    pub(super) fn push_composite_layer(
+        this: &OpCk,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        opacity: f32,
+        blend_mode: u8,
+    );
+    #[wasm_bindgen(method, js_name = pushMaskSourceLayer)]
+    pub(super) fn push_mask_source_layer(this: &OpCk, luminance: bool);
+    #[wasm_bindgen(method, js_name = pushBlendLayer)]
+    pub(super) fn push_blend_layer(this: &OpCk, blend_mode: u8);
+    #[wasm_bindgen(method, js_name = pushBackdropBlurLayer)]
+    pub(super) fn push_backdrop_blur_layer(this: &OpCk, sigma: f32);
+    #[wasm_bindgen(method)]
+    pub(super) fn restore(this: &OpCk);
+    #[wasm_bindgen(method)]
+    pub(super) fn translate(this: &OpCk, x: f32, y: f32);
+    #[wasm_bindgen(method)]
+    pub(super) fn scale(this: &OpCk, sx: f32, sy: f32);
+    #[wasm_bindgen(method)]
+    pub(super) fn rotate(this: &OpCk, deg: f32, px: f32, py: f32);
+    #[wasm_bindgen(method)]
+    pub(super) fn resize(this: &OpCk, w: u32, h: u32);
+}
+
+// Explicit local modules make wasm-bindgen emit these siblings next to the
+// entry. The instance methods remain structural: they call the same
+// receiver properties, not a class or method imported from a new module.
+#[wasm_bindgen(module = "/src/op_ck_bridge_geometry.js")]
+extern "C" {
     #[wasm_bindgen(method, js_name = fillRect)]
     pub(super) fn fill_rect(
         this: &OpCk,
@@ -270,19 +385,6 @@ extern "C" {
         colors: &[f32],
         opacity: f32,
     );
-    #[wasm_bindgen(method, js_name = tryFillAdaptiveContrastMask)]
-    pub(super) fn try_fill_adaptive_contrast_mask(
-        this: &OpCk,
-        x: f32,
-        y: f32,
-        w: f32,
-        h: f32,
-        mask_sksl: &str,
-        names: &js_sys::Array,
-        values: &[f32],
-        arities: &[u32],
-        opacity: f32,
-    ) -> bool;
     #[wasm_bindgen(method, js_name = fillRoundRectShader)]
     pub(super) fn fill_round_rect_shader(
         this: &OpCk,
@@ -492,6 +594,20 @@ extern "C" {
         b: f32,
         a: f32,
     );
+    #[wasm_bindgen(method, js_name = clipSvgPathInRect)]
+    pub(super) fn clip_svg_path_in_rect(
+        this: &OpCk,
+        d: &str,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        even_odd: bool,
+    );
+}
+
+#[wasm_bindgen(module = "/src/op_ck_bridge_text.js")]
+extern "C" {
     #[wasm_bindgen(method, js_name = drawText)]
     pub(super) fn draw_text(
         this: &OpCk,
@@ -506,51 +622,6 @@ extern "C" {
         g: f32,
         b: f32,
         a: f32,
-    );
-    #[wasm_bindgen(method, js_name = drawImageWithOptions)]
-    pub(super) fn draw_image_with_options(
-        this: &OpCk,
-        image_id_lo: u32,
-        image_id_hi: u32,
-        x: f32,
-        y: f32,
-        w: f32,
-        h: f32,
-        mode: u8,
-        transform: &[f32],
-        adjustments: &[f32],
-        opacity: f32,
-        corner_radius: f32,
-        blend_mode: u8,
-        original_width: f32,
-        original_height: f32,
-        tile_scale: f32,
-    );
-    #[wasm_bindgen(method, js_name = imageDecoded)]
-    pub(super) fn image_decoded(
-        this: &OpCk,
-        image_id_lo: u32,
-        image_id_hi: u32,
-        max_edge_px: u32,
-    ) -> bool;
-    #[wasm_bindgen(method, js_name = decodeImage)]
-    pub(super) fn decode_image(
-        this: &OpCk,
-        image_id_lo: u32,
-        image_id_hi: u32,
-        encoded: &[u8],
-        max_edge_px: u32,
-    ) -> bool;
-    #[wasm_bindgen(method, js_name = drawImageThumb)]
-    pub(super) fn draw_image_thumb(
-        this: &OpCk,
-        image_id_lo: u32,
-        image_id_hi: u32,
-        x: f32,
-        y: f32,
-        w: f32,
-        h: f32,
-        jpeg: &[u8],
     );
     #[wasm_bindgen(method, js_name = measureText)]
     pub(super) fn measure_text(this: &OpCk, t: &str, sz: f32) -> f32;
@@ -665,66 +736,10 @@ extern "C" {
     /// Drop a previously imported font face by family name (no-op if absent).
     #[wasm_bindgen(method, js_name = removeImportedFont)]
     pub(super) fn remove_imported_font(this: &OpCk, family: &str);
-    #[wasm_bindgen(method, js_name = clipRect)]
-    pub(super) fn clip_rect(this: &OpCk, x: f32, y: f32, w: f32, h: f32);
-    #[wasm_bindgen(method, js_name = clipRoundRect)]
-    pub(super) fn clip_round_rect(this: &OpCk, x: f32, y: f32, w: f32, h: f32, rad: f32);
-    #[wasm_bindgen(method, js_name = clipRoundRectPerCorner)]
-    pub(super) fn clip_round_rect_per_corner(
-        this: &OpCk,
-        x: f32,
-        y: f32,
-        w: f32,
-        h: f32,
-        top_left: f32,
-        top_right: f32,
-        bottom_right: f32,
-        bottom_left: f32,
-    );
-    #[wasm_bindgen(method, js_name = clipOval)]
-    pub(super) fn clip_oval(this: &OpCk, x: f32, y: f32, w: f32, h: f32);
-    #[wasm_bindgen(method, js_name = clipPolygon)]
-    pub(super) fn clip_polygon(this: &OpCk, points: &[f32]);
-    #[wasm_bindgen(method, js_name = clipSvgPathInRect)]
-    pub(super) fn clip_svg_path_in_rect(
-        this: &OpCk,
-        d: &str,
-        x: f32,
-        y: f32,
-        w: f32,
-        h: f32,
-        even_odd: bool,
-    );
-    #[wasm_bindgen(method)]
-    pub(super) fn save(this: &OpCk);
-    #[wasm_bindgen(method, js_name = pushBlurLayer)]
-    pub(super) fn push_blur_layer(this: &OpCk, sigma: f32);
-    #[wasm_bindgen(method, js_name = pushCompositeLayer)]
-    pub(super) fn push_composite_layer(
-        this: &OpCk,
-        x: f32,
-        y: f32,
-        w: f32,
-        h: f32,
-        opacity: f32,
-        blend_mode: u8,
-    );
-    #[wasm_bindgen(method, js_name = pushMaskSourceLayer)]
-    pub(super) fn push_mask_source_layer(this: &OpCk, luminance: bool);
-    #[wasm_bindgen(method, js_name = pushBlendLayer)]
-    pub(super) fn push_blend_layer(this: &OpCk, blend_mode: u8);
-    #[wasm_bindgen(method, js_name = pushBackdropBlurLayer)]
-    pub(super) fn push_backdrop_blur_layer(this: &OpCk, sigma: f32);
-    #[wasm_bindgen(method)]
-    pub(super) fn restore(this: &OpCk);
-    #[wasm_bindgen(method)]
-    pub(super) fn translate(this: &OpCk, x: f32, y: f32);
-    #[wasm_bindgen(method)]
-    pub(super) fn scale(this: &OpCk, sx: f32, sy: f32);
-    #[wasm_bindgen(method)]
-    pub(super) fn rotate(this: &OpCk, deg: f32, px: f32, py: f32);
-    #[wasm_bindgen(method)]
-    pub(super) fn resize(this: &OpCk, w: u32, h: u32);
+}
+
+#[wasm_bindgen(module = "/src/op_ck_bridge_raster_text.js")]
+extern "C" {
     /// Set the device-pixel-ratio used to supersample the offscreen text raster
     /// so glyph bitmaps stay crisp on HiDPI displays.
     #[wasm_bindgen(method, js_name = setDpr)]

@@ -42,11 +42,7 @@ fn image_fill_popover_paints_above_status_bar() {
 
 #[test]
 fn canvaskit_clip_ops_use_intersect_clips_without_canvas2d_paths() {
-    let source = std::fs::read_to_string(format!(
-        "{}/src/op_ck_bridge.js",
-        env!("CARGO_MANIFEST_DIR")
-    ))
-    .expect("CanvasKit bridge source is readable");
+    let source = include_str!("../src/op_ck_bridge.js");
 
     let clip_rect = source
         .find("clipRect(x, y, w, h)")
@@ -89,11 +85,7 @@ fn canvaskit_clip_ops_use_intersect_clips_without_canvas2d_paths() {
 
 #[test]
 fn canvaskit_frame_resets_save_stack_before_flush() {
-    let source = std::fs::read_to_string(format!(
-        "{}/src/op_ck_bridge.js",
-        env!("CARGO_MANIFEST_DIR")
-    ))
-    .expect("CanvasKit bridge source is readable");
+    let source = include_str!("../src/op_ck_bridge.js");
 
     let begin = source
         .find("beginFrame()")
@@ -130,11 +122,10 @@ fn canvaskit_frame_resets_save_stack_before_flush() {
 
 #[test]
 fn canvaskit_text_defaults_to_browser_system_font_fallback() {
-    let source = std::fs::read_to_string(format!(
-        "{}/src/op_ck_bridge.js",
-        env!("CARGO_MANIFEST_DIR")
-    ))
-    .expect("CanvasKit bridge source is readable");
+    let source = concat!(
+        include_str!("../src/op_ck_bridge_text.js"),
+        include_str!("../src/op_ck_bridge_raster_text.js")
+    );
 
     for marker in [
         "const hasCjk",
@@ -154,11 +145,10 @@ fn canvaskit_text_defaults_to_browser_system_font_fallback() {
 
 #[test]
 fn canvaskit_browser_text_fallback_does_not_require_canvas_paint() {
-    let source = std::fs::read_to_string(format!(
-        "{}/src/op_ck_bridge.js",
-        env!("CARGO_MANIFEST_DIR")
-    ))
-    .expect("CanvasKit bridge source is readable");
+    let source = concat!(
+        include_str!("../src/op_ck_bridge_text.js"),
+        include_str!("../src/op_ck_bridge_raster_text.js")
+    );
 
     for marker in [
         "const allSegmentsUseBrowserTextFallback = (segs) =>",
@@ -183,7 +173,7 @@ fn canvaskit_browser_text_fallback_does_not_require_canvas_paint() {
         .expect("browser text fast path exists")
         + script_run;
     let fill_paint = source[script_run..]
-        .find("const p = fillPaint(r, g, b, a);")
+        .find("const p = allocFillPaint(r, g, b, a);")
         .expect("CanvasKit paint fallback exists")
         + script_run;
     assert!(
@@ -194,11 +184,7 @@ fn canvaskit_browser_text_fallback_does_not_require_canvas_paint() {
 
 #[test]
 fn canvaskit_text_measurement_uses_draw_text_style() {
-    let bridge = std::fs::read_to_string(format!(
-        "{}/src/op_ck_bridge.js",
-        env!("CARGO_MANIFEST_DIR")
-    ))
-    .expect("CanvasKit bridge source is readable");
+    let bridge = include_str!("../src/op_ck_bridge_text.js");
     let backend = canvaskit_source();
 
     for marker in [
@@ -226,11 +212,7 @@ fn canvaskit_text_measurement_uses_draw_text_style() {
 
 #[test]
 fn canvaskit_image_transform_uses_inverse_shader_local_matrix() {
-    let bridge = std::fs::read_to_string(format!(
-        "{}/src/op_ck_bridge.js",
-        env!("CARGO_MANIFEST_DIR")
-    ))
-    .expect("CanvasKit bridge source is readable");
+    let bridge = include_str!("../src/op_ck_bridge.js");
     let backend = canvaskit_source();
 
     for marker in [
@@ -249,11 +231,7 @@ fn canvaskit_image_transform_uses_inverse_shader_local_matrix() {
 
 #[test]
 fn canvaskit_exposes_font_metric_ascent() {
-    let bridge = std::fs::read_to_string(format!(
-        "{}/src/op_ck_bridge.js",
-        env!("CARGO_MANIFEST_DIR")
-    ))
-    .expect("CanvasKit bridge source is readable");
+    let bridge = include_str!("../src/op_ck_bridge_text.js");
 
     for marker in [
         "textAscent(family, sz, weight)",
@@ -269,11 +247,11 @@ fn canvaskit_exposes_font_metric_ascent() {
 
 #[test]
 fn canvaskit_paint_style_is_guarded_before_set_style() {
-    let source = std::fs::read_to_string(format!(
-        "{}/src/op_ck_bridge.js",
-        env!("CARGO_MANIFEST_DIR")
-    ))
-    .expect("CanvasKit bridge source is readable");
+    let source = concat!(
+        include_str!("../src/op_ck_bridge.js"),
+        include_str!("../src/op_ck_bridge_text.js"),
+        include_str!("../src/op_ck_bridge_geometry.js")
+    );
 
     for marker in [
         "const setPaintStyle = (paint, style) =>",
@@ -297,11 +275,7 @@ fn canvaskit_paint_style_is_guarded_before_set_style() {
 
 #[test]
 fn canvaskit_bridge_registers_browser_system_fonts() {
-    let source = std::fs::read_to_string(format!(
-        "{}/src/op_ck_bridge.js",
-        env!("CARGO_MANIFEST_DIR")
-    ))
-    .expect("CanvasKit bridge source is readable");
+    let source = include_str!("../src/op_ck_bridge_text.js");
 
     for marker in [
         "const systemTypefaces",
@@ -322,11 +296,11 @@ fn canvaskit_bridge_registers_browser_system_fonts() {
 
 #[test]
 fn canvaskit_bridge_uses_browser_text_fallback_when_local_font_api_is_unavailable() {
-    let source = std::fs::read_to_string(format!(
-        "{}/src/op_ck_bridge.js",
-        env!("CARGO_MANIFEST_DIR")
-    ))
-    .expect("CanvasKit bridge source is readable");
+    let source = concat!(
+        include_str!("../src/op_ck_bridge.js"),
+        include_str!("../src/op_ck_bridge_raster_text.js"),
+        include_str!("../src/op_ck_bridge_text.js")
+    );
 
     for marker in [
         "const browserTextCanvas",
@@ -344,11 +318,7 @@ fn canvaskit_bridge_uses_browser_text_fallback_when_local_font_api_is_unavailabl
 
 #[test]
 fn canvaskit_browser_text_fallback_covers_locale_scripts_and_emoji() {
-    let source = std::fs::read_to_string(format!(
-        "{}/src/op_ck_bridge.js",
-        env!("CARGO_MANIFEST_DIR")
-    ))
-    .expect("CanvasKit bridge source is readable");
+    let source = include_str!("../src/op_ck_bridge_raster_text.js");
 
     for marker in [
         "Apple Color Emoji",
@@ -390,11 +360,10 @@ fn canvaskit_browser_text_fallback_covers_locale_scripts_and_emoji() {
 
 #[test]
 fn canvaskit_bridge_guards_optional_paint_styles() {
-    let source = std::fs::read_to_string(format!(
-        "{}/src/op_ck_bridge.js",
-        env!("CARGO_MANIFEST_DIR")
-    ))
-    .expect("CanvasKit bridge source is readable");
+    let source = concat!(
+        include_str!("../src/op_ck_bridge.js"),
+        include_str!("../src/op_ck_bridge_text.js")
+    );
 
     assert!(
         source.contains("const isPaintStyle = (style)"),
@@ -408,11 +377,7 @@ fn canvaskit_bridge_guards_optional_paint_styles() {
 
 #[test]
 fn canvaskit_svg_path_nodes_fit_to_destination_rect() {
-    let bridge = std::fs::read_to_string(format!(
-        "{}/src/op_ck_bridge.js",
-        env!("CARGO_MANIFEST_DIR")
-    ))
-    .expect("CanvasKit bridge source is readable");
+    let bridge = include_str!("../src/op_ck_bridge_geometry.js");
     for marker in [
         "const fitPathToRect = (path, x, y, w, h)",
         "path.computeTightBounds()",
@@ -444,11 +409,7 @@ fn canvaskit_svg_path_nodes_fit_to_destination_rect() {
 
 #[test]
 fn canvaskit_browser_text_raster_key_drops_color_and_alpha() {
-    let source = std::fs::read_to_string(format!(
-        "{}/src/op_ck_bridge.js",
-        env!("CARGO_MANIFEST_DIR")
-    ))
-    .expect("CanvasKit bridge source is readable");
+    let source = include_str!("../src/op_ck_bridge_raster_text.js");
 
     // Text keys omit colour so differently tinted runs reuse one raster.
     assert!(
@@ -483,11 +444,7 @@ fn canvaskit_browser_text_raster_key_drops_color_and_alpha() {
 
 #[test]
 fn canvaskit_text_rasters_reuse_quantized_effective_scale() {
-    let source = std::fs::read_to_string(format!(
-        "{}/src/op_ck_bridge.js",
-        env!("CARGO_MANIFEST_DIR")
-    ))
-    .expect("CanvasKit bridge source is readable");
+    let source = include_str!("../src/op_ck_bridge_raster_text.js");
 
     let scale_fn = source
         .find("const effectiveTextScale = () =>")
@@ -502,7 +459,7 @@ fn canvaskit_text_rasters_reuse_quantized_effective_scale() {
     let scale_body = &source[scale_fn..image_fn];
     let image_body = &source[image_fn..image_end];
     for marker in [
-        "const m = canvas.getTotalMatrix();",
+        "const m = getCanvas().getTotalMatrix();",
         "const xScale = Math.hypot(m[0], m[3]);",
         "const yScale = Math.hypot(m[1], m[4]);",
         "return Math.max(1, xScale, yScale);",
@@ -592,11 +549,7 @@ fn canvaskit_text_rasters_reuse_quantized_effective_scale() {
 
 #[test]
 fn canvaskit_browser_text_cache_is_lru() {
-    let source = std::fs::read_to_string(format!(
-        "{}/src/op_ck_bridge.js",
-        env!("CARGO_MANIFEST_DIR")
-    ))
-    .expect("CanvasKit bridge source is readable");
+    let source = include_str!("../src/op_ck_bridge_raster_text.js");
 
     // Cache hits reinsert entries so eviction remains LRU rather than FIFO.
     let image_fn = source
@@ -634,11 +587,7 @@ fn canvaskit_browser_text_cache_is_lru() {
 
 #[test]
 fn canvaskit_text_tint_color_filter_cache_is_bounded_and_freed() {
-    let source = std::fs::read_to_string(format!(
-        "{}/src/op_ck_bridge.js",
-        env!("CARGO_MANIFEST_DIR")
-    ))
-    .expect("CanvasKit bridge source is readable");
+    let source = include_str!("../src/op_ck_bridge_raster_text.js");
 
     // The bounded white-mask SrcIn cache keys RGB; alpha rides the paint.
     for marker in [
@@ -685,8 +634,8 @@ fn canvaskit_text_tint_color_filter_cache_is_bounded_and_freed() {
         "const cachedTintPaint = new CK.Paint();",
         "paint.setColorFilter(tintColorFilter(r, g, b) || null);",
         "paint.setAlphaf(a < 0 ? 0 : a > 1 ? 1 : a);",
-        "canvas.drawImage(entry.image, 0, 0, paint);",
-        "canvas.drawImage(entry.image, x - 2, y - entry.baseline, paint);",
+        "getCanvas().drawImage(entry.image, 0, 0, paint);",
+        "getCanvas().drawImage(entry.image, x - 2, y - entry.baseline, paint);",
     ] {
         assert!(
             source.contains(marker),
@@ -702,11 +651,7 @@ fn canvaskit_text_tint_color_filter_cache_is_bounded_and_freed() {
 
 #[test]
 fn canvaskit_svg_path_nodes_preserve_gradient_and_inner_shadow_paths() {
-    let bridge = std::fs::read_to_string(format!(
-        "{}/src/op_ck_bridge.js",
-        env!("CARGO_MANIFEST_DIR")
-    ))
-    .expect("CanvasKit bridge source is readable");
+    let bridge = include_str!("../src/op_ck_bridge_geometry.js");
     for marker in [
         "fillSvgPathInRectLinearGradient(",
         "fillSvgPathInRectRadialGradient(",
@@ -757,11 +702,7 @@ fn canvaskit_source() -> String {
 
 #[test]
 fn canvaskit_bridge_routes_complex_scripts_through_the_browser_shaper() {
-    let source = std::fs::read_to_string(format!(
-        "{}/src/op_ck_bridge.js",
-        env!("CARGO_MANIFEST_DIR")
-    ))
-    .expect("CanvasKit bridge source is readable");
+    let source = include_str!("../src/op_ck_bridge_text.js");
 
     // Browser shaping handles bidi and joining; one call preserves run order
     // across script boundaries where segmented left-to-right drawing cannot.

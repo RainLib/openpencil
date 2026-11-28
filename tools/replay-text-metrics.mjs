@@ -10,6 +10,7 @@ import {createInterface} from 'node:readline';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
 import {until,withChrome} from './replay-layer-tree-browser.mjs';
+import {bridgeSeamOwner,readPackageBridge,registeredDrawSeam,tapBridge} from './canvaskit-bridge-sources.mjs';
 
 const [,,dest,pkg,mode='observe']=process.argv;
 assert.ok(dest&&pkg&&['observe','verify'].includes(mode),'Usage: replay-text-metrics.mjs OUTPUT BUNDLE [observe|verify]');
@@ -21,52 +22,48 @@ const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const fontHash=sha(await readFile(join(repo,'crates/op-host-native/assets/Roboto-Regular.ttf')));
 await mkdir(out,{recursive:true});
 
-// Instrument ONLY a private copy of the built bridge. Each substitution
-// logs existing computed values and is checked to hit exactly one seam.
-function inject(source,before,after){
-  assert.equal(source.split(before).length,2,'unique bridge observation point: '+before);
-  return source.replace(before,()=>after);
-}
-
 async function observedBundle(directory){
   await mkdir(directory);
   for(const name of ['op_host_web.js','op_host_web_bg.wasm','assets'])await symlink(join(bundle,name),join(directory,name));
   await cp(join(bundle,'snippets'),join(directory,'snippets'),{recursive:true});
-  const main=await readFile(join(bundle,'op_host_web.js'),'utf8');
-  const relative=main.match(/from ['"](\.\/snippets\/[^'"\n]+\/op_ck_bridge\.js)['"]/);
-  assert.ok(relative,'locate generated snippet');
-  const path=join(directory,relative[1]);
-  let source=await readFile(path,'utf8');
-  const originalBridgeSha=sha(source);
-  source=inject(source,'  const systemTypefaces = [];',`  const r25 = globalThis.__opR25 = {calls:[],fonts:[],paragraphCalls:0};
+  // Patch only the copied modules that own each observation seam.
+  const graph=await readPackageBridge(directory);
+  const split=graph.files.length>1;
+  const owner=split?'  const getCanvas = () => canvas;':'  const el = document.getElementById(canvasId);';
+  const probe=split?'globalThis.__opR25Sessions.get(getCanvas)':'r25';
+  tapBridge(graph,owner,anchor=>anchor+`
+  const r25 = globalThis.__opR25 = {calls:[],fonts:[],paragraphCalls:0};
+  ${split?'(globalThis.__opR25Sessions ||= new WeakMap()).set(getCanvas, r25);':''}
   const isSample = (text, size) => size === 16 && text.length > 0 && 'Studio notes'.includes(text);
-  const logSample = (kind, text, size, data) => {
+  r25.logSample = (kind, text, size, data) => {
     if (isSample(text,size) && r25.calls.length < 1200) r25.calls.push({kind,text,size,...data});
-  };
-  const systemTypefaces = [];`);
-  source=inject(source,'    return browserTextCtx.measureText(t).width;',`    const metrics = browserTextCtx.measureText(t);
-    logSample('css-measure',t,sz,{font:browserTextCtx.font,weight,width:metrics.width,
+  };`);
+  tapBridge(graph,'    return browserTextCtx.measureText(t).width;',()=>`    const metrics = browserTextCtx.measureText(t);
+    ${probe}.logSample('css-measure',t,sz,{font:browserTextCtx.font,weight,width:metrics.width,
       fontAscent:metrics.fontBoundingBoxAscent,fontDescent:metrics.fontBoundingBoxDescent,
       inkAscent:metrics.actualBoundingBoxAscent,inkDescent:metrics.actualBoundingBoxDescent});
     return metrics.width;`);
-  source=inject(source,'    if (!entry) return 0;\n    // Emoji rasters',`    if (!entry) return 0;
-    logSample('css-raster',t,sz,{font:browserTextFont(sz,weight,italic,family),weight,x,y,advance:entry.width,bitmapBaseline:entry.baseline});
+  tapBridge(graph,'    if (!entry) return 0;\n    // Emoji rasters',()=>`    if (!entry) return 0;
+    ${probe}.logSample('css-raster',t,sz,{font:browserTextFont(sz,weight,italic,family),weight,x,y,advance:entry.width,bitmapBaseline:entry.baseline});
     // Emoji rasters`);
-  source=inject(source,'    drawText(t, family, x, y, sz, weight, italic, r, g, b, a) {',`    drawText(t, family, x, y, sz, weight, italic, r, g, b, a) {
-      logSample('paint-line',t,sz,{family,weight,italic,x,y});`);
-  source=inject(source,'          canvas.drawText(seg.text, cx, y, p, f);',`          logSample('registered-raster',seg.text,sz,{registry:familyEntry.key,family:familyEntry.family,weight,x:cx,y,
+  const draw='    drawText(t, family, x, y, sz, weight, italic, r, g, b, a) {';
+  const text = bridgeSeamOwner(graph,draw);
+  tapBridge(graph,draw,anchor=>anchor+`
+      ${probe}.logSample('paint-line',t,sz,{family,weight,italic,x,y});`);
+  tapBridge(graph,registeredDrawSeam(text.source),anchor=>`          ${probe}.logSample('registered-raster',seg.text,sz,{registry:familyEntry.key,family:familyEntry.family,weight,x:cx,y,
             metrics:f.getMetrics(),glyphIds:Array.from(f.getGlyphIDs(seg.text)),advances:Array.from(f.getGlyphWidths(f.getGlyphIDs(seg.text)))});
-          canvas.drawText(seg.text, cx, y, p, f);`);
-  source=inject(source,'    measureParagraph(texts, families, sizes, weights, italics, spacing, maxWidth, lineHeight) {',`    measureParagraph(texts, families, sizes, weights, italics, spacing, maxWidth, lineHeight) {
-      if (texts && Array.from(texts).some(t=>t==='Studio notes')) r25.paragraphCalls++;`);
-  source=inject(source,"      bundledTypefaces.set(key, { tf, family: String(family || '') });",`      bundledTypefaces.set(key, { tf, family: String(family || '') });
+${anchor}`);
+  tapBridge(graph,'    measureParagraph(texts, families, sizes, weights, italics, spacing, maxWidth, lineHeight) {',anchor=>anchor+`
+      if (texts && Array.from(texts).some(t=>t==='Studio notes')) ${probe}.paragraphCalls++;`);
+  tapBridge(graph,"      bundledTypefaces.set(key, { tf, family: String(family || '') });",anchor=>anchor+`
       const fontReceipt = {family,bytes:bytes.length,sha256:null};
-      r25.fonts.push(fontReceipt);
+      ${probe}.fonts.push(fontReceipt);
       if (key==='roboto') crypto.subtle.digest('SHA-256',Uint8Array.from(bytes)).then(hash=>{
         fontReceipt.sha256=Array.from(new Uint8Array(hash)).map(n=>n.toString(16).padStart(2,'0')).join('');
       });`);
-  await writeFile(path,source);
-  return {originalBridgeSha,wasmSha:sha(await readFile(join(bundle,'op_host_web_bg.wasm')))};
+  await Promise.all(graph.files.filter(file=>file.source!==file.original).map(file=>writeFile(file.path,file.source)));
+  return {originalBridgeSha:sha(graph.entry.original),textBridgeSha:sha(text.original),
+    wasmSha:sha(await readFile(join(bundle,'op_host_web_bg.wasm')))};
 }
 
 async function withDaemon(caseId,author,serve,use){

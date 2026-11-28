@@ -1,21 +1,12 @@
 //! CanvasKit named-font stack resolver coverage.
 
-fn bridge_source() -> String {
-    std::fs::read_to_string(format!(
-        "{}/src/op_ck_bridge.js",
-        env!("CARGO_MANIFEST_DIR")
-    ))
-    .expect("CanvasKit bridge source is readable")
-}
-
 #[test]
 fn canvaskit_named_font_stack_resolution_runs_in_javascript() {
     use std::io::Write;
     use std::process::{Command, Stdio};
 
-    let mut source = bridge_source();
-    source.push_str(
-        r#"
+    let source = r#"
+import { opCkParseFontFamilyStack, opCkResolveRegisteredTypeface } from "./src/op_ck_bridge.js";
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
 const imported = new Map([
   ['inter', { tf: 'imported-inter' }],
@@ -65,11 +56,11 @@ assert(resolved && resolved.source === 'system' && resolved.tf === 'system-inter
 resolved = opCkResolveRegisteredTypeface('Outfit', imported, system);
 assert(resolved === null,
   'the bundled registry is optional — a 3-arg caller must still resolve');
-"#,
-    );
+"#;
 
     let mut child = match Command::new("node")
         .args(["--input-type=module"])
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -97,7 +88,7 @@ assert(resolved === null,
 
 #[test]
 fn canvaskit_named_font_stack_resolver_is_wired_to_system_registry() {
-    let source = bridge_source();
+    let source = include_str!("../src/op_ck_bridge_text.js");
 
     for marker in [
         "const systemTypefacesByFamily = new Map()",

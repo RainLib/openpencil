@@ -3,13 +3,12 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import * as bridge from '../src/op_ck_bridge.js';
 
 const require = createRequire(import.meta.url);
 const assets = new URL('../assets/canvaskit/', import.meta.url);
 const init = require(fileURLToPath(new URL('canvaskit.js', assets)));
 const CK = await init({ wasmBinary: await readFile(new URL('canvaskit.wasm', assets)) });
-const source = await readFile(new URL('../src/op_ck_bridge.js', import.meta.url), 'utf8');
-const bridge = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 
 const width = 240;
 const height = 112;

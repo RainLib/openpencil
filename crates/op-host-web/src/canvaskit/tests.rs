@@ -166,7 +166,7 @@ fn mask_source_bridge_uses_dst_in_and_optional_luma_filter() {
 
 #[test]
 fn svg_path_fitting_prefers_tight_bounds_with_a_compatibility_fallback() {
-    let bridge = include_str!("../op_ck_bridge.js");
+    let bridge = include_str!("../op_ck_bridge_geometry.js");
     let start = bridge
         .find("const fitPathToRect =")
         .expect("SVG path fitting helper");

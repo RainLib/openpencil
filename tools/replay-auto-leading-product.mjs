@@ -10,6 +10,7 @@ import {createInterface} from 'node:readline';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
 import {until,withChrome} from './replay-layer-tree-browser.mjs';
+import {bridgeSeamOwner,readPackageBridge,registeredDrawSeam} from './canvaskit-bridge-sources.mjs';
 import {leadingBatches,leadingDocument} from './replay-auto-leading-common.mjs';
 
 const [,,outArg,bundleArg]=process.argv;
@@ -47,15 +48,12 @@ async function observedBundle(temp){
     }
   }else await symlink(join(bundle,'assets'),join(temp,'assets'));
   await cp(join(bundle,'snippets'),join(temp,'snippets'),{recursive:true});
-  const main=await readFile(join(bundle,'op_host_web.js'),'utf8');
-  const relative=main.match(/from ['"](\.\/snippets\/[^'"\n]+\/op_ck_bridge\.js)['"]/);
-  assert.ok(relative,'locate generated CanvasKit snippet');
-  const path=join(temp,relative[1]);
-  const source=await readFile(path,'utf8');
+  const graph=await readPackageBridge(temp);
   const seam='    drawText(t, family, x, y, sz, weight, italic, r, g, b, a) {';
-  assert.equal(source.split(seam).length,2);
+  const text=bridgeSeamOwner(graph,seam);
+  const source=text.source;
   const install='      bundledTypefaces.set(key, { tf, family: String(family || \'\') });';
-  const raster='          canvas.drawText(seg.text, cx, y, p, f);';
+  const raster=registeredDrawSeam(source);
   assert.equal(source.split(install).length,2);
   assert.equal(source.split(raster).length,2);
   const instrumented=source.replace(seam,()=>seam+`
@@ -72,8 +70,9 @@ async function observedBundle(temp){
             rasterReceipt.push({text:seg.text,x:cx,y,size:sz,key:familyEntry.key,metrics:f.getMetrics(),
               advance:Array.from(f.getGlyphWidths(f.getGlyphIDs(seg.text))).reduce((a,b)=>a+b,0)});
   `+raster);
-  await writeFile(path,instrumented);
-  return {wasmSha:sha(await readFile(join(bundle,'op_host_web_bg.wasm'))),bridgeSha:sha(source)};
+  await writeFile(text.path,instrumented);
+  return {wasmSha:sha(await readFile(join(bundle,'op_host_web_bg.wasm'))),
+    bridgeSha:sha(graph.entry.original),textBridgeSha:sha(text.original)};
 }
 
 async function withDaemon(batch,serve,use){

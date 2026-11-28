@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {until,withChrome} from '../../../tools/replay-layer-tree-browser.mjs';
+import {bridgeResponses,bridgeSeamOwner,readPackageBridge,tapBridge,traceCanvas} from '../../../tools/canvaskit-bridge-sources.mjs';
 import {get,withDaemon} from '../r60-slides-rail/harness.mjs';
 import {fontHash,matrix} from './matrix.mjs';
 import {candidateLines} from './expectations.mjs';
@@ -21,10 +22,7 @@ const font=await readFile(fontPath);
 assert.equal(sha(font),fontHash,'verify the Pen response used for the matched control');
 const wasm=join(pkg,'op_host_web_bg.wasm');
 const wasmSha256=sha(await readFile(wasm));
-const main=await readFile(join(pkg,'op_host_web.js'),'utf8');
-const relative=main.match(/from ['"](\.\/snippets\/[^'"\n]+\/op_ck_bridge\.js)['"]/)?.[1];
-assert(relative,'CanvasKit bridge in the compiled bundle');
-const original=await readFile(join(pkg,relative),'utf8');
+const graph=await readPackageBridge(pkg);
 const replace=(source,seam,edit)=>{
   assert.equal(source.split(seam).length,2,`trace seam ${seam}`);
   return source.replace(seam,()=>edit(seam));
@@ -41,7 +39,7 @@ const probes=['Text for','Text for ','Text for a','alignment','alignme','alignme
 const drawStart='    drawText(t, family, x, y, sz, weight, italic, r, g, b, a) {';
 const drawEnd='    drawShapedText(t, family, x, y, sz, weight, italic, r, g, b, a) {';
 const install="      bundledTypefaces.set(key, { tf, family: String(family || '') });";
-let bridge=replace(original,install,seam=>seam+`
+tapBridge(graph,install,seam=>seam+`
       if (key==='inter') {
         const copied=Uint8Array.from(bytes);
         queueMicrotask(async()=>{
@@ -66,18 +64,19 @@ let bridge=replace(original,install,seam=>seam+`
           window.r108Font={sha256,advance,css,subpixel};
         });
       }`);
-bridge=replace(bridge,'    beginFrame() {',seam=>seam+'\n      window.r108Frame=[];');
-bridge=replace(bridge,'      surface.flush();',seam=>seam+'\n      window.r108Paint=window.r108Frame;');
+tapBridge(graph,'    beginFrame() {',seam=>seam+'\n      window.r108Frame=[];');
+tapBridge(graph,'      surface.flush();',seam=>seam+'\n      window.r108Paint=window.r108Frame;');
+const textModule=bridgeSeamOwner(graph,drawStart), bridge=textModule.source;
 const start=bridge.indexOf(drawStart),end=bridge.indexOf(drawEnd);
 const trace=replace(bridge.slice(start,end),'      }\n    },\n',()=>`      }
       if (family==='Inter' && familyEntry.key==='bundled:inter' && (sz===16||sz===24)) {
-        const m=canvas.getTotalMatrix(), dpr=window.devicePixelRatio;
+        const m=${traceCanvas}.getTotalMatrix(), dpr=window.devicePixelRatio;
         const screen=[(m[0]*x+m[1]*y+m[2])/dpr,(m[3]*x+m[4]*y+m[5])/dpr];
         const list=window.r108Frame;
         if(list&&list.length<9000)list.push({text:t,x,y,advance:cx-x,screen,scale:Math.hypot(m[0],m[3])/dpr});
       }
     },\n`);
-const traced=bridge.slice(0,start)+trace+bridge.slice(end);
+textModule.source=bridge.slice(0,start)+trace+bridge.slice(end);
 
 const fixture={version:'1.0.0',pages:[{id:'r108-page',name:'Wrap matrix',children:specs.map(({id,x,y,text,size,seeded})=>({
   type:'text',id,name:'R108 '+id,x,y,content:text,textGrowth:seeded===undefined?'auto':'fixed-width',fontFamily:'Inter',fontSize:size,
@@ -87,14 +86,15 @@ const fixture={version:'1.0.0',pages:[{id:'r108-page',name:'Wrap matrix',childre
 await mkdir(out,{recursive:true});
 const source=join(out,'fixture.op');
 await writeFile(source,JSON.stringify(fixture,null,2)+'\n');
-const result={wasmSha256,bridgeSha256:sha(original),mode:observe?'observe':'verify',matrix:r112?'r112':'r108',cases:[]};
+const result={wasmSha256,bridgeSha256:sha(graph.entry.original),textBridgeSha256:sha(textModule.original),
+  mode:observe?'observe':'verify',matrix:r112?'r112':'r108',cases:[]};
 const write=()=>writeFile(join(out,'openpencil.json'),JSON.stringify(result,null,2)+'\n');
 const close=(a,b,label)=>assert.ok(Math.abs(a-b)<0.003,`${label}: ${a} != ${b}`);
 
 await withDaemon(pkg,false,(base,file)=>withChrome(async b=>{
   assert.notEqual(new URL(base).port,'4310');
   await b.size(1298,1029,2);
-  const bridgeUrl=new URL('/pkg/'+relative.slice(2),base).href;
+  const jsResponses=bridgeResponses(graph,base);
   const fontUrl=new URL('/pkg/assets/fonts/Inter-VF.ttf',base).href;
   let inspected=b.events.length;
   const errors=[];
@@ -103,13 +103,13 @@ await withDaemon(pkg,false,(base,file)=>withChrome(async b=>{
       const e=b.events[inspected++];
       if(e.method!=='Fetch.requestPaused')continue;
       const {request,requestId}=e.params;
-      const [body,type]=request.url===fontUrl?[font,'font/ttf']:[traced,'application/javascript'];
+      const [body,type]=request.url===fontUrl?[font,'font/ttf']:[jsResponses.get(request.url),'application/javascript'];
       void b.cdp('Fetch.fulfillRequest',{requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:type}],
         body:Buffer.from(body).toString('base64')}).catch(e=>errors.push(e.message));
     }
   },10);
   try{
-    await b.cdp('Fetch.enable',{patterns:[bridgeUrl,fontUrl].map(urlPattern=>({urlPattern,requestStage:'Request'}))});
+    await b.cdp('Fetch.enable',{patterns:[...jsResponses.keys(),fontUrl].map(urlPattern=>({urlPattern,requestStage:'Request'}))});
     await b.cdp('Page.addScriptToEvaluateOnNewDocument',{source:`(()=>{
       window.r108Inputs=[];
       for(const type of ['pointerdown','keydown','beforeinput'])document.addEventListener(type,e=>{

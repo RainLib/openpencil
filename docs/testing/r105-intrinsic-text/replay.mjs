@@ -7,6 +7,7 @@ import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {join, resolve} from 'node:path';
 import {isDeepStrictEqual as equal} from 'node:util';
 import {until, withChrome} from '../../../tools/replay-layer-tree-browser.mjs';
+import {bridgeResponses, bridgeSeamOwner, readPackageBridge, traceCanvas} from '../../../tools/canvaskit-bridge-sources.mjs';
 import {get, withDaemon} from '../r60-slides-rail/harness.mjs';
 
 const [pkg, output, ...flags] = process.argv.slice(2);
@@ -21,10 +22,7 @@ const fontFile = process.env.OPENPENCIL_R105_PUBLIC_INTER;
 const publicInter = fontFile ? await readFile(fontFile) : null;
 if (publicInter) assert.equal(sha(publicInter), publicInterHash, 'Inter bytes from the Pen audit');
 const wantedFontHash = sha(publicInter ?? await readFile(join(pkg, 'assets/fonts/Inter-VF.ttf')));
-const main = await readFile(join(pkg, 'op_host_web.js'), 'utf8');
-const relative = main.match(/from ['"](\.\/snippets\/[^'"\n]+\/op_ck_bridge\.js)['"]/)?.[1];
-assert(relative, 'the package exports the production CanvasKit bridge');
-const originalBridge = await readFile(join(pkg, relative), 'utf8');
+const bridge = await readPackageBridge(pkg);
 const replace = (source, seam, action) => {
   assert.equal(source.split(seam).length, 2, `trace seam ${seam}`);
   return source.replace(seam, () => action(seam));
@@ -38,11 +36,12 @@ const traceStart = '    drawText(t, family, x, y, sz, weight, italic, r, g, b, a
 const fallback = '        drawScriptRun(t, x, y, sz, weight, italic, r, g, b, a);';
 const end = '    drawShapedText(t, family, x, y, sz, weight, italic, r, g, b, a) {';
 const register = "      bundledTypefaces.set(key, { tf, family: String(family || '') });";
-let tracedBridge = replace(originalBridge, traceStart, seam => seam + `
+const textModule = bridgeSeamOwner(bridge, traceStart);
+let tracedBridge = replace(textModule.source, traceStart, seam => seam + `
       const tracked = ${JSON.stringify(traceWords)}.includes(t.trimEnd());
       const receipt = (advance, face, metrics) => {
         if (!tracked) return;
-        const m = canvas.getTotalMatrix(), dpr = window.devicePixelRatio;
+        const m = ${traceCanvas}.getTotalMatrix(), dpr = window.devicePixelRatio;
         const screen = [(m[0]*x + m[1]*y + m[2])/dpr, (m[3]*x + m[4]*y + m[5])/dpr];
         const entries = (window.r105Paint ||= []);
         if (entries.length < 5000) entries.push({text:t,family,x,y,size:sz,advance,face,metrics,screen,
@@ -57,7 +56,7 @@ tracedDraw = replace(tracedDraw, '      }\n    },\n', seam => `      }
       receipt(cx - x, familyEntry.key, tracked ? registeredFamilyFont(familyEntry.key, familyEntry.tf, sz, italic).getMetrics() : null);
     },\n`);
 tracedBridge = tracedBridge.slice(0, startAt) + tracedDraw + tracedBridge.slice(endAt);
-tracedBridge = replace(tracedBridge, register, seam => seam + `
+textModule.source = replace(tracedBridge, register, seam => seam + `
       if (key === 'inter') crypto.subtle.digest('SHA-256', Uint8Array.from(bytes)).then(value => {
         window.r105Font = Array.from(new Uint8Array(value), b => b.toString(16).padStart(2, '0')).join('');
       });`);
@@ -75,7 +74,7 @@ const fixturePath = join(out, 'fixture.op');
 await writeFile(fixturePath, JSON.stringify(fixture, null, 2) + '\n');
 const wasm = join(pkg, 'op_host_web_bg.wasm');
 const receipt = {mode: verify ? 'verify' : 'observe', pkg: resolve(pkg),
-  wasmSha256: sha(await readFile(wasm)), bridgeSha256: sha(originalBridge),
+  wasmSha256: sha(await readFile(wasm)), bridgeSha256: sha(bridge.entry.original), textBridgeSha256: sha(textModule.original),
   expectedFontSha256: wantedFontHash, fontLane: publicInter ? 'Pen public Inter TTF' : 'Stock bundled Inter', cases: {}};
 const record = () => writeFile(join(out, 'receipt.json'), JSON.stringify(receipt, null, 2) + '\n');
 const close = (measured, expected, label) => assert.ok(Math.abs(measured - expected) <= 0.003,
@@ -84,7 +83,7 @@ const close = (measured, expected, label) => assert.ok(Math.abs(measured - expec
 await withDaemon(pkg, false, (base, file) => withChrome(async b => {
   assert.notEqual(new URL(base).port, '4310');
   await b.size(1298, 1029, 2);
-  const bridgeUrl = new URL('/pkg/' + relative.slice(2), base).href;
+  const jsResponses = bridgeResponses(bridge, base);
   const fontUrl = new URL('/pkg/assets/fonts/Inter-VF.ttf', base).href;
   const fulfill = (requestId, body, contentType) => b.cdp('Fetch.fulfillRequest', {requestId,
     responseCode: 200, responseHeaders: [{name: 'Content-Type', value: contentType}],
@@ -97,13 +96,13 @@ await withDaemon(pkg, false, (base, file) => withChrome(async b => {
       if (e.method !== 'Fetch.requestPaused') continue;
       const {request, requestId} = e.params;
       if (request.url === fontUrl) fontRequest = requestId;
-      else if (request.url === bridgeUrl) {
-        void fulfill(requestId, tracedBridge, 'application/javascript').catch(error => failures.push(error.message));
+      else if (jsResponses.has(request.url)) {
+        void fulfill(requestId, jsResponses.get(request.url), 'application/javascript').catch(error => failures.push(error.message));
       }
     }
   }, 10);
   try {
-    await b.cdp('Fetch.enable', {patterns: [bridgeUrl, fontUrl].map(urlPattern => ({urlPattern, requestStage: 'Request'}))});
+    await b.cdp('Fetch.enable', {patterns: [...jsResponses.keys(), fontUrl].map(urlPattern => ({urlPattern, requestStage: 'Request'}))});
     await b.cdp('Page.navigate', {url: base + '/?locale=en-US&theme=dark'});
     const doc = async () => (await get(base, '/api/mcp/document')).document;
     const node = (d, id) => d.pages[0].children.find(n => n.id === id);

@@ -8,18 +8,19 @@
 #   2. cargo build → wasm-bindgen → converged wasm-opt -Oz produces the
 #      served crates/op-host-web/pkg/op_host_web_bg.wasm. `wasm-opt` is invoked
 #      with the core WebAssembly features emitted by current rustc.
-#   3. Post-bindgen bundle has 0 env.* imports
+#   3. Post-bindgen bridge snippets match the declared source module graph.
+#   4. Post-bindgen bundle has 0 env.* imports
 #      (i.e. all imports come from `./op_host_web_bg.js`,
 #      the wasm-bindgen JS shim). Any env.* import = LinkError at
 #      load time → regression → fail.
-#   4. Post-optimization gzip size ≤ STEP1B_SHELL_WASM_GZIP_LIMIT_BYTES
+#   5. Post-optimization gzip size ≤ STEP1B_SHELL_WASM_GZIP_LIMIT_BYTES
 #      (default 6 291 456 bytes = 6 MiB for the full CanvasKit app logic).
 #
 # This script is the local counterpart to
 # `.github/workflows/wasm-bundle-build.yml`; keep the two recipes aligned.
 #
 # Exit semantics:
-#   0   all four checks PASS.
+#   0   all checks PASS.
 #   1   any check FAILED — message names which one.
 #   2   prerequisite missing (cargo / wasm-bindgen / wasm-opt / node / python3 / gzip).
 
@@ -92,8 +93,11 @@ step 3 7 "Build shell-web wasm32-unknown-unknown with --features canvaskit"
 cargo build -p op-host-web \
   --target wasm32-unknown-unknown --no-default-features --features canvaskit --release --locked >/dev/null
 
-step 4 7 "wasm-bindgen --target web → ${PKG_DIR}/"
+step 4 7 "wasm-bindgen --target web → ${PKG_DIR}/ and verify bridge snippets"
 wasm-bindgen --target web --out-dir "${PKG_DIR}" "${TARGET_WASM}" >/dev/null
+# The binding attributes emit each local module, including the siblings that
+# the bridge imports itself. Fail here if the generated graph is incomplete.
+node tools/check-canvaskit-bridge-modules.mjs "${PKG_DIR}"
 
 step 5 7 "Stage runtime product assets into ${PKG_DIR}/assets/"
 # The wasm bundle no longer embeds the preview JPEGs, template documents, icon

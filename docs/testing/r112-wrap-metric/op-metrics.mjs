@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {until,withChrome} from '../../../tools/replay-layer-tree-browser.mjs';
+import {bridgeResponses,readBridgeGraph,readPackageBridge,tapBridge} from '../../../tools/canvaskit-bridge-sources.mjs';
 import {get,withDaemon} from '../r60-slides-rail/harness.mjs';
 import {fontHash} from '../r108-long-word-wrap/matrix.mjs';
 import {probes} from './probes.mjs';
@@ -19,14 +20,10 @@ const wasmSha256=sha(await readFile(wasm));
 assert.equal(wasmSha256,'037ad3f2f61a3247572dcb0370249302cf4e4794a2d7b0cf5ffd4b30757fcfd0');
 const bytes=await readFile(fontPath);
 assert.equal(sha(bytes),fontHash);
-const main=await readFile(join(bundle,'op_host_web.js'),'utf8');
-const relative=main.match(/from ['"](\.\/snippets\/[^'"\n]+\/op_ck_bridge\.js)['"]/)?.[1];
-assert(relative);
-const bridge=await readFile(join(bundle,relative),'utf8');
-const source=bridgeSource?await readFile(bridgeSource,'utf8'):bridge;
+const shipped=await readPackageBridge(bundle);
+const graph=bridgeSource?await readBridgeGraph(bridgeSource,shipped.entry.route):shipped;
 const install="      bundledTypefaces.set(key, { tf, family: String(family || '') });";
-assert.equal(source.split(install).length,2);
-const recordedBridge=source.replace(install,()=>install+`
+tapBridge(graph,install,seam=>seam+`
       if(key==='inter'){
         const bytes=Uint8Array.from(arguments[1]);
         queueMicrotask(async()=>{
@@ -128,13 +125,16 @@ await writeFile(fixture,JSON.stringify({version:'1.0.0',pages:[{id:'r112',name:'
   {type:'text',id:'t',name:'R112 fixture',x:30,y:60,content:'alignment',fontFamily:'Inter',fontSize:16,textGrowth:'auto'},
 ]}]},null,2)+'\n');
 const font=sfnt(bytes);
-const result={wasmSha256,bridgeSha256:sha(bridge),...(bridgeSource?{inMemoryBridgeSha256:sha(source)}:{}),
+const result={wasmSha256,bridgeSha256:sha(shipped.entry.original),...(bridgeSource?{
+  inMemoryBridgeSha256:sha(graph.entry.original),
+  inMemoryModulesSha256:Object.fromEntries(graph.files.map(file=>[file.route,sha(file.original)])),
+}:{}),
   font:{sha256:fontHash,axes:font.axes,unitsPerEm:font.unitsPerEm},
   table:probes.map(s=>({id:s.id,...font.measure(s.text,s.size,s.tracking)}))};
 await withDaemon(bundle,false,(base,file)=>withChrome(async b=>{
   assert.notEqual(new URL(base).port,'4310');
   await b.size(1298,1029,2);
-  const bridgeUrl=new URL('/pkg/'+relative.slice(2),base).href;
+  const jsResponses=bridgeResponses(graph,base,{overlay:Boolean(bridgeSource)});
   const fontUrl=new URL('/pkg/assets/fonts/Inter-VF.ttf',base).href;
   let cursor=b.events.length;
   const errors=[];
@@ -143,13 +143,13 @@ await withDaemon(bundle,false,(base,file)=>withChrome(async b=>{
       const e=b.events[cursor++];
       if(e.method!=='Fetch.requestPaused')continue;
       const {request,requestId}=e.params;
-      const [body,type]=request.url===fontUrl?[bytes,'font/ttf']:[recordedBridge,'application/javascript'];
+      const [body,type]=request.url===fontUrl?[bytes,'font/ttf']:[jsResponses.get(request.url),'application/javascript'];
       void b.cdp('Fetch.fulfillRequest',{requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:type}],
         body:Buffer.from(body).toString('base64')}).catch(e=>errors.push(e.message));
     }
   },10);
   try{
-    await b.cdp('Fetch.enable',{patterns:[bridgeUrl,fontUrl].map(urlPattern=>({urlPattern,requestStage:'Request'}))});
+    await b.cdp('Fetch.enable',{patterns:[...jsResponses.keys(),fontUrl].map(urlPattern=>({urlPattern,requestStage:'Request'}))});
     await b.cdp('Page.navigate',{url:base+'/?locale=en-US&theme=dark'});
     result.active=await until(()=>b.js('window.r112Metrics').catch(()=>null),'registered-face metric probe',22000);
     assert.equal(result.active.error,undefined,result.active.stack);

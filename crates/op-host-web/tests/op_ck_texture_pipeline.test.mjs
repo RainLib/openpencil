@@ -3,18 +3,14 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import * as bridge from '../src/op_ck_bridge.js';
+import { createTexturePipeline } from '../src/op_ck_texture_pipeline.js';
+import { webImageCacheFactory } from '../src/op_ck_image_cache.js';
 
 const require = createRequire(import.meta.url);
 const assets = new URL('../assets/canvaskit/', import.meta.url);
 const init = require(fileURLToPath(new URL('canvaskit.js', assets)));
 const CK = await init({ wasmBinary: await readFile(new URL('canvaskit.wasm', assets)) });
-async function localModule(file) {
-  const source = await readFile(new URL(`../src/${file}.js`, import.meta.url));
-  return import(`data:text/javascript;base64,${source.toString('base64')}`);
-}
-const bridge = await localModule('op_ck_bridge');
-const { createTexturePipeline } = await localModule('op_ck_texture_pipeline');
-const { webImageCacheFactory } = await localModule('op_ck_image_cache');
 const width = 240;
 const height = 160;
 const surface = CK.MakeSurface(width, height);

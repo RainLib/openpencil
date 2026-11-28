@@ -3,16 +3,14 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import * as bridge from '../src/op_ck_bridge.js';
+import { adaptiveContrastMaskFactory } from '../src/op_ck_adaptive_contrast.js';
 
 const require = createRequire(import.meta.url);
 const assets = new URL('../assets/canvaskit/', import.meta.url);
 const init = require(fileURLToPath(new URL('canvaskit.js', assets)));
 const CK = await init({ wasmBinary: await readFile(new URL('canvaskit.wasm', assets)) });
 const source = async (path) => readFile(new URL(path, import.meta.url), 'utf8');
-const moduleAt = async (path) =>
-  import(`data:text/javascript;base64,${Buffer.from(await source(path)).toString('base64')}`);
-const bridge = await moduleAt('../src/op_ck_bridge.js');
-const { adaptiveContrastMaskFactory } = await moduleAt('../src/op_ck_adaptive_contrast.js');
 const BLENDER = await source('../../op-editor-core/src/adaptive_contrast.sksl');
 const maskSource = await source('../../op-editor-ui/src/widgets/canvas_pixel_grid.rs');
 const MASK = maskSource.match(/const MASK: &str = r#"([\s\S]*?)"#;/)?.[1];

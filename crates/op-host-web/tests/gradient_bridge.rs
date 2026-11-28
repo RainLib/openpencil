@@ -1,21 +1,12 @@
 //! CanvasKit rounded-rectangle gradient bridge coverage.
 
-fn bridge_source() -> String {
-    std::fs::read_to_string(format!(
-        "{}/src/op_ck_bridge.js",
-        env!("CARGO_MANIFEST_DIR")
-    ))
-    .expect("CanvasKit bridge source is readable")
-}
-
 #[test]
 fn mesh_gradient_lattice_runs_in_javascript() {
     use std::io::Write;
     use std::process::{Command, Stdio};
 
-    let mut source = bridge_source();
-    source.push_str(
-        r#"
+    let source = r#"
+import { opCkBuildMeshGradientData } from "./src/op_ck_bridge.js";
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
 const colors = new Float32Array([
   1, 0, 0, 1,
@@ -35,11 +26,11 @@ assert(opCkBuildMeshGradientData(0, 0, 10, 10, 2, 2, new Float32Array(12)) === n
   'a malformed colour lattice must use the visible fallback path');
 assert(opCkBuildMeshGradientData(0, 0, 10, 10, 256, 256, { length: 0 }) === null,
   'a grid that cannot be indexed by u16 must be rejected without allocating');
-"#,
-    );
+"#;
 
     let mut child = match Command::new("node")
         .args(["--input-type=module"])
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -67,7 +58,7 @@ assert(opCkBuildMeshGradientData(0, 0, 10, 10, 256, 256, { length: 0 }) === null
 
 #[test]
 fn rounded_gradient_methods_use_real_canvaskit_shaders_and_vertices() {
-    let bridge = bridge_source();
+    let bridge = include_str!("../src/op_ck_bridge_geometry.js");
     let rust = canvaskit_source();
 
     for method in [
@@ -93,8 +84,8 @@ fn rounded_gradient_methods_use_real_canvaskit_shaders_and_vertices() {
         "CK.Shader.MakeRadialGradient(",
         "CK.MakeVertices(",
         "mesh.rgba,\n        mesh.indices,\n        true,",
-        "canvas.drawVertices(vertices, CK.BlendMode.Modulate, paint)",
-        "canvas.clipRRect(rrect, CK.ClipOp.Intersect, true)",
+        "getCanvas().drawVertices(vertices, CK.BlendMode.Modulate, paint)",
+        "getCanvas().clipRRect(rrect, CK.ClipOp.Intersect, true)",
     ] {
         assert!(
             bridge.contains(marker),

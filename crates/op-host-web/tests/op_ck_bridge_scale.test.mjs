@@ -1,13 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-
-const bridgeUrl = new URL('../src/op_ck_bridge.js', import.meta.url);
-const bridgeSource = await readFile(bridgeUrl, 'utf8');
-const bridge = await import(
-  `data:text/javascript;base64,${Buffer.from(bridgeSource).toString('base64')}`
-);
-const { opCkQuantizeTextRasterScale } = bridge;
+import { opCkQuantizeTextRasterScale } from '../src/op_ck_bridge.js';
 const bucketRatio = 2 ** 0.25;
 const nearlyEqual = (actual, expected) =>
   Math.abs(actual - expected) <= Number.EPSILON * 4 * Math.max(1, Math.abs(expected));
