@@ -166,8 +166,8 @@ for(const [lane,w,h] of [['wide',1298,1029],['narrow',820,900]]) {
       await clicked(presets);
       await menu();
       await clicked(2094);
-      receipt.numeric.repeat = geometry(await state([-50,-60,600,400,40,50],
-        '2x applies to the new authored size at top left'));
+      receipt.numeric.repeat = geometry(await state([-50,-60,240,160,16,20],
+        '2x replaces the Scale session ratio at the current top left'));
       await tool('Scale');
       await clicked(2073);
       await tool('Move');

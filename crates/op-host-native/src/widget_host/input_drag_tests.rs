@@ -121,7 +121,7 @@ fn scale_inspector_numeric_edit_uses_one_native_history_entry() {
     host.editor_state_mut().editor_ui.home.hide();
     host.editor_state_mut()
         .set_single_selection(NodeId::new("sample"));
-    host.apply_set_tool(Tool::Scale);
+    host.apply_selection_tool_shortcut(Tool::Scale);
     assert_eq!(
         host.editor_state().ui.property_focus,
         Some(PropertyFocus::Scale(ScaleField::Factor)),
@@ -165,7 +165,7 @@ fn scale_inspector_draft_cannot_follow_a_different_native_selection() {
     host.editor_state_mut().editor_ui.home.hide();
     host.editor_state_mut()
         .set_single_selection(NodeId::new("first"));
-    host.apply_set_tool(Tool::Scale);
+    host.apply_selection_tool_shortcut(Tool::Scale);
     assert!(host.apply_text('2'));
     host.editor_state_mut()
         .set_single_selection(NodeId::new("second"));

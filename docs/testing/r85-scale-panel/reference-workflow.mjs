@@ -98,11 +98,33 @@ export async function runWorkflow({b, out, before, snapshot, dimensions, enterSc
   await click(preset.box);
   await delay(270);
   await click(receipt.menu.options.find(e=>e.text==='2x').box);
-  receipt.editing.repeat = assertScale(brief(await settled()),['500','300','2x']);
+  receipt.editing.repeat = assertScale(brief(await settled()),['200','120','2x']);
   await click(close.box);
   const g = dimensions(await settled());
-  geometryClose(g,{X:before.X-75,Y:before.Y-45,W:500,H:300});
+  geometryClose(g,{X:before.X-75,Y:before.Y-45,W:200,H:120});
   receipt.editing.geometry = g;
+  await b.key('z','KeyZ',cmd);
+  receipt.editing.firstUndo = dimensions(await settled());
+  geometryClose(receipt.editing.firstUndo,{X:before.X-75,Y:before.Y-45,W:250,H:150});
+  await b.key('z','KeyZ',cmd);
+  receipt.editing.secondUndo = dimensions(await settled());
+  geometryClose(receipt.editing.secondUndo,before);
+  // A choice from the toolbar still returns keyboard focus to its
+  // disclosure, even with a selection. Only the bare K focuses 1x.
+  const toggle = (await snapshot()).tool.find(e=>e.label==='Move Tools');
+  await click(toggle.box);
+  const scaleItem = await until(()=>b.js(
+    "(()=>{const e=[...document.querySelectorAll('[role=menuitemradio]')].find(e=>e.innerText.startsWith('Scale'));"+
+    "if(!e)return false;const r=e.getBoundingClientRect();return r.width>0&&[r.x,r.y,r.width,r.height];})()"),
+    'real Move Tools option');
+  await delay(160);
+  await click(scaleItem);
+  await delay(180);
+  receipt.keyboard.toolbarFocus = await readFocus();
+  assert.equal(receipt.keyboard.toolbarFocus.label,'Move Tools');
+  assertScale(brief(await settled()),['100','60','1x']);
+  await b.key('v','KeyV');
+  assert.equal(brief(await settled()).tool,'Move');
   await writeFile(join(out,'workflow.json'),JSON.stringify(receipt,null,2)+'\n');
   console.log(JSON.stringify({geometry:g,keyboard:receipt.keyboard.geometry,menu:receipt.menu.options}));
 }

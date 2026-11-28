@@ -84,6 +84,9 @@ pub enum ScaleButton {
 pub struct ScaleInspector {
     source: Option<ScaleSelection>,
     pub pivot: ScalePivot,
+    /// Last factor applied relative to the selection at the start of this
+    /// Scale session. Opening the picker resets its label, not this base.
+    pub applied_factor: f64,
     pub last_factor: f64,
     pub button_focus: Option<ScaleButton>,
     pub preset_hover: Option<usize>,
@@ -98,6 +101,7 @@ impl Default for ScaleInspector {
         Self {
             source: None,
             pivot: ScalePivot::default(),
+            applied_factor: 1.0,
             last_factor: 1.0,
             button_focus: None,
             preset_hover: None,
@@ -124,7 +128,12 @@ impl ScaleInspector {
             if revision != self.source.as_ref().map(|s| s.revision)
                 && revision != self.committed_revision.take()
             {
+                self.applied_factor = 1.0;
                 self.last_factor = 1.0;
+                self.presets_open = false;
+                self.preset_focus = None;
+                self.preset_hover = None;
+                self.preset_motion = None;
             }
         } else {
             *self = Self::default();
@@ -133,6 +142,7 @@ impl ScaleInspector {
     }
 
     pub fn remember_commit(&mut self, factor: f64, revision: u64) {
+        self.applied_factor = factor;
         self.last_factor = factor;
         self.committed_revision = Some(revision);
     }
@@ -191,5 +201,23 @@ mod tests {
         assert_eq!(ScaleField::Width.factor("150", bounds), Some(1.5));
         assert_eq!(ScaleField::Height.factor("75", bounds), Some(1.25));
         assert_eq!(ScaleField::Height.factor("75%", bounds), None);
+    }
+
+    #[test]
+    fn scale_preset_display_does_not_rebase_applied_ratio() {
+        let mut state = ScaleInspector::default();
+        state.remember_commit(2.5, 8);
+        state.open_presets(10, false);
+        assert_eq!(state.last_factor, 1.0);
+        assert_eq!(state.applied_factor, 2.5);
+        assert_eq!(state.preset_alpha(10, false), Some(0.0));
+        let midway = state.preset_alpha(85, false).unwrap();
+        assert!(midway > 0.5 && midway < 1.0);
+        assert_eq!(state.preset_deadline(85), Some(101));
+        assert!(state.close_presets(85, false));
+        assert_eq!(state.preset_alpha(85, false), Some(midway));
+        assert_eq!(state.preset_alpha(235, false), None);
+        assert_eq!(state.preset_deadline(235), None);
+        assert_eq!(state.applied_factor, 2.5);
     }
 }

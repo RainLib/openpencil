@@ -4,17 +4,24 @@
 macro_rules! impl_scale_inspector {
     ($host:ty) => {
         impl $host {
+            pub fn apply_selection_tool_shortcut(&mut self, tool: op_editor_core::Tool) {
+                self.apply_set_tool(tool);
+                self.focus_numeric_scale_if_selected();
+            }
+
             fn focus_numeric_scale_if_selected(&mut self) {
                 if self.editor_state.tool != op_editor_core::Tool::Scale {
                     return;
                 }
                 self.refresh_layout_scene();
-                $crate::widgets::property_panel::scale::focus(
+                if $crate::widgets::property_panel::scale::focus(
                     &mut self.editor_state,
                     op_editor_core::selection_scale::ScaleField::Factor,
                     self.now_ms,
                     true,
-                );
+                ) {
+                    self.mark_dirty();
+                }
             }
 
             fn commit_numeric_scale_on_enter(&mut self) -> bool {

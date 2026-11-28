@@ -13,6 +13,7 @@ pub struct ScaleGesture {
     source: ScaleSelection,
     start: Point2D,
     zoom: f32,
+    factor: f64,
     draft: Option<ScaleEdit>,
 }
 
@@ -50,6 +51,7 @@ impl ScaleGesture {
             source,
             start,
             zoom: state.viewport.zoom.max(0.0001),
+            factor: 1.0,
             draft: None,
         })
     }
@@ -58,6 +60,7 @@ impl ScaleGesture {
         let delta = (point - self.start) / self.zoom;
         self.draft = if scale_canvas_active(state) && delta.is_finite() {
             let (factor, anchor) = factor_and_anchor(self.source.bounds(), self.handle, delta);
+            self.factor = factor;
             self.source.prepare(state, factor, anchor)
         } else {
             None
@@ -76,7 +79,22 @@ impl ScaleGesture {
     }
 
     pub fn commit(self, state: &mut EditorState) -> bool {
-        scale_canvas_active(state) && self.draft.is_some_and(|edit| edit.commit(state))
+        if !scale_canvas_active(state) {
+            return false;
+        }
+        let factor = state
+            .ui
+            .scale_inspector
+            .source(state)
+            .map(|_| state.ui.scale_inspector.applied_factor * self.factor);
+        if !self.draft.is_some_and(|edit| edit.commit(state)) {
+            return false;
+        }
+        if let Some(factor) = factor.filter(|f| f.is_finite() && *f > 0.0) {
+            let revision = state.document_revision();
+            state.ui.scale_inspector.remember_commit(factor, revision);
+        }
+        true
     }
 }
 

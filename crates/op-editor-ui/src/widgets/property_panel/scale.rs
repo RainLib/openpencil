@@ -68,7 +68,13 @@ impl ScaleView {
 }
 
 pub(super) fn factor_label(factor: f64) -> String {
-    format!("{factor}x")
+    let rounded = (factor * 100.0).round() / 100.0;
+    let label = if rounded > 0.0 && rounded.is_finite() {
+        rounded
+    } else {
+        factor
+    };
+    format!("{label}x")
 }
 
 fn active(state: &EditorState) -> bool {
@@ -125,16 +131,29 @@ pub fn commit_field(state: &mut EditorState, field: Field, draft: &str) {
     };
     if draft.trim() != view.value(field) {
         if let Some(factor) = field.factor(draft, view.bounds) {
-            apply_factor(state, factor);
+            let applied = state.ui.scale_inspector.applied_factor;
+            let absolute = if field == Field::Factor {
+                factor
+            } else {
+                applied * factor
+            };
+            apply_factor(state, absolute);
         }
     }
 }
 
 fn apply_factor(state: &mut EditorState, factor: f64) {
     let inspector = &state.ui.scale_inspector;
+    if factor == inspector.applied_factor {
+        state.ui.scale_inspector.last_factor = factor;
+        return;
+    }
+    // Pen treats a second ratio as a replacement, not a multiplier of
+    // the result. The current pivot's world point remains stationary.
+    let delta = factor / inspector.applied_factor;
     let edit = inspector
         .source(state)
-        .and_then(|source| source.prepare(state, factor, inspector.pivot.anchor()));
+        .and_then(|source| source.prepare(state, delta, inspector.pivot.anchor()));
     if edit.is_some_and(|edit| edit.commit(state)) {
         let revision = state.document_revision();
         state.ui.scale_inspector.remember_commit(factor, revision);
@@ -190,7 +209,7 @@ impl ScaleLayout {
         let dimensions = shape.halves(header + 37.0);
         let x = dimensions[0].origin.x;
         let y = header + 67.0;
-        let inner_w = p.size.x - 2.0 * shape::PAD;
+        let inner_w = shape.row(y).size.x;
         let group = Rect::xywh(x, y, (inner_w - 92.0).max(24.0), 24.0);
         let right = x + group.size.x;
         let preset_button = Rect::xywh(right - 20.0, y, 20.0, 24.0);

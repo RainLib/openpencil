@@ -135,6 +135,12 @@ class TeamReplay(SequentialReplay):
         request = until(lambda: self.js("r14.stops.at(-1) || null"),
                         lambda r: r and r["status"] == 202, "no accepted HTTP request for B's Stop")
         assert request == {"member": b["member"], "status": 202}, request
+        assert {r["slot"] for r in trace.starts("queued")} == {"A"}
+        self.receipts["accepted-stop-before-a-release"] = request
+        # Sequential scheduling acknowledges a queued stop immediately,
+        # then emits that member's terminal record when its slot is reached.
+        # Keep A held through the HTTP/UI proof, not through B's settlement.
+        trace.release("queued")
         until(lambda: [frame["team"] for frame in self.turn("queued")["frames"] if frame.get("team", {}).get("member") == b["member"]],
               lambda rows: any(r["phase"] == "finished" and r["outcome"] == "stopped" for r in rows),
               "B did not produce a terminal Stopped receipt")
@@ -142,9 +148,8 @@ class TeamReplay(SequentialReplay):
               "removed Stop did not restore focus to B's record")
         self.receipts["member-navigation"] = {"jump": button, "expanded": expanded, "stop": request}
         self.shot("03-stopped-member-retains-focus", SIZE)
-        assert {r["slot"] for r in trace.starts("queued")} == {"A"}
-        trace.release("queued")
         self.finished("queued", "sequentialVariants", 3, [0, 2], [1])
+        assert {r["slot"] for r in trace.starts("queued")} == {"A", "C"}
         document = self.document()
         expected = ["Azure Library queued A", "Azure Library queued C", "Azure Library serial A", "Ember Library serial B"]
         assert markers(document) == expected

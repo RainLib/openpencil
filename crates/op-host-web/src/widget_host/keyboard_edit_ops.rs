@@ -36,7 +36,6 @@ impl WidgetHost {
             let _ = self.editor_state.cancel_pen_path();
         }
         shared::set_active_tool(&mut self.editor_state, tool);
-        self.focus_numeric_scale_if_selected();
         self.mark_dirty();
     }
 
@@ -64,7 +63,7 @@ impl WidgetHost {
             return toggled;
         }
         if let Some(tool) = op_editor_core::Tool::selection_shortcut(key) {
-            self.apply_set_tool(tool);
+            self.apply_selection_tool_shortcut(tool);
             return true;
         }
         let tool = match key.to_ascii_lowercase().as_str() {
