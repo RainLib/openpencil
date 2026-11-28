@@ -353,7 +353,9 @@ fn measure_canvas_emergency_ranges(
             let mut provider = TypefaceFontProvider::new();
             provider.register_typeface(face, Some("Inter"));
             let mut collection = FontCollection::new();
-            collection.set_default_font_manager(skia_safe::FontMgr::from(provider), Some("Inter"));
+            // This paragraph must see only the resolved face. With fallback
+            // disabled, a default-only provider produces no line metrics.
+            collection.set_asset_font_manager(Some(provider.into()));
             collection.disable_font_fallback();
             *cache = Some((id, collection));
         }

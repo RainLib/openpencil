@@ -341,6 +341,91 @@ fn probe(batch: Batch, public_inter: bool) {
     }
 }
 
+fn fractional_width_through_native_inspector() {
+    let text = "alignment";
+    let doc = jian_ops_schema::load_str(
+        r##"{"version":"1.0","children":[{"type":"text","id":"fractional","name":"fractional",
+          "x":40,"y":70,"width":68,"textGrowth":"fixed-width","fontSize":16,"fontFamily":"Inter",
+          "content":"alignment","fill":[{"type":"solid","color":"#FFFFFF"}]}]}"##,
+    )
+    .unwrap()
+    .value;
+    let mut state = EditorState::from_document(doc);
+    state.editor_ui.home.hide();
+    state.editor_ui.set_host_locale_override(Some(Locale::EnUs));
+    let mut host = WidgetHostNative::new();
+    host.install_imported_state(state);
+    let mut backend = NativeBackend::with_dpi(2.0);
+    let mut window = raster(W as i32, H as i32);
+    let paint = |host: &mut WidgetHostNative,
+                 backend: &mut NativeBackend,
+                 window: &mut skia_safe::Surface| {
+        host.paint(&mut NativeFrameBackend::new(backend, window.canvas()), W, H);
+    };
+    paint(&mut host, &mut backend, &mut window);
+    select(&mut host, "fractional");
+    let rail = geometry::property_panel_rect(host.editor_state(), W, H);
+    let width_field = rail.origin + Point2D::new(67.0, 326.0);
+    let observe_lines = |host: &mut WidgetHostNative, width: f64, displayed: &str, end: usize| {
+        let bounds = host
+            .layout_scene()
+            .active_page()
+            .unwrap()
+            .find("fractional")
+            .unwrap()
+            .bounds;
+        let label = op_editor_ui::widgets::property_panel_commit::property_focus_initial(
+            PropertyFocus::SizeW,
+            &PropertyPanel::for_selection(host.editor_state()).unwrap(),
+        );
+        assert_eq!(label, displayed);
+        let prepared = host.canvas_line_boxes()["fractional"]
+            .emergency_ranges(text, bounds.size.x)
+            .expect("prepared Skia line ranges");
+        assert_eq!(prepared, &[0..end, end..9]);
+        assert_eq!((bounds.size.x, bounds.size.y), (width as f32, 38.0));
+        println!(
+            "{}",
+            json!({"stage":"r116-native-width","authoredWidth":width,"label":label,
+                "scene":[bounds.size.x,bounds.size.y],"preparedRanges":prepared})
+        );
+    };
+    let start = node_value(&host);
+    observe_lines(&mut host, 68.0, "68", 7);
+
+    for (typed, expected, displayed, end) in [
+        ("67.99", 67.99, "67.99", 7),
+        ("68.000001", 68.000_001, "68", 8),
+    ] {
+        let history = host.editor_state().history.past.len();
+        click(&mut host, width_field);
+        assert_eq!(
+            host.editor_state().ui.property_focus,
+            Some(PropertyFocus::SizeW)
+        );
+        assert!(host.apply_select_all());
+        for letter in typed.chars() {
+            assert!(host.apply_text(letter));
+        }
+        assert!(host.apply_send());
+        let changed = node_value(&host);
+        assert_eq!(changed["width"].as_f64(), Some(expected));
+        assert!(!changed.as_object().unwrap().contains_key("height"));
+        assert_eq!(host.editor_state().history.past.len(), history + 1);
+        paint(&mut host, &mut backend, &mut window);
+        observe_lines(&mut host, expected, displayed, end);
+
+        click(&mut host, width_field);
+        assert!(host.apply_send());
+        assert_eq!(node_value(&host), changed);
+        assert_eq!(host.editor_state().history.past.len(), history + 1);
+        assert!(host.apply_undo());
+        assert_eq!(node_value(&host), start);
+        paint(&mut host, &mut backend, &mut window);
+        observe_lines(&mut host, 68.0, "68", 7);
+    }
+}
+
 #[test]
 fn auto_leading_matrix_through_skia_canvas_and_real_inspector() {
     op_host_native::bundled_design_fonts::register();
@@ -364,5 +449,8 @@ fn auto_leading_matrix_through_skia_canvas_and_real_inspector() {
             },
             public_inter.is_some(),
         );
+    }
+    if public_inter.is_some() {
+        fractional_width_through_native_inspector();
     }
 }
