@@ -38,6 +38,23 @@ impl PropertyPanel {
         )
     }
 
+    pub(crate) fn scroll_offset_to_effect(&self, physical: Rect, index: usize) -> Option<f32> {
+        use super::property_panel::PropertyPanelAction;
+        let panel = self.logical_rect(physical);
+        let (_, button) = self
+            .popup_action_rects(panel)
+            .into_iter()
+            .find(|(action, _)| *action == PropertyPanelAction::RemoveEffect(index))?;
+        let row = self.physical_rect(panel, button);
+        let offset =
+            (row.origin.y - physical.origin.y - self.physical_length(self.pinned_height() + 10.0))
+                + self.physical_length(self.effective_scroll(panel));
+        Some(offset.clamp(
+            0.0,
+            (self.content_height(physical) - physical.size.y).max(0.0),
+        ))
+    }
+
     /// Whether `point` falls inside either open Export scale / format
     /// popup, including the popup chrome around its option rows.
     pub fn export_picker_contains(&self, panel_rect: Rect, point: Point2D) -> bool {

@@ -10,7 +10,8 @@
 use op_editor_core::AssetCenterTab;
 
 use super::scene_template_card_actions::SCENE_TEMPLATE_BASIS_CHIP_HOVER;
-use super::scene_template_panel::goodies_shaders::{action_for, category_hover, preview_hover};
+use super::scene_template_panel::goodies_shader_effect as ascii;
+use super::scene_template_panel::goodies_shaders::{action_for, category_hover, preview_hover, ASCII};
 use super::scene_template_panel::{
     filter_hover_token, tab_hover_token, SceneTemplateHit, SceneTemplatePanel,
     GENERATE_INPUT_PAD_X, GENERATE_TEXT_SIZE, SCENE_TEMPLATE_CLOSE_HOVER,
@@ -65,9 +66,14 @@ impl SceneTemplatePanel<'_> {
             {
                 return Some(category_hover(index));
             }
-            return gallery
-                .preview_at(point)
-                .map(|(index, sample)| preview_hover(index, sample));
+            let (index, sample) = gallery.preview_at(point)?;
+            if index == ASCII {
+                let menu = ascii::Menu::new(self.state, gallery.ascii_preview()?, panel.size.x);
+                if let Some(hover) = menu.hover(point) {
+                    return Some(hover);
+                }
+            }
+            return Some(preview_hover(index, sample));
         }
         if !self.tab().has_search() {
             return None;
@@ -144,11 +150,20 @@ impl SceneTemplatePanel<'_> {
             {
                 return Some(SceneTemplateHit::SelectShaderCategory(*category));
             }
-            if let Some((index, _)) = gallery
-                .preview_at(point)
-                .filter(|_| action_for(self.state).is_some())
-            {
-                return Some(SceneTemplateHit::ActivateShader(index));
+            if let Some((index, _)) = gallery.preview_at(point) {
+                if index == ASCII {
+                    let menu = ascii::Menu::new(self.state, gallery.ascii_preview()?, panel.size.x);
+                    if ascii::revealed(&self.state.editor_ui.scene_template_center) {
+                        if let Some(hit) = menu.row_hit(point) {
+                            return Some(hit);
+                        }
+                    }
+                    if menu.controls().next().is_some() {
+                        return Some(SceneTemplateHit::FocusAsciiPreview);
+                    }
+                } else if action_for(self.state).is_some() {
+                    return Some(SceneTemplateHit::ActivateShader(index));
+                }
             }
             return Some(SceneTemplateHit::Inside);
         }

@@ -185,6 +185,7 @@ impl EditorState {
 
     /// Materialize and restore all undoable editor state from a snapshot.
     pub(crate) fn restore(&mut self, snapshot: EditorSnapshot) {
+        self.editor_ui.dismiss_ascii_effect_focus();
         self.doc = snapshot.doc.materialize();
         self.selection = snapshot.selection;
         self.ui.active_page_index = snapshot.active_page_index;

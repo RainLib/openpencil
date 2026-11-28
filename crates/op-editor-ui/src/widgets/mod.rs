@@ -228,6 +228,7 @@ pub mod canvas_snapping;
 mod canvas_snapping_tests;
 pub use canvas_pixel_grid::editor_pixel_grid_active;
 mod canvas_move_selection_overlay;
+pub(crate) mod ascii_effect_badge;
 mod canvas_selection_overlay;
 pub mod canvas_text_edit;
 mod canvas_text_kinsoku;

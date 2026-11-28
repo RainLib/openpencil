@@ -388,6 +388,9 @@ pub enum AssetCenterFocus {
     Tab(AssetCenterTab),
     Category(AssetShaderCategory),
     AddShader(usize),
+    AsciiPreview,
+    AsciiExample,
+    AsciiEffect,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

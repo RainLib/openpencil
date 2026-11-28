@@ -221,6 +221,7 @@ impl EditorState {
         if self.selection != next {
             self.editor_ui.image_panel.close_popovers();
             self.editor_ui.image_crop_editing = None;
+            self.editor_ui.dismiss_ascii_effect_focus();
             self.editor_ui.inspector_alignment_focus = None;
             self.editor_ui.path_context_focus = None;
             self.editor_ui.path_appearance_focus = None;
@@ -236,6 +237,7 @@ impl EditorState {
         }
         self.editor_ui.image_panel.close_popovers();
         self.editor_ui.image_crop_editing = None;
+        self.editor_ui.dismiss_ascii_effect_focus();
         self.editor_ui.inspector_alignment_focus = None;
         self.editor_ui.path_context_focus = None;
         self.editor_ui.path_appearance_focus = None;
@@ -254,6 +256,7 @@ impl EditorState {
             self.editor_ui.image_panel.close_popovers();
         }
         self.editor_ui.image_crop_editing = None;
+        self.editor_ui.dismiss_ascii_effect_focus();
         self.editor_ui.inspector_alignment_focus = None;
         self.editor_ui.path_context_focus = None;
         self.editor_ui.path_appearance_focus = None;

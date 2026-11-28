@@ -13,7 +13,7 @@ use op_editor_core::{
     EditorCommand, EditorState, NodeId, PenNodeExt,
 };
 
-use super::SceneTemplatePanel;
+use super::{goodies_shader_effect, SceneTemplatePanel};
 use crate::layout_scene::{SceneFillLayer, SceneShader};
 use crate::widgets::canvas_viewport_overlay::paint_shader_rect;
 use crate::widgets::panel_controls::{paint_panel_chip, SegmentState};
@@ -34,6 +34,8 @@ const PRESETS: [(ShaderSourceChoice, AssetShaderCategory); 4] = [
     ),
     (ShaderSourceChoice::Turbulence, AssetShaderCategory::Texture),
 ];
+/// Preserve the existing fill catalog IDs (including accessibility IDs).
+pub(crate) const ASCII: usize = PRESETS.len();
 const SAMPLE_WIDTH: f32 = 480.0;
 const SAMPLE_HEIGHT: f32 = 270.0;
 const CARD_GAP: f32 = 32.0;
@@ -93,13 +95,20 @@ pub(crate) fn category_label(category: AssetShaderCategory) -> &'static str {
 }
 
 pub(crate) fn preset_name(index: usize) -> &'static str {
-    PRESETS[index].0.label()
+    if index == ASCII {
+        "ASCII"
+    } else {
+        PRESETS[index].0.label()
+    }
 }
 
 pub(crate) fn preset_in_category(index: usize, category: AssetShaderCategory) -> bool {
-    PRESETS
-        .get(index)
-        .is_some_and(|(_, kind)| category == AssetShaderCategory::All || *kind == category)
+    let kind = if index == ASCII {
+        Some(AssetShaderCategory::Texture)
+    } else {
+        PRESETS.get(index).map(|(_, kind)| *kind)
+    };
+    kind.is_some_and(|kind| category == AssetShaderCategory::All || kind == category)
 }
 
 pub(crate) fn category_hover(index: usize) -> usize {
@@ -126,7 +135,7 @@ fn preset_fill(index: usize, author: bool) -> Option<PenFill> {
     }))
 }
 
-fn unlocked_shader_target<'a>(nodes: &'a [PenNode], id: &NodeId) -> Option<&'a PenNode> {
+pub(super) fn unlocked_shader_target<'a>(nodes: &'a [PenNode], id: &NodeId) -> Option<&'a PenNode> {
     if !id.is_real() {
         return None;
     }
@@ -194,7 +203,7 @@ pub(crate) fn add_fill(state: &mut EditorState, index: usize) -> bool {
     state.apply(EditorCommand::Batch { commands })
 }
 
-fn example_center(state: &EditorState, (w, h): (f32, f32)) -> Option<Point2D> {
+pub(super) fn example_center(state: &EditorState, (w, h): (f32, f32)) -> Option<Point2D> {
     let canvas = geometry::usable_canvas_rect(state, w, h);
     if canvas.size.x <= 0.0 || canvas.size.y <= 0.0 {
         return None;
@@ -298,6 +307,11 @@ pub(crate) struct ShaderLayout {
 }
 
 impl ShaderLayout {
+    pub(crate) fn ascii_preview(&self) -> Option<Rect> {
+        let card = self.cards.iter().find(|c| c.index == ASCII)?;
+        Some(card.previews[goodies_shader_effect::SAMPLE])
+    }
+
     pub(crate) fn preview_at(&self, point: Point2D) -> Option<(usize, usize)> {
         if !self.viewport.contains(point) {
             return None;
@@ -357,7 +371,7 @@ impl SceneTemplatePanel<'_> {
             (bounds.size.y - 48.0).max(0.0),
         );
         let selected = self.state.editor_ui.scene_template_center.shader_category;
-        let presets = (0..PRESETS.len())
+        let presets = (0..=ASCII)
             .filter(|&index| preset_in_category(index, selected))
             .collect::<Vec<_>>();
         let columns = if viewport.size.x >= 650.0 { 2 } else { 1 };
@@ -367,7 +381,12 @@ impl SceneTemplatePanel<'_> {
         let detail_h = detail_w * SAMPLE_HEIGHT / SAMPLE_WIDTH;
         let card_h = TITLE_H + h + CAPTION_H + detail_h + 18.0;
         let stride = card_h + CARD_GAP;
-        let height = presets.len().div_ceil(columns) as f32 * stride - CARD_GAP;
+        let ascii_size = goodies_shader_effect::thumbnail_size(panel.size.x, w);
+        let ascii_card_h = TITLE_H + ascii_size.y + CAPTION_H;
+        let mut height = presets.len().div_ceil(columns) as f32 * stride - CARD_GAP;
+        if presets.last() == Some(&ASCII) && (presets.len() - 1) % columns == 0 {
+            height -= card_h - ascii_card_h;
+        }
         let max_scroll = (height - viewport.size.y).max(0.0);
         let offset = self
             .state
@@ -382,6 +401,16 @@ impl SceneTemplatePanel<'_> {
             .map(|(i, index)| {
                 let x = viewport.origin.x + (i % columns) as f32 * (w + CARD_GAP);
                 let y = viewport.origin.y + (i / columns) as f32 * stride - offset;
+                if index == ASCII {
+                    let mut previews = [Rect::xywh(x, y, 0.0, 0.0); PREVIEWS_PER_CARD];
+                    previews[goodies_shader_effect::SAMPLE] =
+                        Rect::xywh(x, y + TITLE_H, ascii_size.x, ascii_size.y);
+                    return ShaderCard {
+                        index,
+                        rect: Rect::xywh(x, y, ascii_size.x, ascii_card_h),
+                        previews,
+                    };
+                }
                 let detail_top = y + TITLE_H + h + CAPTION_H;
                 ShaderCard {
                     index,
@@ -425,7 +454,7 @@ impl SceneTemplatePanel<'_> {
         }
         let action = action_for(self.state);
         let guidance = match action {
-            Some(ShaderAction::AddFill) => "Built-in SkSL · click a preview to add its fill",
+            Some(ShaderAction::AddFill) => "Built-in SkSL · click a fill preview to add it",
             Some(ShaderAction::UseExample) => {
                 "Built-in SkSL · click a preview to insert its example"
             }
@@ -453,7 +482,7 @@ impl SceneTemplatePanel<'_> {
             .iter()
             .filter(|c| intersects(c.rect, layout.viewport))
         {
-            self.paint_shader_card(cx, card, layout.viewport, action);
+            self.paint_shader_card(cx, card, layout.viewport, panel.size.x, action);
         }
         cx.backend.restore();
         if layout.max_scroll > 0.0 && layout.viewport.size.y > 0.0 {
@@ -475,6 +504,7 @@ impl SceneTemplatePanel<'_> {
         cx: &mut PaintCx<'_>,
         card: &ShaderCard,
         viewport: Rect,
+        panel_width: f32,
         action: Option<ShaderAction>,
     ) {
         let center = &self.state.editor_ui.scene_template_center;
@@ -491,6 +521,17 @@ impl SceneTemplatePanel<'_> {
             % 1_600;
         for (sample, preview) in card.previews.into_iter().enumerate() {
             if !intersects(preview, viewport) {
+                continue;
+            }
+            if card.index == ASCII {
+                goodies_shader_effect::paint(self, cx, preview, panel_width);
+                self.paint_text(
+                    cx,
+                    "Shader only",
+                    preview.origin + Point2D::new(0.0, preview.size.y + 14.0),
+                    10.0,
+                    self.theme.muted_foreground,
+                );
                 continue;
             }
             let hovered = center.hover == Some(preview_hover(card.index, sample));

@@ -6,7 +6,7 @@ use op_editor_core::{
     EditorState,
 };
 
-use super::{SceneTemplateHit, SceneTemplatePanel};
+use super::{goodies_shader_effect as ascii, goodies_shaders, SceneTemplateHit, SceneTemplatePanel};
 use crate::widgets::scene_template_press_flow::{apply_scene_template_hit, focus_gallery_control};
 use crate::Rect;
 
@@ -22,16 +22,24 @@ impl SceneTemplatePanel<'_> {
             controls.extend(
                 gallery
                     .categories
-                    .into_iter()
-                    .map(|(rect, kind)| (Focus::Category(kind), rect)),
+                    .iter()
+                    .map(|&(rect, kind)| (Focus::Category(kind), rect)),
             );
-            if super::goodies_shaders::action_for(self.state).is_some() {
+            if goodies_shaders::action_for(self.state).is_some() {
                 controls.extend(
                     gallery
                         .cards
-                        .into_iter()
+                        .iter()
+                        .filter(|card| card.index != goodies_shaders::ASCII)
                         .map(|card| (Focus::AddShader(card.index), card.action())),
                 );
+            }
+            if let Some(preview) = gallery.ascii_preview() {
+                let menu = ascii::Menu::new(self.state, preview, panel.size.x);
+                if menu.controls().next().is_some() {
+                    controls.push((Focus::AsciiPreview, preview));
+                    controls.extend(menu.controls());
+                }
             }
         }
         controls.push((Focus::Close, self.close_rect_for(panel)));
@@ -59,17 +67,29 @@ pub(crate) fn activate(
         Focus::Tab(tab) => SceneTemplateHit::SelectTab(tab),
         Focus::Category(category) => SceneTemplateHit::SelectShaderCategory(category),
         Focus::AddShader(index) => SceneTemplateHit::ActivateShader(index),
+        Focus::AsciiPreview => SceneTemplateHit::FocusAsciiPreview,
+        Focus::AsciiExample => SceneTemplateHit::InsertAsciiExample,
+        Focus::AsciiEffect => SceneTemplateHit::ApplyAsciiEffect,
         _ => return false,
     };
     apply_scene_template_hit(state, hit, viewport, now_ms)
 }
 
-pub(crate) fn set_focus(state: &mut EditorState, focus: Focus, panel: Rect) {
-    if let Focus::AddShader(index) = focus {
+pub(crate) fn set_focus(state: &mut EditorState, focus: Focus, panel: Rect) -> bool {
+    let mut scrolled = false;
+    if matches!(focus, Focus::AddShader(_)) || ascii::is_focus(focus) {
         if let Some(view) = SceneTemplatePanel::for_editor(state) {
             let layout = view.shader_layout(panel);
-            if let Some(card) = layout.cards.iter().find(|c| c.index == index) {
-                let action = card.action();
+            let bounds = if let Focus::AddShader(index) = focus {
+                layout
+                    .cards
+                    .iter()
+                    .find(|c| c.index == index)
+                    .map(|card| card.action())
+            } else {
+                layout.ascii_preview()
+            };
+            if let Some(action) = bounds {
                 let top = layout.viewport.origin.y;
                 let visible_bottom = top + layout.viewport.size.y;
                 let bottom = action.origin.y + action.size.y;
@@ -78,12 +98,14 @@ pub(crate) fn set_focus(state: &mut EditorState, focus: Focus, panel: Rect) {
                 } else {
                     (bottom - visible_bottom).max(0.0)
                 };
-                state.editor_ui.scene_template_center.scroll.offset =
-                    (layout.offset + shift).clamp(0.0, layout.max_scroll);
+                let offset = (layout.offset + shift).clamp(0.0, layout.max_scroll);
+                let scroll = &mut state.editor_ui.scene_template_center.scroll.offset;
+                scrolled = offset != *scroll;
+                *scroll = offset;
             }
         }
     }
-    focus_gallery_control(state, focus);
+    focus_gallery_control(state, focus) | scrolled
 }
 
 /// None means the existing editor/platform text route should proceed.

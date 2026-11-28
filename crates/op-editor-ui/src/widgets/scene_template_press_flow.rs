@@ -3,7 +3,7 @@
 use op_editor_core::editor_ui_state::AssetCenterFocus;
 use op_editor_core::{ButtonPressTarget, EditorState, SceneTemplateFocus};
 
-use super::scene_template_panel::goodies_shaders;
+use super::scene_template_panel::{goodies_shader_effect, goodies_shaders};
 use crate::widgets::{SceneTemplateHit, SceneTemplatePanel};
 use crate::{Point2D, Rect};
 
@@ -134,6 +134,21 @@ pub(super) fn apply_scene_template_hit(
             } else {
                 false
             }
+        }
+        SceneTemplateHit::FocusAsciiPreview => {
+            focus_gallery_control(state, AssetCenterFocus::AsciiPreview)
+        }
+        SceneTemplateHit::InsertAsciiExample | SceneTemplateHit::ApplyAsciiEffect => {
+            let wrote = if hit == SceneTemplateHit::ApplyAsciiEffect {
+                goodies_shader_effect::apply(state)
+            } else {
+                goodies_shader_effect::insert(state, viewport)
+            };
+            if wrote {
+                state.editor_ui.scene_template_center.chrome_focus = AssetCenterFocus::Editor;
+                state.editor_ui.close_scene_template_center();
+            }
+            wrote
         }
         SceneTemplateHit::AddTemplateToCanvas(id) => {
             state.editor_ui.scene_template_center.request_open(id);

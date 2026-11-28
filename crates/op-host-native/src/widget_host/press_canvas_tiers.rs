@@ -14,6 +14,7 @@ use super::press_ctx::{CanvasPressCtx, PressCtx};
 use super::{CreateDragState, DragState, HandleDragState, RotateDragState, WidgetHostNative};
 use op_editor_core::host_press_transitions as core_press;
 use op_editor_core::pen_node_ext::PenNodeExt;
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 use op_editor_ui::widgets::host_canvas_geometry as canvas_geometry;
 use op_editor_ui::widgets::slides_panel_framing::claim_canvas_press;
 use op_editor_ui::widgets::{rotation_corner_at_point, selection_handle_at_point, CanvasViewport};
@@ -65,6 +66,11 @@ impl WidgetHostNative {
         // Comment pins sit above node content, and comment mode owns the
         // press over every drawing tool.
         if self.press_comment_canvas(x, y, viewport_width, viewport_height) {
+            return Some(true);
+        }
+        if self.move_layout_is_stable()
+            && self.press_ascii_effect_badge(Point2D::new(x, y), (viewport_width, viewport_height))
+        {
             return Some(true);
         }
         let (cx0, cy0, cw, ch) = self.canvas_region(viewport_width, viewport_height);

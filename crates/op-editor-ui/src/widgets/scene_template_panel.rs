@@ -4,9 +4,7 @@
 //! the returned hit through their shared press flow, and the widget reads only
 //! [`EditorState`] so both the native and wasm hosts can use it.
 //!
-//! Goodies owns its title, tabs and scrolling content. Local templates and
-//! styles retain their existing actions, and shader fills are authored in
-//! the open document rather than loading another document.
+//! Goodies owns its own chrome and authors shader fills and effects in place.
 
 use op_editor_core::scene_template_catalog::{
     scene_template_catalogue, SceneTemplateDefinition, TemplateScene,
@@ -30,6 +28,8 @@ pub const SCENE_TEMPLATE_GALLERY_INSET: f32 = 16.0;
 pub(crate) mod goodies_accessibility;
 #[path = "goodies_keyboard.rs"]
 pub(crate) mod goodies_keyboard;
+#[path = "goodies_shader_effect.rs"]
+pub(super) mod goodies_shader_effect;
 #[path = "goodies_shaders.rs"]
 pub(super) mod goodies_shaders;
 #[cfg(test)]
@@ -202,6 +202,9 @@ pub enum SceneTemplateHit {
     Close,
     SelectShaderCategory(op_editor_core::editor_ui_state::AssetShaderCategory),
     ActivateShader(usize),
+    FocusAsciiPreview,
+    InsertAsciiExample,
+    ApplyAsciiEffect,
     FocusSearch(usize),
     /// Put the caret in the generate row's topic field.
     FocusGenerate(usize),
@@ -210,13 +213,8 @@ pub enum SceneTemplateHit {
     SelectFilter(SceneFilter),
     /// Switch which asset family the panel is showing.
     SelectTab(AssetCenterTab),
-    /// Bring this template's boards into the editor.
-    ///
-    /// What that means is the host's call, and it turns on what is already
-    /// open: an untouched starter is replaced (so the template simply *is*
-    /// the document), anything else gets the boards appended beside its
-    /// existing content. The widget deliberately does not decide — it cannot
-    /// see unsaved-work prompts or the recent-files list.
+    /// Bring this template's boards into the editor. The host resolves
+    /// replace versus append, unsaved-work prompts and recent files.
     AddTemplateToCanvas(String),
     /// Aim the generate row at this template: pin its style guide, narrow
     /// the grid to its scene, and focus the topic field. Touches no document.

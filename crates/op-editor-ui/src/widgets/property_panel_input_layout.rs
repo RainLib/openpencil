@@ -431,7 +431,7 @@ pub fn editable_input_rects_with_interactions(
             y += shape_style::STYLE_TOP_INSET;
         }
         y += SECTION_HEADER_HEIGHT;
-        for (index, effect) in effects.iter().enumerate() {
+        for (index, effect) in super::property_panel_effects::display_effects(effects) {
             let row = crate::widgets::property_panel_effects::effect_row_rects(
                 x0,
                 y,

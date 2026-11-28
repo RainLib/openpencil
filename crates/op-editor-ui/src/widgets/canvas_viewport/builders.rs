@@ -111,6 +111,7 @@ impl<'a> CanvasViewport<'a> {
             gradient_stops: super::super::primary_gradient::canvas::Overlay::from_editor(
                 state, scene,
             ),
+            ascii_effect_badge: super::super::ascii_effect_badge::Badge::from_editor(state, scene),
             pen_in_progress: state
                 .ui
                 .pen_in_progress
@@ -206,6 +207,7 @@ impl<'a> CanvasViewport<'a> {
             selection_scale_bounds: None,
             selection_move_bounds: None,
             gradient_stops: None,
+            ascii_effect_badge: None,
             pen_in_progress: None,
             starter_ghost: None,
             pencil_cursor_style: Default::default(),
@@ -260,6 +262,7 @@ impl<'a> CanvasViewport<'a> {
         if !stable {
             self.selection_move_bounds = None;
             self.gradient_stops = None;
+            self.ascii_effect_badge = None;
         }
     }
 

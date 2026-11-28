@@ -265,6 +265,12 @@ pub fn editor_tree_update(
         );
     }
     if !ui.preview.mode {
+        crate::widgets::ascii_effect_badge::extend(
+            &mut tree,
+            state,
+            scene,
+            (viewport_width, viewport_height),
+        );
         crate::widgets::scene_template_panel::goodies_accessibility::extend(
             &mut tree,
             state,
@@ -389,6 +395,9 @@ pub fn apply_region_action(
     target: u64,
     is_focus: bool,
 ) -> bool {
+    if target == crate::widgets::ascii_effect_badge::ID && !is_focus {
+        return crate::widgets::ascii_effect_badge::action(host);
+    }
     let (w, h, now_ms) = host.navigation_metrics();
     let state = host.navigation_state();
     if let Some(changed) =

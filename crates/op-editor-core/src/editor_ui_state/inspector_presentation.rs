@@ -22,9 +22,36 @@ pub struct InspectorWorkspace {
     // the user makes an explicit choice. None before the first viewport.
     auto_folded: Option<bool>,
     last_presentation: Option<InspectorPresentation>,
+    // The canvas badge temporarily reveals one row, not a document edit.
+    ascii_effect_focus: Option<(crate::NodeId, usize, f32)>,
 }
 
 impl EditorUiState {
+    pub fn focus_ascii_effect(&mut self, owner: crate::NodeId, index: usize, offset: f32) {
+        let previous = self
+            .inspector_workspace
+            .ascii_effect_focus
+            .take()
+            .map_or(self.property_panel_scroll.offset, |(_, _, previous)| {
+                previous
+            });
+        self.inspector_workspace.ascii_effect_focus = Some((owner, index, previous));
+        self.property_panel_scroll.offset = offset;
+    }
+
+    pub fn focused_ascii_effect(&self, owner: &crate::NodeId) -> Option<usize> {
+        let (current, index, _) = self.inspector_workspace.ascii_effect_focus.as_ref()?;
+        (owner == current).then_some(*index)
+    }
+
+    pub fn dismiss_ascii_effect_focus(&mut self) -> bool {
+        let Some((_, _, offset)) = self.inspector_workspace.ascii_effect_focus.take() else {
+            return false;
+        };
+        self.property_panel_scroll.offset = offset;
+        true
+    }
+
     pub fn compact_inspector_workspace(&self, width: f32) -> bool {
         self.professional_canvas_visible() && width > 0.0 && width < COMPACT_WIDTH
     }
@@ -130,6 +157,7 @@ impl EditorState {
         self.ui.scale_inspector.button_focus = None;
         self.ui.scale_inspector.close_presets(0, true);
         let ui = &mut self.editor_ui;
+        ui.dismiss_ascii_effect_focus();
         ui.inspector_alignment_focus = None;
         ui.path_context_focus = None;
         ui.path_appearance_focus = None;

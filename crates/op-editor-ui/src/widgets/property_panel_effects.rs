@@ -75,6 +75,38 @@ pub(crate) fn effect_order_rects(row: EffectRowRects) -> [Rect; 2] {
     [at(2.0), at(1.0)]
 }
 
+/// The ASCII inspector shows the last-applied filter first. This is
+/// presentation only: all actions retain the original render-stack index.
+pub(crate) fn display_effects(
+    effects: &[EffectSummary],
+) -> impl Iterator<Item = (usize, &EffectSummary)> {
+    let reversed = newest_first(effects);
+    (0..effects.len()).map(move |row| {
+        let index = if reversed {
+            effects.len() - 1 - row
+        } else {
+            row
+        };
+        (index, &effects[index])
+    })
+}
+
+fn newest_first(effects: &[EffectSummary]) -> bool {
+    effects
+        .iter()
+        .any(|effect| effect.kind == EffectKind::ShaderAscii)
+}
+
+pub(crate) fn effect_display_moves(effects: &[EffectSummary], index: usize) -> [Option<usize>; 2] {
+    let before = index.checked_sub(1);
+    let after = (index + 1 < effects.len()).then_some(index + 1);
+    if newest_first(effects) {
+        [after, before]
+    } else {
+        [before, after]
+    }
+}
+
 pub fn slider_value(rect: Rect, x: f32) -> f32 {
     (((x - rect.origin.x) / rect.size.x).clamp(0.0, 1.0) * 100.0).round()
 }
@@ -95,14 +127,14 @@ pub fn paint_effects_section(
     if effects.is_empty() {
         row_y += 8.0;
     } else {
-        for (index, effect) in effects.iter().enumerate() {
+        for (index, effect) in display_effects(effects) {
             paint_effect_row(
                 cx,
                 theme,
                 labels,
                 effect,
                 index,
-                effects.len(),
+                effect_display_moves(effects, index),
                 edit,
                 touch_controls,
                 x,
@@ -248,7 +280,7 @@ fn paint_effect_row(
     labels: &PropertyLabels,
     effect: &EffectSummary,
     index: usize,
-    count: usize,
+    moves: [Option<usize>; 2],
     edit: &EditContext<'_>,
     touch_controls: bool,
     x: f32,
@@ -257,8 +289,16 @@ fn paint_effect_row(
 ) {
     let rects = effect_row_rects(x, y, width, touch_controls);
     cx.backend.fill_round_rect(rects.row, 8.0, theme.muted);
-    cx.backend
-        .stroke_round_rect(rects.row, 8.0, theme.border, 1.0);
+    cx.backend.stroke_round_rect(
+        rects.row,
+        8.0,
+        if effect.focused_from_canvas {
+            theme.ring
+        } else {
+            theme.border
+        },
+        if effect.focused_from_canvas { 1.5 } else { 1.0 },
+    );
     let foreground = if effect.visible {
         theme.foreground
     } else {
@@ -296,8 +336,8 @@ fn paint_effect_row(
 
     if effect.kind.is_shader() {
         for (rect, icon, enabled) in [
-            (up, Icon::ChevronUp, index > 0),
-            (down, Icon::ChevronDown, index + 1 < count),
+            (up, Icon::ChevronUp, moves[0].is_some()),
+            (down, Icon::ChevronDown, moves[1].is_some()),
         ] {
             draw_icon(
                 cx.backend,

@@ -208,6 +208,14 @@ impl PropertyPanel {
                 .iter()
                 .any(|n| n.id_str() == state.selection.anchor.as_str());
             let mut snapshot = NodeSnapshot::from_node(node, is_top_level);
+            if let Some(effect) = state
+                .editor_ui
+                .focused_ascii_effect(&state.selection.anchor)
+                .and_then(|index| snapshot.effects.get_mut(index))
+                .filter(|effect| effect.visible && effect.kind == super::EffectKind::ShaderAscii)
+            {
+                effect.focused_from_canvas = true;
+            }
             if let Some(notice) = &state.editor_ui.shader_fill_notice {
                 if notice.node == state.selection.anchor
                     && notice.revision == state.document_revision()

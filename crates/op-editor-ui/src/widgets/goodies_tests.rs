@@ -105,7 +105,7 @@ fn narrow_gallery_clips_the_painted_hit_regions_and_scroll_reveals_focus() {
     goodies_keyboard::activate(&mut editor, Focus::Tab(Tab::Shaders), NARROW, 1_100);
     let view = SceneTemplatePanel::for_editor(&editor).unwrap();
     let layout = view.shader_layout(panel);
-    assert_eq!(layout.cards.len(), 4);
+    assert_eq!(layout.cards.len(), 5);
     assert_eq!(
         layout.cards[0].previews[0].origin.x,
         layout.cards[1].previews[0].origin.x

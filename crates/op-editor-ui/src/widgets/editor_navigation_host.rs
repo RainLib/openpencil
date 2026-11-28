@@ -70,6 +70,17 @@ pub trait NavigationHost {
         super::property_panel::mixed_stroke_edges::press(self, point, w, h)
     }
 
+    fn press_ascii_effect_badge(&mut self, point: Point2D, viewport: (f32, f32)) -> bool {
+        let (state, scene) = self.navigation_cached_scene();
+        if !super::ascii_effect_badge::hit(state, scene, point, viewport)
+            || !super::ascii_effect_badge::reveal(self.navigation_state(), viewport)
+        {
+            return false;
+        }
+        self.navigation_invalidate();
+        true
+    }
+
     /// File pointer, keyboard and accessibility activation share the same
     /// catalog. The host remains responsible for file permissions and IO.
     fn press_editor_file_menu(&mut self, point: Point2D, w: f32) {
@@ -588,6 +599,17 @@ pub trait NavigationHost {
         }
         if let Some(result) = path_inspector::key(self, key, modifiers) {
             return Some(result);
+        }
+        if key == "Escape"
+            && !modifiers.0
+            && !self.navigation_input_active()
+            && self
+                .navigation_state()
+                .editor_ui
+                .dismiss_ascii_effect_focus()
+        {
+            self.navigation_invalidate();
+            return Some(true);
         }
         if modifiers == (false, true, false) && key.eq_ignore_ascii_case("a") {
             if dom_text {

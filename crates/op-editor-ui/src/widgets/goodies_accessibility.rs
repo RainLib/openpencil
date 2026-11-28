@@ -6,7 +6,7 @@ use op_editor_core::{
     EditorState,
 };
 
-use super::{goodies_keyboard, goodies_shaders, SceneTemplatePanel};
+use super::{goodies_keyboard, goodies_shader_effect as ascii, goodies_shaders, SceneTemplatePanel};
 use crate::accessibility_regions::{GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID};
 use crate::widgets::{host_overlay_geometry, press_flow, TopBarHit};
 use crate::Rect;
@@ -17,6 +17,9 @@ const CLOSE: u64 = 42_104;
 const TAB: u64 = 42_110;
 const CATEGORY: u64 = 42_120;
 const ADD: u64 = 42_130;
+const ASCII_PREVIEW: u64 = 42_140;
+const ASCII_EXAMPLE: u64 = 42_141;
+const ASCII_EFFECT: u64 = 42_142;
 
 fn id_of(focus: Focus) -> Option<NodeId> {
     Some(NodeId(match focus {
@@ -26,6 +29,9 @@ fn id_of(focus: Focus) -> Option<NodeId> {
         Focus::Tab(t) => TAB + t as u64,
         Focus::Category(c) => CATEGORY + c as u64,
         Focus::AddShader(i) => ADD + i as u64,
+        Focus::AsciiPreview => ASCII_PREVIEW,
+        Focus::AsciiExample => ASCII_EXAMPLE,
+        Focus::AsciiEffect => ASCII_EFFECT,
     }))
 }
 
@@ -87,6 +93,8 @@ pub(crate) fn extend(
         let shader_action = (view.tab() == AssetCenterTab::Shaders)
             .then(|| goodies_shaders::action_for(state))
             .flatten();
+        let shader_viewport =
+            (view.tab() == AssetCenterTab::Shaders).then(|| view.shader_layout(panel).viewport);
         for (focus, bounds) in view.goodies_controls(panel) {
             let id = id_of(focus).expect("a gallery control has a fixed node id");
             let control = match focus {
@@ -115,7 +123,9 @@ pub(crate) fn extend(
                     let Some(action) = shader_action else {
                         continue;
                     };
-                    if !goodies_shaders::intersects(bounds, view.shader_layout(panel).viewport) {
+                    if !shader_viewport
+                        .is_some_and(|clip| goodies_shaders::intersects(bounds, clip))
+                    {
                         continue;
                     }
                     body_ids.push(id);
@@ -128,6 +138,25 @@ pub(crate) fn extend(
                         ),
                         bounds,
                     )
+                }
+                Focus::AsciiPreview | Focus::AsciiExample | Focus::AsciiEffect => {
+                    let visible = ascii::revealed(center);
+                    if (!visible && focus != Focus::AsciiPreview)
+                        || !shader_viewport
+                            .is_some_and(|clip| goodies_shaders::intersects(bounds, clip))
+                    {
+                        continue;
+                    }
+                    body_ids.push(id);
+                    let label = ascii::action_label(focus).map_or_else(
+                        || "Shader only · ASCII".into(),
+                        |action| format!("{action} · ASCII"),
+                    );
+                    let mut row = node(Role::Button, label, bounds);
+                    if focus == Focus::AsciiPreview {
+                        row.set_expanded(visible);
+                    }
+                    row
                 }
                 _ => continue,
             };
@@ -198,9 +227,35 @@ pub(crate) fn action(
             .find(|&&c| raw == CATEGORY + c as u64)
         {
             Focus::Category(*category)
+        } else if let Some(target) = match raw {
+            ASCII_PREVIEW => Some(Focus::AsciiPreview),
+            ASCII_EXAMPLE => Some(Focus::AsciiExample),
+            ASCII_EFFECT => Some(Focus::AsciiEffect),
+            _ => None,
+        } {
+            let view = SceneTemplatePanel::for_editor(state)?;
+            let panel =
+                host_overlay_geometry::scene_template_panel_rect(state, viewport.0, viewport.1)?;
+            let gallery = view.shader_layout(panel);
+            let preview = gallery.ascii_preview()?;
+            let menu = ascii::Menu::new(state, preview, panel.size.x);
+            let bounds = if target == Focus::AsciiPreview {
+                menu.controls().next()?;
+                preview
+            } else {
+                if !ascii::revealed(center) {
+                    return None;
+                }
+                menu.controls().find(|(id, _)| *id == target)?.1
+            };
+            if !goodies_shaders::intersects(bounds, gallery.viewport) {
+                return None;
+            }
+            target
         } else {
             let index = raw.checked_sub(ADD)? as usize;
-            if !goodies_shaders::preset_in_category(index, center.shader_category)
+            if index == goodies_shaders::ASCII
+                || !goodies_shaders::preset_in_category(index, center.shader_category)
                 || goodies_shaders::action_for(state).is_none()
             {
                 return None;
@@ -211,7 +266,9 @@ pub(crate) fn action(
         return None;
     };
     Some(if focus {
-        crate::widgets::scene_template_press_flow::focus_gallery_control(state, target)
+        let panel =
+            host_overlay_geometry::scene_template_panel_rect(state, viewport.0, viewport.1)?;
+        goodies_keyboard::set_focus(state, target, panel)
     } else {
         goodies_keyboard::activate(state, target, viewport, now_ms)
     })

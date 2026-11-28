@@ -8,6 +8,7 @@
 use super::press_ctx::{CanvasPressCtx, PressCtx};
 use super::{DragState, MarqueeDragState, WidgetHost};
 use op_editor_core::host_press_transitions as core_press;
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 use op_editor_ui::widgets::host_canvas_geometry as canvas_geometry;
 use op_editor_ui::widgets::slides_panel_framing::claim_canvas_press;
 use op_editor_ui::widgets::CanvasViewport;
@@ -44,6 +45,11 @@ impl WidgetHost {
         // Comment pins sit above node content, and comment mode owns the
         // press over every drawing tool (native parity).
         if self.press_comment_canvas(x, y, viewport_width, viewport_height) {
+            return Some(true);
+        }
+        if self.move_layout_is_stable()
+            && self.press_ascii_effect_badge(Point2D::new(x, y), (viewport_width, viewport_height))
+        {
             return Some(true);
         }
         if self.editor_state.tool.is_selection() {

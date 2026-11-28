@@ -603,7 +603,7 @@ pub fn action_button_rects_with_fill_picker(
         );
         out.push((PropertyPanelAction::ToggleEffectAddPicker, plus));
         y += SECTION_HEADER_HEIGHT;
-        for (ei, eff) in effects.iter().enumerate() {
+        for (ei, eff) in super::property_panel_effects::display_effects(effects) {
             let rects = crate::widgets::property_panel_effects::effect_row_rects(
                 x0,
                 y,
@@ -617,23 +617,11 @@ pub fn action_button_rects_with_fill_picker(
             ));
             if eff.kind.is_shader() {
                 let [up, down] = crate::widgets::property_panel_effects::effect_order_rects(rects);
-                if ei > 0 {
-                    out.push((
-                        PropertyPanelAction::MoveEffect {
-                            from: ei,
-                            to: ei - 1,
-                        },
-                        up,
-                    ));
-                }
-                if ei + 1 < effects.len() {
-                    out.push((
-                        PropertyPanelAction::MoveEffect {
-                            from: ei,
-                            to: ei + 1,
-                        },
-                        down,
-                    ));
+                let moves = super::property_panel_effects::effect_display_moves(effects, ei);
+                for (rect, to) in [up, down].into_iter().zip(moves) {
+                    if let Some(to) = to {
+                        out.push((PropertyPanelAction::MoveEffect { from: ei, to }, rect));
+                    }
                 }
                 y += EFFECT_ROW_HEIGHT
                     + EFFECT_ROW_GAP

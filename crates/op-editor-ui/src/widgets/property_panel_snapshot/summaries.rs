@@ -272,6 +272,7 @@ impl EffectKind {
 /// as the radius and leave offset / spread at 0.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EffectSummary {
+    pub(crate) focused_from_canvas: bool,
     pub kind: EffectKind,
     pub visible: bool,
     pub offset_x: f32,
@@ -304,6 +305,7 @@ impl EffectSummary {
         use jian_ops_schema::style::PenEffect;
         match e {
             PenEffect::Shadow(s) => EffectSummary {
+                focused_from_canvas: false,
                 kind: EffectKind::Shadow,
                 visible: s.visible != Some(false),
                 offset_x: s.offset_x,
@@ -320,6 +322,7 @@ impl EffectSummary {
                 shader_notice: None,
             },
             PenEffect::Blur(b) => EffectSummary {
+                focused_from_canvas: false,
                 kind: EffectKind::LayerBlur,
                 visible: b.visible != Some(false),
                 offset_x: 0.0,
@@ -331,6 +334,7 @@ impl EffectSummary {
                 shader_notice: None,
             },
             PenEffect::BackgroundBlur(b) => EffectSummary {
+                focused_from_canvas: false,
                 kind: EffectKind::BackgroundBlur,
                 visible: b.visible != Some(false),
                 offset_x: 0.0,
@@ -342,6 +346,7 @@ impl EffectSummary {
                 shader_notice: None,
             },
             PenEffect::Shader(s) => EffectSummary {
+                focused_from_canvas: false,
                 kind: match s.preset.as_deref() {
                     Some("ascii") => EffectKind::ShaderAscii,
                     Some("dispersion") => EffectKind::ShaderDispersion,

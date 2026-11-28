@@ -488,6 +488,7 @@ impl EditorState {
             self.finish_instance_write(scope);
         }
         if wrote && self.snapshot_for_history() != before {
+            self.editor_ui.dismiss_ascii_effect_focus();
             self.history_push_past(before);
         }
         wrote
