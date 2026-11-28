@@ -81,8 +81,10 @@ Run the isolated browser replay with the candidate's already-built
 server and CanvasKit bundle. It creates empty scratch files and fresh
 Chrome profiles on OS-assigned loopback ports. It verifies wide and narrow
 pointer clicks, a selected authored frame, editor focus, remaining live
-motion and one Undo. Use `--baseline` with a pre-R123 bundle. The existing
-R91 replay also checks selected-shape fills, edits, keyboard and Undo.
+motion, File → Save with HTTP 200, one Undo and cold reopen in a fresh web
+server and Chrome profile. Use `--baseline` with a pre-R123 bundle. The
+existing R91 replay also checks selected-shape fills, edits, keyboard and
+Undo in both motion modes.
 
 ```sh
 r123_out=$(mktemp -d)
@@ -95,3 +97,42 @@ PYTHONDONTWRITEBYTECODE=1 python3 docs/testing/goodies_shader_example_replay.py 
 PYTHONDONTWRITEBYTECODE=1 python3 docs/testing/goodies_shader_tiles_replay.py \
   --daemon "$server" --bundle "$bundle" --out "$r123_out/selected-and-keyboard"
 ```
+
+## Integrated result
+
+The staged release (`f9fb17268` + `ed345e376`) passed both viewports at
+DPR 2 in Chrome. The same trusted click on the old package left the
+dialog open and authored nothing at either width.
+
+| Viewport | OpenPencil selected frame on screen | Changed RGB bytes inside authored area, normal / reduced | Save / startup / Undo |
+| --- | --- | --- | --- |
+| 1298 × 1029 | Centre ≈ (868, 514.5), matching the wide Pen sample | 101,402 / 101,251 | HTTP 200, same saved frame fields on cold startup, one Undo restores the blank document |
+| 562 × 720 | Centre ≈ (290, 360) with a full Inspector. Pen's centre was ≈ (500, 360) without one | 42,809 / 42,846 | HTTP 200, same saved frame fields on cold startup, one Undo restores the blank document |
+
+Chrome samples were taken from the canvas after Goodies closed. OpenPencil
+returns focus to its editor accessibility mirror rather than Pen's BODY.
+Selected-shape replay passed in both motion modes. It added just one
+frontmost fill, preserved both prior fills and their opacity, then verified
+parameter editing, pointer and keyboard activation, and Undo. The gallery
+stopped animating when not hovered and skipped hover animation altogether
+under reduced motion. The picture is not a reconstruction of Pen's
+seven-child ASCII Echo scene. Multiselection, hidden targets and exact
+compact placement are follow-up work (R128). The unauthenticated local
+flow was exercised in Chrome. The native result here is Rust test coverage,
+not a desktop window interaction or a collaborative insertion claim.
+
+The formal wasm is 6,276,927 gzip bytes with zero `env.*` imports. The
+widget boundary passed and the native–web duplication check was 3,549
+lines against the unchanged 3,550-line ceiling. Rust passed 10 Goodies
+checks and 235 more filtered test executions across scene templates,
+Asset Center, accessibility and editor workspace. All builds used the
+same Cargo `target` directory.
+
+[Chrome preview with a disposable file](http://127.0.0.1:4316/) ·
+[Wide reopened canvas](r123-goodies-integration/wide-reopened.png) ·
+[Narrow selected screenshot](r123-goodies-integration/narrow-selected.png) ·
+[Saved editable sample](r123-goodies-integration/shader-example.op) ·
+[Integration receipts](r123-goodies-integration/receipts.json).
+The preview was verified with a fresh Chrome at port 4316. This host's
+Orca embedded browser could not create a plain WebGL or WebGL2 context.
+Previously running previews on ports 4310–4315 were not replaced.

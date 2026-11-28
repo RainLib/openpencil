@@ -6,27 +6,45 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import shutil
 import time
 from urllib.request import urlopen
 
-from goodies_asset_center_replay import ADD_MATERIAL, DIALOG, TABS, TRIGGER, preview_pixels, until
+from goodies_asset_center_replay import (
+    ADD_MATERIAL, DIALOG, FILE_SAVE, FILE_TRIGGER, TABS, TRIGGER, preview_pixels, until,
+)
 from goodies_shader_tiles_replay import LocalChrome, click, local_daemon
+
+
+def setup_viewport(browser, size, reduced):
+    w, h = size
+    motion = "matchMedia('(prefers-reduced-motion: reduce)').matches"
+    browser.call("media-motion", reduced)
+    browser.call("resize", dict(w=w, h=h, dpr=2))
+    viewport = browser.js(f"[innerWidth,innerHeight,devicePixelRatio,{motion}]")
+    assert viewport == [w, h, 2, reduced], viewport
+    return viewport
+
+
+def controls(browser):
+    return browser.js("""Object.fromEntries([...document.querySelectorAll('[data-op-a11y-id]')]
+      .map(e => [e.dataset.opA11yId, {
+        label:e.ariaLabel, role:e.getAttribute('role'), selected:e.getAttribute('aria-selected'),
+        box:e.getAttribute('data-op-bounds')?.split(',').map(Number)
+      }]))""")
+
+
+def document(url):
+    with urlopen(url + "api/mcp/document", timeout=4) as response:
+        return json.load(response)["document"]
 
 
 def replay(browser, url, args, size):
     w, h = size
-    motion = "matchMedia('(prefers-reduced-motion: reduce)').matches"
-    browser.call("media-motion", args.reduce)
-    browser.call("resize", dict(w=w, h=h, dpr=2))
-    viewport = browser.js(f"[innerWidth,innerHeight,devicePixelRatio,{motion}]")
-    assert viewport == [w, h, 2, args.reduce], viewport
+    viewport = setup_viewport(browser, size, args.reduce)
 
     def ui():
-        return browser.js("""Object.fromEntries([...document.querySelectorAll('[data-op-a11y-id]')]
-          .map(e => [e.dataset.opA11yId, {
-            label:e.ariaLabel, role:e.getAttribute('role'), selected:e.getAttribute('aria-selected'),
-            box:e.getAttribute('data-op-bounds')?.split(',').map(Number)
-          }]))""")
+        return controls(browser)
 
     def click_id(ident):
         item = until(lambda: ui().get(str(ident)), bool, f"Missing control {ident}", 30)
@@ -34,8 +52,7 @@ def replay(browser, url, args, size):
         click(browser, [(l+r)*.5, (t+b)*.5])
 
     def doc():
-        with urlopen(url + "api/mcp/document", timeout=4) as response:
-            return json.load(response)["document"]
+        return document(url)
 
     def focus():
         return browser.js("[document.activeElement.tagName, document.activeElement.id]")
@@ -94,6 +111,20 @@ def replay(browser, url, args, size):
     ))
     report["canvas-motion"] = {"region": roi, "changed-rgb-bytes": changes}
     assert changes > 100, "The authored ambient shader did not advance"
+
+    # Follow File > Save, not a test-only write, then freeze the exact bytes
+    # for startup in another daemon and another browser profile.
+    browser.call("watch-local-save")
+    click_id(FILE_TRIGGER)
+    click_id(FILE_SAVE)
+    statuses = until(lambda: browser.call("local-save-status"), lambda rows: 200 in rows,
+                     "The real File action did not save with HTTP 200")
+    disk = browser.out / "editable.op"
+    saved = browser.out / "saved.op"
+    assert json.loads(disk.read_bytes())["children"] == [frame]
+    shutil.copyfile(disk, saved)
+    report["save"] = {"statuses": statuses, "sha256": hashlib.sha256(saved.read_bytes()).hexdigest()}
+
     browser.call("key", "Meta+z")
     restored = until(doc, lambda d: not d["children"], "One Undo did not restore the empty canvas")
     assert restored == before, restored
@@ -101,6 +132,25 @@ def replay(browser, url, args, size):
     report["undo"] = "empty document and no selection"
     browser.snapshot("undo")
     return report
+
+
+def cold_reopen(args, size, report):
+    saved = args.out / "saved.op"
+    args.out = args.out / "cold"
+    args.out.mkdir(exist_ok=True)
+    with local_daemon(args, saved_document=saved) as url:
+        browser = LocalChrome(args.out, url)
+        try:
+            setup_viewport(browser, size, args.reduce)
+            assert document(url)["children"] == [report["authored"]]
+            row = until(lambda: next((entry for entry in controls(browser).values()
+                                     if entry["role"] == "treeitem"
+                                     and entry["label"] == report["authored"]["name"]), None),
+                        bool, "The saved frame did not open in the workspace")
+            browser.snapshot("reopened")
+            report["cold-reopen"] = {"layer": row["label"], "all-authored-fields-match": True}
+        finally:
+            browser.close()
 
 
 def main():
@@ -123,9 +173,11 @@ def main():
             with local_daemon(case, blank=True) as url:
                 browser = LocalChrome(case.out, url)
                 try:
-                    report[tag] = replay(browser, url, args, size)
+                    report[tag] = replay(browser, url, case, size)
                 finally:
                     browser.close()
+            if not args.baseline:
+                cold_reopen(case, size, report[tag])
     finally:
         (args.out / "receipts.json").write_text(json.dumps(report, indent=2) + "\n")
 

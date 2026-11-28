@@ -37,9 +37,12 @@ class LocalChrome(Scratch):
 
 
 @contextmanager
-def local_daemon(args, *, blank=False):
+def local_daemon(args, *, blank=False, saved_document=None):
     copy = args.out / "editable.op"
-    if blank:
+    if saved_document is not None:
+        assert not blank
+        shutil.copyfile(saved_document, copy)
+    elif blank:
         copy.write_text('{"version":"1.0","children":[]}\n')
     else:
         shutil.copyfile(ROOT / "docs/testing/fixtures/goodies-shader-shape.op", copy)

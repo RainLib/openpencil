@@ -50,12 +50,15 @@ try {
     ws.addEventListener('open',resolve,{once:true});
     ws.addEventListener('error',reject,{once:true});
   });
-  const pending = new Map(), choosers = [], requests = [];
+  const pending = new Map(), choosers = [], requests = [], saveStatuses = [];
+  const localSave = penReference || localHtml ? null : new URL('/api/file/save', url).href;
   let next = 0;
   ws.addEventListener('message', ({data}) => {
     const item = JSON.parse(data);
     if (item.method === 'Page.fileChooserOpened') choosers.push(item.params.backendNodeId);
     if (localHtml && item.method === 'Network.requestWillBeSent') requests.push(item.params.request.url);
+    if (localSave && item.method === 'Network.responseReceived' && item.params.response.url === localSave)
+      saveStatuses.push(item.params.response.status);
     if (!pending.has(item.id)) return;
     const {resolve,reject} = pending.get(item.id);
     pending.delete(item.id);
@@ -98,6 +101,13 @@ try {
       case 'requests':
         assert.ok(localHtml, 'Request trace is scoped to the local HTML artifact');
         return requests;
+      case 'watch-local-save':
+        assert.ok(localSave, 'Save tracing is scoped to the disposable local editor');
+        saveStatuses.length = 0;
+        return cdp('Network.enable');
+      case 'local-save-status':
+        assert.ok(localSave, 'Save tracing is scoped to the disposable local editor');
+        return saveStatuses;
       case 'resize': return resize(value);
       case 'goto': return cdp('Page.navigate',{url:url.href});
       case 'move':
