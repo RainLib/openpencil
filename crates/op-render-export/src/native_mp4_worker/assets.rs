@@ -8,7 +8,9 @@ use jian_ops_schema::style::ShaderTexture;
 use op_editor_ui::layout_scene::{SceneEffectStage, SceneFillLayer, SceneNode, SceneShader};
 use skia_safe::{codec, AlphaType, Codec, ColorType, Data, ImageInfo};
 
-pub(super) fn validate(root: &SceneNode) -> Result<(), String> {
+use super::WorkerError;
+
+pub(super) fn validate(root: &SceneNode) -> Result<(), WorkerError> {
     let mut sources = BTreeSet::new();
     let mut pending = vec![root];
     while let Some(node) = pending.pop() {
@@ -16,7 +18,9 @@ pub(super) fn validate(root: &SceneNode) -> Result<(), String> {
             continue;
         }
         if node.video.is_some() {
-            return Err("the isolated MP4 worker does not resolve video sources".into());
+            return Err(WorkerError::VideoSource {
+                node_id: node.id.clone(),
+            });
         }
         sources.extend(node.image_src.as_deref());
         for fill in &node.fill_layers {
@@ -41,13 +45,12 @@ pub(super) fn validate(root: &SceneNode) -> Result<(), String> {
 
     for source in sources {
         if !source.starts_with("data:") {
-            return Err(format!(
-                "image missing from the authorized snapshot or not local: {:?}",
-                source.chars().take(140).collect::<String>()
-            ));
+            return Err(WorkerError::ImageUnavailable {
+                reference: source.to_owned(),
+            });
         }
         if !decodes(source) {
-            return Err("invalid or unsupported bitmap in the MP4 snapshot".into());
+            return Err(WorkerError::InvalidBitmap);
         }
     }
     Ok(())

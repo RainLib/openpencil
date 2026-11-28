@@ -11,6 +11,8 @@ use op_editor_core::{EditorState, NodeId};
 use serde::{Deserialize, Serialize};
 
 mod assets;
+mod error;
+pub use error::WorkerError;
 
 pub const MAX_SNAPSHOT_BYTES: usize = 64 * 1024 * 1024;
 pub const RESPONSE: &[u8] = b"OPMP4\0\x01";
@@ -36,7 +38,7 @@ pub fn freeze(
     state: &EditorState,
     plan: MotionExportRequest,
     authorized: &ProjectImages,
-) -> Result<Vec<u8>, String> {
+) -> Result<Vec<u8>, WorkerError> {
     check_format(&plan)?;
     let selection = (state.selection_count() == 1 && state.selection.anchor.is_real())
         .then(|| state.selection.anchor.as_str().to_owned());
@@ -58,47 +60,57 @@ pub fn freeze(
         selection,
         plan,
         project_images,
-    })
-    .map_err(|error| error.to_string())?;
+    })?;
     if payload.len() > MAX_SNAPSHOT_BYTES {
-        return Err("MP4 worker snapshot exceeds 64 MiB".into());
+        return Err(WorkerError::SnapshotTooLarge {
+            observed_bytes: payload.len(),
+            limit: MAX_SNAPSHOT_BYTES,
+        });
     }
     Ok(payload)
 }
 
-pub fn run_snapshot(input: impl Read) -> Result<Vec<u8>, String> {
+pub fn run_snapshot(input: impl Read) -> Result<Vec<u8>, WorkerError> {
     let mut bytes = Vec::new();
     input
         .take(MAX_SNAPSHOT_BYTES as u64 + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|error| error.to_string())?;
+        .read_to_end(&mut bytes)?;
     if bytes.len() > MAX_SNAPSHOT_BYTES {
-        return Err("MP4 worker snapshot exceeds 64 MiB".into());
+        return Err(WorkerError::SnapshotTooLarge {
+            observed_bytes: bytes.len(),
+            limit: MAX_SNAPSHOT_BYTES,
+        });
     }
-    let request: Snapshot = serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
+    let request: Snapshot = serde_json::from_slice(&bytes)?;
     drop(bytes);
     if request.version != VERSION {
-        return Err("unsupported MP4 worker protocol version".into());
+        return Err(WorkerError::ProtocolVersion {
+            received: request.version,
+            expected: VERSION,
+        });
     }
     check_format(&request.plan)?;
     let authored = relative_image_sources(&request.document);
-    if request
+    if let Some(key) = request
         .project_images
         .keys()
-        .any(|key| !authored.contains(key))
+        .find(|key| !authored.contains(*key))
     {
-        return Err("MP4 worker received an image not referenced by this document".into());
+        return Err(WorkerError::UnreferencedImage { key: key.clone() });
     }
     let received = request.project_images.len();
-    let images = ProjectImages::from_wire(
-        serde_json::to_value(request.project_images).map_err(|error| error.to_string())?,
-    );
+    let images = ProjectImages::from_wire(serde_json::to_value(request.project_images)?);
     if images.len() != received {
-        return Err("invalid or oversized MP4 worker image bindings".into());
+        return Err(WorkerError::InvalidImageBindings {
+            received,
+            accepted: images.len(),
+        });
     }
     let mut state = EditorState::from_document(request.document);
     if !state.set_active_page(request.active_page) {
-        return Err("MP4 worker active page is out of bounds".into());
+        return Err(WorkerError::ActivePageOutOfBounds {
+            index: request.active_page,
+        });
     }
     if let Some(id) = request.selection {
         if let Some(id) = NodeId::new_opt(id) {
@@ -127,19 +139,82 @@ pub fn run_snapshot(input: impl Read) -> Result<Vec<u8>, String> {
             .ok_or_else(|| crate::ExportError::NodeNotFoundOnActivePage {
                 node_id: request.plan.root_id.clone(),
             })?;
-        assets::validate(selected).map_err(|reason| crate::ExportError::MotionEncoding {
+        assets::validate(selected).map_err(|error| crate::ExportError::MotionEncoding {
             format: "MP4",
-            reason,
+            reason: error.to_string(),
         })
-    })
-    .map_err(|error| error.to_string())?;
+    })?;
     Ok(bytes)
 }
 
-fn check_format(plan: &MotionExportRequest) -> Result<(), String> {
+fn check_format(plan: &MotionExportRequest) -> Result<(), WorkerError> {
     if plan.format == MotionExportFormat::Mp4 {
         Ok(())
     } else {
-        Err("the isolated worker accepts only an MP4 export plan".into())
+        Err(WorkerError::NonMp4Plan {
+            format: plan.format,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use op_editor_core::motion_export::{MotionExportBackground, MotionExportTrigger};
+
+    fn plan(format: MotionExportFormat) -> MotionExportRequest {
+        MotionExportRequest {
+            root_id: "board".to_owned(),
+            format,
+            trigger: MotionExportTrigger::Mount,
+            fps: 12,
+            scale: 1.0,
+            duration_ms: None,
+            repeat: true,
+            background: MotionExportBackground::White,
+            reduced_motion: None,
+        }
+    }
+
+    #[test]
+    fn worker_error_keeps_wire_version_and_plan_details() {
+        let state = EditorState::new();
+        let images = ProjectImages::default();
+        let error = freeze(&state, plan(MotionExportFormat::Gif), &images).unwrap_err();
+        assert!(matches!(
+            error,
+            WorkerError::NonMp4Plan {
+                format: MotionExportFormat::Gif
+            }
+        ));
+        assert_eq!(
+            error.to_string(),
+            "the isolated worker accepts only an MP4 export plan"
+        );
+
+        let snapshot = freeze(&state, plan(MotionExportFormat::Mp4), &images).unwrap();
+        let mut wire: serde_json::Value = serde_json::from_slice(&snapshot).unwrap();
+        assert_eq!(wire["version"], VERSION);
+        wire["version"] = 0.into();
+        let error = run_snapshot(serde_json::to_vec(&wire).unwrap().as_slice()).unwrap_err();
+        assert!(matches!(
+            error,
+            WorkerError::ProtocolVersion {
+                received: 0,
+                expected: VERSION
+            }
+        ));
+        assert_eq!(error.to_string(), "unsupported MP4 worker protocol version");
+    }
+
+    #[test]
+    fn bitmap_diagnostics_keep_the_existing_unicode_truncation() {
+        let kept = format!("{}\"\\", "素材".repeat(69));
+        let reference = format!("{kept}omitted.png");
+        let error = WorkerError::ImageUnavailable { reference };
+        assert_eq!(
+            error.to_string(),
+            format!("image missing from the authorized snapshot or not local: {kept:?}")
+        );
     }
 }
