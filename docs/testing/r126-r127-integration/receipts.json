@@ -1,0 +1,1144 @@
+{
+  "status": "runtime-diagnostic-only",
+  "wasmSha256": "b86cf9b3634b654140081508b7773ec3e11f287c43d5e0c2e3311e91adc287c4",
+  "formalEarlierCandidate": {
+    "gzipBytes": 6308242,
+    "ceiling": 6291456,
+    "envImports": 0,
+    "extraWasmOptExperimentGzipBytes": 6388080
+  },
+  "testedCommits": [
+    "9585e5726",
+    "a59938043",
+    "c053d878d",
+    "53e99d8fd"
+  ],
+  "tests": {
+    "flexCore": 6,
+    "gradientCoreAndUi": 8,
+    "nativeMenus": 24,
+    "i18n": 31,
+    "propertyPanelFilterExecutions": 339
+  },
+  "localeCatalog": {
+    "locales": 15,
+    "entries": 2305
+  },
+  "flex": {
+    "1298": {
+      "viewport": [
+        1298,
+        1029,
+        2
+      ],
+      "cases": [
+        {
+          "page": 0,
+          "activation": "pointer",
+          "frame": {
+            "type": "frame",
+            "id": "n100",
+            "name": "Frame 1",
+            "x": 55,
+            "y": -92,
+            "layout": "vertical",
+            "gap": 10,
+            "padding": 10,
+            "children": [
+              {
+                "type": "rectangle",
+                "id": "sample-rectangle",
+                "name": "Rectangle",
+                "width": 74,
+                "height": 47,
+                "fill": [
+                  {
+                    "type": "solid",
+                    "color": "#CCCCCC"
+                  }
+                ]
+              }
+            ]
+          },
+          "undoRedo": true
+        },
+        {
+          "page": 1,
+          "activation": "menu-keyboard",
+          "frame": {
+            "type": "frame",
+            "id": "sample-frame",
+            "name": "Replace Frame",
+            "x": -219,
+            "y": -56,
+            "layout": "vertical",
+            "gap": 33,
+            "padding": [
+              31,
+              177,
+              48,
+              18
+            ],
+            "clipContent": true,
+            "fill": [
+              {
+                "type": "solid",
+                "color": "#FFFFFF"
+              }
+            ],
+            "children": [
+              {
+                "type": "rectangle",
+                "id": "source",
+                "name": "Nested Source",
+                "width": 41,
+                "height": 33,
+                "fill": [
+                  {
+                    "type": "solid",
+                    "color": "#CCCCCC"
+                  }
+                ]
+              },
+              {
+                "type": "rectangle",
+                "id": "target",
+                "name": "Nested Target",
+                "width": 54,
+                "height": 53,
+                "fill": [
+                  {
+                    "type": "solid",
+                    "color": "#CCCCCC"
+                  }
+                ]
+              },
+              {
+                "type": "rectangle",
+                "id": "neighbor",
+                "name": "Nested Neighbor",
+                "width": 35,
+                "height": 34,
+                "fill": [
+                  {
+                    "type": "solid",
+                    "color": "#CCCCCC"
+                  }
+                ]
+              }
+            ]
+          },
+          "undoRedo": true
+        }
+      ],
+      "trustedInputs": 27
+    },
+    "820": {
+      "viewport": [
+        820,
+        760,
+        2
+      ],
+      "cases": [
+        {
+          "page": 0,
+          "activation": "shortcut",
+          "frame": {
+            "type": "frame",
+            "id": "n100",
+            "name": "Frame 1",
+            "x": 55,
+            "y": -92,
+            "layout": "vertical",
+            "gap": 10,
+            "padding": 10,
+            "children": [
+              {
+                "type": "rectangle",
+                "id": "sample-rectangle",
+                "name": "Rectangle",
+                "width": 74,
+                "height": 47,
+                "fill": [
+                  {
+                    "type": "solid",
+                    "color": "#CCCCCC"
+                  }
+                ]
+              }
+            ]
+          },
+          "undoRedo": true
+        },
+        {
+          "page": 1,
+          "activation": "pointer",
+          "frame": {
+            "type": "frame",
+            "id": "sample-frame",
+            "name": "Replace Frame",
+            "x": -219,
+            "y": -56,
+            "layout": "vertical",
+            "gap": 33,
+            "padding": [
+              31,
+              177,
+              48,
+              18
+            ],
+            "clipContent": true,
+            "fill": [
+              {
+                "type": "solid",
+                "color": "#FFFFFF"
+              }
+            ],
+            "children": [
+              {
+                "type": "rectangle",
+                "id": "source",
+                "name": "Nested Source",
+                "width": 41,
+                "height": 33,
+                "fill": [
+                  {
+                    "type": "solid",
+                    "color": "#CCCCCC"
+                  }
+                ]
+              },
+              {
+                "type": "rectangle",
+                "id": "target",
+                "name": "Nested Target",
+                "width": 54,
+                "height": 53,
+                "fill": [
+                  {
+                    "type": "solid",
+                    "color": "#CCCCCC"
+                  }
+                ]
+              },
+              {
+                "type": "rectangle",
+                "id": "neighbor",
+                "name": "Nested Neighbor",
+                "width": 35,
+                "height": 34,
+                "fill": [
+                  {
+                    "type": "solid",
+                    "color": "#CCCCCC"
+                  }
+                ]
+              }
+            ]
+          },
+          "undoRedo": true
+        }
+      ],
+      "trustedInputs": 23
+    }
+  },
+  "gradient": {
+    "wide": {
+      "viewport": [
+        1100,
+        760,
+        2
+      ],
+      "geometry": {
+        "entry": [
+          887,
+          493,
+          90,
+          24
+        ],
+        "frame": [
+          603,
+          388.5,
+          264,
+          233
+        ],
+        "threeStops": [
+          603,
+          374.5,
+          264,
+          261
+        ],
+        "nested": [
+          575,
+          256.5,
+          226,
+          298
+        ]
+      },
+      "canvasPan": null,
+      "network": {
+        "staticGets": 44,
+        "applicationOrProviderRequestsDelivered": 0,
+        "blocked": {
+          "GET http://127.0.0.1:52536/api/ai/models": 1,
+          "GET http://127.0.0.1:52536/api/auth/status": 1,
+          "GET http://127.0.0.1:52536/api/collab/state": 32,
+          "GET http://127.0.0.1:52536/api/mcp/events": 3,
+          "GET http://127.0.0.1:52536/api/mcp/indicators": 32,
+          "GET http://127.0.0.1:52536/api/mcp/server": 3,
+          "GET http://127.0.0.1:52536/api/mcp/version": 32,
+          "GET http://127.0.0.1:52536/api/settings/credential-policy": 1,
+          "POST http://127.0.0.1:52536/api/file/unbind": 1,
+          "POST http://127.0.0.1:52536/api/mcp/selection": 2,
+          "POST http://127.0.0.1:52536/api/mcp/sync-reset": 2
+        }
+      },
+      "stages": {
+        "editor": {
+          "pngSha256": "ef92003165419f44e7c42ca1dc84403b641693546a304e14ed0c96a43c89fab9",
+          "pane": [
+            871,
+            52,
+            221,
+            700
+          ],
+          "selection": "Path",
+          "sidebar": [
+            12,
+            182,
+            28,
+            28
+          ],
+          "canvas": [
+            0,
+            52,
+            871,
+            708
+          ],
+          "zoom": "100%",
+          "ready": false,
+          "active": {
+            "tag": "BODY",
+            "label": null
+          },
+          "paint": [
+            [
+              40,
+              165,
+              126
+            ],
+            [
+              101,
+              123,
+              170
+            ],
+            [
+              187,
+              64,
+              231
+            ]
+          ],
+          "probes": [
+            [
+              38,
+              167,
+              125
+            ],
+            [
+              188,
+              63,
+              231
+            ]
+          ]
+        },
+        "tab-opacity-applied": {
+          "pngSha256": "76514aaa5dc7b443efbee1b2e8107b62503fd4fdd360585db0f9e08b5fd2d99b",
+          "pane": [
+            871,
+            52,
+            221,
+            700
+          ],
+          "selection": "Path",
+          "sidebar": [
+            12,
+            182,
+            28,
+            28
+          ],
+          "canvas": [
+            0,
+            52,
+            871,
+            708
+          ],
+          "zoom": "100%",
+          "ready": false,
+          "active": {
+            "tag": "BODY",
+            "label": null
+          },
+          "paint": [
+            [
+              46,
+              96,
+              94
+            ],
+            [
+              105,
+              78,
+              149
+            ],
+            [
+              188,
+              52,
+              225
+            ]
+          ],
+          "probes": [
+            [
+              56,
+              146,
+              104
+            ]
+          ]
+        },
+        "color-applied": {
+          "pngSha256": "1a144de021b959eb7172601d1cb0896b7e75c2ba61b71575366c005d74218c27",
+          "pane": [
+            871,
+            52,
+            221,
+            700
+          ],
+          "selection": "Path",
+          "sidebar": [
+            12,
+            182,
+            28,
+            28
+          ],
+          "canvas": [
+            0,
+            52,
+            871,
+            708
+          ],
+          "zoom": "100%",
+          "ready": false,
+          "active": {
+            "tag": "BODY",
+            "label": null
+          },
+          "paint": [
+            [
+              249,
+              156,
+              65
+            ],
+            [
+              238,
+              117,
+              130
+            ],
+            [
+              222,
+              62,
+              220
+            ]
+          ],
+          "probes": [
+            [
+              255,
+              176,
+              32
+            ],
+            [
+              247,
+              149,
+              77
+            ],
+            [
+              224,
+              66,
+              214
+            ]
+          ]
+        },
+        "rail-held": {
+          "pngSha256": "884d6c220e8f8335fcb682488a2990219d01c6358bcf31b25f0b246c817f0506",
+          "pane": [
+            871,
+            52,
+            221,
+            700
+          ],
+          "selection": "Path",
+          "sidebar": [
+            12,
+            182,
+            28,
+            28
+          ],
+          "canvas": [
+            0,
+            52,
+            871,
+            708
+          ],
+          "zoom": "100%",
+          "ready": false,
+          "active": {
+            "tag": "BODY",
+            "label": null
+          },
+          "paint": [
+            [
+              27,
+              174,
+              118
+            ],
+            [
+              65,
+              148,
+              145
+            ],
+            [
+              170,
+              76,
+              219
+            ]
+          ],
+          "probes": [
+            [
+              85,
+              134,
+              159
+            ]
+          ]
+        },
+        "rail-single-undo": {
+          "pngSha256": "43811b44cd08263d4de0bb5b4f931653fc36f87a138833ae477dcef6804baa4b",
+          "pane": [
+            871,
+            52,
+            221,
+            700
+          ],
+          "selection": "Path",
+          "sidebar": [
+            12,
+            182,
+            28,
+            28
+          ],
+          "canvas": [
+            0,
+            52,
+            871,
+            708
+          ],
+          "zoom": "100%",
+          "ready": false,
+          "active": {
+            "tag": "BODY",
+            "label": null
+          },
+          "paint": [
+            [
+              40,
+              165,
+              126
+            ],
+            [
+              101,
+              123,
+              170
+            ],
+            [
+              187,
+              64,
+              231
+            ]
+          ],
+          "probes": [
+            [
+              38,
+              167,
+              125
+            ],
+            [
+              188,
+              63,
+              231
+            ],
+            [
+              41,
+              53,
+              73
+            ]
+          ]
+        },
+        "nested-red-applied": {
+          "pngSha256": "608e81eabf70a25e15946dba3056dee3331ffa2ffa99bad992262208b2cbf7c9",
+          "pane": [
+            871,
+            52,
+            221,
+            700
+          ],
+          "selection": "Path",
+          "sidebar": [
+            12,
+            182,
+            28,
+            28
+          ],
+          "canvas": [
+            0,
+            52,
+            871,
+            708
+          ],
+          "zoom": "100%",
+          "ready": false,
+          "active": {
+            "tag": "BODY",
+            "label": null
+          },
+          "probes": [
+            [
+              128,
+              187,
+              104
+            ]
+          ]
+        },
+        "outside-inspector-name": {
+          "pngSha256": "237b14600307e81e5d1463791c866b23fe1765ecab17b2560119f99062e1626d",
+          "pane": [
+            871,
+            52,
+            221,
+            700
+          ],
+          "selection": "Path",
+          "sidebar": [
+            12,
+            182,
+            28,
+            28
+          ],
+          "canvas": [
+            0,
+            52,
+            871,
+            708
+          ],
+          "zoom": "100%",
+          "ready": false,
+          "active": {
+            "tag": "INPUT",
+            "label": null,
+            "value": "123ABC"
+          },
+          "paint": [
+            [
+              40,
+              165,
+              126
+            ],
+            [
+              101,
+              123,
+              170
+            ],
+            [
+              187,
+              64,
+              231
+            ]
+          ],
+          "probes": [
+            [
+              24,
+              24,
+              27
+            ],
+            [
+              24,
+              24,
+              27
+            ]
+          ]
+        }
+      }
+    },
+    "narrow": {
+      "viewport": [
+        760,
+        760,
+        2
+      ],
+      "geometry": {
+        "entry": [
+          547,
+          493,
+          90,
+          24
+        ],
+        "frame": [
+          263,
+          388.5,
+          264,
+          233
+        ],
+        "threeStops": [
+          263,
+          374.5,
+          264,
+          261
+        ],
+        "nested": [
+          235,
+          256.5,
+          226,
+          298
+        ]
+      },
+      "canvasPan": {
+        "trusted": "Space drag",
+        "dx": -200,
+        "beforeOrigin": [
+          333,
+          332.5
+        ],
+        "afterOrigin": [
+          133,
+          332.5
+        ]
+      },
+      "network": {
+        "staticGets": 44,
+        "applicationOrProviderRequestsDelivered": 0,
+        "blocked": {
+          "GET http://127.0.0.1:52775/api/ai/models": 1,
+          "GET http://127.0.0.1:52775/api/auth/status": 1,
+          "GET http://127.0.0.1:52775/api/collab/state": 33,
+          "GET http://127.0.0.1:52775/api/mcp/events": 3,
+          "GET http://127.0.0.1:52775/api/mcp/indicators": 33,
+          "GET http://127.0.0.1:52775/api/mcp/server": 3,
+          "GET http://127.0.0.1:52775/api/mcp/version": 33,
+          "GET http://127.0.0.1:52775/api/settings/credential-policy": 1,
+          "POST http://127.0.0.1:52775/api/file/unbind": 1,
+          "POST http://127.0.0.1:52775/api/mcp/selection": 4,
+          "POST http://127.0.0.1:52775/api/mcp/sync-reset": 2
+        }
+      },
+      "stages": {
+        "editor": {
+          "pngSha256": "23f2a8870428714885d04fefb08f363a37f5f18477a5450b0c3f267aeb1920d9",
+          "pane": [
+            531,
+            52,
+            221,
+            700
+          ],
+          "selection": "Path",
+          "sidebar": [
+            12,
+            182,
+            28,
+            28
+          ],
+          "canvas": [
+            0,
+            52,
+            531,
+            708
+          ],
+          "zoom": "100%",
+          "ready": false,
+          "active": {
+            "tag": "BODY",
+            "label": null
+          },
+          "paint": [
+            [
+              41,
+              164,
+              127
+            ],
+            [
+              103,
+              122,
+              171
+            ],
+            [
+              189,
+              63,
+              232
+            ]
+          ],
+          "probes": [
+            [
+              38,
+              167,
+              125
+            ],
+            [
+              188,
+              63,
+              231
+            ]
+          ]
+        },
+        "tab-opacity-applied": {
+          "pngSha256": "134d02f41721d10928a61baddc1712423003b64dab57e1647f4a75d5602cba7f",
+          "pane": [
+            531,
+            52,
+            221,
+            700
+          ],
+          "selection": "Path",
+          "sidebar": [
+            12,
+            182,
+            28,
+            28
+          ],
+          "canvas": [
+            0,
+            52,
+            531,
+            708
+          ],
+          "zoom": "100%",
+          "ready": false,
+          "active": {
+            "tag": "BODY",
+            "label": null
+          },
+          "paint": [
+            [
+              48,
+              96,
+              95
+            ],
+            [
+              107,
+              77,
+              150
+            ],
+            [
+              190,
+              52,
+              227
+            ]
+          ],
+          "probes": [
+            [
+              56,
+              146,
+              104
+            ]
+          ]
+        },
+        "color-applied": {
+          "pngSha256": "9e944ad792067554302f0c8fd40424d81fdf8d6c68d8ded66c17779f41fdacad",
+          "pane": [
+            531,
+            52,
+            221,
+            700
+          ],
+          "selection": "Path",
+          "sidebar": [
+            12,
+            182,
+            28,
+            28
+          ],
+          "canvas": [
+            0,
+            52,
+            531,
+            708
+          ],
+          "zoom": "100%",
+          "ready": false,
+          "active": {
+            "tag": "BODY",
+            "label": null
+          },
+          "paint": [
+            [
+              249,
+              155,
+              67
+            ],
+            [
+              238,
+              116,
+              131
+            ],
+            [
+              222,
+              61,
+              222
+            ]
+          ],
+          "probes": [
+            [
+              255,
+              176,
+              32
+            ],
+            [
+              247,
+              149,
+              77
+            ],
+            [
+              224,
+              66,
+              214
+            ]
+          ]
+        },
+        "rail-held": {
+          "pngSha256": "93a23480ceb214ed72cae12333f254610d00c51252fc1e2fef421bb7e2e5080a",
+          "pane": [
+            531,
+            52,
+            221,
+            700
+          ],
+          "selection": "Path",
+          "sidebar": [
+            12,
+            182,
+            28,
+            28
+          ],
+          "canvas": [
+            0,
+            52,
+            531,
+            708
+          ],
+          "zoom": "100%",
+          "ready": false,
+          "active": {
+            "tag": "BODY",
+            "label": null
+          },
+          "paint": [
+            [
+              28,
+              173,
+              118
+            ],
+            [
+              66,
+              147,
+              145
+            ],
+            [
+              172,
+              74,
+              220
+            ]
+          ],
+          "probes": [
+            [
+              85,
+              134,
+              159
+            ]
+          ]
+        },
+        "rail-single-undo": {
+          "pngSha256": "ae8358813dd0d289e6660af2fb12ac56b7354c15cb537d1fd45606cf0b2c30c4",
+          "pane": [
+            531,
+            52,
+            221,
+            700
+          ],
+          "selection": "Path",
+          "sidebar": [
+            12,
+            182,
+            28,
+            28
+          ],
+          "canvas": [
+            0,
+            52,
+            531,
+            708
+          ],
+          "zoom": "100%",
+          "ready": false,
+          "active": {
+            "tag": "BODY",
+            "label": null
+          },
+          "paint": [
+            [
+              41,
+              164,
+              127
+            ],
+            [
+              103,
+              122,
+              171
+            ],
+            [
+              189,
+              63,
+              232
+            ]
+          ],
+          "probes": [
+            [
+              38,
+              167,
+              125
+            ],
+            [
+              188,
+              63,
+              231
+            ],
+            [
+              41,
+              53,
+              73
+            ]
+          ]
+        },
+        "nested-red-applied": {
+          "pngSha256": "86e1099f471e1d060cc0033998e8ce7f096cc92cd5409ae7ceabb69745fa8013",
+          "pane": [
+            531,
+            52,
+            221,
+            700
+          ],
+          "selection": "Path",
+          "sidebar": [
+            12,
+            182,
+            28,
+            28
+          ],
+          "canvas": [
+            0,
+            52,
+            531,
+            708
+          ],
+          "zoom": "100%",
+          "ready": false,
+          "active": {
+            "tag": "BODY",
+            "label": null
+          },
+          "probes": [
+            [
+              128,
+              187,
+              104
+            ]
+          ]
+        },
+        "outside-inspector-name": {
+          "pngSha256": "16279087b7e7217c515a4b396cd4e9e98827f8a0f9344e3df95b295f4fdbd1dd",
+          "pane": [
+            531,
+            52,
+            221,
+            700
+          ],
+          "selection": "Path",
+          "sidebar": [
+            12,
+            182,
+            28,
+            28
+          ],
+          "canvas": [
+            0,
+            52,
+            531,
+            708
+          ],
+          "zoom": "100%",
+          "ready": false,
+          "active": {
+            "tag": "INPUT",
+            "label": null,
+            "value": "123ABC"
+          },
+          "paint": [
+            [
+              41,
+              164,
+              127
+            ],
+            [
+              103,
+              122,
+              171
+            ],
+            [
+              189,
+              63,
+              232
+            ]
+          ],
+          "probes": [
+            [
+              24,
+              24,
+              27
+            ],
+            [
+              24,
+              24,
+              27
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "screenshotsSha256": {
+    "flex-narrow.png": "8df44918d5fb10ac6a9f8c6428011b15bafd62dda56f842fa24df78c425d9a10",
+    "gradient-narrow.png": "134d02f41721d10928a61baddc1712423003b64dab57e1647f4a75d5602cba7f"
+  },
+  "staticChecks": {
+    "nativeWebDuplicateLines": 3539,
+    "duplicateCeiling": 3550,
+    "widgetBoundary": "pass"
+  },
+  "priorR8Replay": {
+    "widths": [
+      1298,
+      820
+    ],
+    "rootCSSSize": [
+      176.4375,
+      454
+    ],
+    "penCSSSizeApprox": [
+      176.453,
+      454
+    ],
+    "result": "pass"
+  }
+}

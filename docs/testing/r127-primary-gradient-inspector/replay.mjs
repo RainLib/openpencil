@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { until, withChrome } from '../../../tools/replay-layer-tree-browser.mjs';
 import { withDaemon } from '../r60-slides-rail/harness.mjs';
 import { guardNetwork } from '../r118-model-picker/network.mjs';
-import { browserRun, center, chooser, delta, digest, op, verifiedWasm } from '../r124-gradient-inspector/browser.mjs';
+import { browserRun, center, chooser, delta, digest, editWitness, op, verifiedWasm } from '../r124-gradient-inspector/browser.mjs';
 
 const [outArg,bundleArg,binaryArg,only='both'] = process.argv.slice(2);
 assert(outArg&&bundleArg&&binaryArg&&['both','wide','narrow'].includes(only),
@@ -77,6 +77,31 @@ async function exercise(b,view,dir,base,localFile,old) {
   await pickPath();
   const pane=await wait(s=>s.selection==='Path'&&s.pane,'gradient path inspector');
   const g=plan(pane,old), grow=plan(pane,old,3);
+  // Never compare popup background pixels as if they were the edited Path.
+  // Keep the actual artwork and both nested editors in view at 760 CSS px.
+  const rightmost=()=>receipt.artworkOrigin[0]+Math.max(...editWitness.map(p=>p[0]));
+  const popupLeft=Math.min(g.frame[0],grow.frame[0],g.nested[0]);
+  if(rightmost()>=popupLeft){
+    const at=[Math.min(width-260,400),205];
+    const dx=popupLeft-22-rightmost();
+    const space=type=>b.cdp('Input.dispatchKeyEvent',{type,key:' ',code:'Space',windowsVirtualKeyCode:32});
+    const beforeOrigin=receipt.artworkOrigin;
+    await space('rawKeyDown');
+    try {
+      await b.drag(at,[at[0]+dx,at[1]]);
+    } finally {
+      await space('keyUp');
+    }
+    assert.equal((await read()).selection,'Path','panning preserves the actual selection');
+    // The baseline includes edge pixels and must not sample selection handles.
+    await b.click(outside);
+    await wait(s=>s.selection!=='Path','temporarily deselect for the clean baseline');
+    await step('artwork-clear-of-popover',read,{locate:true});
+    receipt.canvasPan={trusted:'Space drag',dx,beforeOrigin,afterOrigin:receipt.artworkOrigin};
+    await pickPath();
+    assert.deepEqual(await wait(s=>s.selection==='Path'&&s.pane,'reselect the same Path'),pane);
+  }
+  assert(rightmost()<popupLeft,'the authored paint probes are outside the popup');
   const [ex,ey]=g.entry;
   const liveThumb=[[ex+7,ey+12],[ex+17,ey+12]];
   const railProbes=[g.rail(.14),g.rail(.86)];
@@ -105,7 +130,8 @@ async function exercise(b,view,dir,base,localFile,old) {
   await type('50');
   originalPaint(await take('opacity-draft'));
   await enter();
-  assert(delta((await take('tab-opacity-applied',[g.chip(0)])).paint,original.paint)>30,'Tab reached opacity and affected the path');
+  const opacity = await take('tab-opacity-applied',[g.chip(0)]);
+  assert(delta(opacity.paint,original.paint)>30,'Tab reached opacity and affected the visible path');
   await undo();
   originalPaint(await take('opacity-undo'));
   await b.click(g.hex(0));
