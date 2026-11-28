@@ -221,6 +221,7 @@ impl<'a> Toolbar<'a> {
         }
     }
 
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
     pub(super) fn label(&self, hit: ToolbarHit) -> Option<(&'static str, Option<&'static str>)> {
         let (key, shortcut) = match hit {
             ToolbarHit::Tool(Tool::Select) => ("editorRail.move", Some("V")),
@@ -357,8 +358,17 @@ impl Widget for Toolbar<'_> {
                     &self.theme,
                 );
             }
-            let focused = Self::menu_focus(slot.hit)
-                .is_some_and(|focus| Some(&focus) == self.ui.editor_menus.returned_focus.as_ref());
+            let focus = self.ui.editor_menus.returned_focus.as_ref();
+            let focused = match focus {
+                Some(MenuFocus::Primitives) => disclosure,
+                Some(MenuFocus::MainShape) => matches!(
+                    slot.hit,
+                    ToolbarHit::Tool(Tool::Rect | Tool::Ellipse | Tool::Polygon | Tool::Line)
+                ),
+                Some(MenuFocus::RailTool(tool)) => slot.hit == ToolbarHit::Tool(*tool),
+                Some(MenuFocus::RailAction(action)) => slot.hit == ToolbarHit::Action(*action),
+                _ => false,
+            };
             if focused {
                 crate::workspace_accessibility::paint_focus(
                     cx.backend,

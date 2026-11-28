@@ -20,20 +20,6 @@ pub const PRIMITIVES_TRIGGER_ID: u64 = 71_000;
 pub const PRIMITIVES_MENU_ID: u64 = 71_001;
 pub const MAIN_SHAPE_ID: u64 = 71_002;
 pub const LAYER_MENU_ID: u64 = 71_003;
-const RAIL_CONTROLS: [(MenuFocus, u64); 9] = [
-    (MenuFocus::Primitives, PRIMITIVES_TRIGGER_ID),
-    (MenuFocus::MainShape, MAIN_SHAPE_ID),
-    (MenuFocus::RailTool(Tool::Select), 71_004),
-    (MenuFocus::RailTool(Tool::Pen), 71_005),
-    (MenuFocus::RailTool(Tool::Text), 71_006),
-    (MenuFocus::RailTool(Tool::Frame), 71_007),
-    (MenuFocus::RailTool(Tool::Hand), 71_008),
-    (MenuFocus::RailAction(ToolbarAction::ToggleComments), 71_009),
-    (
-        MenuFocus::RailAction(ToolbarAction::ToggleVariablesPanel),
-        71_010,
-    ),
-];
 const PRIMITIVES_ITEM: u64 = 71_100;
 const LAYER_ITEM: u64 = 71_200;
 const LAYER_COPY: u64 = 71_258;
@@ -55,9 +41,33 @@ const TOOLS_MENU: u64 = 71_280;
 const TOOL_ITEM: u64 = 71_281;
 
 fn rail_control_id(focus: &MenuFocus) -> Option<u64> {
-    RAIL_CONTROLS
-        .iter()
-        .find_map(|(candidate, id)| (candidate == focus).then_some(*id))
+    Some(match *focus {
+        MenuFocus::Primitives => PRIMITIVES_TRIGGER_ID,
+        MenuFocus::MainShape => MAIN_SHAPE_ID,
+        MenuFocus::RailTool(Tool::Select) => 71_004,
+        MenuFocus::RailTool(Tool::Pen) => 71_005,
+        MenuFocus::RailTool(Tool::Text) => 71_006,
+        MenuFocus::RailTool(Tool::Frame) => 71_007,
+        MenuFocus::RailTool(Tool::Hand) => 71_008,
+        MenuFocus::RailAction(ToolbarAction::ToggleComments) => 71_009,
+        MenuFocus::RailAction(ToolbarAction::ToggleVariablesPanel) => 71_010,
+        _ => return None,
+    })
+}
+
+fn rail_control_focus(id: u64) -> Option<MenuFocus> {
+    Some(match id {
+        PRIMITIVES_TRIGGER_ID => MenuFocus::Primitives,
+        MAIN_SHAPE_ID => MenuFocus::MainShape,
+        71_004 => MenuFocus::RailTool(Tool::Select),
+        71_005 => MenuFocus::RailTool(Tool::Pen),
+        71_006 => MenuFocus::RailTool(Tool::Text),
+        71_007 => MenuFocus::RailTool(Tool::Frame),
+        71_008 => MenuFocus::RailTool(Tool::Hand),
+        71_009 => MenuFocus::RailAction(ToolbarAction::ToggleComments),
+        71_010 => MenuFocus::RailAction(ToolbarAction::ToggleVariablesPanel),
+        _ => return None,
+    })
 }
 
 fn copy_item_id(format: CopyAsFormat) -> NodeId {
@@ -570,14 +580,14 @@ pub fn action(
         state.editor_ui.editor_menus.row_focus = Some(index);
         return Some(Effect::Handled);
     }
-    if let Some((target, _)) = RAIL_CONTROLS.iter().find(|(_, node)| *node == id) {
+    if let Some(target) = rail_control_focus(id) {
         if !canvas::toolbar_fits(canvas::usable_canvas_rect(state, w, h).size.x) {
             return None;
         }
         if focus {
-            state.editor_ui.editor_menus.returned_focus = Some(target.clone());
+            state.editor_ui.editor_menus.returned_focus = Some(target);
         } else {
-            return activate_rail(state, target, now);
+            return activate_rail(state, &target, now);
         }
         return Some(Effect::Handled);
     }
