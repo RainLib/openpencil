@@ -123,7 +123,9 @@ step 7 7 "Verify gzip size ≤ ${LIMIT} bytes (spec §6 ceiling)"
 # WASM_OPT_CANDIDATE_FEATURES note) so an older binaryen doesn't hard-fail on
 # `--enable-bulk-memory-opt`. `--enable-bulk-memory` alone still covers
 # memory.copy/fill on those versions.
-wasm_opt_help="$(wasm-opt --help 2>&1 || true)"
+if ! wasm_opt_help="$(wasm-opt --help 2>&1)"; then
+  fail "wasm-opt could not start: ${wasm_opt_help%%$'\n'*}"
+fi
 WASM_OPT_FEATURES=()
 for flag in "${WASM_OPT_CANDIDATE_FEATURES[@]}"; do
   if printf '%s\n' "${wasm_opt_help}" | grep -qF -- "${flag}"; then
@@ -133,7 +135,7 @@ done
 # Run the size passes to a fixed point while keeping the Rust release
 # optimization profile and the existing gzip limit unchanged.
 trap 'rm -f -- "$WASM_OPT"' EXIT
-wasm-opt "${WASM_OPT_FEATURES[@]}" -Oz --converge "${WASM_RAW}" -o "${WASM_OPT}" >/dev/null
+wasm-opt ${WASM_OPT_FEATURES[@]+"${WASM_OPT_FEATURES[@]}"} -Oz --converge "${WASM_RAW}" -o "${WASM_OPT}" >/dev/null
 gz_bytes="$(gzip -c "${WASM_OPT}" | wc -c | tr -d ' ')"
 if [ "${gz_bytes}" -gt "${LIMIT}" ]; then
   fail "shell-web wasm gzip size ${gz_bytes} bytes > ceiling ${LIMIT} bytes"
