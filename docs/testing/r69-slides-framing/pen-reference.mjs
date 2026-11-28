@@ -12,10 +12,11 @@ import {framingDraft,palette,sizes} from './matrix.mjs';
 import {append,extraFill} from '../r76-slides-keyboard/long-draft.mjs';
 
 const [dir,size,shape='original',probe]=process.argv.slice(2);
-assert(dir&&sizes[size]&&(['original','portrait'].includes(shape)||shape==='long'&&probe==='--r76')&&
-  (!probe||['--r72','--r72-sweep','--r73','--r76'].includes(probe)),
-  'Usage: pen-reference.mjs /new-output wide|narrow|holdout original|portrait|long [--r72|--r72-sweep|--r73|--r76]');
+assert(dir&&sizes[size]&&(['original','portrait'].includes(shape)||shape==='long'&&['--r76','--r77'].includes(probe))&&
+  (!probe||['--r72','--r72-sweep','--r73','--r76','--r77'].includes(probe)),
+  'Usage: pen-reference.mjs /new-output wide|narrow|holdout original|portrait|long [--r72|--r72-sweep|--r73|--r76|--r77]');
 const out=resolve(dir), view=sizes[size], spec=shape==='long'?append(framingDraft('original')):framingDraft(shape);
+const theme=probe==='--r77'&&process.env.R77_THEME==='light'?'light':'dark';
 const primary=process.platform==='darwin'?4:2, phases={};
 await mkdir(out);
 const b=await openChrome(chrome,out);
@@ -179,6 +180,7 @@ async function calibrateRowClick() {
 
 try {
   await b.call('Page.enable');await viewport(b,wide);await media(b,false);
+  if(theme==='light')await b.call('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:theme}]});
   const nav=await b.call('Page.navigate',{url:'https://app.pen.dev/'});
   assert(!nav.errorText);
   await waitFor(()=>ev(`location.origin==='https://app.pen.dev'&&!!document.querySelector('canvas')&&
@@ -189,18 +191,30 @@ try {
   await b.call('Network.enable');
   await b.call('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
   assert(!(await snapshot(b)).online);
-  await build();await viewport(b,view);
+  await build();
+  if(probe==='--r77'&&theme==='light') {
+    // As in the R63 replay, browser media alone does not switch Pen's theme.
+    await control('Settings');
+    const choice=await waitFor(()=>ev(`[...document.querySelectorAll('button,[role=radio]')].filter(e=>
+      e.textContent.trim()==='Light').map(e=>{
+        const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height]
+      }).find(r=>r[2]>8&&r[3]>8)`),'visible Light appearance choice');
+    await point(midpoint(choice));await sleep(210);await press('Escape');await sleep(330);
+    assert.equal(await ev("document.documentElement.classList.contains('dark')"),false);
+  }
+  await viewport(b,view);
   if(!await find('Layers')){await control('Sidebar');await sleep(380);}
   await control('Slides');await waitFor(()=>find(named('A')),'Slides with our frames',6500);
   await ev(`(${instrument})()`);
 
   if(probe) {
-    const cases=probe==='--r76'?await import('../r76-slides-keyboard/cases.mjs'):
+    const cases=probe==='--r77'?await import('../r77-slide-card-visual/cases.mjs'):
+      probe==='--r76'?await import('../r76-slides-keyboard/cases.mjs'):
       probe==='--r73'?await import('../r73-slides-camera/pen-curves.mjs'):
       await import('../r72-slides-escape/pen-cases.mjs');
     const run=probe==='--r72-sweep'?cases.sweep:cases.exercise;
     const measures=await run({
-      b,out,view,size,shape,record,select,press,point,control,find,wheel,selectedPdf,fields,
+      b,out,view,size,shape,spec,theme,record,select,press,point,control,find,wheel,selectedPdf,fields,
     });
     await json(out,'complete.json',{view,shape,spec,phases,measures,browser:b.meta,
       offline:!(await snapshot(b)).online});

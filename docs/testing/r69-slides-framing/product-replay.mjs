@@ -14,10 +14,11 @@ import {framingDraft,portraitFixture,sizes} from './matrix.mjs';
 import {append,longFixture} from '../r76-slides-keyboard/long-draft.mjs';
 
 const [bundleArg,dir,size,shape='original',lane='after',probe]=process.argv.slice(2);
-assert(bundleArg&&dir&&sizes[size]&&(['original','portrait'].includes(shape)||shape==='long'&&probe==='--r76')&&
-  ['before','after'].includes(lane)&&(!probe||['--r72','--r73','--r76'].includes(probe)),
-  'Usage: product-replay.mjs /staged/pkg /new-output wide|narrow|holdout original|portrait|long before|after [--r72|--r73|--r76]');
+assert(bundleArg&&dir&&sizes[size]&&(['original','portrait'].includes(shape)||shape==='long'&&['--r76','--r77'].includes(probe))&&
+  ['before','after'].includes(lane)&&(!probe||['--r72','--r73','--r76','--r77'].includes(probe)),
+  'Usage: product-replay.mjs /staged/pkg /new-output wide|narrow|holdout original|portrait|long before|after [--r72|--r73|--r76|--r77]');
 const [w,h,dpr]=sizes[size];
+const theme=probe==='--r77'&&process.env.R77_THEME==='light'?'light':'dark';
 const bundle=await realpath(bundleArg),out=resolve(dir),spec=shape==='long'?append(framingDraft('original')):framingDraft(shape);
 const rectMid=([x,y,r,b])=>[(x+r)/2,(y+b)/2];
 const phase={};
@@ -140,17 +141,19 @@ async function run(b,base,disk) {
       };
     `});
     await b.size(w,h,dpr);
-    const nav=await b.cdp('Page.navigate',{url:base+'/?theme=dark&locale=en-US'});
+    if(theme==='light')await b.cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:theme}]});
+    const nav=await b.cdp('Page.navigate',{url:base+'/?theme='+theme+'&locale=en-US'});
     assert(!nav.errorText,nav.errorText);
     await until(()=>find('Sidebar'),'file-bound CanvasKit editor',20000);
     if(!await find('Layers'))await hit('Sidebar');
     await hit('Slides','button');await until(()=>find('R48 A','treeitem'),'actual Slides rail');
     const original=await apiDocument();
     if(probe) {
-      const {exercise}=probe==='--r76'?await import('../r76-slides-keyboard/cases.mjs'):
+      const {exercise}=probe==='--r77'?await import('../r77-slide-card-visual/cases.mjs'):
+        probe==='--r76'?await import('../r76-slides-keyboard/cases.mjs'):
         probe==='--r73'?await import('../r73-slides-camera/product-cases.mjs'):
           await import('../r72-slides-escape/product-cases.mjs');
-      trace.measures=await exercise({b,out,lane,size,shape,spec,view:[w,h,dpr],record,select,hit,find,focus,wheel,
+      trace.measures=await exercise({b,out,lane,size,shape,spec,theme,view:[w,h,dpr],record,select,hit,find,focus,wheel,
         mirror,apiState,downloadSelected});
       await finish(original);
       return;
