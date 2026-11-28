@@ -44,6 +44,7 @@ use crate::codegen::CodegenState;
 use crate::components::ComponentLibrary;
 use crate::editor_ui_state::EditorUiState;
 use crate::history::History;
+use crate::node_id::NodeId;
 use crate::selection::SelectionState;
 use crate::tool::Tool;
 use crate::ui_draft::UiDraftState;
