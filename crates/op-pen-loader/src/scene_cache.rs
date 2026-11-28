@@ -151,6 +151,16 @@ impl SceneBuildCache {
         edit: &op_editor_core::selection_scale::ScaleEdit,
     ) -> Option<(LayoutScene, Self)> {
         let roots = edit.preview_roots(state)?;
+        Some(self.preview_roots(state, &roots))
+    }
+
+    /// Lay out transient active-page roots with the live text metrics and
+    /// stroke geometry, without changing the document or live cache.
+    pub fn preview_roots(
+        &self,
+        state: &op_editor_core::EditorState,
+        roots: &[jian_ops_schema::node::PenNode],
+    ) -> (LayoutScene, Self) {
         let mut details = Self::default();
         let professional_canvas = !state.editor_ui.workspace.visible
             && !state.editor_ui.preview.mode
@@ -161,13 +171,13 @@ impl SceneBuildCache {
                 .as_deref()
                 .filter(|_| professional_canvas),
             &mut details.canvas_line_boxes,
-            Some(&roots),
+            Some(roots),
         );
         if professional_canvas {
             details.canvas_stroke_geometry =
-                CanvasStrokeGeometry::compile(&roots, scene.active_page());
+                CanvasStrokeGeometry::compile(roots, scene.active_page());
         }
-        Some((scene, details))
+        (scene, details)
     }
 
     /// Forget the cached inputs so the next [`maybe_rebuild`](Self::maybe_rebuild)

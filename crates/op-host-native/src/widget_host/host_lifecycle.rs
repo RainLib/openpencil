@@ -75,6 +75,7 @@ impl WidgetHostNative {
             arc_handle_drag: None,
             handle_drag: None,
             scale_gesture: None,
+            move_selection: None,
             rotate_drag: None,
             create_drag: None,
             marquee_drag: None,
@@ -193,13 +194,6 @@ impl WidgetHostNative {
             &self.editor_state,
             self.layer_panel_owner,
         )
-    }
-
-    /// Push the host's current shift-key state. Runners call this
-    /// on every modifier-change event so `apply_press` can branch
-    /// on shift+click semantics.
-    pub fn set_modifier_shift(&mut self, held: bool) {
-        self.shift_held = held;
     }
 
     pub fn set_modifier_alt(&mut self, held: bool) {

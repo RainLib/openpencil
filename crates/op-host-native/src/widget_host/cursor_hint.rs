@@ -43,6 +43,13 @@ impl WidgetHostNative {
         if let Some(gesture) = &self.scale_gesture {
             return cursor_for_handle(gesture.handle);
         }
+        if let Some(handle) = self
+            .move_selection
+            .as_ref()
+            .and_then(|g| g.handle(&self.editor_state))
+        {
+            return cursor_for_handle(handle);
+        }
         // Modal overlays — keep the pointer the OS default.
         if self.editor_state.editor_ui.agent_settings_open
             || self.editor_state.ui.color_picker.is_some()
@@ -264,6 +271,11 @@ impl WidgetHostNative {
                     size: Point2D::new(cw, ch),
                 };
                 let point = Point2D::new(x, y);
+                if let Some(handle) =
+                    self.move_selection_handle_hint(x, y, (viewport_w, viewport_h))
+                {
+                    return cursor_for_handle(handle);
+                }
                 if let Some(handle) = selection_handle_at_point(
                     canvas_rect,
                     &self.layout_scene,

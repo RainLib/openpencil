@@ -106,6 +106,7 @@ mod design_md_press_tests;
 mod document_epoch_tests;
 mod editor_navigation;
 op_editor_ui::impl_selection_scale_gesture!(WidgetHostNative);
+op_editor_ui::impl_selection_move_gesture!(WidgetHostNative);
 #[cfg(test)]
 mod export_quick_menu_tests;
 mod figma_import_scroll;
@@ -453,10 +454,9 @@ pub struct WidgetHostNative {
     /// Drop hit-testing skips these so a fresh clone does not
     /// immediately reparent back into the source it overlaps.
     pub(in crate::widget_host) option_drag_source_ids: Vec<op_editor_core::NodeId>,
-    /// Move resize uses the original bounds plus the screen-anchor delta.
-    /// Scale captures and commits its detached draft separately.
     pub(in crate::widget_host) handle_drag: Option<HandleDragState>,
     scale_gesture: Option<op_editor_ui::widgets::selection_scale::ScaleGesture>,
+    move_selection: Option<op_editor_ui::widgets::selection_move::MoveGesture>,
     /// Active rotation drag — set when the user pressed in the
     /// rotation ring just outside one of the four corners.
     pub(in crate::widget_host) rotate_drag: Option<RotateDragState>,

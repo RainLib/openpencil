@@ -107,6 +107,8 @@ fn scale_handle_owns_pointer_and_commits_one_native_history_step() {
     assert_eq!(host.editor_state().tool, op_editor_core::Tool::Scale);
 }
 
+#[path = "move_selection_tests.rs"]
+mod move_selection_tests;
 #[path = "numeric_scale_tests.rs"]
 mod numeric_scale_tests;
 

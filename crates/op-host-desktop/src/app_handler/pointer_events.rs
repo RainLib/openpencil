@@ -412,9 +412,10 @@ impl DesktopApp {
     /// so leaving it open would starve a queued action (an admission approval,
     /// for example) until some later unrelated click happened to close it.
     pub(super) fn on_focus_lost(&mut self) {
-        let cancelled_scale = self.host.cancel_scale_gesture();
+        let cancelled_transform =
+            self.host.cancel_move_selection() | self.host.cancel_scale_gesture();
         if !self.collab_runtime.local_edit_in_flight() {
-            if cancelled_scale {
+            if cancelled_transform {
                 self.request_redraw(true);
             }
             return;

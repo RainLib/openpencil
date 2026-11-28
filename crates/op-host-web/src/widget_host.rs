@@ -205,6 +205,7 @@ mod property_panel_press_tests;
 mod release_input;
 mod resize_drag;
 op_editor_ui::impl_selection_scale_gesture!(WidgetHost);
+op_editor_ui::impl_selection_move_gesture!(WidgetHost);
 #[cfg(test)]
 mod resize_drag_tests;
 #[cfg(test)]
@@ -367,6 +368,7 @@ pub struct WidgetHost {
     /// the starting bounds and move writes `set_selected_bounds`.
     pub(in crate::widget_host) handle_drag: Option<resize_drag::HandleDragState>,
     scale_gesture: Option<op_editor_ui::widgets::selection_scale::ScaleGesture>,
+    move_selection: Option<op_editor_ui::widgets::selection_move::MoveGesture>,
     /// Active Select-tool node move drag. Mirrors native
     /// `node_drag`: press a selected canvas node, translate the
     /// selection live on cursor move, then end the transient state on

@@ -182,6 +182,7 @@ pub mod scene_template_prompt;
 pub mod scene_vars;
 pub mod scroll_viewport;
 pub mod selection;
+pub mod selection_move;
 pub mod selection_resolve;
 pub mod selection_scale;
 pub mod share_routes;

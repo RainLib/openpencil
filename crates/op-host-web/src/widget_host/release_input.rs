@@ -38,7 +38,7 @@ impl WidgetHost {
     pub fn apply_release_with_viewport(&mut self, viewport_w: f32, viewport_h: f32) -> bool {
         self.last_viewport_w = viewport_w;
         self.last_viewport_h = viewport_h;
-        if self.release_scale_gesture() {
+        if self.release_move_selection() || self.release_scale_gesture() {
             return true;
         }
         // Dispatch preview pointer up if preview is active
@@ -145,7 +145,7 @@ impl WidgetHost {
     /// the viewport-aware `apply_release_with_viewport` instead.
     #[allow(dead_code)]
     pub fn apply_release(&mut self) -> bool {
-        if self.release_scale_gesture() {
+        if self.release_move_selection() || self.release_scale_gesture() {
             return true;
         }
         let pressed_released = self.release_pressed_feedback();

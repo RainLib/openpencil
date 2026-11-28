@@ -105,17 +105,17 @@ impl WidgetHost {
         if self.try_path_anchor_press(x, y, viewport_width, viewport_height) {
             return true;
         }
+        let (cx0, cy0, cw, ch) = self.canvas_region(viewport_width, viewport_height);
+        let canvas_rect = Rect::xywh(cx0, cy0, cw, ch);
+        if !text_edit_was_active && self.start_move_selection(canvas_rect, x, y, false) {
+            return true;
+        }
         if self.try_selection_handle_press(x, y, viewport_width, viewport_height) {
             return true;
         }
         // Convert screen → doc to ask which node (if any)
         // is under the cursor — `node_at_doc_point` queries
         // the layout-resolved render scene.
-        let (cx0, cy0, _cw, _ch) = self.canvas_region(viewport_width, viewport_height);
-        let canvas_rect = Rect {
-            origin: Point2D::new(cx0, cy0),
-            size: Point2D::new(_cw, _ch),
-        };
         let doc_point = canvas_geometry::canvas_doc_point_unclamped(&self.editor_state, x, y);
         let canvas = CanvasViewport::from_editor(&self.editor_state, &self.layout_scene);
         if let Some(sc_node_id) = canvas.frame_label_at_point(canvas_rect, Point2D::new(x, y)) {
@@ -144,7 +144,11 @@ impl WidgetHost {
                 viewport_height,
             );
         }
-        // Empty canvas with Select → marquee.
+        // Empty within an operable group has a pending tap/translation.
+        if !text_edit_was_active && self.start_move_selection(canvas_rect, x, y, true) {
+            return true;
+        }
+        // Other empty canvas with Select → marquee.
         self.editor_state.editor_ui.last_canvas_click = None;
         // Shared with native: clear the selection and step out of
         // the entered container (clearing-exits rule). The web copy

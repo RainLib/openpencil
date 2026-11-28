@@ -16,14 +16,14 @@ pub(in crate::widget_host) struct HandleDragState {
 }
 
 impl WidgetHost {
-    pub(crate) fn scale_cursor_css(&self, x: f32, y: f32) -> &'static str {
-        if self.editor_state.tool != op_editor_core::Tool::Scale {
-            return "";
-        }
-        let handle = if let Some(gesture) = &self.scale_gesture {
+    pub(crate) fn selection_transform_cursor_css(&self, x: f32, y: f32) -> &'static str {
+        let view = (self.last_viewport_w, self.last_viewport_h);
+        let handle = if self.editor_state.tool != op_editor_core::Tool::Scale {
+            self.move_selection_handle_hint(x, y, view)
+        } else if let Some(gesture) = &self.scale_gesture {
             Some(gesture.handle)
         } else {
-            let (w, h) = (self.last_viewport_w, self.last_viewport_h);
+            let (w, h) = view;
             if !self.over_canvas(x, y, w, h)
                 || self.editor_state.editor_ui.editor_menus.move_tools_open
             {

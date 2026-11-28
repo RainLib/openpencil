@@ -77,6 +77,7 @@ impl<'a> CanvasViewport<'a> {
                 let b = source.bounds();
                 Rect::xywh(b.x as f32, b.y as f32, b.w as f32, b.h as f32)
             });
+        let selection_move_bounds = super::super::selection_move::resolved_union(state, scene);
         Self {
             id: WidgetId::new(4000),
             viewport,
@@ -106,6 +107,7 @@ impl<'a> CanvasViewport<'a> {
             },
             tool: state.tool,
             selection_scale_bounds,
+            selection_move_bounds,
             pen_in_progress: state
                 .ui
                 .pen_in_progress
@@ -199,6 +201,7 @@ impl<'a> CanvasViewport<'a> {
             selection_label: None,
             tool: op_editor_core::Tool::Select,
             selection_scale_bounds: None,
+            selection_move_bounds: None,
             pen_in_progress: None,
             starter_ghost: None,
             pencil_cursor_style: Default::default(),
@@ -245,6 +248,14 @@ impl<'a> CanvasViewport<'a> {
 
     pub fn set_node_drag_active(&mut self, active: bool) {
         self.node_drag_active = active;
+    }
+
+    /// Do not show a hit affordance over a transient layout that input
+    /// cannot yet address. Ordinary per-node selection paint still works.
+    pub fn set_move_layout_stable(&mut self, stable: bool) {
+        if !stable {
+            self.selection_move_bounds = None;
+        }
     }
 
     pub fn set_node_drag_overlay(&mut self, overlay: Option<CanvasNodeDragOverlay>) {

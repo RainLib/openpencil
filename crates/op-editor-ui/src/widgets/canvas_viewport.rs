@@ -92,6 +92,7 @@ pub struct CanvasViewport<'a> {
     /// Active canvas tool — gates the per-anchor Path handles.
     pub(super) tool: op_editor_core::Tool,
     pub(super) selection_scale_bounds: Option<Rect>,
+    pub(super) selection_move_bounds: Option<op_editor_core::DocRect>,
     /// Pen-tool draft: the in-progress path id + last cursor doc
     /// coord, used to paint the rubber-band preview.
     pub(super) pen_in_progress: Option<String>,
@@ -540,7 +541,7 @@ impl<'a> Widget for CanvasViewport<'a> {
             );
         }
 
-        // 4. Selection overlay — Move uses single handles, Scale also has a group box.
+        // 4. Selection overlay. Move and Scale own different union gestures.
         let active_page = self.scene.active_page();
         let single_selected_node = if show_handles {
             paint_hits.selected_node
@@ -572,6 +573,19 @@ impl<'a> Widget for CanvasViewport<'a> {
                             && (!selection_input.corners_only
                                 || self.selection_scale_bounds.is_some()),
                         &paint_hits.selected_transforms,
+                    );
+                } else if let Some(bounds) = self.selection_move_bounds {
+                    super::canvas_move_selection_overlay::MoveOverlay {
+                        viewport,
+                        canvas: rect,
+                        theme: &self.theme,
+                        details: self.details,
+                    }
+                    .paint(
+                        cx,
+                        bounds,
+                        self.focused_roots(page),
+                        &self.selected_set,
                     );
                 } else if !self.selected_set.is_empty() {
                     super::canvas_selection_overlay::paint_multi_selection_overlays(

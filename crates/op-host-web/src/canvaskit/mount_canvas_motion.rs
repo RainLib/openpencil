@@ -41,7 +41,7 @@ pub(super) fn install(
                 }
                 let cursor = b.host.motion_timeline_cursor_css(x, y);
                 let cursor = if cursor.is_empty() {
-                    b.host.scale_cursor_css(x, y)
+                    b.host.selection_transform_cursor_css(x, y)
                 } else {
                     cursor
                 };
@@ -61,7 +61,7 @@ pub(super) fn install(
         let inner = Rc::clone(inner);
         add_listener::<web_sys::Event, _, _>(win_target, "blur", listeners, move |_| {
             if let Ok(mut b) = inner.try_borrow_mut() {
-                if b.host.cancel_scale_gesture() {
+                if b.host.cancel_move_selection() || b.host.cancel_scale_gesture() {
                     crate::repaint_coalescer::request();
                 }
             }

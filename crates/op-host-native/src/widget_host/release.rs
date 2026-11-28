@@ -36,7 +36,7 @@ impl WidgetHostNative {
     }
 
     fn apply_release_with_viewport_inner(&mut self, viewport_w: f32, viewport_h: f32) -> bool {
-        if self.release_scale_gesture() {
+        if self.release_move_selection() || self.release_scale_gesture() {
             return true;
         }
         if self.preview_active() {
@@ -251,7 +251,7 @@ impl WidgetHostNative {
     }
 
     pub fn apply_release(&mut self) -> bool {
-        if self.release_scale_gesture() {
+        if self.release_move_selection() || self.release_scale_gesture() {
             return true;
         }
         if let Some(consumed) = self.release_agent_settings_touch_gesture() {

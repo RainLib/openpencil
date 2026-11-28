@@ -241,31 +241,40 @@ impl WidgetHost {
         if canvas_w > 0.0 && canvas_h > 0.0 {
             {
                 // Mid layout transition and/or at the timeline playhead.
-                let scale = self
-                    .scale_gesture
-                    .as_ref()
-                    .and_then(|g| g.preview(&self.editor_state, &self.scene_cache));
-                let base_scene = scale
+                let draft = op_editor_ui::widgets::selection_move::canvas_selection_preview(
+                    &self.editor_state,
+                    &self.scene_cache,
+                    self.scale_gesture.as_ref(),
+                    self.move_selection.as_ref(),
+                );
+                let base_scene = draft
                     .as_ref()
                     .map_or(&self.layout_scene, |(scene, _)| scene);
                 let transition_scene =
                     op_editor_ui::widgets::canvas_paint_scene::canvas_paint_scene(
                         &self.editor_state,
                         base_scene,
-                        self.layout_transition.as_ref().filter(|_| scale.is_none()),
+                        self.layout_transition.as_ref().filter(|_| draft.is_none()),
                         self.now_ms,
                     );
                 let canvas_scene = transition_scene.as_ref().unwrap_or(base_scene);
                 let mut canvas = CanvasViewport::from_editor(&self.editor_state, canvas_scene);
+                canvas.set_move_layout_stable(self.move_layout_is_stable());
                 #[cfg(feature = "canvaskit")]
                 if let Some(camera) = return_camera {
                     canvas.set_presentation_return_camera(camera);
                 }
                 canvas.set_professional_paint_details(
-                    scale.as_ref().map_or(&self.scene_cache, |(_, cache)| cache),
+                    draft.as_ref().map_or(&self.scene_cache, |(_, cache)| cache),
                 );
                 canvas.now_ms = self.now_ms;
-                canvas.set_node_drag_active(self.node_drag.as_ref().is_some_and(|drag| drag.moved));
+                canvas.set_node_drag_active(
+                    self.node_drag.as_ref().is_some_and(|drag| drag.moved)
+                        || self
+                            .move_selection
+                            .as_ref()
+                            .is_some_and(|g| g.hiding_selection(&self.editor_state)),
+                );
                 canvas.set_node_drag_overlay(self.node_drag_overlay_for_paint());
                 let mut cx = PaintCx {
                     backend: &mut *backend,

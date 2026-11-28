@@ -223,6 +223,7 @@ pub mod canvas_paint_scene;
 mod canvas_path_overlay;
 mod canvas_pixel_grid;
 pub use canvas_pixel_grid::editor_pixel_grid_active;
+mod canvas_move_selection_overlay;
 mod canvas_selection_overlay;
 pub mod canvas_text_edit;
 mod canvas_text_kinsoku;
@@ -665,4 +666,5 @@ pub fn rect(x: f32, y: f32, width: f32, height: f32) -> Rect {
         size: Point2D::new(width, height),
     }
 }
+pub mod selection_move;
 pub mod selection_scale;

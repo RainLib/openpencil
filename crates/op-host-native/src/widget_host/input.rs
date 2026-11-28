@@ -585,7 +585,7 @@ impl WidgetHostNative {
     }
 
     fn apply_cursor_move_inner(&mut self, x: f32, y: f32) -> bool {
-        if self.update_scale_gesture(x, y) {
+        if self.update_move_selection(x, y) || self.update_scale_gesture(x, y) {
             return true;
         }
         if self.preview_active() {

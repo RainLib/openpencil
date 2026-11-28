@@ -173,6 +173,9 @@ impl WidgetHostNative {
             });
             return true;
         }
+        if !text_edit_was_active && self.start_move_selection(canvas_rect, x, y, false) {
+            return true;
+        }
         if self.editor_state.tool == op_editor_core::Tool::Scale {
             if self.start_scale_gesture(canvas_rect, x, y) {
                 return true;
@@ -285,6 +288,9 @@ impl WidgetHostNative {
                 viewport_width,
                 viewport_height,
             );
+        }
+        if !text_edit_was_active && self.start_move_selection(canvas_rect, x, y, true) {
+            return true;
         }
         // A touch down on empty canvas stays pending until it either crosses
         // gesture slop (viewport pan) or releases as a tap (clear selection).

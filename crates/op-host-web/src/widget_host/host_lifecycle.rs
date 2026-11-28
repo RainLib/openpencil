@@ -51,6 +51,7 @@ impl WidgetHost {
             variables_resize: None,
             handle_drag: None,
             scale_gesture: None,
+            move_selection: None,
             node_drag: None,
             option_drag_source_ids: Vec::new(),
             next_node_id: 100,
@@ -155,20 +156,8 @@ impl WidgetHost {
         )
     }
 
-    /// Forward the latest shift-key state from the DOM listener
-    /// so apply_press can branch on shift+click. Web reads
-    /// `MouseEvent.shiftKey` / `KeyboardEvent.shiftKey` per event
-    /// and calls this just before dispatch.
-    pub fn set_modifier_shift(&mut self, held: bool) {
-        self.shift_held = held;
-    }
-
     pub fn set_modifier_alt(&mut self, held: bool) {
         self.alt_held = held;
-    }
-
-    pub fn set_space_pan(&mut self, held: bool) {
-        self.space_pan = held;
     }
 
     /// Refresh host-level theme tokens from the canonical editor UI
