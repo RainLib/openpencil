@@ -57,10 +57,7 @@ for(const [lane,w,h] of [['wide',1298,1029],['narrow',820,900]]) {
     },label,6500);
     const field=async id=>(await by(id)).value;
     const fields=async()=>Promise.all([field(ids.width),field(ids.height),field(ids.factor)]);
-    const fieldsAre=values=>until(async()=>{
-      const shown=await fields();
-      return shown[2]===values[2] && shown.slice(0,2).every((v,i)=>Number(v)===Number(values[i])) && shown;
-    },'Scale fields '+values);
+    const fieldsAre=values=>until(async()=>same(await fields(),values),'Scale fields '+values);
     const screenshot=async tag=>{
       await b.stable();
       const data=await b.shot();
@@ -108,8 +105,9 @@ for(const [lane,w,h] of [['wide',1298,1029],['narrow',820,900]]) {
       if ((await by(3000)).box[0]>40) await b.click(midpoint((await by('Sidebar')).box));
       await until(async()=> (await by(3000)).box[0]===8,'sidebar is closed');
       await fit();
-      await b.js(`window.r89Input=[];for(const t of ['pointerdown','pointerup','keydown','beforeinput'])
-        addEventListener(t,e=>window.r89Input.push({type:t,key:e.key??null,trusted:e.isTrusted}),true);`);
+      await b.js(`window.r89Input=[];for(const t of ['pointerdown','pointerup','pointermove','mousedown','mouseup','mousemove','keydown','beforeinput'])
+        addEventListener(t,e=>window.r89Input.push({type:t,key:e.key??null,trusted:e.isTrusted,
+          x:e.clientX,y:e.clientY,ox:e.offsetX,oy:e.offsetY,time:e.timeStamp}),true);`);
       const inView=await shapes('seed');
       receipt.inView=inView;
       const at=midpoint(inView.rotated);
@@ -155,7 +153,7 @@ for(const [lane,w,h] of [['wide',1298,1029],['narrow',820,900]]) {
       const dragOffset=[58,1];
       const [localX,localY]=axes(-dragOffset[0],dragOffset[1]).map((v,i)=>i===0?-v:v);
       const scale=1+Math.max(localX/100,localY/60);
-      const dragFields=[...receipt.rotated.original.slice(2).map(v=>(v*scale).toFixed(2)),`${Number(scale.toFixed(2))}x`];
+      const dragFields=[...receipt.rotated.original.slice(2).map(v=>String(Number((v*scale).toFixed(2)))),`${Number(scale.toFixed(2))}x`];
       receipt.rotated.dragOffset=dragOffset;
       const end=plus(br,dragOffset);
       await b.drag(br,end,{mid:async()=>{
@@ -175,6 +173,7 @@ for(const [lane,w,h] of [['wide',1298,1029],['narrow',820,900]]) {
       close(midpoint(final.rotated),newAt,1,'painted opposite grip stationary');
       await active('Scale');
       await fieldsAre(dragFields);
+      receipt.rotated.releasedFields=await fields();
       await undo();
       await b.key('v','KeyV');
       await active('Move');
@@ -264,6 +263,7 @@ for(const [lane,w,h] of [['wide',1298,1029],['narrow',820,900]]) {
     } catch(error) {
       receipt.error=String(error);
       receipt.actual=await authored().catch(()=>null);
+      receipt.dragEvents=await b.js('window.r89Input?.slice(-22) ?? []').catch(()=>[]);
       receipt.controls=await controls().catch(()=>[]);
       await screenshot('failure').catch(()=>{});
       throw error;

@@ -125,18 +125,19 @@ fn presenting_hides_the_row_and_an_empty_desktop_deck_keeps_it() {
 #[test]
 fn the_rail_body_starts_below_the_tab_row() {
     let empty = deck_state(r#"{"version":"1.0.0","children":[]}"#);
-    assert_eq!(
-        layers_content_rect(&empty, PANEL).origin.y,
-        PANEL.origin.y + crate::widgets::slides_panel::SLIDES_TAB_ROW_HEIGHT,
-        "the row heads the rail even with nothing to list"
-    );
-
     let deck = deck_state(THREE_BOARDS);
-    let content = layers_content_rect(&deck, PANEL);
-    assert_eq!(
-        content.origin.y,
-        PANEL.origin.y + tab_row(&deck, PANEL).unwrap().row.size.y
-    );
+    for state in [&empty, &deck] {
+        let row = tab_row(state, PANEL)
+            .expect("the row heads the rail even with nothing to list")
+            .row;
+        // The professional editor uses the measured 43 px strip, not the
+        // legacy 44 px tab row. Empty and populated rails share this top band.
+        assert_eq!(row.size.y, 43.0);
+        assert_eq!(
+            layers_content_rect(state, PANEL).origin.y,
+            row.origin.y + row.size.y
+        );
+    }
 }
 
 #[test]

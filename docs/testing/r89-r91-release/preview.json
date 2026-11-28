@@ -1,0 +1,11 @@
+{
+  "port": 4310,
+  "servedWasmSha256": "ac90859aa17d9faa07ff3e18648f5cfc6e8aeb9f32b826e8f4aa49c18ffe6271",
+  "fixtureSha256": "952c362a879e107a085bbb5672f7e86212381577984b5e3830a11ca245c7a9b9",
+  "fixtureUnchanged": true,
+  "width": 2596,
+  "height": 2058,
+  "tool": "Move",
+  "served": "http://127.0.0.1:4310/pkg/op_host_web_bg.wasm",
+  "actualFetch": true
+}

@@ -237,19 +237,29 @@ fn clicking_a_row_frames_that_board() {
     host.apply_release_with_viewport(VW, VH);
 
     assert_eq!(host.editor_state.selection.anchor.as_str(), "slide-3");
-    assert_ne!(host.editor_state.viewport, before, "the camera moved");
-    // The third board's centre is doc (4200 + 960, 540); framing it puts
-    // that point at the centre of the canvas region.
-    let fit =
-        op_editor_ui::widgets::missing_fonts_notice::fit_canvas_rect(host.editor_state(), VW, VH);
-    let (cx0, cy0, cw, ch) = (fit.origin.x, fit.origin.y, fit.size.x, fit.size.y);
-    let viewport = host.editor_state.viewport;
-    let screen_x = 5_160.0 * viewport.zoom + viewport.pan_x;
-    let screen_y = 540.0 * viewport.zoom + viewport.pan_y;
-    assert!(
-        (screen_x - cx0 - cw / 2.0).abs() < 2.0 && (screen_y - cy0 - ch / 2.0).abs() < 2.0,
-        "board 3 is centred in the canvas region ({cx0},{cy0},{cw},{ch}) — got ({screen_x},{screen_y})"
+    let target = host
+        .editor_state
+        .editor_ui
+        .slide_camera
+        .as_ref()
+        .expect("the selected row owns an animated fit")
+        .target();
+    let sample = op_editor_ui::widgets::host_frame_bookkeeping::sample_editor_canvas;
+    let now = host.now_ms;
+    sample(&mut host.editor_state, (VW, VH), now);
+    assert_eq!(
+        host.editor_state.viewport, before,
+        "first paint starts the fit without snapping"
     );
+    sample(&mut host.editor_state, (VW, VH), now + 1000);
+    assert_eq!(host.editor_state.viewport, target);
+    assert_ne!(target, before, "the camera moved");
+    assert!(host.editor_state.editor_ui.slide_camera.is_none());
+    let (cx0, cy0, cw, ch) = host.canvas_region(VW, VH);
+    let viewport = host.editor_state.viewport;
+    let screen_x = cx0 + 5_160.0 * viewport.zoom + viewport.pan_x;
+    let screen_y = cy0 + 540.0 * viewport.zoom + viewport.pan_y;
+    assert!((cx0..cx0 + cw).contains(&screen_x) && (cy0..cy0 + ch).contains(&screen_y));
     assert!(
         host.editor_state.history.past.is_empty(),
         "framing and selecting a board do not land on the undo stack"

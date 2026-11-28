@@ -68,8 +68,13 @@ Before-after screenshots and `receipts.json` stay outside the repo. The
 [existing Goodies regression](goodies-asset-center.md) also covers narrow
 scrolling, save, and reopen.
 
-The two public Pen passes and the two pre-change local passes were run in this
-worker. The Rust regression cases cover direct press without prior hover,
-clipping, ineligible targets, per-tile affordance positioning and frame wake.
-The modified Rust, production bundle size, candidate browser replay, and real
-desktop/touch interaction await the coordinator’s fixed integration build.
+The integrated package passed both candidate Chrome replays. On main preview
+hover, changed RGB byte counts in the two fixed interior regions were
+`96090/0`. On the lower-left preview they were `0/20255`; the idle and exit
+measurements were `0/0`. Reduced motion kept both samples unchanged in every
+window. Real pointer and keyboard application, two-fill preservation,
+parameter editing and separate Undo transactions passed. The third tile's
+target and the viewport clipping are also covered in focused Rust tests.
+These runs did not drive a physical touch screen or native desktop window.
+[Normal replay](r91-goodies-shader-tiles/normal.json) ·
+[Reduced motion replay](r91-goodies-shader-tiles/reduced.json)

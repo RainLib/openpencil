@@ -1,0 +1,603 @@
+{
+  "viewport": [
+    820,
+    900,
+    2
+  ],
+  "browser": "Chrome/158.0.8127.37",
+  "tolerance": 0.035,
+  "pen": {
+    "zoomControl": [
+      730,
+      874
+    ],
+    "wasmSha256": null,
+    "bounds": {
+      "actual": [
+        90,
+        240,
+        730,
+        660
+      ],
+      "fit": [
+        40,
+        207,
+        779.5,
+        692.5
+      ]
+    },
+    "editorEdgesBeforeAfter": [],
+    "maxZoomCenterOffset": [
+      0.87,
+      0.87
+    ],
+    "curve": {
+      "actual": {
+        "firstIntermediateMs": 37.08,
+        "firstHalfwayMs": 87.07,
+        "lastIntermediateMs": 270.4,
+        "firstNearTargetMs": 287.06
+      },
+      "fit": {
+        "firstIntermediateMs": 44.12,
+        "firstHalfwayMs": 102.45,
+        "lastIntermediateMs": 277.44,
+        "firstNearTargetMs": 294.11
+      }
+    },
+    "reverse": {
+      "reverse-to-actual-146": {
+        "secondReleaseMs": 148.2,
+        "turningPose": {
+          "t": 154.608,
+          "amount": 0.22,
+          "slide": "A",
+          "center": [
+            410.874,
+            450
+          ],
+          "png": "009.png"
+        },
+        "backNearTargetAfterSecondMs": 273.06
+      },
+      "reverse-to-actual-230": {
+        "secondReleaseMs": 234,
+        "turningPose": {
+          "t": 238.261,
+          "amount": 0.0641,
+          "slide": "A",
+          "center": [
+            410,
+            450
+          ],
+          "png": "014.png"
+        },
+        "backNearTargetAfterSecondMs": 287.58
+      },
+      "reverse-to-actual-72": {
+        "secondReleaseMs": 76,
+        "turningPose": {
+          "t": 87.485,
+          "amount": 0.532,
+          "slide": "A",
+          "center": [
+            410.874,
+            450
+          ],
+          "png": "005.png"
+        },
+        "backNearTargetAfterSecondMs": 244.81
+      },
+      "reverse-to-fit-146": {
+        "secondReleaseMs": 148.2,
+        "turningPose": {
+          "t": 159.546,
+          "amount": 0.792,
+          "slide": "A",
+          "center": [
+            410,
+            450
+          ],
+          "png": "012.png"
+        },
+        "backNearTargetAfterSecondMs": 278
+      },
+      "reverse-to-fit-230": {
+        "secondReleaseMs": 232.8,
+        "turningPose": {
+          "t": 234.864,
+          "amount": 0.948,
+          "slide": "A",
+          "center": [
+            409.126,
+            450
+          ],
+          "png": "018.png"
+        },
+        "backNearTargetAfterSecondMs": 285.38
+      },
+      "reverse-to-fit-72": {
+        "secondReleaseMs": 74.9,
+        "turningPose": {
+          "t": 78.957,
+          "amount": 0.532,
+          "slide": "A",
+          "center": [
+            410.874,
+            450
+          ],
+          "png": "008.png"
+        },
+        "backNearTargetAfterSecondMs": 254.04
+      }
+    },
+    "page": {
+      "actual": {
+        "secondInputMs": 150.1,
+        "lastOutgoing": {
+          "t": 159.245,
+          "amount": 0.792,
+          "slide": "A",
+          "center": [
+            410,
+            450
+          ],
+          "png": "013.png"
+        },
+        "firstIncoming": {
+          "t": 175.911,
+          "amount": 1,
+          "slide": "B",
+          "center": [
+            410,
+            450
+          ],
+          "png": "014.png"
+        },
+        "firstIncomingAfterKeyMs": 25.81,
+        "firstNearTargetAfterKeyMs": 25.81,
+        "incomingIntermediateFrames": 0
+      },
+      "fit": {
+        "secondInputMs": 151.3,
+        "lastOutgoing": {
+          "t": 161.068,
+          "amount": 0.22,
+          "slide": "B",
+          "center": [
+            410.874,
+            450
+          ],
+          "png": "009.png"
+        },
+        "firstIncoming": {
+          "t": 177.734,
+          "amount": 0,
+          "slide": "A",
+          "center": [
+            410,
+            450
+          ],
+          "png": "010.png"
+        },
+        "firstIncomingAfterKeyMs": 26.43,
+        "firstNearTargetAfterKeyMs": 26.43,
+        "incomingIntermediateFrames": 0
+      }
+    }
+  },
+  "baseline": {
+    "zoomControl": [
+      730,
+      874
+    ],
+    "wasmSha256": "2ea71dc2a7c34ae0b4750e7dd52f7339306543149d407d73adb57ae60bc518f2",
+    "bounds": {
+      "actual": [
+        90,
+        240,
+        730,
+        660
+      ],
+      "fit": [
+        40,
+        207.5,
+        780,
+        692.5
+      ]
+    },
+    "editorEdgesBeforeAfter": [
+      [
+        -49.5,
+        480
+      ],
+      [
+        -49.5,
+        480
+      ]
+    ],
+    "maxZoomCenterOffset": [
+      0,
+      0
+    ],
+    "curve": {
+      "actual": {
+        "firstIntermediateMs": 24.46,
+        "firstHalfwayMs": 76.53,
+        "lastIntermediateMs": 230.45,
+        "firstNearTargetMs": 247.11
+      },
+      "fit": {
+        "firstIntermediateMs": 23.41,
+        "firstHalfwayMs": 92.11,
+        "lastIntermediateMs": 273.4,
+        "firstNearTargetMs": 290.06
+      }
+    },
+    "reverse": {
+      "reverse-to-actual-146": {
+        "secondReleaseMs": 147.6,
+        "turningPose": {
+          "t": 162.656,
+          "amount": 0.208,
+          "slide": "A",
+          "center": [
+            410,
+            450
+          ],
+          "png": "009.png"
+        },
+        "backNearTargetAfterSecondMs": 231.71
+      },
+      "reverse-to-actual-230": {
+        "secondReleaseMs": 231.7,
+        "turningPose": {
+          "t": 228.444,
+          "amount": 0.0641,
+          "slide": "A",
+          "center": [
+            410,
+            450
+          ],
+          "png": "013.png"
+        },
+        "backNearTargetAfterSecondMs": 246.73
+      },
+      "reverse-to-actual-72": {
+        "secondReleaseMs": 74.5,
+        "turningPose": {
+          "t": 79.167,
+          "amount": 0.52,
+          "slide": "A",
+          "center": [
+            410,
+            450
+          ],
+          "png": "005.png"
+        },
+        "backNearTargetAfterSecondMs": 221.32
+      },
+      "reverse-to-fit-146": {
+        "secondReleaseMs": 149.2,
+        "turningPose": {
+          "t": 159.792,
+          "amount": 0.8561,
+          "slide": "A",
+          "center": [
+            410,
+            450
+          ],
+          "png": "010.png"
+        },
+        "backNearTargetAfterSecondMs": 277.25
+      },
+      "reverse-to-fit-230": {
+        "secondReleaseMs": 232.6,
+        "turningPose": {
+          "t": 240.145,
+          "amount": 0.9759,
+          "slide": "A",
+          "center": [
+            410,
+            450
+          ],
+          "png": "014.png"
+        },
+        "backNearTargetAfterSecondMs": 290.87
+      },
+      "reverse-to-fit-72": {
+        "secondReleaseMs": 72.8,
+        "turningPose": {
+          "t": 90.669,
+          "amount": 0.5599,
+          "slide": "A",
+          "center": [
+            410,
+            450
+          ],
+          "png": "005.png"
+        },
+        "backNearTargetAfterSecondMs": 267.86
+      }
+    },
+    "page": {
+      "actual": {
+        "secondInputMs": 148.2,
+        "lastOutgoing": {
+          "t": 161.561,
+          "amount": 0.8561,
+          "slide": "A",
+          "center": [
+            410,
+            450
+          ],
+          "png": "010.png"
+        },
+        "firstIncoming": {
+          "t": 178.227,
+          "amount": 0.896,
+          "slide": "B",
+          "center": [
+            410,
+            450
+          ],
+          "png": "011.png"
+        },
+        "firstIncomingAfterKeyMs": 30.03,
+        "firstNearTargetAfterKeyMs": 96.69,
+        "incomingIntermediateFrames": 4
+      },
+      "fit": {
+        "secondInputMs": 147.3,
+        "lastOutgoing": {
+          "t": 151.719,
+          "amount": 0.208,
+          "slide": "B",
+          "center": [
+            410,
+            450
+          ],
+          "png": "009.png"
+        },
+        "firstIncoming": {
+          "t": 168.385,
+          "amount": 0.1839,
+          "slide": "A",
+          "center": [
+            410,
+            450
+          ],
+          "png": "010.png"
+        },
+        "firstIncomingAfterKeyMs": 21.08,
+        "firstNearTargetAfterKeyMs": 137.75,
+        "incomingIntermediateFrames": 7
+      }
+    }
+  },
+  "candidate": {
+    "zoomControl": [
+      730,
+      874
+    ],
+    "wasmSha256": "ac90859aa17d9faa07ff3e18648f5cfc6e8aeb9f32b826e8f4aa49c18ffe6271",
+    "bounds": {
+      "actual": [
+        90,
+        240,
+        730,
+        660
+      ],
+      "fit": [
+        40,
+        207.5,
+        780,
+        692.5
+      ]
+    },
+    "editorEdgesBeforeAfter": [
+      [
+        -49.5,
+        480
+      ],
+      [
+        -49.5,
+        480
+      ]
+    ],
+    "maxZoomCenterOffset": [
+      0,
+      0
+    ],
+    "curve": {
+      "actual": {
+        "firstIntermediateMs": 29.4,
+        "firstHalfwayMs": 79.43,
+        "lastIntermediateMs": 229.43,
+        "firstNearTargetMs": 246.09
+      },
+      "fit": {
+        "firstIntermediateMs": 29.47,
+        "firstHalfwayMs": 96.13,
+        "lastIntermediateMs": 279.05,
+        "firstNearTargetMs": 295.72
+      }
+    },
+    "reverse": {
+      "reverse-to-actual-146": {
+        "secondReleaseMs": 147.3,
+        "turningPose": {
+          "t": 147.228,
+          "amount": 0.272,
+          "slide": "A",
+          "center": [
+            410,
+            450
+          ],
+          "png": "008.png"
+        },
+        "backNearTargetAfterSecondMs": 233.25
+      },
+      "reverse-to-actual-230": {
+        "secondReleaseMs": 231.4,
+        "turningPose": {
+          "t": 233.09,
+          "amount": 0.0641,
+          "slide": "A",
+          "center": [
+            410,
+            450
+          ],
+          "png": "014.png"
+        },
+        "backNearTargetAfterSecondMs": 251.68
+      },
+      "reverse-to-actual-72": {
+        "secondReleaseMs": 75,
+        "turningPose": {
+          "t": 80.563,
+          "amount": 0.52,
+          "slide": "A",
+          "center": [
+            410,
+            450
+          ],
+          "png": "005.png"
+        },
+        "backNearTargetAfterSecondMs": 222.22
+      },
+      "reverse-to-fit-146": {
+        "secondReleaseMs": 148,
+        "turningPose": {
+          "t": 145.495,
+          "amount": 0.8319,
+          "slide": "A",
+          "center": [
+            410,
+            450
+          ],
+          "png": "009.png"
+        },
+        "backNearTargetAfterSecondMs": 280.82
+      },
+      "reverse-to-fit-230": {
+        "secondReleaseMs": 231.8,
+        "turningPose": {
+          "t": 213.692,
+          "amount": 0.9601,
+          "slide": "A",
+          "center": [
+            410,
+            450
+          ],
+          "png": "013.png"
+        },
+        "backNearTargetAfterSecondMs": 281.88
+      },
+      "reverse-to-fit-72": {
+        "secondReleaseMs": 73.9,
+        "turningPose": {
+          "t": 80.43,
+          "amount": 0.5599,
+          "slide": "A",
+          "center": [
+            410,
+            450
+          ],
+          "png": "005.png"
+        },
+        "backNearTargetAfterSecondMs": 256.52
+      }
+    },
+    "page": {
+      "actual": {
+        "secondInputMs": 148.4,
+        "lastOutgoing": {
+          "t": 150.459,
+          "amount": 0.8319,
+          "slide": "A",
+          "center": [
+            410,
+            450
+          ],
+          "png": "009.png"
+        },
+        "firstIncoming": {
+          "t": 167.125,
+          "amount": 1,
+          "slide": "B",
+          "center": [
+            410,
+            450
+          ],
+          "png": "010.png"
+        },
+        "firstIncomingAfterKeyMs": 18.72,
+        "firstNearTargetAfterKeyMs": 18.72,
+        "incomingIntermediateFrames": 0
+      },
+      "fit": {
+        "secondInputMs": 148.1,
+        "lastOutgoing": {
+          "t": 151.825,
+          "amount": 0.2321,
+          "slide": "B",
+          "center": [
+            410,
+            450
+          ],
+          "png": "009.png"
+        },
+        "firstIncoming": {
+          "t": 168.491,
+          "amount": 0,
+          "slide": "A",
+          "center": [
+            410,
+            450
+          ],
+          "png": "010.png"
+        },
+        "firstIncomingAfterKeyMs": 20.39,
+        "firstNearTargetAfterKeyMs": 20.39,
+        "incomingIntermediateFrames": 0
+      }
+    }
+  },
+  "baselineReduced": {
+    "actual": [
+      90,
+      240,
+      730,
+      660
+    ],
+    "fit": [
+      40,
+      207.5,
+      780,
+      692.5
+    ],
+    "editor": [
+      -49.5,
+      480
+    ]
+  },
+  "reduced": {
+    "actual": [
+      90,
+      240,
+      730,
+      660
+    ],
+    "fit": [
+      40,
+      207.5,
+      780,
+      692.5
+    ],
+    "editor": [
+      -49.5,
+      480
+    ]
+  }
+}
