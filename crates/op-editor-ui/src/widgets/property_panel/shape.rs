@@ -702,7 +702,7 @@ pub(crate) fn apply(state: &mut EditorState, action: ShapeAction) {
     }
     if let ShapeAction::Align(alignment) = action {
         super::alignment_input::remember_focus(state, alignment);
-        if state.align_selected(alignment) {
+        if !super::move_alignment::uses_scene(state) && state.align_selected(alignment) {
             state.mark_document_changed();
         }
         return;

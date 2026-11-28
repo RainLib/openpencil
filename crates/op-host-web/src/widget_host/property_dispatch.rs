@@ -15,6 +15,7 @@ mod property_input_dispatch;
 pub(in crate::widget_host) use op_editor_ui::widgets::property_panel_commit::property_focus_initial;
 
 use super::WidgetHost;
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 use op_editor_ui::widgets::property_panel_dispatch as dispatch;
 use op_editor_ui::widgets::PropertyPanelAction;
 
@@ -62,6 +63,9 @@ impl WidgetHost {
         // disappear. Regular PropertyPanel presses already blur inputs; this
         // also covers popup-owned actions and direct dispatch in tests/hosts.
         self.commit_image_tile_scale_focus_if_any();
+        if self.apply_live_inspector_alignment(&action) {
+            return;
+        }
         // Compositing and page-background edits share the same exact
         // undo contract as native: snapshot before the instance-write
         // redirect and push only after the routed document really changed.

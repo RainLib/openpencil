@@ -13,6 +13,7 @@ mod property_compositing_dispatch;
 mod property_input_dispatch;
 
 use super::WidgetHostNative;
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 use op_editor_ui::widgets::property_panel_dispatch as dispatch;
 use op_editor_ui::widgets::PropertyPanelAction;
 
@@ -33,6 +34,9 @@ impl WidgetHostNative {
         // disappear. Regular PropertyPanel presses already blur inputs; this
         // also covers popup-owned actions and direct dispatch in tests/hosts.
         self.commit_image_tile_scale_focus_if_any();
+        if self.apply_live_inspector_alignment(&action) {
+            return;
+        }
         // The compositing/page actions below use lightweight core
         // mutators. Capture history at the host choke point so an
         // instance redirect is finished before equality is tested and

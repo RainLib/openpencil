@@ -144,13 +144,39 @@ pub(crate) fn access_action(
     if focus {
         remember_focus(host.navigation_state(), ACTIONS[i]);
     } else {
-        shape::apply(
-            host.navigation_state(),
-            shape::ShapeAction::Align(ACTIONS[i]),
-        );
+        activate(host, ACTIONS[i], true);
     }
     host.navigation_invalidate();
     Some(true)
+}
+
+pub(crate) fn activate(
+    host: &mut (impl NavigationHost + ?Sized),
+    action: AlignAction,
+    inspector: bool,
+) {
+    if !mutation_allowed(host.navigation_state()) {
+        return;
+    }
+    if move_alignment::uses_scene(host.navigation_state()) {
+        let (state, scene) = host.navigation_scene();
+        if inspector {
+            remember_focus(state, action);
+        }
+        if move_alignment::scene_boxes(state, scene)
+            .is_some_and(|boxes| state.align_selected_root_layout(action, boxes))
+        {
+            state.mark_document_changed();
+        }
+    } else if inspector {
+        shape::apply(host.navigation_state(), shape::ShapeAction::Align(action));
+    } else {
+        let state = host.navigation_state();
+        if state.align_selected(action) {
+            state.mark_document_changed();
+        }
+    }
+    host.navigation_invalidate();
 }
 
 fn access_enabled(host: &(impl NavigationHost + ?Sized), i: usize) -> bool {

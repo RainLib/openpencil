@@ -37,6 +37,73 @@ fn two_rects_host() -> WidgetHostNative {
     host
 }
 
+#[test]
+fn move_alignment_click_uses_the_sized_text_scene_on_native() {
+    for widths in [
+        r#""textGrowth":"auto""#,
+        r#""width":68,"textGrowth":"fixed-width""#,
+    ] {
+        let mut host = WidgetHostNative::new();
+        seed(
+            &mut host,
+            &format!(
+                r#"{{"version":"1.0.0","children":[
+            {{"type":"rectangle","id":"r","x":-117,"y":-216,"width":107,"height":62}},
+            {{"type":"text","id":"t","x":23,"y":-76,"fontSize":16,"content":"Text for alignment",{widths}}}
+        ]}}"#
+            ),
+        );
+        let state = host.editor_state_mut();
+        state.editor_ui.home.hide();
+        state
+            .editor_ui
+            .set_host_locale_override(Some(op_editor_core::Locale::EnUs));
+        state.set_single_selection(NodeId::new("r"));
+        state.toggle_selection(NodeId::new("t"));
+        let original = state.doc.clone();
+        let (w, h) = (820.0, 900.0);
+        let mut backend = crate::NativeBackend::with_dpi(2.0);
+        let mut surface =
+            skia_safe::surfaces::raster_n32_premul(((w * 2.0) as i32, (h * 2.0) as i32)).unwrap();
+        surface.canvas().scale((2.0, 2.0));
+        host.paint(
+            &mut crate::NativeFrameBackend::new(&mut backend, surface.canvas()),
+            w,
+            h,
+        );
+        let scene = host
+            .layout_scene()
+            .active_page()
+            .unwrap()
+            .find("t")
+            .unwrap()
+            .bounds;
+        assert!(scene.size.x > 20.0 && scene.size.y > 10.0);
+        let right = host
+            .accessibility_tree_update(w, h)
+            .nodes
+            .into_iter()
+            .find(|(_, node)| node.label() == Some("Align right"))
+            .and_then(|(_, node)| node.bounds())
+            .expect("live alignment button");
+        let (x, y) = (
+            ((right.x0 + right.x1) / 2.0) as f32,
+            ((right.y0 + right.y1) / 2.0) as f32,
+        );
+        assert!(host.apply_press(x, y, w, h));
+        host.apply_release_with_viewport(w, h);
+        let children = host.editor_state().active_children();
+        assert_eq!(
+            children[0].base().x,
+            Some(f64::from(scene.origin.x) + f64::from(scene.size.x) - 107.0)
+        );
+        assert_eq!(children[1], original.children[1]);
+        assert_eq!(history_len(&host), 1);
+        assert!(host.editor_state_mut().undo());
+        assert_eq!(host.editor_state().doc, original);
+    }
+}
+
 /// Three named pages with one rect each.
 fn three_pages_host() -> WidgetHostNative {
     let mut host = WidgetHostNative::new();

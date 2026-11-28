@@ -86,6 +86,9 @@ impl WidgetHostNative {
                 #[cfg(not(feature = "gl-host"))]
                 let _ = op;
             }
+            LayerContextStep::AlignSelection(action) => {
+                self.apply_editor_selection_alignment(action)
+            }
             LayerContextStep::Refit => {
                 self.fit_active_page_after_switch(self.last_viewport_w, self.last_viewport_h);
             }

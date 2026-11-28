@@ -84,6 +84,50 @@ fn supported_move_replaces_the_rail_with_the_same_order_and_hit_bounds() {
 }
 
 #[test]
+fn automatic_text_owns_the_inspector_row_and_context_distribution_requests_layout() {
+    for growth in [TextGrowth::Auto, TextGrowth::FixedWidth] {
+        let mut state = selected(&["a", "b", "label"]);
+        let node = op_editor_core::walkers::find_node_mut(
+            state.active_children_mut(),
+            &OpId::new("label"),
+        )
+        .unwrap();
+        let PenNode::Text(text) = node else {
+            panic!("fixture text")
+        };
+        if growth == TextGrowth::Auto {
+            text.width = None;
+        }
+        text.height = None;
+        text.text_growth = Some(growth);
+        assert!(supported(&state) && uses_scene(&state));
+        assert!(AlignToolbar::for_canvas_region(CANVAS, &state).is_none());
+        let panel = PropertyPanel::for_selection(&state).unwrap();
+        assert!(panel
+            .alignment_section(PANEL)
+            .is_some_and(|(_, enabled, _)| enabled));
+        let original = state.doc.clone();
+        let mut next_id = 100;
+        let step = layer_context_flow::apply_layer_context_action(
+            &mut state,
+            &mut next_id,
+            A::DistributeHorizontal,
+            LayerContextTarget::Layer(OpId::new("a")),
+            0,
+            (820.0, 900.0),
+        );
+        assert_eq!(
+            step,
+            layer_context_flow::LayerContextStep::AlignSelection(AlignAction::DistributeH)
+        );
+        assert_eq!(
+            state.doc, original,
+            "the state-only dispatch cannot use authored guesses"
+        );
+    }
+}
+
+#[test]
 fn locked_rotated_path_and_hidden_inspector_retain_the_previous_fallback() {
     for ids in [&["a", "locked"][..], &["a", "path"][..]] {
         let mut state = selected(ids);

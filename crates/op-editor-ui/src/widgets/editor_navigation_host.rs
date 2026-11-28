@@ -7,11 +7,11 @@ use super::ai_chat_run_settings as run_settings;
 use super::editor_navigation::{self as nav, Action, Outcome};
 use super::file_menu::{self, FileMenu, FileMenuChoice, FileMenuKey, MenuHit};
 use super::press_flow;
-use super::property_panel::path_inspector;
+use super::property_panel::{alignment_input, move_alignment, path_inspector};
 use super::LayerPanelHit;
 use crate::{layout_scene::LayoutScene, Point2D, Rect};
 use op_editor_core::{
-    toolbar_state::EditorNavigationView as View, EditorState, Tool, ToolbarAction,
+    toolbar_state::EditorNavigationView as View, AlignAction, EditorState, Tool, ToolbarAction,
 };
 
 #[path = "editor_navigation_host_context.rs"]
@@ -49,6 +49,26 @@ pub trait NavigationHost {
     fn clear_editor_menu_focus_on_press(&mut self, point: Point2D, w: f32, h: f32);
     fn navigation_file_anchor(&self, w: f32) -> Rect;
     fn navigation_file_choice(&mut self, choice: FileMenuChoice);
+
+    /// The Inspector with automatic text needs the actual layout snapshot,
+    /// not the state-only property dispatcher used for fixed boxes.
+    fn apply_live_inspector_alignment(&mut self, action: &super::PropertyPanelAction) -> bool {
+        use super::property_panel::shape::ShapeAction;
+        let super::PropertyPanelAction::Shape(ShapeAction::Align(align)) = action else {
+            return false;
+        };
+        if !move_alignment::uses_scene(self.navigation_state()) {
+            return false;
+        }
+        alignment_input::activate(self, *align, true);
+        true
+    }
+
+    /// Selection toolbar and context menu use the same resolved boxes when
+    /// the professional editor's Inspector is collapsed.
+    fn apply_editor_selection_alignment(&mut self, action: AlignAction) {
+        alignment_input::activate(self, action, false);
+    }
 
     fn press_mixed_stroke_edge(&mut self, point: Point2D, w: f32, h: f32) -> bool {
         super::property_panel::mixed_stroke_edges::press(self, point, w, h)

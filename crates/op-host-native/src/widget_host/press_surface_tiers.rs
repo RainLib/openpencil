@@ -13,6 +13,7 @@ use super::{
 };
 use op_editor_core::host_press_transitions as core_press;
 use op_editor_ui::widgets::chat_click_flow;
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 use op_editor_ui::widgets::{AIChatHit, AIChatPlaceholder, Toolbar};
 use op_editor_ui::Point2D;
 
@@ -163,8 +164,7 @@ impl WidgetHostNative {
                     ) {
                         return Some(true);
                     }
-                    self.editor_state.align_selected(action);
-                    self.mark_dirty();
+                    self.apply_editor_selection_alignment(action);
                 }
                 op_editor_ui::widgets::AlignToolbarHit::Boolean(op) => {
                     #[cfg(feature = "gl-host")]

@@ -2,56 +2,109 @@
 //! floating fallback for selections whose authored bounds are not equivalent.
 
 use super::{alignment::AlignmentSection, alignment_input, shape, shape_paint, PropertyPanel};
+use crate::layout_scene::LayoutScene;
 use crate::widgets::property_panel_inputs::{HEADER_HEIGHT, TAB_HEIGHT};
 use crate::widgets::property_panel_layout::VisibleSections;
 use crate::widgets::PaintCx;
 use crate::Rect;
 use jian_ops_schema::node::{text::TextGrowth, PenNode};
-use op_editor_core::{AlignAction, EditorState, PenNodeExt, PropertyTab, Tool};
+use op_editor_core::{
+    geometry::DocRect, AlignAction, EditorState, NodeId, PenNodeExt, PropertyTab, Tool,
+};
 
 const SECTION_TOP: f32 = 41.0;
 
 pub(crate) fn supported(state: &EditorState) -> bool {
     let ui = &state.editor_ui;
+    ui.effective_property_tab() == PropertyTab::Design
+        && !ui.inspector_suppressed_by_chrome()
+        && editable_move_roots(state)
+}
+
+fn editable_move_roots(state: &EditorState) -> bool {
     if state.tool != Tool::Select
         || state.selection_count() < 2
-        || ui.effective_property_tab() != PropertyTab::Design
-        || ui.preserve_authored_geometry
-        || ui.inspector_suppressed_by_chrome()
+        || state.editor_ui.preserve_authored_geometry
         || !crate::widgets::editor_workspace::active(state)
         || !alignment_input::mutation_allowed(state)
     {
         return false;
     }
     state.selection.set.iter().all(|id| {
-        // Local authored boxes are only equivalent to the observed world
-        // boxes for plain roots. Do not remap flows, instances or rotation.
         state.active_children().iter().any(|node| {
             node.id_str() == id.as_str()
                 && state.is_editable(id)
                 && state.components.find_by_id(id).is_none()
-                && fixed_root(node)
+                && plain_root(node)
         })
     })
 }
 
-fn fixed_root(node: &PenNode) -> bool {
+fn plain_root(node: &PenNode) -> bool {
     let base = node.base();
     let positive = |v: f64| v.is_finite() && v > 0.0;
+    let fixed_box =
+        || node.width_px().is_some_and(positive) && node.height_px().is_some_and(positive);
     base.x.is_none_or(f64::is_finite)
         && base.y.is_none_or(f64::is_finite)
         && base.rotation.is_none_or(|v| v == 0.0)
         && base.flip_x != Some(true)
         && base.flip_y != Some(true)
-        && node.width_px().is_some_and(positive)
-        && node.height_px().is_some_and(positive)
         && node.children().is_none_or(|children| children.is_empty())
         && match node {
-            PenNode::Rectangle(_) => true,
-            PenNode::Ellipse(n) => n.sweep_angle.is_none_or(|sweep| sweep.abs() == 360.0),
-            PenNode::Text(n) => n.text_growth == Some(TextGrowth::FixedWidthHeight),
+            PenNode::Rectangle(_) => fixed_box(),
+            PenNode::Ellipse(n) => {
+                fixed_box() && n.sweep_angle.is_none_or(|sweep| sweep.abs() == 360.0)
+            }
+            PenNode::Text(_) => intrinsic_text(node) || fixed_box(),
             _ => false,
         }
+}
+
+fn intrinsic_text(node: &PenNode) -> bool {
+    matches!(node, PenNode::Text(text) if text.text_growth != Some(TextGrowth::FixedWidthHeight))
+}
+
+/// Use the real layout before moving automatic text. Keep the authored
+/// fast path for the already verified fixed-box and single-Path cases.
+pub(crate) fn uses_scene(state: &EditorState) -> bool {
+    editable_move_roots(state)
+        && state.active_children().iter().any(|node| {
+            intrinsic_text(node)
+                && state
+                    .selection
+                    .set
+                    .iter()
+                    .any(|id| id.as_str() == node.id_str())
+        })
+}
+
+pub(super) fn scene_boxes(
+    state: &EditorState,
+    scene: &LayoutScene,
+) -> Option<Vec<(NodeId, DocRect)>> {
+    let page = scene.active_page()?;
+    state
+        .selection
+        .set
+        .iter()
+        .map(|id| {
+            let rect = page
+                .children
+                .iter()
+                .find(|node| node.id == id.as_str())?
+                .aggregate_bounds();
+            Some((
+                id.clone(),
+                DocRect {
+                    x: rect.origin.x.into(),
+                    y: rect.origin.y.into(),
+                    w: rect.size.x.into(),
+                    h: rect.size.y.into(),
+                },
+            ))
+        })
+        .collect()
 }
 
 pub(crate) fn distribution_available(state: &EditorState) -> bool {

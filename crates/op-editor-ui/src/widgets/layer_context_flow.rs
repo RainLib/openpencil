@@ -23,6 +23,8 @@ pub enum LayerContextStep {
     Group,
     /// Host runs its `apply_boolean_op(op)`.
     Boolean(BooleanOp),
+    /// The host supplies the current rendered boxes before distribution.
+    AlignSelection(op_editor_core::AlignAction),
     /// Host re-fits the viewport on the active page.
     Refit,
 }
@@ -371,6 +373,9 @@ fn apply_layer_context_ids(
                 } else {
                     op_editor_core::AlignAction::DistributeV
                 };
+                if super::property_panel::move_alignment::uses_scene(state) {
+                    return Ok(LayerContextStep::AlignSelection(axis));
+                }
                 if state.align_selected(axis) {
                     state.mark_document_changed();
                 }
