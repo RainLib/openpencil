@@ -13,8 +13,8 @@ import {append,extraFill} from '../r76-slides-keyboard/long-draft.mjs';
 
 const [dir,size,shape='original',probe]=process.argv.slice(2);
 assert(dir&&sizes[size]&&(['original','portrait'].includes(shape)||shape==='long'&&['--r76','--r77'].includes(probe))&&
-  (!probe||['--r72','--r72-sweep','--r73','--r76','--r77'].includes(probe)),
-  'Usage: pen-reference.mjs /new-output wide|narrow|holdout original|portrait|long [--r72|--r72-sweep|--r73|--r76|--r77]');
+  (!probe||['--r72','--r72-sweep','--r73','--r76','--r77','--r81'].includes(probe)),
+  'Usage: pen-reference.mjs /new-output wide|narrow|holdout original|portrait|long [--r72|--r72-sweep|--r73|--r76|--r77|--r81]');
 const out=resolve(dir), view=sizes[size], spec=shape==='long'?append(framingDraft('original')):framingDraft(shape);
 const theme=probe==='--r77'&&process.env.R77_THEME==='light'?'light':'dark';
 const primary=process.platform==='darwin'?4:2, phases={};
@@ -208,7 +208,8 @@ try {
   await ev(`(${instrument})()`);
 
   if(probe) {
-    const cases=probe==='--r77'?await import('../r77-slide-card-visual/cases.mjs'):
+    const cases=probe==='--r81'?await import('../r81-canvas-wheel-pose/cases.mjs'):
+      probe==='--r77'?await import('../r77-slide-card-visual/cases.mjs'):
       probe==='--r76'?await import('../r76-slides-keyboard/cases.mjs'):
       probe==='--r73'?await import('../r73-slides-camera/pen-curves.mjs'):
       await import('../r72-slides-escape/pen-cases.mjs');

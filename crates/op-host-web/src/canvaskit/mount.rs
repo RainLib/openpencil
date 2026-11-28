@@ -658,7 +658,9 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                             h,
                         )
                 }
-                WheelIntent::Pan { dx, dy } => b.host.apply_pan_gesture(x, y, dx, dy, w, h),
+                WheelIntent::Pan { dx, dy } => {
+                    b.host.wheel_pan((x, y), (dx, dy), (w, h), evt.delta_mode())
+                }
             };
             if consumed {
                 crate::repaint_coalescer::request();

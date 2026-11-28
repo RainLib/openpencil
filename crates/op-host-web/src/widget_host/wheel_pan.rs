@@ -5,9 +5,18 @@
 //! 800-line cap.
 
 use super::*;
-use op_editor_ui::widgets::{editor_navigation_host::NavigationHost, motion_timeline_flow};
+use op_editor_ui::widgets::{
+    editor_navigation_host::NavigationHost, editor_workspace, motion_timeline_flow,
+};
 #[cfg(feature = "canvaskit")]
 use op_preview_core::presentation_host::PresentationHost;
+
+/// Scale browser pixel scroll on the professional canvas. The cap is
+/// radial so one large diagonal packet keeps its intended direction.
+fn professional_wheel_pan(delta: Point2D) -> Point2D {
+    let gain = 1.5_f32.min(120.0 / delta.x.hypot(delta.y));
+    delta * gain
+}
 
 impl WidgetHost {
     /// Scroll the chat transcript message list when a wheel / trackpad
@@ -272,10 +281,8 @@ impl WidgetHost {
         true
     }
 
-    /// 2-finger trackpad pan — translate viewport by `(dx, dy)`.
-    /// Same Figma-style separation as the native host: trackpad
-    /// swipe pans, pinch / Cmd+wheel / mouse-wheel zooms. Public
-    /// host API — a future trackpad-gesture runner wires this.
+    /// Direct trackpad pan and non-pixel browser wheels use their existing
+    /// logical deltas. Only pixel wheel events use the canvas response below.
     #[allow(dead_code)]
     pub fn apply_pan_gesture(
         &mut self,
@@ -286,6 +293,37 @@ impl WidgetHost {
         viewport_width: f32,
         viewport_height: f32,
     ) -> bool {
+        self.apply_pan(
+            Point2D::new(x, y),
+            Point2D::new(dx, dy),
+            (viewport_width, viewport_height),
+            false,
+        )
+    }
+
+    pub(crate) fn wheel_pan(
+        &mut self,
+        (x, y): (f32, f32),
+        (dx, dy): (f32, f32),
+        viewport: (f32, f32),
+        delta_mode: u32,
+    ) -> bool {
+        self.apply_pan(
+            Point2D::new(x, y),
+            Point2D::new(dx, dy),
+            viewport,
+            delta_mode == 0,
+        )
+    }
+
+    fn apply_pan(
+        &mut self,
+        point: Point2D,
+        delta: Point2D,
+        (viewport_width, viewport_height): (f32, f32),
+        browser_pixels: bool,
+    ) -> bool {
+        let (x, y, dx, dy) = (point.x, point.y, delta.x, delta.y);
         #[cfg(feature = "canvaskit")]
         if self.is_preview_active() {
             if self.device_mode_active() {
@@ -363,8 +401,15 @@ impl WidgetHost {
         if dx == 0.0 && dy == 0.0 {
             return false;
         }
+        // Panels and Preview consume the original delta above. Apply the
+        // professional canvas response only after all their hit tests.
+        let delta = if browser_pixels && editor_workspace::active(&self.editor_state) {
+            professional_wheel_pan(delta)
+        } else {
+            delta
+        };
         self.editor_state.editor_ui.slide_camera = None;
-        self.editor_state.viewport.pan(dx, dy);
+        self.editor_state.viewport.pan(delta.x, delta.y);
         // Trackpad pan only translates the viewport; keep the layout cache
         // intact — no `mark_dirty()` (matches the canvas pan-drag + native).
         true

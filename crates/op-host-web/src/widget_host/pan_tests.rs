@@ -63,6 +63,27 @@ fn horizontal_trackpad_pan_moves_canvas_viewport() {
     assert_eq!(host.editor_state.viewport.pan_y, 0.0);
 }
 
+#[test]
+fn browser_pixel_pan_accelerates_small_packets_and_caps_long_diagonals() {
+    let mut host = WidgetHost::new();
+    let point = canvas_point(&host, 420.0, 260.0);
+    let point = (point.x, point.y);
+    let view = (VIEWPORT_W, VIEWPORT_H);
+    let before = host.editor_state.doc.clone();
+    assert!(host.wheel_pan(point, (-12.0, 16.0), view, 0));
+    assert_eq!(host.editor_state.viewport.pan_x, -18.0);
+    assert_eq!(host.editor_state.viewport.pan_y, 24.0);
+
+    assert!(host.wheel_pan(point, (-160.0, 120.0), view, 0));
+    assert!((host.editor_state.viewport.pan_x + 114.0).abs() < 0.001);
+    assert!((host.editor_state.viewport.pan_y - 96.0).abs() < 0.001);
+    assert!(host.wheel_pan(point, (-160.0, 0.0), view, 1));
+    assert!((host.editor_state.viewport.pan_x + 274.0).abs() < 0.001);
+    assert_eq!(host.editor_state.viewport.zoom, 1.0);
+    assert!(host.editor_state.history.past.is_empty());
+    assert_eq!(host.editor_state.doc, before);
+}
+
 fn seed_scrollable_agent_settings(host: &mut WidgetHost) {
     host.editor_state.editor_ui.agent_settings_open = true;
     for index in 0..12 {
@@ -89,6 +110,33 @@ fn settings_content_point(host: &WidgetHost) -> Point2D {
         content.origin.x + content.size.x / 2.0,
         content.origin.y + 12.0,
     )
+}
+
+#[test]
+fn browser_pixel_pan_preserves_the_panel_scroll_delta() {
+    let mut browser = WidgetHost::new();
+    let mut direct = WidgetHost::new();
+    seed_scrollable_agent_settings(&mut browser);
+    seed_scrollable_agent_settings(&mut direct);
+    let point = settings_content_point(&browser);
+    let view = (VIEWPORT_W, VIEWPORT_H);
+    assert!(browser.wheel_pan((point.x, point.y), (-0.5, -45.0), view, 0));
+    assert!(direct.apply_pan_gesture(point.x, point.y, -0.5, -45.0, view.0, view.1));
+    let offset = browser
+        .editor_state
+        .editor_ui
+        .agent_settings
+        .scroll_y
+        .offset;
+    assert!(offset > 0.0);
+    assert_eq!(
+        offset,
+        direct.editor_state.editor_ui.agent_settings.scroll_y.offset
+    );
+    assert_eq!(
+        browser.editor_state.viewport,
+        op_editor_core::Viewport::IDENTITY
+    );
 }
 
 #[test]
