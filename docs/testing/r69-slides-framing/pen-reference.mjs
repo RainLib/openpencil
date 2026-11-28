@@ -13,8 +13,8 @@ import {append,extraFill} from '../r76-slides-keyboard/long-draft.mjs';
 
 const [dir,size,shape='original',probe]=process.argv.slice(2);
 assert(dir&&sizes[size]&&(['original','portrait'].includes(shape)||shape==='long'&&['--r76','--r77'].includes(probe))&&
-  (!probe||['--r72','--r72-sweep','--r73','--r76','--r77','--r81','--r90','--r111','--r113'].includes(probe)),
-  'Usage: pen-reference.mjs /new-output wide|narrow|holdout original|portrait|long [--r72|--r72-sweep|--r73|--r76|--r77|--r81|--r90|--r111|--r113]');
+  (!probe||['--r72','--r72-sweep','--r73','--r76','--r77','--r81','--r90','--r111','--r113','--r117'].includes(probe)),
+  'Usage: pen-reference.mjs /new-output wide|narrow|holdout original|portrait|long [--r72|--r72-sweep|--r73|--r76|--r77|--r81|--r90|--r111|--r113|--r117]');
 const out=resolve(dir), view=sizes[size], spec=shape==='long'?append(framingDraft('original')):framingDraft(shape);
 const theme=probe==='--r77'&&process.env.R77_THEME==='light'?'light':'dark';
 const primary=process.platform==='darwin'?4:2, phases={};
@@ -208,7 +208,8 @@ try {
   await ev(`(${instrument})()`);
 
   if(probe) {
-    const cases=probe==='--r113'?await import('../r113-fitted-slide-escape/cases.mjs'):
+    const cases=probe==='--r117'?await import('../r117-fitted-slide-phase/replay.mjs'):
+      probe==='--r113'?await import('../r113-fitted-slide-escape/cases.mjs'):
       probe==='--r111'?await import('../r111-slides-easing/paired-optics.mjs'):
       probe==='--r90'?await import('../r90-slides-reorder/replay.mjs'):
       probe==='--r81'?await import('../r81-canvas-wheel-pose/cases.mjs'):
