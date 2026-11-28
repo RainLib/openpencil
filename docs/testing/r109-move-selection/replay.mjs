@@ -19,6 +19,7 @@ const bundle=bundleArg?resolve(bundleArg):null;
 const digest=bundle?createHash('sha256').update(await readFile(join(bundle,'op_host_web_bg.wasm'))).digest('hex'):baseline;
 if(mode==='baseline')assert.equal(digest,baseline,'expected the R103–R106 baseline');
 if(mode==='candidate')assert.notEqual(digest,baseline,'supply a candidate package, not the measured negative control');
+const reuse=mode==='candidate'&&process.env.R109_REUSE_CAPTURE==='1';
 const env={...process.env,R107_EXPECT_WASM:digest,OPENPENCIL_REPLAY_DAEMON:daemonArg?resolve(daemonArg):undefined,
   R107_ARCHIVED_PACKAGE:mode==='candidate'||process.env.R109_ARCHIVED_BASELINE==='1'?'1':'0'};
 await mkdir(out,{recursive:true});
@@ -43,11 +44,34 @@ function pixels(img,bb,filter){
   }
   return {n,box:bounds&&bounds.map(v=>v/2)};
 }
+function strokeCoverage(img,bb,vertical){
+  const [x,y,r,b]=bb.map(a=>Math.round(a*2));
+  const [start,end,across,limit]=vertical?[y,b,x,r]:[x,r,y,b];
+  assert(end-start>=20,'a usable blank stroke sample');
+  let projected=0;
+  for(let p=start;p<end;p++) {
+    for(let q=across;q<limit;q++) {
+      if(isBlue(vertical?img.pixel(q,p):img.pixel(p,q))) {
+        projected++;
+        break;
+      }
+    }
+  }
+  return {projected,length:end-start,coverage:projected/(end-start)};
+}
 async function overlay(path,union,a,tag){
   const png=screenPng((await readFile(join(path,tag+'.png'))).toString('base64'));
   const [l,t,r,b]=union, center=(l+r)/2;
-  const samples=[[a[2]+12,t-1.5,r-11,t+1.5],[l-1.5,a[3]+11,l+1.5,b-11],[r-1.5,t+11,r+1.5,a[3]-4]];
-  for(const s of samples)assert(pixels(png,s,isBlue).n>40,`${tag} has a connected line through otherwise blank pixels`);
+  const samples={
+    top:strokeCoverage(png,[a[2]+12,t-1.5,r-11,t+1.5],false),
+    left:strokeCoverage(png,[l-1.5,a[3]+11,l+1.5,b-11],true),
+    right:strokeCoverage(png,[r-1.5,t+11,r+1.5,a[3]-4],true),
+    bottom:strokeCoverage(png,[l+12,b-1.5,a[2]-12,b+1.5],false),
+  };
+  // A short or fractionally placed stroke can have only one opaque pixel per
+  // DPR-2 cross-section. Test the continuity of its ink, not the total count.
+  for(const [side,metrics] of Object.entries(samples))
+    assert(metrics.coverage>=.95,`${tag} ${side} stroke coverage: ${JSON.stringify(metrics)}`);
   for(const [x,y] of [[l,t],[r,t],[r,b],[l,b]]){
     const c=pixels(png,[x-3.5,y-3.5,x+3.5,y+3.5],white);
     assert(c.n>91,`${tag} has a clearly painted white corner core`);
@@ -63,12 +87,12 @@ async function overlay(path,union,a,tag){
   assert(w>52&&w<76);
   assert(chip.n>1850,`${tag} chip is filled, not only stroked`);
   assert(pixels(png,chip.box,white).n>100,`${tag} chip has white ink`);
-  return {bounds:union,chip,cssHeight:h,cssGap:y-b};
+  return {bounds:union,chip,cssHeight:h,cssGap:y-b,strokeCoverage:samples};
 }
 
 const summary=[];
 for(const lane of ['narrow','wide'])for(const fixture of ['rectangles','mixed']){
-  if(mode!=='recorded-baseline')await runCapture(lane,fixture);
+  if(mode!=='recorded-baseline'&&!reuse)await runCapture(lane,fixture);
   const dir=join(out,'op',lane,fixture), record=JSON.parse(await readFile(join(dir,'observations.json'),'utf8'));
   assert(!record.error);
   assert.deepEqual(record.viewport,lane==='wide'?[1298,1029,2]:[820,900,2]);
@@ -141,5 +165,5 @@ if(mode==='candidate'){
   process.env.OPENPENCIL_REPLAY_DAEMON=env.OPENPENCIL_REPLAY_DAEMON;
   await additional({out,bundle,r107});
 }
-await writeFile(join(out,'r109-checks.json'),JSON.stringify({mode,digest,summary},null,2)+'\n');
+await writeFile(join(out,'r109-checks.json'),JSON.stringify({mode,digest,reusedMainCaptures:reuse,summary},null,2)+'\n');
 console.log(`${mode} ${digest}: ${summary.length} lanes verified`);

@@ -9,7 +9,7 @@ export async function additional({out,bundle,r107}){
 }
 
 async function one(h,{out,bundle,r107,fixture}){
-  const {get,withDaemon,withChrome,until,button,tap,stable,screenPng,canvasInk,selectedTextBox,installAudit,cursorAt,sha}=h;
+  const {get,withDaemon,withChrome,until,button,tap,stable,screenPng,canvasInk,selectedTextBox,installAudit,cursorAt,sha,ui}=h;
   const dir=join(out,'additional',fixture), source=join(r107,fixture+'.op');
   await mkdir(dir,{recursive:true});
   const savedPath=join(dir,'saved.op');
@@ -40,14 +40,23 @@ async function one(h,{out,bundle,r107,fixture}){
     await load(b,base);
     const opened=(await doc(base)).document;
     assert.deepEqual(roots(opened),roots(originalDoc));
+    if((await button(b,'Sidebar')).pressed==='false')await tap(b,'Sidebar');
+    await until(async()=>(await ui(b)).rows.some(n=>n.label==='R107 Box A'),'the fixture is loaded in the browser');
     await installAudit(b);
-    if((await button(b,'Sidebar')).pressed==='true')await tap(b,'Sidebar');
+    await tap(b,'Sidebar');
     await until(async()=>(await button(b,'Sidebar')).pressed==='false','sidebar collapsed');
     await b.key('1','Digit1',8);await stable(b,150);
     await b.key('0','Digit0',2);await stable(b,160);
+    if((await button(b,'43510')).label!=='100%') {
+      await tap(b,'43510');
+      await tap(b,'Zoom to 100%','menuitem');
+    }
     assert.equal((await button(b,'43510')).label,'100%');
-    const initial=canvasInk(await capture(b),viewport);
-    assert(initial.rectangles.length);
+    await b.key('v','KeyV');
+    await b.key('Escape','Escape');
+    await stable(b,120);
+    const initial=canvasInk(await capture(b,'before-pan'),viewport);
+    assert(initial.rectangles.length,'authored rectangle fill before camera calibration');
     const a0=initial.rectangles[0];
     const pan=[479-a0[0],383-a0[1]], start=[645,590];
     const space=type=>b.cdp('Input.dispatchKeyEvent',{type,key:' ',code:'Space',windowsVirtualKeyCode:32});

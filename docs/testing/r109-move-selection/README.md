@@ -34,3 +34,13 @@ node docs/testing/r109-move-selection/replay.mjs candidate /tmp/r109-candidate "
 ```
 
 The worker ran three reference and four baseline browser lanes, direct changed-file `rustfmt`, the file line cap, whitespace, widget-boundary and duplication checks. The candidate replay and Rust tests were **not executed**. The coordinator owns builds, candidate browser confirmation, and preview promotion. From the stable target, the focused unit entry points are `bash scripts/cargo-local-verify.sh test --locked -p op-editor-core --lib selection_move` and `bash scripts/cargo-local-verify.sh test --locked -p op-host-native --features gl-host --lib move_selection_tests`.
+
+## Integration and running preview
+
+The coordinator integrated the worker change as `4d852b38e` and verified the actual CanvasKit package `d056a968d866f5c277158141571ca17125b755913b15bf2c44add209d6fca281`. It passes the existing 6 MiB gzip ceiling at 6,265,471 bytes with 0 `env.*` imports. The local bundle gate now detects the native optimizer's feature flags even when its help is too long for a quiet pipe. The build used the existing Cargo `target` and a fixed staging path. Six editor-core tests, four native GL host tests, and the release desktop binary type check passed. Native host tests are not a desktop-window visual run.
+
+- The two viewport widths and both fixtures have four real Chrome captures. All four painted edges are continuous over the sampled blank bands and all four corner cores are visible. The wide rectangle also passed at 200%, without a doubled chip height or gap. The 28 main gesture replays verified actual cursor classes, released authored values, one Undo and the separate Scale path. [Wide rectangles](candidate-wide.png) · [Narrow rectangle and auto text](candidate-narrow.png) · [Measurements](candidate-receipts.json)
+- At 1298 × 1029 the additional browser lanes verified the five rectangle blank-gesture thresholds and both fixtures' Escape cancellation. The actual File → Save returned HTTP 200 in both fixtures. The edited geometry was read from disk, reopened in a separate daemon and left unchanged on disk by Undo. [Saved editable rectangle fixture](saved-example.op) · [Transaction receipts](candidate-receipts.json)
+- A fresh Chrome loaded the exact promoted Wasm from the running preview and rendered Move. The serving process and bound project bytes did not change. Only `target/web-package` remains after promotion. [Live package receipt](preview.json)
+
+The validated scope is plain, unrotated root rectangles and plain text with supported geometry. The hold-and-Escape behavior still differs from Pen, which deselects yet may commit at release. The result does not establish nested or rotated layer, snapping, touch, or full window chrome alignment.
