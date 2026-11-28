@@ -556,6 +556,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.heroSubtitle" => "このインストールの外観・更新・キャンバス動作。",
         "settings.system.appearance" => "外観",
         "settings.system.showPixelGrid" => "ピクセルグリッドを表示",
+        "settings.system.scrollWheelZoom" => "スクロールホイールでズーム",
         "settings.system.appearanceLight" => "ライト",
         "settings.system.appearanceDark" => "ダーク",
         "settings.system.pencilCursor" => "ペンカーソル",

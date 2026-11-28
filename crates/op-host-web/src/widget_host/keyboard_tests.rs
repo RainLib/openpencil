@@ -52,21 +52,27 @@ fn composer_model_picker_enter_and_ime_never_reach_a_configured_draft() {
 }
 
 #[test]
-fn pixel_grid_settings_key_only_claims_focused_system_switch() {
+fn system_switch_keys_preserve_the_grid_target_and_add_wheel_zoom() {
     let mut host = WidgetHost::new();
     let revision = host.editor_state.document_revision();
-    assert!(!host.apply_pixel_grid_settings_key("Tab", false));
+    assert!(!host.apply_system_switch_settings_key("Tab", false, false));
     host.editor_state.editor_ui.agent_settings_open = true;
-    assert!(!host.apply_pixel_grid_settings_key("Tab", false));
+    assert!(!host.apply_system_switch_settings_key("Tab", false, false));
     host.editor_state.editor_ui.agent_settings.tab = op_editor_core::AgentSettingsTab::System;
-    assert!(host.apply_pixel_grid_settings_key("Tab", false));
-    assert!(host.apply_pixel_grid_settings_key(" ", false));
-    assert!(host.apply_pixel_grid_settings_key(" ", true));
+    assert!(host.apply_system_switch_settings_key("Tab", false, false));
+    assert!(host.apply_system_switch_settings_key(" ", false, false));
+    assert!(host.apply_system_switch_settings_key(" ", true, false));
     assert!(!host.editor_state.editor_ui.agent_settings.show_pixel_grid);
+    assert!(host.apply_system_switch_settings_key("Tab", false, false));
+    assert!(host.apply_system_switch_settings_key("Enter", false, false));
+    assert!(host.editor_state.editor_ui.agent_settings.scroll_wheel_zoom);
+    assert!(host.apply_system_switch_settings_key("Tab", false, true));
+    assert!(host.apply_system_switch_settings_key("Enter", false, false));
+    assert!(host.editor_state.editor_ui.agent_settings.show_pixel_grid);
     assert_eq!(host.editor_state.document_revision(), revision);
     host.editor_state.editor_ui.preview.mode = true;
-    assert!(!host.apply_pixel_grid_settings_key("Enter", false));
-    assert!(!host.editor_state.editor_ui.agent_settings.show_pixel_grid);
+    assert!(!host.apply_system_switch_settings_key("Enter", false, false));
+    assert!(host.editor_state.editor_ui.agent_settings.show_pixel_grid);
 }
 
 #[test]

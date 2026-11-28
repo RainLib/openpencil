@@ -728,6 +728,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.heroSubtitle" => "इस इंस्टॉल के लिए रूप, अपडेट और कैनवास व्यवहार।",
         "settings.system.appearance" => "रूप",
         "settings.system.showPixelGrid" => "पिक्सेल ग्रिड दिखाएँ",
+        "settings.system.scrollWheelZoom" => "ज़ूम करने के लिए स्क्रॉल व्हील का उपयोग करें",
         "settings.system.appearanceLight" => "हल्का",
         "settings.system.appearanceDark" => "गहरा",
         "settings.system.pencilCursor" => "पेंसिल कर्सर",

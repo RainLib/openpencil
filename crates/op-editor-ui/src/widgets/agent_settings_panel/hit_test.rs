@@ -279,9 +279,14 @@ impl AgentSettingsPanel<'_> {
                     return AgentSettingsHit::Fonts(hit);
                 }
             }
-            AgentSettingsTab::System => match agent_settings_system::hit_test(content, scrolled) {
+            AgentSettingsTab::System => match agent_settings_system::hit_test(
+                content,
+                scrolled,
+                self.mode.has_scroll_wheel_zoom(),
+            ) {
                 SystemHit::SelectThemeMode(mode) => return AgentSettingsHit::SelectThemeMode(mode),
                 SystemHit::TogglePixelGrid => return AgentSettingsHit::TogglePixelGrid,
+                SystemHit::ToggleWheelZoom => return AgentSettingsHit::ToggleWheelZoom,
                 SystemHit::ToggleAutoUpdate => return AgentSettingsHit::ToggleAutoUpdate,
                 SystemHit::ToggleExperimental => return AgentSettingsHit::ToggleExperimental,
                 SystemHit::SelectPencilCursor(style) => {
@@ -512,7 +517,9 @@ impl AgentSettingsPanel<'_> {
                 secondary_hero_height(self.ui.touch_chrome())
                     + agent_settings_fonts::content_height(self.ui)
             }
-            AgentSettingsTab::System => agent_settings_system::content_height(),
+            AgentSettingsTab::System => {
+                agent_settings_system::content_height(self.mode.has_scroll_wheel_zoom())
+            }
             AgentSettingsTab::Account => {
                 secondary_hero_height(self.ui.touch_chrome())
                     + agent_settings_account::content_height()

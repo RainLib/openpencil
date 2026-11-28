@@ -716,6 +716,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.heroSubtitle" => "Giao diện, cập nhật và hành vi canvas của bản cài này.",
         "settings.system.appearance" => "Giao diện",
         "settings.system.showPixelGrid" => "Hiện lưới pixel",
+        "settings.system.scrollWheelZoom" => "Dùng con lăn chuột để thu phóng",
         "settings.system.appearanceLight" => "Sáng",
         "settings.system.appearanceDark" => "Tối",
         "settings.system.pencilCursor" => "Con trỏ bút",

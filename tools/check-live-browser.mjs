@@ -219,7 +219,8 @@ try {
   });
   assert.ok(pan.same);
   assert.equal(pan.y, initial.y + 26);
-  await mouse("mouseWheel", 817, 822, "none", { deltaY: 42, deltaX: 0 });
+  // This assertion is about scale, not the default wheel route.
+  await mouse("mouseWheel", 817, 822, "none", { deltaY: 42, deltaX: 0, modifiers: 2 });
   const zoom = await until("scaled frame", async () => {
     const frame = await geometry();
     return frame?.w < initial.w ? frame : null;

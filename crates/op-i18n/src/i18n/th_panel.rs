@@ -712,6 +712,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.heroSubtitle" => "รูปลักษณ์ การอัปเดต และพฤติกรรมแคนวาสของการติดตั้งนี้",
         "settings.system.appearance" => "รูปลักษณ์",
         "settings.system.showPixelGrid" => "แสดงเส้นตารางพิกเซล",
+        "settings.system.scrollWheelZoom" => "ใช้ล้อเลื่อนเพื่อซูม",
         "settings.system.appearanceLight" => "สว่าง",
         "settings.system.appearanceDark" => "มืด",
         "settings.system.pencilCursor" => "เคอร์เซอร์ดินสอ",

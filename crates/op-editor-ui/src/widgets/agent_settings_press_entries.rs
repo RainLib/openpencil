@@ -531,6 +531,7 @@ pub(crate) fn apply_entry_hit(
         | AgentSettingsHit::SelectPencilCursor(_)
         | AgentSettingsHit::ToggleAgentSwarm
         | AgentSettingsHit::TogglePixelGrid
+        | AgentSettingsHit::ToggleWheelZoom
         | AgentSettingsHit::SelectThemeMode(_)
         | AgentSettingsHit::ToggleExperimental
         | AgentSettingsHit::OpenLoginModal

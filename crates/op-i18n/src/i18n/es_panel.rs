@@ -706,6 +706,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.heroSubtitle" => "Apariencia, actualizaciones y comportamiento del lienzo en esta instalación.",
         "settings.system.appearance" => "Apariencia",
         "settings.system.showPixelGrid" => "Mostrar cuadrícula de píxeles",
+        "settings.system.scrollWheelZoom" => "Usar la rueda de desplazamiento para hacer zoom",
         "settings.system.appearanceLight" => "Claro",
         "settings.system.appearanceDark" => "Oscuro",
         "settings.system.pencilCursor" => "Cursor de lápiz",

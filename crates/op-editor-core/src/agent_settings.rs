@@ -46,6 +46,13 @@ pub enum AgentSettingsTab {
     Account,
 }
 
+/// Non-text keyboard targets on the System settings tab.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SystemSwitchFocus {
+    PixelGrid,
+    WheelZoom,
+}
+
 impl AgentSettingsTab {
     pub const ALL: [AgentSettingsTab; 6] = [
         AgentSettingsTab::Agents,
@@ -348,13 +355,15 @@ pub struct AgentSettings {
     pub auto_update_enabled: bool,
     /// Show the document-pixel grid when zoomed in on the professional canvas.
     pub show_pixel_grid: bool,
+    /// Opt into zoom instead of pan for unmodified pixel wheels on the Web canvas.
+    pub scroll_wheel_zoom: bool,
     /// Opt-in gate for experimental surfaces (canvas Preview mode +
     /// the property-panel Widget section). Off by default.
     pub experimental_features_enabled: bool,
     /// Currently-focused editable input on the modal.
     pub focus: Option<SettingsFocus>,
-    /// Keyboard focus on the System tab's grid switch, not a text input.
-    pub pixel_grid_keyboard_focus: bool,
+    /// The System tab's keyboard focus, separate from editable inputs.
+    pub system_switch_focus: Option<SystemSwitchFocus>,
     /// Index into `AgentProvider::ALL` of the hovered card;
     /// `usize::MAX` means no card is hovered.
     pub hover_provider: usize,
@@ -436,9 +445,10 @@ impl Default for AgentSettings {
             next_image_gen_profile_id: 1,
             auto_update_enabled: true,
             show_pixel_grid: true,
+            scroll_wheel_zoom: false,
             experimental_features_enabled: false,
             focus: None,
-            pixel_grid_keyboard_focus: false,
+            system_switch_focus: None,
             hover_provider: usize::MAX,
             hover_builtin_agent: usize::MAX,
             hover_acp_agent: usize::MAX,

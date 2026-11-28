@@ -167,6 +167,10 @@ pub enum AgentSettingsPanelMode {
 }
 
 impl AgentSettingsPanelMode {
+    fn has_scroll_wheel_zoom(self) -> bool {
+        matches!(self, Self::WebBuiltinOnly | Self::WebBuiltinOnlyWithAccount)
+    }
+
     fn visible_tabs(self, ui: &EditorUiState) -> &'static [AgentSettingsTab] {
         if ui.touch_chrome() && self != AgentSettingsPanelMode::McpOnly {
             return if matches!(
@@ -333,6 +337,7 @@ pub enum AgentSettingsHit {
     ToggleExperimental,
     SelectThemeMode(op_editor_core::editor_ui_state::ThemeMode),
     TogglePixelGrid,
+    ToggleWheelZoom,
     SelectPencilCursor(op_editor_core::PencilCursorStyle),
     ToggleAgentSwarm,
     FocusMcpPort,

@@ -706,6 +706,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.heroSubtitle" => "Оформление, обновления и поведение холста для этой установки.",
         "settings.system.appearance" => "Оформление",
         "settings.system.showPixelGrid" => "Показывать пиксельную сетку",
+        "settings.system.scrollWheelZoom" => "Масштабировать колёсиком мыши",
         "settings.system.appearanceLight" => "Светлое",
         "settings.system.appearanceDark" => "Тёмное",
         "settings.system.pencilCursor" => "Курсор карандаша",

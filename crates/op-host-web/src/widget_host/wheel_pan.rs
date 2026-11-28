@@ -5,9 +5,11 @@
 //! 800-line cap.
 
 use super::*;
+use crate::event::pointer::{classify_wheel_intent, normalize_wheel_delta, WheelIntent};
 use op_editor_ui::widgets::{
     editor_navigation_host::NavigationHost, editor_workspace, motion_timeline_flow,
 };
+use op_editor_ui::Modifiers;
 #[cfg(feature = "canvaskit")]
 use op_preview_core::presentation_host::PresentationHost;
 
@@ -18,7 +20,108 @@ fn professional_wheel_pan(delta: Point2D) -> Point2D {
     delta * gain
 }
 
+#[derive(Clone, Copy)]
+struct ProfessionalPixelWheel {
+    delta: Point2D,
+    modifiers: Modifiers,
+}
+
 impl WidgetHost {
+    /// Keep the established owner route until the packet reaches the canvas.
+    /// Panels see their old, unaccelerated input even when the camera
+    /// preference would choose a different action.
+    pub(crate) fn apply_browser_wheel(
+        &mut self,
+        point: Point2D,
+        delta: Point2D,
+        (width, height): (f32, f32),
+        delta_mode: u32,
+        modifiers: Modifiers,
+    ) -> bool {
+        let professional = (delta_mode == 0
+            && editor_workspace::active(&self.editor_state)
+            && self.editor_state.editor_ui.embed == op_editor_core::EmbedHost::None)
+            .then(|| ProfessionalPixelWheel {
+                delta: Point2D::new(
+                    normalize_wheel_delta(delta.x, 0, width),
+                    normalize_wheel_delta(delta.y, 0, height),
+                ),
+                modifiers,
+            });
+        match classify_wheel_intent(delta.x, delta.y, delta_mode, width, height, modifiers) {
+            WheelIntent::Zoom {
+                scroll_delta_y,
+                canvas_delta_y,
+            } => {
+                // LongPage's own plain wheel still scrolls its composition.
+                let modified =
+                    modifiers.intersects(Modifiers::CTRL | Modifiers::CMD | Modifiers::ALT);
+                (!self.is_preview_active()
+                    && self.apply_workspace_long_page_wheel(
+                        point.x,
+                        point.y,
+                        scroll_delta_y,
+                        modified,
+                        width,
+                        height,
+                    ))
+                    || self.apply_wheel_route(
+                        point,
+                        scroll_delta_y,
+                        canvas_delta_y,
+                        (width, height),
+                        professional,
+                    )
+            }
+            WheelIntent::Pan { dx, dy } => self.apply_pan(
+                point,
+                Point2D::new(dx, dy),
+                (width, height),
+                delta_mode == 0,
+                professional,
+            ),
+        }
+    }
+
+    /// Only called once the professional canvas itself owns the packet.
+    fn apply_professional_pixel_wheel(
+        &mut self,
+        point: Point2D,
+        (width, height): (f32, f32),
+        wheel: ProfessionalPixelWheel,
+    ) -> bool {
+        let zoom = self.editor_state.editor_ui.agent_settings.scroll_wheel_zoom
+            || wheel.modifiers.intersects(Modifiers::CTRL | Modifiers::CMD);
+        if zoom {
+            let cap = if wheel.modifiers.contains(Modifiers::CMD) {
+                15.0
+            } else {
+                30.0
+            };
+            if wheel.delta.y == 0.0 {
+                return false;
+            }
+            let (cx, cy, _, _) = self.canvas_region(width, height);
+            let cursor = point - Point2D::new(cx, cy);
+            let before = self.editor_state.viewport;
+            let scale = before.zoom * (1.0 - 0.012 * wheel.delta.y.clamp(-cap, cap));
+            let range = self.editor_state.canvas_zoom_range();
+            self.editor_state.viewport.zoom_to_at(cursor, scale, range);
+            if self.editor_state.viewport == before {
+                return false;
+            }
+        } else {
+            if wheel.delta.x == 0.0 && wheel.delta.y == 0.0 {
+                return false;
+            }
+            let delta = professional_wheel_pan(wheel.delta * -1.0);
+            self.editor_state.viewport.pan(delta.x, delta.y);
+        }
+        self.editor_state.editor_ui.slide_camera = None;
+        // Camera only. The caller repaints without invalidating the layout.
+        true
+    }
+
     /// Scroll the chat transcript message list when a wheel / trackpad
     /// pan lands over the panel body — pinned-to-bottom auto-follow
     /// resumes once the user scrolls back to the bottom. Mirrors the
@@ -172,12 +275,8 @@ impl WidgetHost {
         self.apply_wheel_with_canvas_delta(x, y, delta_y, delta_y, viewport_width, viewport_height)
     }
 
-    /// Browser wheel routing with separate panel-scroll and canvas-zoom deltas.
-    ///
-    /// DOM line/page units are normalized before this call. Panels retain that
-    /// physical scroll distance while canvas zoom receives device-sensitive
-    /// acceleration, so making pinch responsive does not make property and
-    /// layer panels jump.
+    /// Direct fixture for the pre-existing wheel/zoom route.
+    #[cfg(test)]
     pub(crate) fn apply_wheel_with_canvas_delta(
         &mut self,
         x: f32,
@@ -187,6 +286,26 @@ impl WidgetHost {
         viewport_width: f32,
         viewport_height: f32,
     ) -> bool {
+        self.apply_wheel_route(
+            Point2D::new(x, y),
+            delta_y,
+            canvas_delta_y,
+            (viewport_width, viewport_height),
+            None,
+        )
+    }
+
+    /// The legacy route keeps panel-scroll and canvas-zoom distances
+    /// separate. Professional pixel packets override only the camera action.
+    fn apply_wheel_route(
+        &mut self,
+        point: Point2D,
+        delta_y: f32,
+        canvas_delta_y: f32,
+        (viewport_width, viewport_height): (f32, f32),
+        professional: Option<ProfessionalPixelWheel>,
+    ) -> bool {
+        let (x, y) = (point.x, point.y);
         #[cfg(feature = "canvaskit")]
         if self.is_preview_active() {
             if self.device_mode_active() {
@@ -268,6 +387,13 @@ impl WidgetHost {
         if !self.over_canvas(x, y, viewport_width, viewport_height) {
             return false;
         }
+        if let Some(wheel) = professional {
+            return self.apply_professional_pixel_wheel(
+                point,
+                (viewport_width, viewport_height),
+                wheel,
+            );
+        }
         // Cursor is in canvas-local coords — subtract the live
         // canvas-region offset (sidebar collapse aware).
         let (cx0, cy0, _cw, _ch) = self.canvas_region(viewport_width, viewport_height);
@@ -301,9 +427,11 @@ impl WidgetHost {
             Point2D::new(dx, dy),
             (viewport_width, viewport_height),
             false,
+            None,
         )
     }
 
+    #[cfg(test)]
     pub(crate) fn wheel_pan(
         &mut self,
         (x, y): (f32, f32),
@@ -316,6 +444,7 @@ impl WidgetHost {
             Point2D::new(dx, dy),
             viewport,
             delta_mode == 0,
+            None,
         )
     }
 
@@ -325,6 +454,7 @@ impl WidgetHost {
         delta: Point2D,
         (viewport_width, viewport_height): (f32, f32),
         browser_pixels: bool,
+        professional: Option<ProfessionalPixelWheel>,
     ) -> bool {
         let (x, y, dx, dy) = (point.x, point.y, delta.x, delta.y);
         #[cfg(feature = "canvaskit")]
@@ -400,6 +530,13 @@ impl WidgetHost {
         }
         if !self.over_canvas(x, y, viewport_width, viewport_height) {
             return false;
+        }
+        if let Some(wheel) = professional {
+            return self.apply_professional_pixel_wheel(
+                point,
+                (viewport_width, viewport_height),
+                wheel,
+            );
         }
         if dx == 0.0 && dy == 0.0 {
             return false;

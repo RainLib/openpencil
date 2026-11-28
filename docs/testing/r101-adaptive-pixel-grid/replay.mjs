@@ -9,8 +9,10 @@ import {until,withChrome} from '../../../tools/replay-layer-tree-browser.mjs';
 import {screenPng} from '../../../tools/replay-editor-pixels.mjs';
 import {get,withDaemon} from '../r60-slides-rail/harness.mjs';
 
-const [bundle,dir,mode='verify']=process.argv.slice(2);
-assert(bundle&&dir&&['verify','baseline'].includes(mode),'Usage: node replay.mjs PACKAGE OUT [verify|baseline]');
+const [bundle,dir,mode='verify',wheel='measured']=process.argv.slice(2);
+assert(bundle&&dir&&['verify','baseline'].includes(mode)&&['measured','legacy'].includes(wheel),
+  'Usage: node replay.mjs PACKAGE OUT [verify|baseline] [measured|legacy]');
+const legacyWheel=mode==='baseline'||wheel==='legacy';
 const out=resolve(dir),fixture=join(out,'palette.op');
 const digest=createHash('sha256').update(await readFile(join(bundle,'op_host_web_bg.wasm'))).digest('hex');
 const palette=JSON.parse(await readFile(new URL('palette.json',import.meta.url),'utf8'));
@@ -65,7 +67,8 @@ for(const dpr of [1,2]) await withDaemon(bundle,false,base=>withChrome(async b=>
   const wheel=async(from,to)=>{
     // CDP wheel packets are divided by the emulated DPR in this runner.
     // Calibrate the real DOM delta before assuming a fractional pose.
-    const deltaY=-Math.log(to/from)/(4*0.0015);
+    const deltaY=legacyWheel ? -Math.log(to/from)/(4*0.0015) : (1-to/from)/0.012;
+    if(!legacyWheel)assert(Math.abs(deltaY)<=30,'the requested ratio fits one measured Ctrl packet');
     await b.cdp('Input.dispatchMouseEvent',{type:'mouseWheel',x:origin[0],y:origin[1],deltaX:0,
       deltaY:deltaY*dpr,modifiers:2});
     await settle(250);
@@ -165,4 +168,4 @@ for(const dpr of [1,2]) await withDaemon(bundle,false,base=>withChrome(async b=>
   console.log(JSON.stringify({dpr,atThreshold,fade,panSamples:moved,fractional:pair,bridge,
     table:measurements.map(({zoom,exact,maxError})=>({zoom,exact,maxError}))}));
 }),fixture);
-await writeFile(join(out,'receipt.json'),JSON.stringify({mode,digest,receipts},null,2)+'\n');
+await writeFile(join(out,'receipt.json'),JSON.stringify({mode,digest,wheel:legacyWheel?'legacy':'measured',receipts},null,2)+'\n');

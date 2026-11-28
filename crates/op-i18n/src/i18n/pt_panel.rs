@@ -720,6 +720,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.heroSubtitle" => "Aparência, atualizações e comportamento do canvas nesta instalação.",
         "settings.system.appearance" => "Aparência",
         "settings.system.showPixelGrid" => "Mostrar grade de pixels",
+        "settings.system.scrollWheelZoom" => "Usar a roda do mouse para aplicar zoom",
         "settings.system.appearanceLight" => "Claro",
         "settings.system.appearanceDark" => "Escuro",
         "settings.system.pencilCursor" => "Cursor de lápis",

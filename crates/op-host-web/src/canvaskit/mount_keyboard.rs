@@ -23,7 +23,7 @@ pub(super) fn register_keyboard_listeners(
         let overlay_enter = Cell::new(false);
         add_listener::<KeyboardEvent, _, _>(win_target, "keydown", listeners, move |evt| {
             use op_editor_core::ReorderDirection;
-            if pixel_grid_key(&inner, &evt) {
+            if system_switch_key(&inner, &evt) {
                 return;
             }
             // In-flight IME composition owns its keystrokes (handled on commit).
@@ -394,7 +394,7 @@ fn composer_tab_target(inner: &CkInner, backward: bool) -> Option<web_sys::HtmlE
         .ok()
 }
 
-fn pixel_grid_key(inner: &Rc<RefCell<CkInner>>, event: &KeyboardEvent) -> bool {
+fn system_switch_key(inner: &Rc<RefCell<CkInner>>, event: &KeyboardEvent) -> bool {
     let key = event.key();
     if event.is_composing()
         || !matches!(key.as_str(), "Tab" | " " | "Enter")
@@ -409,7 +409,7 @@ fn pixel_grid_key(inner: &Rc<RefCell<CkInner>>, event: &KeyboardEvent) -> bool {
     };
     if !inner
         .host
-        .apply_pixel_grid_settings_key(&key, event.repeat())
+        .apply_system_switch_settings_key(&key, event.repeat(), event.shift_key())
     {
         return false;
     }

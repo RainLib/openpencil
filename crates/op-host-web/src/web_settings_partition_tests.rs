@@ -24,6 +24,25 @@ fn pixel_grid_preference_is_partitioned_and_never_leaks_into_an_empty_account() 
     assert!(state.editor_ui.agent_settings.show_pixel_grid);
 }
 
+#[test]
+fn scroll_wheel_zoom_defaults_off_and_round_trips_in_its_own_partition() {
+    let mut state = EditorState::new();
+    let off = fingerprint(&state);
+    assert!(!state.editor_ui.agent_settings.scroll_wheel_zoom);
+    state.editor_ui.agent_settings.scroll_wheel_zoom = true;
+    assert_ne!(fingerprint(&state), off);
+    let saved = serde_json::to_value(to_payload(&state)).unwrap();
+    assert_eq!(saved["version"].as_u64(), Some(1));
+    assert_eq!(saved["scroll_wheel_zoom"].as_bool(), Some(true));
+    reset_account_scoped_settings(&mut state);
+    assert!(!state.editor_ui.agent_settings.scroll_wheel_zoom);
+    apply_json(&mut state, &saved.to_string()).unwrap();
+    assert!(state.editor_ui.agent_settings.scroll_wheel_zoom);
+    apply_json(&mut state, r#"{"version":1}"#).unwrap();
+    assert!(!state.editor_ui.agent_settings.scroll_wheel_zoom);
+    assert!(apply_json(&mut state, r#"{"version":1,"scroll_wheel_zoom":"true"}"#).is_err());
+}
+
 fn state_with_runtime_builtin_catalog() -> (EditorState, String) {
     let mut state = EditorState::new();
     let id = state.editor_ui.agent_settings.add_builtin_agent_config(

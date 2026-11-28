@@ -101,6 +101,7 @@ fn system_tab_reserves_space_for_update_status() {
 #[test]
 fn pixel_grid_switch_is_labelled_clickable_and_keyboard_focusable() {
     use crate::widgets::agent_settings_system::apply_pixel_grid_key;
+    use op_editor_core::agent_settings::SystemSwitchFocus;
 
     let mut state = EditorState::default();
     state.editor_ui.locale = op_editor_core::Locale::EnUs;
@@ -139,20 +140,78 @@ fn pixel_grid_switch_is_labelled_clickable_and_keyboard_focusable() {
     assert!(!state.editor_ui.agent_settings.show_pixel_grid);
     assert!(!apply_pixel_grid_key(&mut state, " ", false));
     assert!(apply_pixel_grid_key(&mut state, "Tab", false));
-    assert!(state.editor_ui.agent_settings.pixel_grid_keyboard_focus);
+    assert_eq!(
+        state.editor_ui.agent_settings.system_switch_focus,
+        Some(SystemSwitchFocus::PixelGrid)
+    );
     assert!(apply_pixel_grid_key(&mut state, " ", false));
     assert!(apply_pixel_grid_key(&mut state, " ", true));
     assert!(state.editor_ui.agent_settings.show_pixel_grid);
     assert!(apply_pixel_grid_key(&mut state, "Enter", false));
     assert!(!state.editor_ui.agent_settings.show_pixel_grid);
     assert!(apply_pixel_grid_key(&mut state, "Tab", false));
-    assert!(!state.editor_ui.agent_settings.pixel_grid_keyboard_focus);
+    assert_eq!(state.editor_ui.agent_settings.system_switch_focus, None);
     assert!(!apply_pixel_grid_key(&mut state, "Enter", false));
 
     assert!(apply_pixel_grid_key(&mut state, "Tab", false));
     assert!(state.editor_ui.escape_agent_settings_modal());
-    assert!(!state.editor_ui.agent_settings.pixel_grid_keyboard_focus);
+    assert_eq!(state.editor_ui.agent_settings.system_switch_focus, None);
     assert!(!apply_pixel_grid_key(&mut state, " ", false));
+}
+
+#[test]
+fn web_system_wheel_zoom_switch_is_labelled_and_clickable_not_a_desktop_control() {
+    let mut state = EditorState::default();
+    state.editor_ui.locale = op_editor_core::Locale::EnUs;
+    state.editor_ui.agent_settings.tab = AgentSettingsTab::System;
+    state.editor_ui.agent_settings_open = true;
+    assert!(!state.editor_ui.agent_settings.scroll_wheel_zoom);
+    let doc_revision = state.document_revision();
+    let hit = {
+        let desktop = AgentSettingsPanel::for_editor(&state);
+        let web = AgentSettingsPanel::for_web_editor(&state);
+        let rect = web.rect(1200.0, 800.0);
+        let content = web.resolved_content_viewport(rect);
+        let point = crate::Point2D::new(
+            content.origin.x + content.size.x - 18.0,
+            content.origin.y + tab_intro_height(true) + 2.5 * row_height(RowLines::One),
+        );
+        assert_eq!(
+            web.content_total_height() - desktop.content_total_height(),
+            row_height(RowLines::One)
+        );
+        assert_ne!(
+            desktop.hit_test(rect, point),
+            AgentSettingsHit::ToggleWheelZoom
+        );
+        for (panel, present) in [(&desktop, false), (&web, true)] {
+            let mut backend = CaptureBackend::default();
+            panel.paint(
+                &mut PaintCx {
+                    backend: &mut backend,
+                },
+                rect,
+            );
+            assert_eq!(
+                backend
+                    .text_effective_points
+                    .iter()
+                    .any(|(label, _)| label == "Use scroll wheel to zoom"),
+                present,
+            );
+        }
+        web.hit_test(rect, point)
+    };
+    assert_eq!(hit, AgentSettingsHit::ToggleWheelZoom);
+    crate::widgets::agent_settings_press_flow::apply_agent_settings_hit(
+        &mut state,
+        hit,
+        op_editor_core::host_settings_commit::SettingsCommitScope::Browser,
+        0,
+    );
+    assert!(state.editor_ui.agent_settings.scroll_wheel_zoom);
+    assert!(state.editor_ui.agent_settings.show_pixel_grid);
+    assert_eq!(state.document_revision(), doc_revision);
 }
 
 #[test]

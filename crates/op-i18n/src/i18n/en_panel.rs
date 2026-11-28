@@ -704,6 +704,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.heroSubtitle" => "Appearance, updates and canvas behaviour for this install.",
         "settings.system.appearance" => "Appearance",
         "settings.system.showPixelGrid" => "Show pixel grid",
+        "settings.system.scrollWheelZoom" => "Use scroll wheel to zoom",
         "settings.system.appearanceLight" => "Light",
         "settings.system.appearanceDark" => "Dark",
         "settings.system.pencilCursor" => "Pencil cursor",

@@ -578,6 +578,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.heroSubtitle" => "이 설치본의 모양, 업데이트, 캔버스 동작.",
         "settings.system.appearance" => "모양",
         "settings.system.showPixelGrid" => "픽셀 격자 표시",
+        "settings.system.scrollWheelZoom" => "스크롤 휠로 확대/축소",
         "settings.system.appearanceLight" => "라이트",
         "settings.system.appearanceDark" => "다크",
         "settings.system.pencilCursor" => "펜 커서",

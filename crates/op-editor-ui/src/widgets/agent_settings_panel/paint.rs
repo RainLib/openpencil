@@ -169,9 +169,14 @@ fn paint_panel(cx: &mut PaintCx<'_>, panel: Rect, args: PanelPaintArgs<'_>) {
                 hero_body_rect_for_ui(content_rect, ui.touch_chrome()),
             )
         }
-        AgentSettingsTab::System => {
-            agent_settings_system::paint_system_tab(cx, theme, settings, ui, content_rect)
-        }
+        AgentSettingsTab::System => agent_settings_system::paint_system_tab(
+            cx,
+            theme,
+            settings,
+            ui,
+            content_rect,
+            mode.has_scroll_wheel_zoom(),
+        ),
         AgentSettingsTab::Account => {
             paint_secondary_hero(cx, theme, ui, content_rect, "settings.account");
             agent_settings_account::paint_account_tab(

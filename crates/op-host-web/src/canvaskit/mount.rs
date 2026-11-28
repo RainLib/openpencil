@@ -589,8 +589,6 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
     {
         let inner = inner.clone();
         add_listener::<WheelEvent, _, _>(&canvas_target, "wheel", &mut listeners, move |evt| {
-            use crate::event::pointer::{classify_wheel_intent, WheelIntent};
-
             evt.prevent_default();
             let Ok(mut b) = inner.try_borrow_mut() else {
                 return;
@@ -602,43 +600,13 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
             modifiers.set(op_editor_ui::Modifiers::CTRL, evt.ctrl_key());
             modifiers.set(op_editor_ui::Modifiers::CMD, evt.meta_key());
             modifiers.set(op_editor_ui::Modifiers::ALT, evt.alt_key());
-            let consumed = match classify_wheel_intent(
-                evt.delta_x() as f32,
-                evt.delta_y() as f32,
+            let consumed = b.host.apply_browser_wheel(
+                op_editor_ui::Point2D::new(x, y),
+                op_editor_ui::Point2D::new(evt.delta_x() as f32, evt.delta_y() as f32),
+                (w, h),
                 evt.delta_mode(),
-                w,
-                h,
                 modifiers,
-            ) {
-                WheelIntent::Zoom {
-                    scroll_delta_y,
-                    canvas_delta_y,
-                } => {
-                    // A Studio LongPage workspace pans the page on a plain
-                    // wheel; a modified wheel still zooms.
-                    let zoom_modifier = evt.ctrl_key() || evt.meta_key() || evt.alt_key();
-                    (!b.host.is_preview_active()
-                        && b.host.apply_workspace_long_page_wheel(
-                            x,
-                            y,
-                            scroll_delta_y,
-                            zoom_modifier,
-                            w,
-                            h,
-                        ))
-                        || b.host.apply_wheel_with_canvas_delta(
-                            x,
-                            y,
-                            scroll_delta_y,
-                            canvas_delta_y,
-                            w,
-                            h,
-                        )
-                }
-                WheelIntent::Pan { dx, dy } => {
-                    b.host.wheel_pan((x, y), (dx, dy), (w, h), evt.delta_mode())
-                }
-            };
+            );
             if consumed {
                 crate::repaint_coalescer::request();
             }

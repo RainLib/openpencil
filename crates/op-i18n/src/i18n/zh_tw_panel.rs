@@ -654,6 +654,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.heroSubtitle" => "本機安裝的外觀、更新與畫布行為。",
         "settings.system.appearance" => "外觀",
         "settings.system.showPixelGrid" => "顯示像素格線",
+        "settings.system.scrollWheelZoom" => "使用滑鼠滾輪縮放",
         "settings.system.appearanceLight" => "淺色",
         "settings.system.appearanceDark" => "深色",
         "settings.system.pencilCursor" => "畫筆游標",

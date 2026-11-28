@@ -113,7 +113,7 @@ pub fn apply_agent_settings_hit(
     now_ms: u64,
 ) -> SettingsPressOutcome {
     record_pressed_button(state, hit);
-    state.editor_ui.agent_settings.pixel_grid_keyboard_focus = false;
+    state.editor_ui.agent_settings.system_switch_focus = None;
     let commit = |state: &mut EditorState| {
         commit_settings_focus(state, scope, now_ms);
     };
@@ -241,6 +241,10 @@ pub fn apply_agent_settings_hit(
         }
         AgentSettingsHit::TogglePixelGrid => {
             state.editor_ui.agent_settings.show_pixel_grid ^= true;
+            SettingsPressOutcome::handled()
+        }
+        AgentSettingsHit::ToggleWheelZoom => {
+            state.editor_ui.agent_settings.scroll_wheel_zoom ^= true;
             SettingsPressOutcome::handled()
         }
         AgentSettingsHit::SelectPencilCursor(style) => {
