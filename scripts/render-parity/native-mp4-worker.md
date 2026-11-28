@@ -39,6 +39,8 @@ not make a usable worker and fails explicitly if invoked. A local
 optimized build can use `--release` on both commands and `release` rather
 than `debug` in the path below. Only the local dev build was exercised
 for R55, not signing, notarization or installation.
+See [the local release-pair check](native-mp4-release-check.md) for the
+same-host release procedure and the verification boundaries.
 
 ## Run one export
 
