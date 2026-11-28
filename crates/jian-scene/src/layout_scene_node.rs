@@ -135,6 +135,9 @@ pub struct SceneNode {
     /// Preserved SVG path data for imported Path nodes. Coordinates
     /// are local doc-px relative to `bounds.origin`.
     pub svg_path: Option<String>,
+    /// Prepared hit contours for a preserved SVG path. Normalized to its
+    /// tight source bounds so layout moves and resizes do not stale the hit.
+    pub svg_hit_contours: Option<Arc<[crate::layout_scene_hit::SvgHitContour]>>,
     /// Ellipse arc start angle in degrees. `None` = full ellipse.
     pub arc_start_angle: Option<f32>,
     /// Ellipse arc sweep angle in degrees. `None` = full ellipse.
@@ -351,6 +354,7 @@ impl SceneNode {
             mask_type: None,
             even_odd_fill: false,
             svg_path: None,
+            svg_hit_contours: None,
             arc_start_angle: None,
             arc_sweep_angle: None,
             arc_inner_radius: None,

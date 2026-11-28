@@ -1,6 +1,39 @@
 use super::*;
 use crate::layout_scene::{LayoutScene, SceneNode, ScenePage};
 
+#[test]
+fn svg_hit_uses_compound_fill_rule_instead_of_the_whole_box() {
+    let mut path = leaf("compound", NodeKind::Path, Rect::xywh(20., 30., 100., 80.));
+    let square = |a, b| SvgHitContour {
+        points: [(a, a), (b, a), (b, b), (a, b)]
+            .into_iter()
+            .map(|(x, y)| Point2D::new(x, y))
+            .collect(),
+        closed: true,
+    };
+    path.fill = Some(jian_widgets::Color::rgb_u8(0x22, 0x66, 0xaa));
+    path.svg_hit_contours = Some(vec![square(0.1, 0.9), square(0.3, 0.7)].into());
+    let point = Point2D::new(70., 70.);
+    assert_eq!(
+        one_page(vec![path.clone()])
+            .node_at_doc_point(point, 1.)
+            .as_deref(),
+        Some("compound")
+    );
+    path.even_odd_fill = true;
+    let scene = one_page(vec![path]);
+    assert!(scene.node_at_doc_point(point, 1.).is_none());
+    assert!(scene
+        .node_at_doc_point(Point2D::new(23., 32.), 1.)
+        .is_none());
+    assert_eq!(
+        scene
+            .node_at_doc_point(Point2D::new(35., 45.), 1.)
+            .as_deref(),
+        Some("compound")
+    );
+}
+
 fn leaf(id: &str, kind: NodeKind, bounds: Rect) -> SceneNode {
     let mut n = SceneNode::leaf(id, kind);
     n.bounds = bounds;

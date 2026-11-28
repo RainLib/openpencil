@@ -22,6 +22,10 @@ use crate::layout_scene::{regular_polygon_points, LayoutScene, SceneNode};
 use crate::path_geometry::{flatten_path_points, PathPoints};
 use jian_widgets::geometry::{Point2D, Rect};
 
+#[path = "layout_scene_hit_svg.rs"]
+mod svg;
+pub use svg::SvgHitContour;
+
 impl LayoutScene {
     /// Topmost node id whose geometry contains `point` (doc space)
     /// on the active page. Walks children in front-to-back z-order
@@ -273,6 +277,9 @@ fn point_in_node(
     // empty bbox space, and a zero-height stroked path (which fails
     // the positive-area gate below) stays clickable.
     if matches!(node.kind, NodeKind::Path) {
+        if let Some(contours) = node.svg_hit_contours.as_deref() {
+            return svg::contains(node, contours, local, zoom);
+        }
         let poly = path_hit_points(node);
         let points = poly.as_slice();
         if points.len() < 2 {
