@@ -215,9 +215,10 @@ for w in "${required_widgets[@]}"; do
     fail_lines+=("Reverse R1: ${file} missing")
     continue
   fi
-  uncommented="$(sed -E 's@[[:space:]]*//.*@@' "${file}")"
-  if ! printf '%s\n' "${uncommented}" \
-       | grep -qE 'impl(<[^>]+>)?[[:space:]]+([[:alnum:]_]+::)*Widget[[:space:]]+for[[:space:]]'; then
+  # Let grep drain sed instead of exiting on the first match. Otherwise
+  # pipefail reports sed's SIGPIPE as a missing implementation.
+  if ! sed -E 's@[[:space:]]*//.*@@' "${file}" \
+       | grep -E 'impl(<[^>]+>)?[[:space:]]+([[:alnum:]_]+::)*Widget[[:space:]]+for[[:space:]]' >/dev/null; then
     fail_lines+=("Reverse R1: ${file} has no live \`impl Widget for X\` (file exists but stale, or impl is commented out)")
   fi
 done
