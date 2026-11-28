@@ -128,7 +128,9 @@ if ! wasm_opt_help="$(wasm-opt --help 2>&1)"; then
 fi
 WASM_OPT_FEATURES=()
 for flag in "${WASM_OPT_CANDIDATE_FEATURES[@]}"; do
-  if printf '%s\n' "${wasm_opt_help}" | grep -qF -- "${flag}"; then
+  # A quiet grep can close a pipe early. Under pipefail a long help output
+  # then yields SIGPIPE from printf even when the flag was found.
+  if grep -Eq -- "^[[:space:]]*${flag}([[:space:]]|$)" <<< "${wasm_opt_help}"; then
     WASM_OPT_FEATURES+=("${flag}")
   fi
 done
