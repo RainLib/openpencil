@@ -160,7 +160,8 @@ fn fill_targets(state: &EditorState) -> Option<Vec<&PenNode>> {
             | PenNode::Rectangle(_)
             | PenNode::Ellipse(_)
             | PenNode::Polygon(_)
-            | PenNode::Path(_) => targets.push(node),
+            | PenNode::Path(_)
+            | PenNode::Text(_) => targets.push(node),
             // Pen leaves the selected Group and its children intact when
             // applying to a paintable shape selected alongside that Group.
             PenNode::Group(_) => {}

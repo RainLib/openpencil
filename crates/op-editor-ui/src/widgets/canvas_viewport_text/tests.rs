@@ -4,8 +4,9 @@
 //! file under the 800-line cap.
 
 use super::*;
-use crate::layout_scene::NodeKind;
+use crate::layout_scene::{NodeKind, SceneFillLayer, SceneShader};
 use crate::widgets::PaintCx;
+use crate::ImageBlendMode;
 
 fn run(start: usize, end: usize) -> SceneTextRun {
     SceneTextRun {
@@ -86,6 +87,10 @@ struct CaptureBackend {
     fill_rects: Vec<Rect>,
     round_rects: Vec<Rect>,
     requested_baseline: Option<f32>,
+    pixel_masks: bool,
+    paint_order: Vec<&'static str>,
+    glyph_colors: Vec<jian_core::scene::Color>,
+    compositing_alpha: Vec<f32>,
 }
 
 impl RenderBackend for CaptureBackend {
@@ -93,19 +98,47 @@ impl RenderBackend for CaptureBackend {
     fn end_frame(&mut self) {}
     fn fill_rect(&mut self, rect: Rect, _: Color) {
         self.fill_rects.push(rect);
+        self.paint_order.push("solid");
     }
     fn stroke_rect(&mut self, _: Rect, _: Color, _: f32) {}
     fn draw_text(&mut self, layout: &TextLayout, origin: Point2D) {
+        self.paint_order.push("glyph");
         self.origins.push(origin);
         self.italics.push(layout.italic());
         if let Some(run) = layout.runs().first() {
             self.contents.push(run.content.clone());
             self.weights.push(run.font_weight);
+            self.glyph_colors.push(run.color);
         }
     }
     fn clip_rect(&mut self, _: Rect) {}
     fn save(&mut self) {}
-    fn restore(&mut self) {}
+    fn restore(&mut self) {
+        self.paint_order.push("restore");
+    }
+    fn supports_pixel_masks(&self) -> bool {
+        self.pixel_masks
+    }
+    fn push_composite_layer(&mut self, _: Rect, alpha: f32, mode: ImageBlendMode) {
+        assert_eq!(mode, ImageBlendMode::Normal);
+        self.paint_order.push("fill stack");
+        self.compositing_alpha.push(alpha);
+    }
+    fn push_mask_source_layer(&mut self, luminance: bool) {
+        assert!(!luminance);
+        self.paint_order.push("glyph mask");
+    }
+    fn fill_round_rect_shader(
+        &mut self,
+        _: Rect,
+        _: f32,
+        _: &str,
+        _: &[(&str, &[f32])],
+        _: f32,
+        _: Color,
+    ) {
+        self.paint_order.push("shader");
+    }
     fn translate(&mut self, _: Point2D) {}
     fn stroke_line(&mut self, from: Point2D, to: Point2D, color: Color, width: f32) {
         self.lines.push((from, to, color, width));
@@ -143,6 +176,65 @@ fn text_node(content: &str) -> SceneNode {
     node.font_size = 20.0;
     node.line_height = 1.0;
     node
+}
+
+#[test]
+fn text_shader_masks_the_fill_stack_once_and_keeps_run_overrides() {
+    let mut node = text_node("OX");
+    let mut override_run = run(0, 1);
+    override_run.fill = Some(Color::BLUE);
+    node.text_runs.push(override_run);
+    node.opacity = 0.65;
+    node.fill_layers = vec![
+        SceneFillLayer::Shader {
+            shader: SceneShader {
+                sample_time: Some(0.0),
+                sksl: "half4 main(float2 p) { return half4(1, 0, 0, 1); }".into(),
+                uniforms: Vec::new(),
+                textures: Vec::new(),
+                opacity: 1.0,
+                fallback: Color::BLACK,
+            },
+            blend_mode: ImageBlendMode::Normal,
+        },
+        SceneFillLayer::Solid {
+            color: Color::BLACK,
+            blend_mode: ImageBlendMode::Normal,
+        },
+    ];
+    let mut backend = CaptureBackend {
+        pixel_masks: true,
+        ..Default::default()
+    };
+    paint_text_node(
+        &mut PaintCx {
+            backend: &mut backend,
+        },
+        &node,
+        node.bounds,
+        1.0,
+        &None,
+    );
+    assert_eq!(
+        backend.paint_order,
+        [
+            "fill stack",
+            "solid",
+            "shader",
+            "glyph mask",
+            "glyph",
+            "restore",
+            "restore",
+            "glyph"
+        ]
+    );
+    assert_eq!(backend.compositing_alpha, [0.65]);
+    assert_eq!(backend.contents, ["X", "O"]);
+    assert_eq!(
+        backend.glyph_colors,
+        [Color::WHITE.to_jian(), Color::BLUE.to_jian()]
+    );
+    assert_eq!([backend.origins[1].x, backend.origins[0].x], [0.0, 10.0]);
 }
 
 #[test]

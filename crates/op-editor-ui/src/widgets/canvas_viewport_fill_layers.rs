@@ -50,7 +50,7 @@ pub(super) fn paint_fill_layers_with(
     world_rect: Rect,
     paint_layer: impl FnMut(&mut PaintCx<'_>, &SceneFillLayer),
 ) -> bool {
-    paint_fill_stack(cx, node, world_rect, None, paint_layer)
+    paint_fill_stack(cx, node, world_rect, None, None, paint_layer)
 }
 
 /// Install the shape clip on the actual fill target, including the texture
@@ -63,76 +63,114 @@ pub(super) fn paint_clipped_fill_layers_with(
     clip: impl Fn(&mut dyn crate::RenderBackend),
     paint_layer: impl FnMut(&mut PaintCx<'_>, &SceneFillLayer),
 ) -> bool {
-    paint_fill_stack(cx, node, world_rect, Some(&clip), paint_layer)
+    paint_fill_stack(cx, node, world_rect, Some(&clip), None, paint_layer)
+}
+
+/// Paint a text fill stack in its local box, then clip the assembled paint
+/// once to rasterized glyph coverage. The ordinary text path remains the
+/// fallback for painters that do not support pixel masks. Applying the mask
+/// inside the texture capture preserves the parent's backdrop for a sampler.
+pub(super) fn paint_text_shader_fills(
+    cx: &mut PaintCx<'_>,
+    node: &SceneNode,
+    bounds: Rect,
+    mut glyphs: impl FnMut(&mut PaintCx<'_>),
+) -> bool {
+    if !node
+        .fill_layers
+        .iter()
+        .any(|layer| matches!(layer, SceneFillLayer::Shader { .. }))
+        || !cx.backend.supports_pixel_masks()
+        || !bounds.size.is_finite()
+        || bounds.size.min_element() <= 0.0
+    {
+        return false;
+    }
+    let mut mask = |cx: &mut PaintCx<'_>| {
+        cx.backend.push_mask_source_layer(false);
+        glyphs(cx);
+        cx.backend.restore();
+    };
+    // Text is already drawn through the viewport's doc-space transform.
+    paint_fill_stack(cx, node, bounds, None, Some(&mut mask), |cx, layer| {
+        paint_rect_fill_layer(cx, node, layer, bounds, 1.0);
+    })
 }
 
 type ShapeClip<'a> = &'a dyn Fn(&mut dyn crate::RenderBackend);
+type CoverageMask<'a> = &'a mut dyn FnMut(&mut PaintCx<'_>);
 
 fn paint_fill_stack(
     cx: &mut PaintCx<'_>,
     node: &SceneNode,
     world_rect: Rect,
     clip: Option<ShapeClip<'_>>,
+    mut mask: Option<CoverageMask<'_>>,
     mut paint_layer: impl FnMut(&mut PaintCx<'_>, &SceneFillLayer),
 ) -> bool {
     if node.fill_layers.is_empty() {
         return false;
     }
     let textured = |layer: &SceneFillLayer| matches!(layer, SceneFillLayer::Shader { shader, .. } if !shader.textures.is_empty());
-    let draw = |cx: &mut PaintCx<'_>,
-                captured: bool,
-                paint_layer: &mut dyn FnMut(&mut PaintCx<'_>, &SceneFillLayer)| {
-        if let Some(clip) = clip {
-            cx.backend.save();
-            clip(cx.backend);
-        }
-        // Canonical fills are front-to-back whereas raster paint goes in reverse.
-        let isolate_stack = !captured
-            && (node.opacity < 1.0
-                || node
-                    .fill_layers
-                    .iter()
-                    .any(|layer| layer.blend_mode() != ImageBlendMode::Normal));
-        if isolate_stack {
-            cx.backend
-                .push_composite_layer(world_rect, node.opacity, ImageBlendMode::Normal);
-        }
-        for layer in node.fill_layers.iter().rev() {
-            let mode = layer.blend_mode();
-            let isolated = mode != ImageBlendMode::Normal && !(captured && textured(layer));
-            if isolated {
-                cx.backend.push_composite_layer(world_rect, 1.0, mode);
+    let mut draw =
+        |cx: &mut PaintCx<'_>,
+         captured: bool,
+         paint_layer: &mut dyn FnMut(&mut PaintCx<'_>, &SceneFillLayer)| {
+            if let Some(clip) = clip {
+                cx.backend.save();
+                clip(cx.backend);
             }
-            if let SceneFillLayer::Shader { shader, .. } = layer {
-                if !captured && !shader.textures.is_empty() {
-                    // Failed capture must never accidentally sample the scene
-                    // root as "previous fills". Keep the normal shader fallback.
-                    let mut fallback = shader.clone();
-                    fallback.textures.clear();
-                    paint_layer(
-                        cx,
-                        &SceneFillLayer::Shader {
-                            shader: fallback,
-                            blend_mode: mode,
-                        },
-                    );
+            // Canonical fills are front-to-back whereas raster paint goes in reverse.
+            let isolate_stack = !captured
+                && (mask.is_some()
+                    || node.opacity < 1.0
+                    || node
+                        .fill_layers
+                        .iter()
+                        .any(|layer| layer.blend_mode() != ImageBlendMode::Normal));
+            if isolate_stack {
+                cx.backend
+                    .push_composite_layer(world_rect, node.opacity, ImageBlendMode::Normal);
+            }
+            for layer in node.fill_layers.iter().rev() {
+                let mode = layer.blend_mode();
+                let isolated = mode != ImageBlendMode::Normal && !(captured && textured(layer));
+                if isolated {
+                    cx.backend.push_composite_layer(world_rect, 1.0, mode);
+                }
+                if let SceneFillLayer::Shader { shader, .. } = layer {
+                    if !captured && !shader.textures.is_empty() {
+                        // Failed capture must never accidentally sample the scene
+                        // root as "previous fills". Keep the normal shader fallback.
+                        let mut fallback = shader.clone();
+                        fallback.textures.clear();
+                        paint_layer(
+                            cx,
+                            &SceneFillLayer::Shader {
+                                shader: fallback,
+                                blend_mode: mode,
+                            },
+                        );
+                    } else {
+                        paint_layer(cx, layer);
+                    }
                 } else {
                     paint_layer(cx, layer);
                 }
-            } else {
-                paint_layer(cx, layer);
+                if isolated {
+                    cx.backend.restore();
+                }
             }
-            if isolated {
+            if let Some(mask) = mask.as_deref_mut() {
+                mask(cx);
+            }
+            if isolate_stack {
                 cx.backend.restore();
             }
-        }
-        if isolate_stack {
-            cx.backend.restore();
-        }
-        if clip.is_some() {
-            cx.backend.restore();
-        }
-    };
+            if clip.is_some() {
+                cx.backend.restore();
+            }
+        };
     if node.fill_layers.iter().any(textured) {
         for layer in &node.fill_layers {
             if let SceneFillLayer::Shader { shader, .. } = layer {

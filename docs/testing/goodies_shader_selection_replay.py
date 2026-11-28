@@ -23,7 +23,7 @@ CASES = {
     "group-only": (("Skipped Group",), ()),
     "locked": (("Locked Rectangle",), ()),
     "mixed-locked": (("Locked Rectangle", "Visible A"), ()),
-    "mixed-text": (("Visible A", "Unsupported Text"), ()),
+    "mixed-text": (("Visible A", "Unsupported Text"), ("visible-a", "unsupported-text")),
 }
 
 
@@ -86,7 +86,9 @@ def replay(browser, url, args, report):
         click_id(TABS[-1])
         items = until(ui, lambda nodes: nodes.get(str(TABS[-1]), {}).get("selected") == "true",
                       "Shaders did not open")
-        expect_write = bool(targets) and not args.before_r128
+        expect_write = bool(targets) and not args.before_r128 and not (
+            key == "mixed-text" and args.before_text_fills
+        )
         add = items.get(str(ADD_MATERIAL))
         case["gallery-action"] = add["label"] if add else None
         assert case["gallery-action"] == ("Add Shader Fill · Iridescent Glass" if expect_write else None)
@@ -132,12 +134,14 @@ def main():
     ap.add_argument("--case", action="append", choices=CASES, help="Run only the given case, repeatable")
     ap.add_argument("--reduce", action="store_true")
     ap.add_argument("--before-r128", action="store_true", help="Expect R123 to block all these selections")
+    ap.add_argument("--before-text-fills", action="store_true", help="Expect only the pre-R142 text guard")
     args = ap.parse_args()
     args.out = args.out.resolve()
     args.out.mkdir(parents=True, exist_ok=True)
     report = {
         "bundle-sha256": hashlib.sha256((args.bundle / "op_host_web_bg.wasm").read_bytes()).hexdigest(),
         "before-r128": args.before_r128,
+        "before-text-fills": args.before_text_fills,
     }
     try:
         with local_daemon(args, source=FIXTURE) as url:

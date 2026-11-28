@@ -408,15 +408,35 @@ fn mixed_group_selection_only_changes_the_selected_rectangle() {
 }
 
 #[test]
+fn goodies_adds_a_shader_to_text_alone_and_with_a_shape_in_one_edit() {
+    for mixed in [false, true] {
+        let mut editor = state();
+        editor.doc.children.push(
+            serde_json::from_value(serde_json::json!({
+                "type": "text", "id": "text", "content": "Shader ink",
+                "fontSize": 32, "letterSpacing": 1.0,
+                "fill": [{"type": "solid", "color": "#5fa890", "opacity": 0.8}]
+            }))
+            .unwrap(),
+        );
+        if mixed {
+            editor.toggle_selection(NodeId::new("text"));
+            assert_selected_shader_fills(editor, &[0, 1]);
+        } else {
+            editor.set_single_selection(NodeId::new("text"));
+            assert_selected_shader_fills(editor, &[1]);
+        }
+    }
+}
+
+#[test]
 fn ineligible_selected_layers_do_not_fall_back_to_examples() {
     for guard in [
         "locked",
         "locked-ancestor",
         "mixed-locked",
         "hidden-ancestor",
-        "text",
         "group-only",
-        "mixed-text",
         "missing",
         "stale-anchor",
     ] {
@@ -448,18 +468,6 @@ fn ineligible_selected_layers_do_not_fall_back_to_examples() {
             }
             "missing" => editor.toggle_selection(NodeId::new("missing")),
             "stale-anchor" => editor.selection.set.clear(),
-            "text" | "mixed-text" => {
-                let text = serde_json::from_value(serde_json::json!({
-                    "type": "text", "id": "text", "content": "Synthetic text",
-                }))
-                .unwrap();
-                editor.doc.children.push(text);
-                if guard == "text" {
-                    editor.set_single_selection(NodeId::new("text"));
-                } else {
-                    editor.toggle_selection(NodeId::new("text"));
-                }
-            }
             _ => unreachable!(),
         }
         let before = editor.doc.clone();

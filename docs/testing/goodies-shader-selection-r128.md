@@ -111,3 +111,6 @@ PYTHONDONTWRITEBYTECODE=1 python3 docs/testing/goodies_shader_tiles_replay.py \
 
 Pass `--before-r128` to the selection replay and `--r123` to the
 placement replay when using the R123 bundle instead.
+
+The current selection replay expects mixed Text support. Use
+`--before-text-fills` for R128 through R141. [R142 glyph and inspector acceptance](r142-text-shader/README.md)
