@@ -1,0 +1,310 @@
+[
+  {
+    "mode": "baseline",
+    "digest": "f08e3568db472a9369c0c3d504b908126df76c8e4bf7e2fd0badb9a90fd0fceb",
+    "receipts": [
+      {
+        "dpr": 1,
+        "backing": null,
+        "atThreshold": [
+          0,
+          0,
+          0
+        ],
+        "fade": [
+          7,
+          7,
+          7
+        ],
+        "pan": {
+          "physical": [
+            19,
+            11
+          ],
+          "moved": 31250
+        },
+        "fractional": {
+          "display": 1662,
+          "sample": [
+            0,
+            19,
+            0
+          ],
+          "sum": 19
+        },
+        "bridge": false,
+        "trustedEvents": 56,
+        "measurements": [
+          {
+            "zoom": 800,
+            "exact": 0,
+            "maxError": 15,
+            "exceptions": [
+              {
+                "off": "707070",
+                "on": "727272",
+                "expected": "7B7B7B",
+                "error": 9,
+                "armError": 1
+              },
+              {
+                "off": "EB0000",
+                "on": "DF0E0E",
+                "expected": "ED1313",
+                "error": 14,
+                "armError": 4
+              },
+              {
+                "off": "000000",
+                "on": "0E0E0E",
+                "expected": "131313",
+                "error": 5,
+                "armError": 4
+              }
+            ]
+          },
+          {
+            "zoom": 1600,
+            "exact": 0,
+            "maxError": 15,
+            "exceptions": [
+              {
+                "off": "707070",
+                "on": "727272",
+                "expected": "7B7B7B",
+                "error": 9,
+                "armError": 1
+              },
+              {
+                "off": "EB0000",
+                "on": "DF0E0E",
+                "expected": "ED1313",
+                "error": 14,
+                "armError": 4
+              },
+              {
+                "off": "000000",
+                "on": "0E0E0E",
+                "expected": "131313",
+                "error": 5,
+                "armError": 4
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "dpr": 2,
+        "backing": null,
+        "atThreshold": [
+          0,
+          0,
+          0
+        ],
+        "fade": [
+          7,
+          7,
+          7
+        ],
+        "pan": {
+          "physical": [
+            38,
+            22
+          ],
+          "moved": 100096
+        },
+        "fractional": {
+          "display": 1631,
+          "sample": [
+            3,
+            35,
+            0
+          ],
+          "sum": 38
+        },
+        "bridge": false,
+        "trustedEvents": 56,
+        "measurements": [
+          {
+            "zoom": 800,
+            "exact": 3,
+            "maxError": 19,
+            "exceptions": [
+              {
+                "off": "707070",
+                "on": "727272",
+                "expected": "7B7B7B",
+                "error": 9,
+                "armError": 0
+              },
+              {
+                "off": "EB0000",
+                "on": "DB1313",
+                "expected": "ED1313",
+                "error": 18,
+                "armError": 0
+              }
+            ]
+          },
+          {
+            "zoom": 1600,
+            "exact": 3,
+            "maxError": 19,
+            "exceptions": [
+              {
+                "off": "707070",
+                "on": "727272",
+                "expected": "7B7B7B",
+                "error": 9,
+                "armError": 0
+              },
+              {
+                "off": "EB0000",
+                "on": "DB1313",
+                "expected": "ED1313",
+                "error": 18,
+                "armError": 0
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "mode": "verify",
+    "digest": "7ac2a104be4262b2c618aca41dd8ecb369571a2d1eadf083e7ed562b9ac76fea",
+    "receipts": [
+      {
+        "dpr": 1,
+        "backing": [
+          2048,
+          1536
+        ],
+        "atThreshold": [
+          0,
+          0,
+          0
+        ],
+        "fade": [
+          13,
+          13,
+          13
+        ],
+        "pan": {
+          "physical": [
+            19,
+            11
+          ],
+          "moved": 31821
+        },
+        "fractional": {
+          "display": 1662,
+          "sample": [
+            3,
+            35,
+            0
+          ],
+          "sum": 38
+        },
+        "bridge": true,
+        "trustedEvents": 56,
+        "measurements": [
+          {
+            "zoom": 800,
+            "exact": 67,
+            "maxError": 1,
+            "exceptions": [
+              {
+                "off": "EB0000",
+                "on": "EC1313",
+                "expected": "ED1313",
+                "error": 1,
+                "armError": 0
+              }
+            ]
+          },
+          {
+            "zoom": 1600,
+            "exact": 67,
+            "maxError": 1,
+            "exceptions": [
+              {
+                "off": "EB0000",
+                "on": "EC1313",
+                "expected": "ED1313",
+                "error": 1,
+                "armError": 0
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "dpr": 2,
+        "backing": [
+          2048,
+          1536
+        ],
+        "atThreshold": [
+          0,
+          0,
+          0
+        ],
+        "fade": [
+          6,
+          6,
+          6
+        ],
+        "pan": {
+          "physical": [
+            38,
+            22
+          ],
+          "moved": 101373
+        },
+        "fractional": {
+          "display": 1631,
+          "sample": [
+            3,
+            35,
+            0
+          ],
+          "sum": 38
+        },
+        "bridge": true,
+        "trustedEvents": 56,
+        "measurements": [
+          {
+            "zoom": 800,
+            "exact": 67,
+            "maxError": 1,
+            "exceptions": [
+              {
+                "off": "EB0000",
+                "on": "EC1313",
+                "expected": "ED1313",
+                "error": 1,
+                "armError": 0
+              }
+            ]
+          },
+          {
+            "zoom": 1600,
+            "exact": 67,
+            "maxError": 1,
+            "exceptions": [
+              {
+                "off": "EB0000",
+                "on": "ED1313",
+                "expected": "ED1313",
+                "error": 1,
+                "armError": 1
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

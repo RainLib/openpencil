@@ -1,0 +1,120 @@
+[
+  {
+    "view": [
+      820,
+      900,
+      2
+    ],
+    "configured": false,
+    "sha256": "7ac2a104be4262b2c618aca41dd8ecb369571a2d1eadf083e7ed562b9ac76fea",
+    "draftPixels": "b18112ed9343ab7b893b77fae5244b14649509711469e73859a4fc9ab7056831",
+    "blankAX": {
+      "role": "button",
+      "name": "Choose model",
+      "ignored": false,
+      "properties": {
+        "invalid": "false",
+        "focusable": true,
+        "hasPopup": "dialog",
+        "expanded": true,
+        "controls": "op-accesskit-3377699720527873"
+      }
+    },
+    "events": 49,
+    "calls": [],
+    "modelOptions": []
+  },
+  {
+    "view": [
+      820,
+      900,
+      2
+    ],
+    "configured": true,
+    "sha256": "7ac2a104be4262b2c618aca41dd8ecb369571a2d1eadf083e7ed562b9ac76fea",
+    "draftPixels": "b18112ed9343ab7b893b77fae5244b14649509711469e73859a4fc9ab7056831",
+    "blankAX": {
+      "role": "button",
+      "name": "Choose model",
+      "ignored": false,
+      "properties": {
+        "invalid": "false",
+        "focusable": true,
+        "hasPopup": "dialog",
+        "expanded": true,
+        "controls": "op-accesskit-3377699720527873"
+      }
+    },
+    "events": 65,
+    "calls": [],
+    "modelOptions": [
+      {
+        "label": "r99-piano",
+        "selected": "false"
+      },
+      {
+        "label": "r99-cello",
+        "selected": "true"
+      }
+    ]
+  },
+  {
+    "view": [
+      1298,
+      1029,
+      2
+    ],
+    "configured": false,
+    "sha256": "7ac2a104be4262b2c618aca41dd8ecb369571a2d1eadf083e7ed562b9ac76fea",
+    "draftPixels": "ad7adbb1b39ea33e2bdf9343fe7a11413202ffaf7498232f9ed395b375234264",
+    "blankAX": {
+      "role": "button",
+      "name": "Choose model",
+      "ignored": false,
+      "properties": {
+        "invalid": "false",
+        "focusable": true,
+        "hasPopup": "dialog",
+        "expanded": true,
+        "controls": "op-accesskit-3377699720527873"
+      }
+    },
+    "events": 49,
+    "calls": [],
+    "modelOptions": []
+  },
+  {
+    "view": [
+      1298,
+      1029,
+      2
+    ],
+    "configured": true,
+    "sha256": "7ac2a104be4262b2c618aca41dd8ecb369571a2d1eadf083e7ed562b9ac76fea",
+    "draftPixels": "ad7adbb1b39ea33e2bdf9343fe7a11413202ffaf7498232f9ed395b375234264",
+    "blankAX": {
+      "role": "button",
+      "name": "Choose model",
+      "ignored": false,
+      "properties": {
+        "invalid": "false",
+        "focusable": true,
+        "hasPopup": "dialog",
+        "expanded": true,
+        "controls": "op-accesskit-3377699720527873"
+      }
+    },
+    "events": 65,
+    "calls": [],
+    "modelOptions": [
+      {
+        "label": "r99-piano",
+        "selected": "false"
+      },
+      {
+        "label": "r99-cello",
+        "selected": "true"
+      }
+    ]
+  }
+]
