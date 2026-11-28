@@ -273,7 +273,10 @@ impl WidgetHost {
         let (cx0, cy0, _cw, _ch) = self.canvas_region(viewport_width, viewport_height);
         let cursor = Point2D::new(x - cx0, y - cy0);
         self.editor_state.editor_ui.slide_camera = None;
-        self.editor_state.viewport.zoom_at(cursor, canvas_delta_y);
+        let range = self.editor_state.canvas_zoom_range();
+        self.editor_state
+            .viewport
+            .zoom_at_in_range(cursor, canvas_delta_y, range);
         // A wheel zoom only changes the viewport (camera); the document-space
         // layout scene is unchanged, so keep the layout cache intact — no
         // `mark_dirty()` (matches native `scroll.rs`). The wheel listener

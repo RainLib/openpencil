@@ -49,11 +49,7 @@ pub enum Outcome {
 /// workspace, Settings, touch chrome or the presentation.
 pub fn available(state: &EditorState) -> bool {
     let ui = &state.editor_ui;
-    !ui.touch_chrome()
-        && !ui.home.visible
-        && !ui.workspace.visible
-        && !ui.works_reader_visible()
-        && !ui.preview.mode
+    ui.professional_canvas_visible()
         && !ui.agent_settings_open
         && !ui.prompt_center.open
         && !ui.export_dialog_open
@@ -394,15 +390,20 @@ pub fn zoom_shortcut(
 }
 
 pub fn zoom_percent(state: &mut EditorState, percent: u16, w: f32, h: f32) {
-    let cursor = geometry::canvas_centre_local(state, w, h);
-    let doc = state.viewport.to_document(cursor);
-    let next = f32::from(percent) / 100.0;
-    state.viewport.zoom = next.clamp(
-        op_editor_core::Viewport::MIN_ZOOM,
-        op_editor_core::Viewport::MAX_ZOOM,
-    );
-    state.viewport.pan_x = cursor.x - doc.x * state.viewport.zoom;
-    state.viewport.pan_y = cursor.y - doc.y * state.viewport.zoom;
+    let cursor = super::editor_camera::centre(state, w, h);
+    let range = state.canvas_zoom_range();
+    state.editor_ui.slide_camera = None;
+    state
+        .viewport
+        .zoom_to_at(cursor, f32::from(percent) / 100.0, range);
+}
+
+pub(super) fn zoom_fit(state: &mut EditorState, scene: &LayoutScene, w: f32, h: f32) {
+    if let Some(content) = scene.content_bounds() {
+        if !super::editor_camera::fit(state, content, w, h) {
+            super::host_overlay_geometry::zoom_to_fit(state, scene, w, h);
+        }
+    }
 }
 
 pub fn zoom_selection(state: &mut EditorState, scene: &LayoutScene, w: f32, h: f32) {
@@ -424,6 +425,9 @@ pub fn zoom_selection(state: &mut EditorState, scene: &LayoutScene, w: f32, h: f
             }
         });
     if let Some(bounds) = bounds {
+        if super::editor_camera::fit(state, bounds, w, h) {
+            return;
+        }
         let fit = super::missing_fonts_notice::fit_canvas_rect(state, w, h);
         state.viewport.fit_to(bounds, fit.size.x, fit.size.y, 64.0);
         let (x, y) = geometry::canvas_origin(state);

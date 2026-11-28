@@ -51,6 +51,8 @@ async function run(b, lane, w, h, base) {
   };
   await sidebar(false);
   await b.key('1', 'Digit1', 8);
+  await b.stable();
+  await b.key('0', 'Digit0', 2);
   await until(async () => (await by(43510)).label.includes('100%'), '1:1 canvas');
   await b.js(`window.r95=[];for(const t of ['pointerdown','pointerup','keydown','focusin'])
     addEventListener(t,e=>r95.push({type:t,key:e.key??null,trusted:e.isTrusted,

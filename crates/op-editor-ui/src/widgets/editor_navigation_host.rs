@@ -527,9 +527,7 @@ pub trait NavigationHost {
                 _ => {
                     let (state, scene) = self.navigation_scene();
                     match action {
-                        Action::ZoomFit => {
-                            super::host_overlay_geometry::zoom_to_fit(state, scene, w, h)
-                        }
+                        Action::ZoomFit => nav::zoom_fit(state, scene, w, h),
                         Action::ZoomSelection => nav::zoom_selection(state, scene, w, h),
                         Action::SelectLayer(id) => nav::select_result(state, scene, id, w, h),
                         _ => unreachable!(),

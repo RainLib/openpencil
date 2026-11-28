@@ -14,12 +14,10 @@
 //! — a dropdown whose painted rect and hit rect disagree eats clicks on
 //! its own edge.
 
-use op_editor_core::EditorState;
+use op_editor_core::{viewport::ZoomRange, EditorState};
 
 use crate::layout_scene::LayoutScene;
-use crate::widgets::host_canvas_geometry::{
-    canvas_centre_local, canvas_origin, usable_canvas_rect,
-};
+use crate::widgets::host_canvas_geometry::{canvas_origin, usable_canvas_rect};
 use crate::widgets::{
     ExportQuickMenu, ImportMenu, LocalePicker, ShapePicker, Toolbar, TopBar,
     COMPONENT_BROWSER_PANEL_H, COMPONENT_BROWSER_PANEL_W, DESIGN_MD_PANEL_H, DESIGN_MD_PANEL_W,
@@ -36,21 +34,22 @@ pub fn top_bar_rect(viewport_w: f32) -> Rect {
     super::editor_workspace::top_bar_rect(viewport_w)
 }
 
-/// Step the canvas zoom from a StatusBar `[-]` / `[+]` click, anchored
-/// at the canvas-region centre so the visible content scales in place.
-/// `zoom_in` picks the sign; the magnitude maps to ≈ ±20 % per click
-/// through `Viewport::zoom_at`.
+/// Step the professional camera to a fixed stop around its working centre.
+/// Other surfaces keep their existing proportional step.
 pub fn status_bar_zoom(state: &mut EditorState, zoom_in: bool, viewport_w: f32, viewport_h: f32) {
-    // `zoom_at`'s factor is `exp(delta * 0.0015)`; ±120 ≈ ±20 %.
-    const STEP: f32 = 120.0;
-    // `Viewport::zoom_at` works in CANVAS-LOCAL coordinates (every other
-    // call feeds it `window_pt - canvas_origin`), so the anchor is the
-    // canvas-region centre relative to the canvas origin — NOT the
-    // window-space centre.
-    let center = canvas_centre_local(state, viewport_w, viewport_h);
-    state
-        .viewport
-        .zoom_at(center, if zoom_in { STEP } else { -STEP });
+    let center = super::editor_camera::centre(state, viewport_w, viewport_h);
+    if state.canvas_zoom_range() == ZoomRange::PROFESSIONAL {
+        let next = state.viewport.professional_zoom_stop(zoom_in);
+        state.editor_ui.slide_camera = None;
+        state
+            .viewport
+            .zoom_to_at(center, next, ZoomRange::PROFESSIONAL);
+    } else {
+        const STEP: f32 = 120.0;
+        state
+            .viewport
+            .zoom_at(center, if zoom_in { STEP } else { -STEP });
+    }
 }
 
 /// Zoom + pan so the active page's content is framed within the canvas

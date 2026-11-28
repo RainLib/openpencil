@@ -32,7 +32,6 @@ use crate::node_id::NodeId;
 use crate::pen_node_ext::PenNodeExt;
 use crate::state::EditorState;
 use crate::tool::Tool;
-use crate::viewport::Viewport;
 use crate::walkers::find_node;
 use jian_ops_schema::conversion::{ConversionEntry, ConversionKind};
 use jian_ops_schema::variable::{VariableKind, VariableScalar};
@@ -718,7 +717,7 @@ impl EditorState {
                     changed = true;
                 }
                 if let Some(z) = zoom_percent {
-                    let zoom = (z as f32 / 100.0).clamp(Viewport::MIN_ZOOM, Viewport::MAX_ZOOM);
+                    let zoom = self.canvas_zoom_range().clamp(z as f32 / 100.0);
                     self.viewport.zoom = zoom;
                     changed = true;
                 }

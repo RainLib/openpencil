@@ -68,12 +68,7 @@ impl ComposerDock {
 }
 
 pub fn active(state: &EditorState) -> bool {
-    let ui = &state.editor_ui;
-    !ui.touch_chrome()
-        && !ui.home.visible
-        && !ui.workspace.visible
-        && !ui.works_reader_visible()
-        && !ui.preview.mode
+    state.editor_ui.professional_canvas_visible()
 }
 
 pub fn top_bar_rect(width: f32) -> Rect {

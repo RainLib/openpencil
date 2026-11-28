@@ -668,7 +668,10 @@ impl WidgetHostNative {
         let (cx0, cy0, _cw, _ch) = self.canvas_region(viewport_width, viewport_height);
         let cursor = Point2D::new(x - cx0, y - cy0);
         self.editor_state.editor_ui.slide_camera = None;
-        self.editor_state.viewport.zoom_at(cursor, delta_y);
+        let range = self.editor_state.canvas_zoom_range();
+        self.editor_state
+            .viewport
+            .zoom_at_in_range(cursor, delta_y, range);
         self.note_viewport_zoom_gesture();
         // Viewport-only changes do not invalidate the layout scene.
         true

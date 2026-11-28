@@ -110,5 +110,5 @@ await withDaemon(bundle,false,base=>withChrome(async b=>{
   await take('light-grid-dpr2','f6f6f6',16);
 
   await writeFile(join(out,'receipt.json'),JSON.stringify({digest,observations,changedPhase,
-    controls:['Tab/Space off','reload stays off','Tab/Enter on'],maxZoom:800,unchangedDocument:true},null,2)+'\n');
+    controls:['Tab/Space off','reload stays off','Tab/Enter on'],probeZoom:800,unchangedDocument:true},null,2)+'\n');
 }),fixture);

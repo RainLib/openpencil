@@ -141,8 +141,9 @@ fn preserve_composition(state: &mut EditorState, before: Rect, w: f32, h: f32) -
     let old = editor_screen_camera(state);
     let y = stage_mid_y(state, w, h);
     let anchor = old.to_document(Point2D::new(before.origin.x, y));
-    let zoom = (old.zoom * (after.size.x / before.size.x).min(1.0))
-        .clamp(Viewport::MIN_ZOOM, Viewport::MAX_ZOOM);
+    let zoom = state
+        .canvas_zoom_range()
+        .clamp(old.zoom * (after.size.x / before.size.x).min(1.0));
     let pan = Point2D::new(after.origin.x, y) - anchor * zoom;
     if !pan.is_finite() {
         return false;

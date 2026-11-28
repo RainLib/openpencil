@@ -6,6 +6,50 @@
 //! coordinate math stays consistent across the editor-core layer.
 
 use crate::render_backend::{Point2D, Rect};
+use crate::{EditorState, EditorUiState};
+
+/// The professional canvas has measured stops from 2% to 25,600%.
+/// Studio, readers and presentation cameras retain their own ranges.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ZoomRange {
+    min: f32,
+    max: f32,
+}
+
+impl ZoomRange {
+    pub const STANDARD: Self = Self {
+        min: Viewport::MIN_ZOOM,
+        max: Viewport::MAX_ZOOM,
+    };
+    pub const PROFESSIONAL: Self = Self {
+        min: 0.02,
+        max: 256.0,
+    };
+
+    pub fn clamp(self, zoom: f32) -> f32 {
+        zoom.clamp(self.min, self.max)
+    }
+}
+
+impl EditorUiState {
+    pub fn professional_canvas_visible(&self) -> bool {
+        !self.touch_chrome()
+            && !self.home.visible
+            && !self.workspace.visible
+            && !self.works_reader_visible()
+            && !self.preview.mode
+    }
+}
+
+impl EditorState {
+    pub fn canvas_zoom_range(&self) -> ZoomRange {
+        if self.editor_ui.professional_canvas_visible() {
+            ZoomRange::PROFESSIONAL
+        } else {
+            ZoomRange::STANDARD
+        }
+    }
+}
 
 /// Pan + zoom state. Pan = canvas-local px; zoom = multiplier.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -27,16 +71,68 @@ impl Viewport {
 
     /// Wheel zoom anchored at `cursor` (canvas-local).
     pub fn zoom_at(&mut self, cursor: Point2D, delta: f32) {
-        let prev_zoom = self.zoom;
+        self.zoom_at_in_range(cursor, delta, ZoomRange::STANDARD);
+    }
+
+    pub fn zoom_at_in_range(&mut self, cursor: Point2D, delta: f32, range: ZoomRange) {
         let factor = (delta * 0.0015).exp();
-        let new_zoom = (prev_zoom * factor).clamp(Self::MIN_ZOOM, Self::MAX_ZOOM);
-        // Recover the document-space point at cursor BEFORE zoom, then
-        // re-anchor pan so it stays at cursor AFTER zoom.
-        let doc_x = (cursor.x - self.pan_x) / prev_zoom;
-        let doc_y = (cursor.y - self.pan_y) / prev_zoom;
+        self.zoom_to_at(cursor, self.zoom * factor, range);
+    }
+
+    /// Set an exact camera scale while keeping the chosen document point
+    /// on the same screen pixel. Repeating a saturated step cannot drift.
+    pub fn zoom_to_at(&mut self, cursor: Point2D, zoom: f32, range: ZoomRange) {
+        let new_zoom = range.clamp(zoom);
+        if new_zoom == self.zoom
+            || !new_zoom.is_finite()
+            || !self.zoom.is_finite()
+            || self.zoom <= 0.0
+        {
+            return;
+        }
+        let doc = self.to_document(cursor);
+        let pan = cursor - doc * new_zoom;
+        if !pan.is_finite() {
+            return;
+        }
         self.zoom = new_zoom;
-        self.pan_x = cursor.x - doc_x * new_zoom;
-        self.pan_y = cursor.y - doc_y * new_zoom;
+        self.pan_x = pan.x;
+        self.pan_y = pan.y;
+    }
+
+    /// Next strict stop, with a 2% floor below the power-of-two ladder.
+    pub fn professional_zoom_stop(&self, increase: bool) -> f32 {
+        const STOPS: [f32; 15] = [
+            ZoomRange::PROFESSIONAL.min,
+            1.0 / 32.0,
+            1.0 / 16.0,
+            1.0 / 8.0,
+            1.0 / 4.0,
+            1.0 / 2.0,
+            1.0,
+            2.0,
+            4.0,
+            8.0,
+            16.0,
+            32.0,
+            64.0,
+            128.0,
+            ZoomRange::PROFESSIONAL.max,
+        ];
+        if increase {
+            STOPS
+                .iter()
+                .copied()
+                .find(|&z| z > self.zoom)
+                .unwrap_or(ZoomRange::PROFESSIONAL.max)
+        } else {
+            STOPS
+                .iter()
+                .rev()
+                .copied()
+                .find(|&z| z < self.zoom)
+                .unwrap_or(ZoomRange::PROFESSIONAL.min)
+        }
     }
 
     /// Fit `content` (document-space AABB) centred within a
@@ -56,17 +152,32 @@ impl Viewport {
         padding: f32,
         max_zoom: f32,
     ) {
+        self.fit_to_in_range(
+            content,
+            canvas_w,
+            canvas_h,
+            padding,
+            ZoomRange {
+                max: ZoomRange::STANDARD.clamp(max_zoom),
+                ..ZoomRange::STANDARD
+            },
+        );
+    }
+
+    pub fn fit_to_in_range(
+        &mut self,
+        content: Rect,
+        canvas_w: f32,
+        canvas_h: f32,
+        padding: f32,
+        range: ZoomRange,
+    ) {
         if content.size.x <= 0.0 || content.size.y <= 0.0 || canvas_w <= 0.0 || canvas_h <= 0.0 {
             return;
         }
         let avail_w = (canvas_w - 2.0 * padding).max(1.0);
         let avail_h = (canvas_h - 2.0 * padding).max(1.0);
-        let zoom = (avail_w / content.size.x)
-            .min(avail_h / content.size.y)
-            .clamp(
-                Self::MIN_ZOOM,
-                max_zoom.clamp(Self::MIN_ZOOM, Self::MAX_ZOOM),
-            );
+        let zoom = range.clamp((avail_w / content.size.x).min(avail_h / content.size.y));
         let cc_x = content.origin.x + content.size.x / 2.0;
         let cc_y = content.origin.y + content.size.y / 2.0;
         self.zoom = zoom;
@@ -169,5 +280,52 @@ mod tests {
         assert!(v.zoom <= Viewport::MAX_ZOOM);
         v.zoom_at(Point2D::ZERO, -100_000.0);
         assert!(v.zoom >= Viewport::MIN_ZOOM);
+    }
+
+    #[test]
+    fn professional_zoom_steps_snap_from_off_stop_poses() {
+        let mut v = Viewport {
+            zoom: 1.14,
+            ..Viewport::IDENTITY
+        };
+        assert_eq!(
+            (
+                v.professional_zoom_stop(true),
+                v.professional_zoom_stop(false)
+            ),
+            (2.0, 1.0)
+        );
+        v.zoom = 0.86;
+        assert_eq!(
+            (
+                v.professional_zoom_stop(true),
+                v.professional_zoom_stop(false)
+            ),
+            (1.0, 0.5)
+        );
+        v.zoom = 0.999;
+        assert_eq!(v.professional_zoom_stop(true), 1.0);
+        v.zoom = 1.001;
+        assert_eq!(v.professional_zoom_stop(false), 1.0);
+    }
+
+    #[test]
+    fn professional_zoom_edges_hold_the_anchor_and_do_not_drift_when_repeated() {
+        let mut v = Viewport {
+            pan_x: 29.75,
+            pan_y: 10.0,
+            zoom: 1.0,
+        };
+        let cursor = Point2D::new(411.5, 298.0);
+        let doc = v.to_document(cursor);
+        let range = ZoomRange::PROFESSIONAL;
+        for goal in [420.0, 256.0, 32.0, 1.0, 0.005, 0.0] {
+            v.zoom_to_at(cursor, goal, range);
+            assert_eq!(v.zoom, range.clamp(goal));
+            assert!((v.to_document(cursor) - doc).length() < 0.01);
+            let settled = v;
+            v.zoom_to_at(cursor, goal, range);
+            assert_eq!(v, settled);
+        }
     }
 }
