@@ -715,6 +715,22 @@ pub trait Painter {
         }
     }
 
+    /// Tint the active sRGB destination towards whichever of black or white
+    /// has higher relative contrast. The trusted internal SkSL source
+    /// supplies rect-local coverage in its alpha channel; `opacity` scales
+    /// that coverage once. The operation preserves destination alpha.
+    /// Return false without drawing or modifying the target or canvas state
+    /// when the operation is unavailable, so callers may paint a fallback.
+    fn try_fill_adaptive_contrast_mask(
+        &mut self,
+        _rect: Rect,
+        _mask_sksl: &'static str,
+        _uniforms: &[(&str, &[f32])],
+        _opacity: f32,
+    ) -> bool {
+        false
+    }
+
     /// Paint a native SkSL shader fill. `sksl` is the RAW (untrusted)
     /// source (entrypoint `half4 main(float2 fragCoord)`); `uniforms`
     /// carries `(name, values)` bindings (length 1 = float, 2/3/4 =
