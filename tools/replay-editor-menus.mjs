@@ -255,7 +255,8 @@ try {
     const layerOpen=await record('mousedown',openContext,width,'layer-enter-mid',LAYERS);
     const layer=await state(LAYERS);
     assert.equal(await active(),LAYERS);
-    same(layer.box.slice(0,2),clickPoint,'right-click anchor is the physical pointer');
+    same(layer.box.slice(0,2),[clickPoint[0]+2,clickPoint[1]-5],
+      'non-edge right-click matches the Pen pointer offset');
     assert.ok(layer.box[0]+layer.box[2]<width && layer.box[1]+layer.box[3]<height);
     const disabled=await find('menuitem','Group Selection');
     assert.equal(disabled.disabled,'true');
@@ -299,8 +300,12 @@ try {
 
     await openContext();
     await focus(LAYERS);
-    await key('ArrowDown');
-    await focus((await find('menuitem','Rename')).id);
+    const layerActions=await find('menuitem','Layer actions');
+    await key('End');
+    await until(async()=>await active()===layerActions.id,'End focuses the Layer actions row');
+    await key('ArrowRight');
+    const rename=await until(()=>find('menuitem','Rename'),'Layer actions opens the real Rename row');
+    await until(async()=>await active()===rename.id,'keyboard focus enters Rename');
     await key('Enter');
     await focus('op-ime-input');
     await key('a','KeyA',2);

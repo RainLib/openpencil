@@ -123,12 +123,22 @@ fn floating_composer_uses_the_floor_available_to_the_current_tool() {
     let move_status = geometry::status_bar_rect(&state, w, h).unwrap();
     assert_eq!(move_box, Rect::xywh(20.0, 844.0, 551.0, 44.0));
     assert_eq!(move_status.origin.x + move_status.size.x, 583.0);
-    let overlaps = Point2D::new(520.0, 876.0);
+    let overlaps = Point2D::new(510.0, 876.0);
     assert!(move_box.contains(overlaps));
     assert_eq!(
         StatusBar::editor_pointer(&state, move_status, overlaps, (w, h), false),
         (false, None)
     );
+    let composer = AIChatPlaceholder::from_editor(&state);
+    assert!(matches!(
+        composer.hit_test(move_box, overlaps),
+        Some(crate::widgets::AIChatHit::Inside)
+    ));
+    let edit = Point2D::new(220.0, 866.0);
+    assert!(matches!(
+        composer.hit_test(move_box, edit),
+        Some(crate::widgets::AIChatHit::FocusInput | crate::widgets::AIChatHit::SelectInputText(_))
+    ));
 
     let source = ScaleSelection::capture(&state, |_| state.selection_bounds());
     assert!(source.is_some());

@@ -150,6 +150,8 @@ replay still covers generating, editing, undoing, saving and reopening SVG.
 full-shell replays still stop before their import cases on sidebar focus and
 context-menu anchoring, respectively. Both reproduced the same early failure
 on the unchanged R121 package. R122's dedicated import replay passes.
+The [R125 follow-up](../r125-shell-focus/README.md) restores both integration
+replays against the now-measured editor shell behaviors.
 
 A separate loopback [Web preview](http://127.0.0.1:4315/) opens a copy of this
 design, leaving previews 4310–4314 unchanged. Native and wasm builds share

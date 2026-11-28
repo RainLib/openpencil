@@ -143,7 +143,13 @@ pub(super) fn hit(panel: &AIChatPlaceholder<'_>, rect: Rect, point: Point2D) -> 
     } else if floating && controls.send.contains(point) && panel.draft_can_send() {
         AIChatHit::Send
     } else if floating {
-        inline::hit(panel, controls.input, point)
+        // The card still blocks the zoom controls painted underneath it.
+        // Its empty footer, however, is not part of the editable text field.
+        if controls.input.contains(point) {
+            inline::hit(panel, controls.input, point)
+        } else {
+            AIChatHit::Inside
+        }
     } else if panel.state.has_inline_layer_context() {
         inline::hit(panel, resting_inline_input(rect), point)
     } else {

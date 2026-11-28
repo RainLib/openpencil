@@ -32,3 +32,5 @@ node docs/testing/r94-bottom-dock/shader-gallery-assets.mjs target/web-package "
 同一包已用于 4310。新 Chrome 实际重新下载 Wasm 并绘制 2596 × 2058 画布。正式包压缩后为 6,236,855 B，低于 6 MiB 门槛 54,601 B，原预览稿的哈希保持不变。 [运行回执](preview.json)
 
 这里验证的是桌面尺寸编辑器在匿名参考中的稳态位置、真实输入和覆盖分流。两边的图标光学、选中标签的换行、右侧无名下箭头的后续菜单、附件和流式生成状态未宣称同版。Native 共享实现和测试不代表系统桌面窗口或物理触控已经作过视觉比对。
+
+R125 又实测 820 × 760 的同一覆盖点。两端仍不打开 Zoom，但 Pen 在输入条空白区不聚焦文字。后续实现已纠正 OpenPencil 的空白区抢焦点，保留真实文本区聚焦。 [对照与复跑](../r125-shell-focus/README.md)

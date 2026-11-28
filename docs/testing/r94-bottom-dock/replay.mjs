@@ -74,13 +74,15 @@ for(const [lane,w,h] of [['wide',1298,1029],['narrow',820,900]]) {
       await until(async()=> (await by(2010)).pressed==='true','reopen Move Inspector');
       if(mode==='verify' && lane==='narrow') {
         // The old underlying percentage button sat at the same point. It
-        // must no longer open Zoom or steal focus from the next keyboard event.
+        // must no longer open Zoom or focus the draft from its blank footer.
         const [x,y,,height]=(await by(43510)).box;
         await b.click([x+5,y+height/2]);
         await b.stable();
         assert.equal((await by(43510)).open,'false');
         assert.equal(await zoom(),move.zoom);
-        assert.equal(await focus(),'op-ime-input');
+        assert.notEqual(await focus(),'op-ime-input');
+        await b.click([move.dock[0]+200,move.dock[1]+move.dock[3]/2]);
+        await until(async()=>await focus()==='op-ime-input','the draft field itself takes focus');
         await b.key('Escape');
         await until(async()=>await focus()!=='op-ime-input','composer focus released');
       }

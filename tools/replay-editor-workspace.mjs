@@ -102,6 +102,11 @@ try {
   })()`);
   const focus = (id) => evalJs(`document.querySelector('[data-op-a11y-id="${id}"]').focus()`);
   const active = () => evalJs(`document.activeElement.dataset.opA11yId ?? document.activeElement.id`);
+  const layerByLabel = label => until(() => evalJs(`(() => {
+    const selected = [...document.querySelectorAll('[role=treeitem]')].find(e =>
+      e.getAttribute('aria-label') === ${JSON.stringify(label)});
+    return selected?.dataset.opA11yId;
+  })()`), `visible layer ${label}`);
   const overlaps = (a,b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
   const waitPressed = (id, pressed) => until(async () => (await lookup(id))?.pressed === String(pressed), `control ${id} pressed=${pressed}`);
   const centers = async (id) => {
@@ -226,6 +231,13 @@ try {
         'Goodies returns focus to its own trigger');
     }
     await key('Tab', 'Tab');
+    // Current builds expose Play as a real, visible keyboard stop in the
+    // title bar. Keep the legacy replay usable with a pre-Play package too.
+    if (await lookup(1021)) {
+      await until(async () => await active() === '1021', 'Tab reaches the visible presentation action');
+      measurements.presentationFocusAfterGoodies = await lookup(1021);
+      await key('Tab', 'Tab');
+    }
     await until(async () => await active() === '3010', 'Tab reaches the visible sidebar toggle');
     await armRailTrace();
     await key('Enter','Enter');
@@ -239,8 +251,26 @@ try {
     assert.ok(measurements.closeTrace.some(({rail}) => rail[0] > 12 && rail[0] < measurements.open.sidebar.bounds[0]),
       'Normal-motion browser must publish an intermediate rail hit box');
     measurements.closed = await collect();
-    assert.ok(!overlaps(measurements.closed.chat.bounds, measurements.closed.status.bounds),
-      'Composer and zoom retain separate clickable rectangles');
+    if (width === 1298) {
+      assert.ok(!overlaps(measurements.closed.chat.bounds, measurements.closed.status.bounds));
+    } else {
+      // R94 matched Pen's narrow dock above the percentage button. Exercise
+      // the actual pointer hit where the polygons overlap, not a false
+      // no-overlap rule that would move the entire toolbar away from Pen.
+      const zoom = await lookup(43510);
+      const [x,y,,bottom] = zoom.bounds;
+      const point = [x+5,(y+bottom)*.5];
+      const [l,t,r,b] = measurements.closed.chat.bounds;
+      assert.ok(point[0]>l && point[0]<r && point[1]>t && point[1]<b);
+      await click(...point);
+      assert.equal((await lookup(43510)).label, zoom.label);
+      assert.equal(await lookup(43511), null);
+      measurements.coveredZoom = { point, focus:await active(), unchanged:zoom.label };
+      assert.notEqual(measurements.coveredZoom.focus, 'op-ime-input', 'blank dock cannot focus the draft');
+      await click(l+200,(t+b)*.5);
+      await until(async()=>await active()==='op-ime-input','the actual editable field takes focus');
+      await key('Escape', 'Escape');
+    }
     await pointer('mouseMoved', width / 2, height * 0.7);
     await wait(50);
     await shot(`r1-${width}-closed`);
@@ -293,18 +323,30 @@ try {
     await key('Enter', 'Enter');
     await waitPressed(3010,true);
     if (width === 820) {
-      const {bounds:[left,top]} = await lookup(1000);
       const reachPage = (index) => until(async () => (await doc()).activePageIndex === index, `daemon receipt for page ${index}`);
-      await click(left + 80, top + 84);
+      const clickPage = async (index) => {
+        const {bounds:[left,,,bottom]} = await lookup(1000);
+        // The two-page fixture fits in the workbench's actual Pages footer,
+        // below the independently scrolling Layers tree.
+        const count = (await doc()).document.pages.length;
+        assert.equal(count, 2);
+        await click(left + 80, bottom - 8 - (count - index - .5) * 32);
+      };
+      await clickPage(1);
       await reachPage(1);
       await shot('r1-820-empty-page');
-      await click(left + 80, top + 52);
+      await clickPage(0);
       await reachPage(0);
       assert.equal((await doc()).scenario, 'slides');
 
+      // No-selection Play now starts at the nearest visible slide. Select
+      // the actual white frame to make this two-slide sequence deterministic.
+      await click(...await centers(await layerByLabel('Frame 1')));
+      await until(async()=> (await lookup(2000))?.label==='Frame','Frame 1 selected before Play');
       await click(width - 34, 26);
       await until(async () => !(await lookup(3010)) && !(await lookup(7000)) &&
         !(await lookup(42100)) && !(await lookup(43100)), 'editor-only accessibility stops hidden in Play');
+      await pause();
       const first = await shot('r1-820-play-one');
       await key(' ','Space');
       await pause();
@@ -320,7 +362,7 @@ try {
       if (copy) {
         // Import on the existing empty page so the sampled pixels belong
         // to the SVG and no authored slide is touched by the import.
-        await click(left + 80, top + 84);
+        await clickPage(1);
         await reachPage(1);
         const svgPath = join(profile, 'r1-import.svg');
         await writeFile(svgPath, '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="60"><rect x="0" y="0" width="90" height="60" fill="#04b788"/></svg>');
@@ -355,14 +397,14 @@ try {
           return screensContain(data, [4,183,136], 8) && data;
         }, 'selected SVG paints after Zoom to Selection');
         await writeFile(join(output, 'r1-820-import.png'), Buffer.from(importShot, 'base64'));
-        await click(left + 80, top + 52);
+        await clickPage(0);
         await reachPage(0);
 
         // The copy is explicitly the daemon's disposable bound document.
         // Read only that path, and select it through the real file chooser.
         const rectX = (value) => value.pages[0].children[0].children[0].x;
         const old = rectX(JSON.parse(await readFile(copy, 'utf8')));
-        await click(left + 84, top + 178);
+        await click(...await centers(await layerByLabel('Rectangle')));
         await until(async () => (await lookup(2000))?.label === 'Rect', 'actual rectangle selection');
         await key('ArrowRight', 'ArrowRight');
         // Current builds publish the same targets the shared File view paints.

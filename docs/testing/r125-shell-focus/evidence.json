@@ -1,0 +1,442 @@
+{
+  "reasPublicGoodiesEvidence": "ev_e80ee3a402ad0e62dc46a78cc395887969053148eb7ddabc0e7084fd2239c79d",
+  "artifact": {
+    "candidateSha256": "3fcfed7ded81df3173fdc6d8829c2f87434eef84a54b2f12f5614d2e02f3c301",
+    "stable4315Sha256": "7a917685f7e29d7e23393d175cd43b2e451db981851d9922c1475809415750d9",
+    "gzipBytes": 6274697,
+    "capBytes": 6291456,
+    "envImports": 0,
+    "cargoTarget": "target"
+  },
+  "comparisons": {
+    "1298": {
+      "pen": {
+        "viewport": [
+          1298,
+          1029,
+          2
+        ],
+        "chunk": "/_next/static/chunks/app/(editor)/page-de931e5f62c3b46b.js",
+        "trustedEvents": 75,
+        "EscapeGoodies": "Goodies",
+        "forwardTab": [
+          "Chat history",
+          "Chat",
+          "Layers",
+          "Slides",
+          "Components",
+          "Libraries",
+          "Full screen chat"
+        ],
+        "keyboardOpensGoodies": false,
+        "anchorDeltas": [
+          [
+            2,
+            -5
+          ],
+          [
+            2,
+            -5
+          ],
+          [
+            2,
+            -5
+          ]
+        ],
+        "anchorBox": [
+          201,
+          158,
+          176.453,
+          454
+        ],
+        "EscapeLayer": "Rectangle",
+        "dock": {
+          "dock": [
+            215,
+            973,
+            639,
+            44
+          ],
+          "zoom": [
+            983,
+            993,
+            44,
+            24
+          ],
+          "point": [
+            988,
+            1005
+          ],
+          "underDock": false,
+          "draftFocused": null,
+          "textPoint": null,
+          "textFocused": null,
+          "focusedBlankClick": null
+        }
+      },
+      "candidate": {
+        "viewport": [
+          1298,
+          1029,
+          2
+        ],
+        "chunk": null,
+        "trustedEvents": 38,
+        "EscapeGoodies": "Goodies",
+        "forwardTab": [
+          "Start presentation",
+          "Sidebar",
+          "Agent",
+          "Layers",
+          "Slides",
+          "Layers",
+          "Frame 1"
+        ],
+        "keyboardOpensGoodies": true,
+        "anchorDeltas": [
+          [
+            2,
+            -5
+          ],
+          [
+            2,
+            -5
+          ],
+          [
+            2,
+            -5
+          ]
+        ],
+        "anchorBox": [
+          201,
+          186,
+          176.438,
+          426
+        ],
+        "EscapeLayer": "Rectangle",
+        "dock": {
+          "dock": [
+            215,
+            973,
+            639,
+            44
+          ],
+          "zoom": [
+            983,
+            993,
+            44,
+            24
+          ],
+          "point": [
+            988,
+            1005
+          ],
+          "underDock": false,
+          "draftFocused": null,
+          "textPoint": null,
+          "textFocused": null,
+          "focusedBlankClick": null
+        }
+      },
+      "actualPenFlex": {
+        "authored": {
+          "type": "frame",
+          "id": "B4S2L",
+          "x": 55,
+          "y": -92,
+          "name": "Frame 1",
+          "layout": "vertical",
+          "gap": 10,
+          "padding": 10,
+          "children": [
+            {
+              "type": "rectangle",
+              "id": "s0MEAs",
+              "fill": "#CCCCCC",
+              "width": 74,
+              "height": 47
+            }
+          ]
+        }
+      },
+      "flexInspectorBefore": {
+        "X": "65",
+        "Y": "-82",
+        "W": "74",
+        "H": "47"
+      },
+      "flexInspectorAfter": {
+        "X": "55",
+        "Y": "-92",
+        "W": "94",
+        "H": "67"
+      },
+      "flexUndoRows": [
+        "Rectangle"
+      ],
+      "penSettings": [
+        [
+          "Show pixel grid",
+          "true"
+        ],
+        [
+          "Snap to pixel grid",
+          "true"
+        ],
+        [
+          "Snap to objects",
+          "true"
+        ],
+        [
+          "Open settings…",
+          null
+        ]
+      ]
+    },
+    "820": {
+      "pen": {
+        "viewport": [
+          820,
+          760,
+          2
+        ],
+        "chunk": "/_next/static/chunks/app/(editor)/page-de931e5f62c3b46b.js",
+        "trustedEvents": 79,
+        "EscapeGoodies": "Goodies",
+        "forwardTab": [
+          "Chat history",
+          "Chat",
+          "Layers",
+          "Slides",
+          "Components",
+          "Libraries",
+          "Full screen chat"
+        ],
+        "keyboardOpensGoodies": false,
+        "anchorDeltas": [
+          [
+            2,
+            -5
+          ],
+          [
+            2,
+            -5
+          ],
+          [
+            2,
+            -5
+          ]
+        ],
+        "anchorBox": [
+          201,
+          158,
+          176.453,
+          454
+        ],
+        "EscapeLayer": "Rectangle",
+        "dock": {
+          "dock": [
+            20,
+            704,
+            551,
+            44
+          ],
+          "zoom": [
+            505,
+            724,
+            44,
+            24
+          ],
+          "point": [
+            510,
+            736
+          ],
+          "underDock": true,
+          "draftFocused": false,
+          "textPoint": [
+            220,
+            726
+          ],
+          "textFocused": true,
+          "focusedBlankClick": false
+        }
+      },
+      "candidate": {
+        "viewport": [
+          820,
+          760,
+          2
+        ],
+        "chunk": null,
+        "trustedEvents": 42,
+        "EscapeGoodies": "Goodies",
+        "forwardTab": [
+          "Start presentation",
+          "Sidebar",
+          "Agent",
+          "Layers",
+          "Slides",
+          "Layers",
+          "Frame 1"
+        ],
+        "keyboardOpensGoodies": true,
+        "anchorDeltas": [
+          [
+            2,
+            -5
+          ],
+          [
+            2,
+            -5
+          ],
+          [
+            2,
+            -5
+          ]
+        ],
+        "anchorBox": [
+          201,
+          186,
+          176.438,
+          426
+        ],
+        "EscapeLayer": "Rectangle",
+        "dock": {
+          "dock": [
+            20,
+            704,
+            551,
+            44
+          ],
+          "zoom": [
+            505,
+            724,
+            44,
+            24
+          ],
+          "point": [
+            510,
+            736
+          ],
+          "underDock": true,
+          "draftFocused": false,
+          "textPoint": [
+            220,
+            726
+          ],
+          "textFocused": true,
+          "focusedBlankClick": false
+        }
+      },
+      "actualPenFlex": {
+        "authored": {
+          "type": "frame",
+          "id": "qQNCP",
+          "x": 21,
+          "y": -71,
+          "name": "Frame 1",
+          "layout": "vertical",
+          "gap": 10,
+          "padding": 10,
+          "children": [
+            {
+              "type": "rectangle",
+              "id": "aZNd1",
+              "fill": "#CCCCCC",
+              "width": 74,
+              "height": 47
+            }
+          ]
+        }
+      },
+      "flexInspectorBefore": {
+        "X": "31",
+        "Y": "-61",
+        "W": "74",
+        "H": "47"
+      },
+      "flexInspectorAfter": {
+        "X": "21",
+        "Y": "-71",
+        "W": "94",
+        "H": "67"
+      },
+      "flexUndoRows": [
+        "Rectangle"
+      ],
+      "penSettings": [
+        [
+          "Show pixel grid",
+          "true"
+        ],
+        [
+          "Snap to pixel grid",
+          "true"
+        ],
+        [
+          "Snap to objects",
+          "true"
+        ],
+        [
+          "Open settings…",
+          null
+        ]
+      ]
+    }
+  },
+  "previousNarrowClick": {
+    "dock": [
+      20,
+      704,
+      551,
+      44
+    ],
+    "zoom": [
+      505,
+      724,
+      44,
+      24
+    ],
+    "point": [
+      510,
+      736
+    ],
+    "underDock": true,
+    "draftFocused": true,
+    "textPoint": [
+      220,
+      726
+    ],
+    "textFocused": true,
+    "focusedBlankClick": true
+  },
+  "verified": {
+    "r1Widths": [
+      1298,
+      820
+    ],
+    "r1NarrowFile": {
+      "beforeX": 58,
+      "persistedX": 59,
+      "pages": 2,
+      "scenario": "slides",
+      "editableSvg": "rectangle"
+    },
+    "r8Widths": [
+      1298,
+      820
+    ],
+    "r94Widths": [
+      1298,
+      820
+    ],
+    "rustChecks": 58,
+    "rustFilters": [
+      "editor_workspace",
+      "composer",
+      "blank_press"
+    ],
+    "widgetBoundary": "pass",
+    "duplication": "pass"
+  }
+}
