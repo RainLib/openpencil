@@ -1,5 +1,7 @@
 # R79 · Application bar document group
 
+The integrated release passed all four browser comparisons. [Release captures and receipts](../r79-r80-release/README.md)
+
 The largest compatible mismatch in the anonymous comparison was Projects. Pen’s dashboard target begins at **97.17 CSS px**. OpenPencil’s began at **58 px**, with the Import launcher stranded between Projects and the document title. R79 moves Projects to **97 px** and groups the two real file commands before it. It also gives the filename and the real edit indicator a shared baseline, then adjusts the separator and Projects hover to the measured neutral tones. No changes to shared workspace layout, camera, the right app cluster or the frame scheduler are needed.
 
 ## Observed and proposed mapping

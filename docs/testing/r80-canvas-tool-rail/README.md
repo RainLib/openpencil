@@ -1,5 +1,7 @@
 # R80 · Floating canvas tools
 
+The integrated release passed the two-width dark CanvasKit replay. [Release captures and receipts](../r79-r80-release/README.md)
+
 This slice changes the professional tool rail, not the shared dock or camera. The rail keeps its three bands and a `36 × 404` CSS px footprint. Tools, actions, paint, and accessible controls use the same slot geometry. The R8 main primitive and its independent disclosure still do different things.
 
 ## What Pen actually does
