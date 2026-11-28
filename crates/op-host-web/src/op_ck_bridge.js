@@ -84,10 +84,8 @@ export async function opCkInit(canvasId) {
   // a full-editor repaint issued hundreds of `new CK.Paint()` + `.delete()`
   // pairs per frame otherwise. Every `fillPaint`/`strokePaint` call resets
   // ALL mutable properties (color, antialias, style, stroke width/cap/join)
-  // it ever sets, so no state leaks between unrelated call sites even though
-  // a couple of callers (drawText) further mutate the returned paint (e.g.
-  // StrokeAndFill for bold synth) after fetching it — the next fetch wipes
-  // that back to a clean Fill/Stroke paint. Callers must NOT `.delete()`
+  // it ever sets, so no state leaks between unrelated call sites. Text also
+  // restores any temporary alpha before returning. Callers must NOT `.delete()`
   // these two objects. One-off-effect paints (shaders, blend modes, mask
   // filters/blur) are excluded from this cache by design — see
   // `shaderPaint` and `fillInnerShadowSvgPath`'s `cut` paint.

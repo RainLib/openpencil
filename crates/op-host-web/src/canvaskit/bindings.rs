@@ -727,6 +727,17 @@ extern "C" {
         max_width: f32,
         line_height: f32,
     ) -> js_sys::Float32Array;
+    /// Display names of every registered imported family — mirrors the JS
+    /// registry into the Rust snapshot after add / remove and at mount.
+    #[wasm_bindgen(method, js_name = importedFamilyList)]
+    pub(super) fn imported_family_list(this: &OpCk) -> Vec<String>;
+    /// Drop a previously imported font face by family name (no-op if absent).
+    #[wasm_bindgen(method, js_name = removeImportedFont)]
+    pub(super) fn remove_imported_font(this: &OpCk, family: &str);
+}
+
+#[wasm_bindgen(module = "/src/op_ck_bridge_font_style.js")]
+extern "C" {
     #[wasm_bindgen(method, js_name = registerSystemFont)]
     pub(super) fn register_system_font(this: &OpCk, family: &str, bytes: &[u8]) -> bool;
     /// Register a user-imported font face; the family becomes selectable by
@@ -740,13 +751,6 @@ extern "C" {
     /// `registerImportedFont`. Returns `false` on parse failure.
     #[wasm_bindgen(method, js_name = registerBundledFont)]
     pub(super) fn register_bundled_font(this: &OpCk, family: &str, bytes: &[u8]) -> bool;
-    /// Display names of every registered imported family — mirrors the JS
-    /// registry into the Rust snapshot after add / remove and at mount.
-    #[wasm_bindgen(method, js_name = importedFamilyList)]
-    pub(super) fn imported_family_list(this: &OpCk) -> Vec<String>;
-    /// Drop a previously imported font face by family name (no-op if absent).
-    #[wasm_bindgen(method, js_name = removeImportedFont)]
-    pub(super) fn remove_imported_font(this: &OpCk, family: &str);
 }
 
 #[wasm_bindgen(module = "/src/op_ck_bridge_raster_text.js")]

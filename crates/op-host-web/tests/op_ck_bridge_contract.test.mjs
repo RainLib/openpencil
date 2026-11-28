@@ -93,6 +93,43 @@ test('explicit linear gradient uses the passed line and respects the shape clip'
   }
 });
 
+test('single-weight CanvasKit emulates native bold without doubling alpha or a real Medium face', async () => {
+  const ck = await entry.opCkInit('font-weight');
+  const medium = await readFile(new URL('../../op-host-desktop/assets/fonts/DMMono-Medium.ttf', import.meta.url));
+  const family = 'Weight witness', content = 'WOW O', size = 51;
+  const surface = ck.createExportSurface(280, 84);
+  const measure = weight => ck.measureTextFamilyStyled(content, family, size, weight, false);
+  const draw = (weight, alpha = 1) => {
+    ck.withExportSurface(surface, () => {
+      ck.clear(0, 0, 0, 0);
+      ck.drawText(content, family, 8, 60, size, weight, false, 1, 1, 1, alpha);
+    });
+    const pixels = ck.readExportSurface(surface, 280, 84);
+    return pixels.filter((_, i) => i % 4 === 3);
+  };
+  const sum = pixels => pixels.reduce((a, v) => a + v, 0);
+  try {
+    assert(ck.registerBundledFont(family, stockInter));
+    assert(Math.abs(measure(700) / measure(400) - 1.03) < 0.00005);
+    assert.equal(measure(599), measure(400));
+    const regular = draw(400);
+    const bold = draw(700);
+    assert(sum(bold) > sum(regular) * 1.3, 'bold must expand actual ink');
+    const half = draw(700, 0.5);
+    assert(half.some(a => a === 128), 'translucent bold still has solid glyph interiors');
+    assert(half.every((a, i) => Math.abs(a * 2 - bold[i]) <= 2), 'register alpha on the union once');
+    assert.deepEqual(draw(400), regular, 'the next regular draw has no cached stroke');
+
+    assert(ck.registerImportedFont(family, medium));
+    assert.equal(measure(700), measure(400));
+    assert.deepEqual(draw(700), draw(400), 'registered Medium is never outlined again');
+    ck.removeImportedFont(family);
+    assert.deepEqual(draw(700), bold, 'the bundled light face can be selected again');
+  } finally {
+    ck.deleteExportSurface(surface);
+  }
+});
+
 test('geometry and text follow export, restore and resize without losing the registered face', async () => {
   const ck = await entry.opCkInit('lifecycle');
   const pixel = (x, y) => [...surfaceForId.get('lifecycle').getCanvas().readPixels(x, y, {

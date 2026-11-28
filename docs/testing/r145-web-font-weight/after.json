@@ -1,0 +1,177 @@
+{
+  "mode": "candidate",
+  "wasm": "428a7b6e9bbcfbf5f8e9715bec65522ba9eacdc18b796a679aab68fb602feac9",
+  "daemon": "68c5bf877adb59bf9347f2a64a0e7d7a66e9711c6cb55f8fa2e666d08eada6e0",
+  "desktop": "92c1aeaa585ec5a83e6062ada5e1cbd9c2ee1a4e4b54025701bbcd39a2b1a79d",
+  "fixture": "1dc182919249d3d511c8991ab830e898d627e13c1b540c68989fc4c5f231f28f",
+  "lanes": {
+    "wide": {
+      "view": [
+        1100,
+        760,
+        2
+      ],
+      "regular": {
+        "n": 11994,
+        "coverage": 11197.64,
+        "bounds": [
+          34,
+          61,
+          488,
+          147
+        ],
+        "inkSha256": "1c183abf69d1c573772c22330e7e116ad8fc207cc9e7f3c4d7cdb6a7f666495f",
+        "sha256": "1956fc1b0692eeff0fc6bf68e50528f5eeb3315704bddacf49dd63c1e71561c5"
+      },
+      "pointer": [
+        {
+          "at": [
+            933.25,
+            705
+          ],
+          "tag": "CANVAS"
+        },
+        {
+          "at": [
+            981.5,
+            619
+          ],
+          "tag": "CANVAS"
+        }
+      ],
+      "bold": {
+        "n": 19424,
+        "coverage": 18679.62,
+        "bounds": [
+          34,
+          58,
+          491,
+          150
+        ],
+        "inkSha256": "0de1be5f97bbe45de43f4a2d8f3a15451cebd5ae1305f824df6f46b07f0fe1ed",
+        "sha256": "509b82770c6fdc82dc1b0921941f475f966d83469a73a43e840f4d62b39c89e9"
+      },
+      "save": {
+        "status": 200,
+        "sha256": "8c5363f7fc933eb2548ff521b9ba9b004be42b1e064e12cda14961d3a7adad14",
+        "undo": true,
+        "redo": true
+      },
+      "cold": {
+        "n": 19424,
+        "coverage": 18679.62,
+        "bounds": [
+          34,
+          58,
+          491,
+          150
+        ],
+        "inkSha256": "0de1be5f97bbe45de43f4a2d8f3a15451cebd5ae1305f824df6f46b07f0fe1ed",
+        "sha256": "f2fb696f815d062b018ac00d91178084d162a8987365ed9727809e7f0b1900a2"
+      },
+      "skia": {
+        "n": 19382,
+        "coverage": 18172.14,
+        "bounds": [
+          34,
+          58,
+          491,
+          150
+        ],
+        "inkSha256": "73bd8c48bf14746e2c045d36af5f3d53952d345b107137e2508c8ecd3945a57c",
+        "sha256": "c6ea12e9f0d54673f9e47e25bad974eb9d4427c5078bb0e9e00ad83bdf2853a3"
+      },
+      "coverageDelta": 2.79
+    },
+    "narrow": {
+      "view": [
+        760,
+        760,
+        2
+      ],
+      "regular": {
+        "n": 11994,
+        "coverage": 11197.64,
+        "bounds": [
+          34,
+          61,
+          488,
+          147
+        ],
+        "inkSha256": "1c183abf69d1c573772c22330e7e116ad8fc207cc9e7f3c4d7cdb6a7f666495f",
+        "sha256": "4a5e7af770067a226124ef2151bd0bed69df78f9c66c09881070c64a846bfe61"
+      },
+      "pointer": [
+        {
+          "at": [
+            593.25,
+            705
+          ],
+          "tag": "CANVAS"
+        },
+        {
+          "at": [
+            641.5,
+            619
+          ],
+          "tag": "CANVAS"
+        }
+      ],
+      "bold": {
+        "n": 19424,
+        "coverage": 18679.62,
+        "bounds": [
+          34,
+          58,
+          491,
+          150
+        ],
+        "inkSha256": "0de1be5f97bbe45de43f4a2d8f3a15451cebd5ae1305f824df6f46b07f0fe1ed",
+        "sha256": "6a46da9922d07f101c647f60ec104c6fe42d624b473fdef5a493993a2a1d7290"
+      },
+      "save": {
+        "status": 200,
+        "sha256": "8c5363f7fc933eb2548ff521b9ba9b004be42b1e064e12cda14961d3a7adad14",
+        "undo": true,
+        "redo": true
+      },
+      "cold": {
+        "n": 19424,
+        "coverage": 18679.62,
+        "bounds": [
+          34,
+          58,
+          491,
+          150
+        ],
+        "inkSha256": "0de1be5f97bbe45de43f4a2d8f3a15451cebd5ae1305f824df6f46b07f0fe1ed",
+        "sha256": "db595e6b7f36fae662a52afb842a98aae368b5a145b013ecadb19d2a31b00d22"
+      },
+      "skia": {
+        "n": 19382,
+        "coverage": 18172.14,
+        "bounds": [
+          34,
+          58,
+          491,
+          150
+        ],
+        "inkSha256": "73bd8c48bf14746e2c045d36af5f3d53952d345b107137e2508c8ecd3945a57c",
+        "sha256": "c6ea12e9f0d54673f9e47e25bad974eb9d4427c5078bb0e9e00ad83bdf2853a3"
+      },
+      "coverageDelta": 2.79
+    }
+  },
+  "nativeRegular": {
+    "n": 12810,
+    "coverage": 11885.72,
+    "bounds": [
+      34,
+      61,
+      488,
+      147
+    ],
+    "inkSha256": "da8ffa3945e6e503992fd182fb439c29bd19232a9e79d55d99a152c9558a3ace",
+    "sha256": "55e053320aeeb24b3da23b6432347bb0d581a49e7fe1b31bb05348ff0322f76a"
+  }
+}

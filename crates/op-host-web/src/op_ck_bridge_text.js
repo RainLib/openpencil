@@ -1,5 +1,7 @@
 // Named font registration, fallback, drawing and shared text measurements.
 
+import { createGlyphStyle } from './op_ck_bridge_font_style.js';
+
 const CSS_GENERIC_FONT_FAMILIES = new Set([
   'serif',
   'sans-serif',
@@ -89,7 +91,8 @@ export function opCkResolveRegisteredTypeface(family, importedTypefaces, systemT
 }
 
 export function createText(CK, getCanvas, copyBytes, paints, raster) {
-  const { fillPaint, allocFillPaint, isPaintStyle, setPaintStyle } = paints;
+  const { fillPaint, allocFillPaint, setPaintStyle } = paints;
+  const glyphStyle = createGlyphStyle(CK, getCanvas, setPaintStyle);
   const {
     browserTextCtx, browserTextFont, browserTextMeasure, drawBrowserText,
     shouldUseBrowserTextFallback, allSegmentsUseBrowserTextFallback, shapedTextUnavailable,
@@ -111,7 +114,8 @@ export function createText(CK, getCanvas, copyBytes, paints, raster) {
   // Keep only the selected Inter registrations, keyed by the actual paint
   // face, and open a provider lazily when an eligible wrap needs shaping.
   const wrapFaces = new WeakMap();
-  const rememberWrapFace = (key, tf, bytes) => {
+  const rememberFontFace = (key, tf, bytes) => {
+    glyphStyle.remember(tf, bytes);
     if (key === 'inter') wrapFaces.set(tf, { bytes: copyBytes(bytes), provider: null });
   };
   const forgetWrapFace = (tf) => {
@@ -214,7 +218,7 @@ export function createText(CK, getCanvas, copyBytes, paints, raster) {
     return null;
   };
   const tfFor = (t, emojiRun) => systemTypefaceFor(t, emojiRun) || CK.Typeface.GetDefault();
-  const runWidth = (f, s) => { const ids = f.getGlyphIDs(s); return f.getGlyphWidths(ids).reduce((a, v) => a + v, 0); };
+  const runWidth = glyphStyle.width;
   // Normalize the primary family for imported-font registry mutations. Text
   // lookup itself uses every authored candidate via `familyTypefaceEntry`.
   const primaryFamilyKey = (family) => {
@@ -322,20 +326,18 @@ export function createText(CK, getCanvas, copyBytes, paints, raster) {
       return cx - x;
     }
     const p = allocFillPaint(r, g, b, a);
-    if (weight >= 600 && isPaintStyle(CK.PaintStyle.StrokeAndFill)) {
-      setPaintStyle(p, CK.PaintStyle.StrokeAndFill);
-      p.setStrokeWidth(sz * 0.06);
-    }
     let cx = x;
     for (const seg of segs) {
       if (shouldUseBrowserTextFallback(seg.text, seg.emoji)) {
         cx += drawBrowserText(seg.text, cx, y, sz, weight, italic, r, g, b, a, seg.emoji);
         continue;
       }
-      const f = new CK.Font(tfFor(seg.text, seg.emoji), sz);
+      const tf = tfFor(seg.text, seg.emoji);
+      const f = new CK.Font(tf, sz);
+      const bold = !seg.emoji && glyphStyle.bold(tf, weight);
       if (italic && !seg.emoji) f.setSkewX(-0.25);
-      getCanvas().drawText(seg.text, cx, y, p, f);
-      cx += runWidth(f, seg.text);
+      glyphStyle.draw(seg.text, cx, y, f, p, bold);
+      cx += runWidth(f, seg.text, bold);
       f.delete();
     }
     p.delete();
@@ -357,16 +359,13 @@ export function createText(CK, getCanvas, copyBytes, paints, raster) {
         return;
       }
       const p = fillPaint(r, g, b, a);
-      if (weight >= 600 && isPaintStyle(CK.PaintStyle.StrokeAndFill)) {
-        setPaintStyle(p, CK.PaintStyle.StrokeAndFill);
-        p.setStrokeWidth(sz * 0.06);
-      }
+      const bold = glyphStyle.bold(familyEntry.tf, weight);
       let cx = x;
       for (const seg of covSegs) {
         if (seg.registered) {
           const f = registeredFamilyFont(familyEntry.key, familyEntry.tf, sz, italic);
-          getCanvas().drawText(seg.text, cx, y, p, f);
-          cx += runWidth(f, seg.text);
+          glyphStyle.draw(seg.text, cx, y, f, p, bold);
+          cx += runWidth(f, seg.text, bold);
         } else {
           cx += drawScriptRun(seg.text, cx, y, sz, weight, italic, r, g, b, a);
         }
@@ -510,10 +509,11 @@ export function createText(CK, getCanvas, copyBytes, paints, raster) {
         return this.measureTextStyled(t, sz, weight, italic);
       }
       let w = 0;
+      const bold = glyphStyle.bold(familyEntry.tf, weight);
       for (const seg of covSegs) {
         if (seg.registered) {
           const f = registeredFamilyFont(familyEntry.key, familyEntry.tf, sz, italic);
-          w += runWidth(f, seg.text);
+          w += runWidth(f, seg.text, bold);
         } else {
           w += this.measureTextStyled(seg.text, sz, weight, italic);
         }
@@ -527,9 +527,10 @@ export function createText(CK, getCanvas, copyBytes, paints, raster) {
           w += browserTextMeasure(seg.text, sz, weight, italic);
           continue;
         }
-        const f = new CK.Font(tfFor(seg.text, seg.emoji), sz);
+        const tf = tfFor(seg.text, seg.emoji);
+        const f = new CK.Font(tf, sz);
         if (italic && !seg.emoji) f.setSkewX(-0.25);
-        w += runWidth(f, seg.text);
+        w += runWidth(f, seg.text, !seg.emoji && glyphStyle.bold(tf, weight));
         f.delete();
       }
       return w;
@@ -715,7 +716,7 @@ export function createText(CK, getCanvas, copyBytes, paints, raster) {
       systemTypefaceKeys.add(key);
       systemTypefaces.push(entry);
       systemTypefacesByFamily.set(key, entry);
-      rememberWrapFace(key, tf, bytes);
+      rememberFontFace(key, tf, bytes);
       coverageCache.clear();
       clearRegisteredFontCaches();
       return true;
@@ -732,7 +733,7 @@ export function createText(CK, getCanvas, copyBytes, paints, raster) {
         prev.tf.delete();
       }
       importedTypefaces.set(key, { tf, family: String(family || '') });
-      rememberWrapFace(key, tf, bytes);
+      rememberFontFace(key, tf, bytes);
       coverageCache.clear();
       clearRegisteredFontCaches();
       return true;
@@ -751,7 +752,7 @@ export function createText(CK, getCanvas, copyBytes, paints, raster) {
         prev.tf.delete();
       }
       bundledTypefaces.set(key, { tf, family: String(family || '') });
-      rememberWrapFace(key, tf, bytes);
+      rememberFontFace(key, tf, bytes);
       coverageCache.clear();
       clearRegisteredFontCaches();
       return true;
