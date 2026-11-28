@@ -13,8 +13,8 @@ import {append,extraFill} from '../r76-slides-keyboard/long-draft.mjs';
 
 const [dir,size,shape='original',probe]=process.argv.slice(2);
 assert(dir&&sizes[size]&&(['original','portrait'].includes(shape)||shape==='long'&&['--r76','--r77'].includes(probe))&&
-  (!probe||['--r72','--r72-sweep','--r73','--r76','--r77','--r81','--r90'].includes(probe)),
-  'Usage: pen-reference.mjs /new-output wide|narrow|holdout original|portrait|long [--r72|--r72-sweep|--r73|--r76|--r77|--r81|--r90]');
+  (!probe||['--r72','--r72-sweep','--r73','--r76','--r77','--r81','--r90','--r111'].includes(probe)),
+  'Usage: pen-reference.mjs /new-output wide|narrow|holdout original|portrait|long [--r72|--r72-sweep|--r73|--r76|--r77|--r81|--r90|--r111]');
 const out=resolve(dir), view=sizes[size], spec=shape==='long'?append(framingDraft('original')):framingDraft(shape);
 const theme=probe==='--r77'&&process.env.R77_THEME==='light'?'light':'dark';
 const primary=process.platform==='darwin'?4:2, phases={};
@@ -208,7 +208,8 @@ try {
   await ev(`(${instrument})()`);
 
   if(probe) {
-    const cases=probe==='--r90'?await import('../r90-slides-reorder/replay.mjs'):
+    const cases=probe==='--r111'?await import('../r111-slides-easing/paired-optics.mjs'):
+      probe==='--r90'?await import('../r90-slides-reorder/replay.mjs'):
       probe==='--r81'?await import('../r81-canvas-wheel-pose/cases.mjs'):
       probe==='--r77'?await import('../r77-slide-card-visual/cases.mjs'):
       probe==='--r76'?await import('../r76-slides-keyboard/cases.mjs'):
@@ -216,7 +217,7 @@ try {
       await import('../r72-slides-escape/pen-cases.mjs');
     const run=probe==='--r72-sweep'?cases.sweep:cases.exercise;
     const measures=await run({
-      b,out,view,size,shape,spec,theme,record,select,press,point,control,find,wheel,selectedPdf,fields,
+      b,out,view,size,shape,spec,theme,record,select,locate:row,press,point,control,find,wheel,selectedPdf,fields,
     });
     await json(out,'complete.json',{view,shape,spec,phases,measures,browser:b.meta,
       offline:!(await snapshot(b)).online});

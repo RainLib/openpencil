@@ -1,0 +1,8 @@
+[
+  {
+    "lane": "portrait",
+    "tag": "near-0",
+    "reason": "The offline Pen font-load notification covers the top edges of both C and B in the first repetition.",
+    "evidence": "pen-portrait/near-0-after.png"
+  }
+]

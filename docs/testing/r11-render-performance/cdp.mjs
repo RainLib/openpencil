@@ -91,6 +91,14 @@ export async function openChrome(executable, output) {
     const { sessionId } = await client.call('Target.attachToTarget', { targetId: page.targetId, flatten: true });
     return {
       call: (method, params) => client.call(method, params, sessionId),
+      listen(method, receive) {
+        const handle = ({data}) => {
+          const event = JSON.parse(data);
+          if (event.sessionId === sessionId && event.method === method) receive(event.params);
+        };
+        client.socket.addEventListener('message',handle);
+        return () => client.socket.removeEventListener('message',handle);
+      },
       meta: { version, gpu: system.gpu, flags },
       async close() {
         try { await client.call('Browser.close'); } catch { /* close often wins the reply */ }

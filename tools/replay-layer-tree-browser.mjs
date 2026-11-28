@@ -42,7 +42,13 @@ export async function withChrome(use) {
       socket.addEventListener('error', reject, {once: true});
     });
     let seq = 0;
-    const pending = new Map(), events = [];
+    const pending = new Map(), events = [], eventSubscribers = new Map();
+    const listen = (method, receive) => {
+      const subscribers = eventSubscribers.get(method) ?? new Set();
+      eventSubscribers.set(method, subscribers);
+      subscribers.add(receive);
+      return () => subscribers.delete(receive);
+    };
     const cdp = (method, params = {}) => new Promise((resolve, reject) => {
       const id = ++seq;
       pending.set(id, {resolve, reject});
@@ -52,6 +58,7 @@ export async function withChrome(use) {
       const msg = JSON.parse(data);
       if (!msg.id) {
         events.push(msg);
+        for (const receive of eventSubscribers.get(msg.method) ?? []) receive(msg.params);
         return;
       }
       const p = pending.get(msg.id);
@@ -106,7 +113,7 @@ export async function withChrome(use) {
     };
     await cdp('Page.enable');
     await cdp('Network.enable');
-    await use({cdp,js,size,shot,stable,move,down,up,click,key,drag,events});
+    await use({cdp,listen,js,size,shot,stable,move,down,up,click,key,drag,events});
   } finally {
     socket?.close();
     if (chrome && chrome.exitCode === null && !chrome.signalCode) {
