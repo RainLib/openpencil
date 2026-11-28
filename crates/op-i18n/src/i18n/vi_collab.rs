@@ -7,6 +7,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "layerMenu.tools" => "Thao tác lớp",
         "layerMenu.flipHorizontal" => "Lật ngang",
         "layerMenu.flipVertical" => "Lật dọc",
+        "layerMenu.pasteHere" => "Dán vào đây",
         "layerMenu.pasteToReplace" => "Dán để thay thế",
         "layerMenu.copyAs" => "Sao chép dưới dạng",
         "layerMenu.copyAsHtml" => "Sao chép dưới dạng HTML + CSS",

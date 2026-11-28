@@ -182,6 +182,7 @@ fn distribute_has_one_history_step_and_booleans_keep_their_menu_rows() {
         &state,
         LayerContextMenuState {
             target: target.clone(),
+            canvas_paste_point: None,
             anchor_x: 50.0,
             anchor_y: 80.0,
             menu: Default::default(),

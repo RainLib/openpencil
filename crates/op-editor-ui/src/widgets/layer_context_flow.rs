@@ -4,12 +4,15 @@
 
 use jian_ops_schema::node::PenNode;
 use op_editor_core::clipboard::LayerPasteView;
-use op_editor_core::editor_ui_state::editor_menus::MenuFocus;
+use op_editor_core::editor_ui_state::editor_menus::{MenuFocus, MenuKind};
 use op_editor_core::host_press_transitions as core_press;
 use op_editor_core::id_allocator::SequentialIdAllocator;
 use op_editor_core::ui_draft::LayerContextTarget;
 use op_editor_core::walkers::{find_node, find_parent_and_index};
-use op_editor_core::{BooleanOp, EditorState, IdAllocError, IdAllocator, NodeId, PenNodeExt, Rect};
+use op_editor_core::{
+    BooleanOp, CollabDocumentMutation, CollabEditSource, CollabGateAction,
+    CollabUnsupportedFeature, EditorState, IdAllocError, IdAllocator, NodeId, PenNodeExt, Rect,
+};
 
 use crate::widgets::layer_context_menu::LayerContextAction;
 use crate::widgets::{editor_workspace, host_canvas_geometry as geometry};
@@ -73,24 +76,23 @@ pub(super) fn can_group_root_layers(state: &EditorState) -> bool {
         })
 }
 
-fn allows_add_flex(state: &EditorState) -> bool {
-    use op_editor_core::{
-        CollabDocumentMutation, CollabEditSource, CollabGateAction, CollabUnsupportedFeature,
-    };
+fn allows_unsupported_context_mutation(
+    state: &EditorState,
+    feature: CollabUnsupportedFeature,
+) -> bool {
     state
         .editor_ui
         .collab
         .gate(
-            CollabGateAction::Document(CollabDocumentMutation::Unsupported(
-                CollabUnsupportedFeature::NodeReplacement,
-            )),
+            CollabGateAction::Document(CollabDocumentMutation::Unsupported(feature)),
             CollabEditSource::User,
         )
         .is_ok()
 }
 
 pub(super) fn can_add_flex(state: &EditorState, id: &NodeId) -> bool {
-    allows_add_flex(state) && state.can_add_flex_layout(id)
+    allows_unsupported_context_mutation(state, CollabUnsupportedFeature::NodeReplacement)
+        && state.can_add_flex_layout(id)
 }
 
 pub(super) fn can_flip_layer(state: &EditorState, id: &NodeId) -> bool {
@@ -262,6 +264,38 @@ fn apply_layer_context_ids(
             }
             LayerContextStep::Done
         }
+        (A::PasteHere, T::Canvas) => {
+            let Some(point) = state
+                .editor_ui
+                .layer_context_menu
+                .as_ref()
+                .filter(|menu| menu.target == T::Canvas)
+                .and_then(|menu| menu.canvas_paste_point)
+            else {
+                return Ok(LayerContextStep::Done);
+            };
+            if !state.clipboard.is_empty()
+                && !state.editor_ui.editor_menus.closing(MenuKind::Layer)
+                && allows_unsupported_context_mutation(
+                    state,
+                    CollabUnsupportedFeature::ClipboardPaste,
+                )
+            {
+                match ids {
+                    LayerContextIds::Sequential(next) => {
+                        let mut allocator =
+                            SequentialIdAllocator::for_document(&state.doc, **next)?;
+                        if state.paste_canvas_clipboard_with_allocator(&mut allocator, point)? {
+                            **next = allocator.next_counter();
+                        }
+                    }
+                    LayerContextIds::Allocator(allocator) => {
+                        let _ = state.paste_canvas_clipboard_with_allocator(*allocator, point)?;
+                    }
+                }
+            }
+            LayerContextStep::Done
+        }
         (A::PasteToReplace, T::Layer(id)) => {
             if state.editor_ui.editor_menus.layer_row.as_ref() == Some(&id) {
                 let source = match ids {
@@ -368,7 +402,10 @@ fn apply_layer_context_ids(
             LayerContextStep::Done
         }
         (A::AddFlexLayout, T::Layer(id)) => {
-            if !allows_add_flex(state) {
+            if !allows_unsupported_context_mutation(
+                state,
+                CollabUnsupportedFeature::NodeReplacement,
+            ) {
                 return Ok(LayerContextStep::Done);
             }
             let frame = match ids {

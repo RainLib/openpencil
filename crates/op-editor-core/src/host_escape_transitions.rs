@@ -535,6 +535,7 @@ mod tests {
         });
         ui.layer_context_menu = Some(crate::LayerContextMenuState {
             target: crate::LayerContextTarget::Page(0),
+            canvas_paste_point: None,
             anchor_x: 10.0,
             anchor_y: 20.0,
             menu: Default::default(),

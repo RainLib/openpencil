@@ -121,7 +121,7 @@ macro_rules! impl_professional_editor_host {
                         }
                         self.dispatch_layer_context_action(action, target);
                         let ui = &mut self.editor_state.editor_ui;
-                        if !action.restores_layer_row()
+                        if !action.restores_context_focus()
                             || !op_editor_core::editor_ui_state::editor_menus::dismiss(
                                 ui,
                                 op_editor_core::editor_ui_state::editor_menus::MenuKind::Layer,

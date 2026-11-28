@@ -80,15 +80,13 @@ async function observe(b,base,reference,r) {
   const find=(key,role)=>until(()=>lookup(key,role),String(key),8500);
   const click=async key=>b.click(center((await find(key)).box));
   const focus=()=>b.js('Number(document.activeElement?.dataset.opA11yId)');
+  const focused=id=>until(async()=>await focus()===id,'focus '+id);
   const settle=async()=>{await b.stable();await delay(260);};
   const doc=async()=>(await get(base,'/api/mcp/document')).document;
   const selected=async()=>(await get(base,'/api/mcp/selection')).selectedIds;
   const sel=(ids,label)=>until(async()=>same(await selected(),ids),label);
   const absent=()=>until(async()=>!await lookup(MASTER),'canvas menu closes');
-  const returnsToCanvas=async()=>{
-    const focusId=await focus();
-    assert(focusId===CANVAS||!Number.isFinite(focusId),'closed canvas menu must not focus Layers or chrome');
-  };
+  const returnsToCanvas=()=>focused(CANVAS);
   const shot=async tag=>{
     const data=await b.shot();
     await writeFile(join(out,w+'-'+tag+'.png'),Buffer.from(data,'base64'));
@@ -149,13 +147,16 @@ async function observe(b,base,reference,r) {
     await b.key('Escape');
     await absent();
     assert.deepEqual(await doc(),beforeEmpty);
+    assert.deepEqual(await b.js('r147ExternalClipboard'),[],'no system clipboard access');
     r.baseline={root:empty.master,rows,unchanged:true};
     assert(gate.result().delivered.every(e=>e[1]===base));
     return;
   }
+  await focused(MASTER);
   assert(delta(await swatch(empty.row),reference.empty.idle.swatch)<=1,'idle canvas row');
   await b.move(center(empty.row.box));
   await settle();
+  await focused(empty.row.id);
   assert(delta(await swatch(empty.row),reference.empty.hover.swatch)<=1,'hovered canvas row');
   await b.click(center(empty.row.box));
   await absent();
@@ -200,6 +201,21 @@ async function observe(b,base,reference,r) {
     const cursor=trial.menu.point.map((v,i)=>v-origin[i]);
     const minimum=[Math.min(...sources.map(n=>n.x)),Math.min(...sources.map(n=>n.y))];
     const before=await doc(), keep=roots(before).map(n=>n.id);
+    if(name==='single'){
+      const {row}=await openCanvas(trial.menu);
+      await focused(MASTER);
+      await b.key('ArrowDown');
+      await focused(row.id);
+      await settle();
+      assert(delta(await swatch(row),reference.empty.hover.swatch)<=1,'keyboard-focused row paint');
+      const afterBlankSelection=await selected();
+      await b.key('Escape');
+      await absent();
+      await returnsToCanvas();
+      assert.deepEqual(await selected(),afterBlankSelection,'Escape leaves the post-open selection alone');
+      assert.deepEqual(await doc(),before,'Escape does not consume the copied payload or write');
+      r.escape={row:row.id,focus:CANVAS,selection:afterBlankSelection,unchanged:true};
+    }
     const {row}=await openCanvas(trial.menu);
     await sel([],'blank right click clears selection, including frame');
     if(name==='keyboard'){

@@ -1,6 +1,8 @@
 //! Route canvas and Layers context menus without rebuilding for chrome input.
 
-use op_editor_core::editor_ui_state::editor_menus::MenuKind;
+use op_editor_core::editor_ui_state::{
+    editor_menus::MenuKind, LayerContextMenuState, LayerContextTarget,
+};
 
 use super::NavigationHost;
 use crate::widgets::{editor_menus, host_canvas_geometry as canvas, press_flow, LayerPanelHit};
@@ -29,12 +31,14 @@ pub(super) fn open(
         let (state, scene) = host.navigation_scene();
         press_flow::canvas_context_target(state, scene, point, w, h)
     });
-    let blank = is_canvas && target.is_none() && {
-        let state = host.navigation_state();
-        state.editor_ui.professional_canvas_visible()
-            && canvas::over_canvas(state, point.x, point.y, w, h)
-            && !composer.is_some_and(|rect| rect.contains(point))
-    };
+    let state = host.navigation_state();
+    let canvas_point = (is_canvas
+        && target.is_none()
+        && state.editor_ui.professional_canvas_visible()
+        && !composer.is_some_and(|rect| rect.contains(point)))
+    .then(|| canvas::canvas_doc_point(state, point.x, point.y, w, h))
+    .flatten();
+    let blank = canvas_point.is_some();
     // Canvas context menus claim focus even when the node was already selected.
     if (is_canvas && target.is_some()) || blank || row.is_some() {
         host.navigation_blur();
@@ -48,8 +52,16 @@ pub(super) fn open(
         let _ = state.rename_commit();
     }
     state.editor_ui.editor_menus.layer_row = row;
-    let outcome = if blank {
-        press_flow::open_canvas_context_menu(state, point, w, h);
+    let outcome = if let Some(doc_point) = canvas_point {
+        state.clear_selection();
+        state.editor_ui.layer_context_menu = Some(LayerContextMenuState {
+            target: LayerContextTarget::Canvas,
+            canvas_paste_point: Some(doc_point),
+            anchor_x: point.x,
+            anchor_y: point.y,
+            menu: Default::default(),
+        });
+        press_flow::anchor_context_menu(state, w, h);
         press_flow::LayerContextMenuPress::Opened
     } else {
         press_flow::open_context_menu_in_viewport(state, target, point, w, h)

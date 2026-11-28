@@ -23,6 +23,8 @@ mod document_clipboard;
 mod frame_selection;
 #[path = "editor_menus/parent_layers.rs"]
 mod parent_layers;
+#[path = "editor_menus/paste_here.rs"]
+mod paste_here;
 #[path = "editor_menus/replace_clipboard.rs"]
 mod replace_clipboard;
 #[path = "editor_menus/stack_order.rs"]

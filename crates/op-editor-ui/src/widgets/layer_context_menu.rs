@@ -32,7 +32,7 @@ const PAD_Y: f32 = 6.0;
 const ROW_FONT: f32 = 13.0;
 const ICON_SIZE: f32 = 14.0;
 const RAIL_WIDTH: f32 = 176.4375;
-const CANVAS_WIDTH: f32 = 160.40625;
+const CANVAS_WIDTH: f32 = 160.0;
 const RAIL_ROW: f32 = 28.0;
 const RAIL_PAD: f32 = 4.0;
 const GROUP_GAP: f32 = 9.0;
@@ -75,6 +75,8 @@ pub enum LayerContextAction {
     ToggleVisibility,
     LayerTools,
     Settings,
+    // Blank canvas only.
+    PasteHere,
     // Page-row actions
     RenamePage,
     DuplicatePage,
@@ -84,11 +86,12 @@ pub enum LayerContextAction {
 }
 
 impl LayerContextAction {
-    pub fn restores_layer_row(self) -> bool {
+    pub fn restores_context_focus(self) -> bool {
         matches!(
             self,
             Self::Copy
                 | Self::Paste
+                | Self::PasteHere
                 | Self::PasteToReplace
                 | Self::FrameSelection
                 | Self::AddFlexLayout
@@ -150,6 +153,13 @@ const SETTINGS_ROW: Row = Row {
     icon: Icon::ChevronRight,
     action: LayerContextAction::Settings,
     label_key: "settings.title",
+    destructive: false,
+};
+
+const PASTE_HERE_ROW: Row = Row {
+    icon: Icon::Copy,
+    action: LayerContextAction::PasteHere,
+    label_key: "layerMenu.pasteHere",
     destructive: false,
 };
 
@@ -304,7 +314,7 @@ const LAYER_ROWS: &[Row] = &[
 fn rail_group(action: LayerContextAction) -> u8 {
     use LayerContextAction as A;
     match action {
-        A::Copy | A::CopyAs | A::Paste | A::PasteToReplace => 0,
+        A::Copy | A::CopyAs | A::Paste | A::PasteHere | A::PasteToReplace => 0,
         A::BringToFront | A::SendToBack => 1,
         A::GroupSelection
         | A::FrameSelection
@@ -446,7 +456,7 @@ impl LayerContextMenu {
                 })
                 .collect(),
             LayerContextTarget::Page(_) => PAGE_ROWS.to_vec(),
-            LayerContextTarget::Canvas => vec![SETTINGS_ROW],
+            LayerContextTarget::Canvas => vec![PASTE_HERE_ROW, SETTINGS_ROW],
         };
         // Stateful component slot — a reusable component / Ref
         // instance swaps "Create component" for the matching detach

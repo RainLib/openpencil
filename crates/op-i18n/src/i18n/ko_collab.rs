@@ -7,6 +7,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "layerMenu.tools" => "레이어 동작",
         "layerMenu.flipHorizontal" => "가로로 뒤집기",
         "layerMenu.flipVertical" => "세로로 뒤집기",
+        "layerMenu.pasteHere" => "여기에 붙여넣기",
         "layerMenu.pasteToReplace" => "붙여넣어 바꾸기",
         "layerMenu.copyAs" => "다른 형식으로 복사",
         "layerMenu.copyAsHtml" => "HTML + CSS로 복사",

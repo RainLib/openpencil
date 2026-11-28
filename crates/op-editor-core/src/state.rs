@@ -88,9 +88,12 @@ pub struct EditorState {
     /// snapshots even when the 100-entry deque evicts from the front.
     pub(crate) history_push_count: u64,
     /// Cross-action clipboard buffer. Copy / cut fill it; paste
-    /// drains it (clones, so repeated paste works). Not part of the
+    /// clones it (so repeated paste works). Not part of the
     /// `.op` file — transient editor state.
     pub clipboard: Vec<jian_ops_schema::node::PenNode>,
+    /// Clipboard provenance for canvas placement. Copied roots already
+    /// use document coordinates, unlike nodes copied out of a container.
+    pub(crate) clipboard_canvas_roots: Option<Vec<NodeId>>,
     /// Transient UI state — draft buffers, focus, active page index,
     /// rebuilt-on-load variable/theme caches.
     pub ui: UiDraftState,
@@ -161,6 +164,7 @@ impl EditorState {
             document_generation: 0,
             history_push_count: 0,
             clipboard: Vec::new(),
+            clipboard_canvas_roots: None,
             ui: UiDraftState::new(),
             editor_ui: EditorUiState::new(),
             chat: ChatSessions::default(),

@@ -9,7 +9,8 @@ selection orders tested. The supplied OpenPencil predecessor only showed
 
 [Wide receipt](pen-1298.json) · [Compact receipt](pen-760.json) ·
 [OpenPencil predecessor receipt](openpencil-baseline.json) ·
-[Current Rust seams and acceptance plan](implementation.md)
+[Rust seams and acceptance plan](implementation.md) ·
+[Product change and operator checks](product.md)
 
 ## Blank menu and empty clipboard
 
@@ -102,4 +103,4 @@ The baseline mode ran against the existing, unmodified Web package at
 both widths on fresh loopback ports. Its 160.40625 × 36 Canvas menu had
 only Settings and no document change. Candidate mode is the target
 for a future implementation and is expected to fail on that package.
-No product code, builds, shared previews or existing evidence changed.
+The original reference capture made no product, build or shared preview changes.

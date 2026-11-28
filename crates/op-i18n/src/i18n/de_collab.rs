@@ -7,6 +7,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "layerMenu.tools" => "Ebenenaktionen",
         "layerMenu.flipHorizontal" => "Horizontal spiegeln",
         "layerMenu.flipVertical" => "Vertikal spiegeln",
+        "layerMenu.pasteHere" => "Hier einfügen",
         "layerMenu.pasteToReplace" => "Einfügen und ersetzen",
         "layerMenu.copyAs" => "Kopieren als",
         "layerMenu.copyAsHtml" => "Als HTML + CSS kopieren",

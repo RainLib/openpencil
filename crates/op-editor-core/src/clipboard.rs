@@ -13,6 +13,9 @@ use crate::walkers::{self, find_node};
 use crate::{Point2D, Rect};
 use jian_ops_schema::node::PenNode;
 
+#[path = "clipboard_canvas.rs"]
+mod canvas;
+
 #[path = "clipboard_layer_json.rs"]
 mod layer_json;
 
@@ -37,6 +40,7 @@ pub struct LayerPasteView {
 #[derive(Clone, Copy)]
 enum PastePlacement {
     ShortcutOffset(f64),
+    CanvasOffset([f64; 2]),
     InPlace,
     AtLocal([f64; 2]),
 }
@@ -45,6 +49,7 @@ impl PastePlacement {
     fn apply(self, clone: &mut PenNode) {
         match self {
             Self::ShortcutOffset(offset) => walkers::translate_subtree(clone, offset, offset),
+            Self::CanvasOffset([dx, dy]) => walkers::translate_subtree(clone, dx, dy),
             Self::InPlace => {}
             Self::AtLocal([x, y]) => {
                 clone.base_mut().x = Some(x);
@@ -61,15 +66,19 @@ impl EditorState {
         if self.selection.set.is_empty() {
             return false;
         }
-        let mut buf: Vec<PenNode> = Vec::with_capacity(self.selection.set.len());
-        for id in &self.selection.set {
-            if let Some(node) = find_node(self.active_children(), id) {
-                buf.push(node.clone());
-            }
-        }
-        if buf.is_empty() {
+        let roots = self.active_children();
+        let sources: Vec<_> = self
+            .selection
+            .set
+            .iter()
+            .filter_map(|id| find_node(roots, id))
+            .collect();
+        if sources.is_empty() {
             return false;
         }
+        let canvas_roots = canvas::copied_root_ids(roots, &sources);
+        let buf = sources.into_iter().cloned().collect();
+        self.clipboard_canvas_roots = canvas_roots;
         self.clipboard = buf;
         true
     }
@@ -78,14 +87,12 @@ impl EditorState {
     /// failed delete restores the prior clipboard.
     pub fn cut_selected(&mut self) -> bool {
         let saved = std::mem::take(&mut self.clipboard);
-        if !self.copy_selected() {
-            self.clipboard = saved;
-            return false;
-        }
-        if self.delete_selected() {
+        let saved_roots = self.clipboard_canvas_roots.take();
+        if self.copy_selected() && self.delete_selected() {
             return true;
         }
         self.clipboard = saved;
+        self.clipboard_canvas_roots = saved_roots;
         false
     }
 
@@ -258,8 +265,12 @@ impl EditorState {
             if let Some(id) = id {
                 new_ids.push(id);
             }
-            if let Some(ix) = insert_index.as_mut() {
-                *ix += 1;
+            // Blank canvas Paste here pushes each clone in front of the
+            // previous one. Layers and shortcuts retain their old order.
+            if !matches!(placement, PastePlacement::CanvasOffset(_)) {
+                if let Some(ix) = insert_index.as_mut() {
+                    *ix += 1;
+                }
             }
         }
         if !new_ids.is_empty() {

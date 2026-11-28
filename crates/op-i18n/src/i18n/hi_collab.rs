@@ -7,6 +7,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "layerMenu.tools" => "परत की कार्रवाइयाँ",
         "layerMenu.flipHorizontal" => "क्षैतिज रूप से पलटें",
         "layerMenu.flipVertical" => "लंबवत रूप से पलटें",
+        "layerMenu.pasteHere" => "यहाँ चिपकाएँ",
         "layerMenu.pasteToReplace" => "बदलने के लिए चिपकाएँ",
         "layerMenu.copyAs" => "इस रूप में कॉपी करें",
         "layerMenu.copyAsHtml" => "HTML + CSS के रूप में कॉपी करें",

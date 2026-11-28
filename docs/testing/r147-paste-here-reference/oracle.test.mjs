@@ -105,6 +105,25 @@ test('the wide Enter activation reuses the pointer-open anchor',()=>{
   assert(key.trusted&&key.label==='Paste here');
 });
 
+test('Escape preserves the post-open selection and the next real Undo',async()=>{
+  for(const width of widths){
+    const r=await load('pen-escape-'+width+'.json');
+    assert.deepEqual(r.view,pen[width].view);
+    assert.deepEqual(r.menu,pen[width].cases.selectedContainer.menu.box);
+    assert.deepEqual(r.keys.map(([key,trusted])=>[key,trusted]),[
+      ['ArrowDown',true],['Escape',true],['z',true],
+    ]);
+    assert.deepEqual(r.keyboard,{name:'Paste here',focused:true,highlighted:true});
+    assert(r.before[0].selected&&!r.open[0].selected);
+    assert.deepEqual(r.after.outline,r.open);
+    assert(r.after.clipboardUnchanged);
+    assert.equal(r.after.focus,'BODY');
+    assert.equal(r.after.menus,0);
+    assert.deepEqual(r.nextUndo.outline,[]);
+    assert.equal(r.network.applicationOrProviderRequestsDelivered,0);
+  }
+});
+
 test('each paste selects fresh editable root IDs, leaves its originals intact and undoes once',()=>{
   for(const w of widths){
     const r=pen[w], cases=Object.values(r.cases);

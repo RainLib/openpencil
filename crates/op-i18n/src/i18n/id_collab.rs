@@ -7,6 +7,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "layerMenu.tools" => "Tindakan lapisan",
         "layerMenu.flipHorizontal" => "Balik horizontal",
         "layerMenu.flipVertical" => "Balik vertikal",
+        "layerMenu.pasteHere" => "Tempel di sini",
         "layerMenu.pasteToReplace" => "Tempel untuk mengganti",
         "layerMenu.copyAs" => "Salin sebagai",
         "layerMenu.copyAsHtml" => "Salin sebagai HTML + CSS",

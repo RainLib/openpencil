@@ -7,6 +7,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "layerMenu.tools" => "การดำเนินการกับเลเยอร์",
         "layerMenu.flipHorizontal" => "พลิกแนวนอน",
         "layerMenu.flipVertical" => "พลิกแนวตั้ง",
+        "layerMenu.pasteHere" => "วางที่นี่",
         "layerMenu.pasteToReplace" => "วางเพื่อแทนที่",
         "layerMenu.copyAs" => "คัดลอกเป็น",
         "layerMenu.copyAsHtml" => "คัดลอกเป็น HTML + CSS",

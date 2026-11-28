@@ -7,6 +7,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "layerMenu.tools" => "Katman işlemleri",
         "layerMenu.flipHorizontal" => "Yatay çevir",
         "layerMenu.flipVertical" => "Dikey çevir",
+        "layerMenu.pasteHere" => "Buraya yapıştır",
         "layerMenu.pasteToReplace" => "Değiştirmek için yapıştır",
         "layerMenu.copyAs" => "Farklı biçimde kopyala",
         "layerMenu.copyAsHtml" => "HTML + CSS olarak kopyala",

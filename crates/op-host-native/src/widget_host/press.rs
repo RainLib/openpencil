@@ -34,7 +34,7 @@ impl WidgetHostNative {
         let mutation = match action {
             Action::CopyAs | Action::LayerTools | Action::Settings => return, // Shared disclosure routing.
             Action::Copy => None, // Local document clipboard, not a mutation.
-            Action::Paste | Action::PasteToReplace => {
+            Action::Paste | Action::PasteHere | Action::PasteToReplace => {
                 Some(Mutation::Unsupported(Unsupported::ClipboardPaste))
             }
             Action::RenameLayer => Some(Mutation::NodeProperty(Field::Name)),

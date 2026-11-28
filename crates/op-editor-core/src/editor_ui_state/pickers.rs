@@ -115,6 +115,8 @@ pub struct CanvasDropIndicator {
 #[derive(Debug, Clone, PartialEq)]
 pub struct LayerContextMenuState {
     pub target: LayerContextTarget,
+    /// Original blank secondary press in document space, before placing the popup.
+    pub canvas_paste_point: Option<crate::Point2D>,
     pub anchor_x: f32,
     pub anchor_y: f32,
     /// Hovered row index for the menu paint; `None` = no row hovered.

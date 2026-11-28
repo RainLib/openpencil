@@ -118,6 +118,7 @@ fn multi_selection_layer_context_menu_tracks_the_hovered_row() {
     assert_eq!(host.editor_state().selection_count(), 2);
     host.editor_state_mut().editor_ui.layer_context_menu = Some(LayerContextMenuState {
         target: LayerContextTarget::Layer(NodeId::new("n11")),
+        canvas_paste_point: None,
         anchor_x: 220.0,
         anchor_y: 120.0,
         menu: Default::default(),

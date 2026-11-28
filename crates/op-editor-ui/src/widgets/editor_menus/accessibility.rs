@@ -58,6 +58,7 @@ const LAYER_TOOLS: u64 = 71_263;
 const LAYER_FLIP_X: u64 = 71_264;
 const LAYER_FLIP_Y: u64 = 71_265;
 const LAYER_FRAME: u64 = 71_266;
+const CANVAS_PASTE_HERE: u64 = 71_269;
 const COPY_MENU: u64 = 71_270;
 const COPY_SVG: u64 = 71_271;
 const COPY_PNG: u64 = 71_272;
@@ -103,6 +104,7 @@ fn layer_items(
             let id = match action {
                 LayerContextAction::Copy => LAYER_COPY,
                 LayerContextAction::Paste => LAYER_PASTE,
+                LayerContextAction::PasteHere => CANVAS_PASTE_HERE,
                 LayerContextAction::PasteToReplace => LAYER_PASTE_REPLACE,
                 LayerContextAction::BringToFront => LAYER_STACK_FRONT,
                 LayerContextAction::SendToBack => LAYER_STACK_BACK,
@@ -653,7 +655,7 @@ pub fn action(
             }
             return effect.or(Some(Effect::Handled));
         }
-        if !(LAYER_ITEM..=LAYER_FRAME).contains(&id) {
+        if !(LAYER_ITEM..=LAYER_FRAME).contains(&id) && id != CANVAS_PASTE_HERE {
             return None;
         }
         let ui = &state.editor_ui;

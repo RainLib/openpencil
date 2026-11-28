@@ -254,6 +254,7 @@ fn context_menu_swaps_create_component_for_detach_rows() {
             host.editor_state(),
             LayerContextMenuState {
                 target: LayerContextTarget::Layer(NodeId::new(id)),
+                canvas_paste_point: None,
                 anchor_x: 0.0,
                 anchor_y: 0.0,
                 menu: Default::default(),

@@ -1,0 +1,77 @@
+{
+  "browser": "Chrome/158.0.8127.37",
+  "view": [
+    1298,
+    1029,
+    2
+  ],
+  "network": {
+    "publicGets": 47,
+    "pageScripts": [
+      "/_next/static/chunks/app/(editor)/page-de931e5f62c3b46b.js"
+    ],
+    "blocked": 15,
+    "applicationOrProviderRequestsDelivered": 0
+  },
+  "point": [
+    930,
+    778
+  ],
+  "menu": [
+    932,
+    773,
+    160,
+    73
+  ],
+  "before": [
+    {
+      "label": "Rectangle",
+      "level": 1,
+      "selected": true
+    }
+  ],
+  "open": [
+    {
+      "label": "Rectangle",
+      "level": 1,
+      "selected": false
+    }
+  ],
+  "keyboard": {
+    "name": "Paste here",
+    "focused": true,
+    "highlighted": true
+  },
+  "after": {
+    "outline": [
+      {
+        "label": "Rectangle",
+        "level": 1,
+        "selected": false
+      }
+    ],
+    "focus": "BODY",
+    "menus": 0,
+    "clipboardUnchanged": true
+  },
+  "nextUndo": {
+    "outline": []
+  },
+  "keys": [
+    [
+      "ArrowDown",
+      true,
+      0
+    ],
+    [
+      "Escape",
+      true,
+      0
+    ],
+    [
+      "z",
+      true,
+      4
+    ]
+  ]
+}
