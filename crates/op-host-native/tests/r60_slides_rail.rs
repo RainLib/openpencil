@@ -17,6 +17,8 @@ mod r69_framing;
 mod r72_escape;
 #[path = "r60_slides_rail/r73_camera.rs"]
 mod r73_camera;
+#[path = "r60_slides_rail/r76_keyboard.rs"]
+mod r76_keyboard;
 
 const EAST: &str = include_str!("../../../docs/testing/r48-deck-fallback/east.op");
 const VIEWS: [(f32, f32); 2] = [(1298.0, 1029.0), (820.0, 900.0)];

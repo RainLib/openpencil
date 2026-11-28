@@ -1,12 +1,13 @@
 //! Accessible Slides navigation. Rows name their authored boards and share
-//! the scroller's geometry with paint and hit-test. This cursor does not
-//! change the document selection, which owns the PDF subset.
+//! the scroller's geometry with paint and hit-test. Tab and semantic focus
+//! are not selection; plain arrows in the editor can select another slide.
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use accesskit::{Action, Node, NodeId, Role, TreeUpdate};
 use op_editor_core::{
-    editor_ui_state::editor_chrome_motion::ChromeControl, EditorState, LeftPanelTab,
-    SlidesPanelTarget as Target,
+    editor_ui_state::{editor_chrome_motion::ChromeControl, AssetCenterFocus},
+    scene_template_catalog::TemplateScene,
+    EditorState, LeftPanelTab, SlidesPanelTarget as Target,
 };
 
 use super::{
@@ -92,17 +93,72 @@ pub fn host_key<H: Host>(host: &mut H, key_text: &str, shift: bool) -> bool {
     let Some(slides) = (H::ROUTES.panel)(host, w, h) else {
         return false;
     };
-    let Some(outcome) = key(
-        host.navigation_state(),
-        &slides.layout,
-        slides.active,
-        key_text,
-        shift,
-        H::ROUTES.manual_tab,
-    ) else {
+    let state = host.navigation_state();
+    let Some(outcome) = select_with_arrow(state, &slides, key_text, shift).or_else(|| {
+        key(
+            state,
+            &slides.layout,
+            slides.active,
+            key_text,
+            shift,
+            H::ROUTES.manual_tab,
+        )
+    }) else {
         return false;
     };
     finish_host_action(host, outcome, &slides, w, h)
+}
+
+fn desktop_slides_domain(state: &EditorState) -> bool {
+    super::editor_workspace::active(state)
+        && !state.editor_ui.touch_chrome()
+        && state.editor_ui.scenario != Some(TemplateScene::Card)
+}
+
+fn select_with_arrow(
+    state: &mut EditorState,
+    slides: &SlidesFrame,
+    key: &str,
+    shift: bool,
+) -> Option<flow::SlidesRelease> {
+    let reverse = match key {
+        "ArrowLeft" | "ArrowUp" => true,
+        "ArrowRight" | "ArrowDown" => false,
+        _ => return None,
+    };
+    let panel = state.editor_ui.slides_panel;
+    if shift
+        || !desktop_slides_domain(state)
+        || state.chat.focused
+        || state.ui.property_focus.is_some()
+        || panel.export_menu_open
+        || panel.pressed.is_some()
+        || panel.drag.is_some()
+        || panel.scrollbar_grab.is_some()
+        || !matches!(panel.focus, Some(Target::Slide(index)) if index < slides.chips.len())
+        || slides.chips.len() < 2
+    {
+        return None;
+    }
+    // Selection, rather than the previous DOM/accessibility cursor, is
+    // the anchor. An empty selection starts at the first authored slide.
+    let count = slides.chips.len();
+    let next = match state.selection.set.as_slice() {
+        [] => 0,
+        [id] => {
+            let current = slides
+                .chips
+                .iter()
+                .position(|chip| chip.id == id.as_str())?;
+            (current + if reverse { count - 1 } else { 1 }) % count
+        }
+        _ => return None,
+    };
+    focus(state, &slides.layout, Target::Slide(next));
+    Some(flow::SlidesRelease::Activate {
+        index: next,
+        framing: flow::SlideFraming::KeyboardSelection,
+    })
 }
 
 /// Validate the live panel before moving semantic focus or running its action.
@@ -181,8 +237,18 @@ pub fn resolve(raw: u64, layout: &SlidesPanelLayout, chips: &[BoardChip]) -> Opt
 }
 
 pub fn focus(state: &mut EditorState, layout: &SlidesPanelLayout, target: Target) {
-    state.editor_ui.editor_chrome_motion.keyboard_focus = None;
-    let panel = &mut state.editor_ui.slides_panel;
+    let desktop_slides = desktop_slides_domain(state);
+    let ui = &mut state.editor_ui;
+    ui.editor_chrome_motion.keyboard_focus = None;
+    // Tab can pass through the closed gallery trigger before the rail.
+    // A live Slides focus must not hand the semantic tree back to it.
+    if desktop_slides
+        && !ui.scene_template_center.open
+        && ui.scene_template_center.chrome_focus == AssetCenterFocus::Trigger
+    {
+        ui.scene_template_center.chrome_focus = AssetCenterFocus::Editor;
+    }
+    let panel = &mut ui.slides_panel;
     panel.focus = Some(target);
     panel.focus_visible = true;
     if let Target::Slide(index) = target {

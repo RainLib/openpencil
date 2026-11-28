@@ -1,5 +1,5 @@
 //! The editor camera after activating a Slides row. This is not the
-//! presentation camera, and does not change the selection or the document.
+//! presentation camera, and never edits the document or its history.
 
 use op_editor_core::editor_ui_state::slide_camera::{SlideCamera, SlideEscape};
 use op_editor_core::{EditorState, NodeId, PropertyTab, SlidesPanelTarget, Viewport};
@@ -37,14 +37,21 @@ fn frame_board(
     framing: SlideFraming,
 ) {
     state.editor_ui.slide_camera = None;
+    if framing == SlideFraming::KeyboardSelection {
+        // Fit the work area that accepted the key. A first selection
+        // exposes the Inspector after the fit, not before it.
+        let target = selection_aperture(state, w, h, state.right_rail_visible())
+            .zip(board_bounds(scene, board_id))
+            .map(|(fit, bounds)| camera_in(state, bounds, fit));
+        state.set_single_selection(NodeId::new(board_id));
+        if let Some(target) = target {
+            state.viewport = target;
+            return;
+        }
+    }
     if let SlideFraming::PointerSelection { reselect } = framing {
         if let Some(fit) = selection_aperture(state, w, h, true) {
-            let Some(bounds) = scene
-                .active_page()
-                .and_then(|page| page.find(board_id))
-                .map(|node| node.aggregate_bounds())
-                .filter(|bounds| bounds.size.x > 0.0 && bounds.size.y > 0.0)
-            else {
+            let Some(bounds) = board_bounds(scene, board_id) else {
                 return;
             };
             let target = camera_in(state, bounds, fit);
@@ -67,6 +74,11 @@ fn frame_board(
         }
     }
     host_overlay_geometry::zoom_to_fit_node(state, scene, board_id, w, h);
+}
+
+fn board_bounds(scene: &LayoutScene, id: &str) -> Option<Rect> {
+    let bounds = scene.active_page()?.find(id)?.aggregate_bounds();
+    (bounds.size.x > 0.0 && bounds.size.y > 0.0).then_some(bounds)
 }
 
 fn camera_in(state: &EditorState, bounds: Rect, fit: Rect) -> Viewport {

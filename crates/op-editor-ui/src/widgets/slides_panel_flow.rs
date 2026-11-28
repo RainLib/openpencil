@@ -69,8 +69,10 @@ pub enum SlidesRelease {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SlideFraming {
-    /// Keyboard, semantic activation, touch or a modified pointer gesture.
+    /// Semantic activation, Enter/Space, touch or a modified pointer gesture.
     Navigate,
+    /// Plain arrow navigation in the focused desktop Slides list.
+    KeyboardSelection,
     /// A completed plain desktop click that also selected the board.
     PointerSelection { reselect: bool },
 }
@@ -532,8 +534,8 @@ pub fn release(
     activate_with_framing(state, pressed, false, framing)
 }
 
-/// Resolve the host action shared by pointer and keyboard. This does not
-/// select a board. Only the confirmed pointer release above does so.
+/// Resolve semantic activation without changing the document selection.
+/// Keyboard selection is a separate route from Enter/Space activation.
 pub fn activate(
     state: &mut EditorState,
     target: SlidesPanelTarget,

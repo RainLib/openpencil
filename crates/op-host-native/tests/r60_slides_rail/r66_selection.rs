@@ -165,7 +165,8 @@ fn r66_only_completed_plain_clicks_change_the_document_selection() {
         selected(&host, &["r48-c"]);
 
         pointer(&mut host, view, c);
-        assert!(host.apply_slides_key("ArrowUp", false));
+        // Modified arrows keep the old roving focus without selection.
+        assert!(host.apply_slides_key("ArrowUp", true));
         assert_eq!(active(&tree(&mut host, view)), Some("R48 A"));
         assert!(host.apply_slides_key("Enter", false));
         selected(&host, &["r48-c"]);
