@@ -384,5 +384,73 @@
         "undo": true
       }
     }
+  },
+  "crossFeature": {
+    "browser": {
+      "wide": {
+        "view": [
+          1298,
+          900,
+          2
+        ],
+        "zoom": "100%",
+        "settingsOptOutZoom": "25%",
+        "unchanged": true,
+        "sameIframeAfterResume": true,
+        "resumeTranslation": [
+          -66,
+          0
+        ],
+        "actualSiteReceipt": {
+          "path": "/receipt.html",
+          "query": "?label=R148-live&taps=1",
+          "credential": false,
+          "referrer": false
+        }
+      },
+      "narrow": {
+        "view": [
+          760,
+          760,
+          2
+        ],
+        "zoom": "71%",
+        "settingsOptOutZoom": "25%",
+        "unchanged": true,
+        "sameIframeAfterResume": true,
+        "resumeTranslation": [
+          -66,
+          0
+        ],
+        "actualSiteReceipt": {
+          "path": "/receipt.html",
+          "query": "?label=R148-live&taps=1",
+          "credential": false,
+          "referrer": false
+        }
+      }
+    },
+    "goodies": {
+      "view": [
+        760,
+        760,
+        2
+      ],
+      "phase": "complete",
+      "coldFileSha256": "70580aba3d7663e4c70b6d29a17db542fffa071567da57eadb61efe2b76c93c7",
+      "effectScreenshot": "23522d3f03cfd5da68717a03ce9d98ec59d38b3a045d7b5fb7dc90effefe6138"
+    },
+    "preview": {
+      "wasm": "d4a1a14e7c2c3872aec8e176b49694843b166e93648da32be4936cae374c0f0c",
+      "source": "222349c033c7c6d9a003e6c29cfbdddbcf02eab8236e67613436b8d3f191ab00",
+      "canvas": "d335ec52a0a140d44141ae12d0c99a6c6a91660a456d83f17f93069fe57beaed",
+      "goodies": "373bc0dd1996234d5b7d7e281eb666e9f27904b1d3afbbbe9a59356862fbb182",
+      "browser": "7938c6a3ca74b6cf90d2b2a9376b86908a5e0ac2aa6ebfac519282bbf01a648f",
+      "menu": "Apply Shader Effect · ASCII",
+      "clipboard": "Paste here",
+      "site": 200,
+      "preserved": true,
+      "port": 4324
+    }
   }
 }

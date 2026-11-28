@@ -105,6 +105,13 @@ the independent negative control.
 [Compact pasted result](760-selectedContainer-pasted.png) ·
 [Wide reverse-order result](1298-multiReverse-pasted.png)
 
+The same R147 Web artifact passed the R148 Browser replay at both widths
+and the full compact R144 Goodies replay, including the real File Open
+and byte-identical Save As. The local [4324 review](http://127.0.0.1:4324/)
+was checked with the actual artwork, Goodies hover, Paste here menu, and
+embedded Browser site. It uses a separate scratch design. The preceding
+4322 review remains unchanged.
+
 This is the measured internal-copy rectangle scope. Normal desktop OS
 events, Text, Frame, transforms, nesting and system clipboard inputs are
 not demonstrated by these tests. R150 tracks the next geometry slice.
