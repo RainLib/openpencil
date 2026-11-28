@@ -204,14 +204,22 @@ fn the_layer_tree_starts_below_the_tab_row() {
 #[test]
 fn hovering_a_row_washes_it_and_leaving_the_rail_clears_it() {
     let mut host = host_with(Some(TemplateScene::Slides));
+    host.editor_state.tool = op_editor_core::Tool::Hand;
     let point = row_centre(&mut host, 1);
-    host.apply_cursor_move(point.x, point.y);
+    let outside = Point2D::new(VW / 2.0, VH / 2.0);
+    host.apply_cursor_move(outside.x, outside.y);
+    assert!(!host.apply_cursor_move(outside.x, outside.y));
+    assert!(host.apply_cursor_move(point.x, point.y));
     assert_eq!(
         host.editor_state.editor_ui.slides_panel.hover,
         Some(SlidesPanelTarget::Slide(1))
     );
-    host.apply_cursor_move(VW / 2.0, VH / 2.0);
+    assert!(
+        host.apply_cursor_move(outside.x, outside.y),
+        "a hover exit alone must wake a browser repaint"
+    );
     assert_eq!(host.editor_state.editor_ui.slides_panel.hover, None);
+    assert!(!host.apply_cursor_move(outside.x, outside.y));
 }
 
 #[test]
@@ -275,13 +283,13 @@ fn the_tab_row_yields_the_cursor_to_an_open_model_picker() {
     );
     // Closed picker: the row owns its own pixels.
     assert!(
-        host.slides_panel_cursor_tier(on_the_row, false).is_some(),
+        host.slides_panel_cursor_tier(on_the_row, false).0,
         "the tab row owns a point on itself"
     );
 
     host.editor_state.editor_ui.chat_model_picker.open = true;
     assert!(
-        host.slides_panel_cursor_tier(on_the_row, true).is_none(),
+        !host.slides_panel_cursor_tier(on_the_row, true).0,
         "an overlay above the rail takes the move instead"
     );
 }

@@ -41,6 +41,16 @@ fn neutral_camera_hover_selection_and_focus_are_distinct_on_skia() {
             assert!(host.apply_cursor_move(c.x, c.y));
             let mut hovered = paint(&mut host, view, "");
             assert_eq!(pixel(&mut hovered, 360.0, 432.0), hover);
+            host.editor_state_mut().tool = op_editor_core::Tool::Hand;
+            assert!(
+                host.apply_cursor_move(away.x, away.y),
+                "clearing the row hover alone requests a redraw"
+            );
+            let mut exited = paint(&mut host, view, "");
+            assert_eq!(pixel(&mut exited, 360.0, 432.0), idle);
+            assert!(!host.apply_cursor_move(away.x, away.y));
+            host.editor_state_mut().tool = op_editor_core::Tool::Select;
+            assert!(host.apply_cursor_move(c.x, c.y));
             assert!(host.apply_press(c.x, c.y, view.0, view.1));
             let mut held = paint(&mut host, view, "");
             assert_eq!(pixel(&mut held, 360.0, 432.0), hover);

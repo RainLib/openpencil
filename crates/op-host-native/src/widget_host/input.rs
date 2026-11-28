@@ -750,11 +750,12 @@ impl WidgetHostNative {
         // Tier 9 — late pointer-capture drags (rotate / handle / create /
         // path / arc / marquee / layer / panel + chat resize / pan).
         if let Some(consumed) = self.cursor_move_late_drag_tiers(x, y) {
-            return consumed;
+            return consumed || slides_hover.1;
         }
         // Tier 10 — chat ownership, then toolbar / property / code /
         // canvas-hierarchy hover. Produces the event's repaint signal.
-        self.cursor_move_base_tiers(&mut ctx, chat_owns_point)
+        let base_changed = self.cursor_move_base_tiers(&mut ctx, chat_owns_point);
+        base_changed || slides_hover.1
     }
 
     // `arc_drag_command` (the `SetEllipseArc` builder) lives in the

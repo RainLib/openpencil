@@ -466,8 +466,11 @@ impl WidgetHost {
             && self.over_true_topmost_panel(point, self.last_viewport_w, self.last_viewport_h);
         // The left rail's slides tab (body in `slides_panel.rs`), which
         // yields to the open model picker painted above it.
-        if let Some(dirty) = self.slides_panel_cursor_tier(point, over_topmost || picker_open) {
-            return dirty;
+        let (rail_owns_point, rail_changed) =
+            self.slides_panel_cursor_tier(point, over_topmost || picker_open);
+        upper_hover_changed |= rail_changed;
+        if rail_owns_point {
+            return upper_hover_changed;
         }
         // StatusBar paints and presses above Chat. Preserve its ownership
         // before the model picker truncates LayerPanel / toolbar / base UI.
@@ -495,7 +498,7 @@ impl WidgetHost {
             }
             if over_status {
                 let lower_cleared = self.clear_chat_and_lower_hover();
-                return lower_cleared;
+                return upper_hover_changed || lower_cleared;
             }
         }
         // AlignToolbar paints above both the regular Chat card and its model

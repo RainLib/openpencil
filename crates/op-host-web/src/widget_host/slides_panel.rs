@@ -237,8 +237,8 @@ impl WidgetHost {
         (owns, dirty)
     }
 
-    /// Cursor-move tier for the panel. `Some(dirty)` when it claimed the
-    /// move.
+    /// Cursor-move tier returning ownership and repaint as separate signals.
+    /// Leaving the rail clears its hover without owning the new point.
     ///
     /// Above the layer-row hover below it because when the slides tab is
     /// showing there are no layer rows under the cursor, and its tab row
@@ -256,13 +256,11 @@ impl WidgetHost {
         &mut self,
         point: Point2D,
         blocked_by_overlay: bool,
-    ) -> Option<bool> {
+    ) -> (bool, bool) {
         if blocked_by_overlay {
-            return None;
+            return (false, false);
         }
-        let (owns, changed) =
-            self.dispatch_rail_pointer(point, self.last_viewport_w, self.last_viewport_h, false);
-        owns.then_some(changed)
+        self.dispatch_rail_pointer(point, self.last_viewport_w, self.last_viewport_h, false)
     }
 
     /// Close a slides-panel gesture. Returns whether one was in flight.
