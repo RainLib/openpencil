@@ -36,7 +36,10 @@ const CLOSE_SIZE: f32 = 30.0;
 const BRAND_BADGE_SIZE: f32 = 52.0;
 const BRAND_LOGO_IMAGE_ID: u64 = 0x4f50_5a37_4c4f_474f;
 // 128px downscale: the modal paints 52px; the 1024px original cost 557 KB.
+#[cfg(any(test, not(target_arch = "wasm32")))]
 const BRAND_LOGO_PNG: &[u8] = include_bytes!("../../assets/brand-logo-128.png");
+#[cfg(any(test, target_arch = "wasm32"))]
+const BRAND_LOGO_ROUTE: &str = "/pkg/assets/brand-logo-128.png";
 const STATUS_HEIGHT: f32 = 44.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -225,16 +228,27 @@ fn paint_brand_badge(backend: &mut dyn RenderBackend, theme: &Theme, panel: Rect
 /// caller can paint its own placeholder; the Home wordmark and the sign-in
 /// badge share this so the product never shows two different logos.
 pub fn paint_brand_logo_png(backend: &mut dyn RenderBackend, rect: Rect) -> bool {
+    #[cfg(not(target_arch = "wasm32"))]
+    let bytes = BRAND_LOGO_PNG;
+    #[cfg(target_arch = "wasm32")]
+    let bytes = {
+        use op_editor_core::web_assets::{installed_bytes, request};
+        let Some(bytes) = installed_bytes(BRAND_LOGO_ROUTE) else {
+            request(BRAND_LOGO_ROUTE);
+            return false;
+        };
+        bytes
+    };
     if !has_cached_image_bytes(BRAND_LOGO_IMAGE_ID) {
-        store_remote_image_bytes(BRAND_LOGO_IMAGE_ID, BRAND_LOGO_PNG.to_vec());
+        store_remote_image_bytes(BRAND_LOGO_IMAGE_ID, bytes.to_vec());
     }
     let max_edge_px = required_raster_edge(rect, backend.dpi_scale());
-    let sharp_enough = backend.image_decoded(BRAND_LOGO_IMAGE_ID, BRAND_LOGO_PNG, max_edge_px);
+    let sharp_enough = backend.image_decoded(BRAND_LOGO_IMAGE_ID, bytes, max_edge_px);
     if !sharp_enough {
         note_pending_decode(BRAND_LOGO_IMAGE_ID, max_edge_px);
     }
     if sharp_enough || backend.image_resident(BRAND_LOGO_IMAGE_ID) {
-        backend.draw_image(rect, BRAND_LOGO_IMAGE_ID, BRAND_LOGO_PNG);
+        backend.draw_image(rect, BRAND_LOGO_IMAGE_ID, bytes);
         true
     } else {
         false
@@ -369,6 +383,16 @@ mod tests {
     use super::*;
     use op_editor_core::editor_ui_state::ThemeMode;
     use op_editor_core::ButtonPressTarget;
+
+    #[test]
+    fn brand_logo_route_matches_the_staged_web_asset() {
+        let file = BRAND_LOGO_ROUTE
+            .strip_prefix(op_editor_core::web_assets::WEB_ASSET_ROUTE_PREFIX)
+            .expect("brand asset is served from the product bundle");
+        assert_eq!(file, "brand-logo-128.png");
+        let stage = include_str!("../../../../tools/stage-web-assets.sh");
+        assert!(stage.contains(&format!("\"${{UI_ASSETS}}/{file}\" \"{file}\"")));
+    }
 
     #[derive(Default)]
     struct CaptureBackend {
