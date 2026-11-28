@@ -55,17 +55,21 @@ pub trait PresentationHost {
         }
     }
 
-    fn start_deck_entry(&mut self, source: Viewport, canvas_size: (f32, f32)) {
+    fn start_deck_entry(
+        &mut self,
+        entry: presentation_handoff::DeckEntry,
+        canvas_size: (f32, f32),
+    ) {
         let launch = self.play_session().and_then(|session| {
-            presentation_handoff::deck_launch(self.play_state(), session, canvas_size)
+            presentation_handoff::deck_launch(self.play_state(), session, canvas_size, &entry)
         });
         let now = self.play_now_ms();
         let ui = &mut self.play_state_mut().editor_ui;
         if let (Some(launch), Some(slides)) = (launch, ui.preview.slideshow.as_mut()) {
-            slides.start_from_editor(launch.index, launch.reframe_same);
+            slides.start_from_editor(launch.index, launch.unselected);
         }
         ui.preview.deck_handoff =
-            (!ui.reduced_motion).then(|| DeckCameraHandoff::enter(source, now));
+            (!ui.reduced_motion).then(|| DeckCameraHandoff::enter(entry.from, now));
     }
 
     fn start_deck_from_rail(&mut self, active: Option<usize>) {

@@ -1,0 +1,72 @@
+{
+  "version": "1.1",
+  "name": "R48 east Deck",
+  "children": [],
+  "pages": [
+    {
+      "id": "deck",
+      "name": "Deck",
+      "backgroundColor": "#18181B",
+      "children": [
+        {
+          "type": "frame",
+          "id": "r48-a",
+          "name": "R48 A",
+          "x": 970,
+          "y": 55,
+          "width": 630,
+          "height": 420,
+          "layout": "none",
+          "clipContent": true,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#F27264"
+            }
+          ],
+          "children": []
+        },
+        {
+          "type": "frame",
+          "id": "r48-c",
+          "name": "R48 C",
+          "x": 70,
+          "y": 995,
+          "width": 500,
+          "height": 260,
+          "layout": "none",
+          "clipContent": true,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#70A9F8"
+            }
+          ],
+          "children": []
+        },
+        {
+          "type": "frame",
+          "id": "r48-b",
+          "name": "R48 B",
+          "x": 640,
+          "y": 165,
+          "width": 260,
+          "height": 300,
+          "layout": "none",
+          "clipContent": true,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#45BB89"
+            }
+          ],
+          "children": []
+        }
+      ]
+    }
+  ],
+  "editorMeta": {
+    "activePageIndex": 0,
+    "scenario": "slides"
+  }
+}

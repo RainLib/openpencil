@@ -65,7 +65,15 @@ pub struct SlideshowState {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct DeckEditorStart {
     index: usize,
-    reframe_same: bool,
+    unselected: bool,
+}
+
+/// Editor camera policy for the selected board on leaving Deck.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeckReturnCamera {
+    Keep,
+    PreserveComposition,
+    Fit,
 }
 
 impl SlideshowState {
@@ -81,13 +89,13 @@ impl SlideshowState {
     }
 
     /// Start from a resolved editor board. An explicit board selection keeps
-    /// the editor pose on same-board Escape. With no prior selection, Escape
-    /// still needs to frame a real editing target.
-    pub fn start_from_editor(&mut self, index: usize, reframe_same: bool) {
+    /// the editor pose on same-board Escape. An unselected launch instead
+    /// makes room for the newly selected board's inspector.
+    pub fn start_from_editor(&mut self, index: usize, unselected: bool) {
         self.go_to(index);
         self.editor_start = Some(DeckEditorStart {
             index: self.index,
-            reframe_same,
+            unselected,
         });
     }
 
@@ -104,13 +112,17 @@ impl SlideshowState {
         }
     }
 
-    /// The editable destination, and whether its editor camera needs framing.
-    pub fn editor_return(&self) -> Option<(&str, bool)> {
+    /// The editable destination and its camera policy.
+    pub fn editor_return(&self) -> Option<(&str, DeckReturnCamera)> {
         let start = self.editor_start?;
-        Some((
-            self.current_board()?,
-            start.reframe_same || start.index != self.index,
-        ))
+        let camera = if start.index != self.index {
+            DeckReturnCamera::Fit
+        } else if start.unselected {
+            DeckReturnCamera::PreserveComposition
+        } else {
+            DeckReturnCamera::Keep
+        };
+        Some((self.current_board()?, camera))
     }
 
     /// Node ids of the boards, in the order they are presented.

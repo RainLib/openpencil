@@ -1,0 +1,72 @@
+{
+  "version": "1.1",
+  "name": "R48 west Deck",
+  "children": [],
+  "pages": [
+    {
+      "id": "deck",
+      "name": "Deck",
+      "backgroundColor": "#18181B",
+      "children": [
+        {
+          "type": "frame",
+          "id": "r48-c",
+          "name": "R48 C",
+          "x": 1030,
+          "y": 940,
+          "width": 500,
+          "height": 260,
+          "layout": "none",
+          "clipContent": true,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#70A9F8"
+            }
+          ],
+          "children": []
+        },
+        {
+          "type": "frame",
+          "id": "r48-b",
+          "name": "R48 B",
+          "x": 700,
+          "y": 110,
+          "width": 260,
+          "height": 300,
+          "layout": "none",
+          "clipContent": true,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#45BB89"
+            }
+          ],
+          "children": []
+        },
+        {
+          "type": "frame",
+          "id": "r48-a",
+          "name": "R48 A",
+          "x": 0,
+          "y": 0,
+          "width": 630,
+          "height": 420,
+          "layout": "none",
+          "clipContent": true,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#F27264"
+            }
+          ],
+          "children": []
+        }
+      ]
+    }
+  ],
+  "editorMeta": {
+    "activePageIndex": 0,
+    "scenario": "slides"
+  }
+}

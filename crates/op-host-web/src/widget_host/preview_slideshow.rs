@@ -200,7 +200,11 @@ impl WidgetHost {
         if self.preview.is_some() {
             return true;
         }
-        let deck_source = presentation_handoff::entry_source(&self.editor_state, self.now_ms);
+        let deck_entry = presentation_handoff::deck_entry(
+            &self.editor_state,
+            (viewport_w, viewport_h),
+            self.now_ms,
+        );
         self.prepare_preview_entry();
         let (_canvas_left, _canvas_y, canvas_w, canvas_h) =
             self.canvas_region(viewport_w, viewport_h);
@@ -228,7 +232,7 @@ impl WidgetHost {
                 self.preview = Some(session);
                 self.initialize_device_preview(viewport_w, viewport_h);
                 if self.begin_slideshow_if_deck() {
-                    self.start_deck_entry(deck_source, canvas_size);
+                    self.start_deck_entry(deck_entry, canvas_size);
                 } else if !self.device_mode_active() {
                     self.center_canvas_on_preview_root(viewport_w, viewport_h);
                 }

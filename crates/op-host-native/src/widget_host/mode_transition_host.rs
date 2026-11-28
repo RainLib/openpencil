@@ -87,7 +87,13 @@ impl WidgetHostNative {
         ) {
             self.finish_exit_teardown();
         }
-        let deck_source = presentation_handoff::entry_source(&self.editor_state, self.now_ms);
+        let deck_viewport = if self.last_viewport_w > 0.0 && self.last_viewport_h > 0.0 {
+            (self.last_viewport_w, self.last_viewport_h)
+        } else {
+            canvas_size
+        };
+        let deck_entry =
+            presentation_handoff::deck_entry(&self.editor_state, deck_viewport, self.now_ms);
         // Preview owns the screen even when the runtime build fails. Commit
         // document drafts and release every editor input/capture first so the
         // builder reads the final document and failure cannot strand focus.
@@ -120,7 +126,7 @@ impl WidgetHostNative {
                 // workbench-mode session has no screen rect, so this is
                 // a no-op there).
                 if presenting {
-                    self.start_deck_entry(deck_source, canvas_size);
+                    self.start_deck_entry(deck_entry, canvas_size);
                 } else {
                     self.center_preview_entry_if_canvas(canvas_size);
                 }
