@@ -7,8 +7,7 @@
 #      node, python3, and gzip. CanvasKit needs no EMSDK / skia-safe / libc shim.
 #   2. cargo build → wasm-bindgen → converged wasm-opt -Oz produces the
 #      served crates/op-host-web/pkg/op_host_web_bg.wasm. `wasm-opt` is invoked
-#      with the core WebAssembly features emitted by current rustc and removes
-#      non-executable producer metadata from the shipped package.
+#      with the core WebAssembly features emitted by current rustc.
 #   3. Post-bindgen bundle has 0 env.* imports
 #      (i.e. all imports come from `./op_host_web_bg.js`,
 #      the wasm-bindgen JS shim). Any env.* import = LinkError at
@@ -136,7 +135,7 @@ done
 # Run the size passes to a fixed point while keeping the Rust release
 # optimization profile and the existing gzip limit unchanged.
 trap 'rm -f -- "$WASM_OPT"' EXIT
-wasm-opt ${WASM_OPT_FEATURES[@]+"${WASM_OPT_FEATURES[@]}"} -Oz --converge --strip-producers "${WASM_RAW}" -o "${WASM_OPT}" >/dev/null
+wasm-opt ${WASM_OPT_FEATURES[@]+"${WASM_OPT_FEATURES[@]}"} -Oz --converge "${WASM_RAW}" -o "${WASM_OPT}" >/dev/null
 gz_bytes="$(gzip -c "${WASM_OPT}" | wc -c | tr -d ' ')"
 if [ "${gz_bytes}" -gt "${LIMIT}" ]; then
   fail "shell-web wasm gzip size ${gz_bytes} bytes > ceiling ${LIMIT} bytes"
