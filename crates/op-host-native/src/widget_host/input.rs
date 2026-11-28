@@ -534,6 +534,10 @@ impl WidgetHostNative {
     }
 
     fn apply_cursor_move_inner(&mut self, x: f32, y: f32) -> bool {
+        self.with_canvas_gradient_hover(|host| host.route_cursor_move(x, y))
+    }
+
+    fn route_cursor_move(&mut self, x: f32, y: f32) -> bool {
         if let Some(changed) = self.drag_primary_gradient(x, y) {
             return changed;
         }

@@ -24,6 +24,9 @@ pub(super) fn install(
                 };
                 b.host.set_modifier_shift(evt.shift_key());
                 b.host.set_modifier_alt(evt.alt_key());
+                b.host.set_modifier_direct_select(
+                    (evt.meta_key() || evt.ctrl_key()) && !evt.alt_key(),
+                );
                 b.host.set_clocks(now_ms_perf(), now_unix_secs());
                 let offset = [evt.offset_x(), evt.offset_y()];
                 let (x, y) = b.event_offset_to_logical(offset[0] as f32, offset[1] as f32);
@@ -59,9 +62,22 @@ pub(super) fn install(
     }
     {
         let inner = Rc::clone(inner);
+        add_listener::<MouseEvent, _, _>(canvas_target, "mouseleave", listeners, move |_| {
+            if let Ok(mut b) = inner.try_borrow_mut() {
+                if b.host.clear_canvas_gradient_hover() {
+                    crate::repaint_coalescer::request();
+                }
+            }
+        })?;
+    }
+    {
+        let inner = Rc::clone(inner);
         add_listener::<web_sys::Event, _, _>(win_target, "blur", listeners, move |_| {
             if let Ok(mut b) = inner.try_borrow_mut() {
-                if b.host.cancel_move_selection() || b.host.cancel_scale_gesture() {
+                if b.host.cancel_canvas_gradient_interaction()
+                    | b.host.cancel_move_selection()
+                    | b.host.cancel_scale_gesture()
+                {
                     crate::repaint_coalescer::request();
                 }
             }

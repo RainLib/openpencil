@@ -31,7 +31,18 @@ fn layout(
     Layout::from_editor(state, &panel, inspector, w, h)
 }
 
-fn commit(state: &mut EditorState) {
+pub fn covers_canvas_point(
+    state: &EditorState,
+    scene: &LayoutScene,
+    inspector: Rect,
+    size: (f32, f32),
+    point: Point2D,
+) -> bool {
+    layout(state, scene, inspector, size.0, size.1)
+        .is_some_and(|layout| layout.frame.contains(point))
+}
+
+pub(super) fn commit(state: &mut EditorState) {
     if matches!(
         state.ui.property_focus,
         Some(PropertyFocus::LinearGradient(_))
@@ -293,6 +304,9 @@ pub fn drag(
     point: Point2D,
 ) -> Option<bool> {
     let kind = model::drag_kind(state)?;
+    if kind == Drag::CanvasPosition {
+        return None;
+    }
     let Some(layout) = layout(state, scene, inspector, w, h) else {
         return Some(model::cancel_drag(state));
     };
@@ -306,7 +320,7 @@ pub fn drag(
         Drag::SaturationValue => nested.sv,
         Drag::Hue => nested.hue,
         Drag::Alpha => nested.alpha,
-        Drag::Position => unreachable!(),
+        Drag::Position | Drag::CanvasPosition => unreachable!(),
     };
     Some(model::update_drag(
         state,

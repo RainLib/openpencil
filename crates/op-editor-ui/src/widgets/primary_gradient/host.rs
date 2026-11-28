@@ -51,6 +51,117 @@ macro_rules! impl_primary_gradient_host {
                 $crate::widgets::primary_gradient::owns_format_keyboard(&self.editor_state)
             }
 
+            pub(in crate::widget_host) fn canvas_gradient_press_allowed(&mut self) -> bool {
+                use $crate::widgets::primary_gradient::canvas;
+                let allowed = !self.shift_held
+                    && !self.alt_held
+                    && !self.editor_state.editor_ui.canvas_direct_select_held
+                    && self.move_layout_is_stable()
+                    && canvas::allows_input(&self.editor_state, self.now_ms);
+                self.clear_canvas_gradient_hover();
+                allowed
+            }
+
+            pub fn clear_canvas_gradient_hover(&mut self) -> bool {
+                if $crate::widgets::primary_gradient::canvas::take_hover(&mut self.editor_state)
+                    .is_none()
+                {
+                    return false;
+                }
+                self.mark_dirty();
+                true
+            }
+
+            /// Blur can swallow pointer-up. Never leave an authored preview
+            /// waiting for an unrelated later release to commit it.
+            pub fn cancel_canvas_gradient_interaction(&mut self) -> bool {
+                use op_editor_core::primary_gradient as model;
+                let cleared = self.clear_canvas_gradient_hover();
+                if !model::cancel_canvas_drag(&mut self.editor_state) {
+                    return cleared;
+                }
+                self.scene_cache.invalidate();
+                self.mark_dirty();
+                true
+            }
+
+            pub fn update_canvas_gradient_drag(&mut self, x: f32, y: f32) -> Option<bool> {
+                use op_editor_core::primary_gradient::{self as model, GradientDragKind};
+                (model::drag_kind(&self.editor_state) == Some(GradientDragKind::CanvasPosition))
+                    .then(|| self.drag_primary_gradient(x, y).unwrap_or(false))
+            }
+
+            pub(in crate::widget_host) fn press_canvas_gradient(
+                &mut self,
+                x: f32,
+                y: f32,
+                w: f32,
+                h: f32,
+                grips_only: bool,
+            ) -> bool {
+                if !$crate::widgets::primary_gradient::canvas::press(
+                    &mut self.editor_state,
+                    &self.layout_scene,
+                    (w, h),
+                    $crate::Point2D::new(x, y),
+                    self.now_ms,
+                    grips_only,
+                ) {
+                    return false;
+                }
+                self.scene_cache.invalidate();
+                self.editor_state_dirty = true;
+                true
+            }
+
+            pub(in crate::widget_host) fn with_canvas_gradient_hover(
+                &mut self,
+                route: impl FnOnce(&mut Self) -> bool,
+            ) -> bool {
+                let old =
+                    $crate::widgets::primary_gradient::canvas::take_hover(&mut self.editor_state);
+                let changed = route(self);
+                let next = self
+                    .editor_state
+                    .ui
+                    .gradient_inspector
+                    .as_ref()
+                    .and_then(|ui| ui.canvas_hover);
+                changed || old != next
+            }
+
+            pub(in crate::widget_host) fn hover_canvas_gradient(&mut self, x: f32, y: f32) {
+                use $crate::widgets::primary_gradient::{self as gradient, canvas};
+                if self.space_pan
+                    || self.shift_held
+                    || self.alt_held
+                    || self.editor_state.editor_ui.canvas_direct_select_held
+                    || !self.move_layout_is_stable()
+                    || !canvas::allows_input(&self.editor_state, self.now_ms)
+                {
+                    return;
+                }
+                let size = (self.last_viewport_w, self.last_viewport_h);
+                // The Inspector popup can overlap the canvas. Its existing
+                // press ladder wins even when the pointer is over a Path.
+                if gradient::covers_canvas_point(
+                    &self.editor_state,
+                    &self.layout_scene,
+                    self.property_rect(size.0, size.1),
+                    size,
+                    $crate::Point2D::new(x, y),
+                ) {
+                    return;
+                }
+                canvas::hover(
+                    &mut self.editor_state,
+                    &self.layout_scene,
+                    size,
+                    $crate::Point2D::new(x, y),
+                    self.now_ms,
+                );
+            }
+
             pub(in crate::widget_host) fn press_primary_gradient(
                 &mut self,
                 x: f32,
@@ -97,18 +208,29 @@ macro_rules! impl_primary_gradient_host {
                 x: f32,
                 y: f32,
             ) -> Option<bool> {
+                use op_editor_core::primary_gradient::{self as model, GradientDragKind};
                 use $crate::widgets::primary_gradient as gradient;
-                op_editor_core::primary_gradient::drag_kind(&self.editor_state)?;
-                let (w, h) = (self.last_viewport_w, self.last_viewport_h);
-                let inspector = self.property_rect(w, h);
-                let changed = gradient::drag(
-                    &mut self.editor_state,
-                    &self.layout_scene,
-                    inspector,
-                    w,
-                    h,
-                    $crate::Point2D::new(x, y),
-                )?;
+                let kind = model::drag_kind(&self.editor_state)?;
+                let point = $crate::Point2D::new(x, y);
+                let changed = if kind == GradientDragKind::CanvasPosition {
+                    gradient::canvas::drag(
+                        &mut self.editor_state,
+                        &self.layout_scene,
+                        point,
+                        self.now_ms,
+                    )
+                } else {
+                    let (w, h) = (self.last_viewport_w, self.last_viewport_h);
+                    let inspector = self.property_rect(w, h);
+                    gradient::drag(
+                        &mut self.editor_state,
+                        &self.layout_scene,
+                        inspector,
+                        w,
+                        h,
+                        point,
+                    )?
+                };
                 if changed {
                     self.scene_cache.invalidate();
                     self.editor_state_dirty = true;
@@ -117,7 +239,20 @@ macro_rules! impl_primary_gradient_host {
             }
 
             pub(in crate::widget_host) fn release_primary_gradient(&mut self) -> bool {
-                if !$crate::widgets::primary_gradient::release(&mut self.editor_state) {
+                use op_editor_core::primary_gradient::{self as model, GradientDragKind};
+                use $crate::widgets::primary_gradient as gradient;
+                let handled = if model::drag_kind(&self.editor_state)
+                    == Some(GradientDragKind::CanvasPosition)
+                    && !gradient::canvas::can_finish(
+                        &self.editor_state,
+                        &self.layout_scene,
+                        self.now_ms,
+                    ) {
+                    model::cancel_drag(&mut self.editor_state)
+                } else {
+                    gradient::release(&mut self.editor_state)
+                };
+                if !handled {
                     return false;
                 }
                 self.scene_cache.invalidate();

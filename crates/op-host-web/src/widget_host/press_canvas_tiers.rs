@@ -48,6 +48,7 @@ impl WidgetHost {
         }
         if self.editor_state.tool.is_selection() {
             return Some(self.press_canvas_select_tier(&CanvasPressCtx {
+                canvas_gradient: ctx.canvas_gradient,
                 x,
                 y,
                 viewport_width,
@@ -105,6 +106,11 @@ impl WidgetHost {
         if self.try_path_anchor_press(x, y, viewport_width, viewport_height) {
             return true;
         }
+        if ctx.canvas_gradient
+            && self.press_canvas_gradient(x, y, viewport_width, viewport_height, true)
+        {
+            return true;
+        }
         let (cx0, cy0, cw, ch) = self.canvas_region(viewport_width, viewport_height);
         let canvas_rect = Rect::xywh(cx0, cy0, cw, ch);
         if !text_edit_was_active && self.start_move_selection(canvas_rect, x, y, false) {
@@ -127,6 +133,11 @@ impl WidgetHost {
                 text_edit_was_active,
                 viewport_height,
             );
+        }
+        if ctx.canvas_gradient
+            && self.press_canvas_gradient(x, y, viewport_width, viewport_height, false)
+        {
+            return true;
         }
         let hit_path = self
             .layout_scene

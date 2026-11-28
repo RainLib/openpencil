@@ -218,6 +218,7 @@ impl WidgetHostNative {
             && self.editor_state.tool.is_selection()
             && self.over_canvas(x, y, self.last_viewport_w, self.last_viewport_h);
         let new_canvas_hover = if hover_eligible {
+            self.hover_canvas_gradient(x, y);
             // Skip the (full-tree) hover hit-test for sub-3px jitter —
             // the outline can't visibly change inside that radius and
             // path-heavy documents pay real cost per walk. The skip

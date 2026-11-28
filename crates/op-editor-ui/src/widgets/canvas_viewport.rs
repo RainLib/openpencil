@@ -93,6 +93,7 @@ pub struct CanvasViewport<'a> {
     pub(super) tool: op_editor_core::Tool,
     pub(super) selection_scale_bounds: Option<Rect>,
     pub(super) selection_move_bounds: Option<op_editor_core::DocRect>,
+    pub(super) gradient_stops: Option<super::primary_gradient::canvas::Overlay>,
     /// Pen-tool draft: the in-progress path id + last cursor doc
     /// coord, used to paint the rubber-band preview.
     pub(super) pen_in_progress: Option<String>,
@@ -665,6 +666,11 @@ impl<'a> Widget for CanvasViewport<'a> {
             }
         }
 
+        if selection_chrome_visible && !self.fast_interaction {
+            if let Some(stops) = self.gradient_stops.as_ref() {
+                stops.paint(cx, rect, viewport, &self.theme);
+            }
+        }
         cx.backend.restore();
     }
 

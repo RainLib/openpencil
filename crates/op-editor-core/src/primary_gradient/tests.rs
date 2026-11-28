@@ -75,6 +75,100 @@ fn primary_linear_rail_insertion_and_drag_merge_into_the_observed_undo() {
 }
 
 #[test]
+fn canvas_stop_drag_uses_fractional_travel_without_changing_rail_steps() {
+    let mut state = fixture();
+    let fraction = 13.25 / 68.0;
+    let original = state.doc.clone();
+    let rev = state.document_revision();
+    assert!(begin_drag(&mut state, GradientDragKind::CanvasPosition, 0));
+    assert!(update_drag(&mut state, fraction, 0.0));
+    assert_eq!(stops(&state).unwrap()[0].offset, fraction);
+    assert_eq!(state.document_revision(), rev);
+    assert!(finish_drag(&mut state));
+    assert_eq!(state.history.past.len(), 1);
+    assert!(state.undo());
+    assert_eq!(state.doc, original);
+    assert!(state.redo());
+    assert_eq!(stops(&state).unwrap()[0].offset, fraction);
+    assert!(state.undo());
+    assert!(begin_drag(&mut state, GradientDragKind::Position, 0));
+    assert!(update_drag(&mut state, fraction, 0.0));
+    assert_eq!(stops(&state).unwrap()[0].offset, 0.19);
+    assert!(cancel_drag(&mut state));
+    assert_eq!(state.doc, original);
+}
+
+#[test]
+fn canvas_insertion_cancel_and_single_history_step_preserve_the_document() {
+    let mut state = fixture();
+    let original = state.doc.clone();
+    let selection = state.selection.clone();
+    let rev = state.document_revision();
+    let fraction = 47.0 / 68.0;
+    assert_eq!(sample_stop_color(&state, 0.5), Some([113, 115, 178, 255]));
+    assert_eq!(state.doc, original);
+    for commit in [false, true] {
+        assert!(begin_canvas_insert(&mut state, 0.5));
+        assert_eq!(stops(&state).unwrap()[1].color, "#7173b2");
+        assert!(update_drag(&mut state, fraction - 0.5, 0.0));
+        assert_eq!(state.document_revision(), rev);
+        assert!(state.history.past.is_empty());
+        if !commit {
+            assert!(cancel_drag(&mut state));
+            assert_eq!(state.doc, original);
+            continue;
+        }
+        assert!(finish_drag(&mut state));
+        assert_eq!(state.history.past.len(), 1);
+        assert_eq!(stops(&state).unwrap()[1].offset, fraction);
+        assert_eq!(state.selection, selection);
+        let edited = state.doc.clone();
+        let raw = serde_json::to_string(&state.doc).unwrap();
+        assert_eq!(jian_ops_schema::load_str(&raw).unwrap().value, edited);
+        assert!(state.undo());
+        assert_eq!(state.doc, original);
+        assert!(!state.history.can_undo());
+        assert!(state.redo());
+        assert_eq!(state.doc, edited);
+    }
+}
+
+#[test]
+fn canvas_click_without_movement_inserts_once_but_a_stationary_grip_does_not() {
+    let mut state = fixture();
+    assert!(begin_drag(&mut state, GradientDragKind::CanvasPosition, 0));
+    assert!(finish_drag(&mut state));
+    assert!(!state.history.can_undo());
+    assert!(begin_canvas_insert(&mut state, 0.37));
+    assert!(!state.history.can_undo());
+    assert!(finish_drag(&mut state));
+    assert_eq!(stops(&state).unwrap()[1].offset, 0.37);
+    assert!(state.undo());
+    assert_eq!(stops(&state).unwrap().len(), 2);
+    assert!(!state.history.can_undo());
+}
+
+#[test]
+fn canvas_preview_and_insert_sample_the_renderers_premultiplied_colors() {
+    let mut state = fixture();
+    let mut translucent = stops(&state).unwrap().to_vec();
+    translucent[0].color = "#ff000000".into();
+    translucent[1].color = "#0000ff".into();
+    write(&mut state, translucent.clone());
+    assert_eq!(sample_stop_color(&state, 0.5), Some([0, 0, 255, 128]));
+    assert!(begin_canvas_insert(&mut state, 0.5));
+    assert_eq!(stops(&state).unwrap()[1].color, "#0000ff80");
+    assert!(cancel_canvas_drag(&mut state));
+    assert_eq!(stops(&state).unwrap(), translucent.as_slice());
+    assert!(insert(&mut state, Some(0.5)));
+    assert_eq!(
+        stops(&state).unwrap()[1].color,
+        "#80008080",
+        "rail interpolation stays unchanged"
+    );
+}
+
+#[test]
 fn primary_linear_plus_uses_a_midpoint_and_cancelling_drag_keeps_history() {
     let mut s = fixture();
     assert!(insert(&mut s, None));

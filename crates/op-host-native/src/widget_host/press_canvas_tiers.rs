@@ -75,6 +75,7 @@ impl WidgetHostNative {
         let doc_point = canvas_geometry::canvas_doc_point_unclamped(&self.editor_state, x, y);
         if self.editor_state.tool.is_selection() {
             return Some(self.press_canvas_select_tier(&CanvasPressCtx {
+                canvas_gradient: ctx.canvas_gradient,
                 x,
                 y,
                 viewport_width,
@@ -147,6 +148,11 @@ impl WidgetHostNative {
         // skia-interaction.ts:277-306) — before arc / resize /
         // rotation, so anchor dots near a corner stay grabbable.
         if self.try_path_anchor_press(x, y, viewport_width, viewport_height) {
+            return true;
+        }
+        if ctx.canvas_gradient
+            && self.press_canvas_gradient(x, y, viewport_width, viewport_height, true)
+        {
             return true;
         }
         // The selected anchor's resolved scene node — shared
@@ -273,6 +279,11 @@ impl WidgetHostNative {
                 viewport_width,
                 viewport_height,
             );
+        }
+        if ctx.canvas_gradient
+            && self.press_canvas_gradient(x, y, viewport_width, viewport_height, false)
+        {
+            return true;
         }
         if let Some(hit_path) = self
             .layout_scene

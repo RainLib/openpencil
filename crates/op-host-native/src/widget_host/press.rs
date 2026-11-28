@@ -333,6 +333,7 @@ impl WidgetHostNative {
             return true;
         }
         let mut ctx = PressCtx {
+            canvas_gradient: self.canvas_gradient_press_allowed(),
             x,
             y,
             viewport_width,

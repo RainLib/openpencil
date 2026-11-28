@@ -27,12 +27,19 @@ impl WidgetHost {
         y: f32,
         node_drag_point: Option<(f32, f32)>,
     ) -> bool {
+        self.with_canvas_gradient_hover(|host| host.route_cursor_move(x, y, node_drag_point))
+    }
+
+    fn route_cursor_move(&mut self, x: f32, y: f32, node_drag_point: Option<(f32, f32)>) -> bool {
         self.last_cursor_x = x;
         self.last_cursor_y = y;
-        if let Some(changed) = self.drag_primary_gradient(x, y) {
+        let (precise_x, precise_y) = node_drag_point.unwrap_or((x, y));
+        if let Some(changed) = self
+            .update_canvas_gradient_drag(precise_x, precise_y)
+            .or_else(|| self.drag_primary_gradient(x, y))
+        {
             return changed;
         }
-        let (precise_x, precise_y) = node_drag_point.unwrap_or((x, y));
         if self.update_move_selection(precise_x, precise_y)
             || self.update_scale_gesture(precise_x, precise_y)
         {
@@ -766,6 +773,7 @@ impl WidgetHost {
             && self.editor_state.tool.is_selection()
             && self.over_canvas(x, y, self.last_viewport_w, self.last_viewport_h);
         let new_canvas_hover = if hover_eligible {
+            self.hover_canvas_gradient(x, y);
             let (cx0, cy0, cw, ch) = self.canvas_region(self.last_viewport_w, self.last_viewport_h);
             let canvas_rect = Rect {
                 origin: Point2D::new(cx0, cy0),

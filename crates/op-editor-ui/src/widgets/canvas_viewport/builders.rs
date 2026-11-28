@@ -108,6 +108,9 @@ impl<'a> CanvasViewport<'a> {
             tool: state.tool,
             selection_scale_bounds,
             selection_move_bounds,
+            gradient_stops: super::super::primary_gradient::canvas::Overlay::from_editor(
+                state, scene,
+            ),
             pen_in_progress: state
                 .ui
                 .pen_in_progress
@@ -202,6 +205,7 @@ impl<'a> CanvasViewport<'a> {
             tool: op_editor_core::Tool::Select,
             selection_scale_bounds: None,
             selection_move_bounds: None,
+            gradient_stops: None,
             pen_in_progress: None,
             starter_ghost: None,
             pencil_cursor_style: Default::default(),
@@ -255,6 +259,7 @@ impl<'a> CanvasViewport<'a> {
     pub fn set_move_layout_stable(&mut self, stable: bool) {
         if !stable {
             self.selection_move_bounds = None;
+            self.gradient_stops = None;
         }
     }
 

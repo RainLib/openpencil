@@ -13,6 +13,7 @@ pub use formats::{GradientField, StopColorFormat};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GradientDragKind {
     Position,
+    CanvasPosition,
     SaturationValue,
     Hue,
     Alpha,
@@ -32,6 +33,9 @@ pub struct GradientInspector {
     pub type_menu_open: bool,
     pub scroll: f32,
     pub drag_origin_x: f32,
+    pub canvas_drag_origin: f32,
+    /// Hover over the rendered ramp, never an authored stop.
+    pub canvas_hover: Option<f32>,
     inserted: Option<(usize, u64)>,
     drag: Option<StopDrag>,
 }
@@ -44,6 +48,10 @@ struct StopDrag {
     preview: Vec<GradientStop>,
     before: EditorSnapshot,
     merge_insert: bool,
+    /// Canvas insert + move is one provisional gesture, unlike the rail's
+    /// independently committed press followed by an optional merged drag.
+    pre_insert: Option<Vec<GradientStop>>,
+    previous_active: Option<usize>,
 }
 
 /// The existing collaboration policy does not publish individual gradient
@@ -102,6 +110,8 @@ pub fn open(state: &mut EditorState) -> bool {
         type_menu_open: false,
         scroll: 0.0,
         drag_origin_x: 0.0,
+        canvas_drag_origin: 0.0,
+        canvas_hover: None,
         inserted: None,
         drag: None,
     });
@@ -204,18 +214,54 @@ pub fn insert(state: &mut EditorState, at: Option<f32>) -> bool {
     if session(state).is_none() || at.is_some_and(|x| !x.is_finite()) {
         return false;
     }
-    let mut next = stops(state).unwrap().to_vec();
-    next.sort_by(|a, b| a.offset.total_cmp(&b.offset));
-    let offset = at.unwrap_or_else(|| midpoint(&next)).clamp(0.0, 1.0);
-    let color = color_at(&next, offset);
-    let index = next.partition_point(|s| s.offset <= offset);
-    next.insert(index, GradientStop { offset, color });
+    let (next, index) = with_inserted_stop(stops(state).unwrap().to_vec(), at, false);
     edit(state, next, Some(index));
     if at.is_some() {
         let rev = state.document_revision();
         state.ui.gradient_inspector.as_mut().unwrap().inserted = Some((index, rev));
     }
     true
+}
+
+fn with_inserted_stop(
+    mut next: Vec<GradientStop>,
+    at: Option<f32>,
+    premultiplied: bool,
+) -> (Vec<GradientStop>, usize) {
+    next.sort_by(|a, b| a.offset.total_cmp(&b.offset));
+    let offset = at.unwrap_or_else(|| midpoint(&next)).clamp(0.0, 1.0);
+    let color = color_at(&next, offset, premultiplied);
+    let index = next.partition_point(|s| s.offset <= offset);
+    next.insert(index, GradientStop { offset, color });
+    (next, index)
+}
+
+/// Canvas sampling must not resolve or replace a token with fallback bytes.
+pub fn canvas_stops_supported(stops: &[GradientStop]) -> bool {
+    stops.len() >= 2
+        && stops.iter().all(|stop| {
+            (0.0..=1.0).contains(&stop.offset)
+                && op_util::hex_color::parse_hex_rgba8(
+                    &stop.color,
+                    op_util::hex_color::HexOptions::LENIENT,
+                )
+                .is_some()
+        })
+}
+
+/// Use the same premultiplied interpolation as CanvasKit/Skia and a canvas
+/// insertion, without changing selection, history, or the authored ramp.
+pub fn sample_stop_color(state: &EditorState, fraction: f32) -> Option<[u8; 4]> {
+    session(state)?;
+    if !fraction.is_finite() {
+        return None;
+    }
+    let mut sorted = stops(state)?.to_vec();
+    if !canvas_stops_supported(&sorted) {
+        return None;
+    }
+    sorted.sort_by(|a, b| a.offset.total_cmp(&b.offset));
+    Some(rgba(&color_at(&sorted, fraction.clamp(0.0, 1.0), true)))
 }
 
 pub fn remove(state: &mut EditorState, index: usize) -> bool {
@@ -232,21 +278,60 @@ pub fn remove(state: &mut EditorState, index: usize) -> bool {
 }
 
 pub fn begin_drag(state: &mut EditorState, kind: GradientDragKind, index: usize) -> bool {
-    if session(state).is_none() {
+    if session(state).is_none_or(|ui| ui.drag.is_some()) {
         return false;
     }
     let baseline = stops(state).unwrap().to_vec();
-    if index >= baseline.len() {
+    if index >= baseline.len()
+        || (kind == GradientDragKind::CanvasPosition && !canvas_stops_supported(&baseline))
+    {
         return false;
     }
+    begin_stop_drag(state, kind, index, baseline, None);
+    true
+}
+
+/// Stage the insertion at pointer-down, then move that interpolated color.
+/// Escape or loss of the session can restore the exact pre-insertion stops.
+pub fn begin_canvas_insert(state: &mut EditorState, fraction: f32) -> bool {
+    if !fraction.is_finite() || session(state).is_none_or(|ui| ui.drag.is_some()) {
+        return false;
+    }
+    let original = stops(state).unwrap().to_vec();
+    if !canvas_stops_supported(&original) {
+        return false;
+    }
+    let (seed, index) = with_inserted_stop(original.clone(), Some(fraction), true);
+    begin_stop_drag(
+        state,
+        GradientDragKind::CanvasPosition,
+        index,
+        seed,
+        Some(original),
+    );
+    true
+}
+
+fn begin_stop_drag(
+    state: &mut EditorState,
+    kind: GradientDragKind,
+    index: usize,
+    baseline: Vec<GradientStop>,
+    pre_insert: Option<Vec<GradientStop>>,
+) {
     let before = state.snapshot_for_history();
+    if pre_insert.is_some() {
+        write(state, baseline.clone());
+    }
     let ui = state.ui.gradient_inspector.as_mut().unwrap();
     let merge_insert =
         kind == GradientDragKind::Position && ui.inserted == Some((index, before.revision));
     if !merge_insert {
         ui.inserted = None;
     }
+    let previous_active = ui.active_stop;
     ui.active_stop = Some(index);
+    ui.canvas_hover = None;
     ui.drag = Some(StopDrag {
         kind,
         index,
@@ -254,8 +339,9 @@ pub fn begin_drag(state: &mut EditorState, kind: GradientDragKind, index: usize)
         baseline,
         before,
         merge_insert,
+        pre_insert,
+        previous_active,
     });
-    true
 }
 
 pub fn drag_kind(state: &EditorState) -> Option<GradientDragKind> {
@@ -283,10 +369,12 @@ pub fn update_drag(state: &mut EditorState, x: f32, y: f32) -> bool {
     let mut next = drag.baseline.clone();
     let i = drag.index;
     let active = match drag.kind {
-        GradientDragKind::Position => {
+        GradientDragKind::Position | GradientDragKind::CanvasPosition => {
             let raw = next[i].offset + x;
             let offset = if x.abs() <= f32::EPSILON {
                 next[i].offset
+            } else if drag.kind == GradientDragKind::CanvasPosition {
+                raw.clamp(0.0, 1.0)
             } else {
                 (raw.clamp(0.0, 1.0) * 100.0).round() / 100.0
             };
@@ -339,7 +427,9 @@ pub fn finish_drag(state: &mut EditorState) -> bool {
     else {
         return false;
     };
-    if state.document_revision() == drag.before.revision && drag.preview != drag.baseline {
+    if state.document_revision() == drag.before.revision
+        && (drag.pre_insert.is_some() || drag.preview != drag.baseline)
+    {
         state.ui.gradient_inspector.as_mut().unwrap().inserted = None;
         if drag.merge_insert {
             state.mark_document_changed();
@@ -350,6 +440,15 @@ pub fn finish_drag(state: &mut EditorState) -> bool {
     true
 }
 
+pub fn cancel_canvas_drag(state: &mut EditorState) -> bool {
+    let active = state
+        .ui
+        .gradient_inspector
+        .as_ref()
+        .and_then(|ui| ui.drag.as_ref());
+    active.is_some_and(|drag| drag.kind == GradientDragKind::CanvasPosition) && cancel_drag(state)
+}
+
 pub fn cancel_drag(state: &mut EditorState) -> bool {
     let Some(ui) = state.ui.gradient_inspector.as_mut() else {
         return false;
@@ -357,7 +456,11 @@ pub fn cancel_drag(state: &mut EditorState) -> bool {
     let Some(drag) = ui.drag.take() else {
         return false;
     };
-    ui.active_stop = Some(drag.index);
+    ui.active_stop = if drag.pre_insert.is_some() {
+        drag.previous_active
+    } else {
+        Some(drag.index)
+    };
     let (generation, page, target) = (ui.generation, ui.page, ui.target.clone());
     // Do not restore into a replacement file or over a newer document edit.
     if state.document_generation() == generation
@@ -369,7 +472,7 @@ pub fn cancel_drag(state: &mut EditorState) -> bool {
                 node_fills_mut(node).and_then(|f| f.first_mut())
             {
                 if body.stops == drag.preview {
-                    body.stops = drag.baseline;
+                    body.stops = drag.pre_insert.unwrap_or(drag.baseline);
                 }
             }
         }
@@ -437,15 +540,22 @@ fn hex([r, g, b, a]: [u8; 4]) -> String {
     }
 }
 
-fn color_at(sorted: &[GradientStop], at: f32) -> String {
+fn color_at(sorted: &[GradientStop], at: f32, premultiplied: bool) -> String {
     let i = sorted.partition_point(|s| s.offset <= at);
     match (i.checked_sub(1).and_then(|i| sorted.get(i)), sorted.get(i)) {
         (Some(left), Some(right)) => {
             let t = (at - left.offset) / (right.offset - left.offset);
             let l = rgba(&left.color);
             let r = rgba(&right.color);
+            let (left_weight, right_weight) = (f32::from(l[3]) * (1.0 - t), f32::from(r[3]) * t);
+            let alpha = left_weight + right_weight;
             hex(std::array::from_fn(|i| {
-                (f32::from(l[i]) + (f32::from(r[i]) - f32::from(l[i])) * t).round() as u8
+                let (left, right) = (f32::from(l[i]), f32::from(r[i]));
+                if premultiplied && i < 3 && l[3] != r[3] && alpha > 0.0 {
+                    ((left * left_weight + right * right_weight) / alpha).round() as u8
+                } else {
+                    (left + (right - left) * t).round() as u8
+                }
             }))
         }
         (Some(stop), None) | (None, Some(stop)) => stop.color.clone(),
