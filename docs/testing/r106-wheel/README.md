@@ -2,6 +2,8 @@
 
 The standalone professional editor pans on a pixel wheel by default. **Use scroll wheel to zoom** is off on a fresh profile and uses the existing Web settings partition. Ctrl and Meta still zoom with the setting off. Pan and zoom use the delivered DOM deltas, not the raw CDP packet or a DPR-adjusted product value.
 
+The [combined Web report](../r103-r106-release/README.md) records the mounted candidate verification against the R102 model and the previous bundle.
+
 R102 measured 254 matched DPR pairs in the offline anonymous Pen editor. Its best-fit pan model was `-(dx,dy) * min(1.5, 120 / hypot(dx,dy))`. Its per-packet zoom model was `current * (1 - .012 * clamp(dy, -cap, cap))` at the pointer, with cap 30 or 15 when Meta was present, even with Ctrl. Zoom ignores X. Shift does not remap delivered XY, and neither Shift nor Alt enters zoom on its own. These are trusted Chromium observations, not claims about physical device gestures, native applications or signed-in Pen settings.
 
 The model runs at the canvas after the existing owner checks. Layers, Inspector, text, chat and modal panels see their old unaccelerated routes. Line/page inputs, Play, Home, Studio, touch layouts, VS Code and the native wheel path do not use the new model. R100's `ZoomRange`, exact menu/button stops and working-band preset anchor are unchanged. The switch is a Web System row, localized in all 15 catalogs, with a default for stored settings that predate it. It is not a document field.

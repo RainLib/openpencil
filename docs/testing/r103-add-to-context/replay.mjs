@@ -235,8 +235,16 @@ for(const [lane,w,h,blankDock,selectedDock] of [
         await until(async()=>(await by(title,'button')).active,'plus after Escape');
         assert.equal(await draftPixels(draft),plainText,'search-like input cannot leak to the draft');
 
-        await b.key(' ','Space'); await b.key('ArrowDown','ArrowDown'); await b.key('Enter','Enter');
-        const styles=await by('Styles','tab');
+        await b.key(' ','Space');
+        await until(async()=>(await by(items[0],'menuitem')).active,'first usable row after reopening');
+        await b.key('ArrowDown','ArrowDown');
+        await until(async()=>(await by(items[2],'menuitem')).active,'Styles row before Enter');
+        await b.key('Enter','Enter');
+        const styles=await by('Styles','tab').catch(async error=>{
+          await screenshot('styles-unexpected');
+          await writeFile(join(out,`${tag}-styles-unexpected.json`),JSON.stringify(await readNodes(),null,2));
+          throw error;
+        });
         assert.equal(styles.selected,'true');
         assert.equal((await by(42101)).role,'dialog');
         assert(!await find(title,'menu'));

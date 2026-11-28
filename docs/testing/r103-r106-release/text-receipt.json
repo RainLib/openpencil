@@ -1,0 +1,252 @@
+{
+  "mode": "verify",
+  "pkg": "/Users/will/orca/workspaces/openpencil/feat-对齐pen.dev/target/web-package-next",
+  "wasmSha256": "037ad3f2f61a3247572dcb0370249302cf4e4794a2d7b0cf5ffd4b30757fcfd0",
+  "bridgeSha256": "b7c7edfe14c91e79ae2b3ecac749f1b5354ebfbbb9edb5f1e80bde3afdca5c97",
+  "expectedFontSha256": "0be2399ea925f1f83ff974764761da9860ec50742ed29a5d4c1ffd0c5c7ac3a8",
+  "fontLane": "Pen public Inter TTF",
+  "cases": {
+    "default-single": {
+      "size": [
+        130.09375,
+        19.200000762939453
+      ],
+      "expected": [
+        130.09375,
+        19.2
+      ],
+      "lines": [
+        {
+          "text": "Text for alignment",
+          "family": "system-ui",
+          "x": 24,
+          "y": 44.79999923706055,
+          "size": 16,
+          "advance": 130.09375,
+          "face": "Canvas2D",
+          "screen": [
+            410,
+            96.79999923706055
+          ],
+          "scale": 1
+        }
+      ],
+      "delta": [
+        0,
+        7.629394538355427e-7
+      ]
+    },
+    "inter-cold": {
+      "size": [
+        130.09375,
+        19.200000762939453
+      ],
+      "expected": [
+        130.09375,
+        19.2
+      ],
+      "lines": [
+        {
+          "text": "Text for alignment",
+          "family": "Inter",
+          "x": 310,
+          "y": 44.79999923706055,
+          "size": 16,
+          "advance": 130.09375,
+          "face": "Canvas2D",
+          "screen": [
+            696,
+            96.79999923706055
+          ],
+          "scale": 1
+        }
+      ],
+      "delta": [
+        0,
+        7.629394538355427e-7
+      ]
+    },
+    "inter-ready": {
+      "size": [
+        138,
+        19
+      ],
+      "expected": [
+        138,
+        19
+      ],
+      "lines": [
+        {
+          "text": "Text for alignment",
+          "family": "Inter",
+          "x": 310,
+          "y": 48,
+          "size": 16,
+          "advance": 138,
+          "face": "bundled:inter",
+          "metrics": {
+            "ascent": -15.5,
+            "descent": 3.859375,
+            "leading": 0
+          },
+          "screen": [
+            696,
+            100
+          ],
+          "scale": 1
+        }
+      ],
+      "delta": [
+        0,
+        0
+      ]
+    },
+    "inter-wrap-68": {
+      "size": [
+        68,
+        38
+      ],
+      "expected": [
+        68,
+        38
+      ],
+      "lines": [
+        {
+          "text": "Text for ",
+          "family": "Inter",
+          "x": 310,
+          "y": 48,
+          "size": 16,
+          "advance": 65,
+          "face": "bundled:inter",
+          "metrics": {
+            "ascent": -15.5,
+            "descent": 3.859375,
+            "leading": 0
+          },
+          "screen": [
+            696,
+            100
+          ],
+          "scale": 1
+        },
+        {
+          "text": "alignment",
+          "family": "Inter",
+          "x": 310,
+          "y": 67,
+          "size": 16,
+          "advance": 73,
+          "face": "bundled:inter",
+          "metrics": {
+            "ascent": -15.5,
+            "descent": 3.859375,
+            "leading": 0
+          },
+          "screen": [
+            696,
+            119
+          ],
+          "scale": 1
+        }
+      ],
+      "delta": [
+        0,
+        0
+      ]
+    },
+    "hard-breaks": {
+      "size": [
+        194.921875,
+        76.80000305175781
+      ],
+      "expected": [
+        194.921875,
+        76.8
+      ],
+      "lines": [
+        {
+          "text": "R105 short",
+          "family": "system-ui",
+          "x": 24,
+          "y": 168.8000030517578,
+          "size": 16,
+          "advance": 78.5234375,
+          "face": "Canvas2D",
+          "screen": [
+            410,
+            220.8000030517578
+          ],
+          "scale": 1
+        },
+        {
+          "text": "R105 wider hard-break line",
+          "family": "system-ui",
+          "x": 24,
+          "y": 207.20001220703125,
+          "size": 16,
+          "advance": 194.921875,
+          "face": "Canvas2D",
+          "screen": [
+            410,
+            259.20001220703125
+          ],
+          "scale": 1
+        }
+      ],
+      "delta": [
+        0,
+        0.000003051757815342171
+      ]
+    },
+    "after-typing": {
+      "size": [
+        283.6171875,
+        57.60000228881836
+      ],
+      "expected": [
+        283.6171875,
+        57.599999999999994
+      ],
+      "lines": [
+        {
+          "text": "R105 typed a wider line using real input",
+          "family": "system-ui",
+          "x": 24,
+          "y": 168.8000030517578,
+          "size": 16,
+          "advance": 283.6171875,
+          "face": "Canvas2D",
+          "screen": [
+            410,
+            220.8000030517578
+          ],
+          "scale": 1
+        },
+        {
+          "text": "R105 second line",
+          "family": "system-ui",
+          "x": 24,
+          "y": 207.20001220703125,
+          "size": 16,
+          "advance": 123.40625,
+          "face": "Canvas2D",
+          "screen": [
+            410,
+            259.20001220703125
+          ],
+          "scale": 1
+        }
+      ],
+      "delta": [
+        0,
+        0.000002288818365059342
+      ]
+    }
+  },
+  "registeredInterSha256": "0be2399ea925f1f83ff974764761da9860ec50742ed29a5d4c1ffd0c5c7ac3a8",
+  "disk": {
+    "automaticFieldsPreserved": true,
+    "editedContent": "R105 typed a wider line using real input\n\nR105 second line"
+  }
+}

@@ -1,0 +1,6580 @@
+{
+  "mode": "baseline",
+  "matchedTrustedInput": true,
+  "lanes": [
+    {
+      "dpr": 1,
+      "browserEpoch": 1795871278122.3,
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+      "mode": "baseline",
+      "network": [
+        {
+          "path": "/pkg/op_host_web_bg.wasm",
+          "sha256": "9964b1bba8a29bd2823d9a4cbb615b15fb100cd71f035b6f16275a2e337109d7",
+          "bytes": 17887113
+        },
+        {
+          "path": "/pkg/op_host_web.js",
+          "sha256": "d3bdb6907251aaaf682586ef71a0cbd422a809033d5dbce32c395b422f35e82c",
+          "bytes": 111865
+        }
+      ],
+      "prefsAtMount": {
+        "version": null,
+        "grid": null,
+        "wheel": null
+      },
+      "prefsDefault": {
+        "version": 1,
+        "grid": false,
+        "wheel": null
+      },
+      "observations": [
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "fractional",
+          "display": 100,
+          "error": 0.9433286946897397,
+          "model": {
+            "ratio": 0.9989880124051737,
+            "offset": [
+              0.6648758498009099,
+              0.5100417477924788
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              599,
+              449,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              751,
+              580
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 0.5,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 0.5,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "down",
+          "display": 95,
+          "error": 0.5142098482433539,
+          "model": {
+            "ratio": 0.9525620783350323,
+            "offset": [
+              31.166714533883805,
+              23.90871251914374
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              601,
+              451,
+              635,
+              477
+            ],
+            [
+              719,
+              555,
+              747,
+              577
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 24,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "up",
+          "display": 105,
+          "error": 0.9382204497633211,
+          "model": {
+            "ratio": 1.049800346606159,
+            "offset": [
+              -32.71882772024643,
+              -25.09937468950411
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              596,
+              446,
+              632,
+              474
+            ],
+            [
+              726,
+              560,
+              756,
+              584
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": -24,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": -24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "oversize-down",
+          "display": 77,
+          "error": 0.46446179767997364,
+          "model": {
+            "ratio": 0.7691263643685705,
+            "offset": [
+              151.68397860984916,
+              116.36031235824046
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              612,
+              461,
+              639,
+              482
+            ],
+            [
+              707,
+              545,
+              730,
+              563
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 3000,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 3000,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "oversize-up",
+          "display": 130,
+          "error": 0.8098822174355291,
+          "model": {
+            "ratio": 1.300176468168491,
+            "offset": [
+              -197.21593958669865,
+              -151.2889399569195
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              581,
+              432,
+              627,
+              467
+            ],
+            [
+              742,
+              573,
+              780,
+              604
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": -3000,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": -3000,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "diagonal",
+          "display": 100,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              -27,
+              36
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              571,
+              484,
+              607,
+              512
+            ],
+            [
+              695,
+              593,
+              725,
+              617
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 18,
+            "deltaY": -24,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 18,
+              "dy": -24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "diagonal-cap",
+          "display": 100,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              -72,
+              96
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              526,
+              544,
+              562,
+              572
+            ],
+            [
+              650,
+              653,
+              680,
+              677
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 90,
+            "deltaY": -120,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 90,
+              "dy": -120,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "pure-x",
+          "display": 100,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              -36,
+              0
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              562,
+              448,
+              598,
+              476
+            ],
+            [
+              686,
+              557,
+              716,
+              581
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 24,
+            "deltaY": 0,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 24,
+              "dy": 0,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "shift-y",
+          "display": 100,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              -36,
+              0
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              562,
+              448,
+              598,
+              476
+            ],
+            [
+              686,
+              557,
+              716,
+              581
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 24,
+            "modifiers": 8
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": true,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "shift-diagonal",
+          "display": 100,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              -27,
+              36
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              571,
+              484,
+              607,
+              512
+            ],
+            [
+              695,
+              593,
+              725,
+              617
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 18,
+            "deltaY": -24,
+            "modifiers": 8
+          },
+          "delivered": [
+            {
+              "dx": 18,
+              "dy": -24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": true,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "alt-y",
+          "display": 87,
+          "error": 0.7551430543422839,
+          "model": {
+            "ratio": 0.865887748059205,
+            "offset": [
+              88.11174952510233,
+              67.59257497816068
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              606,
+              456,
+              637,
+              479
+            ],
+            [
+              714,
+              550,
+              739,
+              570
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 24,
+            "modifiers": 1
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": true,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "ctrl-up",
+          "display": 115,
+          "error": 0.9325329458806664,
+          "model": {
+            "ratio": 1.1548841085249137,
+            "offset": [
+              -101.75885930086832,
+              -78.06159069655652
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              589,
+              440,
+              630,
+              471
+            ],
+            [
+              733,
+              566,
+              766,
+              592
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": -24,
+            "modifiers": 2
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": -24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": true,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "ctrl-down-cap",
+          "display": 77,
+          "error": 0.46446179767997364,
+          "model": {
+            "ratio": 0.7691263643685705,
+            "offset": [
+              151.68397860984916,
+              116.36031235824046
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              612,
+              461,
+              639,
+              482
+            ],
+            [
+              707,
+              545,
+              730,
+              563
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 3000,
+            "modifiers": 2
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 3000,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": true,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "ctrl-ignore-x",
+          "display": 115,
+          "error": 0.9325329458806664,
+          "model": {
+            "ratio": 1.1548841085249137,
+            "offset": [
+              -101.75885930086832,
+              -78.06159069655652
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              589,
+              440,
+              630,
+              471
+            ],
+            [
+              733,
+              566,
+              766,
+              592
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 3000,
+            "deltaY": -24,
+            "modifiers": 2
+          },
+          "delivered": [
+            {
+              "dx": 3000,
+              "dy": -24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": true,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "ctrl-no-y",
+          "display": 100,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              0,
+              0
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 24,
+            "deltaY": 0,
+            "modifiers": 2
+          },
+          "delivered": [
+            {
+              "dx": 24,
+              "dy": 0,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": true,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "meta-small",
+          "display": 92,
+          "error": 0.8530811098121376,
+          "model": {
+            "ratio": 0.9194312560951247,
+            "offset": [
+              52.9336647455031,
+              40.606646928057174
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              603,
+              453,
+              635,
+              478
+            ],
+            [
+              717,
+              553,
+              744,
+              574
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 14,
+            "modifiers": 4
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 14,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": true,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "meta-cap",
+          "display": 130,
+          "error": 0.8098822174355291,
+          "model": {
+            "ratio": 1.300176468168491,
+            "offset": [
+              -197.21593958669865,
+              -151.2889399569195
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              581,
+              432,
+              627,
+              467
+            ],
+            [
+              742,
+              573,
+              780,
+              604
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": -3000,
+            "modifiers": 4
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": -3000,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": true,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "meta-and-ctrl",
+          "display": 77,
+          "error": 0.46446179767997364,
+          "model": {
+            "ratio": 0.7691263643685705,
+            "offset": [
+              151.68397860984916,
+              116.36031235824046
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              612,
+              461,
+              639,
+              482
+            ],
+            [
+              707,
+              545,
+              730,
+              563
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 3000,
+            "modifiers": 6
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 3000,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": true,
+              "meta": true,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "meta-no-y",
+          "display": 100,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              0,
+              0
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 24,
+            "deltaY": 0,
+            "modifiers": 4
+          },
+          "delivered": [
+            {
+              "dx": 24,
+              "dy": 0,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": true,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "pointer-control",
+          "display": 115,
+          "error": 0.9498348833350292,
+          "model": {
+            "ratio": 1.1548841085249137,
+            "offset": [
+              -123.28775038583134,
+              -63.03783216963989
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              568,
+              455,
+              608,
+              486
+            ],
+            [
+              711,
+              581,
+              745,
+              607
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 796,
+            "y": 407,
+            "deltaX": 0,
+            "deltaY": -24,
+            "modifiers": 2
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": -24,
+              "mode": 0,
+              "x": 796,
+              "y": 407,
+              "shift": false,
+              "ctrl": true,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "pointer-bare",
+          "display": 105,
+          "error": 0.9581857891474783,
+          "model": {
+            "ratio": 1.049800346606159,
+            "offset": [
+              -39.64107589850253,
+              -20.268741068706692
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              589,
+              451,
+              625,
+              479
+            ],
+            [
+              719,
+              565,
+              749,
+              589
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 796,
+            "y": 407,
+            "deltaX": 0,
+            "deltaY": -24,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": -24,
+              "mode": 0,
+              "x": 796,
+              "y": 407,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "fractional",
+          "display": 400,
+          "error": 0.7065235975003361,
+          "model": {
+            "ratio": 0.9989880124051737,
+            "offset": [
+              0.6648758498009099,
+              0.5100417477924788
+            ]
+          },
+          "before": [
+            [
+              367,
+              249,
+              511,
+              360
+            ],
+            [
+              863,
+              685,
+              983,
+              780
+            ]
+          ],
+          "after": [
+            [
+              368,
+              249,
+              511,
+              360
+            ],
+            [
+              863,
+              685,
+              982,
+              780
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 0.5,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 0.5,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "down",
+          "display": 381,
+          "error": 0.9259365630853154,
+          "model": {
+            "ratio": 0.9525620783350323,
+            "offset": [
+              31.166714533883805,
+              23.90871251914374
+            ]
+          },
+          "before": [
+            [
+              367,
+              249,
+              511,
+              360
+            ],
+            [
+              863,
+              685,
+              983,
+              780
+            ]
+          ],
+          "after": [
+            [
+              381,
+              261,
+              517,
+              367
+            ],
+            [
+              854,
+              676,
+              967,
+              767
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 24,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "up",
+          "display": 420,
+          "error": 0.7411285991312297,
+          "model": {
+            "ratio": 1.049800346606159,
+            "offset": [
+              -32.71882772024643,
+              -25.09937468950411
+            ]
+          },
+          "before": [
+            [
+              367,
+              249,
+              511,
+              360
+            ],
+            [
+              863,
+              685,
+              983,
+              780
+            ]
+          ],
+          "after": [
+            [
+              353,
+              236,
+              503,
+              353
+            ],
+            [
+              874,
+              694,
+              999,
+              794
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": -24,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": -24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "oversize-down",
+          "display": 308,
+          "error": 0.7351947841540323,
+          "model": {
+            "ratio": 0.7691263643685705,
+            "offset": [
+              151.68397860984916,
+              116.36031235824046
+            ]
+          },
+          "before": [
+            [
+              367,
+              249,
+              511,
+              360
+            ],
+            [
+              863,
+              685,
+              983,
+              780
+            ]
+          ],
+          "after": [
+            [
+              434,
+              308,
+              544,
+              393
+            ],
+            [
+              816,
+              643,
+              907,
+              716
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 3000,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 3000,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "oversize-up",
+          "display": 520,
+          "error": 0.8575286229281573,
+          "model": {
+            "ratio": 1.300176468168491,
+            "offset": [
+              -197.21593958669865,
+              -151.2889399569195
+            ]
+          },
+          "before": [
+            [
+              367,
+              249,
+              511,
+              360
+            ],
+            [
+              863,
+              685,
+              983,
+              780
+            ]
+          ],
+          "after": [
+            [
+              280,
+              172,
+              467,
+              317
+            ],
+            [
+              925,
+              739,
+              1080,
+              863
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": -3000,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": -3000,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "diagonal",
+          "display": 400,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              -27,
+              36
+            ]
+          },
+          "before": [
+            [
+              367,
+              249,
+              511,
+              360
+            ],
+            [
+              863,
+              685,
+              983,
+              780
+            ]
+          ],
+          "after": [
+            [
+              340,
+              285,
+              484,
+              396
+            ],
+            [
+              836,
+              721,
+              956,
+              816
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 18,
+            "deltaY": -24,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 18,
+              "dy": -24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "diagonal-cap",
+          "display": 400,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              -72,
+              96
+            ]
+          },
+          "before": [
+            [
+              367,
+              249,
+              511,
+              360
+            ],
+            [
+              863,
+              685,
+              983,
+              780
+            ]
+          ],
+          "after": [
+            [
+              295,
+              345,
+              439,
+              456
+            ],
+            [
+              791,
+              781,
+              911,
+              876
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 90,
+            "deltaY": -120,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 90,
+              "dy": -120,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "pure-x",
+          "display": 400,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              -36,
+              0
+            ]
+          },
+          "before": [
+            [
+              367,
+              249,
+              511,
+              360
+            ],
+            [
+              863,
+              685,
+              983,
+              780
+            ]
+          ],
+          "after": [
+            [
+              331,
+              249,
+              475,
+              360
+            ],
+            [
+              827,
+              685,
+              947,
+              780
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 24,
+            "deltaY": 0,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 24,
+              "dy": 0,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "shift-y",
+          "display": 400,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              -36,
+              0
+            ]
+          },
+          "before": [
+            [
+              367,
+              249,
+              511,
+              360
+            ],
+            [
+              863,
+              685,
+              983,
+              780
+            ]
+          ],
+          "after": [
+            [
+              331,
+              249,
+              475,
+              360
+            ],
+            [
+              827,
+              685,
+              947,
+              780
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 24,
+            "modifiers": 8
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": true,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "shift-diagonal",
+          "display": 400,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              -27,
+              36
+            ]
+          },
+          "before": [
+            [
+              367,
+              249,
+              511,
+              360
+            ],
+            [
+              863,
+              685,
+              983,
+              780
+            ]
+          ],
+          "after": [
+            [
+              340,
+              285,
+              484,
+              396
+            ],
+            [
+              836,
+              721,
+              956,
+              816
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 18,
+            "deltaY": -24,
+            "modifiers": 8
+          },
+          "delivered": [
+            {
+              "dx": 18,
+              "dy": -24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": true,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "alt-y",
+          "display": 346,
+          "error": 0.6271238998036779,
+          "model": {
+            "ratio": 0.865887748059205,
+            "offset": [
+              88.11174952510233,
+              67.59257497816068
+            ]
+          },
+          "before": [
+            [
+              367,
+              249,
+              511,
+              360
+            ],
+            [
+              863,
+              685,
+              983,
+              780
+            ]
+          ],
+          "after": [
+            [
+              406,
+              283,
+              530,
+              379
+            ],
+            [
+              836,
+              661,
+              939,
+              743
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 24,
+            "modifiers": 1
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": true,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "ctrl-up",
+          "display": 462,
+          "error": 0.9163914722249729,
+          "model": {
+            "ratio": 1.1548841085249137,
+            "offset": [
+              -101.75885930086832,
+              -78.06159069655652
+            ]
+          },
+          "before": [
+            [
+              367,
+              249,
+              511,
+              360
+            ],
+            [
+              863,
+              685,
+              983,
+              780
+            ]
+          ],
+          "after": [
+            [
+              323,
+              209,
+              488,
+              338
+            ],
+            [
+              895,
+              713,
+              1033,
+              823
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": -24,
+            "modifiers": 2
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": -24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": true,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "ctrl-down-cap",
+          "display": 308,
+          "error": 0.7351947841540323,
+          "model": {
+            "ratio": 0.7691263643685705,
+            "offset": [
+              151.68397860984916,
+              116.36031235824046
+            ]
+          },
+          "before": [
+            [
+              367,
+              249,
+              511,
+              360
+            ],
+            [
+              863,
+              685,
+              983,
+              780
+            ]
+          ],
+          "after": [
+            [
+              434,
+              308,
+              544,
+              393
+            ],
+            [
+              816,
+              643,
+              907,
+              716
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 3000,
+            "modifiers": 2
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 3000,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": true,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "ctrl-ignore-x",
+          "display": 462,
+          "error": 0.9163914722249729,
+          "model": {
+            "ratio": 1.1548841085249137,
+            "offset": [
+              -101.75885930086832,
+              -78.06159069655652
+            ]
+          },
+          "before": [
+            [
+              367,
+              249,
+              511,
+              360
+            ],
+            [
+              863,
+              685,
+              983,
+              780
+            ]
+          ],
+          "after": [
+            [
+              323,
+              209,
+              488,
+              338
+            ],
+            [
+              895,
+              713,
+              1033,
+              823
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 3000,
+            "deltaY": -24,
+            "modifiers": 2
+          },
+          "delivered": [
+            {
+              "dx": 3000,
+              "dy": -24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": true,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "ctrl-no-y",
+          "display": 400,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              0,
+              0
+            ]
+          },
+          "before": [
+            [
+              367,
+              249,
+              511,
+              360
+            ],
+            [
+              863,
+              685,
+              983,
+              780
+            ]
+          ],
+          "after": [
+            [
+              367,
+              249,
+              511,
+              360
+            ],
+            [
+              863,
+              685,
+              983,
+              780
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 24,
+            "deltaY": 0,
+            "modifiers": 2
+          },
+          "delivered": [
+            {
+              "dx": 24,
+              "dy": 0,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": true,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "meta-small",
+          "display": 368,
+          "error": 0.7630366101117261,
+          "model": {
+            "ratio": 0.9194312560951247,
+            "offset": [
+              52.9336647455031,
+              40.606646928057174
+            ]
+          },
+          "before": [
+            [
+              367,
+              249,
+              511,
+              360
+            ],
+            [
+              863,
+              685,
+              983,
+              780
+            ]
+          ],
+          "after": [
+            [
+              391,
+              270,
+              522,
+              372
+            ],
+            [
+              847,
+              670,
+              956,
+              758
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 14,
+            "modifiers": 4
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 14,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": true,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "meta-cap",
+          "display": 520,
+          "error": 0.8575286229281573,
+          "model": {
+            "ratio": 1.300176468168491,
+            "offset": [
+              -197.21593958669865,
+              -151.2889399569195
+            ]
+          },
+          "before": [
+            [
+              367,
+              249,
+              511,
+              360
+            ],
+            [
+              863,
+              685,
+              983,
+              780
+            ]
+          ],
+          "after": [
+            [
+              280,
+              172,
+              467,
+              317
+            ],
+            [
+              925,
+              739,
+              1080,
+              863
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": -3000,
+            "modifiers": 4
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": -3000,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": true,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "meta-and-ctrl",
+          "display": 308,
+          "error": 0.7351947841540323,
+          "model": {
+            "ratio": 0.7691263643685705,
+            "offset": [
+              151.68397860984916,
+              116.36031235824046
+            ]
+          },
+          "before": [
+            [
+              367,
+              249,
+              511,
+              360
+            ],
+            [
+              863,
+              685,
+              983,
+              780
+            ]
+          ],
+          "after": [
+            [
+              434,
+              308,
+              544,
+              393
+            ],
+            [
+              816,
+              643,
+              907,
+              716
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 3000,
+            "modifiers": 6
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 3000,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": true,
+              "meta": true,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "meta-no-y",
+          "display": 400,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              0,
+              0
+            ]
+          },
+          "before": [
+            [
+              367,
+              249,
+              511,
+              360
+            ],
+            [
+              863,
+              685,
+              983,
+              780
+            ]
+          ],
+          "after": [
+            [
+              367,
+              249,
+              511,
+              360
+            ],
+            [
+              863,
+              685,
+              983,
+              780
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 24,
+            "deltaY": 0,
+            "modifiers": 4
+          },
+          "delivered": [
+            {
+              "dx": 24,
+              "dy": 0,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": true,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "pointer-control",
+          "display": 462,
+          "error": 0.9633282941589414,
+          "model": {
+            "ratio": 1.1548841085249137,
+            "offset": [
+              -123.28775038583134,
+              -63.03783216963989
+            ]
+          },
+          "before": [
+            [
+              367,
+              249,
+              511,
+              360
+            ],
+            [
+              863,
+              685,
+              983,
+              780
+            ]
+          ],
+          "after": [
+            [
+              301,
+              224,
+              466,
+              353
+            ],
+            [
+              874,
+              728,
+              1011,
+              838
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 796,
+            "y": 407,
+            "deltaX": 0,
+            "deltaY": -24,
+            "modifiers": 2
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": -24,
+              "mode": 0,
+              "x": 796,
+              "y": 407,
+              "shift": false,
+              "ctrl": true,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "pointer-bare",
+          "display": 420,
+          "error": 0.8069012172446719,
+          "model": {
+            "ratio": 1.049800346606159,
+            "offset": [
+              -39.64107589850253,
+              -20.268741068706692
+            ]
+          },
+          "before": [
+            [
+              367,
+              249,
+              511,
+              360
+            ],
+            [
+              863,
+              685,
+              983,
+              780
+            ]
+          ],
+          "after": [
+            [
+              346,
+              241,
+              496,
+              358
+            ],
+            [
+              867,
+              699,
+              992,
+              799
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 796,
+            "y": 407,
+            "deltaX": 0,
+            "deltaY": -24,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": -24,
+              "mode": 0,
+              "x": 796,
+              "y": 407,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        }
+      ],
+      "owned": [
+        {
+          "pref": false,
+          "before": [
+            [
+              791,
+              448,
+              827,
+              476
+            ],
+            [
+              915,
+              557,
+              945,
+              581
+            ]
+          ],
+          "after": [
+            [
+              791,
+              448,
+              827,
+              476
+            ],
+            [
+              915,
+              557,
+              945,
+              581
+            ]
+          ],
+          "rowsBefore": [
+            [
+              "Scroll witness 00",
+              9,
+              205,
+              385,
+              233
+            ],
+            [
+              "Scroll witness 01",
+              9,
+              233,
+              385,
+              261
+            ],
+            [
+              "Scroll witness 02",
+              9,
+              261,
+              385,
+              289
+            ],
+            [
+              "Scroll witness 03",
+              9,
+              289,
+              385,
+              317
+            ],
+            [
+              "Scroll witness 04",
+              9,
+              317,
+              385,
+              345
+            ],
+            [
+              "Scroll witness 05",
+              9,
+              345,
+              385,
+              373
+            ],
+            [
+              "Scroll witness 06",
+              9,
+              373,
+              385,
+              401
+            ],
+            [
+              "Scroll witness 07",
+              9,
+              401,
+              385,
+              429
+            ],
+            [
+              "Scroll witness 08",
+              9,
+              429,
+              385,
+              457
+            ],
+            [
+              "Scroll witness 09",
+              9,
+              457,
+              385,
+              485
+            ],
+            [
+              "Scroll witness 10",
+              9,
+              485,
+              385,
+              513
+            ],
+            [
+              "Scroll witness 11",
+              9,
+              513,
+              385,
+              541
+            ],
+            [
+              "Scroll witness 12",
+              9,
+              541,
+              385,
+              569
+            ],
+            [
+              "Scroll witness 13",
+              9,
+              569,
+              385,
+              597
+            ],
+            [
+              "Scroll witness 14",
+              9,
+              597,
+              385,
+              625
+            ],
+            [
+              "Scroll witness 15",
+              9,
+              625,
+              385,
+              653
+            ],
+            [
+              "Scroll witness 16",
+              9,
+              653,
+              385,
+              681
+            ],
+            [
+              "Scroll witness 17",
+              9,
+              681,
+              385,
+              709
+            ],
+            [
+              "Scroll witness 18",
+              9,
+              709,
+              385,
+              737
+            ],
+            [
+              "Scroll witness 19",
+              9,
+              737,
+              385,
+              765
+            ],
+            [
+              "Scroll witness 20",
+              9,
+              765,
+              385,
+              793
+            ],
+            [
+              "Scroll witness 21",
+              9,
+              793,
+              385,
+              821
+            ],
+            [
+              "Scroll witness 22",
+              9,
+              821,
+              385,
+              846
+            ]
+          ],
+          "rowsAfter": [
+            [
+              "Scroll witness 13",
+              9,
+              149,
+              385,
+              177
+            ],
+            [
+              "Scroll witness 14",
+              9,
+              177,
+              385,
+              205
+            ],
+            [
+              "Scroll witness 15",
+              9,
+              205,
+              385,
+              233
+            ],
+            [
+              "Scroll witness 16",
+              9,
+              233,
+              385,
+              261
+            ],
+            [
+              "Scroll witness 17",
+              9,
+              261,
+              385,
+              289
+            ],
+            [
+              "Scroll witness 18",
+              9,
+              289,
+              385,
+              317
+            ],
+            [
+              "Scroll witness 19",
+              9,
+              317,
+              385,
+              345
+            ],
+            [
+              "Scroll witness 20",
+              9,
+              345,
+              385,
+              373
+            ],
+            [
+              "Scroll witness 21",
+              9,
+              373,
+              385,
+              401
+            ],
+            [
+              "Scroll witness 22",
+              9,
+              401,
+              385,
+              429
+            ],
+            [
+              "Scroll witness 23",
+              9,
+              429,
+              385,
+              457
+            ],
+            [
+              "Scroll witness 24",
+              9,
+              457,
+              385,
+              485
+            ],
+            [
+              "Scroll witness 25",
+              9,
+              485,
+              385,
+              513
+            ],
+            [
+              "Scroll witness 26",
+              9,
+              513,
+              385,
+              541
+            ],
+            [
+              "Scroll witness 27",
+              9,
+              541,
+              385,
+              569
+            ],
+            [
+              "Scroll witness 28",
+              9,
+              569,
+              385,
+              597
+            ],
+            [
+              "Scroll witness 29",
+              9,
+              597,
+              385,
+              625
+            ],
+            [
+              "Scroll witness 30",
+              9,
+              625,
+              385,
+              653
+            ],
+            [
+              "Scroll witness 31",
+              9,
+              653,
+              385,
+              681
+            ],
+            [
+              "Scroll witness 32",
+              9,
+              681,
+              385,
+              709
+            ],
+            [
+              "Scroll witness 33",
+              9,
+              709,
+              385,
+              737
+            ],
+            [
+              "Scroll witness 34",
+              9,
+              737,
+              385,
+              765
+            ],
+            [
+              "Scroll witness 35",
+              9,
+              765,
+              385,
+              793
+            ],
+            [
+              "Scroll witness 36",
+              9,
+              793,
+              385,
+              821
+            ],
+            [
+              "Scroll witness 37",
+              9,
+              821,
+              385,
+              846
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 197,
+            "y": 387,
+            "deltaX": 0,
+            "deltaY": 420,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 420,
+              "mode": 0,
+              "x": 197,
+              "y": 387,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 1,
+              "prevented": true
+            }
+          ]
+        }
+      ],
+      "reloaded": [],
+      "documentUnchanged": true,
+      "fixtureHash": "a86e0866d3edddee6450f5698b9a5e727ae75651c91f0f341de7b491634b9c83"
+    },
+    {
+      "dpr": 2,
+      "browserEpoch": 1795871318217.5,
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+      "mode": "baseline",
+      "network": [
+        {
+          "path": "/pkg/op_host_web_bg.wasm",
+          "sha256": "9964b1bba8a29bd2823d9a4cbb615b15fb100cd71f035b6f16275a2e337109d7",
+          "bytes": 17887113
+        },
+        {
+          "path": "/pkg/op_host_web.js",
+          "sha256": "d3bdb6907251aaaf682586ef71a0cbd422a809033d5dbce32c395b422f35e82c",
+          "bytes": 111865
+        }
+      ],
+      "prefsAtMount": {
+        "version": null,
+        "grid": null,
+        "wheel": null
+      },
+      "prefsDefault": {
+        "version": 1,
+        "grid": false,
+        "wheel": null
+      },
+      "observations": [
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "fractional",
+          "display": 100,
+          "error": 0.4433286946897397,
+          "model": {
+            "ratio": 0.9989880124051737,
+            "offset": [
+              0.6648758498009099,
+              0.5100417477924788
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              598.5,
+              448.5,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              751.5,
+              580.5
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 1,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 0.5,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "down",
+          "display": 95,
+          "error": 0.49339744182805134,
+          "model": {
+            "ratio": 0.9525620783350323,
+            "offset": [
+              31.166714533883805,
+              23.90871251914374
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              601,
+              451,
+              635,
+              477
+            ],
+            [
+              719,
+              554.5,
+              747,
+              577
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 48,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "up",
+          "display": 105,
+          "error": 0.4382204497633211,
+          "model": {
+            "ratio": 1.049800346606159,
+            "offset": [
+              -32.71882772024643,
+              -25.09937468950411
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              595.5,
+              445.5,
+              632.5,
+              474.5
+            ],
+            [
+              725.5,
+              560,
+              756.5,
+              584.5
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": -48,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": -24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "oversize-down",
+          "display": 77,
+          "error": 0.46446179767997364,
+          "model": {
+            "ratio": 0.7691263643685705,
+            "offset": [
+              151.68397860984916,
+              116.36031235824046
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              612,
+              461,
+              639,
+              482
+            ],
+            [
+              707,
+              545,
+              730,
+              563
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 6000,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 3000,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "oversize-up",
+          "display": 130,
+          "error": 0.4885295690480689,
+          "model": {
+            "ratio": 1.300176468168491,
+            "offset": [
+              -197.21593958669865,
+              -151.2889399569195
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              580.5,
+              431.5,
+              627,
+              467.5
+            ],
+            [
+              742,
+              573,
+              780.5,
+              604
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": -6000,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": -3000,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "diagonal",
+          "display": 100,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              -27,
+              36
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              571,
+              484,
+              607,
+              512
+            ],
+            [
+              695,
+              593,
+              725,
+              617
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 36,
+            "deltaY": -48,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 18,
+              "dy": -24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "diagonal-cap",
+          "display": 100,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              -72,
+              96
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              526,
+              544,
+              562,
+              572
+            ],
+            [
+              650,
+              653,
+              680,
+              677
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 180,
+            "deltaY": -240,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 90,
+              "dy": -120,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "pure-x",
+          "display": 100,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              -36,
+              0
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              562,
+              448,
+              598,
+              476
+            ],
+            [
+              686,
+              557,
+              716,
+              581
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 48,
+            "deltaY": 0,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 24,
+              "dy": 0,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "shift-y",
+          "display": 100,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              -36,
+              0
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              562,
+              448,
+              598,
+              476
+            ],
+            [
+              686,
+              557,
+              716,
+              581
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 48,
+            "modifiers": 8
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": true,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "shift-diagonal",
+          "display": 100,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              -27,
+              36
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              571,
+              484,
+              607,
+              512
+            ],
+            [
+              695,
+              593,
+              725,
+              617
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 36,
+            "deltaY": -48,
+            "modifiers": 8
+          },
+          "delivered": [
+            {
+              "dx": 18,
+              "dy": -24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": true,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "alt-y",
+          "display": 87,
+          "error": 0.4897138913154322,
+          "model": {
+            "ratio": 0.865887748059205,
+            "offset": [
+              88.11174952510233,
+              67.59257497816068
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              606,
+              456,
+              637,
+              479.5
+            ],
+            [
+              713.5,
+              550,
+              739,
+              570.5
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 48,
+            "modifiers": 1
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": true,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "ctrl-up",
+          "display": 115,
+          "error": 0.4376655039270645,
+          "model": {
+            "ratio": 1.1548841085249137,
+            "offset": [
+              -101.75885930086832,
+              -78.06159069655652
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              589,
+              439.5,
+              630,
+              471.5
+            ],
+            [
+              732.5,
+              565.5,
+              766.5,
+              592.5
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": -48,
+            "modifiers": 2
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": -24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": true,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "ctrl-down-cap",
+          "display": 77,
+          "error": 0.46446179767997364,
+          "model": {
+            "ratio": 0.7691263643685705,
+            "offset": [
+              151.68397860984916,
+              116.36031235824046
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              612,
+              461,
+              639,
+              482
+            ],
+            [
+              707,
+              545,
+              730,
+              563
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 6000,
+            "modifiers": 2
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 3000,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": true,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "ctrl-ignore-x",
+          "display": 115,
+          "error": 0.4376655039270645,
+          "model": {
+            "ratio": 1.1548841085249137,
+            "offset": [
+              -101.75885930086832,
+              -78.06159069655652
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              589,
+              439.5,
+              630,
+              471.5
+            ],
+            [
+              732.5,
+              565.5,
+              766.5,
+              592.5
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 6000,
+            "deltaY": -48,
+            "modifiers": 2
+          },
+          "delivered": [
+            {
+              "dx": 3000,
+              "dy": -24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": true,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "ctrl-no-y",
+          "display": 100,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              0,
+              0
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 48,
+            "deltaY": 0,
+            "modifiers": 2
+          },
+          "delivered": [
+            {
+              "dx": 24,
+              "dy": 0,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": true,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "meta-small",
+          "display": 92,
+          "error": 0.48815034132701385,
+          "model": {
+            "ratio": 0.9194312560951247,
+            "offset": [
+              52.9336647455031,
+              40.606646928057174
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              603,
+              453,
+              635.5,
+              478
+            ],
+            [
+              717,
+              553,
+              744,
+              574.5
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 28,
+            "modifiers": 4
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 14,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": true,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "meta-cap",
+          "display": 130,
+          "error": 0.4885295690480689,
+          "model": {
+            "ratio": 1.300176468168491,
+            "offset": [
+              -197.21593958669865,
+              -151.2889399569195
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              580.5,
+              431.5,
+              627,
+              467.5
+            ],
+            [
+              742,
+              573,
+              780.5,
+              604
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": -6000,
+            "modifiers": 4
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": -3000,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": true,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "meta-and-ctrl",
+          "display": 77,
+          "error": 0.46446179767997364,
+          "model": {
+            "ratio": 0.7691263643685705,
+            "offset": [
+              151.68397860984916,
+              116.36031235824046
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              612,
+              461,
+              639,
+              482
+            ],
+            [
+              707,
+              545,
+              730,
+              563
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 6000,
+            "modifiers": 6
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 3000,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": true,
+              "meta": true,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "meta-no-y",
+          "display": 100,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              0,
+              0
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 48,
+            "deltaY": 0,
+            "modifiers": 4
+          },
+          "delivered": [
+            {
+              "dx": 24,
+              "dy": 0,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": true,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "pointer-control",
+          "display": 115,
+          "error": 0.46142403084365924,
+          "model": {
+            "ratio": 1.1548841085249137,
+            "offset": [
+              -123.28775038583134,
+              -63.03783216963989
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              567.5,
+              454.5,
+              608.5,
+              486.5
+            ],
+            [
+              711,
+              580.5,
+              745,
+              607.5
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 796,
+            "y": 407,
+            "deltaX": 0,
+            "deltaY": -48,
+            "modifiers": 2
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": -24,
+              "mode": 0,
+              "x": 796,
+              "y": 407,
+              "shift": false,
+              "ctrl": true,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 100,
+          "label": "pointer-bare",
+          "display": 105,
+          "error": 0.4581857891474783,
+          "model": {
+            "ratio": 1.049800346606159,
+            "offset": [
+              -39.64107589850253,
+              -20.268741068706692
+            ]
+          },
+          "before": [
+            [
+              598,
+              448,
+              634,
+              476
+            ],
+            [
+              722,
+              557,
+              752,
+              581
+            ]
+          ],
+          "after": [
+            [
+              588.5,
+              450.5,
+              625.5,
+              479
+            ],
+            [
+              718.5,
+              564.5,
+              749.5,
+              589.5
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 796,
+            "y": 407,
+            "deltaX": 0,
+            "deltaY": -48,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": -24,
+              "mode": 0,
+              "x": 796,
+              "y": 407,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "fractional",
+          "display": 400,
+          "error": 0.24143716952187333,
+          "model": {
+            "ratio": 0.9989880124051737,
+            "offset": [
+              0.6648758498009099,
+              0.5100417477924788
+            ]
+          },
+          "before": [
+            [
+              367,
+              248.5,
+              511,
+              360.5
+            ],
+            [
+              863,
+              684.5,
+              983,
+              780.5
+            ]
+          ],
+          "after": [
+            [
+              367.5,
+              249,
+              511,
+              360.5
+            ],
+            [
+              863,
+              684.5,
+              982.5,
+              780
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 1,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 0.5,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "down",
+          "display": 381,
+          "error": 0.42593656308531536,
+          "model": {
+            "ratio": 0.9525620783350323,
+            "offset": [
+              31.166714533883805,
+              23.90871251914374
+            ]
+          },
+          "before": [
+            [
+              367,
+              248.5,
+              511,
+              360.5
+            ],
+            [
+              863,
+              684.5,
+              983,
+              780.5
+            ]
+          ],
+          "after": [
+            [
+              381,
+              261,
+              517.5,
+              367
+            ],
+            [
+              853.5,
+              676,
+              967.5,
+              767
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 48,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "up",
+          "display": 420,
+          "error": 0.4421005157861373,
+          "model": {
+            "ratio": 1.049800346606159,
+            "offset": [
+              -32.71882772024643,
+              -25.09937468950411
+            ]
+          },
+          "before": [
+            [
+              367,
+              248.5,
+              511,
+              360.5
+            ],
+            [
+              863,
+              684.5,
+              983,
+              780.5
+            ]
+          ],
+          "after": [
+            [
+              353,
+              236,
+              503.5,
+              353
+            ],
+            [
+              873.5,
+              693.5,
+              999,
+              794
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": -48,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": -24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "oversize-down",
+          "display": 308,
+          "error": 0.23519478415403228,
+          "model": {
+            "ratio": 0.7691263643685705,
+            "offset": [
+              151.68397860984916,
+              116.36031235824046
+            ]
+          },
+          "before": [
+            [
+              367,
+              248.5,
+              511,
+              360.5
+            ],
+            [
+              863,
+              684.5,
+              983,
+              780.5
+            ]
+          ],
+          "after": [
+            [
+              434,
+              307.5,
+              544.5,
+              393.5
+            ],
+            [
+              815.5,
+              643,
+              907.5,
+              716.5
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 6000,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 3000,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "oversize-up",
+          "display": 520,
+          "error": 0.49879344858777586,
+          "model": {
+            "ratio": 1.300176468168491,
+            "offset": [
+              -197.21593958669865,
+              -151.2889399569195
+            ]
+          },
+          "before": [
+            [
+              367,
+              248.5,
+              511,
+              360.5
+            ],
+            [
+              863,
+              684.5,
+              983,
+              780.5
+            ]
+          ],
+          "after": [
+            [
+              280,
+              172,
+              467,
+              317
+            ],
+            [
+              925,
+              739,
+              1080.5,
+              863
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": -6000,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": -3000,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "diagonal",
+          "display": 400,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              -27,
+              36
+            ]
+          },
+          "before": [
+            [
+              367,
+              248.5,
+              511,
+              360.5
+            ],
+            [
+              863,
+              684.5,
+              983,
+              780.5
+            ]
+          ],
+          "after": [
+            [
+              340,
+              284.5,
+              484,
+              396.5
+            ],
+            [
+              836,
+              720.5,
+              956,
+              816.5
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 36,
+            "deltaY": -48,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 18,
+              "dy": -24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "diagonal-cap",
+          "display": 400,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              -72,
+              96
+            ]
+          },
+          "before": [
+            [
+              367,
+              248.5,
+              511,
+              360.5
+            ],
+            [
+              863,
+              684.5,
+              983,
+              780.5
+            ]
+          ],
+          "after": [
+            [
+              295,
+              344.5,
+              439,
+              456.5
+            ],
+            [
+              791,
+              780.5,
+              911,
+              876.5
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 180,
+            "deltaY": -240,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 90,
+              "dy": -120,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "pure-x",
+          "display": 400,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              -36,
+              0
+            ]
+          },
+          "before": [
+            [
+              367,
+              248.5,
+              511,
+              360.5
+            ],
+            [
+              863,
+              684.5,
+              983,
+              780.5
+            ]
+          ],
+          "after": [
+            [
+              331,
+              248.5,
+              475,
+              360.5
+            ],
+            [
+              827,
+              684.5,
+              947,
+              780.5
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 48,
+            "deltaY": 0,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 24,
+              "dy": 0,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "shift-y",
+          "display": 400,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              -36,
+              0
+            ]
+          },
+          "before": [
+            [
+              367,
+              248.5,
+              511,
+              360.5
+            ],
+            [
+              863,
+              684.5,
+              983,
+              780.5
+            ]
+          ],
+          "after": [
+            [
+              331,
+              248.5,
+              475,
+              360.5
+            ],
+            [
+              827,
+              684.5,
+              947,
+              780.5
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 48,
+            "modifiers": 8
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": true,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "shift-diagonal",
+          "display": 400,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              -27,
+              36
+            ]
+          },
+          "before": [
+            [
+              367,
+              248.5,
+              511,
+              360.5
+            ],
+            [
+              863,
+              684.5,
+              983,
+              780.5
+            ]
+          ],
+          "after": [
+            [
+              340,
+              284.5,
+              484,
+              396.5
+            ],
+            [
+              836,
+              720.5,
+              956,
+              816.5
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 36,
+            "deltaY": -48,
+            "modifiers": 8
+          },
+          "delivered": [
+            {
+              "dx": 18,
+              "dy": -24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": true,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "alt-y",
+          "display": 346,
+          "error": 0.41796233837010277,
+          "model": {
+            "ratio": 0.865887748059205,
+            "offset": [
+              88.11174952510233,
+              67.59257497816068
+            ]
+          },
+          "before": [
+            [
+              367,
+              248.5,
+              511,
+              360.5
+            ],
+            [
+              863,
+              684.5,
+              983,
+              780.5
+            ]
+          ],
+          "after": [
+            [
+              406,
+              283,
+              530.5,
+              379.5
+            ],
+            [
+              835.5,
+              660.5,
+              939,
+              743
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 48,
+            "modifiers": 1
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": true,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "ctrl-up",
+          "display": 462,
+          "error": 0.49221937912193425,
+          "model": {
+            "ratio": 1.1548841085249137,
+            "offset": [
+              -101.75885930086832,
+              -78.06159069655652
+            ]
+          },
+          "before": [
+            [
+              367,
+              248.5,
+              511,
+              360.5
+            ],
+            [
+              863,
+              684.5,
+              983,
+              780.5
+            ]
+          ],
+          "after": [
+            [
+              322.5,
+              209,
+              488,
+              338
+            ],
+            [
+              895,
+              712.5,
+              1033,
+              823
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": -48,
+            "modifiers": 2
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": -24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": true,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "ctrl-down-cap",
+          "display": 308,
+          "error": 0.23519478415403228,
+          "model": {
+            "ratio": 0.7691263643685705,
+            "offset": [
+              151.68397860984916,
+              116.36031235824046
+            ]
+          },
+          "before": [
+            [
+              367,
+              248.5,
+              511,
+              360.5
+            ],
+            [
+              863,
+              684.5,
+              983,
+              780.5
+            ]
+          ],
+          "after": [
+            [
+              434,
+              307.5,
+              544.5,
+              393.5
+            ],
+            [
+              815.5,
+              643,
+              907.5,
+              716.5
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 6000,
+            "modifiers": 2
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 3000,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": true,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "ctrl-ignore-x",
+          "display": 462,
+          "error": 0.49221937912193425,
+          "model": {
+            "ratio": 1.1548841085249137,
+            "offset": [
+              -101.75885930086832,
+              -78.06159069655652
+            ]
+          },
+          "before": [
+            [
+              367,
+              248.5,
+              511,
+              360.5
+            ],
+            [
+              863,
+              684.5,
+              983,
+              780.5
+            ]
+          ],
+          "after": [
+            [
+              322.5,
+              209,
+              488,
+              338
+            ],
+            [
+              895,
+              712.5,
+              1033,
+              823
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 6000,
+            "deltaY": -48,
+            "modifiers": 2
+          },
+          "delivered": [
+            {
+              "dx": 3000,
+              "dy": -24,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": true,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "ctrl-no-y",
+          "display": 400,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              0,
+              0
+            ]
+          },
+          "before": [
+            [
+              367,
+              248.5,
+              511,
+              360.5
+            ],
+            [
+              863,
+              684.5,
+              983,
+              780.5
+            ]
+          ],
+          "after": [
+            [
+              367,
+              248.5,
+              511,
+              360.5
+            ],
+            [
+              863,
+              684.5,
+              983,
+              780.5
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 48,
+            "deltaY": 0,
+            "modifiers": 2
+          },
+          "delivered": [
+            {
+              "dx": 24,
+              "dy": 0,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": true,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "meta-small",
+          "display": 368,
+          "error": 0.41468593230433726,
+          "model": {
+            "ratio": 0.9194312560951247,
+            "offset": [
+              52.9336647455031,
+              40.606646928057174
+            ]
+          },
+          "before": [
+            [
+              367,
+              248.5,
+              511,
+              360.5
+            ],
+            [
+              863,
+              684.5,
+              983,
+              780.5
+            ]
+          ],
+          "after": [
+            [
+              390.5,
+              269.5,
+              522.5,
+              372
+            ],
+            [
+              846.5,
+              670,
+              956.5,
+              758
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 28,
+            "modifiers": 4
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 14,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": true,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "meta-cap",
+          "display": 520,
+          "error": 0.49879344858777586,
+          "model": {
+            "ratio": 1.300176468168491,
+            "offset": [
+              -197.21593958669865,
+              -151.2889399569195
+            ]
+          },
+          "before": [
+            [
+              367,
+              248.5,
+              511,
+              360.5
+            ],
+            [
+              863,
+              684.5,
+              983,
+              780.5
+            ]
+          ],
+          "after": [
+            [
+              280,
+              172,
+              467,
+              317
+            ],
+            [
+              925,
+              739,
+              1080.5,
+              863
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": -6000,
+            "modifiers": 4
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": -3000,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": true,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "meta-and-ctrl",
+          "display": 308,
+          "error": 0.23519478415403228,
+          "model": {
+            "ratio": 0.7691263643685705,
+            "offset": [
+              151.68397860984916,
+              116.36031235824046
+            ]
+          },
+          "before": [
+            [
+              367,
+              248.5,
+              511,
+              360.5
+            ],
+            [
+              863,
+              684.5,
+              983,
+              780.5
+            ]
+          ],
+          "after": [
+            [
+              434,
+              307.5,
+              544.5,
+              393.5
+            ],
+            [
+              815.5,
+              643,
+              907.5,
+              716.5
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 0,
+            "deltaY": 6000,
+            "modifiers": 6
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 3000,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": true,
+              "meta": true,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "meta-no-y",
+          "display": 400,
+          "error": 0,
+          "model": {
+            "ratio": 1,
+            "offset": [
+              0,
+              0
+            ]
+          },
+          "before": [
+            [
+              367,
+              248.5,
+              511,
+              360.5
+            ],
+            [
+              863,
+              684.5,
+              983,
+              780.5
+            ]
+          ],
+          "after": [
+            [
+              367,
+              248.5,
+              511,
+              360.5
+            ],
+            [
+              863,
+              684.5,
+              983,
+              780.5
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 657,
+            "y": 504,
+            "deltaX": 48,
+            "deltaY": 0,
+            "modifiers": 4
+          },
+          "delivered": [
+            {
+              "dx": 24,
+              "dy": 0,
+              "mode": 0,
+              "x": 657,
+              "y": 504,
+              "shift": false,
+              "ctrl": false,
+              "meta": true,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "pointer-control",
+          "display": 462,
+          "error": 0.4633282941589414,
+          "model": {
+            "ratio": 1.1548841085249137,
+            "offset": [
+              -123.28775038583134,
+              -63.03783216963989
+            ]
+          },
+          "before": [
+            [
+              367,
+              248.5,
+              511,
+              360.5
+            ],
+            [
+              863,
+              684.5,
+              983,
+              780.5
+            ]
+          ],
+          "after": [
+            [
+              301,
+              224,
+              466.5,
+              353
+            ],
+            [
+              873.5,
+              727.5,
+              1011.5,
+              838
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 796,
+            "y": 407,
+            "deltaX": 0,
+            "deltaY": -48,
+            "modifiers": 2
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": -24,
+              "mode": 0,
+              "x": 796,
+              "y": 407,
+              "shift": false,
+              "ctrl": true,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        },
+        {
+          "phase": "default",
+          "pref": false,
+          "start": 400,
+          "label": "pointer-bare",
+          "display": 420,
+          "error": 0.39335493707622504,
+          "model": {
+            "ratio": 1.049800346606159,
+            "offset": [
+              -39.64107589850253,
+              -20.268741068706692
+            ]
+          },
+          "before": [
+            [
+              367,
+              248.5,
+              511,
+              360.5
+            ],
+            [
+              863,
+              684.5,
+              983,
+              780.5
+            ]
+          ],
+          "after": [
+            [
+              346,
+              241,
+              496.5,
+              358
+            ],
+            [
+              866.5,
+              698.5,
+              992,
+              799
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 796,
+            "y": 407,
+            "deltaX": 0,
+            "deltaY": -48,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": -24,
+              "mode": 0,
+              "x": 796,
+              "y": 407,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        }
+      ],
+      "owned": [
+        {
+          "pref": false,
+          "before": [
+            [
+              791,
+              448,
+              827,
+              476
+            ],
+            [
+              915,
+              557,
+              945,
+              581
+            ]
+          ],
+          "after": [
+            [
+              791,
+              448,
+              827,
+              476
+            ],
+            [
+              915,
+              557,
+              945,
+              581
+            ]
+          ],
+          "rowsBefore": [
+            [
+              "Scroll witness 00",
+              9,
+              205,
+              385,
+              233
+            ],
+            [
+              "Scroll witness 01",
+              9,
+              233,
+              385,
+              261
+            ],
+            [
+              "Scroll witness 02",
+              9,
+              261,
+              385,
+              289
+            ],
+            [
+              "Scroll witness 03",
+              9,
+              289,
+              385,
+              317
+            ],
+            [
+              "Scroll witness 04",
+              9,
+              317,
+              385,
+              345
+            ],
+            [
+              "Scroll witness 05",
+              9,
+              345,
+              385,
+              373
+            ],
+            [
+              "Scroll witness 06",
+              9,
+              373,
+              385,
+              401
+            ],
+            [
+              "Scroll witness 07",
+              9,
+              401,
+              385,
+              429
+            ],
+            [
+              "Scroll witness 08",
+              9,
+              429,
+              385,
+              457
+            ],
+            [
+              "Scroll witness 09",
+              9,
+              457,
+              385,
+              485
+            ],
+            [
+              "Scroll witness 10",
+              9,
+              485,
+              385,
+              513
+            ],
+            [
+              "Scroll witness 11",
+              9,
+              513,
+              385,
+              541
+            ],
+            [
+              "Scroll witness 12",
+              9,
+              541,
+              385,
+              569
+            ],
+            [
+              "Scroll witness 13",
+              9,
+              569,
+              385,
+              597
+            ],
+            [
+              "Scroll witness 14",
+              9,
+              597,
+              385,
+              625
+            ],
+            [
+              "Scroll witness 15",
+              9,
+              625,
+              385,
+              653
+            ],
+            [
+              "Scroll witness 16",
+              9,
+              653,
+              385,
+              681
+            ],
+            [
+              "Scroll witness 17",
+              9,
+              681,
+              385,
+              709
+            ],
+            [
+              "Scroll witness 18",
+              9,
+              709,
+              385,
+              737
+            ],
+            [
+              "Scroll witness 19",
+              9,
+              737,
+              385,
+              765
+            ],
+            [
+              "Scroll witness 20",
+              9,
+              765,
+              385,
+              793
+            ],
+            [
+              "Scroll witness 21",
+              9,
+              793,
+              385,
+              821
+            ],
+            [
+              "Scroll witness 22",
+              9,
+              821,
+              385,
+              846
+            ]
+          ],
+          "rowsAfter": [
+            [
+              "Scroll witness 13",
+              9,
+              149,
+              385,
+              177
+            ],
+            [
+              "Scroll witness 14",
+              9,
+              177,
+              385,
+              205
+            ],
+            [
+              "Scroll witness 15",
+              9,
+              205,
+              385,
+              233
+            ],
+            [
+              "Scroll witness 16",
+              9,
+              233,
+              385,
+              261
+            ],
+            [
+              "Scroll witness 17",
+              9,
+              261,
+              385,
+              289
+            ],
+            [
+              "Scroll witness 18",
+              9,
+              289,
+              385,
+              317
+            ],
+            [
+              "Scroll witness 19",
+              9,
+              317,
+              385,
+              345
+            ],
+            [
+              "Scroll witness 20",
+              9,
+              345,
+              385,
+              373
+            ],
+            [
+              "Scroll witness 21",
+              9,
+              373,
+              385,
+              401
+            ],
+            [
+              "Scroll witness 22",
+              9,
+              401,
+              385,
+              429
+            ],
+            [
+              "Scroll witness 23",
+              9,
+              429,
+              385,
+              457
+            ],
+            [
+              "Scroll witness 24",
+              9,
+              457,
+              385,
+              485
+            ],
+            [
+              "Scroll witness 25",
+              9,
+              485,
+              385,
+              513
+            ],
+            [
+              "Scroll witness 26",
+              9,
+              513,
+              385,
+              541
+            ],
+            [
+              "Scroll witness 27",
+              9,
+              541,
+              385,
+              569
+            ],
+            [
+              "Scroll witness 28",
+              9,
+              569,
+              385,
+              597
+            ],
+            [
+              "Scroll witness 29",
+              9,
+              597,
+              385,
+              625
+            ],
+            [
+              "Scroll witness 30",
+              9,
+              625,
+              385,
+              653
+            ],
+            [
+              "Scroll witness 31",
+              9,
+              653,
+              385,
+              681
+            ],
+            [
+              "Scroll witness 32",
+              9,
+              681,
+              385,
+              709
+            ],
+            [
+              "Scroll witness 33",
+              9,
+              709,
+              385,
+              737
+            ],
+            [
+              "Scroll witness 34",
+              9,
+              737,
+              385,
+              765
+            ],
+            [
+              "Scroll witness 35",
+              9,
+              765,
+              385,
+              793
+            ],
+            [
+              "Scroll witness 36",
+              9,
+              793,
+              385,
+              821
+            ],
+            [
+              "Scroll witness 37",
+              9,
+              821,
+              385,
+              846
+            ]
+          ],
+          "cdp": {
+            "type": "mouseWheel",
+            "x": 197,
+            "y": 387,
+            "deltaX": 0,
+            "deltaY": 840,
+            "modifiers": 0
+          },
+          "delivered": [
+            {
+              "dx": 0,
+              "dy": 420,
+              "mode": 0,
+              "x": 197,
+              "y": 387,
+              "shift": false,
+              "ctrl": false,
+              "meta": false,
+              "alt": false,
+              "trusted": true,
+              "target": "op",
+              "dpr": 2,
+              "prevented": true
+            }
+          ]
+        }
+      ],
+      "reloaded": [],
+      "documentUnchanged": true,
+      "fixtureHash": "a86e0866d3edddee6450f5698b9a5e727ae75651c91f0f341de7b491634b9c83"
+    }
+  ]
+}

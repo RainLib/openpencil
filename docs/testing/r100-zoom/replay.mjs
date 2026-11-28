@@ -125,9 +125,18 @@ for(const ref of references) await withDaemon(bundle,false,base=>withChrome(asyn
   await b.key('r','KeyR');
   await b.drag(startAtFloor,[startAtFloor[0]+30,startAtFloor[1]+20]);
   const nodes=async()=> (await doc()).pages[0].children;
-  const created=await until(async()=> (await nodes()).find(n=>n.id!=='witness'),'a rectangle drawn at the floor');
-  const floor={zoom:down.at(-1),dragCss:[30,20],authored:[created.width,created.height]};
-  closePoint(floor.authored,mode==='verify'?[1500,1000]:[300,200],0.1,'actual camera floor');
+  const created=async()=> (await nodes()).find(n=>n.id!=='witness');
+  const first=await until(created,'a rectangle drawn at the floor');
+  const expectedFloor=mode==='verify'?[1500,1000]:[300,200];
+  // The daemon can still expose a transient drag size on the first read
+  // after mouseup. Keep that sample and require the final authored size.
+  const finished=await until(async()=>{
+    const node=await created();
+    return node&&[node.width,node.height].every((dim,i)=>Math.abs(dim-expectedFloor[i])<=0.1)&&node;
+  },'final rectangle size at the actual camera floor');
+  const floor={zoom:down.at(-1),dragCss:[30,20],firstObservedAfterRelease:[first.width,first.height],
+    authored:[finished.width,finished.height]};
+  closePoint(floor.authored,expectedFloor,0.1,'actual camera floor');
   await b.key('z','KeyZ',2);
   await until(async()=> (await nodes()).length===1,'undo floor sample');
   await b.key('v','KeyV');

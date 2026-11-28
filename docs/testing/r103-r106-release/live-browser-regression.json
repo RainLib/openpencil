@@ -1,0 +1,118 @@
+{
+  "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "isolation": {
+    "seededNormalCookie": true,
+    "iframeCookieHeader": false,
+    "iframeRefererHeader": false
+  },
+  "initial": {
+    "x": 466,
+    "y": 162,
+    "w": 540,
+    "h": 540,
+    "doc": 540,
+    "same": true,
+    "opaque": true,
+    "sandbox": "allow-scripts allow-forms",
+    "isolated": true,
+    "visible": true
+  },
+  "camera": {
+    "pan": {
+      "x": 503,
+      "y": 188,
+      "w": 540,
+      "h": 540,
+      "doc": 540,
+      "same": true,
+      "opaque": true,
+      "sandbox": "allow-scripts allow-forms",
+      "isolated": true,
+      "visible": true
+    },
+    "zoom": {
+      "x": 582.125,
+      "y": 347.765625,
+      "w": 403.9200439453125,
+      "h": 403.9200439453125,
+      "doc": 540,
+      "same": true,
+      "opaque": true,
+      "sandbox": "allow-scripts allow-forms",
+      "isolated": true,
+      "visible": true
+    }
+  },
+  "modalHandoff": [
+    {
+      "name": "run-settings",
+      "overlayHidden": true,
+      "frameRetained": true
+    },
+    {
+      "name": "primitives",
+      "overlayHidden": true,
+      "frameRetained": true
+    }
+  ],
+  "blocked": {
+    "method": "Log.entryAdded",
+    "params": {
+      "entry": {
+        "source": "security",
+        "level": "error",
+        "text": "Framing 'http://127.0.0.1:8741/' violates the following Content Security Policy directive: \"frame-ancestors 'none'\". The request has been blocked.\n",
+        "timestamp": 1795872375628.069
+      }
+    },
+    "sessionId": "2BC9224A7B55B21B9230A280BB5B8C52"
+  },
+  "result": "passed",
+  "traffic": [
+    {
+      "path": "/index.html",
+      "query": "",
+      "status": 200
+    },
+    {
+      "path": "/style.css",
+      "query": "",
+      "status": 200
+    },
+    {
+      "path": "/receipt.html",
+      "query": "?label=WEB01-42&taps=1",
+      "status": 200
+    },
+    {
+      "path": "/style.css",
+      "query": "",
+      "status": 200
+    },
+    {
+      "path": "/index.html",
+      "query": "",
+      "status": 200
+    },
+    {
+      "path": "/style.css",
+      "query": "",
+      "status": 200
+    },
+    {
+      "path": "/index.html",
+      "query": "",
+      "status": 200
+    },
+    {
+      "path": "/style.css",
+      "query": "",
+      "status": 200
+    },
+    {
+      "path": "/blocked.html",
+      "query": "",
+      "status": 200
+    }
+  ]
+}

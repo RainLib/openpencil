@@ -2,6 +2,8 @@
 
 The existing professional scene measurement now consumes the same plain-run advance that CanvasKit and native Skia use to draw. An unconstrained Auto box takes the widest hard line, including fractional pixels. Its height counts all hard lines, including blank lines and a trailing newline, using the painter's existing pitch. For a resolved regular Inter face, the existing R29 Auto line box also supplies the pitch and first baseline for Auto width. Otherwise the current explicit multiplier or the painter's existing `1.2 × size` applies. Font selection and fallback are unchanged.
 
+See the [combined Web report](../r103-r106-release/README.md) for candidate results, including the byte-matched public Inter control and the R104 regression.
+
 The dimensions go into the per-root layout clone and the harvested scene rect. Taffy still positions the nodes. Its pixel rounding does not replace the fractional advance, which can otherwise make shrink-to-fit spuriously scale the text down. None of this changes the canonical document. The existing Fixed size action writes the exact live dimensions, and one Undo restores Auto without numeric axes. Fixed text still uses its existing layout and paint rules. The existing scene invalidation on font registration and normal document revisions covers font-ready and edited text.
 
 ## Verified reference and baseline

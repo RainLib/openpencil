@@ -1,0 +1,7286 @@
+{
+  "baseline": [
+    {
+      "mode": "baseline",
+      "view": [
+        820,
+        900,
+        2
+      ],
+      "scheme": "dark",
+      "sha256": "9964b1bba8a29bd2823d9a4cbb615b15fb100cd71f035b6f16275a2e337109d7",
+      "steps": {
+        "blank-plus": {
+          "dock": [
+            90.5,
+            844,
+            639,
+            44
+          ],
+          "triggerBounds": [
+            97.5,
+            854,
+            24,
+            24
+          ],
+          "chooser": "selectSingle"
+        },
+        "selected-plus": {
+          "dock": [
+            20,
+            844,
+            551,
+            44
+          ],
+          "triggerBounds": [
+            27,
+            854,
+            24,
+            24
+          ],
+          "chooser": "selectSingle"
+        },
+        "multiline-plus": {
+          "dock": [
+            20,
+            792.5,
+            551,
+            95.5
+          ],
+          "triggerBounds": [
+            27,
+            855.5,
+            24,
+            24
+          ],
+          "chooser": "selectSingle"
+        }
+      },
+      "caret": [
+        "329px",
+        "844px",
+        ""
+      ],
+      "beforeText": "6d596de3cbdbe6c2cb3a077f035d4d602aa738edf35b90d7c88f2f34f4de1fbc",
+      "fileModes": [
+        "selectSingle",
+        "selectSingle",
+        "selectSingle"
+      ],
+      "attached": [
+        20,
+        687.0999755859375,
+        551,
+        200.89999389648438
+      ],
+      "calls": [],
+      "events": [
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "beforeinput",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        }
+      ]
+    },
+    {
+      "mode": "baseline",
+      "view": [
+        820,
+        900,
+        2
+      ],
+      "scheme": "light",
+      "sha256": "9964b1bba8a29bd2823d9a4cbb615b15fb100cd71f035b6f16275a2e337109d7",
+      "steps": {
+        "blank-plus": {
+          "dock": [
+            90.5,
+            844,
+            639,
+            44
+          ],
+          "triggerBounds": [
+            97.5,
+            854,
+            24,
+            24
+          ],
+          "chooser": "selectSingle"
+        },
+        "selected-plus": {
+          "dock": [
+            20,
+            844,
+            551,
+            44
+          ],
+          "triggerBounds": [
+            27,
+            854,
+            24,
+            24
+          ],
+          "chooser": "selectSingle"
+        },
+        "multiline-plus": {
+          "dock": [
+            20,
+            792.5,
+            551,
+            95.5
+          ],
+          "triggerBounds": [
+            27,
+            855.5,
+            24,
+            24
+          ],
+          "chooser": "selectSingle"
+        }
+      },
+      "caret": [
+        "329px",
+        "844px",
+        ""
+      ],
+      "beforeText": "41e958c8cfb2197d7e3ec0d8d3e67e863ebae1b55bce690351aef6c95efb3bbf",
+      "fileModes": [
+        "selectSingle",
+        "selectSingle",
+        "selectSingle"
+      ],
+      "attached": [
+        20,
+        687.0999755859375,
+        551,
+        200.89999389648438
+      ],
+      "calls": [],
+      "events": [
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "beforeinput",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        }
+      ]
+    },
+    {
+      "mode": "baseline",
+      "view": [
+        1298,
+        1029,
+        2
+      ],
+      "scheme": "dark",
+      "sha256": "9964b1bba8a29bd2823d9a4cbb615b15fb100cd71f035b6f16275a2e337109d7",
+      "steps": {
+        "blank-plus": {
+          "dock": [
+            329.5,
+            973,
+            639,
+            44
+          ],
+          "triggerBounds": [
+            336.5,
+            983,
+            24,
+            24
+          ],
+          "chooser": "selectSingle"
+        },
+        "selected-plus": {
+          "dock": [
+            215,
+            973,
+            639,
+            44
+          ],
+          "triggerBounds": [
+            222,
+            983,
+            24,
+            24
+          ],
+          "chooser": "selectSingle"
+        },
+        "multiline-plus": {
+          "dock": [
+            215,
+            921.5,
+            639,
+            95.5
+          ],
+          "triggerBounds": [
+            222,
+            984.5,
+            24,
+            24
+          ],
+          "chooser": "selectSingle"
+        }
+      },
+      "caret": [
+        "524px",
+        "973px",
+        ""
+      ],
+      "beforeText": "2f5ed562d7116cb6d4a2e7c518612551c907aef5df4b5e012339ec8852cf6d2b",
+      "fileModes": [
+        "selectSingle",
+        "selectSingle",
+        "selectSingle"
+      ],
+      "attached": [
+        215,
+        816.0999755859375,
+        639,
+        200.89999389648438
+      ],
+      "calls": [],
+      "events": [
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "beforeinput",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        }
+      ]
+    },
+    {
+      "mode": "baseline",
+      "view": [
+        1298,
+        1029,
+        2
+      ],
+      "scheme": "light",
+      "sha256": "9964b1bba8a29bd2823d9a4cbb615b15fb100cd71f035b6f16275a2e337109d7",
+      "steps": {
+        "blank-plus": {
+          "dock": [
+            329.5,
+            973,
+            639,
+            44
+          ],
+          "triggerBounds": [
+            336.5,
+            983,
+            24,
+            24
+          ],
+          "chooser": "selectSingle"
+        },
+        "selected-plus": {
+          "dock": [
+            215,
+            973,
+            639,
+            44
+          ],
+          "triggerBounds": [
+            222,
+            983,
+            24,
+            24
+          ],
+          "chooser": "selectSingle"
+        },
+        "multiline-plus": {
+          "dock": [
+            215,
+            921.5,
+            639,
+            95.5
+          ],
+          "triggerBounds": [
+            222,
+            984.5,
+            24,
+            24
+          ],
+          "chooser": "selectSingle"
+        }
+      },
+      "caret": [
+        "524px",
+        "973px",
+        ""
+      ],
+      "beforeText": "d96be7483cc1e127df0f156a6813478d090a320eab4d7efe885e6f6e3288a033",
+      "fileModes": [
+        "selectSingle",
+        "selectSingle",
+        "selectSingle"
+      ],
+      "attached": [
+        215,
+        816.0999755859375,
+        639,
+        200.89999389648438
+      ],
+      "calls": [],
+      "events": [
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "beforeinput",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        }
+      ]
+    }
+  ],
+  "candidate": [
+    {
+      "mode": "verify",
+      "view": [
+        820,
+        900,
+        2
+      ],
+      "scheme": "dark",
+      "sha256": "037ad3f2f61a3247572dcb0370249302cf4e4794a2d7b0cf5ffd4b30757fcfd0",
+      "steps": {
+        "blank-plus": {
+          "dock": [
+            90.5,
+            844,
+            639,
+            44
+          ],
+          "trigger": {
+            "id": 3659174697238528,
+            "dom": "op-accesskit-3659174697238528",
+            "role": "button",
+            "label": "Add to context",
+            "description": null,
+            "popup": "menu",
+            "expanded": "true",
+            "controls": "op-accesskit-3659174697238529",
+            "disabled": null,
+            "selected": null,
+            "tab": "0",
+            "box": [
+              97.5,
+              854,
+              24,
+              24
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "root": {
+            "id": 3659174697238529,
+            "dom": "op-accesskit-3659174697238529",
+            "role": "menu",
+            "label": "Add to context",
+            "description": null,
+            "popup": null,
+            "expanded": null,
+            "controls": null,
+            "disabled": null,
+            "selected": null,
+            "tab": "-1",
+            "box": [
+              97.5,
+              701,
+              210,
+              149
+            ],
+            "active": true,
+            "parent": "op-a11y-mirror"
+          },
+          "rows": [
+            {
+              "id": 3659174697238530,
+              "dom": "op-accesskit-3659174697238530",
+              "role": "menuitem",
+              "label": "Add image or file",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                102.5,
+                733,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238531,
+              "dom": "op-accesskit-3659174697238531",
+              "role": "menuitem",
+              "label": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                102.5,
+                761,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238532,
+              "dom": "op-accesskit-3659174697238532",
+              "role": "menuitem",
+              "label": "Choose a style",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                102.5,
+                789,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238533,
+              "dom": "op-accesskit-3659174697238533",
+              "role": "menuitem",
+              "label": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                102.5,
+                817,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            }
+          ],
+          "raster": {
+            "horizontal": [
+              98.5,
+              306.5
+            ],
+            "vertical": [
+              702,
+              849
+            ],
+            "strokes": [
+              [
+                32,
+                32,
+                32
+              ],
+              [
+                32,
+                32,
+                32
+              ],
+              [
+                32,
+                32,
+                32
+              ]
+            ],
+            "row": [
+              39,
+              39,
+              42
+            ]
+          },
+          "ax": [
+            {
+              "role": "button",
+              "name": "Add to context",
+              "ignored": false,
+              "props": {
+                "invalid": "false",
+                "focusable": true,
+                "hasPopup": "menu",
+                "expanded": true,
+                "controls": "op-accesskit-3659174697238529"
+              }
+            },
+            {
+              "role": "menu",
+              "name": "Add to context",
+              "ignored": false,
+              "props": {
+                "focusable": true,
+                "focused": true,
+                "orientation": "vertical"
+              }
+            },
+            {
+              "role": "menuitem",
+              "name": "Add image or file",
+              "ignored": false,
+              "props": {
+                "focusable": true
+              }
+            },
+            {
+              "role": "menuitem",
+              "name": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "ignored": false,
+              "props": {
+                "disabled": true,
+                "focusable": true
+              }
+            },
+            {
+              "role": "menuitem",
+              "name": "Choose a style",
+              "ignored": false,
+              "props": {
+                "focusable": true
+              }
+            },
+            {
+              "role": "menuitem",
+              "name": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "ignored": false,
+              "props": {
+                "disabled": true,
+                "focusable": true
+              }
+            }
+          ]
+        },
+        "selected-plus": {
+          "dock": [
+            20,
+            844,
+            551,
+            44
+          ],
+          "trigger": {
+            "id": 3659174697238528,
+            "dom": "op-accesskit-3659174697238528",
+            "role": "button",
+            "label": "Add to context",
+            "description": null,
+            "popup": "menu",
+            "expanded": "true",
+            "controls": "op-accesskit-3659174697238529",
+            "disabled": null,
+            "selected": null,
+            "tab": "0",
+            "box": [
+              27,
+              854,
+              24,
+              24
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "root": {
+            "id": 3659174697238529,
+            "dom": "op-accesskit-3659174697238529",
+            "role": "menu",
+            "label": "Add to context",
+            "description": null,
+            "popup": null,
+            "expanded": null,
+            "controls": null,
+            "disabled": null,
+            "selected": null,
+            "tab": "-1",
+            "box": [
+              27,
+              701,
+              210,
+              149
+            ],
+            "active": true,
+            "parent": "op-a11y-mirror"
+          },
+          "rows": [
+            {
+              "id": 3659174697238530,
+              "dom": "op-accesskit-3659174697238530",
+              "role": "menuitem",
+              "label": "Add image or file",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                733,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238531,
+              "dom": "op-accesskit-3659174697238531",
+              "role": "menuitem",
+              "label": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                761,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238532,
+              "dom": "op-accesskit-3659174697238532",
+              "role": "menuitem",
+              "label": "Choose a style",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                789,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238533,
+              "dom": "op-accesskit-3659174697238533",
+              "role": "menuitem",
+              "label": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                817,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            }
+          ],
+          "raster": {
+            "horizontal": [
+              28,
+              236
+            ],
+            "vertical": [
+              702,
+              849
+            ],
+            "strokes": [
+              [
+                32,
+                32,
+                32
+              ],
+              [
+                32,
+                32,
+                32
+              ],
+              [
+                32,
+                32,
+                32
+              ]
+            ],
+            "row": [
+              39,
+              39,
+              42
+            ]
+          }
+        },
+        "multiline-plus": {
+          "dock": [
+            20,
+            792.5,
+            551,
+            95.5
+          ],
+          "trigger": {
+            "id": 3659174697238528,
+            "dom": "op-accesskit-3659174697238528",
+            "role": "button",
+            "label": "Add to context",
+            "description": null,
+            "popup": "menu",
+            "expanded": "true",
+            "controls": "op-accesskit-3659174697238529",
+            "disabled": null,
+            "selected": null,
+            "tab": "0",
+            "box": [
+              27,
+              855.5,
+              24,
+              24
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "root": {
+            "id": 3659174697238529,
+            "dom": "op-accesskit-3659174697238529",
+            "role": "menu",
+            "label": "Add to context",
+            "description": null,
+            "popup": null,
+            "expanded": null,
+            "controls": null,
+            "disabled": null,
+            "selected": null,
+            "tab": "-1",
+            "box": [
+              27,
+              702.5,
+              210,
+              149
+            ],
+            "active": true,
+            "parent": "op-a11y-mirror"
+          },
+          "rows": [
+            {
+              "id": 3659174697238530,
+              "dom": "op-accesskit-3659174697238530",
+              "role": "menuitem",
+              "label": "Add image or file",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                734.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238531,
+              "dom": "op-accesskit-3659174697238531",
+              "role": "menuitem",
+              "label": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                762.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238532,
+              "dom": "op-accesskit-3659174697238532",
+              "role": "menuitem",
+              "label": "Choose a style",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                790.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238533,
+              "dom": "op-accesskit-3659174697238533",
+              "role": "menuitem",
+              "label": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                818.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            }
+          ],
+          "raster": {
+            "horizontal": [
+              28,
+              236
+            ],
+            "vertical": [
+              703.5,
+              850.5
+            ],
+            "strokes": [
+              [
+                32,
+                32,
+                32
+              ],
+              [
+                32,
+                32,
+                32
+              ],
+              [
+                32,
+                32,
+                32
+              ]
+            ],
+            "row": [
+              39,
+              39,
+              42
+            ]
+          }
+        },
+        "keyboard-space": {
+          "dock": [
+            20,
+            792.5,
+            551,
+            95.5
+          ],
+          "trigger": {
+            "id": 3659174697238528,
+            "dom": "op-accesskit-3659174697238528",
+            "role": "button",
+            "label": "Add to context",
+            "description": null,
+            "popup": "menu",
+            "expanded": "true",
+            "controls": "op-accesskit-3659174697238529",
+            "disabled": null,
+            "selected": null,
+            "tab": "0",
+            "box": [
+              27,
+              855.5,
+              24,
+              24
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "root": {
+            "id": 3659174697238529,
+            "dom": "op-accesskit-3659174697238529",
+            "role": "menu",
+            "label": "Add to context",
+            "description": null,
+            "popup": null,
+            "expanded": null,
+            "controls": null,
+            "disabled": null,
+            "selected": null,
+            "tab": "-1",
+            "box": [
+              27,
+              702.5,
+              210,
+              149
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "rows": [
+            {
+              "id": 3659174697238530,
+              "dom": "op-accesskit-3659174697238530",
+              "role": "menuitem",
+              "label": "Add image or file",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                734.5,
+                200,
+                28
+              ],
+              "active": true,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238531,
+              "dom": "op-accesskit-3659174697238531",
+              "role": "menuitem",
+              "label": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                762.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238532,
+              "dom": "op-accesskit-3659174697238532",
+              "role": "menuitem",
+              "label": "Choose a style",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                790.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238533,
+              "dom": "op-accesskit-3659174697238533",
+              "role": "menuitem",
+              "label": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                818.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            }
+          ],
+          "raster": {
+            "horizontal": [
+              28,
+              236
+            ],
+            "vertical": [
+              703.5,
+              850.5
+            ],
+            "strokes": [
+              [
+                32,
+                32,
+                32
+              ],
+              [
+                32,
+                32,
+                32
+              ],
+              [
+                32,
+                32,
+                32
+              ]
+            ],
+            "row": [
+              63,
+              63,
+              70
+            ]
+          }
+        },
+        "before-file-cancel": {
+          "dock": [
+            20,
+            792.5,
+            551,
+            95.5
+          ],
+          "trigger": {
+            "id": 3659174697238528,
+            "dom": "op-accesskit-3659174697238528",
+            "role": "button",
+            "label": "Add to context",
+            "description": null,
+            "popup": "menu",
+            "expanded": "true",
+            "controls": "op-accesskit-3659174697238529",
+            "disabled": null,
+            "selected": null,
+            "tab": "0",
+            "box": [
+              27,
+              855.5,
+              24,
+              24
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "root": {
+            "id": 3659174697238529,
+            "dom": "op-accesskit-3659174697238529",
+            "role": "menu",
+            "label": "Add to context",
+            "description": null,
+            "popup": null,
+            "expanded": null,
+            "controls": null,
+            "disabled": null,
+            "selected": null,
+            "tab": "-1",
+            "box": [
+              27,
+              702.5,
+              210,
+              149
+            ],
+            "active": true,
+            "parent": "op-a11y-mirror"
+          },
+          "rows": [
+            {
+              "id": 3659174697238530,
+              "dom": "op-accesskit-3659174697238530",
+              "role": "menuitem",
+              "label": "Add image or file",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                734.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238531,
+              "dom": "op-accesskit-3659174697238531",
+              "role": "menuitem",
+              "label": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                762.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238532,
+              "dom": "op-accesskit-3659174697238532",
+              "role": "menuitem",
+              "label": "Choose a style",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                790.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238533,
+              "dom": "op-accesskit-3659174697238533",
+              "role": "menuitem",
+              "label": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                818.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            }
+          ],
+          "raster": {
+            "horizontal": [
+              28,
+              236
+            ],
+            "vertical": [
+              703.5,
+              850.5
+            ],
+            "strokes": [
+              [
+                32,
+                32,
+                32
+              ],
+              [
+                32,
+                32,
+                32
+              ],
+              [
+                32,
+                32,
+                32
+              ]
+            ],
+            "row": [
+              39,
+              39,
+              42
+            ]
+          }
+        },
+        "keyboard-file": {
+          "dock": [
+            20,
+            792.5,
+            551,
+            95.5
+          ],
+          "trigger": {
+            "id": 3659174697238528,
+            "dom": "op-accesskit-3659174697238528",
+            "role": "button",
+            "label": "Add to context",
+            "description": null,
+            "popup": "menu",
+            "expanded": "true",
+            "controls": "op-accesskit-3659174697238529",
+            "disabled": null,
+            "selected": null,
+            "tab": "0",
+            "box": [
+              27,
+              855.5,
+              24,
+              24
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "root": {
+            "id": 3659174697238529,
+            "dom": "op-accesskit-3659174697238529",
+            "role": "menu",
+            "label": "Add to context",
+            "description": null,
+            "popup": null,
+            "expanded": null,
+            "controls": null,
+            "disabled": null,
+            "selected": null,
+            "tab": "-1",
+            "box": [
+              27,
+              702.5,
+              210,
+              149
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "rows": [
+            {
+              "id": 3659174697238530,
+              "dom": "op-accesskit-3659174697238530",
+              "role": "menuitem",
+              "label": "Add image or file",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                734.5,
+                200,
+                28
+              ],
+              "active": true,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238531,
+              "dom": "op-accesskit-3659174697238531",
+              "role": "menuitem",
+              "label": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                762.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238532,
+              "dom": "op-accesskit-3659174697238532",
+              "role": "menuitem",
+              "label": "Choose a style",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                790.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238533,
+              "dom": "op-accesskit-3659174697238533",
+              "role": "menuitem",
+              "label": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                818.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            }
+          ],
+          "raster": {
+            "horizontal": [
+              28,
+              236
+            ],
+            "vertical": [
+              703.5,
+              850.5
+            ],
+            "strokes": [
+              [
+                32,
+                32,
+                32
+              ],
+              [
+                32,
+                32,
+                32
+              ],
+              [
+                32,
+                32,
+                32
+              ]
+            ],
+            "row": [
+              63,
+              63,
+              70
+            ]
+          }
+        }
+      },
+      "caret": [
+        "329px",
+        "844px",
+        ""
+      ],
+      "beforeText": "6d596de3cbdbe6c2cb3a077f035d4d602aa738edf35b90d7c88f2f34f4de1fbc",
+      "fileModes": [
+        "selectSingle",
+        "selectSingle"
+      ],
+      "attached": [
+        20,
+        687.0999755859375,
+        551,
+        200.89999389648438
+      ],
+      "calls": [],
+      "events": [
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238529"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "beforeinput",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238529"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": " ",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": " ",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "ArrowDown",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "ArrowDown",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "x",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238532"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "x",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238532"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238532"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238532"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": " ",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": " ",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "ArrowDown",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "ArrowDown",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Enter",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238532"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Enter",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238532"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-accesskit-42111"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-a11y-mirror"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-43000"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-43000"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-3377699720527872"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": " ",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": " ",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Enter",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Enter",
+          "repeat": false,
+          "target": "op-ime-input"
+        }
+      ]
+    },
+    {
+      "mode": "verify",
+      "view": [
+        820,
+        900,
+        2
+      ],
+      "scheme": "light",
+      "sha256": "037ad3f2f61a3247572dcb0370249302cf4e4794a2d7b0cf5ffd4b30757fcfd0",
+      "steps": {
+        "blank-plus": {
+          "dock": [
+            90.5,
+            844,
+            639,
+            44
+          ],
+          "trigger": {
+            "id": 3659174697238528,
+            "dom": "op-accesskit-3659174697238528",
+            "role": "button",
+            "label": "Add to context",
+            "description": null,
+            "popup": "menu",
+            "expanded": "true",
+            "controls": "op-accesskit-3659174697238529",
+            "disabled": null,
+            "selected": null,
+            "tab": "0",
+            "box": [
+              97.5,
+              854,
+              24,
+              24
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "root": {
+            "id": 3659174697238529,
+            "dom": "op-accesskit-3659174697238529",
+            "role": "menu",
+            "label": "Add to context",
+            "description": null,
+            "popup": null,
+            "expanded": null,
+            "controls": null,
+            "disabled": null,
+            "selected": null,
+            "tab": "-1",
+            "box": [
+              97.5,
+              701,
+              210,
+              149
+            ],
+            "active": true,
+            "parent": "op-a11y-mirror"
+          },
+          "rows": [
+            {
+              "id": 3659174697238530,
+              "dom": "op-accesskit-3659174697238530",
+              "role": "menuitem",
+              "label": "Add image or file",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                102.5,
+                733,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238531,
+              "dom": "op-accesskit-3659174697238531",
+              "role": "menuitem",
+              "label": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                102.5,
+                761,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238532,
+              "dom": "op-accesskit-3659174697238532",
+              "role": "menuitem",
+              "label": "Choose a style",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                102.5,
+                789,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238533,
+              "dom": "op-accesskit-3659174697238533",
+              "role": "menuitem",
+              "label": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                102.5,
+                817,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            }
+          ],
+          "raster": {
+            "horizontal": [
+              98.5,
+              306.5
+            ],
+            "vertical": [
+              702,
+              849
+            ],
+            "strokes": [
+              [
+                228,
+                228,
+                231
+              ],
+              [
+                228,
+                228,
+                231
+              ],
+              [
+                228,
+                228,
+                231
+              ]
+            ],
+            "row": [
+              255,
+              255,
+              255
+            ]
+          },
+          "ax": [
+            {
+              "role": "button",
+              "name": "Add to context",
+              "ignored": false,
+              "props": {
+                "invalid": "false",
+                "focusable": true,
+                "hasPopup": "menu",
+                "expanded": true,
+                "controls": "op-accesskit-3659174697238529"
+              }
+            },
+            {
+              "role": "menu",
+              "name": "Add to context",
+              "ignored": false,
+              "props": {
+                "focusable": true,
+                "focused": true,
+                "orientation": "vertical"
+              }
+            },
+            {
+              "role": "menuitem",
+              "name": "Add image or file",
+              "ignored": false,
+              "props": {
+                "focusable": true
+              }
+            },
+            {
+              "role": "menuitem",
+              "name": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "ignored": false,
+              "props": {
+                "disabled": true,
+                "focusable": true
+              }
+            },
+            {
+              "role": "menuitem",
+              "name": "Choose a style",
+              "ignored": false,
+              "props": {
+                "focusable": true
+              }
+            },
+            {
+              "role": "menuitem",
+              "name": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "ignored": false,
+              "props": {
+                "disabled": true,
+                "focusable": true
+              }
+            }
+          ]
+        },
+        "selected-plus": {
+          "dock": [
+            20,
+            844,
+            551,
+            44
+          ],
+          "trigger": {
+            "id": 3659174697238528,
+            "dom": "op-accesskit-3659174697238528",
+            "role": "button",
+            "label": "Add to context",
+            "description": null,
+            "popup": "menu",
+            "expanded": "true",
+            "controls": "op-accesskit-3659174697238529",
+            "disabled": null,
+            "selected": null,
+            "tab": "0",
+            "box": [
+              27,
+              854,
+              24,
+              24
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "root": {
+            "id": 3659174697238529,
+            "dom": "op-accesskit-3659174697238529",
+            "role": "menu",
+            "label": "Add to context",
+            "description": null,
+            "popup": null,
+            "expanded": null,
+            "controls": null,
+            "disabled": null,
+            "selected": null,
+            "tab": "-1",
+            "box": [
+              27,
+              701,
+              210,
+              149
+            ],
+            "active": true,
+            "parent": "op-a11y-mirror"
+          },
+          "rows": [
+            {
+              "id": 3659174697238530,
+              "dom": "op-accesskit-3659174697238530",
+              "role": "menuitem",
+              "label": "Add image or file",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                733,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238531,
+              "dom": "op-accesskit-3659174697238531",
+              "role": "menuitem",
+              "label": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                761,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238532,
+              "dom": "op-accesskit-3659174697238532",
+              "role": "menuitem",
+              "label": "Choose a style",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                789,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238533,
+              "dom": "op-accesskit-3659174697238533",
+              "role": "menuitem",
+              "label": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                817,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            }
+          ],
+          "raster": {
+            "horizontal": [
+              28,
+              236
+            ],
+            "vertical": [
+              702,
+              849
+            ],
+            "strokes": [
+              [
+                228,
+                228,
+                231
+              ],
+              [
+                228,
+                228,
+                231
+              ],
+              [
+                228,
+                228,
+                231
+              ]
+            ],
+            "row": [
+              255,
+              255,
+              255
+            ]
+          }
+        },
+        "multiline-plus": {
+          "dock": [
+            20,
+            792.5,
+            551,
+            95.5
+          ],
+          "trigger": {
+            "id": 3659174697238528,
+            "dom": "op-accesskit-3659174697238528",
+            "role": "button",
+            "label": "Add to context",
+            "description": null,
+            "popup": "menu",
+            "expanded": "true",
+            "controls": "op-accesskit-3659174697238529",
+            "disabled": null,
+            "selected": null,
+            "tab": "0",
+            "box": [
+              27,
+              855.5,
+              24,
+              24
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "root": {
+            "id": 3659174697238529,
+            "dom": "op-accesskit-3659174697238529",
+            "role": "menu",
+            "label": "Add to context",
+            "description": null,
+            "popup": null,
+            "expanded": null,
+            "controls": null,
+            "disabled": null,
+            "selected": null,
+            "tab": "-1",
+            "box": [
+              27,
+              702.5,
+              210,
+              149
+            ],
+            "active": true,
+            "parent": "op-a11y-mirror"
+          },
+          "rows": [
+            {
+              "id": 3659174697238530,
+              "dom": "op-accesskit-3659174697238530",
+              "role": "menuitem",
+              "label": "Add image or file",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                734.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238531,
+              "dom": "op-accesskit-3659174697238531",
+              "role": "menuitem",
+              "label": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                762.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238532,
+              "dom": "op-accesskit-3659174697238532",
+              "role": "menuitem",
+              "label": "Choose a style",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                790.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238533,
+              "dom": "op-accesskit-3659174697238533",
+              "role": "menuitem",
+              "label": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                818.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            }
+          ],
+          "raster": {
+            "horizontal": [
+              28,
+              236
+            ],
+            "vertical": [
+              703.5,
+              850.5
+            ],
+            "strokes": [
+              [
+                228,
+                228,
+                231
+              ],
+              [
+                228,
+                228,
+                231
+              ],
+              [
+                228,
+                228,
+                231
+              ]
+            ],
+            "row": [
+              255,
+              255,
+              255
+            ]
+          }
+        },
+        "keyboard-space": {
+          "dock": [
+            20,
+            792.5,
+            551,
+            95.5
+          ],
+          "trigger": {
+            "id": 3659174697238528,
+            "dom": "op-accesskit-3659174697238528",
+            "role": "button",
+            "label": "Add to context",
+            "description": null,
+            "popup": "menu",
+            "expanded": "true",
+            "controls": "op-accesskit-3659174697238529",
+            "disabled": null,
+            "selected": null,
+            "tab": "0",
+            "box": [
+              27,
+              855.5,
+              24,
+              24
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "root": {
+            "id": 3659174697238529,
+            "dom": "op-accesskit-3659174697238529",
+            "role": "menu",
+            "label": "Add to context",
+            "description": null,
+            "popup": null,
+            "expanded": null,
+            "controls": null,
+            "disabled": null,
+            "selected": null,
+            "tab": "-1",
+            "box": [
+              27,
+              702.5,
+              210,
+              149
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "rows": [
+            {
+              "id": 3659174697238530,
+              "dom": "op-accesskit-3659174697238530",
+              "role": "menuitem",
+              "label": "Add image or file",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                734.5,
+                200,
+                28
+              ],
+              "active": true,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238531,
+              "dom": "op-accesskit-3659174697238531",
+              "role": "menuitem",
+              "label": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                762.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238532,
+              "dom": "op-accesskit-3659174697238532",
+              "role": "menuitem",
+              "label": "Choose a style",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                790.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238533,
+              "dom": "op-accesskit-3659174697238533",
+              "role": "menuitem",
+              "label": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                818.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            }
+          ],
+          "raster": {
+            "horizontal": [
+              28,
+              236
+            ],
+            "vertical": [
+              703.5,
+              850.5
+            ],
+            "strokes": [
+              [
+                228,
+                228,
+                231
+              ],
+              [
+                228,
+                228,
+                231
+              ],
+              [
+                228,
+                228,
+                231
+              ]
+            ],
+            "row": [
+              244,
+              244,
+              245
+            ]
+          }
+        },
+        "before-file-cancel": {
+          "dock": [
+            20,
+            792.5,
+            551,
+            95.5
+          ],
+          "trigger": {
+            "id": 3659174697238528,
+            "dom": "op-accesskit-3659174697238528",
+            "role": "button",
+            "label": "Add to context",
+            "description": null,
+            "popup": "menu",
+            "expanded": "true",
+            "controls": "op-accesskit-3659174697238529",
+            "disabled": null,
+            "selected": null,
+            "tab": "0",
+            "box": [
+              27,
+              855.5,
+              24,
+              24
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "root": {
+            "id": 3659174697238529,
+            "dom": "op-accesskit-3659174697238529",
+            "role": "menu",
+            "label": "Add to context",
+            "description": null,
+            "popup": null,
+            "expanded": null,
+            "controls": null,
+            "disabled": null,
+            "selected": null,
+            "tab": "-1",
+            "box": [
+              27,
+              702.5,
+              210,
+              149
+            ],
+            "active": true,
+            "parent": "op-a11y-mirror"
+          },
+          "rows": [
+            {
+              "id": 3659174697238530,
+              "dom": "op-accesskit-3659174697238530",
+              "role": "menuitem",
+              "label": "Add image or file",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                734.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238531,
+              "dom": "op-accesskit-3659174697238531",
+              "role": "menuitem",
+              "label": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                762.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238532,
+              "dom": "op-accesskit-3659174697238532",
+              "role": "menuitem",
+              "label": "Choose a style",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                790.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238533,
+              "dom": "op-accesskit-3659174697238533",
+              "role": "menuitem",
+              "label": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                818.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            }
+          ],
+          "raster": {
+            "horizontal": [
+              28,
+              236
+            ],
+            "vertical": [
+              703.5,
+              850.5
+            ],
+            "strokes": [
+              [
+                228,
+                228,
+                231
+              ],
+              [
+                228,
+                228,
+                231
+              ],
+              [
+                228,
+                228,
+                231
+              ]
+            ],
+            "row": [
+              255,
+              255,
+              255
+            ]
+          }
+        },
+        "keyboard-file": {
+          "dock": [
+            20,
+            792.5,
+            551,
+            95.5
+          ],
+          "trigger": {
+            "id": 3659174697238528,
+            "dom": "op-accesskit-3659174697238528",
+            "role": "button",
+            "label": "Add to context",
+            "description": null,
+            "popup": "menu",
+            "expanded": "true",
+            "controls": "op-accesskit-3659174697238529",
+            "disabled": null,
+            "selected": null,
+            "tab": "0",
+            "box": [
+              27,
+              855.5,
+              24,
+              24
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "root": {
+            "id": 3659174697238529,
+            "dom": "op-accesskit-3659174697238529",
+            "role": "menu",
+            "label": "Add to context",
+            "description": null,
+            "popup": null,
+            "expanded": null,
+            "controls": null,
+            "disabled": null,
+            "selected": null,
+            "tab": "-1",
+            "box": [
+              27,
+              702.5,
+              210,
+              149
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "rows": [
+            {
+              "id": 3659174697238530,
+              "dom": "op-accesskit-3659174697238530",
+              "role": "menuitem",
+              "label": "Add image or file",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                734.5,
+                200,
+                28
+              ],
+              "active": true,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238531,
+              "dom": "op-accesskit-3659174697238531",
+              "role": "menuitem",
+              "label": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                762.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238532,
+              "dom": "op-accesskit-3659174697238532",
+              "role": "menuitem",
+              "label": "Choose a style",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                790.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238533,
+              "dom": "op-accesskit-3659174697238533",
+              "role": "menuitem",
+              "label": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                32,
+                818.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            }
+          ],
+          "raster": {
+            "horizontal": [
+              28,
+              236
+            ],
+            "vertical": [
+              703.5,
+              850.5
+            ],
+            "strokes": [
+              [
+                228,
+                228,
+                231
+              ],
+              [
+                228,
+                228,
+                231
+              ],
+              [
+                228,
+                228,
+                231
+              ]
+            ],
+            "row": [
+              244,
+              244,
+              245
+            ]
+          }
+        }
+      },
+      "caret": [
+        "329px",
+        "844px",
+        ""
+      ],
+      "beforeText": "41e958c8cfb2197d7e3ec0d8d3e67e863ebae1b55bce690351aef6c95efb3bbf",
+      "fileModes": [
+        "selectSingle",
+        "selectSingle"
+      ],
+      "attached": [
+        20,
+        687.0999755859375,
+        551,
+        200.89999389648438
+      ],
+      "calls": [],
+      "events": [
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238529"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "beforeinput",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238529"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": " ",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": " ",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "ArrowDown",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "ArrowDown",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "x",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238532"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "x",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238532"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238532"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238532"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": " ",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": " ",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "ArrowDown",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "ArrowDown",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Enter",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238532"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Enter",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238532"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-accesskit-42111"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-accesskit-42111"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-43000"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-43000"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-3377699720527872"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": " ",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": " ",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Enter",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Enter",
+          "repeat": false,
+          "target": "op-ime-input"
+        }
+      ]
+    },
+    {
+      "mode": "verify",
+      "view": [
+        1298,
+        1029,
+        2
+      ],
+      "scheme": "dark",
+      "sha256": "037ad3f2f61a3247572dcb0370249302cf4e4794a2d7b0cf5ffd4b30757fcfd0",
+      "steps": {
+        "blank-plus": {
+          "dock": [
+            329.5,
+            973,
+            639,
+            44
+          ],
+          "trigger": {
+            "id": 3659174697238528,
+            "dom": "op-accesskit-3659174697238528",
+            "role": "button",
+            "label": "Add to context",
+            "description": null,
+            "popup": "menu",
+            "expanded": "true",
+            "controls": "op-accesskit-3659174697238529",
+            "disabled": null,
+            "selected": null,
+            "tab": "0",
+            "box": [
+              336.5,
+              983,
+              24,
+              24
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "root": {
+            "id": 3659174697238529,
+            "dom": "op-accesskit-3659174697238529",
+            "role": "menu",
+            "label": "Add to context",
+            "description": null,
+            "popup": null,
+            "expanded": null,
+            "controls": null,
+            "disabled": null,
+            "selected": null,
+            "tab": "-1",
+            "box": [
+              336.5,
+              830,
+              210,
+              149
+            ],
+            "active": true,
+            "parent": "op-a11y-mirror"
+          },
+          "rows": [
+            {
+              "id": 3659174697238530,
+              "dom": "op-accesskit-3659174697238530",
+              "role": "menuitem",
+              "label": "Add image or file",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                341.5,
+                862,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238531,
+              "dom": "op-accesskit-3659174697238531",
+              "role": "menuitem",
+              "label": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                341.5,
+                890,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238532,
+              "dom": "op-accesskit-3659174697238532",
+              "role": "menuitem",
+              "label": "Choose a style",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                341.5,
+                918,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238533,
+              "dom": "op-accesskit-3659174697238533",
+              "role": "menuitem",
+              "label": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                341.5,
+                946,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            }
+          ],
+          "raster": {
+            "horizontal": [
+              337.5,
+              545.5
+            ],
+            "vertical": [
+              831,
+              978
+            ],
+            "strokes": [
+              [
+                32,
+                32,
+                32
+              ],
+              [
+                32,
+                32,
+                32
+              ],
+              [
+                32,
+                32,
+                32
+              ]
+            ],
+            "row": [
+              39,
+              39,
+              42
+            ]
+          },
+          "ax": [
+            {
+              "role": "button",
+              "name": "Add to context",
+              "ignored": false,
+              "props": {
+                "invalid": "false",
+                "focusable": true,
+                "hasPopup": "menu",
+                "expanded": true,
+                "controls": "op-accesskit-3659174697238529"
+              }
+            },
+            {
+              "role": "menu",
+              "name": "Add to context",
+              "ignored": false,
+              "props": {
+                "focusable": true,
+                "focused": true,
+                "orientation": "vertical"
+              }
+            },
+            {
+              "role": "menuitem",
+              "name": "Add image or file",
+              "ignored": false,
+              "props": {
+                "focusable": true
+              }
+            },
+            {
+              "role": "menuitem",
+              "name": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "ignored": false,
+              "props": {
+                "disabled": true,
+                "focusable": true
+              }
+            },
+            {
+              "role": "menuitem",
+              "name": "Choose a style",
+              "ignored": false,
+              "props": {
+                "focusable": true
+              }
+            },
+            {
+              "role": "menuitem",
+              "name": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "ignored": false,
+              "props": {
+                "disabled": true,
+                "focusable": true
+              }
+            }
+          ]
+        },
+        "selected-plus": {
+          "dock": [
+            215,
+            973,
+            639,
+            44
+          ],
+          "trigger": {
+            "id": 3659174697238528,
+            "dom": "op-accesskit-3659174697238528",
+            "role": "button",
+            "label": "Add to context",
+            "description": null,
+            "popup": "menu",
+            "expanded": "true",
+            "controls": "op-accesskit-3659174697238529",
+            "disabled": null,
+            "selected": null,
+            "tab": "0",
+            "box": [
+              222,
+              983,
+              24,
+              24
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "root": {
+            "id": 3659174697238529,
+            "dom": "op-accesskit-3659174697238529",
+            "role": "menu",
+            "label": "Add to context",
+            "description": null,
+            "popup": null,
+            "expanded": null,
+            "controls": null,
+            "disabled": null,
+            "selected": null,
+            "tab": "-1",
+            "box": [
+              222,
+              830,
+              210,
+              149
+            ],
+            "active": true,
+            "parent": "op-a11y-mirror"
+          },
+          "rows": [
+            {
+              "id": 3659174697238530,
+              "dom": "op-accesskit-3659174697238530",
+              "role": "menuitem",
+              "label": "Add image or file",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                862,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238531,
+              "dom": "op-accesskit-3659174697238531",
+              "role": "menuitem",
+              "label": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                890,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238532,
+              "dom": "op-accesskit-3659174697238532",
+              "role": "menuitem",
+              "label": "Choose a style",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                918,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238533,
+              "dom": "op-accesskit-3659174697238533",
+              "role": "menuitem",
+              "label": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                946,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            }
+          ],
+          "raster": {
+            "horizontal": [
+              223,
+              431
+            ],
+            "vertical": [
+              831,
+              978
+            ],
+            "strokes": [
+              [
+                32,
+                32,
+                32
+              ],
+              [
+                32,
+                32,
+                32
+              ],
+              [
+                32,
+                32,
+                32
+              ]
+            ],
+            "row": [
+              39,
+              39,
+              42
+            ]
+          }
+        },
+        "multiline-plus": {
+          "dock": [
+            215,
+            921.5,
+            639,
+            95.5
+          ],
+          "trigger": {
+            "id": 3659174697238528,
+            "dom": "op-accesskit-3659174697238528",
+            "role": "button",
+            "label": "Add to context",
+            "description": null,
+            "popup": "menu",
+            "expanded": "true",
+            "controls": "op-accesskit-3659174697238529",
+            "disabled": null,
+            "selected": null,
+            "tab": "0",
+            "box": [
+              222,
+              984.5,
+              24,
+              24
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "root": {
+            "id": 3659174697238529,
+            "dom": "op-accesskit-3659174697238529",
+            "role": "menu",
+            "label": "Add to context",
+            "description": null,
+            "popup": null,
+            "expanded": null,
+            "controls": null,
+            "disabled": null,
+            "selected": null,
+            "tab": "-1",
+            "box": [
+              222,
+              831.5,
+              210,
+              149
+            ],
+            "active": true,
+            "parent": "op-a11y-mirror"
+          },
+          "rows": [
+            {
+              "id": 3659174697238530,
+              "dom": "op-accesskit-3659174697238530",
+              "role": "menuitem",
+              "label": "Add image or file",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                863.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238531,
+              "dom": "op-accesskit-3659174697238531",
+              "role": "menuitem",
+              "label": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                891.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238532,
+              "dom": "op-accesskit-3659174697238532",
+              "role": "menuitem",
+              "label": "Choose a style",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                919.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238533,
+              "dom": "op-accesskit-3659174697238533",
+              "role": "menuitem",
+              "label": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                947.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            }
+          ],
+          "raster": {
+            "horizontal": [
+              223,
+              431
+            ],
+            "vertical": [
+              832.5,
+              979.5
+            ],
+            "strokes": [
+              [
+                32,
+                32,
+                32
+              ],
+              [
+                32,
+                32,
+                32
+              ],
+              [
+                32,
+                32,
+                32
+              ]
+            ],
+            "row": [
+              39,
+              39,
+              42
+            ]
+          }
+        },
+        "keyboard-space": {
+          "dock": [
+            215,
+            921.5,
+            639,
+            95.5
+          ],
+          "trigger": {
+            "id": 3659174697238528,
+            "dom": "op-accesskit-3659174697238528",
+            "role": "button",
+            "label": "Add to context",
+            "description": null,
+            "popup": "menu",
+            "expanded": "true",
+            "controls": "op-accesskit-3659174697238529",
+            "disabled": null,
+            "selected": null,
+            "tab": "0",
+            "box": [
+              222,
+              984.5,
+              24,
+              24
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "root": {
+            "id": 3659174697238529,
+            "dom": "op-accesskit-3659174697238529",
+            "role": "menu",
+            "label": "Add to context",
+            "description": null,
+            "popup": null,
+            "expanded": null,
+            "controls": null,
+            "disabled": null,
+            "selected": null,
+            "tab": "-1",
+            "box": [
+              222,
+              831.5,
+              210,
+              149
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "rows": [
+            {
+              "id": 3659174697238530,
+              "dom": "op-accesskit-3659174697238530",
+              "role": "menuitem",
+              "label": "Add image or file",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                863.5,
+                200,
+                28
+              ],
+              "active": true,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238531,
+              "dom": "op-accesskit-3659174697238531",
+              "role": "menuitem",
+              "label": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                891.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238532,
+              "dom": "op-accesskit-3659174697238532",
+              "role": "menuitem",
+              "label": "Choose a style",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                919.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238533,
+              "dom": "op-accesskit-3659174697238533",
+              "role": "menuitem",
+              "label": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                947.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            }
+          ],
+          "raster": {
+            "horizontal": [
+              223,
+              431
+            ],
+            "vertical": [
+              832.5,
+              979.5
+            ],
+            "strokes": [
+              [
+                32,
+                32,
+                32
+              ],
+              [
+                32,
+                32,
+                32
+              ],
+              [
+                32,
+                32,
+                32
+              ]
+            ],
+            "row": [
+              63,
+              63,
+              70
+            ]
+          }
+        },
+        "before-file-cancel": {
+          "dock": [
+            215,
+            921.5,
+            639,
+            95.5
+          ],
+          "trigger": {
+            "id": 3659174697238528,
+            "dom": "op-accesskit-3659174697238528",
+            "role": "button",
+            "label": "Add to context",
+            "description": null,
+            "popup": "menu",
+            "expanded": "true",
+            "controls": "op-accesskit-3659174697238529",
+            "disabled": null,
+            "selected": null,
+            "tab": "0",
+            "box": [
+              222,
+              984.5,
+              24,
+              24
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "root": {
+            "id": 3659174697238529,
+            "dom": "op-accesskit-3659174697238529",
+            "role": "menu",
+            "label": "Add to context",
+            "description": null,
+            "popup": null,
+            "expanded": null,
+            "controls": null,
+            "disabled": null,
+            "selected": null,
+            "tab": "-1",
+            "box": [
+              222,
+              831.5,
+              210,
+              149
+            ],
+            "active": true,
+            "parent": "op-a11y-mirror"
+          },
+          "rows": [
+            {
+              "id": 3659174697238530,
+              "dom": "op-accesskit-3659174697238530",
+              "role": "menuitem",
+              "label": "Add image or file",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                863.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238531,
+              "dom": "op-accesskit-3659174697238531",
+              "role": "menuitem",
+              "label": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                891.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238532,
+              "dom": "op-accesskit-3659174697238532",
+              "role": "menuitem",
+              "label": "Choose a style",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                919.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238533,
+              "dom": "op-accesskit-3659174697238533",
+              "role": "menuitem",
+              "label": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                947.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            }
+          ],
+          "raster": {
+            "horizontal": [
+              223,
+              431
+            ],
+            "vertical": [
+              832.5,
+              979.5
+            ],
+            "strokes": [
+              [
+                32,
+                32,
+                32
+              ],
+              [
+                32,
+                32,
+                32
+              ],
+              [
+                32,
+                32,
+                32
+              ]
+            ],
+            "row": [
+              39,
+              39,
+              42
+            ]
+          }
+        },
+        "keyboard-file": {
+          "dock": [
+            215,
+            921.5,
+            639,
+            95.5
+          ],
+          "trigger": {
+            "id": 3659174697238528,
+            "dom": "op-accesskit-3659174697238528",
+            "role": "button",
+            "label": "Add to context",
+            "description": null,
+            "popup": "menu",
+            "expanded": "true",
+            "controls": "op-accesskit-3659174697238529",
+            "disabled": null,
+            "selected": null,
+            "tab": "0",
+            "box": [
+              222,
+              984.5,
+              24,
+              24
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "root": {
+            "id": 3659174697238529,
+            "dom": "op-accesskit-3659174697238529",
+            "role": "menu",
+            "label": "Add to context",
+            "description": null,
+            "popup": null,
+            "expanded": null,
+            "controls": null,
+            "disabled": null,
+            "selected": null,
+            "tab": "-1",
+            "box": [
+              222,
+              831.5,
+              210,
+              149
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "rows": [
+            {
+              "id": 3659174697238530,
+              "dom": "op-accesskit-3659174697238530",
+              "role": "menuitem",
+              "label": "Add image or file",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                863.5,
+                200,
+                28
+              ],
+              "active": true,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238531,
+              "dom": "op-accesskit-3659174697238531",
+              "role": "menuitem",
+              "label": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                891.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238532,
+              "dom": "op-accesskit-3659174697238532",
+              "role": "menuitem",
+              "label": "Choose a style",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                919.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238533,
+              "dom": "op-accesskit-3659174697238533",
+              "role": "menuitem",
+              "label": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                947.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            }
+          ],
+          "raster": {
+            "horizontal": [
+              223,
+              431
+            ],
+            "vertical": [
+              832.5,
+              979.5
+            ],
+            "strokes": [
+              [
+                32,
+                32,
+                32
+              ],
+              [
+                32,
+                32,
+                32
+              ],
+              [
+                32,
+                32,
+                32
+              ]
+            ],
+            "row": [
+              63,
+              63,
+              70
+            ]
+          }
+        }
+      },
+      "caret": [
+        "524px",
+        "973px",
+        ""
+      ],
+      "beforeText": "2f5ed562d7116cb6d4a2e7c518612551c907aef5df4b5e012339ec8852cf6d2b",
+      "fileModes": [
+        "selectSingle",
+        "selectSingle"
+      ],
+      "attached": [
+        215,
+        816.0999755859375,
+        639,
+        200.89999389648438
+      ],
+      "calls": [],
+      "events": [
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238529"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238529"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "beforeinput",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238529"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": " ",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": " ",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "ArrowDown",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "ArrowDown",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "x",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238532"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "x",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238532"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238532"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238532"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": " ",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": " ",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "ArrowDown",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "ArrowDown",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Enter",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238532"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Enter",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238532"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-accesskit-42111"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-accesskit-42111"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-43000"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-43000"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-3377699720527872"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": " ",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": " ",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Enter",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Enter",
+          "repeat": false,
+          "target": "op-ime-input"
+        }
+      ]
+    },
+    {
+      "mode": "verify",
+      "view": [
+        1298,
+        1029,
+        2
+      ],
+      "scheme": "light",
+      "sha256": "037ad3f2f61a3247572dcb0370249302cf4e4794a2d7b0cf5ffd4b30757fcfd0",
+      "steps": {
+        "blank-plus": {
+          "dock": [
+            329.5,
+            973,
+            639,
+            44
+          ],
+          "trigger": {
+            "id": 3659174697238528,
+            "dom": "op-accesskit-3659174697238528",
+            "role": "button",
+            "label": "Add to context",
+            "description": null,
+            "popup": "menu",
+            "expanded": "true",
+            "controls": "op-accesskit-3659174697238529",
+            "disabled": null,
+            "selected": null,
+            "tab": "0",
+            "box": [
+              336.5,
+              983,
+              24,
+              24
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "root": {
+            "id": 3659174697238529,
+            "dom": "op-accesskit-3659174697238529",
+            "role": "menu",
+            "label": "Add to context",
+            "description": null,
+            "popup": null,
+            "expanded": null,
+            "controls": null,
+            "disabled": null,
+            "selected": null,
+            "tab": "-1",
+            "box": [
+              336.5,
+              830,
+              210,
+              149
+            ],
+            "active": true,
+            "parent": "op-a11y-mirror"
+          },
+          "rows": [
+            {
+              "id": 3659174697238530,
+              "dom": "op-accesskit-3659174697238530",
+              "role": "menuitem",
+              "label": "Add image or file",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                341.5,
+                862,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238531,
+              "dom": "op-accesskit-3659174697238531",
+              "role": "menuitem",
+              "label": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                341.5,
+                890,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238532,
+              "dom": "op-accesskit-3659174697238532",
+              "role": "menuitem",
+              "label": "Choose a style",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                341.5,
+                918,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238533,
+              "dom": "op-accesskit-3659174697238533",
+              "role": "menuitem",
+              "label": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                341.5,
+                946,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            }
+          ],
+          "raster": {
+            "horizontal": [
+              337.5,
+              545.5
+            ],
+            "vertical": [
+              831,
+              978
+            ],
+            "strokes": [
+              [
+                228,
+                228,
+                231
+              ],
+              [
+                228,
+                228,
+                231
+              ],
+              [
+                228,
+                228,
+                231
+              ]
+            ],
+            "row": [
+              255,
+              255,
+              255
+            ]
+          },
+          "ax": [
+            {
+              "role": "button",
+              "name": "Add to context",
+              "ignored": false,
+              "props": {
+                "invalid": "false",
+                "focusable": true,
+                "hasPopup": "menu",
+                "expanded": true,
+                "controls": "op-accesskit-3659174697238529"
+              }
+            },
+            {
+              "role": "menu",
+              "name": "Add to context",
+              "ignored": false,
+              "props": {
+                "focusable": true,
+                "focused": true,
+                "orientation": "vertical"
+              }
+            },
+            {
+              "role": "menuitem",
+              "name": "Add image or file",
+              "ignored": false,
+              "props": {
+                "focusable": true
+              }
+            },
+            {
+              "role": "menuitem",
+              "name": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "ignored": false,
+              "props": {
+                "disabled": true,
+                "focusable": true
+              }
+            },
+            {
+              "role": "menuitem",
+              "name": "Choose a style",
+              "ignored": false,
+              "props": {
+                "focusable": true
+              }
+            },
+            {
+              "role": "menuitem",
+              "name": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "ignored": false,
+              "props": {
+                "disabled": true,
+                "focusable": true
+              }
+            }
+          ]
+        },
+        "selected-plus": {
+          "dock": [
+            215,
+            973,
+            639,
+            44
+          ],
+          "trigger": {
+            "id": 3659174697238528,
+            "dom": "op-accesskit-3659174697238528",
+            "role": "button",
+            "label": "Add to context",
+            "description": null,
+            "popup": "menu",
+            "expanded": "true",
+            "controls": "op-accesskit-3659174697238529",
+            "disabled": null,
+            "selected": null,
+            "tab": "0",
+            "box": [
+              222,
+              983,
+              24,
+              24
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "root": {
+            "id": 3659174697238529,
+            "dom": "op-accesskit-3659174697238529",
+            "role": "menu",
+            "label": "Add to context",
+            "description": null,
+            "popup": null,
+            "expanded": null,
+            "controls": null,
+            "disabled": null,
+            "selected": null,
+            "tab": "-1",
+            "box": [
+              222,
+              830,
+              210,
+              149
+            ],
+            "active": true,
+            "parent": "op-a11y-mirror"
+          },
+          "rows": [
+            {
+              "id": 3659174697238530,
+              "dom": "op-accesskit-3659174697238530",
+              "role": "menuitem",
+              "label": "Add image or file",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                862,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238531,
+              "dom": "op-accesskit-3659174697238531",
+              "role": "menuitem",
+              "label": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                890,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238532,
+              "dom": "op-accesskit-3659174697238532",
+              "role": "menuitem",
+              "label": "Choose a style",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                918,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238533,
+              "dom": "op-accesskit-3659174697238533",
+              "role": "menuitem",
+              "label": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                946,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            }
+          ],
+          "raster": {
+            "horizontal": [
+              223,
+              431
+            ],
+            "vertical": [
+              831,
+              978
+            ],
+            "strokes": [
+              [
+                228,
+                228,
+                231
+              ],
+              [
+                228,
+                228,
+                231
+              ],
+              [
+                228,
+                228,
+                231
+              ]
+            ],
+            "row": [
+              255,
+              255,
+              255
+            ]
+          }
+        },
+        "multiline-plus": {
+          "dock": [
+            215,
+            921.5,
+            639,
+            95.5
+          ],
+          "trigger": {
+            "id": 3659174697238528,
+            "dom": "op-accesskit-3659174697238528",
+            "role": "button",
+            "label": "Add to context",
+            "description": null,
+            "popup": "menu",
+            "expanded": "true",
+            "controls": "op-accesskit-3659174697238529",
+            "disabled": null,
+            "selected": null,
+            "tab": "0",
+            "box": [
+              222,
+              984.5,
+              24,
+              24
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "root": {
+            "id": 3659174697238529,
+            "dom": "op-accesskit-3659174697238529",
+            "role": "menu",
+            "label": "Add to context",
+            "description": null,
+            "popup": null,
+            "expanded": null,
+            "controls": null,
+            "disabled": null,
+            "selected": null,
+            "tab": "-1",
+            "box": [
+              222,
+              831.5,
+              210,
+              149
+            ],
+            "active": true,
+            "parent": "op-a11y-mirror"
+          },
+          "rows": [
+            {
+              "id": 3659174697238530,
+              "dom": "op-accesskit-3659174697238530",
+              "role": "menuitem",
+              "label": "Add image or file",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                863.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238531,
+              "dom": "op-accesskit-3659174697238531",
+              "role": "menuitem",
+              "label": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                891.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238532,
+              "dom": "op-accesskit-3659174697238532",
+              "role": "menuitem",
+              "label": "Choose a style",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                919.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238533,
+              "dom": "op-accesskit-3659174697238533",
+              "role": "menuitem",
+              "label": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                947.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            }
+          ],
+          "raster": {
+            "horizontal": [
+              223,
+              431
+            ],
+            "vertical": [
+              832.5,
+              979.5
+            ],
+            "strokes": [
+              [
+                228,
+                228,
+                231
+              ],
+              [
+                228,
+                228,
+                231
+              ],
+              [
+                228,
+                228,
+                231
+              ]
+            ],
+            "row": [
+              255,
+              255,
+              255
+            ]
+          }
+        },
+        "keyboard-space": {
+          "dock": [
+            215,
+            921.5,
+            639,
+            95.5
+          ],
+          "trigger": {
+            "id": 3659174697238528,
+            "dom": "op-accesskit-3659174697238528",
+            "role": "button",
+            "label": "Add to context",
+            "description": null,
+            "popup": "menu",
+            "expanded": "true",
+            "controls": "op-accesskit-3659174697238529",
+            "disabled": null,
+            "selected": null,
+            "tab": "0",
+            "box": [
+              222,
+              984.5,
+              24,
+              24
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "root": {
+            "id": 3659174697238529,
+            "dom": "op-accesskit-3659174697238529",
+            "role": "menu",
+            "label": "Add to context",
+            "description": null,
+            "popup": null,
+            "expanded": null,
+            "controls": null,
+            "disabled": null,
+            "selected": null,
+            "tab": "-1",
+            "box": [
+              222,
+              831.5,
+              210,
+              149
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "rows": [
+            {
+              "id": 3659174697238530,
+              "dom": "op-accesskit-3659174697238530",
+              "role": "menuitem",
+              "label": "Add image or file",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                863.5,
+                200,
+                28
+              ],
+              "active": true,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238531,
+              "dom": "op-accesskit-3659174697238531",
+              "role": "menuitem",
+              "label": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                891.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238532,
+              "dom": "op-accesskit-3659174697238532",
+              "role": "menuitem",
+              "label": "Choose a style",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                919.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238533,
+              "dom": "op-accesskit-3659174697238533",
+              "role": "menuitem",
+              "label": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                947.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            }
+          ],
+          "raster": {
+            "horizontal": [
+              223,
+              431
+            ],
+            "vertical": [
+              832.5,
+              979.5
+            ],
+            "strokes": [
+              [
+                228,
+                228,
+                231
+              ],
+              [
+                228,
+                228,
+                231
+              ],
+              [
+                228,
+                228,
+                231
+              ]
+            ],
+            "row": [
+              244,
+              244,
+              245
+            ]
+          }
+        },
+        "before-file-cancel": {
+          "dock": [
+            215,
+            921.5,
+            639,
+            95.5
+          ],
+          "trigger": {
+            "id": 3659174697238528,
+            "dom": "op-accesskit-3659174697238528",
+            "role": "button",
+            "label": "Add to context",
+            "description": null,
+            "popup": "menu",
+            "expanded": "true",
+            "controls": "op-accesskit-3659174697238529",
+            "disabled": null,
+            "selected": null,
+            "tab": "0",
+            "box": [
+              222,
+              984.5,
+              24,
+              24
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "root": {
+            "id": 3659174697238529,
+            "dom": "op-accesskit-3659174697238529",
+            "role": "menu",
+            "label": "Add to context",
+            "description": null,
+            "popup": null,
+            "expanded": null,
+            "controls": null,
+            "disabled": null,
+            "selected": null,
+            "tab": "-1",
+            "box": [
+              222,
+              831.5,
+              210,
+              149
+            ],
+            "active": true,
+            "parent": "op-a11y-mirror"
+          },
+          "rows": [
+            {
+              "id": 3659174697238530,
+              "dom": "op-accesskit-3659174697238530",
+              "role": "menuitem",
+              "label": "Add image or file",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                863.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238531,
+              "dom": "op-accesskit-3659174697238531",
+              "role": "menuitem",
+              "label": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                891.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238532,
+              "dom": "op-accesskit-3659174697238532",
+              "role": "menuitem",
+              "label": "Choose a style",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                919.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238533,
+              "dom": "op-accesskit-3659174697238533",
+              "role": "menuitem",
+              "label": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                947.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            }
+          ],
+          "raster": {
+            "horizontal": [
+              223,
+              431
+            ],
+            "vertical": [
+              832.5,
+              979.5
+            ],
+            "strokes": [
+              [
+                228,
+                228,
+                231
+              ],
+              [
+                228,
+                228,
+                231
+              ],
+              [
+                228,
+                228,
+                231
+              ]
+            ],
+            "row": [
+              255,
+              255,
+              255
+            ]
+          }
+        },
+        "keyboard-file": {
+          "dock": [
+            215,
+            921.5,
+            639,
+            95.5
+          ],
+          "trigger": {
+            "id": 3659174697238528,
+            "dom": "op-accesskit-3659174697238528",
+            "role": "button",
+            "label": "Add to context",
+            "description": null,
+            "popup": "menu",
+            "expanded": "true",
+            "controls": "op-accesskit-3659174697238529",
+            "disabled": null,
+            "selected": null,
+            "tab": "0",
+            "box": [
+              222,
+              984.5,
+              24,
+              24
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "root": {
+            "id": 3659174697238529,
+            "dom": "op-accesskit-3659174697238529",
+            "role": "menu",
+            "label": "Add to context",
+            "description": null,
+            "popup": null,
+            "expanded": null,
+            "controls": null,
+            "disabled": null,
+            "selected": null,
+            "tab": "-1",
+            "box": [
+              222,
+              831.5,
+              210,
+              149
+            ],
+            "active": false,
+            "parent": "op-a11y-mirror"
+          },
+          "rows": [
+            {
+              "id": 3659174697238530,
+              "dom": "op-accesskit-3659174697238530",
+              "role": "menuitem",
+              "label": "Add image or file",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                863.5,
+                200,
+                28
+              ],
+              "active": true,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238531,
+              "dom": "op-accesskit-3659174697238531",
+              "role": "menuitem",
+              "label": "Add from workspace",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                891.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238532,
+              "dom": "op-accesskit-3659174697238532",
+              "role": "menuitem",
+              "label": "Choose a style",
+              "description": null,
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": null,
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                919.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            },
+            {
+              "id": 3659174697238533,
+              "dom": "op-accesskit-3659174697238533",
+              "role": "menuitem",
+              "label": "Pick a skill",
+              "description": "Not available in OpenPencil",
+              "popup": null,
+              "expanded": null,
+              "controls": null,
+              "disabled": "true",
+              "selected": null,
+              "tab": "-1",
+              "box": [
+                227,
+                947.5,
+                200,
+                28
+              ],
+              "active": false,
+              "parent": "op-accesskit-3659174697238529"
+            }
+          ],
+          "raster": {
+            "horizontal": [
+              223,
+              431
+            ],
+            "vertical": [
+              832.5,
+              979.5
+            ],
+            "strokes": [
+              [
+                228,
+                228,
+                231
+              ],
+              [
+                228,
+                228,
+                231
+              ],
+              [
+                228,
+                228,
+                231
+              ]
+            ],
+            "row": [
+              244,
+              244,
+              245
+            ]
+          }
+        }
+      },
+      "caret": [
+        "524px",
+        "973px",
+        ""
+      ],
+      "beforeText": "d96be7483cc1e127df0f156a6813478d090a320eab4d7efe885e6f6e3288a033",
+      "fileModes": [
+        "selectSingle",
+        "selectSingle"
+      ],
+      "attached": [
+        215,
+        816.0999755859375,
+        639,
+        200.89999389648438
+      ],
+      "calls": [],
+      "events": [
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238529"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238529"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "beforeinput",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "ArrowLeft",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238529"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": " ",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": " ",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "ArrowDown",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "ArrowDown",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "x",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238532"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "x",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238532"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238532"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238532"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": " ",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": " ",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "ArrowDown",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "ArrowDown",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Enter",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238532"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Enter",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238532"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-accesskit-42111"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-accesskit-42111"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Escape",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-43000"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-43000"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-3377699720527872"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "key": null,
+          "repeat": false,
+          "target": "op"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-ime-input"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Tab",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": " ",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": " ",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238528"
+        },
+        {
+          "type": "keydown",
+          "trusted": true,
+          "key": "Enter",
+          "repeat": false,
+          "target": "op-accesskit-3659174697238530"
+        },
+        {
+          "type": "keyup",
+          "trusted": true,
+          "key": "Enter",
+          "repeat": false,
+          "target": "op-ime-input"
+        }
+      ]
+    }
+  ]
+}

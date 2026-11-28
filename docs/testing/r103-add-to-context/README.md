@@ -2,6 +2,8 @@
 
 The compact floating Plus now opens a menu instead of immediately opening a file chooser. It leaves the R94 dock, R99 Choose model, Run Settings, sidebar composer, and selected-layer chips in their existing slots and routes. The menu shares one geometry and action table for painting, hit testing, keyboard, and AX. Its labels and unavailable descriptions use the editor's 15 locale catalogs.
 
+The [combined Web report](../r103-r106-release/README.md) records the build-owning worktree's candidate replays and screenshots.
+
 ## Measured anonymous Pen reference
 
 Replayed `https://app.pen.dev/` asset `page-de931e5f62c3b46b.js` in fresh Chrome profiles at 820×900 and 1298×1029, DPR 2, dark and light. After load, Chrome went offline before any scratch editing or settings interaction. Each of the four runs recorded 58 trusted physical inputs. No sign-in, networked edits, file selection, or submission.
