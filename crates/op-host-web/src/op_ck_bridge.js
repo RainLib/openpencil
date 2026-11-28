@@ -347,6 +347,17 @@ export async function opCkInit(canvasId) {
   // below system fonts: the browser has no bundled fonts of its own, so these
   // are fetched from the daemon at mount and registered here.
   const bundledTypefaces = new Map();
+  // SkParagraph's public font provider takes bytes, not an existing Typeface.
+  // Keep only the selected Inter registrations, keyed by the actual paint
+  // face, and open a provider lazily when an eligible wrap needs shaping.
+  const wrapFaces = new WeakMap();
+  const rememberWrapFace = (key, tf, bytes) => {
+    if (key === 'inter') wrapFaces.set(tf, { bytes: copyBytes(bytes), provider: null });
+  };
+  const forgetWrapFace = (tf) => {
+    wrapFaces.get(tf)?.provider?.delete();
+    wrapFaces.delete(tf);
+  };
   const coverageCache = new Map();
   // Per-CHARACTER coverage segments for explicitly selected family text,
   // keyed on `(registry + family key, size, text)`. This used to
@@ -1665,6 +1676,39 @@ export async function opCkInit(canvasId) {
       const baseline = ascent + (targetHeight - naturalHeight) / 2;
       return Number.isFinite(baseline) && baseline > 0 ? baseline : sz * 0.8;
     },
+    measureCanvasEmergencyRanges(t, family, sz, width) {
+      const empty = new Uint32Array();
+      const face = familyTypefaceEntry(family);
+      if (!face) return empty;
+      const record = wrapFaces.get(face.tf);
+      if (!record || !CK.ParagraphBuilder?.MakeFromFontProvider || !CK.TypefaceFontProvider?.Make) return empty;
+      if (!registeredCoverageSegments(face.key, face.tf, sz, t).every(seg => seg.registered)) return empty;
+      let builder, paragraph, opening;
+      try {
+        if (!record.provider) {
+          opening = CK.TypefaceFontProvider.Make();
+          if (!opening || opening.registerFont(record.bytes, 'Inter') === null) return empty;
+          record.provider = opening;
+          opening = null;
+          record.bytes = null;
+        }
+        // Shape against the editor's effective break budget without rounding
+        // glyph advances to whole pixels. Keep the normal paint/caret path.
+        const style = new CK.ParagraphStyle({disableHinting: true, applyRoundingHack: false,
+          textStyle: {fontFamilies: ['Inter'], fontSize: sz}});
+        builder = CK.ParagraphBuilder.MakeFromFontProvider(style, record.provider);
+        builder.addText(t);
+        paragraph = builder.build();
+        paragraph.layout(width);
+        return Uint32Array.from(paragraph.getLineMetrics().flatMap(m => [m.startIndex, m.endIndex]));
+      } catch (_) {
+        return empty;
+      } finally {
+        paragraph?.delete();
+        builder?.delete();
+        opening?.delete();
+      }
+    },
     measureTextFamilyStyled(t, family, sz, weight, italic) {
       const familyEntry = familyTypefaceEntry(family);
       const covSegs = familyEntry ? registeredCoverageSegments(familyEntry.key, familyEntry.tf, sz, t) : null;
@@ -1879,6 +1923,7 @@ export async function opCkInit(canvasId) {
       systemTypefaceKeys.add(key);
       systemTypefaces.push(entry);
       systemTypefacesByFamily.set(key, entry);
+      rememberWrapFace(key, tf, bytes);
       coverageCache.clear();
       clearRegisteredFontCaches();
       return true;
@@ -1890,8 +1935,12 @@ export async function opCkInit(canvasId) {
       if (!tf) return false;
       // Replace any prior face under the same key, freeing its wasm-heap tf.
       const prev = importedTypefaces.get(key);
-      if (prev && prev.tf && prev.tf.delete) prev.tf.delete();
+      if (prev && prev.tf && prev.tf.delete) {
+        forgetWrapFace(prev.tf);
+        prev.tf.delete();
+      }
       importedTypefaces.set(key, { tf, family: String(family || '') });
+      rememberWrapFace(key, tf, bytes);
       coverageCache.clear();
       clearRegisteredFontCaches();
       return true;
@@ -1905,8 +1954,12 @@ export async function opCkInit(canvasId) {
       const tf = CK.Typeface.MakeFreeTypeFaceFromData(copyBytes(bytes));
       if (!tf) return false;
       const prev = bundledTypefaces.get(key);
-      if (prev && prev.tf && prev.tf.delete) prev.tf.delete();
+      if (prev && prev.tf && prev.tf.delete) {
+        forgetWrapFace(prev.tf);
+        prev.tf.delete();
+      }
       bundledTypefaces.set(key, { tf, family: String(family || '') });
+      rememberWrapFace(key, tf, bytes);
       coverageCache.clear();
       clearRegisteredFontCaches();
       return true;
@@ -1929,7 +1982,10 @@ export async function opCkInit(canvasId) {
       if (!key) return;
       const entry = importedTypefaces.get(key);
       if (!entry) return;
-      if (entry.tf && entry.tf.delete) entry.tf.delete();
+      if (entry.tf && entry.tf.delete) {
+        forgetWrapFace(entry.tf);
+        entry.tf.delete();
+      }
       importedTypefaces.delete(key);
       clearRegisteredFontCaches();
     },

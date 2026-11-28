@@ -9,7 +9,10 @@ use jian_ops_schema::{
     },
     sizing::{SizeLimits, SizingBehavior},
 };
-use op_editor_core::canvas_line_box::{is_plain_latin_canvas_text, CanvasLineBox};
+use op_editor_core::canvas_line_box::{
+    canvas_line_box_candidate, is_emergency_wrap_candidate, is_plain_latin_canvas_text,
+    CanvasLineBox,
+};
 use op_editor_core::variables_resolve::is_variable_ref;
 
 /// Measure a single plain style using the host's paint font resolution.
@@ -33,9 +36,11 @@ pub struct CanvasTextMeasureRequest<'a> {
     /// Zero means Auto leading, otherwise a unitless multiplier.
     pub line_height: f32,
     pub width: CanvasTextWidth,
+    /// An exact regular face may supply shaped soft-break ranges.
+    pub emergency_wrap: bool,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub struct CanvasTextMeasurement {
     /// Only intrinsic width replaces the box's horizontal axis.
     pub width: Option<f32>,
@@ -106,6 +111,11 @@ fn request(text: &TextNode) -> Option<CanvasTextMeasureRequest<'_>> {
         return None;
     }
     let italic = text.font_style == Some(FontStyleKind::Italic);
+    let emergency_wrap = text.base.constraints.is_none()
+        && matches!(text.text_align, None | Some(TextAlign::Left))
+        && canvas_line_box_candidate(family)
+        && !is_variable_ref(content)
+        && is_emergency_wrap_candidate(content);
     let width = match text.text_growth {
         Some(TextGrowth::Auto) if text.width.is_none() && text.base.constraints.is_none() => {
             // This pass runs on authored nodes. A token's expansion can
@@ -129,8 +139,9 @@ fn request(text: &TextNode) -> Option<CanvasTextMeasureRequest<'_>> {
             if text.line_height.is_none() && !italic && regular(text.font_weight.as_ref()) =>
         {
             let width = literal_size(&text.width)?;
-            // Retain the R25/R29 route and its integer-width scope.
-            if width.fract() != 0.0 {
+            // Fractional widths can use the new shaped emergency path only.
+            // They still bypass the R25/R29 override if no word was split.
+            if width.fract() != 0.0 && !emergency_wrap {
                 return None;
             }
             CanvasTextWidth::Wrap(width)
@@ -156,6 +167,7 @@ fn request(text: &TextNode) -> Option<CanvasTextMeasureRequest<'_>> {
         italic,
         line_height: text.layout_line_height_multiplier().unwrap_or_default() as f32,
         width,
+        emergency_wrap: matches!(width, CanvasTextWidth::Wrap(_)) && emergency_wrap,
     })
 }
 

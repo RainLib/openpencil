@@ -5,8 +5,8 @@
 //! [`text_edit_layout`] resolves the SAME line layout the canvas
 //! painter uses (`canvas_viewport_paint::paint_text_node` calls it
 //! too), so caret xy, selection rects, and click-to-caret hit-testing
-//! all agree with the painted glyphs: same CJK-aware wrap
-//! (`canvas_viewport_overlay::wrap_text`), same wrap-width tolerance,
+//! all agree with the painted glyphs: same prepared byte ranges or
+//! CJK-aware legacy wrap, same wrap-width tolerance on the legacy path,
 //! same per-line alignment, same letter-spacing advance model.
 //!
 //! All geometry is in DOCUMENT space (the painter applies the
@@ -63,8 +63,7 @@ pub struct TextEditLayout {
 
 /// Resolve the painted line layout for `node` — paint-parity
 /// defaults (13 px font, weight 400, 1.2 line height) and the same
-/// wrap decision (`text_wrap` + 5% / half-font-size tolerance) as
-/// `paint_text_node`.
+/// wrap decision as `paint_text_node`.
 pub fn text_edit_layout(backend: &mut dyn RenderBackend, node: &SceneNode) -> TextEditLayout {
     text_edit_layout_with_line_box(backend, node, None)
 }
@@ -92,21 +91,43 @@ pub fn text_edit_layout_with_line_box(
         0.0
     };
     let family = canvas_paint_family(&node.font_family);
-    let lines: Vec<String> = if let Some(doc_wrap_width) = wrap_width_doc {
-        super::canvas_viewport_overlay::wrap_text_in_family(
-            backend,
-            text,
-            &super::canvas_viewport_overlay::WrapFont {
-                font_size,
-                weight,
-                letter_spacing,
-                family,
-                italic: node.italic,
-            },
-            doc_wrap_width,
-        )
+    let prepared = line_box.as_ref().and_then(|metrics| {
+        if node.text_wrap
+            && weight == 400
+            && !node.italic
+            && letter_spacing == 0.0
+            && node.text_align == SceneTextAlign::Left
+        {
+            metrics.emergency_ranges(text, node.bounds.size.x)
+        } else {
+            None
+        }
+    });
+    let (lines, line_starts): (Vec<String>, Vec<usize>) = if let Some(ranges) = prepared {
+        // Preserve the original bytes at soft breaks, including spaces.
+        ranges
+            .iter()
+            .map(|r| (text[r.clone()].to_owned(), r.start))
+            .unzip()
     } else {
-        text.split('\n').map(str::to_string).collect()
+        let lines = if let Some(doc_wrap_width) = wrap_width_doc {
+            super::canvas_viewport_overlay::wrap_text_in_family(
+                backend,
+                text,
+                &super::canvas_viewport_overlay::WrapFont {
+                    font_size,
+                    weight,
+                    letter_spacing,
+                    family,
+                    italic: node.italic,
+                },
+                doc_wrap_width,
+            )
+        } else {
+            text.split('\n').map(str::to_string).collect()
+        };
+        let starts = line_start_offsets(text, &lines);
+        (lines, starts)
     };
     // Shrink-to-fit for auto-width text: an auto-width (`text_wrap ==
     // false`) node's box was sized by the authoring app to hug the
@@ -136,15 +157,18 @@ pub fn text_edit_layout_with_line_box(
             letter_spacing *= scale;
         }
     }
-    let line_starts = line_start_offsets(text, &lines);
     TextEditLayout {
         line_starts,
         font_size,
         weight,
-        line_h: canvas_line_pitch(font_size, node.line_height, line_box),
-        auto_baseline: line_box.map(|m| m.baseline),
+        line_h: canvas_line_pitch(font_size, node.line_height, line_box.as_ref()),
+        auto_baseline: line_box.as_ref().map(|m| m.baseline),
         letter_spacing,
-        align_width: wrap_width_doc.unwrap_or(node.bounds.size.x),
+        align_width: if prepared.is_some() {
+            node.bounds.size.x
+        } else {
+            wrap_width_doc.unwrap_or(node.bounds.size.x)
+        },
         origin: node.bounds.origin,
         text_align: node.text_align,
         family: family.to_string(),
@@ -585,15 +609,52 @@ mod tests {
         node.font_family = "Inter".to_owned();
         node.font_size = 16.0;
         node.line_height = 0.0;
-        let line_box = CanvasLineBox {
-            pitch: 19.0,
-            baseline: 16.0,
-        };
+        let line_box = CanvasLineBox::from_face_metrics(16.0, 19.0).unwrap();
         let layout = text_edit_layout_with_line_box(&mut b, &node, Some(line_box));
         assert_eq!(layout.lines, vec!["hello", "world"]);
         assert_eq!(layout.font_size, 16.0);
         assert_eq!(layout.auto_baseline, Some(16.0));
         assert_eq!(layout.caret_position(&mut b, 6), (100.0, 69.0));
+    }
+
+    #[test]
+    fn emergency_lines_keep_caret_and_hit_ranges_on_the_same_bytes() {
+        use op_editor_core::canvas_line_box::CanvasEmergencyWrap;
+
+        let mut b = UniformBackend;
+        let mut node = text_node("Text for alignment", 68.0);
+        node.text_wrap = true;
+        node.font_family = "Inter".to_owned();
+        node.font_size = 16.0;
+        node.line_height = 0.0;
+        let plan =
+            CanvasEmergencyWrap::from_ranges("Text for alignment", 68.0, vec![0..9, 9..16, 16..18])
+                .unwrap();
+        let line_box = CanvasLineBox::from_face_metrics(16.0, 19.0)
+            .unwrap()
+            .with_emergency_wrap(plan);
+        let layout = text_edit_layout_with_line_box(&mut b, &node, Some(line_box.clone()));
+        assert_eq!(layout.lines, ["Text for ", "alignme", "nt"]);
+        assert_eq!(layout.line_ranges(), [(0, 9), (9, 16), (16, 18)]);
+        for (offset, expected) in [
+            (9, (100.0, 69.0)),
+            (15, (160.0, 69.0)),
+            (16, (100.0, 88.0)),
+            (17, (110.0, 88.0)),
+            (18, (120.0, 88.0)),
+        ] {
+            let (x, y) = layout.caret_position(&mut b, offset);
+            assert_eq!((x, y), expected);
+            assert_eq!(
+                layout.offset_at_point(&mut b, Point2D::new(x + 1.0, y + 4.0)),
+                offset
+            );
+        }
+        node.text = Some("short".to_owned());
+        assert_eq!(
+            text_edit_layout_with_line_box(&mut b, &node, Some(line_box)).lines,
+            ["short"]
+        );
     }
 
     #[test]

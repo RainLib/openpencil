@@ -265,6 +265,7 @@ impl WidgetHost {
         advance: impl Fn(&str, &str, f32, u16, bool) -> f32 + 'static,
         line_metrics: impl Fn(&str, &str, f32) -> Option<op_editor_core::canvas_line_box::CanvasLineBox>
             + 'static,
+        emergency_ranges: impl Fn(&str, &str, f32, f32) -> Option<Vec<std::ops::Range<usize>>> + 'static,
     ) {
         self.scene_cache
             .set_canvas_text_measure(std::rc::Rc::new(move |request| {
@@ -272,6 +273,7 @@ impl WidgetHost {
                     request,
                     &advance,
                     &line_metrics,
+                    &emergency_ranges,
                 )
             }));
         self.editor_state_dirty = true;

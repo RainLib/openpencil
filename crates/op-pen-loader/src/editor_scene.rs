@@ -265,11 +265,11 @@ fn active_scene(
     // Measure the authored nodes, not Ref projections or resolved bindings.
     let measurements = canvas_text_measure.map(|(measure, line_boxes)| {
         let measurements = crate::canvas_text_metrics::collect(roots, measure);
-        line_boxes.extend(
-            measurements
-                .iter()
-                .filter_map(|(id, m)| m.line_box.map(|line_box| ((*id).to_owned(), line_box))),
-        );
+        line_boxes.extend(measurements.iter().filter_map(|(id, m)| {
+            m.line_box
+                .clone()
+                .map(|line_box| ((*id).to_owned(), line_box))
+        }));
         measurements
     });
     let payload = match measurements.as_ref().filter(|sizes| !sizes.is_empty()) {

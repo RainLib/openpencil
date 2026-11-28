@@ -9,9 +9,11 @@ import {isDeepStrictEqual as equal} from 'node:util';
 import {until, withChrome} from '../../../tools/replay-layer-tree-browser.mjs';
 import {get, withDaemon} from '../r60-slides-rail/harness.mjs';
 
-const [pkg, output, mode] = process.argv.slice(2);
-assert(pkg && output && (!mode || mode === '--observe'), 'Usage: node replay.mjs PACKAGE OUT [--observe]');
-const verify = mode !== '--observe';
+const [pkg, output, ...flags] = process.argv.slice(2);
+assert(pkg && output && flags.every(flag => ['--observe', '--r112'].includes(flag)),
+  'Usage: node replay.mjs PACKAGE OUT [--observe] [--r112]');
+const verify = !flags.includes('--observe');
+const r112 = flags.includes('--r112');
 const out = resolve(output);
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const publicInterHash = '0be2399ea925f1f83ff974764761da9860ec50742ed29a5d4c1ffd0c5c7ac3a8';
@@ -205,10 +207,11 @@ await withDaemon(pkg, false, (base, file) => withChrome(async b => {
     await b.cdp('Input.insertText', {text: '68'});
     await b.key('Enter');
     await when('inter', n => n.width === 68 && !Object.hasOwn(n, 'height'), 'authored W68 and automatic H');
-    const wrapped = await draw(310, 32, 'bundled:inter', 2, line => line !== single);
-    assert.equal(wrapped.map(l => l.text).join(' ').replace(/\s+/g, ' ').trim(), single);
-    if (publicInter) assert.deepEqual(wrapped.map(l => l.text.trimEnd()), ['Text for', 'alignment'],
-      'R105 preserves the existing fixed-width wrap contract');
+    const wrapped = await draw(310, 32, 'bundled:inter', r112 && publicInter ? 3 : 2, line => line !== single);
+    assert.equal(wrapped.map(l => l.text).join('').replace(/\s+/g, ''), single.replace(/\s+/g, ''));
+    if (publicInter) assert.deepEqual(wrapped.map(l => l.text.trimEnd()),
+      r112 ? ['Text for', 'alignme', 'nt'] : ['Text for', 'alignment'],
+      'the fixed-width control uses its expected wrapping policy');
     await freeze('inter', 'inter-wrap-68', wrapped, pitch * wrapped.length, 68);
     await undo();
     await undo();

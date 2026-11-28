@@ -6,6 +6,7 @@
 //! 800-line cap.
 
 use super::*;
+use std::{cell::RefCell, ops::Range};
 
 impl WidgetHostNative {
     pub fn new() -> Self {
@@ -25,6 +26,7 @@ impl WidgetHostNative {
         let last_chat_session_index = editor_state.chat.active_index();
         let mut scene_cache = op_pen_loader::SceneBuildCache::new();
         let fonts = std::cell::OnceCell::new();
+        let wrap_fonts = RefCell::new(None);
         scene_cache.set_canvas_text_measure(std::rc::Rc::new(move |request| {
             let fonts = fonts.get_or_init(crate::backend::skia::canvas_font_resolver);
             op_editor_ui::widgets::canvas_text_edit::measure_canvas_text(
@@ -33,6 +35,9 @@ impl WidgetHostNative {
                     fonts.measure_text(run, size, Some(family), weight, italic)
                 },
                 |text, family, size| measure_canvas_line_box(fonts, text, family, size),
+                |text, family, size, width| {
+                    measure_canvas_emergency_ranges(fonts, &wrap_fonts, text, family, size, width)
+                },
             )
         }));
         Self {
@@ -301,21 +306,76 @@ fn measure_canvas_line_box(
         return None;
     }
     jian_skia::with_font_lock(|| {
-        let runs = fonts.segment_text(&text.replace('\n', " "), Some(family), 400, false);
-        let [run] = runs.as_slice() else { return None };
-        if !run
-            .typeface
-            .family_name()
-            .eq_ignore_ascii_case(family.trim())
-            || run.synthetic_bold
-            || run.synthetic_italic
-        {
-            return None;
-        }
-        let (_, metrics) = skia_safe::Font::new(&run.typeface, size).metrics();
+        let face = canvas_single_face(fonts, &text.replace('\n', " "), family)?;
+        let (_, metrics) = skia_safe::Font::new(&face, size).metrics();
         CanvasLineBox::from_face_metrics(
             -metrics.ascent,
             metrics.descent - metrics.ascent + metrics.leading,
+        )
+    })
+}
+
+fn canvas_single_face(
+    fonts: &jian_skia::FontResolver,
+    text: &str,
+    family: &str,
+) -> Option<skia_safe::Typeface> {
+    let runs = fonts.segment_text(text, Some(family), 400, false);
+    let [run] = runs.as_slice() else { return None };
+    (run.typeface
+        .family_name()
+        .eq_ignore_ascii_case(family.trim())
+        && !run.synthetic_bold
+        && !run.synthetic_italic)
+        .then(|| run.typeface.clone())
+}
+
+fn measure_canvas_emergency_ranges(
+    fonts: &jian_skia::FontResolver,
+    cache: &RefCell<Option<(u32, skia_safe::textlayout::FontCollection)>>,
+    text: &str,
+    family: &str,
+    size: f32,
+    width: f32,
+) -> Option<Vec<Range<usize>>> {
+    use skia_safe::textlayout::{
+        FontCollection, ParagraphBuilder, ParagraphStyle, TextStyle, TypefaceFontProvider,
+    };
+
+    jian_skia::with_font_lock(|| {
+        let face = canvas_single_face(fonts, text, family)?;
+        if face.font_style() != skia_safe::FontStyle::normal() {
+            return None;
+        }
+        let mut cache = cache.borrow_mut();
+        let id = face.unique_id();
+        if cache.as_ref().is_none_or(|(previous, _)| *previous != id) {
+            let mut provider = TypefaceFontProvider::new();
+            provider.register_typeface(face, Some("Inter"));
+            let mut collection = FontCollection::new();
+            collection.set_default_font_manager(skia_safe::FontMgr::from(provider), Some("Inter"));
+            collection.disable_font_fallback();
+            *cache = Some((id, collection));
+        }
+        let mut style = ParagraphStyle::new();
+        let mut run = TextStyle::new();
+        run.set_font_families(&["Inter"]).set_font_size(size);
+        // Shape to find soft breaks only. Pitch and glyph painting still
+        // use the existing editor font path, as on the CanvasKit host.
+        style
+            .turn_hinting_off()
+            .set_apply_rounding_hack(false)
+            .set_text_style(&run);
+        let mut builder = ParagraphBuilder::new(&style, cache.as_ref()?.1.clone());
+        builder.add_text(text);
+        let mut paragraph = builder.build();
+        paragraph.layout(width);
+        Some(
+            paragraph
+                .get_line_metrics()
+                .into_iter()
+                .map(|line| line.start_index..line.end_index)
+                .collect(),
         )
     })
 }

@@ -587,6 +587,14 @@ extern "C" {
         weight: i32,
         italic: bool,
     ) -> f32;
+    #[wasm_bindgen(method, js_name = measureCanvasEmergencyRanges)]
+    pub(super) fn measure_canvas_emergency_ranges(
+        this: &OpCk,
+        text: &str,
+        family: &str,
+        size: f32,
+        width: f32,
+    ) -> js_sys::Uint32Array;
     /// Paint a complex-script run (Arabic and friends) through the browser's
     /// own text engine, which resolves bidi and contextual joining that
     /// CanvasKit's `drawText` cmap lookup cannot. The run is passed whole —

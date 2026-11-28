@@ -360,7 +360,7 @@ impl<'a> Widget for CanvasViewport<'a> {
                     self.details
                         .auto_line_boxes
                         .and_then(|boxes| boxes.get(&node.id))
-                        .copied(),
+                        .cloned(),
                 );
                 cx.backend.restore();
                 if transformed {

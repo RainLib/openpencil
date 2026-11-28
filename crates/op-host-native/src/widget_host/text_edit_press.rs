@@ -161,7 +161,7 @@ impl WidgetHostNative {
         node: &SceneNode,
         f: impl FnOnce(&TextEditLayout, &mut dyn RenderBackend) -> R,
     ) -> R {
-        let line_box = self.scene_cache.canvas_line_boxes().get(&node.id).copied();
+        let line_box = self.scene_cache.canvas_line_boxes().get(&node.id).cloned();
         self.with_measure_only(|backend| {
             let layout = text_edit_layout_with_line_box(backend, node, line_box);
             f(&layout, backend)

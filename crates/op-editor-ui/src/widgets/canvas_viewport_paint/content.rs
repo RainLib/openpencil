@@ -326,7 +326,7 @@ pub(super) fn paint_contents<'a>(
                     .details
                     .auto_line_boxes
                     .and_then(|boxes| boxes.get(&node.id))
-                    .copied();
+                    .cloned();
                 if options.clean_scene {
                     super::super::canvas_viewport_text::paint_text_contents(
                         cx,

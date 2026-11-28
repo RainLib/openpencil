@@ -1,7 +1,9 @@
 //! Editor scene measurement using the same plain-run advances and line
 //! pitch as inline editing and paint, before applying any viewport scale.
 
-use op_editor_core::canvas_line_box::CanvasLineBox;
+use std::ops::Range;
+
+use op_editor_core::canvas_line_box::{CanvasEmergencyWrap, CanvasLineBox};
 use op_pen_loader::{CanvasTextMeasureRequest, CanvasTextMeasurement, CanvasTextWidth};
 
 pub(super) fn canvas_font_size(size: f32) -> f32 {
@@ -20,7 +22,7 @@ pub(super) fn canvas_font_weight(weight: u16) -> u16 {
     }
 }
 
-pub(super) fn canvas_line_pitch(size: f32, ratio: f32, line_box: Option<CanvasLineBox>) -> f32 {
+pub(super) fn canvas_line_pitch(size: f32, ratio: f32, line_box: Option<&CanvasLineBox>) -> f32 {
     line_box.map_or_else(|| size * if ratio > 0.0 { ratio } else { 1.2 }, |m| m.pitch)
 }
 
@@ -45,6 +47,7 @@ pub fn measure_canvas_text(
     request: CanvasTextMeasureRequest<'_>,
     mut advance: impl FnMut(&str, &str, f32, u16, bool) -> f32,
     line_metrics: impl FnOnce(&str, &str, f32) -> Option<CanvasLineBox>,
+    emergency_ranges: impl FnOnce(&str, &str, f32, f32) -> Option<Vec<Range<usize>>>,
 ) -> Option<CanvasTextMeasurement> {
     let size = canvas_font_size(request.size);
     let weight = canvas_font_weight(request.weight);
@@ -81,6 +84,30 @@ pub fn measure_canvas_text(
             if !budget.is_finite() || width <= 0.0 {
                 return None;
             }
+            // Pen's visible lines and edit box snap the break budget up to
+            // the next doc pixel, even when the Inspector still shows the
+            // exact fractional width. Never snap the scene or authored W.
+            // Store the same byte slices for measurement, paint and caret.
+            if request.emergency_wrap && line_box.is_some() {
+                if let Some(plan) = emergency_ranges(request.text, family, size, width.ceil())
+                    .and_then(|ranges| {
+                        CanvasEmergencyWrap::from_ranges(request.text, width, ranges)
+                    })
+                {
+                    let height = plan.line_count() as f32
+                        * canvas_line_pitch(size, request.line_height, line_box.as_ref());
+                    return height.is_finite().then(|| CanvasTextMeasurement {
+                        width: None,
+                        height,
+                        line_box: line_box.map(|m| m.with_emergency_wrap(plan)),
+                    });
+                }
+            }
+            if width.fract() != 0.0 {
+                // No emergency. Preserve the existing fractional layout
+                // instead of introducing a separate Auto-leading change.
+                return None;
+            }
             let mut usable = true;
             let lines = super::super::canvas_text_wrap::wrap_lines_with_width(
                 request.text,
@@ -98,7 +125,8 @@ pub fn measure_canvas_text(
             (None, lines.len())
         }
     };
-    let height = line_count as f32 * canvas_line_pitch(size, request.line_height, line_box);
+    let height =
+        line_count as f32 * canvas_line_pitch(size, request.line_height, line_box.as_ref());
     (height.is_finite()).then_some(CanvasTextMeasurement {
         width,
         height,
@@ -119,6 +147,7 @@ mod tests {
             italic: false,
             line_height: 0.0,
             width,
+            emergency_wrap: false,
         }
     }
 
@@ -138,6 +167,7 @@ mod tests {
                 }
             },
             |_, _, _| None,
+            |_, _, _, _| panic!("intrinsic width is not constrained"),
         )
         .unwrap();
         assert_eq!(result.width, Some(130.09375));
@@ -147,12 +177,14 @@ mod tests {
     #[test]
     fn uses_face_metrics_only_for_regular_upright_auto_leading() {
         let base = request("First\nSecond", CanvasTextWidth::Intrinsic);
-        let face_box = CanvasLineBox {
-            pitch: 19.0,
-            baseline: 16.0,
-        };
-        let face =
-            measure_canvas_text(base, |_, _, _, _, _| 40.0, |_, _, _| Some(face_box)).unwrap();
+        let face_box = CanvasLineBox::from_face_metrics(16.0, 19.0).unwrap();
+        let face = measure_canvas_text(
+            base,
+            |_, _, _, _, _| 40.0,
+            |_, _, _| Some(face_box.clone()),
+            |_, _, _, _| None,
+        )
+        .unwrap();
         assert_eq!(face.line_box, Some(face_box));
         assert_eq!(face.height, 38.0);
 
@@ -170,6 +202,7 @@ mod tests {
                 55.25
             },
             |_, _, _| panic!("explicit leading does not use the face override"),
+            |_, _, _, _| None,
         )
         .unwrap();
         assert_eq!(styled.width, Some(55.25));
@@ -184,6 +217,7 @@ mod tests {
                 request("Studio notes", CanvasTextWidth::Wrap(width)),
                 |run, _, _, _, _| run.len() as f32 * 7.5,
                 |_, _, _| None,
+                |_, _, _, _| None,
             )
             .unwrap()
         };
@@ -194,6 +228,89 @@ mod tests {
             request("Studio notes", CanvasTextWidth::Wrap(72.0)),
             |_, _, _, _, _| 0.0,
             |_, _, _| None,
+            |_, _, _, _| None,
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn measures_the_exact_prepared_emergency_ranges_without_authoring_width() {
+        let text = "Text for alignment";
+        let result = measure_canvas_text(
+            CanvasTextMeasureRequest {
+                family: "Inter",
+                emergency_wrap: true,
+                ..request(text, CanvasTextWidth::Wrap(68.0))
+            },
+            |_, _, _, _, _| panic!("the paint width cannot decide this split"),
+            |_, _, _| CanvasLineBox::from_face_metrics(16.0, 19.0),
+            |t, family, size, width| {
+                assert_eq!((t, family, size, width), (text, "Inter", 16.0, 68.0));
+                Some(vec![0..9, 9..16, 16..18])
+            },
+        )
+        .unwrap();
+        assert_eq!((result.width, result.height), (None, 57.0));
+        assert_eq!(
+            result.line_box.unwrap().emergency_ranges(text, 68.0),
+            Some(&[0..9, 9..16, 16..18][..])
+        );
+    }
+
+    #[test]
+    fn ordinary_breaks_keep_the_legacy_spill_budget() {
+        let text = "Studio notes";
+        let result = measure_canvas_text(
+            CanvasTextMeasureRequest {
+                family: "Inter",
+                emergency_wrap: true,
+                ..request(text, CanvasTextWidth::Wrap(92.0))
+            },
+            |run, _, _, _, _| if run == text { 94.0 } else { 40.0 },
+            |_, _, _| CanvasLineBox::from_face_metrics(16.0, 19.0),
+            |_, _, _, _| Some(vec![0..7, 7..12]),
+        )
+        .unwrap();
+        assert_eq!(result.height, 19.0);
+        assert!(result
+            .line_box
+            .unwrap()
+            .emergency_ranges(text, 92.0)
+            .is_none());
+    }
+
+    #[test]
+    fn snaps_only_the_emergency_budget_and_leaves_fractional_ordinary_wrap_untouched() {
+        let text = "alignment";
+        let width = 68.01;
+        let spec = CanvasTextMeasureRequest {
+            family: "Inter",
+            emergency_wrap: true,
+            ..request(text, CanvasTextWidth::Wrap(width))
+        };
+        let face = |_: &str, _: &str, _: f32| CanvasLineBox::from_face_metrics(16.0, 19.0);
+        let result = measure_canvas_text(
+            spec,
+            |_, _, _, _, _| 73.0,
+            face,
+            |_, _, _, budget| {
+                assert_eq!(budget, 69.0);
+                Some(vec![0..8, 8..9])
+            },
+        )
+        .unwrap();
+        assert_eq!((result.width, result.height), (None, 38.0));
+        let metrics = result.line_box.unwrap();
+        assert_eq!(
+            metrics.emergency_ranges(text, width),
+            Some(&[0..8, 8..9][..])
+        );
+        assert!(metrics.emergency_ranges(text, width.ceil()).is_none());
+        assert!(measure_canvas_text(
+            spec,
+            |_, _, _, _, _| 73.0,
+            face,
+            |_, _, _, _| Some(vec![0..9])
         )
         .is_none());
     }

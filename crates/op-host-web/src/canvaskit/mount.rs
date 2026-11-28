@@ -109,12 +109,26 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
     host.set_op_ck(backend.op_ck());
     let measure_ck = backend.op_ck().clone();
     let line_ck = measure_ck.clone();
+    let wrap_ck = measure_ck.clone();
     host.set_canvas_text_advance(
         move |run, family, size, weight, italic| {
             measure_ck.measure_text_family_styled(run, family, size, i32::from(weight), italic)
         },
         move |text, family, size| {
             super::measure::editor_canvas_line_box(&line_ck, text, family, size)
+        },
+        move |text, family, size, width| {
+            let flat = wrap_ck
+                .measure_canvas_emergency_ranges(text, family, size, width)
+                .to_vec();
+            if flat.is_empty() || flat.len() % 2 != 0 {
+                return None;
+            }
+            Some(
+                flat.chunks_exact(2)
+                    .map(|pair| pair[0] as usize..pair[1] as usize)
+                    .collect(),
+            )
         },
     );
     host.mark_editor_state_dirty();

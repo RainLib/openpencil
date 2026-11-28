@@ -275,10 +275,12 @@ fn probe(batch: Batch, public_inter: bool) {
         assert_eq!(initial["content"], spec["content"]);
         assert_eq!(initial["textGrowth"], "fixed-width");
         assert!(!initial.as_object().unwrap().contains_key("height"));
-        let line_box = host.canvas_line_boxes().get(name).copied();
+        let line_box = host.canvas_line_boxes().get(name).cloned();
         if std::env::var_os("OPENPENCIL_R29_VERIFY").is_some() {
             if node.font_family == "Inter" && node.line_height == 0.0 {
-                let box_data = line_box.expect("measured line box for named Inter");
+                let box_data = line_box
+                    .as_ref()
+                    .expect("measured line box for named Inter");
                 let observed = match spec["size"].as_u64().unwrap() {
                     12 => [12.0, 15.0],
                     16 => [16.0, 19.0],

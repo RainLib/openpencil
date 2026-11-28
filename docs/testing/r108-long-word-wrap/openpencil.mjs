@@ -10,11 +10,12 @@ import {get,withDaemon} from '../r60-slides-rail/harness.mjs';
 import {fontHash,matrix} from './matrix.mjs';
 import {candidateLines} from './expectations.mjs';
 import {inkToRight} from './raster.mjs';
+import {r112Matrix} from '../r112-wrap-metric/candidate-specs.mjs';
 
-const [pkg,fontPath,output,mode]=process.argv.slice(2);
-assert(pkg&&fontPath&&output&&(!mode||mode==='--observe'),
-  'Usage: node openpencil.mjs PACKAGE PEN_INTER_TTF OUTPUT [--observe]');
-const observe=mode==='--observe', out=resolve(output);
+const [pkg,fontPath,output,...flags]=process.argv.slice(2);
+assert(pkg&&fontPath&&output&&flags.every(flag=>['--observe','--r112'].includes(flag)),
+  'Usage: node openpencil.mjs PACKAGE PEN_INTER_TTF OUTPUT [--observe] [--r112]');
+const observe=flags.includes('--observe'), r112=flags.includes('--r112'), out=resolve(output);
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const font=await readFile(fontPath);
 assert.equal(sha(font),fontHash,'verify the Pen response used for the matched control');
@@ -28,7 +29,13 @@ const replace=(source,seam,edit)=>{
   assert.equal(source.split(seam).length,2,`trace seam ${seam}`);
   return source.replace(seam,()=>edit(seam));
 };
-const specs=matrix.map((spec,i)=>({...spec,x:32+(i%2)*325,y:65+Math.floor(i/2)*112}));
+const normal=r112?r112Matrix.map(s=>({...s,widths:s.widths.filter(Number.isInteger)})):matrix;
+// The current web W input filters its decimal point. Seed these rows in the
+// disposable .op so the replay can verify the actual fractional geometry.
+const decimals=r112?r112Matrix.flatMap(s=>s.widths.filter(w=>!Number.isInteger(w)).map(w=>({
+  ...s,id:s.id+'-seed-'+w,originId:s.id,seeded:w,widths:[w],
+}))):[];
+const specs=[...normal,...decimals].map((spec,i)=>({size:16,...spec,x:32+(i%2)*325,y:65+Math.floor(i/2)*112}));
 const probes=['Text for','Text for ','Text for a','alignment','alignme','alignmen','nt','t',
   'X alignm','X alignme','re-','re-align','re-alignment','Studio notes','Studio notes ',...specs.map(s=>s.text)];
 const drawStart='    drawText(t, family, x, y, sz, weight, italic, r, g, b, a) {';
@@ -63,7 +70,7 @@ bridge=replace(bridge,'    beginFrame() {',seam=>seam+'\n      window.r108Frame=
 bridge=replace(bridge,'      surface.flush();',seam=>seam+'\n      window.r108Paint=window.r108Frame;');
 const start=bridge.indexOf(drawStart),end=bridge.indexOf(drawEnd);
 const trace=replace(bridge.slice(start,end),'      }\n    },\n',()=>`      }
-      if (family==='Inter' && familyEntry.key==='bundled:inter' && sz===16) {
+      if (family==='Inter' && familyEntry.key==='bundled:inter' && (sz===16||sz===24)) {
         const m=canvas.getTotalMatrix(), dpr=window.devicePixelRatio;
         const screen=[(m[0]*x+m[1]*y+m[2])/dpr,(m[3]*x+m[4]*y+m[5])/dpr];
         const list=window.r108Frame;
@@ -72,14 +79,15 @@ const trace=replace(bridge.slice(start,end),'      }\n    },\n',()=>`      }
     },\n`);
 const traced=bridge.slice(0,start)+trace+bridge.slice(end);
 
-const fixture={version:'1.0.0',pages:[{id:'r108-page',name:'Wrap matrix',children:specs.map(({id,x,y,text})=>({
-  type:'text',id,name:'R108 '+id,x,y,content:text,textGrowth:'auto',fontFamily:'Inter',fontSize:16,
+const fixture={version:'1.0.0',pages:[{id:'r108-page',name:'Wrap matrix',children:specs.map(({id,x,y,text,size,seeded})=>({
+  type:'text',id,name:'R108 '+id,x,y,content:text,textGrowth:seeded===undefined?'auto':'fixed-width',fontFamily:'Inter',fontSize:size,
+  ...(seeded===undefined?{}:{width:seeded}),
   fill:[{type:'solid',color:'#FFFFFF'}],
 }))}]};
 await mkdir(out,{recursive:true});
 const source=join(out,'fixture.op');
 await writeFile(source,JSON.stringify(fixture,null,2)+'\n');
-const result={wasmSha256,bridgeSha256:sha(original),mode:observe?'observe':'verify',cases:[]};
+const result={wasmSha256,bridgeSha256:sha(original),mode:observe?'observe':'verify',matrix:r112?'r112':'r108',cases:[]};
 const write=()=>writeFile(join(out,'openpencil.json'),JSON.stringify(result,null,2)+'\n');
 const close=(a,b,label)=>assert.ok(Math.abs(a-b)<0.003,`${label}: ${a} != ${b}`);
 
@@ -143,8 +151,11 @@ await withDaemon(pkg,false,(base,file)=>withChrome(async b=>{
       return rows;
     };
     const assure=async(spec,width)=>when(spec.id,n=>n.content===spec.text&&n.fontFamily==='Inter'&&
-      n.fontSize===16&&!Object.hasOwn(n,'height')&&(width===null?n.textGrowth==='auto'&&!Object.hasOwn(n,'width'):
-        n.textGrowth==='fixed-width'&&n.width===width),spec.id+' authored axes');
+      n.fontSize===spec.size&&!Object.hasOwn(n,'height')&&(width===null?n.textGrowth==='auto'&&!Object.hasOwn(n,'width'):
+        n.textGrowth==='fixed-width'&&typeof n.width==='number'&&Math.fround(n.width)===Math.fround(width)),
+      spec.id+' authored axes at W'+width).catch(async error=>{
+        throw new Error(error.message+': '+JSON.stringify(node(await doc(),spec.id)),{cause:error});
+      });
     const freeze=async(spec,width,rows)=>{
       const before=await assure(spec,width);
       await b.click(await modes(2));
@@ -152,27 +163,32 @@ await withDaemon(pkg,false,(base,file)=>withChrome(async b=>{
       await undo();
       const after=await assure(spec,width);
       assert.deepEqual(after,before,'one Undo restores the original automatic axes and text');
-      const linePitch=19;
-      close(fixed.height,linePitch*rows.length,spec.id+' measured height versus painted lines');
+      const [baseline,linePitch]=spec.size===24?[23,29]:[16,19];
+      const legacyFraction=r112&&observe&&width!==null&&!Number.isInteger(width);
+      if(!legacyFraction)close(fixed.height,linePitch*rows.length,spec.id+' measured height versus painted lines');
       if(width===null)close(fixed.width,rows[0].advance,spec.id+' R105 intrinsic width');
-      else assert.equal(fixed.width,width);
-      for(const [i,line] of rows.entries())close(line.y-spec.y,16+i*linePitch,spec.id+' actual paint baseline');
+      else close(fixed.width,width,spec.id+' Fixed size width in scene precision');
+      if(!legacyFraction)for(const [i,line] of rows.entries()){
+        close(line.y-spec.y,baseline+i*linePitch,spec.id+' actual paint baseline');
+      }
       return {width:fixed.width,height:fixed.height,authored:{width:before.width??null,height:before.height??null}};
     };
     let lastInput=0;
-    const sample=async(spec,width)=>{
+    const sample=async(spec,width,phase)=>{
       const rows=await painted(spec);
-      const name=spec.id+'-'+(width??'auto');
+      const name=spec.id+'-'+(phase??width??'auto');
       const [x,y]=rows[0].screen;
       const captureWidth=width??Math.ceil(rows[0].advance);
+      const pitch=spec.size===24?29:19;
       const {data}=await b.cdp('Page.captureScreenshot',{format:'png',clip:{x:x-8,y:y-24,
-        width:Math.max(105,captureWidth+34),height:rows.length*19+24,scale:1}});
+        width:Math.max(105,captureWidth+34),height:rows.length*pitch+24,scale:1}});
       await writeFile(join(out,name+'.png'),Buffer.from(data,'base64'));
       const measured=await freeze(spec,width,rows);
       const trusted=await b.js(`window.r108Inputs.slice(${lastInput})`);
       lastInput+=trusted.length;
-      result.cases.push({id:spec.id,request:width,measured,rows,screenshot:name+'.png',
-        ink:inkToRight(data,captureWidth,rows.length),trusted});
+      result.cases.push({id:spec.originId??spec.id,request:width,measured,rows,screenshot:name+'.png',
+        ...(spec.seeded===undefined?{}:{widthSource:'fixture'}),
+        ...(phase?{phase}:{}),ink:spec.size===16?inkToRight(data,captureWidth,rows.length):null,trusted});
       await write();
       console.log(name,measured.width,measured.height,rows.map(r=>r.text).join('|'));
     };
@@ -181,6 +197,10 @@ await withDaemon(pkg,false,(base,file)=>withChrome(async b=>{
     assert.equal(result.font.sha256,fontHash);
     for(const [i,spec] of specs.entries()){
       if(i>0)await select(spec.id);
+      if(spec.seeded!==undefined){
+        await sample(spec,spec.seeded);
+        continue;
+      }
       await sample(spec,null);
       await b.click(await modes(1));
       await when(spec.id,n=>n.textGrowth==='fixed-width',spec.id+' Auto height');
@@ -196,6 +216,23 @@ await withDaemon(pkg,false,(base,file)=>withChrome(async b=>{
         await sample(spec,width);
       }
     }
+    const edited=r112?{...specs.find(s=>s.id==='alignment16'),text:'alignmen'}:null;
+    if(edited){
+      const width=edited.widths.at(-1);
+      await select(edited.id);
+      const [line]=await painted(edited);
+      const point=[line.screen[0]+10,line.screen[1]-7];
+      await b.click(point);
+      await b.click(point,{clicks:2});
+      await until(()=>b.js('document.activeElement.id==="op-ime-input"'),'inline edit via real double-click');
+      await clearPaint();
+      await b.key('a','KeyA',2);
+      await b.cdp('Input.insertText',{text:edited.text});
+      await assure(edited,width);
+      await select(edited.id);
+      await sample(edited,width,'after-edit');
+      assert(result.cases.at(-1).trusted.some(e=>e.type==='beforeinput'&&e.data===edited.text));
+    }
     const since=b.events.length;
     await b.click(mid(await until(()=>by(43540),'real File menu')));
     await b.click(mid(await until(async()=> (await ui()).find(e=>e.role==='menuitem'&&e.label==='Save'),'real Save')));
@@ -205,20 +242,23 @@ await withDaemon(pkg,false,(base,file)=>withChrome(async b=>{
     const disk=JSON.parse(await readFile(file,'utf8'));
     result.saved=specs.map(spec=>{
       const n=node(disk,spec.id);
-      assert.equal(n.content,spec.text);
+      assert.equal(n.content,edited?.id===spec.id?edited.text:spec.text);
       assert.equal(n.fontFamily,'Inter');
-      assert.equal(n.width,spec.widths.at(-1));
+      assert.equal(n.width,spec.widths.at(-1),'Save keeps the authored number, including decimal fixtures');
       assert.equal(n.textGrowth,'fixed-width');
       assert.ok(!Object.hasOwn(n,'height'),'Save must leave H automatic');
       return {id:n.id,width:n.width,autoHeight:true};
     });
     assert.deepEqual(errors,[]);
-    assert.equal(sha(await readFile(wasm)),wasmSha256,'the read-only package stayed fixed');
+    result.finalWasmSha256=sha(await readFile(wasm));
     await write();
+    assert.equal(result.finalWasmSha256,wasmSha256,'the read-only package stayed fixed');
     if(!observe){
       for(const row of result.cases){
-        const expected=candidateLines(row.id,row.request);
-        if(expected)assert.deepEqual(row.rows.map(line=>line.text.trimEnd()),expected,
+        const spec=specs.find(s=>s.id===row.id);
+        const expected=r112?(row.phase==='after-edit'?[edited.text]:row.request===null?[spec.text]:spec.ranges[row.request]):
+          candidateLines(row.id,row.request);
+        if(expected)assert.deepEqual(row.rows.map(line=>r112?line.text:line.text.trimEnd()),expected,
           `${row.id} W${row.request??'Auto'} actual painted lines (not just H)`);
       }
     }
