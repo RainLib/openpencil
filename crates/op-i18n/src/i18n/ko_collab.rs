@@ -2,6 +2,7 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "layerMenu.frameSelection" => "선택 영역을 프레임으로 묶기",
         "layerMenu.tools" => "레이어 동작",
         "layerMenu.flipHorizontal" => "가로로 뒤집기",
         "layerMenu.flipVertical" => "세로로 뒤집기",

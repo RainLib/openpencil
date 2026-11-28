@@ -55,9 +55,9 @@ pub struct EditorMenus {
     pub shape_shelf: bool,
     /// Only the Layers panel row entry has the R8 appearance and return target.
     pub layer_row: Option<NodeId>,
-    // A successful replacement removes the invoking row. Keep its rail
-    // anchor through exit, but hand focus to the surviving source.
-    replacement_source: Option<NodeId>,
+    // A document action may remove or hide the invoking row. Keep the
+    // original rail anchor through exit, but return focus to a live row.
+    layer_return_row: Option<NodeId>,
     pub copy_as: CopyAsMenu,
     pub layer_tools: LayerSubmenu<usize>,
     /// Set by a host with a real, supported PNG clipboard destination.
@@ -122,7 +122,7 @@ impl EditorMenus {
         } else {
             self.copy_as = CopyAsMenu::default();
             self.layer_tools = LayerSubmenu::default();
-            self.replacement_source = None;
+            self.layer_return_row = None;
         }
         self.set_motion(
             kind,
@@ -134,8 +134,8 @@ impl EditorMenus {
         );
     }
 
-    pub fn return_to_replacement_source(&mut self, id: NodeId) {
-        self.replacement_source = Some(id);
+    pub fn return_to_layer_row_on_dismissal(&mut self, id: NodeId) {
+        self.layer_return_row = Some(id);
     }
 }
 
@@ -182,7 +182,7 @@ pub fn tick(ui: &mut EditorUiState, now: u64) {
     if ui.layer_context_menu.is_none() {
         menus.layer = None;
         menus.layer_row = None;
-        menus.replacement_source = None;
+        menus.layer_return_row = None;
     }
     if menus.layer_row.is_none() || ui.layer_context_menu.is_none() {
         menus.copy_as = CopyAsMenu::default();
@@ -227,7 +227,7 @@ pub fn tick(ui: &mut EditorUiState, now: u64) {
                 menus.copy_as = CopyAsMenu::default();
                 menus.layer_tools = LayerSubmenu::default();
                 menus
-                    .replacement_source
+                    .layer_return_row
                     .take()
                     .or(menus.layer_row.take())
                     .map(MenuFocus::LayerRow)

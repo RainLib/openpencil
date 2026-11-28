@@ -262,7 +262,7 @@ fn apply_layer_context_ids(
                     state
                         .editor_ui
                         .editor_menus
-                        .return_to_replacement_source(source);
+                        .return_to_layer_row_on_dismissal(source);
                 }
             }
             LayerContextStep::Done
@@ -316,6 +316,33 @@ fn apply_layer_context_ids(
             } else {
                 LayerContextStep::Group
             }
+        }
+        (A::FrameSelection, T::Layer(id)) => {
+            if state.editor_ui.editor_menus.layer_row.as_ref() != Some(&id)
+                || !state.can_frame_layer_selection(&id)
+            {
+                return Ok(LayerContextStep::Done);
+            }
+            let frame = match ids {
+                LayerContextIds::Sequential(next) => {
+                    let mut allocator = SequentialIdAllocator::for_document(&state.doc, **next)?;
+                    let frame = state.frame_layer_selection(&id, &mut allocator)?;
+                    if frame.is_some() {
+                        **next = allocator.next_counter();
+                    }
+                    frame
+                }
+                LayerContextIds::Allocator(allocator) => {
+                    state.frame_layer_selection(&id, *allocator)?
+                }
+            };
+            if let Some(frame) = frame {
+                state
+                    .editor_ui
+                    .editor_menus
+                    .return_to_layer_row_on_dismissal(frame);
+            }
+            LayerContextStep::Done
         }
         (A::BringToFront | A::SendToBack, T::Layer(id)) => {
             let _ = stack_layer(state, id, action == A::BringToFront);

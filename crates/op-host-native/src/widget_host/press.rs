@@ -45,7 +45,8 @@ impl WidgetHostNative {
             Action::Duplicate => Some(Mutation::Unsupported(Unsupported::Duplicate)),
             Action::Delete => Some(Mutation::NodeDelete),
             Action::GroupSelection => Some(Mutation::Group),
-            Action::BooleanUnion
+            Action::FrameSelection
+            | Action::BooleanUnion
             | Action::BooleanSubtract
             | Action::BooleanIntersect
             | Action::BooleanExclude => Some(Mutation::Unsupported(Unsupported::NodeReplacement)),

@@ -52,6 +52,7 @@ pub enum LayerContextAction {
     FlipVertical,
     Delete,
     GroupSelection,
+    FrameSelection,
     /// Boolean path ops — TS `boolean-union` etc. rows
     /// (`layer-context-menu.tsx:35-57`), shown only when
     /// `canBooleanOp` passes.
@@ -84,6 +85,7 @@ impl LayerContextAction {
             Self::Copy
                 | Self::Paste
                 | Self::PasteToReplace
+                | Self::FrameSelection
                 | Self::BringToFront
                 | Self::SendToBack
                 | Self::FlipHorizontal
@@ -188,6 +190,12 @@ const LAYER_ROWS: &[Row] = &[
         destructive: false,
     },
     Row {
+        icon: Icon::Frame,
+        action: LayerContextAction::FrameSelection,
+        label_key: "layerMenu.frameSelection",
+        destructive: false,
+    },
+    Row {
         icon: Icon::SquaresUnite,
         action: LayerContextAction::BooleanUnion,
         label_key: "layerMenu.booleanUnion",
@@ -249,6 +257,7 @@ fn rail_group(action: LayerContextAction) -> u8 {
         A::Copy | A::CopyAs | A::Paste | A::PasteToReplace => 0,
         A::BringToFront | A::SendToBack => 1,
         A::GroupSelection
+        | A::FrameSelection
         | A::BooleanUnion
         | A::BooleanSubtract
         | A::BooleanIntersect
@@ -312,6 +321,7 @@ pub struct LayerContextMenu {
     rows: Vec<Row>,
     rail: bool,
     can_group: bool,
+    can_frame: bool,
     key_row: Option<usize>,
     can_copy: bool,
     can_copy_as: bool,
@@ -358,6 +368,7 @@ impl LayerContextMenu {
                     | LayerContextAction::PasteToReplace
                     | LayerContextAction::FlipHorizontal
                     | LayerContextAction::FlipVertical
+                    | LayerContextAction::FrameSelection
                     | LayerContextAction::LayerTools => rail,
                     LayerContextAction::RenameLayer
                     | LayerContextAction::Duplicate
@@ -418,6 +429,8 @@ impl LayerContextMenu {
             && matches!(&menu.target, LayerContextTarget::Layer(id) if state.can_paste_layer_clipboard(id));
         let can_replace = can_copy
             && matches!(&menu.target, LayerContextTarget::Layer(id) if state.can_replace_layer_from_clipboard(id));
+        let can_frame = rail
+            && matches!(&menu.target, LayerContextTarget::Layer(id) if state.can_frame_layer_selection(id));
         let can_flip = rail
             && matches!(&menu.target, LayerContextTarget::Layer(id) if super::layer_context_flow::can_flip_layer(state, id));
         let can_delete = !rail || super::layer_context_flow::can_delete_layers(state);
@@ -432,6 +445,7 @@ impl LayerContextMenu {
             rows,
             rail,
             can_group,
+            can_frame,
             can_copy,
             can_copy_as,
             can_paste,
@@ -512,6 +526,7 @@ impl LayerContextMenu {
             LayerContextAction::FlipHorizontal | LayerContextAction::FlipVertical => self.can_flip,
             LayerContextAction::Delete => self.can_delete,
             LayerContextAction::GroupSelection => !self.rail || self.can_group,
+            LayerContextAction::FrameSelection => self.can_frame,
             _ => true,
         }
     }

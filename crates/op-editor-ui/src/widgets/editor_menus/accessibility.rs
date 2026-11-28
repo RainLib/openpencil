@@ -31,6 +31,7 @@ const LAYER_PASTE_REPLACE: u64 = 71_262;
 const LAYER_TOOLS: u64 = 71_263;
 const LAYER_FLIP_X: u64 = 71_264;
 const LAYER_FLIP_Y: u64 = 71_265;
+const LAYER_FRAME: u64 = 71_266;
 const COPY_MENU: u64 = 71_270;
 const COPY_SVG: u64 = 71_271;
 const COPY_PNG: u64 = 71_272;
@@ -74,6 +75,7 @@ fn layer_items(
                 // The IDs track operations, not newly grouped row positions.
                 LayerContextAction::CopyAs => 71_201,
                 LayerContextAction::GroupSelection => 71_205,
+                LayerContextAction::FrameSelection => LAYER_FRAME,
                 LayerContextAction::CreateComponent
                 | LayerContextAction::DetachComponent
                 | LayerContextAction::DetachInstance => 71_206,
@@ -239,6 +241,10 @@ pub fn extend_accessibility(
         for (item, row, eye) in visible_layers(panel, rect) {
             let mut layer = node(Role::TreeItem, &item.label, row, true);
             layer.set_selected(state.is_selected(&item.node_id));
+            layer.set_level(item.depth + 1);
+            if item.has_children {
+                layer.set_expanded(!item.collapsed);
+            }
             if !item.renaming {
                 let eye_id = NodeId(row_id(&item.node_id, true));
                 let mut control = node(
@@ -489,7 +495,7 @@ pub fn action(
             }
             return effect.or(Some(Effect::Handled));
         }
-        if !(LAYER_ITEM..=LAYER_FLIP_Y).contains(&id) {
+        if !(LAYER_ITEM..=LAYER_FRAME).contains(&id) {
             return None;
         }
         let ui = &state.editor_ui;

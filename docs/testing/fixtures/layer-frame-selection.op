@@ -1,0 +1,58 @@
+{
+  "version": "1.1",
+  "name": "Layers Frame selection scratch",
+  "children": [
+    {
+      "id": "existing-frame", "type": "frame", "name": "Existing Frame",
+      "x": 20.25, "y": 310, "width": 208, "height": 210, "layout": "none",
+      "clipContent": true, "fill": [{"type": "solid", "color": "#34323D"}],
+      "children": [
+        {
+          "id": "nested-front", "type": "rectangle", "name": "Nested Front",
+          "x": 123, "y": 160, "width": 31, "height": 22,
+          "fill": [{"type": "solid", "color": "#CEAAF1"}]
+        },
+        {
+          "id": "nested-target", "type": "rectangle", "name": "Nested Target",
+          "x": 67.25, "y": 104.5, "width": 54, "height": 53,
+          "fill": [{"type": "solid", "color": "#AA3DDD"}]
+        },
+        {
+          "id": "nested-source", "type": "rectangle", "name": "Nested Source",
+          "x": 18.25, "y": 31.5, "width": 41, "height": 33,
+          "fill": [{"type": "solid", "color": "#178C57"}]
+        },
+        {
+          "id": "nested-behind", "type": "rectangle", "name": "Nested Behind",
+          "x": 146, "y": 42, "width": 30, "height": 17,
+          "fill": [{"type": "solid", "color": "#8F72B5"}]
+        }
+      ]
+    },
+    {
+      "id": "root-front", "type": "rectangle", "name": "Root Front",
+      "x": 180, "y": 171, "width": 33, "height": 26,
+      "fill": [{"type": "solid", "color": "#C8A045"}]
+    },
+    {
+      "id": "root-target", "type": "rectangle", "name": "Root Target",
+      "x": 87.25, "y": 121.5, "width": 53, "height": 60,
+      "fill": [{"type": "solid", "color": "#305DD9"}]
+    },
+    {
+      "id": "root-source", "type": "rectangle", "name": "Root Source",
+      "x": 30.25, "y": 60.5, "width": 41, "height": 38,
+      "fill": [{"type": "solid", "color": "#E54937"}]
+    },
+    {
+      "id": "root-behind", "type": "rectangle", "name": "Root Behind",
+      "x": 178, "y": 42, "width": 29, "height": 35,
+      "fill": [{"type": "solid", "color": "#7D8CA7"}]
+    },
+    {
+      "id": "untouched-rotated", "type": "rectangle", "name": "Frame 1",
+      "x": 206, "y": 122, "width": 24, "height": 24, "rotation": 15,
+      "fill": [{"type": "solid", "color": "#DD89BC"}]
+    }
+  ]
+}

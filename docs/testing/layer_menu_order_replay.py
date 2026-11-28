@@ -13,7 +13,7 @@ from layer_copy_as_replay import CHILD, OPENER, PARENT, PROBE, SVG, CopyReplay, 
 from layer_copy_html_probe import PROBE as TEXT_PROBE, own_text
 
 FRONT, BACK = "Bring to Front", "Send to Back"
-MENU = ["Copy","Copy as","Paste","Paste to replace",FRONT,BACK,"Group Selection",
+MENU = ["Copy","Copy as","Paste","Paste to replace",FRONT,BACK,"Group Selection","Frame selection",
         "Create Component","Flip horizontal","Flip vertical","Delete","Layer actions"]
 
 

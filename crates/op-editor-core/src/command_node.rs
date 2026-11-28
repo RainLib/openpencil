@@ -26,6 +26,7 @@ mod builders;
 mod state_ops;
 mod tree_ops;
 
+pub(crate) use builders::build_empty_frame;
 pub use builders::{build_leaf_node, kind_is_valid, WIDGET_KINDS};
 pub(crate) use tree_ops::remap_subtree_ids_with_allocator;
 pub use tree_ops::{

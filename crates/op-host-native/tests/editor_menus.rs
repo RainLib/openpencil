@@ -15,6 +15,8 @@ mod container_clipboard;
 mod copy_feedback;
 #[path = "editor_menus/document_clipboard.rs"]
 mod document_clipboard;
+#[path = "editor_menus/frame_selection.rs"]
+mod frame_selection;
 #[path = "editor_menus/parent_layers.rs"]
 mod parent_layers;
 #[path = "editor_menus/replace_clipboard.rs"]

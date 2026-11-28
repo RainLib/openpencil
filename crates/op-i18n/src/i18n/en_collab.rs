@@ -2,6 +2,7 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "layerMenu.frameSelection" => "Frame selection",
         "layerMenu.tools" => "Layer actions",
         "layerMenu.flipHorizontal" => "Flip horizontal",
         "layerMenu.flipVertical" => "Flip vertical",

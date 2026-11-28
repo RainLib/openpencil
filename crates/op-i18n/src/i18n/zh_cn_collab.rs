@@ -2,6 +2,7 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "layerMenu.frameSelection" => "将选区放入画框",
         "layerMenu.tools" => "图层操作",
         "layerMenu.flipHorizontal" => "水平翻转",
         "layerMenu.flipVertical" => "垂直翻转",

@@ -2,6 +2,7 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "layerMenu.frameSelection" => "จัดกรอบสิ่งที่เลือก",
         "layerMenu.tools" => "การดำเนินการกับเลเยอร์",
         "layerMenu.flipHorizontal" => "พลิกแนวนอน",
         "layerMenu.flipVertical" => "พลิกแนวตั้ง",

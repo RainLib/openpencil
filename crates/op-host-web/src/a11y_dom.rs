@@ -392,6 +392,11 @@ impl A11yDomMirror {
                 let _ = el.remove_attribute(name);
             }
         }
+        if let Some(level) = node.level() {
+            let _ = el.set_attribute("aria-level", &level.to_string());
+        } else {
+            let _ = el.remove_attribute("aria-level");
+        }
         if Self::node_id_for_target(el.as_ref()).is_some_and(|id| slides::is_row(id.0)) {
             for (attr, value) in [
                 ("aria-posinset", node.position_in_set()),
@@ -611,6 +616,7 @@ fn tree_signature(tree: &TreeUpdate) -> u64 {
             node.active_descendant().hash(&mut h);
         }
         node.is_expanded().hash(&mut h);
+        node.level().hash(&mut h);
         node.is_disabled().hash(&mut h);
         node.is_modal().hash(&mut h);
         node.controls().hash(&mut h);

@@ -2,6 +2,7 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "layerMenu.frameSelection" => "Enquadrar seleção",
         "layerMenu.tools" => "Ações da camada",
         "layerMenu.flipHorizontal" => "Inverter horizontalmente",
         "layerMenu.flipVertical" => "Inverter verticalmente",
