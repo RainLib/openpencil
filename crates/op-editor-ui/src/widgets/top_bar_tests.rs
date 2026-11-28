@@ -511,8 +511,7 @@ fn import_button_uses_supplied_filled_svg_and_keeps_dropdown_chevron() {
             backend: &mut capture,
         },
         &theme,
-        0.0,
-        ICON_BUTTON / 2.0,
+        Rect::xywh(0.0, 0.0, FILE_MENU_BUTTON_WIDTH, ICON_BUTTON),
         false,
         false,
     );

@@ -1,9 +1,5 @@
-//! `TopBar` — full-width application title bar (Step 4 visual lift).
-//!
-//! Mirrors `apps/web/src/components/editor/top-bar.tsx`: panel-toggle
-//! + folder + brand on the left, file name centered, theme +
-//!   agent-status + i18n + fullscreen on the right. Click handling is
-//!   a P6 follow-up; Step 4 paints only.
+//! Professional editor application bar. The document controls and identity
+//! share a left cluster; the application actions retain separate right anchors.
 
 use super::top_bar_geometry::estimated_text_width;
 use crate::theme::Theme;
@@ -23,10 +19,10 @@ pub(super) const ICON_BUTTON: f32 = 28.0;
 /// Globe locale-picker button — wider than a normal icon button so a
 /// chevron-down sits next to the globe glyph (signals the dropdown).
 pub(super) const GLOBE_BUTTON_WIDTH: f32 = 44.0;
-/// File-menu compound button — folder + a smaller chevron-down sit
-/// inside a single round-rect background. Tighter gap than two
-/// separate icon buttons (4 px between glyphs vs ICON_BUTTON + 4).
-pub(super) const FILE_MENU_BUTTON_WIDTH: f32 = 42.0;
+/// File and Import are adjacent, independently actionable compound buttons.
+pub(super) const FILE_MENU_BUTTON_WIDTH: f32 = 40.0;
+pub(super) const FILE_GROUP_LEADING: f32 = 13.0;
+pub(super) const FILE_GROUP_GAP: f32 = 2.0;
 pub(super) const ACTION_GAP: f32 = 4.0;
 pub(super) const ACTION_TRAILING: f32 = 20.0;
 pub(super) const GIT_BUTTON_PAD_X: f32 = (ICON_BUTTON - ICON_SIZE) / 2.0;
@@ -118,9 +114,7 @@ pub enum TopBarHit {
 
 pub struct TopBar {
     pub id: WidgetId,
-    /// Centred file name. `String` rather than `&'static str` so an
-    /// opened doc can show its basename without leaking a static
-    /// slice on every Open.
+    /// Left-anchored display basename of the active document.
     pub file_name: String,
     /// Whether to paint the unsaved-edit label next to the file name.
     pub edited: bool,
@@ -182,7 +176,7 @@ pub struct TopBar {
     /// serving daemon reports one over `/api/auth/status`.
     pub account_button_visible: bool,
     /// Which embedding container the chrome renders inside. `VsCode` hides
-    /// the file-scoped chrome (open menu, Figma import, centered file
+    /// the file-scoped chrome (open menu, Figma import, file
     /// name/edited/git cluster) and the Maximize button — the host
     /// workbench already owns those affordances.
     pub embed: op_editor_core::EmbedHost,
@@ -369,10 +363,7 @@ impl TopBar {
     // git-button rect helpers, and their visibility predicates live in
     // the `top_bar_geometry` sibling (split for the 800-line cap).
 
-    /// Hit-test the title bar at `point`. Recognised buttons:
-    ///   - PanelLeft (left edge) → ToggleSidebar
-    ///   - Sun (third from right) → ToggleTheme
-    ///   - Globe (fourth from right) → ToggleLocale
+    /// Hit-test a title-bar action, ignoring decorative chrome and gaps.
     pub fn hit_test(&self, rect: Rect, point: Point2D) -> Option<TopBarHit> {
         if !rect.contains(point) {
             return None;
@@ -387,7 +378,7 @@ impl TopBar {
 
     /// Hit-test using the same font-family measurement as paint.
     ///
-    /// Native hosts use this path for the centered title group's Git button so
+    /// Native hosts use this path for the title group's Git button so
     /// its hover/press target follows the painted group even when the system
     /// font's advances differ from the cross-platform fallback estimator.
     pub fn hit_test_with_measure(
@@ -555,35 +546,13 @@ pub(super) fn paint_compound_icon_button(
     );
 }
 
-/// File-menu compound: folder glyph + tighter chevron, both inside
-/// a single 46×28 hit-target.
-pub(super) fn paint_file_menu_button(
-    cx: &mut PaintCx<'_>,
-    theme: &Theme,
-    x: f32,
-    center_y: f32,
-    hovered: bool,
-    pressed: bool,
-) {
-    let button_rect = Rect {
-        origin: Point2D::new(x, center_y - ICON_BUTTON / 2.0),
-        size: Point2D::new(FILE_MENU_BUTTON_WIDTH, ICON_BUTTON),
-    };
-    paint_compound_icon_button(cx, theme, button_rect, Icon::FolderOpen, hovered, pressed);
-}
-
 pub(super) fn paint_import_button(
     cx: &mut PaintCx<'_>,
     theme: &Theme,
-    x: f32,
-    center_y: f32,
+    button_rect: Rect,
     hovered: bool,
     pressed: bool,
 ) {
-    let button_rect = Rect {
-        origin: Point2D::new(x, center_y - ICON_BUTTON / 2.0),
-        size: Point2D::new(FILE_MENU_BUTTON_WIDTH, ICON_BUTTON),
-    };
     const PAD_X: f32 = 8.0;
     const CHEVRON: f32 = 14.0;
     let color = paint_hover_bg(cx, theme, button_rect, hovered, pressed);

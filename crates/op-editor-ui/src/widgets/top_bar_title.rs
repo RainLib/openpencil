@@ -5,11 +5,15 @@
 //! middle-elided while the edited marker and Git button keep their own space.
 
 use crate::widgets::top_bar::*;
-use crate::{Point2D, Rect};
+use crate::{Color, Point2D, Rect};
+use op_editor_core::ThemeMode;
 
-pub(super) const TITLE_SIDE_GAP: f32 = 8.0;
+pub(super) const FILE_LABEL_SIZE: f32 = 13.0;
+pub(super) const FILE_STATUS_SIZE: f32 = 12.0;
+const TITLE_SIDE_GAP: f32 = 8.0;
+const TITLE_DIVIDER_HEIGHT: f32 = 16.0;
 const TITLE_TEXT_MAX_WIDTH: f32 = 360.0;
-const EDITED_GAP: f32 = 6.0;
+const EDITED_GAP: f32 = 3.0;
 const GIT_GAP: f32 = 10.0;
 
 #[derive(Debug, Clone)]
@@ -22,6 +26,31 @@ pub(super) struct TopBarTitleLayout {
 }
 
 impl TopBar {
+    pub(super) fn title_divider_rect(&self, top: Rect) -> Rect {
+        let projects = self.home_button_rect(top);
+        Rect::xywh(
+            projects.origin.x + projects.size.x + TITLE_SIDE_GAP,
+            top.origin.y + (top.size.y - TITLE_DIVIDER_HEIGHT) / 2.0,
+            DIVIDER_W,
+            TITLE_DIVIDER_HEIGHT,
+        )
+    }
+
+    /// Neutral document-row ink, independent of the canvas and other panels.
+    pub(super) fn file_title_ink(&self) -> Color {
+        match self.theme_mode {
+            ThemeMode::Dark => Color::rgb_u8(200, 200, 200),
+            ThemeMode::Light => Color::rgb_u8(2, 2, 2),
+        }
+    }
+
+    pub(super) fn file_status_ink(&self) -> Color {
+        match self.theme_mode {
+            ThemeMode::Dark => Color::rgb_u8(161, 161, 170),
+            ThemeMode::Light => Color::rgb_u8(113, 113, 122),
+        }
+    }
+
     /// Compute the title layout using one caller-supplied text metric.
     ///
     /// Paint supplies exact backend metrics; native hit-test and popup
@@ -37,8 +66,8 @@ impl TopBar {
         let chip_text = self.chip_text();
         let chip_text_w = measure(&chip_text, 11.0);
         let chip_rect = self.agent_chip_rect(top_bar_rect, chip_text_w);
-        let import = self.import_button_rect(top_bar_rect);
-        let slot_left = import.origin.x + import.size.x + TITLE_SIDE_GAP;
+        let divider = self.title_divider_rect(top_bar_rect);
+        let slot_left = divider.origin.x + divider.size.x + TITLE_SIDE_GAP;
         let slot_right = chip_rect.origin.x - TITLE_SIDE_GAP;
         let slot_width = (slot_right - slot_left).max(0.0);
         let slot = Rect {
@@ -47,7 +76,7 @@ impl TopBar {
         };
 
         let edited_w = if self.edited {
-            measure(self.label_edited, 11.0)
+            measure(self.label_edited, FILE_STATUS_SIZE)
         } else {
             0.0
         };
@@ -71,7 +100,7 @@ impl TopBar {
         // recognizable file label take precedence over the optional Git
         // affordance.
         let minimum_file = minimum_elided_filename(&self.file_name);
-        let minimum_file_w = measure(&minimum_file, 13.0);
+        let minimum_file_w = measure(&minimum_file, FILE_LABEL_SIZE);
         let show_git = measured_git_w > 0.0
             && slot_width >= edited_span + minimum_file_w + GIT_GAP + measured_git_w;
         let git_span = if show_git {
@@ -82,9 +111,9 @@ impl TopBar {
         let max_title_w = (slot_width - git_span).clamp(0.0, TITLE_TEXT_MAX_WIDTH);
         let max_file_w = (max_title_w - edited_span).max(0.0);
         let file_name = elide_filename_to_width(&self.file_name, max_file_w, |candidate| {
-            measure(candidate, 13.0)
+            measure(candidate, FILE_LABEL_SIZE)
         });
-        let file_w = measure(&file_name, 13.0);
+        let file_w = measure(&file_name, FILE_LABEL_SIZE);
         let actual_edited_gap = if self.edited && !file_name.is_empty() {
             EDITED_GAP
         } else {

@@ -27,21 +27,25 @@ impl TopBar {
     pub fn file_menu_rect_for(&self, top: Rect) -> Rect {
         Self::centered_button(
             top,
-            top.origin.x + PAD + self.left_inset(),
+            top.origin.x + FILE_GROUP_LEADING + self.left_inset(),
             FILE_MENU_BUTTON_WIDTH,
         )
     }
 
     pub fn home_button_rect(&self, top: Rect) -> Rect {
-        let file = self.file_menu_rect_for(top);
-        Self::centered_button(top, file.origin.x + file.size.x + ACTION_GAP, ICON_BUTTON)
+        let import = self.import_button_rect(top);
+        Self::centered_button(
+            top,
+            import.origin.x + import.size.x + FILE_GROUP_GAP,
+            ICON_BUTTON,
+        )
     }
 
     pub fn import_button_rect(&self, top: Rect) -> Rect {
-        let home = self.home_button_rect(top);
+        let file = self.file_menu_rect_for(top);
         Self::centered_button(
             top,
-            home.origin.x + home.size.x + ACTION_GAP,
+            file.origin.x + file.size.x + FILE_GROUP_GAP,
             FILE_MENU_BUTTON_WIDTH,
         )
     }
@@ -74,7 +78,7 @@ impl TopBar {
         Self::action_rect(top_bar_rect, 1.0)
     }
 
-    /// File-scoped chrome (open menu, Figma import, centered file name):
+    /// File-scoped chrome (open menu, Figma import, file name):
     /// hidden inside a VS Code embed — the workbench owns file identity.
     pub(super) fn file_controls_visible(&self) -> bool {
         self.embed != op_editor_core::EmbedHost::VsCode

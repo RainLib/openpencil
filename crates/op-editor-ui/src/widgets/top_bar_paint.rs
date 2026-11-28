@@ -5,7 +5,10 @@
 //! here. The geometry / consts / button-rect helpers + the small
 //! free-fn painters live in `top_bar.rs` (re-exported `pub(super)`).
 
-use super::top_bar_geometry::estimated_text_width;
+use super::{
+    top_bar_geometry::estimated_text_width,
+    top_bar_title::{FILE_LABEL_SIZE, FILE_STATUS_SIZE},
+};
 use crate::theme::Theme;
 use crate::widgets::icons::{draw_icon, Icon};
 use crate::widgets::text_metrics;
@@ -14,9 +17,36 @@ use crate::widgets::top_bar_window_control::paint_window_control_dots;
 use crate::widgets::PaintCx;
 use crate::{Color, Point2D, Rect, TextLayout};
 use op_editor_core::editor_ui_state::editor_chrome_motion::{ChromeControl, ChromeHover};
-use op_editor_core::TopBarButton;
+use op_editor_core::{ThemeMode, TopBarButton};
 
 impl TopBar {
+    fn paint_projects_button(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        let hovered = self.is_hovered(TopBarButton::Home);
+        let pressed = self.is_pressed(TopBarButton::Home);
+        let base = self.file_title_ink();
+        let (hover_ink, hover_alpha) = match self.theme_mode {
+            ThemeMode::Dark => (Color::rgb_u8(244, 244, 245), 0.10),
+            ThemeMode::Light => (base, 0.05),
+        };
+        if hovered || pressed {
+            let alpha = if pressed {
+                hover_alpha * 1.8
+            } else {
+                hover_alpha
+            };
+            cx.backend
+                .fill_round_rect(rect, 6.0, base.with_alpha(alpha));
+        }
+        draw_icon(
+            cx.backend,
+            Icon::LayoutGrid,
+            rect.origin + (rect.size - Point2D::splat(ICON_SIZE)) * 0.5,
+            ICON_SIZE,
+            if hovered || pressed { hover_ink } else { base },
+            1.4,
+        );
+    }
+
     pub(super) fn paint_chrome(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         cx.backend.fill_rect(rect, self.theme.canvas_surface);
 
@@ -42,48 +72,32 @@ impl TopBar {
             );
         }
         if self.file_controls_visible() {
-            let file = self.file_menu_rect_for(rect);
-            let home = self.home_button_rect(rect);
-            let import = self.import_button_rect(rect);
-            paint_file_menu_button(
+            paint_compound_icon_button(
                 cx,
                 &self.theme,
-                file.origin.x,
-                center_y,
+                self.file_menu_rect_for(rect),
+                Icon::FolderOpen,
                 self.is_hovered(TopBarButton::ToggleFileMenu),
                 self.is_pressed(TopBarButton::ToggleFileMenu),
-            );
-            paint_icon_button(
-                cx,
-                &self.theme,
-                home.origin.x,
-                center_y,
-                Icon::LayoutGrid,
-                self.is_hovered(TopBarButton::Home),
-                self.is_pressed(TopBarButton::Home),
             );
             paint_import_button(
                 cx,
                 &self.theme,
-                import.origin.x,
-                center_y,
+                self.import_button_rect(rect),
                 self.is_hovered(TopBarButton::OpenImportMenu),
                 self.is_pressed(TopBarButton::OpenImportMenu),
             );
-            paint_divider(
-                cx,
-                &self.theme,
-                import.origin.x + import.size.x + ACTION_GAP,
-                center_y,
+            self.paint_projects_button(cx, self.home_button_rect(rect));
+            cx.backend.fill_rect(
+                self.title_divider_rect(rect),
+                match self.theme_mode {
+                    ThemeMode::Dark => Color::rgb_u8(50, 50, 53),
+                    ThemeMode::Light => Color::rgb_u8(209, 209, 209),
+                },
             );
 
-            // File identity sits next to Home. Paint uses the same metrics as
-            // the title hit-test and reserves room for the dirty marker and
-            // Git button before eliding a long file name.
-            // Measure using the same family as the text
-            // runs, so the title ends exactly at the reserved Git gap instead
-            // of inheriting a conservative estimate. Clipping remains a hard
-            // guard against platform-font differences.
+            // Reserve the dirty label and optional Git button before eliding
+            // the basename. Use the text runs' own family for hit parity.
             let title = self.title_layout(rect, |text, size| {
                 cx.backend.measure_text_family(text, size, "system-ui")
             });
@@ -95,8 +109,8 @@ impl TopBar {
                     let name = TextLayout::single_run(
                         &title.file_name,
                         "system-ui",
-                        13.0,
-                        (self.theme.foreground).to_jian(),
+                        FILE_LABEL_SIZE,
+                        self.file_title_ink().to_jian(),
                         Point2D::new(0.0, 0.0),
                     );
                     cx.backend
@@ -107,12 +121,12 @@ impl TopBar {
                     let edited = TextLayout::single_run(
                         self.label_edited,
                         "system-ui",
-                        11.0,
-                        (self.theme.muted_foreground).to_jian(),
+                        FILE_STATUS_SIZE,
+                        self.file_status_ink().to_jian(),
                         Point2D::new(0.0, 0.0),
                     );
                     cx.backend
-                        .draw_text(&edited, Point2D::new(edited_x, center_y + 4.0));
+                        .draw_text(&edited, Point2D::new(edited_x, center_y + 5.0));
                 }
 
                 // Git-panel button just right of the file name (TS
