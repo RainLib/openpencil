@@ -6,15 +6,23 @@ use op_util::hex_color::{parse_hex_rgba8, HexOptions};
 use std::collections::HashMap;
 
 use super::affine::{length, transform};
-use super::{extract_style_or_attr, opacity, parse_svg_color, solid_fill, PenFill, SvgTree};
+use super::{
+    extract_style_or_attr, opacity, parse_svg_color, solid_fill, PenFill, SvgLinearPlacement,
+    SvgTree,
+};
 use crate::geometry::DocRect;
 
-#[derive(Default)]
-pub(super) struct Gradients<'a>(HashMap<&'a str, &'a SvgTree>);
+pub(super) struct Gradients<'a> {
+    by_id: HashMap<&'a str, &'a SvgTree>,
+    placement: SvgLinearPlacement,
+}
 
 impl<'a> Gradients<'a> {
-    pub fn from_tree(tree: &'a [SvgTree]) -> Self {
-        let mut out = Self::default();
+    pub fn from_tree(tree: &'a [SvgTree], placement: SvgLinearPlacement) -> Self {
+        let mut out = Self {
+            by_id: HashMap::new(),
+            placement,
+        };
         out.collect(tree);
         out
     }
@@ -23,7 +31,7 @@ impl<'a> Gradients<'a> {
         for el in tree {
             if el.tag == "lineargradient" {
                 if let Some(id) = el.attr("id") {
-                    self.0.entry(id).or_insert(el);
+                    self.by_id.entry(id).or_insert(el);
                 }
             } else {
                 self.collect(&el.children);
@@ -40,13 +48,13 @@ impl<'a> Gradients<'a> {
         user_size: DVec2,
         opacity: Option<f32>,
     ) -> Option<PenFill> {
-        let mut el = *self.0.get(local_reference(raw)?.0)?;
+        let mut el = *self.by_id.get(local_reference(raw)?.0)?;
         let mut chain = vec![el];
         while let Some(next) = el
             .attr("href")
             .or_else(|| el.attr("xlink:href"))
             .and_then(|href| href.strip_prefix('#'))
-            .and_then(|id| self.0.get(id))
+            .and_then(|id| self.by_id.get(id))
             .copied()
         {
             if chain.len() >= 16 || chain.iter().any(|other| std::ptr::eq(*other, next)) {
@@ -101,7 +109,7 @@ impl<'a> Gradients<'a> {
             )
         };
         let map = world * space * transform(attr("gradienttransform"));
-        let (angle, box_geometry) = placed_geometry(map, a, v, painted)?;
+        let (angle, box_geometry) = placed_geometry(map, a, v, painted, self.placement)?;
         Some(PenFill::LinearGradient(LinearGradientBody {
             angle: Some(angle),
             box_geometry: Some(box_geometry),
@@ -124,21 +132,33 @@ fn placed_geometry(
     start: DVec2,
     vector: DVec2,
     painted: DocRect,
+    placement: SvgLinearPlacement,
 ) -> Option<(f64, LinearBoxGeometry)> {
     let dims = DVec2::new(painted.w, painted.h);
+    let determinant = map.matrix2.determinant();
     if !map.is_finite()
-        || map.matrix2.determinant() == 0.0
+        || !determinant.is_finite()
+        || determinant == 0.0
         || !dims.is_finite()
         || dims.min_element() <= 0.0
     {
         return None;
     }
-    // Preserve the SVG scalar field in the final Path's box. After baking a
-    // skew or nonuniform scale, the gradient normal transforms by inverse
-    // transpose, not by drawing a new line through the transformed endpoints.
-    let gradient_space = vector / vector.length_squared();
-    let box_axis = (map.matrix2.inverse().transpose() * gradient_space) * dims;
-    let length = box_axis.x.hypot(box_axis.y).recip();
+    let (box_axis, length) = match placement {
+        SvgLinearPlacement::SvgAppearance => {
+            // Under an affine transform the SVG scalar field follows the
+            // inverse-transpose normal, not the line through the endpoints.
+            let gradient_space = vector / vector.length_squared();
+            let axis = (map.matrix2.inverse().transpose() * gradient_space) * dims;
+            (axis, axis.x.hypot(axis.y).recip())
+        }
+        SvgLinearPlacement::PenEndpoints => {
+            // The mapped endpoint delta in the final Path box. Transforming
+            // the vector directly avoids subtracting the world translation.
+            let axis = (map.matrix2 * vector) / dims;
+            (axis, axis.x.hypot(axis.y))
+        }
+    };
     let center =
         (map.transform_point2(start + vector * 0.5) - DVec2::new(painted.x, painted.y)) / dims;
     if !length.is_finite() || length <= 0.0 || !center.is_finite() {
@@ -214,7 +234,8 @@ mod tests {
             w: 124.0,
             h: 39.0,
         };
-        let (angle, box_geometry) = placed_geometry(map, a, v, bounds).unwrap();
+        let (angle, box_geometry) =
+            placed_geometry(map, a, v, bounds, SvgLinearPlacement::SvgAppearance).unwrap();
         let (sin, cos) = angle.to_radians().sin_cos();
         let orth = DVec2::new(-v.y, v.x);
         for (t, side) in [

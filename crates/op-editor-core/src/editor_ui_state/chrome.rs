@@ -116,11 +116,9 @@ pub enum FileAction {
     /// opens a file dialog for a saved page / snapshot and hands the
     /// path to the background HTML import worker.
     ImportHtml,
-    /// User chose `Import image or SVG…` in the toolbar shape picker
-    /// — host opens a file dialog, then inserts the raster image as a
-    /// new Image node (or parses the SVG into nodes; SVG path lands
-    /// as a follow-up).
-    ImportImageOrSvg,
+    /// File picker for a raster Image or editable SVG. The initiating
+    /// surface selects the SVG Linear placement, independently of the filename.
+    ImportImageOrSvg(crate::svg_import::SvgLinearPlacement),
     /// User clicked the `图片` fill body row — host opens a file
     /// dialog and writes the chosen image into the selected node's
     /// primary fill as `PenFill::Image { url: <data-url> }`.

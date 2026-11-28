@@ -4,7 +4,9 @@ use op_editor_core::{
         FileAction, SceneFilter,
     },
     figma_import_state::ImportSource,
-    host_keyboard_transitions, EditorState,
+    host_keyboard_transitions,
+    svg_import::SvgLinearPlacement,
+    EditorState,
 };
 
 use super::layout::DashboardLayout;
@@ -81,7 +83,7 @@ pub(super) fn activate(state: &mut EditorState, target: Target, now_ms: u64) -> 
                 Target::New => FileAction::New,
                 Target::Open => FileAction::Open,
                 Target::Studio => FileAction::Home,
-                Target::Image => FileAction::ImportImageOrSvg,
+                Target::Image => FileAction::ImportImageOrSvg(SvgLinearPlacement::SvgAppearance),
                 Target::Recent(i)
                     if dashboard.tab == DashboardTab::Recents && i < ui.recent_files.len() =>
                 {

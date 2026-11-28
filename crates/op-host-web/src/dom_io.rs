@@ -22,6 +22,7 @@ use wasm_bindgen::JsValue;
 
 use op_editor_core::chat::{ChatAttachment, MAX_ATTACHMENT_BYTES};
 use op_editor_core::figma_import_state::ImportSource;
+use op_editor_core::svg_import::SvgLinearPlacement;
 use op_editor_core::KitIoRequest;
 
 use crate::file_actions::{self, DropBatchPlan, DropKind};
@@ -323,10 +324,13 @@ fn install_ingested_document<C: RepaintContext + 'static>(
     let _ = b.repaint();
 }
 
-/// Shape picker → Import image or SVG: SVG parses into editable
+/// Editor image picker: SVG parses into editable
 /// nodes; rasters insert an Image node carrying the file as a data
 /// URL (the browser's `readAsDataURL` builds it — no base64 dep).
-fn import_image_or_svg<C: RepaintContext + 'static>(inner: &InnerRc<C>) {
+fn import_image_or_svg<C: RepaintContext + 'static>(
+    inner: &InnerRc<C>,
+    placement: SvgLinearPlacement,
+) {
     let inner = inner.clone();
     open_file_picker(
         ".png,.jpg,.jpeg,.gif,.webp,.svg",
@@ -338,7 +342,7 @@ fn import_image_or_svg<C: RepaintContext + 'static>(inner: &InnerRc<C>) {
                     file,
                     ReadMode::Text,
                     Box::new(move |value| match value.as_string() {
-                        Some(svg) => insert_svg(&inner2, &svg, &name),
+                        Some(svg) => insert_svg(&inner2, &svg, &name, placement),
                         None => console_error("[import-svg] file read produced no text"),
                     }),
                 );
@@ -436,7 +440,12 @@ fn relink_image<C: RepaintContext + 'static>(inner: &InnerRc<C>) {
 
 /// Parse SVG source into editable nodes centred near the viewport —
 /// mirrors `persistence_image::handle_import_image_or_svg`'s SVG arm.
-fn insert_svg<C: RepaintContext + 'static>(inner: &InnerRc<C>, svg: &str, file_name: &str) {
+fn insert_svg<C: RepaintContext + 'static>(
+    inner: &InnerRc<C>,
+    svg: &str,
+    file_name: &str,
+    placement: SvgLinearPlacement,
+) {
     let mut b = inner.borrow_mut();
     let pan_x = b.host().editor_state().viewport.pan_x as f64;
     let pan_y = b.host().editor_state().viewport.pan_y as f64;
@@ -444,12 +453,16 @@ fn insert_svg<C: RepaintContext + 'static>(inner: &InnerRc<C>, svg: &str, file_n
     let centre_x = -pan_x / zoom;
     let centre_y = -pan_y / zoom;
     let mut next_id = 0u64;
-    let count = b.host_mut().editor_state_mut().import_svg_named(
-        &mut next_id,
-        svg,
-        (centre_x - 200.0, centre_y - 150.0),
-        Some(file_name),
-    );
+    let count = b
+        .host_mut()
+        .editor_state_mut()
+        .import_svg_named_with_placement(
+            &mut next_id,
+            svg,
+            (centre_x - 200.0, centre_y - 150.0),
+            Some(file_name),
+            placement,
+        );
     if count == 0 {
         console_warn(&format!("[import-svg] {file_name} yielded no nodes"));
     } else {
@@ -754,7 +767,9 @@ fn route_dropped_file<C: RepaintContext + 'static>(inner: &InnerRc<C>, file: web
                 file,
                 ReadMode::Text,
                 Box::new(move |value| match value.as_string() {
-                    Some(svg) => insert_svg(&inner2, &svg, &name),
+                    Some(svg) => {
+                        insert_svg(&inner2, &svg, &name, SvgLinearPlacement::SvgAppearance)
+                    }
                     None => console_error("[import-svg] dropped file read produced no text"),
                 }),
             );

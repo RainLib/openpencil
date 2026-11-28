@@ -8,6 +8,7 @@
 //! plus widget-layer types, so it stays wasm32-clean.
 
 use op_editor_core::host_press_transitions as core_press;
+use op_editor_core::svg_import::SvgLinearPlacement;
 use op_editor_core::ui_draft::LayerContextTarget;
 use op_editor_core::{editor_ui_state::EditorUiState, EditorState, ExportQuickRow, Locale, Tool};
 
@@ -348,8 +349,11 @@ pub fn apply_shape_picker_choice(
         Some(ShapeChoice::ImportImageOrSvg) => {
             // Neither host owns a file-picker service here — both
             // raise the same pending flag for their host loop.
-            state.editor_ui.pending_file_action =
-                Some(op_editor_core::editor_ui_state::FileAction::ImportImageOrSvg);
+            state.editor_ui.pending_file_action = Some(
+                op_editor_core::editor_ui_state::FileAction::ImportImageOrSvg(
+                    SvgLinearPlacement::PenEndpoints,
+                ),
+            );
             ShapePickerPress::Close
         }
         None => ShapePickerPress::Swallow,

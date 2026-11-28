@@ -1,13 +1,11 @@
 //! Image / SVG import handlers for [`super::persistence::run_action`].
 //!
 //! Split out of `persistence.rs` so that file stays under the 800-line
-//! cap. Three entry points, all embed-not-link (every one ends in a
-//! `data:` URL — see the shared-.op portability audit, 2026-07-18):
+//! cap. Three entry points. Raster, fill and relink imports embed a
+//! `data:` URL so the saved document remains portable.
 //!
-//! - [`handle_import_image_or_svg`] — toolbar shape-picker action:
-//!   pops `rfd::FileDialog`, decodes the file, and inserts a new
-//!   Image node centred on the viewport. SVG files land as a raster
-//!   placeholder for now (a proper SVG-to-path parser is a follow-up).
+//! - [`handle_import_image_or_svg`] — opens a file dialog and inserts an
+//!   embedded raster Image or editable SVG centered on the viewport.
 //! - [`handle_pick_fill_image`] — Fill section "图片" body row:
 //!   pops the same dialog and writes the chosen image into the
 //!   selected node's primary fill as
@@ -18,6 +16,7 @@
 
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine as _;
+use op_editor_core::svg_import::SvgLinearPlacement;
 use op_host_native::widget_host::WidgetHostNative;
 use std::path::Path;
 
@@ -79,13 +78,15 @@ fn mime_for(path: &Path) -> &'static str {
     }
 }
 
-/// Handle the toolbar shape-picker's `Import image or SVG…` action.
+/// Handle `Import image or SVG…` using the initiating surface's Linear policy.
 ///
-/// SVG files are parsed into editable path / shape nodes via
-/// `EditorState::import_svg` (TS parity with `parseSvgToNodes`);
-/// raster formats land as a single `ImageNode` carrying the file as
-/// a `data:` URL. On cancel: silent no-op. On read error: log.
-pub fn handle_import_image_or_svg(host: &mut WidgetHostNative, (w, h): (f32, f32)) {
+/// An SVG remains editable, and a raster is inserted as a single Image node
+/// carrying the file as a data URL. Cancel is a silent no-op.
+pub fn handle_import_image_or_svg(
+    host: &mut WidgetHostNative,
+    (w, h): (f32, f32),
+    placement: SvgLinearPlacement,
+) {
     use op_editor_ui::widgets::editor_workspace::place_imported_selection;
     if !allow_external_asset_import(host) {
         return;
@@ -117,11 +118,12 @@ pub fn handle_import_image_or_svg(host: &mut WidgetHostNative, (w, h): (f32, f32
             .file_name()
             .and_then(|s| s.to_str())
             .map(str::to_string);
-        let count = host.editor_state_mut().import_svg_named(
+        let count = host.editor_state_mut().import_svg_named_with_placement(
             &mut next_id,
             &svg,
             (centre_x - 200.0, centre_y - 150.0),
             name.as_deref(),
+            placement,
         );
         if count == 0 {
             eprintln!("[import-svg] {} yielded no nodes", path.display());

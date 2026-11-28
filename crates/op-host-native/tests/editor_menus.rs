@@ -263,7 +263,9 @@ fn rail_menus_run_real_skia_hit_and_key_paths_at_both_widths() {
         assert!(host.apply_a11y_action(import, false));
         assert!(matches!(
             host.editor_state().editor_ui.pending_file_action,
-            Some(op_editor_core::FileAction::ImportImageOrSvg)
+            Some(op_editor_core::FileAction::ImportImageOrSvg(
+                op_editor_core::svg_import::SvgLinearPlacement::PenEndpoints
+            ))
         ));
         assert!(bounds(&tree(&mut host, size), PRIMITIVES_MENU_ID).is_none());
     }

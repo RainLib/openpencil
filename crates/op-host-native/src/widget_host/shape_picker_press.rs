@@ -72,7 +72,7 @@ impl WidgetHostNative {
             ShapePickerPress::Close => {
                 if matches!(
                     self.editor_state.editor_ui.pending_file_action,
-                    Some(op_editor_core::editor_ui_state::FileAction::ImportImageOrSvg)
+                    Some(op_editor_core::editor_ui_state::FileAction::ImportImageOrSvg(_))
                 ) && !self.collab_allows_document_mutation_from(
                     op_editor_core::CollabDocumentMutation::Unsupported(
                         op_editor_core::CollabUnsupportedFeature::ExternalAssets,

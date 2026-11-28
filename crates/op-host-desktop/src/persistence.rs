@@ -599,7 +599,7 @@ pub fn run_action(
             ActionOutcome::FigmaImportStarted(path)
         }
         FileAction::FinishFigmaImport(selection) => ActionOutcome::FigmaImportSelection(selection),
-        FileAction::ImportImageOrSvg => {
+        FileAction::ImportImageOrSvg(placement) => {
             if host.gate_collaboration_action(
                 op_editor_core::CollabGateAction::Document(
                     op_editor_core::CollabDocumentMutation::Unsupported(
@@ -609,7 +609,7 @@ pub fn run_action(
                 op_editor_core::CollabEditSource::Import,
             ) {
                 let viewport = viewport_size_for_window(window);
-                crate::persistence_image::handle_import_image_or_svg(host, viewport);
+                crate::persistence_image::handle_import_image_or_svg(host, viewport, placement);
             }
             ActionOutcome::Noop
         }

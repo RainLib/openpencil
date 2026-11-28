@@ -125,7 +125,7 @@ pub(crate) fn drain_pending_file_action<C: RepaintContext + 'static>(inner: &Inn
             let _ = b.repaint();
         }
         FileAction::ImportHtml => import_html_file(inner),
-        FileAction::ImportImageOrSvg => import_image_or_svg(inner),
+        FileAction::ImportImageOrSvg(placement) => import_image_or_svg(inner, placement),
         FileAction::PickFillImage => pick_fill_image(inner),
         FileAction::RelinkImage => relink_image(inner),
         FileAction::OpenRecent(i) => open_recent_document(inner, i),

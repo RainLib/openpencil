@@ -345,7 +345,7 @@ pub(super) fn dispatch_a11y_dom_event(
         && rail_menu_was_open
         && matches!(
             b.host.editor_state().editor_ui.pending_file_action,
-            Some(op_editor_core::FileAction::ImportImageOrSvg)
+            Some(op_editor_core::FileAction::ImportImageOrSvg(_))
         );
     if !is_focus
         && (crate::a11y_dom::is_dashboard_id(node_id.0)

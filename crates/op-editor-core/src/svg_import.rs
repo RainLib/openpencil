@@ -16,6 +16,9 @@ mod shapes;
 mod style;
 mod xml;
 
+#[cfg(test)]
+mod placement_tests;
+
 use lexer::*;
 use nodes::*;
 use style::*;
@@ -102,6 +105,15 @@ const SKIP_TAGS: &[&str] = &[
 /// Existing vector import size cap in document pixels.
 const SVG_MAX_DIM: f64 = 400.0;
 
+/// How a supported SVG Linear is represented in an editable node's box.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SvgLinearPlacement {
+    /// Match the SVG color field after the transforms have been baked.
+    SvgAppearance,
+    /// Match the editor import whose handles follow the transformed endpoints.
+    PenEndpoints,
+}
+
 impl EditorState {
     /// Parse `svg` and insert the resulting nodes onto the active page,
     /// translated by `offset` doc-px. Returns the count of nodes
@@ -113,6 +125,7 @@ impl EditorState {
 
     /// With a filename, preserve the SVG viewport as a fixed frame.
     /// Without one, retain the existing grouped source insertion.
+    /// Both layouts preserve SVG paint by default.
     pub fn import_svg_named(
         &mut self,
         next_id: &mut u64,
@@ -120,10 +133,29 @@ impl EditorState {
         offset: (f64, f64),
         name: Option<&str>,
     ) -> usize {
+        self.import_svg_named_with_placement(
+            next_id,
+            svg,
+            offset,
+            name,
+            SvgLinearPlacement::SvgAppearance,
+        )
+    }
+
+    /// Same import and layout as [`Self::import_svg_named`], with an explicit
+    /// Linear placement policy selected by the caller, not the filename.
+    pub fn import_svg_named_with_placement(
+        &mut self,
+        next_id: &mut u64,
+        svg: &str,
+        offset: (f64, f64),
+        name: Option<&str>,
+        placement: SvgLinearPlacement,
+    ) -> usize {
         let Ok(mut allocator) = SequentialIdAllocator::for_document(&self.doc, *next_id) else {
             return 0;
         };
-        let result = self.import_svg_named_with_allocator(&mut allocator, svg, offset, name);
+        let result = self.import_svg_with_policy(&mut allocator, svg, offset, name, placement);
         *next_id = allocator.next_counter();
         result.unwrap_or(0)
     }
@@ -145,6 +177,23 @@ impl EditorState {
         svg: &str,
         offset: (f64, f64),
         group_name: Option<&str>,
+    ) -> Result<usize, IdAllocError> {
+        self.import_svg_with_policy(
+            allocator,
+            svg,
+            offset,
+            group_name,
+            SvgLinearPlacement::SvgAppearance,
+        )
+    }
+
+    fn import_svg_with_policy(
+        &mut self,
+        allocator: &mut dyn IdAllocator,
+        svg: &str,
+        offset: (f64, f64),
+        group_name: Option<&str>,
+        placement: SvgLinearPlacement,
     ) -> Result<usize, IdAllocError> {
         let Some((body, root_attrs)) = extract_svg_root(svg) else {
             return Ok(0);
@@ -168,7 +217,7 @@ impl EditorState {
         let mut builder = Builder {
             user_size: view.user_size,
             file_layout,
-            gradients: gradients::Gradients::from_tree(&tree),
+            gradients: gradients::Gradients::from_tree(&tree, placement),
             allocator,
             taken: &mut taken,
         };

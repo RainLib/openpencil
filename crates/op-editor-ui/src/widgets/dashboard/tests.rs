@@ -4,6 +4,7 @@ use op_editor_core::{
         FileAction, RecentFile,
     },
     scene_template_catalog::TemplateScene,
+    svg_import::SvgLinearPlacement,
     EditorCommand, EditorState, NodeId,
 };
 
@@ -164,7 +165,10 @@ fn real_entries_delegate_to_local_actions_and_leave_before_an_import() {
         (Target::New, FileAction::New),
         (Target::Open, FileAction::Open),
         (Target::Studio, FileAction::Home),
-        (Target::Image, FileAction::ImportImageOrSvg),
+        (
+            Target::Image,
+            FileAction::ImportImageOrSvg(SvgLinearPlacement::SvgAppearance),
+        ),
     ] {
         input::open(&mut state, 1000);
         assert!(input::activate(&mut state, target, 1200));
