@@ -693,6 +693,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.heroTitle" => "Preferensi sistem",
         "settings.system.heroSubtitle" => "Tampilan, pembaruan, dan perilaku kanvas untuk pemasangan ini.",
         "settings.system.appearance" => "Tampilan",
+        "settings.system.showPixelGrid" => "Tampilkan kisi piksel",
         "settings.system.appearanceLight" => "Terang",
         "settings.system.appearanceDark" => "Gelap",
         "settings.system.pencilCursor" => "Kursor pensil",

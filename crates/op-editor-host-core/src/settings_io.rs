@@ -66,6 +66,7 @@ pub struct Fingerprint {
     openverse_client_secret: String,
     openverse_credential_owner: Option<String>,
     auto_update_enabled: bool,
+    show_pixel_grid: bool,
     experimental_features_enabled: bool,
     connected: [bool; 8],
     builtin_agents: Vec<BuiltinAgentConfig>,
@@ -93,6 +94,7 @@ pub fn fingerprint(state: &EditorState) -> Fingerprint {
         openverse_client_secret: eui.agent_settings.openverse_client_secret.clone(),
         openverse_credential_owner: eui.agent_settings.openverse_credential_owner.clone(),
         auto_update_enabled: eui.agent_settings.auto_update_enabled,
+        show_pixel_grid: eui.agent_settings.show_pixel_grid,
         experimental_features_enabled: eui.agent_settings.experimental_features_enabled,
         connected: eui.agent_settings.connected,
         builtin_agents: eui.agent_settings.builtin_agents.clone(),
@@ -183,6 +185,8 @@ struct SettingsPayload {
     #[serde(default)]
     auto_update_enabled: Option<bool>,
     #[serde(default)]
+    show_pixel_grid: Option<bool>,
+    #[serde(default)]
     experimental_features_enabled: Option<bool>,
     /// Per-provider connect state, indexed by `AgentProvider::ALL`.
     /// Restored on launch so the chat model picker survives a restart.
@@ -267,6 +271,7 @@ fn to_payload(state: &EditorState) -> SettingsPayload {
         openverse_oauth: openverse_oauth_to_payload(&eui.agent_settings),
         openverse_credential_owner: eui.agent_settings.openverse_credential_owner.clone(),
         auto_update_enabled: Some(eui.agent_settings.auto_update_enabled),
+        show_pixel_grid: Some(eui.agent_settings.show_pixel_grid),
         experimental_features_enabled: Some(eui.agent_settings.experimental_features_enabled),
         connected: Some(eui.agent_settings.connected.to_vec()),
         // Skip auto-imported (e.g. Zode) agents: their source file is the
@@ -353,6 +358,7 @@ fn apply_payload_with_options(
     if let Some(b) = payload.auto_update_enabled {
         eui.agent_settings.auto_update_enabled = b;
     }
+    eui.agent_settings.show_pixel_grid = payload.show_pixel_grid.unwrap_or(true);
     if let Some(b) = payload.experimental_features_enabled {
         eui.agent_settings.experimental_features_enabled = b;
     }

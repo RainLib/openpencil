@@ -132,6 +132,7 @@ pub struct CanvasViewport<'a> {
     pub canvas_background: Color,
     /// Authored Figma page backgrounds replace the editor grid.
     pub(super) show_grid: bool,
+    pub(super) show_pixel_grid: bool,
     pub theme: Theme,
     /// Host ms clock — text-edit caret blink.
     pub now_ms: u64,
@@ -255,13 +256,13 @@ impl<'a> Widget for CanvasViewport<'a> {
             });
         let mut paint_hits = super::canvas_viewport_paint::PaintNodeHits::default();
 
+        let viewport_origin = Point2D::new(
+            rect.origin.x + viewport.pan_x,
+            rect.origin.y + viewport.pan_y,
+        );
         // 3. Walk the active page; clip enforces widget bounds.
         if let Some(page) = self.scene.active_page() {
             let roots = self.focused_roots(page);
-            let viewport_origin = Point2D::new(
-                rect.origin.x + viewport.pan_x,
-                rect.origin.y + viewport.pan_y,
-            );
             let edit_caret = self.text_editing.as_ref().map(|id| EditCaret {
                 editing: id.clone(),
                 input: self.text_edit_input.clone(),
@@ -396,6 +397,15 @@ impl<'a> Widget for CanvasViewport<'a> {
                     );
                 }
             }
+        }
+
+        // The pixel grid crosses the painted design, not the editor chrome.
+        if self.show_pixel_grid {
+            super::canvas_pixel_grid::paint(cx, rect, rect.origin, viewport);
+        }
+
+        if let Some(page) = self.scene.active_page() {
+            let roots = self.focused_roots(page);
             if let Some(indicators) = indicators.as_ref() {
                 let swarm = super::canvas_agent_swarm::swarm_frame(
                     self.agent_swarm,

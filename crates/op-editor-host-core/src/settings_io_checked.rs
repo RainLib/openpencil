@@ -22,6 +22,7 @@ pub(super) fn validate_payload_fields(raw: &serde_json::Value) -> Result<()> {
             "openverse_oauth",
             "openverse_credential_owner",
             "auto_update_enabled",
+            "show_pixel_grid",
             "experimental_features_enabled",
             "connected",
             "builtin_agents",

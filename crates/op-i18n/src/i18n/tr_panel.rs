@@ -695,6 +695,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.heroTitle" => "Sistem tercihleri",
         "settings.system.heroSubtitle" => "Bu kurulum için görünüm, güncellemeler ve tuval davranışı.",
         "settings.system.appearance" => "Görünüm",
+        "settings.system.showPixelGrid" => "Piksel ızgarasını göster",
         "settings.system.appearanceLight" => "Açık",
         "settings.system.appearanceDark" => "Koyu",
         "settings.system.pencilCursor" => "Kalem imleci",

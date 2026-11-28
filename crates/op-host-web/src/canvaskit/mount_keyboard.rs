@@ -22,6 +22,9 @@ pub(super) fn register_keyboard_listeners(
         let inner = Rc::clone(inner);
         add_listener::<KeyboardEvent, _, _>(win_target, "keydown", listeners, move |evt| {
             use op_editor_core::ReorderDirection;
+            if pixel_grid_key(&inner, &evt) {
+                return;
+            }
             // In-flight IME composition owns its keystrokes (handled on commit).
             if evt.is_composing() {
                 return;
@@ -335,4 +338,28 @@ pub(super) fn register_keyboard_listeners(
     }
 
     Ok(())
+}
+
+fn pixel_grid_key(inner: &Rc<RefCell<CkInner>>, event: &KeyboardEvent) -> bool {
+    let key = event.key();
+    if event.is_composing()
+        || !matches!(key.as_str(), "Tab" | " " | "Enter")
+        || event.ctrl_key()
+        || event.meta_key()
+        || event.alt_key()
+    {
+        return false;
+    }
+    let Ok(mut inner) = inner.try_borrow_mut() else {
+        return false;
+    };
+    if !inner
+        .host
+        .apply_pixel_grid_settings_key(&key, event.repeat())
+    {
+        return false;
+    }
+    event.prevent_default();
+    crate::repaint_coalescer::request();
+    true
 }

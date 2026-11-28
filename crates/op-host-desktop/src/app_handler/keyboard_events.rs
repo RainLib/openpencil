@@ -7,7 +7,7 @@
 //! adapters the dispatcher calls.
 
 use crate::DesktopApp;
-use winit::keyboard::Key;
+use winit::keyboard::{Key, NamedKey};
 
 impl DesktopApp {
     pub(super) fn on_ime_preedit(&mut self, text: &str, cursor: Option<(usize, usize)>) {
@@ -58,7 +58,26 @@ impl DesktopApp {
         self.host.set_space_pan(false);
     }
 
-    pub(super) fn on_key_pressed(&mut self, logical_key: &Key, text: Option<&str>) {
+    pub(super) fn on_key_pressed(&mut self, logical_key: &Key, text: Option<&str>, repeat: bool) {
+        if !self.zoom_modifier && !self.alt_modifier && !self.host.preview_active() {
+            let key = match logical_key {
+                Key::Named(NamedKey::Tab) => Some("Tab"),
+                Key::Named(NamedKey::Space) => Some(" "),
+                Key::Named(NamedKey::Enter) => Some("Enter"),
+                _ => None,
+            };
+            if key.is_some_and(|key| {
+                op_editor_ui::widgets::agent_settings_system::apply_pixel_grid_key(
+                    self.host.editor_state_mut(),
+                    key,
+                    repeat,
+                )
+            }) {
+                self.host.mark_editor_state_dirty();
+                self.request_redraw(true);
+                return;
+            }
+        }
         let collaboration_history_chord = self.zoom_modifier
             && matches!(
                 logical_key,

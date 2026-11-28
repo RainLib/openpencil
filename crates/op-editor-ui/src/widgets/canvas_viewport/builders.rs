@@ -157,6 +157,9 @@ impl<'a> CanvasViewport<'a> {
             ),
             fast_interaction: false,
             cull_override: None,
+            show_pixel_grid: crate::widgets::canvas_pixel_grid::editor_grid_enabled(
+                &state.editor_ui,
+            ),
         }
     }
 
@@ -220,6 +223,7 @@ impl<'a> CanvasViewport<'a> {
             collab_presence: Vec::new(),
             fast_interaction: false,
             cull_override: None,
+            show_pixel_grid: false,
         }
     }
 

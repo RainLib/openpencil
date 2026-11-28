@@ -727,6 +727,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.heroTitle" => "सिस्टम प्राथमिकताएँ",
         "settings.system.heroSubtitle" => "इस इंस्टॉल के लिए रूप, अपडेट और कैनवास व्यवहार।",
         "settings.system.appearance" => "रूप",
+        "settings.system.showPixelGrid" => "पिक्सेल ग्रिड दिखाएँ",
         "settings.system.appearanceLight" => "हल्का",
         "settings.system.appearanceDark" => "गहरा",
         "settings.system.pencilCursor" => "पेंसिल कर्सर",

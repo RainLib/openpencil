@@ -663,6 +663,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.heroTitle" => "系统偏好",
         "settings.system.heroSubtitle" => "本机安装的外观、更新与画布行为。",
         "settings.system.appearance" => "外观",
+        "settings.system.showPixelGrid" => "显示像素网格",
         "settings.system.appearanceLight" => "浅色",
         "settings.system.appearanceDark" => "深色",
         "settings.system.pencilCursor" => "画笔光标",

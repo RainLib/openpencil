@@ -182,6 +182,48 @@ fn system_owned_canvas_margin_uses_editor_surface_but_not_authored_color() {
 }
 
 #[test]
+fn pixel_grid_only_paints_in_professional_editing_above_the_threshold() {
+    let mut state = sample_state();
+    state.editor_ui.home.visible = false;
+    let scene = LayoutScene::default();
+    let shader_fills = |viewport: CanvasViewport<'_>| {
+        let mut backend = RecordingBackend::default();
+        viewport.paint(
+            &mut PaintCx {
+                backend: &mut backend,
+            },
+            Rect::xywh(0.0, 0.0, 320.0, 240.0),
+        );
+        backend.shader_fills
+    };
+
+    state.viewport.zoom = 4.0;
+    assert_eq!(shader_fills(CanvasViewport::from_editor(&state, &scene)), 0);
+    state.viewport.zoom = 8.0;
+    assert_eq!(shader_fills(CanvasViewport::from_editor(&state, &scene)), 1);
+    assert!(state.set_active_page_background_color(Some("#222244".into())));
+    assert_eq!(shader_fills(CanvasViewport::from_editor(&state, &scene)), 1);
+
+    state.editor_ui.agent_settings.show_pixel_grid = false;
+    assert_eq!(shader_fills(CanvasViewport::from_editor(&state, &scene)), 0);
+    state.editor_ui.agent_settings.show_pixel_grid = true;
+    state.editor_ui.preview.mode = true;
+    assert_eq!(shader_fills(CanvasViewport::from_editor(&state, &scene)), 0);
+    state.editor_ui.preview.mode = false;
+    state.editor_ui.workspace.active = true;
+    state.editor_ui.workspace.visible = true;
+    assert_eq!(shader_fills(CanvasViewport::from_editor(&state, &scene)), 0);
+    assert_eq!(
+        shader_fills(CanvasViewport::from_scene(
+            &scene,
+            state.viewport,
+            Theme::light()
+        )),
+        0
+    );
+}
+
+#[test]
 fn empty_reveals_use_plain_node_paint_path() {
     let empty = HashMap::new();
     assert!(

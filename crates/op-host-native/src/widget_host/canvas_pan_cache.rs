@@ -75,6 +75,7 @@ impl WidgetHostNative {
     /// blitted frame can never freeze it visibly.
     pub(in crate::widget_host) fn pan_cache_usable(&self) -> bool {
         self.fast_interaction_active()
+            && !op_editor_ui::widgets::editor_pixel_grid_active(&self.editor_state)
             && self.preview.is_none()
             && self
                 .layout_transition

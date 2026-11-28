@@ -7,10 +7,11 @@ use super::*;
 use crate::widgets::agent_settings_metrics::CONTENT_TAIL_PAD;
 use crate::widgets::agent_settings_rows::{row_height, tab_intro_height, RowLines, FOOTNOTE_H};
 
-/// Row order and shape on the System tab: Appearance (one line),
+/// Row order and shape on the System tab: Appearance and Pixel grid (one line),
 /// Auto-update (two), Experimental (two), Pencil cursor (one),
 /// Cursor swarm (two).
-const SYSTEM_ROWS: [RowLines; 5] = [
+const SYSTEM_ROWS: [RowLines; 6] = [
+    RowLines::One,
     RowLines::One,
     RowLines::Two,
     RowLines::Two,
@@ -38,11 +39,11 @@ fn system_auto_update_switch_has_click_target() {
     let panel = AgentSettingsPanel::for_editor(&state);
     let rect = panel.rect(1200.0, 800.0);
     let content = crate::widgets::agent_settings_panel::content_viewport(rect);
-    // Row order is Appearance, Auto-update, Experimental, Pencil cursor,
+    // Row order is Appearance, Pixel grid, Auto-update, Experimental, Pencil cursor,
     // Cursor swarm.
     let point = crate::Point2D::new(
         content.origin.x + content.size.x - 18.0,
-        system_row_mid_y(rect, 1),
+        system_row_mid_y(rect, 2),
     );
 
     assert_eq!(
@@ -64,7 +65,7 @@ fn system_agent_swarm_switch_toggles_the_flag() {
     let content = crate::widgets::agent_settings_panel::content_viewport(rect);
     let point = crate::Point2D::new(
         content.origin.x + content.size.x - 18.0,
-        system_row_mid_y(rect, 4),
+        system_row_mid_y(rect, 5),
     );
     let hit = panel.hit_test(rect, point);
     assert_eq!(hit, AgentSettingsHit::ToggleAgentSwarm);
@@ -92,9 +93,66 @@ fn system_tab_reserves_space_for_update_status() {
             + SYSTEM_ROWS.iter().copied().map(row_height).sum::<f32>()
             + FOOTNOTE_H
             + CONTENT_TAIL_PAD,
-        "System tab = heading + Appearance/Auto-update/Experimental/Pencil-cursor/\
+        "System tab = heading + Appearance/Pixel-grid/Auto-update/Experimental/Pencil-cursor/\
          Cursor-swarm rows + version footnote + bottom pad"
     );
+}
+
+#[test]
+fn pixel_grid_switch_is_labelled_clickable_and_keyboard_focusable() {
+    use crate::widgets::agent_settings_system::apply_pixel_grid_key;
+
+    let mut state = EditorState::default();
+    state.editor_ui.locale = op_editor_core::Locale::EnUs;
+    state.editor_ui.agent_settings.tab = AgentSettingsTab::System;
+    state.editor_ui.agent_settings_open = true;
+    assert!(state.editor_ui.agent_settings.show_pixel_grid);
+
+    let panel = AgentSettingsPanel::for_editor(&state);
+    let rect = panel.rect(1200.0, 800.0);
+    let content = crate::widgets::agent_settings_panel::content_viewport(rect);
+    let at = crate::Point2D::new(
+        content.origin.x + content.size.x - 18.0,
+        system_row_mid_y(rect, 1),
+    );
+    let hit = panel.hit_test(rect, at);
+    assert_eq!(hit, AgentSettingsHit::TogglePixelGrid);
+    let mut backend = CaptureBackend::default();
+    panel.paint(
+        &mut PaintCx {
+            backend: &mut backend,
+        },
+        rect,
+    );
+    assert!(backend
+        .text_effective_points
+        .iter()
+        .any(|(label, _)| label == "Show pixel grid"));
+    drop(panel);
+
+    crate::widgets::agent_settings_press_flow::apply_agent_settings_hit(
+        &mut state,
+        hit,
+        op_editor_core::host_settings_commit::SettingsCommitScope::Operator,
+        0,
+    );
+    assert!(!state.editor_ui.agent_settings.show_pixel_grid);
+    assert!(!apply_pixel_grid_key(&mut state, " ", false));
+    assert!(apply_pixel_grid_key(&mut state, "Tab", false));
+    assert!(state.editor_ui.agent_settings.pixel_grid_keyboard_focus);
+    assert!(apply_pixel_grid_key(&mut state, " ", false));
+    assert!(apply_pixel_grid_key(&mut state, " ", true));
+    assert!(state.editor_ui.agent_settings.show_pixel_grid);
+    assert!(apply_pixel_grid_key(&mut state, "Enter", false));
+    assert!(!state.editor_ui.agent_settings.show_pixel_grid);
+    assert!(apply_pixel_grid_key(&mut state, "Tab", false));
+    assert!(!state.editor_ui.agent_settings.pixel_grid_keyboard_focus);
+    assert!(!apply_pixel_grid_key(&mut state, "Enter", false));
+
+    assert!(apply_pixel_grid_key(&mut state, "Tab", false));
+    assert!(state.editor_ui.escape_agent_settings_modal());
+    assert!(!state.editor_ui.agent_settings.pixel_grid_keyboard_focus);
+    assert!(!apply_pixel_grid_key(&mut state, " ", false));
 }
 
 #[test]

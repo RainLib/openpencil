@@ -19,6 +19,21 @@ use op_editor_ui::widgets::agent_settings_press_flow::{
 use op_editor_ui::Point2D;
 
 impl WidgetHost {
+    #[cfg(any(all(target_arch = "wasm32", feature = "canvaskit"), test))]
+    pub(crate) fn apply_pixel_grid_settings_key(&mut self, key: &str, repeat: bool) -> bool {
+        if self.is_preview_active()
+            || !op_editor_ui::widgets::agent_settings_system::apply_pixel_grid_key(
+                &mut self.editor_state,
+                key,
+                repeat,
+            )
+        {
+            return false;
+        }
+        self.mark_dirty();
+        true
+    }
+
     /// Returns true once the modal swallowed the press.
     pub(in crate::widget_host) fn dispatch_agent_settings_press(
         &mut self,

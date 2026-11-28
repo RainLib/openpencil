@@ -715,6 +715,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.heroTitle" => "Préférences système",
         "settings.system.heroSubtitle" => "Apparence, mises à jour et comportement du canevas pour cette installation.",
         "settings.system.appearance" => "Apparence",
+        "settings.system.showPixelGrid" => "Afficher la grille de pixels",
         "settings.system.appearanceLight" => "Clair",
         "settings.system.appearanceDark" => "Sombre",
         "settings.system.pencilCursor" => "Curseur crayon",

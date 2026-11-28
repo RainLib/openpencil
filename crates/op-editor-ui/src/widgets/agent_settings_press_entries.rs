@@ -530,6 +530,7 @@ pub(crate) fn apply_entry_hit(
         | AgentSettingsHit::ToggleAutoUpdate
         | AgentSettingsHit::SelectPencilCursor(_)
         | AgentSettingsHit::ToggleAgentSwarm
+        | AgentSettingsHit::TogglePixelGrid
         | AgentSettingsHit::SelectThemeMode(_)
         | AgentSettingsHit::ToggleExperimental
         | AgentSettingsHit::OpenLoginModal

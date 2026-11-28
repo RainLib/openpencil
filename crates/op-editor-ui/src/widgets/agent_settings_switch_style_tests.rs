@@ -106,7 +106,13 @@ fn row_switch_track(row: Rect) -> Rect {
 /// mixed ladder rather than assuming a uniform stride.
 fn system_row_rect(rect: Rect, index: usize) -> Rect {
     use super::agent_settings_rows::RowLines;
-    const SYSTEM_ROWS: [RowLines; 4] = [RowLines::One, RowLines::Two, RowLines::Two, RowLines::One];
+    const SYSTEM_ROWS: [RowLines; 5] = [
+        RowLines::One,
+        RowLines::One,
+        RowLines::Two,
+        RowLines::Two,
+        RowLines::One,
+    ];
     let content = crate::widgets::agent_settings_panel::content_viewport(rect);
     super::agent_settings_rows::row_rect_in(
         content,
@@ -388,8 +394,8 @@ fn system_auto_update_switch_uses_light_thumb() {
     state.editor_ui.agent_settings.auto_update_enabled = true;
     let panel = AgentSettingsPanel::for_editor(&state);
     let rect = panel.rect(1200.0, 800.0);
-    // Row order is Appearance, Auto-update, Experimental, Pencil cursor.
-    let track = row_switch_track(system_row_rect(rect, 1));
+    // Row order starts with Appearance, Pixel grid and Auto-update.
+    let track = row_switch_track(system_row_rect(rect, 2));
     let knob = ts_switch_knob_rect(track, true);
     let mut backend = CaptureBackend::default();
     let mut cx = PaintCx {
@@ -422,8 +428,8 @@ fn system_auto_update_switch_matches_ts_unchecked_geometry_and_track() {
     state.editor_ui.agent_settings.auto_update_enabled = false;
     let panel = AgentSettingsPanel::for_editor(&state);
     let rect = panel.rect(1200.0, 800.0);
-    // Row order is Appearance, Auto-update, Experimental, Pencil cursor.
-    let track = row_switch_track(system_row_rect(rect, 1));
+    // Row order starts with Appearance, Pixel grid and Auto-update.
+    let track = row_switch_track(system_row_rect(rect, 2));
     let knob = ts_switch_knob_rect(track, false);
     let mut backend = CaptureBackend::default();
     let mut cx = PaintCx {

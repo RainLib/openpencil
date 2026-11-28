@@ -200,6 +200,7 @@ fn settings_payload_with_legacy_model_card_migration(
             "images_advanced_open",
             "openverse_oauth",
             "auto_update_enabled",
+            "show_pixel_grid",
             "experimental_features_enabled",
             "builtin_agents",
             "image_gen_profiles",

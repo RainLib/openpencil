@@ -281,6 +281,7 @@ impl AgentSettingsPanel<'_> {
             }
             AgentSettingsTab::System => match agent_settings_system::hit_test(content, scrolled) {
                 SystemHit::SelectThemeMode(mode) => return AgentSettingsHit::SelectThemeMode(mode),
+                SystemHit::TogglePixelGrid => return AgentSettingsHit::TogglePixelGrid,
                 SystemHit::ToggleAutoUpdate => return AgentSettingsHit::ToggleAutoUpdate,
                 SystemHit::ToggleExperimental => return AgentSettingsHit::ToggleExperimental,
                 SystemHit::SelectPencilCursor(style) => {

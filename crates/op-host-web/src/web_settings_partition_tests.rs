@@ -6,6 +6,24 @@
 
 use super::*;
 
+#[test]
+fn pixel_grid_preference_is_partitioned_and_never_leaks_into_an_empty_account() {
+    let mut state = EditorState::new();
+    let default = fingerprint(&state);
+    assert!(state.editor_ui.agent_settings.show_pixel_grid);
+    state.editor_ui.agent_settings.show_pixel_grid = false;
+    assert_ne!(fingerprint(&state), default);
+    let saved = serde_json::to_string(&to_payload(&state)).unwrap();
+    assert!(saved.contains(r#""show_pixel_grid":false"#));
+
+    reset_account_scoped_settings(&mut state);
+    assert!(state.editor_ui.agent_settings.show_pixel_grid);
+    apply_json(&mut state, &saved).unwrap();
+    assert!(!state.editor_ui.agent_settings.show_pixel_grid);
+    apply_json(&mut state, r#"{"version":1}"#).unwrap();
+    assert!(state.editor_ui.agent_settings.show_pixel_grid);
+}
+
 fn state_with_runtime_builtin_catalog() -> (EditorState, String) {
     let mut state = EditorState::new();
     let id = state.editor_ui.agent_settings.add_builtin_agent_config(

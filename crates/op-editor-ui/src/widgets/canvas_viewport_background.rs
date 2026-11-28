@@ -63,5 +63,10 @@ pub fn paint_canvas_background_extension(
             &theme,
         );
         cx.backend.restore();
+    } else if super::canvas_pixel_grid::editor_pixel_grid_active(state) {
+        cx.backend.save();
+        cx.backend.clip_rect(rect);
+        super::canvas_pixel_grid::paint(cx, rect, canvas_origin, &state.viewport);
+        cx.backend.restore();
     }
 }

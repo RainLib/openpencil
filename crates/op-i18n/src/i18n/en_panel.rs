@@ -703,6 +703,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.heroTitle" => "System preferences",
         "settings.system.heroSubtitle" => "Appearance, updates and canvas behaviour for this install.",
         "settings.system.appearance" => "Appearance",
+        "settings.system.showPixelGrid" => "Show pixel grid",
         "settings.system.appearanceLight" => "Light",
         "settings.system.appearanceDark" => "Dark",
         "settings.system.pencilCursor" => "Pencil cursor",

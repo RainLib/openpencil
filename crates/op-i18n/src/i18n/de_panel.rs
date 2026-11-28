@@ -715,6 +715,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.heroTitle" => "Systemeinstellungen",
         "settings.system.heroSubtitle" => "Erscheinungsbild, Updates und Leinwandverhalten dieser Installation.",
         "settings.system.appearance" => "Erscheinungsbild",
+        "settings.system.showPixelGrid" => "Pixelraster anzeigen",
         "settings.system.appearanceLight" => "Hell",
         "settings.system.appearanceDark" => "Dunkel",
         "settings.system.pencilCursor" => "Stiftzeiger",

@@ -75,6 +75,7 @@ impl EditorUiState {
         }
         self.agent_settings_open = false;
         self.agent_settings_drag = None;
+        self.agent_settings.pixel_grid_keyboard_focus = false;
         true
     }
 
@@ -257,6 +258,7 @@ impl EditorUiState {
         self.agent_settings_open = false;
         self.agent_settings_drag = None;
         self.agent_settings.focus = None;
+        self.agent_settings.pixel_grid_keyboard_focus = false;
         self.agent_settings.builtin_preset_menu_open = None;
         self.agent_settings.builtin_preset_menu_hover = None;
         self.agent_settings.builtin_model_menu_open = None;

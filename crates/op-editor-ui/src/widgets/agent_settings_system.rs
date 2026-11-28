@@ -22,6 +22,7 @@ use crate::widgets::PaintCx;
 use crate::{Color, Point2D, Rect, TextLayout};
 use op_editor_core::agent_settings::AgentSettings;
 use op_editor_core::editor_ui_state::{EditorUiState, ThemeMode, UpdateStatus};
+use op_editor_core::{AgentSettingsTab, EditorState, EmbedHost};
 
 /// System opens with the shared tab intro: title plus one muted line.
 const HEADING_HAS_DESC: bool = true;
@@ -36,6 +37,7 @@ const CURSOR_SWATCH_GAP: f32 = 8.0;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SystemHit {
     SelectThemeMode(ThemeMode),
+    TogglePixelGrid,
     ToggleAutoUpdate,
     ToggleExperimental,
     /// Click on one of the pencil-cursor swatches.
@@ -56,6 +58,7 @@ pub(super) const AUTO_UPDATE_AVAILABLE: bool = !cfg!(target_arch = "wasm32");
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SystemRow {
     Appearance,
+    PixelGrid,
     AutoUpdate,
     Experimental,
     PencilCursor,
@@ -66,6 +69,7 @@ fn visible_rows() -> &'static [SystemRow] {
     if AUTO_UPDATE_AVAILABLE {
         &[
             SystemRow::Appearance,
+            SystemRow::PixelGrid,
             SystemRow::AutoUpdate,
             SystemRow::Experimental,
             SystemRow::PencilCursor,
@@ -74,6 +78,7 @@ fn visible_rows() -> &'static [SystemRow] {
     } else {
         &[
             SystemRow::Appearance,
+            SystemRow::PixelGrid,
             SystemRow::Experimental,
             SystemRow::PencilCursor,
             SystemRow::AgentSwarm,
@@ -90,7 +95,7 @@ impl SystemRow {
             SystemRow::AutoUpdate | SystemRow::Experimental | SystemRow::AgentSwarm => {
                 RowLines::Two
             }
-            SystemRow::Appearance | SystemRow::PencilCursor => RowLines::One,
+            SystemRow::Appearance | SystemRow::PixelGrid | SystemRow::PencilCursor => RowLines::One,
         }
     }
 }
@@ -153,6 +158,40 @@ fn switch_rect_for(content: Rect, row: SystemRow) -> Rect {
     row_control_rect(rect_for(content, row), SETTINGS_SWITCH_W, SETTINGS_SWITCH_H)
 }
 
+/// System has one dedicated non-text keyboard target. Handle it ahead of
+/// canvas Space-pan and Enter, without changing any settings text input.
+pub fn apply_pixel_grid_key(state: &mut EditorState, key: &str, repeat: bool) -> bool {
+    let ui = &mut state.editor_ui;
+    let settings = &mut ui.agent_settings;
+    if !ui.agent_settings_open
+        || ui.preview.mode
+        || ui.embed == EmbedHost::VsCode
+        || settings.tab != AgentSettingsTab::System
+        || settings.focus.is_some()
+    {
+        return false;
+    }
+    match key {
+        "Tab" => {
+            if !repeat {
+                settings.pixel_grid_keyboard_focus = !settings.pixel_grid_keyboard_focus;
+                if settings.pixel_grid_keyboard_focus {
+                    // The switch is near the top; reveal it if scrolled away.
+                    settings.scroll_y.offset = 0.0;
+                }
+            }
+            true
+        }
+        " " | "Enter" if settings.pixel_grid_keyboard_focus => {
+            if !repeat {
+                settings.show_pixel_grid = !settings.show_pixel_grid;
+            }
+            true
+        }
+        _ => false,
+    }
+}
+
 /// Swatch rect for cursor style index `i`, right-aligned on its row.
 fn cursor_swatch_rect(content: Rect, i: usize) -> Rect {
     let count = op_editor_core::PencilCursorStyle::ALL.len() as f32;
@@ -176,6 +215,9 @@ pub fn hit_test(content: Rect, scrolled: Point2D) -> SystemHit {
         if segment_rect(content, i).contains(scrolled) {
             return SystemHit::SelectThemeMode(*mode);
         }
+    }
+    if switch_rect_for(content, SystemRow::PixelGrid).contains(scrolled) {
+        return SystemHit::TogglePixelGrid;
     }
     if AUTO_UPDATE_AVAILABLE && switch_rect_for(content, SystemRow::AutoUpdate).contains(scrolled) {
         return SystemHit::ToggleAutoUpdate;
@@ -216,6 +258,28 @@ pub(super) fn paint_system_tab(
         let rect = row_rect_in(content, body_top(content), &kinds, index);
         match row {
             SystemRow::Appearance => paint_appearance_row(cx, theme, ui, content, rect),
+            SystemRow::PixelGrid => {
+                paint_row_label(
+                    cx,
+                    theme,
+                    rect,
+                    t_settings(ui, "settings.system.showPixelGrid"),
+                    None,
+                    SETTINGS_SWITCH_W + 16.0,
+                );
+                let track = switch_rect_for(content, SystemRow::PixelGrid);
+                paint_settings_switch(cx, theme, track, settings.show_pixel_grid);
+                if settings.pixel_grid_keyboard_focus {
+                    let ring = Rect::xywh(
+                        track.origin.x - 3.0,
+                        track.origin.y - 3.0,
+                        track.size.x + 6.0,
+                        track.size.y + 6.0,
+                    );
+                    cx.backend
+                        .stroke_round_rect(ring, ring.size.y / 2.0, theme.ring, 1.5);
+                }
+            }
             SystemRow::AutoUpdate => {
                 paint_auto_update_row(cx, theme, ui, content, rect, settings.auto_update_enabled)
             }

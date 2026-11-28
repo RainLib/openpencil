@@ -22,6 +22,24 @@ fn seed_text_edit(host: &mut WidgetHost, content: &str) {
 }
 
 #[test]
+fn pixel_grid_settings_key_only_claims_focused_system_switch() {
+    let mut host = WidgetHost::new();
+    let revision = host.editor_state.document_revision();
+    assert!(!host.apply_pixel_grid_settings_key("Tab", false));
+    host.editor_state.editor_ui.agent_settings_open = true;
+    assert!(!host.apply_pixel_grid_settings_key("Tab", false));
+    host.editor_state.editor_ui.agent_settings.tab = op_editor_core::AgentSettingsTab::System;
+    assert!(host.apply_pixel_grid_settings_key("Tab", false));
+    assert!(host.apply_pixel_grid_settings_key(" ", false));
+    assert!(host.apply_pixel_grid_settings_key(" ", true));
+    assert!(!host.editor_state.editor_ui.agent_settings.show_pixel_grid);
+    assert_eq!(host.editor_state.document_revision(), revision);
+    host.editor_state.editor_ui.preview.mode = true;
+    assert!(!host.apply_pixel_grid_settings_key("Enter", false));
+    assert!(!host.editor_state.editor_ui.agent_settings.show_pixel_grid);
+}
+
+#[test]
 fn apply_key_unhandled_event_reports_no_change() {
     let mut host = WidgetHost::new();
     host.editor_state_dirty = false;

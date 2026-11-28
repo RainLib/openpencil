@@ -550,10 +550,11 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
                         state: ElementState::Pressed,
                         logical_key,
                         text,
+                        repeat,
                         ..
                     },
                 ..
-            } => self.on_key_pressed(&logical_key, text.as_deref()),
+            } => self.on_key_pressed(&logical_key, text.as_deref(), repeat),
             _ => {}
         }
         if self.reconcile_mcp_server_from_settings() {

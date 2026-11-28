@@ -332,6 +332,7 @@ pub enum AgentSettingsHit {
     ToggleAutoUpdate,
     ToggleExperimental,
     SelectThemeMode(op_editor_core::editor_ui_state::ThemeMode),
+    TogglePixelGrid,
     SelectPencilCursor(op_editor_core::PencilCursorStyle),
     ToggleAgentSwarm,
     FocusMcpPort,

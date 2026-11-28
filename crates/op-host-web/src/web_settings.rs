@@ -84,6 +84,7 @@ pub(super) fn reset_account_scoped_settings(state: &mut EditorState) {
     eui.agent_settings.openverse_client_id = defaults.openverse_client_id;
     eui.agent_settings.openverse_client_secret = defaults.openverse_client_secret;
     eui.agent_settings.auto_update_enabled = defaults.auto_update_enabled;
+    eui.agent_settings.show_pixel_grid = defaults.show_pixel_grid;
     eui.agent_settings.experimental_features_enabled = defaults.experimental_features_enabled;
     eui.agent_settings.builtin_agents = defaults.builtin_agents;
     eui.agent_settings.next_builtin_agent_id = defaults.next_builtin_agent_id;
@@ -213,6 +214,7 @@ pub(crate) struct Fingerprint {
     cli: [bool; 13],
     images_adv: bool,
     auto_update_enabled: bool,
+    show_pixel_grid: bool,
     experimental_features_enabled: bool,
     recent_files: Vec<RecentFile>,
     entry_surface: op_editor_core::EntrySurface,
@@ -258,6 +260,8 @@ struct SettingsPayload {
     #[serde(default)]
     auto_update_enabled: Option<bool>,
     #[serde(default)]
+    show_pixel_grid: Option<bool>,
+    #[serde(default)]
     experimental_features_enabled: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     builtin_agents: Option<Vec<BuiltinAgentPayload>>,
@@ -292,6 +296,7 @@ pub(crate) fn fingerprint(state: &EditorState) -> Fingerprint {
         cli: eui.agent_settings.mcp_cli_enabled,
         images_adv: eui.agent_settings.images_advanced_open,
         auto_update_enabled: eui.agent_settings.auto_update_enabled,
+        show_pixel_grid: eui.agent_settings.show_pixel_grid,
         experimental_features_enabled: eui.agent_settings.experimental_features_enabled,
         recent_files: eui.recent_files.clone(),
         entry_surface: eui.entry_surface,
@@ -378,6 +383,7 @@ fn to_payload(state: &EditorState) -> SettingsPayload {
         images_advanced_open: Some(eui.agent_settings.images_advanced_open),
         openverse_oauth: None,
         auto_update_enabled: Some(eui.agent_settings.auto_update_enabled),
+        show_pixel_grid: Some(eui.agent_settings.show_pixel_grid),
         experimental_features_enabled: Some(eui.agent_settings.experimental_features_enabled),
         builtin_agents: None,
         image_gen_profiles: None,
@@ -444,6 +450,7 @@ fn apply_payload(state: &mut EditorState, payload: SettingsPayload) {
     if let Some(enabled) = payload.auto_update_enabled {
         eui.agent_settings.auto_update_enabled = enabled;
     }
+    eui.agent_settings.show_pixel_grid = payload.show_pixel_grid.unwrap_or(true);
     if let Some(enabled) = payload.experimental_features_enabled {
         eui.agent_settings.experimental_features_enabled = enabled;
     }

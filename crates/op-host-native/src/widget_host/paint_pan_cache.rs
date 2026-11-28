@@ -63,6 +63,10 @@ impl WidgetHostNative {
         canvas_rect: Rect,
     ) -> bool {
         use super::canvas_pan_cache::PAN_CACHE_SCROLL_THRESHOLD;
+        if op_editor_ui::widgets::editor_pixel_grid_active(&self.editor_state) {
+            self.drop_pan_cache();
+            return false;
+        }
         if !self.fast_interaction_active() {
             // Gesture over: restore quality progressively (one tile per
             // frame) while the layer keeps blitting, then keep serving

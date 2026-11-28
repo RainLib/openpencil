@@ -614,8 +614,7 @@ impl WidgetHostNative {
             ) {
                 ui.close_font_picker();
             }
-            ui.agent_settings_open = false;
-            ui.agent_settings_drag = None;
+            ui.escape_agent_settings_modal();
             ui.ime_preedit = None;
         }
         self.mark_dirty();

@@ -219,6 +219,8 @@ pub mod canvas_layout_transition;
 pub mod canvas_overlay_transform;
 pub mod canvas_paint_scene;
 mod canvas_path_overlay;
+mod canvas_pixel_grid;
+pub use canvas_pixel_grid::editor_pixel_grid_active;
 mod canvas_selection_overlay;
 pub mod canvas_text_edit;
 mod canvas_text_kinsoku;

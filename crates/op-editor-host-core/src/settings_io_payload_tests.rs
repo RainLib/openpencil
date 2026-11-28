@@ -7,6 +7,28 @@
 use super::*;
 
 #[test]
+fn pixel_grid_preference_round_trips_and_legacy_settings_default_on() {
+    let mut state = EditorState::new();
+    assert!(state.editor_ui.agent_settings.show_pixel_grid);
+    let before = fingerprint(&state);
+    state.editor_ui.agent_settings.show_pixel_grid = false;
+    assert_ne!(fingerprint(&state), before);
+
+    let wire = serde_json::to_value(to_payload(&state)).unwrap();
+    assert_eq!(wire["show_pixel_grid"].as_bool(), Some(false));
+    super::settings_io_checked::validate_payload_fields(&wire).unwrap();
+    let mut restored = EditorState::new();
+    apply_payload(&mut restored, serde_json::from_value(wire).unwrap());
+    assert!(!restored.editor_ui.agent_settings.show_pixel_grid);
+
+    apply_payload(
+        &mut restored,
+        serde_json::from_str(r#"{"version":1}"#).unwrap(),
+    );
+    assert!(restored.editor_ui.agent_settings.show_pixel_grid);
+}
+
+#[test]
 fn eleven_cli_mcp_payload_keeps_its_toggles_and_leaves_zcode_off() {
     let payload: SettingsPayload = serde_json::from_str(
         r#"{"version":1,"mcp_cli_enabled":[true,false,true,false,true,false,true,true,false,true,false]}"#,
