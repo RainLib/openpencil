@@ -454,7 +454,7 @@ impl SidebarPointerSurface<'_> {
             Self::Slides(layout) => matches!(press(state, layout, point), SlidesPress::Claimed(_)),
             Self::Tabs(tabs) => {
                 let target = tabs.hit(point);
-                if target.is_none() && !(tabs.workspace_strip && tabs.row.contains(point)) {
+                if target.is_none() && !tabs.owns_workbench_chrome(point) {
                     return false;
                 }
                 // The professional strip is opaque chrome. Its gaps and
@@ -480,7 +480,7 @@ impl SidebarPointerSurface<'_> {
                 (owns, changed)
             }
             Self::Tabs(tabs) => (
-                tabs.hit(point).is_some() || (tabs.workspace_strip && tabs.row.contains(point)),
+                tabs.hit(point).is_some() || tabs.owns_workbench_chrome(point),
                 tab_cursor_move(state, tabs, point),
             ),
             Self::Hidden => (false, state.editor_ui.slides_panel.clear_pointer()),

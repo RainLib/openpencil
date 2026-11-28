@@ -93,6 +93,10 @@ pub struct SlidesPanelTabs {
 }
 
 impl SlidesPanelTabs {
+    pub(in crate::widgets) fn owns_workbench_chrome(&self, point: Point2D) -> bool {
+        self.workspace_strip && self.row.contains(point)
+    }
+
     /// Lay the tab row across the top of `panel`.
     ///
     /// **Which mode the row is in is decided by measuring, never by a
