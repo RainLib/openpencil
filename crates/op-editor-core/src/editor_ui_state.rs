@@ -30,6 +30,7 @@ pub mod motion_timeline;
 pub mod pickers;
 pub mod run_settings;
 pub mod slides_panel_state;
+pub mod slide_camera;
 mod state;
 #[cfg(test)]
 mod tests;

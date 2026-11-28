@@ -17,7 +17,7 @@ fn pointer_release_selects_and_activates_that_slide() {
         release_plain(&mut deck, &layout),
         SlidesRelease::Activate {
             index: 1,
-            framing: SlideFraming::PointerSelection,
+            framing: SlideFraming::PointerSelection { reselect: false },
         }
     );
     assert_eq!(deck.selection.set, [NodeId::new("slide-2")]);

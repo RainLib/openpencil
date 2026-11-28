@@ -122,6 +122,11 @@ pub fn sample_editor_chrome(state: &mut EditorState, now: u64) {
     op_editor_core::editor_ui_state::editor_menus::tick(&mut state.editor_ui, now);
 }
 
+pub fn sample_editor_canvas(state: &mut EditorState, size: (f32, f32), now: u64) {
+    state.tick_motion_timeline(now);
+    crate::widgets::slides_panel_framing::sample_camera(state, size, now);
+}
+
 /// The platform-independent part of the next animation wake-up: agent
 /// reveal + generation-scan indicators, the canvas layout transition,
 /// the focused text input's caret blink, and the two hover dwells (the
@@ -215,6 +220,9 @@ pub fn base_animation_deadline_ms(
     // A playing motion timeline moves its playhead every frame.
     if let Some(deadline) = state.motion_timeline_deadline(now_ms) {
         next = earliest(next, deadline);
+    }
+    if let Some(track) = &state.editor_ui.slide_camera {
+        next = earliest(next, track.deadline(now_ms));
     }
     // An animated shader fill (a `time` uniform) changes every frame with
     // no input behind it; keep frames coming while one is on screen.

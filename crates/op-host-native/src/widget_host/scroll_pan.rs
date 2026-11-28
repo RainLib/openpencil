@@ -169,6 +169,7 @@ impl WidgetHostNative {
         if dx == 0.0 && dy == 0.0 {
             return cancelled;
         }
+        self.editor_state.editor_ui.slide_camera = None;
         self.editor_state.viewport.pan(dx, dy);
         self.note_viewport_gesture();
         // No `mark_dirty()`: a pan only translates the viewport, not

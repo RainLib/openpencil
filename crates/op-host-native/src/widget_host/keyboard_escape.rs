@@ -424,7 +424,7 @@ impl WidgetHostNative {
             self.mark_dirty();
             return true;
         }
-        if escape::escape_selection(&mut self.editor_state) {
+        if op_editor_ui::widgets::slides_panel_framing::escape_selection(self) {
             self.mark_dirty();
             return true;
         }

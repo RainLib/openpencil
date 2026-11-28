@@ -15,6 +15,7 @@ use super::{CreateDragState, DragState, HandleDragState, RotateDragState, Widget
 use op_editor_core::host_press_transitions as core_press;
 use op_editor_core::pen_node_ext::PenNodeExt;
 use op_editor_ui::widgets::host_canvas_geometry as canvas_geometry;
+use op_editor_ui::widgets::slides_panel_framing::claim_canvas_press;
 use op_editor_ui::widgets::{rotation_corner_at_point, selection_handle_at_point, CanvasViewport};
 use op_editor_ui::{Point2D, Rect};
 
@@ -27,7 +28,7 @@ impl WidgetHostNative {
         let rename_committed = ctx.rename_committed;
         let text_edit_committed = ctx.text_edit_committed;
         let text_edit_was_active = ctx.text_edit_was_active;
-        if !self.over_canvas(x, y, viewport_width, viewport_height) {
+        if !claim_canvas_press(self, x, y, viewport_width, viewport_height) {
             return None;
         }
         if op_preview_core::presentation_handoff::settle_for_canvas_press(

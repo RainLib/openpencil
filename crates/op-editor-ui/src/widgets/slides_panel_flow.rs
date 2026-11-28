@@ -72,7 +72,7 @@ pub enum SlideFraming {
     /// Keyboard, semantic activation, touch or a modified pointer gesture.
     Navigate,
     /// A completed plain desktop click that also selected the board.
-    PointerSelection,
+    PointerSelection { reselect: bool },
 }
 
 /// What the navigator tab is called for this document.
@@ -523,8 +523,10 @@ pub fn release(
             && !state.editor_ui.canvas_direct_select_held
             && !state.editor_ui.touch_chrome()
         {
-            state.set_single_selection(NodeId::new(chip.id.clone()));
-            framing = SlideFraming::PointerSelection;
+            let id = NodeId::new(chip.id.clone());
+            let reselect = state.selection.set.as_slice() == std::slice::from_ref(&id);
+            state.set_single_selection(id);
+            framing = SlideFraming::PointerSelection { reselect };
         }
     }
     activate_with_framing(state, pressed, false, framing)

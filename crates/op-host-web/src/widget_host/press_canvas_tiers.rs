@@ -9,6 +9,7 @@ use super::press_ctx::{CanvasPressCtx, PressCtx};
 use super::{DragState, MarqueeDragState, WidgetHost};
 use op_editor_core::host_press_transitions as core_press;
 use op_editor_ui::widgets::host_canvas_geometry as canvas_geometry;
+use op_editor_ui::widgets::slides_panel_framing::claim_canvas_press;
 use op_editor_ui::widgets::CanvasViewport;
 use op_editor_ui::{Point2D, Rect};
 
@@ -22,7 +23,7 @@ impl WidgetHost {
         let rename_committed = ctx.rename_committed;
         let text_edit_committed = ctx.text_edit_committed;
         let text_edit_was_active = ctx.text_edit_was_active;
-        if !self.over_canvas(x, y, viewport_width, viewport_height) {
+        if !claim_canvas_press(self, x, y, viewport_width, viewport_height) {
             return None;
         }
         #[cfg(feature = "canvaskit")]

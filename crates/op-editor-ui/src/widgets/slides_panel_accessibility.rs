@@ -74,6 +74,14 @@ pub fn host_key<H: Host>(host: &mut H, key_text: &str, shift: bool) -> bool {
         return false;
     }
     let panel = state.editor_ui.slides_panel;
+    if key_text == "Escape"
+        && !panel.export_menu_open
+        && slides_panel_framing::owns_row_escape(state, (w, h), now_ms)
+    {
+        // Leave the row identifiable for the selection-clear rung, after
+        // the editor's higher Escape tiers. Do not blur it in native Tab order.
+        return false;
+    }
     let tab_entry = H::ROUTES.manual_tab
         && key_text == "Tab"
         && state.editor_ui.editor_chrome_motion.keyboard_focus

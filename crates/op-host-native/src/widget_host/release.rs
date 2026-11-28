@@ -239,6 +239,7 @@ impl WidgetHostNative {
         if self.over_topmost_panel(x, y, self.last_viewport_w, self.last_viewport_h) {
             return true;
         }
+        self.editor_state.editor_ui.slide_camera = None;
         self.drag = Some(DragState {
             last_x: x,
             last_y: y,

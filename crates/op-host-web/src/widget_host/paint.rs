@@ -10,6 +10,7 @@
 
 use super::WidgetHost;
 use op_editor_ui::widgets::host_canvas_geometry as canvas_geometry;
+use op_editor_ui::widgets::host_frame_bookkeeping::sample_editor_canvas as sample_canvas;
 use op_editor_ui::widgets::variables_panel::VariablesPanel;
 use op_editor_ui::widgets::{
     motion_timeline, AIChatPlaceholder, CanvasViewport, PaintCx, PropertyPanel, StatusBar, Toolbar,
@@ -180,8 +181,11 @@ impl WidgetHost {
             return;
         }
 
-        // Advance a playing motion timeline to this frame's time.
-        self.editor_state.tick_motion_timeline(self.now_ms);
+        sample_canvas(
+            &mut self.editor_state,
+            (viewport_width, viewport_height),
+            self.now_ms,
+        );
         // Rebuild the layout-resolved render scene ONCE for the whole
         // paint pass. Every widget builder below reads `editor_state`
         // directly; the canvas reads `self.layout_scene`.

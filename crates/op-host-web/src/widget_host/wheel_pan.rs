@@ -263,6 +263,7 @@ impl WidgetHost {
         // canvas-region offset (sidebar collapse aware).
         let (cx0, cy0, _cw, _ch) = self.canvas_region(viewport_width, viewport_height);
         let cursor = Point2D::new(x - cx0, y - cy0);
+        self.editor_state.editor_ui.slide_camera = None;
         self.editor_state.viewport.zoom_at(cursor, canvas_delta_y);
         // A wheel zoom only changes the viewport (camera); the document-space
         // layout scene is unchanged, so keep the layout cache intact — no
@@ -362,6 +363,7 @@ impl WidgetHost {
         if dx == 0.0 && dy == 0.0 {
             return false;
         }
+        self.editor_state.editor_ui.slide_camera = None;
         self.editor_state.viewport.pan(dx, dy);
         // Trackpad pan only translates the viewport; keep the layout cache
         // intact — no `mark_dirty()` (matches the canvas pan-drag + native).
@@ -395,6 +397,7 @@ impl WidgetHost {
         {
             return false;
         }
+        self.editor_state.editor_ui.slide_camera = None;
         self.drag = Some(DragState {
             last_x: x,
             last_y: y,

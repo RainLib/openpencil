@@ -253,6 +253,8 @@ pub struct EditorUiState {
     /// drag bookkeeping. The tab row itself only appears for scenario
     /// documents that have a page navigator to offer.
     pub slides_panel: SlidesPanelState,
+    /// Transient editor-only fit for a completed Slides row click.
+    pub slide_camera: Option<super::slide_camera::SlideCamera>,
     /// Floating `Cmd+,` agent-settings modal open.
     pub agent_settings_open: bool,
     pub agent_settings: crate::agent_settings::AgentSettings,

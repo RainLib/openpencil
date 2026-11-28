@@ -364,6 +364,7 @@ impl EditorUiState {
 
         self.layer_context_menu = None;
         self.slides_panel.clear_pointer();
+        self.slide_camera = None;
         self.collab.panel.open = false;
         self.collab.panel.join_address_focused = false;
         self.collab.panel.join_input.reset_transient();
