@@ -1,0 +1,190 @@
+{
+  "desktop": "31262f6ceeb8a56f58f0cc536ce1c76fe5f69d807f7ea3681bcb90e9b94e002f",
+  "liveNativeInput": false,
+  "cases": [
+    {
+      "mode": "legacy",
+      "lane": "wide",
+      "view": [
+        1100,
+        760,
+        2
+      ],
+      "artifact": {
+        "wasm": "26c5f474d9df5e3883b14e1930f31926c033b6f86f7119f88878feefb965bc46",
+        "server": "7f94d74d1ec8c7fbb9dab20c85e84c5ec57780fdc79aebbeb82dbefeeadb9506"
+      },
+      "trustedInputs": 83,
+      "hoverSample": [
+        113,
+        115,
+        178
+      ],
+      "saved": {
+        "status": 200,
+        "sha256": "30e3b49f877a209aa54c49d647e6481f862c3748b195b8e8b1465a2bfda219ff",
+        "stopOffsets": [
+          0,
+          0.6911765,
+          1
+        ]
+      },
+      "maxChannelDelta": 0,
+      "actual": [
+        [
+          31,
+          171,
+          120
+        ],
+        [
+          76,
+          141,
+          152
+        ],
+        [
+          169,
+          76,
+          218
+        ]
+      ]
+    },
+    {
+      "mode": "legacy",
+      "lane": "narrow",
+      "view": [
+        760,
+        760,
+        2
+      ],
+      "artifact": {
+        "wasm": "26c5f474d9df5e3883b14e1930f31926c033b6f86f7119f88878feefb965bc46",
+        "server": "7f94d74d1ec8c7fbb9dab20c85e84c5ec57780fdc79aebbeb82dbefeeadb9506"
+      },
+      "trustedInputs": 85,
+      "hoverSample": [
+        113,
+        115,
+        178
+      ],
+      "saved": {
+        "status": 200,
+        "sha256": "30e3b49f877a209aa54c49d647e6481f862c3748b195b8e8b1465a2bfda219ff",
+        "stopOffsets": [
+          0,
+          0.6911765,
+          1
+        ]
+      },
+      "maxChannelDelta": 0,
+      "actual": [
+        [
+          31,
+          171,
+          120
+        ],
+        [
+          76,
+          141,
+          152
+        ],
+        [
+          169,
+          76,
+          218
+        ]
+      ]
+    },
+    {
+      "mode": "placed",
+      "lane": "wide",
+      "view": [
+        1100,
+        760,
+        2
+      ],
+      "artifact": {
+        "wasm": "26c5f474d9df5e3883b14e1930f31926c033b6f86f7119f88878feefb965bc46",
+        "server": "7f94d74d1ec8c7fbb9dab20c85e84c5ec57780fdc79aebbeb82dbefeeadb9506"
+      },
+      "trustedInputs": 83,
+      "hoverSample": [
+        113,
+        115,
+        178
+      ],
+      "saved": {
+        "status": 200,
+        "sha256": "eff7401b6a2f2bdf2b7aacaefba15ac028dfc25136c97b01782bf802c2793515",
+        "stopOffsets": [
+          0,
+          0.6911765,
+          1
+        ]
+      },
+      "maxChannelDelta": 0,
+      "actual": [
+        [
+          31,
+          171,
+          120
+        ],
+        [
+          76,
+          141,
+          152
+        ],
+        [
+          169,
+          76,
+          218
+        ]
+      ]
+    },
+    {
+      "mode": "placed",
+      "lane": "narrow",
+      "view": [
+        760,
+        760,
+        2
+      ],
+      "artifact": {
+        "wasm": "26c5f474d9df5e3883b14e1930f31926c033b6f86f7119f88878feefb965bc46",
+        "server": "7f94d74d1ec8c7fbb9dab20c85e84c5ec57780fdc79aebbeb82dbefeeadb9506"
+      },
+      "trustedInputs": 85,
+      "hoverSample": [
+        113,
+        115,
+        178
+      ],
+      "saved": {
+        "status": 200,
+        "sha256": "eff7401b6a2f2bdf2b7aacaefba15ac028dfc25136c97b01782bf802c2793515",
+        "stopOffsets": [
+          0,
+          0.6911765,
+          1
+        ]
+      },
+      "maxChannelDelta": 0,
+      "actual": [
+        [
+          31,
+          171,
+          120
+        ],
+        [
+          76,
+          141,
+          152
+        ],
+        [
+          169,
+          76,
+          218
+        ]
+      ]
+    }
+  ]
+}

@@ -108,9 +108,9 @@ and matching the complete pointer feedback are also open.
 
 Native Skia rendered the **actual browser-saved files** at 2× and matched
 all 12 checked interior samples exactly. This uses R137's unchanged native
-paint path. The latest native host sources passed type-check, not live OS
-pointer replay. The Web package is **6,168,105** gzip bytes with zero `env.*`
-imports and is running at the separate [Chrome preview](http://127.0.0.1:4319/).
+paint path. The native host sources passed type-check, not live OS
+pointer replay. The Web package was **6,168,105** gzip bytes with zero `env.*`
+imports and originally ran at the separate [Chrome preview](http://127.0.0.1:4319/).
 The Orca embedded browser on this machine could not create a WebGL context.
 The preview uses a sample copy, and previews 4310–4318 are unchanged.
 
@@ -122,3 +122,14 @@ node docs/testing/r136-canvas-linear-stops/native.mjs \
 [Browser/Skia receipts](integrated-receipts.json) ·
 [Placed color stops at 760](placed-narrow.png) ·
 [White endpoint reference](../r138-linear-endpoint-reference/README.md)
+
+## Fractional press replay with R138
+
+The shared fractional press route in `6557a908f` closes the 0.5 CSS px
+gap in this fixture. At 1100 and 760 CSS px and for both centered legacy
+and explicit placed Linear fills, real insertion plus drag now saves an
+offset of **0.6911765** (`47/68` rounded to f32). The same stricter replay
+checks the original grip drag, cancellation, single Undo and Redo,
+four bound saves and cold reopens. Native Skia rasterizes those four
+saved files separately. Use `OPENPENCIL_REQUIRE_FRACTIONAL_GRADIENT_PRESS=1`
+to reproduce the tighter acceptance. [Fractional press receipts](fractional-press-receipts.json)

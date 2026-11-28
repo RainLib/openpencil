@@ -83,7 +83,7 @@ read from the integration checkout and pinned by SHA-256
 The probe checks that digest before and after, without writing to that checkout.
 
 ```sh
-FIXTURE='/Users/will/orca/workspaces/openpencil/feat-对齐pen.dev/docs/testing/r139-svg-linear-import/linear-geometry.svg'
+FIXTURE="$PWD/docs/testing/r139-svg-linear-import/linear-geometry.svg"
 OUT="$(mktemp -d /tmp/op-r139-svg-reference.XXXXXX)"
 node docs/testing/r139-svg-linear-reference/probe.mjs "$FIXTURE" "$OUT"
 ```

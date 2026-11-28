@@ -40,11 +40,25 @@ passed, with the exact previous crop diff counts.
 
 The fixed-target package measured **6,168,624 gzip bytes** and had zero
 `env.*` imports. Current `.op` files without placement are not migrated.
-This proves Chromium paint and preservation of authored edit points in
-the supported SVG subset, plus Pen's measured horizontal baseline. It does
-not yet establish Pen parity for the diagonal or skewed SVG import. Repeat,
-reflect, radial, external paint servers and new color interpolation modes
-are outside the verified scope.
+Repeat, reflect, radial, external paint servers and new color interpolation
+modes are outside the verified scope.
+
+## Pen comparison
+
+The independent Pen guest run used the same SHA-256-pinned SVG and its
+real Import and Copy actions. It also retained all four stops. The off-box
+and non-square diagonal witnesses agree with native Chromium within one
+RGB level at Pen's seven measured device-pixel centers each. Those points
+are a separate sample grid from the two OpenPencil runs above.
+
+The affine SVG exposes an import difference, not a rendering backend
+limitation. Pen's editable grips follow the two transformed SVG points
+within 0.000007 CSS px and Pen projects in that normalized box. OpenPencil
+keeps the SVG's inverse-transform color field, so its equivalent editable
+grips differ. Pen's interior samples differ by up to **150** levels from
+native SVG. One angle/center/span cannot reproduce both results for this
+asset. The current import preserves SVG appearance. A Pen-matching import
+policy for affine inputs is still open. [Pen crops and receipts](../r139-svg-linear-reference/README.md)
 
 [Exact fixture](linear-geometry.svg) · [Receipts](receipts.json) ·
 [Native Chromium SVG](chromium-svg.png) · [OpenPencil at 760](openpencil-narrow.png)

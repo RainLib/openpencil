@@ -14,6 +14,7 @@ const [outArg, bundleArg, daemonArg, choice = 'both', projection = 'legacy'] = p
 assert(outArg && bundleArg && daemonArg && ['both', 'wide', 'narrow'].includes(choice) && ['legacy', 'placed'].includes(projection),
   'Usage: node replay.mjs NEW_OUT_DIR INTEGRATED_PACKAGE WEB_SERVER [both|wide|narrow] [legacy|placed]');
 const out = resolve(outArg), bundle = await realpath(bundleArg), daemon = await realpath(daemonArg);
+const exactInitialPress = process.env.OPENPENCIL_REQUIRE_FRACTIONAL_GRADIENT_PRESS === '1';
 process.env.OPENPENCIL_REPLAY_DAEMON = daemon;
 process.env.OPENPENCIL_PERSIST_WEB_CREDENTIALS_SERVER = '0';
 await mkdir(out);
@@ -87,7 +88,7 @@ async function session(b, base, folder, view, lane) {
   const image = async () => { await settle(); return b.shot(); };
   const mod = await until(() => b.js('document.readyState!=="loading" && (navigator.platform.includes("Mac")?4:2)'), 'primary modifier');
   assert.deepEqual(await b.js('[innerWidth,innerHeight,devicePixelRatio]'),view);
-  const receipt = { view, fixture, artifact, projection, steps:{} };
+  const receipt = { view, fixture, artifact, projection, exactInitialPress, steps:{} };
   const old = JSON.parse(await readFile(new URL(`../r124-gradient-inspector/evidence/openpencil-${lane}/receipt.json`,import.meta.url)));
   await find(4000);
   // The bound scratch file is adopted automatically by the managed browser.
@@ -234,9 +235,9 @@ async function exercise(b, base, file, folder, view, lane) {
   same(await snap('09-canceled-insert'),original);
   await expectedDoc(initial,'Escape removed the provisional inserted stop');
   await b.drag(at(midpoint),at(end));
-  // The screenshot locates the origin to a device pixel and the initiating
-  // compatibility press to a CSS pixel. The grip delta above needs no such tolerance.
-  const inserted = await changed([0,47/68,1],null,[0,0.0075,0],'insert-and-drag');
+  // Keep the historical compatibility-press allowance when replaying R136.
+  // The fractional route must match Pen to float32 stop precision.
+  const inserted = await changed([0,47/68,1],null,[0,exactInitialPress ? 0.00002 : 0.0075,0],'insert-and-drag');
   const [a, seed, z] = ramp(inserted).stops;
   assert.deepEqual([a.color,z.color],originalColors);
   // The inserted stop retains the color sampled at press, not the color
