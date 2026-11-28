@@ -201,13 +201,17 @@ impl<'a> AIChatPlaceholder<'a> {
                 if self.is_streaming() {
                     return Some(AIChatHit::Inside);
                 }
-                if self.state.input.text().is_empty() {
-                    return Some(AIChatHit::FocusInput);
-                }
                 let text_area = Rect {
                     origin: Point2D::new(input_rect.origin.x, text_top),
                     size: Point2D::new(input_rect.size.x, input_area_h),
                 };
+                if self.state.has_inline_layer_context() {
+                    use super::composer_inline_draft as inline;
+                    return Some(inline::hit(self, inline::sidebar_input(text_area), point));
+                }
+                if self.state.input.text().is_empty() {
+                    return Some(AIChatHit::FocusInput);
+                }
                 let offset = crate::widgets::ai_chat_input_text::input_text_offset_at(
                     self.state,
                     text_area,

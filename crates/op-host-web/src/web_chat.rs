@@ -362,14 +362,15 @@ pub(crate) fn prepare_turn(state: &mut EditorState) -> Option<PreparedTurn> {
     {
         return None;
     }
-    let user_text = state.chat.pending_send.take()?;
+    let turn = state.chat.take_pending_turn()?;
+    let user_text = &turn.prompt;
     state.chat.team_stop_available = false;
     let composer_versions = op_editor_core::agent_team::pin_composer_team_route(state);
     // A pinned route (Studio Home brief / draft refine) travels with the
     // turn and is consumed by it, like the desktop launcher's drain.
     let route = std::mem::take(&mut state.chat.launch_route);
     if route == op_editor_core::LaunchRoute::Auto {
-        let scope = op_editor_core::workspace_edit::begin_workspace_edit(state, &user_text);
+        let scope = op_editor_core::workspace_edit::begin_workspace_edit(state, user_text);
         state.editor_ui.workspace.clear_staged_page_edit();
         if scope == op_editor_core::workspace_edit::WorkspaceEditScope::NeedsTarget {
             if let Some(message) = state.chat.messages.last_mut() {
@@ -459,7 +460,11 @@ pub(crate) fn prepare_turn(state: &mut EditorState) -> Option<PreparedTurn> {
         })
         .collect();
     state.chat.pending_attachments.clear();
-    let selected_ids: Vec<&str> = state.selection.set.iter().map(|id| id.as_str()).collect();
+    let selected_ids: Vec<&str> = turn
+        .selected_ids(&state.selection)
+        .iter()
+        .map(|id| id.as_str())
+        .collect();
     let active_page_id = state
         .doc
         .pages

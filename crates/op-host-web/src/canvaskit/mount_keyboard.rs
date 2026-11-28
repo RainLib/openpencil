@@ -291,16 +291,18 @@ pub(super) fn register_keyboard_listeners(
                 // sequences, and redo is refused outright. Both short-circuit
                 // local history exactly as the desktop host does.
                 "z" | "Z" if is_mod && !image_popover_open => {
-                    consumed = if shift {
-                        crate::collab_sync::reject_redo(b.host.editor_state_mut())
-                            || b.host.apply_redo()
-                    } else {
-                        crate::collab_sync::request_undo(b.host.editor_state_mut())
-                            || b.host.apply_undo()
-                    };
+                    consumed = b.host.apply_chat_draft_history(shift)
+                        || if shift {
+                            crate::collab_sync::reject_redo(b.host.editor_state_mut())
+                                || b.host.apply_redo()
+                        } else {
+                            crate::collab_sync::request_undo(b.host.editor_state_mut())
+                                || b.host.apply_undo()
+                        };
                 }
                 "y" | "Y" if is_mod && !shift && !image_popover_open => {
-                    consumed = crate::collab_sync::reject_redo(b.host.editor_state_mut())
+                    consumed = b.host.apply_chat_draft_history(true)
+                        || crate::collab_sync::reject_redo(b.host.editor_state_mut())
                         || b.host.apply_redo()
                 }
                 "s" | "S" if is_mod && !shift => {

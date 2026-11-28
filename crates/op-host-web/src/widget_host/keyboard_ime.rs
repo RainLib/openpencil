@@ -122,13 +122,8 @@ impl WidgetHost {
             .then(|| Rect::xywh(self.last_cursor_x, self.last_cursor_y, 1.5, 18.0))
     }
 
-    /// IME composition forwarding. Only the final COMMIT lands in the
-    /// focused input — preedit text is not painted (matches the native
-    /// host, which routes winit `Ime::Commit` through `apply_text`
-    /// char-by-char in `app_handler.rs` and ignores `Ime::Preedit`).
-    /// Routing therefore covers every `apply_text` focus branch.
-    /// Wired in `canvaskit.rs` to the hidden IME input's `compositionend`
-    /// (the `canvaskit` build); unused under the `web` compile stub.
+    /// In the browser, the hidden DOM input owns preedit. Only its final
+    /// committed text enters the focused Rust draft.
     #[cfg_attr(not(feature = "canvaskit"), allow(dead_code))]
     pub fn apply_ime(&mut self, event: &op_editor_ui::ImeEvent) -> bool {
         if !matches!(event.kind, op_editor_ui::ImeKind::CompositionEnd) {
@@ -170,10 +165,7 @@ impl WidgetHost {
             }
             return true;
         }
-        if text.contains(['\r', '\n'])
-            && self.editor_state.chat.focused
-            && !self.non_chat_input_owns_keyboard()
-        {
+        if self.editor_state.chat.focused && !self.non_chat_input_owns_keyboard() {
             let changed = op_editor_core::host_keyboard_transitions::chat_input_paste(
                 &mut self.editor_state,
                 text,

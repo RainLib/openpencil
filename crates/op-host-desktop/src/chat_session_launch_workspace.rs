@@ -23,6 +23,7 @@ pub(super) fn launch_workspace_edit(
                     host,
                     user_text,
                     op_editor_core::LaunchRoute::Auto,
+                    None,
                     current_chat,
                     current_design,
                 ) {

@@ -436,7 +436,8 @@ impl A11yDomMirror {
                 op_editor_ui::accessibility_regions::is_path_appearance_text_focus(id.0)
                     || scale::text_focus(id.0)
             });
-        let can_focus = !node.is_disabled() && !(property_input && node.is_read_only());
+        let can_focus = !node.is_disabled()
+            && !(node.role() == Role::Label || property_input && node.is_read_only());
         let _ = el.set_attribute("tabindex", if can_focus { "0" } else { "-1" });
         if matches!(node.role(), Role::MenuItem | Role::MenuItemRadio)
             || Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
@@ -627,6 +628,7 @@ fn aria_role_for(role: Role) -> &'static str {
         Role::TextInput | Role::MultilineTextInput => "textbox",
         Role::Search => "search",
         Role::Status => "status",
+        Role::Label => "note",
         Role::Menu => "menu",
         Role::MenuItem => "menuitem",
         Role::MenuItemRadio => "menuitemradio",

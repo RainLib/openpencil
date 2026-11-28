@@ -300,6 +300,36 @@ fn request_snapshot_restores_editor_meta_before_design_response_updates() {
 }
 
 #[test]
+fn r110_selection_targets_are_applied_only_to_the_standard_turn_snapshot() {
+    let mut editor = EditorState::new();
+    editor.set_single_selection(NodeId::new("canvas"));
+    let original = serde_json::to_vec(&editor.doc).unwrap();
+    let state = Mutex::new(WebCanvasState::new(editor, 3100));
+    for ids in [vec![], vec!["draft"]] {
+        let body = serde_json::json!({
+            "model": "default",
+            "user": "local serialization only",
+            "selectedIds": ids,
+        })
+        .to_string();
+        let req = parse_standard_turn_body(&body).unwrap();
+        let snapshot = apply_request_snapshot(&req, &state, &SseHub::default(), None).unwrap();
+        assert_eq!(
+            snapshot
+                .selection
+                .set
+                .iter()
+                .map(NodeId::as_str)
+                .collect::<Vec<_>>(),
+            ids
+        );
+        let live = state.lock().unwrap();
+        assert_eq!(live.editor.selection.set, [NodeId::new("canvas")]);
+        assert_eq!(serde_json::to_vec(&live.editor.doc).unwrap(), original);
+    }
+}
+
+#[test]
 fn design_doc_sink_applies_and_bumps_version() {
     let state = Mutex::new(WebCanvasState::new(EditorState::new(), 3100));
     let hub = SseHub::default();

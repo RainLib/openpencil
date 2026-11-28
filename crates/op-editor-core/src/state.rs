@@ -215,6 +215,7 @@ impl EditorState {
         self.saved_revision = 0;
         self.revision_counter = 0;
         self.document_generation = self.document_generation.saturating_add(1);
+        self.clear_document_chat_layers();
         self.history_push_count = 0;
         self.ui = UiDraftState::new();
         self.editor_ui.clear_document_derived();
@@ -245,6 +246,7 @@ impl EditorState {
         self.selection = SelectionState::empty();
         self.history_push_past(snap);
         self.document_generation = self.document_generation.saturating_add(1);
+        self.clear_document_chat_layers();
         self.ui = UiDraftState::new();
         self.editor_ui.clear_document_derived();
         self.codegen.reset_for_document_replacement();

@@ -107,8 +107,13 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
         }
         AIChatHit::SelectInputText(offset) => {
             state.chat.focused = true;
-            state.chat.set_input_caret(offset, now_ms);
+            state.chat.set_draft_preedit("", 0, 0, now_ms);
+            state.chat.move_draft_caret_to(offset, false, now_ms);
             state.chat.transcript_selection = None;
+            ChatClickStep::Dirty
+        }
+        AIChatHit::SelectDraftLayer(offset, _) => {
+            state.select_chat_draft_layer(offset, now_ms);
             ChatClickStep::Dirty
         }
         AIChatHit::Send => ChatClickStep::Host(ChatHostAction::Send),
@@ -461,9 +466,36 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
 /// its own drag-state struct around this).
 pub fn begin_chat_input_selection(state: &mut EditorState, anchor: usize, now_ms: u64) {
     state.chat.focused = true;
-    state.chat.set_input_caret(anchor, now_ms);
+    state.chat.set_draft_preedit("", 0, 0, now_ms);
+    state.chat.move_draft_caret_to(anchor, false, now_ms);
     state.chat.transcript_selection = None;
     state.codegen.code_selection = None;
+}
+
+/// Move one visual line in the focused draft. A platform preedit owns its
+/// arrows, and the draft keeps the chord even when no line exists above it.
+pub fn step_chat_input_vertically(
+    host: &mut impl super::editor_navigation_host::NavigationHost,
+    down: bool,
+    extend: bool,
+) -> bool {
+    if !host.navigation_state().chat.focused {
+        return false;
+    }
+    if host.navigation_state().chat.input.composition().is_some() {
+        return true;
+    }
+    let (w, h, now) = host.navigation_metrics();
+    if let Some(rect) = host.navigation_composer(w, h) {
+        let state = host.navigation_state();
+        if let Some(offset) = super::AIChatPlaceholder::from_editor_at(state, now)
+            .input_vertical_caret_offset(rect, down)
+        {
+            state.chat.move_draft_caret_to(offset, extend, now);
+            host.navigation_invalidate();
+        }
+    }
+    true
 }
 
 /// Start a transcript-text selection drag from a chat press.

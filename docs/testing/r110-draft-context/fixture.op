@@ -1,0 +1,31 @@
+{
+  "version": "1.0.0",
+  "pages": [
+    {
+      "id": "r110-page",
+      "name": "Scratch draft context",
+      "children": [
+        {
+          "type": "rectangle",
+          "id": "r110-a",
+          "name": "Rectangle",
+          "x": 40,
+          "y": 80,
+          "width": 135,
+          "height": 85,
+          "fill": [{ "type": "solid", "color": "#E2719A" }]
+        },
+        {
+          "type": "rectangle",
+          "id": "r110-b",
+          "name": "Second Rectangle",
+          "x": 240,
+          "y": 190,
+          "width": 105,
+          "height": 70,
+          "fill": [{ "type": "solid", "color": "#24A869" }]
+        }
+      ]
+    }
+  ]
+}

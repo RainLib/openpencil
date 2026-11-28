@@ -122,7 +122,7 @@ fn carry_generate_basis(previous: &EditorState, next: &mut EditorState) {
 /// bubbles, the auto-title, and the agent selection every other send gets,
 /// and the host's existing `launch_chat_if_pending` drains it.
 fn queue_generate_turn(state: &mut EditorState, prompt: &str) {
-    state.chat.input.set_text(prompt);
+    state.chat.set_input_text(prompt);
     state.chat.begin_send();
 }
 

@@ -175,16 +175,11 @@ impl WidgetHostNative {
             return changed || had;
         }
         if self.chat_input_owns_keyboard_pub() {
-            let input = &mut self.editor_state.chat.input;
-            let changed = if text.is_empty() {
-                let changed = input.composition().is_some();
-                input.clear_composition();
-                changed
-            } else {
-                let (start, end) = cursor.unwrap_or((text.len(), text.len()));
-                input.set_composing_text(text, start, end, self.now_ms);
-                true
-            };
+            let (start, end) = cursor.unwrap_or((text.len(), text.len()));
+            let changed = self
+                .editor_state
+                .chat
+                .set_draft_preedit(text, start, end, self.now_ms);
             if changed || had {
                 self.mark_dirty();
             }
@@ -293,17 +288,14 @@ impl WidgetHostNative {
             return consumed;
         }
         if self.chat_input_owns_keyboard_pub() {
-            let had_composition = self.editor_state.chat.input.composition().is_some();
-            if text.is_empty() {
-                self.editor_state.chat.input.clear_composition();
-                if had_composition {
-                    self.mark_dirty();
-                }
-                return had_composition;
+            let changed = self
+                .editor_state
+                .chat
+                .commit_draft_preedit(text, self.now_ms);
+            if changed {
+                self.mark_dirty();
             }
-            self.editor_state.chat.input.commit_text(text, self.now_ms);
-            self.mark_dirty();
-            return true;
+            return changed;
         }
         if self.editor_state.ui.property_focus == Some(op_editor_core::PropertyFocus::NodeContext)
             && self.insert_multiline_property_text(text)

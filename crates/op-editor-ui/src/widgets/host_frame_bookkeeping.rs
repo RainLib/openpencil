@@ -118,6 +118,7 @@ pub fn fold_preview_deadline(
 
 pub fn sample_editor_chrome(state: &mut EditorState, now: u64) {
     state.editor_ui.sample_editor_chrome(now);
+    state.sync_chat_draft_layers(now);
     crate::widgets::slides_panel_flow::sample_reorder(state, now);
     op_editor_core::editor_ui_state::run_settings::tick(state, now);
     op_editor_core::editor_ui_state::editor_menus::tick(&mut state.editor_ui, now);

@@ -67,7 +67,7 @@ pub(crate) fn input_area_height(rows: usize) -> f32 {
 }
 
 /// Inverse of [`input_area_height`] — how many rows a laid-out area shows.
-fn rows_in_area(input_area_h: f32) -> usize {
+pub(crate) fn rows_in_area(input_area_h: f32) -> usize {
     let extra = ((input_area_h - INPUT_AREA_HEIGHT) / INPUT_LINE_H).round();
     1 + extra.max(0.0) as usize
 }

@@ -61,7 +61,7 @@ impl ChatState {
         self.auto_title_from_prompt(&trimmed);
         self.messages.push(ChatMessage::user(trimmed));
         self.messages.push(ChatMessage::assistant(echo));
-        self.input.set_text("");
+        self.set_input_text("");
     }
 
     /// Real-send entry point. Pushes the user message + an empty
@@ -121,13 +121,23 @@ impl ChatState {
         let mut assistant_msg = ChatMessage::assistant_streaming();
         assistant_msg.agent_name = agent_name;
         self.messages.push(assistant_msg);
-        self.input.set_text("");
+        self.pending_layer_targets = self.staged_layer_ids();
+        self.set_input_text("");
         // Jump to the bottom so the new turn's reply is visible as it
         // streams, even if the user had scrolled up in the prior turn.
         self.transcript_pinned = true;
         self.transcript_scroll.offset = 0.0;
         self.pending_send = Some(trimmed);
         true
+    }
+
+    pub fn take_pending_turn(&mut self) -> Option<PendingChatTurn> {
+        let layer_targets = self.pending_layer_targets.take();
+        let prompt = self.pending_send.take()?;
+        Some(PendingChatTurn {
+            prompt,
+            layer_targets,
+        })
     }
 
     /// [`Self::begin_send`], but the transcript shows `shown` instead of
@@ -206,7 +216,7 @@ impl ChatState {
     /// transcript. Returns true when either a queued send or streaming
     /// bubble was actually cancelled.
     pub fn stop_streaming(&mut self) -> bool {
-        let had_pending = self.pending_send.take().is_some();
+        let had_pending = self.take_pending_turn().is_some();
         let mut had_streaming = false;
         for msg in &mut self.messages {
             if msg.streaming {
@@ -228,8 +238,8 @@ impl ChatState {
         self.runtime_instance = ChatInstanceId::default();
         self.messages.clear();
         self.title = DEFAULT_CHAT_TITLE.to_string();
-        self.input.set_text("");
-        self.pending_send = None;
+        self.set_input_text("");
+        let _ = self.take_pending_turn();
         self.pending_stop_chat = false;
         self.pending_team_stops.clear();
         self.team_keyboard_focus = None;
@@ -278,13 +288,14 @@ impl ChatState {
     }
 
     pub fn set_input_text(&mut self, text: impl Into<String>) {
+        self.reset_layers();
         self.input.set_text(text);
     }
 
     pub fn focus_input_at_end(&mut self, now_ms: u64) {
         self.team_keyboard_focus = None;
         self.focused = true;
-        self.input.set_caret(self.input.text().len(), now_ms);
+        self.move_draft_caret_to(self.draft_end(), false, now_ms);
     }
 
     pub fn blur_input(&mut self, now_ms: u64) {
@@ -293,12 +304,11 @@ impl ChatState {
         // focus leaves, discard only that transient preedit; the durable
         // prompt remains untouched and the next focus starts cleanly.
         self.input.clear_composition();
-        self.input.set_caret(self.input.caret(), now_ms);
+        self.move_draft_caret_to(self.draft_selection().focus, false, now_ms);
     }
 
     pub fn set_input_caret(&mut self, offset: usize, now_ms: u64) {
-        self.input
-            .set_caret(offset.min(self.input.text().len()), now_ms);
+        self.set_plain_input_caret(offset.min(self.input.text().len()), now_ms);
     }
 
     pub fn input_caret(&self) -> usize {
@@ -310,15 +320,20 @@ impl ChatState {
     }
 
     pub fn select_all_input(&mut self, now_ms: u64) {
-        self.input.select_all();
-        self.input.touch(now_ms);
+        if self.has_inline_layer_context() {
+            self.move_draft_caret_to(0, false, now_ms);
+            self.move_draft_caret_to(self.draft_end(), true, now_ms);
+        } else {
+            self.input.select_all();
+            self.input.touch(now_ms);
+        }
     }
 
     pub fn drag_input_selection(&mut self, anchor: usize, focus: usize, now_ms: u64) -> bool {
-        let before = self.input.selection();
-        self.input.set_caret(anchor, now_ms);
-        self.input.drag_to(focus, now_ms);
-        before != self.input.selection()
+        let before = self.draft_selection();
+        self.move_draft_caret_to(anchor, false, now_ms);
+        self.move_draft_caret_to(focus, true, now_ms);
+        before != self.draft_selection()
     }
 
     pub fn selected_input_range(&self) -> Option<(usize, usize)> {
@@ -341,11 +356,17 @@ impl ChatState {
         if text.is_empty() {
             return false;
         }
+        if self.has_inline_layer_context() {
+            return self.splice_draft_selection(text, now_ms);
+        }
         self.input.insert_str(text, now_ms);
         true
     }
 
     pub fn delete_input_selection(&mut self, now_ms: u64) -> bool {
+        if self.has_inline_layer_context() {
+            return self.splice_draft_selection("", now_ms);
+        }
         let Some((start, end)) = self.selected_input_range() else {
             return false;
         };
@@ -355,6 +376,9 @@ impl ChatState {
     }
 
     pub fn backspace_input(&mut self, now_ms: u64) -> bool {
+        if self.has_inline_layer_context() {
+            return self.backspace_draft(now_ms);
+        }
         let before = (self.input.text().to_owned(), self.input.selection());
         self.input.backspace(now_ms);
         before != (self.input.text().to_owned(), self.input.selection())
@@ -367,13 +391,13 @@ impl ChatState {
     ///
     /// [`ChatState::input_scroll`]: crate::chat::ChatState::input_scroll
     pub fn input_scroll_follows_caret(&self) -> bool {
-        self.input_scroll_caret != self.input.caret()
+        self.input_scroll_caret != self.draft_selection().focus
     }
 
     /// Record a wheel-driven input scroll offset, pinning it to the caret
     /// position it was taken at. Returns whether anything moved.
     pub fn set_input_scroll(&mut self, offset: f32) -> bool {
-        let caret = self.input.caret();
+        let caret = self.draft_selection().focus;
         let changed = self.input_scroll != offset || self.input_scroll_caret != caret;
         self.input_scroll = offset;
         self.input_scroll_caret = caret;

@@ -28,6 +28,7 @@ pub(super) fn launch_draft_refine_turn(
         host,
         user_text,
         op_editor_core::LaunchRoute::Refine,
+        None,
         current_chat,
         current_design,
     ) {

@@ -2,14 +2,13 @@
 //! with paint, pointer input, the IME anchor and the run-settings popup.
 
 use super::{
-    ai_chat_input_text as text,
+    composer_inline_draft as inline,
     editor_workspace::{COMPOSER_MIN_SIDE_HEIGHT, COMPOSER_REST_HEIGHT},
     icons::{draw_icon, Icon},
     AIChatHit, AIChatPlaceholder, PaintCx,
 };
 use crate::{Color, Point2D, Rect, TextLayout};
 
-const DRAFT_LINE_H: f32 = 19.5;
 const DRAFT_STACK_TRIM: f32 = 56.5;
 
 impl AIChatPlaceholder<'_> {
@@ -25,14 +24,6 @@ impl AIChatPlaceholder<'_> {
     pub(super) fn docks_as_card(&self, rect: Rect) -> bool {
         self.floating_draft()
             || (rect.size.y <= COMPOSER_MIN_SIDE_HEIGHT && self.workbench_composer_resting())
-    }
-
-    pub(super) fn draft_text_budget(&self, input: Rect) -> f32 {
-        if self.floating_draft() {
-            text::input_area_height(((input.size.y - 1.5) / DRAFT_LINE_H).round().max(1.0) as usize)
-        } else {
-            input.size.y
-        }
     }
 
     fn draft_can_send(&self) -> bool {
@@ -58,21 +49,12 @@ fn layout(rect: Rect) -> Layout {
     }
 }
 
-fn selected_width(panel: &AIChatPlaceholder<'_>, width: f32) -> f32 {
-    panel.selected_label.as_deref().map_or(0.0, |label| {
-        (super::top_bar_geometry::estimated_text_width(label, 11.0) + 24.0).min(width * 0.33)
-    })
-}
-
 pub(super) fn draft_height(panel: &AIChatPlaceholder<'_>, width: f32) -> f32 {
-    let draft = panel.state.input.effective_text();
-    let inline_width = (width - 125.0 - selected_width(panel, width)).max(1.0);
-    let count = |w| text::visible_input_line_count(&draft, w, 600.0);
-    if count(inline_width) == 1 {
+    if inline::line_count(panel, (width - 141.0).max(0.0)) == 1 {
         COMPOSER_REST_HEIGHT
     } else {
-        let stack_width = width - 8.0 - selected_width(panel, width);
-        DRAFT_STACK_TRIM + count(stack_width.max(1.0)).max(2) as f32 * DRAFT_LINE_H
+        let rows = inline::line_count(panel, (width - 24.0).max(0.0)).max(2);
+        DRAFT_STACK_TRIM + rows as f32 * inline::LINE_H
     }
 }
 
@@ -80,27 +62,28 @@ fn stacked(rect: Rect) -> bool {
     rect.size.y > COMPOSER_REST_HEIGHT
 }
 
-fn draft_input_base(rect: Rect) -> Rect {
+pub(super) fn draft_input(rect: Rect) -> Rect {
     let p = rect.origin;
     let w = rect.size.x;
     if stacked(rect) {
         Rect::xywh(
-            p.x + 3.0,
+            p.x + 11.0,
             p.y + 14.0,
-            (w - 8.0).max(0.0),
+            (w - 24.0).max(0.0),
             (rect.size.y - 55.0).max(0.0),
         )
     } else {
-        Rect::xywh(p.x + 33.0, p.y + 11.5, (w - 125.0).max(0.0), 21.0)
+        Rect::xywh(p.x + 41.0, p.y + 11.5, (w - 141.0).max(0.0), 21.0)
     }
 }
 
-pub(super) fn draft_input(panel: &AIChatPlaceholder<'_>, rect: Rect) -> Rect {
-    let mut input = draft_input_base(rect);
-    let chip = selected_width(panel, rect.size.x).min(input.size.x);
-    input.origin.x += chip;
-    input.size.x -= chip;
-    input
+pub(super) fn resting_inline_input(rect: Rect) -> Rect {
+    Rect::xywh(
+        rect.origin.x + 14.0,
+        rect.origin.y + 16.0,
+        (rect.size.x - 28.0).max(0.0),
+        21.0,
+    )
 }
 
 fn draft_layout(rect: Rect) -> Layout {
@@ -108,7 +91,7 @@ fn draft_layout(rect: Rect) -> Layout {
     let y = rect.origin.y + rect.size.y - if stacked(rect) { 32.5 } else { 34.0 };
     Layout {
         add: Rect::xywh(rect.origin.x + 7.0, y, 24.0, 24.0),
-        input: draft_input_base(rect),
+        input: draft_input(rect),
         send: Rect::xywh(right - 31.0, y + 2.0, 20.0, 20.0),
     }
 }
@@ -160,9 +143,9 @@ pub(super) fn hit(panel: &AIChatPlaceholder<'_>, rect: Rect, point: Point2D) -> 
     } else if floating && controls.send.contains(point) && panel.draft_can_send() {
         AIChatHit::Send
     } else if floating {
-        let input = draft_input(panel, rect);
-        text::input_text_offset_at(panel.state, input, point, panel.draft_text_budget(input))
-            .map_or(AIChatHit::FocusInput, AIChatHit::SelectInputText)
+        inline::hit(panel, controls.input, point)
+    } else if panel.state.has_inline_layer_context() {
+        inline::hit(panel, resting_inline_input(rect), point)
     } else {
         AIChatHit::FocusInput
     }
@@ -231,6 +214,9 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, rect: R
         1.4,
     );
     if floating {
+        if stacked(rect) {
+            inline::measure_compact_width(panel, (rect.size.x - 141.0).max(0.0), &mut *cx.backend);
+        }
         let trigger = model_trigger(rect);
         let active = panel.model_picker.open
             || panel.footer_hover == Some(op_editor_core::ChatFooterButton::ModelPicker);
@@ -250,7 +236,17 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, rect: R
             theme.muted_foreground,
             1.4,
         );
-        paint_draft(panel, cx, rect, stroke);
+        inline::paint(
+            panel,
+            cx,
+            input,
+            panel.state.focused && !panel.model_picker.open,
+        );
+        cx.backend.restore();
+        return;
+    }
+    if panel.state.has_inline_layer_context() {
+        inline::paint(panel, cx, resting_inline_input(rect), false);
         cx.backend.restore();
         return;
     }
@@ -283,45 +279,6 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, rect: R
         draw_label(cx, &label, x, baseline, 12.0, theme.muted_foreground);
     }
     cx.backend.restore();
-}
-
-fn paint_draft(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, rect: Rect, stroke: Color) {
-    let input = draft_input(panel, rect);
-    if let Some(label) = panel.selected_label.as_deref() {
-        let base = draft_input_base(rect);
-        let chip = Rect::xywh(
-            base.origin.x + 8.0,
-            base.origin.y + 1.0,
-            (input.origin.x - base.origin.x - 4.0).max(0.0),
-            19.0,
-        );
-        if chip.size.x >= 12.0 {
-            let clipped = super::file_menu::truncate_to_width(cx, label, 11.0, chip.size.x - 12.0);
-            cx.backend.stroke_round_rect(chip, 4.0, stroke, 1.0);
-            draw_label(
-                cx,
-                &clipped,
-                chip.origin.x + 6.0,
-                chip.origin.y + 13.0,
-                11.0,
-                panel.theme.muted_foreground,
-            );
-        }
-    }
-    let placeholder = if panel.selected_count == 0 {
-        &panel.label_input_placeholder
-    } else {
-        ""
-    };
-    text::paint_input_text_area(
-        cx,
-        &panel.theme,
-        panel.state,
-        input,
-        panel.draft_text_budget(input),
-        (panel.state.focused && !panel.model_picker.open).then_some(panel.now_ms),
-        placeholder,
-    );
 }
 
 fn draw_label(cx: &mut PaintCx<'_>, label: &str, x: f32, y: f32, size: f32, color: crate::Color) {

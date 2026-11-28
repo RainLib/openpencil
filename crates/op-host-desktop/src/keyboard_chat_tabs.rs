@@ -74,7 +74,7 @@ impl DesktopApp {
                 .and_then(|idx| self.host.editor_state_mut().chat.tab_mut(idx))
             {
                 chat.agents_running = (0, 0);
-                chat.pending_send = None;
+                let _ = chat.take_pending_turn();
                 chat.pending_stop_chat = false;
                 for message in &mut chat.messages {
                     message.streaming = false;

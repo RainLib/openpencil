@@ -242,6 +242,7 @@ pub struct ChatSession {
     loop_finalized: bool,
     viewport_fitted: bool,
     hosted_session_epoch: Option<u64>,
+    draft_layer_targets: Option<Vec<op_editor_core::NodeId>>,
 }
 
 /// Provider-thread evidence for a desktop design subagent. Document commits
@@ -577,6 +578,7 @@ impl ChatSession {
             loop_finalized: false,
             viewport_fitted: false,
             hosted_session_epoch,
+            draft_layer_targets: None,
         }
     }
 
@@ -600,6 +602,15 @@ impl ChatSession {
 
     pub fn hosted_session_epoch(&self) -> Option<u64> {
         self.hosted_session_epoch
+    }
+
+    pub fn with_draft_layer_targets(mut self, ids: Option<Vec<op_editor_core::NodeId>>) -> Self {
+        self.draft_layer_targets = ids;
+        self
+    }
+
+    pub fn draft_layer_targets(&self) -> Option<&[op_editor_core::NodeId]> {
+        self.draft_layer_targets.as_deref()
     }
 
     /// Record that the loop's structural finalize pass ran for this turn.
@@ -662,6 +673,7 @@ impl ChatSession {
             loop_finalized: false,
             viewport_fitted: false,
             hosted_session_epoch: None,
+            draft_layer_targets: None,
         }
     }
 

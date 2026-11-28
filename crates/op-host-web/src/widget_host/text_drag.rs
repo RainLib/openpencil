@@ -73,7 +73,10 @@ impl WidgetHost {
         .owned_by(self.chat_panel_owner)
         .hit_test(chat_rect, Point2D::new(x, y))
         {
-            Some(op_editor_ui::widgets::AIChatHit::SelectInputText(offset)) => Some(offset),
+            Some(
+                op_editor_ui::widgets::AIChatHit::SelectInputText(offset)
+                | op_editor_ui::widgets::AIChatHit::SelectDraftLayer(_, offset),
+            ) => Some(offset),
             _ => None,
         }
     }

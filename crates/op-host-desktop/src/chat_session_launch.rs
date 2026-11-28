@@ -114,7 +114,7 @@ fn launch_if_pending_inner(
     current_chat: &mut Option<ChatSession>,
     current_design: &mut Option<DesignSession>,
 ) -> bool {
-    let Some(user_text) = host.editor_state_mut().chat.pending_send.take() else {
+    let Some(turn) = host.editor_state_mut().chat.take_pending_turn() else {
         return false;
     };
     let composer_versions =
@@ -128,7 +128,7 @@ fn launch_if_pending_inner(
         host.editor_state_mut().editor_ui.workspace.page_edit_retry = None;
     }
     host.mark_editor_state_dirty();
-    let effective_user_text = resolve_turn_user_text(host.editor_state(), &user_text);
+    let effective_user_text = resolve_turn_user_text(host.editor_state(), &turn.prompt);
     // A pinned refine edits the selected template draft in place, for
     // every provider kind — the route decides, not the brief's wording.
     if launch_route.forces_in_place_refine() {
@@ -177,17 +177,34 @@ fn launch_if_pending_inner(
                 || entry.acp_agent_id().is_some()
         })
         .unwrap_or(false);
+    let planning = turn
+        .layer_targets
+        .as_deref()
+        .filter(|_| is_builtin_or_acp)
+        .map(|ids| {
+            op_editor_core::request_snapshot::chat_turn_snapshot(host.editor_state_mut(), Some(ids))
+        });
     if !is_builtin_or_acp {
-        if launch_cli_standard_turn(host, &effective_user_text, current_chat, current_design) {
+        if launch_cli_standard_turn(
+            host,
+            &effective_user_text,
+            turn.layer_targets.as_deref(),
+            current_chat,
+            current_design,
+        ) {
             return true;
         }
         // CLI transport construction failed — fall through to the
         // honest-error path below.
-    } else if should_launch_direct_modify(host.editor_state(), &effective_user_text) {
+    } else if should_launch_direct_modify(
+        planning.as_ref().unwrap_or(host.editor_state()),
+        &effective_user_text,
+    ) {
         if launch_direct_modify_turn(
             host,
             &effective_user_text,
             op_editor_core::LaunchRoute::Auto,
+            planning.as_ref(),
             current_chat,
             current_design,
         ) {
@@ -240,13 +257,17 @@ fn launch_if_pending_inner(
                 host.mark_editor_state_dirty();
             }
             let append_context = op_host_services::chat_intent::detect_append_intent(
-                host.editor_state(),
+                planning.as_ref().unwrap_or(host.editor_state()),
                 &effective_user_text,
             );
-            let (request, initial_state) = prepare_design_request_and_snapshot(
-                host,
+            let request = build_design_request(
                 effective_user_text.clone(),
+                host.editor_state(),
                 append_context,
+            );
+            let initial_state = op_editor_core::request_snapshot::chat_turn_snapshot(
+                host.editor_state_mut(),
+                turn.layer_targets.as_deref(),
             );
             // Narrowed clone — this becomes the design worker's
             // `RemoteDocSink` mirror, which is only ever read through
@@ -300,7 +321,8 @@ fn launch_if_pending_inner(
     // (GAP #32): canvas tool defs ride the request and the UI thread
     // executes each call via the session's tool channel.
     if let Some((provider, tool_rx)) = builtin_provider_with_tools(host) {
-        let system_prompt = build_agent_system_prompt(host.editor_state());
+        let system_prompt =
+            build_agent_system_prompt(planning.as_ref().unwrap_or(host.editor_state()));
         // This builtin agent loop carries the full canvas toolset (`batch_design`
         // included), so a design request runs *here* for an API-key model like
         // glm-5.2 (experimental flag off → no design-agent loop, builtin → no CLI
@@ -325,7 +347,10 @@ fn launch_if_pending_inner(
             model: None,
         };
         super::finalize_design_session_if_needed(host, current_chat, "teardown-backstop");
-        *current_chat = Some(ChatSession::start_with_tools(provider, req, Some(tool_rx)));
+        *current_chat = Some(
+            ChatSession::start_with_tools(provider, req, Some(tool_rx))
+                .with_draft_layer_targets(turn.layer_targets),
+        );
         return true;
     }
     let Some(provider) = chat_provider_for_selected_model(host) else {
@@ -471,6 +496,7 @@ fn should_launch_direct_modify(state: &EditorState, user_text: &str) -> bool {
 fn launch_cli_standard_turn(
     host: &mut WidgetHostNative,
     user_text: &str,
+    layer_targets: Option<&[op_editor_core::NodeId]>,
     current_chat: &mut Option<ChatSession>,
     current_design: &mut Option<DesignSession>,
 ) -> bool {
@@ -512,15 +538,16 @@ fn launch_cli_standard_turn(
         DEFAULT_MAX_CHARS,
     );
     let system_prompt = build_chat_system_prompt(state, user_text);
-    let modify_plan = op_host_services::chat_intent::build_modify_plan(state, user_text);
-    let append_context = op_host_services::chat_intent::detect_append_intent(state, user_text);
-    let (design_request, initial_state) =
-        prepare_design_request_and_snapshot(host, user_text.to_string(), append_context);
-    // Narrowed clone — `CliTurnPlan::initial_state` ends up as the design
-    // worker's `RemoteDocSink` mirror, read only through `DocSink::state()`.
-    // See `op_editor_core::request_snapshot` for the field audit. Preparation
-    // takes the mutable borrow, so it must come after the last read of `state`;
-    // it builds the model-aware request before detaching chat for the snapshot.
+    let initial_state = op_editor_core::request_snapshot::chat_turn_snapshot(
+        host.editor_state_mut(),
+        layer_targets,
+    );
+    let modify_plan = op_host_services::chat_intent::build_modify_plan(&initial_state, user_text);
+    let append_context =
+        op_host_services::chat_intent::detect_append_intent(&initial_state, user_text);
+    // Model identity is on the live chat tab, which the planning snapshot omits.
+    let design_request =
+        build_design_request(user_text.to_string(), host.editor_state(), append_context);
     // Same stash as the builtin/design-intent path above — this turn may or
     // may not actually classify as `DesignIntent::New` on the worker (the
     // classifier runs async), but setting it unconditionally is harmless:

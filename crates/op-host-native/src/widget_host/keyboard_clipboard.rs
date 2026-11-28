@@ -90,7 +90,7 @@ impl WidgetHostNative {
         if self.insert_multiline_property_text(text) {
             return true;
         }
-        if text.contains(['\r', '\n']) && self.chat_input_owns_keyboard_pub() {
+        if self.chat_input_owns_keyboard_pub() {
             let changed = op_editor_core::host_keyboard_transitions::chat_input_paste(
                 &mut self.editor_state,
                 text,
@@ -132,7 +132,21 @@ impl WidgetHostNative {
     /// empty. The desktop host writes the returned text to the OS
     /// clipboard on Cmd+X.
     pub fn chat_input_cut(&mut self) -> Option<String> {
-        if !self.editor_state.chat.focused || self.editor_state.chat.input.text().is_empty() {
+        if !self.editor_state.chat.focused {
+            return None;
+        }
+        if self.editor_state.chat.has_inline_layer_context() {
+            let text = self
+                .editor_state
+                .chat
+                .selected_input_text()
+                .map(str::to_owned);
+            if self.editor_state.chat.delete_input_selection(self.now_ms) {
+                self.mark_dirty();
+            }
+            return text;
+        }
+        if self.editor_state.chat.input.text().is_empty() {
             return None;
         }
         if let Some(selected) = self

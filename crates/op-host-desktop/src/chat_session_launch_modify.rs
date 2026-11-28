@@ -6,6 +6,7 @@ pub(super) fn launch_direct_modify_turn(
     host: &mut WidgetHostNative,
     user_text: &str,
     route: op_editor_core::LaunchRoute,
+    planning: Option<&EditorState>,
     current_chat: &mut Option<ChatSession>,
     current_design: &mut Option<DesignSession>,
 ) -> bool {
@@ -14,7 +15,7 @@ pub(super) fn launch_direct_modify_turn(
     };
     let hosted_session_epoch = provider.hosted_session_epoch();
     let Some(plan) = op_host_services::chat_intent::build_modify_plan_for_route(
-        host.editor_state(),
+        planning.unwrap_or(host.editor_state()),
         user_text,
         route,
     ) else {

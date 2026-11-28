@@ -507,7 +507,15 @@ fn execute_tool_requests(
             continue;
         }
         let before = evidence.as_ref().map(|_| state.collect_node_ids());
-        let (result, mutated) = execute_agent_tool(state, &req.name, &req.args_json);
+        let (result, mutated) = if let Some(ids) = session
+            .draft_layer_targets()
+            .filter(|_| req.name == "get_selection")
+        {
+            let mut scoped = op_editor_core::request_snapshot::chat_turn_snapshot(state, Some(ids));
+            execute_agent_tool(&mut scoped, &req.name, &req.args_json)
+        } else {
+            execute_agent_tool(state, &req.name, &req.args_json)
+        };
         if mutated {
             changed = true;
             if let (Some(evidence), Some(before)) = (evidence.as_deref_mut(), before) {

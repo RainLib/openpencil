@@ -97,6 +97,7 @@ pub struct AIChatPlaceholder<'a> {
     /// Kept for future affordances; paint tests verify it is seeded correctly.
     #[allow(dead_code)]
     pub(crate) selected_count: usize,
+    pub(super) inline_layer_labels: Vec<super::composer_inline_draft::LayerLabel>,
     /// Text painted in the selection chip: selected node name for a
     /// single resolved selection, count label for multi-selection.
     pub(crate) selected_label: Option<String>,
@@ -244,6 +245,7 @@ impl<'a> AIChatPlaceholder<'a> {
                 .unwrap_or_else(|| translate(ui, "ai.tipSelectElements").to_string()),
             label_no_models: translate(ui, "ai.noModelsConnected").to_string(),
             selected_count: state.selection_count(),
+            inline_layer_labels: super::composer_inline_draft::labels(state),
             selected_label: selection_chip_label_for_state(state),
             style_receipt: crate::widgets::ai_chat_style_receipt::StyleReceipt::for_state(state),
             style_card: crate::widgets::ai_chat_style_card::StyleCard::for_state(state, now_ms),
@@ -328,7 +330,9 @@ impl<'a> AIChatPlaceholder<'a> {
     /// user with nothing pinned and nothing selected gets no empty band
     /// above the input at all.
     pub(crate) fn chip_row_h(&self) -> f32 {
-        if self.style_receipt.is_some() || self.selected_count > 0 {
+        if self.style_receipt.is_some()
+            || (self.selected_count > 0 && !self.state.has_inline_layer_context())
+        {
             crate::widgets::ai_chat_chip_row::CHIP_ROW_HEIGHT
         } else {
             0.0
@@ -386,9 +390,10 @@ impl<'a> AIChatPlaceholder<'a> {
                     receipt.clearable,
                 )
             });
-        let selection_w = (self.selected_count > 0).then(|| {
-            crate::widgets::ai_chat_chip_row::label_chip_width(&self.selection_chip_label())
-        });
+        let selection_w =
+            (self.selected_count > 0 && !self.state.has_inline_layer_context()).then(|| {
+                crate::widgets::ai_chat_chip_row::label_chip_width(&self.selection_chip_label())
+            });
         crate::widgets::ai_chat_chip_row::chip_row_layout(style_w, selection_w, input_rect)
     }
 
@@ -474,11 +479,17 @@ impl<'a> AIChatPlaceholder<'a> {
         } else {
             panel_h
         };
-        let lines = crate::widgets::ai_chat_input_text::visible_input_line_count(
-            &self.state.input.effective_text(),
-            input_w,
-            budget_h,
-        );
+        let lines = if self.state.has_inline_layer_context() {
+            super::composer_inline_draft::line_count(self, input_w - 16.0).min(
+                crate::widgets::ai_chat_input_text::max_input_lines(budget_h),
+            )
+        } else {
+            crate::widgets::ai_chat_input_text::visible_input_line_count(
+                &self.state.input.effective_text(),
+                input_w,
+                budget_h,
+            )
+        };
         crate::widgets::ai_chat_input_text::input_area_height(lines)
     }
 
@@ -666,7 +677,10 @@ impl<'a> AIChatPlaceholder<'a> {
 
     pub fn input_text_rect(&self, rect: Rect) -> Rect {
         if self.floating_draft() {
-            return super::editor_composer_card::draft_input(self, rect);
+            return super::editor_composer_card::draft_input(rect);
+        }
+        if self.docks_as_card(rect) && self.state.has_inline_layer_context() {
+            return super::editor_composer_card::resting_inline_input(rect);
         }
         let input_block = self.input_rows_rect(rect);
         Rect {
@@ -676,43 +690,6 @@ impl<'a> AIChatPlaceholder<'a> {
             ),
             size: Point2D::new(input_block.size.x, self.input_area_height_for_rect(rect)),
         }
-    }
-
-    pub fn input_caret_rect(&self, rect: Rect) -> Rect {
-        let input_text = self.input_text_rect(rect);
-        crate::widgets::ai_chat_input_text::input_caret_rect(
-            self.state,
-            input_text,
-            self.draft_text_budget(input_text),
-        )
-    }
-
-    /// Resolved `(current, max)` scroll offset of the draft input for the
-    /// panel laid out at `rect`. `max == 0.0` while the text still fits.
-    ///
-    /// `current` is what is on screen right now, which is not always the
-    /// stored offset — the caret overrides it after any caret motion — so a
-    /// wheel must apply its delta to this, not to `chat.input_scroll`.
-    pub fn input_scroll_state(&self, rect: Rect) -> (f32, f32) {
-        let input_text = self.input_text_rect(rect);
-        let view = crate::widgets::ai_chat_input_text::measured_input_text_view(
-            self.state,
-            input_text,
-            self.draft_text_budget(input_text),
-        );
-        (view.scroll, view.max_scroll)
-    }
-
-    /// Byte offset the caret moves to when it steps one visual line
-    /// up / down inside the draft input.
-    pub fn input_vertical_caret_offset(&self, rect: Rect, down: bool) -> Option<usize> {
-        let input_text = self.input_text_rect(rect);
-        crate::widgets::ai_chat_input_text::vertical_caret_offset(
-            self.state,
-            input_text,
-            self.draft_text_budget(input_text),
-            down,
-        )
     }
 }
 

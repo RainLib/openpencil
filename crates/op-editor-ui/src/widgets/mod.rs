@@ -34,6 +34,7 @@ pub mod tree;
 // Step 2 compositions (built on top of the primitives, driven by
 // `op_editor_core::EditorState`).
 pub mod composer_context_menu;
+mod composer_inline_draft;
 mod editor_camera;
 mod editor_composer_card;
 pub mod editor_menu_popup;

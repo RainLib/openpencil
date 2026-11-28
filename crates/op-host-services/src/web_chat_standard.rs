@@ -496,14 +496,6 @@ fn apply_request_snapshot(
         if let Some(size) = req.agent_team_size {
             guard.editor.chat.agent_team_size = size.clamp(1, 6);
         }
-        guard.editor.selection.set = req.selected_ids.iter().map(NodeId::new).collect::<Vec<_>>();
-        guard.editor.selection.anchor = guard
-            .editor
-            .selection
-            .set
-            .last()
-            .cloned()
-            .unwrap_or(NodeId::NONE);
         if metadata_pass.is_some() {
             if let Some(page_id) = req.active_page_id.as_deref() {
                 if let Some(index) = guard
@@ -513,7 +505,7 @@ fn apply_request_snapshot(
                     .as_ref()
                     .and_then(|pages| pages.iter().position(|p| p.id == page_id))
                 {
-                    let _ = guard.editor.set_active_page(index);
+                    guard.editor.ui.active_page_index = index;
                 }
             }
         }
@@ -526,6 +518,9 @@ fn apply_request_snapshot(
     // editor state. Professional callers omit it and keep selection-only edits.
     snapshot.editor_ui.workspace.visible = req.workspace_visible;
     snapshot.editor_ui.workspace.selected = req.workspace_selected;
+    snapshot.selection = op_editor_core::SelectionState::from_ids(
+        req.selected_ids.iter().map(NodeId::new).collect(),
+    );
     inject_transient_builtin(&mut snapshot, req.transient_builtin.as_ref());
     Ok(snapshot)
 }

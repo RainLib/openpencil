@@ -431,11 +431,12 @@ impl WidgetHostNative {
             }
             return changed;
         }
-        if self.editor_state.chat.focused
-            && self.editor_state.chat.delete_input_selection(self.now_ms)
-        {
-            self.mark_dirty();
-            return true;
+        if self.editor_state.chat.focused {
+            let changed = self.editor_state.chat.delete_forward_input(self.now_ms);
+            if changed {
+                self.mark_dirty();
+            }
+            return changed;
         }
         // Don't delete the selected node when a chrome text input or
         // search overlay owns the keyboard. Those branches ran above

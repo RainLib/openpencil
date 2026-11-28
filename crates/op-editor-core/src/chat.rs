@@ -22,6 +22,7 @@
 //! - `messages` — `impl ChatState` per-message card state, per-turn
 //!   selectors and attachments
 
+mod draft_layers;
 mod instance;
 pub mod message;
 mod messages;
@@ -31,6 +32,7 @@ mod session;
 mod tests;
 mod variant_models;
 
+pub use draft_layers::{DraftLayerAtom, PendingChatTurn};
 pub use instance::ChatInstanceId;
 pub use message::{ChatImage, ChatMessage, ChatRole, ChatToolCall};
 pub use models::{AgentProvider, ModelEntry};
@@ -204,8 +206,9 @@ pub struct ChatState {
     pub messages: Vec<ChatMessage>,
     /// Short label shown in the floating chat panel header.
     pub title: String,
-    /// Text input state for the chat textarea draft.
+    /// Plain UTF-8 input. Inline layer atoms never enter this string.
     pub input: TextInputState,
+    pub(crate) draft_layers: draft_layers::DraftLayers,
     pub focused: bool,
     /// Text selection inside a visible transcript user message.
     pub transcript_selection: Option<ChatTranscriptSelection>,
@@ -250,6 +253,7 @@ pub struct ChatState {
     /// Set by `begin_send` to the just-sent user text; the desktop
     /// event loop drains this each frame. `None` = idle.
     pub pending_send: Option<String>,
+    pub(crate) pending_layer_targets: Option<Vec<crate::NodeId>>,
     /// Raised when the user clicks the panel's New Chat affordance.
     /// The desktop event loop drains this to drop any in-flight chat
     /// or design worker that could otherwise keep appending into the
@@ -359,6 +363,7 @@ impl Default for ChatState {
             messages: Vec::new(),
             title: DEFAULT_CHAT_TITLE.to_string(),
             input: TextInputState::default(),
+            draft_layers: Default::default(),
             focused: false,
             transcript_selection: None,
             anchor: ChatAnchor::BottomLeft,
@@ -371,6 +376,7 @@ impl Default for ChatState {
             transcript_scroll: Default::default(),
             transcript_pinned: true,
             pending_send: None,
+            pending_layer_targets: None,
             pending_new_chat: false,
             pending_stop_chat: false,
             pending_team_stops: Vec::new(),

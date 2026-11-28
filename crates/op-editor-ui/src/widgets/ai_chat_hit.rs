@@ -8,8 +8,11 @@ pub enum AIChatHit {
     FocusInput,
     /// Unpin the style guide named by the receipt row above the input.
     ClearPinnedStyle,
-    /// Press landed on selectable input text at a byte offset.
+    /// Press landed on selectable input text at a mixed draft position.
     SelectInputText(usize),
+    /// Select the inline atom at the first position. A text drag instead
+    /// uses the second position, the edge nearer the pointer.
+    SelectDraftLayer(usize, usize),
     /// Click landed on the send affordance.
     Send,
     /// Click landed on the stop affordance shown during a streaming

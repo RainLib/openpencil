@@ -171,9 +171,7 @@ impl WidgetHost {
                 // conversation, and a conversation lives in the rail's
                 // Agent tab — hand the user there so the reply is not
                 // streaming somewhere they cannot see.
-                if self.editor_state.editor_ui.chat_composer_only() {
-                    self.editor_state.editor_ui.enter_chat_tab();
-                }
+                self.editor_state.prepare_chat_composer_send(self.now_ms);
                 let sent = self.begin_chat_send();
                 if sent {
                     self.mark_dirty();
@@ -242,7 +240,7 @@ pub(crate) fn apply_offline_chat_error(chat: &mut op_editor_core::ChatState) -> 
     if !chat.begin_send() {
         return false;
     }
-    chat.pending_send = None;
+    let _ = chat.take_pending_turn();
     if let Some(msg) = chat.messages.iter_mut().rev().find(|m| m.streaming) {
         msg.content = CHAT_OFFLINE_ERROR.to_string();
         msg.streaming = false;

@@ -348,11 +348,13 @@ impl DesktopApp {
                         _ if settings_focused => {}
                         "d" => consumed = self.host.apply_duplicate(),
                         "z" => {
-                            consumed = self.collab_runtime.request_undo(&mut self.host)
+                            consumed = self.host.apply_chat_draft_history(false)
+                                || self.collab_runtime.request_undo(&mut self.host)
                                 || self.host.apply_undo()
                         }
                         "y" => {
-                            consumed = self.collab_runtime.reject_redo(&mut self.host)
+                            consumed = self.host.apply_chat_draft_history(true)
+                                || self.collab_runtime.reject_redo(&mut self.host)
                                 || self.host.apply_redo()
                         }
                         "g" => consumed = self.host.apply_group(),
@@ -397,7 +399,8 @@ impl DesktopApp {
                         _ if image_popover_open => consumed = true,
                         _ if settings_focused => {}
                         "z" => {
-                            consumed = self.collab_runtime.reject_redo(&mut self.host)
+                            consumed = self.host.apply_chat_draft_history(true)
+                                || self.collab_runtime.reject_redo(&mut self.host)
                                 || self.host.apply_redo()
                         }
                         "g" => consumed = self.host.apply_ungroup(),
@@ -497,8 +500,13 @@ impl DesktopApp {
     /// winit keydown never reaches `handle_key_pressed`.
     pub(crate) fn handle_cmd_copy(&mut self) -> bool {
         if self.host.chat_input_owns_keyboard_pub() {
-            let text = self.host.editor_state().chat.input.text();
-            if !text.is_empty() {
+            let chat = &self.host.editor_state().chat;
+            let text = if chat.has_inline_layer_context() {
+                chat.selected_input_text()
+            } else {
+                Some(chat.input.text())
+            };
+            if let Some(text) = text.filter(|text| !text.is_empty()) {
                 crate::clipboard::set_text(text);
             }
             return true;

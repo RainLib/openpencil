@@ -417,7 +417,9 @@ impl WidgetHostNative {
             .owned_by(self.chat_panel_owner)
             .hit_test(chat_rect, Point2D::new(x, y))
         {
-            Some(AIChatHit::SelectInputText(offset)) => Some(offset),
+            Some(AIChatHit::SelectInputText(offset) | AIChatHit::SelectDraftLayer(_, offset)) => {
+                Some(offset)
+            }
             _ => None,
         }
     }

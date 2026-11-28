@@ -6,6 +6,7 @@ use super::WidgetHost;
 use op_editor_core::figma_import_state::ImportSource;
 use op_editor_core::host_keyboard_transitions as shared;
 use op_editor_core::host_preset_name_draft as preset_name;
+use op_editor_ui::widgets::chat_click_flow::step_chat_input_vertically as step_chat;
 
 impl WidgetHost {
     /// Copy `text` for the current surface. The VS Code embed relays the
@@ -310,33 +311,7 @@ impl WidgetHost {
     /// first / last row too (collapsing to text start / end), which is what
     /// keeps it off `apply_nudge` and the selected node.
     pub fn apply_chat_input_vertical_caret(&mut self, down: bool, extend: bool) -> bool {
-        if !self.editor_state.chat.focused {
-            return false;
-        }
-        // A live preedit belongs to the input method; moving the caret under
-        // it would desync the composing region. Swallow, do nothing.
-        if self.editor_state.chat.input.composition().is_some() {
-            return true;
-        }
-        let Some(chat_rect) = self.ai_chat_rect(self.last_viewport_w, self.last_viewport_h) else {
-            return true;
-        };
-        let offset = op_editor_ui::widgets::AIChatPlaceholder::from_editor_at(
-            &self.editor_state,
-            self.now_ms,
-        )
-        .input_vertical_caret_offset(chat_rect, down);
-        if let Some(offset) = offset {
-            let now_ms = self.now_ms;
-            let chat = &mut self.editor_state.chat;
-            if extend {
-                chat.input.drag_to(offset, now_ms);
-            } else {
-                chat.input.set_caret(offset, now_ms);
-            }
-            self.mark_dirty();
-        }
-        true
+        step_chat(self, down, extend)
     }
 
     /// Move the Prompt Center search/title caret without reaching canvas nudge.
@@ -377,7 +352,7 @@ impl WidgetHost {
                 self.editor_state.chat.queue_copy_text(text);
                 return true;
             }
-            return false;
+            return self.editor_state.chat.has_inline_layer_context();
         }
         // Any other focused text input owns the keyboard: copy its highlighted
         // slice to the system clipboard and swallow the chord so Ctrl/Cmd+C
@@ -448,7 +423,8 @@ impl WidgetHost {
                 self.host_copy_text(&text);
                 #[cfg(not(feature = "canvaskit"))]
                 self.editor_state.chat.queue_copy_text(text);
-                self.editor_state.chat.delete_input_selection(self.now_ms);
+            }
+            if self.editor_state.chat.delete_input_selection(self.now_ms) {
                 self.mark_dirty();
             }
             // Swallow either way so Cmd+X never falls through to node cut
@@ -524,6 +500,19 @@ impl WidgetHost {
             self.mark_dirty();
         }
         pasted
+    }
+
+    pub fn apply_chat_draft_history(&mut self, redo: bool) -> bool {
+        if !self.editor_state.chat.focused
+            || !self.editor_state.chat.has_inline_layer_context()
+            || self.non_chat_input_owns_keyboard()
+        {
+            return false;
+        }
+        if self.editor_state.chat.undo_draft(redo, self.now_ms) {
+            self.mark_dirty();
+        }
+        true
     }
 
     pub fn apply_undo(&mut self) -> bool {

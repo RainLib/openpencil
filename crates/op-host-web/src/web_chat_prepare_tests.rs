@@ -113,6 +113,43 @@ fn prepare_turn_carries_model_and_message() {
 }
 
 #[test]
+fn r110_standard_serializes_only_staged_ids_and_plain_author_text() {
+    use op_editor_core::NodeId;
+
+    for (remove, expected) in [(false, vec!["n-one"]), (true, vec![])] {
+        let mut state = EditorState::new();
+        state.editor_ui.home.hide();
+        state.editor_ui.sidebar_open = false;
+        state.set_single_selection(NodeId::new("n-one"));
+        state.sync_chat_draft_layers(0);
+        state.chat.focus_input_at_end(1);
+        if remove {
+            assert!(state.chat.backspace_input(2));
+        }
+        assert!(state.chat.insert_input_text("make it 文", 3));
+        assert!(state.chat.begin_send());
+        // The queued draft is a snapshot, not a read of dispatch-time canvas.
+        state.set_single_selection(NodeId::new("n-two"));
+        state.sync_chat_draft_layers(4);
+        let before = serde_json::to_value(&state.doc).unwrap();
+        let prepared = prepare_turn(&mut state).unwrap();
+        assert_eq!(prepared.endpoint, "/api/ai/standard");
+        let body: serde_json::Value = serde_json::from_str(&prepared.body_json).unwrap();
+        assert_eq!(body["selectedIds"], serde_json::json!(expected));
+        assert_eq!(body["user"], "make it 文");
+        assert_eq!(body["document"], before);
+        assert_eq!(state.selection.set, [NodeId::new("n-two")]);
+        assert_eq!(state.chat.messages[0].content, "make it 文");
+    }
+
+    let mut legacy = state_with_queued_send("ordinary legacy turn");
+    legacy.set_single_selection(NodeId::new("legacy"));
+    let body: serde_json::Value =
+        serde_json::from_str(&prepare_turn(&mut legacy).unwrap().body_json).unwrap();
+    assert_eq!(body["selectedIds"], serde_json::json!(["legacy"]));
+}
+
+#[test]
 fn prepare_turn_carries_prior_history_without_current_turn() {
     let mut state = EditorState::new();
     state

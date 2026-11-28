@@ -406,9 +406,7 @@ impl WidgetHost {
         }
         // Same as the click path: a send from the composer-only card
         // moves the user to the rail's Agent tab, where the reply is.
-        if self.editor_state.editor_ui.chat_composer_only() {
-            self.editor_state.editor_ui.enter_chat_tab();
-        }
+        self.editor_state.prepare_chat_composer_send(self.now_ms);
         // Real send with the AI transport (`codegen`); an honest
         // offline error on transport-less builds. See
         // `click.rs::begin_chat_send`.
@@ -530,11 +528,12 @@ impl WidgetHost {
                 }
                 return changed;
             }
-            if self.editor_state.chat.focused
-                && self.editor_state.chat.delete_input_selection(self.now_ms)
-            {
-                self.mark_dirty();
-                return true;
+            if self.editor_state.chat.focused {
+                let changed = self.editor_state.chat.delete_forward_input(self.now_ms);
+                if changed {
+                    self.mark_dirty();
+                }
+                return changed;
             }
             return false;
         }

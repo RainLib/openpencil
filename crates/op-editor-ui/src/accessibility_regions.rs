@@ -291,6 +291,7 @@ pub fn editor_tree_update(
                 );
                 composer_model_a11y::extend(&mut tree, &chat, state, rect);
                 composer_context_a11y::extend(&mut tree, &chat, rect);
+                chat.append_inline_layers_to_access_tree(&mut tree, rect);
             }
         }
         crate::widgets::editor_navigation::extend_accessibility(

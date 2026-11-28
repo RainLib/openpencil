@@ -320,15 +320,25 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
         };
         let input_area_h = input_rect.size.y;
 
-        crate::widgets::ai_chat_input_text::paint_input_text_area(
-            cx,
-            &self.theme,
-            self.state,
-            input_rect,
-            input_area_h,
-            self.state.focused.then_some(self.now_ms),
-            &self.label_input_placeholder,
-        );
+        if self.state.has_inline_layer_context() {
+            use crate::widgets::composer_inline_draft as inline;
+            inline::paint(
+                self,
+                cx,
+                inline::sidebar_input(input_rect),
+                self.state.focused,
+            );
+        } else {
+            crate::widgets::ai_chat_input_text::paint_input_text_area(
+                cx,
+                &self.theme,
+                self.state,
+                input_rect,
+                input_area_h,
+                self.state.focused.then_some(self.now_ms),
+                &self.label_input_placeholder,
+            );
+        }
 
         // Staged-attachment strip — between the textarea and the
         // controls row, present only when attachments are staged.

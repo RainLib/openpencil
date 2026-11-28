@@ -159,6 +159,7 @@ impl EditorState {
                 self.history = History::new();
                 self.history_push_count = 0;
                 self.document_generation = self.document_generation.saturating_add(1);
+                self.clear_document_chat_layers();
                 self.mark_document_changed();
             }
         }

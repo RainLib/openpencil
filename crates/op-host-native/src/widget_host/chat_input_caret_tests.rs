@@ -81,6 +81,38 @@ fn horizontal_arrows_move_the_chat_caret_and_never_nudge_the_selection() {
     assert_eq!(selected_node_x(&host), node_x, "the node must not move");
 }
 
+#[test]
+fn r110_native_backspace_undo_and_ime_edit_only_the_floating_draft() {
+    let mut host = host_with_focused_chat("");
+    let state = host.editor_state_mut();
+    state.editor_ui.sidebar_open = false;
+    state.sync_chat_draft_layers(0);
+    state.chat.focus_input_at_end(0);
+    let doc = state.doc.clone();
+    let selection = state.selection.clone();
+
+    assert!(host.apply_backspace());
+    assert!(host.editor_state().chat.draft_layer_atoms().is_empty());
+    assert!(host.apply_chat_draft_history(false));
+    assert_eq!(
+        host.editor_state().chat.draft_layer_atoms()[0].ids,
+        selection.set
+    );
+    assert!(host.apply_ime_preedit("中文", Some((0, 6))));
+    assert!(host.apply_ime_commit("中文"));
+    let chat = &host.editor_state().chat;
+    assert_eq!(chat.input.text(), "中文");
+    assert_eq!(chat.draft_layer_atoms()[0].offset, 0);
+    assert_eq!(chat.input.caret(), 6);
+    assert!(host.apply_select_all());
+    assert!(host.apply_backspace());
+    assert!(host.editor_state().chat.input.text().is_empty());
+    assert!(host.editor_state().chat.draft_layer_atoms().is_empty());
+    assert!(host.editor_state().chat.focused);
+    assert_eq!(host.editor_state().selection, selection);
+    assert_eq!(host.editor_state().doc, doc);
+}
+
 /// ② Up / Down walk VISUAL rows, and hold a sane column.
 #[test]
 fn vertical_arrows_walk_visual_rows_of_the_chat_input() {

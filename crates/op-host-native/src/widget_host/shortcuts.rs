@@ -322,6 +322,18 @@ impl WidgetHostNative {
         ok
     }
 
+    pub fn apply_chat_draft_history(&mut self, redo: bool) -> bool {
+        if !self.chat_input_owns_keyboard_pub()
+            || !self.editor_state.chat.has_inline_layer_context()
+        {
+            return false;
+        }
+        if self.editor_state.chat.undo_draft(redo, self.now_ms) {
+            self.mark_dirty();
+        }
+        true
+    }
+
     pub fn apply_redo(&mut self) -> bool {
         if self.editor_state.editor_ui.workspace.visible
             && !op_editor_core::workspace_history::WorkspaceHistory::for_editor(&self.editor_state)

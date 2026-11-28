@@ -532,11 +532,7 @@ pub fn chat_input_caret(state: &mut EditorState, forward: bool, extend: bool, no
     if state.chat.input.composition().is_some() {
         return true;
     }
-    if forward {
-        state.chat.input.move_right(extend, now_ms);
-    } else {
-        state.chat.input.move_left(extend, now_ms);
-    }
+    state.chat.move_draft_caret(forward, extend, now_ms);
     true
 }
 

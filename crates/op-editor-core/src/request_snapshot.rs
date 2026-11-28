@@ -80,6 +80,19 @@ pub fn narrowed_snapshot(state: &mut EditorState) -> EditorState {
     snapshot
 }
 
+/// Build the AI planning view without changing the user's canvas selection.
+/// An empty staged set is a real override, not legacy canvas fallback.
+pub fn chat_turn_snapshot(
+    state: &mut EditorState,
+    layer_targets: Option<&[crate::NodeId]>,
+) -> EditorState {
+    let mut snapshot = narrowed_snapshot(state);
+    if let Some(ids) = layer_targets {
+        snapshot.selection = crate::SelectionState::from_ids(ids.to_vec());
+    }
+    snapshot
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

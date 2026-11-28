@@ -155,8 +155,16 @@ impl DesktopApp {
                 );
                 true
             }
-            A::Undo => self.collab_runtime.request_undo(&mut self.host) || self.host.apply_undo(),
-            A::Redo => self.collab_runtime.reject_redo(&mut self.host) || self.host.apply_redo(),
+            A::Undo => {
+                self.host.apply_chat_draft_history(false)
+                    || self.collab_runtime.request_undo(&mut self.host)
+                    || self.host.apply_undo()
+            }
+            A::Redo => {
+                self.host.apply_chat_draft_history(true)
+                    || self.collab_runtime.reject_redo(&mut self.host)
+                    || self.host.apply_redo()
+            }
             // Route through the input-aware dispatch (not the raw
             // `host.apply_*`) so Cmd+X / C / V cut, copy, and paste work
             // inside focused text fields. On macOS / Windows the Edit-menu
