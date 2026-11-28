@@ -132,12 +132,15 @@ for flag in "${WASM_OPT_CANDIDATE_FEATURES[@]}"; do
 done
 # Run the size passes to a fixed point while keeping the Rust release
 # optimization profile and the existing gzip limit unchanged.
+trap 'rm -f -- "$WASM_OPT"' EXIT
 wasm-opt "${WASM_OPT_FEATURES[@]}" -Oz --converge "${WASM_RAW}" -o "${WASM_OPT}" >/dev/null
-cp "${WASM_OPT}" "${WASM_RAW}"
 gz_bytes="$(gzip -c "${WASM_OPT}" | wc -c | tr -d ' ')"
 if [ "${gz_bytes}" -gt "${LIMIT}" ]; then
   fail "shell-web wasm gzip size ${gz_bytes} bytes > ceiling ${LIMIT} bytes"
 fi
+# Promote the staged result after the gate without leaving a second Wasm in pkg/.
+mv -f "${WASM_OPT}" "${WASM_RAW}"
+trap - EXIT
 pct=$(( (gz_bytes * 100) / LIMIT ))
 printf '  ✓ gzip size %s bytes (%d%% of %s ceiling)\n' "${gz_bytes}" "${pct}" "${LIMIT}"
 
