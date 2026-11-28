@@ -1,0 +1,174 @@
+[
+  {
+    "lane": "wide",
+    "w": 1298,
+    "h": 1029,
+    "dpr": 2,
+    "digest": "55cc8bc09cb4973a4289b028de028df66a3519241b904f8a885c94703089b4ae",
+    "stages": {
+      "original": {
+        "fill": {
+          "box": [
+            597,
+            344,
+            104,
+            64
+          ],
+          "topBand": 64
+        },
+        "stroke": {
+          "box": [
+            589,
+            336,
+            120,
+            80
+          ],
+          "topBand": 8
+        },
+        "board": {
+          "box": [
+            549,
+            531,
+            200,
+            150
+          ],
+          "topBand": 150
+        },
+        "child": {
+          "box": [
+            571,
+            555,
+            40,
+            32
+          ],
+          "topBand": 32
+        }
+      },
+      "move": {
+        "fill": {
+          "box": [
+            597,
+            344,
+            164,
+            74
+          ],
+          "topBand": 74
+        },
+        "stroke": {
+          "box": [
+            589,
+            336,
+            180,
+            90
+          ],
+          "topBand": 8
+        },
+        "board": {
+          "box": [
+            549,
+            531,
+            200,
+            150
+          ],
+          "topBand": 150
+        },
+        "child": {
+          "box": [
+            571,
+            555,
+            40,
+            32
+          ],
+          "topBand": 32
+        }
+      }
+    },
+    "baseline": "V resizes without scaling ink, no K or Move Tools"
+  },
+  {
+    "lane": "narrow",
+    "w": 820,
+    "h": 900,
+    "dpr": 2,
+    "digest": "55cc8bc09cb4973a4289b028de028df66a3519241b904f8a885c94703089b4ae",
+    "stages": {
+      "original": {
+        "fill": {
+          "box": [
+            358,
+            279.5,
+            104,
+            64
+          ],
+          "topBand": 64
+        },
+        "stroke": {
+          "box": [
+            350,
+            271.5,
+            120,
+            80
+          ],
+          "topBand": 8
+        },
+        "board": {
+          "box": [
+            310,
+            466.5,
+            200,
+            150
+          ],
+          "topBand": 150
+        },
+        "child": {
+          "box": [
+            332,
+            490.5,
+            40,
+            32
+          ],
+          "topBand": 32
+        }
+      },
+      "move": {
+        "fill": {
+          "box": [
+            358,
+            279.5,
+            164,
+            74
+          ],
+          "topBand": 74
+        },
+        "stroke": {
+          "box": [
+            350,
+            271.5,
+            180,
+            90
+          ],
+          "topBand": 8
+        },
+        "board": {
+          "box": [
+            310,
+            466.5,
+            200,
+            150
+          ],
+          "topBand": 150
+        },
+        "child": {
+          "box": [
+            332,
+            490.5,
+            40,
+            32
+          ],
+          "topBand": 32
+        }
+      }
+    },
+    "baseline": "V resizes without scaling ink, no K or Move Tools"
+  }
+]

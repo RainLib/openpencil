@@ -664,6 +664,7 @@ impl WidgetHostNative {
     /// DISCARDS any in-flight pen path (TS `onToolChange` resets the
     /// pen preview without committing, `skia-pen-tool.ts:38-50`).
     pub fn apply_set_tool(&mut self, tool: op_editor_core::Tool) {
+        self.cancel_scale_gesture();
         self.exit_image_crop_edit();
         self.commit_variable_row_focus_if_any();
         if !self.cancel_pen_on_tool_switch(tool) {

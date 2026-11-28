@@ -719,6 +719,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.agentSwarm" => "Zeiger-Schwarm",
         "settings.system.agentSwarmDesc" => "Agenten-Zeiger und Skelett-Platzhalter während der Designgenerierung.",
         "editorRail.move" => "Verschieben",
+        "editorRail.moveTools" => "Verschieben-Werkzeuge",
+        "editorRail.scale" => "Skalieren",
         "editorRail.primitives" => "Grundformen",
         "editorRail.sidebar" => "Seitenleiste",
         "editorRail.findLayers" => "Ebenen suchen",

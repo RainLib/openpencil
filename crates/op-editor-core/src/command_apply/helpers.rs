@@ -28,6 +28,7 @@ pub(super) fn parse_align_action(s: &str) -> Option<AlignAction> {
 pub(super) fn parse_tool(s: &str) -> Option<Tool> {
     match s {
         "select" => Some(Tool::Select),
+        "scale" => Some(Tool::Scale),
         "rect" => Some(Tool::Rect),
         "ellipse" => Some(Tool::Ellipse),
         "polygon" => Some(Tool::Polygon),

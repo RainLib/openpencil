@@ -759,6 +759,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.agentSwarm" => "Cursor swarm",
         "settings.system.agentSwarmDesc" => "Agent cursors and skeleton placeholders while a design generates.",
         "editorRail.move" => "Move",
+        "editorRail.moveTools" => "Move Tools",
+        "editorRail.scale" => "Scale",
         "editorRail.primitives" => "Primitives",
         "editorRail.sidebar" => "Sidebar",
         "editorRail.findLayers" => "Find layers",

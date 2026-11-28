@@ -25,6 +25,7 @@ pub fn paint_selection_overlay(
     theme: &Theme,
     is_container: bool,
     show_handles: bool,
+    corners_only: bool,
 ) {
     // Outline — draw as 4 individual stroke_line calls so the
     // skia AA path runs (stroke_rect goes through jian which
@@ -91,7 +92,10 @@ pub fn paint_selection_overlay(
     let half = handle_size / 2.0;
     let radius = 1.0;
     let bg = crate::Color::WHITE;
-    for (x, y) in anchors {
+    for (i, (x, y)) in anchors.into_iter().enumerate() {
+        if corners_only && i % 2 != 0 {
+            continue;
+        }
         let rect = Rect {
             origin: Point2D::new(x - half, y - half),
             size: Point2D::new(handle_size, handle_size),

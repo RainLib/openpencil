@@ -719,6 +719,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.agentSwarm" => "İmleç sürüsü",
         "settings.system.agentSwarmDesc" => "Tasarım oluşturulurken ajan imleçleri ve iskelet yer tutucuları.",
         "editorRail.move" => "Taşı",
+        "editorRail.moveTools" => "Taşıma araçları",
+        "editorRail.scale" => "Ölçekle",
         "editorRail.primitives" => "Temel şekiller",
         "editorRail.sidebar" => "Kenar çubuğu",
         "editorRail.findLayers" => "Katmanları bul",

@@ -24,6 +24,7 @@ pub(super) struct SelectionPaintInput<'a> {
     pub(super) canvas_rect: Rect,
     pub(super) viewport: &'a Viewport,
     pub(super) selection_label: Option<&'a str>,
+    pub(super) corners_only: bool,
 }
 
 pub(super) fn paint_selected_node(
@@ -48,6 +49,7 @@ pub(super) fn paint_selected_node(
         input.theme,
         is_container,
         show_handles,
+        input.corners_only,
     );
     if transformed {
         cx.backend.restore();

@@ -92,3 +92,46 @@ fn dragging_container_handle_resizes_only_the_container() {
     assert_eq!(child.width_px(), Some(30.0));
     assert_eq!(child.height_px(), Some(20.0));
 }
+
+#[test]
+fn scale_handle_is_a_preview_until_release_and_escape_leaves_no_undo() {
+    let mut host = WidgetHost::new();
+    seed_container(&mut host);
+    host.editor_state.editor_ui.home.hide();
+    assert!(host.apply_tool_shortcut("k"));
+    let start = screen(&host, 220.0, 180.0);
+    let to = screen(&host, 280.0, 190.0);
+    let original = host.editor_state.doc.clone();
+    assert!(host.apply_press(start.x, start.y, VW, VH));
+    assert!(host.apply_cursor_move(to.x, to.y));
+    assert_eq!(host.editor_state.doc, original);
+    assert!(!host.editor_state.history.can_undo());
+    let (preview, _) = host
+        .scale_gesture
+        .as_ref()
+        .unwrap()
+        .preview(&host.editor_state, &host.scene_cache)
+        .unwrap();
+    assert_eq!(
+        preview
+            .active_page()
+            .unwrap()
+            .find("box")
+            .unwrap()
+            .bounds
+            .size,
+        Point2D::new(180., 120.)
+    );
+    assert!(host.apply_escape());
+    host.apply_release_with_viewport(VW, VH);
+    assert_eq!(host.editor_state.doc, original);
+    assert!(!host.editor_state.history.can_undo());
+    assert!(host.apply_press(start.x, start.y, VW, VH));
+    assert!(host.apply_cursor_move(to.x, to.y));
+    assert!(host.apply_release_with_viewport(VW, VH));
+    assert_eq!((box_bounds(&host).w, box_bounds(&host).h), (180., 120.));
+    assert_eq!(host.editor_state.history.past.len(), 1);
+    assert_eq!(host.editor_state.tool, Tool::Scale);
+    assert!(host.editor_state.undo());
+    assert_eq!(host.editor_state.doc, original);
+}

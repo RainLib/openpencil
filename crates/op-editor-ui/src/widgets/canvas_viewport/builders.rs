@@ -101,6 +101,8 @@ impl<'a> CanvasViewport<'a> {
                 selection_size_label(state, scene)
             },
             tool: state.tool,
+            selection_scale_supported: state.tool == op_editor_core::Tool::Scale
+                && op_editor_core::selection_scale::can_scale_selection(state),
             pen_in_progress: state
                 .ui
                 .pen_in_progress
@@ -135,9 +137,9 @@ impl<'a> CanvasViewport<'a> {
                 .editor_ui
                 .canvas_hover_node
                 .as_ref()
-                // The outline is a Select-tool affordance; a stale id
+                // The outline is a selection-tool affordance; a stale id
                 // from a previous tool must not paint.
-                .filter(|_| matches!(state.tool, op_editor_core::Tool::Select))
+                .filter(|_| state.tool.is_selection())
                 .map(|id| id.as_str().to_string()),
             // The reader's header owns the page name; a canvas label
             // above the board would sit half under it.
@@ -190,6 +192,7 @@ impl<'a> CanvasViewport<'a> {
             selected_set: Vec::new(),
             selection_label: None,
             tool: op_editor_core::Tool::Select,
+            selection_scale_supported: false,
             pen_in_progress: None,
             starter_ghost: None,
             pencil_cursor_style: Default::default(),

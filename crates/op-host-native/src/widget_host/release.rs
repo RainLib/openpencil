@@ -36,6 +36,9 @@ impl WidgetHostNative {
     }
 
     fn apply_release_with_viewport_inner(&mut self, viewport_w: f32, viewport_h: f32) -> bool {
+        if self.release_scale_gesture() {
+            return true;
+        }
         if self.preview_active() {
             // A shell press never arms a gesture in the design or runtime underneath.
             return self.slideshow_toolbar_release()
@@ -248,6 +251,9 @@ impl WidgetHostNative {
     }
 
     pub fn apply_release(&mut self) -> bool {
+        if self.release_scale_gesture() {
+            return true;
+        }
         if let Some(consumed) = self.release_agent_settings_touch_gesture() {
             let pressed_released = self.release_pressed_feedback();
             return consumed || pressed_released;

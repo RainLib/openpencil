@@ -33,6 +33,7 @@ mod measure;
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod motion_export;
 mod mount;
+mod mount_canvas_motion;
 mod mount_keyboard;
 mod node_drag_pointer;
 mod ops;

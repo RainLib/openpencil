@@ -5,7 +5,8 @@ use op_editor_core::editor_ui_state::editor_menus::{CopyAsFormat, MenuFocus, Men
 use op_editor_core::{EditorState, Tool, ToolbarAction};
 
 use super::{
-    activate_rail, higher_surface, layer_copy_as, layer_open, layer_tools, shape_open, Effect,
+    activate_rail, higher_surface, layer_copy_as, layer_open, layer_tools, move_tools, shape_open,
+    Effect,
 };
 use crate::widgets::layer_context_menu::{layer_tool_label, LayerContextAction, LayerContextMenu};
 use crate::widgets::layer_panel_metrics::layer_action_targets;
@@ -20,7 +21,11 @@ pub const PRIMITIVES_TRIGGER_ID: u64 = 71_000;
 pub const PRIMITIVES_MENU_ID: u64 = 71_001;
 pub const MAIN_SHAPE_ID: u64 = 71_002;
 pub const LAYER_MENU_ID: u64 = 71_003;
-const RAIL_CONTROLS: [(MenuFocus, u64); 9] = [
+pub const MOVE_TOOLS_TRIGGER_ID: u64 = 71_011;
+const MOVE_TOOLS_MENU_ID: u64 = 71_012;
+const MOVE_TOOL_ITEM: u64 = 71_013;
+const RAIL_CONTROLS: [(MenuFocus, u64); 10] = [
+    (MenuFocus::MoveTools, MOVE_TOOLS_TRIGGER_ID),
     (MenuFocus::Primitives, PRIMITIVES_TRIGGER_ID),
     (MenuFocus::MainShape, MAIN_SHAPE_ID),
     (MenuFocus::RailTool(Tool::Select), 71_004),
@@ -242,7 +247,12 @@ pub fn extend_accessibility(
                 if let Some(shortcut) = shortcut {
                     control.set_keyboard_shortcut(shortcut);
                 }
-                if hit == ToolbarHit::ToggleShapePicker {
+                if hit == ToolbarHit::ToggleMoveTools {
+                    control.set_expanded(move_tools::open(state));
+                    if move_tools::open(state) {
+                        control.push_controlled(NodeId(MOVE_TOOLS_MENU_ID));
+                    }
+                } else if hit == ToolbarHit::ToggleShapePicker {
                     control.set_expanded(shape_open(state));
                     if shape_open(state) {
                         control.push_controlled(NodeId(PRIMITIVES_MENU_ID));
@@ -443,6 +453,43 @@ pub fn extend_accessibility(
                 .row_focus
                 .map(|index| NodeId(PRIMITIVES_ITEM + index as u64)),
         );
+    } else if move_tools::open(state) && toolbar.is_some() {
+        let frame = move_tools::frame(state, size, now);
+        let bar = Toolbar::for_editor(state);
+        let selected = ui.editor_menus.selection_tool(state.tool);
+        let rows = move_tools::TOOLS
+            .into_iter()
+            .enumerate()
+            .filter_map(|(i, tool)| {
+                let (label, shortcut) = bar.label(ToolbarHit::Tool(tool))?;
+                let mut item = node(
+                    Role::MenuItemRadio,
+                    label,
+                    frame.project(move_tools::row(frame.rect, i)),
+                    true,
+                );
+                if let Some(shortcut) = shortcut {
+                    item.set_keyboard_shortcut(shortcut);
+                }
+                item.set_toggled(if tool == selected {
+                    Toggled::True
+                } else {
+                    Toggled::False
+                });
+                Some((NodeId(MOVE_TOOL_ITEM + i as u64), item))
+            })
+            .collect();
+        add_menu(
+            tree,
+            window.0,
+            MOVE_TOOLS_MENU_ID,
+            move_tools::label(state),
+            frame.project(frame.rect),
+            rows,
+            ui.editor_menus
+                .row_focus
+                .map(|i| NodeId(MOVE_TOOL_ITEM + i as u64)),
+        );
     } else if let Some(target) = &ui.editor_menus.returned_focus {
         let id = match target {
             MenuFocus::LayerRow(id) => Some(row_id(id, false)),
@@ -580,6 +627,22 @@ pub fn action(
         }
         state.editor_ui.editor_menus.row_focus = Some(index);
         return Some(Effect::Handled);
+    }
+    if move_tools::open(state) {
+        if id == MOVE_TOOLS_TRIGGER_ID && !focus {
+            move_tools::toggle(state, now);
+            return Some(Effect::Handled);
+        }
+        let index = id.checked_sub(MOVE_TOOL_ITEM)? as usize;
+        let tool = *move_tools::TOOLS.get(index)?;
+        if state.editor_ui.editor_menus.closing(MenuKind::MoveTools) {
+            return Some(Effect::Handled);
+        }
+        if focus {
+            state.editor_ui.editor_menus.row_focus = Some(index);
+            return Some(Effect::Handled);
+        }
+        return Some(move_tools::choose(state, tool, now));
     }
     if let Some((target, _)) = RAIL_CONTROLS.iter().find(|(_, node)| *node == id) {
         if !canvas::toolbar_fits(canvas::usable_canvas_rect(state, w, h).size.x) {

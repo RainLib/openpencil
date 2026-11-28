@@ -719,6 +719,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.agentSwarm" => "Essaim de curseurs",
         "settings.system.agentSwarmDesc" => "Curseurs d'agents et squelettes de chargement pendant la génération.",
         "editorRail.move" => "Déplacer",
+        "editorRail.moveTools" => "Outils de déplacement",
+        "editorRail.scale" => "Mettre à l’échelle",
         "editorRail.primitives" => "Formes de base",
         "editorRail.sidebar" => "Barre latérale",
         "editorRail.findLayers" => "Rechercher des calques",

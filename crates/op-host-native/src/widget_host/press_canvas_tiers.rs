@@ -73,7 +73,7 @@ impl WidgetHostNative {
             size: Point2D::new(cw, ch),
         };
         let doc_point = canvas_geometry::canvas_doc_point_unclamped(&self.editor_state, x, y);
-        if matches!(self.editor_state.tool, Tool::Select) {
+        if self.editor_state.tool.is_selection() {
             return Some(self.press_canvas_select_tier(&CanvasPressCtx {
                 x,
                 y,
@@ -173,7 +173,11 @@ impl WidgetHostNative {
             });
             return true;
         }
-        if let Some(handle) = selection_handle_at_point(
+        if self.editor_state.tool == op_editor_core::Tool::Scale {
+            if self.start_scale_gesture(canvas_rect, x, y) {
+                return true;
+            }
+        } else if let Some(handle) = selection_handle_at_point(
             canvas_rect,
             &self.layout_scene,
             &self.editor_state,

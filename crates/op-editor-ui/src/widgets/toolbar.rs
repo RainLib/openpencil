@@ -22,14 +22,8 @@ const INSET: f32 = 4.0;
 const GAP: f32 = 8.0;
 const DISCLOSURE: f32 = 12.0;
 const TOOL_COUNT: usize = 9;
-// Pen uses this space for Move Tools (Move/Scale). There is no equivalent
-// Scale mode here, so preserve the measured layout without a dead control.
-const MOVE_SPACING: f32 = 12.0;
-const COLUMN_HEIGHT: f32 = INSET * 2.0
-    + TOOL_COUNT as f32 * BUTTON
-    + (TOOL_COUNT - 1) as f32 * INSET
-    + DISCLOSURE
-    + MOVE_SPACING;
+const COLUMN_HEIGHT: f32 =
+    INSET * 2.0 + TOOL_COUNT as f32 * BUTTON + (TOOL_COUNT - 1) as f32 * INSET + DISCLOSURE * 2.0;
 const HEIGHT: f32 = TOOLBAR_WIDTH * 2.0 + GAP * 2.0 + COLUMN_HEIGHT;
 const BANDS: [(f32, f32); 3] = [
     (0.0, TOOLBAR_WIDTH),
@@ -42,6 +36,7 @@ pub enum ToolbarHit {
     Tool(Tool),
     Action(ToolbarAction),
     ToggleShapePicker,
+    ToggleMoveTools,
 }
 
 pub struct Toolbar<'a> {
@@ -90,12 +85,12 @@ impl<'a> Toolbar<'a> {
 
     // One copy for paint, hit-test and accessibility in the Web bundle.
     #[cfg_attr(target_arch = "wasm32", inline(never))]
-    fn slots(&self, rect: Rect) -> [Slot; TOOL_COUNT + 3] {
+    fn slots(&self, rect: Rect) -> [Slot; TOOL_COUNT + 4] {
         use ToolbarAction::*;
-        use ToolbarHit::{Action, ToggleShapePicker};
+        use ToolbarHit::{Action, ToggleMoveTools, ToggleShapePicker};
         let shape = main_shape_tool(self.ui);
         let tools = [
-            ToolbarHit::Tool(Tool::Select),
+            ToolbarHit::Tool(self.ui.editor_menus.selection_tool(self.active)),
             ToolbarHit::Tool(shape),
             ToolbarHit::Tool(Tool::Pen),
             ToolbarHit::Tool(Tool::Text),
@@ -112,21 +107,28 @@ impl<'a> Toolbar<'a> {
         let top = TOOLBAR_WIDTH + GAP + INSET;
         std::array::from_fn(|i| match i {
             0 => slot(Action(ToggleSidebar), INSET, BUTTON),
-            3 => slot(
+            2 => slot(ToggleMoveTools, top + BUTTON, DISCLOSURE),
+            4 => slot(
                 ToggleShapePicker,
-                top + BUTTON * 2.0 + INSET + MOVE_SPACING,
+                top + BUTTON * 2.0 + INSET + DISCLOSURE,
                 DISCLOSURE,
             ),
-            i if i == TOOL_COUNT + 2 => slot(
+            i if i == TOOL_COUNT + 3 => slot(
                 Action(CommandPalette),
                 HEIGHT - TOOLBAR_WIDTH + INSET,
                 BUTTON,
             ),
             i => {
-                let j = if i < 3 { i - 1 } else { i - 2 };
+                let j = if i == 1 {
+                    0
+                } else if i == 3 {
+                    1
+                } else {
+                    i - 3
+                };
                 let y = top
                     + j as f32 * (BUTTON + INSET)
-                    + if j > 0 { MOVE_SPACING } else { 0.0 }
+                    + if j > 0 { DISCLOSURE } else { 0.0 }
                     + if j > 1 { DISCLOSURE } else { 0.0 };
                 slot(tools[j], y, BUTTON)
             }
@@ -141,10 +143,14 @@ impl<'a> Toolbar<'a> {
     }
 
     pub fn primitives_disclosure_rect(&self, rect: Rect) -> Rect {
-        self.slots(rect)[3].rect
+        self.slots(rect)[4].rect
     }
 
     pub fn main_shape_rect(&self, rect: Rect) -> Rect {
+        self.slots(rect)[3].rect
+    }
+
+    pub fn move_disclosure_rect(&self, rect: Rect) -> Rect {
         self.slots(rect)[2].rect
     }
 
@@ -156,8 +162,10 @@ impl<'a> Toolbar<'a> {
         let slots = self.slots(rect);
         // At the split seam the chevron owns its top edge, including in
         // compressed windows where the scaled offsets can round differently.
-        if slots[3].contains(point) {
-            return Some(ToolbarHit::ToggleShapePicker);
+        for slot in [slots[2], slots[4]] {
+            if slot.contains(point) {
+                return Some(slot.hit);
+            }
         }
         slots
             .into_iter()
@@ -167,11 +175,13 @@ impl<'a> Toolbar<'a> {
 
     pub(super) fn menu_focus(hit: ToolbarHit) -> Option<MenuFocus> {
         match hit {
+            ToolbarHit::Tool(Tool::Scale) => Some(MenuFocus::RailTool(Tool::Select)),
             ToolbarHit::Tool(Tool::Rect | Tool::Ellipse | Tool::Polygon | Tool::Line) => {
                 Some(MenuFocus::MainShape)
             }
             ToolbarHit::Tool(tool) => Some(MenuFocus::RailTool(tool)),
             ToolbarHit::ToggleShapePicker => Some(MenuFocus::Primitives),
+            ToolbarHit::ToggleMoveTools => Some(MenuFocus::MoveTools),
             ToolbarHit::Action(
                 action @ (ToolbarAction::ToggleComments | ToolbarAction::ToggleVariablesPanel),
             ) => Some(MenuFocus::RailAction(action)),
@@ -209,6 +219,10 @@ impl<'a> Toolbar<'a> {
             ToolbarHit::ToggleShapePicker => {
                 self.ui.shape_picker.open && !self.ui.editor_menus.closing(MenuKind::Primitives)
             }
+            ToolbarHit::ToggleMoveTools => {
+                self.ui.editor_menus.move_tools_open
+                    && !self.ui.editor_menus.closing(MenuKind::MoveTools)
+            }
             ToolbarHit::Action(ToolbarAction::ToggleVariablesPanel) => self.ui.variables_panel_open,
             ToolbarHit::Action(ToolbarAction::ToggleComments) => self.ui.comments.mode,
             ToolbarHit::Action(ToolbarAction::FindLayers) => {
@@ -224,6 +238,7 @@ impl<'a> Toolbar<'a> {
     pub(super) fn label(&self, hit: ToolbarHit) -> Option<(&'static str, Option<&'static str>)> {
         let (key, shortcut) = match hit {
             ToolbarHit::Tool(Tool::Select) => ("editorRail.move", Some("V")),
+            ToolbarHit::Tool(Tool::Scale) => ("editorRail.scale", Some("K")),
             ToolbarHit::Tool(Tool::Rect) => ("shapes.rectangle", Some("R")),
             ToolbarHit::Tool(Tool::Ellipse) => ("shapes.ellipse", Some("O")),
             ToolbarHit::Tool(Tool::Line) => ("shapes.line", Some("L")),
@@ -233,6 +248,7 @@ impl<'a> Toolbar<'a> {
             ToolbarHit::Tool(Tool::Frame) => ("toolbar.frame", Some("F")),
             ToolbarHit::Tool(Tool::Hand) => ("toolbar.hand", Some("H")),
             ToolbarHit::ToggleShapePicker => ("editorRail.primitives", None),
+            ToolbarHit::ToggleMoveTools => ("editorRail.moveTools", None),
             ToolbarHit::Action(ToolbarAction::ToggleSidebar) => ("editorRail.sidebar", None),
             ToolbarHit::Action(ToolbarAction::ToggleComments) => ("editorRail.comments", Some("C")),
             ToolbarHit::Action(ToolbarAction::ToggleVariablesPanel) => ("toolbar.variables", None),
@@ -242,6 +258,15 @@ impl<'a> Toolbar<'a> {
         };
         Some((translate(self.ui, key), shortcut))
     }
+}
+
+pub(super) fn paint_tool_glyph(
+    backend: &mut dyn RenderBackend,
+    tool: Tool,
+    rect: Rect,
+    ink: Color,
+) {
+    glyphs::paint(backend, ToolbarHit::Tool(tool), rect, ink);
 }
 
 pub fn icon_for_shape(tool: Tool) -> Icon {
@@ -319,7 +344,10 @@ impl Widget for Toolbar<'_> {
             let hovered = self.hover == Some(target);
             let pressed = self.pressed == Some(target);
             let active = self.active_slot(slot.hit);
-            let disclosure = slot.hit == ToolbarHit::ToggleShapePicker;
+            let disclosure = matches!(
+                slot.hit,
+                ToolbarHit::ToggleShapePicker | ToolbarHit::ToggleMoveTools
+            );
             let radius = slot.rect.size.min_element() / 2.0;
             if active && !disclosure {
                 cx.backend.fill_round_rect(slot.rect, radius, selected);
@@ -373,7 +401,10 @@ impl Widget for Toolbar<'_> {
             }
         }
         if let Some(slot) = tooltip_slot {
-            if !self.ui.shape_picker.open && self.ui.editor_navigation.view.is_none() {
+            if !self.ui.shape_picker.open
+                && !self.ui.editor_menus.move_tools_open
+                && self.ui.editor_navigation.view.is_none()
+            {
                 if let Some((label, shortcut)) = self.label(slot.hit) {
                     let frame = Rect::xywh(
                         rect.origin.x + rect.size.x + GAP,
@@ -423,12 +454,12 @@ mod tests {
             toolbar.hit_test(rect, center(disclosure)),
             Some(ToolbarHit::ToggleShapePicker)
         );
-        let shape = toolbar.slots(rect)[2];
+        let shape = toolbar.slots(rect)[3];
         assert_eq!(
             toolbar.hit_test(rect, center(shape.rect)),
             Some(ToolbarHit::Tool(Tool::Ellipse))
         );
-        assert_eq!(toolbar.slots(rect)[4].hit, ToolbarHit::Tool(Tool::Pen));
+        assert_eq!(toolbar.slots(rect)[5].hit, ToolbarHit::Tool(Tool::Pen));
     }
 
     #[test]
@@ -508,6 +539,7 @@ mod tests {
                 let labels = [
                     "Sidebar",
                     "Move",
+                    "Move Tools",
                     "Rectangle",
                     "Primitives",
                     "Pen",
@@ -520,9 +552,14 @@ mod tests {
                     "Command palette",
                 ];
                 for ((slot, label), y) in toolbar.slots(rail).into_iter().zip(labels).zip([
-                    4.0, 48.0, 92.0, 120.0, 136.0, 168.0, 200.0, 232.0, 264.0, 296.0, 328.0, 372.0,
+                    4.0, 48.0, 76.0, 92.0, 120.0, 136.0, 168.0, 200.0, 232.0, 264.0, 296.0, 328.0,
+                    372.0,
                 ]) {
-                    let height = if label == "Primitives" { 12.0 } else { 28.0 };
+                    let height = if matches!(label, "Primitives" | "Move Tools") {
+                        12.0
+                    } else {
+                        28.0
+                    };
                     let expect = Rect::xywh(rail_x + 4.0, rail_y + y, 28.0, height);
                     assert_eq!(slot.rect, expect);
                     assert_eq!(toolbar.hit_test(rail, center(expect)), Some(slot.hit));
@@ -551,7 +588,7 @@ mod tests {
                             Color::rgb_u8(46, 46, 50)
                         )));
                     }
-                    if matches!(label, "Frame" | "Variables" | "Primitives") {
+                    if matches!(label, "Frame" | "Variables" | "Primitives" | "Move Tools") {
                         let size = height.min(16.0);
                         let at = center(expect) - Point2D::splat(size * 0.5);
                         assert!(backend.svg_strokes.iter().any(
@@ -560,15 +597,48 @@ mod tests {
                         ));
                     }
                 }
-                let gap = Point2D::new(rail_x + 18.0, rail_y + 82.0);
-                assert!(Toolbar::owns_surface(rail, gap));
-                assert_eq!(toolbar.hit_test(rail, gap), None);
-                assert!(semantic
-                    .nodes
-                    .iter()
-                    .all(|(_, n)| n.label() != Some("Move Tools")));
+                let disclosure = Point2D::new(rail_x + 18.0, rail_y + 82.0);
+                assert!(Toolbar::owns_surface(rail, disclosure));
+                assert_eq!(
+                    toolbar.hit_test(rail, disclosure),
+                    Some(ToolbarHit::ToggleMoveTools)
+                );
             }
         }
+    }
+
+    #[test]
+    fn move_tools_uses_keyboard_and_returns_to_the_real_disclosure() {
+        let mut state = EditorState::new();
+        state.editor_ui.home.hide();
+        state.editor_ui.reduced_motion = true;
+        let panel = LayerPanel::from_editor(&state);
+        let size = (820.0, 900.0);
+        let trigger = editor_menus::MOVE_TOOLS_TRIGGER_ID;
+        assert!(matches!(
+            editor_menus::accessibility_action(&mut state, &panel, size, trigger, false, 0),
+            Some(Effect::Handled)
+        ));
+        assert!(editor_menus::move_tools::open(&state));
+        assert_eq!(
+            editor_menus::keyboard(&mut state, "End", (false, false, false), 0),
+            Some(Effect::Handled)
+        );
+        assert_eq!(
+            editor_menus::keyboard(&mut state, "Enter", (false, false, false), 0),
+            Some(Effect::Tool(Tool::Scale))
+        );
+        assert_eq!(
+            state.editor_ui.editor_menus.returned_focus,
+            Some(MenuFocus::MoveTools)
+        );
+        assert!(!editor_menus::move_tools::open(&state));
+        op_editor_core::host_keyboard_transitions::set_active_tool(&mut state, Tool::Scale);
+        op_editor_core::host_keyboard_transitions::set_active_tool(&mut state, Tool::Rect);
+        let bar = Toolbar::for_editor(&state);
+        let rail = geometry::toolbar_rect_for(&state, size.0, size.1);
+        assert_eq!(bar.slots(rail)[1].hit, ToolbarHit::Tool(Tool::Scale));
+        assert!(!bar.active_slot(ToolbarHit::Tool(Tool::Scale)));
     }
 
     #[test]

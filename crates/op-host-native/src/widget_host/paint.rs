@@ -222,19 +222,28 @@ impl WidgetHostNative {
                     && !self.last_gesture_was_zoom;
                 let cached_layer = {
                     // Mid layout transition and/or at the timeline playhead.
+                    let scale = self
+                        .scale_gesture
+                        .as_ref()
+                        .and_then(|g| g.preview(&self.editor_state, &self.scene_cache));
+                    let base_scene = scale
+                        .as_ref()
+                        .map_or(&self.layout_scene, |(scene, _)| scene);
                     let transition_scene =
                         op_editor_ui::widgets::canvas_paint_scene::canvas_paint_scene(
                             &self.editor_state,
-                            &self.layout_scene,
-                            self.layout_transition.as_ref(),
+                            base_scene,
+                            self.layout_transition.as_ref().filter(|_| scale.is_none()),
                             self.now_ms,
                         );
-                    let canvas_scene = transition_scene.as_ref().unwrap_or(&self.layout_scene);
+                    let canvas_scene = transition_scene.as_ref().unwrap_or(base_scene);
                     let mut canvas = CanvasViewport::from_editor(&self.editor_state, canvas_scene);
                     if let Some(camera) = return_camera {
                         canvas.set_presentation_return_camera(camera);
                     }
-                    canvas.set_professional_paint_details(&self.scene_cache);
+                    canvas.set_professional_paint_details(
+                        scale.as_ref().map_or(&self.scene_cache, |(_, cache)| cache),
+                    );
                     canvas.now_ms = self.now_ms;
                     canvas.fast_interaction = self.canvas_fast_interaction_active();
                     canvas.set_node_drag_active(
@@ -561,6 +570,12 @@ impl WidgetHostNative {
 
         let ui = &self.editor_state.editor_ui;
 
+        op_editor_ui::widgets::editor_menus::move_tools::paint(
+            frame,
+            &self.editor_state,
+            (viewport_width, viewport_height),
+            self.now_ms,
+        );
         // 9. Primitives — same overlay tier as the locale picker.
         if ui.shape_picker.open {
             op_editor_ui::widgets::editor_menus::paint_shape(

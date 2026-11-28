@@ -749,6 +749,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.agentSwarm" => "Рой курсоров",
         "settings.system.agentSwarmDesc" => "Курсоры агентов и каркасные заглушки во время генерации дизайна.",
         "editorRail.move" => "Перемещение",
+        "editorRail.moveTools" => "Инструменты перемещения",
+        "editorRail.scale" => "Масштабирование",
         "editorRail.primitives" => "Базовые фигуры",
         "editorRail.sidebar" => "Боковая панель",
         "editorRail.findLayers" => "Поиск слоёв",

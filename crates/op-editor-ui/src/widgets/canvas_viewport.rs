@@ -90,6 +90,7 @@ pub struct CanvasViewport<'a> {
     pub(super) selection_label: Option<String>,
     /// Active canvas tool — gates the per-anchor Path handles.
     pub(super) tool: op_editor_core::Tool,
+    pub(super) selection_scale_supported: bool,
     /// Pen-tool draft: the in-progress path id + last cursor doc
     /// coord, used to paint the rubber-band preview.
     pub(super) pen_in_progress: Option<String>,
@@ -549,13 +550,15 @@ impl<'a> Widget for CanvasViewport<'a> {
                     canvas_rect: rect,
                     viewport,
                     selection_label: self.selection_label.as_deref(),
+                    corners_only: self.tool == op_editor_core::Tool::Scale,
                 };
                 if let Some(node) = single_selected_node {
                     super::canvas_selection_overlay::paint_selected_node(
                         cx,
                         node,
                         &selection_input,
-                        show_handles,
+                        show_handles
+                            && (!selection_input.corners_only || self.selection_scale_supported),
                         &paint_hits.selected_transforms,
                     );
                 } else if !self.selected_set.is_empty() {

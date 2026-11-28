@@ -29,6 +29,9 @@ impl WidgetHost {
     ) -> bool {
         self.last_cursor_x = x;
         self.last_cursor_y = y;
+        if self.update_scale_gesture(x, y) {
+            return true;
+        }
         #[cfg(feature = "canvaskit")]
         if self.is_preview_active() {
             let (w, h) = (self.last_viewport_w, self.last_viewport_h);
@@ -48,6 +51,9 @@ impl WidgetHost {
             return self.preview_dispatch_move(x, y, w, h) || changed;
         }
         if let Some(changed) = self.hover_editor_navigation(Point2D::new(x, y)) {
+            return changed;
+        }
+        if let Some(changed) = self.hover_move_tools(x, y) {
             return changed;
         }
         // Session-switch owner rotation before the cursor_probe resolve stores
@@ -747,7 +753,7 @@ impl WidgetHost {
         // draws that node solid plus all of its direct children dashed.
         // Frame labels participate as explicit root targets.
         let hover_eligible = !over_topmost
-            && matches!(self.editor_state.tool, op_editor_core::Tool::Select)
+            && self.editor_state.tool.is_selection()
             && self.over_canvas(x, y, self.last_viewport_w, self.last_viewport_h);
         let new_canvas_hover = if hover_eligible {
             let (cx0, cy0, cw, ch) = self.canvas_region(self.last_viewport_w, self.last_viewport_h);

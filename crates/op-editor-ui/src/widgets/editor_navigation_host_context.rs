@@ -33,6 +33,9 @@ pub(super) fn open(
         host.navigation_blur();
     }
     let state = host.navigation_state();
+    if target.is_some() {
+        state.editor_ui.editor_menus.reset_move_tools();
+    }
     if row.is_some() {
         op_editor_core::host_press_transitions::close_shape_picker(&mut state.editor_ui);
         let _ = state.rename_commit();

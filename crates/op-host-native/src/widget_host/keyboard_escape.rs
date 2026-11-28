@@ -12,6 +12,9 @@ impl WidgetHostNative {
     /// Escape — priority cascade: rename → property → pickers →
     /// chat → selection. One layer per press.
     pub fn apply_escape(&mut self) -> bool {
+        if self.cancel_scale_gesture() {
+            return true;
+        }
         if self.preview_active() {
             self.exit_preview();
             return true;
@@ -316,9 +319,8 @@ impl WidgetHostNative {
             self.mark_dirty();
             return true;
         }
-        if op_editor_ui::widgets::editor_menus::escape(
+        if op_editor_ui::widgets::editor_menus::escape_rail_disclosures(
             &mut self.editor_state.editor_ui,
-            op_editor_core::editor_ui_state::editor_menus::MenuKind::Primitives,
             self.now_ms,
         ) {
             self.mark_dirty();

@@ -117,19 +117,21 @@ fn full_scene(state: &op_editor_core::EditorState, paged: bool, full_content: bo
 pub fn editor_state_to_active_page_layout_scene(
     state: &op_editor_core::EditorState,
 ) -> LayoutScene {
-    active_canvas_scene(state, None, &mut CanvasLineBoxes::new())
+    active_canvas_scene(state, None, &mut CanvasLineBoxes::new(), None)
 }
 
 pub(crate) fn active_canvas_scene(
     state: &op_editor_core::EditorState,
     canvas_text_height: Option<&crate::CanvasTextHeight>,
     canvas_line_boxes: &mut CanvasLineBoxes,
+    draft_roots: Option<&[jian_ops_schema::node::PenNode]>,
 ) -> LayoutScene {
     active_scene(
         state,
         state.editor_ui.workspace.visible,
         normal_presentation(state),
         canvas_text_height.map(|measure| (measure, canvas_line_boxes)),
+        draft_roots,
     )
 }
 pub fn editor_state_to_active_page_export_layout_scene(
@@ -149,7 +151,7 @@ pub fn editor_state_to_active_page_full_content_export_layout_scene(
 }
 
 fn active_export_scene(state: &op_editor_core::EditorState, full_content: bool) -> LayoutScene {
-    let scene = active_scene(state, true, full_content, None);
+    let scene = active_scene(state, true, full_content, None, None);
     if state.selection_count() == 1
         && state.selection.anchor.is_real()
         && scene
@@ -157,7 +159,7 @@ fn active_export_scene(state: &op_editor_core::EditorState, full_content: bool) 
             .is_some_and(|page| page.find(state.selection.anchor.as_str()).is_none())
     {
         // A specifically selected record remains exportable outside page one.
-        active_scene(state, false, full_content, None)
+        active_scene(state, false, full_content, None, None)
     } else {
         scene
     }
@@ -167,6 +169,7 @@ fn active_scene(
     paged: bool,
     full_content: bool,
     canvas_text_height: Option<(&crate::CanvasTextHeight, &mut CanvasLineBoxes)>,
+    draft_roots: Option<&[jian_ops_schema::node::PenNode]>,
 ) -> LayoutScene {
     let (mut pages, active_page_index, roots): (
         Vec<ScenePage>,
@@ -213,6 +216,7 @@ fn active_scene(
         )
     };
 
+    let roots = draft_roots.unwrap_or(roots);
     let mut prepared = std::borrow::Cow::Borrowed(roots);
     if op_editor_core::ref_resolve::roots_have_refs(prepared.as_ref()) {
         prepared = std::borrow::Cow::Owned(if state.document_revision() == 0 {

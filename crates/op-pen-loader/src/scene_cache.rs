@@ -121,6 +121,7 @@ impl SceneBuildCache {
             state,
             canvas_text_height,
             &mut self.canvas_line_boxes,
+            None,
         );
         self.canvas_stroke_geometry = if professional_canvas {
             CanvasStrokeGeometry::compile(state.active_children(), scene.active_page())
@@ -140,6 +141,33 @@ impl SceneBuildCache {
             project_images: state.project_images.clone(),
         });
         Some(scene)
+    }
+
+    /// Reuse normal canvas layout and paint metrics for a detached Scale edit,
+    /// without changing the cached live scene's inputs or document identity.
+    pub fn scale_preview(
+        &self,
+        state: &op_editor_core::EditorState,
+        edit: &op_editor_core::selection_scale::ScaleEdit,
+    ) -> Option<(LayoutScene, Self)> {
+        let roots = edit.preview_roots(state)?;
+        let mut details = Self::default();
+        let professional_canvas = !state.editor_ui.workspace.visible
+            && !state.editor_ui.preview.mode
+            && !state.editor_ui.preserve_authored_geometry;
+        let scene = crate::editor_scene::active_canvas_scene(
+            state,
+            self.canvas_text_height
+                .as_deref()
+                .filter(|_| professional_canvas),
+            &mut details.canvas_line_boxes,
+            Some(&roots),
+        );
+        if professional_canvas {
+            details.canvas_stroke_geometry =
+                CanvasStrokeGeometry::compile(&roots, scene.active_page());
+        }
+        Some((scene, details))
     }
 
     /// Forget the cached inputs so the next [`maybe_rebuild`](Self::maybe_rebuild)

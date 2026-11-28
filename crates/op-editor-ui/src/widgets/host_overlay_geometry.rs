@@ -127,8 +127,26 @@ fn rail_popup(state: &EditorState, w: f32, h: f32) -> (Rect, Point2D) {
     use super::shape_picker::PRIMITIVES_WIDTH;
     let rail = super::host_canvas_geometry::toolbar_rect_for(state, w, h);
     let chevron = Toolbar::for_editor(state).primitives_disclosure_rect(rail);
-    let width = PRIMITIVES_WIDTH.min((w - 8.0).max(1.0));
-    let height = ShapePicker::rail_height().min((h - 12.0).max(1.0));
+    rail_popup_from_disclosure(
+        rail,
+        chevron,
+        w,
+        h,
+        PRIMITIVES_WIDTH,
+        ShapePicker::rail_height(),
+    )
+}
+
+pub(super) fn rail_popup_from_disclosure(
+    rail: Rect,
+    chevron: Rect,
+    w: f32,
+    h: f32,
+    width: f32,
+    height: f32,
+) -> (Rect, Point2D) {
+    let width = width.min((w - 8.0).max(1.0));
+    let height = height.min((h - 12.0).max(1.0));
     let right = rail.origin.x + rail.size.x + 6.0;
     let left = rail.origin.x - width - 6.0;
     let flip = right + width > w - 4.0 && left >= 4.0;

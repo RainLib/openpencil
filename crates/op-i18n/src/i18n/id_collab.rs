@@ -719,6 +719,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.agentSwarm" => "Kawanan kursor",
         "settings.system.agentSwarmDesc" => "Kursor agen dan placeholder kerangka saat desain dibuat.",
         "editorRail.move" => "Pindahkan",
+        "editorRail.moveTools" => "Alat pemindahan",
+        "editorRail.scale" => "Skalakan",
         "editorRail.primitives" => "Bentuk dasar",
         "editorRail.sidebar" => "Bilah samping",
         "editorRail.findLayers" => "Cari lapisan",

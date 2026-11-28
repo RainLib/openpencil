@@ -719,6 +719,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.agentSwarm" => "Enjambre de cursores",
         "settings.system.agentSwarmDesc" => "Cursores de agentes y marcadores esqueleto mientras se genera un diseño.",
         "editorRail.move" => "Mover",
+        "editorRail.moveTools" => "Herramientas de movimiento",
+        "editorRail.scale" => "Escalar",
         "editorRail.primitives" => "Formas básicas",
         "editorRail.sidebar" => "Barra lateral",
         "editorRail.findLayers" => "Buscar capas",

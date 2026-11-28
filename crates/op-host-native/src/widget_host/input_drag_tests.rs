@@ -73,6 +73,41 @@ fn bottom_right_handle_resizes_only_selected_container() {
 }
 
 #[test]
+fn scale_handle_owns_pointer_and_commits_one_native_history_step() {
+    let mut host = WidgetHostNative::new();
+    seed(
+        &mut host,
+        &three_rects(
+            [
+                (100.0, 100.0, 120.0, 80.0),
+                (10.0, 20.0, 10.0, 10.0),
+                (10.0, 40.0, 10.0, 10.0),
+            ],
+            ["r82-box", "other-a", "other-b"],
+        ),
+    );
+    host.editor_state_mut().editor_ui.home.hide();
+    host.editor_state_mut().viewport.pan_x = 400.0;
+    host.editor_state_mut()
+        .set_single_selection(NodeId::new("r82-box"));
+    host.apply_set_tool(op_editor_core::Tool::Scale);
+    let (w, h) = (1200.0, 800.0);
+    let (left, top, _, _) = host.canvas_region(w, h);
+    let (x, y) = (left + 620.0, top + 180.0);
+    assert!(host.apply_press(x, y, w, h));
+    assert!(host.apply_cursor_move(x + 60.0, y + 10.0));
+    assert_eq!(authored_geometry(&host, "r82-box").2, Some(120.0));
+    assert!(!host.editor_state().history.can_undo());
+    assert!(host.apply_release_with_viewport(w, h));
+    assert_eq!(
+        authored_geometry(&host, "r82-box"),
+        (Some(100.0), Some(100.0), Some(180.0), Some(120.0))
+    );
+    assert_eq!(host.editor_state().history.past.len(), 1);
+    assert_eq!(host.editor_state().tool, op_editor_core::Tool::Scale);
+}
+
+#[test]
 fn consecutive_resize_frames_keep_layout_scene_in_sync() {
     let mut host = WidgetHostNative::new();
     seed(

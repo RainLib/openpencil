@@ -208,7 +208,7 @@ impl WidgetHostNative {
         // CURRENT layout scene without refreshing (same discipline as
         // layer-row hover — hover must not rebuild a stale scene).
         let hover_eligible = !over_topmost
-            && matches!(self.editor_state.tool, op_editor_core::Tool::Select)
+            && self.editor_state.tool.is_selection()
             && self.over_canvas(x, y, self.last_viewport_w, self.last_viewport_h);
         let new_canvas_hover = if hover_eligible {
             // Skip the (full-tree) hover hit-test for sub-3px jitter —

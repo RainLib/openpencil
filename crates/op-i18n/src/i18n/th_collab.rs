@@ -721,6 +721,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.agentSwarm" => "ฝูงเคอร์เซอร์",
         "settings.system.agentSwarmDesc" => "แสดงเคอร์เซอร์เอเจนต์และโครงร่างระหว่างสร้างดีไซน์",
         "editorRail.move" => "ย้าย",
+        "editorRail.moveTools" => "เครื่องมือย้าย",
+        "editorRail.scale" => "ปรับขนาดตามสัดส่วน",
         "editorRail.primitives" => "รูปทรงพื้นฐาน",
         "editorRail.sidebar" => "แถบด้านข้าง",
         "editorRail.findLayers" => "ค้นหาเลเยอร์",

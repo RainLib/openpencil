@@ -144,6 +144,7 @@ impl WidgetHostNative {
         cancelled |= self.variables_resize.take().is_some();
         cancelled |= self.node_drag.take().is_some();
         cancelled |= self.handle_drag.take().is_some();
+        cancelled |= self.cancel_scale_gesture();
         cancelled |= self.rotate_drag.take().is_some();
         cancelled |= self.create_drag.take().is_some();
         cancelled |= self.marquee_drag.take().is_some();

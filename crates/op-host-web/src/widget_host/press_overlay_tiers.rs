@@ -286,7 +286,9 @@ impl WidgetHost {
         let viewport_height = ctx.viewport_height;
         // 0aa. Shape picker overlay (native press order: before the
         //      file-menu / export / figma modal blocks).
-        if self.dispatch_shape_picker_press(x, y, viewport_width, viewport_height) {
+        if self.dispatch_move_tools_press(x, y, viewport_width, viewport_height)
+            || self.dispatch_shape_picker_press(x, y, viewport_width, viewport_height)
+        {
             return Some(true);
         }
         if self.editor_state.editor_ui.file_menu_open {

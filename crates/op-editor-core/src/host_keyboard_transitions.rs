@@ -738,6 +738,13 @@ pub fn set_active_tool(state: &mut EditorState, tool: Tool) {
     if state.editor_ui.comments.mode {
         crate::comment_ui::toggle_comment_mode(state);
     }
+    if tool.is_selection() {
+        state.editor_ui.editor_menus.last_selection_tool = tool;
+    } else if state.tool.is_selection() {
+        // Shape completion can restore Move directly. Remember the mode
+        // actually displayed before another non-selection tool takes over.
+        state.editor_ui.editor_menus.last_selection_tool = state.tool;
+    }
     state.tool = tool;
     if matches!(
         tool,

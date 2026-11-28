@@ -731,6 +731,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.agentSwarm" => "Bầy con trỏ",
         "settings.system.agentSwarmDesc" => "Con trỏ tác tử và khung giữ chỗ trong lúc tạo thiết kế.",
         "editorRail.move" => "Di chuyển",
+        "editorRail.moveTools" => "Công cụ di chuyển",
+        "editorRail.scale" => "Co giãn theo tỷ lệ",
         "editorRail.primitives" => "Hình cơ bản",
         "editorRail.sidebar" => "Thanh bên",
         "editorRail.findLayers" => "Tìm lớp",

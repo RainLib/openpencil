@@ -139,9 +139,10 @@ impl WidgetHostNative {
                         let acted = self.dispatch_toolbar_action(action);
                         return Some(acted || rename_committed || text_edit_committed);
                     }
-                    op_editor_ui::widgets::ToolbarHit::ToggleShapePicker => {
-                        op_editor_ui::widgets::editor_menus::toggle_shape(
+                    disclosure => {
+                        op_editor_ui::widgets::editor_menus::toggle_disclosure(
                             &mut self.editor_state,
+                            disclosure,
                             self.now_ms,
                         );
                         self.mark_dirty();

@@ -46,7 +46,7 @@ impl WidgetHost {
         if self.press_comment_canvas(x, y, viewport_width, viewport_height) {
             return Some(true);
         }
-        if matches!(self.editor_state.tool, op_editor_core::Tool::Select) {
+        if self.editor_state.tool.is_selection() {
             return Some(self.press_canvas_select_tier(&CanvasPressCtx {
                 x,
                 y,

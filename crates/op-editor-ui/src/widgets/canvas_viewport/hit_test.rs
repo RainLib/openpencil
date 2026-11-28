@@ -168,6 +168,9 @@ pub fn rotation_corner_at_point(
     state: &EditorState,
     point: Point2D,
 ) -> Option<SelectionHandle> {
+    if state.tool == op_editor_core::Tool::Scale {
+        return None;
+    }
     // Rotation rings are only painted on single-select (the
     // multi-select overlay is outline-only), so gate the hit-test
     // to match — otherwise non-anchor "rotation zones" would
@@ -232,6 +235,10 @@ pub fn selection_handle_at_point(
     // test to match. Otherwise the "anchor's handles" would hit-
     // test even though no handles are visible anywhere.
     let node = selected_scene_node(scene, state)?;
+    let scale = state.tool == op_editor_core::Tool::Scale;
+    if scale && !op_editor_core::selection_scale::can_scale_selection(state) {
+        return None;
+    }
     let bounds = node.aggregate_bounds();
     if bounds.size.x <= 0.0 || bounds.size.y <= 0.0 {
         return None;
@@ -261,9 +268,32 @@ pub fn selection_handle_at_point(
         (SelectionHandle::BottomLeft, left, bottom),
         (SelectionHandle::Left, left, mid_y),
     ];
-    for (kind, hx, hy) in anchors {
+    for (i, (kind, hx, hy)) in anchors.into_iter().enumerate() {
+        if scale && i % 2 != 0 {
+            continue;
+        }
         if (local.x - hx).abs() <= slop && (local.y - hy).abs() <= slop {
             return Some(kind);
+        }
+    }
+    // Pen's Scale has four visible corner grips. The unmarked lengths
+    // of the edges are also draggable, not only their midpoints.
+    if scale {
+        for (kind, edge) in [
+            (SelectionHandle::Top, top),
+            (SelectionHandle::Bottom, bottom),
+        ] {
+            if (left..=right).contains(&local.x) && (local.y - edge).abs() <= slop {
+                return Some(kind);
+            }
+        }
+        for (kind, edge) in [
+            (SelectionHandle::Left, left),
+            (SelectionHandle::Right, right),
+        ] {
+            if (top..=bottom).contains(&local.y) && (local.x - edge).abs() <= slop {
+                return Some(kind);
+            }
         }
     }
     None

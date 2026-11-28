@@ -46,7 +46,7 @@ impl EditorState {
             Tool::Slider => ("slider", "Slider"),
             Tool::Progress => ("progress", "Progress"),
             Tool::Tabs => ("tabs", "Tabs"),
-            Tool::Select | Tool::Hand => return Ok(None),
+            Tool::Select | Tool::Scale | Tool::Hand => return Ok(None),
         };
         let (width, height) = match crate::widget_default_size(kind) {
             Some(size) => size,

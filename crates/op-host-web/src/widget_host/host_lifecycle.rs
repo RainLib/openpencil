@@ -50,6 +50,7 @@ impl WidgetHost {
             icon_picker_drag: None,
             variables_resize: None,
             handle_drag: None,
+            scale_gesture: None,
             node_drag: None,
             option_drag_source_ids: Vec::new(),
             next_node_id: 100,

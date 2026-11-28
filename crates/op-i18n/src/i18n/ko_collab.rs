@@ -735,6 +735,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.agentSwarm" => "커서 스웜",
         "settings.system.agentSwarmDesc" => "디자인 생성 중 에이전트 커서와 스켈레톤 자리표시자를 표시합니다.",
         "editorRail.move" => "이동",
+        "editorRail.moveTools" => "이동 도구",
+        "editorRail.scale" => "크기 조절",
         "editorRail.primitives" => "기본 도형",
         "editorRail.sidebar" => "사이드바",
         "editorRail.findLayers" => "레이어 찾기",

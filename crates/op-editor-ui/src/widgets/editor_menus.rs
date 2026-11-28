@@ -1,4 +1,4 @@
-//! The two professional rail menus. Keep their keyboard state and effects
+//! The professional rail menus. Keep their keyboard state and effects
 //! here, leaving dashboard, Goodies, Run Settings and navigation routing alone.
 
 use op_editor_core::editor_ui_state::editor_menus::{
@@ -19,9 +19,10 @@ mod layer_copy_as;
 mod layer_copy_html;
 mod layer_submenu_geometry;
 mod layer_tools;
+pub mod move_tools;
 pub use accessibility::{
     action as accessibility_action, extend_accessibility, return_target_contains, LAYER_MENU_ID,
-    MAIN_SHAPE_ID, PRIMITIVES_MENU_ID, PRIMITIVES_TRIGGER_ID,
+    MAIN_SHAPE_ID, MOVE_TOOLS_TRIGGER_ID, PRIMITIVES_MENU_ID, PRIMITIVES_TRIGGER_ID,
 };
 pub use layer_copy_as::{
     can_copy_layer_svg, copy_layer_text, finish_layer_png_copy, hover_layer_menu, paint_layer_menu,
@@ -55,6 +56,7 @@ pub fn escape(
     }
     motion::dismiss(ui, kind, true, now)
         || match kind {
+            MenuKind::MoveTools => false,
             MenuKind::Primitives => ui.escape_shape_picker(),
             MenuKind::Layer => ui.escape_layer_context_menu(),
         }
@@ -100,6 +102,43 @@ macro_rules! impl_rail_menu_pointer {
                     $crate::Point2D::new(x, y),
                 );
                 self.finish_shape_picker_press(action)
+            }
+
+            pub(super) fn dispatch_move_tools_press(
+                &mut self,
+                x: f32,
+                y: f32,
+                w: f32,
+                h: f32,
+            ) -> bool {
+                let was_open = $crate::widgets::editor_menus::move_tools::open(&self.editor_state);
+                let effect = $crate::widgets::editor_menus::move_tools::press(
+                    &mut self.editor_state,
+                    $crate::Point2D::new(x, y),
+                    (w, h),
+                    self.now_ms,
+                );
+                if was_open {
+                    self.mark_dirty();
+                }
+                effect.is_some_and(|effect| {
+                    $crate::widgets::editor_navigation_host::NavigationHost::navigation_menu_effect(
+                        self, effect,
+                    )
+                })
+            }
+
+            pub(super) fn hover_move_tools(&mut self, x: f32, y: f32) -> Option<bool> {
+                let (owned, changed) = $crate::widgets::editor_menus::move_tools::hover(
+                    &mut self.editor_state,
+                    $crate::Point2D::new(x, y),
+                    (self.last_viewport_w, self.last_viewport_h),
+                    self.now_ms,
+                );
+                if changed {
+                    self.mark_dirty();
+                }
+                owned.then_some(changed)
             }
 
             pub(super) fn dispatch_copy_as_press(
@@ -171,12 +210,28 @@ pub fn toggle_shape(state: &mut EditorState, now: u64) {
             // menu opens. Release that focus without changing the draft.
             state.chat.focused = false;
             ui.layer_context_menu = None;
+            ui.editor_menus.reset_move_tools();
             motion::tick(ui, now);
             op_editor_core::host_press_transitions::toggle_shape_picker(ui);
             ui.editor_menus
                 .begin(MenuKind::Primitives, now, ui.reduced_motion);
         }
     }
+}
+
+pub fn toggle_disclosure(state: &mut EditorState, hit: super::ToolbarHit, now: u64) {
+    match hit {
+        super::ToolbarHit::ToggleMoveTools => move_tools::toggle(state, now),
+        super::ToolbarHit::ToggleShapePicker => toggle_shape(state, now),
+        _ => (),
+    }
+}
+
+pub fn escape_rail_disclosures(
+    ui: &mut op_editor_core::editor_ui_state::EditorUiState,
+    now: u64,
+) -> bool {
+    escape(ui, MenuKind::MoveTools, now) || escape(ui, MenuKind::Primitives, now)
 }
 
 pub fn paint_shape(backend: &mut dyn RenderBackend, state: &EditorState, w: f32, h: f32, now: u64) {
@@ -273,11 +328,18 @@ pub enum Effect {
 
 fn activate_rail(state: &mut EditorState, focus: &MenuFocus, now: u64) -> Option<Effect> {
     Some(match *focus {
+        MenuFocus::MoveTools => {
+            move_tools::toggle(state, now);
+            Effect::Handled
+        }
         MenuFocus::Primitives => {
             toggle_shape(state, now);
             Effect::Handled
         }
         MenuFocus::MainShape => Effect::Tool(main_shape_tool(&state.editor_ui)),
+        MenuFocus::RailTool(Tool::Select) => {
+            Effect::Tool(state.editor_ui.editor_menus.selection_tool(state.tool))
+        }
         MenuFocus::RailTool(tool) => Effect::Tool(tool),
         MenuFocus::RailAction(action) => Effect::RailAction(action),
         MenuFocus::LayerRow(_) | MenuFocus::Eye(_) => return None,
@@ -298,6 +360,8 @@ pub fn keyboard(
         Some(MenuKind::Layer)
     } else if shape_open(state) {
         Some(MenuKind::Primitives)
+    } else if move_tools::open(state) {
+        Some(MenuKind::MoveTools)
     } else {
         None
     };
@@ -330,6 +394,32 @@ pub fn keyboard(
     }
     let ui = &state.editor_ui;
     if modified || alt || ui.editor_menus.closing(kind) {
+        return Some(Effect::Handled);
+    }
+    if kind == MenuKind::MoveTools {
+        let menus = &state.editor_ui.editor_menus;
+        let focused = menus.row_focus.filter(|&i| i < move_tools::TOOLS.len());
+        let active = usize::from(menus.selection_tool(state.tool) == Tool::Scale);
+        let row = match key {
+            "ArrowDown" | "Tab" if !(key == "Tab" && shift) => focused.map_or(0, |i| 1 - i),
+            "ArrowUp" | "Tab" => focused.map_or(1, |i| 1 - i),
+            "Home" => 0,
+            "End" => 1,
+            "Enter" | " " => {
+                return Some(move_tools::choose(
+                    state,
+                    move_tools::TOOLS[focused.unwrap_or(active)],
+                    now,
+                ))
+            }
+            key => {
+                return Some(
+                    Tool::selection_shortcut(key)
+                        .map_or(Effect::Handled, |tool| move_tools::choose(state, tool, now)),
+                )
+            }
+        };
+        state.editor_ui.editor_menus.row_focus = Some(row);
         return Some(Effect::Handled);
     }
     if kind == MenuKind::Layer && ui.editor_menus.layer_tools.open {
@@ -406,6 +496,7 @@ pub fn keyboard(
         }
     }
     let choices: Vec<(usize, Effect)> = match kind {
+        MenuKind::MoveTools => unreachable!("Move Tools has two radio choices above"),
         MenuKind::Primitives => ShapePicker::for_editor_ui(ui)
             .rows()
             .enumerate()

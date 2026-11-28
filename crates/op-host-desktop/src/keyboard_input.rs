@@ -403,7 +403,9 @@ impl DesktopApp {
                 let lower = ch.to_lowercase();
                 let mut handled = true;
                 match lower.as_str() {
-                    "v" => self.host.apply_set_tool(op_editor_core::Tool::Select),
+                    "v" | "k" if !self.alt_modifier => self
+                        .host
+                        .apply_set_tool(op_editor_core::Tool::selection_shortcut(&lower).unwrap()),
                     "r" => self.host.apply_set_tool(op_editor_core::Tool::Rect),
                     "o" => self.host.apply_set_tool(op_editor_core::Tool::Ellipse),
                     "l" => self.host.apply_set_tool(op_editor_core::Tool::Line),

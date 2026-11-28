@@ -1,4 +1,4 @@
-//! Transient state of the professional rail Primitives and Layers-row menus.
+//! Transient state of the professional rail and Layers-row menus.
 
 use super::editor_chrome_motion::bezier;
 use super::EditorUiState;
@@ -15,12 +15,14 @@ pub const MENU_DURATION_MS: u64 = 150;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuKind {
+    MoveTools,
     Primitives,
     Layer,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MenuFocus {
+    MoveTools,
     Primitives,
     MainShape,
     RailTool(Tool),
@@ -52,6 +54,10 @@ impl Transition {
 
 #[derive(Debug, Clone, Default)]
 pub struct EditorMenus {
+    move_tools_motion: Option<Transition>,
+    pub move_tools_open: bool,
+    pub move_tools_hover: Option<usize>,
+    pub last_selection_tool: Tool,
     shape: Option<Transition>,
     layer: Option<Transition>,
     pub shape_shelf: bool,
@@ -74,8 +80,17 @@ pub struct EditorMenus {
 }
 
 impl EditorMenus {
+    pub fn selection_tool(&self, active: Tool) -> Tool {
+        if active.is_selection() {
+            active
+        } else {
+            self.last_selection_tool
+        }
+    }
+
     fn motion(&self, kind: MenuKind) -> Option<Transition> {
         match kind {
+            MenuKind::MoveTools => self.move_tools_motion,
             MenuKind::Primitives => self.shape,
             MenuKind::Layer => self.layer,
         }
@@ -90,11 +105,12 @@ impl EditorMenus {
         self.motion(kind).is_some_and(|track| track.to == 0.0)
     }
 
-    /// The existing paint scheduler supplies the clock for both roots.
+    /// The existing paint scheduler supplies the clock for the menu roots.
     pub fn deadline(&self, now: u64) -> Option<u64> {
         self.shape
             .into_iter()
             .chain(self.layer)
+            .chain(self.move_tools_motion)
             .map(|track| {
                 track
                     .started
@@ -109,6 +125,7 @@ impl EditorMenus {
 
     fn set_motion(&mut self, kind: MenuKind, track: Option<Transition>) {
         match kind {
+            MenuKind::MoveTools => self.move_tools_motion = track,
             MenuKind::Primitives => self.shape = track,
             MenuKind::Layer => self.layer = track,
         }
@@ -121,7 +138,7 @@ impl EditorMenus {
         if kind == MenuKind::Primitives {
             self.shape_shelf = true;
             self.shape_first = 0;
-        } else {
+        } else if kind == MenuKind::Layer {
             self.copy_as = CopyAsMenu::default();
             self.layer_tools = LayerSubmenu::default();
             self.layer_return_row = None;
@@ -139,12 +156,19 @@ impl EditorMenus {
     pub fn return_to_layer_row_on_dismissal(&mut self, id: NodeId) {
         self.layer_return_row = Some(id);
     }
+
+    pub fn reset_move_tools(&mut self) {
+        self.move_tools_open = false;
+        self.move_tools_hover = None;
+        self.move_tools_motion = None;
+    }
 }
 
 /// Close only a covered R8 root. Legacy touch, page and canvas menus retain
 /// their existing dismissal and no invented return target.
 pub fn dismiss(ui: &mut EditorUiState, kind: MenuKind, restore: bool, now: u64) -> bool {
     let present = match kind {
+        MenuKind::MoveTools => ui.editor_menus.move_tools_open && !ui.touch_chrome(),
         MenuKind::Primitives => {
             ui.shape_picker.open && ui.editor_menus.shape_shelf && !ui.touch_chrome()
         }
@@ -205,7 +229,7 @@ pub fn tick(ui: &mut EditorUiState, now: u64) {
             menus.row_focus = None;
         }
     }
-    for kind in [MenuKind::Primitives, MenuKind::Layer] {
+    for kind in [MenuKind::MoveTools, MenuKind::Primitives, MenuKind::Layer] {
         let Some(track) = menus
             .motion(kind)
             .filter(|t| ui.reduced_motion || t.done(now))
@@ -217,6 +241,10 @@ pub fn tick(ui: &mut EditorUiState, now: u64) {
             continue;
         }
         let target = match kind {
+            MenuKind::MoveTools => {
+                menus.reset_move_tools();
+                Some(MenuFocus::MoveTools)
+            }
             MenuKind::Primitives => {
                 ui.shape_picker.open = false;
                 menus.shape_shelf = false;

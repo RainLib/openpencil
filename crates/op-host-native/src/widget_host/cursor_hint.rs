@@ -40,6 +40,9 @@ impl WidgetHostNative {
             };
         }
         use op_editor_core::Tool;
+        if let Some(gesture) = &self.scale_gesture {
+            return cursor_for_handle(gesture.handle);
+        }
         // Modal overlays — keep the pointer the OS default.
         if self.editor_state.editor_ui.agent_settings_open
             || self.editor_state.ui.color_picker.is_some()
@@ -246,7 +249,7 @@ impl WidgetHostNative {
                 }
             }
             Tool::Text => CursorHint::Text,
-            Tool::Select => {
+            Tool::Select | Tool::Scale => {
                 if let Some(editing) = self.editor_state.editor_ui.image_crop_editing.as_ref() {
                     let over_editing_node = self
                         .layout_scene

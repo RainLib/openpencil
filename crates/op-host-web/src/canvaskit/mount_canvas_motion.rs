@@ -1,0 +1,71 @@
+//! Canvas drag motion, retained tool cursors and window-focus cancellation.
+use super::{inner::CkInner, node_drag_pointer::NodeDragPointer};
+use crate::listener::{add_listener, now_ms_perf, now_unix_secs, Listener};
+use std::{cell::RefCell, rc::Rc};
+use wasm_bindgen::JsValue;
+use web_sys::{EventTarget, MouseEvent};
+
+pub(super) fn install(
+    inner: &Rc<RefCell<CkInner>>,
+    canvas_target: &EventTarget,
+    win_target: &EventTarget,
+    node_drag_pointer: &Rc<NodeDragPointer>,
+    listeners: &mut Vec<Listener>,
+) -> Result<(), JsValue> {
+    // mousemove → cursor move / drag
+    {
+        let inner = Rc::clone(inner);
+        let node_drag_pointer = Rc::clone(node_drag_pointer);
+        let tooltip_wake = crate::tooltip_pump::Wake::default();
+        add_listener::<MouseEvent, _, _>(canvas_target, "mousemove", listeners, move |evt| {
+            {
+                let Ok(mut b) = inner.try_borrow_mut() else {
+                    return;
+                };
+                b.host.set_modifier_shift(evt.shift_key());
+                b.host.set_modifier_alt(evt.alt_key());
+                b.host.set_clocks(now_ms_perf(), now_unix_secs());
+                let offset = [evt.offset_x(), evt.offset_y()];
+                let (x, y) = b.event_offset_to_logical(offset[0] as f32, offset[1] as f32);
+                let moved = if let Some((px, py)) =
+                    node_drag_pointer.moved(evt.time_stamp(), offset, evt.buttons())
+                {
+                    let drag_point = b.event_offset_to_logical(px, py);
+                    b.host
+                        .apply_cursor_move_with_drag_point(x, y, Some(drag_point))
+                } else {
+                    b.host.apply_cursor_move(x, y)
+                };
+                if moved {
+                    crate::repaint_coalescer::request();
+                }
+                let cursor = b.host.motion_timeline_cursor_css(x, y);
+                let cursor = if cursor.is_empty() {
+                    b.host.scale_cursor_css(x, y)
+                } else {
+                    cursor
+                };
+                let style = b.canvas.style();
+                if style.get_property_value("cursor").ok().as_deref() != Some(cursor) {
+                    let _ = style.set_property("cursor", cursor);
+                }
+            }
+            // Landing on a top-bar button owes a repaint once its
+            // tooltip's dwell expires, and no further DOM event is
+            // coming to carry it. Arm the deadline after the borrow
+            // is released so it can read the host it just updated.
+            tooltip_wake.ensure(&inner);
+        })?;
+    }
+    {
+        let inner = Rc::clone(inner);
+        add_listener::<web_sys::Event, _, _>(win_target, "blur", listeners, move |_| {
+            if let Ok(mut b) = inner.try_borrow_mut() {
+                if b.host.cancel_scale_gesture() {
+                    crate::repaint_coalescer::request();
+                }
+            }
+        })?;
+    }
+    Ok(())
+}

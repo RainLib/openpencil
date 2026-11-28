@@ -16,6 +16,37 @@ pub(in crate::widget_host) struct HandleDragState {
 }
 
 impl WidgetHost {
+    pub(crate) fn scale_cursor_css(&self, x: f32, y: f32) -> &'static str {
+        if self.editor_state.tool != op_editor_core::Tool::Scale {
+            return "";
+        }
+        let handle = if let Some(gesture) = &self.scale_gesture {
+            Some(gesture.handle)
+        } else {
+            let (w, h) = (self.last_viewport_w, self.last_viewport_h);
+            if !self.over_canvas(x, y, w, h)
+                || self.editor_state.editor_ui.editor_menus.move_tools_open
+            {
+                return "";
+            }
+            let (left, top, width, height) = self.canvas_region(w, h);
+            selection_handle_at_point(
+                Rect::xywh(left, top, width, height),
+                &self.layout_scene,
+                &self.editor_state,
+                Point2D::new(x, y),
+            )
+        };
+        use SelectionHandle::*;
+        match handle {
+            Some(TopLeft | BottomRight) => "nwse-resize",
+            Some(TopRight | BottomLeft) => "nesw-resize",
+            Some(Top | Bottom) => "ns-resize",
+            Some(Left | Right) => "ew-resize",
+            None => "",
+        }
+    }
+
     pub(in crate::widget_host) fn try_selection_handle_press(
         &mut self,
         x: f32,
@@ -28,6 +59,9 @@ impl WidgetHost {
             origin: Point2D::new(cx0, cy0),
             size: Point2D::new(cw, ch),
         };
+        if self.editor_state.tool == op_editor_core::Tool::Scale {
+            return self.start_scale_gesture(canvas_rect, x, y);
+        }
         let Some(handle) = selection_handle_at_point(
             canvas_rect,
             &self.layout_scene,

@@ -584,6 +584,9 @@ impl WidgetHostNative {
     }
 
     fn apply_cursor_move_inner(&mut self, x: f32, y: f32) -> bool {
+        if self.update_scale_gesture(x, y) {
+            return true;
+        }
         if self.preview_active() {
             let (w, h) = (self.last_viewport_w, self.last_viewport_h);
             let changed = self.slideshow_toolbar_hover(x, y, w, h);
@@ -602,6 +605,9 @@ impl WidgetHostNative {
             return self.preview_dispatch_move(x, y) || changed;
         }
         if let Some(changed) = self.hover_editor_navigation(Point2D::new(x, y)) {
+            return changed;
+        }
+        if let Some(changed) = self.hover_move_tools(x, y) {
             return changed;
         }
         if let Some(changed) = self.update_agent_settings_touch_gesture(x, y) {

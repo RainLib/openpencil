@@ -735,6 +735,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.agentSwarm" => "カーソルスウォーム",
         "settings.system.agentSwarmDesc" => "デザイン生成中にエージェントカーソルとスケルトンを表示します。",
         "editorRail.move" => "移動",
+        "editorRail.moveTools" => "移動ツール",
+        "editorRail.scale" => "拡大・縮小",
         "editorRail.primitives" => "基本図形",
         "editorRail.sidebar" => "サイドバー",
         "editorRail.findLayers" => "レイヤーを検索",

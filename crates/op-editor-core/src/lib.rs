@@ -183,6 +183,7 @@ pub mod scene_vars;
 pub mod scroll_viewport;
 pub mod selection;
 pub mod selection_resolve;
+pub mod selection_scale;
 pub mod share_routes;
 pub mod slideshow_zoom;
 pub mod state;

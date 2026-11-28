@@ -248,7 +248,9 @@ impl WidgetHostNative {
             }
         }
         // 0ab. Shape picker overlay.
-        if self.dispatch_shape_picker_press(x, y, viewport_width, viewport_height) {
+        if self.dispatch_move_tools_press(x, y, viewport_width, viewport_height)
+            || self.dispatch_shape_picker_press(x, y, viewport_width, viewport_height)
+        {
             return Some(true);
         }
 

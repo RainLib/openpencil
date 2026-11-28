@@ -719,6 +719,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.agentSwarm" => "光标蜂群",
         "settings.system.agentSwarmDesc" => "生成设计时显示一群智能体光标和骨架占位。",
         "editorRail.move" => "移动",
+        "editorRail.moveTools" => "移动工具",
+        "editorRail.scale" => "缩放",
         "editorRail.primitives" => "基本形状",
         "editorRail.sidebar" => "侧栏",
         "editorRail.findLayers" => "查找图层",

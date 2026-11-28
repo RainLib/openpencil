@@ -383,6 +383,10 @@ impl A11yDomMirror {
     }
 
     fn update_node_element(el: &HtmlElement, node: &accesskit::Node) {
+        let is_menu_radio = node.role() == Role::MenuItemRadio;
+        let toggled = node
+            .toggled()
+            .map(|value| value == accesskit::Toggled::True);
         for (name, value) in [
             ("aria-selected", node.is_selected()),
             ("aria-expanded", node.is_expanded()),
@@ -393,11 +397,8 @@ impl A11yDomMirror {
             ("aria-readonly", node.is_read_only().then_some(true)),
             ("aria-modal", node.is_modal().then_some(true)),
             ("aria-disabled", node.is_disabled().then_some(true)),
-            (
-                "aria-pressed",
-                node.toggled()
-                    .map(|value| value == accesskit::Toggled::True),
-            ),
+            ("aria-pressed", toggled.filter(|_| !is_menu_radio)),
+            ("aria-checked", toggled.filter(|_| is_menu_radio)),
         ] {
             if let Some(value) = value {
                 let _ = el.set_attribute(name, if value { "true" } else { "false" });
@@ -426,13 +427,16 @@ impl A11yDomMirror {
             });
         let can_focus = !node.is_disabled() && !(property_input && node.is_read_only());
         let _ = el.set_attribute("tabindex", if can_focus { "0" } else { "-1" });
-        if node.role() == Role::MenuItem {
+        if matches!(node.role(), Role::MenuItem | Role::MenuItemRadio) {
             let _ = el.set_attribute("tabindex", "-1");
         }
         if Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
             matches!(
                 id.0,
-                FILE_MENU_TRIGGER_ID | ZOOM_TRIGGER_ID | slides::EXPORT
+                FILE_MENU_TRIGGER_ID
+                    | ZOOM_TRIGGER_ID
+                    | slides::EXPORT
+                    | op_editor_ui::widgets::editor_menus::MOVE_TOOLS_TRIGGER_ID
             )
         }) {
             let _ = el.set_attribute("aria-haspopup", "menu");
@@ -594,6 +598,7 @@ fn aria_role_for(role: Role) -> &'static str {
         Role::Status => "status",
         Role::Menu => "menu",
         Role::MenuItem => "menuitem",
+        Role::MenuItemRadio => "menuitemradio",
         Role::TreeItem => "treeitem",
         // PropertyPanel / AIChat / StatusBar all advertise `Group`; a plain
         // labelled `group` is the right neutral container.

@@ -27,6 +27,7 @@ impl WidgetHost {
     /// path (TS `onToolChange`, `skia-pen-tool.ts:38-50`), clears the canvas
     /// hover outline, and syncs the toolbar shape slot for shape variants.
     pub(crate) fn apply_set_tool(&mut self, tool: op_editor_core::Tool) {
+        self.cancel_scale_gesture();
         self.exit_image_crop_edit();
         self.commit_variable_row_focus_if_any();
         // Pen-path discard stays host-side: the native twin routes it
@@ -61,8 +62,11 @@ impl WidgetHost {
             }
             return toggled;
         }
+        if let Some(tool) = op_editor_core::Tool::selection_shortcut(key) {
+            self.apply_set_tool(tool);
+            return true;
+        }
         let tool = match key.to_ascii_lowercase().as_str() {
-            "v" => op_editor_core::Tool::Select,
             "r" => op_editor_core::Tool::Rect,
             "o" => op_editor_core::Tool::Ellipse,
             "l" => op_editor_core::Tool::Line,

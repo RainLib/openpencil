@@ -87,6 +87,7 @@ pub fn toolbar_hover(hit: crate::widgets::toolbar::ToolbarHit) -> op_editor_core
         W::Tool(t) => O::Tool(t),
         W::Action(a) => O::Action(a),
         W::ToggleShapePicker => O::ShapeSlot,
+        W::ToggleMoveTools => O::MoveTools,
     }
 }
 

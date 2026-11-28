@@ -28,6 +28,8 @@ pub enum ToolbarHover {
     Action(ToolbarAction),
     /// The chevron below the last-used primitive.
     ShapeSlot,
+    /// The chevron below the current selection tool.
+    MoveTools,
 }
 
 /// Mutually exclusive navigation surfaces in the professional editor.

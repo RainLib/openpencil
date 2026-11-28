@@ -15,6 +15,9 @@ use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 impl WidgetHost {
     /// Escape — handles one layer per press.
     pub fn apply_escape(&mut self) -> bool {
+        if self.cancel_scale_gesture() {
+            return true;
+        }
         if self.is_preview_active() {
             self.do_exit_preview(self.last_viewport_w, self.last_viewport_h);
             return true;
@@ -184,9 +187,8 @@ impl WidgetHost {
             self.mark_dirty();
             return true;
         }
-        if op_editor_ui::widgets::editor_menus::escape(
+        if op_editor_ui::widgets::editor_menus::escape_rail_disclosures(
             &mut self.editor_state.editor_ui,
-            op_editor_core::editor_ui_state::editor_menus::MenuKind::Primitives,
             self.now_ms,
         ) {
             self.mark_dirty();

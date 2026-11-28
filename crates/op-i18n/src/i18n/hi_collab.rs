@@ -723,6 +723,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "settings.system.agentSwarm" => "कर्सर झुंड",
         "settings.system.agentSwarmDesc" => "डिज़ाइन बनते समय एजेंट कर्सर और स्केलेटन प्लेसहोल्डर दिखाता है।",
         "editorRail.move" => "स्थान बदलें",
+        "editorRail.moveTools" => "स्थान बदलने के टूल",
+        "editorRail.scale" => "स्केल",
         "editorRail.primitives" => "मूल आकृतियाँ",
         "editorRail.sidebar" => "साइडबार",
         "editorRail.findLayers" => "लेयर खोजें",

@@ -509,51 +509,13 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
             },
         )?;
     }
-    // mousemove → cursor move / drag
-    {
-        let inner = inner.clone();
-        let node_drag_pointer = node_drag_pointer.clone();
-        let tooltip_wake = crate::tooltip_pump::Wake::default();
-        add_listener::<MouseEvent, _, _>(
-            &canvas_target,
-            "mousemove",
-            &mut listeners,
-            move |evt| {
-                {
-                    let Ok(mut b) = inner.try_borrow_mut() else {
-                        return;
-                    };
-                    b.host.set_modifier_shift(evt.shift_key());
-                    b.host.set_modifier_alt(evt.alt_key());
-                    b.host.set_clocks(now_ms_perf(), now_unix_secs());
-                    let offset = [evt.offset_x(), evt.offset_y()];
-                    let (x, y) = b.event_offset_to_logical(offset[0] as f32, offset[1] as f32);
-                    let moved = if let Some((px, py)) =
-                        node_drag_pointer.moved(evt.time_stamp(), offset, evt.buttons())
-                    {
-                        let drag_point = b.event_offset_to_logical(px, py);
-                        b.host
-                            .apply_cursor_move_with_drag_point(x, y, Some(drag_point))
-                    } else {
-                        b.host.apply_cursor_move(x, y)
-                    };
-                    if moved {
-                        crate::repaint_coalescer::request();
-                    }
-                    let cursor = b.host.motion_timeline_cursor_css(x, y);
-                    let style = b.canvas.style();
-                    if style.get_property_value("cursor").ok().as_deref() != Some(cursor) {
-                        let _ = style.set_property("cursor", cursor);
-                    }
-                }
-                // Landing on a top-bar button owes a repaint once its
-                // tooltip's dwell expires, and no further DOM event is
-                // coming to carry it. Arm the deadline after the borrow
-                // is released so it can read the host it just updated.
-                tooltip_wake.ensure(&inner);
-            },
-        )?;
-    }
+    super::mount_canvas_motion::install(
+        &inner,
+        &canvas_target,
+        &win_target,
+        &node_drag_pointer,
+        &mut listeners,
+    )?;
     add_listener::<web_sys::Event, _, _>(&win_target, "fullscreenchange", &mut listeners, |_| {
         crate::repaint_coalescer::request();
     })?;
@@ -578,13 +540,17 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
             b.host.set_modifier_alt(evt.alt_key());
             b.host.set_clocks(now_ms_perf(), now_unix_secs());
             let (w, h) = b.backend.logical_size();
-            if b.host.is_preview_active() && evt.button() == 0 {
+            if evt.button() == 0 {
                 let bounds = b.canvas.get_bounding_client_rect();
                 let (x, y) = b.event_offset_to_logical(
                     evt.client_x() as f32 - bounds.left() as f32,
                     evt.client_y() as f32 - bounds.top() as f32,
                 );
-                b.host.preview_slideshow_release_point(x, y, w, h);
+                if b.host.is_preview_active() {
+                    b.host.preview_slideshow_release_point(x, y, w, h);
+                } else {
+                    b.host.update_scale_gesture(x, y);
+                }
             } else if b.host.is_preview_active() {
                 return; // middle-button release does not end a primary Play gesture
             }

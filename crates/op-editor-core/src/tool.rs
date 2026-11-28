@@ -1,20 +1,18 @@
 //! Editor tool — what a primary mouse drag does on the canvas.
 //!
-//! Ported verbatim from `openpencil-shell-core::document::Tool`. The
-//! variant set + toolbar order + ident tokens are the editor's stable
-//! contract; keeping them identical means the later facade swap
-//! (Task 4.7) is a re-export with no behaviour change.
+//! The ident tokens are the editor's stable command/accessibility contract.
 
 /// Editor tool — what primary mouse drag does on the canvas.
 ///
-/// The first nine variants are the original shape / frame / text /
-/// navigation set. The trailing ten are the form-widget tools (Phase
+/// The first variants are the professional canvas tools.
+/// The trailing ten are the form-widget tools (Phase
 /// D2): selecting one and clicking the canvas drops a default widget
 /// node of the matching kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Tool {
     #[default]
     Select,
+    Scale,
     Rect,
     Ellipse,
     Polygon,
@@ -39,8 +37,9 @@ pub enum Tool {
 impl Tool {
     /// All tools, in toolbar display order. Single source of truth for
     /// the toolbar build path.
-    pub const ALL: [Tool; 19] = [
+    pub const ALL: [Tool; 20] = [
         Tool::Select,
+        Tool::Scale,
         Tool::Rect,
         Tool::Ellipse,
         Tool::Polygon,
@@ -82,6 +81,7 @@ impl Tool {
     pub fn ident(self) -> &'static str {
         match self {
             Tool::Select => "select",
+            Tool::Scale => "scale",
             Tool::Rect => "rect",
             Tool::Ellipse => "ellipse",
             Tool::Polygon => "polygon",
@@ -100,6 +100,22 @@ impl Tool {
             Tool::Slider => "slider",
             Tool::Progress => "progress",
             Tool::Tabs => "tabs",
+        }
+    }
+
+    /// Move and Scale share canvas picking/body dragging, but not handle edits.
+    pub fn is_selection(self) -> bool {
+        matches!(self, Self::Select | Self::Scale)
+    }
+
+    /// Bare selection-tool letters after the host checks input ownership.
+    pub fn selection_shortcut(key: &str) -> Option<Self> {
+        if key.eq_ignore_ascii_case("v") {
+            Some(Self::Select)
+        } else if key.eq_ignore_ascii_case("k") {
+            Some(Self::Scale)
+        } else {
+            None
         }
     }
 
