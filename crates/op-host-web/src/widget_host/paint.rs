@@ -58,6 +58,7 @@ impl WidgetHost {
         self.image_input_geometry = None;
         self.last_viewport_w = viewport_width;
         self.last_viewport_h = viewport_height;
+        self.editor_state.sync_inspector_viewport(viewport_width);
         op_editor_ui::widgets::host_frame_bookkeeping::sample_editor_chrome(
             &mut self.editor_state,
             self.now_ms,
@@ -319,6 +320,7 @@ impl WidgetHost {
             backend,
             &self.editor_state,
             viewport_width,
+            viewport_height,
         );
 
         // 5b. VariablesPanel — mirrors TS' `{}` toolbar toggle as a

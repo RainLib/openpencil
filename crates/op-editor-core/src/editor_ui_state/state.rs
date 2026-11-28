@@ -22,8 +22,8 @@ pub struct EditorUiState {
     pub editor_sidebar_width: f32,
     pub editor_chrome_motion: super::editor_chrome_motion::EditorChromeMotion,
     pub property_panel_width: f32,
-    /// User folded the professional editor's inspector without deselecting.
-    pub property_panel_collapsed: bool,
+    pub property_panel_collapsed: bool, // Explicit user fold, not the workspace default.
+    pub(super) inspector_workspace: super::inspector_presentation::InspectorWorkspace,
     pub inspector_sections: crate::property_panel_state::InspectorSections,
     pub property_panel_disclosure_hovered: bool,
     /// Whether this session's Chat-tab width bump has run (`CHAT_TAB_MIN_WIDTH`).

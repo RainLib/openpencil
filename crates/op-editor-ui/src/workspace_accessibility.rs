@@ -2,7 +2,10 @@
 
 use accesskit::{Action, Node, Role};
 use op_editor_core::{
-    editor_ui_state::editor_chrome_motion::ChromeControl, EditorState, LeftPanelTab, TopBarButton,
+    editor_ui_state::{
+        editor_chrome_motion::ChromeControl, inspector_presentation::InspectorPresentation,
+    },
+    EditorState, LeftPanelTab, TopBarButton,
 };
 
 use crate::widgets::{
@@ -85,7 +88,7 @@ impl ChromeButton {
                 control: ChromeControl::Inspector,
                 rect,
                 label: t("rightPanel.design"),
-                expanded: !ui.property_panel_collapsed,
+                expanded: state.inspector_presentation_at(w) == InspectorPresentation::Full,
                 shortcut: None,
             });
         }
@@ -131,6 +134,8 @@ impl Widget for ChromeButton {
         node.add_action(Action::Focus);
         if let Some(shortcut) = self.shortcut {
             node.set_keyboard_shortcut(shortcut);
+        } else if self.control == ChromeControl::Inspector {
+            node.set_expanded(self.expanded);
         } else {
             node.set_toggled(if self.expanded {
                 accesskit::Toggled::True

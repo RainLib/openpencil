@@ -28,6 +28,7 @@ impl WidgetHostNative {
         viewport_width: f32,
         viewport_height: f32,
     ) -> accesskit::TreeUpdate {
+        self.publish_viewport_geometry(viewport_width, viewport_height);
         // Keep the canvas scene in sync with editor state (cheap no-op
         // when not dirty) so the CanvasViewport widget is consistent
         // with what paint draws.

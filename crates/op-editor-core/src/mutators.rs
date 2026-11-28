@@ -159,10 +159,8 @@ impl EditorState {
     /// layouts where that tab is available; a retained Compact Code value is
     /// treated as Design.
     pub fn property_panel_visible(&self) -> bool {
-        if self.editor_ui.inspector_suppressed_by_chrome() {
-            return false;
-        }
-        self.has_property_panel_content()
+        self.inspector_presentation()
+            == crate::editor_ui_state::inspector_presentation::InspectorPresentation::Full
     }
 
     /// Content availability is independent of the inspector's disclosure.

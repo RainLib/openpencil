@@ -44,7 +44,10 @@ fn measured_wide_geometry_and_nonoverlap_at_narrow_widths() {
         assert!((dock.canvas.origin.x - dock.sidebar.origin.x - dock.sidebar.size.x).abs() < 0.001);
         assert!(composer.origin.x + composer.size.x <= dock.canvas.origin.x);
         assert!(composer.origin.y >= dock.sidebar.origin.y + dock.sidebar.size.y + INSET);
-        assert!(status.origin.x + status.size.x <= dock.inspector.origin.x - INSET);
+        assert_eq!(dock.inspector_open, w >= 768.0);
+        assert!(
+            status.origin.x + status.size.x <= dock.canvas.origin.x + dock.canvas.size.x - INSET
+        );
         assert!(!geometry::over_canvas(
             &state,
             composer.origin.x + 40.0,
@@ -53,6 +56,103 @@ fn measured_wide_geometry_and_nonoverlap_at_narrow_widths() {
             760.0
         ));
     }
+}
+
+#[test]
+fn compact_inspector_routes_reserve_header_and_fields_without_moving_selection() {
+    use crate::accessibility_regions::chrome_control_present;
+    use crate::widgets::PropertyPanel;
+    use InspectorPresentation::*;
+
+    let mut state = selected_editor();
+    state.editor_ui.reduced_motion = true;
+    let camera = state.viewport;
+    let selection = state.selection.clone();
+    let doc = serde_json::to_value(&state.doc).unwrap();
+    let w = 562.0;
+    let h = 720.0;
+    state.sync_inspector_viewport(w);
+    assert_eq!(state.inspector_presentation(), Hidden);
+    assert_eq!(
+        EditorWorkspaceLayout::canvas(&state, w, h),
+        Rect::xywh(362.0, 52.0, 200.0, 668.0)
+    );
+    assert!(!chrome_control_present(&state, 2010, w, h));
+    assert!(PropertyPanel::for_selection(&state).is_none());
+    state.toggle_inspector_disclosure(w);
+    assert!(!state.editor_ui.property_panel_collapsed);
+
+    geometry::toggle_editor_sidebar(&mut state);
+    state.editor_ui.sample_editor_chrome(1000);
+    assert_eq!(state.inspector_presentation(), Header);
+    let header = editor_panel_chrome::collapsed_inspector_header(&state, w, h).unwrap();
+    assert_eq!(header, Rect::xywh(333.0, 52.0, 221.0, 40.0));
+    assert_eq!(EditorWorkspaceLayout::canvas(&state, w, h).size.x, w);
+    assert!(!geometry::over_canvas(&state, 500.0, 72.0, w, h));
+    assert!(geometry::over_canvas(&state, 500.0, 110.0, w, h));
+    assert!(chrome_control_present(&state, 2010, w, h));
+    assert!(PropertyPanel::for_selection(&state).is_none());
+
+    state.toggle_inspector_disclosure(w);
+    assert_eq!(state.inspector_presentation(), Full);
+    assert_eq!(EditorWorkspaceLayout::canvas(&state, w, h).size.x, 333.0);
+    assert!(PropertyPanel::for_selection(&state).is_some());
+    assert!(editor_panel_chrome::collapsed_inspector_header(&state, w, h).is_none());
+    // An Agent tab can also open the sidebar without invoking its button.
+    state.ui.property_focus = Some(op_editor_core::ui_draft::PropertyFocus::PositionX);
+    state.editor_ui.sidebar_open = true;
+    state.sync_inspector_viewport(w);
+    assert_eq!(state.inspector_presentation(), Hidden);
+    assert!(state.ui.property_focus.is_none());
+    geometry::toggle_editor_sidebar(&mut state);
+    assert_eq!(state.inspector_presentation(), Full);
+    state.toggle_inspector_disclosure(w);
+    assert_eq!(state.inspector_presentation(), Header);
+    assert!(state.editor_ui.property_panel_collapsed);
+    state.sync_inspector_viewport(1100.0);
+    assert_eq!(state.inspector_presentation(), Header);
+    assert_eq!(state.viewport, camera);
+    assert_eq!(state.selection, selection);
+    assert_eq!(serde_json::to_value(&state.doc).unwrap(), doc);
+}
+
+#[test]
+fn automatic_inspector_presentation_preserves_wide_state_and_drops_hidden_focus() {
+    use op_editor_core::{
+        editor_ui_state::editor_chrome_motion::ChromeControl, ui_draft::PropertyFocus,
+    };
+    use InspectorPresentation::*;
+
+    let mut wide = selected_editor();
+    let doc = serde_json::to_value(&wide.doc).unwrap();
+    wide.sync_inspector_viewport(820.0);
+    assert_eq!(wide.inspector_presentation(), Full);
+    wide.ui.property_focus = Some(PropertyFocus::PositionX);
+    wide.ui.property_input.set_text("59999");
+    wide.ui.property_input_draft = "59999".into();
+    wide.editor_ui.editor_chrome_motion.keyboard_focus = Some(ChromeControl::Inspector);
+    wide.sync_inspector_viewport(767.0);
+    assert_eq!(wide.inspector_presentation(), Hidden);
+    assert!(wide.ui.property_focus.is_none());
+    assert!(wide.ui.property_input_draft.is_empty());
+    assert!(wide.editor_ui.editor_chrome_motion.keyboard_focus.is_none());
+    assert!(!wide.editor_ui.property_panel_collapsed);
+    assert_eq!(serde_json::to_value(&wide.doc).unwrap(), doc);
+    wide.sync_inspector_viewport(768.0);
+    assert_eq!(wide.inspector_presentation(), Full);
+    wide.toggle_inspector_disclosure(768.0);
+    for (width, mode) in [(760.0, Hidden), (820.0, Header), (1100.0, Header)] {
+        wide.sync_inspector_viewport(width);
+        assert_eq!(wide.inspector_presentation(), mode);
+        assert!(wide.editor_ui.property_panel_collapsed);
+    }
+
+    let mut fresh = selected_editor();
+    fresh.sync_inspector_viewport(760.0);
+    assert_eq!(fresh.inspector_presentation(), Hidden);
+    fresh.sync_inspector_viewport(820.0);
+    assert_eq!(fresh.inspector_presentation(), Header);
+    assert!(!fresh.editor_ui.property_panel_collapsed);
 }
 
 #[test]

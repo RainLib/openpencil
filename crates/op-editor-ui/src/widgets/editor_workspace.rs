@@ -1,7 +1,9 @@
 //! Shared professional-editor shell. All dimensions are logical pixels;
 //! the web and native renderers only scale the completed frame for DPR.
 
-use op_editor_core::{EditorState, EmbedHost};
+use op_editor_core::{
+    editor_ui_state::inspector_presentation::InspectorPresentation, EditorState, EmbedHost,
+};
 
 use super::host_canvas_geometry::motion_timeline_height;
 use super::{AIChatPlaceholder, TOP_BAR_HEIGHT};
@@ -145,11 +147,20 @@ impl EditorWorkspaceLayout {
     fn column_edges(state: &EditorState, w: f32) -> (f32, f32, f32) {
         let ui = &state.editor_ui;
         let w = w.max(0.0);
+        let width_limit = if ui.compact_inspector_workspace(w) && !ui.sidebar_open {
+            // The compact header and its disclosed body use the same
+            // intrinsic width whenever there is only one side column.
+            (w * 0.36)
+                .max(DEFAULT_INSPECTOR_WIDTH)
+                .min((w - INSET * 2.0).max(0.0))
+        } else {
+            w * 0.36
+        };
         let inspector_w = (ui.property_panel_width - BASE_INSPECTOR_PREFERENCE
             + DEFAULT_INSPECTOR_WIDTH)
             .max(176.0)
-            .min(w * 0.36);
-        let right = if state.right_rail_visible() {
+            .min(width_limit);
+        let right = if state.inspector_presentation_at(w) == InspectorPresentation::Full {
             (w - inspector_w - INSET).max(0.0)
         } else {
             w
@@ -193,7 +204,7 @@ impl EditorWorkspaceLayout {
             inspector_w,
             (h - TOP_BAR_HEIGHT - INSET).max(0.0),
         );
-        if state.right_rail_visible()
+        if state.inspector_presentation_at(w) == InspectorPresentation::Full
             && matches!(
                 state.editor_ui.effective_property_tab(),
                 op_editor_core::PropertyTab::Design
@@ -226,7 +237,7 @@ impl EditorWorkspaceLayout {
         let stage_h = stage.size.y;
         let frac = sidebar_fraction(state);
         let sidebar_open = ui.sidebar_open;
-        let inspector_open = state.right_rail_visible();
+        let inspector_open = state.inspector_presentation_at(w) == InspectorPresentation::Full;
 
         // Give the inspector its measured intrinsic width when possible,
         // then constrain the side column by the space left for editing.

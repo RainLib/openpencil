@@ -46,11 +46,12 @@ impl WidgetHost {
         viewport_width: f32,
         viewport_height: f32,
     ) -> accesskit::TreeUpdate {
+        self.last_viewport_w = viewport_width;
+        self.last_viewport_h = viewport_height;
+        self.editor_state.sync_inspector_viewport(viewport_width);
         // Keep the canvas scene in sync with editor state (cheap no-op when
         // not dirty) so the CanvasViewport widget matches what paint draws.
         self.refresh_layout_scene();
-        self.last_viewport_w = viewport_width;
-        self.last_viewport_h = viewport_height;
 
         #[cfg(feature = "canvaskit")]
         if self.is_preview_active() {

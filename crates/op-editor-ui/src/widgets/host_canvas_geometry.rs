@@ -645,7 +645,9 @@ pub fn toolbar_rect_for(state: &EditorState, viewport_w: f32, viewport_h: f32) -
 /// point under the cursor. Compensate for the host's local canvas origin.
 pub fn toggle_editor_sidebar(state: &mut EditorState) {
     let (x, _) = canvas_origin(state);
+    let inspector_before = state.inspector_presentation();
     state.editor_ui.sidebar_open = !state.editor_ui.sidebar_open;
+    state.reconcile_inspector_presentation(inspector_before);
     state.viewport.pan_x += x - canvas_origin(state).0;
     if !state.editor_ui.sidebar_open && editor_workspace::active(state) {
         state.chat.focused = false;
@@ -712,6 +714,8 @@ pub fn over_canvas(state: &EditorState, x: f32, y: f32, viewport_w: f32, viewpor
             point,
         )
         || status_bar_rect(state, viewport_w, viewport_h).is_some_and(|r| r.contains(point))
+        || super::editor_panel_chrome::collapsed_inspector_header(state, viewport_w, viewport_h)
+            .is_some_and(|r| r.contains(point))
     {
         return false;
     }

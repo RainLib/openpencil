@@ -21,6 +21,7 @@ impl Default for EditorUiState {
             editor_chrome_motion: Default::default(),
             property_panel_width: 228.0,
             property_panel_collapsed: false,
+            inspector_workspace: Default::default(),
             inspector_sections: Default::default(),
             property_panel_disclosure_hovered: false,
             chat_tab_width_bumped: false,

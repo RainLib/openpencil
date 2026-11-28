@@ -20,12 +20,6 @@ mod context;
 #[path = "editor_navigation_host_impl.rs"]
 mod host_impl;
 
-fn toggle_inspector(state: &mut EditorState) {
-    let ui = &mut state.editor_ui;
-    ui.property_panel_collapsed = !ui.property_panel_collapsed;
-    ui.property_panel_disclosure_hovered = false;
-}
-
 pub trait NavigationHost {
     fn navigation_state(&mut self) -> &mut EditorState;
     fn navigation_scene(&mut self) -> (&mut EditorState, &LayoutScene);
@@ -152,7 +146,7 @@ pub trait NavigationHost {
             match control {
                 ChromeControl::Play => return self.navigation_play(),
                 ChromeControl::Sidebar => super::host_canvas_geometry::toggle_editor_sidebar(state),
-                ChromeControl::Inspector => toggle_inspector(state),
+                ChromeControl::Inspector => state.toggle_inspector_disclosure(w),
                 ChromeControl::WorkspaceTab(tab) => {
                     super::slides_panel_flow::select_tab_at(state, tab, now);
                 }
@@ -344,11 +338,12 @@ pub trait NavigationHost {
             return super::editor_panel_chrome::collapsed_inspector_header(
                 self.navigation_state(),
                 width,
+                height,
             )
             .is_some_and(|header| header.contains(point));
         }
         self.navigation_blur();
-        toggle_inspector(self.navigation_state());
+        self.navigation_state().toggle_inspector_disclosure(width);
         self.navigation_invalidate();
         true
     }
@@ -378,7 +373,7 @@ pub trait NavigationHost {
                 return Some(true);
             }
         }
-        if super::editor_panel_chrome::inspector_hover(self.navigation_state(), point, w) {
+        if super::editor_panel_chrome::inspector_hover(self.navigation_state(), point, w, h) {
             self.navigation_invalidate();
             return Some(true);
         }

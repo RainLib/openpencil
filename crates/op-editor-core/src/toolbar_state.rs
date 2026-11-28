@@ -167,11 +167,3 @@ fn palette_ease(elapsed: u64) -> f32 {
         ease(Easing::CubicBezier(0.0, 0.0, 0.2, 1.0), t)
     }
 }
-
-impl crate::editor_ui_state::EditorUiState {
-    pub fn inspector_suppressed_by_chrome(&self) -> bool {
-        !self.touch_chrome()
-            && (self.property_panel_collapsed
-                || self.editor_navigation.view == Some(EditorNavigationView::Layers))
-    }
-}

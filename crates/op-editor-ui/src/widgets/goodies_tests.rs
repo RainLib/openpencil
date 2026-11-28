@@ -209,9 +209,11 @@ fn a_shader_example_inserts_once_in_the_existing_camera_and_selects_the_frame() 
         (WIDE, 868.0, false),
         (NARROW, 488.0, false),
         (NARROW, 488.0, true),
+        ((760.0, 720.0), 599.0, false),
     ] {
         let mut editor = EditorState::new();
         editor.editor_ui.property_panel_collapsed = inspector_collapsed;
+        editor.sync_inspector_viewport(w);
         editor.viewport = Viewport {
             pan_x: 109.0,
             pan_y: 90.0,
@@ -257,6 +259,14 @@ fn a_shader_example_inserts_once_in_the_existing_camera_and_selects_the_frame() 
             Focus::Editor
         );
         assert_eq!(editor.viewport, camera);
+        if w < 768.0 {
+            use super::host_canvas_geometry as geometry;
+            assert!(!editor.property_panel_visible());
+            assert!(!crate::accessibility_regions::chrome_control_present(
+                &editor, 2010, w, h
+            ));
+            assert!(geometry::over_canvas(&editor, center, h * 0.5, w, h));
+        }
         assert_eq!(
             editor.editor_ui.property_panel_collapsed,
             inspector_collapsed

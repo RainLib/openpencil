@@ -228,6 +228,7 @@ impl WidgetHostNative {
     ) -> bool {
         self.last_viewport_w = viewport_width;
         self.last_viewport_h = viewport_height;
+        self.editor_state.sync_inspector_viewport(viewport_width);
         self.blur_numeric_scale_button();
         if self.preview_active() {
             return self.press_play_surface(x, y, viewport_width, viewport_height);

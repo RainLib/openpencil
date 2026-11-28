@@ -94,6 +94,7 @@ impl WidgetHostNative {
             backend,
             &self.editor_state,
             width,
+            self.last_viewport_h,
         );
     }
 

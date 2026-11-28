@@ -215,6 +215,7 @@ impl WidgetHostNative {
         let changed = self.last_viewport_w != viewport_w || self.last_viewport_h != viewport_h;
         self.last_viewport_w = viewport_w;
         self.last_viewport_h = viewport_h;
+        self.editor_state.sync_inspector_viewport(viewport_w);
         if changed {
             self.reveal_property_keyboard_owner();
         }
