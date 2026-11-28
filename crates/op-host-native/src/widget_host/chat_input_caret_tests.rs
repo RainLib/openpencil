@@ -113,6 +113,28 @@ fn r110_native_backspace_undo_and_ime_edit_only_the_floating_draft() {
     assert_eq!(host.editor_state().doc, doc);
 }
 
+#[test]
+fn r110_native_one_blank_press_blurs_draft_and_clears_canvas_selection() {
+    let mut host = host_with_focused_chat("");
+    let state = host.editor_state_mut();
+    state.editor_ui.sidebar_open = false;
+    state.selection =
+        op_editor_core::SelectionState::from_ids(vec![NodeId::new("n1"), NodeId::new("n2")]);
+    state.sync_chat_draft_layers(0);
+    state.chat.focus_input_at_end(0);
+    let document = state.doc.clone();
+    assert!(host.apply_select_all());
+    assert!(host.apply_backspace());
+    assert_eq!(host.editor_state().selection.set.len(), 2);
+    assert!(host.editor_state().chat.focused);
+
+    assert!(host.apply_press(230.0, 610.0, VIEWPORT.0, VIEWPORT.1));
+    host.apply_release_with_viewport(VIEWPORT.0, VIEWPORT.1);
+    assert!(host.editor_state().selection.set.is_empty());
+    assert!(!host.editor_state().chat.focused);
+    assert_eq!(host.editor_state().doc, document);
+}
+
 /// ② Up / Down walk VISUAL rows, and hold a sane column.
 #[test]
 fn vertical_arrows_walk_visual_rows_of_the_chat_input() {

@@ -184,6 +184,11 @@ impl WidgetHost {
             }
         }
 
+        if self.over_canvas(x, y, viewport_width, viewport_height)
+            && chat_click_flow::blur_floating_draft_for_canvas(&mut self.editor_state, self.now_ms)
+        {
+            self.mark_dirty();
+        }
         if self.apply_click(x, y, viewport_width, viewport_height) {
             return Some(true);
         }

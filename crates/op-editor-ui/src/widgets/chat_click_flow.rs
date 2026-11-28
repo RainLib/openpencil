@@ -472,6 +472,23 @@ pub fn begin_chat_input_selection(state: &mut EditorState, anchor: usize, now_ms
     state.codegen.code_selection = None;
 }
 
+/// The floating draft and the canvas share a pointer surface. Once the
+/// higher chrome tiers have declined a canvas press, dropping only the
+/// draft focus must not consume the actual canvas click.
+pub fn blur_floating_draft_for_canvas(state: &mut EditorState, now_ms: u64) -> bool {
+    let ui = &state.editor_ui;
+    if !state.chat.focused
+        || !state.chat.has_inline_layer_context()
+        || !ui.professional_canvas_visible()
+        || ui.touch_chrome()
+        || ui.editor_chrome_motion.sidebar(ui.sidebar_open) > 0.0
+    {
+        return false;
+    }
+    state.chat.blur_input(now_ms);
+    true
+}
+
 /// Move one visual line in the focused draft. A platform preedit owns its
 /// arrows, and the draft keeps the chord even when no line exists above it.
 pub fn step_chat_input_vertically(

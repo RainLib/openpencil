@@ -223,6 +223,11 @@ impl WidgetHostNative {
                 });
             }
         }
+        if self.over_canvas(x, y, viewport_width, viewport_height)
+            && chat_click_flow::blur_floating_draft_for_canvas(&mut self.editor_state, self.now_ms)
+        {
+            self.mark_dirty();
+        }
         let consumed = self.apply_click(x, y, viewport_width, viewport_height);
         if consumed {
             return Some(true);
