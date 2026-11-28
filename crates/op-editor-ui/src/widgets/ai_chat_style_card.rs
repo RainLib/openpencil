@@ -42,7 +42,7 @@ use crate::{Color, Point2D, Rect, TextLayout};
 /// How long the cursor must rest on the chip before the card appears. The
 /// top bar's dwell, deliberately: two different waits for the same gesture in
 /// one window reads as lag rather than as design.
-pub const STYLE_CARD_DWELL_MS: u64 = crate::widgets::top_bar_tooltip::TOOLTIP_DWELL_MS;
+pub const STYLE_CARD_DWELL_MS: u64 = 450;
 
 /// Widest the card is allowed to be. Past this the description stops reading
 /// as a caption on the chip and starts reading as a paragraph in the panel.

@@ -729,6 +729,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "tooltip.topbar.language" => "Sprache",
         "tooltip.topbar.collaboration" => "Zusammenarbeit",
         "tooltip.topbar.preview" => "Vorschau",
+        "tooltip.topbar.startPresentation" => "Präsentation starten",
         "tooltip.topbar.exitPreview" => "Vorschau beenden",
         "tooltip.topbar.account" => "Konto",
         "settings.agents.providerRollMore" => "und {{count}} weitere",

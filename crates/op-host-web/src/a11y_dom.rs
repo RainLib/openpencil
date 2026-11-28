@@ -426,6 +426,11 @@ impl A11yDomMirror {
                 .join(" ");
             let _ = el.set_attribute("aria-controls", &ids);
         }
+        if let Some(shortcut) = node.keyboard_shortcut() {
+            let _ = el.set_attribute("aria-keyshortcuts", shortcut);
+        } else {
+            let _ = el.remove_attribute("aria-keyshortcuts");
+        }
         // Label precedence: explicit value (e.g. property panel kind) wins
         // over the static region label, mirroring how a sighted user reads
         // the selected node's kind in the property panel header.

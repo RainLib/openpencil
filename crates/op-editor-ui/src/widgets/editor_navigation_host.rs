@@ -34,6 +34,7 @@ pub trait NavigationHost {
     fn navigation_toolbar(&mut self, action: ToolbarAction);
     fn navigation_duplicate(&mut self);
     fn navigation_delete(&mut self);
+    fn navigation_play(&mut self) -> bool;
     fn navigation_menu_effect(&mut self, effect: super::editor_menus::Effect) -> bool;
     fn clear_editor_menu_focus_on_press(&mut self, point: Point2D, w: f32, h: f32);
     fn navigation_file_anchor(&self, w: f32) -> Rect;
@@ -117,6 +118,7 @@ pub trait NavigationHost {
         state.editor_ui.editor_chrome_motion.keyboard_focus = Some(control);
         if !is_focus {
             match control {
+                ChromeControl::Play => return self.navigation_play(),
                 ChromeControl::Sidebar => super::host_canvas_geometry::toggle_editor_sidebar(state),
                 ChromeControl::Inspector => toggle_inspector(state),
                 ChromeControl::WorkspaceTab(tab) => {
@@ -554,6 +556,10 @@ macro_rules! impl_professional_editor_host {
 
             fn navigation_delete(&mut self) {
                 self.apply_delete();
+            }
+
+            fn navigation_play(&mut self) -> bool {
+                self.activate_top_bar_play()
             }
 
             fn navigation_menu_effect(

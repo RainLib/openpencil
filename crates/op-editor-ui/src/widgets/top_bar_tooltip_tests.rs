@@ -2,6 +2,7 @@
 //! the repaint the dwell needs to be scheduled, suppression under an
 //! open menu, viewport clamping, and label coverage of every button.
 
+use op_editor_core::editor_ui_state::top_bar_tip_motion::FADE_MS;
 use op_editor_core::editor_ui_state::EditorUiState;
 use op_editor_core::TopBarButton;
 
@@ -39,15 +40,18 @@ fn paint_at(ui: &EditorUiState, now_ms: u64) -> Option<Rect> {
 }
 
 #[test]
-fn entering_the_bar_stamps_the_dwell_clock_once_per_visit() {
+fn cold_neighbors_wait_fresh_and_leaving_ends_the_visit() {
     let mut ui = EditorUiState::default();
     assert!(ui.set_topbar_button_hover(Some(TopBarButton::ToggleTheme), 1_000));
     assert_eq!(ui.topbar_hover_since_ms, Some(1_000));
 
-    // Sliding to the next button inside the same visit must NOT restart
-    // the wait — that is what makes a settled tooltip follow the cursor.
+    // No label was visible yet. The neighbouring button must also dwell.
     assert!(ui.set_topbar_button_hover(Some(TopBarButton::ToggleLocale), 1_200));
-    assert_eq!(ui.topbar_hover_since_ms, Some(1_000));
+    assert_eq!(ui.topbar_hover_since_ms, Some(1_200));
+    assert_eq!(
+        top_bar_tooltip::dwell_deadline_ms(&ui),
+        Some(1_200 + TOOLTIP_DWELL_MS)
+    );
 
     // Leaving and coming back is a new visit, so it waits again.
     assert!(ui.set_topbar_button_hover(None, 1_300));
@@ -75,7 +79,7 @@ fn nothing_paints_before_the_dwell_elapses() {
 #[test]
 fn the_tooltip_paints_once_the_dwell_elapses() {
     let ui = hovering(TopBarButton::OpenAssetCenter, 1_000);
-    let now = 1_000 + TOOLTIP_DWELL_MS;
+    let now = 1_000 + TOOLTIP_DWELL_MS + FADE_MS;
     assert_eq!(
         top_bar_tooltip::visible_button(&ui, now),
         Some(TopBarButton::OpenAssetCenter)
@@ -96,9 +100,11 @@ fn a_pending_tooltip_schedules_the_repaint_that_will_draw_it() {
         crate::widgets::host_frame_bookkeeping::base_animation_deadline_ms(&state, None, 1_000);
     assert_eq!(deadline, Some(1_000 + TOOLTIP_DWELL_MS));
 
-    // Once it is showing there is nothing further to wake up for.
+    let due = 1_000 + TOOLTIP_DWELL_MS;
+    assert!(top_bar_tooltip::next_deadline_ms(&state.editor_ui, due).is_some());
+    state.editor_ui.sample_editor_chrome(due + FADE_MS);
     assert_eq!(
-        top_bar_tooltip::next_deadline_ms(&state.editor_ui, 1_000 + TOOLTIP_DWELL_MS),
+        top_bar_tooltip::next_deadline_ms(&state.editor_ui, due + FADE_MS),
         None
     );
 }
@@ -135,7 +141,7 @@ fn touch_chrome_never_paints_or_schedules_desktop_button_tooltips() {
 #[test]
 fn an_open_menu_suppresses_its_own_buttons_tooltip() {
     let mut ui = hovering(TopBarButton::ToggleFileMenu, 1_000);
-    let now = 1_000 + TOOLTIP_DWELL_MS;
+    let now = 1_000 + TOOLTIP_DWELL_MS + FADE_MS;
     assert!(paint_at(&ui, now).is_some());
 
     ui.file_menu_open = true;
@@ -250,8 +256,7 @@ fn only_actually_bound_actions_advertise_a_shortcut() {
         .filter(|b| top_bar_tooltip::tooltip_for(&ui, *b).shortcut.is_some())
         .collect();
     let expected: Vec<TopBarButton> = if cfg!(target_arch = "wasm32") {
-        // The browser host binds none of them.
-        Vec::new()
+        vec![TopBarButton::TogglePreview]
     } else if cfg!(target_os = "macos") {
         vec![
             TopBarButton::OpenAgentSettings,
@@ -276,7 +281,7 @@ fn the_tooltip_hangs_below_its_button_and_stays_in_the_viewport() {
     let anchor = bar
         .button_rect(top_bar_rect(), TopBarButton::ToggleFileMenu)
         .expect("the file menu always paints");
-    let rect = paint_at(&ui, TOOLTIP_DWELL_MS).expect("dwell elapsed");
+    let rect = paint_at(&ui, TOOLTIP_DWELL_MS + FADE_MS).expect("dwell elapsed");
     assert!(
         rect.origin.y >= anchor.origin.y + anchor.size.y,
         "tooltip must hang below the button, not over it"
@@ -292,7 +297,7 @@ fn the_rightmost_button_clamps_its_tooltip_inside_the_viewport() {
     // Fullscreen is the rightmost button, so an uncentred tooltip would
     // run off the window's right edge.
     let ui = hovering(TopBarButton::ToggleFullscreen, 0);
-    let rect = paint_at(&ui, TOOLTIP_DWELL_MS).expect("dwell elapsed");
+    let rect = paint_at(&ui, TOOLTIP_DWELL_MS + FADE_MS).expect("dwell elapsed");
     assert!(
         rect.origin.x + rect.size.x <= VIEWPORT_W,
         "tooltip {rect:?} escaped the {VIEWPORT_W}px viewport"
@@ -330,7 +335,7 @@ fn every_visible_button_resolves_an_anchor_rect() {
 #[test]
 fn no_tooltip_label_overflows_its_own_bubble() {
     use crate::widgets::test_family_gap_backend::FamilyGapBackend;
-    use crate::widgets::tooltip::TOOLTIP_PAD_X;
+    const TOOLTIP_PAD_X: f32 = 12.0;
 
     for locale in op_i18n::Locale::ALL {
         for button in ALL_TOP_BAR_BUTTONS {
@@ -351,7 +356,7 @@ fn no_tooltip_label_overflows_its_own_bubble() {
                     &bar,
                     top_bar_rect(),
                     VIEWPORT_W,
-                    TOOLTIP_DWELL_MS,
+                    TOOLTIP_DWELL_MS + FADE_MS,
                 )
             }) else {
                 continue;
@@ -378,4 +383,53 @@ fn no_tooltip_label_overflows_its_own_bubble() {
             }
         }
     }
+}
+
+#[test]
+fn warmed_adjacent_tooltip_crosses_the_gap_without_waiting_or_adding_another_clock() {
+    let mut ui = hovering(TopBarButton::TogglePreview, 100);
+    let late = 100 + TOOLTIP_DWELL_MS + FADE_MS;
+    ui.set_topbar_button_hover(None, late);
+    assert!(paint_at(&ui, late + 45).is_some(), "departing envelope");
+    ui.set_topbar_button_hover(Some(TopBarButton::ToggleTheme), late + 52);
+    assert_eq!(
+        top_bar_tooltip::visible_button(&ui, late + 52),
+        Some(TopBarButton::ToggleTheme)
+    );
+    assert_eq!(top_bar_tooltip::dwell_deadline_ms(&ui), Some(late + 52));
+    assert!(paint_at(&ui, late + 52).is_some());
+    // At the exact last frame, repaint is still owed until it is sampled.
+    assert!(top_bar_tooltip::animation_deadline_ms(&ui, late + FADE_MS).is_some());
+    ui.sample_editor_chrome(late + FADE_MS);
+    assert_eq!(top_bar_tooltip::next_deadline_ms(&ui, late + FADE_MS), None);
+}
+
+#[test]
+fn reduced_motion_reveals_once_then_clears_without_an_envelope() {
+    let mut ui = hovering(TopBarButton::TogglePreview, 100);
+    ui.reduced_motion = true;
+    let due = 100 + TOOLTIP_DWELL_MS;
+    assert!(paint_at(&ui, due - 1).is_none());
+    assert!(
+        paint_at(&ui, due).is_some(),
+        "reveal is fully readable at its deadline"
+    );
+    assert_eq!(top_bar_tooltip::next_deadline_ms(&ui, due), None);
+    ui.set_topbar_button_hover(None, due + 230);
+    assert!(paint_at(&ui, due + 230).is_none());
+    assert_eq!(top_bar_tooltip::next_deadline_ms(&ui, due + 230), None);
+}
+
+#[test]
+fn deck_label_is_localized_without_renaming_interactive_preview() {
+    use op_editor_core::scene_template_catalog::TemplateScene;
+    let mut ui = EditorUiState {
+        locale: op_i18n::Locale::EnUs,
+        ..EditorUiState::default()
+    };
+    assert_eq!(top_bar_tooltip::play_label(&ui), "Preview");
+    ui.scenario = Some(TemplateScene::Slides);
+    assert_eq!(top_bar_tooltip::play_label(&ui), "Start presentation");
+    ui.locale = op_i18n::Locale::ZhCn;
+    assert_eq!(top_bar_tooltip::play_label(&ui), "开始放映");
 }

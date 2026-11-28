@@ -2,12 +2,12 @@
 
 use accesskit::{Action, Node, Role};
 use op_editor_core::{
-    editor_ui_state::editor_chrome_motion::ChromeControl, EditorState, LeftPanelTab,
+    editor_ui_state::editor_chrome_motion::ChromeControl, EditorState, LeftPanelTab, TopBarButton,
 };
 
 use crate::widgets::{
     editor_panel_chrome, editor_workspace, host_canvas_geometry as geometry, slides_panel_flow,
-    LayoutBox, LayoutCx, PaintCx, Toolbar, Widget, WidgetId,
+    top_bar_tooltip, LayoutBox, LayoutCx, PaintCx, Toolbar, TopBar, Widget, WidgetId,
 };
 use crate::{Rect, RenderBackend, Theme};
 
@@ -16,7 +16,10 @@ pub(crate) struct ChromeButton {
     pub rect: Rect,
     label: &'static str,
     expanded: bool,
+    shortcut: Option<&'static str>,
 }
+
+pub const TOP_BAR_PLAY_ID: u64 = 1_021;
 
 impl ChromeButton {
     pub fn controls(state: &EditorState, w: f32, h: f32, rail: Rect, toolbar: Rect) -> Vec<Self> {
@@ -25,13 +28,36 @@ impl ChromeButton {
         }
         let ui = &state.editor_ui;
         let t = |key| crate::widgets::editor_state_ext::translate(ui, key);
-        let mut buttons = Vec::with_capacity(5);
+        let mut buttons = Vec::with_capacity(6);
+        if super::widgets::editor_navigation::available(state)
+            && !ui.file_menu_open
+            && !ui.scene_template_center.open
+            && !ui.home.dashboard.interactive()
+        {
+            if let Some(rect) = TopBar::for_editor_ui(ui).button_rect(
+                editor_workspace::top_bar_rect(w),
+                TopBarButton::TogglePreview,
+            ) {
+                buttons.push(Self {
+                    control: ChromeControl::Play,
+                    rect,
+                    label: top_bar_tooltip::play_label(ui),
+                    expanded: false,
+                    shortcut: Some(if top_bar_tooltip::play_uses_command_key(ui) {
+                        "Meta+Enter"
+                    } else {
+                        "Control+Enter"
+                    }),
+                });
+            }
+        }
         if toolbar.size.y > 0.0 {
             buttons.push(Self {
                 control: ChromeControl::Sidebar,
                 rect: Toolbar::for_editor(state).sidebar_button_rect(toolbar),
                 label: t("editorRail.sidebar"),
                 expanded: ui.sidebar_open,
+                shortcut: None,
             });
         }
         if ui.sidebar_open {
@@ -48,6 +74,7 @@ impl ChromeButton {
                             rect,
                             label,
                             expanded: ui.slides_panel.tab == tab,
+                            shortcut: None,
                         });
                     }
                 }
@@ -59,6 +86,7 @@ impl ChromeButton {
                 rect,
                 label: t("rightPanel.design"),
                 expanded: !ui.property_panel_collapsed,
+                shortcut: None,
             });
         }
         buttons
@@ -67,6 +95,7 @@ impl ChromeButton {
 
 pub fn control_for_id(target: u64) -> Option<ChromeControl> {
     Some(match target {
+        TOP_BAR_PLAY_ID => ChromeControl::Play,
         3010 => ChromeControl::Sidebar,
         2010 => ChromeControl::Inspector,
         1010 => ChromeControl::WorkspaceTab(LeftPanelTab::Chat),
@@ -78,6 +107,7 @@ pub fn control_for_id(target: u64) -> Option<ChromeControl> {
 
 fn control_id(control: ChromeControl) -> WidgetId {
     WidgetId::new(match control {
+        ChromeControl::Play => TOP_BAR_PLAY_ID,
         ChromeControl::Sidebar => 3010,
         ChromeControl::Inspector => 2010,
         ChromeControl::WorkspaceTab(LeftPanelTab::Chat) => 1010,
@@ -99,13 +129,28 @@ impl Widget for ChromeButton {
         node.set_label(self.label);
         node.add_action(Action::Click);
         node.add_action(Action::Focus);
-        node.set_toggled(if self.expanded {
-            accesskit::Toggled::True
+        if let Some(shortcut) = self.shortcut {
+            node.set_keyboard_shortcut(shortcut);
         } else {
-            accesskit::Toggled::False
-        });
+            node.set_toggled(if self.expanded {
+                accesskit::Toggled::True
+            } else {
+                accesskit::Toggled::False
+            });
+        }
         node
     }
+}
+
+pub fn clear_play_focus(state: &mut EditorState, target: u64, is_focus: bool) -> bool {
+    is_focus
+        && target != TOP_BAR_PLAY_ID
+        && state
+            .editor_ui
+            .editor_chrome_motion
+            .keyboard_focus
+            .take_if(|c| *c == ChromeControl::Play)
+            .is_some()
 }
 
 pub(crate) fn present(control: ChromeControl, state: &EditorState, w: f32, h: f32) -> bool {

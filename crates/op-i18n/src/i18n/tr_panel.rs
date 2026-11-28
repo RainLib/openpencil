@@ -709,6 +709,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "tooltip.topbar.language" => "Dil",
         "tooltip.topbar.collaboration" => "İş birliği",
         "tooltip.topbar.preview" => "Önizleme",
+        "tooltip.topbar.startPresentation" => "Sunumu başlat",
         "tooltip.topbar.exitPreview" => "Önizlemeden çık",
         "tooltip.topbar.account" => "Hesap",
         "settings.agents.providerRollMore" => "ve {{count}} tane daha",

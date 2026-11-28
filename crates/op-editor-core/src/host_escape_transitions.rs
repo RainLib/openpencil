@@ -380,7 +380,7 @@ impl EditorUiState {
         self.align_toolbar_hover = None;
         self.topbar_traffic_hover = false;
         self.topbar_button_hover = None;
-        self.topbar_hover_since_ms = None;
+        self.dismiss_top_bar_tip();
         self.statusbar_hover = None;
         self.chat_design_block_hover = None;
         self.chat_example_hover = None;

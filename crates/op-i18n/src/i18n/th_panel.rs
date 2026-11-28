@@ -725,6 +725,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "tooltip.topbar.language" => "ภาษา",
         "tooltip.topbar.collaboration" => "การทำงานร่วมกัน",
         "tooltip.topbar.preview" => "ตัวอย่าง",
+        "tooltip.topbar.startPresentation" => "เริ่มการนำเสนอ",
         "tooltip.topbar.exitPreview" => "ออกจากตัวอย่าง",
         "tooltip.topbar.account" => "บัญชี",
         "settings.agents.providerRollMore" => "และอีก {{count}} ราย",

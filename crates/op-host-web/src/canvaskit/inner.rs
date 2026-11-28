@@ -17,6 +17,7 @@ pub(super) struct CkInner {
     pub(super) settings_fingerprint: Option<crate::web_settings::Fingerprint>,
     pub(super) credential_fingerprint: crate::web_settings::CredentialFingerprint,
     pub(super) canvas: web_sys::HtmlCanvasElement,
+    pub(super) mac_shortcuts: bool,
     /// Hidden ARIA DOM mirror (#57) — kept in sync after every paint so a
     /// screen reader can read the opaque CanvasKit surface. `None` only if
     /// the DOM container couldn't be created (non-browser host).
@@ -89,7 +90,9 @@ impl CkInner {
             }
         }
         let (w, h) = self.backend.logical_size();
-        self.host.editor_state_mut().editor_ui.reduced_motion = web_sys::window()
+        let ui = &mut self.host.editor_state_mut().editor_ui;
+        ui.editor_chrome_motion.web_mac_shortcuts = self.mac_shortcuts;
+        ui.reduced_motion = web_sys::window()
             .and_then(|window| {
                 window
                     .match_media("(prefers-reduced-motion: reduce)")

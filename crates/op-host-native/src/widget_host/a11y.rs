@@ -95,6 +95,11 @@ impl WidgetHostNative {
             return true;
         }
         use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
+        let play_blurred = op_editor_ui::workspace_accessibility::clear_play_focus(
+            &mut self.editor_state,
+            target,
+            is_focus,
+        );
         if let Some(result) = self.apply_run_settings_a11y(target, is_focus) {
             return result;
         }
@@ -116,6 +121,7 @@ impl WidgetHostNative {
             return self.workspace_control_action(target, is_focus);
         }
         if a11y_regions::apply_region_action(&mut self.editor_state, target, is_focus, self.now_ms)
+            || play_blurred
         {
             self.mark_editor_state_dirty();
             true

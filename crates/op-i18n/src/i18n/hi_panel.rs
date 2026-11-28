@@ -741,6 +741,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "tooltip.topbar.language" => "भाषा",
         "tooltip.topbar.collaboration" => "सहयोग",
         "tooltip.topbar.preview" => "पूर्वावलोकन",
+        "tooltip.topbar.startPresentation" => "प्रस्तुति शुरू करें",
         "tooltip.topbar.exitPreview" => "पूर्वावलोकन बंद करें",
         "tooltip.topbar.account" => "खाता",
         "settings.agents.providerRollMore" => "और {{count}} अन्य",

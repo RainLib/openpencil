@@ -79,6 +79,7 @@ fn a_dwelling_tooltip_asks_the_scheduler_to_wake_for_it() {
 #[test]
 fn the_dwell_wake_is_still_recognisable_after_the_clock_passes_it() {
     let mut host = hosted();
+    host.editor_state_mut().editor_ui.reduced_motion = true;
     host.set_now_ms(1_000);
     let point = button_centre(&host, TopBarButton::OpenExportMenu);
     host.apply_cursor_move(point.x, point.y);
@@ -98,6 +99,7 @@ fn the_dwell_wake_is_still_recognisable_after_the_clock_passes_it() {
 #[test]
 fn leaving_the_bar_takes_the_tooltip_with_it() {
     let mut host = hosted();
+    host.editor_state_mut().editor_ui.reduced_motion = true;
     host.set_now_ms(1_000);
     let point = button_centre(&host, TopBarButton::OpenExportMenu);
     host.apply_cursor_move(point.x, point.y);
@@ -117,7 +119,7 @@ fn sliding_along_the_bar_swaps_labels_without_waiting_again() {
     host.set_now_ms(1_000);
     let export = button_centre(&host, TopBarButton::OpenExportMenu);
     host.apply_cursor_move(export.x, export.y);
-    host.set_now_ms(1_000 + TOOLTIP_DWELL_MS);
+    host.set_now_ms(1_000 + TOOLTIP_DWELL_MS + 150);
     assert!(host.top_bar_tooltip_showing());
 
     let theme = button_centre(&host, TopBarButton::ToggleTheme);

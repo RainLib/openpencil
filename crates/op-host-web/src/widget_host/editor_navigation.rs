@@ -8,6 +8,13 @@ op_editor_ui::impl_professional_editor_host!(WidgetHost);
 op_editor_ui::impl_rail_menu_pointer!(WidgetHost);
 
 impl WidgetHost {
+    pub(super) fn activate_top_bar_play(&mut self) -> bool {
+        #[cfg(feature = "canvaskit")]
+        return self.toggle_preview_shortcut();
+        #[cfg(not(feature = "canvaskit"))]
+        false
+    }
+
     pub(super) fn deliver_layer_copy_text(&mut self, format: CopyAsFormat, text: String) {
         #[cfg(feature = "canvaskit")]
         {

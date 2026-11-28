@@ -1,6 +1,7 @@
 //! Clocked UI feedback shared between hosts. The timing here is only for
 //! workbench hover washes, not document motion or modal transitions.
 
+use super::top_bar_tip_motion::TopBarTipMotion;
 use super::EditorUiState;
 use crate::{LeftPanelTab, SlidesPanelTarget};
 use crate::{StatusBarButton, ToolbarAction, ToolbarHover, TopBarButton};
@@ -18,6 +19,7 @@ pub enum ChromeHover {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChromeControl {
+    Play,
     Sidebar,
     Inspector,
     WorkspaceTab(crate::LeftPanelTab),
@@ -112,9 +114,16 @@ pub struct EditorChromeMotion {
     tabs: Option<[Ramp; 3]>,
     now: u64,
     pub keyboard_focus: Option<ChromeControl>,
+    pub top_bar_tip: TopBarTipMotion,
+    /// The browser fills this from its platform once when mounting the shell.
+    pub web_mac_shortcuts: bool,
 }
 
 impl EditorChromeMotion {
+    pub fn sampled_at(self) -> u64 {
+        self.now
+    }
+
     pub fn hover(self, kind: ChromeHover) -> f32 {
         self.hover[kind as usize].at(self.now)
     }
@@ -140,6 +149,10 @@ impl EditorChromeMotion {
 
 impl EditorUiState {
     pub fn sample_editor_chrome(&mut self, now: u64) {
+        if self.preview.mode || self.home.visible || self.workspace.visible || self.touch_chrome() {
+            self.dismiss_top_bar_tip();
+            self.topbar_button_hover = None;
+        }
         let targets = [
             self.toolbar_hover == Some(ToolbarHover::Action(ToolbarAction::ToggleSidebar)),
             self.topbar_button_hover == Some(TopBarButton::OpenAssetCenter),
@@ -147,6 +160,9 @@ impl EditorUiState {
             self.statusbar_hover == Some(StatusBarButton::ZoomMenu),
         ];
         self.editor_chrome_motion.now = now;
+        self.editor_chrome_motion
+            .top_bar_tip
+            .finish_painted(now, self.reduced_motion);
         for (ramp, target) in self.editor_chrome_motion.hover.iter_mut().zip(targets) {
             ramp.set(target, now, self.reduced_motion);
         }

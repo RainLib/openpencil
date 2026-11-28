@@ -729,6 +729,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "tooltip.topbar.language" => "Ngôn ngữ",
         "tooltip.topbar.collaboration" => "Cộng tác",
         "tooltip.topbar.preview" => "Xem trước",
+        "tooltip.topbar.startPresentation" => "Bắt đầu trình chiếu",
         "tooltip.topbar.exitPreview" => "Thoát xem trước",
         "tooltip.topbar.account" => "Tài khoản",
         "settings.agents.providerRollMore" => "và {{count}} nhà cung cấp khác",

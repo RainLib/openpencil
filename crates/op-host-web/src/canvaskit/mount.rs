@@ -138,6 +138,10 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
         settings_fingerprint,
         credential_fingerprint,
         canvas: canvas.clone(),
+        mac_shortcuts: window
+            .navigator()
+            .platform()
+            .is_ok_and(|p| p.starts_with("Mac")),
         a11y,
         ime,
         video_overlay,

@@ -573,6 +573,14 @@ impl WidgetHost {
         {
             return true;
         }
+        if op_editor_ui::widgets::top_bar_tooltip::animation_deadline_ms(
+            &self.editor_state.editor_ui,
+            self.now_ms,
+        )
+        .is_some()
+        {
+            return true;
+        }
         self.editor_state
             .editor_ui
             .editor_chrome_motion
@@ -588,7 +596,7 @@ impl WidgetHost {
             return None;
         }
         let ui = &self.editor_state.editor_ui;
-        op_editor_ui::widgets::top_bar_tooltip::next_deadline_ms(ui, ui.topbar_hover_since_ms?)
+        op_editor_ui::widgets::top_bar_tooltip::dwell_deadline_ms(ui)
     }
 
     /// Whether a top-bar tooltip is waiting out its dwell — i.e. a
@@ -597,11 +605,8 @@ impl WidgetHost {
     /// the repaint can still be requested after the dwell has expired.
     #[cfg(test)]
     fn top_bar_tooltip_pending(&self) -> bool {
-        op_editor_ui::widgets::top_bar_tooltip::next_deadline_ms(
-            &self.editor_state.editor_ui,
-            self.now_ms,
-        )
-        .is_some()
+        self.top_bar_tooltip_wake_deadline_ms()
+            .is_some_and(|at| self.now_ms < at)
     }
 
     pub fn layout_transition_active(&self) -> bool {

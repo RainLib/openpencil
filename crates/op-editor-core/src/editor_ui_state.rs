@@ -33,6 +33,7 @@ pub mod slides_panel_state;
 mod state;
 #[cfg(test)]
 mod tests;
+pub mod top_bar_tip_motion;
 pub mod workspace;
 
 pub use exports::*;

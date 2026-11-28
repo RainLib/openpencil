@@ -61,11 +61,8 @@ impl EditorUiState {
     /// tooltip dwell clock in step. Returns whether anything changed —
     /// hosts use that as their repaint signal.
     ///
-    /// The clock starts only when the cursor ENTERS the button row
-    /// (`None` → `Some`). Sliding from one button to the next inside a
-    /// single visit keeps the original stamp, so the tooltip follows
-    /// the cursor immediately instead of making the user wait again at
-    /// every button.
+    /// Cold buttons start their own dwell. Once a tooltip is showing,
+    /// a short migration across the row can reveal its neighbour at once.
     pub fn set_topbar_button_hover(
         &mut self,
         next: Option<crate::topbar_state::TopBarButton>,
@@ -74,11 +71,23 @@ impl EditorUiState {
         if self.topbar_button_hover == next {
             return false;
         }
-        if self.topbar_button_hover.is_none() {
-            self.topbar_hover_since_ms = Some(now_ms);
-        }
+        self.editor_chrome_motion.top_bar_tip.retarget(
+            self.topbar_button_hover,
+            self.topbar_hover_since_ms,
+            next,
+            now_ms,
+            self.reduced_motion,
+        );
+        self.topbar_hover_since_ms = next.map(|_| now_ms);
         self.topbar_button_hover = next;
         true
+    }
+
+    /// Dismiss both tooltip envelopes, e.g. when a menu or Play takes
+    /// ownership. Keep the button's own hover wash and hit test separate.
+    pub fn dismiss_top_bar_tip(&mut self) {
+        self.topbar_hover_since_ms = None;
+        self.editor_chrome_motion.top_bar_tip = Default::default();
     }
 
     /// Record whether the cursor rests on the pinned-style chip, starting or

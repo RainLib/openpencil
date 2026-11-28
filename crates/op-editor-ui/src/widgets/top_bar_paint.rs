@@ -13,7 +13,7 @@ use crate::widgets::top_bar::*;
 use crate::widgets::top_bar_window_control::paint_window_control_dots;
 use crate::widgets::PaintCx;
 use crate::{Color, Point2D, Rect, TextLayout};
-use op_editor_core::editor_ui_state::editor_chrome_motion::ChromeHover;
+use op_editor_core::editor_ui_state::editor_chrome_motion::{ChromeControl, ChromeHover};
 use op_editor_core::TopBarButton;
 
 impl TopBar {
@@ -212,6 +212,16 @@ impl TopBar {
                         icon,
                         self.is_hovered(button),
                         self.is_pressed(button),
+                    );
+                }
+                if button == TopBarButton::TogglePreview
+                    && self.chrome_motion.keyboard_focus == Some(ChromeControl::Play)
+                {
+                    crate::workspace_accessibility::paint_focus(
+                        cx.backend,
+                        button_rect,
+                        6.0,
+                        &self.theme,
                     );
                 }
             }

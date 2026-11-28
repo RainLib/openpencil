@@ -377,6 +377,7 @@ pub fn apply_shared_top_bar_hit(
     hit: TopBarHit,
     now_ms: u64,
 ) -> TopBarPress {
+    state.editor_ui.dismiss_top_bar_tip();
     match hit {
         TopBarHit::ToggleSidebar => {
             crate::widgets::host_canvas_geometry::toggle_editor_sidebar(state);

@@ -8,6 +8,10 @@ use op_editor_core::NodeId;
 use op_editor_ui::layout_scene::LayoutScene;
 
 impl WidgetHostNative {
+    pub(super) fn activate_top_bar_play(&mut self) -> bool {
+        self.toggle_preview_with_cached_viewport()
+    }
+
     pub(super) fn deliver_layer_copy_text(&mut self, format: CopyAsFormat, text: String) {
         self.editor_state
             .editor_ui

@@ -372,13 +372,9 @@ pub struct EditorUiState {
     /// `theme.button_hover` wash on the sidebar / file-menu / figma /
     /// theme / locale / fullscreen / git / agent-chip buttons.
     pub topbar_button_hover: Option<crate::topbar_state::TopBarButton>,
-    /// When the cursor entered the TopBar's button row — the dwell clock
-    /// the hover tooltip waits out before it appears. Set on the
-    /// None → Some transition only, so sliding between buttons inside
-    /// one visit does not restart the wait (standard desktop
-    /// behaviour). Meaningless while `topbar_button_hover` is `None`,
-    /// which is why no clear path has to reset it: the next entry
-    /// re-stamps it.
+    /// When the cursor entered the current TopBar button, unless its
+    /// tooltip was dismissed. Consult the shared chrome envelope for a
+    /// warm handoff to an adjacent button.
     pub topbar_hover_since_ms: Option<u64>,
     /// Hovered floating status-bar control.
     pub statusbar_hover: Option<crate::statusbar_state::StatusBarButton>,

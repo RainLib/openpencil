@@ -127,7 +127,7 @@ fn web_topbar_hover_reports_a_pending_tooltip_until_it_is_due() {
     );
     assert!(host.top_bar_tooltip_pending());
 
-    // Once due there is nothing further to wake for, so the pump retires.
+    // Once due the existing coalescer owns the finite tooltip animation.
     host.set_now_ms(1_000 + DWELL);
     assert!(!host.top_bar_tooltip_pending());
 }
@@ -143,7 +143,7 @@ fn dwell_wake_survives_a_clock_advance_but_not_leaving_the_button_row() {
     assert_eq!(host.top_bar_tooltip_wake_deadline_ms(), Some(due));
     let ui = &mut host.editor_state_mut().editor_ui;
     ui.set_topbar_button_hover(Some(TopBarButton::ToggleTheme), due + 5);
-    assert_eq!(host.top_bar_tooltip_wake_deadline_ms(), Some(due));
+    assert_eq!(host.top_bar_tooltip_wake_deadline_ms(), Some(due + 5));
     host.editor_state_mut()
         .editor_ui
         .set_topbar_button_hover(None, due + 12);

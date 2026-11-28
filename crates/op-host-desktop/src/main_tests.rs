@@ -349,6 +349,7 @@ fn a_due_top_bar_tooltip_keeps_the_wake_it_scheduled() {
 
     let mut app = DesktopApp::new(None);
     app.host.set_now_ms(1_000);
+    app.host.editor_state_mut().editor_ui.reduced_motion = true;
     app.host
         .editor_state_mut()
         .editor_ui

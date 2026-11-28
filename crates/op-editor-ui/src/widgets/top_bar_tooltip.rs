@@ -4,34 +4,22 @@
 //! self-explanatory: a palette glyph is the Asset Center, a download
 //! glyph is the export menu. Resting on a button for a moment names it.
 //!
-//! Three rules make this feel like a desktop tooltip rather than a
-//! flicker of labels:
-//!
-//! 1. **Dwell.** Nothing appears until the cursor has been in the button
-//!    row for [`TOOLTIP_DWELL_MS`], so sweeping across the bar on the way
-//!    somewhere else shows nothing. The clock lives on
-//!    `EditorUiState::topbar_hover_since_ms` and starts on entry into the
-//!    row, not per button — once the first tooltip has earned its way on
-//!    screen, moving along the row swaps labels immediately.
-//! 2. **A scheduled repaint.** The dwell expiring is not an input event,
-//!    so [`next_deadline_ms`] reports the due instant to the hosts'
-//!    animation scheduler. Without that the tooltip would only appear if
-//!    the user happened to jiggle the mouse after the wait.
-//! 3. **Suppression.** A button whose menu is open is already answering
-//!    the question; a tooltip on top of its own dropdown is noise.
+//! A cold hover waits. The existing editor frame owner samples the
+//! finite entrance/exit envelopes and stops at rest. Place a tooltip
+//! underneath the painted hit target, never over its own open menu.
+
+#[path = "top_bar_tooltip_frame.rs"]
+mod frame;
 
 use op_editor_core::editor_ui_state::EditorUiState;
+use op_editor_core::scene_template_catalog::TemplateScene;
 use op_editor_core::TopBarButton;
 
-use crate::widgets::editor_state_ext::{theme_for, translate};
-use crate::widgets::tooltip::{self, TooltipPlacement};
+use crate::widgets::editor_state_ext::translate;
 use crate::widgets::{PaintCx, TopBar};
 use crate::Rect;
 
-/// How long the cursor must rest in the button row before the first
-/// tooltip appears. Long enough that crossing the bar is silent, short
-/// enough that a deliberate pause is answered without a wait.
-pub const TOOLTIP_DWELL_MS: u64 = 450;
+pub use op_editor_core::editor_ui_state::top_bar_tip_motion::DWELL_MS as TOOLTIP_DWELL_MS;
 
 /// What a top-bar button's tooltip says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,15 +30,27 @@ pub struct TopBarTooltip {
     pub shortcut: Option<&'static str>,
 }
 
-/// Whether this build binds the desktop-only `zoom_modifier` shortcuts
-/// (`op-host-desktop`'s keyboard dispatch). The browser host ships none
-/// of them, so promising `⌘P` there would be a lie.
+/// The Settings shortcut belongs to the native desktop dispatch.
 const DESKTOP_SHORTCUTS: bool = !cfg!(target_arch = "wasm32");
 
 /// Fullscreen is reachable only through the macOS menu bar's
 /// `⌃⌘F` accelerator (`op-host-desktop/src/menu.rs`); the muda menu
 /// backend is macOS-gated, so no other platform has the binding.
 const MACOS_MENU_SHORTCUTS: bool = cfg!(target_os = "macos") && !cfg!(target_arch = "wasm32");
+
+pub fn play_label(ui: &EditorUiState) -> &'static str {
+    if ui.preview.mode {
+        translate(ui, "tooltip.topbar.exitPreview")
+    } else if ui.scenario == Some(TemplateScene::Slides) {
+        translate(ui, "tooltip.topbar.startPresentation")
+    } else {
+        translate(ui, "tooltip.topbar.preview")
+    }
+}
+
+pub(crate) fn play_uses_command_key(ui: &EditorUiState) -> bool {
+    cfg!(target_os = "macos") || ui.editor_chrome_motion.web_mac_shortcuts
+}
 
 /// The label + shortcut for `button`, resolved against the live UI state
 /// so toggles name the action they will perform.
@@ -107,14 +107,14 @@ pub fn tooltip_for(ui: &EditorUiState, button: TopBarButton) -> TopBarTooltip {
             MACOS_MENU_SHORTCUTS.then_some("⌘⌃F"),
         ),
         TopBarButton::TogglePreview => (
-            if ui.preview.mode {
-                translate(ui, "tooltip.topbar.exitPreview")
+            play_label(ui),
+            // Both hosts already dispatch primary+Enter. This is a
+            // display hint, not a new shortcut or a remapping.
+            Some(if play_uses_command_key(ui) {
+                "⌘↩︎"
             } else {
-                translate(ui, "tooltip.topbar.preview")
-            },
-            // op-host-desktop/src/keyboard_input.rs — `"p" =>
-            // toggle_preview_with_cached_viewport()`.
-            DESKTOP_SHORTCUTS.then_some("⌘P"),
+                "Ctrl+Enter"
+            }),
         ),
         TopBarButton::ReplayMotion => (translate(ui, "tooltip.topbar.replayMotion"), None),
         TopBarButton::OpenAccount => (translate(ui, "tooltip.topbar.account"), None),
@@ -127,7 +127,7 @@ pub fn tooltip_for(ui: &EditorUiState, button: TopBarButton) -> TopBarTooltip {
 pub fn suppressed(ui: &EditorUiState, button: TopBarButton) -> bool {
     // Touch chrome paints its own navigation and More button. The desktop
     // hit-test underneath it must not label those controls or arm a dwell.
-    if ui.touch_chrome() {
+    if ui.touch_chrome() || ui.preview.mode || ui.home.visible || ui.workspace.visible {
         return true;
     }
     match button {
@@ -151,26 +151,47 @@ pub fn suppressed(ui: &EditorUiState, button: TopBarButton) -> bool {
     }
 }
 
-/// Which button's tooltip should be on screen at `now_ms`, if any.
-pub fn visible_button(ui: &EditorUiState, now_ms: u64) -> Option<TopBarButton> {
+/// The reveal instant stays valid after it has elapsed so the Web timer
+/// can check that the wake still belongs to the current hover.
+pub fn dwell_deadline_ms(ui: &EditorUiState) -> Option<u64> {
     let button = ui.topbar_button_hover?;
     if suppressed(ui, button) {
         return None;
     }
-    let due = ui.topbar_hover_since_ms?.saturating_add(TOOLTIP_DWELL_MS);
-    (now_ms >= due).then_some(button)
+    Some(
+        ui.editor_chrome_motion
+            .top_bar_tip
+            .reveal_at(ui.topbar_hover_since_ms?),
+    )
 }
 
-/// The instant a pending tooltip becomes due, for the hosts' animation
-/// scheduler. `None` once it is showing (or was never coming): the
-/// tooltip needs exactly one wake-up, not a running clock.
+/// Full native wake chain. Web uses the one-shot for the cold dwell
+/// and the editor's existing paint-side coalescer for finite motion.
 pub fn next_deadline_ms(ui: &EditorUiState, now_ms: u64) -> Option<u64> {
-    let button = ui.topbar_button_hover?;
-    if suppressed(ui, button) {
+    let dwell = dwell_deadline_ms(ui).filter(|&at| now_ms < at);
+    dwell
+        .into_iter()
+        .chain(animation_deadline_ms(ui, now_ms))
+        .min()
+}
+
+pub fn animation_deadline_ms(ui: &EditorUiState, now_ms: u64) -> Option<u64> {
+    if ui.touch_chrome() || ui.preview.mode || ui.home.visible || ui.workspace.visible {
         return None;
     }
-    let due = ui.topbar_hover_since_ms?.saturating_add(TOOLTIP_DWELL_MS);
-    (now_ms < due).then_some(due)
+    let chrome = ui.editor_chrome_motion;
+    chrome.top_bar_tip.frame_deadline(
+        dwell_deadline_ms(ui).and(ui.topbar_hover_since_ms),
+        now_ms,
+        chrome.sampled_at(),
+        ui.reduced_motion,
+    )
+}
+
+/// Ready is distinct from opacity at the exact first tick. Native also
+/// owes the reveal when reduced motion leaves no envelope to schedule.
+pub fn visible_button(ui: &EditorUiState, now_ms: u64) -> Option<TopBarButton> {
+    (now_ms >= dwell_deadline_ms(ui)?).then_some(ui.topbar_button_hover?)
 }
 
 /// Paint the due tooltip, if any, under its button. Hosts call this
@@ -186,7 +207,38 @@ pub fn paint_top_bar_tooltip(
     viewport_width: f32,
     now_ms: u64,
 ) -> Option<Rect> {
-    let button = visible_button(ui, now_ms)?;
+    let motion = ui.editor_chrome_motion.top_bar_tip;
+    let leaving = motion.leaving(now_ms, ui.reduced_motion);
+    let entering = visible_button(ui, now_ms)
+        .zip(ui.topbar_hover_since_ms)
+        .map(|(button, since)| (button, motion.opening(since, now_ms, ui.reduced_motion)));
+    let mut painted = None;
+    for (button, opacity) in [leaving, entering].into_iter().flatten() {
+        if opacity > 0.0 && !suppressed(ui, button) {
+            painted = paint_button(
+                cx,
+                ui,
+                top_bar,
+                top_bar_rect,
+                viewport_width,
+                button,
+                opacity,
+            )
+            .or(painted);
+        }
+    }
+    painted
+}
+
+fn paint_button(
+    cx: &mut PaintCx<'_>,
+    ui: &EditorUiState,
+    top_bar: &TopBar,
+    top_bar_rect: Rect,
+    viewport_width: f32,
+    button: TopBarButton,
+    opacity: f32,
+) -> Option<Rect> {
     let anchor = top_bar.button_rect_with_measure(top_bar_rect, button, |text, size| {
         crate::widgets::text_metrics::measure_chrome(cx.backend, text, size)
     })?;
@@ -194,15 +246,15 @@ pub fn paint_top_bar_tooltip(
     if label.is_empty() {
         return None;
     }
-    Some(tooltip::paint_tooltip(
+    frame::paint(
         cx,
-        &theme_for(ui),
+        ui.effective_theme_mode(),
         anchor,
+        viewport_width,
         label,
         shortcut,
-        TooltipPlacement::Below,
-        Some(tooltip::viewport_clamp(viewport_width)),
-    ))
+        opacity,
+    )
 }
 
 /// Every button the bar can hover, for exhaustive coverage checks.

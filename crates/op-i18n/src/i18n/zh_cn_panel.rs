@@ -677,6 +677,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "tooltip.topbar.language" => "语言",
         "tooltip.topbar.collaboration" => "协作",
         "tooltip.topbar.preview" => "预览",
+        "tooltip.topbar.startPresentation" => "开始放映",
         "tooltip.topbar.exitPreview" => "退出预览",
         "tooltip.topbar.account" => "账户",
         "settings.agents.providerRollMore" => "等 {{count}} 家",
