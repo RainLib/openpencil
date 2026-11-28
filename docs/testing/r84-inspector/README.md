@@ -1,5 +1,7 @@
 # R84 · One Layout section for an active Frame
 
+The integrated release passed both CanvasKit replays, the archived R75 bounds and Native property-panel tests. [Release measurements and captures](../r82-r84-release/README.md)
+
 The biggest confirmed gap was in an active Vertical frame. Pen put alignment,
 gap and padding between the direction selector and Dimensions. OpenPencil
 already painted a direction selector in Layout, then appended a standalone

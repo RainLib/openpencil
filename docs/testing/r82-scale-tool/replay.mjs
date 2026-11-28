@@ -90,7 +90,7 @@ for (const [lane,w,h] of viewports) await withDaemon(bundle,false,(base,file)=>w
     await b.move([80,70]);
     await b.stable();
   };
-  const readSample = (img) => measure(img,rgb);
+  const readSample = async img => measure(img,rgb,(await find('2000'))?.box[0]);
   const heading = (p) => [p.box[0]+91,p.box[1]+21];
   const toolPressed = async (label,shortcut) => assert.equal((await active(label)).shortcut,shortcut);
 
@@ -108,7 +108,7 @@ for (const [lane,w,h] of viewports) await withDaemon(bundle,false,(base,file)=>w
     const baseSignature = signature(starting);
     assert.deepEqual(baseSignature,{rectangle:[40,0,120,80],stroke:8,radius:10,
       frame:[0,195,200,150],child:[22,24,40,32],text:[36,74,16]});
-    const original = result.stages.original = readSample(await shot('original'));
+    const original = result.stages.original = await readSample(await shot('original'));
     near(original.stroke.box.slice(2),[120,80],1.5,'original rectangle pitch');
     near([original.stroke.topBand],[8],1,'original painted stroke');
     const origin = original.stroke.box.slice(0,2);
@@ -127,7 +127,7 @@ for (const [lane,w,h] of viewports) await withDaemon(bundle,false,(base,file)=>w
     await b.drag(...start);
     await state(s=>same(s,{...baseSignature,rectangle:[40,0,180,90]}),'V changes width and height only');
     await deselect();
-    const moved = result.stages.move = readSample(await shot('move'));
+    const moved = result.stages.move = await readSample(await shot('move'));
     near(moved.stroke.box,[...origin,180,90],2,'ordinary resize canvas');
     near([moved.stroke.topBand],[8],1,'V keeps actual stroke');
     await undo();
@@ -171,7 +171,7 @@ for (const [lane,w,h] of viewports) await withDaemon(bundle,false,(base,file)=>w
     // real grip. The pixels change before the daemon or Undo knows any edit.
     await b.click(center(original.fill.box)); await inspector('Rect');
     await b.drag(...start,{mid:async()=>{
-      const live = result.stages.preview = readSample(await shot('preview'));
+      const live = result.stages.preview = await readSample(await shot('preview'));
       near(live.stroke.box.slice(2),[180,120],2,'visible held Scale draft');
       near([live.stroke.topBand],[12],2,'visible held scaled stroke');
       assert.deepEqual(signature(await document()),baseSignature,'draft must not sync');
@@ -179,7 +179,7 @@ for (const [lane,w,h] of viewports) await withDaemon(bundle,false,(base,file)=>w
       await b.stable();
     }});
     assert.deepEqual(signature(await document()),baseSignature,'canceled Scale must not edit');
-    const canceled = result.stages.canceled = readSample(await shot('canceled'));
+    const canceled = result.stages.canceled = await readSample(await shot('canceled'));
     near(canceled.stroke.box.slice(2),[120,80],2,'Escape restores the actual rendered rectangle');
     assert.equal(await canUndo(),false,'cancel created no Undo');
     await b.click(center(original.fill.box)); await inspector('Rect');
@@ -188,7 +188,7 @@ for (const [lane,w,h] of viewports) await withDaemon(bundle,false,(base,file)=>w
     await state(s=>same(s,scaleSignature),'K commits proportional bounds, stroke and radius');
     await toolPressed('Scale','K');
     await deselect();
-    const scaled = result.stages.scaled = readSample(await shot('scaled'));
+    const scaled = result.stages.scaled = await readSample(await shot('scaled'));
     near(scaled.stroke.box,[...origin,180,120],2,'scaled canvas anchor and bounds');
     near([scaled.stroke.topBand],[12],1,'K scales actual stroke');
     await undo();
@@ -211,7 +211,7 @@ for (const [lane,w,h] of viewports) await withDaemon(bundle,false,(base,file)=>w
     const authored = await state(s=>same(s,savedSignature),'frame, occupant and text commit together');
     await toolPressed('Scale','K');
     await deselect();
-    const after = result.stages.frame = readSample(await shot('frame'));
+    const after = result.stages.frame = await readSample(await shot('frame'));
     near(after.child.box,[board[0]+33,board[1]+36,60,48],1.5,'scaled descendant paints at scaled local offset');
     const fromSave = b.events.length;
     await fileChoice(/^Save$/);
@@ -231,7 +231,7 @@ for (const [lane,w,h] of viewports) await withDaemon(bundle,false,(base,file)=>w
     await until(async()=>!await find('2000'),'reopened with no selection');
     assert.equal(await canUndo(),false,'reopened scratch file has clean history');
     await fit();
-    const reopened = result.stages.reopened = readSample(await shot('reopened'));
+    const reopened = result.stages.reopened = await readSample(await shot('reopened'));
     near(reopened.stroke.box.slice(2), [180,120],1.5,'reopened rectangle geometry');
     near([reopened.stroke.topBand],[12],1,'reopened stroke');
     near(reopened.child.box.slice(2),[60,48],1.5,'reopened occupant geometry');
@@ -269,14 +269,15 @@ for (const [lane,w,h] of viewports) await withDaemon(bundle,false,(base,file)=>w
   }
 }),fixture);
 
-function measure(image, colors) {
+function measure(image, colors, right = image.width / dpr - 12) {
   const results = {};
   // Witness fills are unique, so the camera is measured from the pixels
   // rather than assuming a viewport origin or binding-specific offset.
+  // When the Inspector is open, do not count its actual color swatches.
   for (const [name,color] of Object.entries(colors)) {
     let x0=image.width,y0=image.height,x1=0,y1=0;
     const is = (x,y)=>image.pixel(x,y).every((v,i)=>v===color[i]);
-    for(let y=50*dpr;y<image.height-68*dpr;y++) for(let x=54*dpr;x<image.width-12*dpr;x++) {
+    for(let y=50*dpr;y<image.height-68*dpr;y++) for(let x=54*dpr;x<right*dpr;x++) {
       if (!is(x,y)) continue;
       x0=Math.min(x,x0);y0=Math.min(y,y0);x1=Math.max(x+1,x1);y1=Math.max(y+1,y1);
     }

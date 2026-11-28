@@ -1,5 +1,7 @@
 # R83 · Shared left navigation
 
+The integrated release passed both CanvasKit replays, including gap clicks, real Pages actions and the Present/Esc round trip. [Release measurements and captures](../r82-r84-release/README.md)
+
 The biggest common difference is where the Layers tree begins. Pen uses the same tab strip and title band for Layers and Slides. OpenPencil put its Pages controls in front of Layers and moved the tab targets when Slides opened. R83 gives both destinations a stable header and keeps OpenPencil’s working Pages controls in a bounded footer within Layers. The separate Sidebar button on the canvas tool rail stays where it was.
 
 ## Measurements

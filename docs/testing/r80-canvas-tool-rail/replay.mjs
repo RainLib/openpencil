@@ -159,6 +159,8 @@ await withDaemon(bundle, false, base => withChrome(async b => {
         await b.click(point((await until(scaleRow,'clicks the Scale row')).box));
         const armed = await pressed('Scale',true);
         assert.equal(armed.shortcut,'K');
+        await waitFocus(disclosure.id);
+        assert(!await scaleRow());
         await b.key('v','KeyV');
         await pressed('Move',true);
         assert.deepEqual(await doc(),original,'arming either tool is not a document edit');

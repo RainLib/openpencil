@@ -131,13 +131,19 @@ def candidate(root, evidence, with_r83_navigation=False):
             low, high = reds.getextrema()
             assert (185 <= high <= 205 if theme == "dark" else low <= 24), f"neutral file label ink {case}: {low}–{high}"
             changed(crop(base, 0, 12, 137, 40), crop(cur, 0, 12, 137, 40), f"document group must visibly change {case}")
-            no_change(crop(base, 300, 0, w, 52), crop(cur, 300, 0, w, 52), f"right app row changed {case}")
             if with_r83_navigation:
                 # R83 owns the left sidebar pixels below the app bar. Keep a
-                # separate negative over the neighboring canvas instead.
-                no_change(crop(base, 386, 52, w, 96), crop(cur, 386, 52, w, 96),
+                # separate negative over the neighboring canvas and allow
+                # its measured half-pixel antialiasing at the header seam.
+                no_change(crop(base, 300, 0, w, 51.5), crop(cur, 300, 0, w, 51.5),
+                          f"right app row above the sidebar seam changed {case}")
+                no_change(crop(base, 386, 51.5, w, 52), crop(cur, 386, 51.5, w, 52),
+                          f"right app row outside the sidebar seam changed {case}")
+                no_change(crop(base, 386.5, 52, w, 96), crop(cur, 386.5, 52, w, 96),
                           f"paint outside the new sidebar changed {case}")
             else:
+                no_change(crop(base, 300, 0, w, 52), crop(cur, 300, 0, w, 52),
+                          f"right app row changed {case}")
                 no_change(crop(base, 0, 52, 380, 96), crop(cur, 0, 52, 380, 96),
                           f"rest sidebar shoulder changed {case}")
             for x in (54, 96, 133.5, 145):

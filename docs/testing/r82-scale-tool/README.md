@@ -1,5 +1,7 @@
 # R82 · Persistent Scale tool
 
+The integrated release passed both product replays, including the actual save/open round trip. [Release measurements and captures](../r82-r84-release/README.md)
+
 ## Live Pen reference
 
 The reference used `https://app.pen.dev/` in fresh anonymous Chrome profiles. Each page was taken offline before authoring the scratch geometry. The two lanes use `1298 × 1029` and `820 × 900` CSS pixels at DPR 2. No account, personal file, clipboard, internal editor state, or page code was accessed. Inputs go through Chrome and are checked for `isTrusted`. The existing [R80 receipt](../r80-canvas-tool-rail/README.md) covers Move Tools geometry, menu choices and Escape focus return.
