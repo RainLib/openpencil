@@ -94,6 +94,11 @@ pub struct SlidesPanelState {
     pub pressed: Option<SlidesPanelTarget>,
     /// The reorder gesture in flight, once the pointer has moved.
     pub drag: Option<SlidesDrag>,
+    /// Offset from the pointer to the top of a captured scrollbar thumb.
+    pub scrollbar_grab: Option<f32>,
+    /// Transient keyboard/assistive focus, independent of the current slide.
+    pub focus: Option<SlidesPanelTarget>,
+    pub focus_visible: bool,
     /// Whether the action bar's export dropdown is showing.
     pub export_menu_open: bool,
     /// Vertical scroll of the slide list.
@@ -112,7 +117,14 @@ impl SlidesPanelState {
     /// being drawn would otherwise strand an open menu that reappears —
     /// still open — the next time the tab is shown.
     pub fn clear_pointer(&mut self) -> bool {
-        let live = self.hover.is_some() || self.pressed.is_some() || self.drag.is_some();
+        let live = self.hover.is_some()
+            || self.pressed.is_some()
+            || self.drag.is_some()
+            || self.scrollbar_grab.is_some()
+            || self.focus.is_some();
+        self.scrollbar_grab = None;
+        self.focus = None;
+        self.focus_visible = false;
         self.hover = None;
         self.pressed = None;
         self.drag = None;
@@ -125,6 +137,14 @@ impl SlidesPanelState {
     pub fn close_export_menu(&mut self) -> bool {
         let was_open = self.export_menu_open;
         self.export_menu_open = false;
+        if was_open
+            && matches!(
+                self.focus,
+                Some(SlidesPanelTarget::ExportAllSlides | SlidesPanelTarget::ExportSelectedSlides)
+            )
+        {
+            self.focus = Some(SlidesPanelTarget::ExportMenu);
+        }
         // A hover left on a menu row belongs to a menu that no longer
         // exists; it would light the row up again the moment the menu
         // reopened, before the cursor had moved.
@@ -212,6 +232,7 @@ mod tests {
             }),
             export_menu_open: false,
             scroll: ScrollState { offset: 24.0 },
+            ..SlidesPanelState::default()
         };
         assert!(state.clear_pointer());
         assert_eq!(state.tab, LeftPanelTab::Slides);

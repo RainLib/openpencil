@@ -66,6 +66,8 @@ pub struct RegionPlacement {
     pub ai_chat_rect: Option<Rect>,
     /// Floating status pill rect, `None` when the canvas is too narrow.
     pub status_bar_rect: Option<Rect>,
+    /// Visible navigator rail (including the native touch sheet content rect).
+    pub slides_rail: Option<Rect>,
     /// Exact painted anchor, including host window controls.
     pub dashboard_trigger: Rect,
     /// Exact painted TopBar file control.
@@ -90,6 +92,7 @@ pub fn editor_tree_update(
         viewport_height,
         ai_chat_rect,
         status_bar_rect,
+        slides_rail,
         dashboard_trigger,
         file_menu_trigger,
     } = placement;
@@ -183,6 +186,16 @@ pub fn editor_tree_update(
         focus
     };
     let mut tree = assemble_tree_update(window_bounds, &placed, focus);
+    if let Some(rail) = slides_rail {
+        crate::widgets::slides_panel_accessibility::extend(
+            &mut tree,
+            state,
+            scene,
+            rail,
+            (viewport_width, viewport_height),
+            now_ms,
+        );
+    }
     if let Some(panel) = property_panel.as_ref() {
         crate::widgets::property_panel::mixed_stroke_edges::accessibility::extend(
             &mut tree,

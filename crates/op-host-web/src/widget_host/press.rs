@@ -152,6 +152,10 @@ impl WidgetHost {
             .editor_ui
             .editor_chrome_motion
             .keyboard_focus = None;
+        if op_editor_ui::widgets::slides_panel_accessibility::blur(&mut self.editor_state) {
+            self.mark_dirty();
+        }
+
         self.last_viewport_w = viewport_width;
         self.last_viewport_h = viewport_height;
         self.last_cursor_x = x;

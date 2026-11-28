@@ -1,0 +1,328 @@
+//! Accessible Slides navigation. Rows name their authored boards and share
+//! the scroller's geometry with paint and hit-test. This cursor does not
+//! change the document selection, which owns the PDF subset.
+use std::hash::{DefaultHasher, Hash, Hasher};
+
+use accesskit::{Action, Node, NodeId, Role, TreeUpdate};
+use op_editor_core::{
+    editor_ui_state::editor_chrome_motion::ChromeControl, EditorState, LeftPanelTab,
+    SlidesPanelTarget as Target,
+};
+
+use super::{
+    deck_boards::{self, BoardChip},
+    host_canvas_geometry as geometry, slides_panel_flow as flow, SlidesPanelLayout,
+};
+use crate::{layout_scene::LayoutScene, Rect};
+
+// Reserved high namespaces, still below JavaScript's safe integer limit.
+// In particular ordinary five-digit widget IDs can fall in Run Settings'
+// model route, which reserves a contiguous range.
+const KEY_NAMESPACE: u64 = 0x0005_0000_0000_0000;
+pub const TREE: u64 = KEY_NAMESPACE;
+const PRESENT: u64 = KEY_NAMESPACE + 1;
+pub const EXPORT: u64 = KEY_NAMESPACE + 2;
+pub const MENU: u64 = KEY_NAMESPACE + 3;
+const EXPORT_ALL: u64 = KEY_NAMESPACE + 4;
+const EXPORT_SELECTED: u64 = KEY_NAMESPACE + 5;
+const ROW_PREFIX: u64 = 0x0004_0000_0000_0000;
+
+pub fn is_row(id: u64) -> bool {
+    id >> 48 == ROW_PREFIX >> 48
+}
+
+pub fn is_control(id: u64) -> bool {
+    matches!(id, PRESENT | EXPORT | EXPORT_ALL | EXPORT_SELECTED) || is_row(id)
+}
+
+fn row_id(board: &BoardChip) -> u64 {
+    let mut hash = DefaultHasher::new();
+    board.id.hash(&mut hash);
+    ROW_PREFIX | (hash.finish() & 0x0000_FFFF_FFFF_FFFF)
+}
+
+fn id(target: Target, chips: &[BoardChip]) -> Option<NodeId> {
+    Some(NodeId(match target {
+        Target::Slide(index) => row_id(chips.get(index)?),
+        Target::Present => PRESENT,
+        Target::ExportMenu => EXPORT,
+        Target::ExportAllSlides => EXPORT_ALL,
+        Target::ExportSelectedSlides => EXPORT_SELECTED,
+        _ => return None,
+    }))
+}
+
+fn enabled(target: Target, layout: &SlidesPanelLayout) -> bool {
+    match target {
+        Target::Slide(index) => layout.visible_row_rect(index).is_some(),
+        Target::Present => layout.actions.present.size.x > 0.0,
+        Target::ExportMenu => layout.actions.export.size.x > 0.0,
+        Target::ExportAllSlides | Target::ExportSelectedSlides => {
+            layout.actions.menu.is_some() && layout.actions.row_enabled(target)
+        }
+        _ => false,
+    }
+}
+
+pub fn resolve(raw: u64, layout: &SlidesPanelLayout, chips: &[BoardChip]) -> Option<Target> {
+    let target = match raw {
+        PRESENT => Target::Present,
+        EXPORT => Target::ExportMenu,
+        EXPORT_ALL => Target::ExportAllSlides,
+        EXPORT_SELECTED => Target::ExportSelectedSlides,
+        _ if is_row(raw) => Target::Slide(chips.iter().position(|chip| row_id(chip) == raw)?),
+        _ => return None,
+    };
+    (enabled(target, layout)
+        && (layout.actions.menu.is_none()
+            || matches!(
+                target,
+                Target::ExportMenu | Target::ExportAllSlides | Target::ExportSelectedSlides
+            )))
+    .then_some(target)
+}
+
+pub fn focus(state: &mut EditorState, layout: &SlidesPanelLayout, target: Target) {
+    state.editor_ui.editor_chrome_motion.keyboard_focus = None;
+    let panel = &mut state.editor_ui.slides_panel;
+    panel.focus = Some(target);
+    panel.focus_visible = true;
+    if let Target::Slide(index) = target {
+        panel.scroll.offset = layout.reveal_offset(index);
+    }
+}
+
+pub fn blur(state: &mut EditorState) -> bool {
+    let panel = &mut state.editor_ui.slides_panel;
+    panel.focus_visible = false;
+    panel.focus.take().is_some()
+}
+
+fn control(role: Role, rect: Rect, label: impl Into<Box<str>>, actionable: bool) -> Node {
+    let mut node = Node::new(role);
+    node.set_label(label);
+    node.set_bounds(accesskit::Rect {
+        x0: f64::from(rect.origin.x),
+        y0: f64::from(rect.origin.y),
+        x1: f64::from(rect.origin.x + rect.size.x),
+        y1: f64::from(rect.origin.y + rect.size.y),
+    });
+    if actionable {
+        node.add_action(Action::Focus);
+        node.add_action(Action::Click);
+    }
+    node
+}
+
+pub fn available(state: &EditorState, now_ms: u64) -> bool {
+    !super::editor_menus::higher_surface(state, now_ms)
+        && !super::editor_menus::layer_open(state)
+        && !super::editor_menus::shape_open(state)
+}
+
+pub(crate) fn extend(
+    tree: &mut TreeUpdate,
+    state: &EditorState,
+    scene: &LayoutScene,
+    rail: Rect,
+    viewport: (f32, f32),
+    now_ms: u64,
+) {
+    let (w, h) = viewport;
+    if !available(state, now_ms) {
+        return;
+    }
+    let chips = flow::slides(state);
+    let Some(layout) = flow::layout(state, &chips, scene, rail, h) else {
+        return;
+    };
+    let active =
+        deck_boards::active_chip_index(&chips, scene, state, geometry::canvas_rect(state, w, h));
+    let panel_focus = state.editor_ui.slides_panel.focus;
+    let mut rows = Vec::new();
+    let labels = flow::tab_row_desc(state);
+    for (index, bounds) in layout.visible_rows() {
+        let board = &chips[index];
+        let name = if board.name.is_empty() {
+            format!("{}", index + 1)
+        } else {
+            board.name.clone()
+        };
+        let mut row = control(Role::TreeItem, bounds, name, true);
+        row.set_selected(
+            state
+                .selection
+                .contains(&op_editor_core::NodeId::new(board.id.clone())),
+        );
+        row.set_position_in_set(index + 1);
+        row.set_size_of_set(chips.len());
+        rows.push((NodeId(row_id(board)), row));
+    }
+    let mut list = control(Role::Tree, layout.list, labels.slides_label, false);
+    list.set_children(rows.iter().map(|(id, _)| *id).collect::<Vec<_>>());
+    let stop = panel_focus
+        .filter(|target| matches!(target, Target::Slide(_)) && enabled(*target, &layout))
+        .or_else(|| {
+            active
+                .map(Target::Slide)
+                .filter(|target| enabled(*target, &layout))
+        })
+        .and_then(|target| id(target, &chips))
+        .or_else(|| rows.first().map(|(id, _)| *id));
+    if let Some(stop) = stop {
+        list.set_active_descendant(stop);
+    }
+    let actions = flow::action_labels(state, layout.actions.selected_slides);
+    let mut export = control(Role::Button, layout.actions.export, actions.export, true);
+    export.set_expanded(layout.actions.menu.is_some());
+    let mut root_children = vec![NodeId(TREE), NodeId(PRESENT), NodeId(EXPORT)];
+    let mut nodes = vec![
+        (NodeId(TREE), list),
+        (
+            NodeId(PRESENT),
+            control(Role::Button, layout.actions.present, actions.present, true),
+        ),
+    ];
+    nodes.extend(rows);
+    if let Some(bounds) = layout.actions.menu {
+        let mut menu = control(Role::Menu, bounds, actions.export, false);
+        menu.set_children(vec![NodeId(EXPORT_ALL), NodeId(EXPORT_SELECTED)]);
+        export.set_controls(vec![NodeId(MENU)]);
+        root_children.push(NodeId(MENU));
+        nodes.push((NodeId(MENU), menu));
+        for (index, (target, label)) in [
+            (Target::ExportAllSlides, actions.export_all),
+            (
+                Target::ExportSelectedSlides,
+                actions.export_selected.as_str(),
+            ),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let rect = layout
+                .actions
+                .menu_row_rect(index)
+                .expect("laid-out menu row");
+            let enabled = enabled(target, &layout);
+            let mut row = control(Role::MenuItem, rect, label, enabled);
+            if !enabled {
+                row.set_disabled();
+            }
+            nodes.push((id(target, &chips).expect("fixed menu id"), row));
+        }
+    }
+    nodes.push((NodeId(EXPORT), export));
+    if !state.chat.focused && state.ui.property_focus.is_none() {
+        if let Some(focus) = panel_focus
+            .filter(|target| enabled(*target, &layout))
+            .and_then(|target| id(target, &chips))
+        {
+            tree.focus = focus;
+        }
+    }
+
+    if let Some((_, root)) = tree.nodes.iter_mut().find(|(id, _)| id.0 == 0) {
+        let mut children = root.children().to_vec();
+        // Immediately after the Slides tab; before the Inspector and canvas.
+        let position = children
+            .iter()
+            .position(|id| id.0 == 1012)
+            .map_or(1, |i| i + 1);
+        children.splice(position..position, root_children);
+        root.set_children(children);
+    }
+    tree.nodes.extend(nodes);
+}
+
+/// Return the same actions as pointer release. The browser handles
+/// ordinary Tab order using the mirror; the native keyboard advances
+/// only once the user has entered the Slides rail.
+pub fn key(
+    state: &mut EditorState,
+    layout: &SlidesPanelLayout,
+    active: Option<usize>,
+    key: &str,
+    shift: bool,
+    tab_in_host: bool,
+) -> Option<flow::SlidesRelease> {
+    let panel = state.editor_ui.slides_panel;
+    if layout.actions.menu.is_some() {
+        let all = Target::ExportAllSlides;
+        let last = if layout.actions.selected_enabled {
+            Target::ExportSelectedSlides
+        } else {
+            all
+        };
+        let current = panel.focus.filter(|t| *t == all || *t == last);
+        let next = match key {
+            "Escape" => {
+                state.editor_ui.slides_panel.close_export_menu();
+                focus(state, layout, Target::ExportMenu);
+                return Some(flow::SlidesRelease::Cancelled);
+            }
+            "Home" => all,
+            "End" => last,
+            "Tab" | "ArrowDown" | "ArrowUp" => {
+                let reverse = key == "ArrowUp" || (key == "Tab" && shift);
+                match current {
+                    None if reverse => last,
+                    None => all,
+                    Some(t) if t == all => last,
+                    _ => all,
+                }
+            }
+            "Enter" | " " => {
+                if let Some(current) = current {
+                    return Some(flow::activate(state, current, true));
+                }
+                all
+            }
+            _ => return None,
+        };
+        focus(state, layout, next);
+        return Some(flow::SlidesRelease::Cancelled);
+    }
+    if layout.count == 0 {
+        return None;
+    }
+    let first = || {
+        active
+            .filter(|index| layout.visible_row_rect(*index).is_some())
+            .or_else(|| layout.visible_rows().first().map(|(index, _)| *index))
+            .map_or(Target::Present, Target::Slide)
+    };
+    let next = match (key, panel.focus) {
+        ("Enter" | " ", Some(target)) if enabled(target, layout) => {
+            return Some(flow::activate(state, target, true));
+        }
+        ("ArrowDown", Some(Target::Slide(index))) => {
+            Target::Slide((index + 1).min(layout.count - 1))
+        }
+        ("ArrowUp", Some(Target::Slide(index))) => Target::Slide(index.saturating_sub(1)),
+        ("Home", Some(Target::Slide(_))) => Target::Slide(0),
+        ("End", Some(Target::Slide(_))) => Target::Slide(layout.count - 1),
+        ("Tab", Some(Target::Slide(_))) if tab_in_host && !shift => Target::Present,
+        ("Tab", Some(Target::ExportMenu)) if tab_in_host && shift => Target::Present,
+        ("Tab", Some(Target::Present)) if tab_in_host && shift => first(),
+        ("Tab", Some(Target::Present)) if tab_in_host => Target::ExportMenu,
+        ("Tab", Some(Target::Slide(_))) if tab_in_host && shift => {
+            blur(state);
+            state.editor_ui.editor_chrome_motion.keyboard_focus =
+                Some(ChromeControl::WorkspaceTab(LeftPanelTab::Slides));
+            return Some(flow::SlidesRelease::Cancelled);
+        }
+        ("Tab", None)
+            if tab_in_host
+                && !shift
+                && state.editor_ui.editor_chrome_motion.keyboard_focus
+                    == Some(ChromeControl::WorkspaceTab(LeftPanelTab::Slides)) =>
+        {
+            first()
+        }
+        ("Tab" | "Escape", Some(_)) if tab_in_host && blur(state) => return None,
+        _ => return None,
+    };
+    focus(state, layout, next);
+    Some(flow::SlidesRelease::Cancelled)
+}

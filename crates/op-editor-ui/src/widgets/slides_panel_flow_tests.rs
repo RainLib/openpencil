@@ -52,7 +52,14 @@ fn scene() -> LayoutScene {
 
 fn laid_out(state: &EditorState) -> (Vec<BoardChip>, SlidesPanelLayout) {
     let chips = slides(state);
-    let layout = layout(state, &chips, &scene(), PANEL).expect("the rail has room");
+    let layout = layout(
+        state,
+        &chips,
+        &scene(),
+        PANEL,
+        PANEL.origin.y + PANEL.size.y,
+    )
+    .expect("the rail has room");
     (chips, layout)
 }
 
@@ -129,7 +136,7 @@ fn the_rail_body_starts_below_the_tab_row() {
     let content = layers_content_rect(&deck, PANEL);
     assert_eq!(
         content.origin.y,
-        PANEL.origin.y + crate::widgets::slides_panel::SLIDES_TAB_ROW_HEIGHT
+        PANEL.origin.y + tab_row(&deck, PANEL).unwrap().row.size.y
     );
 }
 
@@ -152,7 +159,14 @@ fn a_stale_slides_tab_cannot_strand_a_document_with_nothing_to_list() {
     let mut empty = deck_state(r#"{"version":"1.0.0","children":[]}"#);
     empty.editor_ui.slides_panel.tab = LeftPanelTab::Slides;
     assert!(!slides_tab_active(&empty));
-    assert!(layout(&empty, &slides(&empty), &scene(), PANEL).is_none());
+    assert!(layout(
+        &empty,
+        &slides(&empty),
+        &scene(),
+        PANEL,
+        PANEL.origin.y + PANEL.size.y
+    )
+    .is_none());
 }
 
 #[test]
@@ -332,6 +346,7 @@ fn the_wheel_scrolls_the_list_only_over_the_rail() {
         &[DEFAULT_BOARD_ASPECT; 20],
         0.0,
         crate::widgets::SlidesActionState::default(),
+        PANEL.origin.y + PANEL.size.y,
     )
     .expect("layout");
     let over = Point2D::new(120.0, 300.0);
@@ -467,7 +482,14 @@ fn the_layers_tab_gets_no_action_bar() {
     deck.editor_ui.slides_panel.tab = LeftPanelTab::Layers;
     let chips = slides(&deck);
     assert!(
-        layout(&deck, &chips, &scene(), PANEL).is_none(),
+        layout(
+            &deck,
+            &chips,
+            &scene(),
+            PANEL,
+            PANEL.origin.y + PANEL.size.y
+        )
+        .is_none(),
         "no slides layout under the Layers tab means no bar and no menu"
     );
     // The tab row is still there — the rail keeps working, it just has
@@ -549,14 +571,22 @@ fn the_menus_chrome_swallows_presses_meant_for_the_rows_it_covers() {
     let mut deck = deck_state(&source);
     deck.editor_ui.slides_panel.export_menu_open = true;
     let chips = slides(&deck);
-    let l = layout(&deck, &chips, &scene, PANEL).expect("the rail has room");
+    let l = layout(&deck, &chips, &scene, PANEL, PANEL.origin.y + PANEL.size.y)
+        .expect("the rail has room");
     let menu = l.actions.menu.expect("open");
     let padding = Point2D::new(menu.origin.x + 4.0, menu.origin.y + 2.0);
 
     // There really is a slide row under that point — otherwise the test
     // would pass for the wrong reason.
     let plain = deck_state(&source);
-    let plain_layout = layout(&plain, &slides(&plain), &scene, PANEL).expect("layout");
+    let plain_layout = layout(
+        &plain,
+        &slides(&plain),
+        &scene,
+        PANEL,
+        PANEL.origin.y + PANEL.size.y,
+    )
+    .expect("layout");
     assert_eq!(plain_layout.actions.menu, None, "the control has no menu");
     assert!(
         plain_layout.row_at(padding).is_some(),

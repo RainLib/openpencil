@@ -45,6 +45,7 @@ use op_editor_ui::accessibility_regions::{
     GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID, LAYER_MENU_ID, PRIMITIVES_MENU_ID,
     RUN_SETTINGS_DIALOG_ID, RUN_SETTINGS_SEARCH_ID, ZOOM_MENU_ID, ZOOM_TRIGGER_ID,
 };
+use op_editor_ui::widgets::slides_panel_accessibility as slides;
 
 /// `data-*` attribute holding the stable `accesskit::NodeId` of a mirror
 /// element. The event-routing layer reads it back to map a DOM event to a
@@ -203,6 +204,26 @@ impl A11yDomMirror {
             self.reconcile_children(&self.container, tree.nodes.iter().map(|(id, _)| *id));
         }
 
+        // Only the current, visible slide participates in sequential Tab.
+        // Other rows remain actionable by arrows or assistive technology.
+        if let Some((_, list)) = tree.nodes.iter().find(|(id, _)| id.0 == slides::TREE) {
+            if let Some(el) = self.elements.get(&NodeId(slides::TREE)) {
+                let _ = el.set_attribute("tabindex", "-1");
+            }
+            for row in list.children() {
+                if let Some(el) = self.elements.get(row) {
+                    let _ = el.set_attribute(
+                        "tabindex",
+                        if Some(*row) == list.active_descendant() {
+                            "0"
+                        } else {
+                            "-1"
+                        },
+                    );
+                }
+            }
+        }
+
         // Active dialogs own focus. The ordinary dock preserves browser
         // focus while it animates. Goodies pointer dismissals go to the editor.
         if was_goodies
@@ -237,6 +258,8 @@ impl A11yDomMirror {
             || focus_file
             || focus_zoom
             || focus_stroke_edge
+            || slides::is_control(tree.focus.0)
+            || focused_id.is_some_and(|id| slides::is_control(id.0))
         {
             self.elements.get(&tree.focus)
         } else if was_search || was_zoom || was_file {
@@ -370,13 +393,26 @@ impl A11yDomMirror {
                 let _ = el.remove_attribute(name);
             }
         }
+        if Self::node_id_for_target(el.as_ref()).is_some_and(|id| slides::is_row(id.0)) {
+            for (attr, value) in [
+                ("aria-posinset", node.position_in_set()),
+                ("aria-setsize", node.size_of_set()),
+            ] {
+                if let Some(value) = value {
+                    let _ = el.set_attribute(attr, &value.to_string());
+                }
+            }
+        }
         let _ = el.set_attribute("tabindex", if node.is_disabled() { "-1" } else { "0" });
         if node.role() == Role::MenuItem {
             let _ = el.set_attribute("tabindex", "-1");
         }
-        if Self::node_id_for_target(el.as_ref())
-            .is_some_and(|id| matches!(id.0, FILE_MENU_TRIGGER_ID | ZOOM_TRIGGER_ID))
-        {
+        if Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
+            matches!(
+                id.0,
+                FILE_MENU_TRIGGER_ID | ZOOM_TRIGGER_ID | slides::EXPORT
+            )
+        }) {
             let _ = el.set_attribute("aria-haspopup", "menu");
         }
         if node.controls().is_empty() {
@@ -559,6 +595,13 @@ fn tree_signature(tree: &TreeUpdate) -> u64 {
         node.label().unwrap_or("").hash(&mut h);
         node.value().unwrap_or("").hash(&mut h);
         node.is_selected().hash(&mut h);
+        if id.0 == slides::TREE {
+            node.active_descendant().hash(&mut h);
+        }
+        if slides::is_row(id.0) {
+            node.position_in_set().hash(&mut h);
+            node.size_of_set().hash(&mut h);
+        }
         if is_editor_navigation_node(id.0) {
             node.description().unwrap_or("").hash(&mut h);
             node.active_descendant().hash(&mut h);

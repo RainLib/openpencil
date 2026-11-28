@@ -247,6 +247,7 @@ pub fn layout(
     chips: &[BoardChip],
     scene: &LayoutScene,
     panel: Rect,
+    viewport_bottom: f32,
 ) -> Option<SlidesPanelLayout> {
     if !slides_tab_active(state) {
         return None;
@@ -257,6 +258,7 @@ pub fn layout(
         &board_aspects(chips, scene),
         state.editor_ui.slides_panel.scroll.offset,
         action_state(state, chips),
+        viewport_bottom,
     )
 }
 
@@ -264,9 +266,8 @@ pub fn layout(
 ///
 /// Owned rather than `&'static str` because one of them carries a count
 /// and has to be formatted. Resolved here so both hosts get the same
-/// four strings from one place — the labels decide nothing about
-/// geometry (the bar splits its width evenly and the menu takes the
-/// rail's), so this is presentation only.
+/// four strings from one place. The geometry also leaves room for the
+/// disclosure and truncates long localized labels without shrinking the hit target.
 pub struct SlidesActionText {
     pub present: &'static str,
     pub export: &'static str,
@@ -318,6 +319,7 @@ pub fn widget<'a>(
         // alone. Hover is still TRACKED during the drag — the release
         // checks it to tell a drop from a click.
         hover: panel.hover.filter(|_| !dragging),
+        focus: panel.focus.filter(|_| panel.focus_visible && !dragging),
         drag: panel.drag,
         thumbnails_supported: state.editor_ui.slide_thumbnails_supported,
         tabs,
@@ -349,6 +351,8 @@ pub fn press(state: &mut EditorState, layout: &SlidesPanelLayout, point: Point2D
         panel.pressed = None;
         panel.hover = None;
         panel.drag = None;
+        panel.focus = None;
+        panel.focus_visible = false;
         return SlidesPress::Claimed(None);
     }
     if !layout.contains_point(point) {
@@ -357,6 +361,23 @@ pub fn press(state: &mut EditorState, layout: &SlidesPanelLayout, point: Point2D
     let hit = layout.hit(point);
     let panel = &mut state.editor_ui.slides_panel;
     panel.pressed = hit;
+    panel.focus = None;
+    panel.focus_visible = false;
+    if !layout.actions.over_menu(point)
+        && layout
+            .scrollbar_track()
+            .is_some_and(|track| track.contains(point))
+    {
+        if let Some(thumb) = layout.scrollbar_thumb() {
+            let grab = if point.y >= thumb.origin.y && point.y <= thumb.origin.y + thumb.size.y {
+                point.y - thumb.origin.y
+            } else {
+                thumb.size.y * 0.5
+            };
+            panel.scrollbar_grab = Some(grab);
+            layout.scroll_to_thumb(&mut panel.scroll, point.y - grab);
+        }
+    }
     // Seed hover from the press so a pointer that never sent a move
     // (touch, a synthesized click) can still activate on release.
     panel.hover = hit;
@@ -380,6 +401,11 @@ pub fn press(state: &mut EditorState, layout: &SlidesPanelLayout, point: Point2D
 pub fn cursor_move(state: &mut EditorState, layout: &SlidesPanelLayout, point: Point2D) -> bool {
     let hover = layout.hit(point);
     let panel = &mut state.editor_ui.slides_panel;
+    if let Some(grab) = panel.scrollbar_grab {
+        let before = panel.scroll.offset;
+        layout.scroll_to_thumb(&mut panel.scroll, point.y - grab);
+        return before != panel.scroll.offset;
+    }
     let mut changed = panel.hover != hover;
     panel.hover = hover;
     if let Some(drag) = panel.drag.as_mut() {
@@ -430,8 +456,10 @@ impl SidebarPointerSurface<'_> {
         match self {
             Self::Slides(layout) => {
                 let changed = cursor_move(state, layout, point);
-                let owns =
-                    layout.contains_point(point) || state.editor_ui.slides_panel.drag.is_some();
+                let panel = &state.editor_ui.slides_panel;
+                let owns = layout.contains_point(point)
+                    || panel.drag.is_some()
+                    || panel.scrollbar_grab.is_some();
                 (owns, changed)
             }
             Self::Tabs(tabs) => (
@@ -449,6 +477,9 @@ pub fn release(state: &mut EditorState, layout: &SlidesPanelLayout) -> SlidesRel
     let panel = &mut state.editor_ui.slides_panel;
     let pressed = panel.pressed.take();
     let drag = panel.drag.take();
+    if panel.scrollbar_grab.take().is_some() {
+        return SlidesRelease::Cancelled;
+    }
     // A press on bare panel chrome armed nothing, so its release has
     // nothing to close.
     let Some(pressed) = pressed else {
@@ -469,7 +500,26 @@ pub fn release(state: &mut EditorState, layout: &SlidesPanelLayout) -> SlidesRel
     if hover != Some(pressed) {
         return SlidesRelease::Cancelled;
     }
-    match pressed {
+    activate(state, pressed, false)
+}
+
+/// Keyboard and pointer activation share the same real host outcome and
+/// export request. The callers validate availability with the current layout.
+pub fn activate(
+    state: &mut EditorState,
+    target: SlidesPanelTarget,
+    keyboard: bool,
+) -> SlidesRelease {
+    use SlidesPanelTarget::*;
+    let panel = &mut state.editor_ui.slides_panel;
+    if matches!(
+        target,
+        Slide(_) | Present | ExportMenu | ExportAllSlides | ExportSelectedSlides
+    ) {
+        panel.focus = Some(target);
+        panel.focus_visible = keyboard;
+    }
+    match target {
         SlidesPanelTarget::ChatTab => SlidesRelease::SelectTab(LeftPanelTab::Chat),
         SlidesPanelTarget::LayersTab => SlidesRelease::SelectTab(LeftPanelTab::Layers),
         SlidesPanelTarget::SlidesTab => SlidesRelease::SelectTab(LeftPanelTab::Slides),
@@ -477,7 +527,14 @@ pub fn release(state: &mut EditorState, layout: &SlidesPanelLayout) -> SlidesRel
         SlidesPanelTarget::Present => SlidesRelease::Present,
         SlidesPanelTarget::ExportMenu => {
             let ui = &mut state.editor_ui.slides_panel;
-            ui.export_menu_open = !ui.export_menu_open;
+            if ui.export_menu_open {
+                ui.close_export_menu();
+            } else {
+                ui.export_menu_open = true;
+                if keyboard {
+                    ui.focus = Some(ExportAllSlides);
+                }
+            }
             SlidesRelease::ToggleExportMenu
         }
         SlidesPanelTarget::ExportAllSlides => {
@@ -596,12 +653,17 @@ pub fn scroll(
     if !layout.contains_point(point) {
         return None;
     }
-    let max = layout.max_scroll();
-    Some(crate::util::scroll_by_max(
-        &mut state.editor_ui.slides_panel.scroll,
-        -delta_y,
-        max,
-    ))
+    if layout.actions.menu.is_some() || !layout.list.contains(point) {
+        // The title, menu and pinned footer are not part of the scroller,
+        // but a wheel over chrome must not zoom the canvas behind it.
+        return Some(false);
+    }
+    let panel = &mut state.editor_ui.slides_panel;
+    let changed = crate::util::scroll_by_max(&mut panel.scroll, -delta_y, layout.max_scroll());
+    if changed {
+        panel.hover = None;
+    }
+    Some(changed)
 }
 
 #[cfg(test)]

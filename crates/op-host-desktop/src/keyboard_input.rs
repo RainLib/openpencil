@@ -59,6 +59,16 @@ impl DesktopApp {
             self.request_redraw(true);
             return;
         }
+        if !self.zoom_modifier
+            && !self.alt_modifier
+            && !self.host.input_active_pub()
+            && self
+                .host
+                .apply_slides_key(navigation_key, self.shift_modifier)
+        {
+            self.request_redraw(true);
+            return;
+        }
         if preview_shortcut
             && !self.host.input_active_pub()
             && op_editor_ui::widgets::editor_navigation::available(self.host.editor_state())

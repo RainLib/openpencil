@@ -553,6 +553,8 @@ impl WidgetHostNative {
             }
         }
 
+        self.paint_slides_menu(frame, viewport_width, viewport_height);
+
         let ui = &self.editor_state.editor_ui;
 
         // 9. Primitives — same overlay tier as the locale picker.

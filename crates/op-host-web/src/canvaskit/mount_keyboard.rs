@@ -112,6 +112,18 @@ pub(super) fn register_keyboard_listeners(
                 }
                 return;
             }
+            if !is_mod
+                && !evt.alt_key()
+                && !dom_text
+                && !b.host.input_active()
+                && b.host.apply_slides_key(&key, shift)
+            {
+                evt.prevent_default();
+                crate::repaint_coalescer::request();
+                drop(b);
+                crate::dom_io::drain_pending_file_action(&inner);
+                return;
+            }
             if is_mod
                 && !shift
                 && !evt.alt_key()

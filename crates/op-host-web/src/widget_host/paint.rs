@@ -450,6 +450,8 @@ impl WidgetHost {
             );
         }
 
+        self.paint_slides_menu(&mut *backend, viewport_width, viewport_height);
+
         // Bound here rather than at the top of the pass: the rail section
         // above needs `&mut self.editor_state` to reveal the selection, and a
         // chrome-wide immutable borrow would outlive it.

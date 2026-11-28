@@ -7,7 +7,7 @@
 
 use super::*;
 use crate::widgets::slides_panel::{
-    SlidesPanelLayout, SlidesPanelTabs, SlidesTabRow, DEFAULT_BOARD_ASPECT,
+    bottom, SlidesPanelLayout, SlidesPanelTabs, SlidesTabRow, DEFAULT_BOARD_ASPECT,
 };
 use op_editor_core::LeftPanelTab;
 
@@ -17,7 +17,7 @@ const PANEL: Rect = Rect {
 };
 
 fn bar(actions: SlidesActionState) -> SlidesActionLayout {
-    SlidesActionLayout::new(PANEL, PANEL.origin.y + 36.0, actions)
+    SlidesActionLayout::new(PANEL, PANEL.origin.y + 36.0, bottom(PANEL), false, actions)
 }
 
 fn open_menu(selected: usize, supported: bool) -> SlidesActionLayout {
@@ -49,8 +49,8 @@ fn the_bar_sits_on_the_rails_bottom_edge_with_two_buttons_side_by_side() {
     assert_eq!(l.bar.size.x, PANEL.size.x);
 
     assert!(
-        (l.present.size.x - l.export.size.x).abs() < 0.01,
-        "the two buttons split the bar evenly: {:?} vs {:?}",
+        ((l.export.size.x - l.present.size.x) - EXPORT_EXTRA).abs() < 0.01,
+        "the split gives Export its trailing disclosure gutter: {:?} vs {:?}",
         l.present.size,
         l.export.size
     );
@@ -89,7 +89,7 @@ fn the_export_menu_opens_upward_and_stays_inside_the_rail() {
     let l = open_menu(2, true);
     let menu = l.menu.expect("the menu is laid out while open");
     assert!(
-        menu.origin.y + menu.size.y <= l.bar.origin.y,
+        menu.origin.y + menu.size.y <= l.export.origin.y,
         "the menu's bottom clears the bar it hangs off: menu {menu:?}, bar {:?}",
         l.bar
     );
@@ -130,6 +130,8 @@ fn a_short_rail_clamps_the_menu_to_the_list_top_rather_than_over_the_tabs() {
     let l = SlidesActionLayout::new(
         short,
         list_top,
+        bottom(short),
+        false,
         SlidesActionState {
             export_menu_open: true,
             selected_slides: 1,
@@ -250,6 +252,7 @@ fn the_list_band_stops_where_the_bar_starts() {
         &[DEFAULT_BOARD_ASPECT; 12],
         0.0,
         SlidesActionState::default(),
+        bottom(PANEL),
     )
     .expect("a 240x700 rail fits the list");
     assert!(
@@ -277,6 +280,7 @@ fn the_list_band_stops_where_the_bar_starts() {
         &[DEFAULT_BOARD_ASPECT; 12],
         10_000.0,
         SlidesActionState::default(),
+        bottom(PANEL),
     )
     .expect("a 240x700 rail fits the list");
     let last = scrolled
@@ -287,4 +291,29 @@ fn the_list_band_stops_where_the_bar_starts() {
         "the last thumbnail {last:?} is covered by the bar at {:?}",
         scrolled.actions.bar
     );
+}
+
+#[test]
+fn touch_footer_and_popup_rows_keep_44_point_targets() {
+    let l = SlidesActionLayout::new(
+        PANEL,
+        PANEL.origin.y + 90.0,
+        bottom(PANEL),
+        true,
+        SlidesActionState {
+            export_menu_open: true,
+            selected_slides: 1,
+            selected_export_supported: true,
+        },
+    );
+    for button in [
+        l.present,
+        l.export,
+        l.menu_row_rect(0).unwrap(),
+        l.menu_row_rect(1).unwrap(),
+    ] {
+        assert!(button.size.x >= 44.0);
+        assert_eq!(button.size.y, 44.0);
+    }
+    assert!(l.menu.unwrap().origin.y >= PANEL.origin.y + 90.0);
 }

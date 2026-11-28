@@ -230,6 +230,10 @@ impl WidgetHostNative {
             .editor_ui
             .editor_chrome_motion
             .keyboard_focus = None;
+        if op_editor_ui::widgets::slides_panel_accessibility::blur(&mut self.editor_state) {
+            self.mark_dirty();
+        }
+
         // Home is a full-surface first-launch entry and owns every pointer
         // event before document chrome or canvas tiers can see it — but the
         // overlays Home itself opens (agent settings, sign-in modal, the

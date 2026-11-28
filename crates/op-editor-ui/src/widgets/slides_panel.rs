@@ -1,43 +1,22 @@
 //! Slides panel — the left rail's page-navigator tab.
 //!
-//! One row per top-level board, in page order, and a row is a CARD: a
-//! rounded surface one step off the rail, holding a real rendered
-//! thumbnail of the board with a round slide-number chip riding its
-//! top-left corner. Clicking a row frames that board; dragging one
-//! reorders the deck; the bar pinned to the rail's bottom edge presents
-//! the deck and exports it. It is the
-//! deck's only navigator — what a slide IS, which one the camera is on
-//! and how a reorder commits all come from
-//! [`crate::widgets::deck_boards`], so the rail can never disagree with
-//! the presentation about the order.
+//! The dock contains a fixed title, a scrolling set of numbered boards,
+//! and pinned Present/PDF actions. The visual list carries no duplicate
+//! board labels, but its semantic tree names each authored board. Camera
+//! framing and drag-to-reorder retain the shared deck behavior.
 //!
-//! **Rows carry no name.** The board's name is already on the board, as
-//! the frame label the canvas paints above it; repeating it under every
-//! thumbnail bought a second text baseline, a truncation rule and a
-//! taller row for information the user is looking straight at. The list
-//! is a sequence of pictures — the eye counts positions and recognises
-//! slides, which is what a navigator is for.
-//!
-//! **This widget paints a thumbnail PLACEHOLDER, never a thumbnail.**
-//! Rendering a board is platform work — a second skia surface per board
-//! — so the host paints its cached rasters into [`SlidesPanelLayout::thumb_rect`]
-//! after the widget has painted. A host without a local renderer (the
-//! browser) simply paints nothing there and the placeholder stands.
-//! Because the blit lands ON the plate, everything that has to sit above
-//! a thumbnail lives in [`SlidesPanel::paint_overlay`], which every host
-//! calls after its own blit — see that method for the contract.
-//!
-//! Every rect is derived WITHOUT measuring text — rows are a fixed
-//! height for a given rail width — so the host's hit-test and the paint
-//! pass compute the same layout from the same four inputs (panel rect,
-//! row count, board aspect, scroll offset).
+//! Hosts paint thumbnails into the same fitted and clipped rects. Native
+//! uses cached Skia rasters and CanvasKit paints the visible scene nodes;
+//! both put the number, focus ring and drop indicator on top afterwards.
+//! The PDF menu has its own overlay pass so it is not clipped by the dock.
 
+use jian_core::scroll::ScrollState;
 use jian_widgets::centered_text_baseline_y;
 use op_editor_core::{SlidesDrag, SlidesPanelTarget};
 
 use crate::widgets::icons::{draw_icon, Icon};
 use crate::widgets::slides_panel_actions::{
-    SlidesActionLabels, SlidesActionLayout, SlidesActionState, ACTION_BAR_HEIGHT,
+    SlidesActionLabels, SlidesActionLayout, SlidesActionState,
 };
 use crate::widgets::text_metrics;
 use crate::widgets::PaintCx;
@@ -51,12 +30,6 @@ pub const TOUCH_SLIDES_TAB_ROW_HEIGHT: f32 = 52.0;
 pub const TOUCH_SLIDES_TAB_TARGET: f32 = 44.0;
 /// Short alias used inside this module's geometry.
 const TAB_ROW_HEIGHT: f32 = SLIDES_TAB_ROW_HEIGHT;
-/// Height of the bar pinned to the rail's bottom edge.
-///
-/// Kept as the module's own name because the list band is laid out at
-/// `panel − tab row − this`, which is the whole reason the last
-/// thumbnail is never covered by the bar.
-pub const FOOTER_HEIGHT: f32 = ACTION_BAR_HEIGHT;
 /// The rail's one gutter — the tab row starts where the session
 /// selector, the Layers tree and the example pills do. The 12 px the
 /// wider inset costs is handed back by the tighter per-tab padding
@@ -74,56 +47,28 @@ pub(crate) const TAB_GAP: f32 = 2.0;
 /// Gap between a tab's glyph and its label, when it keeps one.
 const TAB_ICON_GAP: f32 = 5.0;
 
-/// Margin between the rail's edge and a card. Shared with the action
-/// bar so the buttons line up with the cards above them.
-pub(super) const ROW_PAD_X: f32 = 10.0;
-/// Padding inside a card, around the thumbnail plate.
-const CARD_PAD: f32 = 10.0;
+/// Margin between the rail's edge and its cards.
+pub(super) const ROW_PAD_X: f32 = 12.0;
+/// The desktop reference holds three different aspect ratios in the same
+/// 160px card and reserves 4px above and below their picture.
+const CARD_PAD: f32 = 4.0;
 const CARD_RADIUS: f32 = 10.0;
-/// Ring width on the selected card.
-const CARD_STROKE: f32 = 2.0;
-/// Vertical gap between cards.
-const ROW_GAP: f32 = 8.0;
-/// Corner radius of the thumbnail plate inside a card. Public because a
-/// host blitting a rendered board has to clip to the same corners the
-/// plate was drawn with, or the picture paints square over a round hole.
-pub const SLIDE_THUMB_RADIUS: f32 = 5.0;
-/// Diameter of the round slide-number chip.
-const CHIP_D: f32 = 22.0;
-/// Chip inset from the card's top-left corner.
+const TITLE_HEIGHT: f32 = 48.0;
+const TITLE_INSET: f32 = 16.0;
+const TITLE_FONT: f32 = 13.0;
+const LIST_PAD_Y: f32 = 12.0;
+const ROW_GAP: f32 = 4.0;
+const SCROLL_GUTTER: f32 = 10.0;
+const SCROLL_MIN_THUMB: f32 = 24.0;
+/// Hosts clip their rendered boards to the same radius as the plate.
+pub const SLIDE_THUMB_RADIUS: f32 = 8.0;
+const CHIP_H: f32 = 19.5;
+const CHIP_PAD_X: f32 = 6.0;
 const CHIP_INSET: f32 = 8.0;
-const CHIP_FONT: f32 = 11.0;
-/// Opacity of the chip's disc. The chip floats over a rendered board
-/// whose colours belong to the DOCUMENT, not the editor, so it carries
-/// its own scrim instead of a theme surface — one disc that stays
-/// legible over a white cover slide and a black one, in either theme.
-const CHIP_SCRIM_ALPHA: f32 = 0.72;
-/// Opacity of the hairline around the disc. A dark scrim alone has no
-/// shape on a dark slide — the number reads but the chip does not — and
-/// a dark deck is exactly the case this panel was built for. The
-/// hairline draws the circle there; the scrim draws it on a light one.
-const CHIP_EDGE_ALPHA: f32 = 0.18;
-/// Rail width the box height is struck at — the shipped default for
-/// `layer_panel_width`. It is a REFERENCE, not a constraint: the rail
-/// resizes freely and the height below does not follow it.
-const REFERENCE_RAIL_W: f32 = 240.0;
-/// Fixed height of every row's thumbnail box.
-///
-/// **The one number that keeps the list a list.** Rows hold this height
-/// whether the page carries 16:9 decks, 3:4 cards or 9:19.5 phone
-/// screens, and whether the rail is dragged to 240 px or 440 — each
-/// board is fitted INTO the box, never the box to the board. Deriving
-/// it from the rail's width instead (so a deck always filled its card)
-/// looked right at one width and absurd at another: a rail dragged wide
-/// gave 500 px slides and a list you could no longer read as a
-/// sequence.
-///
-/// The value is 16:9 at [`REFERENCE_RAIL_W`], so a deck — the common
-/// case — fills its card exactly at the width the rail actually opens
-/// at, and any other width only changes how much margin sits either
-/// side of the picture.
-pub const THUMB_BOX_H: f32 =
-    (REFERENCE_RAIL_W - (ROW_PAD_X + CARD_PAD) * 2.0) / DEFAULT_BOARD_ASPECT;
+const CHIP_FONT: f32 = 12.0;
+/// Constant across dock widths; the picture shrinks on width constraint,
+/// but the list and its drop slots still have a predictable rhythm.
+pub const THUMB_BOX_H: f32 = 152.0;
 /// Fallback board aspect (16:9) for a deck whose boards have no
 /// resolvable bounds yet — the scene may not have been built when the
 /// first frame paints.
@@ -147,6 +92,8 @@ pub use tabs::{text_tabs_fit, SlidesPanelTabs, SlidesTabRow};
 pub struct SlidesPanelLayout {
     pub panel: Rect,
     pub tabs: SlidesPanelTabs,
+    /// Title band and its bottom divider sit outside the scroller.
+    pub title: Rect,
     /// The clipped, scrolling band the rows live in.
     pub list: Rect,
     /// The bar pinned to the rail's bottom edge, and everything on it.
@@ -166,57 +113,54 @@ impl SlidesPanelLayout {
     ///
     /// `aspects` is one width / height per board, in page order.
     ///
-    /// **Rows are a FIXED height and boards are fitted into them.** The
-    /// height is [`THUMB_BOX_H`] and nothing — not the rail's width,
-    /// not the shapes on the page — moves it; only the box's WIDTH
-    /// tracks the rail, so dragging the rail wider spreads margin
-    /// around the pictures rather than growing them. See [`THUMB_BOX_H`]
-    /// for why. It also keeps the drag arithmetic a division instead of
-    /// a scan.
-    ///
-    /// `tabs` is passed in rather than derived because the tab row's
-    /// own geometry depends on the labels, and labels are i18n — which
-    /// this module deliberately knows nothing about. The flow resolves
-    /// both from one place so paint and hit-test cannot disagree.
-    ///
-    /// `None` when the rail is too small to show a row — a list that
-    /// cannot show a slide is worse than no list: it is a strip that
-    /// eats clicks and explains nothing.
-    ///
-    /// **The list band is the panel less the tab row AND less the action
-    /// bar.** That subtraction is the only thing keeping the last
-    /// thumbnail clear of a bar that does not scroll; every rect that
-    /// scrolls is derived from `list`, so there is nowhere else the two
-    /// could disagree.
+    /// Tabs are resolved by the caller. The list fits only in the space
+    /// between the title band and the pinned, independently sized footer.
     pub fn new(
         panel: Rect,
         tabs: SlidesPanelTabs,
         aspects: &[f32],
         offset: f32,
         actions: SlidesActionState,
+        viewport_bottom: f32,
     ) -> Option<Self> {
-        let box_w = panel.size.x - (ROW_PAD_X + CARD_PAD) * 2.0;
+        let count = aspects.len();
+        let title_y = panel.origin.y + tabs.row.size.y;
+        let bar_top = bottom(panel) - super::slides_panel_actions::bar_height(tabs.touch());
+        // On a short window keep at least one hit-testable slice of the
+        // list. Compress the title only after preserving the footer.
+        let room = bar_top - title_y;
+        if room <= 0.0 {
+            return None;
+        }
+        let title = Rect::xywh(
+            panel.origin.x,
+            title_y,
+            panel.size.x,
+            TITLE_HEIGHT.min(room * 0.4),
+        );
+        let list_top = bottom(title);
+        let list = Rect::xywh(panel.origin.x, list_top, panel.size.x, bar_top - list_top);
+        let overflow = stack_height(count) > list.size.y;
+        let box_w = panel.size.x
+            - (ROW_PAD_X + CARD_PAD) * 2.0
+            - if overflow { SCROLL_GUTTER } else { 0.0 };
         if box_w <= 0.0 {
             return None;
         }
         let thumb_box = Point2D::new(box_w, THUMB_BOX_H);
         let thumbs = aspects.iter().map(|a| fit_into(thumb_box, *a)).collect();
-        let count = aspects.len();
-        let tabs_height = tabs.row.size.y;
-        let list_top = panel.origin.y + tabs_height;
-        let list_h = (panel.size.y - tabs_height - FOOTER_HEIGHT).max(0.0);
-        if list_h <= 0.0 {
-            return None;
-        }
-        let list = Rect {
-            origin: Point2D::new(panel.origin.x, list_top),
-            size: Point2D::new(panel.size.x, list_h),
-        };
         let mut layout = Self {
             panel,
             tabs,
+            title,
             list,
-            actions: SlidesActionLayout::new(panel, list_top, actions),
+            actions: SlidesActionLayout::new(
+                panel,
+                list_top,
+                viewport_bottom,
+                tabs.touch(),
+                actions,
+            ),
             offset: 0.0,
             count,
             thumb_box,
@@ -241,10 +185,7 @@ impl SlidesPanelLayout {
     /// Total height of the row stack, including the trailing padding
     /// that keeps the last row clear of the footer.
     pub fn content_height(&self) -> f32 {
-        if self.count == 0 {
-            return 0.0;
-        }
-        ROW_GAP + self.count as f32 * self.row_stride()
+        stack_height(self.count)
     }
 
     /// How far the list can scroll.
@@ -256,28 +197,79 @@ impl SlidesPanelLayout {
     /// row scrolled out of view still has a position, which is what lets
     /// the drag arithmetic work on rows the user cannot see.
     pub fn row_rect(&self, index: usize) -> Rect {
-        Rect {
-            origin: Point2D::new(
-                self.list.origin.x,
-                self.list.origin.y - self.offset + ROW_GAP + index as f32 * self.row_stride(),
-            ),
-            size: Point2D::new(self.list.size.x, self.row_height()),
+        Rect::xywh(
+            self.list.origin.x + ROW_PAD_X,
+            self.list.origin.y - self.offset + LIST_PAD_Y + index as f32 * self.row_stride(),
+            self.thumb_box.x + CARD_PAD * 2.0,
+            self.row_height(),
+        )
+    }
+
+    pub fn card_rect(&self, index: usize) -> Rect {
+        self.row_rect(index)
+    }
+
+    pub fn scrollbar_track(&self) -> Option<Rect> {
+        (self.max_scroll() > 0.0).then(|| {
+            Rect::xywh(
+                self.list.origin.x + self.list.size.x - SCROLL_GUTTER,
+                self.list.origin.y,
+                SCROLL_GUTTER,
+                self.list.size.y,
+            )
+        })
+    }
+
+    pub fn scrollbar_thumb(&self) -> Option<Rect> {
+        let track = self.scrollbar_track()?;
+        let thumb = ScrollState {
+            offset: self.offset,
+        }
+        .thumb(
+            track.size.y,
+            self.content_height(),
+            self.list.size.y,
+            SCROLL_MIN_THUMB,
+        )?;
+        Some(Rect::xywh(
+            track.origin.x + 2.0,
+            track.origin.y + thumb.offset,
+            track.size.x - 4.0,
+            thumb.len,
+        ))
+    }
+
+    pub fn scroll_to_thumb(&self, scroll: &mut ScrollState, top: f32) {
+        if let Some(track) = self.scrollbar_track() {
+            scroll.set_from_thumb(
+                top - track.origin.y,
+                track.size.y,
+                self.content_height(),
+                self.list.size.y,
+                SCROLL_MIN_THUMB,
+            );
         }
     }
 
-    /// The painted card of row `index` — the rounded surface the
-    /// thumbnail sits inside.
-    ///
-    /// Narrower than [`Self::row_rect`] on purpose: the card is the
-    /// visual row, the row rect is the CLICK target, and letting a
-    /// press in the margin beside a card still hit it is what stops the
-    /// list feeling fiddly at the rail's edges.
-    pub fn card_rect(&self, index: usize) -> Rect {
-        let row = self.row_rect(index);
-        Rect {
-            origin: Point2D::new(row.origin.x + ROW_PAD_X, row.origin.y),
-            size: Point2D::new((row.size.x - ROW_PAD_X * 2.0).max(0.0), row.size.y),
+    /// The same clipped row is used for painting eligibility and semantics.
+    pub fn visible_row_rect(&self, index: usize) -> Option<Rect> {
+        if index >= self.count {
+            return None;
         }
+        let row = self.row_rect(index);
+        let top = row.origin.y.max(self.list.origin.y);
+        let bottom = bottom(row).min(bottom(self.list));
+        (bottom > top).then(|| Rect::xywh(row.origin.x, top, row.size.x, bottom - top))
+    }
+
+    pub fn reveal_offset(&self, index: usize) -> f32 {
+        let row = self.row_rect(index);
+        let delta = if row.origin.y < self.list.origin.y || row.size.y > self.list.size.y {
+            row.origin.y - self.list.origin.y
+        } else {
+            (bottom(row) - bottom(self.list)).max(0.0)
+        };
+        (self.offset + delta).clamp(0.0, self.max_scroll())
     }
 
     /// The fixed-size box row `index` gives its thumbnail — the card
@@ -293,12 +285,14 @@ impl SlidesPanelLayout {
 
     /// The round slide-number chip on row `index`, riding the card's
     /// top-left corner over the thumbnail.
-    pub fn chip_rect(&self, index: usize) -> Rect {
+    pub fn chip_rect(&self, index: usize, ink_width: f32) -> Rect {
         let card = self.card_rect(index);
-        Rect {
-            origin: Point2D::new(card.origin.x + CHIP_INSET, card.origin.y + CHIP_INSET),
-            size: Point2D::new(CHIP_D, CHIP_D),
-        }
+        Rect::xywh(
+            card.origin.x + CHIP_INSET,
+            card.origin.y + CHIP_INSET,
+            (ink_width + CHIP_PAD_X * 2.0).min((card.size.x - CHIP_INSET).max(0.0)),
+            CHIP_H,
+        )
     }
 
     /// Where row `index`'s board actually paints: its own aspect scaled
@@ -350,12 +344,13 @@ impl SlidesPanelLayout {
     /// rects. Hosts render thumbnails for exactly these, so an
     /// off-screen slide never costs a raster.
     pub fn visible_rows(&self) -> Vec<(usize, Rect)> {
-        (0..self.count)
-            .map(|index| (index, self.row_rect(index)))
-            .filter(|(_, rect)| {
-                rect.origin.y + rect.size.y > self.list.origin.y
-                    && rect.origin.y < self.list.origin.y + self.list.size.y
-            })
+        let stride = self.row_stride();
+        let start = ((self.offset - LIST_PAD_Y) / stride).floor().max(0.0) as usize;
+        let end = ((self.offset + self.list.size.y - LIST_PAD_Y) / stride)
+            .ceil()
+            .max(0.0) as usize;
+        (start..end.min(self.count))
+            .filter_map(|index| self.visible_row_rect(index).map(|rect| (index, rect)))
             .collect()
     }
 
@@ -366,9 +361,14 @@ impl SlidesPanelLayout {
         if !contains(self.list, point) {
             return None;
         }
-        self.visible_rows()
-            .into_iter()
-            .find_map(|(index, rect)| contains(rect, point).then_some(index))
+        let y = point.y - self.list.origin.y + self.offset - LIST_PAD_Y;
+        if y < 0.0 {
+            return None;
+        }
+        let index = (y / self.row_stride()) as usize;
+        self.visible_row_rect(index)
+            .filter(|rect| contains(*rect, point))
+            .map(|_| index)
     }
 
     /// What `point` lands on anywhere in the panel.
@@ -395,33 +395,30 @@ impl SlidesPanelLayout {
     /// this to decide the press is the panel's business and must not
     /// reach the surfaces below.
     pub fn contains_point(&self, point: Point2D) -> bool {
-        contains(self.panel, point)
+        contains(self.panel, point) || self.actions.over_menu(point)
     }
 
     /// The slot a row dropped at `pointer_y` would be inserted before,
     /// in the range `0..=count`. Counted from row CENTRES, so the drop
     /// flips as the dragged row passes the middle of its neighbour.
     pub fn insertion_slot(&self, pointer_y: f32) -> usize {
-        let content_y = pointer_y - (self.list.origin.y - self.offset) - ROW_GAP;
-        (0..self.count)
-            .filter(|index| {
-                let centre = *index as f32 * self.row_stride() + self.row_height() / 2.0;
-                content_y > centre
-            })
-            .count()
+        let content_y = pointer_y - (self.list.origin.y - self.offset) - LIST_PAD_Y;
+        ((content_y - self.row_height() / 2.0) / self.row_stride())
+            .ceil()
+            .clamp(0.0, self.count as f32) as usize
     }
 
     /// Screen y of the bar marking `slot`, clamped into the band so it
     /// stays visible at either end of a scrolled list.
     fn drop_bar_y(&self, slot: usize) -> f32 {
         let content_y = if slot == 0 {
-            ROW_GAP / 2.0
+            LIST_PAD_Y - ROW_GAP / 2.0
         } else {
-            ROW_GAP + (slot - 1) as f32 * self.row_stride() + self.row_height() + ROW_GAP / 2.0
+            LIST_PAD_Y + (slot - 1) as f32 * self.row_stride() + self.row_height() + ROW_GAP / 2.0
         };
         (self.list.origin.y - self.offset + content_y).clamp(
             self.list.origin.y,
-            self.list.origin.y + self.list.size.y - DROP_BAR_H,
+            (bottom(self.list) - DROP_BAR_H).max(self.list.origin.y),
         )
     }
 }
@@ -437,6 +434,7 @@ pub struct SlidesPanel<'a> {
     /// The slide the camera is looking at, if any board resolves.
     pub active: Option<usize>,
     pub hover: Option<SlidesPanelTarget>,
+    pub focus: Option<SlidesPanelTarget>,
     pub drag: Option<SlidesDrag>,
     /// Whether the host will paint a rendered board over the thumbnail
     /// plate. When it will not, the plate carries a faint slide glyph
@@ -453,20 +451,36 @@ pub struct SlidesPanel<'a> {
 
 impl SlidesPanel<'_> {
     pub fn paint(&self, cx: &mut PaintCx<'_>, layout: &SlidesPanelLayout, theme: &Theme) {
-        cx.backend.fill_rect(layout.panel, theme.card);
-        // Right-edge hairline, so the rail reads as a distinct surface
-        // from the canvas next to it — same as the layers tab.
-        cx.backend.fill_rect(
-            Rect {
-                origin: Point2D::new(
-                    layout.panel.origin.x + layout.panel.size.x - 1.0,
-                    layout.panel.origin.y,
-                ),
-                size: Point2D::new(1.0, layout.panel.size.y),
-            },
-            theme.border,
-        );
+        let (surface, divider) = theme.editor_panel_colors();
+        cx.backend.fill_rect(layout.panel, surface);
         layout.tabs.paint(cx, theme, self.hover, self.tabs);
+        let title = layout.title;
+        if title.size.y >= 24.0 {
+            let label = super::file_menu::truncate_to_width(
+                cx,
+                self.tabs.slides_label,
+                TITLE_FONT,
+                (title.size.x - TITLE_INSET * 2.0).max(0.0),
+            );
+            cx.backend.draw_text(
+                &TextLayout::single_run(
+                    &label,
+                    "system-ui",
+                    TITLE_FONT,
+                    theme.foreground.with_alpha(0.78).to_jian(),
+                    Point2D::ZERO,
+                )
+                .with_font_weight(600),
+                Point2D::new(
+                    title.origin.x + TITLE_INSET,
+                    centered_text_baseline_y(title, TITLE_FONT),
+                ),
+            );
+        }
+        cx.backend.fill_rect(
+            Rect::xywh(title.origin.x, bottom(title) - 1.0, title.size.x, 1.0),
+            divider,
+        );
 
         cx.backend.save();
         cx.backend.clip_rect(layout.list);
@@ -474,6 +488,10 @@ impl SlidesPanel<'_> {
             self.paint_row(cx, theme, layout, index);
         }
         cx.backend.restore();
+        if let Some(thumb) = layout.scrollbar_thumb() {
+            cx.backend
+                .fill_round_rect(thumb, 3.0, theme.foreground.with_alpha(0.25));
+        }
 
         crate::widgets::slides_panel_actions::paint_bar(
             cx,
@@ -481,6 +499,7 @@ impl SlidesPanel<'_> {
             &layout.actions,
             self.actions,
             self.hover,
+            self.focus,
         );
     }
 
@@ -492,9 +511,7 @@ impl SlidesPanel<'_> {
     /// whole reason it is a second method rather than the tail of
     /// `paint`. The chip rides the card's top-left corner, which is
     /// inside the picture, so anything drawn here during `paint` would
-    /// be buried by the blit that follows. Splitting it is what keeps
-    /// the two hosts identical: the browser, which never blits, gets the
-    /// same pixels from the same two calls back to back.
+    /// be buried by the board drawn between these two passes.
     ///
     /// Once per frame, not "at least once": the carried row's ghost is a
     /// translucent wash, so a second pass would darken it rather than
@@ -514,44 +531,40 @@ impl SlidesPanel<'_> {
                 cx.backend.fill_round_rect(
                     layout.card_rect(index),
                     CARD_RADIUS,
-                    fade(theme.card, 1.0 - GHOST_ALPHA),
+                    fade(theme.editor_panel_colors().0, 1.0 - GHOST_ALPHA),
                 );
             }
             self.paint_number_chip(cx, layout, index, ghosted);
+            if self.focus == Some(SlidesPanelTarget::Slide(index)) {
+                paint_focus(cx, layout.card_rect(index), CARD_RADIUS, theme);
+            }
         }
         if let Some(drag) = dragging {
             let slot = layout.insertion_slot(drag.pointer_y);
             cx.backend.fill_round_rect(
                 Rect {
                     origin: Point2D::new(layout.list.origin.x + ROW_PAD_X, layout.drop_bar_y(slot)),
-                    size: Point2D::new((layout.list.size.x - ROW_PAD_X * 2.0).max(0.0), DROP_BAR_H),
+                    size: Point2D::new(layout.card_rect(0).size.x, DROP_BAR_H),
                 },
                 DROP_BAR_H / 2.0,
                 theme.primary,
             );
         }
         cx.backend.restore();
+    }
 
-        // Outside the list clip, and last of everything: the dropdown
-        // hangs off a control on the rail's bottom edge, so it opens
-        // upward and covers the thumbnails it grew into. Painting it
-        // inside the clip above would let the list band crop the very
-        // rows it is meant to overlay.
-        crate::widgets::slides_panel_actions::paint_menu(
+    /// The menu is above the dock's own clip and the bottom composer.
+    pub fn paint_menu(&self, cx: &mut PaintCx<'_>, layout: &SlidesPanelLayout, theme: &Theme) {
+        super::slides_panel_actions::paint_menu(
             cx,
             theme,
             &layout.actions,
             self.actions,
             self.hover,
+            self.focus,
         );
     }
 
-    /// One card: its surface, its selection ring, and the plate the
-    /// thumbnail lands on.
-    ///
-    /// Nothing here fades for a carried row — a ghost has to cover the
-    /// host's blitted board too, so it is applied once, on top, in
-    /// [`Self::paint_overlay`].
     fn paint_row(
         &self,
         cx: &mut PaintCx<'_>,
@@ -562,21 +575,12 @@ impl SlidesPanel<'_> {
         let active = self.active == Some(index);
         let hovered = self.hover == Some(SlidesPanelTarget::Slide(index));
         let card = layout.card_rect(index);
-        // The card surface, a step off the rail so the list reads as a
-        // stack of slides rather than pictures loose on the panel.
-        // Selection lifts the same surface another step and rings it,
-        // which is why hover under a selected row changes nothing: the
-        // card is already as far forward as it goes.
         let surface = match (active, hovered) {
-            (true, _) => theme.row_selected,
-            (false, true) => theme.accent,
-            (false, false) => theme.muted,
+            (true, _) => theme.primary.with_alpha(0.18),
+            (false, true) => theme.button_hover,
+            (false, false) => theme.canvas_surface.with_alpha(0.30),
         };
         cx.backend.fill_round_rect(card, CARD_RADIUS, surface);
-        if active {
-            cx.backend
-                .stroke_round_rect(card, CARD_RADIUS, theme.primary, CARD_STROKE);
-        }
         // Thumbnail plate — the board's own fitted rect, not the box
         // around it, so it sits exactly where the host will blit. A tall
         // board gets a narrow plate rather than a wide one with its
@@ -603,7 +607,7 @@ impl SlidesPanel<'_> {
         }
     }
 
-    /// The slide number, as a dark disc over the card's top-left corner.
+    /// A content-sized, high-contrast number chip on the card.
     fn paint_number_chip(
         &self,
         cx: &mut PaintCx<'_>,
@@ -612,20 +616,14 @@ impl SlidesPanel<'_> {
         ghosted: bool,
     ) {
         let alpha = if ghosted { GHOST_ALPHA } else { 1.0 };
-        let chip = layout.chip_rect(index);
-        cx.backend.fill_round_rect(
-            chip,
-            CHIP_D / 2.0,
-            fade(CHIP_DISC, CHIP_SCRIM_ALPHA * alpha),
-        );
-        cx.backend.stroke_round_rect(
-            chip,
-            CHIP_D / 2.0,
-            fade(CHIP_INK, CHIP_EDGE_ALPHA * alpha),
-            1.0,
-        );
         let number = format!("{}", index + 1);
         let width = text_metrics::measure_chrome_weighted(cx.backend, &number, CHIP_FONT, 600);
+        let chip = layout.chip_rect(index, width);
+        if chip.size.x < width {
+            return;
+        }
+        cx.backend
+            .fill_round_rect(chip, 8.0, fade(CHIP_DISC, alpha));
         cx.backend.draw_text(
             &TextLayout::single_run(
                 &number,
@@ -643,18 +641,12 @@ impl SlidesPanel<'_> {
     }
 }
 
-/// The chip's disc and its label. Fixed rather than themed — see
-/// [`CHIP_SCRIM_ALPHA`].
-const CHIP_DISC: Color = Color {
-    r: 0.06,
-    g: 0.06,
-    b: 0.07,
-    a: 1.0,
-};
+// The chip can overlap document colors; keep its contrast independent of theme.
+const CHIP_DISC: Color = Color::rgb_u8(24, 24, 27);
 const CHIP_INK: Color = Color {
-    r: 1.0,
-    g: 1.0,
-    b: 1.0,
+    r: 0.78,
+    g: 0.78,
+    b: 0.78,
     a: 1.0,
 };
 
@@ -678,11 +670,40 @@ fn fit_into(boxed: Point2D, aspect: f32) -> Point2D {
     }
 }
 
+/// Inset to keep keyboard focus inside the same list/menu clip as its hit target.
+pub(super) fn paint_focus(cx: &mut PaintCx<'_>, rect: Rect, radius: f32, theme: &Theme) {
+    if rect.size.x > 2.0 && rect.size.y > 2.0 {
+        cx.backend.stroke_round_rect(
+            Rect::xywh(
+                rect.origin.x + 1.0,
+                rect.origin.y + 1.0,
+                rect.size.x - 2.0,
+                rect.size.y - 2.0,
+            ),
+            radius - 1.0,
+            theme.ring,
+            1.5,
+        );
+    }
+}
+
 fn fade(color: Color, alpha: f32) -> Color {
     Color {
         a: color.a * alpha,
         ..color
     }
+}
+
+fn stack_height(count: usize) -> f32 {
+    if count == 0 {
+        0.0
+    } else {
+        LIST_PAD_Y * 2.0 + count as f32 * (THUMB_BOX_H + 2.0 * CARD_PAD + ROW_GAP) - ROW_GAP
+    }
+}
+
+pub(super) fn bottom(rect: Rect) -> f32 {
+    rect.origin.y + rect.size.y
 }
 
 pub(super) fn contains(rect: Rect, point: Point2D) -> bool {

@@ -117,10 +117,12 @@ impl SlidesPanelTabs {
         if !tabs.chat_available {
             return Self::with_row_height(panel, active, tabs, TAB_ROW_HEIGHT);
         }
-        let row = Rect::xywh(panel.origin.x, panel.origin.y, panel.size.x, TAB_ROW_HEIGHT);
-        let control = 28.0_f32.min(panel.size.x * 0.25);
+        let show_slides = active == LeftPanelTab::Slides && tabs.slides_available;
+        let height = if show_slides { 43.0 } else { TAB_ROW_HEIGHT };
+        let row = Rect::xywh(panel.origin.x, panel.origin.y, panel.size.x, height);
+        let control = (if show_slides { 29.0_f32 } else { 28.0 }).min(panel.size.x * 0.25);
         let inset = 12.0_f32.min(panel.size.x * 0.08);
-        let y = row.origin.y + (row.size.y - control) * 0.5 + 4.0;
+        let y = row.origin.y + (row.size.y - control) * 0.5 + if show_slides { 5.0 } else { 4.0 };
         // The end of this strip belongs to the library/component group.
         // Keep that space on full-width docks but let actual tabs use it on
         // a narrow dock; deferred controls are not fabricated here.
@@ -290,6 +292,10 @@ impl SlidesPanelTabs {
         self
     }
 
+    pub(super) fn touch(&self) -> bool {
+        self.row.size.y == TOUCH_SLIDES_TAB_ROW_HEIGHT
+    }
+
     /// Which tab `point` lands on, or `None` when it is off the row or
     /// on a tab this document does not show (its rect is zero-width).
     pub fn hit(&self, point: Point2D) -> Option<SlidesPanelTarget> {
@@ -366,7 +372,10 @@ impl SlidesPanelTabs {
                 LeftPanelTab::Slides => SlidesPanelTarget::SlidesTab,
             };
             let selected = self.active == tab;
-            if let Some(motion) = self.highlight_motion.filter(|_| self.workspace_strip) {
+            if selected && tab == LeftPanelTab::Slides && self.workspace_strip {
+                cx.backend
+                    .fill_round_rect(rect, 8.0, theme.foreground.with_alpha(0.10));
+            } else if let Some(motion) = self.highlight_motion.filter(|_| self.workspace_strip) {
                 let color = if selected {
                     theme.muted
                 } else {

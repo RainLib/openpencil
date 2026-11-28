@@ -334,6 +334,7 @@ pub(super) fn dispatch_a11y_dom_event(
     if !is_focus
         && (crate::a11y_dom::is_dashboard_id(node_id.0)
             || op_editor_ui::accessibility_regions::is_file_menu_id(node_id.0)
+            || op_editor_ui::widgets::slides_panel_accessibility::is_control(node_id.0)
             || rail_import)
     {
         drop(b);

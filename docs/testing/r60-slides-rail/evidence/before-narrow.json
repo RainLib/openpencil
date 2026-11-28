@@ -1,0 +1,251 @@
+{
+  "view": [
+    820,
+    900,
+    2
+  ],
+  "mode": "before",
+  "phases": {
+    "initial": {
+      "focus": {
+        "focus": null,
+        "focusVisible": false,
+        "viewport": [
+          820,
+          900,
+          2
+        ]
+      },
+      "rows": [],
+      "zoom": "42%",
+      "selection": [
+        "r48-b"
+      ],
+      "footer": []
+    },
+    "return": {
+      "focus": {
+        "focus": null,
+        "focusVisible": false,
+        "viewport": [
+          820,
+          900,
+          2
+        ]
+      },
+      "rows": [],
+      "zoom": "42%",
+      "selection": [
+        "r48-b"
+      ],
+      "footer": []
+    }
+  },
+  "pdf": [],
+  "boxes": {
+    "A": [
+      113,
+      114,
+      168,
+      112.5
+    ],
+    "C": [
+      89,
+      254.5,
+      216,
+      112.5
+    ],
+    "B": [
+      148.5,
+      395,
+      97,
+      112.5
+    ]
+  },
+  "samples": {
+    "16,130": [
+      30,
+      30,
+      30
+    ],
+    "18,142": [
+      39,
+      39,
+      39
+    ],
+    "28,205": [
+      39,
+      39,
+      39
+    ],
+    "28,385": [
+      59,
+      130,
+      246
+    ],
+    "28,545": [
+      30,
+      30,
+      30
+    ],
+    "20,768": [
+      55,
+      116,
+      216
+    ]
+  },
+  "trusted": [
+    {
+      "kind": "pointerdown",
+      "at": 634.8999999910593,
+      "trusted": true,
+      "x": 197,
+      "y": 270,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "mousedown",
+      "at": 634.8999999910593,
+      "trusted": true,
+      "x": 197,
+      "y": 270,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "pointerup",
+      "at": 639.5999999940395,
+      "trusted": true,
+      "x": 197,
+      "y": 270,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "mouseup",
+      "at": 639.5999999940395,
+      "trusted": true,
+      "x": 197,
+      "y": 270,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "pointerdown",
+      "at": 1037.5999999940395,
+      "trusted": true,
+      "x": 300,
+      "y": 78,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "mousedown",
+      "at": 1037.5999999940395,
+      "trusted": true,
+      "x": 300,
+      "y": 78,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "pointerup",
+      "at": 1042.2999999970198,
+      "trusted": true,
+      "x": 300,
+      "y": 78,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "mouseup",
+      "at": 1042.2999999970198,
+      "trusted": true,
+      "x": 300,
+      "y": 78,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "pointerdown",
+      "at": 1315.0999999940395,
+      "trusted": true,
+      "x": 196,
+      "y": 440,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "mousedown",
+      "at": 1315.0999999940395,
+      "trusted": true,
+      "x": 196,
+      "y": 440,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "pointerup",
+      "at": 1318.0999999940395,
+      "trusted": true,
+      "x": 196,
+      "y": 440,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "mouseup",
+      "at": 1318.0999999940395,
+      "trusted": true,
+      "x": 196,
+      "y": 440,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "pointerdown",
+      "at": 1812.5999999940395,
+      "trusted": true,
+      "x": 100,
+      "y": 777,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "mousedown",
+      "at": 1812.5999999940395,
+      "trusted": true,
+      "x": 100,
+      "y": 777,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "pointerup",
+      "at": 1816,
+      "trusted": true,
+      "x": 100,
+      "y": 777,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "mouseup",
+      "at": 1816,
+      "trusted": true,
+      "x": 100,
+      "y": 777,
+      "target": null,
+      "focus": null
+    },
+    {
+      "kind": "keydown",
+      "at": 2196.5999999940395,
+      "trusted": true,
+      "key": "Escape",
+      "target": null,
+      "focus": null
+    }
+  ]
+}

@@ -43,6 +43,9 @@ impl WidgetHostNative {
         let placement = RegionPlacement {
             viewport_width,
             viewport_height,
+            slides_rail: (self.left_rail_visible()
+                && op_editor_ui::widgets::slides_panel_flow::slides_tab_active(&self.editor_state))
+            .then(|| self.slides_panel_rect(viewport_width, viewport_height)),
             ai_chat_rect: (!self.preview_slideshow_active())
                 .then(|| self.ai_chat_rect(viewport_width, viewport_height))
                 .flatten(),
@@ -102,6 +105,9 @@ impl WidgetHostNative {
             return handled;
         }
         if let Some(result) = self.apply_editor_menu_a11y(target, is_focus) {
+            return result;
+        }
+        if let Some(result) = self.apply_slides_a11y(target, is_focus) {
             return result;
         }
         if op_editor_ui::workspace_accessibility::control_for_id(target).is_some() {

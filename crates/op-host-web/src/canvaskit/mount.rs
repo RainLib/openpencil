@@ -585,11 +585,22 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                 return; // middle-button release does not end a primary Play gesture
             }
             let was_middle = evt.button() == 1;
+            use op_editor_core::SlidesPanelTarget::{ExportAllSlides, ExportSelectedSlides};
+            let slides_pdf = !was_middle
+                && matches!(
+                    b.host.editor_state().editor_ui.slides_panel.pressed,
+                    Some(ExportAllSlides | ExportSelectedSlides),
+                );
             if b.host.apply_release_with_viewport(w, h) {
                 crate::repaint_coalescer::request();
             }
             if was_middle {
                 b.host.set_space_pan(false);
+            }
+            if slides_pdf {
+                // The rail queues PDF on release, after the press drain.
+                drop(b);
+                crate::dom_io::drain_pending_file_action(&inner);
             }
         })?;
     }

@@ -7,7 +7,7 @@
 
 use super::WidgetHost;
 use op_editor_ui::widgets::host_canvas_geometry as canvas_geometry;
-use op_editor_ui::widgets::slides_panel_flow as flow;
+use op_editor_ui::widgets::{slides_panel_accessibility as a11y, slides_panel_flow as flow};
 use op_editor_ui::widgets::{BoardChip, SlidesPanelLayout, SlidesPanelTabs};
 use op_editor_ui::{Point2D, Rect};
 #[cfg(feature = "canvaskit")]
@@ -21,7 +21,11 @@ pub(in crate::widget_host) struct SlidesFrame {
 }
 
 impl WidgetHost {
-    fn slides_panel_rect(&self, viewport_w: f32, viewport_h: f32) -> Rect {
+    pub(in crate::widget_host) fn slides_panel_rect(
+        &self,
+        viewport_w: f32,
+        viewport_h: f32,
+    ) -> Rect {
         canvas_geometry::layer_panel_rect_at(&self.editor_state, viewport_w, viewport_h)
     }
 
@@ -72,7 +76,13 @@ impl WidgetHost {
         let panel = self.slides_panel_rect(viewport_w, viewport_h);
         let chips = flow::slides(&self.editor_state);
         self.refresh_layout_scene();
-        let layout = flow::layout(&self.editor_state, &chips, &self.layout_scene, panel)?;
+        let layout = flow::layout(
+            &self.editor_state,
+            &chips,
+            &self.layout_scene,
+            panel,
+            viewport_h,
+        )?;
         let canvas = canvas_geometry::canvas_rect(&self.editor_state, viewport_w, viewport_h);
         let active = op_editor_ui::widgets::deck_boards::active_chip_index(
             &chips,
@@ -144,6 +154,29 @@ impl WidgetHost {
 
     /// Paint just the tab row, for the frames where the layer tree owns
     /// the rest of the rail.
+    pub(in crate::widget_host) fn paint_slides_menu(
+        &mut self,
+        backend: &mut dyn op_editor_ui::RenderBackend,
+        w: f32,
+        h: f32,
+    ) {
+        if !self.editor_state.editor_ui.slides_panel.export_menu_open {
+            return;
+        }
+        let Some(slides) = self.slides_panel_frame(w, h) else {
+            return;
+        };
+        let desc = flow::tab_row_desc(&self.editor_state);
+        let actions =
+            flow::action_labels(&self.editor_state, slides.layout.actions.selected_slides);
+        let widget = flow::widget(slides.active, &self.editor_state, &desc, actions.labels());
+        widget.paint_menu(
+            &mut op_editor_ui::widgets::PaintCx { backend: backend },
+            &slides.layout,
+            &self.theme,
+        );
+    }
+
     pub(in crate::widget_host) fn paint_slides_tab_row(
         &self,
         backend: &mut dyn op_editor_ui::RenderBackend,
@@ -237,17 +270,14 @@ impl WidgetHost {
         viewport_w: f32,
         viewport_h: f32,
     ) -> bool {
-        if self.editor_state.editor_ui.slides_panel.pressed.is_none() {
+        let panel = self.editor_state.editor_ui.slides_panel;
+        if panel.pressed.is_none() && panel.scrollbar_grab.is_none() {
             return false;
         }
-        #[cfg(feature = "canvaskit")]
         let mut start = None;
         let outcome = match self.slides_panel_frame(viewport_w, viewport_h) {
             Some(slides) => {
-                #[cfg(feature = "canvaskit")]
-                {
-                    start = slides.active;
-                }
+                start = slides.active;
                 let outcome = flow::release(&mut self.editor_state, &slides.layout);
                 if let flow::SlidesRelease::Activate(index) = outcome {
                     if let Some(chip) = slides.chips.get(index) {
@@ -272,6 +302,16 @@ impl WidgetHost {
             }
             None => flow::tab_release(&mut self.editor_state),
         };
+        self.finish_slides_action(outcome, viewport_w, viewport_h, start)
+    }
+
+    fn finish_slides_action(
+        &mut self,
+        outcome: flow::SlidesRelease,
+        viewport_w: f32,
+        viewport_h: f32,
+        _start: Option<usize>,
+    ) -> bool {
         match outcome {
             flow::SlidesRelease::Idle => false,
             flow::SlidesRelease::SelectTab(tab) => {
@@ -286,11 +326,12 @@ impl WidgetHost {
                 {
                     let op_ck = self.op_ck.clone();
                     if self.enter_preview_from_browser(viewport_w, viewport_h, op_ck.as_ref()) {
-                        self.start_deck_from_rail(start);
+                        self.start_deck_from_rail(_start);
                     }
                 }
                 #[cfg(not(feature = "canvaskit"))]
                 {
+                    let _ = (viewport_w, viewport_h);
                     self.editor_state.editor_ui.preview.mode = false;
                     self.editor_state.editor_ui.preview.warnings =
                         vec!["preview: not available in this build".to_string()];
@@ -313,6 +354,86 @@ impl WidgetHost {
                 true
             }
         }
+    }
+
+    /// Route deck-local keyboard navigation after the editor's modal tiers.
+    pub(crate) fn apply_slides_key(&mut self, key: &str, shift: bool) -> bool {
+        if !a11y::available(&self.editor_state, self.now_ms) {
+            return false;
+        }
+        let panel = self.editor_state.editor_ui.slides_panel;
+        let current_tab = self
+            .editor_state
+            .editor_ui
+            .editor_chrome_motion
+            .keyboard_focus;
+        if panel.focus.is_none() && !panel.export_menu_open && !(key == "Tab" && false
+            && current_tab == Some(op_editor_core::editor_ui_state::editor_chrome_motion::ChromeControl::WorkspaceTab(op_editor_core::LeftPanelTab::Slides)))
+        {
+            return false;
+        }
+        let (w, h) = (self.last_viewport_w, self.last_viewport_h);
+        let Some(slides) = self.slides_panel_frame(w, h) else {
+            return false;
+        };
+        let Some(outcome) = a11y::key(
+            &mut self.editor_state,
+            &slides.layout,
+            slides.active,
+            key,
+            shift,
+            false,
+        ) else {
+            return false;
+        };
+        self.finish_semantic_slides_action(outcome, &slides, w, h)
+    }
+
+    pub(in crate::widget_host) fn apply_slides_a11y(
+        &mut self,
+        id: u64,
+        focus: bool,
+    ) -> Option<bool> {
+        use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
+        if !a11y::is_control(id) {
+            if focus && a11y::blur(&mut self.editor_state) {
+                self.mark_dirty();
+            }
+            return None;
+        }
+        if !a11y::available(&self.editor_state, self.now_ms) {
+            return Some(false);
+        }
+        let (w, h) = (self.last_viewport_w, self.last_viewport_h);
+        let Some(slides) = self.slides_panel_frame(w, h) else {
+            return Some(false);
+        };
+        let Some(target) = a11y::resolve(id, &slides.layout, &slides.chips) else {
+            return Some(false);
+        };
+        self.navigation_blur();
+        a11y::focus(&mut self.editor_state, &slides.layout, target);
+        if focus {
+            self.mark_dirty();
+            return Some(true);
+        }
+        let outcome = flow::activate(&mut self.editor_state, target, true);
+        Some(self.finish_semantic_slides_action(outcome, &slides, w, h))
+    }
+
+    fn finish_semantic_slides_action(
+        &mut self,
+        outcome: flow::SlidesRelease,
+        slides: &SlidesFrame,
+        w: f32,
+        h: f32,
+    ) -> bool {
+        if let flow::SlidesRelease::Activate(index) = outcome {
+            if let Some(chip) = slides.chips.get(index) {
+                self.frame_slide_board(&chip.id, w, h);
+            }
+        }
+        self.finish_slides_action(outcome, w, h, slides.active)
     }
 
     /// Frame one board in the canvas region. Camera only.

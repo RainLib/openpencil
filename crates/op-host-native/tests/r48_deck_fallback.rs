@@ -113,6 +113,7 @@ fn rail_present(host: &mut WidgetHostNative, (w, h): (f32, f32)) {
         &slides_panel_flow::slides(state),
         &LayoutScene::default(),
         panel,
+        h,
     )
     .unwrap();
     let p = layout.actions.present.origin + layout.actions.present.size * 0.5;

@@ -460,6 +460,7 @@ pub mod save_name_dialog;
 pub(crate) mod settings_form;
 pub mod shape_picker;
 pub mod slides_panel;
+pub mod slides_panel_accessibility;
 pub mod slides_panel_actions;
 pub mod slides_panel_flow;
 pub mod status_bar;
