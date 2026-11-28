@@ -20,6 +20,8 @@
 
 [宽窗 Move](evidence/wide-move.png) · [宽窗 Scale](evidence/wide-scale-center.png) · [窄窗 Move](evidence/narrow-move.png) · [窄窗 Scale](evidence/narrow-scale-center.png) · [逐案尺寸、焦点与矩形](evidence/measurements.json)
 
+用真实按键和逐 rAF DOM 采样看切换。宽窗按 K 后第一个采样已经是 261 px 高的 Scale 面板，窄窗先用 840 px 旧外壳，第二帧到 261 px。两宽按 Enter 后，首个采样都恢复原面板高度。所采面板的有效透明度一直为 1，没有看到需要复刻的连续淡入或高度缓动。这个结论只覆盖这两个尺寸和这一条数字编辑路径。 [逐帧量测](evidence/panel-motion.json)
+
 复跑只需 Chrome 和 Node，不需要构建 Rust。
 
 ```sh
@@ -27,3 +29,5 @@ proof="$(mktemp -d)"
 node docs/testing/r82-scale-inspector/pen-reference.mjs "$proof/wide" wide
 node docs/testing/r82-scale-inspector/pen-reference.mjs "$proof/narrow" narrow
 ```
+
+加 `--motion` 可同时输出进出 Scale 面板的逐帧回执。

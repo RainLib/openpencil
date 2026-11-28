@@ -6,9 +6,10 @@ import {join, resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {until, withChrome} from '../../../tools/replay-layer-tree-browser.mjs';
 
-const [dir, size = 'wide'] = process.argv.slice(2);
+const [dir, size = 'wide', motionOption] = process.argv.slice(2);
 const view = {wide:[1298,1029,2], narrow:[820,900,2]}[size];
-assert(dir && view, 'Usage: node pen-reference.mjs /output wide|narrow');
+assert(dir && view && [undefined,'--motion'].includes(motionOption),
+  'Usage: node pen-reference.mjs /output wide|narrow [--motion]');
 const out = resolve(dir);
 await mkdir(out, {recursive:true});
 
@@ -90,14 +91,57 @@ await withChrome(async b => {
     return dimensions(await snapshot());
   }
   const cases = [];
+  const motion = {};
+  async function observeMotion() {
+    await b.js(`(() => {
+      const t0 = performance.now();
+      const trace = window.r82ScaleMotion = {frames:[], at:null};
+      addEventListener('keydown', e=>{
+        if (e.isTrusted) trace.at=performance.now()-t0;
+      },{once:true,capture:true});
+      function chain(e) {
+        if (!e) return null;
+        let outer=null, opacity=1, box=null;
+        for (let a=e; a && a!==document.body; a=a.parentElement) {
+          const {x,y,width,height}=a.getBoundingClientRect();
+          if (a===e) box=[x,y,width,height];
+          if (Math.abs(width-221) < 1 && x>innerWidth-250) outer=[x,y,width,height];
+          opacity*=Number(getComputedStyle(a).opacity);
+        }
+        return {box,outer,opacity};
+      }
+      function take(t) {
+        const inputs=[...document.querySelectorAll('input')];
+        const factor=inputs.find(e=>(e.value==='1x'||e.value==='200%') &&
+          e.getBoundingClientRect().x>innerWidth-250 && e.getBoundingClientRect().width>0);
+        const position=inputs.find(e=>e.parentElement.innerText.trim()==='X' &&
+          e.getBoundingClientRect().x>innerWidth-250 && e.getBoundingClientRect().width>0);
+        trace.frames.push({t:t-t0,factor:chain(factor),position:chain(position)});
+        if(t-t0<440) requestAnimationFrame(take);
+      }
+      requestAnimationFrame(take);
+    })()`);
+  }
+  async function readMotion() {
+    await delay(460);
+    const r = await b.js('r82ScaleMotion');
+    assert(Number.isFinite(r.at) && r.frames.length>=8,'trusted key and real paint opportunities');
+    return r;
+  }
   const primary = await b.js('navigator.platform.includes("Mac")') ? 4 : 2;
   for (const [name, anchorColumn, anchorRow, edit, literal, value] of [
     ['center',1,1,'factor','200%',2],
     ['top-left',0,0,'factor','2',2],
     ['bottom-right',2,2,'width','150',1.5],
   ]) {
+    const trace = motionOption && name==='center';
+    if (trace) {
+      await b.move([30,h-57]);
+      await observeMotion();
+    }
     await enterScale();
-    await delay(320);
+    if (trace) motion.enter = await readMotion();
+    else await delay(320);
     const scale = await read('scale-'+name);
     const factor = factorField(scale.entries);
     assert(factor?.active, 'K puts real focus in the factor field');
@@ -126,6 +170,7 @@ await withChrome(async b => {
     }
     await b.cdp('Input.insertText',{text:literal});
     const draft = await snapshot();
+    if (trace) await observeMotion();
     await b.key('Enter','Enter');
     const wanted = {
       X:before.X-(value-1)*before.W*anchorColumn/2,
@@ -140,6 +185,7 @@ await withChrome(async b => {
         },null,2)+'\n');
         throw error;
       });
+    if (trace) motion.apply = await readMotion();
     await read('after-'+name);
     await b.key('z','KeyZ',primary);
     const restored = await moved(before, 'one Undo restores the original geometry');
@@ -153,5 +199,6 @@ await withChrome(async b => {
   await writeFile(join(out, 'inspect.json'), JSON.stringify({
     browser:(await b.cdp('Browser.getVersion')).product, size, view, from, to, cases, trusted,
   }, null, 2)+'\n');
+  if (motionOption) await writeFile(join(out,'motion.json'),JSON.stringify(motion)+'\n');
   console.log(JSON.stringify({size,cases:cases.map(({name,before,after,restored})=>({name,before,after,restored}))}));
 });
