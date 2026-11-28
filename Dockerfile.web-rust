@@ -62,7 +62,7 @@ ENV BINARYEN_VERSION=version_123 \
 # Port baked into the image's CMD; overridable at build + run time.
 ARG SERVE_PORT=3100
 
-# pinned Binaryen -> wasm-opt -Oz ; nodejs -> the 0-env-import assert in the gate
+# pinned Binaryen -> converged wasm-opt -Oz ; nodejs -> the 0-env-import assert in the gate
 # script; python3 -> deterministic runtime i18n catalog export during asset
 # staging. op-host-web-server is the headless raster daemon (links
 # op-host-services only — no winit/glutin/skia-GL under Approach Y), so NONE of
@@ -111,7 +111,7 @@ RUN cargo build -p op-host-web-server --features pinned-skia-binaries --release 
 
 # Build the canvaskit wasm bundle in-image, UNLESS WEB_BUNDLE_SOURCE=copy.
 # Mirrors `tools/check-wasm-bundle.sh` exactly (cargo build --features canvaskit
-# -> wasm-bindgen --target web -> 0-env-import assert -> wasm-opt -Oz -> gzip
+# -> wasm-bindgen --target web -> 0-env-import assert -> converged wasm-opt -Oz -> gzip
 # size gate). The script reads the locked wasm-bindgen-cli version requirement
 # from Cargo.lock so the CLI matches the linked runtime.
 RUN if [ "$WEB_BUNDLE_SOURCE" = "build" ]; then \

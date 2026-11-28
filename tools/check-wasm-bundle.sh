@@ -5,14 +5,14 @@
 # and the env.* import count guard):
 #   1. Required local tools are available: cargo, wasm-bindgen, wasm-opt,
 #      node, python3, and gzip. CanvasKit needs no EMSDK / skia-safe / libc shim.
-#   2. cargo build → wasm-bindgen → wasm-opt -Oz pipeline produces the
+#   2. cargo build → wasm-bindgen → converged wasm-opt -Oz produces the
 #      served crates/op-host-web/pkg/op_host_web_bg.wasm. `wasm-opt` is invoked
 #      with the core WebAssembly features emitted by current rustc.
 #   3. Post-bindgen bundle has 0 env.* imports
 #      (i.e. all imports come from `./op_host_web_bg.js`,
 #      the wasm-bindgen JS shim). Any env.* import = LinkError at
 #      load time → regression → fail.
-#   4. Post wasm-opt -Oz gzip size ≤ STEP1B_SHELL_WASM_GZIP_LIMIT_BYTES
+#   4. Post-optimization gzip size ≤ STEP1B_SHELL_WASM_GZIP_LIMIT_BYTES
 #      (default 6 291 456 bytes = 6 MiB for the full CanvasKit app logic).
 #
 # This script is the local counterpart to
@@ -26,7 +26,9 @@
 set -euo pipefail
 
 CRATE_DIR="crates/op-host-web"
-PKG_DIR="${CRATE_DIR}/pkg"
+# An explicit staging directory keeps side-by-side checks from replacing a
+# developer's running web bundle. Releases use the original default path.
+PKG_DIR="${OPENPENCIL_WASM_PKG_DIR:-${CRATE_DIR}/pkg}"
 WASM_RAW="${PKG_DIR}/op_host_web_bg.wasm"
 WASM_OPT="${PKG_DIR}/op_host_web_bg.opt.wasm"
 # Honour CARGO_TARGET_DIR: a hardcoded `target/` measured a stale bundle
@@ -128,7 +130,9 @@ for flag in "${WASM_OPT_CANDIDATE_FEATURES[@]}"; do
     WASM_OPT_FEATURES+=("${flag}")
   fi
 done
-wasm-opt "${WASM_OPT_FEATURES[@]}" -Oz "${WASM_RAW}" -o "${WASM_OPT}" >/dev/null
+# Run the size passes to a fixed point while keeping the Rust release
+# optimization profile and the existing gzip limit unchanged.
+wasm-opt "${WASM_OPT_FEATURES[@]}" -Oz --converge "${WASM_RAW}" -o "${WASM_OPT}" >/dev/null
 cp "${WASM_OPT}" "${WASM_RAW}"
 gz_bytes="$(gzip -c "${WASM_OPT}" | wc -c | tr -d ' ')"
 if [ "${gz_bytes}" -gt "${LIMIT}" ]; then
