@@ -242,7 +242,7 @@ class Replay:
         for ident, name in zip(TABS[1:4], ("04-styles", "05-design-systems", "06-scripts")):
             self.switch(ident, name, WIDE)
         self.switch(TABS[-1], "07-shaders-no-selection", WIDE)
-        assert str(ADD_MATERIAL) not in self.ui()["ids"]
+        assert self.ui()["ids"][str(ADD_MATERIAL)]["name"] == "Use Shader Example · Iridescent Glass"
         self.escape("op-a11y-mirror", "08-shaders-escape")
 
         self.click(*self.args.shape)

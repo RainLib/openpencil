@@ -32,6 +32,7 @@ impl WidgetHost {
             &mut self.editor_state,
             panel_rect,
             Point2D::new(x, y),
+            (viewport_width, viewport_height),
             self.now_ms,
         ) else {
             return false;

@@ -109,8 +109,13 @@ impl WidgetHostNative {
         if let Some(result) = self.numeric_scale_a11y(target, is_focus) {
             return result;
         }
-        if a11y_regions::apply_region_action(&mut self.editor_state, target, is_focus, self.now_ms)
-            || play_blurred
+        if a11y_regions::apply_region_action(
+            &mut self.editor_state,
+            target,
+            is_focus,
+            (self.last_viewport_w, self.last_viewport_h),
+            self.now_ms,
+        ) || play_blurred
         {
             self.mark_editor_state_dirty();
             true

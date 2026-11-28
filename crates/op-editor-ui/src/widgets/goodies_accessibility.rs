@@ -84,6 +84,9 @@ pub(crate) fn extend(
         );
         let mut tab_ids = Vec::new();
         let mut body_ids = Vec::new();
+        let shader_action = (view.tab() == AssetCenterTab::Shaders)
+            .then(|| goodies_shaders::action_for(state))
+            .flatten();
         for (focus, bounds) in view.goodies_controls(panel) {
             let id = id_of(focus).expect("a gallery control has a fixed node id");
             let control = match focus {
@@ -109,13 +112,20 @@ pub(crate) fn extend(
                     control
                 }
                 Focus::AddShader(index) => {
+                    let Some(action) = shader_action else {
+                        continue;
+                    };
                     if !goodies_shaders::intersects(bounds, view.shader_layout(panel).viewport) {
                         continue;
                     }
                     body_ids.push(id);
                     node(
                         Role::Button,
-                        format!("Add Shader Fill · {}", goodies_shaders::preset_name(index)),
+                        format!(
+                            "{} · {}",
+                            action.label(),
+                            goodies_shaders::preset_name(index)
+                        ),
                         bounds,
                     )
                 }
@@ -147,7 +157,13 @@ pub(crate) fn extend(
     }
 }
 
-pub(crate) fn action(state: &mut EditorState, raw: u64, focus: bool, now_ms: u64) -> Option<bool> {
+pub(crate) fn action(
+    state: &mut EditorState,
+    raw: u64,
+    focus: bool,
+    viewport: (f32, f32),
+    now_ms: u64,
+) -> Option<bool> {
     let center = &state.editor_ui.scene_template_center;
     if raw == GOODIES_TRIGGER_ID {
         if focus {
@@ -185,7 +201,7 @@ pub(crate) fn action(state: &mut EditorState, raw: u64, focus: bool, now_ms: u64
         } else {
             let index = raw.checked_sub(ADD)? as usize;
             if !goodies_shaders::preset_in_category(index, center.shader_category)
-                || !goodies_shaders::can_add(state)
+                || goodies_shaders::action_for(state).is_none()
             {
                 return None;
             }
@@ -197,6 +213,6 @@ pub(crate) fn action(state: &mut EditorState, raw: u64, focus: bool, now_ms: u64
     Some(if focus {
         crate::widgets::scene_template_press_flow::focus_gallery_control(state, target)
     } else {
-        goodies_keyboard::activate(state, target, now_ms)
+        goodies_keyboard::activate(state, target, viewport, now_ms)
     })
 }

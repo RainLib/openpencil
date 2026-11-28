@@ -19,6 +19,7 @@ use crate::widgets::canvas_viewport_overlay::paint_shader_rect;
 use crate::widgets::panel_controls::{paint_panel_chip, SegmentState};
 use crate::widgets::property_panel_shader_model::ShaderSourceChoice;
 use crate::widgets::PaintCx;
+use crate::widgets::{editor_workspace, host_canvas_geometry as geometry, TOOLBAR_WIDTH};
 use crate::{Color, Point2D, Rect};
 
 const PRESETS: [(ShaderSourceChoice, AssetShaderCategory); 4] = [
@@ -41,6 +42,39 @@ const CAPTION_H: f32 = 35.0;
 const CATEGORY_HOVER: usize = 100_000;
 const PREVIEW_HOVER: usize = 100_020;
 const PREVIEWS_PER_CARD: usize = 3;
+
+#[derive(Clone, Copy)]
+pub(crate) enum ShaderAction {
+    AddFill,
+    UseExample,
+}
+
+impl ShaderAction {
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::AddFill => "Add Shader Fill",
+            Self::UseExample => "Use Shader Example",
+        }
+    }
+}
+
+pub(crate) fn action_for(state: &EditorState) -> Option<ShaderAction> {
+    if state.selection_count() == 0 {
+        // The shared protocol does not carry shader artwork inserts.
+        let phase = state.editor_ui.collab.phase;
+        (!phase.is_authenticated() && !phase.freezes_document()).then_some(ShaderAction::UseExample)
+    } else {
+        can_add(state).then_some(ShaderAction::AddFill)
+    }
+}
+
+pub(crate) fn activate(state: &mut EditorState, index: usize, viewport: (f32, f32)) -> bool {
+    match action_for(state) {
+        Some(ShaderAction::AddFill) => add_fill(state, index),
+        Some(ShaderAction::UseExample) => insert_example(state, index, viewport),
+        None => false,
+    }
+}
 
 pub(crate) fn category_label(category: AssetShaderCategory) -> &'static str {
     match category {
@@ -95,7 +129,7 @@ fn is_unlocked_path(state: &EditorState, nodes: &[PenNode], id: &NodeId) -> bool
     })
 }
 
-pub(crate) fn can_add(state: &EditorState) -> bool {
+fn can_add(state: &EditorState) -> bool {
     let id = &state.selection.anchor;
     state.selection_count() == 1
         && state.is_editable(id)
@@ -132,6 +166,71 @@ pub(crate) fn add_fill(state: &mut EditorState, index: usize) -> bool {
         page_id: None,
     };
     state.with_history_group(|state| state.apply(command))
+}
+
+fn example_center(state: &EditorState, (w, h): (f32, f32)) -> Option<Point2D> {
+    let canvas = geometry::usable_canvas_rect(state, w, h);
+    if canvas.size.x <= 0.0 || canvas.size.y <= 0.0 {
+        return None;
+    }
+    Some(if editor_workspace::active(state) {
+        let tools = if geometry::toolbar_fits(canvas.size.x) {
+            TOOLBAR_WIDTH + 2.0 * geometry::TOOLBAR_INSET_X
+        } else {
+            0.0
+        };
+        let stage = geometry::canvas_rect(state, w, h);
+        geometry::canvas_doc_point_unclamped(
+            state,
+            canvas.origin.x + (canvas.size.x + tools) * 0.5,
+            stage.origin.y + stage.size.y * 0.5,
+        )
+    } else {
+        geometry::canvas_centre_doc_point(state, w, h)
+    })
+}
+
+fn insert_example(state: &mut EditorState, index: usize, viewport: (f32, f32)) -> bool {
+    const WIDTH: f32 = 512.0;
+    const HEIGHT: f32 = 288.0;
+    let Some(fill) = preset_fill(index, true) else {
+        return false;
+    };
+    let Some(center) = example_center(state, viewport) else {
+        return false;
+    };
+    let Ok(frame) = serde_json::from_value::<PenNode>(serde_json::json!({
+        "id": "goodies-shader-example", "type": "frame",
+        "name": format!("{} — Shader Example", preset_name(index)),
+        "x": center.x - WIDTH * 0.5, "y": center.y - HEIGHT * 0.5,
+        "width": WIDTH, "height": HEIGHT, "layout": "none", "clipContent": true,
+        "fill": [fill, {"type": "solid", "color": "#121317"}],
+    })) else {
+        return false;
+    };
+    let before = state.snapshot_for_history();
+    let Some(ids) = state.insert_subtree_preserving_roots(vec![frame], &NodeId::NONE) else {
+        return false;
+    };
+    state.set_single_selection(NodeId::new(ids[0].as_str()));
+    if editor_workspace::active(state) {
+        // Match the centre of the canvas before selection unless the newly
+        // opened Inspector on a compact window would cover the artwork's
+        // centre. Keep it visible without changing the user's camera.
+        let canvas = geometry::usable_canvas_rect(state, viewport.0, viewport.1);
+        let right = canvas.origin.x + canvas.size.x;
+        if center.x >= geometry::canvas_doc_point_unclamped(state, right, 0.0).x {
+            if let Some(visible) = example_center(state, viewport) {
+                let frame = state
+                    .active_children_mut()
+                    .last_mut()
+                    .expect("appended example");
+                frame.base_mut().x = Some(f64::from(visible.x - WIDTH * 0.5));
+            }
+        }
+    }
+    state.history_push_past(before);
+    true
 }
 
 fn load_samples() -> Vec<Option<SceneShader>> {
@@ -313,11 +412,13 @@ impl SceneTemplatePanel<'_> {
                     .stroke_round_rect(rect, 8.0, self.theme.ring, 1.0);
             }
         }
-        let eligible = can_add(self.state);
-        let guidance = if eligible {
-            "Built-in SkSL · click a preview to add its fill"
-        } else {
-            "Select one editable shape to add a shader fill."
+        let action = action_for(self.state);
+        let guidance = match action {
+            Some(ShaderAction::AddFill) => "Built-in SkSL · click a preview to add its fill",
+            Some(ShaderAction::UseExample) => {
+                "Built-in SkSL · click a preview to insert its example"
+            }
+            None => "Select one editable shape to add a shader fill.",
         };
         if layout.viewport.size.x >= 900.0 {
             let x = layout
@@ -341,7 +442,7 @@ impl SceneTemplatePanel<'_> {
             .iter()
             .filter(|c| intersects(c.rect, layout.viewport))
         {
-            self.paint_shader_card(cx, card, layout.viewport, eligible);
+            self.paint_shader_card(cx, card, layout.viewport, action);
         }
         cx.backend.restore();
         if layout.max_scroll > 0.0 && layout.viewport.size.y > 0.0 {
@@ -363,7 +464,7 @@ impl SceneTemplatePanel<'_> {
         cx: &mut PaintCx<'_>,
         card: &ShaderCard,
         viewport: Rect,
-        eligible: bool,
+        action: Option<ShaderAction>,
     ) {
         let center = &self.state.editor_ui.scene_template_center;
         self.paint_text(
@@ -399,22 +500,18 @@ impl SceneTemplatePanel<'_> {
             let show_action = if sample == 0 {
                 hovered || focused || self.touch_density_active()
             } else {
-                hovered && eligible
+                hovered && action.is_some()
             };
             if show_action {
-                let action = preview_action(preview);
+                let button = preview_action(preview);
                 let bg = self.theme.popover.with_alpha(0.94);
-                cx.backend.fill_round_rect(action, 6.0, bg);
+                cx.backend.fill_round_rect(button, 6.0, bg);
                 self.paint_text(
                     cx,
-                    if eligible {
-                        "Add Shader Fill"
-                    } else {
-                        "Select an editable shape"
-                    },
-                    action.origin + Point2D::new(8.0, action.size.y / 2.0 + 4.0),
+                    action.map_or("Select an editable shape", ShaderAction::label),
+                    button.origin + Point2D::new(8.0, button.size.y / 2.0 + 4.0),
                     11.0,
-                    if eligible {
+                    if action.is_some() {
                         self.theme.foreground
                     } else {
                         self.theme.muted_foreground

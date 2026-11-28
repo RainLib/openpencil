@@ -29,6 +29,7 @@ pub fn press_scene_template_center(
     state: &mut EditorState,
     panel_rect: Rect,
     point: Point2D,
+    viewport: (f32, f32),
     now_ms: u64,
 ) -> Option<bool> {
     let panel = SceneTemplatePanel::for_editor(state)?;
@@ -41,13 +42,14 @@ pub fn press_scene_template_center(
     let pressed_changed = state.editor_ui.pressed_button != pressed;
     state.editor_ui.pressed_button = pressed;
 
-    let changed = apply_scene_template_hit(state, hit, now_ms);
+    let changed = apply_scene_template_hit(state, hit, viewport, now_ms);
     Some(changed || pressed_changed)
 }
 
 pub(super) fn apply_scene_template_hit(
     state: &mut EditorState,
     hit: SceneTemplateHit,
+    viewport: (f32, f32),
     now_ms: u64,
 ) -> bool {
     match hit {
@@ -109,8 +111,8 @@ pub(super) fn apply_scene_template_hit(
                 changed
             }
         }
-        SceneTemplateHit::AddShaderFill(index) => {
-            if goodies_shaders::add_fill(state, index) {
+        SceneTemplateHit::ActivateShader(index) => {
+            if goodies_shaders::activate(state, index, viewport) {
                 state.editor_ui.scene_template_center.chrome_focus = AssetCenterFocus::Editor;
                 state.editor_ui.close_scene_template_center();
                 true

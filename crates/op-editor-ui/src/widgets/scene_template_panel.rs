@@ -201,7 +201,7 @@ pub(super) fn tab_hover_token(index: usize) -> usize {
 pub enum SceneTemplateHit {
     Close,
     SelectShaderCategory(op_editor_core::editor_ui_state::AssetShaderCategory),
-    AddShaderFill(usize),
+    ActivateShader(usize),
     FocusSearch(usize),
     /// Put the caret in the generate row's topic field.
     FocusGenerate(usize),
@@ -748,6 +748,8 @@ pub(super) fn chip_width(label: &str) -> f32 {
 #[cfg(test)]
 pub(super) mod test_rects {
     use crate::{Point2D, Rect};
+
+    pub(in crate::widgets) const MEDIUM_VIEWPORT: (f32, f32) = (1480.0, 960.0);
 
     /// A 1440x900 canvas region at (40, 60), inset — the laptop case, and the
     /// default fixture. Three columns.

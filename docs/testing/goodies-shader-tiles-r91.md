@@ -31,7 +31,7 @@ describes the full gallery actions.
 - Direct activation of the large sample, **Shader only**, and **Detail** uses
   the existing guarded Add Shader Fill command for the eligible selection. The
   hovered tile owns the affordance and preview clock. Captions, gaps and
-  clipped areas are not targets. No eligible shape still means no mutation.
+  clipped areas are not targets. R91 did not insert examples.
 - OpenPencil keeps on-demand live SkSL rather than autoplaying all the visible
   tiles like Pen’s media gallery. Idle, clipped and reduced-motion samples do
   not request preview frames. Hover changes no authored state.
@@ -60,10 +60,11 @@ PYTHONDONTWRITEBYTECODE=1 python3 "$replay" --daemon "$server" --bundle "$bundle
 PYTHONDONTWRITEBYTECODE=1 python3 "$replay" --daemon "$server" --bundle "$bundle" --reduce --out "$r91_dir/local-reduced"
 ```
 
-Pass `--baseline` for the old package. Without it, the replay expects direct
-activation on both sample sizes and motion only in the hovered preview region
-when reduced motion is off. It checks real fixture selection, no-selection
-behavior, the single accessible Add action, live document edits, and Undo.
+Pass `--baseline` for the original chip-only package. Without it, the replay
+expects direct activation on both sample sizes and motion only in the hovered
+preview region when reduced motion is off. The no-selection step now checks
+[R123 example insertion](goodies-shader-example-r123.md) and its Undo against
+the two-fill fixture before exercising the selected-shape R91 behavior.
 Before-after screenshots and `receipts.json` stay outside the repo. The
 [existing Goodies regression](goodies-asset-center.md) also covers narrow
 scrolling, save, and reopen.

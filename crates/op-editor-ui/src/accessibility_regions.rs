@@ -378,6 +378,7 @@ pub fn apply_region_action(
     state: &mut EditorState,
     target: u64,
     is_focus: bool,
+    viewport: (f32, f32),
     now_ms: u64,
 ) -> bool {
     if let Some(changed) =
@@ -386,7 +387,7 @@ pub fn apply_region_action(
         return changed;
     }
     if let Some(changed) = crate::widgets::scene_template_panel::goodies_accessibility::action(
-        state, target, is_focus, now_ms,
+        state, target, is_focus, viewport, now_ms,
     ) {
         return changed;
     }

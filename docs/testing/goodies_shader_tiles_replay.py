@@ -37,9 +37,12 @@ class LocalChrome(Scratch):
 
 
 @contextmanager
-def local_daemon(args):
+def local_daemon(args, *, blank=False):
     copy = args.out / "editable.op"
-    shutil.copyfile(ROOT / "docs/testing/fixtures/goodies-shader-shape.op", copy)
+    if blank:
+        copy.write_text('{"version":"1.0","children":[]}\n')
+    else:
+        shutil.copyfile(ROOT / "docs/testing/fixtures/goodies-shader-shape.op", copy)
     with (args.out / "daemon.log").open("wb") as log:
         daemon = subprocess.Popen(
             [args.daemon.resolve(), "--serve-web", "--managed", "--port", "0", "--host", "127.0.0.1",
@@ -51,7 +54,7 @@ def local_daemon(args):
         try:
             assert select.select([daemon.stdout], [], [], 20)[0], "No daemon handshake"
             port = json.loads(daemon.stdout.readline())["port"]
-            assert port != 4310, "Never drive the shared preview"
+            assert port not in range(4310, 4316), "Never drive the shared previews"
             yield f"http://127.0.0.1:{port}/"
         finally:
             daemon.stdin.close()
@@ -142,13 +145,28 @@ def local(browser, url, args, report):
     row = until(lambda: target(controls()), bool, "The scratch fixture did not load", 30)
     original = wait_fills("original", lambda fs: len(fs) == 2)
     open_shaders()
-    assert str(ADD_MATERIAL) not in controls()
-    click(browser, SECONDARY)
-    time.sleep(.2)
-    report["no-eligible-target"] = str(DIALOG) in controls() and fills(doc()) == original
-    assert report["no-eligible-target"]
-    browser.call("key", "Escape")
-    wait_closed()
+    if args.baseline:
+        assert str(ADD_MATERIAL) not in controls()
+        click(browser, SECONDARY)
+        time.sleep(.2)
+        report["no-eligible-target"] = str(DIALOG) in controls() and fills(doc()) == original
+        assert report["no-eligible-target"]
+        browser.call("key", "Escape")
+        wait_closed()
+    else:
+        assert controls()[str(ADD_MATERIAL)]["label"] == "Use Shader Example · Iridescent Glass"
+        click(browser, SECONDARY)
+        wait_closed()
+        roots = until(lambda: doc()["children"], lambda nodes: len(nodes) == 2, "No example frame")
+        assert roots[0]["id"] == "goodies-shape" and roots[0]["fill"] == original
+        example = roots[1]
+        assert example["type"] == "frame" and [example["width"], example["height"]] == [512, 288]
+        assert example["fill"][0] == {"type": "shader", "preset": "iridescent_glass"}
+        assert any(e["label"] == example["name"] and e["selected"] == "true"
+                   for e in controls().values())
+        report["no-selection-example"] = example
+        browser.call("key", "Meta+z")
+        until(lambda: doc()["children"], lambda nodes: nodes == roots[:1], "Undo did not remove the example")
 
     click_id(row)
     until(controls, lambda ui: ui.get(row, {}).get("selected") == "true", "Cannot select scratch shape")

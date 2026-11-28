@@ -7,7 +7,7 @@
 
 use super::{card_action_rects, card_add_hover_token};
 use crate::widgets::press_flow::press_scene_template_center;
-use crate::widgets::scene_template_panel::test_rects::MEDIUM as PANEL;
+use crate::widgets::scene_template_panel::test_rects::{MEDIUM as PANEL, MEDIUM_VIEWPORT};
 use crate::widgets::scene_template_panel::{SceneTemplateHit, SceneTemplatePanel};
 use crate::{Point2D, Rect};
 
@@ -188,7 +188,13 @@ fn generating_from_a_template_pins_its_style_and_aims_the_row() {
     let revision_before = state.revision;
 
     assert_eq!(
-        press_scene_template_center(&mut state, PANEL, centre(generate.expect("rect")), 0),
+        press_scene_template_center(
+            &mut state,
+            PANEL,
+            centre(generate.expect("rect")),
+            MEDIUM_VIEWPORT,
+            0
+        ),
         Some(true)
     );
 
@@ -225,7 +231,13 @@ fn dismissing_the_basis_chip_unpins_the_style() {
     let (index, card) = only_card(&mut state, "gradient-tech");
     state.editor_ui.scene_template_center.hover = Some(index);
     let (_, generate) = card_action_rects(card, true);
-    press_scene_template_center(&mut state, PANEL, centre(generate.expect("rect")), 0);
+    press_scene_template_center(
+        &mut state,
+        PANEL,
+        centre(generate.expect("rect")),
+        MEDIUM_VIEWPORT,
+        0,
+    );
     assert!(state.editor_ui.pinned_style_guide.is_some());
 
     // Clear the search so the row is measured the way the user sees it.
@@ -237,7 +249,7 @@ fn dismissing_the_basis_chip_unpins_the_style() {
             .expect("the chip is showing")
     };
     assert_eq!(
-        press_scene_template_center(&mut state, PANEL, centre(dismiss), 0),
+        press_scene_template_center(&mut state, PANEL, centre(dismiss), MEDIUM_VIEWPORT, 0),
         Some(true)
     );
 

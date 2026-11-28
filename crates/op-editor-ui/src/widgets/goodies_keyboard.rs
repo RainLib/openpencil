@@ -25,7 +25,7 @@ impl SceneTemplatePanel<'_> {
                     .into_iter()
                     .map(|(rect, kind)| (Focus::Category(kind), rect)),
             );
-            if super::goodies_shaders::can_add(self.state) {
+            if super::goodies_shaders::action_for(self.state).is_some() {
                 controls.extend(
                     gallery
                         .cards
@@ -48,15 +48,20 @@ fn cycle_index<T: PartialEq>(items: &[T], current: T, reverse: bool) -> usize {
     }
 }
 
-pub(crate) fn activate(state: &mut EditorState, focus: Focus, now_ms: u64) -> bool {
+pub(crate) fn activate(
+    state: &mut EditorState,
+    focus: Focus,
+    viewport: (f32, f32),
+    now_ms: u64,
+) -> bool {
     let hit = match focus {
         Focus::Close => SceneTemplateHit::Close,
         Focus::Tab(tab) => SceneTemplateHit::SelectTab(tab),
         Focus::Category(category) => SceneTemplateHit::SelectShaderCategory(category),
-        Focus::AddShader(index) => SceneTemplateHit::AddShaderFill(index),
+        Focus::AddShader(index) => SceneTemplateHit::ActivateShader(index),
         _ => return false,
     };
-    apply_scene_template_hit(state, hit, now_ms)
+    apply_scene_template_hit(state, hit, viewport, now_ms)
 }
 
 pub(crate) fn set_focus(state: &mut EditorState, focus: Focus, panel: Rect) {
@@ -116,7 +121,7 @@ pub(crate) fn route(
             if matches!(key, "ArrowLeft" | "ArrowRight") {
                 let next =
                     AssetCenterTab::ALL[cycle_index(&AssetCenterTab::ALL, tab, key == "ArrowLeft")];
-                activate(state, Focus::Tab(next), now_ms);
+                activate(state, Focus::Tab(next), (width, height), now_ms);
                 return Some(true);
             }
         }
@@ -125,7 +130,7 @@ pub(crate) fn route(
             if target == Focus::Trigger {
                 set_focus(state, Focus::Tab(center.tab), panel);
             } else {
-                activate(state, target, now_ms);
+                activate(state, target, (width, height), now_ms);
             }
             return Some(true);
         }

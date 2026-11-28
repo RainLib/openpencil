@@ -4,10 +4,10 @@ use crate::widgets::host_overlay_geometry::scene_template_panel_rect;
 use crate::widgets::test_capture_backend::CaptureBackend;
 use crate::widgets::{press_flow, PaintCx, TopBarHit};
 use crate::{Point2D, Rect};
-use jian_ops_schema::style::PenFill;
+use jian_ops_schema::{node::PenNode, style::PenFill};
 use op_editor_core::{
     editor_ui_state::{AssetCenterFocus as Focus, AssetCenterTab as Tab, AssetShaderCategory},
-    EditorCommand, EditorState, NodeId,
+    EditorCommand, EditorState, NodeId, PenNodeExt, Viewport,
 };
 
 const WIDE: (f32, f32) = (1298.0, 1029.0);
@@ -102,7 +102,7 @@ fn direct_escape_retains_trigger_and_tab_navigation_returns_to_root() {
 fn narrow_gallery_clips_the_painted_hit_regions_and_scroll_reveals_focus() {
     let mut editor = state();
     let panel = gallery(&mut editor, NARROW.0, NARROW.1);
-    goodies_keyboard::activate(&mut editor, Focus::Tab(Tab::Shaders), 1_100);
+    goodies_keyboard::activate(&mut editor, Focus::Tab(Tab::Shaders), NARROW, 1_100);
     let view = SceneTemplatePanel::for_editor(&editor).unwrap();
     let layout = view.shader_layout(panel);
     assert_eq!(layout.cards.len(), 4);
@@ -130,6 +130,7 @@ fn narrow_gallery_clips_the_painted_hit_regions_and_scroll_reveals_focus() {
     goodies_keyboard::activate(
         &mut editor,
         Focus::Category(AssetShaderCategory::Material),
+        NARROW,
         1_130,
     );
     let layout = SceneTemplatePanel::for_editor(&editor)
@@ -146,10 +147,11 @@ fn applying_adds_a_front_layer_without_replacing_old_fills_in_one_undo() {
     let before = fills(&editor);
     assert_eq!(before.len(), 2);
     gallery(&mut editor, WIDE.0, WIDE.1);
-    goodies_keyboard::activate(&mut editor, Focus::Tab(Tab::Shaders), 1_150);
+    goodies_keyboard::activate(&mut editor, Focus::Tab(Tab::Shaders), WIDE, 1_150);
     assert!(goodies_keyboard::activate(
         &mut editor,
         Focus::AddShader(0),
+        WIDE,
         1_160
     ));
     assert!(!editor.editor_ui.scene_template_center.open);
@@ -180,14 +182,14 @@ fn a_preview_applies_its_preset_without_hover_or_extra_history() {
         let mut editor = state();
         let before = fills(&editor);
         let panel = gallery(&mut editor, WIDE.0, WIDE.1);
-        goodies_keyboard::activate(&mut editor, Focus::Tab(Tab::Shaders), 1_150);
+        goodies_keyboard::activate(&mut editor, Focus::Tab(Tab::Shaders), WIDE, 1_150);
         let view = SceneTemplatePanel::for_editor(&editor).unwrap();
         let preview = view.shader_layout(panel).cards[index].previews[sample];
         // Away from the action chip at the bottom of the image.
         let image = preview.origin + preview.size * 0.25;
         assert_eq!(editor.editor_ui.scene_template_center.hover, None);
         assert_eq!(
-            press_flow::press_scene_template_center(&mut editor, panel, image, 1_175),
+            press_flow::press_scene_template_center(&mut editor, panel, image, WIDE, 1_175),
             Some(true)
         );
         assert!(!editor.editor_ui.scene_template_center.open);
@@ -202,38 +204,161 @@ fn a_preview_applies_its_preset_without_hover_or_extra_history() {
 }
 
 #[test]
-fn captions_and_ineligible_shader_previews_are_not_apply_targets() {
-    let mut editor = state();
-    let panel = gallery(&mut editor, WIDE.0, WIDE.1);
-    goodies_keyboard::activate(&mut editor, Focus::Tab(Tab::Shaders), 1_150);
-    let view = SceneTemplatePanel::for_editor(&editor).unwrap();
-    let preview = view.shader_layout(panel).cards[0].previews[0];
-    let caption = preview.origin + Point2D::new(4.0, preview.size.y + 12.0);
-    assert!(matches!(
-        view.hit_test(panel, caption),
-        Some(SceneTemplateHit::Inside)
-    ));
-    assert_eq!(view.hover_at(panel, caption), None);
+fn a_shader_example_inserts_once_in_the_existing_camera_and_selects_the_frame() {
+    for ((w, h), center) in [(WIDE, 868.0), (NARROW, 289.76)] {
+        let mut editor = EditorState::new();
+        editor.viewport = Viewport {
+            pan_x: 109.0,
+            pan_y: 90.0,
+            zoom: 0.5,
+        };
+        let camera = editor.viewport;
+        let panel = gallery(&mut editor, w, h);
+        goodies_keyboard::activate(&mut editor, Focus::Tab(Tab::Shaders), (w, h), 1_150);
+        let view = SceneTemplatePanel::for_editor(&editor).unwrap();
+        let preview = view.shader_layout(panel).cards[0].previews[1];
+        let caption = preview.origin + Point2D::new(4.0, preview.size.y + 12.0);
+        assert_ne!(
+            view.hover_at(panel, caption),
+            Some(goodies_shaders::preview_hover(0, 1))
+        );
+        if panel.contains(caption) {
+            assert!(matches!(
+                view.hit_test(panel, caption),
+                Some(SceneTemplateHit::Inside)
+            ));
+        }
+        let image = preview.origin + preview.size * 0.25;
+        assert_eq!(
+            press_flow::press_scene_template_center(&mut editor, panel, image, (w, h), 1_175),
+            Some(true)
+        );
+        assert_eq!(editor.selection_count(), 1);
+        assert_eq!(editor.active_children().len(), 1);
+        let frame = editor.selected_node().unwrap();
+        let expected = camera.to_document(Point2D::new(center, h * 0.5));
+        assert!(matches!(frame, PenNode::Frame(_)));
+        assert_eq!(
+            (frame.width_px(), frame.height_px()),
+            (Some(512.0), Some(288.0))
+        );
+        assert!((frame.base().x.unwrap() - f64::from(expected.x - 256.0)).abs() < 0.001);
+        assert_eq!(frame.base().y, Some(f64::from(expected.y - 144.0)));
+        assert!(matches!(&fills(&editor)[0], PenFill::Shader(body)
+            if body.preset.as_deref() == Some("iridescent_glass") && body.sksl.is_none()));
+        assert!(!editor.editor_ui.scene_template_center.open);
+        assert_eq!(
+            editor.editor_ui.scene_template_center.chrome_focus,
+            Focus::Editor
+        );
+        assert_eq!(editor.viewport, camera);
+        assert_eq!(editor.history.past.len(), 1);
+        assert!(editor.apply(EditorCommand::Undo));
+        assert!(editor.active_children().is_empty());
+        assert_eq!(editor.selection_count(), 0);
+        assert_eq!(editor.viewport, camera);
+        assert!(!editor.history.can_undo());
+        assert!(editor.apply(EditorCommand::Redo));
+        assert!(matches!(editor.selected_node(), Some(PenNode::Frame(_))));
+    }
+}
 
-    editor.apply(EditorCommand::ClearSelection);
+#[test]
+fn a_shader_example_is_reachable_by_keyboard_and_preserves_an_empty_existing_frame() {
+    let mut editor = state();
+    editor.clear_selection();
+    editor.doc.children.push(
+        serde_json::from_value(serde_json::json!({
+            "type": "frame", "id": "empty", "width": 200, "height": 100, "children": [],
+        }))
+        .unwrap(),
+    );
     let before = editor.doc.clone();
-    let image = preview.origin + preview.size * 0.5;
-    let view = SceneTemplatePanel::for_editor(&editor).unwrap();
-    assert!(matches!(
-        view.hit_test(panel, image),
-        Some(SceneTemplateHit::Inside)
-    ));
-    press_flow::press_scene_template_center(&mut editor, panel, image, 1_175);
-    assert!(editor.editor_ui.scene_template_center.open);
+    gallery(&mut editor, WIDE.0, WIDE.1);
+    goodies_keyboard::activate(&mut editor, Focus::Tab(Tab::Shaders), WIDE, 1_150);
+    let key = |state: &mut EditorState, value| {
+        goodies_keyboard::route(state, value, (false, false, false), WIDE.0, WIDE.1, 1_151)
+    };
+    for _ in 0..5 {
+        assert_eq!(key(&mut editor, "Tab"), Some(true));
+    }
+    assert_eq!(
+        editor.editor_ui.scene_template_center.chrome_focus,
+        Focus::AddShader(0)
+    );
+    assert_eq!(key(&mut editor, "Enter"), Some(true));
+    assert_eq!(editor.active_children().len(), before.children.len() + 1);
+    assert_eq!(
+        &editor.active_children()[..before.children.len()],
+        &before.children
+    );
+    assert!(matches!(editor.selected_node(), Some(PenNode::Frame(_))));
+    assert!(editor.apply(EditorCommand::Undo));
     assert_eq!(editor.doc, before);
 }
 
 #[test]
+fn ineligible_selected_layers_do_not_fall_back_to_examples() {
+    for guard in ["locked", "hidden", "multiple", "text"] {
+        let mut editor = state();
+        match guard {
+            "locked" => editor.doc.children[0].base_mut().locked = Some(true),
+            "hidden" => editor.doc.children[0].base_mut().visible = Some(false),
+            "multiple" => {
+                editor.doc.children.push(
+                    serde_json::from_value(serde_json::json!({
+                        "type": "rectangle", "id": "second", "width": 100, "height": 60
+                    }))
+                    .unwrap(),
+                );
+                editor.toggle_selection(NodeId::new("second"));
+            }
+            _ => {
+                editor.doc.children[0] = serde_json::from_value(serde_json::json!({
+                    "type": "text", "id": "sample", "content": "Synthetic text",
+                }))
+                .unwrap();
+            }
+        }
+        let before = editor.doc.clone();
+        let selection = editor.selection.clone();
+        let panel = gallery(&mut editor, WIDE.0, WIDE.1);
+        goodies_keyboard::activate(&mut editor, Focus::Tab(Tab::Shaders), WIDE, 1_150);
+        let view = SceneTemplatePanel::for_editor(&editor).unwrap();
+        assert!(view
+            .goodies_controls(panel)
+            .iter()
+            .all(|(focus, _)| !matches!(focus, Focus::AddShader(_))));
+        let preview = view.shader_layout(panel).cards[0].previews[0];
+        let image = preview.origin + preview.size * 0.25;
+        assert!(matches!(
+            view.hit_test(panel, image),
+            Some(SceneTemplateHit::Inside)
+        ));
+        press_flow::press_scene_template_center(&mut editor, panel, image, WIDE, 1_175);
+        assert!(!goodies_keyboard::activate(
+            &mut editor,
+            Focus::AddShader(0),
+            WIDE,
+            1_180
+        ));
+        assert!(editor.editor_ui.scene_template_center.open);
+        assert_eq!(editor.doc, before);
+        assert_eq!(editor.selection, selection);
+        assert!(!editor.history.can_undo());
+    }
+}
+
+#[test]
 fn only_the_hovered_shader_tile_gets_the_action_and_a_live_clock() {
-    let mut editor = state();
-    let before = fills(&editor);
+    assert_hover_motion(state(), "Add Shader Fill");
+    assert_hover_motion(EditorState::new(), "Use Shader Example");
+}
+
+fn assert_hover_motion(mut editor: EditorState, label: &str) {
+    let before = editor.doc.clone();
     let panel = gallery(&mut editor, WIDE.0, WIDE.1);
-    goodies_keyboard::activate(&mut editor, Focus::Tab(Tab::Shaders), 1_150);
+    goodies_keyboard::activate(&mut editor, Focus::Tab(Tab::Shaders), WIDE, 1_150);
     let previews = SceneTemplatePanel::for_editor(&editor)
         .unwrap()
         .shader_layout(panel)
@@ -264,7 +389,7 @@ fn only_the_hovered_shader_tile_gets_the_action_and_a_live_clock() {
         let actions: Vec<_> = backend
             .texts
             .iter()
-            .filter(|(label, _)| label == "Add Shader Fill")
+            .filter(|(text, _)| text == label)
             .collect();
         assert_eq!(actions.len(), usize::from(hovered.is_some()));
         if let Some(rect) = hovered {
@@ -274,7 +399,7 @@ fn only_the_hovered_shader_tile_gets_the_action_and_a_live_clock() {
             shader_clock::animated_shader_on_screen(),
             hovered.is_some() && !reduced
         );
-        assert_eq!(fills(&editor), before);
+        assert_eq!(editor.doc, before);
     }
 }
 

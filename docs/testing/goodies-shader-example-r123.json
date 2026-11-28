@@ -1,0 +1,386 @@
+{
+  "reference": {
+    "date": "2026-11-29",
+    "setup": "Public app.pen.dev, dark, separate throwaway Chrome profiles, signed out, editor local drafts.",
+    "wide": {
+      "viewport_css_px_and_dpr": [
+        1298,
+        1029,
+        2
+      ],
+      "signed_out_draft": true,
+      "gallery_xywh_css_px": [
+        16,
+        66,
+        1266,
+        897
+      ],
+      "preclick_layer_count": 0,
+      "tile_click_css_point": [
+        212.281,
+        621.286
+      ],
+      "click_target": "Use shader example: ASCII Echo — Shader only",
+      "trusted_click": true,
+      "dialog_count_after": 0,
+      "focus_after": "BODY",
+      "root_row_after": [
+        "ASCII Echo — Shader only",
+        "true"
+      ],
+      "frame_dimensions_doc": [
+        512,
+        288
+      ],
+      "center_from_screenshot_css_px_approx": [
+        868,
+        514.5
+      ],
+      "zoom_before_after": [
+        "100%",
+        "100%"
+      ],
+      "canvas_motion_sample_roi_xyxy": [
+        656,
+        400,
+        1008,
+        635
+      ],
+      "canvas_changed_rgb_bytes_in_successive_pairs": [
+        170979,
+        172493,
+        171998,
+        172108
+      ],
+      "layer_count_after_one_meta_z": 0,
+      "screenshots_sha256": {
+        "final-wide/tile-hover.png": "ade326780443b75592ef373ed5b9cc18900acdeb560368ff877b5757d90a1247",
+        "final-wide/after-d.png": "94164c2c5c9d158e5a0d77211ebaada29f3b5886fd85d515b48120dd8844e906",
+        "final-wide/undo.png": "8945d2e1547d22ff4330fd102ce6d9fef969ca4fe875b733f9c165975e867883"
+      },
+      "position_doc_xy": [
+        -63,
+        -144
+      ],
+      "frame_icon": "lucide-frame",
+      "children_after_row_expansion": 7
+    },
+    "narrow": {
+      "viewport_css_px_and_dpr": [
+        562,
+        720,
+        2
+      ],
+      "signed_out_draft": true,
+      "gallery_xywh_css_px": [
+        16,
+        66,
+        530,
+        588
+      ],
+      "preclick_layer_count": 0,
+      "tile_click_css_point": [
+        166.95,
+        549.148
+      ],
+      "click_target": "Use shader example: ASCII Echo — Shader only",
+      "trusted_click": true,
+      "dialog_count_after": 0,
+      "focus_after": "BODY",
+      "root_row_after": [
+        "ASCII Echo — Shader only",
+        "true"
+      ],
+      "frame_dimensions_doc": [
+        512,
+        288
+      ],
+      "center_from_screenshot_css_px_approx": [
+        500,
+        360
+      ],
+      "zoom_before_after": [
+        "100%",
+        "100%"
+      ],
+      "canvas_motion_sample_roi_xyxy": [
+        444,
+        237,
+        546,
+        483
+      ],
+      "canvas_changed_rgb_bytes_in_successive_pairs": [
+        58054,
+        57619,
+        58075,
+        58790
+      ],
+      "layer_count_after_one_meta_z": 0,
+      "screenshots_sha256": {
+        "final-narrow/tile-hover.png": "720d4a4a170889a20eaa634bb36f2746de2b7623eef525043da23c6aaf694900",
+        "final-narrow/after-d.png": "0b8ea3623dca42189ac389d754d726c2eda68ab5630099dd248d4715ad0ce510",
+        "final-narrow/undo.png": "8309825acccce2f3cff608dceb2e1f4ae9865a846b81f913086c9074a6f1ed85"
+      },
+      "entry": "Command palette · Goodies…",
+      "dimensions_source": "Canvas selection badge"
+    },
+    "reduced_motion_wide": {
+      "viewport_css_px_and_dpr": [
+        1298,
+        1029,
+        2
+      ],
+      "signed_out_draft": true,
+      "gallery_xywh_css_px": [
+        16,
+        66,
+        1266,
+        897
+      ],
+      "preclick_layer_count": 0,
+      "tile_click_css_point": [
+        212.281,
+        621.286
+      ],
+      "click_target": "Use shader example: ASCII Echo — Shader only",
+      "trusted_click": true,
+      "dialog_count_after": 0,
+      "focus_after": "BODY",
+      "root_row_after": [
+        "ASCII Echo — Shader only",
+        "true"
+      ],
+      "frame_dimensions_doc": [
+        512,
+        288
+      ],
+      "center_from_screenshot_css_px_approx": [
+        868,
+        514.5
+      ],
+      "zoom_before_after": [
+        "100%",
+        "100%"
+      ],
+      "canvas_motion_sample_roi_xyxy": [
+        656,
+        400,
+        1008,
+        635
+      ],
+      "canvas_changed_rgb_bytes_in_successive_pairs": [
+        171374,
+        171233,
+        172226,
+        171193
+      ],
+      "layer_count_after_one_meta_z": 0,
+      "screenshots_sha256": {
+        "reduced-verified/tile-hover.png": "83bc42f506ce76b64c6253299d89865e3fdbf732ca460eb449a007fa02552ab0",
+        "reduced-verified/after-d.png": "b0aa398115b81ea16dd02d63e6076279ab6ec8eae796e3c63221fb517e4d8336",
+        "reduced-verified/undo.png": "8945d2e1547d22ff4330fd102ce6d9fef969ca4fe875b733f9c165975e867883"
+      },
+      "prefers_reduced_motion": true,
+      "gallery_video_elements": 0
+    },
+    "panned_with_unselected_rectangle": {
+      "stage_zoom_before_after_undo": [
+        "50%",
+        "50%",
+        "50%"
+      ],
+      "position_doc_xy_after": [
+        -281,
+        -324
+      ],
+      "center_from_screenshot_css_px_approx": [
+        868,
+        514.5
+      ],
+      "rows_after": [
+        [
+          "ASCII Echo — Shader only",
+          "true"
+        ],
+        [
+          "Rectangle",
+          "false"
+        ]
+      ],
+      "rows_after_one_meta_z": [
+        [
+          "Rectangle",
+          "false"
+        ]
+      ],
+      "screenshots_sha256": {
+        "pan-zoom/before.png": "18144f3d27f04b815f01bad147d4308654a8ea3e9e3a6ea230ee7ade288c05a5",
+        "pan-zoom/after-b.png": "e139bea8e992cb38e37039b2549ece037b538ddbfd30673ef7f0027c0b73048d",
+        "pan-zoom/undo.png": "a335ebff3934592260c423b83f475f8573b7cd27db586b56eb3d58cd3f4dce96"
+      }
+    },
+    "sidebar_closed": {
+      "position_doc_xy_after": [
+        -256,
+        -144
+      ],
+      "center_from_screenshot_css_px_approx": [
+        675,
+        514.5
+      ],
+      "screenshots_sha256": {
+        "wide-hidden/before.png": "c774b9f95eaac5675d8070304ad519f7f0c138a626c850f033c1c0a5afa56e17",
+        "wide-hidden/after-b.png": "2f12bc024a35969515d05ff889270130ea7962c027e16f1b1d495cbedbb67ad2",
+        "wide-hidden/undo.png": "bb5149acc4fd5166a25d750f633717f4848000f81f7aab944cd3c3e0509fb168"
+      }
+    },
+    "multi_selection": {
+      "rows_before": [
+        [
+          "Rectangle",
+          "true"
+        ],
+        [
+          "Rectangle",
+          "true"
+        ]
+      ],
+      "rows_after": [
+        [
+          "Rectangle",
+          "true"
+        ],
+        [
+          "Rectangle",
+          "true"
+        ]
+      ],
+      "trusted_click": true,
+      "toast": "Applied ASCII Echo — Shader only to 2 layers",
+      "screenshots_sha256": {
+        "multi/before.png": "8d0ac8fb1c4792c622fbc9d999f31395d1906114730fc535fb7a78c37138226d",
+        "multi/after-b.png": "a8261eab7d8884a9eddb1ca10758b4ac003fc1bea8245048098957ba0233d95d",
+        "multi/undo.png": "c186b9af0c04a26dfc83fb2179eba84679d032e6d1a19c4fc5086be143395161"
+      }
+    },
+    "hidden_selected_layer": {
+      "clicked_row_control_icon": "lucide-eye",
+      "row_before": [
+        "Rectangle",
+        "true"
+      ],
+      "row_after": [
+        "Rectangle",
+        "true"
+      ],
+      "toast": "Applied ASCII Echo — Shader only to 1 layer",
+      "screenshots_sha256": {
+        "hidden-layer/before.png": "b93003b12c706d87a1347433653db70fe2ab602cd8f6493246aec4caaec1419f",
+        "hidden-layer/after-b.png": "a89c0deefa128e98083f36e2cbf3f9825285bfa53a3835d1f612ebf40433a288"
+      }
+    },
+    "locked_selection": {
+      "status": "Could not create a locked selected layer in the public UI.",
+      "command_palette_query": "lock",
+      "command_palette_visible_results": [
+        "Rotate 90° left",
+        "Rotate 90° right"
+      ],
+      "settings_submenu_last_item": "Open settings…",
+      "screenshots_sha256": {
+        "lock-final/locked-menu.png": "f25ab19cac0e5db605aeff485f73ae8f16fa18238bb00717adabb0bbcd1faaed",
+        "lock-final/settings-submenu.png": "c2548ee7804fe133c0596785f04aa6c4acd7f3e5d221b8c23f381c1d078521ea",
+        "lock-search/lock-search.png": "1918f8964e7d7d56742a764be01cbfb669409eb5a19e5d4767329337a8f54f9c"
+      }
+    }
+  },
+  "existing_openpencil_build": {
+    "bundle-sha256": "8ec92e18270880040b4eaea0cf8319ec79018fa2ab28bbc3d36915aabc8f93ca",
+    "baseline": true,
+    "wide": {
+      "viewport": [
+        1298,
+        1029,
+        2,
+        false
+      ],
+      "focus-before": [
+        "DIV",
+        "op-accesskit-42114"
+      ],
+      "pointer": [
+        true,
+        170,
+        622
+      ],
+      "result": "open, no layers",
+      "dialog_edges": [
+        16,
+        66,
+        1282,
+        963
+      ],
+      "screenshots_sha256": {
+        "final-local-baseline/wide/gallery.png": "55717a78352046c44ade752ed6cbd018c283a1b2b98cf4a8082f2b0d2454826d",
+        "final-local-baseline/wide/after.png": "a751a5f2c733277fb5e6c0ba83d26fa407ab5c4372b33302e729ec2cc6cc8fa0"
+      }
+    },
+    "narrow": {
+      "viewport": [
+        562,
+        720,
+        2,
+        false
+      ],
+      "focus-before": [
+        "DIV",
+        "op-accesskit-42114"
+      ],
+      "pointer": [
+        true,
+        166,
+        586
+      ],
+      "result": "open, no layers",
+      "dialog_edges": [
+        16,
+        66,
+        546,
+        654
+      ],
+      "screenshots_sha256": {
+        "final-local-baseline/narrow/gallery.png": "754019b0bbf76c8482daebf59f0f138df64d6e9966ce27f8a2c5fb341e1a03c4",
+        "final-local-baseline/narrow/after.png": "f4141141378a76a72cf12977aff0372f65a4d3adb00c10b51bf0ca039425035b"
+      }
+    }
+  },
+  "existing_build_owned_artwork_check": {
+    "note": "Loaded synthetic frame fixture directly, selected it via the layer row. Tests rendering only, not the candidate action.",
+    "wide": {
+      "roi_xyxy": [
+        665,
+        410,
+        965,
+        600
+      ],
+      "changed_rgb_bytes": 102292,
+      "screenshots_sha256": {
+        "local-sample/wide/selected-a.png": "af49a32bba5ece628df4c1c33cf12dc7ba07082b19861fcce8f7e217df01afef",
+        "local-sample/wide/selected-b.png": "abb61ad18f3b0e1bb002646a318f7a58283dcd7a04df1429b61fe4486e28586e"
+      }
+    },
+    "narrow": {
+      "roi_xyxy": [
+        260,
+        260,
+        335,
+        460
+      ],
+      "changed_rgb_bytes": 43611,
+      "screenshots_sha256": {
+        "local-sample/narrow/selected-a.png": "b73ad642d1e2fba23b847bb029d6551d5faae13991a67b61d1b2e0aae92371bf",
+        "local-sample/narrow/selected-b.png": "632c3e532d7a8cff0597442b2692835983c8ae5475ae4d52d730e341fc10d561"
+      }
+    }
+  }
+}
