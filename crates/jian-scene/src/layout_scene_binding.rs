@@ -278,6 +278,7 @@ fn rescale_leaf_paint(node: &mut SceneNode, k: f32) {
     if let Some(gradient) = node.gradient.as_mut() {
         match gradient {
             SceneGradient::Linear { opacity, .. }
+            | SceneGradient::BoxLinear { opacity, .. }
             | SceneGradient::Radial { opacity, .. }
             | SceneGradient::Mesh { opacity, .. } => *opacity = scale(*opacity),
         }

@@ -28,6 +28,7 @@
 //! scenes too.
 
 pub use crate::layout_scene_fill::SceneFillLayer;
+pub use crate::linear_box_gradient::LinearBoxGradient;
 use crate::scene_geometry::rect_has_extent;
 pub use crate::scene_geometry::{regular_polygon_points, stable_image_source_id};
 pub use jian_ops_schema::node::MaskType;
@@ -130,6 +131,13 @@ pub enum SceneGradient {
     Linear {
         /// Canonical `.op` angle (degrees, 0° = bottom→top).
         angle_deg: f32,
+        opacity: f32,
+        stops: Vec<SceneGradientStop>,
+    },
+    /// Authored normalized geometry. The projection is evaluated in box
+    /// space even when the actual shape is not square.
+    BoxLinear {
+        ramp: LinearBoxGradient,
         opacity: f32,
         stops: Vec<SceneGradientStop>,
     },

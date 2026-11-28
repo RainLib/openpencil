@@ -101,7 +101,12 @@ pub struct SolidFillBody {
 #[serde(rename_all = "camelCase")]
 pub struct LinearGradientBody {
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub angle: Option<f32>,
+    pub angle: Option<f64>,
+    /// Explicit box-space projection. Older angle-only fills keep their
+    /// original bounding-ellipse projection when this field is absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "export-ts", ts(optional = nullable))]
+    pub box_geometry: Option<LinearBoxGeometry>,
     pub stops: Vec<GradientStop>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub explain: Option<String>,
@@ -109,6 +114,17 @@ pub struct LinearGradientBody {
     pub opacity: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blend_mode: Option<BlendMode>,
+}
+
+/// Normalized center and endpoint distance. The fill's angle determines
+/// direction. Endpoints may extend past the node bounds.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[cfg_attr(feature = "export-ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "export-ts", ts(export, export_to = "ops.ts"))]
+#[serde(rename_all = "camelCase")]
+pub struct LinearBoxGeometry {
+    pub center: [f64; 2],
+    pub length: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
