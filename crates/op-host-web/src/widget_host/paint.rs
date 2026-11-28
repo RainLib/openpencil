@@ -389,9 +389,8 @@ impl WidgetHost {
             self.paint_workspace_overlays(&mut *backend, viewport_width, viewport_height);
         }
 
-        // Floating align/distribute toolbar — visible whenever 2+
-        // nodes are selected. Sits above the canvas but below
-        // marquee / pickers / modals.
+        // Floating align/distribute toolbar. Sits above the canvas but below
+        // marquee / pickers / modals when the shared visibility gate allows it.
         if !workspace_visible {
             use op_editor_ui::widgets::AlignToolbar;
             if let Some(tb) = AlignToolbar::for_canvas_region(

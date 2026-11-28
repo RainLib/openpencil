@@ -454,9 +454,8 @@ impl WidgetHostNative {
         overlay_geometry::locale_picker_rect(&self.editor_state, viewport_w)
     }
 
-    /// The floating AlignToolbar's rect, or `None` when fewer than two
-    /// nodes are selected. The toolbar floats over the canvas, so the
-    /// cursor must stay neutral over it.
+    /// The floating AlignToolbar's rect, or `None` when hidden. The toolbar
+    /// floats over the canvas, so the cursor must stay neutral over it.
     pub(in crate::widget_host) fn align_toolbar_rect(
         &self,
         viewport_w: f32,

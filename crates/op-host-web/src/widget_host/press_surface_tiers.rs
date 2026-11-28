@@ -157,8 +157,8 @@ impl WidgetHost {
                 });
             }
         }
-        // 2.5. Floating align/distribute toolbar — visible when
-        //      2+ nodes are selected. Hit-tested before apply_click
+        // 2.5. Floating align/distribute toolbar, when visible.
+        //      Hit-tested before apply_click
         //      so the visible button always wins over a layer row
         //      that happens to share screen y (matches native order).
         {

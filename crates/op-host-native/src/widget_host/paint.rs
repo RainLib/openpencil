@@ -456,9 +456,8 @@ impl WidgetHostNative {
             self.paint_workspace_focus_ring(frame, viewport_width, viewport_height);
         }
 
-        // 8.4. Floating align/distribute toolbar — visible whenever
-        //      2+ nodes are selected. Sits above the canvas but
-        //      below status / modal overlays.
+        // 8.4. Floating align/distribute toolbar. Sits above the canvas but
+        //      below status / modal overlays when it is visible.
         let canvas_region = canvas_geometry::usable_canvas_rect(
             &self.editor_state,
             viewport_width,
