@@ -9,7 +9,7 @@
 # script exists only for the web deployment.
 #
 # The layout under the destination MUST match the route literals in
-# `prompt_center_previews.rs`, `scene_template_previews.rs`,
+# `prompt_center_previews.rs`, `scene_template_previews.rs`, `home_surface_paint_art.rs`,
 # `scene_template_catalog.rs`, `icon_catalog.rs`, `bundled_fonts_web.rs` and
 # `op_i18n::catalog_route` — those are `concat!`ed / formatted at compile time,
 # so a mismatch is a silent 404 per asset rather than a build error. The Rust
@@ -59,6 +59,8 @@ copy_file() {
 mkdir -p "${DEST}"
 copy_dir "${UI_ASSETS}/prompt_center_previews" "prompt_center_previews"
 copy_dir "${UI_ASSETS}/scene_template_previews" "scene_template_previews"
+# The Home tutorial card requests the same JPEG as the embedded desktop build.
+copy_file "${UI_ASSETS}/home_examples/coffee-demo.jpg" "home_examples/coffee-demo.jpg"
 # Scene-template `.op` documents — fetched when a template is instantiated.
 copy_dir "${CORE_ASSETS}/scene_templates" "scene_templates"
 # Core (lucide + feather) icon catalog — fetched when the icon panel opens.
