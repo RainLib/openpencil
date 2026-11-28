@@ -3,7 +3,7 @@
 use crate::theme::Theme;
 use crate::util::format_panel_number;
 use crate::widgets::icons::{draw_icon, Icon};
-use crate::widgets::property_panel::NodeSnapshot;
+use crate::widgets::property_panel::{open_stroke_cap::OpenCapRow, NodeSnapshot};
 use crate::widgets::property_panel_action::PropertyPanelAction;
 use crate::widgets::property_panel_color_variables::paint_color_variable_button;
 use crate::widgets::property_panel_inputs::{
@@ -30,10 +30,15 @@ struct StrokeSideGridRefs<'a, 'b> {
     edit: &'a EditContext<'b>,
 }
 
-pub(crate) fn stroke_section_body_height(mode: PaddingEditMode) -> f32 {
-    // Single mode shows just the inline main row — no per-side grid below.
+pub(crate) fn stroke_section_body_height(mode: PaddingEditMode, open_cap: bool) -> f32 {
+    // Single mode has no per-side grid. Only confirmed open segments add Cap.
     if mode == PaddingEditMode::Single {
-        return INPUT_HEIGHT + SECTION_TRAILING_GAP;
+        let cap_row = if open_cap {
+            OpenCapRow::EXTRA_BODY
+        } else {
+            0.0
+        };
+        return INPUT_HEIGHT + cap_row + SECTION_TRAILING_GAP;
     }
     let rows = if mode == PaddingEditMode::Individual {
         2.0
@@ -83,7 +88,7 @@ pub(crate) fn stroke_side_input_rects(
     }
 }
 
-pub(crate) fn stroke_mode_gear_rect(x0: f32, y: f32, width: f32, touch_controls: bool) -> Rect {
+fn stroke_mode_gear_rect(x0: f32, y: f32, width: f32, touch_controls: bool) -> Rect {
     let gear_size = if touch_controls { 30.0 } else { 18.0 };
     Rect {
         origin: Point2D::new(x0 + width - PAD_X - gear_size, y + 11.0 - gear_size / 2.0),
@@ -166,6 +171,7 @@ pub fn paint_stroke_section(
     y: f32,
     width: f32,
     mode: PaddingEditMode,
+    open_cap: bool,
 ) -> f32 {
     let section_y = y;
     let mut y = paint_section_label(cx, theme, labels.stroke, x, y, width);
@@ -207,7 +213,7 @@ pub fn paint_stroke_section(
             mode,
         );
     }
-    y += stroke_section_body_height(mode);
+    y += stroke_section_body_height(mode, open_cap);
     paint_section_divider(cx, theme, x, y, width);
     y + SECTION_GAP
 }

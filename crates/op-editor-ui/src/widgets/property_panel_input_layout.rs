@@ -416,6 +416,7 @@ pub fn editable_input_rects_with_interactions(
         rects.extend(stroke_side_input_rects(x0, y, w, visible.stroke_edit_mode));
         y += crate::widgets::property_panel_stroke::stroke_section_body_height(
             visible.stroke_edit_mode,
+            visible.open_stroke_cap,
         );
         y += SECTION_GAP;
     }

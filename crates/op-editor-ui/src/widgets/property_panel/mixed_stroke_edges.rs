@@ -1,10 +1,9 @@
 //! Stroke comboboxes for mixed selection and supported single open segments.
 //! Paint, pointer, keyboard and accessibility use the same rows.
-use super::{shape::ShapeLayout, shape_paint as paint, PropertyPanel, PropertyPanelAction};
+use super::{open_stroke_cap as open, shape::ShapeLayout, shape_paint as paint, PropertyPanel};
 use crate::widgets::{
     editor_menus, editor_navigation,
     icons::{draw_icon, Icon},
-    property_panel_commit::InspectorTabStop,
     PaintCx,
 };
 use crate::{Point2D, Rect};
@@ -51,32 +50,6 @@ pub(super) fn cap_index(value: &StrokeCap) -> usize {
         StrokeCap::None => 0,
         StrokeCap::Round => 1,
         StrokeCap::Square => 2,
-    }
-}
-
-pub(super) fn attach_open_cap(
-    panel: &mut PropertyPanel,
-    state: &EditorState,
-    page: &crate::layout_scene::ScenePage,
-) {
-    if !crate::widgets::editor_workspace::active(state)
-        || state.editor_ui.preserve_authored_geometry
-        || panel.tab != PropertyTab::Design
-        || panel.stroke_edit_mode != op_editor_core::PaddingEditMode::Single
-    {
-        return;
-    }
-    let Some(stroke) = state.selected_node().and_then(|node| {
-        op_pen_loader::CanvasStrokeGeometry::editable_open_segment_stroke(node, page)
-    }) else {
-        return;
-    };
-    panel.open_stroke_cap = Some(stroke.cap.as_ref().map_or(CurrentValue::Unset, |value| {
-        CurrentValue::Explicit(cap_index(value))
-    }));
-    panel.stroke_edges_enabled = state.is_editable(&state.selection.anchor) && allowed(state);
-    if panel.stroke_edges_enabled {
-        panel.stroke_edge_focus = current_focus(state).filter(|(edge, _)| *edge == Edge::Cap);
     }
 }
 
@@ -173,7 +146,14 @@ pub(super) fn paint_trigger(cx: &mut PaintCx<'_>, panel: &PropertyPanel, edge: E
         return;
     };
     let theme = &panel.theme;
-    paint::surface(cx, theme, rect);
+    let single = panel.open_stroke_cap.is_some();
+    if single {
+        // The generic Inspector rail is almost the same colour as
+        // `muted`. Use its input token so the new control reads as a row.
+        cx.backend.fill_round_rect(rect, 6.0, theme.input);
+    } else {
+        paint::surface(cx, theme, rect);
+    }
     if panel.stroke_edge_focus == Some((edge, None)) {
         cx.backend.stroke_round_rect(rect, 6.0, theme.ring, 1.0);
     }
@@ -182,7 +162,12 @@ pub(super) fn paint_trigger(cx: &mut PaintCx<'_>, panel: &PropertyPanel, edge: E
         .foreground
         .with_alpha(if enabled { 1.0 } else { 0.55 });
     if let Some(index) = current.selected() {
-        edge_icon(cx, edge, index, rect.origin + Point2D::new(7.0, 5.0), color);
+        if single {
+            let left = (rect.size.x - 18.0 - open::ICON_SIZE) / 2.0;
+            open::paint_icon(cx, index, rect.origin + Point2D::new(left, 0.0), color);
+        } else {
+            edge_icon(cx, edge, index, rect.origin + Point2D::new(7.0, 5.0), color);
+        }
     } else {
         paint::text(
             cx,
@@ -201,40 +186,6 @@ pub(super) fn paint_trigger(cx: &mut PaintCx<'_>, panel: &PropertyPanel, edge: E
         color,
         1.2,
     );
-}
-
-fn open_cap_header_rect(gear: Rect) -> Rect {
-    const W: f32 = 78.5;
-    let h = super::shape::ROW;
-    Rect::xywh(
-        gear.origin.x - super::shape::GAP - W,
-        gear.origin.y + (gear.size.y - h) / 2.0,
-        W,
-        h,
-    )
-}
-
-pub(super) fn paint_open_cap(cx: &mut PaintCx<'_>, panel: &PropertyPanel, gear: Rect) {
-    if panel.open_stroke_cap.is_none() {
-        return;
-    }
-    let rect = open_cap_header_rect(gear);
-    let label = label(panel, Edge::Cap);
-    let label_width = crate::widgets::text_metrics::measure_chrome(cx.backend, label, 11.0);
-    paint::text(
-        cx,
-        Rect::xywh(
-            rect.origin.x - label_width - super::shape::GAP,
-            rect.origin.y,
-            label_width,
-            rect.size.y,
-        ),
-        label,
-        0.0,
-        11.0,
-        panel.theme.muted_foreground,
-    );
-    paint_trigger(cx, panel, Edge::Cap, rect);
 }
 
 #[derive(Clone, Copy)]
@@ -276,38 +227,24 @@ pub(crate) fn rects(
         .and_then(|layout| layout.mixed_stroke())
         .and_then(|stroke| stroke.edge_rects());
     let single = panel.open_stroke_cap.and_then(|_| {
-        super::super::property_panel_layout::action_button_rects(
+        super::super::property_panel_layout::editable_input_rects_with_interactions(
             content,
             visible,
-            &panel.snapshot.effects,
             &panel.snapshot.fills,
+            &panel.snapshot.effects,
             &panel.snapshot.interactions,
         )
         .into_iter()
-        .find_map(|(action, rect)| {
-            (action == PropertyPanelAction::ToggleStrokeModePopover)
-                .then(|| (Edge::Cap, open_cap_header_rect(rect)))
+        .find_map(|(input, rect)| {
+            (input == PropertyFocus::StrokeWidth).then(|| {
+                (
+                    Edge::Cap,
+                    open::OpenCapRow::new(content, rect.origin.y).trigger,
+                )
+            })
         })
     });
     mixed.into_iter().flatten().chain(single)
-}
-
-/// The single Cap uses the spare stroke header slot. Its keyboard stop
-/// follows Width despite being painted above it.
-pub(crate) fn place_header_cap_after_width(fields: &mut Vec<(InspectorTabStop, Rect)>) {
-    use InspectorTabStop::{Input, StrokeEdge};
-    if let Some(position) = fields
-        .iter()
-        .position(|(stop, _)| *stop == StrokeEdge(Edge::Cap))
-    {
-        let cap = fields.remove(position);
-        if let Some(width) = fields
-            .iter()
-            .position(|(stop, _)| *stop == Input(PropertyFocus::StrokeWidth))
-        {
-            fields.insert(width + 1, cap);
-        }
-    }
 }
 
 fn current_menu(panel: &PropertyPanel, logical: Rect) -> Option<Menu> {
@@ -328,8 +265,16 @@ fn current_menu(panel: &PropertyPanel, logical: Rect) -> Option<Menu> {
     );
     let y = selected
         .map_or(trigger.origin.y, |index| {
+            // In the measured single-Cap menu the selected 28-point
+            // option starts 3 points above its 24-point trigger.
+            let inset = if panel.open_stroke_cap.is_some() {
+                1.0
+            } else {
+                0.0
+            };
             trigger.origin.y + (trigger.size.y - MENU_ROW) / 2.0
                 - MENU_PAD
+                - inset
                 - index as f32 * MENU_ROW
         })
         .clamp(
@@ -351,23 +296,35 @@ pub(super) fn paint_popup(panel: &PropertyPanel, cx: &mut PaintCx<'_>, logical: 
     };
     let theme = &panel.theme;
     let selected = value(panel, menu.edge).and_then(CurrentValue::selected);
-    cx.backend.fill_round_rect(menu.rect, 8.0, theme.popover);
-    cx.backend
-        .stroke_round_rect(menu.rect, 8.0, theme.border, 1.0);
+    let single = panel.open_stroke_cap.is_some();
+    let (surface, border) = if single {
+        theme.editor_panel_colors()
+    } else {
+        (theme.popover, theme.border)
+    };
+    cx.backend.fill_round_rect(menu.rect, 8.0, surface);
+    cx.backend.stroke_round_rect(menu.rect, 8.0, border, 1.0);
     for index in 0..CHOICES {
         let row = menu.row(index);
         if highlight == index {
-            cx.backend.fill_round_rect(row, 5.0, theme.accent);
+            let highlight = if single { theme.input } else { theme.accent };
+            cx.backend.fill_round_rect(row, 5.0, highlight);
         }
         let color = theme.popover_foreground;
-        edge_icon(
-            cx,
-            menu.edge,
-            index,
-            row.origin + Point2D::new(6.0, 7.0),
-            color,
-        );
-        paint::text(cx, row, choice(panel, menu.edge, index), 26.0, 11.0, color);
+        let left = if single {
+            open::paint_icon(cx, index, row.origin + Point2D::new(10.0, 2.0), color);
+            40.0
+        } else {
+            edge_icon(
+                cx,
+                menu.edge,
+                index,
+                row.origin + Point2D::new(6.0, 7.0),
+                color,
+            );
+            26.0
+        };
+        paint::text(cx, row, choice(panel, menu.edge, index), left, 11.0, color);
         if selected == Some(index) {
             draw_icon(
                 cx.backend,

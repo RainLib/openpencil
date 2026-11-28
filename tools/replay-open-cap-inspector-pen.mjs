@@ -47,10 +47,61 @@ export async function probeOpenCapInspector({log,save,rows,controls,headers,stro
   };
   const read=async (stage,data={})=>log(stage,{selection:await selection(),
     headers:await headers(),stroke:await stroke(),focus:await focus(),...data});
+  const measureRows=async (w,h)=>{
+    const width=await widthField(), join=await edge('join'), cap=await edge('cap');
+    const style=(await stroke()).find(e=>e.role==='combobox'&&e.text==='Solid');
+    assert.ok(width&&join&&cap&&style,'measured public Stroke fields');
+    const chrome=await js(`(()=>{
+      const box=e=>{const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height];};
+      const tags=new Set(['Stroke','Position','Weight','Join','Cap','Style','Effects']);
+      const labels=[...document.querySelectorAll('div,span,label')].filter(e=>{
+        const r=e.getBoundingClientRect();
+        return e.childElementCount===0&&tags.has(e.textContent.trim())&&
+          r.x>=innerWidth-231&&r.width>0&&r.height>0&&getComputedStyle(e).visibility==='visible';
+      }).map(e=>({label:e.textContent.trim(),box:box(e)}));
+      const [x,y]=${JSON.stringify(width.box)};
+      const field=[...document.querySelectorAll('input')].find(e=>{
+        const r=e.getBoundingClientRect();return r.x===x&&r.y===y;
+      });
+      const parents=[];
+      for(let p=field?.parentElement;p;p=p.parentElement){
+        const c=getComputedStyle(p);
+        if(/auto|scroll/.test(c.overflowY))parents.push({box:box(p),scrollTop:p.scrollTop,
+          client:p.clientHeight,content:p.scrollHeight});
+      }
+      return {labels,parents,dpr:devicePixelRatio};
+    })()`);
+    const label=name=>chrome.labels.find(x=>x.label===name)?.box;
+    const effects=label('Effects'), strokeHeading=label('Stroke'), capLabel=label('Cap');
+    assert.ok(strokeHeading&&capLabel&&effects,'real labels bracketing Cap');
+    return {viewport:[w,h],width:width.box,join:join.box,cap:cap.box,style:style.box,
+      ...chrome,delta:{strokeToWidth:width.box[1]-strokeHeading[1],widthToCap:cap.box[1]-width.box[1],
+        widthBottomToCap:cap.box[1]-width.box[1]-width.box[3],capLabelToCap:cap.box[1]-capLabel[1],
+        capToStyle:style.box[1]-cap.box[1],capBottomToEffects:effects[1]-cap.box[1]-cap.box[3]}};
+  };
+  const wheel=async (w,h,deltaY)=>{
+    await cdp('Input.dispatchMouseEvent',{type:'mouseWheel',x:w-80,y:h-80,deltaX:0,deltaY});
+    await settle();
+  };
   for(const [w,h] of [[1298,1029],[820,700]]){
     await size(w,h);await settle();
     await pick(0);
     const cap=()=>edge('cap');
+    if(process.env.OPENPENCIL_R67_REFERENCE){
+      await wheel(w,h,-1800);
+      const top=await measureRows(w,h);
+      await save(`r67-pen-${w}-top`);
+      await log(`r67-pen-${w}-top`,top);
+      // The narrow window starts with part of Stroke below the fold.
+      // The tall rail still has a smaller real scroll range.
+      await wheel(w,h,w===820?240:32);
+      const scrolled=await measureRows(w,h);
+      assert.ok(top.cap[1]>scrolled.cap[1],'scroll moves the same row');
+      assert.deepEqual(scrolled.delta,top.delta,'relative spacing survives scroll');
+      await log(`r67-pen-${w}-scrolled`,scrolled);
+      await save(`r67-pen-${w}-scrolled`);
+      if(w!==820)await wheel(w,h,-1800);
+    }
     const trigger=await show(cap,w,h);
     await save(`r64-${w}-single`);
     await click(at(trigger));await settle();

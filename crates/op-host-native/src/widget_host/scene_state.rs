@@ -24,6 +24,7 @@ impl WidgetHostNative {
         // scene cache measures against, so the two stay consistent.
         let font_generation = jian_skia::font_generation();
         let font_changed = font_generation != self.layout_scene_font_generation;
+        let mut scene_rebuilt = false;
         if self.editor_state_dirty || font_changed {
             let active_page_index = self
                 .editor_state
@@ -47,6 +48,7 @@ impl WidgetHostNative {
             // the rebuild would be a no-op.
             if let Some(scene) = self.scene_cache.maybe_rebuild(&self.editor_state) {
                 self.layout_scene = scene;
+                scene_rebuilt = true;
                 if let Some(preview) = self.preview.as_mut() {
                     preview.sync_image_assets(
                         &self.editor_state.doc,
@@ -62,6 +64,11 @@ impl WidgetHostNative {
             self.editor_state_dirty = false;
             self.layout_scene_font_generation = font_generation;
         }
+        op_editor_ui::widgets::PropertyPanel::sync_open_stroke_cap_layout(
+            &mut self.editor_state,
+            &self.layout_scene,
+            scene_rebuilt,
+        );
     }
 
     pub(in crate::widget_host) fn start_layout_transition_from_scene(

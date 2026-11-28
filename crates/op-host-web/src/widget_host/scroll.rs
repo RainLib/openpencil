@@ -211,10 +211,13 @@ impl WidgetHost {
         viewport_width: f32,
         viewport_height: f32,
     ) -> bool {
+        let property_rect = self.property_rect(viewport_width, viewport_height);
+        if property_rect.contains(Point2D::new(x, y)) {
+            self.refresh_layout_scene();
+        }
         let Some(panel) = PropertyPanel::for_selection(&self.editor_state) else {
             return false;
         };
-        let property_rect = self.property_rect(viewport_width, viewport_height);
         if self.editor_state.editor_ui.compositing_picker.open
             && panel.compositing_picker_contains(property_rect, Point2D::new(x, y))
         {

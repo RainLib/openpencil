@@ -4,7 +4,7 @@ use accesskit::{Node, NodeId as AccessId, Role, TreeUpdate};
 use op_editor_core::{editor_ui_state::FileAction, PropertyFocus};
 use op_editor_ui::widgets::{
     editor_navigation_host::NavigationHost, file_menu::FILE_MENU_TRIGGER_ID, host_canvas_geometry,
-    PropertyPanel,
+    PropertyPanel, PropertyPanelAction,
 };
 
 const PATH: &str = "Open Horizontal";
@@ -174,13 +174,35 @@ fn open_segment_cap_real_pointer_keys_transaction_and_reopened_skia() {
         let cap = r.cap_trigger("None");
         let b = cap.bounds().unwrap();
         let rail = r.rail();
-        // The Cap shares the Stroke header, one section-label height above
-        // the existing width field; confirm the real width field hit.
-        let width = Point2D::new(rail.origin.x + rail.size.x - 46.0, b.y0 as f32 + 40.0);
+        // The actual Width control is still in its existing row. Both
+        // scene-aware paint and legacy pointer routes must agree below it.
+        let width_top = b.y0 as f32 - 46.0;
+        assert_eq!(b.x0, f64::from(rail.origin.x + 100.5));
+        assert_eq!(b.x1 - b.x0, 78.5);
+        let width = Point2D::new(rail.origin.x + rail.size.x - 46.0, width_top + 15.0);
+        let effects_add = Point2D::new(rail.origin.x + rail.size.x - 24.0, b.y1 as f32 + 32.0);
         let panel = PropertyPanel::for_selection(r.host.editor_state()).unwrap();
         assert_eq!(
             panel.hit_test(rail, width),
             Some(PropertyFocus::StrokeWidth)
+        );
+        assert_ne!(
+            panel.hit_test(rail, Point2D::new(width.x, width_top - 0.5)),
+            Some(PropertyFocus::StrokeWidth)
+        );
+        assert_eq!(
+            panel.hit_test(rail, Point2D::new(width.x, width_top + 0.5)),
+            Some(PropertyFocus::StrokeWidth)
+        );
+        assert_eq!(
+            panel.hit_test_action(rail, effects_add),
+            Some(PropertyPanelAction::ToggleEffectAddPicker)
+        );
+        r.click(Point2D::new(center(&cap).x, width_top - 13.0));
+        assert_eq!(
+            r.cap_trigger("None").is_expanded(),
+            Some(false),
+            "old header is not a trigger"
         );
         r.click(width);
         assert_eq!(
@@ -315,6 +337,7 @@ fn open_segment_cap_real_pointer_keys_transaction_and_reopened_skia() {
                 "host":"Native Skia raster through real WidgetHostNative input, not an OS window",
                 "logicalSize":view,"dpr":2,"reducedMotion":reduce,
                 "capBox":[b.x0,b.y0,b.x1,b.y1],"widthPoint":[width.x,width.y],
+                "widthTop":width_top,"effectsAddPoint":[effects_add.x,effects_add.y],
                 "history":{"round":[1,0],"square":[2,0],"undo":[1,1],"redo":[2,0],
                     "both":[3,0],"undoUnset":[3,1],"reopen":[0,0]},
                 "original":before.receipt(),"round":round.receipt(),"square":square.receipt(),
@@ -325,6 +348,84 @@ fn open_segment_cap_real_pointer_keys_transaction_and_reopened_skia() {
         )
         .unwrap();
     }
+    if provided.is_none() {
+        fs::remove_dir_all(out).unwrap();
+    }
+}
+
+#[test]
+fn clipped_cap_row_can_scroll_into_view_by_tab_and_wheel() {
+    #[cfg(feature = "bundled-design-fonts")]
+    op_host_native::bundled_design_fonts::register();
+    let provided = std::env::var_os("OPENPENCIL_R64_SKIA_DIR");
+    let out = provided.as_ref().map_or_else(
+        || std::env::temp_dir().join(format!("op-r67-fold-{}", std::process::id())),
+        PathBuf::from,
+    );
+    fs::create_dir_all(&out).unwrap();
+    let view = (820.0, 578.0);
+    let mut r = Replay::new(view, 2.0, &out);
+    let ui = &mut r.host.editor_state_mut().editor_ui;
+    ui.set_host_locale_override(Some(Locale::EnUs));
+    ui.set_host_theme_override(Some(ThemeMode::Dark));
+    ui.reduced_motion = true;
+    r.inspector_layer(PATH, false);
+    r.capture(Some("r67-below-fold"));
+    assert!(r.a11y(Role::ComboBox, "Cap").is_none());
+    let rail = r.rail();
+    let width = Point2D::new(rail.origin.x + rail.size.x - 46.0, 549.0);
+    let panel = PropertyPanel::for_selection(r.host.editor_state()).unwrap();
+    assert_eq!(
+        panel.hit_test(rail, width),
+        Some(PropertyFocus::StrokeWidth)
+    );
+    r.click(width);
+    assert!(r.host.apply_workspace_property_tab(false));
+    let by_tab = r.focused(Role::ComboBox, "Cap").bounds().unwrap();
+    let offset = |r: &Replay| r.host.editor_state().editor_ui.property_panel_scroll.offset;
+    let tab_scroll = offset(&r);
+    assert!(tab_scroll > 0.0);
+    assert_eq!(by_tab.y0 + f64::from(tab_scroll), 580.0);
+    r.capture(Some("r67-tab-into-view"));
+    r.cap_key(" ", false);
+    r.focused(Role::ListBoxOption, "None");
+    r.cap_key("Escape", false);
+
+    let wheel = |r: &mut Replay, d| {
+        assert!(r.host.apply_wheel(width.x, 500.0, d, view.0, view.1));
+    };
+    wheel(&mut r, 1600.0);
+    assert!(r.a11y(Role::ComboBox, "Cap").is_none());
+    wheel(&mut r, -150.0);
+    let by_wheel = r.cap_trigger("None").bounds().unwrap();
+    let wheel_scroll = offset(&r);
+    assert_eq!(by_wheel.y0 + f64::from(wheel_scroll), 580.0);
+    r.capture(Some("r67-wheel-into-view"));
+
+    // At the scroll cap, use the actual shifted Effects hit geometry as
+    // a regression control for the section directly after Stroke.
+    wheel(&mut r, -1600.0);
+    let max_scroll = offset(&r);
+    let effects = Point2D::new(rail.origin.x + rail.size.x - 24.0, 636.0 - max_scroll);
+    r.click(effects);
+    assert!(r.host.editor_state().editor_ui.effect_add_picker_open);
+    assert!(r.host.apply_escape());
+    assert!(!r.host.editor_state().editor_ui.effect_add_picker_open);
+    r.choose_cap("None", "Round");
+    assert_eq!(r.history_depths(), (1, 0));
+    fs::write(
+        out.join("820-short-r67.json"),
+        serde_json::to_vec_pretty(&json!({
+            "viewport":[view.0,view.1],"dpr":2,"unscrolledTop":580,
+            "hiddenAtStart":true,"tabScroll":tab_scroll,
+            "tabBox":[by_tab.x0,by_tab.y0,by_tab.x1,by_tab.y1],
+            "wheelScroll":wheel_scroll,
+            "wheelBox":[by_wheel.x0,by_wheel.y0,by_wheel.x1,by_wheel.y1],
+            "maxScroll":max_scroll,"effectsPoint":[effects.x,effects.y],"effectsHit":true,
+        }))
+        .unwrap(),
+    )
+    .unwrap();
     if provided.is_none() {
         fs::remove_dir_all(out).unwrap();
     }

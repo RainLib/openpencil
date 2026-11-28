@@ -47,6 +47,7 @@ pub(crate) mod mixed;
 mod mixed_stroke;
 pub(crate) mod mixed_stroke_edges;
 mod mixed_typography;
+pub(crate) mod open_stroke_cap;
 mod paint;
 pub(crate) mod shape;
 mod shape_paint;
@@ -433,6 +434,7 @@ impl PropertyPanel {
             ellipse_arc: self.snapshot.ellipse_arc.is_some(),
             fill: caps.fill,
             stroke: caps.stroke,
+            open_stroke_cap: self.open_stroke_cap.is_some(),
             stroke_edit_mode: self.stroke_edit_mode,
             stroke_mode_popover_open: self.stroke_mode_popover_open,
             color_variable_count: self.color_variable_count,

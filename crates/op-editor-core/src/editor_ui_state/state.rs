@@ -171,11 +171,11 @@ pub struct EditorUiState {
     /// visible pill on inactive tabs.
     pub property_tab_hover: Option<PropertyTab>,
     /// Vertical scroll offset of the right-rail PropertyPanel, in px
-    /// (≥ 0). A wheel / trackpad pan over the inspector advances it;
-    /// paint + hit-test shift the section content up by this amount
-    /// so a tall inspector (many effects, etc.) stays reachable.
+    /// (≥ 0). Wheel and trackpad pan advance it. Paint and hit-test
+    /// shift content up by this amount so tall inspectors stay reachable.
     pub property_panel_scroll: jian_core::scroll::ScrollState,
     pub mixed_stroke_edge: Option<super::mixed_stroke_edges::StrokeEdgeFocus>,
+    pub open_stroke_cap_layout: Option<super::mixed_stroke_edges::OpenStrokeCapLayout>,
     /// Vertical scroll offset (px, ≥ 0) of the LayerPanel's 页面
     /// (Pages) section — that section has a bounded height, so a
     /// long page list scrolls within it.

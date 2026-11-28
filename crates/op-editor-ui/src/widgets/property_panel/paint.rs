@@ -369,6 +369,7 @@ impl Widget for PropertyPanel {
         }
         let stroke_section_y = y;
         if caps.stroke && self.shape.is_none_or(|profile| profile.has_stroke) {
+            let open_cap = self.open_stroke_cap.is_some();
             y = crate::widgets::property_panel_stroke::paint_stroke_section(
                 cx,
                 &self.theme,
@@ -381,14 +382,13 @@ impl Widget for PropertyPanel {
                 y,
                 w,
                 self.stroke_edit_mode,
+                open_cap,
             );
-            let gear = crate::widgets::property_panel_stroke::stroke_mode_gear_rect(
-                x,
-                stroke_section_y,
-                w,
-                self.density_scale > 1.0,
-            );
-            super::mixed_stroke_edges::paint_open_cap(cx, self, gear);
+            if open_cap {
+                let width_top =
+                    stroke_section_y + crate::widgets::property_panel_inputs::SECTION_HEADER_HEIGHT;
+                super::open_stroke_cap::OpenCapRow::new(rect, width_top).paint(cx, self);
+            }
         }
         if shape_layout.is_some() && caps.effects && self.snapshot.effects.is_empty() {
             shape_paint::header_label(cx, &self.theme, rect, y, self.labels.effects);

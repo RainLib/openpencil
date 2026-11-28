@@ -332,9 +332,6 @@ pub(crate) fn step_workspace_stop(
             .total_cmp(&b.origin.y)
             .then(a.origin.x.total_cmp(&b.origin.x))
     });
-    if !panel.content_sized() {
-        edges::place_header_cap_after_width(&mut fields);
-    }
     let index = fields.iter().position(|(focus, _)| *focus == previous)?;
     let index = if backward {
         index.checked_sub(1)?

@@ -90,7 +90,7 @@ impl PropertyPanel {
         scene: &crate::layout_scene::LayoutScene,
         now_ms: u64,
     ) -> Option<Self> {
-        let mut panel = Self::for_selection_at(state, now_ms)?;
+        let mut panel = Self::for_selection_in(state, Some(scene), now_ms)?;
         if !panel.page_only && state.selection_count() == 1 {
             if let Some(page) = scene.active_page() {
                 if let Some(node) = page.find(state.selection.anchor.as_str()) {
@@ -102,7 +102,6 @@ impl PropertyPanel {
                         panel.snapshot.height = bounds.size.y.round() as i32;
                     }
                 }
-                super::mixed_stroke_edges::attach_open_cap(&mut panel, state, page);
             }
         }
         Some(panel)
@@ -112,10 +111,28 @@ impl PropertyPanel {
     /// millisecond clock through so the focused-input caret can
     /// blink off the same animation timer as the chat input.
     pub fn for_selection_at(state: &EditorState, now_ms: u64) -> Option<Self> {
+        Self::for_selection_in(state, None, now_ms)
+    }
+
+    /// Keep the one scene-dependent Inspector row in sync for geometry
+    /// callers that only receive EditorState, without a second scene build.
+    pub fn sync_open_stroke_cap_layout(
+        state: &mut EditorState,
+        scene: &crate::layout_scene::LayoutScene,
+        scene_rebuilt: bool,
+    ) {
+        super::open_stroke_cap::sync_layout(state, scene, scene_rebuilt);
+    }
+
+    fn for_selection_in(
+        state: &EditorState,
+        scene: Option<&crate::layout_scene::LayoutScene>,
+        now_ms: u64,
+    ) -> Option<Self> {
         if state.editor_ui.inspector_suppressed_by_chrome() {
             return None;
         }
-        if let Some(panel) = Self::for_selection_nodes(state, now_ms) {
+        if let Some(panel) = Self::for_selection_nodes(state, scene, now_ms) {
             return Some(panel);
         }
         // The Code tab is selection-independent: the TS code-panel falls
@@ -139,7 +156,11 @@ impl PropertyPanel {
 
     /// Selection-driven panel builder — `None` when no selected id
     /// resolves to a live node (the pre-Code-tab `for_selection_at`).
-    fn for_selection_nodes(state: &EditorState, now_ms: u64) -> Option<Self> {
+    fn for_selection_nodes(
+        state: &EditorState,
+        scene: Option<&crate::layout_scene::LayoutScene>,
+        now_ms: u64,
+    ) -> Option<Self> {
         if state.selection_count() == 1 {
             let authored_node = state.selected_node();
             let authored_ref_target = match authored_node {
@@ -233,6 +254,9 @@ impl PropertyPanel {
             let mut panel = Self::build_from_snapshot(
                 state, snapshot, fill_type, now_ms, false, fill_ref, stroke_ref,
             );
+            if let Some(node) = authored_node {
+                super::open_stroke_cap::attach(&mut panel, state, node, scene);
+            }
             panel.shape = authored_node
                 .and_then(|node| super::shape::ShapeProfile::for_node(state, node, &panel));
             if panel.shape.is_some() {

@@ -183,6 +183,7 @@ impl WidgetHost {
     /// when the scene is already current. The input hit-test + the
     /// paint pass both call this before reading `layout_scene`.
     pub(in crate::widget_host) fn refresh_layout_scene(&mut self) {
+        let mut scene_rebuilt = false;
         if self.editor_state_dirty {
             // Only re-derive when the scene inputs (doc / theme / active page)
             // actually changed — most `editor_state_dirty` marks (hover, scroll,
@@ -190,6 +191,7 @@ impl WidgetHost {
             // them identical, and the scene carries no editor state.
             if let Some(scene) = self.scene_cache.maybe_rebuild(&self.editor_state) {
                 self.layout_scene = scene;
+                scene_rebuilt = true;
                 if let Some(preview) = self.preview.as_mut() {
                     preview.sync_image_assets(
                         &self.editor_state.doc,
@@ -200,6 +202,11 @@ impl WidgetHost {
             }
             self.editor_state_dirty = false;
         }
+        op_editor_ui::widgets::PropertyPanel::sync_open_stroke_cap_layout(
+            &mut self.editor_state,
+            &self.layout_scene,
+            scene_rebuilt,
+        );
     }
 
     pub(in crate::widget_host) fn start_layout_transition_from_scene(

@@ -55,6 +55,7 @@ fn visible_for(panel: &PropertyPanel) -> sections::VisibleSections {
         ellipse_arc: panel.snapshot.ellipse_arc.is_some(),
         fill: caps.fill,
         stroke: caps.stroke,
+        open_stroke_cap: false,
         stroke_edit_mode: panel.stroke_edit_mode,
         stroke_mode_popover_open: panel.stroke_mode_popover_open,
         color_variable_count: panel.color_variable_count,

@@ -22,9 +22,10 @@ export async function replayOpenCapInspector({b,trace,fixture,out,work,tag,paths
   const {cdp,js,click,key,stable,shot}=b;
   const records=trace.authoring={};
   const reduce=width===820;
-  if(reduce)await cdp('Emulation.setEmulatedMedia',{features:[
+  const reduceMotion=()=>cdp('Emulation.setEmulatedMedia',{features:[
     {name:'prefers-color-scheme',value:'dark'}, {name:'prefers-reduced-motion',value:'reduce'},
   ]});
+  if(reduce)await reduceMotion();
   trace.reducedMotion=await js('matchMedia("(prefers-reduced-motion: reduce)").matches');
   assert.equal(trace.reducedMotion,reduce);
   await open(paths.none);
@@ -34,7 +35,8 @@ export async function replayOpenCapInspector({b,trace,fixture,out,work,tag,paths
     await click(point(await row(label)),{modifiers});await stable();
     await until(async()=> (await selected()).includes(label),'selected '+label);
   };
-  const wheel=async dy=>cdp('Input.dispatchMouseEvent',{type:'mouseWheel',x:width-100,y:height-110,deltaX:0,deltaY:dy});
+  const wheel=async (dy,viewHeight=height)=>cdp('Input.dispatchMouseEvent',
+    {type:'mouseWheel',x:width-100,y:viewHeight-110,deltaX:0,deltaY:dy});
   const showCap=async value=>{
     for(let i=0;i<6;i++){
       await stable();
@@ -102,7 +104,41 @@ export async function replayOpenCapInspector({b,trace,fixture,out,work,tag,paths
   const trigger=await showCap('None');
   await screen('r64-path-inspector');
   records.capBox=trigger.b;
+  const rail=await by(2000);assert.ok(rail,'named Inspector bounds');
+  assert.equal(trigger.b[0],rail.b[0]+100.5);
+  assert.equal(trigger.b[2]-trigger.b[0],78.5);
+  assert.equal(trigger.b[3]-trigger.b[1],24);
+  const widthTop=trigger.b[1]-46;
+  const widthPoint=[rail.b[2]-46,widthTop+15];
+  records.geometry={widthTop,widthPoint,sectionTop:widthTop-24,capBottom:trigger.b[3]};
+  await click([point(trigger)[0],widthTop-13]);await stable();
+  assert.equal(await by(LIST),undefined,'the old Stroke header no longer opens Cap');
   if(reduce){
+    const short=578;
+    await b.size(width,short,dpr);await reduceMotion();
+    await until(async()=>await js('innerHeight')===short&&!(await by(CAP)),'Cap below the short rail fold');
+    await screen('r67-below-fold');
+    await click(widthPoint);await ime();
+    await key('Tab');await focus(CAP);
+    const tabBox=(await by(CAP)).b;
+    assert.ok(tabBox[1]<trigger.b[1]&&tabBox[3]<=short-8);
+    await screen('r67-tab-into-view');
+    await key(' ','Space');await confirmMenu('None');await focus(NONE);
+    await key('Escape');await focus(CAP);
+    await wheel(-1600,short);
+    await until(async()=>!await by(CAP),'back at the top of the short rail');
+    await wheel(150,short);
+    const wheelBox=(await until(()=>by(CAP),'wheel exposes the clipped Cap')).b;
+    assert.equal(wheelBox[2]-wheelBox[0],78.5);
+    assert.equal(wheelBox[3]-wheelBox[1],24);
+    await click(point({b:wheelBox}));await confirmMenu('None');
+    await screen('r67-wheel-into-view');
+    await key('Escape');await focus(CAP);
+    records.moreCompact={viewport:[width,short],hiddenAtStart:true,tabBox,wheelBox};
+    await b.size(width,height,dpr);await reduceMotion();
+    await stable();
+    await wheel(-1600);
+    await until(async()=> (await by(CAP))?.b[1]===trigger.b[1],'return to normal measured narrow window');
     await wheel(160);
     records.scrolled=await until(async()=>{
       const n=await by(CAP);return n&&n.b[1]<trigger.b[1]&&n.b;
@@ -111,8 +147,6 @@ export async function replayOpenCapInspector({b,trace,fixture,out,work,tag,paths
     await wheel(-1600);
     await until(async()=> (await by(CAP))?.b[1]===trigger.b[1],'narrow Inspector scroll resets');
   }
-  const rail=await by(2000);assert.ok(rail,'named Inspector bounds');
-  const widthPoint=[rail.b[2]-46,trigger.b[1]+40];
   await click(widthPoint);
   records.from=await ime();
   assert.ok(records.from.box[1]>widthPoint[1]&&records.from.box[1]<widthPoint[1]+32);

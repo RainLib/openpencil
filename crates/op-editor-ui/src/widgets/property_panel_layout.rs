@@ -565,7 +565,7 @@ pub fn action_button_rects_with_fill_picker(
                 var_rect,
             ));
         }
-        y += stroke_section_body_height(visible.stroke_edit_mode);
+        y += stroke_section_body_height(visible.stroke_edit_mode, visible.open_stroke_cap);
         y += SECTION_GAP;
     }
     if visible.effects && shape_layout.is_some() && effects.is_empty() {
