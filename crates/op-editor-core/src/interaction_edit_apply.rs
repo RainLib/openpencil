@@ -109,6 +109,7 @@ pub struct InteractionTargetNode {
 /// Picker sources used to seed new actions with a useful parameter.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct InteractionContext {
+    /// Explicit Play routes across the document, with the active page first.
     pub screens: Vec<String>,
     /// The `screen` of the top-level frame holding the selection.
     pub own_screen: Option<String>,
@@ -495,20 +496,36 @@ fn contains_id(node: &PenNode, id: &str) -> bool {
             .is_some_and(|c| c.iter().any(|child| contains_id(child, id)))
 }
 
+fn screen_route(node: &PenNode) -> Option<&str> {
+    // Match screen projection: only an explicit top-level frame with a
+    // slash-prefixed marker is routable in Play.
+    node.screen().filter(|path| path.starts_with('/'))
+}
+
 impl EditorState {
-    /// Picker sources for the current selection: the page's screens, the
+    /// Picker sources for the current selection: the document's routes, the
     /// selection's own screen, and the layers of its top-level frame.
     pub fn interaction_context(&self) -> InteractionContext {
-        let screens = self
-            .active_children()
+        let active = self.active_children();
+        let active_index = self.ui.active_page_index.min(self.page_count() - 1);
+        let elsewhere = self
+            .doc
+            .pages
             .iter()
-            .filter_map(|n| n.screen().map(str::to_string))
+            .flatten()
+            .enumerate()
+            .filter(|(index, _)| *index != active_index)
+            .flat_map(|(_, page)| page.children.iter());
+        let mut seen = BTreeSet::new();
+        let screens = active
+            .iter()
+            .chain(elsewhere)
+            .filter_map(screen_route)
+            .filter(|path| seen.insert(*path))
+            .map(str::to_owned)
             .collect();
         let anchor = self.selection.anchor.as_str().to_string();
-        let root = self
-            .active_children()
-            .iter()
-            .find(|n| contains_id(n, &anchor));
+        let root = active.iter().find(|n| contains_id(n, &anchor));
         let mut nodes = Vec::new();
         let mut motion_targets = Vec::new();
         let mut manual_clips = BTreeMap::new();
@@ -519,7 +536,7 @@ impl EditorState {
         }
         InteractionContext {
             screens,
-            own_screen: root.and_then(|r| r.screen().map(str::to_string)),
+            own_screen: root.and_then(screen_route).map(str::to_owned),
             nodes,
             motion_targets,
             manual_clips,

@@ -356,6 +356,7 @@ impl EditorUiState {
         self.interaction_menu_open = true;
         self.interaction_menu_target = Some(target);
         self.interaction_menu_hover = None;
+        self.interaction_menu_scroll = Default::default();
     }
 
     /// Close the Interactions popover. Returns true when it was open.
@@ -364,6 +365,7 @@ impl EditorUiState {
         self.interaction_menu_open = false;
         self.interaction_menu_target = None;
         self.interaction_menu_hover = None;
+        self.interaction_menu_scroll = Default::default();
         was
     }
 

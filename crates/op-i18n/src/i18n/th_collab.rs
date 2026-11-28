@@ -653,7 +653,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "interactions.changeTo" => "เปลี่ยนเป็น",
         "interactions.moveUp" => "เลื่อนขึ้น",
         "interactions.moveDown" => "เลื่อนลง",
-        "interactions.noScreens" => "ไม่มีหน้าจอในหน้านี้",
+        "interactions.noScreens" => "ไม่มีหน้าจอในเอกสารนี้",
         "interactions.noLayers" => "ไม่มีเลเยอร์อื่นในหน้าจอนี้",
         "interactions.hiddenSuffix" => "(ซ่อนอยู่)",
         "preview.toast" => "{{message}}",

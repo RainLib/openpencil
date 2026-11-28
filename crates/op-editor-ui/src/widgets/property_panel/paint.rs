@@ -532,12 +532,11 @@ impl Widget for PropertyPanel {
         }
         // Interactions section's dropdown menu.
         if caps.interactions && self.interaction_menu_open {
-            if let Some((menu, rows)) = self.interaction_menu_layout(rect) {
+            if let Some(menu) = self.interaction_menu_layout(rect) {
                 crate::widgets::property_panel_interactions::paint_interaction_menu(
                     cx,
                     &self.theme,
-                    menu,
-                    &rows,
+                    &menu,
                     self.interaction_menu_hover,
                 );
             }

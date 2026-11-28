@@ -663,7 +663,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "interactions.changeTo" => "Đổi thành",
         "interactions.moveUp" => "Lên trên",
         "interactions.moveDown" => "Xuống dưới",
-        "interactions.noScreens" => "Trang này không có màn hình",
+        "interactions.noScreens" => "Tài liệu này không có màn hình",
         "interactions.noLayers" => "Màn hình này không có lớp khác",
         "interactions.hiddenSuffix" => "(đã ẩn)",
         "preview.toast" => "{{message}}",

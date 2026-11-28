@@ -1,0 +1,306 @@
+{
+  "reference": {
+    "origin": "https://app.pen.dev",
+    "browser": "Chrome/158.0.8127.37",
+    "viewport": [
+      1298,
+      1029,
+      2
+    ],
+    "anonymous": true,
+    "offline": true,
+    "inspector": [
+      "Context",
+      "Alignment",
+      "Position",
+      "X",
+      "Y",
+      "Layout",
+      "Dimensions",
+      "W",
+      "H",
+      "Fill Width",
+      "Fill Height",
+      "Appearance",
+      "Clip Content",
+      "Fill",
+      "%",
+      "Stroke",
+      "Effects",
+      "Code",
+      "HTML + Tailwind",
+      "Copy HTML",
+      "Export HTML",
+      "Import Web via Browser",
+      "Export",
+      "1x",
+      "PNG",
+      "Export layer"
+    ],
+    "palette": {
+      "prototype": [],
+      "hotspot": [],
+      "interaction": [],
+      "link": [
+        "Detach Instance\nSelect an instance\n⌘\n⌥\nX",
+        "Detach Component\nSelect a component\n⌘\n⌥\nK"
+      ],
+      "slide": [
+        "Show slides",
+        "Start presentation\n⌘\n↩︎"
+      ],
+      "page": [
+        "Include HTML metadata when importing pages",
+        "Present browser"
+      ]
+    },
+    "trustedInputEvents": 92
+  },
+  "originalFixtureSha256": "d58f3fab9f5c4a8c7d6c2515d1aa93261abecd91041259e8bbe60c3b2b29f584",
+  "baseline": {
+    "wasmSha256": "8ec92e18270880040b4eaea0cf8319ec79018fa2ab28bbc3d36915aabc8f93ca",
+    "trustedInputEvents": 6,
+    "steps": {
+      "defaultRoute": "/",
+      "picker": [
+        "/",
+        "✓ /"
+      ]
+    }
+  },
+  "alreadyWiredControl": {
+    "wasmSha256": "8ec92e18270880040b4eaea0cf8319ec79018fa2ab28bbc3d36915aabc8f93ca",
+    "viewport": [
+      1298,
+      1029,
+      2
+    ],
+    "trustedInputEvents": 4,
+    "steps": {
+      "play": [
+        {
+          "page": "A",
+          "point": [
+            708.5,
+            558.5
+          ],
+          "sampledSurfacePixels": 2036,
+          "solidCtaSpan": 270,
+          "shader": [
+            234,
+            87,
+            128
+          ]
+        },
+        {
+          "page": "B",
+          "point": [
+            708.5,
+            558.5
+          ],
+          "sampledSurfacePixels": 2018,
+          "solidCtaSpan": 270,
+          "shader": null
+        },
+        {
+          "page": "A",
+          "point": [
+            708.5,
+            558.5
+          ],
+          "sampledSurfacePixels": 2036,
+          "solidCtaSpan": 270,
+          "shader": [
+            235,
+            87,
+            128
+          ]
+        }
+      ]
+    }
+  },
+  "authored": {
+    "wasmSha256": "ce7d202134c11fd3dad53016dbfc44daa4b1170a97a447fbb319804f4a62e1e3",
+    "viewport": [
+      1298,
+      1029,
+      2
+    ],
+    "trustedInputEvents": 23,
+    "steps": {
+      "defaultRoute": "/b",
+      "picker": [
+        "/b",
+        "   /",
+        "✓ /b"
+      ],
+      "chosenRoute": "/b",
+      "undoRoute": "/",
+      "redoRoute": "/b",
+      "transition": {
+        "kind": "fade",
+        "durationMs": 800
+      },
+      "play": [
+        {
+          "page": "A",
+          "point": [
+            708.5,
+            558.5
+          ],
+          "sampledSurfacePixels": 2036,
+          "solidCtaSpan": 270,
+          "shader": [
+            235,
+            87,
+            128
+          ]
+        },
+        {
+          "page": "B",
+          "point": [
+            708.5,
+            558.5
+          ],
+          "sampledSurfacePixels": 2018,
+          "solidCtaSpan": 270,
+          "shader": null
+        },
+        {
+          "page": "A",
+          "point": [
+            708.5,
+            558.5
+          ],
+          "sampledSurfacePixels": 2036,
+          "solidCtaSpan": 270,
+          "shader": [
+            235,
+            87,
+            128
+          ]
+        }
+      ],
+      "reopenedPlay": [
+        {
+          "page": "A",
+          "point": [
+            708.5,
+            558.5
+          ],
+          "sampledSurfacePixels": 2036,
+          "solidCtaSpan": 270,
+          "shader": [
+            235,
+            87,
+            128
+          ]
+        },
+        {
+          "page": "B",
+          "point": [
+            708.5,
+            558.5
+          ],
+          "sampledSurfacePixels": 2018,
+          "solidCtaSpan": 270,
+          "shader": null
+        },
+        {
+          "page": "A",
+          "point": [
+            708.5,
+            558.5
+          ],
+          "sampledSurfacePixels": 2036,
+          "solidCtaSpan": 270,
+          "shader": [
+            235,
+            87,
+            128
+          ]
+        }
+      ]
+    },
+    "saved": {
+      "status": 200,
+      "sha256": "d7b5f59526504013766983e99c89b2251515ec2c7bf3b9922da483fb7e123b24",
+      "route": "/b"
+    },
+    "reopened": "/b"
+  },
+  "overflow": {
+    "wasmSha256": "ce7d202134c11fd3dad53016dbfc44daa4b1170a97a447fbb319804f4a62e1e3",
+    "viewport": [
+      1120,
+      760,
+      2
+    ],
+    "trustedInputEvents": 10,
+    "steps": {
+      "defaultRoute": "/route-01",
+      "picker": [
+        "/route-01",
+        "   /",
+        "✓ /route-01",
+        "   /route-02",
+        "   /route-03",
+        "   /route-04",
+        "   /route-05",
+        "   /route-06",
+        "   /route-07",
+        "   /route-08",
+        "   /route-09",
+        "   /route-10",
+        "   /route-11",
+        "   /route-12",
+        "   /route-13",
+        "   /route-14",
+        "   /route-15",
+        "   /route-16",
+        "   /route-17",
+        "   /route-18",
+        "   /route-19",
+        "   /route-20",
+        "   /route-21",
+        "   /route-22"
+      ],
+      "pickerAtEnd": [
+        "/route-01",
+        "   /route-22",
+        "   /route-23",
+        "   /route-24",
+        "   /route-25",
+        "   /route-26",
+        "   /route-27",
+        "   /route-28",
+        "   /route-29",
+        "   /route-30",
+        "   /route-31",
+        "   /route-32",
+        "   /route-33",
+        "   /route-34",
+        "   /route-35",
+        "   /route-36",
+        "   /route-37",
+        "   /route-38",
+        "   /route-39",
+        "   /route-40",
+        "   /route-41",
+        "   /route-42",
+        "   /route-43",
+        "   /route-44",
+        "   /b"
+      ],
+      "selectedRoute": "/b",
+      "pickerResets": true
+    }
+  },
+  "gates": {
+    "rustPassed": 54,
+    "rustFailed": 0,
+    "wasmGzipBytes": 6276736,
+    "noEnvironmentImports": true,
+    "locales": 15
+  }
+}

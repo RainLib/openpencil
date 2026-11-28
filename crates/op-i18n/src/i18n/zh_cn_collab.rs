@@ -651,7 +651,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "interactions.changeTo" => "改为",
         "interactions.moveUp" => "上移",
         "interactions.moveDown" => "下移",
-        "interactions.noScreens" => "此页面没有屏幕",
+        "interactions.noScreens" => "此文档没有屏幕",
         "interactions.noLayers" => "此屏幕没有其他图层",
         "interactions.hiddenSuffix" => "(已隐藏)",
         "preview.toast" => "{{message}}",

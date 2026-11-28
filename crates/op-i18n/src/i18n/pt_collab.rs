@@ -651,7 +651,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "interactions.changeTo" => "Mudar para",
         "interactions.moveUp" => "Mover para cima",
         "interactions.moveDown" => "Mover para baixo",
-        "interactions.noScreens" => "Nenhuma tela nesta página",
+        "interactions.noScreens" => "Nenhuma tela neste documento",
         "interactions.noLayers" => "Nenhuma outra camada nesta tela",
         "interactions.hiddenSuffix" => "(oculta)",
         "preview.toast" => "{{message}}",

@@ -203,6 +203,14 @@ pub fn scroll_property_panel_body_2d(
     delta_y: f32,
 ) -> Option<bool> {
     use crate::widgets::property_panel_code;
+    if let Some(max) = panel.interaction_menu_scroll_limit(property_rect, point) {
+        let ui = &mut state.editor_ui;
+        let moved = scroll_by_max(&mut ui.interaction_menu_scroll, -delta_y, max);
+        if moved {
+            ui.interaction_menu_hover = None;
+        }
+        return Some(moved);
+    }
     if !property_rect.contains(point) {
         return None;
     }

@@ -667,7 +667,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "interactions.changeTo" => "変更:",
         "interactions.moveUp" => "上へ移動",
         "interactions.moveDown" => "下へ移動",
-        "interactions.noScreens" => "このページに画面がありません",
+        "interactions.noScreens" => "このドキュメントに画面がありません",
         "interactions.noLayers" => "この画面に他のレイヤーがありません",
         "interactions.hiddenSuffix" => "(非表示)",
         "preview.toast" => "{{message}}",

@@ -465,15 +465,15 @@ pub struct EditorUiState {
     /// popover highlights the row under the cursor like the other
     /// property-panel dropdowns.
     pub effect_add_menu_hover: Option<usize>,
-    /// Whether the Interactions section's Navigate/Back/Remove popover
-    /// is open. `false` = closed.
+    /// Whether an Interactions popover is open.
     pub interaction_menu_open: bool,
     /// Which Interactions dropdown is open (`Some` iff
     /// `interaction_menu_open`).
     pub interaction_menu_target: Option<crate::interaction_edit_apply::InteractionMenuTarget>,
-    /// Row index hovered in the open Interactions popover (`None` =
-    /// none).
+    /// Hovered row in the open Interactions popover.
     pub interaction_menu_hover: Option<usize>,
+    /// Independent vertical scroll for a long Interactions dropdown.
+    pub interaction_menu_scroll: jian_core::scroll::ScrollState,
     /// Fill/stroke colour-variable dropdown currently open in the
     /// PropertyPanel; `None` means closed.
     pub property_color_variable_picker_open: Option<crate::ui_draft::ColorTarget>,

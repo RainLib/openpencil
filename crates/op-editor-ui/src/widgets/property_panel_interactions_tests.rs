@@ -311,13 +311,52 @@ fn menu_flips_above_when_it_would_overflow() {
 }
 
 #[test]
-fn menu_row_rects_stack_from_the_menu_top() {
+fn menu_rows_stack_from_the_top_with_inert_padding() {
     let rows = vec![
         (PropertyPanelAction::CloseInteractionMenu, "a".to_string()),
         (PropertyPanelAction::CloseInteractionMenu, "b".to_string()),
     ];
     let menu = Rect::xywh(0.0, 100.0, 200.0, 64.0);
-    let rects = interaction_menu_row_rects(menu, &rows);
-    assert_eq!(rects[0].1.origin.y, 104.0);
-    assert_eq!(rects[1].1.origin.y, 104.0 + 28.0);
+    let layout = InteractionMenuLayout::new(menu, rows, 0.0);
+    assert_eq!(layout.row_at(Point2D::new(10.0, 102.0)), None);
+    assert_eq!(layout.row_at(Point2D::new(10.0, 106.0)), Some(0));
+    assert_eq!(layout.row_at(Point2D::new(10.0, 134.0)), Some(1));
+    assert_eq!(layout.row_at(Point2D::new(10.0, 162.0)), None);
+}
+
+#[test]
+fn long_menu_is_clamped_to_the_rail_and_can_reach_the_last_row() {
+    let bounds = Rect::xywh(0.0, 100.0, 250.0, 120.0);
+    let anchor = Rect::xywh(20.0, 180.0, 200.0, 24.0);
+    let rows = (0..44)
+        .map(|i| (PropertyPanelAction::CloseInteractionMenu, i.to_string()))
+        .collect();
+    let menu = interaction_menu_rect(anchor, 44, bounds);
+    assert_eq!(menu.origin.y, 100.0);
+    assert_eq!(menu.size.y, 120.0);
+    let layout = InteractionMenuLayout::new(menu, rows, 100_000.0);
+    assert_eq!(layout.row_at(Point2D::new(30.0, 200.0)), Some(43));
+    assert_eq!(layout.row_at(Point2D::new(30.0, 219.0)), None);
+}
+
+#[test]
+fn empty_navigation_picker_reports_the_document_scope() {
+    let summary =
+        summary_of(r#"{"type":"frame","id":"f1","events":{"onTap":[{"push":"\"/missing\""}]}}"#);
+    let rows = interaction_menu_rows(
+        op_editor_core::Locale::EnUs,
+        &InteractionMenuTarget::Param {
+            trigger: InteractionTrigger::Tap,
+            index: 0,
+        },
+        &summary,
+        &InteractionContext::default(),
+    );
+    assert_eq!(
+        rows,
+        vec![(
+            PropertyPanelAction::CloseInteractionMenu,
+            "No screens in this document".into(),
+        )],
+    );
 }

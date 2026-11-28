@@ -42,8 +42,10 @@ use op_editor_core::pen_node_ext::PenNodeExt;
 use op_editor_core::PropertyFocus;
 
 pub use crate::widgets::property_panel_interactions_menu::{
-    interaction_menu_rect, interaction_menu_row_rects, interaction_menu_rows,
-    paint_interaction_menu, InteractionMenuHit,
+    interaction_menu_rect, interaction_menu_rows, InteractionMenuHit,
+};
+pub(crate) use crate::widgets::property_panel_interactions_menu::{
+    paint_interaction_menu, InteractionMenuLayout,
 };
 
 /// Interaction state for the selected node — always present (empty
