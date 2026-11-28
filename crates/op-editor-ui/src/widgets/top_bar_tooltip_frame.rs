@@ -61,17 +61,8 @@ pub(super) fn paint(
         caret_left,
         (rect.origin.x + rect.size.x - inset).max(caret_left),
     );
-    cx.backend.fill_drop_shadow(
-        Rect::xywh(
-            rect.origin.x,
-            rect.origin.y + 3.0 * scale,
-            rect.size.x,
-            rect.size.y,
-        ),
-        radius,
-        5.0 * scale,
-        Color::BLACK.with_alpha(0.16 * opacity),
-    );
+    // Leave the bubble flat. An ornamental shadow made the cold reveal
+    // miss more refreshes in the browser than the body and caret alone.
     cx.backend.fill_polygon(
         &[
             Point2D::new(caret, rect.origin.y - 5.0 * scale),
