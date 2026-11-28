@@ -31,6 +31,11 @@ pub use crate::widgets::editor_navigation::{
 };
 pub use crate::widgets::file_menu::{is_file_menu_id, FILE_MENU_ID, FILE_MENU_TRIGGER_ID};
 
+/// Navigator IDs shared by the host and the platform accessibility mirror.
+pub mod slides_a11y_ids {
+    pub use crate::widgets::slides_panel_accessibility::{is_control, is_row, EXPORT, TREE};
+}
+
 /// Stable widget ids of the always-present regions, mirrored from each
 /// widget's constructor (`WidgetId::new(..)`). Used for focus targeting
 /// and action routing without constructing the widget twice.

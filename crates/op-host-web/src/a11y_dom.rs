@@ -40,12 +40,11 @@ use web_sys::{Document, Element, HtmlElement};
 
 use crate::ime_input::{SEARCH_COMPOSITION_ATTR, SEARCH_VALUE_ATTR};
 use op_editor_ui::accessibility_regions::{
-    is_file_menu_id, is_zoom_menu_id, DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID,
-    EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID, FILE_MENU_ID, FILE_MENU_TRIGGER_ID,
-    GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID, LAYER_MENU_ID, PRIMITIVES_MENU_ID,
+    is_file_menu_id, is_zoom_menu_id, slides_a11y_ids as slides, DASHBOARD_DIALOG_ID,
+    DASHBOARD_TRIGGER_ID, EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID, FILE_MENU_ID,
+    FILE_MENU_TRIGGER_ID, GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID, LAYER_MENU_ID, PRIMITIVES_MENU_ID,
     RUN_SETTINGS_DIALOG_ID, RUN_SETTINGS_SEARCH_ID, ZOOM_MENU_ID, ZOOM_TRIGGER_ID,
 };
-use op_editor_ui::widgets::slides_panel_accessibility as slides;
 
 /// `data-*` attribute holding the stable `accesskit::NodeId` of a mirror
 /// element. The event-routing layer reads it back to map a DOM event to a
