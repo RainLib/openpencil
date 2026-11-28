@@ -323,7 +323,10 @@ pub fn widget<'a>(
     let panel = state.editor_ui.slides_panel;
     let dragging = panel.drag.is_some_and(|drag| drag_is_live(&drag));
     SlidesPanel {
-        active,
+        legacy_camera: active,
+        document_selection_colors: super::editor_workspace::active(state)
+            && !state.editor_ui.touch_chrome()
+            && state.editor_ui.scenario != Some(TemplateScene::Card),
         // A hover wash under the drop bar reads as a second answer to
         // "where does this land", so the carried row owns the list
         // alone. Hover is still TRACKED during the drag — the release

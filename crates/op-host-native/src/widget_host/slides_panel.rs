@@ -149,7 +149,13 @@ impl WidgetHostNative {
             let mut cx = PaintCx {
                 backend: &mut *frame,
             };
-            widget.paint(&mut cx, &slides.layout, &self.theme);
+            widget.paint(
+                &mut cx,
+                &slides.layout,
+                &self.theme,
+                &slides.chips,
+                &self.editor_state.selection.set,
+            );
         }
         self.blit_slide_thumbnails(frame, slides);
         // After the blit, never before: the number chips and the carried

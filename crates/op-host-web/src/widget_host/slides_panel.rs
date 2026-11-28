@@ -106,7 +106,13 @@ impl WidgetHost {
         let mut widget = flow::widget(slides.active, &self.editor_state, &desc, actions.labels());
         widget.thumbnails_supported = true;
         let mut cx = PaintCx { backend };
-        widget.paint(&mut cx, &slides.layout, &self.theme);
+        widget.paint(
+            &mut cx,
+            &slides.layout,
+            &self.theme,
+            &slides.chips,
+            &self.editor_state.selection.set,
+        );
         self.paint_slide_thumbnails(&mut cx, slides);
         widget.paint_overlay(&mut cx, &slides.layout, &self.theme);
     }

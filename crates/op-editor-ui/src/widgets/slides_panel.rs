@@ -12,8 +12,9 @@
 
 use jian_core::scroll::ScrollState;
 use jian_widgets::centered_text_baseline_y;
-use op_editor_core::{SlidesDrag, SlidesPanelTarget};
+use op_editor_core::{NodeId, SlidesDrag, SlidesPanelTarget};
 
+use crate::widgets::deck_boards::BoardChip;
 use crate::widgets::icons::{draw_icon, Icon};
 use crate::widgets::slides_panel_actions::{
     SlidesActionLabels, SlidesActionLayout, SlidesActionState,
@@ -431,8 +432,9 @@ pub fn drag_is_live(drag: &SlidesDrag) -> bool {
 
 /// The panel, ready to paint.
 pub struct SlidesPanel<'a> {
-    /// The slide the camera is looking at, if any board resolves.
-    pub active: Option<usize>,
+    /// Non-desktop navigators keep their existing camera highlight.
+    pub(super) legacy_camera: Option<usize>,
+    pub(super) document_selection_colors: bool,
     pub hover: Option<SlidesPanelTarget>,
     pub focus: Option<SlidesPanelTarget>,
     pub drag: Option<SlidesDrag>,
@@ -450,7 +452,14 @@ pub struct SlidesPanel<'a> {
 }
 
 impl SlidesPanel<'_> {
-    pub fn paint(&self, cx: &mut PaintCx<'_>, layout: &SlidesPanelLayout, theme: &Theme) {
+    pub fn paint(
+        &self,
+        cx: &mut PaintCx<'_>,
+        layout: &SlidesPanelLayout,
+        theme: &Theme,
+        chips: &[BoardChip],
+        selection: &[NodeId],
+    ) {
         let (surface, divider) = theme.editor_panel_colors();
         cx.backend.fill_rect(layout.panel, surface);
         layout.tabs.paint(cx, theme, self.hover, self.tabs);
@@ -485,7 +494,8 @@ impl SlidesPanel<'_> {
         cx.backend.save();
         cx.backend.clip_rect(layout.list);
         for (index, _) in layout.visible_rows() {
-            self.paint_row(cx, theme, layout, index);
+            let tone = self.row_surface(theme, chips, selection, index);
+            self.paint_row(cx, theme, layout, index, tone);
         }
         cx.backend.restore();
         if let Some(thumb) = layout.scrollbar_thumb() {
@@ -536,7 +546,14 @@ impl SlidesPanel<'_> {
             }
             self.paint_number_chip(cx, layout, index, ghosted);
             if self.focus == Some(SlidesPanelTarget::Slide(index)) {
-                paint_focus(cx, layout.card_rect(index), CARD_RADIUS, theme);
+                let ink = if self.document_selection_colors && theme.background.r >= 0.5 {
+                    // Keep the outline distinct against the newly calibrated
+                    // pale selected fill, not only against the white rail.
+                    Color::rgb_u8(49, 115, 229)
+                } else {
+                    theme.ring
+                };
+                paint_focus_ink(cx, layout.card_rect(index), CARD_RADIUS, ink);
             }
         }
         if let Some(drag) = dragging {
@@ -565,21 +582,45 @@ impl SlidesPanel<'_> {
         );
     }
 
+    fn row_surface(
+        &self,
+        theme: &Theme,
+        chips: &[BoardChip],
+        selection: &[NodeId],
+        index: usize,
+    ) -> Color {
+        let hovered = self.hover == Some(SlidesPanelTarget::Slide(index));
+        if !self.document_selection_colors {
+            return match (self.legacy_camera == Some(index), hovered) {
+                (true, _) => theme.primary.with_alpha(0.18),
+                (false, true) => theme.button_hover,
+                (false, false) => theme.canvas_surface.with_alpha(0.30),
+            };
+        }
+        let selected = chips
+            .get(index)
+            .is_some_and(|chip| selection.iter().any(|id| id.as_str() == chip.id.as_str()));
+        // Opaque card pigments from settled R77 pixels. The surrounding
+        // editor chrome, thumbnail and focus geometry remain independent.
+        match (theme.background.r < 0.5, selected, hovered) {
+            (true, true, _) => Color::rgb_u8(40, 55, 81),
+            (true, false, true) => Color::rgb_u8(49, 49, 51),
+            (true, false, false) => Color::rgb_u8(35, 34, 37),
+            (false, true, _) => Color::rgb_u8(213, 228, 252),
+            (false, false, true) => Color::rgb_u8(235, 235, 235),
+            (false, false, false) => Color::rgb_u8(250, 250, 250),
+        }
+    }
+
     fn paint_row(
         &self,
         cx: &mut PaintCx<'_>,
         theme: &Theme,
         layout: &SlidesPanelLayout,
         index: usize,
+        surface: Color,
     ) {
-        let active = self.active == Some(index);
-        let hovered = self.hover == Some(SlidesPanelTarget::Slide(index));
         let card = layout.card_rect(index);
-        let surface = match (active, hovered) {
-            (true, _) => theme.primary.with_alpha(0.18),
-            (false, true) => theme.button_hover,
-            (false, false) => theme.canvas_surface.with_alpha(0.30),
-        };
         cx.backend.fill_round_rect(card, CARD_RADIUS, surface);
         // Thumbnail plate — the board's own fitted rect, not the box
         // around it, so it sits exactly where the host will blit. A tall
@@ -672,6 +713,10 @@ fn fit_into(boxed: Point2D, aspect: f32) -> Point2D {
 
 /// Inset to keep keyboard focus inside the same list/menu clip as its hit target.
 pub(super) fn paint_focus(cx: &mut PaintCx<'_>, rect: Rect, radius: f32, theme: &Theme) {
+    paint_focus_ink(cx, rect, radius, theme.ring);
+}
+
+fn paint_focus_ink(cx: &mut PaintCx<'_>, rect: Rect, radius: f32, ink: Color) {
     if rect.size.x > 2.0 && rect.size.y > 2.0 {
         cx.backend.stroke_round_rect(
             Rect::xywh(
@@ -681,7 +726,7 @@ pub(super) fn paint_focus(cx: &mut PaintCx<'_>, rect: Rect, radius: f32, theme: 
                 rect.size.y - 2.0,
             ),
             radius - 1.0,
-            theme.ring,
+            ink,
             1.5,
         );
     }

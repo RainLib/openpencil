@@ -449,18 +449,32 @@ fn a_non_finite_aspect_falls_back_to_sixteen_by_nine() {
 /// Paint the panel the way a host does — `paint` then `paint_overlay` —
 /// and record every round fill and string.
 fn painted(l: &SlidesPanelLayout, panel: &SlidesPanel<'_>) -> CaptureBackend {
+    painted_with(l, panel, &Theme::dark(), &[])
+}
+
+fn painted_with(
+    l: &SlidesPanelLayout,
+    panel: &SlidesPanel<'_>,
+    theme: &Theme,
+    selection: &[NodeId],
+) -> CaptureBackend {
     let mut backend = CaptureBackend::default();
     let mut cx = PaintCx {
         backend: &mut backend,
     };
-    panel.paint(&mut cx, l, &Theme::dark());
-    panel.paint_overlay(&mut cx, l, &Theme::dark());
+    let chips = ["a", "c", "b"].map(|id| BoardChip {
+        id: id.to_owned(),
+        name: id.to_owned(),
+    });
+    panel.paint(&mut cx, l, theme, &chips, selection);
+    panel.paint_overlay(&mut cx, l, theme);
     backend
 }
 
 fn panel_of(active: Option<usize>, hover: Option<SlidesPanelTarget>) -> SlidesPanel<'static> {
     SlidesPanel {
-        active,
+        legacy_camera: active,
+        document_selection_colors: true,
         hover,
         focus: None,
         drag: None,
@@ -564,13 +578,27 @@ fn selection_and_hover_change_the_cards_own_tone() {
             .expect("every visible row paints a card")
     };
 
-    let idle = painted(&l, &panel_of(None, None));
-    assert_eq!(tone(&idle, 0), theme.canvas_surface.with_alpha(0.3));
-    let hovered = painted(&l, &panel_of(None, Some(SlidesPanelTarget::Slide(1))));
+    let idle = painted(&l, &panel_of(Some(0), None));
+    assert_eq!(tone(&idle, 0), Color::rgb_u8(35, 34, 37));
+    let hovered = painted(&l, &panel_of(Some(0), Some(SlidesPanelTarget::Slide(1))));
     assert_eq!(tone(&hovered, 0), tone(&idle, 0));
-    assert_eq!(tone(&hovered, 1), theme.button_hover);
-    let selected = painted(&l, &panel_of(Some(2), None));
-    assert_eq!(tone(&selected, 2), theme.primary.with_alpha(0.18));
+    assert_eq!(tone(&hovered, 1), Color::rgb_u8(49, 49, 51));
+    let panel = panel_of(Some(0), Some(SlidesPanelTarget::Slide(1)));
+    let picked = [NodeId::new("c"), NodeId::new("b")];
+    let selected = painted_with(&l, &panel, &theme, &picked);
+    assert_eq!(tone(&selected, 0), tone(&idle, 0));
+    assert_eq!(tone(&selected, 1), Color::rgb_u8(40, 55, 81));
+    assert_eq!(tone(&selected, 2), tone(&selected, 1));
+    let light = painted_with(&l, &panel, &Theme::light(), &picked);
+    assert_eq!(tone(&light, 0), Color::rgb_u8(250, 250, 250));
+    assert_eq!(tone(&light, 1), Color::rgb_u8(213, 228, 252));
+
+    let mut legacy = panel_of(Some(0), None);
+    legacy.document_selection_colors = false;
+    assert_eq!(
+        tone(&painted(&l, &legacy), 0),
+        theme.primary.with_alpha(0.18)
+    );
 }
 
 #[test]
