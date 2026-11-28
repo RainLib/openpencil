@@ -21,9 +21,11 @@ sed 's@src="/browser-probes.mjs"@src="/pkg/r27-browser-probes.mjs"@' "$site/r32-
 cp "$site/browser-probes.mjs" "$site/pkg/r27-browser-probes.mjs"
 cp "$site/build-manifest.json" "$site/pkg/r48-build.json"
 cd "$repo"
-cargo build --locked --offline -p op-host-web-server
+if [[ -z "${OPENPENCIL_REPLAY_DAEMON:-}" ]]; then
+  cargo build --locked --offline -p op-host-web-server
+fi
 export OPENPENCIL_WEB_BUNDLE_DIR="$site/pkg"
 export OPENPENCIL_CANVASKIT_DIR="$site/canvaskit"
 export OPENPENCIL_DEV_PROFILE_DIR="$(dirname "$doc")/profile"
 export OPENPENCIL_DEV_INSTANCE_PORT="$port"
-exec target/debug/op-host-web-server --serve-web "$port" "$doc" --host 127.0.0.1
+exec "${OPENPENCIL_REPLAY_DAEMON:-target/debug/op-host-web-server}" --serve-web "$port" "$doc" --host 127.0.0.1

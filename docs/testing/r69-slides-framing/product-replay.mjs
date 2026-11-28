@@ -14,8 +14,8 @@ import {framingDraft,portraitFixture,sizes} from './matrix.mjs';
 
 const [bundleArg,dir,size,shape='original',lane='after',probe]=process.argv.slice(2);
 assert(bundleArg&&dir&&sizes[size]&&['original','portrait'].includes(shape)&&
-  ['before','after'].includes(lane)&&(!probe||probe==='--r72'),
-  'Usage: product-replay.mjs /staged/pkg /new-output wide|narrow|holdout original|portrait before|after [--r72]');
+  ['before','after'].includes(lane)&&(!probe||['--r72','--r73'].includes(probe)),
+  'Usage: product-replay.mjs /staged/pkg /new-output wide|narrow|holdout original|portrait before|after [--r72|--r73]');
 const [w,h,dpr]=sizes[size];
 const bundle=await realpath(bundleArg),out=resolve(dir),spec=framingDraft(shape);
 const rectMid=([x,y,r,b])=>[(x+r)/2,(y+b)/2];
@@ -116,6 +116,11 @@ async function run(b,base,disk) {
     await write('complete.json',trace);
   }
   try {
+    if(probe==='--r73') {
+      const raw=await readFile(join(repo,'docs/testing/r15-play-frame-owner/browser-probe.js'),'utf8');
+      const {install}=await import('../r73-slides-camera/bridge-trace.mjs');
+      await b.cdp('Page.addScriptToEvaluateOnNewDocument',{source:raw+'\n('+install+')('+JSON.stringify(spec.boards)+')'});
+    }
     await b.cdp('Page.addScriptToEvaluateOnNewDocument',{source:`
       window.r69={contexts:[],events:[]};
       for(const kind of ['pointerdown','pointerup','click','keydown','focusin','wheel']) {
@@ -136,10 +141,11 @@ async function run(b,base,disk) {
     if(!await find('Layers'))await hit('Sidebar');
     await hit('Slides','button');await until(()=>find('R48 A','treeitem'),'actual Slides rail');
     const original=await apiDocument();
-    if(probe==='--r72') {
-      const {exercise}=await import('../r72-slides-escape/product-cases.mjs');
-      trace.measures=await exercise({b,size,shape,view:[w,h,dpr],record,select,hit,find,focus,wheel,mirror,apiState,
-        downloadSelected});
+    if(probe) {
+      const {exercise}=probe==='--r73'?await import('../r73-slides-camera/product-cases.mjs'):
+        await import('../r72-slides-escape/product-cases.mjs');
+      trace.measures=await exercise({b,out,lane,size,shape,spec,view:[w,h,dpr],record,select,hit,find,focus,wheel,
+        mirror,apiState,downloadSelected});
       await finish(original);
       return;
     }

@@ -11,8 +11,8 @@ import {photograph} from './optics.mjs';
 import {framingDraft,palette,sizes} from './matrix.mjs';
 
 const [dir,size,shape='original',probe]=process.argv.slice(2);
-assert(dir&&sizes[size]&&['original','portrait'].includes(shape)&&(!probe||['--r72','--r72-sweep'].includes(probe)),
-  'Usage: pen-reference.mjs /new-output wide|narrow|holdout original|portrait [--r72|--r72-sweep]');
+assert(dir&&sizes[size]&&['original','portrait'].includes(shape)&&(!probe||['--r72','--r72-sweep','--r73'].includes(probe)),
+  'Usage: pen-reference.mjs /new-output wide|narrow|holdout original|portrait [--r72|--r72-sweep|--r73]');
 const out=resolve(dir), view=sizes[size], spec=framingDraft(shape);
 const primary=process.platform==='darwin'?4:2, phases={};
 await mkdir(out);
@@ -193,8 +193,9 @@ try {
   await ev(`(${instrument})()`);
 
   if(probe) {
-    const {exercise,sweep}=await import('../r72-slides-escape/pen-cases.mjs');
-    const run=probe==='--r72-sweep'?sweep:exercise;
+    const cases=probe==='--r73'?await import('../r73-slides-camera/pen-curves.mjs'):
+      await import('../r72-slides-escape/pen-cases.mjs');
+    const run=probe==='--r72-sweep'?cases.sweep:cases.exercise;
     const measures=await run({
       b,out,view,size,shape,record,select,press,point,control,find,wheel,selectedPdf,
     });

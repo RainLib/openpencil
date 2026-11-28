@@ -3,15 +3,13 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {screenPng} from '../../../tools/replay-editor-pixels.mjs';
 
-const [dir]=process.argv.slice(2);
-assert(dir,'Usage: film-optics.mjs /replay-root');
-const root=resolve(dir);
 const read=async p=>JSON.parse(await readFile(p));
 const round=x=>Math.round(x*10)/10;
 
-function blueBoard(bytes,[w,h],railRight) {
+export function blueBoard(bytes,[w,h],railRight) {
   const {width,height,pixel}=screenPng(bytes);
   const sx=width/w,sy=height/h;
   const left=Math.ceil(railRight*sx),top=Math.ceil(52*sy);
@@ -42,21 +40,25 @@ function blueBoard(bytes,[w,h],railRight) {
   return best?.pixels>=36?best:null;
 }
 
-const output=[];
-for(const size of ['wide','narrow'])for(const mode of ['interrupted','settled']) {
-  const probe=join(root,'sweep-original-'+size);
-  const meta=await read(join(probe,'complete.json'));
-  const rail=meta.phases['open-0-settled'].panel.rail;
-  const film=join(probe,mode);
-  const trace=await read(join(film,'trace.json'));
-  const up=trace.events.find(e=>e.type==='mouseup'&&e.trusted);
-  const esc=trace.events.find(e=>e.type==='keydown'&&e.trusted&&e.key==='Escape');
-  assert(up&&esc&&esc.at>=up.at);
-  const frames=[];
-  for(const f of trace.screencast)frames.push({
-    file:f.path,afterReleaseMs:round(f.timestamp*1000-trace.origin-up.at),
-    c:blueBoard(await readFile(join(film,f.path)),meta.view,rail[0]+rail[2]+1),
-  });
-  output.push({size,mode,escapeAfterMs:round(esc.at-up.at),frames});
+if(import.meta.url===pathToFileURL(resolve(process.argv[1]??'.')).href) {
+  const [dir]=process.argv.slice(2);
+  assert(dir,'Usage: film-optics.mjs /replay-root');
+  const root=resolve(dir),output=[];
+  for(const size of ['wide','narrow'])for(const mode of ['interrupted','settled']) {
+    const probe=join(root,'sweep-original-'+size);
+    const meta=await read(join(probe,'complete.json'));
+    const rail=meta.phases['open-0-settled'].panel.rail;
+    const film=join(probe,mode);
+    const trace=await read(join(film,'trace.json'));
+    const up=trace.events.find(e=>e.type==='mouseup'&&e.trusted);
+    const esc=trace.events.find(e=>e.type==='keydown'&&e.trusted&&e.key==='Escape');
+    assert(up&&esc&&esc.at>=up.at);
+    const frames=[];
+    for(const f of trace.screencast)frames.push({
+      file:f.path,afterReleaseMs:round(f.timestamp*1000-trace.origin-up.at),
+      c:blueBoard(await readFile(join(film,f.path)),meta.view,rail[0]+rail[2]+1),
+    });
+    output.push({size,mode,escapeAfterMs:round(esc.at-up.at),frames});
+  }
+  console.log('[\n'+output.map(o=>'  '+JSON.stringify(o)).join(',\n')+'\n]');
 }
-console.log('[\n'+output.map(o=>'  '+JSON.stringify(o)).join(',\n')+'\n]');
