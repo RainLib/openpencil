@@ -535,7 +535,8 @@ fn node_drag_not_intercepted_by_align_toolbar_hover() {
             ["n90", "n91", "n92"],
         ),
     );
-    // Two-node selection so the align toolbar is shown.
+    // Close the Inspector to keep the legacy align toolbar reachable.
+    host.editor_state_mut().editor_ui.property_panel_collapsed = true;
     host.editor_state_mut().selection.set = vec![NodeId::new("n90"), NodeId::new("n91")];
     host.editor_state_mut().selection.anchor = NodeId::new("n91");
     host.mark_paint_dirty_for_test();

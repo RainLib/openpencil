@@ -62,7 +62,7 @@ impl Widget for PropertyPanel {
             select_all: self.select_all,
             now_ms: self.now_ms,
         };
-        let tab_bottom = if self.content_sized() {
+        let tab_bottom = if self.content_sized() || self.aggregate_move_alignment() {
             self.paint_shape_header(cx, rect, &edit_ctx);
             rect.origin.y + self.pinned_height()
         } else {
@@ -136,9 +136,8 @@ impl Widget for PropertyPanel {
             origin: Point2D::new(rect.origin.x, rect.origin.y - scroll),
             size: rect.size,
         };
-        // First section sits just below the pinned tab strip:
-        // `tab_bottom - scroll` == `scrolled.origin.y + TAB_HEIGHT`,
-        // matching the layout walker's `+= TAB_HEIGHT` step.
+        // Paint and hit testing share the scrolled origin, including when
+        // Move alignment replaces the ordinary aggregate header.
         let shape_layout = ShapeLayout::new(scrolled, self.visible_sections());
         let mut y;
         let flex_section_y;
@@ -147,8 +146,7 @@ impl Widget for PropertyPanel {
             y = layout.styles;
             flex_section_y = layout.flex;
         } else {
-            y = tab_bottom - scroll;
-            y = sections::paint_node_header(cx, &self.theme, &self.snapshot, x, y, w);
+            y = self.paint_aggregate_start(cx, scrolled, tab_bottom - scroll);
             if self.visible_sections().create_component {
                 y = crate::widgets::property_panel_instance::paint_component_block(
                     cx,

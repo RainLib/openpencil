@@ -80,7 +80,7 @@ pub(super) fn paint(menu: &LayerContextMenu, cx: &mut PaintCx<'_>, rect: Rect) {
             );
             trailing = 22.0;
         }
-        let name = op_i18n::translate(menu.locale, row.label_key);
+        let name = row.label(menu.locale);
         let label = fit_footer_label(cx.backend, name, 12.0, slot.size.x - 16.0 - trailing);
         draw_label(
             cx,

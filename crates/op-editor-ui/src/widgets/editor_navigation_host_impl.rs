@@ -143,7 +143,7 @@ macro_rules! impl_professional_editor_host {
 
             fn navigation_blur(&mut self) {
                 self.editor_state.editor_ui.mixed_stroke_edge = None;
-                self.editor_state.editor_ui.path_alignment_focus = None;
+                self.editor_state.editor_ui.inspector_alignment_focus = None;
                 self.editor_state.editor_ui.path_context_focus = None;
                 self.blur_text_inputs_on_blank_press();
                 self.set_space_pan(false);

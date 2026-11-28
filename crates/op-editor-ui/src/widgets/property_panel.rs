@@ -40,6 +40,7 @@ use op_editor_core::PropertyFocus;
 // ceiling. They contribute inherent methods, so every existing call
 // site resolves unchanged.
 mod alignment;
+pub(crate) mod alignment_input;
 mod build;
 mod density;
 mod hit;
@@ -48,6 +49,7 @@ pub(crate) mod mixed;
 mod mixed_stroke;
 pub(crate) mod mixed_stroke_edges;
 mod mixed_typography;
+pub(crate) mod move_alignment;
 pub(crate) mod open_stroke_cap;
 mod paint;
 pub(crate) mod path_alignment;
@@ -104,6 +106,8 @@ pub struct PropertyPanel {
     pub snapshot: NodeSnapshot,
     shape: Option<shape::ShapeProfile>,
     scale: Option<scale::ScaleView>,
+    move_alignment: bool,
+    move_alignment_focus: Option<op_editor_core::AlignAction>,
     path_alignment: Option<path_alignment::PathAlignment>,
     path_appearance: Option<path_appearance::PathAppearance>,
     path_context: Option<path_context::PathContext>,
@@ -346,7 +350,7 @@ impl PropertyPanel {
     }
 
     pub(crate) fn pinned_height(&self) -> f32 {
-        if self.content_sized() {
+        if self.content_sized() || self.aggregate_move_alignment() {
             shape::HEADER_H
         } else {
             crate::widgets::property_panel_inputs::TAB_HEIGHT
@@ -413,6 +417,7 @@ impl PropertyPanel {
         };
         sections::VisibleSections {
             shape: self.shape,
+            move_alignment: self.move_alignment,
             path_alignment: self.path_alignment,
             path_appearance: self.path_appearance,
             path_context: self.path_context,

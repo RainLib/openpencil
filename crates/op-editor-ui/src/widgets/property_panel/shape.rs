@@ -219,7 +219,9 @@ impl ShapeLayout {
         } else {
             context + COLLAPSED
         };
-        let alignment = if let Some(y) = behavior {
+        let alignment = if visible.move_alignment {
+            super::move_alignment::section_top(panel)
+        } else if let Some(y) = behavior {
             y + COLLAPSED
                 + if profile.behavior_open {
                     profile.behavior_height
@@ -699,7 +701,7 @@ pub(crate) fn apply(state: &mut EditorState, action: ShapeAction) {
         return;
     }
     if let ShapeAction::Align(alignment) = action {
-        super::path_alignment::remember_focus(state, alignment);
+        super::alignment_input::remember_focus(state, alignment);
         if state.align_selected(alignment) {
             state.mark_document_changed();
         }

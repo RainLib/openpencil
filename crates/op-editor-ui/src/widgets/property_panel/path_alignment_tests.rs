@@ -57,7 +57,7 @@ fn alignment_does_not_depend_on_a_drawable_cap_and_focus_cannot_leak_to_another_
     };
     path.stroke = None;
     assert!(for_selection(&state).unwrap().enabled);
-    remember_focus(&mut state, AlignAction::Left);
+    alignment_input::remember_focus(&mut state, AlignAction::Left);
     assert_eq!(
         for_selection(&state).unwrap().focus,
         Some(AlignAction::Left)

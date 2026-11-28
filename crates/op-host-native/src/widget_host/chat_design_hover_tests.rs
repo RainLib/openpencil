@@ -391,6 +391,7 @@ fn align_toolbar_whole_card_wins_over_chat_surface() {
     host.last_viewport_h = viewport_h;
     host.editor_state_mut().selection.set = vec![NodeId::new("a"), NodeId::new("b")];
     host.editor_state_mut().selection.anchor = NodeId::new("b");
+    host.editor_state_mut().editor_ui.property_panel_collapsed = true;
     let align_rect = host
         .align_toolbar_rect(viewport_w, viewport_h)
         .expect("align toolbar rect");
@@ -480,6 +481,7 @@ fn moving_from_chat_into_align_action_clears_chat_and_preserves_align_hover() {
     host.last_viewport_h = viewport_h;
     host.editor_state_mut().selection.set = vec![NodeId::new("a"), NodeId::new("b")];
     host.editor_state_mut().selection.anchor = NodeId::new("b");
+    host.editor_state_mut().editor_ui.property_panel_collapsed = true;
     let align_rect = host
         .align_toolbar_rect(viewport_w, viewport_h)
         .expect("align toolbar rect");

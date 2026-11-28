@@ -315,6 +315,7 @@ fn align_toolbar_whole_card_wins_over_chat_surface() {
     // else the chat is composer-only, so put the rail on its home.
     host.editor_state.editor_ui.enter_chat_tab();
     seed_two_selected_rects(&mut host);
+    host.editor_state.editor_ui.property_panel_collapsed = true;
     let (viewport_w, viewport_h) = (1440.0, 900.0);
     host.last_viewport_w = viewport_w;
     host.last_viewport_h = viewport_h;

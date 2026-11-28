@@ -106,6 +106,8 @@ fn layer_items(
                 LayerContextAction::CopyAs => 71_201,
                 LayerContextAction::GroupSelection => 71_205,
                 LayerContextAction::FrameSelection => LAYER_FRAME,
+                LayerContextAction::DistributeHorizontal => 71_267,
+                LayerContextAction::DistributeVertical => 71_268,
                 LayerContextAction::CreateComponent
                 | LayerContextAction::DetachComponent
                 | LayerContextAction::DetachInstance => 71_206,

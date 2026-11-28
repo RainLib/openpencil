@@ -71,7 +71,7 @@ impl Default for EditorUiState {
             property_tab_hover: None,
             property_panel_scroll: Default::default(),
             mixed_stroke_edge: None,
-            path_alignment_focus: None,
+            inspector_alignment_focus: None,
             path_context_focus: None,
             path_appearance_focus: None,
             open_stroke_cap_layout: None,

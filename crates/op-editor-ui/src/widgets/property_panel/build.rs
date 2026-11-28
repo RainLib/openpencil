@@ -403,6 +403,7 @@ impl PropertyPanel {
         let action_hover_blocked =
             ui.effect_add_picker_open || ui.interaction_menu_open || ui.compositing_picker.open;
         let path_alignment = super::path_alignment::for_selection(state);
+        let move_alignment = is_multi && super::move_alignment::supported(state);
         let scale = if is_multi {
             super::scale::ScaleView::for_state(state, now_ms)
         } else {
@@ -414,6 +415,12 @@ impl PropertyPanel {
             density_scale,
             shape: None,
             scale,
+            move_alignment,
+            move_alignment_focus: if move_alignment {
+                super::alignment_input::focused(state)
+            } else {
+                None
+            },
             path_alignment,
             path_appearance: path_alignment.and_then(|_| super::path_appearance::for_state(state)),
             path_context: path_alignment.map(|_| super::path_context::for_state(state)),

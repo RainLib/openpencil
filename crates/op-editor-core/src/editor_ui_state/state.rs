@@ -173,7 +173,7 @@ pub struct EditorUiState {
     /// shift content up by this amount so tall inspectors stay reachable.
     pub property_panel_scroll: jian_core::scroll::ScrollState,
     pub mixed_stroke_edge: Option<super::mixed_stroke_edges::StrokeEdgeFocus>,
-    pub path_alignment_focus: Option<(crate::NodeId, crate::AlignAction)>,
+    pub inspector_alignment_focus: Option<(crate::SelectionState, crate::AlignAction)>,
     pub path_context_focus: Option<crate::NodeId>,
     pub path_appearance_focus: Option<crate::property_panel_state::PathAppearanceFocus>,
     pub open_stroke_cap_layout: Option<super::mixed_stroke_edges::OpenStrokeCapLayout>,

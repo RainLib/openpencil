@@ -8,8 +8,8 @@ use crate::widgets::property_panel::{
 };
 use crate::widgets::property_panel_fill::{fill_head_rects, fill_row_body_height};
 use crate::widgets::property_panel_inputs::{
-    COLOR_VARIABLE_BUTTON_W, COLOR_VARIABLE_GAP, HEADER_HEIGHT, INPUT_HEIGHT, PAD_X, SECTION_GAP,
-    SECTION_HEADER_HEIGHT, TAB_HEIGHT,
+    COLOR_VARIABLE_BUTTON_W, COLOR_VARIABLE_GAP, INPUT_HEIGHT, PAD_X, SECTION_GAP,
+    SECTION_HEADER_HEIGHT,
 };
 use crate::widgets::property_panel_layout::VisibleSections;
 use crate::widgets::property_panel_stroke::{stroke_side_input_rects, StrokeFieldsLayout};
@@ -88,8 +88,9 @@ pub fn editable_input_rects_with_interactions(
         rects = layout.input_rects(visible, interactions);
         y = layout.styles;
     } else {
-        y = panel_rect.origin.y + TAB_HEIGHT;
-        y += HEADER_HEIGHT;
+        let alignment =
+            super::property_panel::move_alignment::aggregate_section(panel_rect, visible);
+        y = super::property_panel::move_alignment::aggregate_body_y(panel_rect, alignment);
         if visible.create_component {
             // Variant-aware: the instance pair adds a second button row.
             y += crate::widgets::property_panel_inputs::create_component_block_height(

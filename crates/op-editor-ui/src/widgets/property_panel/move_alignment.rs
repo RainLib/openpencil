@@ -1,0 +1,146 @@
+//! Inspector placement for the measured Move multi-selection. Keep the
+//! floating fallback for selections whose authored bounds are not equivalent.
+
+use super::{alignment::AlignmentSection, alignment_input, shape, shape_paint, PropertyPanel};
+use crate::widgets::icons::Icon;
+use crate::widgets::property_panel_inputs::{HEADER_HEIGHT, TAB_HEIGHT};
+use crate::widgets::property_panel_layout::VisibleSections;
+use crate::widgets::PaintCx;
+use crate::Rect;
+use jian_ops_schema::node::{text::TextGrowth, PenNode};
+use op_editor_core::{AlignAction, EditorState, PenNodeExt, PropertyTab, Tool};
+
+const SECTION_TOP: f32 = 41.0;
+
+pub(crate) fn supported(state: &EditorState) -> bool {
+    let ui = &state.editor_ui;
+    if state.tool != Tool::Select
+        || state.selection_count() < 2
+        || ui.effective_property_tab() != PropertyTab::Design
+        || ui.preserve_authored_geometry
+        || ui.inspector_suppressed_by_chrome()
+        || !crate::widgets::editor_workspace::active(state)
+        || !alignment_input::mutation_allowed(state)
+    {
+        return false;
+    }
+    state.selection.set.iter().all(|id| {
+        // Local authored boxes are only equivalent to the observed world
+        // boxes for plain roots. Do not remap flows, instances or rotation.
+        state.active_children().iter().any(|node| {
+            node.id_str() == id.as_str()
+                && state.is_editable(id)
+                && state.components.find_by_id(id).is_none()
+                && fixed_root(node)
+        })
+    })
+}
+
+fn fixed_root(node: &PenNode) -> bool {
+    let base = node.base();
+    let positive = |v: f64| v.is_finite() && v > 0.0;
+    base.x.is_none_or(f64::is_finite)
+        && base.y.is_none_or(f64::is_finite)
+        && base.rotation.is_none_or(|v| v == 0.0)
+        && base.flip_x != Some(true)
+        && base.flip_y != Some(true)
+        && node.width_px().is_some_and(positive)
+        && node.height_px().is_some_and(positive)
+        && node.children().is_none_or(|children| children.is_empty())
+        && match node {
+            PenNode::Rectangle(_) => true,
+            PenNode::Ellipse(n) => n.sweep_angle.is_none_or(|sweep| sweep.abs() == 360.0),
+            PenNode::Text(n) => n.text_growth == Some(TextGrowth::FixedWidthHeight),
+            _ => false,
+        }
+}
+
+pub(crate) fn distribution_available(state: &EditorState) -> bool {
+    state.selection_count() >= 3 && supported(state)
+}
+
+pub(super) fn section_top(panel: Rect) -> f32 {
+    panel.origin.y + SECTION_TOP
+}
+
+pub(crate) fn aggregate_section(panel: Rect, visible: VisibleSections) -> Option<AlignmentSection> {
+    (visible.move_alignment && visible.shape.is_none())
+        .then(|| AlignmentSection::new(panel, section_top(panel)))
+}
+
+pub(crate) fn aggregate_body_y(panel: Rect, alignment: Option<AlignmentSection>) -> f32 {
+    alignment.map_or(
+        panel.origin.y + TAB_HEIGHT + HEADER_HEIGHT,
+        AlignmentSection::bottom,
+    )
+}
+
+pub(super) fn code_rect(panel: Rect) -> Rect {
+    Rect::xywh(
+        panel.origin.x + panel.size.x - 91.0,
+        panel.origin.y + 8.0,
+        46.0,
+        shape::ROW,
+    )
+}
+
+impl PropertyPanel {
+    pub(super) fn aggregate_move_alignment(&self) -> bool {
+        self.move_alignment && self.shape.is_none()
+    }
+
+    pub(super) fn paint_aggregate_start(&self, cx: &mut PaintCx<'_>, panel: Rect, y: f32) -> f32 {
+        if let Some(section) = aggregate_section(panel, self.visible_sections()) {
+            self.paint_move_alignment(cx, section);
+            section.bottom()
+        } else {
+            crate::widgets::property_panel_sections::paint_node_header(
+                cx,
+                &self.theme,
+                &self.snapshot,
+                panel.origin.x,
+                y,
+                panel.size.x,
+            )
+        }
+    }
+
+    pub(super) fn paint_alignment_code_button(&self, cx: &mut PaintCx<'_>, panel: Rect) {
+        if self.code_tab_available {
+            shape_paint::button(
+                cx,
+                &self.theme,
+                code_rect(panel),
+                self.labels.tab_code,
+                None,
+            );
+        }
+    }
+
+    pub(super) fn paint_move_alignment(&self, cx: &mut PaintCx<'_>, section: AlignmentSection) {
+        section.paint_move(cx, &self.theme, self.locale, self.move_alignment_focus);
+    }
+
+    pub(super) fn alignment_section(
+        &self,
+        panel: Rect,
+    ) -> Option<(AlignmentSection, bool, Option<AlignAction>)> {
+        let visible = self.visible_sections();
+        if self.move_alignment {
+            let section = shape::ShapeLayout::new(panel, visible)
+                .map(|layout| layout.alignment_section())
+                .or_else(|| aggregate_section(panel, visible))?;
+            return Some((section, true, self.move_alignment_focus));
+        }
+        let path = self.path_alignment?;
+        Some((
+            super::path_alignment::section(panel, visible)?,
+            path.enabled,
+            path.focus,
+        ))
+    }
+}
+
+#[cfg(test)]
+#[path = "move_alignment_tests.rs"]
+mod tests;

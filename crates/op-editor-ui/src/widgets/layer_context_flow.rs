@@ -362,6 +362,21 @@ fn apply_layer_context_ids(
             }
             LayerContextStep::Done
         }
+        (A::DistributeHorizontal | A::DistributeVertical, T::Layer(id)) => {
+            if state.selection.contains(&id)
+                && super::property_panel::move_alignment::distribution_available(state)
+            {
+                let axis = if action == A::DistributeHorizontal {
+                    op_editor_core::AlignAction::DistributeH
+                } else {
+                    op_editor_core::AlignAction::DistributeV
+                };
+                if state.align_selected(axis) {
+                    state.mark_document_changed();
+                }
+            }
+            LayerContextStep::Done
+        }
         // TS boolean rows act on the current selection and push history
         // explicitly (`layer-panel.tsx:389-407`); the host's
         // `apply_boolean_op` does both.

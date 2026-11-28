@@ -6,6 +6,7 @@ use op_editor_ui::Point2D;
 
 fn seed_two_selected_rects(host: &mut WidgetHost) -> (NodeId, NodeId) {
     let mut state = EditorState::starter();
+    state.editor_ui.property_panel_collapsed = true;
     state.active_children_mut().clear();
     let mut next_id = 100;
     let a = state

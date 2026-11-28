@@ -91,17 +91,22 @@ impl PropertyPanel {
                 .flatten();
         }
         if self.is_multi && self.mixed.is_none() {
-            // The aggregate inspector is inert except for grouping a
-            // compatible selection of real component origins.
+            // Only the supported alignment row and component-origin grouping
+            // take actions in the otherwise inert aggregate body.
             if self.tab != op_editor_core::PropertyTab::Design
                 || !self.point_in_section_viewport(panel_rect, point)
             {
                 return None;
             }
             let rect = self.scrolled_rect(panel_rect);
-            let y = rect.origin.y
-                + super::super::property_panel_inputs::TAB_HEIGHT
-                + super::super::property_panel_inputs::HEADER_HEIGHT;
+            let alignment = super::move_alignment::aggregate_section(rect, self.visible_sections());
+            if let Some(action) = alignment.and_then(|row| {
+                row.actions()
+                    .find_map(|(action, hit)| hit.contains(point).then_some(action))
+            }) {
+                return Some(action);
+            }
+            let y = super::move_alignment::aggregate_body_y(rect, alignment);
             return self.component_variants.rows().create_action_at(
                 rect.origin.x,
                 y,
@@ -459,7 +464,9 @@ impl PropertyPanel {
     }
 
     fn action_hover_index_logical(&self, panel_rect: Rect, point: Point2D) -> Option<usize> {
-        if self.is_multi || matches!(self.tab, op_editor_core::PropertyTab::Code) {
+        if (self.is_multi && !self.move_alignment)
+            || matches!(self.tab, op_editor_core::PropertyTab::Code)
+        {
             return None;
         }
         if self.page_only || self.scale.is_some() {
@@ -494,7 +501,14 @@ impl PropertyPanel {
             self.padding_mode_popover_open,
         )
         .iter()
-        .position(|(_, r)| (*r).contains(point))
+        .position(|(action, r)| {
+            (!self.is_multi
+                || matches!(
+                    action,
+                    PropertyPanelAction::Shape(super::shape::ShapeAction::Align(_))
+                ))
+                && r.contains(point)
+        })
     }
 
     /// Pinned Design / Code tab under the cursor.
@@ -513,6 +527,11 @@ impl PropertyPanel {
         panel_rect: Rect,
         point: Point2D,
     ) -> Option<op_editor_core::PropertyTab> {
+        if self.aggregate_move_alignment() {
+            return (self.code_tab_available
+                && super::move_alignment::code_rect(panel_rect).contains(point))
+            .then_some(op_editor_core::PropertyTab::Code);
+        }
         if self.content_sized() {
             return None;
         }

@@ -39,6 +39,9 @@ impl WidgetHostNative {
             }
             Action::RenameLayer => Some(Mutation::NodeProperty(Field::Name)),
             Action::BringToFront | Action::SendToBack => Some(Mutation::NodeMove),
+            Action::DistributeHorizontal | Action::DistributeVertical => {
+                Some(Mutation::NodePropertyBatch)
+            }
             Action::FlipHorizontal | Action::FlipVertical => {
                 Some(Mutation::Unsupported(Unsupported::UnsupportedNodeProperty))
             }

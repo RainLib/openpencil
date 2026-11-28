@@ -12,7 +12,7 @@ use crate::widgets::property_panel::{
 };
 use crate::widgets::property_panel_fill::fill_row_height;
 use crate::widgets::property_panel_inputs::{
-    HEADER_HEIGHT, INPUT_HEIGHT, PAD_X, SECTION_GAP, SECTION_HEADER_HEIGHT, TAB_HEIGHT,
+    INPUT_HEIGHT, PAD_X, SECTION_GAP, SECTION_HEADER_HEIGHT,
 };
 use crate::widgets::property_panel_interactions::{
     interactions_section_height, push_interaction_action_rects, InteractionSummary,
@@ -261,8 +261,12 @@ pub fn action_button_rects_with_fill_picker(
         out.extend(layout.action_rects(visible, interactions, padding_mode_popover_open));
         y = layout.styles;
     } else {
-        y = panel_rect.origin.y + TAB_HEIGHT;
-        y += HEADER_HEIGHT;
+        let alignment =
+            super::property_panel::move_alignment::aggregate_section(panel_rect, visible);
+        if let Some(section) = alignment {
+            out.extend(section.actions());
+        }
+        y = super::property_panel::move_alignment::aggregate_body_y(panel_rect, alignment);
         if visible.create_component {
             out.extend(crate::widgets::property_panel_instance::action_rects(
                 x0,

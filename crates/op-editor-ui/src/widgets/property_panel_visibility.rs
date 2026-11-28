@@ -217,6 +217,7 @@ pub enum ComponentButtonState {
 #[derive(Debug, Clone, Copy)]
 pub struct VisibleSections {
     pub(crate) shape: Option<super::property_panel::shape::ShapeProfile>,
+    pub(crate) move_alignment: bool,
     pub(crate) path_alignment: Option<super::property_panel::path_alignment::PathAlignment>,
     pub(crate) path_appearance: Option<super::property_panel::path_appearance::PathAppearance>,
     pub(crate) path_context: Option<super::property_panel::path_context::PathContext>,
@@ -293,6 +294,7 @@ pub struct VisibleSections {
 impl VisibleSections {
     pub const ALL: Self = Self {
         shape: None,
+        move_alignment: false,
         path_alignment: None,
         path_appearance: None,
         path_context: None,

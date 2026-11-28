@@ -191,7 +191,7 @@ impl PropertyPanel {
         edit: &EditContext<'_>,
     ) {
         let theme = &self.theme;
-        if self.is_multi && self.scale.is_some() {
+        if self.is_multi && (self.scale.is_some() || self.aggregate_move_alignment()) {
             draw_icon(
                 cx.backend,
                 Icon::Copy,
@@ -208,6 +208,9 @@ impl PropertyPanel {
                 11.0,
                 theme.foreground,
             );
+            if self.aggregate_move_alignment() {
+                self.paint_alignment_code_button(cx, panel);
+            }
             return;
         }
         let profile = self.shape.expect("shape header");
@@ -405,8 +408,12 @@ impl PropertyPanel {
                 );
             }
         }
-        l.alignment_section()
-            .paint(cx, t, self.locale, l.profile.can_align, None);
+        if self.move_alignment {
+            self.paint_move_alignment(cx, l.alignment_section());
+        } else {
+            l.alignment_section()
+                .paint(cx, t, self.locale, l.profile.can_align, None);
+        }
         divider(cx, t, p, l.position);
         header_label(cx, t, p, l.position, self.labels.position);
         let [x, y] = l.halves(l.position + 36.0);

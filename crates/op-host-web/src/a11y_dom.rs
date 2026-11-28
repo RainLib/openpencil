@@ -167,7 +167,7 @@ impl A11yDomMirror {
                 .flatten()
         });
         let inspector_focus = |id| {
-            op_editor_ui::accessibility_regions::is_path_alignment_focus(id)
+            op_editor_ui::accessibility_regions::is_inspector_alignment_focus(id)
                 || op_editor_ui::accessibility_regions::is_path_context_focus(id)
                 || op_editor_ui::accessibility_regions::is_path_appearance_focus(id)
                 || scale::owns_focus(id)

@@ -1,5 +1,6 @@
 //! Floating align / distribute toolbar — appears above the canvas
-//! outside Scale when the active selection has 2+ nodes (distribute also
+//! outside Scale when the active selection has 2+ nodes and the Move
+//! Inspector does not own alignment (distribute also
 //! requires 3+; the 2-node case still shows the buttons, but the
 //! distribute presses no-op gracefully via `align_selected`).
 //!
@@ -77,7 +78,10 @@ impl AlignToolbar {
     /// Build the visible toolbar centered horizontally inside `canvas_region`.
     /// Paint, hover, and press all use this gate so Scale leaves no hit target.
     pub fn for_canvas_region(canvas_region: Rect, state: &EditorState) -> Option<Self> {
-        if state.tool == Tool::Scale || state.selection.len() < 2 {
+        if state.tool == Tool::Scale
+            || state.selection.len() < 2
+            || super::property_panel::move_alignment::supported(state)
+        {
             return None;
         }
         // Center horizontally, then clamp into
@@ -394,6 +398,7 @@ mod tests {
 
     fn doc_with_two_rects_selected() -> EditorState {
         let mut state = EditorState::new();
+        state.editor_ui.property_panel_collapsed = true;
         state
             .active_children_mut()
             .push(rect_node("n10", 0.0, 0.0, 100.0, 80.0));

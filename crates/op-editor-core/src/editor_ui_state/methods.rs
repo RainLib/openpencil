@@ -656,6 +656,7 @@ impl EditorUiState {
         self.design_md_panel.scroll.offset = 0.0;
         self.design_md_panel.generating = false;
         self.effect_param_focus = None;
+        self.inspector_alignment_focus = None;
         // Document-derived: set true only by a Figma import to keep that
         // document's authored absolute geometry. A replacement document must
         // not inherit it (it would force the new tree through the
@@ -740,6 +741,9 @@ impl EditorUiState {
         };
         let changed = self.property_tab != next;
         self.property_tab = next;
+        if changed {
+            self.inspector_alignment_focus = None;
+        }
         if !self.code_property_tab_available()
             && matches!(self.property_tab_hover, Some(crate::PropertyTab::Code))
         {

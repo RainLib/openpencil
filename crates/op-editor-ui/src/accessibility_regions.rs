@@ -47,8 +47,8 @@ pub mod scale_a11y_ids {
 pub const AI_CHAT_WIDGET_ID: u64 = 7000;
 /// Property-panel region id.
 pub const PROPERTY_PANEL_WIDGET_ID: u64 = 2000;
+pub use crate::widgets::property_panel::alignment_input::owns_focus as is_inspector_alignment_focus;
 pub use crate::widgets::property_panel::mixed_stroke_edges::accessibility::owns_focus as is_mixed_stroke_edge_focus;
-pub use crate::widgets::property_panel::path_alignment::owns_focus as is_path_alignment_focus;
 pub use crate::widgets::property_panel::path_appearance::input::{
     owns_focus as is_path_appearance_focus, text_focus as is_path_appearance_text_focus,
 };
@@ -226,7 +226,7 @@ pub fn editor_tree_update(
             panel,
             property_rect,
         );
-        crate::widgets::property_panel::path_alignment::extend(
+        crate::widgets::property_panel::alignment_input::extend(
             &mut tree,
             state,
             panel,

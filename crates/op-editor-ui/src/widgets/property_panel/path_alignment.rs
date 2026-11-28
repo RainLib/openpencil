@@ -1,19 +1,18 @@
 //! The measured horizontal Path subset, without changing the generic inspector.
 
-use super::alignment::{self, AlignmentSection, ACTIONS};
-use super::{shape, PropertyPanel, PropertyPanelAction};
-use crate::widgets::{editor_navigation_host::NavigationHost, host_canvas_geometry, PaintCx};
+use super::alignment::AlignmentSection;
+use super::{alignment_input, PropertyPanel};
+use crate::widgets::PaintCx;
 use crate::{Rect, Theme};
-use accesskit::{Action, Node, NodeId, Role, TreeUpdate};
 use jian_ops_schema::node::{path::PathNode, PenNode};
 use op_editor_core::{AlignAction, EditorState, PenNodeExt, PropertyTab};
 
-const FIRST: u64 = 2030;
+pub(super) use alignment_input::available;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct PathAlignment {
     pub(crate) enabled: bool,
-    focus: Option<AlignAction>,
+    pub(super) focus: Option<AlignAction>,
 }
 
 pub(super) fn for_selection(state: &EditorState) -> Option<PathAlignment> {
@@ -46,22 +45,12 @@ pub(super) fn for_selection(state: &EditorState) -> Option<PathAlignment> {
             !frame.is_auto_layout_container()
         }
     };
-    let action = PropertyPanelAction::Shape(shape::ShapeAction::Align(AlignAction::Left));
-    let enabled = nested
-        && state.is_editable(anchor)
-        && ui
-            .collab
-            .gate(
-                crate::widgets::property_panel_collab::collab_gate_action(&action),
-                op_editor_core::CollabEditSource::User,
-            )
-            .is_ok();
-    let focus = ui
-        .path_alignment_focus
-        .as_ref()
-        .and_then(|(target, action)| {
-            (enabled && target == anchor && focus_available(state)).then_some(*action)
-        });
+    let enabled = nested && state.is_editable(anchor) && alignment_input::mutation_allowed(state);
+    let focus = if enabled {
+        alignment_input::focused(state)
+    } else {
+        None
+    };
     Some(PathAlignment { enabled, focus })
 }
 
@@ -98,25 +87,6 @@ fn horizontal(path: &PathNode) -> bool {
         && b.handle_out.is_none()
 }
 
-pub(super) fn available(state: &EditorState) -> bool {
-    let ui = &state.editor_ui;
-    crate::widgets::editor_navigation::search_available(state)
-        && ui.editor_navigation.view.is_none()
-        && !ui.file_menu_open
-        && !ui.effect_add_picker_open
-        && !ui.interaction_menu_open
-        && !ui.compositing_picker.open
-        && !ui.image_fill_popover_open
-        && !crate::widgets::editor_menus::shape_open(state)
-        && !crate::widgets::editor_menus::layer_open(state)
-        && ui.mixed_stroke_edge.is_none()
-        && state.property_panel_visible()
-}
-
-fn focus_available(state: &EditorState) -> bool {
-    available(state) && state.ui.property_focus.is_none() && !state.chat.focused
-}
-
 pub(crate) fn section(
     panel: Rect,
     visible: crate::widgets::property_panel_layout::VisibleSections,
@@ -135,154 +105,6 @@ pub(super) fn paint(cx: &mut PaintCx<'_>, panel: &PropertyPanel, section: Alignm
     let mut theme: Theme = panel.theme;
     super::shape_paint::style_theme(&mut theme);
     section.paint(cx, &theme, panel.locale, profile.enabled, profile.focus);
-}
-
-pub(super) fn remember_focus(state: &mut EditorState, action: AlignAction) {
-    if for_selection(state).is_some_and(|p| p.enabled) && focus_available(state) {
-        state.editor_ui.path_alignment_focus = Some((state.selection.anchor.clone(), action));
-    }
-}
-
-fn index(id: u64) -> Option<usize> {
-    let i = id.checked_sub(FIRST)?;
-    (i < ACTIONS.len() as u64).then_some(i as usize)
-}
-
-pub fn owns_focus(id: u64) -> bool {
-    index(id).is_some()
-}
-
-fn visible_cells(
-    panel: &PropertyPanel,
-    physical: Rect,
-) -> impl Iterator<Item = (usize, Rect)> + '_ {
-    let logical = panel.logical_rect(physical);
-    let viewport = panel.scrolling_viewport(logical);
-    section(panel.scrolled_rect(logical), panel.visible_sections())
-        .into_iter()
-        .flat_map(move |s| {
-            s.cells().enumerate().filter_map(move |(i, cell)| {
-                (viewport.contains(cell.origin) && viewport.contains(cell.origin + cell.size))
-                    .then(|| (i, panel.physical_rect(logical, cell)))
-            })
-        })
-}
-
-pub(crate) fn extend(
-    tree: &mut TreeUpdate,
-    state: &EditorState,
-    panel: &PropertyPanel,
-    physical: Rect,
-) {
-    if !available(state) {
-        return;
-    }
-    let Some(profile) = panel.path_alignment else {
-        return;
-    };
-    let mut children = Vec::with_capacity(ACTIONS.len());
-    for (i, cell) in visible_cells(panel, physical) {
-        let id = NodeId(FIRST + i as u64);
-        let mut button = Node::new(Role::Button);
-        button.set_label(alignment::label(panel.locale, i));
-        button.set_bounds(accesskit::Rect::new(
-            cell.origin.x.into(),
-            cell.origin.y.into(),
-            (cell.origin.x + cell.size.x).into(),
-            (cell.origin.y + cell.size.y).into(),
-        ));
-        if profile.enabled {
-            button.add_action(Action::Focus);
-            button.add_action(Action::Click);
-            if profile.focus == Some(ACTIONS[i]) {
-                tree.focus = id;
-            }
-        } else {
-            button.set_disabled();
-        }
-        tree.nodes.push((id, button));
-        children.push(id);
-    }
-    if let Some((_, group)) = tree.nodes.iter_mut().find(|(id, _)| id.0 == panel.id.0) {
-        children.extend_from_slice(group.children());
-        group.set_children(children);
-    }
-}
-
-pub(crate) fn access_action(
-    host: &mut (impl NavigationHost + ?Sized),
-    id: u64,
-    focus: bool,
-) -> Option<bool> {
-    let Some(i) = index(id) else {
-        if focus {
-            blur(host);
-        }
-        return None;
-    };
-    if !access_enabled(host, i) {
-        return Some(false);
-    }
-    host.navigation_blur();
-    if !access_enabled(host, i) {
-        return Some(false);
-    }
-    if focus {
-        remember_focus(host.navigation_state(), ACTIONS[i]);
-    } else {
-        shape::apply(
-            host.navigation_state(),
-            shape::ShapeAction::Align(ACTIONS[i]),
-        );
-    }
-    host.navigation_invalidate();
-    Some(true)
-}
-
-fn access_enabled(host: &(impl NavigationHost + ?Sized), i: usize) -> bool {
-    let (state, scene) = host.navigation_cached_scene();
-    if !available(state) {
-        return false;
-    }
-    let (w, h, _) = host.navigation_metrics();
-    let physical = host_canvas_geometry::property_panel_rect(state, w, h);
-    PropertyPanel::for_selection_with_scene(state, scene).is_some_and(|panel| {
-        panel.path_alignment.is_some_and(|p| p.enabled)
-            && visible_cells(&panel, physical).any(|(cell, _)| cell == i)
-    })
-}
-
-pub(crate) fn key(
-    host: &mut (impl NavigationHost + ?Sized),
-    key: &str,
-    mods: (bool, bool, bool),
-) -> Option<bool> {
-    host.navigation_state()
-        .editor_ui
-        .path_alignment_focus
-        .as_ref()?;
-    let action = for_selection(host.navigation_state())?.focus?;
-    if matches!(key, "Tab" | "Escape") {
-        blur(host);
-        return None;
-    }
-    if mods != (false, false, false) || !matches!(key, "Enter" | " ") {
-        return None;
-    }
-    let i = ACTIONS.iter().position(|a| *a == action)?;
-    access_action(host, FIRST + i as u64, false)
-}
-
-pub(crate) fn blur(host: &mut (impl NavigationHost + ?Sized)) {
-    if host
-        .navigation_state()
-        .editor_ui
-        .path_alignment_focus
-        .take()
-        .is_some()
-    {
-        host.navigation_invalidate();
-    }
 }
 
 #[cfg(test)]

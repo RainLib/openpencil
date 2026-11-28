@@ -1,7 +1,7 @@
-//! Routes the standalone Path header groups through shared host input.
+//! Routes Inspector alignment and the standalone Path header groups through shared host input.
 
 use super::{
-    path_alignment as alignment, path_appearance::input as appearance,
+    alignment_input as alignment, path_appearance::input as appearance,
     path_context::input as context,
 };
 use crate::widgets::editor_navigation_host::NavigationHost;

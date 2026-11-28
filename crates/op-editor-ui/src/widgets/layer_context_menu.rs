@@ -53,6 +53,8 @@ pub enum LayerContextAction {
     Delete,
     GroupSelection,
     FrameSelection,
+    DistributeHorizontal,
+    DistributeVertical,
     /// Boolean path ops — TS `boolean-union` etc. rows
     /// (`layer-context-menu.tsx:35-57`), shown only when
     /// `canBooleanOp` passes.
@@ -86,6 +88,8 @@ impl LayerContextAction {
                 | Self::Paste
                 | Self::PasteToReplace
                 | Self::FrameSelection
+                | Self::DistributeHorizontal
+                | Self::DistributeVertical
                 | Self::BringToFront
                 | Self::SendToBack
                 | Self::FlipHorizontal
@@ -120,6 +124,21 @@ struct Row {
     /// True for the destructive `Delete` rows — paints the label
     /// in a red accent so the user sees the irreversible action.
     destructive: bool,
+}
+
+impl Row {
+    fn label(self, locale: op_editor_core::Locale) -> &'static str {
+        use super::property_panel::shape_style::control_text;
+        match self.action {
+            LayerContextAction::DistributeHorizontal => {
+                control_text(locale, "Distribute horizontally", "水平分布")
+            }
+            LayerContextAction::DistributeVertical => {
+                control_text(locale, "Distribute vertically", "垂直分布")
+            }
+            _ => op_i18n::translate(locale, self.label_key),
+        }
+    }
 }
 
 const LAYER_ROWS: &[Row] = &[
@@ -196,6 +215,18 @@ const LAYER_ROWS: &[Row] = &[
         destructive: false,
     },
     Row {
+        icon: Icon::DistributeH,
+        action: LayerContextAction::DistributeHorizontal,
+        label_key: "",
+        destructive: false,
+    },
+    Row {
+        icon: Icon::DistributeV,
+        action: LayerContextAction::DistributeVertical,
+        label_key: "",
+        destructive: false,
+    },
+    Row {
         icon: Icon::SquaresUnite,
         action: LayerContextAction::BooleanUnion,
         label_key: "layerMenu.booleanUnion",
@@ -258,6 +289,8 @@ fn rail_group(action: LayerContextAction) -> u8 {
         A::BringToFront | A::SendToBack => 1,
         A::GroupSelection
         | A::FrameSelection
+        | A::DistributeHorizontal
+        | A::DistributeVertical
         | A::BooleanUnion
         | A::BooleanSubtract
         | A::BooleanIntersect
@@ -278,7 +311,7 @@ pub(super) fn layer_tool_label(
         .iter()
         .find(|row| row.action == action)
         .expect("existing Layers command");
-    op_i18n::translate(locale, row.label_key)
+    row.label(locale)
 }
 
 const PAGE_ROWS: &[Row] = &[
@@ -354,6 +387,8 @@ impl LayerContextMenu {
             state.selection_count() > 1
         };
         let boolean_ok = super::align_toolbar::can_boolean_op(state);
+        let distribute = matches!(&menu.target, LayerContextTarget::Layer(id) if state.selection.contains(id))
+            && super::property_panel::move_alignment::distribution_available(state);
         let can_stack = rail
             && matches!(&menu.target, LayerContextTarget::Layer(id)
                 if super::layer_context_flow::can_stack_layer(state, id));
@@ -376,6 +411,8 @@ impl LayerContextMenu {
                     | LayerContextAction::ToggleVisibility => !rail,
                     LayerContextAction::BringToFront | LayerContextAction::SendToBack => can_stack,
                     LayerContextAction::GroupSelection => rail || can_group,
+                    LayerContextAction::DistributeHorizontal
+                    | LayerContextAction::DistributeVertical => distribute,
                     // TS `requireBoolean` rows (`layer-context-menu.tsx:35-57`).
                     LayerContextAction::BooleanUnion
                     | LayerContextAction::BooleanSubtract
@@ -508,13 +545,9 @@ impl LayerContextMenu {
     pub(super) fn rows(
         &self,
     ) -> impl Iterator<Item = (LayerContextAction, &'static str, bool)> + '_ {
-        self.rows.iter().map(|row| {
-            (
-                row.action,
-                op_i18n::translate(self.locale, row.label_key),
-                self.enabled(row.action),
-            )
-        })
+        self.rows
+            .iter()
+            .map(|row| (row.action, row.label(self.locale), self.enabled(row.action)))
     }
 
     fn enabled(&self, action: LayerContextAction) -> bool {
@@ -659,7 +692,7 @@ impl Widget for LayerContextMenu {
                 1.4,
             );
             let label = TextLayout::single_run(
-                op_i18n::translate(self.locale, row.label_key),
+                row.label(self.locale),
                 "system-ui",
                 ROW_FONT,
                 (fg).to_jian(),
