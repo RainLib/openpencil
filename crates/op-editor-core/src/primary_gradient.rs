@@ -1,5 +1,5 @@
-//! Selection-owned edits to the first Linear fill. A held gesture previews
-//! its stop vector and publishes one document edit on release.
+//! Selection-owned edits to the first Linear fill. Color stops and explicit
+//! box-space endpoints are independent gestures in the same Inspector session.
 
 use crate::collab_gate::{CollabEditSource, CollabGateAction, CollabGatePolicy};
 use crate::fills::{node_fills, node_fills_mut};
@@ -7,7 +7,13 @@ use crate::walkers::find_node_mut;
 use crate::{EditorSnapshot, EditorState, NodeId, PropertyFocus};
 use jian_ops_schema::style::{GradientStop, PenFill};
 
+mod endpoints;
 mod formats;
+pub use endpoints::{
+    begin_endpoint_drag, cancel_endpoint_drag, endpoint_drag_kind, endpoint_preview,
+    endpoint_preview_roots, endpoints_available, finish_endpoint_drag, update_endpoint_drag,
+    LinearEndpoint, LinearEndpointPreview,
+};
 pub use formats::{GradientField, StopColorFormat};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,6 +44,7 @@ pub struct GradientInspector {
     pub canvas_hover: Option<f32>,
     inserted: Option<(usize, u64)>,
     drag: Option<StopDrag>,
+    endpoint_drag: Option<endpoints::EndpointDrag>,
 }
 
 #[derive(Clone, Debug)]
@@ -55,7 +62,7 @@ struct StopDrag {
 }
 
 /// The existing collaboration policy does not publish individual gradient
-/// stops. Keep the old Inspector for instance-only and touch selections.
+/// edits. Keep the old Inspector for instance-only and touch selections.
 pub fn available(state: &EditorState) -> bool {
     !state.editor_ui.touch_chrome()
         && state.selection_count() == 1
@@ -114,6 +121,7 @@ pub fn open(state: &mut EditorState) -> bool {
         canvas_hover: None,
         inserted: None,
         drag: None,
+        endpoint_drag: None,
     });
     state.chat.focused = false;
     true
@@ -278,7 +286,7 @@ pub fn remove(state: &mut EditorState, index: usize) -> bool {
 }
 
 pub fn begin_drag(state: &mut EditorState, kind: GradientDragKind, index: usize) -> bool {
-    if session(state).is_none_or(|ui| ui.drag.is_some()) {
+    if session(state).is_none_or(|ui| ui.drag.is_some() || ui.endpoint_drag.is_some()) {
         return false;
     }
     let baseline = stops(state).unwrap().to_vec();
@@ -294,7 +302,9 @@ pub fn begin_drag(state: &mut EditorState, kind: GradientDragKind, index: usize)
 /// Stage the insertion at pointer-down, then move that interpolated color.
 /// Escape or loss of the session can restore the exact pre-insertion stops.
 pub fn begin_canvas_insert(state: &mut EditorState, fraction: f32) -> bool {
-    if !fraction.is_finite() || session(state).is_none_or(|ui| ui.drag.is_some()) {
+    if !fraction.is_finite()
+        || session(state).is_none_or(|ui| ui.drag.is_some() || ui.endpoint_drag.is_some())
+    {
         return false;
     }
     let original = stops(state).unwrap().to_vec();
@@ -441,6 +451,9 @@ pub fn finish_drag(state: &mut EditorState) -> bool {
 }
 
 pub fn cancel_canvas_drag(state: &mut EditorState) -> bool {
+    if cancel_endpoint_drag(state) {
+        return true;
+    }
     let active = state
         .ui
         .gradient_inspector
@@ -450,6 +463,9 @@ pub fn cancel_canvas_drag(state: &mut EditorState) -> bool {
 }
 
 pub fn cancel_drag(state: &mut EditorState) -> bool {
+    if cancel_endpoint_drag(state) {
+        return true;
+    }
     let Some(ui) = state.ui.gradient_inspector.as_mut() else {
         return false;
     };
