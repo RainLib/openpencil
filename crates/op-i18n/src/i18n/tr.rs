@@ -308,6 +308,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.loadingModels" => "Modeller yükleniyor...",
         "ai.noModelsConnected" => "Bağlı model yok",
         "ai.searchModels" => "Model ara...",
+        "ai.chooseModel" => "Model seç",
+        "ai.models" => "Modeller",
         "ai.noModelsFound" => "Model bulunamadı",
         "ai.quickAction.loginScreen" => "Mobil giriş ekranı tasarla",
         "ai.quickAction.loginScreenPrompt" => "E-posta girişi, şifre girişi, giriş butonu ve sosyal giriş seçenekleri ile modern bir mobil giriş ekranı tasarla",

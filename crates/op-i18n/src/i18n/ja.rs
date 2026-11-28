@@ -308,6 +308,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.loadingModels" => "モデルを読み込み中...",
         "ai.noModelsConnected" => "モデルが接続されていません",
         "ai.searchModels" => "モデルを検索...",
+        "ai.chooseModel" => "モデルを選択",
+        "ai.models" => "モデル",
         "ai.noModelsFound" => "モデルが見つかりません",
         "ai.quickAction.loginScreen" => "モバイルログイン画面をデザイン",
         "ai.quickAction.loginScreenPrompt" => "メール入力、パスワード入力、ログインボタン、ソーシャルログインオプションを含む、モダンなモバイルログイン画面をデザインしてください",

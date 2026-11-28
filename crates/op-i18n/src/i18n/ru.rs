@@ -308,6 +308,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.loadingModels" => "Загрузка моделей...",
         "ai.noModelsConnected" => "Нет подключённых моделей",
         "ai.searchModels" => "Поиск моделей...",
+        "ai.chooseModel" => "Выбрать модель",
+        "ai.models" => "Модели",
         "ai.noModelsFound" => "Модели не найдены",
         "ai.quickAction.loginScreen" => "Создать экран входа для мобильного",
         "ai.quickAction.loginScreenPrompt" => "Разработайте современный экран входа для мобильного приложения с полем email, полем пароля, кнопкой входа и вариантами входа через соцсети",

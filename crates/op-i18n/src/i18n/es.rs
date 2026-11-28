@@ -308,6 +308,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.loadingModels" => "Cargando modelos...",
         "ai.noModelsConnected" => "Sin modelos conectados",
         "ai.searchModels" => "Buscar modelos...",
+        "ai.chooseModel" => "Elegir modelo",
+        "ai.models" => "Modelos",
         "ai.noModelsFound" => "No se encontraron modelos",
         "ai.quickAction.loginScreen" => "Diseñar una pantalla de inicio de sesión móvil",
         "ai.quickAction.loginScreenPrompt" => "Diseña una pantalla de inicio de sesión móvil moderna con campo de correo electrónico, campo de contraseña, botón de inicio de sesión y opciones de inicio de sesión social",

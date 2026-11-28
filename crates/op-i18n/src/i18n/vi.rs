@@ -308,6 +308,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.loadingModels" => "Đang tải mô hình...",
         "ai.noModelsConnected" => "Chưa kết nối mô hình nào",
         "ai.searchModels" => "Tìm kiếm mô hình...",
+        "ai.chooseModel" => "Chọn mô hình",
+        "ai.models" => "Mô hình",
         "ai.noModelsFound" => "Không tìm thấy mô hình",
         "ai.quickAction.loginScreen" => "Thiết kế màn hình đăng nhập di động",
         "ai.quickAction.loginScreenPrompt" => "Thiết kế màn hình đăng nhập di động hiện đại với ô nhập email, ô nhập mật khẩu, nút đăng nhập và các tuỳ chọn đăng nhập bằng mạng xã hội",
