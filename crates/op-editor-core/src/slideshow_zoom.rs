@@ -89,8 +89,13 @@ impl SlideshowZoom {
 
     pub fn settle_for_paint(&mut self, now_ms: u64, reduced: bool) {
         if reduced || self.end_ms().is_some_and(|end| now_ms >= end) {
-            self.flight = None;
+            self.finish();
         }
+    }
+
+    /// Retire the outgoing board's motion, keeping the requested preset.
+    pub(crate) fn finish(&mut self) {
+        self.flight = None;
     }
 }
 

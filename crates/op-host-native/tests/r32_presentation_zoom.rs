@@ -133,8 +133,8 @@ fn zoom_uses_the_deck_camera_and_native_wake_chain_without_touching_editor_state
         "narrow-resized-in-flight",
     );
 
-    // Reverse with the explicit Zoom key, with no discontinuity. Page changes
-    // use the new board's origin and remain independent of camera progress.
+    // Reverse on the same board without a discontinuity. A clamped stage
+    // gesture must not end the reversal because the visible board did not change.
     assert!(host.preview_dispatch_key("0", false));
     board(
         &mut host,
@@ -143,15 +143,15 @@ fn zoom_uses_the_deck_camera_and_native_wake_chain_without_touching_editor_state
         false,
         "reversal-start",
     );
-    assert!(host.preview_dispatch_key("ArrowLeft", false));
+    assert!(!host.preview_slideshow_step(-1));
     host.set_now_ms(zoom_start + 185);
     let reverse = fraction * 0.8_f32.powi(4);
     board(
         &mut host,
         NARROW,
         fit_narrow + (1.0 - fit_narrow) * reverse,
-        true,
-        "reverse-on-b",
+        false,
+        "reverse-on-a",
     );
     host.set_now_ms(zoom_start + 570);
     assert_eq!(
@@ -159,16 +159,41 @@ fn zoom_uses_the_deck_camera_and_native_wake_chain_without_touching_editor_state
         Some(zoom_start + 571),
         "late timer still owes final paint"
     );
-    board(&mut host, NARROW, fit_narrow, true, "narrow-fit-terminal");
+    board(&mut host, NARROW, fit_narrow, false, "narrow-fit-terminal");
     assert_eq!(host.next_animation_deadline_ms(), None);
+
+    // An actual page change presents the incoming board at the requested
+    // preset on its first paint, even with the departing board still moving.
+    for (view, fit) in [(WIDE, fit_wide), (NARROW, fit_narrow)] {
+        let t = host.now_ms();
+        assert!(host.preview_dispatch_key("1", false));
+        host.set_now_ms(t + 146);
+        let moving = host.slideshow_camera(view.0, view.1).unwrap().0.zoom;
+        assert!(moving > 1.0 && moving < fit);
+        assert!(host.preview_dispatch_key("ArrowRight", false));
+        assert_eq!(host.slideshow_zoom_deadline_ms(), None);
+        board(&mut host, view, 1.0, true, "");
+
+        let t = host.now_ms();
+        assert!(host.preview_dispatch_key("0", false));
+        host.set_now_ms(t + 146);
+        let moving = host.slideshow_camera(view.0, view.1).unwrap().0.zoom;
+        assert!(moving > 1.0 && moving < fit);
+        let (x, y) = (view.0 - 58.0, view.1 - 26.0);
+        host.apply_cursor_move(x, y);
+        assert!(host.apply_press(x, y, view.0, view.1));
+        assert!(host.apply_release_with_viewport(view.0, view.1));
+        assert_eq!(host.slideshow_zoom_deadline_ms(), None);
+        board(&mut host, view, fit, false, "");
+    }
 
     host.editor_state_mut().editor_ui.reduced_motion = true;
     assert!(host.preview_dispatch_key("1", false));
-    board(&mut host, NARROW, 1.0, true, "reduced-actual");
+    board(&mut host, NARROW, 1.0, false, "reduced-actual");
     assert_eq!(host.next_animation_deadline_ms(), None);
     host.editor_state_mut().editor_ui.reduced_motion = false;
     assert!(host.preview_dispatch_key("0", false));
-    host.set_now_ms(zoom_start + 660);
+    host.set_now_ms(host.now_ms() + 90);
     assert!(host.slideshow_zoom_deadline_ms().is_some());
     assert!(host.apply_escape());
     assert_eq!(host.slideshow_zoom_deadline_ms(), None);

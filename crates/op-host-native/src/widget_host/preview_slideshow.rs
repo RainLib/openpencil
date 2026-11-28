@@ -152,7 +152,6 @@ impl WidgetHostNative {
         if !self.editor_state.preview_slideshow_to_end(last) {
             return false;
         }
-        self.settle_deck_entry_for_navigation();
         self.mark_dirty();
         true
     }

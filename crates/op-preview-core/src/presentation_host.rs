@@ -117,19 +117,12 @@ pub trait PresentationHost {
         }
     }
 
-    fn settle_deck_entry_for_navigation(&mut self) {
-        // An explicit slide/zoom command owns the next pose. Do not drive
-        // the handoff and the independent Fit/100% track at the same time.
-        self.play_state_mut().editor_ui.preview.deck_handoff = None;
-    }
-
     /// Clamped stage gestures hold the endpoint. Only a successful step
     /// takes over the current camera and requests a paint for the new board.
     fn step_play_slideshow(&mut self, delta: i32) -> bool {
         if self.play_session().is_none() || !self.play_state_mut().step_preview_slideshow(delta) {
             return false;
         }
-        self.settle_deck_entry_for_navigation();
         self.mark_play_dirty();
         true
     }
@@ -184,6 +177,9 @@ pub trait PresentationHost {
     fn set_slideshow_zoom(&mut self, actual_size: bool) {
         let now_ms = self.play_now_ms();
         let ui = &mut self.play_state_mut().editor_ui;
+        // The explicit zoom command takes over from the entry handoff.
+        // On the same board it can still reverse the live zoom track.
+        ui.preview.deck_handoff = None;
         ui.preview
             .slideshow_zoom
             .set_target(actual_size, now_ms, ui.reduced_motion);
@@ -262,17 +258,12 @@ pub trait PresentationHost {
     fn activate_play_control(&mut self, button: Button) {
         match button {
             Button::Previous => {
-                if self.play_state_mut().cycle_preview_slideshow(-1) {
-                    self.settle_deck_entry_for_navigation();
-                }
+                self.play_state_mut().cycle_preview_slideshow(-1);
             }
             Button::Next => {
-                if self.play_state_mut().cycle_preview_slideshow(1) {
-                    self.settle_deck_entry_for_navigation();
-                }
+                self.play_state_mut().cycle_preview_slideshow(1);
             }
             Button::Zoom => {
-                self.settle_deck_entry_for_navigation();
                 let actual_size = self
                     .play_state()
                     .editor_ui
@@ -299,17 +290,12 @@ pub trait PresentationHost {
         if self.play_session().is_some() && self.play_state().preview_slideshow().is_some() {
             match slideshow_key(key) {
                 Some(SlideshowKey::Step(delta)) => {
-                    if self.play_state_mut().cycle_preview_slideshow(delta) {
-                        self.settle_deck_entry_for_navigation();
-                    }
+                    self.play_state_mut().cycle_preview_slideshow(delta);
                 }
                 Some(SlideshowKey::End(last)) => {
-                    if self.play_state_mut().preview_slideshow_to_end(last) {
-                        self.settle_deck_entry_for_navigation();
-                    }
+                    self.play_state_mut().preview_slideshow_to_end(last);
                 }
                 Some(SlideshowKey::ActualSize(actual)) => {
-                    self.settle_deck_entry_for_navigation();
                     self.set_slideshow_zoom(actual);
                 }
                 None => return false,

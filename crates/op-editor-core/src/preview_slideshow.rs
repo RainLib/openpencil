@@ -305,38 +305,42 @@ impl EditorState {
     /// the board on screen changed; `false` outside a slideshow and at the
     /// clamped ends.
     pub fn step_preview_slideshow(&mut self, delta: i32) -> bool {
-        self.editor_ui
-            .preview
-            .slideshow
-            .as_mut()
-            .is_some_and(|slideshow| slideshow.step(delta))
+        self.navigate_preview_slideshow(|slideshow| slideshow.step(delta))
     }
 
     /// Cycle only the live, transient slideshow state in response to an
     /// explicit navigation control or key. Nothing is written to the deck.
     pub fn cycle_preview_slideshow(&mut self, delta: i32) -> bool {
-        self.editor_ui
-            .preview
-            .slideshow
-            .as_mut()
-            .is_some_and(|slideshow| slideshow.cycle(delta))
+        self.navigate_preview_slideshow(|slideshow| slideshow.cycle(delta))
     }
 
     /// Jump the running slideshow to the first (`false`) or last (`true`)
     /// board — Home / End. Returns whether the board on screen changed.
     pub fn preview_slideshow_to_end(&mut self, last: bool) -> bool {
-        self.editor_ui
-            .preview
-            .slideshow
-            .as_mut()
-            .is_some_and(|slideshow| {
-                let target = if last {
-                    slideshow.len().saturating_sub(1)
-                } else {
-                    0
-                };
-                slideshow.go_to(target)
-            })
+        self.navigate_preview_slideshow(|slideshow| {
+            let target = if last {
+                slideshow.len().saturating_sub(1)
+            } else {
+                0
+            };
+            slideshow.go_to(target)
+        })
+    }
+
+    fn navigate_preview_slideshow(
+        &mut self,
+        change: impl FnOnce(&mut SlideshowState) -> bool,
+    ) -> bool {
+        let preview = &mut self.editor_ui.preview;
+        if !preview.slideshow.as_mut().is_some_and(change) {
+            return false;
+        }
+        // A different slide cuts to the requested Fit/100% preset, not to
+        // the departing slide's in-flight fraction. No-op navigation keeps
+        // the outgoing board and its animation (including at clamped ends).
+        preview.deck_handoff = None;
+        preview.slideshow_zoom.finish();
+        true
     }
 }
 
@@ -417,6 +421,63 @@ mod tests {
         assert!(state.preview_slideshow().is_none());
         // Stepping an absent slideshow must be a no-op, not a panic.
         assert!(!state.step_preview_slideshow(1));
+    }
+
+    #[test]
+    fn only_a_changed_slide_settles_the_camera_on_the_requested_preset() {
+        let mut state = deck_state(THREE_BOARDS);
+        assert!(state.begin_preview_slideshow());
+        let now = 1_100;
+        let zoom = |state: &EditorState| state.editor_ui.preview.slideshow_zoom;
+        let preview = &mut state.editor_ui.preview;
+        preview.deck_handoff = Some(crate::deck_camera_handoff::DeckCameraHandoff::enter(
+            crate::Viewport::IDENTITY,
+            1_000,
+        ));
+        preview.slideshow_zoom.set_target(true, 1_000, false);
+        let before = zoom(&state).amount(now, false);
+        assert!(before > 0.0 && before < 1.0);
+        // Clamped stage input, Home on the first board and an unchanged
+        // cycle must leave the existing flight and wake in place.
+        assert!(!state.step_preview_slideshow(-1));
+        assert!(!state.preview_slideshow_to_end(false));
+        assert!(!state.cycle_preview_slideshow(0));
+        assert_eq!(zoom(&state).amount(now, false), before);
+        assert!(zoom(&state).next_deadline_ms(now).is_some());
+        assert!(state.editor_ui.preview.deck_handoff.is_some());
+
+        assert!(state.cycle_preview_slideshow(1));
+        assert_eq!(
+            state.preview_slideshow().unwrap().current_board(),
+            Some("slide-2")
+        );
+        assert!(zoom(&state).actual_size());
+        assert_eq!(zoom(&state).amount(now, false), 1.0);
+        assert_eq!(zoom(&state).next_deadline_ms(now), None);
+        assert!(state.editor_ui.preview.deck_handoff.is_none());
+
+        state
+            .editor_ui
+            .preview
+            .slideshow_zoom
+            .set_target(false, now, false);
+        assert!(state.step_preview_slideshow(1));
+        assert!(!zoom(&state).actual_size());
+        assert_eq!(zoom(&state).amount(now, false), 0.0);
+        assert_eq!(zoom(&state).next_deadline_ms(now), None);
+
+        state
+            .editor_ui
+            .preview
+            .slideshow_zoom
+            .set_target(true, now, false);
+        assert!(state.preview_slideshow_to_end(false));
+        assert_eq!(
+            state.preview_slideshow().unwrap().current_board(),
+            Some("slide-1")
+        );
+        assert_eq!(zoom(&state).amount(now, false), 1.0);
+        assert_eq!(zoom(&state).next_deadline_ms(now), None);
     }
 
     #[test]

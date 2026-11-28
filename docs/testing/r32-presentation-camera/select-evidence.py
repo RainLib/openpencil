@@ -35,7 +35,8 @@ def main():
         sample = min((r for r in cases[run][leg]['frames'] if r['afterInput'] is not None),
                      key=lambda row:abs(row['afterInput']-at))
         copy(f'pen-wide-{leg}-separate.png',Path(run)/leg/sample['png'],sample)
-    for sample in ['wide-in-flight','narrow-resized-in-flight','reverse-on-b','narrow-fit-terminal']:
+    reversal = 'reverse-on-a' if (a.raw/'native'/'reverse-on-a.png').is_file() else 'reverse-on-b'
+    for sample in ['wide-in-flight','narrow-resized-in-flight',reversal,'narrow-fit-terminal']:
         copy(f'skia-{sample}.png',Path('native')/f'{sample}.png')
     copy('web-editor-returned.png',Path('web-after-wide/cancel-escape.png'))
     lines = ',\n'.join(f'  {json.dumps(label)}: {json.dumps(record,separators=(",",":"))}'

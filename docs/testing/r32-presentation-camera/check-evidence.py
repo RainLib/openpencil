@@ -59,7 +59,7 @@ def bridge_receipts(run):
     return result
 
 
-def verify_product(root, cases, size):
+def verify_product(root, cases, size, page_cut=False):
     fit = ((1298 if size=='wide' else 820)-80)/640
     new_fit = ((820 if size=='wide' else 1298)-80)/640
     before, after, reduce = (cases[key+size] for key in ('web-before-','web-after-','web-reduce-'))
@@ -84,8 +84,13 @@ def verify_product(root, cases, size):
     assert peak>1 and any(1+.008<r<max(scales)-.008 for r in scales[peak+1:]), (size,'no measured reversal')
     page = between(after['page-midzoom'])
     a_last = [r for r in page if r['box']['slide']=='A'][-1]
-    b_first = next(r for r in page if r['box']['slide']=='B')
-    assert 1.02<a_last['box']['scale']<fit-.012 and 1.02<b_first['box']['scale']<fit-.012, (size,a_last,b_first)
+    incoming = [r for r in page if r['box']['slide']=='B']
+    b_first = incoming[0]
+    assert 1.02<a_last['box']['scale']<fit-.012, (size,a_last)
+    if page_cut:
+        assert all(abs(r['box']['scale']-fit)<.009 for r in incoming), (size,b_first)
+    else:
+        assert 1.02<b_first['box']['scale']<fit-.012, (size,b_first)
     resized = between(after['resize-midzoom'])
     new_center = [410,450] if size=='wide' else [649,514.5]
     reprojected = [r for r in resized if all(abs(a-b)<=2 for a,b in zip(r['box']['center'],new_center))]
@@ -145,9 +150,10 @@ def main():
     p.add_argument('raw',type=Path)
     p.add_argument('geometry',type=Path)
     p.add_argument('output',type=Path)
+    p.add_argument('--page-cut', action='store_true', help='Expect the R87 incoming-board zoom policy')
     args = p.parse_args()
     cases = read(args.geometry)
-    result = {'pen':pen_receipts(cases),'product':{s:verify_product(args.raw,cases,s) for s in ('wide','narrow')}}
+    result = {'pen':pen_receipts(cases),'product':{s:verify_product(args.raw,cases,s,args.page_cut) for s in ('wide','narrow')}}
     groups = {key: '{\n'+',\n'.join(f'    {json.dumps(name)}: {json.dumps(run,separators=(",",":"))}'
                                     for name,run in runs.items())+'\n  }' for key,runs in result.items()}
     args.output.write_text('{\n'+',\n'.join(f'  {json.dumps(key)}: {child}' for key,child in groups.items())+'\n}\n')

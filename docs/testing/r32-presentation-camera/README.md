@@ -2,6 +2,8 @@
 
 [Findings and representative pixels](report.md) · [Per-frame geometry and fitted candidates](evidence/geometry.json) · [Replay check results](evidence/gate.json)
 
+The archived comparison is specific to R32. Subsequent [R87](../r87-presentation-motion/README.md) measurements supersede the mid-zoom page-change expectation. Use `check-evidence.py --page-cut` on a new capture with the R87 policy.
+
 Use release CanvasKit WebGL, Chrome, Node with `fetch` and `WebSocket`, and the repo's offline Rust/Wasm toolchain. `R11_CHROME` can point to an alternate Chrome binary. Every browser run opens and closes its own temporary profile. The Pen replay starts from the public, anonymous blank editor and disables networking before drawing the two frames and editable rectangles from the [R27 design](../r27-presentation/two-slides.op). Do not use an existing file or a signed-in or paid surface if the public editor stops allowing the flow. The narrow run draws at the same CSS coordinates before changing viewport.
 
 ```sh
