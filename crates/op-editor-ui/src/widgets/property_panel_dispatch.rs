@@ -61,6 +61,13 @@ pub enum InstanceLifecycleOutcome {
     },
 }
 
+impl InstanceLifecycleOutcome {
+    const STAY: Self = Self::Handled {
+        page_switched: false,
+        select: None,
+    };
+}
+
 /// Host-owned state borrowed disjointly from `&mut EditorState`.
 pub struct PropertyActionContext<'a> {
     pub now_ms: u64,
@@ -107,22 +114,25 @@ pub fn compositing_picker_target(
     }
 }
 
-/// Instance/component lifecycle actions target the real Ref before the
-/// instance-write scope swaps in its effective display node.
+/// Dispatch actions that must target authored nodes before instance projection.
 pub fn apply_instance_lifecycle_action(
     state: &mut EditorState,
     action: &PropertyPanelAction,
 ) -> InstanceLifecycleOutcome {
     use PropertyPanelAction as A;
     match action {
+        A::OpenAsciiMotionPane(_)
+        | A::CloseAsciiMotionPane
+        | A::AddEffect(super::property_panel::EffectKind::ShaderAsciiMotion) => {
+            super::property_panel::ascii_motion::apply(state, action);
+            InstanceLifecycleOutcome::STAY
+        }
         A::ComponentVariant(variant) => super::property_panel_variants::apply(state, *variant),
         A::GoToComponent => {
             let mut page_switched = false;
             let mut select = None;
             if let Some(jian_ops_schema::node::PenNode::Ref(reference)) = state.selected_node() {
                 let master = NodeId::new(reference.target.clone());
-                // Cross-page master: selection resolves against the
-                // ACTIVE page only, so switch pages first.
                 if let Some(pages) = state.doc.pages.as_ref() {
                     let target_page = pages.iter().position(|page| {
                         op_editor_core::walkers::find_node(&page.children, &master).is_some()
@@ -146,30 +156,21 @@ pub fn apply_instance_lifecycle_action(
             if id.is_real() {
                 let _ = state.detach_component(&id);
             }
-            InstanceLifecycleOutcome::Handled {
-                page_switched: false,
-                select: None,
-            }
+            InstanceLifecycleOutcome::STAY
         }
         A::ToggleInstanceComponentPicker => {
             let anchor = state.selection.anchor.as_str().to_string();
             state.editor_ui.toggle_instance_component_picker(&anchor);
             state.editor_ui.close_fill_type_picker();
             state.editor_ui.close_compositing_picker();
-            InstanceLifecycleOutcome::Handled {
-                page_switched: false,
-                select: None,
-            }
+            InstanceLifecycleOutcome::STAY
         }
         A::SetInstanceComponent(component_id) => {
             let instance_id = state.selection.anchor.clone();
             let component_id = NodeId::new(component_id.clone());
             let _ = state.set_instance_component(&instance_id, &component_id);
             state.editor_ui.close_instance_component_picker();
-            InstanceLifecycleOutcome::Handled {
-                page_switched: false,
-                select: None,
-            }
+            InstanceLifecycleOutcome::STAY
         }
         _ => InstanceLifecycleOutcome::Ignored,
     }
@@ -193,8 +194,10 @@ pub fn apply_property_action(
             op_editor_core::primary_gradient::open(state);
             Handled
         }
-        // Dispatched by `apply_instance_lifecycle_action` before the
-        // instance-write scope opened; unreachable here.
+        A::OpenAsciiMotionPane(_) | A::CloseAsciiMotionPane => {
+            super::property_panel::ascii_motion::apply(state, action);
+            Handled
+        }
         A::GoToComponent
         | A::DetachInstance
         | A::DetachComponent
@@ -672,6 +675,9 @@ pub fn apply_property_action(
                 EffectKind::ShaderAscii => {
                     state.add_selected_shader_effect("shader_ascii");
                 }
+                EffectKind::ShaderAsciiMotion => {
+                    super::property_panel::ascii_motion::apply(state, action)
+                }
                 EffectKind::ShaderDispersion => {
                     state.add_selected_shader_effect("shader_dispersion");
                 }
@@ -780,8 +786,6 @@ pub fn apply_property_action(
             state.editor_ui.close_interaction_menu();
             Handled
         }
-        // Image Search / Generate popovers ride host-owned selection
-        // drag + input-blur glue.
         A::ToggleImageSearchPopover
         | A::ToggleImageGeneratePopover
         | A::RunImageSearch
@@ -790,9 +794,6 @@ pub fn apply_property_action(
         | A::ApplyGeneratedImage
         | A::RetryImageGenerate
         | A::OpenImageGenSettings => HostOwned,
-        // Clipboard / download / bundle export are platform IO. Compact touch
-        // layouts do not expose the Code panel, so direct action dispatch is
-        // inert there as well as through paint / hit-testing.
         A::Codegen(_) if !state.editor_ui.code_property_tab_available() => Handled,
         A::Codegen(_) => HostOwned,
     }

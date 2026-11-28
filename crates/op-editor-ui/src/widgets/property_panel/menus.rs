@@ -28,8 +28,7 @@ impl PropertyPanel {
         let Some(menu) = self.effect_add_menu_rect_logical(panel_rect) else {
             return EffectAddMenuHit::Outside;
         };
-        for (action, row) in crate::widgets::property_panel_effects::effect_add_menu_row_rects(menu)
-        {
+        for (action, row) in self.effect_add_menu_rows(menu) {
             if row.contains(point) {
                 return EffectAddMenuHit::Row(action);
             }
@@ -51,11 +50,14 @@ impl PropertyPanel {
     }
 
     pub(super) fn effect_add_menu_rect_logical(&self, panel_rect: Rect) -> Option<Rect> {
-        if !self.effect_add_picker_open {
+        if !self.effect_add_picker_open || self.ascii_motion.is_some() {
             return None;
         }
         let trigger = self.effect_add_button_rect(self.scrolled_rect(panel_rect))?;
-        let mut menu = crate::widgets::property_panel_effects::effect_add_menu_rect(trigger);
+        let mut menu = crate::widgets::property_panel_effects::effect_add_menu_rect(
+            trigger,
+            self.can_edit_ascii_motion,
+        );
         if self.content_sized() {
             let viewport = self.scrolling_viewport(panel_rect);
             let bottom = viewport.origin.y + viewport.size.y;
@@ -86,9 +88,16 @@ impl PropertyPanel {
         let point = self.logical_point(panel_rect, point);
         let panel_rect = self.logical_rect(panel_rect);
         let menu = self.effect_add_menu_rect_logical(panel_rect)?;
-        crate::widgets::property_panel_effects::effect_add_menu_row_rects(menu)
+        self.effect_add_menu_rows(menu)
             .into_iter()
             .position(|(_, row)| row.contains(point))
+    }
+
+    pub(crate) fn effect_add_menu_rows(&self, menu: Rect) -> Vec<(PropertyPanelAction, Rect)> {
+        crate::widgets::property_panel_effects::effect_add_menu_row_rects(
+            menu,
+            self.can_edit_ascii_motion,
+        )
     }
 
     /// The scroll offset that brings Motion row `index` to the top of the

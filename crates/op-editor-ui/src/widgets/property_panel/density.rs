@@ -461,11 +461,11 @@ mod tests {
                 panel.logical_length(physical_menu.size.y),
             ),
         };
-        let (_, first_row) =
-            crate::widgets::property_panel_effects::effect_add_menu_row_rects(logical_menu)
-                .into_iter()
-                .next()
-                .unwrap();
+        let (_, first_row) = panel
+            .effect_add_menu_rows(logical_menu)
+            .into_iter()
+            .next()
+            .unwrap();
         let physical_row = panel.physical_rect(logical_panel, first_row);
 
         assert!(panel.effect_add_menu_contains(physical, center(physical_row)));

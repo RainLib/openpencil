@@ -40,12 +40,13 @@ use web_sys::{Document, Element, HtmlElement};
 
 use crate::ime_input::{SEARCH_COMPOSITION_ATTR, SEARCH_VALUE_ATTR};
 use op_editor_ui::accessibility_regions::{
-    composer_context_a11y as context, composer_model_a11y as model, is_file_menu_id,
-    is_gradient_picker_control, is_rail_menu_root, is_team_roster_control, is_zoom_menu_id,
-    scale_a11y_ids as scale, slides_a11y_ids as slides, DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID,
-    EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID, FILE_MENU_ID, FILE_MENU_TRIGGER_ID,
-    GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID, MOVE_TOOLS_TRIGGER_ID, RUN_SETTINGS_DIALOG_ID,
-    RUN_SETTINGS_SEARCH_ID, ZOOM_MENU_ID, ZOOM_TRIGGER_ID,
+    composer_context_a11y as context, composer_model_a11y as model, is_ascii_motion_focus,
+    is_ascii_motion_text_focus, is_file_menu_id, is_gradient_picker_control, is_rail_menu_root,
+    is_team_roster_control, is_zoom_menu_id, scale_a11y_ids as scale, slides_a11y_ids as slides,
+    DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID, EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID,
+    FILE_MENU_ID, FILE_MENU_TRIGGER_ID, GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID,
+    MOVE_TOOLS_TRIGGER_ID, RUN_SETTINGS_DIALOG_ID, RUN_SETTINGS_SEARCH_ID, ZOOM_MENU_ID,
+    ZOOM_TRIGGER_ID,
 };
 
 /// `data-*` attribute holding the stable `accesskit::NodeId` of a mirror
@@ -173,11 +174,11 @@ impl A11yDomMirror {
             op_editor_ui::accessibility_regions::is_inspector_alignment_focus(id)
                 || op_editor_ui::accessibility_regions::is_path_context_focus(id)
                 || op_editor_ui::accessibility_regions::is_path_appearance_focus(id)
+                || is_ascii_motion_focus(id)
                 || scale::owns_focus(id)
         };
 
-        // The mirror container stands in for the synthetic root. Remove
-        // obsolete nodes from their actual parent, including modal children.
+        // Remove obsolete nodes from their actual parent, including modal children.
         let root_id = tree.tree.as_ref().map(|t| t.root);
         self.elements.retain(|id, el| {
             let keep = tree.nodes.iter().any(|(next, node)| {
@@ -251,6 +252,7 @@ impl A11yDomMirror {
         if (run_settings && tree.focus.0 == RUN_SETTINGS_SEARCH_ID
             || op_editor_ui::accessibility_regions::is_path_context_text_focus(tree.focus.0)
             || op_editor_ui::accessibility_regions::is_path_appearance_text_focus(tree.focus.0)
+            || is_ascii_motion_text_focus(tree.focus.0)
             || scale::text_focus(tree.focus.0))
             && self
                 .document
@@ -435,6 +437,7 @@ impl A11yDomMirror {
         let property_input = node.role() == Role::MultilineTextInput
             || Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
                 op_editor_ui::accessibility_regions::is_path_appearance_text_focus(id.0)
+                    || is_ascii_motion_text_focus(id.0)
                     || scale::text_focus(id.0)
             });
         let can_focus = !node.is_disabled()

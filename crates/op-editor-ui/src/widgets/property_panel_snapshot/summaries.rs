@@ -240,6 +240,7 @@ pub enum EffectKind {
     LayerBlur,
     BackgroundBlur,
     ShaderAscii,
+    ShaderAsciiMotion,
     ShaderDispersion,
     ShaderGlass,
     ShaderCustom,
@@ -253,6 +254,7 @@ impl EffectKind {
             EffectKind::LayerBlur => "Layer Blur",
             EffectKind::BackgroundBlur => "Background Blur",
             EffectKind::ShaderAscii => "ASCII",
+            EffectKind::ShaderAsciiMotion => "ASCII Motion",
             EffectKind::ShaderDispersion => "Chromatic dispersion",
             EffectKind::ShaderGlass => "Backdrop glass",
             EffectKind::ShaderCustom => "Shader effect",
@@ -262,7 +264,11 @@ impl EffectKind {
     pub fn is_shader(self) -> bool {
         matches!(
             self,
-            Self::ShaderAscii | Self::ShaderDispersion | Self::ShaderGlass | Self::ShaderCustom
+            Self::ShaderAscii
+                | Self::ShaderAsciiMotion
+                | Self::ShaderDispersion
+                | Self::ShaderGlass
+                | Self::ShaderCustom
         )
     }
 }
@@ -349,6 +355,7 @@ impl EffectSummary {
                 focused_from_canvas: false,
                 kind: match s.preset.as_deref() {
                     Some("ascii") => EffectKind::ShaderAscii,
+                    Some(op_editor_core::ascii_motion::PRESET) => EffectKind::ShaderAsciiMotion,
                     Some("dispersion") => EffectKind::ShaderDispersion,
                     Some("glass") => EffectKind::ShaderGlass,
                     _ => EffectKind::ShaderCustom,

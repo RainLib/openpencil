@@ -9,6 +9,7 @@ use jian_scene::layout_scene::{
     stable_image_source_id, Effect, SceneEffectStage, SceneFillLayer, SceneNode, SceneShader,
     SceneShaderTexture, SceneShaderUniform,
 };
+use op_editor_core::ascii_motion::{self, Field};
 use std::collections::BTreeMap;
 
 /// CanvasKit binds children positionally and cannot reflect their names.
@@ -81,11 +82,13 @@ pub(crate) fn project(effects: &[PenEffect]) -> Vec<SceneEffectStage> {
             PenEffect::Shader(shader) if shader.visible != Some(false) => {
                 let body = effect_program(shader)?;
                 let payload = crate::style_payload::shader_payload(&PenFill::Shader(body))?;
-                Some(SceneEffectStage::Shader(payload_shader_to_scene(
-                    &payload,
-                    1.0,
-                    [0.0, 0.0],
-                )))
+                let mut scene = payload_shader_to_scene(&payload, 1.0, [0.0, 0.0]);
+                if shader.preset.as_deref() == Some(ascii_motion::PRESET)
+                    && Field::Speed.value(shader) == 0.0
+                {
+                    scene.sample_time = Some(0.0);
+                }
+                Some(SceneEffectStage::Shader(scene))
             }
             PenEffect::Blur(body) if body.visible != Some(false) => {
                 crate::effects::blur_effect_from_payload(Some(body.radius))
@@ -191,6 +194,23 @@ pub(crate) fn payload_shader_to_scene(s: &ShaderPayload, k: f32, size: [f32; 2])
 fn effect_program(body: &ShaderEffectBody) -> Option<ShaderFillBody> {
     use ShaderTexture::{Backdrop, Object};
     use ShaderUniformValue::Texture;
+    if body.preset.as_deref() == Some(ascii_motion::PRESET) {
+        let mut uniforms = BTreeMap::from([("object".into(), Texture(Object))]);
+        uniforms.extend(Field::ALL.map(|field| {
+            (
+                field.uniform().into(),
+                ShaderUniformValue::Float(field.value(body)),
+            )
+        }));
+        return Some(ShaderFillBody {
+            sksl: Some(include_str!("ascii_motion.sksl").into()),
+            uniforms: Some(uniforms),
+            preset: None,
+            explain: None,
+            opacity: None,
+            blend_mode: None,
+        });
+    }
     let (sksl, mut uniforms) = match body.preset.as_deref() {
         Some("ascii") => (ASCII, BTreeMap::from([("object".into(), Texture(Object))])),
         Some("dispersion") => (
@@ -258,6 +278,46 @@ const GLASS: &str = r"
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ascii_motion_projects_typed_object_only_and_fixed_ascii_stays_unchanged() {
+        let decode = |value: &str| serde_json::from_str::<PenEffect>(value).unwrap();
+        let old = decode(r#"{"type":"shader","preset":"ascii"}"#);
+        let new = decode(
+            r#"{"type":"shader","preset":"ascii_motion","uniforms":{
+            "rows":42.75,"speed":0,"keyLevel":0.25,"time":8,
+            "object":{"source":"backdrop"}
+        }}"#,
+        );
+        let stages = project(&[old, new]);
+        let [SceneEffectStage::Shader(legacy), SceneEffectStage::Shader(motion)] = &stages[..]
+        else {
+            panic!("both effects project in original order");
+        };
+        assert_eq!(legacy.sksl, ASCII);
+        assert_eq!(legacy.sample_time, None);
+        assert_eq!(motion.sksl, include_str!("ascii_motion.sksl"));
+        assert_eq!(motion.sample_time, Some(0.0));
+        assert_eq!(motion.textures.len(), 1);
+        assert!(matches!(&motion.textures[0].input, ShaderTexture::Object));
+        let value = |name: &str| {
+            motion
+                .uniforms
+                .iter()
+                .find(|uniform| uniform.name == name)
+                .map(|uniform| uniform.values[0])
+        };
+        assert_eq!(value("rows"), Some(42.75));
+        assert_eq!(value("keyLevel"), Some(0.25));
+        assert_eq!(value("speed"), Some(0.0));
+        assert_eq!(
+            value("time"),
+            None,
+            "clock is transient, not an authored override"
+        );
+        let stages = project(&[decode(r#"{"type":"shader","preset":"ascii_motion"}"#)]);
+        assert!(matches!(&stages[..], [SceneEffectStage::Shader(s)] if s.sample_time.is_none()));
+    }
 
     #[test]
     fn resolves_declaration_order_not_map_order_and_ignores_comments() {

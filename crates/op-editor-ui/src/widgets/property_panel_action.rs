@@ -283,6 +283,8 @@ pub enum PropertyPanelAction {
     /// User clicked the Effects section's "+" — host toggles the
     /// three-kind add-menu.
     ToggleEffectAddPicker,
+    OpenAsciiMotionPane(usize),
+    CloseAsciiMotionPane,
     /// User picked an effect kind in the add-menu.
     AddEffect(crate::widgets::property_panel_snapshot::EffectKind),
     MoveEffect {

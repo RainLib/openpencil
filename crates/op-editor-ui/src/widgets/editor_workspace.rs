@@ -216,8 +216,9 @@ impl EditorWorkspaceLayout {
                     jian_ops_schema::node::PenNode::Rectangle(_)
                         | jian_ops_schema::node::PenNode::Frame(_)
                 )
-            ) || (state.tool == op_editor_core::Tool::Scale
-                && state.ui.scale_inspector.source(state).is_some()))
+            ) || state.focused_ascii_motion_effect().is_some()
+                || (state.tool == op_editor_core::Tool::Scale
+                    && state.ui.scale_inspector.source(state).is_some()))
         {
             if let Some(panel) =
                 super::PropertyPanel::for_selection(state).filter(|panel| panel.content_sized())

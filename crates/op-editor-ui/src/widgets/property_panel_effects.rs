@@ -92,9 +92,12 @@ pub(crate) fn display_effects(
 }
 
 fn newest_first(effects: &[EffectSummary]) -> bool {
-    effects
-        .iter()
-        .any(|effect| effect.kind == EffectKind::ShaderAscii)
+    effects.iter().any(|effect| {
+        matches!(
+            effect.kind,
+            EffectKind::ShaderAscii | EffectKind::ShaderAsciiMotion
+        )
+    })
 }
 
 pub(crate) fn effect_display_moves(effects: &[EffectSummary], index: usize) -> [Option<usize>; 2] {
@@ -157,7 +160,7 @@ pub fn paint_effects_section(
     row_y + SECTION_GAP
 }
 
-pub(crate) const EFFECT_ADD_MENU_ROWS: [(PropertyPanelAction, EffectKind); 6] = [
+pub(crate) const EFFECT_ADD_MENU_ROWS: [(PropertyPanelAction, EffectKind); 7] = [
     (
         PropertyPanelAction::AddEffect(EffectKind::Shadow),
         EffectKind::Shadow,
@@ -175,6 +178,10 @@ pub(crate) const EFFECT_ADD_MENU_ROWS: [(PropertyPanelAction, EffectKind); 6] = 
         EffectKind::ShaderAscii,
     ),
     (
+        PropertyPanelAction::AddEffect(EffectKind::ShaderAsciiMotion),
+        EffectKind::ShaderAsciiMotion,
+    ),
+    (
         PropertyPanelAction::AddEffect(EffectKind::ShaderDispersion),
         EffectKind::ShaderDispersion,
     ),
@@ -187,8 +194,9 @@ pub(crate) const EFFECT_ADD_MENU_ROWS: [(PropertyPanelAction, EffectKind); 6] = 
 pub(crate) const EFFECT_ADD_MENU_ROW_H: f32 = 30.0;
 pub(crate) const EFFECT_ADD_MENU_W: f32 = 160.0;
 
-pub(crate) fn effect_add_menu_rect(add_rect: Rect) -> Rect {
-    let h = EFFECT_ADD_MENU_ROWS.len() as f32 * EFFECT_ADD_MENU_ROW_H + 8.0;
+pub(crate) fn effect_add_menu_rect(add_rect: Rect, motion: bool) -> Rect {
+    let rows = effect_add_choices(motion).count();
+    let h = rows as f32 * EFFECT_ADD_MENU_ROW_H + 8.0;
     let right = add_rect.origin.x + add_rect.size.x;
     Rect::xywh(
         right - EFFECT_ADD_MENU_W,
@@ -198,9 +206,19 @@ pub(crate) fn effect_add_menu_rect(add_rect: Rect) -> Rect {
     )
 }
 
-pub(crate) fn effect_add_menu_row_rects(menu: Rect) -> Vec<(PropertyPanelAction, Rect)> {
+fn effect_add_choices(
+    motion: bool,
+) -> impl Iterator<Item = &'static (PropertyPanelAction, EffectKind)> {
     EFFECT_ADD_MENU_ROWS
         .iter()
+        .filter(move |(_, kind)| motion || *kind != EffectKind::ShaderAsciiMotion)
+}
+
+pub(crate) fn effect_add_menu_row_rects(
+    menu: Rect,
+    motion: bool,
+) -> Vec<(PropertyPanelAction, Rect)> {
+    effect_add_choices(motion)
         .enumerate()
         .map(|(index, (action, _))| {
             (
@@ -222,12 +240,13 @@ pub(crate) fn paint_effect_add_menu(
     labels: &PropertyLabels,
     menu: Rect,
     hover: Option<usize>,
+    motion: bool,
 ) {
     cx.backend
         .fill_round_rect(menu, INPUT_RADIUS, theme.popover);
     cx.backend
         .stroke_round_rect(menu, INPUT_RADIUS, theme.border, 1.0);
-    for (index, (_, kind)) in EFFECT_ADD_MENU_ROWS.iter().enumerate() {
+    for (index, (_, kind)) in effect_add_choices(motion).enumerate() {
         let row = Rect::xywh(
             menu.origin.x + 4.0,
             menu.origin.y + 4.0 + index as f32 * EFFECT_ADD_MENU_ROW_H,
@@ -258,6 +277,7 @@ fn effect_label(labels: &PropertyLabels, kind: EffectKind) -> &'static str {
         EffectKind::LayerBlur => labels.effects_add_layer_blur,
         EffectKind::BackgroundBlur => labels.effects_add_background_blur,
         EffectKind::ShaderAscii => labels.effects_add_ascii,
+        EffectKind::ShaderAsciiMotion => kind.label(),
         EffectKind::ShaderDispersion => labels.effects_add_dispersion,
         EffectKind::ShaderGlass => labels.effects_add_glass,
         EffectKind::ShaderCustom => labels.effects_shader,

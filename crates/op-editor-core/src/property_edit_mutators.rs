@@ -55,8 +55,7 @@ fn stroke_values_for_mode_update(
 }
 
 impl EditorState {
-    /// Apply a parsed numeric property edit to the anchor node.
-    /// Geometry keeps its document precision. Other fields use f32 as before.
+    /// Apply a numeric edit to the anchor, keeping canvas geometry precision.
     pub fn commit_property_edit(&mut self, focus: PropertyFocus, value: impl Into<f64>) -> bool {
         let instance_scope = self.begin_instance_write_for_anchor();
         let wrote = self.commit_property_edit_inner(focus, value.into());
@@ -425,6 +424,7 @@ impl EditorState {
             PropertyFocus::GradientStopHex(_)
             | PropertyFocus::LinearGradient(_)
             | PropertyFocus::ShaderEffectTexture(..)
+            | PropertyFocus::AsciiMotion(_)
             | PropertyFocus::Scale(_)
             | PropertyFocus::NodeName
             | PropertyFocus::NodeContext => {}
@@ -453,17 +453,18 @@ impl EditorState {
         wrote
     }
 
-    /// Remove one selected-node effect and record one undo step.
     pub fn remove_selected_effect(&mut self, index: usize) -> bool {
         self.edit_selected_effect(|state, sel| state.cmd_remove_node_effect(sel, index as u32))
     }
 
-    /// Write the shared optional effect visibility flag and record one undo step.
     pub fn set_selected_effect_visible(&mut self, index: usize, visible: bool) -> bool {
         self.edit_selected_effect(|state, sel| state.cmd_set_effect_visible(sel, index, visible))
     }
 
     pub fn add_selected_shader_effect(&mut self, kind: &str) -> bool {
+        if kind == crate::ascii_motion::ADD_KIND && !crate::ascii_motion::can_edit(self) {
+            return false;
+        }
         self.edit_selected_effect(|state, sel| state.cmd_add_node_effect(sel, kind))
     }
 
@@ -488,7 +489,7 @@ impl EditorState {
             self.finish_instance_write(scope);
         }
         if wrote && self.snapshot_for_history() != before {
-            self.editor_ui.dismiss_ascii_effect_focus();
+            self.dismiss_ascii_effect_inspector();
             self.history_push_past(before);
         }
         wrote

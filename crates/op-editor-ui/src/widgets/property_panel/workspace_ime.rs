@@ -22,7 +22,9 @@ pub fn workspace_text_inspector_ime_rect(
     let scrolled = panel.scrolled_rect(logical);
     let open_stroke = visible.open_stroke_cap && matches!(focus, F::StrokeHex | F::StrokeWidth);
     let frame_flex = super::shape::frame_flex_ime_rect(&panel, scrolled, focus);
-    let row = if let F::Scale(field) = focus {
+    let row = if let F::AsciiMotion(field) = focus {
+        panel.ascii_motion_layout(logical)?.input_rect(field)?
+    } else if let F::Scale(field) = focus {
         panel.scale_input_rect(scrolled, field)?
     } else if focus == F::NodeContext && visible.path_context.is_some() {
         super::path_context::section(scrolled, visible)?.input()?.1
@@ -55,6 +57,7 @@ pub fn workspace_text_inspector_ime_rect(
         F::StrokeOpacity => 7.0,
         F::Scale(op_editor_core::selection_scale::ScaleField::Factor) => 20.0,
         F::NodeContext => 8.0,
+        F::AsciiMotion(_) => (row.size.x - 32.0).max(0.0),
         F::StrokeHex if open_stroke => 30.0,
         _ => 24.0,
     });

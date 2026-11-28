@@ -32,12 +32,12 @@ fn effects_add_menu_hits_ordinary_effects_and_shader_presets() {
     let add_rect = panel
         .effect_add_button_rect(panel.scrolled_rect(rect))
         .expect("effects header emits an AddEffect '+' rect");
-    let menu = crate::widgets::property_panel_effects::effect_add_menu_rect(add_rect);
-    let rows = crate::widgets::property_panel_effects::effect_add_menu_row_rects(menu);
+    let menu = crate::widgets::property_panel_effects::effect_add_menu_rect(add_rect, true);
+    let rows = panel.effect_add_menu_rows(menu);
     assert_eq!(
         rows.len(),
-        6,
-        "menu has three ordinary effects and three shader presets"
+        7,
+        "the editable Frame offers three ordinary effects and four shader presets"
     );
     // Hit-testing each row centre resolves to the matching add action.
     for (expected, row) in rows {
@@ -104,7 +104,7 @@ fn effects_add_menu_owns_feedback_above_the_covered_export_row() {
     let menu = panel
         .effect_add_menu_rect(rect)
         .expect("open effects menu bounds");
-    let rows = crate::widgets::property_panel_effects::effect_add_menu_row_rects(menu);
+    let rows = panel.effect_add_menu_rows(menu);
     let (popup_action, overlap_point) = rows
         .iter()
         .find_map(|(action, popup_row)| {

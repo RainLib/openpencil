@@ -49,6 +49,9 @@ pub const AI_CHAT_WIDGET_ID: u64 = 7000;
 /// Property-panel region id.
 pub const PROPERTY_PANEL_WIDGET_ID: u64 = 2000;
 pub use crate::widgets::property_panel::alignment_input::owns_focus as is_inspector_alignment_focus;
+pub use crate::widgets::property_panel::ascii_motion::{
+    owns_focus as is_ascii_motion_focus, text_focus as is_ascii_motion_text_focus,
+};
 pub use crate::widgets::property_panel::mixed_stroke_edges::accessibility::owns_focus as is_mixed_stroke_edge_focus;
 pub use crate::widgets::property_panel::path_appearance::input::{
     owns_focus as is_path_appearance_focus, text_focus as is_path_appearance_text_focus,
@@ -224,7 +227,14 @@ pub fn editor_tree_update(
             now_ms,
         );
     }
-    if let Some(panel) = property_panel.as_ref() {
+    let ascii_motion = property_panel.as_ref().filter(|panel| {
+        panel
+            .ascii_motion_layout(panel.logical_rect(property_rect))
+            .is_some()
+    });
+    if let Some(panel) = ascii_motion {
+        crate::widgets::property_panel::ascii_motion::extend(&mut tree, panel, property_rect);
+    } else if let Some(panel) = property_panel.as_ref() {
         crate::widgets::property_panel::scale_accessibility::extend(
             &mut tree,
             state,

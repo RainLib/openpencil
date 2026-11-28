@@ -430,6 +430,10 @@ impl PropertyPanel {
             density_scale,
             shape: None,
             scale,
+            ascii_motion: (ui.effective_property_tab() == op_editor_core::PropertyTab::Design)
+                .then(|| super::ascii_motion::Values::for_editor(state))
+                .flatten(),
+            can_edit_ascii_motion: state.can_edit_ascii_motion(),
             move_alignment,
             move_alignment_focus: if move_alignment {
                 super::alignment_input::focused(state)

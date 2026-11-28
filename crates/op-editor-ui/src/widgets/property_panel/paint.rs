@@ -62,6 +62,11 @@ impl Widget for PropertyPanel {
             select_all: self.select_all,
             now_ms: self.now_ms,
         };
+        if let Some(pane) = self.ascii_motion_layout(rect) {
+            pane.paint(cx, self, &edit_ctx);
+            self.end_card(cx, rect, floating);
+            return;
+        }
         let tab_bottom = if self.content_sized() || self.aggregate_move_alignment() {
             self.paint_shape_header(cx, rect, &edit_ctx);
             rect.origin.y + self.pinned_height()
@@ -527,6 +532,7 @@ impl Widget for PropertyPanel {
                     &self.labels,
                     menu,
                     self.effect_add_menu_hover,
+                    self.can_edit_ascii_motion,
                 );
             }
         }
@@ -725,7 +731,7 @@ impl PropertyPanel {
         if self.paint_scale_overlay_if_any(cx, rect) {
             return;
         }
-        if self.page_only {
+        if self.page_only || self.ascii_motion.is_some() {
             return;
         }
         let caps = self.capabilities();

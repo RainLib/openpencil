@@ -617,6 +617,17 @@ pub fn action_button_rects_with_fill_picker(
             ));
             if eff.kind.is_shader() {
                 let [up, down] = crate::widgets::property_panel_effects::effect_order_rects(rects);
+                if eff.visible && eff.kind == super::property_panel::EffectKind::ShaderAsciiMotion {
+                    out.push((
+                        PropertyPanelAction::OpenAsciiMotionPane(ei),
+                        Rect::xywh(
+                            rects.row.origin.x,
+                            y,
+                            up.origin.x - rects.row.origin.x,
+                            rects.row.size.y,
+                        ),
+                    ));
+                }
                 let moves = super::property_panel_effects::effect_display_moves(effects, ei);
                 for (rect, to) in [up, down].into_iter().zip(moves) {
                     if let Some(to) = to {

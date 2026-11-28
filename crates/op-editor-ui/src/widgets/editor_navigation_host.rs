@@ -302,6 +302,9 @@ pub trait NavigationHost {
     }
 
     fn editor_navigation_a11y_action(&mut self, id: u64, focus: bool) -> Option<bool> {
+        if let Some(result) = super::property_panel::ascii_motion::access_action(self, id, focus) {
+            return Some(result);
+        }
         if let Some(result) = path_inspector::access_action(self, id, focus) {
             return Some(result);
         }
@@ -603,10 +606,7 @@ pub trait NavigationHost {
         if key == "Escape"
             && !modifiers.0
             && !self.navigation_input_active()
-            && self
-                .navigation_state()
-                .editor_ui
-                .dismiss_ascii_effect_focus()
+            && self.navigation_state().dismiss_ascii_effect_inspector()
         {
             self.navigation_invalidate();
             return Some(true);

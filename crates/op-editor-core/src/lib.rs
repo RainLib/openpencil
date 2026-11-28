@@ -102,6 +102,7 @@ pub mod export_quick_menu_state;
 pub mod figma_import_state;
 pub mod fill_order;
 pub mod fills;
+pub mod ascii_motion;
 pub mod font_catalog;
 pub mod generator;
 mod generator_error;

@@ -1,0 +1,34 @@
+uniform shader object;
+uniform float2 size;
+uniform float time;
+uniform float rows;
+uniform float keyLevel;
+uniform float speed;
+
+half4 main(float2 p) {
+    half4 pixel = object.eval(p);
+    if (pixel.a <= 0.0) return half4(0.0);
+
+    float pitch = max(size.y, 1.0) / clamp(rows, 16.0, 140.0);
+    float2 cell = floor(p / pitch);
+    float2 center = min((cell + 0.5) * pitch, max(size - 0.5, 0.0));
+    half4 source = object.eval(center);
+    if (source.a <= 0.001) source = pixel;
+    float3 rgb = clamp(float3(source.rgb) / float(source.a), 0.0, 1.0);
+    float luma = dot(rgb, float3(0.2126, 0.7152, 0.0722));
+
+    // A staggered wave changes the ink intensity, not the layer's coverage.
+    float wave = sin(cell.x * 0.71 + cell.y * 0.49 - time * speed * 4.0);
+    float density = clamp(luma * 0.75 + keyLevel * 0.5 - 0.12, 0.0, 1.0);
+    float2 mark = floor(fract(p / pitch) * float2(5.0, 7.0));
+    bool dotMark = mark.x == 2.0 && mark.y == 4.0;
+    bool dash = mark.x >= 1.0 && mark.x <= 3.0 && mark.y == 3.0;
+    bool rails = (mark.x == 1.0 || mark.x == 3.0) && mark.y >= 1.0 && mark.y <= 5.0;
+    bool cap = mark.x == 2.0 && (mark.y == 1.0 || mark.y == 5.0);
+    bool ink = dotMark || (density > 0.28 && dash) || (density > 0.5 && rails)
+        || (density > 0.75 && cap);
+
+    float3 paper = rgb * (0.19 + density * 0.21);
+    float3 stroke = mix(rgb, float3(1.0), 0.17 + 0.14 * wave);
+    return half4((ink ? stroke : paper) * float(pixel.a), pixel.a);
+}

@@ -40,6 +40,7 @@ use op_editor_core::PropertyFocus;
 // ceiling. They contribute inherent methods, so every existing call
 // site resolves unchanged.
 mod alignment;
+pub(crate) mod ascii_motion;
 pub(crate) mod alignment_input;
 mod build;
 mod density;
@@ -106,6 +107,8 @@ pub struct PropertyPanel {
     pub snapshot: NodeSnapshot,
     shape: Option<shape::ShapeProfile>,
     scale: Option<scale::ScaleView>,
+    ascii_motion: Option<ascii_motion::Values>,
+    can_edit_ascii_motion: bool,
     move_alignment: bool,
     move_alignment_focus: Option<op_editor_core::AlignAction>,
     path_alignment: Option<path_alignment::PathAlignment>,
@@ -371,7 +374,7 @@ impl PropertyPanel {
 
     /// Whether this selection uses the compact, content-sized workspace plan.
     pub fn content_sized(&self) -> bool {
-        self.shape.is_some() || self.scale.is_some()
+        self.shape.is_some() || self.scale.is_some() || self.ascii_motion.is_some()
     }
 
     pub fn has_ordered_tab_stops(&self) -> bool {
@@ -388,6 +391,9 @@ impl PropertyPanel {
     }
 
     fn logical_content_height(&self, panel_rect: Rect) -> f32 {
+        if self.ascii_motion.is_some() {
+            return ascii_motion::HEIGHT;
+        }
         if let Some(layout) = self.scale_layout(panel_rect) {
             return layout.height();
         }

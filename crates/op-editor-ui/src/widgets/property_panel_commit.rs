@@ -38,6 +38,7 @@ pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> St
     }
     match focus {
         F::Scale(field) => panel.scale_input_value(field),
+        F::AsciiMotion(field) => panel.ascii_motion_display(field),
         F::PageBackgroundHex => panel.page_background.clone().unwrap_or_default(),
         F::PositionX => format_canvas_geometry_number(panel.snapshot.x),
         F::PositionY => format_canvas_geometry_number(panel.snapshot.y),
@@ -317,6 +318,11 @@ pub(crate) fn step_workspace_stop(
     if !panel.has_ordered_tab_stops() {
         return None;
     }
+    if let Some(outcome) = super::property_panel::ascii_motion::step_tab(
+        &panel, state, panel_rect, previous, backward, now_ms,
+    ) {
+        return outcome;
+    }
     let mut fields: Vec<_> = if let Some(scale) = panel.scale_layout(panel_rect) {
         let mut fields: Vec<_> = scale
             .fields()
@@ -390,14 +396,18 @@ pub fn seed_workspace_input(
 ) {
     state.editor_ui.mixed_stroke_edge = None;
     state.ui.property_focus = Some(focus);
+    let motion = matches!(focus, PropertyFocus::AsciiMotion(_));
     state.ui.property_geometry_initial =
-        focus.is_canvas_geometry().then(|| (focus, initial.clone()));
+        (focus.is_canvas_geometry() || motion).then(|| (focus, initial.clone()));
     state.ui.property_caret_pos = initial.len();
     state.ui.property_input.set_text(initial.clone());
     state.ui.property_input.touch(now_ms);
     state.ui.property_input_draft = initial;
     state.ui.property_caret_anchor_ms = now_ms;
-    state.ui.property_draft_select_all = false;
+    if motion {
+        state.ui.property_input.select_all();
+    }
+    state.ui.property_draft_select_all = motion;
     state.chat.focused = false;
 }
 
@@ -505,6 +515,10 @@ pub fn commit_property_focus(
         return true;
     }
     if unchanged_geometry {
+        return true;
+    }
+    if let PropertyFocus::AsciiMotion(field) = focus {
+        super::property_panel::ascii_motion::commit_field(state, field, &draft);
         return true;
     }
     if let PropertyFocus::Scale(field) = focus {
@@ -760,11 +774,7 @@ pub fn paste_property_multiline(state: &mut EditorState, text: &str, now_ms: u64
     Some(true)
 }
 
-/// Read the live alpha of gradient stop `index` on `node`, parsed out
-/// of the canonical hex (8-char `#RRGGBBAA`). `None` when the first
-/// fill isn't a gradient or the stop hex omits alpha — the caller
-/// defaults to `1.0` in that case so opaque stops stay opaque through
-/// an RGB edit.
+/// Read the live alpha of a primary gradient stop, if present.
 pub fn current_stop_alpha(node: &PenNode, index: usize) -> Option<f32> {
     use jian_ops_schema::style::PenFill;
     let first = op_editor_core::fills::node_fills(node).and_then(|f| f.first())?;
@@ -777,9 +787,7 @@ pub fn current_stop_alpha(node: &PenNode, index: usize) -> Option<f32> {
     Some(op_editor_core::parse_hex_alpha(hex))
 }
 
-/// Validate and canonicalize an authored page colour without routing it
-/// through the RGB-only helper (which would discard an imported alpha
-/// byte).
+/// Validate an authored page colour without discarding an imported alpha byte.
 fn normalized_page_background_hex(value: &str) -> Option<String> {
     let digits = value.strip_prefix('#')?;
     if !matches!(digits.len(), 6 | 8) || !digits.bytes().all(|byte| byte.is_ascii_hexdigit()) {

@@ -4,6 +4,71 @@
 use super::*;
 
 impl crate::EditorState {
+    /// Change just one typed value of a real, local ASCII Motion effect.
+    /// Only a changed value gets an Undo step. No clipboard, texture,
+    /// source, selection, or effect-list change is implicit in this edit.
+    pub fn set_selected_ascii_motion_field(
+        &mut self,
+        index: usize,
+        field: crate::ascii_motion::Field,
+        value: f32,
+    ) -> bool {
+        use jian_ops_schema::style::ShaderUniformValue;
+
+        let Some(next) = field.clamp(value) else {
+            return false;
+        };
+        if !crate::ascii_motion::can_edit(self) {
+            return false;
+        }
+        let Some(effect) = self
+            .selected_node()
+            .and_then(|node| node_effects(node).get(index))
+            .and_then(crate::ascii_motion::body)
+            .filter(|body| body.visible != Some(false))
+        else {
+            return false;
+        };
+        if field.value(effect) == next {
+            return false;
+        }
+        let before = self.snapshot_for_history();
+        let id = self.selection.anchor.clone();
+        let Some(PenEffect::Shader(effect)) =
+            crate::walkers::find_node_mut(self.active_children_mut(), &id)
+                .and_then(node_effects_mut)
+                .and_then(|effects| effects.get_mut(index))
+        else {
+            return false;
+        };
+        if next != field.default_value() {
+            effect
+                .uniforms
+                .get_or_insert_with(Default::default)
+                .insert(field.uniform().into(), ShaderUniformValue::Float(next));
+        } else if let Some(uniforms) = &mut effect.uniforms {
+            uniforms.remove(field.uniform());
+            if uniforms.is_empty() {
+                effect.uniforms = None;
+            }
+        }
+        self.history_push_past(before);
+        true
+    }
+
+    pub fn focused_ascii_motion_effect(
+        &self,
+    ) -> Option<(usize, &jian_ops_schema::style::ShaderEffectBody)> {
+        if !crate::ascii_motion::can_edit(self) {
+            return None;
+        }
+        let index = self
+            .editor_ui
+            .focused_ascii_effect(&self.selection.anchor)?;
+        let effect = crate::ascii_motion::body(node_effects(self.selected_node()?).get(index)?)?;
+        (effect.visible != Some(false)).then_some((index, effect))
+    }
+
     /// Update one authored effect child without replacing or reordering the
     /// stage. The property draft transaction owns undo and instance writeback.
     pub fn set_selected_effect_texture(

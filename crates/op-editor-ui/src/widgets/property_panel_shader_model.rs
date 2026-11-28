@@ -474,7 +474,7 @@ fn parse_texture(
 pub(crate) fn effect_parameters(body: &ShaderEffectBody) -> Vec<ShaderParameter> {
     if matches!(
         body.preset.as_deref(),
-        Some("ascii" | "dispersion" | "glass")
+        Some("ascii" | "dispersion" | "glass" | op_editor_core::ascii_motion::PRESET)
     ) {
         return Vec::new();
     }

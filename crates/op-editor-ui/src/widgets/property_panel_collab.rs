@@ -113,6 +113,8 @@ pub fn collab_gate_action(action: &PropertyPanelAction) -> op_editor_core::Colla
         | A::SetExportFormat(_)
         | A::ExportImageNow
         | A::ToggleEffectAddPicker
+        | A::OpenAsciiMotionPane(_)
+        | A::CloseAsciiMotionPane
         | A::FocusEffectParam { .. }
         | A::OpenEffectColorPicker(_)
         | A::ToggleImageFillPopover

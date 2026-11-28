@@ -1,5 +1,5 @@
-//! Selected-layer affordance for the built-in ASCII effect. It reveals the
-//! real Effects row, whose runtime source is fixed to the composed Object.
+//! The selected-layer badge reveals the fixed ASCII row or opens the
+//! typed ASCII Motion Inspector. Both sample the composed Object.
 
 use jian_ops_schema::{node::PenNode, style::PenEffect};
 use op_editor_core::{EditorState, PropertyTab, Tool, Viewport};
@@ -9,31 +9,62 @@ use crate::layout_scene::{LayoutScene, SceneNode};
 use crate::{Color, Point2D, Rect, TextLayout};
 
 pub(crate) const ID: u64 = 43_590;
-const LABEL: &str = "ASCII shader";
 const HEIGHT: f32 = 19.0;
-const WIDTH: f32 = 80.0;
 const GAP: f32 = 6.0;
 
-fn index(state: &EditorState) -> Option<usize> {
+#[derive(Clone, Copy)]
+enum Kind {
+    Fixed,
+    Motion,
+}
+
+impl Kind {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Fixed => "ASCII shader",
+            Self::Motion => "ASCII Motion",
+        }
+    }
+
+    fn width(self) -> f32 {
+        match self {
+            Self::Fixed => 80.0,
+            Self::Motion => 86.0,
+        }
+    }
+}
+
+fn target(state: &EditorState) -> Option<(usize, Kind)> {
     if state.selection_count() != 1 || state.selection.set.last() != Some(&state.selection.anchor) {
         return None;
     }
     let node = state.selected_node()?;
+    let effects = op_editor_core::node_effects(node);
+    if state.can_edit_ascii_motion() {
+        if let Some(index) = effects.iter().rposition(|effect| {
+            op_editor_core::ascii_motion::body(effect)
+                .is_some_and(|body| body.visible != Some(false))
+        }) {
+            return Some((index, Kind::Motion));
+        }
+    }
     if !matches!(node, PenNode::Frame(_) | PenNode::Text(_)) {
         return None;
     }
-    op_editor_core::node_effects(node)
+    effects
         .iter()
         .rposition(|effect| {
             matches!(effect, PenEffect::Shader(body)
             if body.preset.as_deref() == Some("ascii") && body.visible != Some(false))
         })
+        .map(|index| (index, Kind::Fixed))
 }
 
 #[derive(Clone, Copy)]
 pub(super) struct Badge {
     layer: Rect,
     focused: bool,
+    kind: Kind,
 }
 
 impl Badge {
@@ -45,7 +76,7 @@ impl Badge {
         {
             return None;
         }
-        let index = index(state)?;
+        let (index, kind) = target(state)?;
         if state.inspector_presentation() == op_editor_core::editor_ui_state::inspector_presentation::InspectorPresentation::Hidden
             || op_editor_core::primary_gradient::session(state).is_some()
         {
@@ -72,6 +103,7 @@ impl Badge {
         Some(Self {
             layer,
             focused: state.editor_ui.focused_ascii_effect(owner) == Some(index),
+            kind,
         })
     }
 
@@ -80,7 +112,8 @@ impl Badge {
             + camera.pan_x
             + (self.layer.origin.x + self.layer.size.x) * camera.zoom;
         let y = canvas.origin.y + camera.pan_y + self.layer.origin.y * camera.zoom;
-        Rect::xywh(x - WIDTH, y - GAP - HEIGHT, WIDTH, HEIGHT)
+        let width = self.kind.width();
+        Rect::xywh(x - width, y - GAP - HEIGHT, width, HEIGHT)
     }
 
     pub(super) fn paint(self, cx: &mut PaintCx<'_>, canvas: Rect, camera: &Viewport) {
@@ -91,7 +124,7 @@ impl Badge {
             cx.backend.stroke_round_rect(rect, 4.0, Color::WHITE, 1.0);
         }
         let text = TextLayout::single_run(
-            LABEL,
+            self.kind.label(),
             "system-ui",
             11.0,
             Color::WHITE.to_jian(),
@@ -126,7 +159,7 @@ pub(super) fn hit(
 
 pub(super) fn reveal(state: &mut EditorState, (w, h): (f32, f32)) -> bool {
     use op_editor_core::editor_ui_state::inspector_presentation::InspectorPresentation::*;
-    let Some(index) = index(state) else {
+    let Some((index, kind)) = target(state) else {
         return false;
     };
     if state
@@ -134,7 +167,7 @@ pub(super) fn reveal(state: &mut EditorState, (w, h): (f32, f32)) -> bool {
         .focused_ascii_effect(&state.selection.anchor)
         == Some(index)
     {
-        return state.editor_ui.dismiss_ascii_effect_focus();
+        return state.dismiss_ascii_effect_inspector();
     }
     match state.inspector_presentation_at(w) {
         Hidden => return false,
@@ -142,6 +175,9 @@ pub(super) fn reveal(state: &mut EditorState, (w, h): (f32, f32)) -> bool {
         Full => {}
     }
     state.editor_ui.property_tab = PropertyTab::Design;
+    if matches!(kind, Kind::Motion) {
+        return state.open_ascii_motion_pane(index);
+    }
     let Some(panel) = PropertyPanel::for_selection(state) else {
         return false;
     };
@@ -176,7 +212,10 @@ pub(crate) fn extend(
     children.push(id);
     canvas.1.set_children(children);
     let mut badge = accesskit::Node::new(accesskit::Role::Button);
-    badge.set_label("Show ASCII shader effect");
+    badge.set_label(match target(state).map(|(_, kind)| kind) {
+        Some(Kind::Motion) => "Show ASCII Motion settings",
+        _ => "Show ASCII shader effect",
+    });
     badge.set_bounds(accesskit::Rect {
         x0: f64::from(rect.origin.x),
         y0: f64::from(rect.origin.y),
