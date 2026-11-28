@@ -390,18 +390,6 @@ fn the_drop_slot_flips_at_row_centres() {
 }
 
 #[test]
-fn a_drag_only_counts_once_it_has_travelled() {
-    let mut drag = SlidesDrag {
-        from: 0,
-        press_y: 100.0,
-        pointer_y: 101.0,
-    };
-    assert!(!drag_is_live(&drag), "a 1px wobble is still a click");
-    drag.pointer_y = 140.0;
-    assert!(drag_is_live(&drag));
-}
-
-#[test]
 fn a_rail_too_short_for_a_row_lays_nothing_out() {
     let squeezed = Rect {
         origin: Point2D::new(0.0, 48.0),
@@ -477,7 +465,9 @@ fn panel_of(active: Option<usize>, hover: Option<SlidesPanelTarget>) -> SlidesPa
         document_selection_colors: true,
         hover,
         focus: None,
-        drag: None,
+        projection: None,
+        ghost_slot: None,
+        landing: None,
         thumbnails_supported: true,
         tabs: &EN_ROW,
         actions: SlidesActionLabels {
@@ -522,6 +512,48 @@ fn the_placeholder_paints_exactly_where_the_host_blits() {
     // A transparent idle button is painted only when hovered.
     let hovered = painted(&l, &panel_of(None, Some(SlidesPanelTarget::Present)));
     assert!(filled_at(&hovered, l.actions.present));
+}
+
+#[test]
+fn a_projected_row_keeps_its_own_aspect_and_lands_in_a_clipped_slot() {
+    let l = layout_of(&[0.6, 1.6, 1.0, 2.0, 1.0], 40.0);
+    let mut panel = panel_of(None, None);
+    panel.projection = Some((0, 1));
+    panel.ghost_slot = Some(1);
+    let theme = Theme::dark();
+    let paint = painted_with(&l, &panel, &theme, &[NodeId::new("c")]);
+    let (c, clip) = l.thumbnail_in_slot(1, 0).expect("part of C is visible");
+    assert_eq!(c.size, l.thumb_rect(1).size);
+    assert!(filled_at(&paint, c));
+    assert_eq!(clip.origin.y, l.list.origin.y);
+    assert!(clip.size.y < c.size.y);
+    let (a, _) = l.thumbnail_in_slot(0, 1).expect("projected A is visible");
+    assert_eq!(a.size, l.thumb_rect(0).size);
+    assert!(filled_at(&paint, a));
+    assert!(paint
+        .round_fills
+        .iter()
+        .any(|(rect, _, ink)| *rect == l.card_rect(0) && *ink == Color::rgb_u8(40, 55, 81)));
+    assert!(paint
+        .round_fills
+        .iter()
+        .any(|(rect, _, ink)| rect.origin.y == l.drop_bar_y(1)
+            && rect.size.y == DROP_BAR_H
+            && *ink == theme.primary));
+    assert!(paint
+        .round_fills
+        .iter()
+        .any(|(rect, _, ink)| *rect == l.card_rect(1) && ink.a == 1.0 - GHOST_ALPHA));
+
+    panel.projection = None;
+    panel.ghost_slot = None;
+    panel.landing = Some((1, 0.5));
+    let paint = painted_with(&l, &panel, &theme, &[]);
+    let tint = 1.0 - (GHOST_ALPHA + (1.0 - GHOST_ALPHA) * 0.5);
+    assert!(paint
+        .round_fills
+        .iter()
+        .any(|(rect, _, ink)| *rect == l.card_rect(1) && ink.a == tint));
 }
 
 /// The chip is a rounded inset badge and the only text in a row is its number. A name label under the thumbnail is

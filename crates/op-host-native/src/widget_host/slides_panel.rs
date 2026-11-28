@@ -144,7 +144,14 @@ impl WidgetHostNative {
             &self.editor_state,
             flow::selected_slide_count(&self.editor_state, &slides.chips),
         );
-        let widget = flow::widget(slides.active, &self.editor_state, &desc, actions.labels());
+        let widget = flow::widget(
+            slides.active,
+            &self.editor_state,
+            &desc,
+            actions.labels(),
+            &slides.layout,
+            self.now_ms,
+        );
         {
             let mut cx = PaintCx {
                 backend: &mut *frame,
@@ -157,7 +164,7 @@ impl WidgetHostNative {
                 &self.editor_state.selection.set,
             );
         }
-        self.blit_slide_thumbnails(frame, slides);
+        self.blit_slide_thumbnails(frame, slides, &widget);
         // After the blit, never before: the number chips and the carried
         // row's ghost sit ON the picture, so painting them with the rest
         // of the widget would bury them under the rasters below.
@@ -183,12 +190,9 @@ impl WidgetHostNative {
         let Some(slides) = self.slides_panel_frame(w, h) else {
             return;
         };
-        let desc = flow::tab_row_desc(&self.editor_state);
-        let actions =
-            flow::action_labels(&self.editor_state, slides.layout.actions.selected_slides);
-        let widget = flow::widget(slides.active, &self.editor_state, &desc, actions.labels());
-        widget.paint_menu(
+        flow::paint_export_menu(
             &mut op_editor_ui::widgets::PaintCx { backend: frame },
+            &self.editor_state,
             &slides.layout,
             &self.theme,
         );
@@ -212,18 +216,24 @@ impl WidgetHostNative {
 
     /// Draw the cached rasters over the placeholders, then top the cache
     /// up within this frame's budget.
-    fn blit_slide_thumbnails(&mut self, frame: &mut NativeFrameBackend<'_>, slides: &SlidesFrame) {
+    fn blit_slide_thumbnails(
+        &mut self,
+        frame: &mut NativeFrameBackend<'_>,
+        slides: &SlidesFrame,
+        widget: &op_editor_ui::widgets::SlidesPanel<'_>,
+    ) {
         let visible = slides.layout.visible_rows();
         // Blit first: a row that already has pixels shows them this
         // frame, whether or not it is also due a re-render.
-        for (index, _) in &visible {
-            let Some(chip) = slides.chips.get(*index) else {
+        for &(slot, _) in &visible {
+            let index = widget.source_index(slot);
+            let Some(chip) = slides.chips.get(index) else {
                 continue;
             };
             let Some(image) = self.slide_thumbs.image(&chip.id) else {
                 continue;
             };
-            let Some(clip) = slides.layout.visible_thumb_rect(*index) else {
+            let Some((thumb, clip)) = slides.layout.thumbnail_in_slot(index, slot) else {
                 continue;
             };
             // Clip to the band, draw at the full box: a half-scrolled row
@@ -234,7 +244,6 @@ impl WidgetHostNative {
             // exactly, so without it a square picture would paint over
             // the rounded plate the widget just drew.
             let image = image.clone();
-            let thumb = slides.layout.thumb_rect(*index);
             frame.save();
             frame.clip_round_rect(thumb, op_editor_ui::widgets::SLIDE_THUMB_RADIUS);
             frame.draw_offscreen_layer_to(&image, clip, thumb);
@@ -265,14 +274,17 @@ impl WidgetHostNative {
         // baked at one shared size would stretch every board that is not
         // the shape the deck's first one happened to be.
         let mut wanted: Vec<(String, &op_editor_ui::layout_scene::SceneNode, Point2D)> = Vec::new();
-        for (index, _) in &visible {
-            if let Some(chip) = slides.chips.get(*index) {
+        let visible_ids: Vec<usize> = visible
+            .iter()
+            .map(|(slot, _)| widget.source_index(*slot))
+            .collect();
+        for &index in &visible_ids {
+            if let Some(chip) = slides.chips.get(index) {
                 if let Some(node) = page.find(&chip.id) {
-                    wanted.push((chip.id.clone(), node, slides.layout.thumb_rect(*index).size));
+                    wanted.push((chip.id.clone(), node, slides.layout.thumb_rect(index).size));
                 }
             }
         }
-        let visible_ids: Vec<usize> = visible.iter().map(|(i, _)| *i).collect();
         for (index, chip) in slides.chips.iter().enumerate() {
             if visible_ids.contains(&index) {
                 continue;
@@ -374,7 +386,7 @@ impl WidgetHostNative {
                 );
                 if let flow::SlidesRelease::Reorder { from, to } = outcome {
                     if let Some(chip) = slides.chips.get(from) {
-                        self.apply_slides_reorder(&chip.id.clone(), to);
+                        self.apply_slides_reorder(&chip.id, to);
                     }
                 }
                 outcome
@@ -454,7 +466,7 @@ impl WidgetHostNative {
         if !self.collab_allows_document_mutation(op_editor_core::CollabDocumentMutation::NodeMove) {
             return;
         }
-        op_editor_ui::widgets::deck_boards::apply_reorder(&mut self.editor_state, board_id, to);
+        flow::commit_reorder(&mut self.editor_state, board_id, to, self.now_ms);
     }
 
     /// Wheel / trackpad scroll over the slide list.

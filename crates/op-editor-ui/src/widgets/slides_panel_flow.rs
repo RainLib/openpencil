@@ -13,19 +13,20 @@
 //! order (a drag). Deciding on release is what lets a click with a shaky hand
 //! still navigate.
 
+use op_editor_core::editor_ui_state::{SlidesLanding, SlidesReorderScope};
 use op_editor_core::scene_template_catalog::TemplateScene;
 use op_editor_core::{EditorState, LeftPanelTab, NodeId, SlidesDrag, SlidesPanelTarget};
 
 use crate::layout_scene::LayoutScene;
-use crate::widgets::deck_boards::{board_chips, reorder_target_index, BoardChip};
+use crate::widgets::deck_boards::{apply_reorder, board_chips, BoardChip};
 use crate::widgets::slides_panel::{
-    drag_is_live, SlidesPanel, SlidesPanelLayout, SlidesPanelTabs, SlidesTabRow,
-    DEFAULT_BOARD_ASPECT,
+    SlidesPanel, SlidesPanelLayout, SlidesPanelTabs, SlidesTabRow, DEFAULT_BOARD_ASPECT,
+    DRAG_THRESHOLD_PX,
 };
 use crate::widgets::slides_panel_actions::{
     selected_slides_export_supported, SlidesActionLabels, SlidesActionState,
 };
-use crate::{Point2D, Rect};
+use crate::{Point2D, Rect, Theme};
 
 /// What a press on the panel amounted to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,7 +52,7 @@ pub enum SlidesRelease {
     SelectTab(LeftPanelTab),
     /// Frame this slide's board.
     Activate { index: usize, framing: SlideFraming },
-    /// Move the board at `from` to child index `to`.
+    /// Move the board at `from` to slide index `to`.
     Reorder { from: usize, to: usize },
     /// Start presenting.
     Present,
@@ -314,30 +315,94 @@ pub fn action_labels(state: &EditorState, selected: usize) -> SlidesActionText {
     }
 }
 
+/// Paint the export menu above the dock clip without building a row preview.
+pub fn paint_export_menu(
+    cx: &mut super::PaintCx<'_>,
+    state: &EditorState,
+    layout: &SlidesPanelLayout,
+    theme: &Theme,
+) {
+    let panel = state.editor_ui.slides_panel;
+    let labels = action_labels(state, layout.actions.selected_slides);
+    super::slides_panel_actions::paint_menu(
+        cx,
+        theme,
+        &layout.actions,
+        labels.labels(),
+        panel.hover,
+        panel.focus.filter(|_| panel.focus_visible),
+    );
+}
+
 /// The widget for the current state, ready to paint.
 pub fn widget<'a>(
     active: Option<usize>,
     state: &EditorState,
     tabs: &'a SlidesTabRow<'a>,
     actions: SlidesActionLabels<'a>,
+    layout: &SlidesPanelLayout,
+    now_ms: u64,
 ) -> SlidesPanel<'a> {
     let panel = state.editor_ui.slides_panel;
-    let dragging = panel.drag.is_some_and(|drag| drag_is_live(&drag));
+    let drag = panel
+        .drag
+        .filter(|d| d.started && d.scope == SlidesReorderScope::current(state));
+    let projection = drag.and_then(|d| layout.drop_index(d).map(|to| (d.from, to)));
     SlidesPanel {
         legacy_camera: active,
         document_selection_colors: super::editor_workspace::active(state)
             && !state.editor_ui.touch_chrome()
             && state.editor_ui.scenario != Some(TemplateScene::Card),
-        // A hover wash under the drop bar reads as a second answer to
-        // "where does this land", so the carried row owns the list
-        // alone. Hover is still TRACKED during the drag — the release
-        // checks it to tell a drop from a click.
-        hover: panel.hover.filter(|_| !dragging),
-        focus: panel.focus.filter(|_| panel.focus_visible && !dragging),
-        drag: panel.drag,
+        hover: panel.hover.filter(|_| drag.is_none()),
+        focus: panel
+            .focus
+            .filter(|_| panel.focus_visible && drag.is_none()),
+        projection,
+        ghost_slot: drag
+            .filter(|d| layout.owns_drop(*d))
+            .map(|d| projection.map_or(d.from, |(_, to)| to)),
+        landing: landing_at(state, now_ms),
         thumbnails_supported: state.editor_ui.slide_thumbnails_supported,
         tabs,
         actions,
+    }
+}
+
+const LANDING_MS: u64 = 120;
+
+fn landing_at(state: &EditorState, now_ms: u64) -> Option<(usize, f32)> {
+    let ui = &state.editor_ui;
+    let landing = ui.slides_panel.landing?;
+    let age = now_ms.saturating_sub(landing.started_ms);
+    if ui.reduced_motion
+        || ui.preview.mode
+        || !ui.sidebar_open
+        || ui.slides_panel.tab != LeftPanelTab::Slides
+        || landing.scope != SlidesReorderScope::current(state)
+        || age >= LANDING_MS
+    {
+        return None;
+    }
+    let remainder = 1.0 - age as f32 / LANDING_MS as f32;
+    Some((landing.row, 1.0 - remainder * remainder))
+}
+
+pub(super) fn sample_reorder(state: &mut EditorState, now_ms: u64) {
+    if landing_at(state, now_ms).is_none() {
+        state.editor_ui.slides_panel.landing = None;
+    }
+}
+
+/// Commit once, after any host-level mutation guard. The visual cue never
+/// creates its own history entry and is unnecessary under reduced motion.
+pub fn commit_reorder(state: &mut EditorState, id: &str, to: usize, now_ms: u64) {
+    if apply_reorder(state, id, to) {
+        state.editor_ui.slides_panel.landing =
+            (!state.editor_ui.reduced_motion).then(|| SlidesLanding {
+                row: to,
+                started_ms: now_ms,
+                scope: SlidesReorderScope::current(state),
+            });
     }
 }
 
@@ -373,8 +438,10 @@ pub fn press(state: &mut EditorState, layout: &SlidesPanelLayout, point: Point2D
         return SlidesPress::Missed;
     }
     let hit = layout.hit(point);
+    let scope = SlidesReorderScope::current(state);
     let panel = &mut state.editor_ui.slides_panel;
     panel.pressed = hit;
+    panel.landing = None;
     panel.focus = None;
     panel.focus_visible = false;
     if !layout.actions.over_menu(point)
@@ -399,7 +466,10 @@ pub fn press(state: &mut EditorState, layout: &SlidesPanelLayout, point: Point2D
         Some(SlidesPanelTarget::Slide(from)) => Some(SlidesDrag {
             from,
             press_y: point.y,
+            pointer_x: point.x,
             pointer_y: point.y,
+            started: false,
+            scope,
         }),
         _ => None,
     };
@@ -409,9 +479,8 @@ pub fn press(state: &mut EditorState, layout: &SlidesPanelLayout, point: Point2D
 /// Track the cursor: the hover wash outside a gesture, the carried row
 /// during one. Returns whether anything visible changed.
 ///
-/// A drag keeps following the pointer past the list's own edges — a
-/// reorder that cancelled the moment the cursor strayed a few pixels
-/// below the rail would be unusable.
+/// Pointer capture survives leaving the list, so the preview can return
+/// on re-entry. Only an actual release within the list can move a slide.
 pub fn cursor_move(state: &mut EditorState, layout: &SlidesPanelLayout, point: Point2D) -> bool {
     let hover = layout.hit(point);
     let panel = &mut state.editor_ui.slides_panel;
@@ -423,8 +492,10 @@ pub fn cursor_move(state: &mut EditorState, layout: &SlidesPanelLayout, point: P
     let mut changed = panel.hover != hover;
     panel.hover = hover;
     if let Some(drag) = panel.drag.as_mut() {
-        changed |= drag.pointer_y != point.y;
+        changed |= drag.pointer_y != point.y || drag.pointer_x != point.x;
+        drag.pointer_x = point.x;
         drag.pointer_y = point.y;
+        drag.started |= (drag.pointer_y - drag.press_y).abs() > DRAG_THRESHOLD_PX;
     }
     changed
 }
@@ -496,6 +567,8 @@ pub fn release(
     chips: &[BoardChip],
     shift_or_alt: bool,
 ) -> SlidesRelease {
+    let scope = SlidesReorderScope::current(state);
+    let on_stage = state.editor_ui.preview.mode;
     let hover = state.editor_ui.slides_panel.hover;
     let panel = &mut state.editor_ui.slides_panel;
     let pressed = panel.pressed.take();
@@ -508,15 +581,19 @@ pub fn release(
     let Some(pressed) = pressed else {
         return SlidesRelease::Idle;
     };
-    if let Some(drag) = drag.filter(drag_is_live) {
-        let slot = layout.insertion_slot(drag.pointer_y);
-        return match reorder_target_index(drag.from, slot) {
-            Some(to) => SlidesRelease::Reorder {
-                from: drag.from,
-                to,
-            },
-            None => SlidesRelease::Cancelled,
-        };
+    if let Some(drag) = drag {
+        if on_stage || drag.scope != scope {
+            return SlidesRelease::Cancelled;
+        }
+        if drag.started {
+            return match layout.drop_index(drag) {
+                Some(to) => SlidesRelease::Reorder {
+                    from: drag.from,
+                    to,
+                },
+                None => SlidesRelease::Cancelled,
+            };
+        }
     }
     // A click activates only while the cursor is still on what it
     // pressed, the same contract the presenting toolbar uses.

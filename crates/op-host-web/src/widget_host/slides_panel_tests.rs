@@ -188,6 +188,40 @@ fn dragging_a_row_reorders_the_deck() {
 }
 
 #[test]
+fn release_coordinates_and_escape_can_cancel_a_projected_drop() {
+    let mut host = host_with(Some(TemplateScene::Slides));
+    let before = host.editor_state.doc.clone();
+    let selected = op_editor_core::NodeId::new("slide-2");
+    host.editor_state.set_single_selection(selected.clone());
+    let from = row_centre(&mut host, 0);
+    let to = row_centre(&mut host, 2);
+    for escape in [false, true] {
+        assert!(host.apply_press(from.x, from.y, VW, VH));
+        host.apply_cursor_move(to.x, to.y);
+        assert!(
+            host.editor_state
+                .editor_ui
+                .slides_panel
+                .drag
+                .unwrap()
+                .started
+        );
+        if escape {
+            assert!(host.apply_escape());
+        } else {
+            // The final mouseup is outside even though the most recent
+            // cursor move was within the rail.
+            host.update_slides_release_point(VW - 50.0, to.y, VW, VH);
+        }
+        host.apply_release_with_viewport(VW, VH);
+        assert_eq!(host.editor_state.doc, before);
+        assert_eq!(host.editor_state.selection.set, [selected.clone()]);
+        assert!(host.editor_state.history.past.is_empty());
+        assert!(host.editor_state.editor_ui.slides_panel.landing.is_none());
+    }
+}
+
+#[test]
 fn the_tab_row_switches_the_rail_both_ways() {
     let mut host = host_with(Some(TemplateScene::Slides));
     let tabs = host.slides_tab_row(VW, VH).expect("tab row");

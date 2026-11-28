@@ -14,7 +14,7 @@ use jian_core::scroll::ScrollState;
 use jian_widgets::centered_text_baseline_y;
 use op_editor_core::{NodeId, SlidesDrag, SlidesPanelTarget};
 
-use crate::widgets::deck_boards::BoardChip;
+use crate::widgets::deck_boards::{reorder_target_index, BoardChip};
 use crate::widgets::icons::{draw_icon, Icon};
 use crate::widgets::sidebar_navigation_chrome::{self, SidebarColors, TITLE_HEIGHT};
 use crate::widgets::slides_panel_actions::{
@@ -307,7 +307,11 @@ impl SlidesPanelLayout {
     /// box, which is what stops a 16:9 board spilling out of a rail
     /// dragged to its minimum; it letterboxes there instead.
     pub fn thumb_rect(&self, index: usize) -> Rect {
-        let boxed = self.thumb_box_rect(index);
+        self.thumb_rect_in_slot(index, index)
+    }
+
+    fn thumb_rect_in_slot(&self, index: usize, slot: usize) -> Rect {
+        let boxed = self.thumb_box_rect(slot);
         let size = self
             .thumbs
             .get(index)
@@ -330,12 +334,19 @@ impl SlidesPanelLayout {
     /// band, so an unclipped blit would put the last row's picture over
     /// the footer while the placeholder under it stopped at the edge.
     pub fn visible_thumb_rect(&self, index: usize) -> Option<Rect> {
-        let thumb = self.thumb_rect(index);
+        self.thumbnail_in_slot(index, index).map(|(_, clip)| clip)
+    }
+
+    /// The board at `index`, fitted and clipped in the painted `slot`.
+    pub fn thumbnail_in_slot(&self, index: usize, slot: usize) -> Option<(Rect, Rect)> {
+        let thumb = self.thumb_rect_in_slot(index, slot);
         let top = thumb.origin.y.max(self.list.origin.y);
         let bottom = (thumb.origin.y + thumb.size.y).min(self.list.origin.y + self.list.size.y);
-        (bottom > top).then(|| Rect {
-            origin: Point2D::new(thumb.origin.x, top),
-            size: Point2D::new(thumb.size.x, bottom - top),
+        (bottom > top).then(|| {
+            (
+                thumb,
+                Rect::xywh(thumb.origin.x, top, thumb.size.x, bottom - top),
+            )
         })
     }
 
@@ -407,6 +418,25 @@ impl SlidesPanelLayout {
             .clamp(0.0, self.count as f32) as usize
     }
 
+    pub(super) fn owns_drop(&self, drag: SlidesDrag) -> bool {
+        let point = Point2D::new(drag.pointer_x, drag.pointer_y);
+        drag.started
+            && drag.from < self.count
+            && contains(self.list, point)
+            && point.y < bottom(self.list)
+            && !self
+                .scrollbar_track()
+                .is_some_and(|track| contains(track, point))
+            && !self.actions.over_menu(point)
+    }
+
+    pub(super) fn drop_index(&self, drag: SlidesDrag) -> Option<usize> {
+        if !self.owns_drop(drag) {
+            return None;
+        }
+        reorder_target_index(drag.from, self.insertion_slot(drag.pointer_y))
+    }
+
     /// Screen y of the bar marking `slot`, clamped into the band so it
     /// stays visible at either end of a scrolled list.
     fn drop_bar_y(&self, slot: usize) -> f32 {
@@ -422,12 +452,6 @@ impl SlidesPanelLayout {
     }
 }
 
-/// Whether a drag has travelled far enough to be a reorder rather than
-/// a click that has not been released yet.
-pub fn drag_is_live(drag: &SlidesDrag) -> bool {
-    (drag.pointer_y - drag.press_y).abs() > DRAG_THRESHOLD_PX
-}
-
 /// The panel, ready to paint.
 pub struct SlidesPanel<'a> {
     /// Non-desktop navigators keep their existing camera highlight.
@@ -435,7 +459,9 @@ pub struct SlidesPanel<'a> {
     pub(super) document_selection_colors: bool,
     pub hover: Option<SlidesPanelTarget>,
     pub focus: Option<SlidesPanelTarget>,
-    pub drag: Option<SlidesDrag>,
+    pub(super) projection: Option<(usize, usize)>,
+    pub(super) ghost_slot: Option<usize>,
+    pub(super) landing: Option<(usize, f32)>,
     /// Whether the host will paint a rendered board over the thumbnail
     /// plate. When it will not, the plate carries a faint slide glyph
     /// instead of staying empty — a bare plate reads as broken, and the
@@ -450,6 +476,17 @@ pub struct SlidesPanel<'a> {
 }
 
 impl SlidesPanel<'_> {
+    /// Map a painted slot to its authored board. Input and accessibility
+    /// keep document order until the release actually commits the move.
+    pub fn source_index(&self, slot: usize) -> usize {
+        match self.projection {
+            Some((from, to)) if slot == to => from,
+            Some((from, to)) if (from..to).contains(&slot) => slot + 1,
+            Some((from, to)) if slot > to && slot <= from => slot - 1,
+            _ => slot,
+        }
+    }
+
     pub fn paint(
         &self,
         cx: &mut PaintCx<'_>,
@@ -475,9 +512,10 @@ impl SlidesPanel<'_> {
 
         cx.backend.save();
         cx.backend.clip_rect(layout.list);
-        for (index, _) in layout.visible_rows() {
+        for (slot, _) in layout.visible_rows() {
+            let index = self.source_index(slot);
             let tone = self.row_surface(theme, chips, selection, index);
-            self.paint_row(cx, theme, layout, index, tone);
+            self.paint_row(cx, theme, layout, slot, tone);
         }
         cx.backend.restore();
         if let Some(thumb) = layout.scrollbar_thumb() {
@@ -511,10 +549,15 @@ impl SlidesPanel<'_> {
     pub fn paint_overlay(&self, cx: &mut PaintCx<'_>, layout: &SlidesPanelLayout, theme: &Theme) {
         cx.backend.save();
         cx.backend.clip_rect(layout.list);
-        let dragging = self.drag.filter(drag_is_live);
         for (index, _) in layout.visible_rows() {
-            let ghosted = dragging.is_some_and(|drag| drag.from == index);
-            if ghosted {
+            let alpha = if self.ghost_slot == Some(index) {
+                GHOST_ALPHA
+            } else if let Some((_, progress)) = self.landing.filter(|(row, _)| *row == index) {
+                GHOST_ALPHA + (1.0 - GHOST_ALPHA) * progress
+            } else {
+                1.0
+            };
+            if alpha < 1.0 {
                 // Wash the card back towards the rail. Done here rather
                 // than by fading each piece as it paints, because the
                 // heaviest thing on a carried row is the host's blitted
@@ -523,10 +566,10 @@ impl SlidesPanel<'_> {
                 cx.backend.fill_round_rect(
                     layout.card_rect(index),
                     CARD_RADIUS,
-                    fade(theme.editor_panel_colors().0, 1.0 - GHOST_ALPHA),
+                    fade(theme.editor_panel_colors().0, 1.0 - alpha),
                 );
             }
-            self.paint_number_chip(cx, layout, index, ghosted);
+            self.paint_number_chip(cx, layout, index, alpha);
             if self.focus == Some(SlidesPanelTarget::Slide(index)) {
                 let ink = if self.document_selection_colors && theme.background.r >= 0.5 {
                     // Keep the outline distinct against the newly calibrated
@@ -538,8 +581,7 @@ impl SlidesPanel<'_> {
                 paint_focus_ink(cx, layout.card_rect(index), CARD_RADIUS, ink);
             }
         }
-        if let Some(drag) = dragging {
-            let slot = layout.insertion_slot(drag.pointer_y);
+        if let Some((_, slot)) = self.projection {
             cx.backend.fill_round_rect(
                 Rect {
                     origin: Point2D::new(layout.list.origin.x + ROW_PAD_X, layout.drop_bar_y(slot)),
@@ -550,18 +592,6 @@ impl SlidesPanel<'_> {
             );
         }
         cx.backend.restore();
-    }
-
-    /// The menu is above the dock's own clip and the bottom composer.
-    pub fn paint_menu(&self, cx: &mut PaintCx<'_>, layout: &SlidesPanelLayout, theme: &Theme) {
-        super::slides_panel_actions::paint_menu(
-            cx,
-            theme,
-            &layout.actions,
-            self.actions,
-            self.hover,
-            self.focus,
-        );
     }
 
     fn row_surface(
@@ -609,7 +639,7 @@ impl SlidesPanel<'_> {
         // board gets a narrow plate rather than a wide one with its
         // picture floating inside. Recessed (the rail's own tone, darker
         // than the card) so an unfilled plate reads as a well.
-        let thumb = layout.thumb_rect(index);
+        let thumb = layout.thumb_rect_in_slot(self.source_index(index), index);
         cx.backend
             .fill_round_rect(thumb, SLIDE_THUMB_RADIUS, theme.card);
         if !self.thumbnails_supported {
@@ -636,9 +666,8 @@ impl SlidesPanel<'_> {
         cx: &mut PaintCx<'_>,
         layout: &SlidesPanelLayout,
         index: usize,
-        ghosted: bool,
+        alpha: f32,
     ) {
-        let alpha = if ghosted { GHOST_ALPHA } else { 1.0 };
         let number = format!("{}", index + 1);
         let width = text_metrics::measure_chrome_weighted(cx.backend, &number, CHIP_FONT, 600);
         let chip = layout.chip_rect(index, width);

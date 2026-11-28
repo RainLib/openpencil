@@ -19,6 +19,10 @@ impl WidgetHostNative {
             self.exit_preview();
             return true;
         }
+        if self.editor_state.editor_ui.slides_panel.cancel_drag() {
+            self.mark_dirty();
+            return true;
+        }
         if self.dismiss_editor_navigation() {
             return true;
         }

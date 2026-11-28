@@ -6,10 +6,11 @@ import {join,resolve} from 'node:path';
 import {screenPng} from '../../../tools/replay-editor-pixels.mjs';
 
 const [dir,...args]=process.argv.slice(2);
-assert(dir,'Usage: analyze.mjs /receipt-root [--reference-only | --strict-hover-exit] [--match-canvas-wheel] [lanes...]');
+assert(dir,'Usage: analyze.mjs /receipt-root [--reference-only | --strict-hover-exit] [--match-canvas-wheel] [--projected-reorder] [lanes...]');
 const referenceOnly=args.includes('--reference-only');
 const strictHoverExit=args.includes('--strict-hover-exit');
 const matchCanvasWheel=args.includes('--match-canvas-wheel');
+const projectedReorder=args.includes('--projected-reorder');
 const only=args.filter(a=>!a.startsWith('--'));
 const root=resolve(dir);
 const lanes=['original-wide','original-narrow','portrait-holdout','long-narrow','light-narrow'];
@@ -51,7 +52,7 @@ async function witnessOutline(folder,tag,phase,[,h,dpr],color) {
   const point=[l+1,(t+b)/2].map(v=>Math.round(v*dpr));
   return {row:focused.label,pixels,css:point.map(v=>v/dpr),rgb:rgb(pixel,...point)};
 }
-async function dragMarks(folder,run) {
+async function dragMarks(folder,run,projected=false) {
   const [,h,dpr]=run.view, {pixel}=await png(folder,'drag-held-a');
   let longest=0;
   const line=[59,130,246];
@@ -61,7 +62,7 @@ async function dragMarks(folder,run) {
       longest=Math.max(start,longest);
     }
   }
-  return {longestInsertStroke:longest/dpr,railGhostSample:rgb(pixel,197*dpr,235*dpr)};
+  return {longestInsertStroke:longest/dpr,railGhostSample:rgb(pixel,197*dpr,(projected?399:235)*dpr)};
 }
 function compact(phase) {
   return {selected:phase.selected,focus:phase.focus?.label??phase.focus?.tag??null,
@@ -92,7 +93,10 @@ for(const lane of (only.length?only:lanes)) {
   assert(verify.wasm.some(v=>v.includes('canvaskit.wasm')));
   assert.deepEqual(a['initial-away'].rgb.root,b['initial-away'].rgb.root,'rail surface unchanged');
   for(const [tag,expected] of Object.entries(samples))for(const entry of expected) {
-    const [id,state]=entry.split(':');
+    let [id,state]=entry.split(':');
+    // The CSS boxes in this held phase still come from canonical A/C/B.
+    // R90 intentionally paints selected C in the first slot, formerly A.
+    if(projectedReorder&&tag==='drag-held-a'&&id==='C')id='A';
     assert.deepEqual(rowTone(a[tag],id),colors[state],`${lane} ${tag} ${id}`);
   }
   const hoverExit={};
@@ -153,7 +157,7 @@ for(const lane of (only.length?only:lanes)) {
       ?await witnessOutline(folders[0],tag,p[tag],after.view,ring):null;
     outlines.push({tag,...specimen,pen:penSample,channelDelta:penSample?edge(specimen.rgb,penSample.rgb):null});
   }
-  const drag=await Promise.all(runs.map((run,i)=>dragMarks(folders[i],run)));
+  const drag=await Promise.all(runs.map((run,i)=>dragMarks(folders[i],run,projectedReorder&&i===2)));
   assert(drag[2].longestInsertStroke===drag[1].longestInsertStroke&&drag[2].longestInsertStroke>240,
     'real drag still paints the same insertion marker');
   assert.deepEqual(drag[2].railGhostSample,drag[1].railGhostSample);

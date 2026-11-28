@@ -32,8 +32,8 @@ pub use super::pickers::{
     PageRenameState, PreviewDeviceKind, VariableRowFocus,
 };
 pub use super::slides_panel_state::{
-    LeftPanelTab, SlidesDrag, SlidesPanelState, SlidesPanelTarget, CHAT_TAB_MIN_WIDTH,
-    LAYER_PANEL_MAX_WIDTH, LAYER_PANEL_MIN_WIDTH,
+    LeftPanelTab, SlidesDrag, SlidesLanding, SlidesPanelState, SlidesPanelTarget,
+    SlidesReorderScope, CHAT_TAB_MIN_WIDTH, LAYER_PANEL_MAX_WIDTH, LAYER_PANEL_MIN_WIDTH,
 };
 pub use super::workspace::{
     WorkspaceHit, WorkspacePhase, WorkspaceState, WorkspaceView, WORKSPACE_DECK_STRIP_H,

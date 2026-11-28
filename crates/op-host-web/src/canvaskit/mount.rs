@@ -560,6 +560,7 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                     let (sx, sy) =
                         precise.map_or((x, y), |(px, py)| b.event_offset_to_logical(px, py));
                     b.host.update_scale_gesture(sx, sy);
+                    b.host.update_slides_release_point(x, y, w, h);
                 }
             } else if b.host.is_preview_active() {
                 return; // middle-button release does not end a primary Play gesture

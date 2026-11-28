@@ -22,6 +22,10 @@ impl WidgetHost {
             self.do_exit_preview(self.last_viewport_w, self.last_viewport_h);
             return true;
         }
+        if self.editor_state.editor_ui.slides_panel.cancel_drag() {
+            self.mark_dirty();
+            return true;
+        }
         if self.dismiss_editor_navigation() {
             return true;
         }

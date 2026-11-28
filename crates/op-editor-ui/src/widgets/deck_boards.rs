@@ -9,8 +9,9 @@
 //! own module is what stops a second navigator from ever answering "which
 //! slide is this" differently.
 
+use jian_ops_schema::node::PenNode;
 use op_editor_core::preview_slideshow::active_page_boards;
-use op_editor_core::EditorState;
+use op_editor_core::{EditorState, PenNodeExt};
 
 use crate::layout_scene::LayoutScene;
 use crate::{Point2D, Rect};
@@ -91,7 +92,7 @@ pub fn reorder_target_index(from: usize, slot: usize) -> Option<usize> {
     Some(if slot > from { slot - 1 } else { slot })
 }
 
-/// Move a board to child index `to`, undoably. Returns whether the
+/// Move a board to slide index `to`, undoably. Returns whether the
 /// document changed.
 ///
 /// A plain reparent of the board to the page root at a new index: it
@@ -103,8 +104,22 @@ pub fn reorder_target_index(from: usize, slot: usize) -> Option<usize> {
 /// so a rejected reorder leaves no empty entry on the undo stack for the
 /// user to step through.
 pub fn apply_reorder(state: &mut EditorState, board_id: &str, to: usize) -> bool {
+    let mut frames = state
+        .active_children()
+        .iter()
+        .enumerate()
+        .filter(|(_, node)| matches!(node, PenNode::Frame(_)))
+        .map(|(index, node)| (index, node.id_str()));
+    let Some((child_index, target)) = frames.clone().nth(to) else {
+        return false;
+    };
+    if target == board_id || !frames.any(|(_, id)| id == board_id) {
+        return false;
+    }
+    // The target's pre-removal child index inserts before it moving up,
+    // and after it moving down. Loose non-slide layers are never moved.
     state.commit_history();
-    if state.apply(reorder_command(board_id, to)) {
+    if state.apply(reorder_command(board_id, child_index)) {
         return true;
     }
     state.history.past.pop_back();

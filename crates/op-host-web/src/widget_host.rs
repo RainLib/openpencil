@@ -558,6 +558,7 @@ impl WidgetHost {
 
     pub(crate) fn chrome_motion_pending(&self) -> bool {
         if self.editor_state.editor_ui.slide_camera.is_some()
+            || self.editor_state.editor_ui.slides_panel.landing.is_some()
             || self
                 .editor_state
                 .ui

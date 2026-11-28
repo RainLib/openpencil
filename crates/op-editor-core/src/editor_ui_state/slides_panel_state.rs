@@ -15,6 +15,8 @@
 
 use jian_core::scroll::ScrollState;
 
+use crate::EditorState;
+
 use super::EditorUiState;
 
 /// Width the rail is raised to the FIRST time the Chat tab is shown in
@@ -42,11 +44,8 @@ pub enum LeftPanelTab {
 
 /// A slides-list reorder gesture in flight.
 ///
-/// `press_y` is kept alongside the live `pointer_y` so the release can
-/// tell a click (jump to the slide) from a drag (reorder the deck) —
-/// the two are the same gesture until the pointer has travelled far
-/// enough, and deciding on release is what lets a shaky click still
-/// navigate.
+/// The gesture is a click until vertical movement crosses the threshold.
+/// Once started, returning to the press point is a no-op drop, not a click.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SlidesDrag {
     /// Index of the slide being dragged, in page order.
@@ -54,7 +53,32 @@ pub struct SlidesDrag {
     /// Where the press landed, in screen px.
     pub press_y: f32,
     /// Where the cursor is now, in screen px.
+    pub pointer_x: f32,
     pub pointer_y: f32,
+    pub started: bool,
+    pub scope: SlidesReorderScope,
+}
+
+/// Row indices are meaningful only for the page and revision that issued them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SlidesReorderScope(u64, u64, usize);
+
+impl SlidesReorderScope {
+    pub fn current(state: &EditorState) -> Self {
+        Self(
+            state.document_generation(),
+            state.document_revision(),
+            state.ui.active_page_index,
+        )
+    }
+}
+
+/// The purely visual landing cue for a move that has already committed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SlidesLanding {
+    pub row: usize,
+    pub started_ms: u64,
+    pub scope: SlidesReorderScope,
 }
 
 /// What a press on the slides panel landed on. Hover and press both
@@ -94,6 +118,7 @@ pub struct SlidesPanelState {
     pub pressed: Option<SlidesPanelTarget>,
     /// The reorder gesture in flight, once the pointer has moved.
     pub drag: Option<SlidesDrag>,
+    pub landing: Option<SlidesLanding>,
     /// Offset from the pointer to the top of a captured scrollbar thumb.
     pub scrollbar_grab: Option<f32>,
     /// Transient keyboard/assistive focus, independent of the current slide.
@@ -120,6 +145,7 @@ impl SlidesPanelState {
         let live = self.hover.is_some()
             || self.pressed.is_some()
             || self.drag.is_some()
+            || self.landing.is_some()
             || self.scrollbar_grab.is_some()
             || self.focus.is_some();
         self.scrollbar_grab = None;
@@ -128,7 +154,18 @@ impl SlidesPanelState {
         self.hover = None;
         self.pressed = None;
         self.drag = None;
+        self.landing = None;
         self.close_export_menu() || live
+    }
+
+    /// Cancel only the armed row gesture, leaving the document selection alone.
+    pub fn cancel_drag(&mut self) -> bool {
+        if self.drag.take().is_none() {
+            return false;
+        }
+        self.pressed = None;
+        self.hover = None;
+        true
     }
 
     /// Close the export dropdown. Returns whether it was open, which is
@@ -228,7 +265,15 @@ mod tests {
             drag: Some(SlidesDrag {
                 from: 2,
                 press_y: 10.0,
+                pointer_x: 50.0,
                 pointer_y: 40.0,
+                started: true,
+                scope: Default::default(),
+            }),
+            landing: Some(SlidesLanding {
+                row: 1,
+                started_ms: 100,
+                scope: Default::default(),
             }),
             export_menu_open: false,
             scroll: ScrollState { offset: 24.0 },
@@ -240,6 +285,7 @@ mod tests {
         assert_eq!(state.hover, None);
         assert_eq!(state.pressed, None);
         assert_eq!(state.drag, None);
+        assert_eq!(state.landing, None);
         // Idle again — nothing to repaint for.
         assert!(!state.clear_pointer());
     }

@@ -118,6 +118,7 @@ pub fn fold_preview_deadline(
 
 pub fn sample_editor_chrome(state: &mut EditorState, now: u64) {
     state.editor_ui.sample_editor_chrome(now);
+    crate::widgets::slides_panel_flow::sample_reorder(state, now);
     op_editor_core::editor_ui_state::run_settings::tick(state, now);
     op_editor_core::editor_ui_state::editor_menus::tick(&mut state.editor_ui, now);
 }
@@ -226,6 +227,11 @@ pub fn base_animation_deadline_ms(
     }
     if let Some(track) = &state.editor_ui.slide_camera {
         next = earliest(next, track.deadline(now_ms));
+    }
+    // The terminal paint clears this, so an overdue wake still draws the
+    // fully settled row before the animation goes idle.
+    if state.editor_ui.slides_panel.landing.is_some() {
+        next = earliest(next, now_ms.saturating_add(16));
     }
     // An animated shader fill (a `time` uniform) changes every frame with
     // no input behind it; keep frames coming while one is on screen.

@@ -103,7 +103,14 @@ impl WidgetHost {
             &self.editor_state,
             flow::selected_slide_count(&self.editor_state, &slides.chips),
         );
-        let mut widget = flow::widget(slides.active, &self.editor_state, &desc, actions.labels());
+        let mut widget = flow::widget(
+            slides.active,
+            &self.editor_state,
+            &desc,
+            actions.labels(),
+            &slides.layout,
+            self.now_ms,
+        );
         widget.thumbnails_supported = true;
         let mut cx = PaintCx { backend };
         widget.paint(
@@ -113,7 +120,7 @@ impl WidgetHost {
             &slides.chips,
             &self.editor_state.selection.set,
         );
-        self.paint_slide_thumbnails(&mut cx, slides);
+        self.paint_slide_thumbnails(&mut cx, slides, &widget);
         widget.paint_overlay(&mut cx, &slides.layout, &self.theme);
     }
 
@@ -121,18 +128,19 @@ impl WidgetHost {
         &self,
         cx: &mut op_editor_ui::widgets::PaintCx<'_>,
         slides: &SlidesFrame,
+        widget: &op_editor_ui::widgets::SlidesPanel<'_>,
     ) {
         let Some(page) = self.layout_scene.active_page() else {
             return;
         };
-        for (index, _) in slides.layout.visible_rows() {
+        for (slot, _) in slides.layout.visible_rows() {
+            let index = widget.source_index(slot);
             let Some(node) = slides.chips.get(index).and_then(|chip| page.find(&chip.id)) else {
                 continue;
             };
-            let Some(clip) = slides.layout.visible_thumb_rect(index) else {
+            let Some((thumb, clip)) = slides.layout.thumbnail_in_slot(index, slot) else {
                 continue;
             };
-            let thumb = slides.layout.thumb_rect(index);
             let bounds = node.bounds;
             if bounds.size.x <= 0.0 || bounds.size.y <= 0.0 {
                 continue;
@@ -167,12 +175,9 @@ impl WidgetHost {
         let Some(slides) = self.slides_panel_frame(w, h) else {
             return;
         };
-        let desc = flow::tab_row_desc(&self.editor_state);
-        let actions =
-            flow::action_labels(&self.editor_state, slides.layout.actions.selected_slides);
-        let widget = flow::widget(slides.active, &self.editor_state, &desc, actions.labels());
-        widget.paint_menu(
+        flow::paint_export_menu(
             &mut op_editor_ui::widgets::PaintCx { backend: backend },
+            &self.editor_state,
             &slides.layout,
             &self.theme,
         );
@@ -242,9 +247,8 @@ impl WidgetHost {
     ///
     /// Above the layer-row hover below it because when the slides tab is
     /// showing there are no layer rows under the cursor, and its tab row
-    /// sits over the tree in the other tab. A live row drag keeps
-    /// ownership wherever the pointer went, so a reorder does not cancel
-    /// the moment the cursor leaves the rail.
+    /// sits over the tree in the other tab. A drag keeps capture outside
+    /// the rail, but shows and commits an insertion only inside the list.
     ///
     /// `blocked_by_overlay` covers the chat model picker as well as the
     /// floating panels. Native resolves the picker in an EARLIER tier
@@ -261,6 +265,13 @@ impl WidgetHost {
             return (false, false);
         }
         self.dispatch_rail_pointer(point, self.last_viewport_w, self.last_viewport_h, false)
+    }
+
+    /// Mouseup may arrive before a final move (including outside the canvas).
+    pub(crate) fn update_slides_release_point(&mut self, x: f32, y: f32, w: f32, h: f32) {
+        if self.editor_state.editor_ui.slides_panel.drag.is_some() {
+            self.dispatch_rail_pointer(Point2D::new(x, y), w, h, false);
+        }
     }
 
     /// Close a slides-panel gesture. Returns whether one was in flight.
@@ -296,11 +307,7 @@ impl WidgetHost {
                         // presentation that reads it. No collaboration
                         // gate here, unlike native's twin: the web host
                         // carries no collaboration session at all.
-                        op_editor_ui::widgets::deck_boards::apply_reorder(
-                            &mut self.editor_state,
-                            &chip.id.clone(),
-                            to,
-                        );
+                        flow::commit_reorder(&mut self.editor_state, &chip.id, to, self.now_ms);
                     }
                 }
                 outcome
