@@ -1,0 +1,192 @@
+{
+  "cases": [
+    {
+      "name": "r73",
+      "tool": "Binaryen version 123 arm64 macOS",
+      "phase": "wasm-opt -Oz, CI gzip",
+      "commit": "3257666ce325d38746865393c2c8620f3021fb86",
+      "sourceWasmSha256": "f75f9aacfab2fd5474035d38b4cee22dcc3bffe9bb8d348bab3cc680edae259c",
+      "envImports": 0,
+      "rawBytes": 17849602,
+      "gzipBytes": 6284350,
+      "limit": 6291456,
+      "remainingBytes": 7106,
+      "passed": true,
+      "sections": {
+        "size": 17849602,
+        "sha256": "9243f836a11c08874c76e2ff2b1fa5ff5c6b3b141bd7157e57217eaa39199f56",
+        "code": {
+          "bytes": 15033193,
+          "functions": 11651
+        },
+        "data": {
+          "bytes": 2770875,
+          "segments": 10133
+        }
+      }
+    },
+    {
+      "name": "baseline",
+      "tool": "Binaryen version 123 arm64 macOS",
+      "phase": "wasm-opt -Oz, CI gzip",
+      "commit": "be004e5d90aa5ad5f3109af883450c9401919e2a",
+      "sourceWasmSha256": "a2923706f5b9f2de0782311a7144c6929183767848ddb8ff5ed4ead68f3110f1",
+      "envImports": 0,
+      "rawBytes": 17865722,
+      "gzipBytes": 6295882,
+      "limit": 6291456,
+      "remainingBytes": -4426,
+      "passed": false,
+      "sections": {
+        "size": 17865722,
+        "sha256": "c58fe2fd21661b766a5564eb75bae88a53171ce835acd641ef747250d03fba4c",
+        "code": {
+          "bytes": 15049187,
+          "functions": 11664
+        },
+        "data": {
+          "bytes": 2770987,
+          "segments": 10139
+        }
+      }
+    },
+    {
+      "name": "shared",
+      "tool": "Binaryen version 123 arm64 macOS",
+      "phase": "wasm-opt -Oz, CI gzip",
+      "commit": "be004e5d9 plus shared-path candidate",
+      "sourceWasmSha256": "b6be23944f0d724226cbc3e3e26cb0917ddf181b94bfe0841902622860517032",
+      "envImports": 0,
+      "rawBytes": 17861945,
+      "gzipBytes": 6294046,
+      "limit": 6291456,
+      "remainingBytes": -2590,
+      "passed": false,
+      "sections": {
+        "size": 17861945,
+        "sha256": "9e3250bfbf501db59105387c1453c75780750691d4a28e8c5d7b90120d41e50f",
+        "code": {
+          "bytes": 15045411,
+          "functions": 11663
+        },
+        "data": {
+          "bytes": 2770987,
+          "segments": 10139
+        }
+      }
+    },
+    {
+      "name": "outlined",
+      "tool": "Binaryen version 123 arm64 macOS",
+      "phase": "wasm-opt -Oz, CI gzip",
+      "commit": "be004e5d9 plus outlined-path candidate",
+      "sourceWasmSha256": "b9366da1418942dbfc00a740953c8b73663f163ffdf41d1f8395be71b3f8225f",
+      "envImports": 0,
+      "rawBytes": 17862930,
+      "gzipBytes": 6294006,
+      "limit": 6291456,
+      "remainingBytes": -2550,
+      "passed": false,
+      "sections": {
+        "size": 17862930,
+        "sha256": "898826e5eff8baf98d029fef6ec0a59739f9632442893c1702a36df5f8e21340",
+        "code": {
+          "bytes": 15046399,
+          "functions": 11663
+        },
+        "data": {
+          "bytes": 2770984,
+          "segments": 10139
+        }
+      }
+    },
+    {
+      "name": "rail",
+      "tool": "Binaryen version 123 arm64 macOS",
+      "phase": "wasm-opt -Oz, CI gzip",
+      "commit": "be004e5d9 plus shared semantic rail candidate",
+      "sourceWasmSha256": "a77170c2cde717e449aefb7fc8aa15e1cee02e6e9c56cce79b98082ec1673e0c",
+      "envImports": 0,
+      "rawBytes": 17863373,
+      "gzipBytes": 6294648,
+      "limit": 6291456,
+      "remainingBytes": -3192,
+      "passed": false,
+      "sections": {
+        "size": 17863373,
+        "sha256": "c1785f17276f565bdbe0ef00b9c01efc7cfc2453d3a18394dd2cb321efd871ad",
+        "code": {
+          "bytes": 15046840,
+          "functions": 11665
+        },
+        "data": {
+          "bytes": 2770984,
+          "segments": 10139
+        }
+      }
+    }
+  ],
+  "fallback": {
+    "variant": "explicit -Oz --converge experiment",
+    "rawBytes": 17857736,
+    "envImports": 0,
+    "gzipBytes": 6284993,
+    "limit": 6291456,
+    "margin": 6463,
+    "sections": {
+      "size": 17857736,
+      "sha256": "62906c471229f1953d557bebeb1ec66ae3fae96703967b7a30f021c3949c6e9b",
+      "code": {
+        "bytes": 15041217,
+        "functions": 11648
+      },
+      "data": {
+        "bytes": 2770987,
+        "segments": 10139
+      }
+    },
+    "sameExternallyTestedWasm": true
+  },
+  "checks": {
+    "view": [
+      820,
+      900,
+      2
+    ],
+    "lane": "original-narrow",
+    "comparisons": 17,
+    "checked": 170,
+    "selectedPdfSha256": "a07305e9c4f76d6eb071aae08569772e52a1f799b3c9ee8cb8e5c54661a15b1f"
+  },
+  "sameLegacySha256": {
+    "webFallback": {
+      "web-cap/1298-2x-authored.op": "0bf859329f123aa3b88f58bf03218066a8ce40299959e72ef739b62ba6a104ff",
+      "web-cap/1298-2x-file-authored.png": "cb802333e4506ed6c996d6efb4d565460aad61f062be19eec20c1e7b2dcf3aa7",
+      "web-cap/1298-2x-file-authored.svg": "02b3ff90952a2b570324ec0b1972f762adfa80d449316805eaf3bb5004590047",
+      "web-cap/820-2x-authored.op": "0bf859329f123aa3b88f58bf03218066a8ce40299959e72ef739b62ba6a104ff",
+      "web-cap/820-2x-file-authored.png": "cb802333e4506ed6c996d6efb4d565460aad61f062be19eec20c1e7b2dcf3aa7",
+      "web-cap/820-2x-file-authored.svg": "02b3ff90952a2b570324ec0b1972f762adfa80d449316805eaf3bb5004590047",
+      "web-alignment/1298-2x-aligned.op": "767d869c836181252c91f16e4a1ea59d6659cd4167f2a759be6f0fd60243164a",
+      "web-alignment/820-2x-aligned.op": "767d869c836181252c91f16e4a1ea59d6659cd4167f2a759be6f0fd60243164a",
+      "web-context/1298-2x-context.op": "9e366916a3578487e6cec34207ee9cf9afe13c229ae651729b5a96dc93832a35",
+      "web-context/820-2x-context.op": "9e366916a3578487e6cec34207ee9cf9afe13c229ae651729b5a96dc93832a35"
+    },
+    "nativeIntegrated": {
+      "skia-cap/1298-2x-saved.op": "180b3ef1dff66229e65e79a0264b75f7f14e37fdcf23f4ebb3f1249783f1511f",
+      "skia-cap/820-2x-saved.op": "180b3ef1dff66229e65e79a0264b75f7f14e37fdcf23f4ebb3f1249783f1511f",
+      "native-files/file-none-1x.png": "247afea8b18759de417141424c5fe3241559eaad5bda01657f361af936fb4cbb",
+      "native-files/file-none-2x.png": "603e633fb4f686e4d737d658241d748fe1f7a9d17043149f10bfa90eaa9274ae",
+      "native-files/file-none.svg": "b31ae939524332c4478665f6d9777967a295b8450d8d606751e34560e8f236e7",
+      "native-files/file-round-1x.png": "9ad79ae6bb8c3a2a4a39e9e97475535d54d9eff369a238f84e033f8c761a5c16",
+      "native-files/file-round-2x.png": "bbc9a994b12118ea825e2b352b3e289c71b76d1d71ecf6fe55abeabc6b3d1a5d",
+      "native-files/file-round.svg": "f83d045af57250925fc6b6cb8b1eece87f70e6892e09860ad5308bb168b3b180",
+      "native-files/file-square-1x.png": "79a1e775fcc61035986a7bbb7d6b6e7649df4fb6ad134a45f7966059933ca3a4",
+      "native-files/file-square-2x.png": "dc84761d0da205c18d2fc7f126a325f66447081280c5e1224ccebb54ba9a6e3d",
+      "native-files/file-square.svg": "b1c63045a000e25ce120afbda7b89a46f8efd53c34b91a9d18ee591263f662c4",
+      "skia-alignment/1298-aligned.op": "32f4f1f5f6b4acbe6075f8ada56358ab68aaeec87388562e501f81274e7361d5",
+      "skia-alignment/820-aligned.op": "32f4f1f5f6b4acbe6075f8ada56358ab68aaeec87388562e501f81274e7361d5",
+      "skia-context/1298-context.op": "0094f235c87a13d1e1fb6cd3346dfdba360265251f72c68a46170a643d331e1e",
+      "skia-context/820-context.op": "0094f235c87a13d1e1fb6cd3346dfdba360265251f72c68a46170a643d331e1e"
+    }
+  }
+}
