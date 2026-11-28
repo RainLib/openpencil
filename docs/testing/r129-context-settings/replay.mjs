@@ -99,11 +99,11 @@ async function observe(b,base,file,w,h) {
     await absent(ROOT);
     await focused(trigger);
   };
-  const checked=async (id,value)=>{
-    const row=await find(id,'menuitemcheckbox');
-    assert.equal(row.checked,String(value),row.label);
-    return row;
-  };
+  // Trusted input returns before the next canvas and accessibility frame.
+  const checked=(id,value)=>until(async()=>{
+    const row=await lookup(id,'menuitemcheckbox');
+    return row?.checked===String(value)&&row;
+  },`checked ${id} ${value}`);
   const toggle=async (id,value,field)=>{
     await b.click(center((await find(id)).box));
     await focused(id);
