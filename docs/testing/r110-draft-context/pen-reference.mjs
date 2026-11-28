@@ -167,6 +167,16 @@ await withChrome(async b=>{
     await chipCaret(); await take('multi-caret-start');
     await key('Backspace',8); await take('remove-multi-with-text',true);
     await b.key('z','KeyZ',meta); await take('draft-undo');
+    if(process.env.R110_MULTI_CLEAR==='1') {
+      await draftEnd();
+      await b.key('a','KeyA',meta);
+      await key('Backspace',8);
+      await key('Backspace',8);
+      const start=await take('focused-empty-multi',true);
+      assert(start.active&&start.canvas.count==='2'&&!start.chips.length,'focused empty draft, two canvas layers');
+      await b.click(blank);
+      await take('first-blank-after-empty-multi',true);
+    }
     await b.click(second,{modifiers:8}); await take('selection-change-after-remove');
 
     // A real select-all determines whether a text range includes the token.

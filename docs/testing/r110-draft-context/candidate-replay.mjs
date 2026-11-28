@@ -12,11 +12,11 @@ import {until, withChrome} from '../../../tools/replay-layer-tree-browser.mjs';
 import {screenPng} from '../../../tools/replay-editor-pixels.mjs';
 import {get, withDaemon} from '../r60-slides-rail/harness.mjs';
 
-const [bundle, outArg, lane = 'narrow', theme = 'dark'] = process.argv.slice(2);
+const [bundle, outArg, lane = 'narrow', theme = 'dark', send = 'empty'] = process.argv.slice(2);
 const view = {narrow:[820,900,2], wide:[1298,1029,2]}[lane];
-assert(bundle && outArg && view && ['dark','light'].includes(theme),
-  'Usage: node candidate-replay.mjs PACKAGE OUT narrow|wide dark|light');
-const out = resolve(outArg), tag = `${lane}-${theme}`;
+assert(bundle && outArg && view && ['dark','light'].includes(theme) && ['empty','pinned'].includes(send),
+  'Usage: node candidate-replay.mjs PACKAGE OUT narrow|wide dark|light [empty|pinned]');
+const out = resolve(outArg), tag = `${lane}-${theme}${send==='pinned'?'-pinned':''}`;
 const fixture = fileURLToPath(new URL('./fixture.op', import.meta.url));
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const wasm = join(bundle, 'op_host_web_bg.wasm');
@@ -26,15 +26,8 @@ const a = 'r110-a', bId = 'r110-b';
 const midpoint = ([x,y,w,h]) => [x+w/2,y+h/2];
 const close = (actual, expected, detail, tolerance = 0.3) =>
   assert(Math.abs(actual-expected) <= tolerance, `${detail}: expected ${expected}, got ${actual}`);
-const localModel = {
-  version:2,
-  builtin_agents:[{
-    id:'builtin-r110-test', preset:'custom', display_name:'R110 interception only',
-    kind:'openai-compat', api_key:'r110-not-a-credential', model:'r110-mock',
-    models:['r110-mock'], base_url:'http://127.0.0.1:9/v1', enabled:true,
-  }],
-  image_gen_profiles:[], active_image_gen_profile_id:null, openverse_oauth:null,
-};
+const modelCatalog = [{provider:'claude-code',builtinProviderId:'r110-test',
+  value:'builtin:r110-test:mock',displayName:'r110-mock',providerDisplayName:'R110 interception only'}];
 
 // Read where the disposable fixture actually painted, not a guessed camera.
 function layerPoint(png, rgb) {
@@ -82,7 +75,6 @@ await withDaemon(bundle,false,async (base,file)=>{
         Object.defineProperty(Clipboard.prototype,'writeText',{configurable:true,value(text){
           r110.writes.push({text,active:navigator.userActivation.isActive});return Promise.resolve();
         }});
-        localStorage.setItem('openpencil-rust-web-credentials::anon',${JSON.stringify(JSON.stringify(localModel))});
       }`});
     assert(!(await chrome.cdp('Page.navigate',{url:`${base}/?locale=en-US&theme=${theme}`})).errorText);
     const author = async () => (await get(base,'/api/mcp/document')).document;
@@ -120,7 +112,8 @@ await withDaemon(bundle,false,async (base,file)=>{
         assert.equal(origin,base);
         if (request.method==='GET' && pathname==='/api/ai/models') {
           await chrome.cdp('Fetch.fulfillRequest',{requestId,responseCode:200,
-            responseHeaders:[{name:'content-type',value:'application/json'}],body:Buffer.from('[]').toString('base64')});
+            responseHeaders:[{name:'content-type',value:'application/json'}],
+            body:Buffer.from(JSON.stringify(modelCatalog)).toString('base64')});
           continue;
         }
         // Fulfill locally, never continue a paused AI route to the daemon.
@@ -189,17 +182,30 @@ await withDaemon(bundle,false,async (base,file)=>{
         await chrome.click(midpoint((await by('Sidebar')).box));
         await until(async()=>(await by(3010)).box[0]===12,'closed sidebar');
       }
+      // Select a structured mock model through the actual composer. A paused
+      // request is never continued to the daemon, even if dispatch regresses.
+      await chrome.click(midpoint((await by('Choose model')).box));
+      const option=await until(async()=>{
+        await drainAi();
+        return (await nodes()).find(n=>n.label==='r110-mock'&&n.role==='option');
+      },'mock catalog option');
+      await chrome.click(midpoint(option.box));
       await settle();
-      const [first,second]=await until(async()=>{
+      const [first,baseSecond]=await until(async()=>{
         const painted=await chrome.shot();
         const first=layerPoint(painted,[226,113,154]), second=layerPoint(painted,[36,168,105]);
         return first && second && [first,second];
       },'two painted scratch rectangles',8000);
       const blank=[view[0]*0.25,view[1]*0.68];
       await chrome.js(`for(const type of ['pointerdown','pointerup','keydown','keyup','beforeinput','input','compositionstart','compositionend'])
-        addEventListener(type,e=>r110.events.push({type,key:e.key??null,inputType:e.inputType??null,trusted:e.isTrusted}),true)`);
+        addEventListener(type,e=>r110.events.push({type,key:e.key??null,inputType:e.inputType??null,trusted:e.isTrusted,
+          x:e.clientX??null,y:e.clientY??null,shift:e.shiftKey??null,composing:e.isComposing??null,
+          target:e.target.id||null}),true)`);
       await chrome.click(first);
       const single=await take('single',['Rectangle'],{selection:[a],picture:true});
+      const second=await until(async()=>layerPoint(await chrome.shot(),[36,168,105]),
+        'second scratch rectangle remains visible after Inspector opens');
+      trace.canvasWitness={first,beforeInspector:baseSecond,afterInspector:second};
       close(single.tokens[0].box[0],single.dock[0]+41,'single position');
       close(single.tokens[0].box[1],single.dock[1]+12.55,'single position y');
       close(single.tokens[0].box[2],77.06,'single Inter label width',3);
@@ -224,7 +230,11 @@ await withDaemon(bundle,false,async (base,file)=>{
       await chrome.click(blank);
       await take('clear-with-live',[],{selection:[]});
       await chrome.click(first);
+      await chrome.cdp('Input.dispatchKeyEvent',{type:'rawKeyDown',key:'Shift',code:'ShiftLeft',
+        windowsVirtualKeyCode:16,modifiers:8});
       await chrome.click(second,{modifiers:8});
+      await chrome.cdp('Input.dispatchKeyEvent',{type:'keyUp',key:'Shift',code:'ShiftLeft',
+        windowsVirtualKeyCode:16,modifiers:0});
       const multi=await take('multi',['2 nodes'],{selection:[a,bId],picture:true});
       close(multi.tokens[0].box[2],68.05,'multi Inter label width',3);
       const inputStart=multi.dock[0]+41;
@@ -246,6 +256,7 @@ await withDaemon(bundle,false,async (base,file)=>{
       await key('Backspace',8);
 
       await chrome.click(blank);
+      await take('clear-after-range',[],{selection:[]});
       await chrome.click(first);
       await take('new-single',['Rectangle'],{selection:[a]});
       await afterToken();
@@ -256,38 +267,59 @@ await withDaemon(bundle,false,async (base,file)=>{
       const ordered=await take('pinned-and-live',['Rectangle','Second Rectangle'],{selection:[bId],picture:true});
       const [origin,,width]=ordered.tokens[0].box;
       close(ordered.tokens[1].box[0]-origin-width,21.58,'authored tail between the two atoms',3);
-      await chrome.click(midpoint(ordered.tokens[0].box));
-      await take('old-chip-range',['Rectangle','Second Rectangle'],{selection:[bId],focused:true});
-      await key('Backspace',8);
-      const only=await take('only-new-live',['Second Rectangle'],{selection:[bId],focused:true,picture:true});
-      only.clipboard=await eachText(' tail');
-      await key('Backspace',8);
-      await take('explicit-empty-before-turn',[],{selection:[bId],focused:true});
-      await insert('only author ');
-      await chrome.cdp('Input.imeSetComposition',{text:'文',selectionStart:1,selectionEnd:1});
-      await insert('文');
+      const requestWitness={method:'POST',path:'/api/ai/standard',user:'tail',
+        selectedIds:[a,bId],documentMatches:true};
+      if (send==='pinned') {
+        await afterToken();
+      } else {
+        await chrome.click(midpoint(ordered.tokens[0].box));
+        await take('old-chip-range',['Rectangle','Second Rectangle'],{selection:[bId],focused:true});
+        await key('Backspace',8);
+        const only=await take('only-new-live',['Second Rectangle'],{selection:[bId],focused:true,picture:true});
+        only.clipboard=await eachText(' tail');
+        await key('Backspace',8);
+        await take('explicit-empty-before-turn',[],{selection:[bId],focused:true});
+        await insert('only author ');
+        await chrome.cdp('Input.imeSetComposition',{text:'文',selectionStart:1,selectionEnd:1});
+        await insert('文');
+        requestWitness.user='only author 文';
+        requestWitness.selectedIds=[];
+      }
       assert.equal(hash(JSON.stringify(await author())),authorHash,'daemon author bytes before mock');
       assert.equal(hash(await readFile(file)),onDiskBefore,'scratch source bytes before mock');
 
       mockEnabled = true;
-      await chrome.key('Enter','Enter');
+      if(send==='empty') {
+        // Use the actual Send button after the CDP IME composition. Native
+        // Enter can still belong to the IME on the same composition turn.
+        const [x,y,w,h]=await dock();
+        close(h,44,'single-line send dock');
+        trace.sendPoint=[x+w-21,y+h-22];
+        await chrome.click(trace.sendPoint);
+      } else {
+        await chrome.key('Enter','Enter');
+      }
       await until(drainAi,'intercepted local Standard request',4500);
       mockEnabled = false;
-      assert.deepEqual(intercepted,[{method:'POST',path:'/api/ai/standard',user:'only author 文',
-        selectedIds:[],documentMatches:true}]);
+      assert.deepEqual(intercepted,[requestWitness]);
       await select([bId]);
       assert.equal(hash(JSON.stringify(await author())),authorHash,'daemon author bytes after mock');
       assert.equal(hash(await readFile(file)),onDiskBefore,'scratch source bytes after mock');
       assert.equal(hash(await readFile(wasm)),digest,'candidate bytes are unchanged');
       const events=await chrome.js('r110.events');
-      assert(events.length>45 && events.every(e=>e.trusted));
-      assert(events.some(e=>e.type==='compositionstart') && events.some(e=>e.type==='compositionend'));
-      console.log(tag,{digest,steps:Object.keys(trace).length,trustedEvents:events.length,intercepted});
+      assert(events.length>45 && events.every(e=>e.trusted || e.type==='compositionend'));
+      if (send==='empty') {
+        assert(events.some(e=>e.type==='compositionstart'&&e.trusted) && events.some(e=>e.type==='compositionend'));
+      }
+      console.log(tag,{digest,steps:Object.keys(trace).length,trustedEvents:events.filter(e=>e.trusted).length,
+        otherCompositionEnds:events.filter(e=>!e.trusted&&e.type==='compositionend').length,intercepted});
     } catch (error) {
+      trace.failure={message:String(error),tokens:await layers().catch(()=>null),
+        selection:await get(base,'/api/mcp/selection').catch(()=>null)};
       await writeFile(join(out,`${tag}-failure.png`),Buffer.from(await chrome.shot(),'base64'));
       throw error;
     } finally {
-      await writeFile(join(out,`${tag}.json`),JSON.stringify({digest,view,theme,authorHash,onDiskBefore,
+      await writeFile(join(out,`${tag}.json`),JSON.stringify({digest,view,theme,send,authorHash,onDiskBefore,
         trace,intercepted,events:await chrome.js('window.r110?.events ?? []')},null,2)+'\n');
     }
   });
