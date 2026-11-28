@@ -126,6 +126,7 @@ pub mod run_quality;
 pub mod site_import;
 pub mod site_import_error;
 pub mod site_import_route;
+pub mod svg_generation;
 #[cfg(all(test, not(target_os = "windows")))]
 mod table_snapshot_export_tests;
 #[cfg(test)]
