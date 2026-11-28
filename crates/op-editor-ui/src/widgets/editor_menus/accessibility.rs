@@ -26,6 +26,7 @@ const LAYER_COPY: u64 = 71_258;
 const LAYER_PASTE: u64 = 71_259;
 const LAYER_STACK_FRONT: u64 = 71_260;
 const LAYER_STACK_BACK: u64 = 71_261;
+const LAYER_PASTE_REPLACE: u64 = 71_262;
 const COPY_MENU: u64 = 71_270;
 const COPY_SVG: u64 = 71_271;
 const COPY_PNG: u64 = 71_272;
@@ -62,9 +63,10 @@ fn layer_items(
             let id = match action {
                 LayerContextAction::Copy => LAYER_COPY,
                 LayerContextAction::Paste => LAYER_PASTE,
+                LayerContextAction::PasteToReplace => LAYER_PASTE_REPLACE,
                 _ => {
                     // Preserve semantic IDs of every existing row even though
-                    // Copy and Paste occupy new visual and keyboard positions.
+                    // clipboard actions occupy new visual and keyboard positions.
                     let id = match action {
                         LayerContextAction::BringToFront => LAYER_STACK_FRONT,
                         LayerContextAction::SendToBack => LAYER_STACK_BACK,

@@ -187,6 +187,34 @@ fn apply_layer_context_ids(
             }
             LayerContextStep::Done
         }
+        (A::PasteToReplace, T::Layer(id)) => {
+            if state.editor_ui.editor_menus.layer_row.as_ref() == Some(&id) {
+                let source = match ids {
+                    LayerContextIds::Sequential(next) => {
+                        if !state.can_replace_layer_from_clipboard(&id) {
+                            return Ok(LayerContextStep::Done);
+                        }
+                        let mut allocator =
+                            SequentialIdAllocator::for_document(&state.doc, **next)?;
+                        let source = state.replace_layer_from_clipboard(&id, &mut allocator)?;
+                        if source.is_some() {
+                            **next = allocator.next_counter();
+                        }
+                        source
+                    }
+                    LayerContextIds::Allocator(allocator) => {
+                        state.replace_layer_from_clipboard(&id, *allocator)?
+                    }
+                };
+                if let Some(source) = source {
+                    state
+                        .editor_ui
+                        .editor_menus
+                        .return_to_replacement_source(source);
+                }
+            }
+            LayerContextStep::Done
+        }
         (A::Duplicate, T::Layer(id)) => {
             // Act on the whole multi-selection when the right-clicked
             // row is part of it; otherwise retarget to just this row.

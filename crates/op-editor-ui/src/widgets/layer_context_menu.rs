@@ -41,6 +41,7 @@ pub enum LayerContextAction {
     Copy,
     CopyAs,
     Paste,
+    PasteToReplace,
     Duplicate,
     BringToFront,
     SendToBack,
@@ -74,7 +75,7 @@ impl LayerContextAction {
     pub fn restores_layer_row(self) -> bool {
         matches!(
             self,
-            Self::Copy | Self::Paste | Self::BringToFront | Self::SendToBack
+            Self::Copy | Self::Paste | Self::PasteToReplace | Self::BringToFront | Self::SendToBack
         )
     }
 }
@@ -114,6 +115,12 @@ const LAYER_ROWS: &[Row] = &[
         icon: Icon::Copy,
         action: LayerContextAction::Paste,
         label_key: "menu.paste",
+        destructive: false,
+    },
+    Row {
+        icon: Icon::Copy,
+        action: LayerContextAction::PasteToReplace,
+        label_key: "layerMenu.pasteToReplace",
         destructive: false,
     },
     Row {
@@ -234,6 +241,7 @@ pub struct LayerContextMenu {
     can_copy: bool,
     can_copy_as: bool,
     can_paste: bool,
+    can_replace: bool,
     copy_open: bool,
     copy_item_focused: bool,
     alpha: f32,
@@ -265,7 +273,8 @@ impl LayerContextMenu {
                 .filter(|row| match row.action {
                     LayerContextAction::Copy
                     | LayerContextAction::CopyAs
-                    | LayerContextAction::Paste => rail,
+                    | LayerContextAction::Paste
+                    | LayerContextAction::PasteToReplace => rail,
                     LayerContextAction::BringToFront | LayerContextAction::SendToBack => can_stack,
                     LayerContextAction::GroupSelection => rail || can_group,
                     // TS `requireBoolean` rows (`layer-context-menu.tsx:35-57`).
@@ -316,6 +325,8 @@ impl LayerContextMenu {
             if super::editor_menus::can_copy_layer_svg(state, id));
         let can_paste = can_copy
             && matches!(&menu.target, LayerContextTarget::Layer(id) if state.can_paste_layer_clipboard(id));
+        let can_replace = can_copy
+            && matches!(&menu.target, LayerContextTarget::Layer(id) if state.can_replace_layer_from_clipboard(id));
         Self {
             id: WidgetId::new(3000),
             theme: if rail {
@@ -330,6 +341,7 @@ impl LayerContextMenu {
             can_copy,
             can_copy_as,
             can_paste,
+            can_replace,
             copy_open: ui.editor_menus.copy_as.open,
             copy_item_focused: ui.editor_menus.copy_as.item_focused.is_some(),
             key_row: if rail {
@@ -410,6 +422,7 @@ impl LayerContextMenu {
             LayerContextAction::Copy => self.can_copy,
             LayerContextAction::CopyAs => self.can_copy_as,
             LayerContextAction::Paste => self.can_paste,
+            LayerContextAction::PasteToReplace => self.can_replace,
             LayerContextAction::GroupSelection => !self.rail || self.can_group,
             _ => true,
         }

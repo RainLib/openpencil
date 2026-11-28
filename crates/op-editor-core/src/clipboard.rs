@@ -19,6 +19,9 @@ mod layer_json;
 #[path = "clipboard_layer_position.rs"]
 mod layer_position;
 
+#[path = "clipboard_layer_replace.rs"]
+mod layer_replace;
+
 #[path = "clipboard_layer_target.rs"]
 mod layer_target;
 

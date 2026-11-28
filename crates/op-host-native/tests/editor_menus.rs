@@ -15,6 +15,8 @@ mod container_clipboard;
 mod copy_feedback;
 #[path = "editor_menus/document_clipboard.rs"]
 mod document_clipboard;
+#[path = "editor_menus/replace_clipboard.rs"]
+mod replace_clipboard;
 #[path = "editor_menus/stack_order.rs"]
 mod stack_order;
 #[path = "editor_menus/tailwind.rs"]

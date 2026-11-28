@@ -13,7 +13,7 @@ from layer_copy_as_replay import CHILD, OPENER, PARENT, PROBE, SVG, CopyReplay, 
 from layer_copy_html_probe import PROBE as TEXT_PROBE, own_text
 
 FRONT, BACK = "Bring to Front", "Send to Back"
-MENU = ["Rename","Copy","Copy as","Paste","Duplicate",FRONT,BACK,"Group Selection",
+MENU = ["Rename","Copy","Copy as","Paste","Paste to replace","Duplicate",FRONT,BACK,"Group Selection",
         "Create Component","Toggle Lock","Toggle Visibility","Delete"]
 
 
@@ -65,6 +65,8 @@ class StackReplay(CopyReplay):
         assert [row[1] for row in layout]==MENU,layout
         items={name:bounds for _,name,bounds,_ in layout}
         bottom=lambda name:items[name][1]+items[name][3]
+        assert items["Paste to replace"][1]-bottom("Paste")==0
+        assert next(off for _,name,_,off in layout if name=="Paste to replace")
         assert items[FRONT][1]-bottom("Duplicate")==9
         assert items[BACK][1]-bottom(FRONT)==0
         assert items["Group Selection"][1]-bottom(BACK)==9

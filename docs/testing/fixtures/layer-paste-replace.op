@@ -1,0 +1,43 @@
+{
+  "version": "1.1",
+  "name": "Layers paste-to-replace scratch",
+  "children": [
+    {
+      "id": "root-neighbor", "type": "rectangle", "name": "Root Neighbor",
+      "x": 63, "y": 210, "width": 33, "height": 26,
+      "fill": [{"type": "solid", "color": "#C8A045"}]
+    },
+    {
+      "id": "root-target", "type": "rectangle", "name": "Root Target",
+      "x": 105, "y": 138, "width": 53, "height": 59, "rotation": -90,
+      "fill": [{"type": "solid", "color": "#305DD9"}]
+    },
+    {
+      "id": "root-source", "type": "rectangle", "name": "Root Source",
+      "x": 48, "y": 53, "width": 45, "height": 38,
+      "fill": [{"type": "solid", "color": "#E54937"}]
+    },
+    {
+      "id": "replace-frame", "type": "frame", "name": "Replace Frame",
+      "x": 20, "y": 300, "width": 241, "height": 245, "layout": "none",
+      "fill": [{"type": "solid", "color": "#34323D"}],
+      "children": [
+        {
+          "id": "nested-neighbor", "type": "rectangle", "name": "Nested Neighbor",
+          "x": 28, "y": 183, "width": 35, "height": 34,
+          "fill": [{"type": "solid", "color": "#CEAAF1"}]
+        },
+        {
+          "id": "nested-target", "type": "rectangle", "name": "Nested Target",
+          "x": 72, "y": 106, "width": 54, "height": 53,
+          "fill": [{"type": "solid", "color": "#AA3DDD"}]
+        },
+        {
+          "id": "nested-source", "type": "rectangle", "name": "Nested Source",
+          "x": 31, "y": 28, "width": 41, "height": 33, "rotation": -90,
+          "fill": [{"type": "solid", "color": "#178C57"}]
+        }
+      ]
+    }
+  ]
+}

@@ -2,6 +2,7 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "layerMenu.pasteToReplace" => "貼上並取代",
         "layerMenu.copyAs" => "複製為",
         "layerMenu.copyAsHtml" => "複製為 HTML + CSS",
         "layerMenu.copyAsTailwind" => "複製為 HTML + Tailwind",

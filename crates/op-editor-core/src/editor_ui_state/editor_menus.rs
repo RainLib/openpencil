@@ -55,6 +55,9 @@ pub struct EditorMenus {
     pub shape_shelf: bool,
     /// Only the Layers panel row entry has the R8 appearance and return target.
     pub layer_row: Option<NodeId>,
+    // A successful replacement removes the invoking row. Keep its rail
+    // anchor through exit, but hand focus to the surviving source.
+    replacement_source: Option<NodeId>,
     pub copy_as: CopyAsMenu,
     /// Set by a host with a real, supported PNG clipboard destination.
     pub layer_png_copy_available: bool,
@@ -116,6 +119,7 @@ impl EditorMenus {
             self.shape_first = 0;
         } else {
             self.copy_as = CopyAsMenu::default();
+            self.replacement_source = None;
         }
         self.set_motion(
             kind,
@@ -125,6 +129,10 @@ impl EditorMenus {
                 to: 1.0,
             }),
         );
+    }
+
+    pub fn return_to_replacement_source(&mut self, id: NodeId) {
+        self.replacement_source = Some(id);
     }
 }
 
@@ -170,6 +178,7 @@ pub fn tick(ui: &mut EditorUiState, now: u64) {
     if ui.layer_context_menu.is_none() {
         menus.layer = None;
         menus.layer_row = None;
+        menus.replacement_source = None;
     }
     if menus.layer_row.is_none() || ui.layer_context_menu.is_none() {
         menus.copy_as = CopyAsMenu::default();
@@ -198,7 +207,11 @@ pub fn tick(ui: &mut EditorUiState, now: u64) {
             MenuKind::Layer => {
                 ui.layer_context_menu = None;
                 menus.copy_as = CopyAsMenu::default();
-                menus.layer_row.take().map(MenuFocus::LayerRow)
+                menus
+                    .replacement_source
+                    .take()
+                    .or(menus.layer_row.take())
+                    .map(MenuFocus::LayerRow)
             }
         };
         menus.row_focus = None;
