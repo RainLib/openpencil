@@ -2,7 +2,7 @@
 //! #272).
 
 use super::*;
-use crate::payload::load_canonical;
+use crate::payload::{load_canonical, normalize_legacy_value};
 use jian_ops_schema::node::PenNode;
 use op_editor_core::PenNodeExt;
 
@@ -76,6 +76,282 @@ fn pen_dev_linear_gradient_rotation_maps_to_op_angle() {
     let mut fill = json!([{ "type": "gradient", "gradientType": "linear", "rotation": 90 }]);
     assert!(convert_paints(&mut fill));
     assert_eq!(fill[0]["rotation"], 270.0);
+    assert_eq!(
+        fill[0]["boxGeometry"],
+        json!({"center": [0.5, 0.5], "length": 1.0})
+    );
+}
+
+struct LinearPose {
+    rotation: f64,
+    center: [Option<f64>; 2],
+    length: f64,
+    endpoints: [[f64; 2]; 2],
+}
+
+// R135's live Copy values from the baseline, start, near-edge end and
+// free-end gestures. None is an absent JSON component, not an explicit zero.
+const R135_POSES: [LinearPose; 4] = [
+    LinearPose {
+        rotation: -90.0,
+        center: [None, Some(0.0)],
+        length: 1.0,
+        endpoints: [[0.0, 0.0], [68.0, 0.0]],
+    },
+    LinearPose {
+        rotation: -118.61045966596521,
+        center: [Some(0.375), Some(-0.3409090909090909)],
+        length: 1.4238595552433715,
+        endpoints: [[-17.0, -15.0], [68.0, 0.0]],
+    },
+    LinearPose {
+        rotation: -128.33334010909863,
+        center: [Some(0.6323529411764706), None],
+        length: 1.6122905969018524,
+        endpoints: [[0.0, 0.0], [86.0, 22.0]],
+    },
+    LinearPose {
+        rotation: -138.09097000354052,
+        center: [Some(0.6323529411764706), Some(0.7045454545454546)],
+        length: 1.8934144181717791,
+        endpoints: [[0.0, 0.0], [86.0, 31.0]],
+    },
+];
+
+fn pen_pose(pose: &LinearPose) -> Value {
+    let center: Map<String, Value> = ["x", "y"]
+        .into_iter()
+        .zip(pose.center)
+        .filter_map(|(key, value)| value.map(|value| (key.to_owned(), json!(value))))
+        .collect();
+    json!({
+        "type": "gradient", "gradientType": "linear", "enabled": true,
+        "rotation": pose.rotation, "center": center, "size": {"height": pose.length},
+        "colors": [{"color": "#08bb68", "position": 0}, {"color": "#d92bfc", "position": 1}],
+    })
+}
+
+fn pen_path(fill: Value) -> Value {
+    json!({
+        "type": "path", "id": "path", "x": 22, "y": 98, "width": 68, "height": 22,
+        "geometry": "M0 0H68V22H0Z", "fill": fill,
+    })
+}
+
+fn pen_page(path: Value) -> Value {
+    json!({"version": "2.26", "children": [{"type": "page", "id": "page", "children": [path]}]})
+}
+
+fn first_fill(value: &Value) -> &Value {
+    &value["pages"][0]["children"][0]["fill"][0]
+}
+
+fn normalized_pen_paint(paint: Value) -> Value {
+    let mut source = pen_page(pen_path(paint));
+    let mut diagnostics = Vec::new();
+    assert!(normalize_legacy_value(&mut source, &mut diagnostics));
+    assert!(diagnostics.is_empty());
+    first_fill(&source).clone()
+}
+
+fn assert_pose(fill: &Value, pose: &LinearPose) {
+    assert_eq!(fill["type"], "linear_gradient");
+    assert!(fill.get("rotation").is_none());
+    let angle = fill["angle"].as_f64().expect("canonical f64 angle");
+    let box_geometry = &fill["boxGeometry"];
+    let center: [f64; 2] =
+        std::array::from_fn(|axis| box_geometry["center"][axis].as_f64().expect("box center"));
+    let length = box_geometry["length"].as_f64().expect("box length");
+    // Allow JSON decimal parser roundoff, well below an f32 truncation.
+    assert!((angle + pose.rotation).abs() < 1e-12);
+    for (actual, expected) in center.into_iter().zip(pose.center) {
+        assert!((actual - expected.unwrap_or(0.5)).abs() < 1e-14);
+    }
+    assert!((length - pose.length).abs() < 1e-14);
+
+    // Convert the normalized line back to the 68 × 22 witness's local
+    // coordinates. Do not treat the screen-pixel line as its projection.
+    let angle = angle.to_radians();
+    let direction = [angle.sin(), -angle.cos()];
+    for (sign, expected) in [-1.0, 1.0].into_iter().zip(pose.endpoints) {
+        for (axis, extent) in [68.0, 22.0].into_iter().enumerate() {
+            let actual = (center[axis] + sign * length * direction[axis] * 0.5) * extent;
+            assert!(
+                (actual - expected[axis]).abs() < 1e-10,
+                "{fill}: {actual} != {expected:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn pen_dev_linear_geometry_matches_r135_endpoint_copies_in_raw_normalization() {
+    for pose in &R135_POSES {
+        let paint = normalized_pen_paint(pen_pose(pose));
+        assert_pose(&paint, pose);
+        assert_eq!(paint["angle"].as_f64(), Some(-pose.rotation));
+        assert_eq!(
+            paint["boxGeometry"],
+            json!({"center": pose.center.map(|v| v.unwrap_or(0.5)), "length": pose.length}),
+        );
+        assert_eq!(
+            paint["stops"],
+            json!([
+                {"color": "#08bb68", "offset": 0.0}, {"color": "#d92bfc", "offset": 1.0},
+            ])
+        );
+    }
+}
+
+#[test]
+fn pen_dev_linear_stroke_uses_the_same_raw_paint_conversion() {
+    let pose = &R135_POSES[1];
+    let mut path = pen_path(json!("#808080"));
+    path["stroke"] = pen_pose(pose);
+    path["strokeWidth"] = json!(2);
+    let mut source = pen_page(path);
+    assert!(normalize_legacy_value(&mut source, &mut Vec::new()));
+    let stroke = &source["pages"][0]["children"][0]["stroke"];
+    assert_eq!(stroke["thickness"], 2);
+    assert_pose(&stroke["fill"][0], pose);
+}
+
+#[test]
+fn pen_dev_linear_defaults_ignore_width_and_preserve_small_literal_angles() {
+    // No gradientType, no center or height. Width is ignored even if bound.
+    let paint = normalized_pen_paint(json!({"type": "gradient", "size": {"width": "$ignored"}}));
+    assert_eq!(paint["angle"], 0.0);
+    assert_eq!(
+        paint["boxGeometry"],
+        json!({"center": [0.5, 0.5], "length": 1.0})
+    );
+
+    // Adding 360 before taking the modulus loses this valid f64 angle.
+    let tiny = normalized_pen_paint(json!({"type": "gradient", "rotation": -1e-14_f64}));
+    assert_eq!(tiny["angle"].as_f64(), Some(1e-14));
+}
+
+#[test]
+fn pen_dev_linear_geometry_survives_typed_op_save_and_reopen() {
+    for pose in &R135_POSES {
+        let source = pen_page(pen_path(pen_pose(pose))).to_string();
+        let doc = load_canonical(&source).expect("import Pen path").value;
+        assert_pose(first_fill(&serde_json::to_value(&doc).unwrap()), pose);
+
+        let mut saved = Vec::new();
+        jian_ops_schema::image_table::write_document_with_extension(
+            &mut saved,
+            &doc,
+            &jian_ops_schema::image_thumbs::capture_snapshot(),
+            "editorMeta",
+            &crate::EditorMeta::default(),
+        )
+        .expect("typed .op save");
+        let saved = std::str::from_utf8(&saved).unwrap();
+        let wire: Value = serde_json::from_str(saved).unwrap();
+        assert!(!is_pen_dev_document(&wire));
+        assert_pose(first_fill(&wire), pose);
+        let reopened = crate::load_canonical_with_compatibility(saved).expect("reopen .op");
+        assert!(!reopened.compatibility.needs_schema_upgrade());
+        assert_pose(
+            first_fill(&serde_json::to_value(reopened.loaded.value).unwrap()),
+            pose,
+        );
+    }
+}
+
+#[test]
+fn native_and_unrecognized_legacy_gradients_remain_angle_only() {
+    let paint = json!({"type": "linear_gradient", "angle": 90.0, "stops": []});
+    let native = json!({"version": "1.0.0", "children": [{
+        "type": "path", "id": "path", "d": "M0 0H68V22H0Z", "fill": [paint.clone()]
+    }]});
+    let loaded = crate::load_canonical_with_compatibility(&native.to_string()).unwrap();
+    assert!(!loaded.compatibility.needs_schema_upgrade());
+    let value = serde_json::to_value(loaded.loaded.value).unwrap();
+    let fill = &value["children"][0]["fill"][0];
+    assert_eq!(fill, &paint);
+
+    let mut unrecognized =
+        json!({"version": "1.0.0", "children": [pen_path(pen_pose(&R135_POSES[0]))]});
+    assert!(normalize_legacy_value(&mut unrecognized, &mut Vec::new()));
+    let fill = &unrecognized["children"][0]["fill"][0];
+    assert_eq!(
+        fill["angle"], -90.0,
+        "only detected Pen files negate rotation"
+    );
+    assert!(fill.get("boxGeometry").is_none());
+}
+
+#[test]
+fn pen_dev_non_linear_and_incompatible_geometry_do_not_get_a_box_projection() {
+    for (kind, tag) in [
+        ("radial", "radial_gradient"),
+        ("angular", "linear_gradient"),
+    ] {
+        let source = json!({
+            "type": "gradient", "gradientType": kind, "rotation": 90,
+            "center": {"x": 0.375, "y": -0.25}, "size": {"height": 1.4},
+        });
+        let paint = normalized_pen_paint(source);
+        assert_eq!(paint["type"], tag);
+        assert!(paint.get("boxGeometry").is_none());
+        if kind == "angular" {
+            assert_eq!(paint["angle"], 270.0, "keep the legacy fallback");
+        } else {
+            assert!(paint.get("angle").is_none());
+        }
+    }
+    // A present but unsupported number is not a missing field. Retain
+    // the pre-existing angle-only fallback rather than baking a binding.
+    for (source, fallback_angle) in [
+        (json!({"type": "gradient", "rotation": "$turn"}), 0.0),
+        (
+            json!({"type": "gradient", "rotation": -90, "size": {"height": "$span"}}),
+            90.0,
+        ),
+        (
+            json!({"type": "gradient", "rotation": -90, "center": {"x": null}}),
+            90.0,
+        ),
+    ] {
+        let paint = normalized_pen_paint(source);
+        assert_eq!(paint["type"], "linear_gradient");
+        assert_eq!(paint["angle"], fallback_angle);
+        assert!(paint.get("boxGeometry").is_none());
+    }
+}
+
+#[test]
+fn pen_dev_literal_linear_geometry_coexists_with_reversible_stop_color_resolution() {
+    let pose = &R135_POSES[1];
+    let mut paint = pen_pose(pose);
+    paint["colors"][0]["color"] = json!("$accent");
+    let mut source = pen_page(pen_path(paint));
+    source["variables"] = json!({"accent": {"type": "color", "value": "#ffeecc"}});
+    let doc = load_canonical(&source.to_string()).unwrap().value;
+    let authored = serde_json::to_value(&doc).unwrap();
+    assert_pose(first_fill(&authored), pose);
+    let resolved =
+        op_editor_core::variables_resolve::resolve_document_for_canvas(&doc, &Default::default());
+    let resolved = serde_json::to_value(resolved).unwrap();
+    assert_eq!(first_fill(&authored)["stops"][0]["color"], "$accent");
+    assert_eq!(first_fill(&resolved)["stops"][0]["color"], "#ffeecc");
+    assert_eq!(
+        first_fill(&resolved)["boxGeometry"],
+        first_fill(&authored)["boxGeometry"]
+    );
+    assert_eq!(
+        first_fill(&resolved)["angle"],
+        first_fill(&authored)["angle"]
+    );
+    let reopened = load_canonical(&serde_json::to_string(&doc).unwrap())
+        .unwrap()
+        .value;
+    assert_eq!(
+        first_fill(&serde_json::to_value(reopened).unwrap())["stops"][0]["color"],
+        "$accent"
+    );
 }
 
 /// Issue #270: linked font sizes and radii render at the variable's value

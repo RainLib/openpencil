@@ -79,6 +79,16 @@ impl RenderBackend for CanvasKitBackend {
     fn fill_round_rect_per_corner(&mut self, rect: Rect, radii: [f32; 4], color: Color) {
         ops::fill_round_rect_per_corner(&self.ck, rect, radii, color);
     }
+    fn fill_linear_gradient_rect(
+        &mut self,
+        rect: Rect,
+        line: [Point2D; 2],
+        stops: &[(f32, Color)],
+        opacity: f32,
+    ) {
+        ops::fill_linear_gradient_rect(&self.ck, rect, line, stops, opacity);
+    }
+
     fn fill_round_rect_linear_gradient(
         &mut self,
         rect: Rect,

@@ -507,6 +507,17 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
             );
     }
 
+    fn fill_linear_gradient_rect(
+        &mut self,
+        rect: Rect,
+        line: [Point2D; 2],
+        stops: &[(f32, Color)],
+        opacity: f32,
+    ) {
+        self.inner
+            .fill_linear_gradient_rect(self.canvas, rect, line, stops, opacity);
+    }
+
     fn fill_round_rect_linear_gradient(
         &mut self,
         rect: Rect,

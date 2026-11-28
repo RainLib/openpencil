@@ -396,7 +396,8 @@ fn map_gradient(value: &str, style: &ComputedStyle, context: &mut MapCtx<'_>) ->
             // 90 = left→right, 180 = top→bottom). The jian runtime
             // renderer and the React codegen use `.op 90 = top→bottom`;
             // that divergence is theirs — shifting here would break the canvas.
-            angle: Some(angle.rem_euclid(360.0)),
+            angle: Some(f64::from(angle.rem_euclid(360.0))),
+            box_geometry: None,
             stops: stops
                 .into_iter()
                 .map(|stop| GradientStop {

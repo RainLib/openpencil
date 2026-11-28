@@ -298,6 +298,17 @@ extern "C" {
         b: f32,
         a: f32,
     );
+    #[wasm_bindgen(method, js_name = fillLinearGradientRect)]
+    pub(super) fn fill_linear_gradient_rect(
+        this: &OpCk,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        line: &[f32],
+        stops: &[f32],
+        opacity: f32,
+    );
     #[wasm_bindgen(method, js_name = fillRoundRectLinearGradient)]
     pub(super) fn fill_round_rect_linear_gradient(
         this: &OpCk,

@@ -259,10 +259,20 @@ pub(crate) fn gradient_payload(fill: &PenFill) -> Option<GradientPayload> {
     match fill {
         PenFill::LinearGradient(body) => {
             let stops = gradient_stops(&body.stops)?;
-            Some(GradientPayload::Linear {
-                angle_deg: body.angle.unwrap_or(0.0),
-                opacity: body.opacity.unwrap_or(1.0).clamp(0.0, 1.0),
-                stops,
+            let angle_deg = body.angle.unwrap_or(0.0);
+            let opacity = body.opacity.unwrap_or(1.0).clamp(0.0, 1.0);
+            Some(match body.box_geometry {
+                Some(geometry) => GradientPayload::BoxLinear {
+                    angle_deg,
+                    geometry,
+                    opacity,
+                    stops,
+                },
+                None => GradientPayload::Linear {
+                    angle_deg: angle_deg as f32,
+                    opacity,
+                    stops,
+                },
             })
         }
         PenFill::RadialGradient(body) => {

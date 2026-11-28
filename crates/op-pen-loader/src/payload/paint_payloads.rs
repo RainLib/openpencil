@@ -6,6 +6,7 @@
 //! re-exports every name so `crate::payload::StrokePayload` and friends keep
 //! resolving.
 
+use jian_ops_schema::style::LinearBoxGeometry;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -96,6 +97,12 @@ pub enum GradientPayload {
         /// projecting endpoints, so storing as authored keeps the
         /// scene wire-format equal to the file's `angle`.
         angle_deg: f32,
+        opacity: f32,
+        stops: Vec<GradientStopPayload>,
+    },
+    BoxLinear {
+        angle_deg: f64,
+        geometry: LinearBoxGeometry,
         opacity: f32,
         stops: Vec<GradientStopPayload>,
     },

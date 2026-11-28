@@ -1,5 +1,4 @@
-//! Per-kind emission tests plus the two invariants the whole exporter
-//! rests on: nothing outside the file, and text that is text.
+//! Per-kind emission tests for self-contained output and editable text.
 
 use super::*;
 use op_editor_ui::layout_scene::{
@@ -7,6 +6,8 @@ use op_editor_ui::layout_scene::{
     SceneStrokeAlign, SceneTextAlign, SceneWidget,
 };
 use op_editor_ui::{Color, Rect};
+
+mod placed_gradient_tests;
 
 /// A 200x100 board at the canvas origin holding `children`.
 fn board(children: Vec<SceneNode>) -> SceneNode {

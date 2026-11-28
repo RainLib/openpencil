@@ -328,16 +328,24 @@ fn emit_gradient(out: &mut String, id: &str, gradient: &SceneGradient, bounds: R
             let cy = bounds.origin.y + bounds.size.y * 0.5;
             let dx = angle.cos() * bounds.size.x * 0.5;
             let dy = angle.sin() * bounds.size.y * 0.5;
-            let _ = write!(
+            emit_linear_def(
                 out,
-                r#"<linearGradient id="{id}" gradientUnits="userSpaceOnUse" x1="{}" y1="{}" x2="{}" y2="{}">"#,
-                cx - dx,
-                cy - dy,
-                cx + dx,
-                cy + dy,
+                id,
+                [[cx - dx, cy - dy], [cx + dx, cy + dy]],
+                stops,
+                *opacity,
             );
-            emit_stops(out, stops, *opacity);
-            out.push_str("</linearGradient>");
+        }
+        SceneGradient::BoxLinear {
+            ramp,
+            opacity,
+            stops,
+        } => {
+            if let Some(line) = ramp.shader_endpoints(bounds) {
+                emit_linear_def(out, id, line, stops, *opacity);
+            } else if let Some(stop) = stops.first() {
+                emit_solid_gradient(out, id, stop.color, *opacity);
+            }
         }
         SceneGradient::Radial {
             cx,
@@ -360,17 +368,34 @@ fn emit_gradient(out: &mut String, id: &str, gradient: &SceneGradient, bounds: R
             colors, opacity, ..
         } => {
             if let Some(color) = colors.first() {
-                let _ = write!(
-                    out,
-                    r#"<linearGradient id="{id}"><stop offset="0" stop-color="{}" stop-opacity="{}"/><stop offset="1" stop-color="{}" stop-opacity="{}"/></linearGradient>"#,
-                    color_to_rgb(*color),
-                    color.a * opacity,
-                    color_to_rgb(*color),
-                    color.a * opacity
-                );
+                emit_solid_gradient(out, id, *color, *opacity);
             }
         }
     }
+}
+
+fn emit_linear_def<T: std::fmt::Display>(
+    out: &mut String,
+    id: &str,
+    [[x1, y1], [x2, y2]]: [[T; 2]; 2],
+    stops: &[crate::layout_scene::SceneGradientStop],
+    opacity: f32,
+) {
+    let _ = write!(
+        out,
+        r#"<linearGradient id="{id}" gradientUnits="userSpaceOnUse" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}">"#
+    );
+    emit_stops(out, stops, opacity);
+    out.push_str("</linearGradient>");
+}
+
+fn emit_solid_gradient(out: &mut String, id: &str, color: Color, opacity: f32) {
+    let rgb = color_to_rgb(color);
+    let alpha = color.a * opacity;
+    let _ = write!(
+        out,
+        r#"<linearGradient id="{id}"><stop offset="0" stop-color="{rgb}" stop-opacity="{alpha}"/><stop offset="1" stop-color="{rgb}" stop-opacity="{alpha}"/></linearGradient>"#
+    );
 }
 
 fn emit_stops(out: &mut String, stops: &[crate::layout_scene::SceneGradientStop], opacity: f32) {

@@ -399,7 +399,18 @@ maskType?: MaskType | null,
  */
 blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, };
 
-export type LinearGradientBody = { angle: number | null, stops: Array<GradientStop>, explain: string | null, opacity: number | null, blendMode: BlendMode | null, };
+/**
+ * Normalized center and endpoint distance. The fill's angle determines
+ * direction. Endpoints may extend past the node bounds.
+ */
+export type LinearBoxGeometry = { center: [number, number], length: number, };
+
+export type LinearGradientBody = { angle: number | null,
+/**
+ * Explicit box-space projection. Older angle-only fills keep their
+ * original bounding-ellipse projection when this field is absent.
+ */
+boxGeometry?: LinearBoxGeometry | null, stops: Array<GradientStop>, explain: string | null, opacity: number | null, blendMode: BlendMode | null, };
 
 export type LiveRegion = "off" | "polite" | "assertive";
 

@@ -35,6 +35,7 @@ pub(super) fn default_fill_of_type(kind: FillType, hex: &str) -> PenFill {
         FillType::Solid => solid_fill(hex.to_string()),
         FillType::LinearGradient => PenFill::LinearGradient(LinearGradientBody {
             angle: None,
+            box_geometry: None,
             stops: default_stops(hex),
             explain: None,
             opacity: None,
@@ -204,6 +205,7 @@ pub(super) fn convert_fill(existing: PenFill, kind: FillType) -> PenFill {
         (FillType::LinearGradient, PenFill::RadialGradient(body)) => {
             PenFill::LinearGradient(LinearGradientBody {
                 angle: None,
+                box_geometry: None,
                 stops: body.stops,
                 explain: body.explain,
                 opacity: body.opacity,

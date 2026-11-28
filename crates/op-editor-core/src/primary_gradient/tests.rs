@@ -11,6 +11,7 @@ fn fixture() -> EditorState {
     n.container.fill = Some(vec![
         PenFill::LinearGradient(LinearGradientBody {
             angle: Some(90.0),
+            box_geometry: None,
             opacity: None,
             blend_mode: None,
             explain: None,

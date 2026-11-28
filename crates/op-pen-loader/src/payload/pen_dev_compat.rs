@@ -16,8 +16,8 @@
 //!   `enabled: false` → `visible: false`; `fit_content(N)` → `fit_content`;
 //!   text without `content` → empty content.
 //! - Image fill modes `contain` / `cover` / `fill` → `fit` / `fill` /
-//!   `stretch`, and a linear gradient's `rotation` → `.op` angle
-//!   `(360 - rotation) % 360`.
+//!   `stretch`. Numeric Linear gradients keep the normalized center and
+//!   length in `boxGeometry`, with the angle negated modulo 360.
 //! - **Pages.** pen.dev 2.26 stores ordered canvases in root `children` as
 //!   `type: "page"` nodes. Lift them to canonical `pages` before converting
 //!   each page's layer order, without reordering the pages themselves.
@@ -304,7 +304,7 @@ fn convert_effects(map: &mut Map<String, Value>) -> bool {
 }
 
 /// pen.dev-only paint semantics inside a fill value (string, object or
-/// array): image fit modes and the linear-gradient angle convention.
+/// array): image fit modes and normalized Linear gradient geometry.
 fn convert_paints(fill: &mut Value) -> bool {
     match fill {
         Value::Array(items) => items
@@ -330,16 +330,62 @@ fn convert_paint(paint: &mut Value) -> bool {
             obj.insert("mode".to_string(), json!(mode));
             true
         }
-        Some("gradient") if obj.get("gradientType").and_then(Value::as_str) != Some("radial") => {
-            let rotation = obj.get("rotation").and_then(Value::as_f64).unwrap_or(0.0);
-            obj.insert(
-                "rotation".to_string(),
-                json!((360.0 - rotation).rem_euclid(360.0)),
-            );
-            true
-        }
+        Some("gradient") => convert_gradient(obj),
         _ => false,
     }
+}
+
+fn convert_gradient(obj: &mut Map<String, Value>) -> bool {
+    let kind = obj.get("gradientType");
+    let name = kind.and_then(Value::as_str);
+    if name == Some("radial") {
+        return false;
+    }
+
+    let linear = kind.is_none() || name == Some("linear");
+    let rotation = obj.get("rotation");
+    let degrees = rotation.and_then(Value::as_f64);
+    // Compatibility runs on the raw DOM before typed loading. The later
+    // canvas variable resolver only handles Linear stop colors, not numeric
+    // geometry. Do not freeze a variable or replace a malformed component
+    // with a default in the new projection.
+    if linear && (rotation.is_none() || degrees.is_some()) {
+        if let Some(geometry) = linear_box_geometry(obj) {
+            obj.insert("boxGeometry".to_string(), geometry);
+        }
+    }
+
+    let degrees = degrees.unwrap_or(0.0);
+    let angle = if linear {
+        let angle = (-degrees).rem_euclid(360.0);
+        // Canonicalize signed zero and a rounded wrap to the up direction.
+        if angle == 360.0 || angle == 0.0 {
+            0.0
+        } else {
+            angle
+        }
+    } else {
+        // Angular and unknown kinds keep the existing angle-only fallback.
+        (360.0 - degrees).rem_euclid(360.0)
+    };
+    // The generic gradient normalizer renames rotation to angle (without
+    // changing it), and handles the tag and stop conversion.
+    obj.insert("rotation".to_string(), json!(angle));
+    true
+}
+
+fn linear_box_geometry(obj: &Map<String, Value>) -> Option<Value> {
+    let number = |container: &str, field: &str, default: f64| -> Option<f64> {
+        let component = match obj.get(container) {
+            Some(value) => value.as_object()?.get(field),
+            None => None,
+        };
+        component.map_or(Some(default), Value::as_f64)
+    };
+    Some(json!({
+        "center": [number("center", "x", 0.5)?, number("center", "y", 0.5)?],
+        "length": number("size", "height", 1.0)?,
+    }))
 }
 
 #[cfg(test)]

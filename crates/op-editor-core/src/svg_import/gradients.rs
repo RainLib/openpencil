@@ -124,7 +124,8 @@ impl<'a> Gradients<'a> {
         }
         let stops = fit_stops(&stops, lo, hi);
         Some(PenFill::LinearGradient(LinearGradientBody {
-            angle: Some(angle as f32),
+            angle: Some(f64::from(angle as f32)),
+            box_geometry: None,
             stops,
             explain: None,
             opacity,

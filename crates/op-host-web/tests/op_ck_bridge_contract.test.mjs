@@ -34,8 +34,8 @@ globalThis.window = { CanvasKitInit: globalThis.CanvasKitInit };
 entry.setImageCacheFactory(() => ({}));
 after(() => { for (const surface of surfaceForId.values()) surface.delete(); });
 
-// The R112 entry exposed these functions and returned these own methods in
-// this order. Compare arities as well as names and property ownership.
+// R112 entry and own methods, with the R137 explicit gradient primitive
+// added. Compare arities as well as names and property ownership.
 const exports = `opCkBuildMeshGradientData:7 opCkCreateRuntimeEffectCache:1 opCkInit:1
   opCkMakeRuntimeShader:4 opCkMakeRuntimeShaderForRect:8 opCkNormalizeFontFamilyName:1
   opCkParseFontFamilyStack:1 opCkQuantizeTextRasterScale:1 opCkResolveRegisteredTypeface:4
@@ -43,7 +43,7 @@ const exports = `opCkBuildMeshGradientData:7 opCkCreateRuntimeEffectCache:1 opCk
 const methods = `beginTextureLayer:0 finishTextureLayer:0 drawTextureShader:0 filterTextureLayer:0 tryFillAdaptiveContrastMask:0
   createExportSurface:2 withExportSurface:2 readExportSurface:3 deleteExportSurface:1 encodeFileSvgPng:1 validateFileSvgPng:1
   beginFrame:0 endFrame:0 clear:4 fillRect:8 strokeRect:9 fillRoundRect:9 fillDropShadow:10 fillRoundRectPerCorner:12
-  fillRoundRectLinearGradient:8 fillRoundRectLinearGradientPerCorner:11 fillRoundRectRadialGradient:10
+  fillLinearGradientRect:7 fillRoundRectLinearGradient:8 fillRoundRectLinearGradientPerCorner:11 fillRoundRectRadialGradient:10
   fillRoundRectRadialGradientPerCorner:13 fillRoundRectMeshGradient:9 fillRoundRectMeshGradientPerCorner:12
   fillRoundRectShader:14 fillRoundRectShaderPerCorner:17 strokeRoundRect:10 strokeRoundRectPerCorner:13
   fillOval:8 strokeOval:9 strokeLine:9 fillPolygon:5 strokeSvgPath:9 fillSvgPath:9 fillSvgPathInRect:10 strokeSvgPathInRect:10
@@ -56,7 +56,7 @@ const methods = `beginTextureLayer:0 finishTextureLayer:0 drawTextureShader:0 fi
   restore:0 translate:2 scale:2 rotate:3 resize:2 setDpr:1`;
 const shape = object => Object.entries(object).map(([name, method]) => `${name}:${method.length}`);
 
-test('the CanvasKit entry and instance contract are unchanged from R112', async () => {
+test('the CanvasKit instance extends the R112 contract only with the explicit gradient primitive', async () => {
   assert.deepEqual(shape(entry), exports.split(/\s+/));
   const ck = await entry.opCkInit('contract');
   assert.equal(Object.getPrototypeOf(ck), Object.prototype);
@@ -67,6 +67,29 @@ test('the CanvasKit entry and instance contract are unchanged from R112', async 
     assert.deepEqual(Object.getOwnPropertyDescriptor(ck, name), {
       configurable: true, enumerable: true, writable: true, value: method,
     });
+  }
+});
+
+test('explicit linear gradient uses the passed line and respects the shape clip', async () => {
+  const ck = await entry.opCkInit('placed-gradient');
+  const canvas = surfaceForId.get('placed-gradient').getCanvas();
+  const pixel = (x, y) => [...canvas.readPixels(x, y, {
+    width: 1, height: 1, colorType: CK.ColorType.RGBA_8888,
+    alphaType: CK.AlphaType.Unpremul, colorSpace: CK.ColorSpace.SRGB,
+  })];
+  const line = new Float32Array([10, 8, 30, 18]);
+  const stops = new Float32Array([0, 1, 0, 0, 1, 1, 0, 0, 1, 1]);
+  ck.clear(0, 0, 0, 0);
+  ck.save();
+  ck.clipRoundRect(2, 2, 44, 24, 8);
+  ck.fillLinearGradientRect(2, 2, 44, 24, line, stops, 1);
+  ck.restore();
+  assert.deepEqual(pixel(2, 2), [0, 0, 0, 0]);
+  for (const [x, y] of [[8, 16], [18, 12], [25, 18], [36, 18]]) {
+    const t = Math.max(0, Math.min(1, ((x + 0.5 - 10) * 20 + (y + 0.5 - 8) * 10) / 500));
+    const expected = [255 * (1 - t), 0, 255 * t, 255];
+    const actual = pixel(x, y);
+    assert(actual.every((c, i) => Math.abs(c - expected[i]) <= 1), `${x},${y}: ${actual} != ${expected}`);
   }
 });
 

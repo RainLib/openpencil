@@ -363,7 +363,7 @@ fn clamp_unit(v: f32) -> f32 {
 /// uneven corner radii), but anything whose visual result would be a
 /// GUESS is refused here so the raster path can be exact instead.
 fn unexpressible(n: &SceneNode, is_board: bool) -> Option<&'static str> {
-    use op_editor_ui::layout_scene::Effect;
+    use op_editor_ui::layout_scene::{Effect, SceneGradient};
 
     if n.is_mask || n.mask_type.is_some() {
         // A mask reshapes its front siblings' pixels. DrawingML has no
@@ -390,6 +390,9 @@ fn unexpressible(n: &SceneNode, is_board: bool) -> Option<&'static str> {
         SceneFillType::LinearGradient | SceneFillType::RadialGradient => {
             if n.gradient.is_none() {
                 return Some("gradient fill without a resolved body");
+            }
+            if matches!(n.gradient, Some(SceneGradient::BoxLinear { .. })) {
+                return Some("explicit linear gradient placement");
             }
         }
         SceneFillType::Solid | SceneFillType::Image => {}

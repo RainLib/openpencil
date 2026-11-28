@@ -335,6 +335,7 @@ fn gradient_stop_picker_preserves_alpha() {
     // Seed a 2-stop gradient where stop 1 is fully transparent.
     let body = PenFill::LinearGradient(LinearGradientBody {
         angle: Some(0.0),
+        box_geometry: None,
         stops: vec![
             GradientStop {
                 offset: 0.0,

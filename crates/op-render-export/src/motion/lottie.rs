@@ -323,6 +323,7 @@ impl Builder<'_> {
                     let mut gradient = gradient.clone();
                     match &mut gradient {
                         SceneGradient::Linear { opacity, .. }
+                        | SceneGradient::BoxLinear { opacity, .. }
                         | SceneGradient::Radial { opacity, .. }
                         | SceneGradient::Mesh { opacity, .. } => *opacity *= node.opacity,
                     }

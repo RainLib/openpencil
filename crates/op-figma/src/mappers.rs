@@ -96,7 +96,8 @@ fn map_single_fill(paint: &FigValue) -> Option<PenFill> {
                 .map(|m| gradient_angle_from_transform(&m))
                 .unwrap_or(0);
             Some(PenFill::LinearGradient(LinearGradientBody {
-                angle: Some(angle as f32),
+                angle: Some(f64::from(angle)),
+                box_geometry: None,
                 stops: gradient_stops(paint),
                 explain: None,
                 opacity,

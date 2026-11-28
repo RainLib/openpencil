@@ -118,6 +118,27 @@ pub(super) fn fill_round_rect_per_corner(ck: &OpCk, rect: Rect, radii: [f32; 4],
     );
 }
 
+pub(super) fn fill_linear_gradient_rect(
+    ck: &OpCk,
+    rect: Rect,
+    [a, b]: [Point2D; 2],
+    stops: &[(f32, Color)],
+    opacity: f32,
+) {
+    if stops.is_empty() {
+        return;
+    }
+    ck.fill_linear_gradient_rect(
+        rect.origin.x,
+        rect.origin.y,
+        rect.size.x,
+        rect.size.y,
+        &[a.x, a.y, b.x, b.y],
+        &flatten_gradient_stops(stops),
+        opacity,
+    );
+}
+
 pub(super) fn fill_round_rect_linear_gradient(
     ck: &OpCk,
     rect: Rect,

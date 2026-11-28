@@ -27,6 +27,7 @@ use jian_scene::layout_scene::{
     SceneGradient, SceneGradientStop, SceneImageFit, SceneNode, ScenePage, SceneTextAlign,
     SceneTextRun, SceneTextVerticalAlign, SceneVideo,
 };
+use jian_scene::linear_box_gradient::LinearBoxGradient;
 use op_editor_core::render_backend::{Color, ImageBlendMode};
 use op_editor_core::scene_vars::VariableTable;
 use std::sync::Arc;
@@ -441,42 +442,15 @@ fn mul_alpha(c: Color, k: f32) -> Color {
 /// here too would dim the gradient twice. Leave stops at their
 /// authored alpha; the single `opacity` multiplier carries node
 /// opacity.
-fn scale_gradient_opacity(g: SceneGradient, k: f32) -> SceneGradient {
-    match g {
-        SceneGradient::Linear {
-            angle_deg,
-            opacity,
-            stops,
-        } => SceneGradient::Linear {
-            angle_deg,
-            opacity: (opacity * k).clamp(0.0, 1.0),
-            stops,
-        },
-        SceneGradient::Radial {
-            cx,
-            cy,
-            radius,
-            opacity,
-            stops,
-        } => SceneGradient::Radial {
-            cx,
-            cy,
-            radius,
-            opacity: (opacity * k).clamp(0.0, 1.0),
-            stops,
-        },
-        SceneGradient::Mesh {
-            rows,
-            cols,
-            colors,
-            opacity,
-        } => SceneGradient::Mesh {
-            rows,
-            cols,
-            colors,
-            opacity: (opacity * k).clamp(0.0, 1.0),
-        },
-    }
+fn scale_gradient_opacity(mut g: SceneGradient, k: f32) -> SceneGradient {
+    let opacity = match &mut g {
+        SceneGradient::Linear { opacity, .. }
+        | SceneGradient::BoxLinear { opacity, .. }
+        | SceneGradient::Radial { opacity, .. }
+        | SceneGradient::Mesh { opacity, .. } => opacity,
+    };
+    *opacity = (*opacity * k).clamp(0.0, 1.0);
+    g
 }
 
 fn text_align_to_scene(value: &str) -> SceneTextAlign {
@@ -724,6 +698,19 @@ fn payload_gradient_to_scene(g: &GradientPayload) -> SceneGradient {
             stops,
         } => SceneGradient::Linear {
             angle_deg: *angle_deg,
+            opacity: *opacity,
+            stops: stops.iter().map(stop_to_scene).collect(),
+        },
+        GradientPayload::BoxLinear {
+            angle_deg,
+            geometry,
+            opacity,
+            stops,
+        } => SceneGradient::BoxLinear {
+            ramp: LinearBoxGradient {
+                angle_deg: *angle_deg,
+                geometry: *geometry,
+            },
             opacity: *opacity,
             stops: stops.iter().map(stop_to_scene).collect(),
         },

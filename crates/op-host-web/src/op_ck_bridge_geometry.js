@@ -263,10 +263,9 @@ export function createGeometry(CK, getCanvas, paints, makeRectShader) {
       if (shader.delete) shader.delete();
     }
   };
-  const makeLinearGradient = (x, y, w, h, stops, angleDeg, opacity) => {
+  const makeLinearGradient = (points, stops, opacity) => {
     const gradient = gradientStops(stops, opacity);
     if (!gradient.colors.length) return null;
-    const points = linearGradientPoints(x, y, w, h, angleDeg);
     try {
       // Flag 1 requests interpolation in premultiplied colour space, matching
       // the native Skia backend and avoiding halos around transparent stops.
@@ -434,11 +433,20 @@ export function createGeometry(CK, getCanvas, paints, makeRectShader) {
       const rr = Float32Array.of(x, y, x + w, y + h, tl, tl, tr, tr, br, br, bl, bl);
       const p = fillPaint(r, g, b, a); getCanvas().drawRRect(rr, p);
     },
+    fillLinearGradientRect(x, y, w, h, line, stops, opacity) {
+      if (stops.length < 5) return;
+      const points = { start: [line[0], line[1]], end: [line[2], line[3]] };
+      drawGradientRRect(
+        uniformRRect(x, y, w, h, 0),
+        makeLinearGradient(points, stops, opacity),
+        firstStopColor(stops, opacity),
+      );
+    },
     fillRoundRectLinearGradient(x, y, w, h, radius, stops, angleDeg, opacity) {
       if (stops.length < 5) return;
       drawGradientRRect(
         uniformRRect(x, y, w, h, radius),
-        makeLinearGradient(x, y, w, h, stops, angleDeg, opacity),
+        makeLinearGradient(linearGradientPoints(x, y, w, h, angleDeg), stops, opacity),
         firstStopColor(stops, opacity),
       );
     },
@@ -446,7 +454,7 @@ export function createGeometry(CK, getCanvas, paints, makeRectShader) {
       if (stops.length < 5) return;
       drawGradientRRect(
         perCornerRRect(x, y, w, h, tl, tr, br, bl),
-        makeLinearGradient(x, y, w, h, stops, angleDeg, opacity),
+        makeLinearGradient(linearGradientPoints(x, y, w, h, angleDeg), stops, opacity),
         firstStopColor(stops, opacity),
       );
     },
@@ -555,7 +563,7 @@ export function createGeometry(CK, getCanvas, paints, makeRectShader) {
       if (evenOdd) path.setFillType(CK.FillType.EvenOdd);
       fitPathToRect(path, x, y, w, h);
       if (stops.length < 5) { path.delete(); return; }
-      const shader = makeLinearGradient(x, y, w, h, stops, angleDeg, opacity);
+      const shader = makeLinearGradient(linearGradientPoints(x, y, w, h, angleDeg), stops, opacity);
       if (shader) {
         // shaderPaint always allocates fresh (one-off effect, excluded from
         // the shared cache) — this instance owns its own delete.

@@ -376,6 +376,38 @@ pub(crate) fn paint_gradient_rect(
                 );
             }
         }
+        SceneGradient::BoxLinear {
+            ramp,
+            opacity,
+            stops,
+        } => {
+            let clipped = corner_radii.is_some() || corner_radius > 0.0;
+            if clipped {
+                cx.backend.save();
+                if let Some(radii) = corner_radii {
+                    cx.backend.clip_round_rect_per_corner(rect, radii);
+                } else {
+                    cx.backend.clip_round_rect(rect, corner_radius);
+                }
+            }
+            if let Some(line) = ramp.shader_endpoints(rect).and_then(|line| {
+                let [a, b] = line.map(|[x, y]| Point2D::new(x as f32, y as f32));
+                (a != b && [a.x, a.y, b.x, b.y].into_iter().all(f32::is_finite)).then_some([a, b])
+            }) {
+                let flat: Vec<_> = stops.iter().map(|s| (s.offset, s.color)).collect();
+                cx.backend
+                    .fill_linear_gradient_rect(rect, line, &flat, *opacity);
+            } else if let Some(stop) = stops.first() {
+                let color = Color {
+                    a: stop.color.a * opacity.clamp(0.0, 1.0),
+                    ..stop.color
+                };
+                cx.backend.fill_rect(rect, color);
+            }
+            if clipped {
+                cx.backend.restore();
+            }
+        }
         SceneGradient::Radial {
             cx: gx,
             cy,

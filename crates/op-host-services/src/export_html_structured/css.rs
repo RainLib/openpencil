@@ -58,7 +58,7 @@ pub fn color(c: Color) -> String {
 /// A resolved gradient as a CSS `<image>` value, or `None` when the
 /// gradient has no CSS equivalent (mesh) and the caller must raster.
 ///
-/// **Linear angles are exact.** The canonical `.op` convention (0° =
+/// For legacy linear fills the canonical `.op` convention (0° =
 /// bottom→top, 90° = left→right) is literally CSS's `<angle>` for
 /// `linear-gradient`, so no conversion is applied. What does drift is
 /// the gradient LINE LENGTH: the scene projects endpoints onto half
@@ -66,7 +66,8 @@ pub fn color(c: Color) -> String {
 /// perpendiculars through its ends touch the box corners. The two
 /// agree exactly at 0/90/180/270° and diverge by up to the corner
 /// factor on a non-square box at an oblique angle — a slightly
-/// stretched ramp, never a wrong direction or wrong colour.
+/// stretched ramp. Explicit box-space ramps instead project both the
+/// direction and stop distances into the CSS line at the resolved size.
 ///
 /// **Radial is exact**: the scene's radius is a fraction of
 /// `max(w, h)` and its centre a fraction of the box, which is what
@@ -82,6 +83,46 @@ pub fn gradient(g: &SceneGradient, bounds: Rect) -> Option<String> {
             num(*angle_deg),
             stop_list(stops, *opacity)
         )),
+        SceneGradient::BoxLinear {
+            ramp,
+            opacity,
+            stops,
+        } => {
+            let [a, b] = ramp.shader_endpoints(bounds)?;
+            let d = [b[0] - a[0], b[1] - a[1]];
+            let length = d[0].hypot(d[1]);
+            let u = [d[0] / length, d[1] / length];
+            let w = f64::from(bounds.size.x);
+            let h = f64::from(bounds.size.y);
+            let cx = f64::from(bounds.origin.x) + w * 0.5;
+            let cy = f64::from(bounds.origin.y) + h * 0.5;
+            let span = u[0].abs() * w + u[1].abs() * h;
+            let start = ((a[0] - cx) * u[0] + (a[1] - cy) * u[1]) / span + 0.5;
+            let step = length / span;
+            let angle = u[0].atan2(-u[1]).to_degrees().rem_euclid(360.0);
+            let colors = stops
+                .iter()
+                .map(|stop| {
+                    let at = (start + step * f64::from(stop.offset.clamp(0.0, 1.0))) * 100.0;
+                    let faded = Color {
+                        a: stop.color.a * opacity.clamp(0.0, 1.0),
+                        ..stop.color
+                    };
+                    format!("{} {at:.8}%", color(faded))
+                })
+                .collect::<Vec<_>>();
+            // CSS requires at least two stops, even for a uniform ramp.
+            match colors.as_slice() {
+                [] => None,
+                [only] => Some(format!(
+                    "linear-gradient({angle:.8}deg in srgb,{only},{only})"
+                )),
+                _ => Some(format!(
+                    "linear-gradient({angle:.8}deg in srgb,{})",
+                    colors.join(",")
+                )),
+            }
+        }
         SceneGradient::Radial {
             cx,
             cy,

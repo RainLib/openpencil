@@ -319,7 +319,7 @@ fn background(ctx: &mut Ctx, node: &PenNode, classes: &mut Classes) {
             PenFill::LinearGradient(body) if body.stops.len() >= 2 => {
                 // `.op` angles run clockwise from +x (0° = left→right);
                 // CSS angles run clockwise from +y-up (90° = left→right).
-                let css_angle = (f64::from(body.angle.unwrap_or(0.0)) + 90.0).rem_euclid(360.0);
+                let css_angle = (body.angle.unwrap_or(0.0) + 90.0).rem_euclid(360.0);
                 let stops = gradient_stops(ctx, &body.stops);
                 classes.push(format!(
                     "bg-[linear-gradient({}deg,{stops})]",

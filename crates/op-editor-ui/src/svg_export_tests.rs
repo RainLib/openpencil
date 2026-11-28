@@ -201,6 +201,56 @@ fn linear_gradient_uses_document_space_endpoints_on_tall_bounds() {
 }
 
 #[test]
+fn placed_gradient_exports_its_document_shader_line() {
+    use jian_ops_schema::style::LinearBoxGeometry;
+    use jian_scene::linear_box_gradient::LinearBoxGradient;
+
+    let mut rect = filled_rect("placed", 10.0, 20.0, 100.0, 50.0, Color::RED);
+    rect.fill_type = SceneFillType::LinearGradient;
+    rect.gradient = Some(SceneGradient::BoxLinear {
+        ramp: LinearBoxGradient {
+            angle_deg: 135.0,
+            geometry: LinearBoxGeometry {
+                center: [0.5, 0.5],
+                length: 2.0_f64.sqrt(),
+            },
+        },
+        opacity: 0.5,
+        stops: vec![
+            SceneGradientStop {
+                offset: 0.0,
+                color: Color::RED,
+            },
+            SceneGradientStop {
+                offset: 1.0,
+                color: Color::BLUE,
+            },
+        ],
+    });
+    let svg = serialize_active_page_svg(&scene_with(vec![rect])).unwrap();
+    let gradient = svg
+        .split_once(&format!(
+            "<linearGradient id=\"gradient-{}\"",
+            svg_id("placed")
+        ))
+        .unwrap_or_else(|| panic!("missing placed gradient: {svg}"))
+        .1;
+    assert!(gradient.starts_with(" gradientUnits=\"userSpaceOnUse\""));
+    for (name, expected) in [("x1", 10.0), ("y1", 20.0), ("x2", 50.0), ("y2", 100.0)] {
+        let value = gradient
+            .split_once(&format!(" {name}=\""))
+            .unwrap()
+            .1
+            .split('"')
+            .next()
+            .unwrap();
+        let value = value.parse::<f64>().unwrap();
+        assert!((value - expected).abs() < 1e-9, "{name}={value}, {svg}");
+    }
+    assert_eq!(gradient.matches("stop-opacity=\"0.5\"").count(), 2, "{svg}");
+}
+
+#[test]
 fn radial_gradient_uses_document_space_circle_on_tall_bounds() {
     let mut rect = SceneNode::leaf("radial-tall", NodeKind::Rect);
     rect.bounds = Rect::xywh(10.0, 20.0, 100.0, 200.0);

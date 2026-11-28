@@ -16,7 +16,7 @@ use jian_ops_schema::node::PenNode;
 pub(super) fn gradient_angle_of(node: &PenNode) -> Option<f32> {
     use jian_ops_schema::style::PenFill;
     match op_editor_core::fills::node_fills(node).and_then(|f| f.first())? {
-        PenFill::LinearGradient(body) => Some(body.angle.unwrap_or(0.0)),
+        PenFill::LinearGradient(body) => Some(body.angle.unwrap_or(0.0) as f32),
         _ => None,
     }
 }

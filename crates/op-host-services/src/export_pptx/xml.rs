@@ -173,9 +173,8 @@ pub fn grad_fill(gradient: &SceneGradient, alpha: f32) -> Option<String> {
                 ),
             )
         }
-        // A Gouraud lattice has no DrawingML spelling; the caller sends
-        // the node to the raster path instead of flattening it.
-        SceneGradient::Mesh { .. } => return None,
+        // Keep the exact placed ramp or lattice through the raster path.
+        SceneGradient::BoxLinear { .. } | SceneGradient::Mesh { .. } => return None,
     };
     if stops.len() < 2 {
         return None;
