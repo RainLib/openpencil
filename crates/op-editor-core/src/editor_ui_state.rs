@@ -29,8 +29,8 @@ mod motion_inspector;
 pub mod motion_timeline;
 pub mod pickers;
 pub mod run_settings;
-pub mod slides_panel_state;
 pub mod slide_camera;
+pub mod slides_panel_state;
 mod state;
 #[cfg(test)]
 mod tests;
