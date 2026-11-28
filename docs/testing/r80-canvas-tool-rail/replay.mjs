@@ -48,6 +48,7 @@ await withDaemon(bundle, false, base => withChrome(async b => {
       const [x,y,r,b]=e.dataset.opBounds?.split(',').map(Number)??[];
       return {id:e.dataset.opA11yId, name:e.getAttribute('aria-label'), role:e.getAttribute('role'),
         expanded:e.getAttribute('aria-expanded'), pressed:e.getAttribute('aria-pressed'), tab:e.tabIndex,
+        selected:e.getAttribute('aria-selected'),
         shortcut:e.getAttribute('aria-keyshortcuts'), parent:e.parentElement.dataset.opA11yId,
         box:x===undefined?null:[x,y,r-x,b-y]};
     })`);
@@ -74,6 +75,20 @@ await withDaemon(bundle, false, base => withChrome(async b => {
     // Initial wasm mount may already paint a default Frame before the daemon
     // supplies the design. Do not mistake that frame for the scratch deck.
     await until(()=>match('R48 A','treeitem'),'synthetic deck loaded on canvas',20000);
+    // Establish visible artwork at each width, even when the previous
+    // lane's camera was restored by the daemon across navigation.
+    if (!await match('Present','button')) await hit('Slides');
+    await until(()=>match('Present','button'),'actual Slides footer for the witness');
+    await hit('R48 C','treeitem');
+    await until(async()=>(await match('R48 C','treeitem'))?.selected==='true','C selected for the camera witness')
+      .catch(async error=>{
+        await writeFile(join(out,`${name}-witness-failure.json`),JSON.stringify({nodes:await list(),inputs:await b.js('r80Events')},null,2));
+        await png('witness-failure');
+        throw error;
+      });
+    await delay(430);
+    await b.key('Escape');
+    await until(async()=>(await match('R48 C','treeitem'))?.selected==='false','clear the witness selection');
     const original = await doc();
     assert(original.pages[0].children.some(n=>n.id==='r48-a'));
     await b.move([w*.48,5]);

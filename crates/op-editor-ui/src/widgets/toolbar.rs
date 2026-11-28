@@ -88,6 +88,8 @@ impl<'a> Toolbar<'a> {
         Rect::xywh(rect.origin.x + x, rect.origin.y + y * scale, w, h * scale)
     }
 
+    // One copy for paint, hit-test and accessibility in the Web bundle.
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
     fn slots(&self, rect: Rect) -> [Slot; TOOL_COUNT + 3] {
         use ToolbarAction::*;
         use ToolbarHit::{Action, ToggleShapePicker};
@@ -288,17 +290,20 @@ impl Widget for Toolbar<'_> {
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let (mut surface, mut border) = self.theme.editor_panel_colors();
-        let mut feedback = self.theme;
+        let mut foreground = self.theme.foreground;
+        let mut muted = self.theme.muted_foreground;
+        let mut wash = self.theme.button_hover;
+        let mut selected = self.theme.row_selected;
         let mut selection_border = border;
         if self.theme.background.r < 0.5 {
             // Stable DPR2 samples of the public rail. Local to this chrome;
             // panel, document and mobile icon tokens are deliberately untouched.
             surface = Color::rgb_u8(39, 39, 42);
             border = Color::rgb_u8(55, 57, 63);
-            feedback.foreground = Color::rgb_u8(244, 244, 245);
-            feedback.muted_foreground = Color::rgb_u8(200, 200, 200);
-            feedback.button_hover = Color::rgba_u8(200, 200, 200, 0.1);
-            feedback.row_selected = Color::rgb_u8(46, 46, 50);
+            foreground = Color::rgb_u8(244, 244, 245);
+            muted = Color::rgb_u8(200, 200, 200);
+            wash = Color::rgba_u8(200, 200, 200, 0.1);
+            selected = Color::rgb_u8(46, 46, 50);
             selection_border = Color::rgb_u8(63, 63, 70);
         }
         for (y, h) in BANDS {
@@ -317,42 +322,39 @@ impl Widget for Toolbar<'_> {
             let disclosure = slot.hit == ToolbarHit::ToggleShapePicker;
             let radius = slot.rect.size.min_element() / 2.0;
             if active && !disclosure {
-                cx.backend
-                    .fill_round_rect(slot.rect, radius, feedback.row_selected);
+                cx.backend.fill_round_rect(slot.rect, radius, selected);
                 paint_hairline(cx.backend, slot.rect, radius, selection_border);
             }
-            let mut ink = feedback.foreground;
-            if slot.hit == ToolbarHit::Action(ToolbarAction::ToggleSidebar) {
-                let amount = self.ui.editor_chrome_motion.hover(ChromeHover::Sidebar);
-                super::button::paint_hover_amount(
-                    cx.backend, &feedback, slot.rect, radius, amount, pressed,
-                );
-                ink = if pressed {
-                    feedback.foreground
-                } else {
-                    super::button::hover_foreground(&feedback, amount)
-                };
-                use op_editor_core::editor_ui_state::editor_chrome_motion::ChromeControl;
-                if self.ui.editor_chrome_motion.keyboard_focus == Some(ChromeControl::Sidebar) {
-                    crate::workspace_accessibility::paint_focus(
-                        cx.backend,
-                        slot.rect,
-                        16.0,
-                        &self.theme,
-                    );
-                }
+            let sidebar = slot.hit == ToolbarHit::Action(ToolbarAction::ToggleSidebar);
+            let amount = if sidebar {
+                self.ui.editor_chrome_motion.hover(ChromeHover::Sidebar)
             } else {
-                super::button::paint_button_feedback_wash(
+                let visible = if disclosure {
+                    hovered || active
+                } else {
+                    hovered && !active
+                };
+                u8::from(visible) as f32
+            };
+            let opacity = if pressed { 1.8 } else { amount };
+            if opacity > 0.0 {
+                cx.backend
+                    .fill_round_rect(slot.rect, radius, wash.with_alpha(wash.a * opacity));
+            }
+            let ink = if sidebar && !pressed {
+                super::button::blend_feedback_ink(muted, foreground, amount)
+            } else {
+                foreground
+            };
+            use op_editor_core::editor_ui_state::editor_chrome_motion::ChromeControl;
+            if sidebar
+                && self.ui.editor_chrome_motion.keyboard_focus == Some(ChromeControl::Sidebar)
+            {
+                crate::workspace_accessibility::paint_focus(
                     cx.backend,
-                    &feedback,
                     slot.rect,
-                    radius,
-                    if disclosure {
-                        hovered || active
-                    } else {
-                        hovered && !active
-                    },
-                    pressed,
+                    16.0,
+                    &self.theme,
                 );
             }
             let focused = Self::menu_focus(slot.hit)

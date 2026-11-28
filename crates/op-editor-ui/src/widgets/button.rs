@@ -98,8 +98,10 @@ pub(crate) fn paint_hover_amount(
 }
 
 pub(crate) fn hover_foreground(theme: &Theme, amount: f32) -> Color {
-    let from = theme.muted_foreground;
-    let to = theme.foreground;
+    blend_feedback_ink(theme.muted_foreground, theme.foreground, amount)
+}
+
+pub(crate) fn blend_feedback_ink(from: Color, to: Color, amount: f32) -> Color {
     let lerp = |a, b| a + (b - a) * amount;
     Color {
         r: lerp(from.r, to.r),

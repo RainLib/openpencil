@@ -55,4 +55,4 @@ for (const lane of ['wide','narrow']) {
       sha256:before.sha256, slots:Object.fromEntries(baselineMeta.phase[lane].start.map(c=>[c.name,c.box]))},
   };
 }
-console.log(JSON.stringify(receipt,null,2));
+console.log('{\n'+Object.entries(receipt).map(([key,value])=>`  ${JSON.stringify(key)}: ${JSON.stringify(value)}`).join(',\n')+'\n}');
