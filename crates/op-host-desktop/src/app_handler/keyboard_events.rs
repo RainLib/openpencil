@@ -59,7 +59,7 @@ impl DesktopApp {
     }
 
     pub(super) fn on_key_pressed(&mut self, logical_key: &Key, text: Option<&str>, repeat: bool) {
-        // After model selection, holding the same Enter must not send the
+        // After a composer menu choice, a held Enter must not send the
         // draft that just regained focus. A fresh press still acts normally.
         if repeat
             && !self.shift_modifier
@@ -103,6 +103,9 @@ impl DesktopApp {
         self.handle_key_pressed(logical_key, text);
         if transaction {
             self.collab_runtime.finish_local_edit(&mut self.host);
+        }
+        if crate::chat_attachment::drain_attachment_pick(&mut self.host) {
+            self.request_redraw(true);
         }
         if file_action_overlay {
             self.drain_editor_file_action();

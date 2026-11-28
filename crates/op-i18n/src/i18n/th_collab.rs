@@ -745,6 +745,12 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "editorRail.zoom200" => "ซูม 200%",
         "editorRail.zoomFit" => "ซูมให้พอดีกับเนื้อหา",
         "editorRail.zoomSelection" => "ซูมไปยังส่วนที่เลือก",
+        "ai.context.title" => "เพิ่มในบริบท",
+        "ai.context.attachment" => "เพิ่มรูปภาพหรือไฟล์",
+        "ai.context.workspace" => "เพิ่มจากพื้นที่ทำงาน",
+        "ai.context.style" => "เลือกสไตล์",
+        "ai.context.skill" => "เลือกทักษะ",
+        "ai.context.unavailable" => "ไม่พร้อมใช้งานใน OpenPencil",
         _ => return None,
     })
 }

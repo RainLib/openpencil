@@ -59,6 +59,19 @@ impl DesktopApp {
             self.request_redraw(true);
             return;
         }
+        if navigation_key == "Tab"
+            && self.shift_modifier
+            && !self.zoom_modifier
+            && !self.alt_modifier
+            && self.host.chat_input_owns_keyboard_pub()
+            && self.host.apply_a11y_action(
+                op_editor_ui::accessibility_regions::composer_context_a11y::TRIGGER,
+                true,
+            )
+        {
+            self.request_redraw(true);
+            return;
+        }
         if !self.zoom_modifier
             && !self.alt_modifier
             && !self.host.input_active_pub()

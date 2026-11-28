@@ -58,6 +58,9 @@ impl WidgetHostNative {
     /// desktop Home composer accepts typing without a prior click; touch
     /// Home follows its field's explicit focus.
     pub fn text_input_focus_active(&self) -> bool {
+        if self.editor_state.editor_ui.composer_context_focus.open() {
+            return false;
+        }
         use op_editor_ui::widgets::ai_chat_model_picker::composer;
         if composer::owns_keyboard(&self.editor_state) {
             return composer::search_focused(&self.editor_state);

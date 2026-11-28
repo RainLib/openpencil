@@ -747,6 +747,12 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "editorRail.zoom200" => "200% पर ज़ूम करें",
         "editorRail.zoomFit" => "पूरी सामग्री दिखाएँ",
         "editorRail.zoomSelection" => "चयन पर ज़ूम करें",
+        "ai.context.title" => "संदर्भ में जोड़ें",
+        "ai.context.attachment" => "छवि या फ़ाइल जोड़ें",
+        "ai.context.workspace" => "कार्यस्थल से जोड़ें",
+        "ai.context.style" => "शैली चुनें",
+        "ai.context.skill" => "कौशल चुनें",
+        "ai.context.unavailable" => "OpenPencil में उपलब्ध नहीं",
         _ => return None,
     })
 }

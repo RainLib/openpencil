@@ -143,6 +143,9 @@ impl DesktopApp {
         if file_action_overlay && self.drain_editor_file_action() {
             self.redraw_dirty = true;
         }
+        if crate::chat_attachment::drain_attachment_pick(&mut self.host) {
+            self.redraw_dirty = true;
+        }
         self.drain_fullscreen_toggle(event_loop);
         if self.drain_new_chat() {
             self.redraw_dirty = true;

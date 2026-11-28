@@ -4,6 +4,7 @@
 
 use super::ai_chat_model_picker::composer as model_picker;
 use super::ai_chat_run_settings as run_settings;
+use super::composer_context_menu as add_context;
 use super::editor_navigation::{self as nav, Action, Outcome};
 use super::file_menu::{self, FileMenu, FileMenuChoice, FileMenuKey, MenuHit};
 use super::press_flow;
@@ -218,6 +219,10 @@ pub trait NavigationHost {
             return true;
         }
         if let Some(composer) = self.navigation_composer(w, h) {
+            if add_context::press(self.navigation_state(), composer, point, now) {
+                self.navigation_invalidate();
+                return true;
+            }
             if run_settings::opening_press(self.navigation_state(), composer, point) {
                 self.commit_inputs_for_run_settings();
             }
@@ -274,6 +279,9 @@ pub trait NavigationHost {
     }
 
     fn insert_editor_navigation_text(&mut self, text: &str) -> bool {
+        if add_context::open(self.navigation_state()) {
+            return true;
+        }
         let (_, _, now) = self.navigation_metrics();
         if !model_picker::text(self.navigation_state(), text, now)
             && !run_settings::text(self.navigation_state(), text, now)
@@ -312,6 +320,12 @@ pub trait NavigationHost {
             return Some(changed);
         }
         if let Some(composer) = self.navigation_composer(w, h) {
+            if let Some(changed) = add_context::hover(self.navigation_state(), composer, point) {
+                if changed {
+                    self.navigation_invalidate();
+                }
+                return Some(changed);
+            }
             if let Some(changed) =
                 run_settings::hover(self.navigation_state(), composer, (w, h), point, now)
             {
@@ -339,6 +353,9 @@ pub trait NavigationHost {
         w: f32,
         h: f32,
     ) -> Option<bool> {
+        if add_context::open(self.navigation_state()) {
+            return Some(false);
+        }
         let (_, _, now) = self.navigation_metrics();
         if let Some(changed) =
             super::dashboard::scroll(self.navigation_state(), point, delta, w, h, now)
@@ -458,6 +475,12 @@ pub trait NavigationHost {
             return Some(handled);
         }
         if let Some(composer) = self.navigation_composer(w, h) {
+            if let Some(handled) = add_context::key(self.navigation_state(), key, modifiers, now) {
+                if handled {
+                    self.navigation_invalidate();
+                }
+                return Some(handled);
+            }
             if let Some(handled) = model_picker::key(
                 self.navigation_state(),
                 composer,

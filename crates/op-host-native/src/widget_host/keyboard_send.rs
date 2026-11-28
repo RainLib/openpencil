@@ -12,6 +12,9 @@ impl WidgetHostNative {
     }
 
     pub fn apply_enter(&mut self, line_break: bool) -> bool {
+        if self.editor_state.editor_ui.composer_context_focus.open() {
+            return true;
+        }
         if op_editor_ui::widgets::ai_chat_model_picker::composer::owns_keyboard(&self.editor_state)
         {
             return true;

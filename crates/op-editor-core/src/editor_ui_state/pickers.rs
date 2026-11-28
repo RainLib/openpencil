@@ -16,6 +16,21 @@ pub enum ComposerModelFocus {
     Connect,
 }
 
+/// Keyboard ownership of the compact composer's Add to context menu.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ComposerContextFocus {
+    #[default]
+    Closed,
+    Trigger,
+    Menu(Option<usize>),
+}
+
+impl ComposerContextFocus {
+    pub fn open(self) -> bool {
+        matches!(self, Self::Menu(_))
+    }
+}
+
 /// Surface that opened the shared searchable font picker.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MissingFontSurface {

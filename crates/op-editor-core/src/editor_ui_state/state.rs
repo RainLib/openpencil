@@ -324,7 +324,7 @@ pub struct EditorUiState {
     /// Queued "load more" request drained asynchronously by desktop.
     pub icon_picker_load_more_request: Option<crate::icon_picker_state::IconifyLoadMoreRequest>,
 
-    // --- AI chat model picker --------------------------------------
+    pub composer_context_focus: super::pickers::ComposerContextFocus,
     /// AI chat model-picker dropdown interaction state.
     pub chat_model_picker: jian_widgets::components::select::SelectState,
     /// Text filter, caret, selection, and blink state for the chat

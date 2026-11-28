@@ -72,7 +72,9 @@ pub fn chat_button_press_target(hit: &AIChatHit) -> Option<ButtonPressTarget> {
         AIChatHit::CycleAgentTeam => ChatFooterButton::AgentTeam,
         AIChatHit::CycleThinking => ChatFooterButton::ThinkingMode,
         AIChatHit::ToggleImageGen => ChatFooterButton::ImageGen,
-        AIChatHit::AddAttachment => ChatFooterButton::AddAttachment,
+        AIChatHit::AddAttachment | AIChatHit::ToggleComposerContext => {
+            ChatFooterButton::AddAttachment
+        }
         AIChatHit::Send => ChatFooterButton::Send,
         AIChatHit::Stop => ChatFooterButton::Stop,
         _ => return None,
@@ -359,6 +361,10 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
             if super::ai_chat_run_settings::can_reset_models(state) {
                 state.chat.reset_version_models();
             }
+            ChatClickStep::Dirty
+        }
+        AIChatHit::ToggleComposerContext => {
+            super::composer_context_menu::toggle(state, false, now_ms);
             ChatClickStep::Dirty
         }
         AIChatHit::AddAttachment => {

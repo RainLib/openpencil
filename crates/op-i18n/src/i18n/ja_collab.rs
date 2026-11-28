@@ -759,6 +759,12 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "editorRail.zoom200" => "200% にズーム",
         "editorRail.zoomFit" => "全体を表示",
         "editorRail.zoomSelection" => "選択範囲を拡大",
+        "ai.context.title" => "コンテキストに追加",
+        "ai.context.attachment" => "画像またはファイルを追加",
+        "ai.context.workspace" => "ワークスペースから追加",
+        "ai.context.style" => "スタイルを選択",
+        "ai.context.skill" => "スキルを選択",
+        "ai.context.unavailable" => "OpenPencil では利用できません",
         _ => return None,
     })
 }

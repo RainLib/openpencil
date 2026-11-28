@@ -755,6 +755,12 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "editorRail.zoom200" => "Thu phóng 200%",
         "editorRail.zoomFit" => "Thu phóng vừa nội dung",
         "editorRail.zoomSelection" => "Thu phóng vùng chọn",
+        "ai.context.title" => "Thêm vào ngữ cảnh",
+        "ai.context.attachment" => "Thêm hình ảnh hoặc tệp",
+        "ai.context.workspace" => "Thêm từ không gian làm việc",
+        "ai.context.style" => "Chọn kiểu",
+        "ai.context.skill" => "Chọn kỹ năng",
+        "ai.context.unavailable" => "Không có trong OpenPencil",
         _ => return None,
     })
 }

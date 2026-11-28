@@ -100,9 +100,9 @@ pub struct AIChatPlaceholder<'a> {
     /// Text painted in the selection chip: selected node name for a
     /// single resolved selection, count label for multi-selection.
     pub(crate) selected_label: Option<String>,
-    /// Model-picker dropdown interaction state.
+    pub(super) composer_context_focus:
+        op_editor_core::editor_ui_state::pickers::ComposerContextFocus,
     pub model_picker: &'a SelectState,
-    /// Text state for the model-picker search query.
     pub model_picker_input: &'a TextInputState,
     pub(super) composer_model_focus:
         Option<op_editor_core::editor_ui_state::pickers::ComposerModelFocus>,
@@ -248,6 +248,7 @@ impl<'a> AIChatPlaceholder<'a> {
             style_receipt: crate::widgets::ai_chat_style_receipt::StyleReceipt::for_state(state),
             style_card: crate::widgets::ai_chat_style_card::StyleCard::for_state(state, now_ms),
             model_picker: &ui.chat_model_picker,
+            composer_context_focus: ui.composer_context_focus,
             model_picker_input: &ui.chat_model_picker_input,
             composer_model_focus: ui.composer_model_focus,
             design_hover: ui.chat_design_block_hover,

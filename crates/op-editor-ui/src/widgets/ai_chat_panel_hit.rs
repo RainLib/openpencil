@@ -571,6 +571,12 @@ impl<'a> AIChatPlaceholder<'a> {
     ) -> Option<op_editor_core::ChatFooterButton> {
         if self.floating_draft()
             && !self.model_picker.open
+            && super::editor_composer_card::context_trigger(rect).contains(point)
+        {
+            return Some(op_editor_core::ChatFooterButton::AddAttachment);
+        }
+        if self.floating_draft()
+            && !self.model_picker.open
             && super::editor_composer_card::model_trigger(rect).contains(point)
         {
             return Some(op_editor_core::ChatFooterButton::ModelPicker);

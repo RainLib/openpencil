@@ -743,6 +743,12 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "editorRail.zoom200" => "缩放到 200%",
         "editorRail.zoomFit" => "缩放以适应全部",
         "editorRail.zoomSelection" => "缩放到选区",
+        "ai.context.title" => "添加上下文",
+        "ai.context.attachment" => "添加图片或文件",
+        "ai.context.workspace" => "从工作区添加",
+        "ai.context.style" => "选择样式",
+        "ai.context.skill" => "选择技能",
+        "ai.context.unavailable" => "OpenPencil 暂不支持",
         _ => return None,
     })
 }

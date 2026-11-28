@@ -291,6 +291,9 @@ impl WidgetHost {
     }
 
     pub(crate) fn apply_enter(&mut self, line_break: bool) -> bool {
+        if self.editor_state.editor_ui.composer_context_focus.open() {
+            return true;
+        }
         if let Some(consumed) = self.home_enter() {
             return consumed;
         }

@@ -70,6 +70,7 @@ pub use crate::widgets::ai_chat_run_settings::accessibility::{
 pub use crate::widgets::ai_chat_team_navigation::{
     is_control as is_team_roster_control, is_stop as is_team_roster_stop,
 };
+pub use crate::widgets::composer_context_menu as composer_context_a11y;
 
 /// Host-resolved placement of the floating / band regions.
 ///
@@ -289,6 +290,7 @@ pub fn editor_tree_update(
                     now_ms,
                 );
                 composer_model_a11y::extend(&mut tree, &chat, state, rect);
+                composer_context_a11y::extend(&mut tree, &chat, rect);
             }
         }
         crate::widgets::editor_navigation::extend_accessibility(
@@ -429,7 +431,8 @@ pub fn editor_control_action<H: crate::widgets::slides_panel_accessibility::Host
     focus: bool,
 ) -> Option<bool> {
     use crate::widgets::{ai_chat_team_navigation as team, slides_panel_accessibility as slides};
-    composer_model_a11y::host_action(host, id, focus)
+    composer_context_a11y::host_action(host, id, focus)
+        .or_else(|| composer_model_a11y::host_action(host, id, focus))
         .or_else(|| team::host_action(host, chat_owner, id, focus))
         .or_else(|| host.apply_run_settings_a11y(id, focus))
         .or_else(|| host.editor_file_menu_a11y_action(id, focus))

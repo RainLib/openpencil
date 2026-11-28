@@ -743,6 +743,12 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "editorRail.zoom200" => "Zoom al 200 %",
         "editorRail.zoomFit" => "Ajustar al contenido",
         "editorRail.zoomSelection" => "Ajustar a la selección",
+        "ai.context.title" => "Añadir al contexto",
+        "ai.context.attachment" => "Añadir imagen o archivo",
+        "ai.context.workspace" => "Añadir desde el espacio de trabajo",
+        "ai.context.style" => "Elegir un estilo",
+        "ai.context.skill" => "Elegir una habilidad",
+        "ai.context.unavailable" => "No disponible en OpenPencil",
         _ => return None,
     })
 }

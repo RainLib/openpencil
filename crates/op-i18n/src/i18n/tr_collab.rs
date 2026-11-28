@@ -743,6 +743,12 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "editorRail.zoom200" => "%200 yakınlaştır",
         "editorRail.zoomFit" => "İçeriği sığdır",
         "editorRail.zoomSelection" => "Seçime yakınlaştır",
+        "ai.context.title" => "Bağlama ekle",
+        "ai.context.attachment" => "Görsel veya dosya ekle",
+        "ai.context.workspace" => "Çalışma alanından ekle",
+        "ai.context.style" => "Stil seç",
+        "ai.context.skill" => "Beceri seç",
+        "ai.context.unavailable" => "OpenPencil’de kullanılamıyor",
         _ => return None,
     })
 }

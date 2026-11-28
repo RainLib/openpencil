@@ -743,6 +743,12 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "editorRail.zoom200" => "Perbesar ke 200%",
         "editorRail.zoomFit" => "Sesuaikan dengan konten",
         "editorRail.zoomSelection" => "Sesuaikan dengan pilihan",
+        "ai.context.title" => "Tambahkan ke konteks",
+        "ai.context.attachment" => "Tambahkan gambar atau berkas",
+        "ai.context.workspace" => "Tambahkan dari ruang kerja",
+        "ai.context.style" => "Pilih gaya",
+        "ai.context.skill" => "Pilih keterampilan",
+        "ai.context.unavailable" => "Tidak tersedia di OpenPencil",
         _ => return None,
     })
 }

@@ -122,6 +122,7 @@ impl Default for EditorUiState {
             icon_picker_remote: crate::icon_picker_state::IconPickerRemoteState::default(),
             icon_picker_load_more_request: None,
             chat_model_picker: jian_widgets::components::select::SelectState::default(),
+            composer_context_focus: Default::default(),
             composer_model_focus: None,
             chat_model_picker_input: jian_core::text_input::TextInputState::default(),
             chat_design_block_hover: None,

@@ -118,6 +118,10 @@ pub(super) fn model_trigger(rect: Rect) -> Rect {
     Rect::xywh(send.origin.x - 26.0, send.origin.y + 2.0, 18.0, 16.0)
 }
 
+pub(super) fn context_trigger(rect: Rect) -> Rect {
+    draft_layout(rect).add
+}
+
 pub(super) fn run_trigger(panel: &AIChatPlaceholder<'_>, rect: Rect) -> Rect {
     use super::run_settings_layout::{TRIGGER_H, TRIGGER_W};
     if panel.floating_draft() {
@@ -147,6 +151,8 @@ pub(super) fn hit(panel: &AIChatPlaceholder<'_>, rect: Rect, point: Point2D) -> 
     };
     if floating && (panel.model_picker.open || model_trigger(rect).contains(point)) {
         AIChatHit::ToggleModelPicker
+    } else if controls.add.contains(point) && floating {
+        AIChatHit::ToggleComposerContext
     } else if controls.add.contains(point) {
         AIChatHit::AddAttachment
     } else if run_trigger(panel, rect).contains(point) {
@@ -190,14 +196,18 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, rect: R
         panel.run_trigger_hot
             || panel.footer_hover == Some(op_editor_core::ChatFooterButton::SpeedChip),
     );
-    draw_icon(
-        cx.backend,
-        Icon::Plus,
-        add.origin + Point2D::new(5.0, if floating { 5.0 } else { 7.0 }),
-        14.0,
-        theme.muted_foreground,
-        1.4,
-    );
+    if floating {
+        super::composer_context_menu::paint_trigger(panel, cx, add);
+    } else {
+        draw_icon(
+            cx.backend,
+            Icon::Plus,
+            add.origin + Point2D::new(5.0, 7.0),
+            14.0,
+            theme.muted_foreground,
+            1.4,
+        );
+    }
     let enabled = floating && panel.draft_can_send();
     cx.backend.fill_round_rect(
         send,

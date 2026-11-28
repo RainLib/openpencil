@@ -328,6 +328,14 @@ pub(super) fn dispatch_a11y_dom_event(
     if handled {
         crate::repaint_coalescer::request();
     }
+    if handled
+        && !is_focus
+        && op_editor_ui::accessibility_regions::composer_context_a11y::owns_id(node_id.0)
+    {
+        drop(b);
+        crate::dom_io::drain_pending_attachment_pick(inner);
+        return;
+    }
     if handled && !is_focus && op_editor_ui::accessibility_regions::is_team_roster_stop(node_id.0) {
         drop(b);
         crate::web_chat::drain_chat_flags(inner);

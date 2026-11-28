@@ -25,6 +25,7 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
             super::super::editor_composer_card::paint(self, cx, rect);
             if self.floating_draft() {
                 self.paint_model_picker_overlay(cx, rect);
+                crate::widgets::composer_context_menu::paint(self, cx, rect);
             }
             return;
         }

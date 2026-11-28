@@ -759,6 +759,12 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "editorRail.zoom200" => "200%로 확대/축소",
         "editorRail.zoomFit" => "전체에 맞추기",
         "editorRail.zoomSelection" => "선택 영역에 맞추기",
+        "ai.context.title" => "컨텍스트에 추가",
+        "ai.context.attachment" => "이미지 또는 파일 추가",
+        "ai.context.workspace" => "작업 공간에서 추가",
+        "ai.context.style" => "스타일 선택",
+        "ai.context.skill" => "스킬 선택",
+        "ai.context.unavailable" => "OpenPencil에서 사용할 수 없음",
         _ => return None,
     })
 }

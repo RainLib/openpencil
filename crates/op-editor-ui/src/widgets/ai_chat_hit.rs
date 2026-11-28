@@ -82,6 +82,7 @@ pub enum AIChatHit {
     /// Click on the attach button — host opens a file picker and
     /// stages the chosen file via `ChatState::add_attachment`.
     AddAttachment,
+    ToggleComposerContext,
     /// Click on a staged-attachment chip — payload is the index
     /// into `chat.pending_attachments` to drop.
     RemoveAttachment(usize),

@@ -40,11 +40,12 @@ use web_sys::{Document, Element, HtmlElement};
 
 use crate::ime_input::{SEARCH_COMPOSITION_ATTR, SEARCH_VALUE_ATTR};
 use op_editor_ui::accessibility_regions::{
-    composer_model_a11y as model, is_file_menu_id, is_rail_menu_root, is_team_roster_control,
-    is_zoom_menu_id, scale_a11y_ids as scale, slides_a11y_ids as slides, DASHBOARD_DIALOG_ID,
-    DASHBOARD_TRIGGER_ID, EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID, FILE_MENU_ID,
-    FILE_MENU_TRIGGER_ID, GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID, MOVE_TOOLS_TRIGGER_ID,
-    RUN_SETTINGS_DIALOG_ID, RUN_SETTINGS_SEARCH_ID, ZOOM_MENU_ID, ZOOM_TRIGGER_ID,
+    composer_context_a11y as context, composer_model_a11y as model, is_file_menu_id,
+    is_rail_menu_root, is_team_roster_control, is_zoom_menu_id, scale_a11y_ids as scale,
+    slides_a11y_ids as slides, DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID, EDITOR_NAV_INPUT_ID,
+    EDITOR_NAV_PANEL_ID, FILE_MENU_ID, FILE_MENU_TRIGGER_ID, GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID,
+    MOVE_TOOLS_TRIGGER_ID, RUN_SETTINGS_DIALOG_ID, RUN_SETTINGS_SEARCH_ID, ZOOM_MENU_ID,
+    ZOOM_TRIGGER_ID,
 };
 
 /// `data-*` attribute holding the stable `accesskit::NodeId` of a mirror
@@ -265,6 +266,7 @@ impl A11yDomMirror {
             || run_settings
             || is_search
             || model::owns_id(tree.focus.0)
+            || context::owns_id(tree.focus.0)
             || is_rail_menu
             || focus_file
             || focus_zoom
@@ -437,17 +439,21 @@ impl A11yDomMirror {
         let can_focus = !node.is_disabled() && !(property_input && node.is_read_only());
         let _ = el.set_attribute("tabindex", if can_focus { "0" } else { "-1" });
         if matches!(node.role(), Role::MenuItem | Role::MenuItemRadio)
-            || Self::node_id_for_target(el.as_ref())
-                .is_some_and(|id| model::owns_id(id.0) && !model::sequential_focus(id.0))
+            || Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
+                (model::owns_id(id.0) && !model::sequential_focus(id.0))
+                    || (context::owns_id(id.0) && node.role() == Role::Menu)
+            })
         {
             let _ = el.set_attribute("tabindex", "-1");
         }
-        if Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
-            matches!(
-                id.0,
-                FILE_MENU_TRIGGER_ID | ZOOM_TRIGGER_ID | slides::EXPORT | MOVE_TOOLS_TRIGGER_ID
-            )
-        }) {
+        if node.has_popup() == Some(accesskit::HasPopup::Menu)
+            || Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
+                matches!(
+                    id.0,
+                    FILE_MENU_TRIGGER_ID | ZOOM_TRIGGER_ID | slides::EXPORT | MOVE_TOOLS_TRIGGER_ID
+                )
+            })
+        {
             let _ = el.set_attribute("aria-haspopup", "menu");
         }
         if node.has_popup() == Some(accesskit::HasPopup::Dialog) {
@@ -509,9 +515,9 @@ impl A11yDomMirror {
         if stroke_edge || property_input {
             let _ = el.set_attribute("aria-description", node.value().unwrap_or(""));
         }
-        if Self::node_id_for_target(el.as_ref())
-            .is_some_and(|id| is_team_roster_control(id.0) || model::owns_id(id.0))
-        {
+        if Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
+            is_team_roster_control(id.0) || model::owns_id(id.0) || context::owns_id(id.0)
+        }) {
             if let Some(description) = node.description() {
                 let _ = el.set_attribute("aria-description", description);
             } else {
