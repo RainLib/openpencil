@@ -59,6 +59,12 @@ impl WidgetHostNative {
         if y >= TOP_BAR_HEIGHT && !in_git_panel && !in_chat_model_picker {
             if let Some(kind) = self.panel_resize_hover(x, y, viewport_width) {
                 let start_width = match kind {
+                    PanelResizeKind::LayerRight
+                        if self.editor_state.editor_ui.professional_canvas_visible() =>
+                    {
+                        // A viewport cap is not a new drag preference.
+                        self.editor_state.editor_ui.editor_sidebar_width
+                    }
                     PanelResizeKind::LayerRight => {
                         op_editor_ui::widgets::host_canvas_geometry::layer_panel_rect_at(
                             &self.editor_state,

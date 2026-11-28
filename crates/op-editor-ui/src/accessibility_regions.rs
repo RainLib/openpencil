@@ -177,6 +177,7 @@ pub fn editor_tree_update(
     }
     if ui.sidebar_open
         && !ui.preview.mode
+        && (!editor_workspace::active(state) || rail.size.x > 0.0)
         && !slides_panel_flow::chat_tab_active(state)
         && !slides_panel_flow::slides_tab_active(state)
     {

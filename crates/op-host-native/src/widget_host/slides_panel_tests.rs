@@ -531,6 +531,33 @@ fn the_rail_resize_gutter_drags_narrower_as_well_as_wider() {
     );
 }
 
+#[test]
+fn a_clipped_sidebar_drag_uses_the_saved_width_not_the_painted_width() {
+    use op_editor_ui::widgets::host_canvas_geometry::layer_panel_rect_at;
+    let _guard = test_lock();
+    let mut host = host_with(Some(TemplateScene::Slides));
+    host.editor_state.editor_ui.home.hide();
+    host.editor_state.editor_ui.sidebar_open = true;
+    host.editor_state.editor_ui.editor_sidebar_width = 540.0;
+    let (w, h) = (562.0, 720.0);
+    let rail = layer_panel_rect_at(host.editor_state(), w, h);
+    let edge = rail.origin.x + rail.size.x;
+    assert_eq!((rail.size.x, edge), (498.0, 506.0));
+    let camera = host.editor_state().viewport;
+    let y = op_editor_ui::widgets::TOP_BAR_HEIGHT + 200.0;
+    host.apply_press(edge, y, w, h);
+    assert!(host.is_resizing_panel());
+    host.apply_cursor_move(edge + 12.0, y);
+    host.apply_release_with_viewport(w, h);
+    assert_eq!(host.editor_state().editor_ui.editor_sidebar_width, 552.0);
+    assert_eq!(layer_panel_rect_at(host.editor_state(), w, h).size.x, 498.0);
+    assert_eq!(
+        layer_panel_rect_at(host.editor_state(), VW, h).size.x,
+        552.0
+    );
+    assert_eq!(host.editor_state().viewport, camera);
+}
+
 /// Both halves of the ±4 px gutter start a resize. The inner half sits
 /// over the rail's own content, so the panel press tiers must not reach
 /// it first.

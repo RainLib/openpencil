@@ -599,6 +599,9 @@ pub fn mobile_sheet_close_rect(sheet: Rect) -> Rect {
 pub fn toolbar_rect(state: &EditorState, toolbar_h: f32, viewport_w: f32, viewport_h: f32) -> Rect {
     let (canvas_left, canvas_top) = if editor_workspace::active(state) {
         let canvas = EditorWorkspaceLayout::canvas(state, viewport_w, viewport_h);
+        if !toolbar_fits(canvas.size.x) {
+            return Rect::ZERO;
+        }
         (canvas.origin.x, canvas.origin.y)
     } else {
         canvas_origin(state)

@@ -207,8 +207,9 @@ fn a_preview_applies_its_preset_without_hover_or_extra_history() {
 fn a_shader_example_inserts_once_in_the_existing_camera_and_selects_the_frame() {
     for ((w, h), center, inspector_collapsed) in [
         (WIDE, 868.0, false),
-        (NARROW, 488.0, false),
-        (NARROW, 488.0, true),
+        ((548.0, 720.0), 493.0, false),
+        (NARROW, 500.0, false),
+        (NARROW, 500.0, true),
         ((760.0, 720.0), 599.0, false),
     ] {
         let mut editor = EditorState::new();

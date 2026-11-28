@@ -14,7 +14,8 @@ pub const PANEL_RADIUS: f32 = 20.0;
 pub const INSPECTOR_RADIUS: f32 = 14.0;
 const DEFAULT_INSPECTOR_WIDTH: f32 = 221.0;
 const BASE_INSPECTOR_PREFERENCE: f32 = 228.0;
-const MIN_CANVAS_WIDTH: f32 = 200.0;
+// At the measured clamp the tools take 8 + 36 px and leave 12 px trailing.
+const MIN_CANVAS_WIDTH: f32 = 56.0;
 const COMPOSER_MAX_WIDTH: f32 = 639.0;
 const COMPOSER_FLOAT_MARGIN: f32 = 20.0;
 pub(super) const COMPOSER_MIN_SIDE_HEIGHT: f32 = 91.0;
@@ -165,11 +166,11 @@ impl EditorWorkspaceLayout {
         } else {
             w
         };
-        let min_canvas = MIN_CANVAS_WIDTH.min(right * 0.5);
-        let sidebar_w = ui
-            .editor_sidebar_width
-            .min((right - min_canvas - INSET).max(0.0));
-        (sidebar_w, inspector_w, right)
+        // Clamp the painted edge, not the user's width. If a full Inspector
+        // is present its existing reserve still limits the working band.
+        let sidebar_right =
+            (INSET + ui.editor_sidebar_width.max(0.0)).min((right - MIN_CANVAS_WIDTH).max(0.0));
+        (sidebar_right, inspector_w, right)
     }
 
     /// Move's Inspector reserves a right column. The short Scale card
@@ -185,8 +186,8 @@ impl EditorWorkspaceLayout {
     }
 
     pub fn canvas(state: &EditorState, w: f32, h: f32) -> Rect {
-        let (sidebar_w, _, right) = Self::column_edges(state, w);
-        let left = ((INSET + sidebar_w) * sidebar_fraction(state)).min(right);
+        let (sidebar_right, _, right) = Self::column_edges(state, w);
+        let left = sidebar_right * sidebar_fraction(state);
         let top = TOP_BAR_HEIGHT.min(h.max(0.0));
         Rect::xywh(
             left,
@@ -243,7 +244,8 @@ impl EditorWorkspaceLayout {
         // then constrain the side column by the space left for editing.
         // The narrowest views keep a usable centre before either rail can
         // take more of the window. Preferences survive window resizing.
-        let (sidebar_w, _, _) = Self::column_edges(state, w);
+        let (sidebar_right, _, _) = Self::column_edges(state, w);
+        let sidebar_w = (sidebar_right - INSET).max(0.0);
         let canvas = Self::canvas(state, w, h);
 
         let mut sidebar_bottom = bottom;
@@ -280,7 +282,7 @@ impl EditorWorkspaceLayout {
             stage,
             canvas,
             sidebar: Rect::xywh(
-                INSET - (1.0 - frac) * (sidebar_w + INSET),
+                canvas.origin.x - sidebar_w,
                 top,
                 sidebar_w,
                 (sidebar_bottom - top).max(0.0),

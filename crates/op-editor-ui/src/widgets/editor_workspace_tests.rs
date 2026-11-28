@@ -75,7 +75,7 @@ fn compact_inspector_routes_reserve_header_and_fields_without_moving_selection()
     assert_eq!(state.inspector_presentation(), Hidden);
     assert_eq!(
         EditorWorkspaceLayout::canvas(&state, w, h),
-        Rect::xywh(362.0, 52.0, 200.0, 668.0)
+        Rect::xywh(386.0, 52.0, 176.0, 668.0)
     );
     assert!(!chrome_control_present(&state, 2010, w, h));
     assert!(PropertyPanel::for_selection(&state).is_none());
@@ -153,6 +153,161 @@ fn automatic_inspector_presentation_preserves_wide_state_and_drops_hidden_focus(
     fresh.sync_inspector_viewport(820.0);
     assert_eq!(fresh.inspector_presentation(), Header);
     assert!(!fresh.editor_ui.property_panel_collapsed);
+}
+
+#[test]
+fn professional_sidebar_and_toolbar_follow_the_measured_canvas_boundary() {
+    let mut state = selected_editor();
+    state.sync_inspector_viewport(820.0); // Start with the full Inspector.
+    let height = 720.0;
+    for (w, left, right) in [
+        (820.0, 386.0, 591.0),
+        (768.0, 386.0, 539.0),
+        (767.0, 386.0, 767.0),
+        (640.0, 386.0, 640.0),
+        (600.0, 386.0, 600.0),
+        (562.0, 386.0, 562.0),
+        (548.0, 386.0, 548.0),
+        (443.0, 386.0, 443.0),
+        (442.0, 386.0, 442.0),
+        (441.0, 385.0, 441.0),
+        (440.0, 384.0, 440.0),
+        (65.0, 9.0, 65.0),
+        (64.0, 8.0, 64.0),
+        (63.0, 7.0, 63.0),
+        (56.0, 0.0, 56.0),
+        (52.0, 0.0, 52.0),
+        (0.0, 0.0, 0.0),
+        (-2.0, 0.0, 0.0),
+    ] {
+        state.sync_inspector_viewport(w);
+        let dock = EditorWorkspaceLayout::new(&state, w, height);
+        let rail = geometry::layer_panel_rect_at(&state, w, height);
+        assert_eq!(rail, dock.sidebar);
+        assert_eq!(rail.size.x, (left - INSET).max(0.0));
+        assert_eq!(rail.origin.x + rail.size.x, left);
+        assert_eq!(
+            geometry::usable_canvas_rect(&state, w, height),
+            Rect::xywh(left, 52.0, right - left, 668.0)
+        );
+        let toolbar = geometry::toolbar_rect_for(&state, w, height);
+        if right - left > 52.0 {
+            assert_eq!(toolbar.origin.x, left + 8.0);
+            assert_eq!(toolbar.origin.x + toolbar.size.x, left + 44.0);
+        } else {
+            assert_eq!(toolbar, Rect::ZERO);
+            assert!(!crate::accessibility_regions::chrome_control_present(
+                &state, 3010, w, height
+            ));
+        }
+    }
+}
+
+#[test]
+fn clamped_sidebar_preserves_preference_camera_and_authored_shape() {
+    let mut state = selected_editor();
+    state.editor_ui.editor_sidebar_width = 560.0;
+    state.editor_ui.reduced_motion = true;
+    state.editor_ui.sample_editor_chrome(1000);
+    let doc = serde_json::to_value(&state.doc).unwrap();
+    let h = 720.0;
+    state.sync_inspector_viewport(820.0);
+    let dock = EditorWorkspaceLayout::new(&state, 820.0, h);
+    assert_eq!(dock.inspector.origin.x, 591.0); // Keep the full Inspector on-screen.
+    assert_eq!(dock.canvas.size.x, 56.0);
+    assert_eq!(dock.sidebar.size.x, 527.0);
+    state.sync_inspector_viewport(562.0);
+    assert_eq!(
+        geometry::layer_panel_rect_at(&state, 562.0, h).size.x,
+        498.0
+    );
+    let cursor = Point2D::new(553.0, 370.0);
+    assert!(geometry::over_canvas(&state, cursor.x, cursor.y, 562.0, h));
+    let doc_at =
+        |state: &EditorState| geometry::canvas_doc_point_unclamped(state, cursor.x, cursor.y);
+    let anchor = doc_at(&state);
+    let zoom_range = state.canvas_zoom_range();
+    state.viewport.zoom_at_in_range(cursor, 120.0, zoom_range);
+    assert!((doc_at(&state) - anchor).length() < 0.001);
+    let camera = state.viewport;
+    geometry::toggle_editor_sidebar(&mut state);
+    state.editor_ui.sample_editor_chrome(1001);
+    assert_eq!(geometry::usable_canvas_rect(&state, 562.0, h).origin.x, 0.0);
+    geometry::toggle_editor_sidebar(&mut state);
+    state.editor_ui.sample_editor_chrome(1002);
+    assert_eq!(
+        geometry::layer_panel_rect_at(&state, 562.0, h).size.x,
+        498.0
+    );
+    state.sync_inspector_viewport(1100.0);
+    assert_eq!(
+        geometry::layer_panel_rect_at(&state, 1100.0, h).size.x,
+        560.0
+    );
+    assert_eq!(state.editor_ui.editor_sidebar_width, 560.0);
+    assert_eq!(state.viewport, camera);
+    assert!((doc_at(&state) - anchor).length() < 0.001);
+    assert_eq!(serde_json::to_value(&state.doc).unwrap(), doc);
+}
+
+#[test]
+fn compact_sidebar_body_and_tools_share_their_painted_and_accessible_edges() {
+    use crate::accessibility_regions::{editor_tree_update, RegionPlacement};
+    use crate::layout_scene::LayoutScene;
+    use crate::widgets::test_capture_backend::CaptureBackend;
+    use crate::widgets::{LayerPanel, PaintCx, Widget};
+    let mut state = selected_editor();
+    let (w, h) = (562.0, 720.0);
+    state.sync_inspector_viewport(w);
+    let rail = geometry::toolbar_rect_for(&state, w, h);
+    let toolbar = Toolbar::for_editor(&state);
+    let panel = LayerPanel::from_editor(&state);
+    let tree = editor_tree_update(
+        &state,
+        &LayoutScene {
+            pages: Vec::new(),
+            active_page_index: 0,
+        },
+        &panel,
+        0,
+        RegionPlacement {
+            viewport_width: w,
+            viewport_height: h,
+            ai_chat_rect: None,
+            chat_owner: 0,
+            status_bar_rect: None,
+            slides_rail: None,
+            dashboard_trigger: Rect::ZERO,
+            file_menu_trigger: Rect::ZERO,
+        },
+    );
+    let edges = |id| {
+        let rect = tree
+            .nodes
+            .iter()
+            .find(|(n, _)| n.0 == id)
+            .unwrap()
+            .1
+            .bounds()
+            .unwrap();
+        (rect.x0, rect.x1)
+    };
+    assert_eq!(edges(1000), (8.0, 386.0));
+    assert_eq!(edges(4000), (386.0, 562.0));
+    assert_eq!(edges(3000), (394.0, 430.0));
+    let mut backend = CaptureBackend::default();
+    toolbar.paint(
+        &mut PaintCx {
+            backend: &mut backend,
+        },
+        rail,
+    );
+    let capsule = backend.round_fills[0].0;
+    assert_eq!((capsule.origin.x, capsule.size.x), (394.0, 36.0));
+    assert!(!geometry::over_canvas(&state, 384.0, 590.0, w, h));
+    assert!(geometry::over_canvas(&state, 395.0, 590.0, w, h));
+    assert!(!geometry::over_canvas(&state, 399.0, 265.0, w, h));
+    assert!(geometry::over_canvas(&state, 431.0, 265.0, w, h));
 }
 
 #[test]
