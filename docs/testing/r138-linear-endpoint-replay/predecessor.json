@@ -1,0 +1,478 @@
+{
+  "mode": "r136-control",
+  "artifacts": {
+    "wasm": "a5185a62fd0edd23b231860baba6893286b1f65daaea48cf4d26ad46ed214e4c",
+    "daemon": "7f94d74d1ec8c7fbb9dab20c85e84c5ec57780fdc79aebbeb82dbefeeadb9506"
+  },
+  "scope": "Predecessor only: no endpoint feature or candidate result",
+  "lanes": {
+    "wide": {
+      "view": [
+        1100,
+        760,
+        2
+      ],
+      "browser": "Chrome/158.0.8127.37",
+      "dpr2PathOriginDevice": [
+        224,
+        804
+      ],
+      "coldOriginDevice": [
+        224,
+        804
+      ],
+      "liveThumbnailCss": [
+        899,
+        505
+      ],
+      "popupLeftCss": 603,
+      "whiteGripPixels": [
+        0,
+        0
+      ],
+      "quarterPixelCanvasRoute": [
+        {
+          "type": "pointerdown",
+          "tag": "CANVAS",
+          "at": [
+            180,
+            402
+          ],
+          "offset": [
+            180,
+            402
+          ],
+          "buttons": 1,
+          "key": null,
+          "modifiers": 0
+        },
+        {
+          "type": "pointermove",
+          "tag": "CANVAS",
+          "at": [
+            183,
+            404.875
+          ],
+          "offset": [
+            183,
+            404.875
+          ],
+          "buttons": 1,
+          "key": null,
+          "modifiers": 0
+        },
+        {
+          "type": "pointermove",
+          "tag": "CANVAS",
+          "at": [
+            186,
+            407.75
+          ],
+          "offset": [
+            186,
+            407.75
+          ],
+          "buttons": 1,
+          "key": null,
+          "modifiers": 0
+        },
+        {
+          "type": "pointermove",
+          "tag": "CANVAS",
+          "at": [
+            189,
+            410.625
+          ],
+          "offset": [
+            189,
+            410.625
+          ],
+          "buttons": 1,
+          "key": null,
+          "modifiers": 0
+        },
+        {
+          "type": "pointermove",
+          "tag": "CANVAS",
+          "at": [
+            192,
+            413.5
+          ],
+          "offset": [
+            192,
+            413.5
+          ],
+          "buttons": 1,
+          "key": null,
+          "modifiers": 0
+        },
+        {
+          "type": "pointermove",
+          "tag": "CANVAS",
+          "at": [
+            195,
+            416.375
+          ],
+          "offset": [
+            195,
+            416.375
+          ],
+          "buttons": 1,
+          "key": null,
+          "modifiers": 0
+        },
+        {
+          "type": "pointermove",
+          "tag": "CANVAS",
+          "at": [
+            198,
+            419.25
+          ],
+          "offset": [
+            198,
+            419.25
+          ],
+          "buttons": 1,
+          "key": null,
+          "modifiers": 0
+        },
+        {
+          "type": "pointerup",
+          "tag": "CANVAS",
+          "at": [
+            198,
+            419.25
+          ],
+          "offset": [
+            198,
+            419.25
+          ],
+          "buttons": 0,
+          "key": null,
+          "modifiers": 0
+        }
+      ],
+      "authoredPathUnchanged": true,
+      "initialAndColdPaintMaxError": [
+        0,
+        0
+      ],
+      "equalPixelCount": 35,
+      "settingsOff": {
+        "before": [
+          "true",
+          "true",
+          "true"
+        ],
+        "after": [
+          "true",
+          "true",
+          "false"
+        ]
+      },
+      "settingsRestored": {
+        "before": [
+          "true",
+          "true",
+          "false"
+        ],
+        "after": [
+          "true",
+          "true",
+          "true"
+        ]
+      },
+      "save": {
+        "status": 200,
+        "sha256": "577eb552f7389a72bdc701b5d166e0bc4bb2b4a9d65667861af51703a91acd97",
+        "fill": {
+          "type": "linear_gradient",
+          "angle": 90,
+          "boxGeometry": {
+            "center": [
+              0.5,
+              0
+            ],
+            "length": 1
+          },
+          "stops": [
+            {
+              "offset": 0,
+              "color": "#08bb68"
+            },
+            {
+              "offset": 1,
+              "color": "#d92bfc"
+            }
+          ]
+        }
+      },
+      "coldFileInput": {
+        "mode": "selectSingle",
+        "events": [
+          {
+            "kind": "input",
+            "trusted": true,
+            "files": [
+              [
+                "saved.op",
+                "",
+                2275
+              ]
+            ]
+          },
+          {
+            "kind": "change",
+            "trusted": true,
+            "files": [
+              [
+                "saved.op",
+                "",
+                2275
+              ]
+            ]
+          }
+        ]
+      },
+      "coldSaveAsSha256": "577eb552f7389a72bdc701b5d166e0bc4bb2b4a9d65667861af51703a91acd97",
+      "screenshotSha256": {
+        "live": "501e008bd59ac835650faa4bc18ee6f671e6f9e2078b4f14611cc2a82b3ab16c",
+        "cold": "5fc1798f403c04486bc1caaa77e7688c2be971dc2f341301b21acd6fe202f949"
+      }
+    },
+    "narrow": {
+      "view": [
+        760,
+        760,
+        2
+      ],
+      "browser": "Chrome/158.0.8127.37",
+      "dpr2PathOriginDevice": [
+        224,
+        804
+      ],
+      "coldOriginDevice": [
+        224,
+        804
+      ],
+      "liveThumbnailCss": [
+        559,
+        505
+      ],
+      "popupLeftCss": 263,
+      "whiteGripPixels": [
+        0,
+        0
+      ],
+      "quarterPixelCanvasRoute": [
+        {
+          "type": "pointerdown",
+          "tag": "CANVAS",
+          "at": [
+            180,
+            402
+          ],
+          "offset": [
+            180,
+            402
+          ],
+          "buttons": 1,
+          "key": null,
+          "modifiers": 0
+        },
+        {
+          "type": "pointermove",
+          "tag": "CANVAS",
+          "at": [
+            183,
+            404.875
+          ],
+          "offset": [
+            183,
+            404.875
+          ],
+          "buttons": 1,
+          "key": null,
+          "modifiers": 0
+        },
+        {
+          "type": "pointermove",
+          "tag": "CANVAS",
+          "at": [
+            186,
+            407.75
+          ],
+          "offset": [
+            186,
+            407.75
+          ],
+          "buttons": 1,
+          "key": null,
+          "modifiers": 0
+        },
+        {
+          "type": "pointermove",
+          "tag": "CANVAS",
+          "at": [
+            189,
+            410.625
+          ],
+          "offset": [
+            189,
+            410.625
+          ],
+          "buttons": 1,
+          "key": null,
+          "modifiers": 0
+        },
+        {
+          "type": "pointermove",
+          "tag": "CANVAS",
+          "at": [
+            192,
+            413.5
+          ],
+          "offset": [
+            192,
+            413.5
+          ],
+          "buttons": 1,
+          "key": null,
+          "modifiers": 0
+        },
+        {
+          "type": "pointermove",
+          "tag": "CANVAS",
+          "at": [
+            195,
+            416.375
+          ],
+          "offset": [
+            195,
+            416.375
+          ],
+          "buttons": 1,
+          "key": null,
+          "modifiers": 0
+        },
+        {
+          "type": "pointermove",
+          "tag": "CANVAS",
+          "at": [
+            198,
+            419.25
+          ],
+          "offset": [
+            198,
+            419.25
+          ],
+          "buttons": 1,
+          "key": null,
+          "modifiers": 0
+        },
+        {
+          "type": "pointerup",
+          "tag": "CANVAS",
+          "at": [
+            198,
+            419.25
+          ],
+          "offset": [
+            198,
+            419.25
+          ],
+          "buttons": 0,
+          "key": null,
+          "modifiers": 0
+        }
+      ],
+      "authoredPathUnchanged": true,
+      "initialAndColdPaintMaxError": [
+        0,
+        0
+      ],
+      "equalPixelCount": 35,
+      "settingsOff": {
+        "before": [
+          "true",
+          "true",
+          "true"
+        ],
+        "after": [
+          "true",
+          "true",
+          "false"
+        ]
+      },
+      "settingsRestored": {
+        "before": [
+          "true",
+          "true",
+          "false"
+        ],
+        "after": [
+          "true",
+          "true",
+          "true"
+        ]
+      },
+      "save": {
+        "status": 200,
+        "sha256": "577eb552f7389a72bdc701b5d166e0bc4bb2b4a9d65667861af51703a91acd97",
+        "fill": {
+          "type": "linear_gradient",
+          "angle": 90,
+          "boxGeometry": {
+            "center": [
+              0.5,
+              0
+            ],
+            "length": 1
+          },
+          "stops": [
+            {
+              "offset": 0,
+              "color": "#08bb68"
+            },
+            {
+              "offset": 1,
+              "color": "#d92bfc"
+            }
+          ]
+        }
+      },
+      "coldFileInput": {
+        "mode": "selectSingle",
+        "events": [
+          {
+            "kind": "input",
+            "trusted": true,
+            "files": [
+              [
+                "saved.op",
+                "",
+                2275
+              ]
+            ]
+          },
+          {
+            "kind": "change",
+            "trusted": true,
+            "files": [
+              [
+                "saved.op",
+                "",
+                2275
+              ]
+            ]
+          }
+        ]
+      },
+      "coldSaveAsSha256": "577eb552f7389a72bdc701b5d166e0bc4bb2b4a9d65667861af51703a91acd97",
+      "screenshotSha256": {
+        "live": "08703c9ec68e40c183f9cf393c5ceff197b3264156ac449d88e5707cec3a653d",
+        "cold": "cb95ff01be8b6ea6d0e3b73e6e37fd26a4c613b2d5365727146f71efdc9024e1"
+      }
+    }
+  }
+}
