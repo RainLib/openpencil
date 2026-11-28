@@ -92,17 +92,17 @@ impl PropertyPanel {
     ) -> Option<Self> {
         let mut panel = Self::for_selection_at(state, now_ms)?;
         if !panel.page_only && state.selection_count() == 1 {
-            if let Some(node) = scene
-                .active_page()
-                .and_then(|page| page.find(state.selection.anchor.as_str()))
-            {
-                let bounds = node.aggregate_bounds();
-                if bounds.size.x.is_finite() && bounds.size.x >= 0.0 {
-                    panel.snapshot.width = bounds.size.x.round() as i32;
+            if let Some(page) = scene.active_page() {
+                if let Some(node) = page.find(state.selection.anchor.as_str()) {
+                    let bounds = node.aggregate_bounds();
+                    if bounds.size.x.is_finite() && bounds.size.x >= 0.0 {
+                        panel.snapshot.width = bounds.size.x.round() as i32;
+                    }
+                    if bounds.size.y.is_finite() && bounds.size.y >= 0.0 {
+                        panel.snapshot.height = bounds.size.y.round() as i32;
+                    }
                 }
-                if bounds.size.y.is_finite() && bounds.size.y >= 0.0 {
-                    panel.snapshot.height = bounds.size.y.round() as i32;
-                }
+                super::mixed_stroke_edges::attach_open_cap(&mut panel, state, page);
             }
         }
         Some(panel)
@@ -284,8 +284,9 @@ impl PropertyPanel {
                 }
                 panel.stroke_edges_enabled =
                     fields.stroke.edge_editable() && super::mixed_stroke_edges::allowed(state);
-                panel.stroke_edge_focus =
-                    super::mixed_stroke_edges::current_focus(state, &fields.stroke);
+                if panel.stroke_edges_enabled {
+                    panel.stroke_edge_focus = super::mixed_stroke_edges::current_focus(state);
+                }
                 panel.mixed = Some(fields);
                 super::shape_paint::style_theme(&mut panel.theme);
             }
@@ -371,6 +372,7 @@ impl PropertyPanel {
             density_scale,
             shape: None,
             mixed: None,
+            open_stroke_cap: None,
             stroke_edge_focus: None,
             stroke_edges_enabled: false,
             shape_context: String::new(),

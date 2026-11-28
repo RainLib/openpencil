@@ -1,7 +1,7 @@
-//! Semantic children of the painted mixed Inspector.
+//! Semantic children of the painted Stroke controls.
 use super::{
-    available, choice, contains_rect, current_menu, label, rects, value_label, Edge, PropertyPanel,
-    CHOICES, EDGES,
+    available, choice, contains_rect, current_menu, label, rects, value, value_label, Edge,
+    PropertyPanel, CHOICES, EDGES,
 };
 use crate::Rect;
 use accesskit::{Action, Node, NodeId, Role, TreeUpdate};
@@ -60,17 +60,13 @@ pub(crate) fn extend(
     if !available(state) {
         return;
     }
-    let Some(mixed) = &panel.mixed else { return };
     let logical = panel.logical_rect(physical);
     let viewport = panel.scrolling_viewport(logical);
-    let Some(rects) = rects(panel, logical, true) else {
-        return;
-    };
     let popup = current_menu(panel, logical);
     let mut children = Vec::new();
     let project = |rect| panel.physical_rect(logical, rect);
 
-    for (edge, trigger) in rects {
+    for (edge, trigger) in rects(panel, logical, true) {
         if !contains_rect(viewport, trigger) {
             continue;
         }
@@ -78,7 +74,10 @@ pub(crate) fn extend(
         let list_id = NodeId(trigger_id.0 + 1);
         let open = popup.is_some_and(|m| m.edge == edge);
         let mut combo = node(Role::ComboBox, label(panel, edge), project(trigger));
-        combo.set_value(value_label(panel, &mixed.stroke, edge));
+        let Some(current) = value(panel, edge) else {
+            continue;
+        };
+        combo.set_value(value_label(panel, current, edge));
         combo.set_expanded(open);
         if panel.stroke_edges_enabled {
             combo.add_action(Action::Focus);
@@ -96,7 +95,7 @@ pub(crate) fn extend(
         }
         if let Some(menu) = popup.filter(|menu| menu.edge == edge) {
             let mut list = node(Role::ListBox, label(panel, edge), project(menu.rect));
-            let selected = mixed.stroke.edge_value(edge);
+            let selected = current.selected();
             let mut choices = Vec::new();
             for index in 0..CHOICES {
                 let id = NodeId(trigger_id.0 + 2 + index as u64);

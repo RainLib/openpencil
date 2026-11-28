@@ -1,0 +1,774 @@
+{
+  "baseline": "209f9762a",
+  "penStrokeRemoved": [1252, 611, 24, 24],
+  "penOnlyHeaderAfterRemove": true,
+  "viewports": [
+    {
+      "viewport": {
+        "width": 1298,
+        "height": 1029,
+        "dpr": 2,
+        "dark": true
+      },
+      "pen": {
+        "trigger": [1169.5, 703, 78.5, 24],
+        "popup": [1165.5, 668, 126, 92],
+        "choices": [
+          {
+            "role": "option",
+              "text": "None",
+            "selected": "false",
+            "expanded": null,
+            "box": [1169.5, 672, 118, 28]
+          },
+          {
+            "role": "option",
+              "text": "Round",
+            "selected": "true",
+            "expanded": null,
+            "box": [1169.5, 700, 118, 28]
+          },
+          {
+            "role": "option",
+              "text": "Square",
+            "selected": "false",
+            "expanded": null,
+            "box": [1169.5, 728, 118, 28]
+          }
+        ],
+        "focusFromWidth": [1169.5, 657, 78.5, 24],
+        "firstTabJoin": [1085, 703, 78.5, 24],
+        "secondTabCap": [1169.5, 703, 78.5, 24],
+        "openedWithSpace": true,
+        "escapeRestoresCap": true,
+        "committedChoice": "None",
+        "openTabTo": "Solid",
+        "pathPathTrigger": {
+          "text": "Mixed",
+          "box": [1169.5, 632, 78.5, 24]
+        },
+        "pathRectTrigger": {
+          "text": "Mixed",
+          "box": [1169.5, 653, 78.5, 24]
+        }
+      },
+      "web": {
+        "trigger": [1171.5, 509, 78.5, 24],
+        "scrolledTrigger": null,
+        "menu": [
+          {
+            "id": "2027",
+            "n": "None",
+            "sel": "true",
+            "box": [1168, 507, 118, 28]
+          },
+          {
+            "id": "2028",
+            "n": "Round",
+            "sel": "false",
+            "box": [1168, 535, 118, 28]
+          },
+          {
+            "id": "2029",
+            "n": "Square",
+            "sel": "false",
+            "box": [1168, 563, 118, 28]
+          }
+        ],
+        "reducedMotion": false,
+        "tabTarget": "2025",
+        "fromWidthAnchor": [1244, 567, 1, 1],
+        "shiftTabToWidthAnchor": [1244, 567, 1, 1],
+        "freshProfileReopen": true,
+        "cleanHistoryOnOpen": true,
+        "pngPixels": [504, 480],
+        "svgReopenedPixels": [568, 544],
+        "scopeExclusions": ["closed path", "multiple segments", "curve", "open/open mixed", "no selection"],
+        "probes": {
+          "original": {
+            "path": [
+              {
+                "white": 0,
+                "extension": 0,
+                "corner": 0,
+                "body": 255,
+                "normal": 0
+              },
+              {
+                "white": 0,
+                "extension": 0,
+                "corner": 0,
+                "body": 255,
+                "normal": 0
+              }
+            ],
+            "line": [
+              {
+                "white": 0,
+                "extension": 0,
+                "corner": 0,
+                "body": 255,
+                "normal": 0
+              },
+              {
+                "white": 0,
+                "extension": 0,
+                "corner": 0,
+                "body": 255,
+                "normal": 0
+              }
+            ]
+          },
+          "roundSelected": {
+            "path": [
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 0,
+                "body": 196,
+                "normal": 0
+              },
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 0,
+                "body": 196,
+                "normal": 0
+              }
+            ],
+            "line": [
+              {
+                "white": 0,
+                "extension": 0,
+                "corner": 0,
+                "body": 255,
+                "normal": 0
+              },
+              {
+                "white": 0,
+                "extension": 0,
+                "corner": 0,
+                "body": 255,
+                "normal": 0
+              }
+            ]
+          },
+          "round": {
+            "path": [
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 0,
+                "body": 255,
+                "normal": 0
+              },
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 0,
+                "body": 255,
+                "normal": 0
+              }
+            ],
+            "line": [
+              {
+                "white": 0,
+                "extension": 0,
+                "corner": 0,
+                "body": 255,
+                "normal": 0
+              },
+              {
+                "white": 0,
+                "extension": 0,
+                "corner": 0,
+                "body": 255,
+                "normal": 0
+              }
+            ]
+          },
+          "square": {
+            "path": [
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              },
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              }
+            ],
+            "line": [
+              {
+                "white": 0,
+                "extension": 0,
+                "corner": 0,
+                "body": 255,
+                "normal": 0
+              },
+              {
+                "white": 0,
+                "extension": 0,
+                "corner": 0,
+                "body": 255,
+                "normal": 0
+              }
+            ]
+          },
+          "both": {
+            "path": [
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              },
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              }
+            ],
+            "line": [
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              },
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              }
+            ]
+          },
+          "png": {
+            "path": [
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              },
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              }
+            ],
+            "line": [
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              },
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              }
+            ]
+          },
+          "svg": {
+            "path": [
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              },
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              }
+            ],
+            "line": [
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              },
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              }
+            ]
+          }
+        }
+      },
+      "native": {
+        "host": "Native Skia raster through real WidgetHostNative input, not an OS window",
+        "logicalSize": [1298.0, 1029.0],
+        "dpr": 2,
+        "reducedMotion": false,
+        "capBox": [1171.5, 509.0, 1250.0, 533.0],
+        "widthPoint": [1244.0, 549.0],
+        "history": {
+          "round": [1, 0],
+          "square": [2, 0],
+          "undo": [1, 1],
+          "redo": [2, 0],
+          "both": [3, 0],
+          "undoUnset": [3, 1],
+          "reopen": [0, 0]
+        },
+        "original": {
+          "probes": [
+            [0, 0, 255, 0, 0],
+            [0, 0, 255, 0, 0],
+            [0, 0, 255, 0, 0],
+            [0, 0, 255, 0, 0]
+          ],
+          "sum": [440640, 440640, 476492, 476384],
+          "partial": [0, 0, 127, 127]
+        },
+        "round": {
+          "probes": [
+            [255, 0, 255, 0, 0],
+            [255, 0, 255, 0, 0],
+            [0, 0, 255, 0, 0],
+            [0, 0, 255, 0, 0]
+          ],
+          "sum": [670444, 670289, 476492, 476384],
+          "partial": [92, 92, 127, 127]
+        },
+        "square": {
+          "probes": [
+            [255, 255, 255, 0, 0],
+            [255, 255, 255, 0, 0],
+            [0, 0, 255, 0, 0],
+            [0, 0, 255, 0, 0]
+          ],
+          "sum": [734400, 734400, 476492, 476384],
+          "partial": [0, 0, 127, 127]
+        },
+        "both": {
+          "probes": [
+            [255, 255, 255, 0, 0],
+            [255, 255, 255, 0, 0],
+            [255, 255, 255, 0, 0],
+            [255, 255, 255, 0, 0]
+          ],
+          "sum": [734400, 734400, 769002, 768918],
+          "partial": [0, 0, 192, 192]
+        },
+        "undoRedoExact": true,
+        "freshHostReopenedExact": true,
+        "selectedRound": [255, 0, 196, 0, 0]
+      }
+    },
+    {
+      "viewport": {
+        "width": 820,
+        "height": 700,
+        "dpr": 2,
+        "dark": true
+      },
+      "pen": {
+        "trigger": [691.5, 462, 78.5, 24],
+        "popup": [687.5, 455, 126, 92],
+        "choices": [
+          {
+            "role": "option",
+              "text": "None",
+            "selected": "true",
+            "expanded": null,
+            "box": [691.5, 459, 118, 28]
+          },
+          {
+            "role": "option",
+              "text": "Round",
+            "selected": "false",
+            "expanded": null,
+            "box": [691.5, 487, 118, 28]
+          },
+          {
+            "role": "option",
+              "text": "Square",
+            "selected": "false",
+            "expanded": null,
+            "box": [691.5, 515, 118, 28]
+          }
+        ],
+        "focusFromWidth": [691.5, 416, 78.5, 24],
+        "firstTabJoin": [607, 462, 78.5, 24],
+        "secondTabCap": [691.5, 462, 78.5, 24],
+        "openedWithSpace": true,
+        "escapeRestoresCap": true,
+        "committedChoice": "Round",
+        "openTabTo": "Solid",
+        "pathPathTrigger": {
+          "text": "",
+          "box": [691.5, 462, 78.5, 24]
+        },
+        "pathRectTrigger": {
+          "text": "Mixed",
+          "box": [691.5, 483, 78.5, 24]
+        }
+      },
+      "web": {
+        "trigger": [693.5, 509, 78.5, 24],
+        "scrolledTrigger": [693.5, 429, 78.5, 24],
+        "menu": [
+          {
+            "id": "2027",
+            "n": "None",
+            "sel": "true",
+            "box": [690, 507, 118, 28]
+          },
+          {
+            "id": "2028",
+            "n": "Round",
+            "sel": "false",
+            "box": [690, 535, 118, 28]
+          },
+          {
+            "id": "2029",
+            "n": "Square",
+            "sel": "false",
+            "box": [690, 563, 118, 28]
+          }
+        ],
+        "reducedMotion": true,
+        "tabTarget": "2025",
+        "fromWidthAnchor": [766, 567, 1, 1],
+        "shiftTabToWidthAnchor": [766, 567, 1, 1],
+        "freshProfileReopen": true,
+        "cleanHistoryOnOpen": true,
+        "pngPixels": [504, 480],
+        "svgReopenedPixels": [568, 544],
+        "scopeExclusions": ["closed path", "multiple segments", "curve", "open/open mixed", "no selection"],
+        "probes": {
+          "original": {
+            "path": [
+              {
+                "white": 0,
+                "extension": 0,
+                "corner": 0,
+                "body": 255,
+                "normal": 0
+              },
+              {
+                "white": 0,
+                "extension": 0,
+                "corner": 0,
+                "body": 255,
+                "normal": 0
+              }
+            ],
+            "line": [
+              {
+                "white": 0,
+                "extension": 0,
+                "corner": 0,
+                "body": 255,
+                "normal": 0
+              },
+              {
+                "white": 0,
+                "extension": 0,
+                "corner": 0,
+                "body": 255,
+                "normal": 0
+              }
+            ]
+          },
+          "roundSelected": {
+            "path": [
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 0,
+                "body": 196,
+                "normal": 0
+              },
+              {
+                "white": 217,
+                "extension": 217,
+                "corner": 5,
+                "body": 217,
+                "normal": 23
+              }
+            ],
+            "line": [
+              {
+                "white": 0,
+                "extension": 0,
+                "corner": 0,
+                "body": 255,
+                "normal": 0
+              },
+              {
+                "white": 217,
+                "extension": 217,
+                "corner": 206,
+                "body": 217,
+                "normal": 217
+              }
+            ]
+          },
+          "round": {
+            "path": [
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 0,
+                "body": 255,
+                "normal": 0
+              },
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 0,
+                "body": 255,
+                "normal": 0
+              }
+            ],
+            "line": [
+              {
+                "white": 0,
+                "extension": 0,
+                "corner": 0,
+                "body": 255,
+                "normal": 0
+              },
+              {
+                "white": 0,
+                "extension": 0,
+                "corner": 0,
+                "body": 255,
+                "normal": 0
+              }
+            ]
+          },
+          "square": {
+            "path": [
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              },
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              }
+            ],
+            "line": [
+              {
+                "white": 0,
+                "extension": 0,
+                "corner": 0,
+                "body": 255,
+                "normal": 0
+              },
+              {
+                "white": 0,
+                "extension": 0,
+                "corner": 0,
+                "body": 255,
+                "normal": 0
+              }
+            ]
+          },
+          "both": {
+            "path": [
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              },
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              }
+            ],
+            "line": [
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              },
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              }
+            ]
+          },
+          "png": {
+            "path": [
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              },
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              }
+            ],
+            "line": [
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              },
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              }
+            ]
+          },
+          "svg": {
+            "path": [
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              },
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              }
+            ],
+            "line": [
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              },
+              {
+                "white": 0,
+                "extension": 255,
+                "corner": 255,
+                "body": 255,
+                "normal": 0
+              }
+            ]
+          }
+        }
+      },
+      "native": {
+        "host": "Native Skia raster through real WidgetHostNative input, not an OS window",
+        "logicalSize": [820.0, 700.0],
+        "dpr": 2,
+        "reducedMotion": true,
+        "capBox": [693.5, 509.0, 772.0, 533.0],
+        "widthPoint": [766.0, 549.0],
+        "history": {
+          "round": [1, 0],
+          "square": [2, 0],
+          "undo": [1, 1],
+          "redo": [2, 0],
+          "both": [3, 0],
+          "undoUnset": [3, 1],
+          "reopen": [0, 0]
+        },
+        "original": {
+          "probes": [
+            [0, 0, 255, 0, 0],
+            [0, 0, 255, 0, 0],
+            [0, 0, 255, 0, 0],
+            [0, 0, 255, 0, 0]
+          ],
+          "sum": [440640, 440640, 476492, 476384],
+          "partial": [0, 0, 127, 127]
+        },
+        "round": {
+          "probes": [
+            [255, 0, 255, 0, 0],
+            [255, 0, 255, 0, 0],
+            [0, 0, 255, 0, 0],
+            [0, 0, 255, 0, 0]
+          ],
+          "sum": [670436, 670289, 476492, 476384],
+          "partial": [92, 92, 127, 127]
+        },
+        "square": {
+          "probes": [
+            [255, 255, 255, 0, 0],
+            [255, 255, 255, 0, 0],
+            [0, 0, 255, 0, 0],
+            [0, 0, 255, 0, 0]
+          ],
+          "sum": [734400, 734400, 476492, 476384],
+          "partial": [0, 0, 127, 127]
+        },
+        "both": {
+          "probes": [
+            [255, 255, 255, 0, 0],
+            [255, 255, 255, 0, 0],
+            [255, 255, 255, 0, 0],
+            [255, 255, 255, 0, 0]
+          ],
+          "sum": [734400, 734400, 769002, 768918],
+          "partial": [0, 0, 192, 192]
+        },
+        "undoRedoExact": true,
+        "freshHostReopenedExact": true,
+        "selectedRound": [255, 0, 196, 0, 0]
+      }
+    }
+  ],
+  "exactFileComparisons": 29
+}

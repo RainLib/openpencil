@@ -302,7 +302,7 @@ pub(crate) fn step_workspace_stop(
     use super::property_panel_sections::editable_input_rects_with_interactions;
     use InspectorTabStop::{Input, StrokeEdge};
     let panel = PropertyPanel::for_selection_with_scene(state, scene)?;
-    if !panel.content_sized() {
+    if !panel.has_ordered_tab_stops() {
         return None;
     }
     let mut fields: Vec<_> = editable_input_rects_with_interactions(
@@ -317,13 +317,10 @@ pub(crate) fn step_workspace_stop(
     .collect();
     if edges::tab_enabled(&panel, state) {
         fields.extend(
-            edges::rects(&panel, panel_rect, false)
-                .into_iter()
-                .flatten()
-                .map(|(edge, rect)| (StrokeEdge(edge), rect)),
+            edges::rects(&panel, panel_rect, false).map(|(edge, rect)| (StrokeEdge(edge), rect)),
         );
     }
-    if panel.mixed.is_none() {
+    if panel.content_sized() && panel.mixed.is_none() {
         fields.push((
             Input(PropertyFocus::NodeName),
             super::property_panel::shape::name_rect(panel_rect),
@@ -335,6 +332,9 @@ pub(crate) fn step_workspace_stop(
             .total_cmp(&b.origin.y)
             .then(a.origin.x.total_cmp(&b.origin.x))
     });
+    if !panel.content_sized() {
+        edges::place_header_cap_after_width(&mut fields);
+    }
     let index = fields.iter().position(|(focus, _)| *focus == previous)?;
     let index = if backward {
         index.checked_sub(1)?

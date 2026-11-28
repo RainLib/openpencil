@@ -94,6 +94,7 @@ pub struct PropertyPanel {
     pub snapshot: NodeSnapshot,
     shape: Option<shape::ShapeProfile>,
     pub(crate) mixed: Option<mixed::MixedFields>,
+    open_stroke_cap: Option<mixed_stroke_edges::CurrentValue>,
     stroke_edge_focus: Option<(
         op_editor_core::editor_ui_state::mixed_stroke_edges::StrokeEdge,
         Option<usize>,
@@ -351,6 +352,10 @@ impl PropertyPanel {
     /// Whether this selection uses the compact, content-sized workspace plan.
     pub fn content_sized(&self) -> bool {
         self.shape.is_some()
+    }
+
+    pub fn has_ordered_tab_stops(&self) -> bool {
+        self.content_sized() || (self.open_stroke_cap.is_some() && self.stroke_edges_enabled)
     }
 
     /// Total height (px) of the panel's section content — drives the

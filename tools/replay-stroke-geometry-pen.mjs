@@ -5,6 +5,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {until,withChrome} from './replay-layer-tree-browser.mjs';
 import {capEnd,corners,directedCapEnd,strokePixels} from './replay-stroke-geometry-pixels.mjs';
+import {probeOpenCapInspector} from './replay-open-cap-inspector-pen.mjs';
 
 const [,,out]=process.argv;
 assert.ok(out,'Usage: node tools/replay-stroke-geometry-pen.mjs OUTPUT');
@@ -77,7 +78,8 @@ await withChrome(async({cdp,js,size,stable,move,click,drag,key,shot})=>{
   });
   const stroke=async()=>{
     const hs=await headers(), top=hs.find(e=>e.text==='Stroke')?.box[1], bottom=hs.find(e=>e.text==='Effects')?.box[1];
-    return (await controls()).filter(e=>e.box[0]>=width-231&&e.box[0]<width-8&&
+    const paneWidth=await js('innerWidth');
+    return (await controls()).filter(e=>e.box[0]>=paneWidth-231&&e.box[0]<paneWidth-8&&
       top!==undefined&&e.box[1]>=top-7&&(bottom===undefined||e.box[1]<bottom-7));
   };
   const widthField=async()=>{
@@ -211,6 +213,10 @@ await withChrome(async({cdp,js,size,stable,move,click,drag,key,shot})=>{
       }
       await key('z','KeyZ',4);await stable();
       assert.deepEqual(await capture('r56-diagonal-undo',tilted.label,zones),round);
+    }
+    if(process.env.OPENPENCIL_R64_REFERENCE){
+      await probeOpenCapInspector({log,save,rows,controls,headers,stroke,widthField,edge,
+        guard,click,key,stable,cdp,js,size});
     }
   } catch(error) {
     await log('diagnostic',{rows:await rows(),all:await controls(),headers:await headers()});

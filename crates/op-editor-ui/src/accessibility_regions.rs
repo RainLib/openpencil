@@ -129,7 +129,7 @@ pub fn editor_tree_update(
     } = canvas_rect.size;
 
     // 4. PropertyPanel — right rail, only with a selection.
-    let property_panel = PropertyPanel::for_selection_at(state, now_ms);
+    let property_panel = PropertyPanel::for_selection_at_with_scene(state, scene, now_ms);
     let property_rect = crate::widgets::host_canvas_geometry::property_panel_rect(
         state,
         viewport_width,

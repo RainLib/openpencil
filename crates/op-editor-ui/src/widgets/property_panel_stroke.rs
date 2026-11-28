@@ -83,17 +83,21 @@ pub(crate) fn stroke_side_input_rects(
     }
 }
 
+pub(crate) fn stroke_mode_gear_rect(x0: f32, y: f32, width: f32, touch_controls: bool) -> Rect {
+    let gear_size = if touch_controls { 30.0 } else { 18.0 };
+    Rect {
+        origin: Point2D::new(x0 + width - PAD_X - gear_size, y + 11.0 - gear_size / 2.0),
+        size: Point2D::new(gear_size, gear_size),
+    }
+}
+
 fn stroke_mode_popover_layout(
     x0: f32,
     y: f32,
     width: f32,
     touch_controls: bool,
 ) -> (Rect, Rect, [Rect; 3]) {
-    let gear_size = if touch_controls { 30.0 } else { 18.0 };
-    let gear = Rect {
-        origin: Point2D::new(x0 + width - PAD_X - gear_size, y + 11.0 - gear_size / 2.0),
-        size: Point2D::new(gear_size, gear_size),
-    };
+    let gear = stroke_mode_gear_rect(x0, y, width, touch_controls);
     let pop_box = mode_popover::mode_popover_rect_from_gear(gear, width, touch_controls);
     (
         gear,

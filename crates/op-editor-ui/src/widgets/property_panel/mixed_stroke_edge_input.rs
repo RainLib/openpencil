@@ -1,7 +1,8 @@
-//! Events for the two mixed Stroke selectors.
+//! Events for the Inspector's Stroke selectors.
 use super::{
     accessibility::{self, Target},
-    available, commit, contains_rect, current_menu, focus, rects, Edge, PropertyPanel, CHOICES,
+    available, commit, contains_rect, current_menu, focus, rects, value, Edge, PropertyPanel,
+    CHOICES,
 };
 use crate::{
     widgets::{
@@ -11,17 +12,24 @@ use crate::{
     },
     Point2D, Rect,
 };
+use jian_ops_schema::node::PenNode;
 
 fn panel_at(
     host: &(impl NavigationHost + ?Sized),
     w: f32,
     h: f32,
 ) -> Option<(PropertyPanel, Rect)> {
-    let (state, _) = host.navigation_cached_scene();
-    if state.selection_count() < 2 || !available(state) {
+    let (state, scene) = host.navigation_cached_scene();
+    if !available(state)
+        || (state.selection_count() == 1
+            && !matches!(
+                state.selected_node(),
+                Some(PenNode::Path(_) | PenNode::Line(_))
+            ))
+    {
         return None;
     }
-    let panel = PropertyPanel::for_selection(state)?;
+    let panel = PropertyPanel::for_selection_with_scene(state, scene)?;
     if !panel.stroke_edges_enabled {
         return None;
     }
@@ -32,20 +40,26 @@ fn panel_at(
 fn can_open(panel: &PropertyPanel, physical: Rect, edge: Edge) -> bool {
     let rect = panel.logical_rect(physical);
     rects(panel, rect, true)
-        .into_iter()
-        .flatten()
         .any(|(e, trigger)| e == edge && contains_rect(panel.scrolling_viewport(rect), trigger))
 }
 
 fn opening_option(panel: &PropertyPanel, edge: Edge) -> Option<usize> {
-    Some(panel.mixed.as_ref()?.stroke.edge_value(edge).unwrap_or(0))
+    Some(value(panel, edge)?.selected().unwrap_or(0))
 }
 
 fn apply_choice(host: &mut (impl NavigationHost + ?Sized), edge: Edge, index: usize) {
-    // The layout just verified selection identity and current editability.
-    let state = host.navigation_state();
-    commit(state, edge, index);
-    focus(state, edge, None);
+    // Revalidate after refresh, including ancestry and scope changes that
+    // may have arrived while the list was open.
+    let (state, scene) = host.navigation_scene();
+    if let Some(panel) = PropertyPanel::for_selection_with_scene(state, scene).filter(|p| {
+        p.stroke_edge_focus
+            .is_some_and(|(e, o)| e == edge && o.is_some())
+    }) {
+        commit(state, &panel, edge, index);
+        focus(state, edge, None);
+    } else {
+        state.editor_ui.mixed_stroke_edge = None;
+    }
     host.navigation_invalidate();
 }
 
@@ -73,12 +87,10 @@ pub(crate) fn press(
                 },
             );
         }
-        rects(&panel, logical, true)?
-            .into_iter()
-            .find_map(|(edge, trigger)| {
-                (trigger.contains(p) && can_open(&panel, physical, edge))
-                    .then_some(Target::Trigger(edge))
-            })
+        rects(&panel, logical, true).find_map(|(edge, trigger)| {
+            (trigger.contains(p) && contains_rect(panel.scrolling_viewport(logical), trigger))
+                .then_some(Target::Trigger(edge))
+        })
     });
     match target {
         Some(Target::Option(edge, index)) => apply_choice(host, edge, index),

@@ -1,13 +1,17 @@
-//! The mixed Inspector's Join and Cap comboboxes. Paint, pointer, keyboard
-//! and accessibility all use the same rows. No text draft or fake IME stop.
-use super::{mixed_stroke::MixedStroke, shape::ShapeLayout, shape_paint as paint, PropertyPanel};
+//! Stroke comboboxes for mixed selection and supported single open segments.
+//! Paint, pointer, keyboard and accessibility use the same rows.
+use super::{shape::ShapeLayout, shape_paint as paint, PropertyPanel, PropertyPanelAction};
 use crate::widgets::{
     editor_menus, editor_navigation,
     icons::{draw_icon, Icon},
+    property_panel_commit::InspectorTabStop,
     PaintCx,
 };
 use crate::{Point2D, Rect};
-use jian_ops_schema::style::{StrokeCap, StrokeJoin};
+use jian_ops_schema::{
+    node::PenNode,
+    style::{StrokeCap, StrokeJoin},
+};
 pub(crate) use op_editor_core::editor_ui_state::mixed_stroke_edges::StrokeEdge as Edge;
 use op_editor_core::{
     editor_ui_state::mixed_stroke_edges::StrokeEdgeFocus, CollabEditSource, CollabGateAction,
@@ -25,6 +29,56 @@ const CHOICES: usize = 3;
 const MENU_WIDTH: f32 = 126.0;
 const MENU_PAD: f32 = 4.0;
 const MENU_ROW: f32 = 28.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum CurrentValue {
+    Explicit(usize),
+    Unset,
+    Mixed,
+}
+
+impl CurrentValue {
+    fn selected(self) -> Option<usize> {
+        match self {
+            Self::Explicit(index) => Some(index),
+            _ => None,
+        }
+    }
+}
+
+pub(super) fn cap_index(value: &StrokeCap) -> usize {
+    match value {
+        StrokeCap::None => 0,
+        StrokeCap::Round => 1,
+        StrokeCap::Square => 2,
+    }
+}
+
+pub(super) fn attach_open_cap(
+    panel: &mut PropertyPanel,
+    state: &EditorState,
+    page: &crate::layout_scene::ScenePage,
+) {
+    if !crate::widgets::editor_workspace::active(state)
+        || state.editor_ui.preserve_authored_geometry
+        || panel.tab != PropertyTab::Design
+        || panel.stroke_edit_mode != op_editor_core::PaddingEditMode::Single
+    {
+        return;
+    }
+    let Some(stroke) = state.selected_node().and_then(|node| {
+        op_pen_loader::CanvasStrokeGeometry::editable_open_segment_stroke(node, page)
+    }) else {
+        return;
+    };
+    panel.open_stroke_cap = Some(stroke.cap.as_ref().map_or(CurrentValue::Unset, |value| {
+        CurrentValue::Explicit(cap_index(value))
+    }));
+    panel.stroke_edges_enabled = state.is_editable(&state.selection.anchor) && allowed(state);
+    if panel.stroke_edges_enabled {
+        panel.stroke_edge_focus = current_focus(state).filter(|(edge, _)| *edge == Edge::Cap);
+    }
+}
 
 fn available(state: &EditorState) -> bool {
     let ui = &state.editor_ui;
@@ -50,13 +104,9 @@ pub(super) fn allowed(state: &EditorState) -> bool {
         .is_ok()
 }
 
-pub(super) fn current_focus(
-    state: &EditorState,
-    stroke: &MixedStroke,
-) -> Option<(Edge, Option<usize>)> {
+pub(super) fn current_focus(state: &EditorState) -> Option<(Edge, Option<usize>)> {
     let focus = state.editor_ui.mixed_stroke_edge.as_ref()?;
-    (focus.owns(state) && stroke.edge_editable() && available(state) && allowed(state))
-        .then_some((focus.edge, focus.option))
+    (focus.owns(state) && available(state)).then_some((focus.edge, focus.option))
 }
 
 pub(super) fn label(panel: &PropertyPanel, edge: Edge) -> &'static str {
@@ -82,13 +132,26 @@ fn choice(panel: &PropertyPanel, edge: Edge, index: usize) -> &'static str {
     }
 }
 
-fn value_label(panel: &PropertyPanel, stroke: &MixedStroke, edge: Edge) -> &'static str {
-    if let Some(index) = stroke.edge_value(edge) {
-        choice(panel, edge, index)
-    } else if stroke.edge_unspecified(edge) {
-        local(panel, "Default", "默认")
-    } else {
-        panel.labels.mixed
+fn value(panel: &PropertyPanel, edge: Edge) -> Option<CurrentValue> {
+    if let Some(mixed) = &panel.mixed {
+        return Some(if let Some(index) = mixed.stroke.edge_value(edge) {
+            CurrentValue::Explicit(index)
+        } else if mixed.stroke.edge_unspecified(edge) {
+            CurrentValue::Unset
+        } else {
+            CurrentValue::Mixed
+        });
+    }
+    (edge == Edge::Cap)
+        .then_some(panel.open_stroke_cap)
+        .flatten()
+}
+
+fn value_label(panel: &PropertyPanel, current: CurrentValue, edge: Edge) -> &'static str {
+    match current {
+        CurrentValue::Explicit(index) => choice(panel, edge, index),
+        CurrentValue::Unset => local(panel, "Default", "默认"),
+        CurrentValue::Mixed => panel.labels.mixed,
     }
 }
 
@@ -105,13 +168,10 @@ fn edge_icon(cx: &mut PaintCx<'_>, edge: Edge, index: usize, origin: Point2D, co
     cx.backend.stroke_svg_path(path, origin, 14.0, color, 1.15);
 }
 
-pub(super) fn paint_trigger(
-    cx: &mut PaintCx<'_>,
-    panel: &PropertyPanel,
-    stroke: &MixedStroke,
-    edge: Edge,
-    rect: Rect,
-) {
+pub(super) fn paint_trigger(cx: &mut PaintCx<'_>, panel: &PropertyPanel, edge: Edge, rect: Rect) {
+    let Some(current) = value(panel, edge) else {
+        return;
+    };
     let theme = &panel.theme;
     paint::surface(cx, theme, rect);
     if panel.stroke_edge_focus == Some((edge, None)) {
@@ -121,10 +181,17 @@ pub(super) fn paint_trigger(
     let color = theme
         .foreground
         .with_alpha(if enabled { 1.0 } else { 0.55 });
-    if let Some(index) = stroke.edge_value(edge) {
+    if let Some(index) = current.selected() {
         edge_icon(cx, edge, index, rect.origin + Point2D::new(7.0, 5.0), color);
     } else {
-        paint::text(cx, rect, value_label(panel, stroke, edge), 7.0, 11.0, color);
+        paint::text(
+            cx,
+            rect,
+            value_label(panel, current, edge),
+            7.0,
+            11.0,
+            color,
+        );
     }
     draw_icon(
         cx.backend,
@@ -134,6 +201,40 @@ pub(super) fn paint_trigger(
         color,
         1.2,
     );
+}
+
+fn open_cap_header_rect(gear: Rect) -> Rect {
+    const W: f32 = 78.5;
+    let h = super::shape::ROW;
+    Rect::xywh(
+        gear.origin.x - super::shape::GAP - W,
+        gear.origin.y + (gear.size.y - h) / 2.0,
+        W,
+        h,
+    )
+}
+
+pub(super) fn paint_open_cap(cx: &mut PaintCx<'_>, panel: &PropertyPanel, gear: Rect) {
+    if panel.open_stroke_cap.is_none() {
+        return;
+    }
+    let rect = open_cap_header_rect(gear);
+    let label = label(panel, Edge::Cap);
+    let label_width = crate::widgets::text_metrics::measure_chrome(cx.backend, label, 11.0);
+    paint::text(
+        cx,
+        Rect::xywh(
+            rect.origin.x - label_width - super::shape::GAP,
+            rect.origin.y,
+            label_width,
+            rect.size.y,
+        ),
+        label,
+        0.0,
+        11.0,
+        panel.theme.muted_foreground,
+    );
+    paint_trigger(cx, panel, Edge::Cap, rect);
 }
 
 #[derive(Clone, Copy)]
@@ -164,25 +265,58 @@ pub(crate) fn rects(
     panel: &PropertyPanel,
     logical: Rect,
     scrolled: bool,
-) -> Option<[(Edge, Rect); 2]> {
+) -> impl Iterator<Item = (Edge, Rect)> {
     let content = if scrolled {
         panel.scrolled_rect(logical)
     } else {
         logical
     };
-    ShapeLayout::new(content, panel.visible_sections())?
-        .mixed_stroke()?
-        .edge_rects()
+    let visible = panel.visible_sections();
+    let mixed = ShapeLayout::new(content, visible)
+        .and_then(|layout| layout.mixed_stroke())
+        .and_then(|stroke| stroke.edge_rects());
+    let single = panel.open_stroke_cap.and_then(|_| {
+        super::super::property_panel_layout::action_button_rects(
+            content,
+            visible,
+            &panel.snapshot.effects,
+            &panel.snapshot.fills,
+            &panel.snapshot.interactions,
+        )
+        .into_iter()
+        .find_map(|(action, rect)| {
+            (action == PropertyPanelAction::ToggleStrokeModePopover)
+                .then(|| (Edge::Cap, open_cap_header_rect(rect)))
+        })
+    });
+    mixed.into_iter().flatten().chain(single)
+}
+
+/// The single Cap uses the spare stroke header slot. Its keyboard stop
+/// follows Width despite being painted above it.
+pub(crate) fn place_header_cap_after_width(fields: &mut Vec<(InspectorTabStop, Rect)>) {
+    use InspectorTabStop::{Input, StrokeEdge};
+    if let Some(position) = fields
+        .iter()
+        .position(|(stop, _)| *stop == StrokeEdge(Edge::Cap))
+    {
+        let cap = fields.remove(position);
+        if let Some(width) = fields
+            .iter()
+            .position(|(stop, _)| *stop == Input(PropertyFocus::StrokeWidth))
+        {
+            fields.insert(width + 1, cap);
+        }
+    }
 }
 
 fn current_menu(panel: &PropertyPanel, logical: Rect) -> Option<Menu> {
     let (edge, Some(_)) = panel.stroke_edge_focus? else {
         return None;
     };
-    let selected = panel.mixed.as_ref()?.stroke.edge_value(edge);
+    let selected = value(panel, edge)?.selected();
     let viewport = panel.scrolling_viewport(logical);
-    let [join, cap] = rects(panel, logical, true)?;
-    let trigger = if edge == Edge::Join { join.1 } else { cap.1 };
+    let (_, trigger) = rects(panel, logical, true).find(|(e, _)| *e == edge)?;
     let height = 2.0 * MENU_PAD + CHOICES as f32 * MENU_ROW;
     if !contains_rect(viewport, trigger) || viewport.size.y < height || viewport.size.x < MENU_WIDTH
     {
@@ -216,10 +350,7 @@ pub(super) fn paint_popup(panel: &PropertyPanel, cx: &mut PaintCx<'_>, logical: 
         return;
     };
     let theme = &panel.theme;
-    let selected = panel
-        .mixed
-        .as_ref()
-        .and_then(|m| m.stroke.edge_value(menu.edge));
+    let selected = value(panel, menu.edge).and_then(CurrentValue::selected);
     cx.backend.fill_round_rect(menu.rect, 8.0, theme.popover);
     cx.backend
         .stroke_round_rect(menu.rect, 8.0, theme.border, 1.0);
@@ -250,7 +381,13 @@ pub(super) fn paint_popup(panel: &PropertyPanel, cx: &mut PaintCx<'_>, logical: 
     }
 }
 
-fn commit(state: &mut EditorState, edge: Edge, index: usize) {
+fn commit(state: &mut EditorState, panel: &PropertyPanel, edge: Edge, index: usize) {
+    if panel.open_stroke_cap.is_some() {
+        if edge == Edge::Cap {
+            commit_open_cap(state, index);
+        }
+        return;
+    }
     // Edit only an existing stroke, including a zero-width one. The checked
     // mixed profile scopes the batch to existing editable rectangle strokes.
     super::mixed_stroke::edit_strokes(state, |stroke| {
@@ -274,6 +411,38 @@ fn commit(state: &mut EditorState, edge: Edge, index: usize) {
             _ => false,
         }
     });
+}
+
+fn commit_open_cap(state: &mut EditorState, index: usize) {
+    fn stroke_mut(node: &mut PenNode) -> Option<&mut jian_ops_schema::style::PenStroke> {
+        match node {
+            PenNode::Path(path) => path.stroke.as_mut(),
+            PenNode::Line(line) => line.stroke.as_mut(),
+            _ => None,
+        }
+    }
+    let Some(cap) = [StrokeCap::None, StrokeCap::Round, StrokeCap::Square]
+        .into_iter()
+        .nth(index)
+    else {
+        return;
+    };
+    let id = state.selection.anchor.clone();
+    let current = match state.selected_node() {
+        Some(PenNode::Path(path)) => path.stroke.as_ref(),
+        Some(PenNode::Line(line)) => line.stroke.as_ref(),
+        _ => None,
+    };
+    if current.is_none_or(|stroke| stroke.cap.as_ref() == Some(&cap)) {
+        return;
+    }
+    let before = state.snapshot_for_history();
+    if let Some(stroke) = op_editor_core::walkers::find_node_mut(state.active_children_mut(), &id)
+        .and_then(stroke_mut)
+    {
+        stroke.cap = Some(cap);
+        state.history_push_past(before);
+    }
 }
 
 pub(crate) fn focus(state: &mut EditorState, edge: Edge, option: Option<usize>) {

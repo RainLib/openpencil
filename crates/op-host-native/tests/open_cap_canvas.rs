@@ -1,5 +1,5 @@
-//! Real Skia WidgetHost paints, with the existing canonical command/Undo
-//! route. Lines and paths do not expose R44's rectangle Cap UI.
+//! Real Skia WidgetHost paints, with the original R56 command route and
+//! separate R64 Inspector input tests.
 #![cfg(all(feature = "gl-host", not(target_os = "windows")))]
 
 use op_editor_core::{
@@ -13,6 +13,9 @@ use op_preview_core::presentation_host::PresentationHost;
 use serde_json::{json, Value};
 use skia_safe::{surfaces, AlphaType, ColorType, EncodedImageFormat, ImageInfo};
 use std::{fs, path::PathBuf};
+
+#[path = "open_cap_inspector/replay.rs"]
+mod inspector;
 
 const FIXTURE: &str = include_str!("../../../docs/testing/fixtures/editor-open-cap-geometry.op");
 const TARGETS: [&str; 5] = [

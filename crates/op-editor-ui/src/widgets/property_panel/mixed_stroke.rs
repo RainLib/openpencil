@@ -120,11 +120,11 @@ impl MixedStroke {
                 StrokeJoin::Round => 1,
                 StrokeJoin::Bevel => 2,
             }),
-            Edge::Cap => self.cap.value()?.as_ref().map(|v| match v {
-                StrokeCap::None => 0,
-                StrokeCap::Round => 1,
-                StrokeCap::Square => 2,
-            }),
+            Edge::Cap => self
+                .cap
+                .value()?
+                .as_ref()
+                .map(super::mixed_stroke_edges::cap_index),
         }
     }
 
@@ -467,7 +467,7 @@ impl MixedStrokeLayout {
                 rect,
                 super::mixed_stroke_edges::label(panel, edge),
             );
-            super::mixed_stroke_edges::paint_trigger(cx, panel, stroke, edge, rect);
+            super::mixed_stroke_edges::paint_trigger(cx, panel, edge, rect);
         }
         let pattern = match stroke.dashed.value() {
             Some(true) => local("Dashed", "虚线"),

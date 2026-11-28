@@ -382,6 +382,13 @@ impl Widget for PropertyPanel {
                 w,
                 self.stroke_edit_mode,
             );
+            let gear = crate::widgets::property_panel_stroke::stroke_mode_gear_rect(
+                x,
+                stroke_section_y,
+                w,
+                self.density_scale > 1.0,
+            );
+            super::mixed_stroke_edges::paint_open_cap(cx, self, gear);
         }
         if shape_layout.is_some() && caps.effects && self.snapshot.effects.is_empty() {
             shape_paint::header_label(cx, &self.theme, rect, y, self.labels.effects);

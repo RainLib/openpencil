@@ -5,14 +5,14 @@ use std::{borrow::Cow, collections::HashMap, fmt::Write};
 
 use jian_ops_schema::{
     node::PenNode,
-    style::{PenFill, StrokeAlign, StrokeCap, StrokeJoin, StrokeThickness},
+    style::{PenFill, PenStroke, StrokeAlign, StrokeCap, StrokeJoin, StrokeThickness},
     PenDocument,
 };
 use jian_scene::layout_scene::{NodeKind, SceneNode, ScenePage, SceneStrokeAlign};
 use op_editor_core::render_backend::Rect;
 use op_editor_core::{ImageBlendMode, PenNodeExt};
 
-use crate::open_segment_cap::{authored_cap, OpenSegmentOutline};
+use crate::open_segment_cap::{authored_stroke, OpenSegmentOutline};
 
 #[derive(Default)]
 pub struct CanvasStrokeGeometry {
@@ -85,6 +85,23 @@ impl CanvasStrokeGeometry {
         paths
     }
 
+    /// The Inspector may author an explicit cap only when every choice is
+    /// drawable by the professional canvas, including a previously unset cap.
+    /// Whole-page exporters retain their narrower crop and grouping rules.
+    pub fn editable_open_segment_stroke<'a>(
+        node: &'a PenNode,
+        page: &ScenePage,
+    ) -> Option<&'a PenStroke> {
+        let stroke = authored_stroke(node)?;
+        let resolved = find_cap_leaf(&page.children, node.id_str())?;
+        if !OpenSegmentOutline::supports_all_caps(resolved)
+            || page.children.iter().any(reads_backdrop)
+        {
+            return None;
+        }
+        Some(stroke)
+    }
+
     /// Pair a cached authored join with the actual rectangle being painted.
     /// A transient layout interpolation can resize the scene node but must
     /// still use the same document-pixel stroke thickness.
@@ -154,7 +171,7 @@ fn collect_authored<'a>(nodes: &'a [PenNode], out: &mut HashMap<&'a str, Authore
                     }
                 }
             }
-        } else if let Some(cap) = authored_cap(node) {
+        } else if let Some(cap) = authored_stroke(node).and_then(|stroke| stroke.cap.as_ref()) {
             out.insert(node.id_str(), AuthoredStyle::Open(cap));
         }
         if let Some(children) = node.children() {
@@ -169,23 +186,16 @@ fn compile_scene(
     out: &mut CanvasStrokeGeometry,
     scope: Scope,
 ) {
-    let masked = (scope.plain_output_only || scope.caps)
-        && nodes
-            .iter()
-            .any(|node| !node.hidden && (node.is_mask || node.mask_type.is_some()));
+    let masked = (scope.plain_output_only || scope.caps) && contains_active_mask(nodes);
     if scope.plain_output_only && masked {
         return;
     }
     for node in nodes {
-        let plain = !node.hidden && node.effects.is_empty() && node.effect_stack.is_empty();
+        let plain = plain_scope(node);
         if scope.plain_output_only && !plain {
             continue;
         }
-        let caps = scope.caps
-            && plain
-            && !masked
-            && node.composite_opacity == 1.0
-            && node.blend_mode == ImageBlendMode::Normal;
+        let caps = scope.caps && !masked && plain && normal_compositing(node);
         match authored.get(node.id.as_str()) {
             Some(&AuthoredStyle::Rect(join)) => {
                 if let Some(shape) = simple_scene_rect(node) {
@@ -227,6 +237,36 @@ fn compile_scene(
             },
         );
     }
+}
+
+fn contains_active_mask(nodes: &[SceneNode]) -> bool {
+    nodes
+        .iter()
+        .any(|node| !node.hidden && (node.is_mask || node.mask_type.is_some()))
+}
+
+fn plain_scope(node: &SceneNode) -> bool {
+    !node.hidden && node.effects.is_empty() && node.effect_stack.is_empty()
+}
+
+fn normal_compositing(node: &SceneNode) -> bool {
+    node.composite_opacity == 1.0 && node.blend_mode == ImageBlendMode::Normal
+}
+
+fn find_cap_leaf<'a>(nodes: &'a [SceneNode], id: &str) -> Option<&'a SceneNode> {
+    if contains_active_mask(nodes) {
+        return None;
+    }
+    nodes
+        .iter()
+        .filter(|node| plain_scope(node) && normal_compositing(node))
+        .find_map(|node| {
+            if node.id == id {
+                Some(node)
+            } else {
+                find_cap_leaf(&node.children, id)
+            }
+        })
 }
 
 fn output_frame(node: &SceneNode) -> Option<Rect> {

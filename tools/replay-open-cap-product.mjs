@@ -13,14 +13,17 @@ import {until,withChrome} from './replay-layer-tree-browser.mjs';
 import {screenPng} from './replay-editor-pixels.mjs';
 import {captureCalibrated,directedCapEnd,strokePixels} from './replay-stroke-geometry-pixels.mjs';
 import {actualFileDownloads,rasterizeDownloadedSvg} from './replay-file-image-download.mjs';
+import {replayOpenCapInspector} from './replay-open-cap-inspector-product.mjs';
 
 const [,,target,bundleArg,mode='verify']=process.argv;
-assert.ok(target&&bundleArg&&['observe','verify'].includes(mode),
-  'node tools/replay-open-cap-product.mjs OUTPUT BUNDLE [observe|verify]');
+assert.ok(target&&bundleArg&&['observe','verify','inspector','inspector-reopen'].includes(mode),
+  'node tools/replay-open-cap-product.mjs OUTPUT BUNDLE [observe|verify|inspector|inspector-reopen]');
 const deck=process.env.OPENPENCIL_R56_PLAY==='deck';
 const repo=fileURLToPath(new URL('..',import.meta.url));
 const daemon=resolve(process.env.OPENPENCIL_REPLAY_DAEMON??'target/debug/op-host-web-server');
 const baseline=process.env.OPENPENCIL_R56_BASELINE;
+const authored=process.env.OPENPENCIL_R64_AUTHORED_DIR;
+if(mode==='inspector-reopen')assert.ok(authored,'Set OPENPENCIL_R64_AUTHORED_DIR to the Inspector replay output');
 const out=resolve(target),bundle=await realpath(bundleArg);
 const fixture=JSON.parse(await readFile(join(repo,'docs/testing/fixtures/editor-open-cap-geometry.op'),'utf8'));
 const styles=['none','round','square'];
@@ -107,7 +110,7 @@ for(const [width,height] of [[1298,1029],[820,700]])for(const dpr of [1,2]){
     const {cdp,js,events,size,click,key,stable,shot,move}=b;
     const trace={mode,deck,width,height,dpr,stages:{}};
     const write=async(name,data)=>writeFile(join(out,tag+'-'+name+'.png'),Buffer.from(data,'base64'));
-    const ui=()=>js("Array.from(document.querySelectorAll('[data-op-a11y-id]'),e=>({id:e.dataset.opA11yId,n:e.getAttribute('aria-label'),r:e.getAttribute('role'),sel:e.getAttribute('aria-selected'),b:e.dataset.opBounds.split(',').map(Number)}))");
+    const ui=()=>js("Array.from(document.querySelectorAll('[data-op-a11y-id]'),e=>({id:e.dataset.opA11yId,n:e.getAttribute('aria-label'),r:e.getAttribute('role'),sel:e.getAttribute('aria-selected'),value:e.getAttribute('aria-description'),expanded:e.getAttribute('aria-expanded'),b:e.dataset.opBounds.split(',').map(Number)}))");
     const by=async id=>(await ui()).find(e=>e.id===String(id));
     const row=n=>until(async()=> (await ui()).find(e=>e.r==='treeitem'&&e.n===n),n,20000);
     const clear=async()=>{
@@ -160,6 +163,33 @@ for(const [width,height] of [[1298,1029],[820,700]])for(const dpr of [1,2]){
     const download=await actualFileDownloads({b,width,height,dpr,tag,work,out,fileChoice});
     await js(`(()=>{window.capInputs=[];for(const type of ['pointerdown','keydown','focusin'])document.addEventListener(type,e=>window.capInputs.push({type,key:e.key??null,x:e.clientX??null,y:e.clientY??null,trusted:e.isTrusted,a11y:e.target.dataset?.opA11yId??null}),true);})()`);
     try {
+      if(mode==='inspector-reopen'){
+        const prior=(await readFile(join(authored,'canvas.ndjson'),'utf8')).trim().split('\n')
+          .map(s=>JSON.parse(s)).find(r=>r.width===width&&r.dpr===dpr);
+        assert.ok(prior,'corresponding authored replay');
+        const path=resolve(authored,tag+'-authored.op');
+        await open(path);
+        await clear();
+        assert.equal(await paletteUndo(),false);
+        trace.stages.fresh=await capture('r64-cold-reopened');
+        assert.deepEqual(raw(trace.stages.fresh),raw(prior.stages.both));
+        assert.deepEqual(negatives(trace.stages.fresh),negatives(prior.stages.both));
+        for(const name of ['Open Horizontal','Open Diagonal']){
+          await click(point(await row(name)));
+          await until(async()=> (await by(2025))?.value==='Square',name+' persisted Cap');
+          await write(name.replace(' ','-').toLowerCase(),await shot());
+        }
+        trace.freshProfile=true;
+        trace.noUndo=true;
+        console.log(tag,'fresh Chrome profile, actual File Open, Cap and identical paint PASS');
+        return;
+      }
+      if(mode==='inspector'){
+        await replayOpenCapInspector({b,trace,fixture:source('none'),out,work,tag,paths,ui,by,row,clear,
+          fileChoice,open,saveShot:write,capture,download,paletteUndo,expected,raw,negatives,sample,probes});
+        console.log(tag,'CanvasKit Inspector pointer/keys, exact transaction, download/reopen PASS');
+        return;
+      }
       for(const cap of styles){
         if(cap!=='none')await open(paths[cap]);
         const stages=trace.stages[cap]={};
@@ -186,7 +216,6 @@ for(const [width,height] of [[1298,1029],[820,700]])for(const dpr of [1,2]){
       await click(point(await row('Open Horizontal')));
       await write('property-path',await shot());
       trace.property=(await ui()).filter(e=>e.r==='combobox').map(e=>e.n);
-      assert.ok(!trace.property.includes('Cap'),'no path Cap editor was added');
       const local={};
       for(const format of ['png','svg']){
         const f=await download('square-local',format,{selected:'r56-path'});

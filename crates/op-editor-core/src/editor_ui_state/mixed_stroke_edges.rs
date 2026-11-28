@@ -1,4 +1,4 @@
-//! Session-only focus for the mixed Inspector's non-text Stroke selectors.
+//! Session-only focus for the Inspector's non-text Stroke selectors.
 
 use crate::{selection::SelectionState, EditorState};
 

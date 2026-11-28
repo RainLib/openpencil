@@ -9,8 +9,11 @@ impl WidgetHostNative {
         let Some(current) = self.editor_state.ui.property_focus else {
             return false;
         };
-        if !op_editor_ui::widgets::PropertyPanel::for_selection(&self.editor_state)
-            .is_some_and(|panel| panel.content_sized())
+        if !op_editor_ui::widgets::PropertyPanel::for_selection_with_scene(
+            &self.editor_state,
+            &self.layout_scene,
+        )
+        .is_some_and(|panel| panel.has_ordered_tab_stops())
         {
             return false;
         }

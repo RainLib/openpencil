@@ -3,7 +3,7 @@
 
 use jian_ops_schema::{
     node::PenNode,
-    style::{PenFill, StrokeAlign, StrokeCap, StrokeThickness},
+    style::{PenFill, PenStroke, StrokeAlign, StrokeCap, StrokeThickness},
 };
 use jian_scene::layout_scene::{NodeKind, SceneNode, SceneStrokeAlign};
 use op_editor_core::{ImageBlendMode, Point2D, Rect};
@@ -20,51 +20,29 @@ pub struct OpenSegmentOutline {
 
 impl OpenSegmentOutline {
     pub(super) fn compile(cap: &StrokeCap, node: &SceneNode) -> Option<Self> {
-        let width = plain_node_width(node)?;
-        let [start, end] = segment(node)?;
-        let delta = end - start;
-        let len = delta.length();
-        if !len.is_finite() || len <= 0.0 {
-            return None;
-        }
-        let tangent = delta / len;
-        let r = width / 2.0;
-        let normal = Point2D::new(-tangent.y, tangent.x) * r;
-        let along = if *cap == StrokeCap::Square {
-            tangent * r
+        let body = SegmentBody::from_scene(node)?;
+        let ([p, q, s, t], extent) = body.contour(cap)?;
+        let [p, q, s, t] = [p, q, s, t].map(xy);
+        let r = body.width / 2.0;
+        let path = if *cap == StrokeCap::Round {
+            format!("M{p}L{q}A{r} {r} 0 0 0 {s}L{t}A{r} {r} 0 0 0 {p}Z")
         } else {
-            Point2D::ZERO
+            format!("M{p}L{q}L{s}L{t}Z")
         };
-        let (a, b) = (-along, delta + along);
-        let [p, q, s, t] = [a + normal, b + normal, b - normal, a - normal];
-        if ![p, q, s, t].iter().all(|p| p.is_finite()) {
-            return None;
-        }
-        let (p, q, s, t) = (xy(p), xy(q), xy(s), xy(t));
-        let (path, min, max) = if *cap == StrokeCap::Round {
-            (
-                format!("M{p}L{q}A{r} {r} 0 0 0 {s}L{t}A{r} {r} 0 0 0 {p}Z"),
-                Point2D::ZERO.min(delta) - Point2D::splat(r),
-                Point2D::ZERO.max(delta) + Point2D::splat(r),
-            )
-        } else {
-            let min = (a - normal.abs()).min(b - normal.abs());
-            let max = (a + normal.abs()).max(b + normal.abs());
-            (format!("M{p}L{q}L{s}L{t}Z"), min, max)
-        };
-        let extent = Rect {
-            origin: start + min,
-            size: max - min,
-        };
-        if !extent.origin.is_finite() || !extent.size.is_finite() {
-            return None;
-        }
         Some(Self {
-            start,
+            start: body.start,
             path,
             extent,
             size: node.bounds.size,
-            width,
+            width: body.width,
+        })
+    }
+
+    pub(super) fn supports_all_caps(node: &SceneNode) -> bool {
+        SegmentBody::from_scene(node).is_some_and(|body| {
+            [StrokeCap::None, StrokeCap::Round, StrokeCap::Square]
+                .iter()
+                .all(|cap| body.contour(cap).is_some())
         })
     }
 
@@ -88,7 +66,63 @@ impl OpenSegmentOutline {
     }
 }
 
-pub(super) fn authored_cap(node: &PenNode) -> Option<&StrokeCap> {
+struct SegmentBody {
+    start: Point2D,
+    delta: Point2D,
+    tangent: Point2D,
+    width: f32,
+}
+
+impl SegmentBody {
+    fn from_scene(node: &SceneNode) -> Option<Self> {
+        let width = plain_node_width(node)?;
+        let [start, end] = segment(node)?;
+        let delta = end - start;
+        let len = delta.length();
+        if !len.is_finite() || len <= 0.0 {
+            return None;
+        }
+        Some(Self {
+            start,
+            delta,
+            tangent: delta / len,
+            width,
+        })
+    }
+
+    fn contour(&self, cap: &StrokeCap) -> Option<([Point2D; 4], Rect)> {
+        let r = self.width / 2.0;
+        let normal = Point2D::new(-self.tangent.y, self.tangent.x) * r;
+        let along = if *cap == StrokeCap::Square {
+            self.tangent * r
+        } else {
+            Point2D::ZERO
+        };
+        let (a, b) = (-along, self.delta + along);
+        let points = [a + normal, b + normal, b - normal, a - normal];
+        if !points.iter().all(|p| p.is_finite()) {
+            return None;
+        }
+        let (min, max) = if *cap == StrokeCap::Round {
+            (
+                Point2D::ZERO.min(self.delta) - Point2D::splat(r),
+                Point2D::ZERO.max(self.delta) + Point2D::splat(r),
+            )
+        } else {
+            (
+                (a - normal.abs()).min(b - normal.abs()),
+                (a + normal.abs()).max(b + normal.abs()),
+            )
+        };
+        let extent = Rect {
+            origin: self.start + min,
+            size: max - min,
+        };
+        (extent.origin.is_finite() && extent.size.is_finite()).then_some((points, extent))
+    }
+}
+
+pub(super) fn authored_stroke(node: &PenNode) -> Option<&PenStroke> {
     let stroke = match node {
         PenNode::Line(line) => {
             let (x, y) = (line.x2.unwrap_or(0.0), line.y2.unwrap_or(0.0));
@@ -124,7 +158,7 @@ pub(super) fn authored_cap(node: &PenNode) -> Option<&StrokeCap> {
     {
         return None;
     }
-    stroke.cap.as_ref()
+    Some(stroke)
 }
 
 fn plain_node_width(node: &SceneNode) -> Option<f32> {
@@ -201,7 +235,7 @@ fn xy(p: Point2D) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use op_editor_core::EditorState;
+    use op_editor_core::{EditorState, PenNodeExt};
     use serde_json::{json, Value};
 
     fn projected(edit: impl FnOnce(&mut Value)) -> Option<(Point2D, Rect)> {
@@ -252,5 +286,69 @@ mod tests {
                 .push(json!({"x":150,"y":6}));
         })
         .is_none());
+    }
+
+    #[test]
+    fn inspector_eligibility_tracks_actual_canvas_scope_and_leaves_unset_alone() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../docs/testing/fixtures/editor-open-cap-geometry.op"
+        ))
+        .unwrap();
+        let inspect = |source: &Value| {
+            let state = EditorState::from_document(
+                crate::load_canonical(&source.to_string()).unwrap().value,
+            );
+            let scene = crate::editor_state_to_active_page_layout_scene(&state);
+            let page = scene.active_page().unwrap();
+            let nodes = state.active_children()[0].children().unwrap();
+            nodes
+                .iter()
+                .map(|n| {
+                    crate::CanvasStrokeGeometry::editable_open_segment_stroke(n, page)
+                        .map(|stroke| stroke.cap.clone())
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            inspect(&fixture),
+            [
+                Some(Some(StrokeCap::None)), // explicit None has no overhang
+                Some(Some(StrokeCap::None)),
+                Some(None), // can author, but must never normalize the document
+                None,
+                None,
+                None,
+                None,
+            ]
+        );
+        fn board(doc: &mut Value) -> &mut Value {
+            &mut doc["pages"][0]["children"][0]
+        }
+        let mut masked = fixture.clone();
+        board(&mut masked)["children"][6]["maskType"] = json!("alpha");
+        assert_eq!(inspect(&masked), vec![None; 7]);
+        let mut opacity = fixture.clone();
+        board(&mut opacity)["opacity"] = json!(0.5);
+        assert_eq!(inspect(&opacity), vec![None; 7]);
+        let mut backdrop = fixture.clone();
+        board(&mut backdrop)["children"][6]["effects"] =
+            json!([{ "type":"background_blur", "radius":5 }]);
+        assert_eq!(inspect(&backdrop), vec![None; 7]);
+
+        for patch in [
+            json!({"dashPattern":[8,4]}),
+            json!({"align":"inside"}),
+            json!({"thickness":0}),
+            json!({"fill":[]}),
+        ] {
+            let mut source = fixture.clone();
+            let stroke = board(&mut source)["children"][0]["stroke"]
+                .as_object_mut()
+                .unwrap();
+            stroke.extend(patch.as_object().unwrap().clone());
+            let supported = inspect(&source);
+            assert_eq!(supported[0], None);
+            assert_eq!(supported[1], Some(Some(StrokeCap::None)));
+        }
     }
 }
