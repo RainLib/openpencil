@@ -452,7 +452,6 @@ impl WidgetHostNative {
         // clear stale lower highlights, and stop before constructing the base
         // chat/property/canvas probes.
         if self.editor_state.editor_ui.chat_model_picker.open {
-            use op_editor_ui::widgets::ai_chat_model_picker::{model_picker_hit, SelectHit};
             let Some(picker) =
                 self.chat_model_picker_rect(self.last_viewport_w, self.last_viewport_h)
             else {
@@ -462,16 +461,11 @@ impl WidgetHostNative {
                 self.mark_dirty();
                 return Some(true);
             };
-            let new_hover = match model_picker_hit(
-                &self.editor_state.editor_ui.chat_model_picker,
+            let new_hover = op_editor_ui::widgets::ai_chat_model_picker::composer::catalog_hover(
+                &self.editor_state,
                 picker,
                 Point2D::new(x, y),
-                &self.editor_state.chat.available_models,
-                self.editor_state.editor_ui.chat_model_picker_input.text(),
-            ) {
-                SelectHit::Row(index) => Some(index),
-                SelectHit::Inside | SelectHit::Outside => None,
-            };
+            );
             let hover_changed = new_hover != self.editor_state.editor_ui.chat_model_picker.hover;
             if hover_changed {
                 self.editor_state.editor_ui.chat_model_picker.hover = new_hover;

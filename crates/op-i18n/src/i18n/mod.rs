@@ -304,6 +304,7 @@ pub fn translate_dynamic(locale: Locale, key: &str) -> Option<&'static str> {
     if let Some(copy) = document_io_copy(locale, key)
         .or_else(|| generator_extra_copy(locale, key))
         .or_else(|| local_mp4_copy(locale, key))
+        .or_else(|| composer_model_copy(locale, key))
     {
         return Some(copy);
     }
@@ -423,6 +424,29 @@ fn local_mp4_copy(locale: Locale, key: &str) -> Option<&'static str> {
         _ => return None,
     };
     Some(if locale == Locale::ZhCn { zh } else { en })
+}
+
+fn composer_model_copy(locale: Locale, key: &str) -> Option<&'static str> {
+    let (en, zh, tw) = match key {
+        "ai.imageModel" => ("Image model", "图像模型", "圖像模型"),
+        "ai.svgProvider" => ("SVG provider", "SVG 提供商", "SVG 供應商"),
+        "ai.addMoreProviders" => ("Add more providers", "添加更多提供商", "新增更多供應商"),
+        "ai.svgProviderUnavailable" => ("Unavailable", "暂不可用", "暫不可用"),
+        "ai.noImageModels" => (
+            "No image models configured",
+            "未配置图像模型",
+            "未設定圖像模型",
+        ),
+        "ai.imageGenerationSettings" => {
+            ("Image generation settings", "图像生成设置", "圖像生成設定")
+        }
+        _ => return None,
+    };
+    Some(match locale {
+        Locale::ZhCn => zh,
+        Locale::ZhTw => tw,
+        _ => en,
+    })
 }
 
 fn generator_extra_copy(locale: Locale, key: &str) -> Option<&'static str> {

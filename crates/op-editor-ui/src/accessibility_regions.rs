@@ -289,7 +289,7 @@ pub fn editor_tree_update(
                     (viewport_width, viewport_height),
                     now_ms,
                 );
-                composer_model_a11y::extend(&mut tree, &chat, state, rect);
+                composer_model_a11y::extend(&mut tree, &chat, state, rect, viewport_width);
                 composer_context_a11y::extend(&mut tree, &chat, rect);
                 chat.append_inline_layers_to_access_tree(&mut tree, rect);
             }

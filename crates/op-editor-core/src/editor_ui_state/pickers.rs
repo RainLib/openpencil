@@ -13,6 +13,13 @@ use crate::ui_draft::LayerContextTarget;
 pub enum ComposerModelFocus {
     Trigger,
     Search,
+    Image,
+    /// A pointer-only popup. The text search still owns the IME.
+    ImagePreview,
+    ImageMenu {
+        hot: usize,
+        scroll: usize,
+    },
     Connect,
 }
 

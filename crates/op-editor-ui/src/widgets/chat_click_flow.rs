@@ -259,6 +259,11 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
             }
             ChatClickStep::Dirty
         }
+        AIChatHit::ToggleImageModelMenu => {
+            super::ai_chat_model_picker::composer::toggle_image_menu(state);
+            ChatClickStep::Dirty
+        }
+        AIChatHit::InactiveModelPickerRow => ChatClickStep::Clean,
         AIChatHit::ConnectMoreModels => {
             // Same destination Home's picker sends it to: the agent
             // settings, on the tab that lists agents.

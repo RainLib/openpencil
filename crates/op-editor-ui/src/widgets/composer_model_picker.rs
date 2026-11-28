@@ -4,12 +4,16 @@ use accesskit::{Action, HasPopup, Node, NodeId, Role, TreeUpdate};
 use op_editor_core::editor_ui_state::pickers::ComposerModelFocus as Focus;
 use op_editor_core::{host_ui_transitions, EditorState};
 
-use super::{footer_rect, model_list_rect, search_field_rect, walk_rows, Row};
+use super::{hit_in_layout, walk_rows, PickerLayout, Row, SelectHit};
 use crate::widgets::chat_click_flow::apply_chat_hit;
 use crate::widgets::editor_composer_card::model_trigger;
 use crate::widgets::editor_navigation_host::NavigationHost;
 use crate::widgets::{AIChatHit, AIChatPlaceholder, PaintCx, TOP_BAR_HEIGHT};
 use crate::{Point2D, Rect};
+
+#[path = "composer_model_groups.rs"]
+mod groups;
+use groups::Bands;
 
 const WIDTH: f32 = 240.0;
 const GAP: f32 = 4.0;
@@ -20,17 +24,26 @@ pub const SEARCH: u64 = NAMESPACE + 2;
 const LIST: u64 = NAMESPACE + 3;
 const EMPTY: u64 = NAMESPACE + 4;
 const CONNECT: u64 = NAMESPACE + 5;
+const IMAGE: u64 = NAMESPACE + 6;
+const SVG: u64 = NAMESPACE + 7;
+const IMAGE_MENU: u64 = NAMESPACE + 8;
+const IMAGE_EMPTY: u64 = NAMESPACE + 9;
 const OPTION: u64 = NAMESPACE + 16;
+const IMAGE_CHOICE: u64 = NAMESPACE + (1 << 32);
 
 pub fn owns_id(id: u64) -> bool {
     id >> 48 == NAMESPACE >> 48
 }
 
 pub fn sequential_focus(id: u64) -> bool {
-    matches!(id, TRIGGER | SEARCH | CONNECT)
+    matches!(id, TRIGGER | SEARCH | IMAGE | CONNECT)
 }
 
-pub(crate) fn popup_rect(dock: Rect, height: f32) -> Rect {
+pub(crate) fn popup_rect(dock: Rect, panel: &AIChatPlaceholder<'_>) -> Rect {
+    let height = groups::height(
+        &panel.state.available_models,
+        panel.model_picker_input.text(),
+    );
     let trigger = model_trigger(dock);
     let width = dock.size.x.min(WIDTH);
     let right = trigger.origin.x + trigger.size.x;
@@ -46,17 +59,22 @@ pub fn owns_keyboard(state: &EditorState) -> bool {
 }
 
 pub fn search_focused(state: &EditorState) -> bool {
-    owns_keyboard(state) && state.editor_ui.composer_model_focus == Some(Focus::Search)
+    owns_keyboard(state)
+        && matches!(
+            state.editor_ui.composer_model_focus,
+            Some(Focus::Search | Focus::ImagePreview)
+        )
 }
 
 pub fn ime_anchor(state: &EditorState, dock: Rect) -> Option<Rect> {
     if !search_focused(state) {
         return None;
     }
-    let field = search_field_rect(AIChatPlaceholder::from_editor(state).model_picker_bounds(dock)?);
+    let layout =
+        Bands::new(AIChatPlaceholder::from_editor(state).model_picker_bounds(dock)?).picker;
     Some(Rect::xywh(
-        field.origin.x + 32.0,
-        field.origin.y + 7.0,
+        layout.search_text_x(),
+        layout.search.origin.y + 7.0,
         1.0,
         18.0,
     ))
@@ -68,34 +86,129 @@ pub(crate) fn focus_search(state: &mut EditorState, now: u64) {
 }
 
 pub(crate) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, picker: Rect) {
-    let footer_focused = panel.composer_model_focus == Some(Focus::Connect);
-    super::paint::paint_model_picker_with_focus(
+    if !panel.floating_draft() {
+        super::paint_model_picker(
+            cx,
+            &panel.theme,
+            picker,
+            &panel.state.available_models,
+            panel.state.selected_model,
+            panel.model_picker,
+            panel.model_picker_input,
+            panel.now_ms,
+            panel.locale,
+        );
+        return;
+    }
+    let bands = Bands::new(picker);
+    super::paint::paint_model_picker_with_layout(
         cx,
         &panel.theme,
-        picker,
+        bands.picker,
         &panel.state.available_models,
         panel.state.selected_model,
         panel.model_picker,
         panel.model_picker_input,
         panel.now_ms,
         panel.locale,
-        !footer_focused,
+        matches!(
+            panel.composer_model_focus,
+            Some(Focus::Search | Focus::ImagePreview)
+        ) || panel.composer_model_focus == Some(Focus::Connect)
+            && bands.picker.footer.size.y <= 0.0
+            || matches!(
+                panel.composer_model_focus,
+                Some(Focus::Image | Focus::ImageMenu { .. })
+            ) && bands.image.is_none(),
     );
-    if footer_focused {
-        let footer = footer_rect(picker);
-        if footer.size.y > 4.0 {
-            cx.backend.stroke_round_rect(
-                Rect::xywh(
-                    footer.origin.x + 2.0,
-                    footer.origin.y + 2.0,
-                    footer.size.x - 4.0,
-                    footer.size.y - 4.0,
-                ),
-                6.0,
-                panel.theme.ring,
-                1.0,
-            );
+    groups::paint(panel, cx, bands);
+}
+
+/// The child uses the host's viewport to flip sides without changing the
+/// chevron anchor or inventing a wider hit box across the gap.
+pub fn paint_child(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, dock: Rect, width: f32) {
+    if panel.floating_draft() {
+        if let Some(card) = panel.model_picker_bounds(dock) {
+            groups::paint_child(panel, cx, Bands::new(card), width);
         }
+    }
+}
+
+pub(crate) fn child_open(state: &EditorState) -> bool {
+    owns_keyboard(state)
+        && matches!(
+            state.editor_ui.composer_model_focus,
+            Some(Focus::ImageMenu { .. } | Focus::ImagePreview)
+        )
+}
+
+pub(crate) fn child_contains(state: &EditorState, dock: Rect, width: f32, point: Point2D) -> bool {
+    if !child_open(state) {
+        return false;
+    }
+    let panel = AIChatPlaceholder::from_editor(state);
+    panel.floating_draft()
+        && panel
+            .model_picker_bounds(dock)
+            .and_then(|card| groups::popup_bounds(&panel, Bands::new(card), width))
+            .is_some_and(|r| r.contains(point))
+}
+
+pub(crate) fn hit(panel: &AIChatPlaceholder<'_>, card: Rect, point: Point2D) -> Option<AIChatHit> {
+    let bands = Bands::new(card);
+    if let Some(hit) = bands.hit(point) {
+        return Some(hit);
+    }
+    let query = panel.model_picker_input.text();
+    if bands.picker.clear_hit(point, query) {
+        return Some(AIChatHit::ClearModelSearch);
+    }
+    match hit_in_layout(
+        panel.model_picker,
+        bands.picker,
+        point,
+        &panel.state.available_models,
+        query,
+    ) {
+        SelectHit::Row(i) => Some(AIChatHit::SelectModel(i)),
+        SelectHit::Inside => Some(AIChatHit::FocusModelSearch),
+        SelectHit::Outside => None,
+    }
+}
+
+pub(crate) fn toggle_image_menu(state: &mut EditorState) {
+    groups::toggle(state);
+}
+
+pub(crate) fn hover(state: &mut EditorState, dock: Rect, width: f32, point: Point2D) -> bool {
+    if !search_focused(state) || state.editor_ui.touch_chrome() {
+        return false;
+    }
+    let panel = AIChatPlaceholder::from_editor(state);
+    if !panel.floating_draft() {
+        return false;
+    }
+    let Some(card) = panel.model_picker_bounds(dock) else {
+        return false;
+    };
+    groups::hover(state, Bands::new(card), width, point)
+}
+
+pub fn catalog_hover(state: &EditorState, card: Rect, point: Point2D) -> Option<usize> {
+    let picker = if owns_keyboard(state) {
+        Bands::new(card).picker
+    } else {
+        PickerLayout::standard(card)
+    };
+    match hit_in_layout(
+        &state.editor_ui.chat_model_picker,
+        picker,
+        point,
+        &state.chat.available_models,
+        state.editor_ui.chat_model_picker_input.text(),
+    ) {
+        SelectHit::Row(index) => Some(index),
+        SelectHit::Inside | SelectHit::Outside => None,
     }
 }
 
@@ -111,23 +224,70 @@ pub(crate) fn text(state: &mut EditorState, value: &str, now: u64) -> bool {
     true
 }
 
-pub(crate) fn dismiss_outside(
+pub(crate) fn press_child_or_dismiss(
     state: &mut EditorState,
     dock: Rect,
+    width: f32,
     point: Point2D,
     now: u64,
 ) -> bool {
-    if !owns_keyboard(state) || dock.contains(point) {
+    if !owns_keyboard(state) {
         return false;
     }
-    if AIChatPlaceholder::from_editor(state)
-        .model_picker_bounds(dock)
-        .is_some_and(|card| card.contains(point))
-    {
+    let panel = AIChatPlaceholder::from_editor(state);
+    if !panel.floating_draft() {
+        return false;
+    }
+    let Some(card) = panel.model_picker_bounds(dock) else {
+        return false;
+    };
+    if groups::press(state, Bands::new(card), width, point, now) {
+        return true;
+    }
+    if dock.contains(point) || card.contains(point) {
         return false;
     }
     apply_chat_hit(state, AIChatHit::ToggleModelPicker, now);
     true
+}
+
+pub(crate) fn scroll(
+    state: &mut EditorState,
+    dock: Rect,
+    width: f32,
+    point: Point2D,
+    delta: f32,
+) -> Option<bool> {
+    if !owns_keyboard(state) {
+        return None;
+    }
+    let panel = AIChatPlaceholder::from_editor(state);
+    if !panel.floating_draft() {
+        return None;
+    }
+    let bands = Bands::new(panel.model_picker_bounds(dock)?);
+    if let Some(changed) = groups::scroll(state, bands, width, point, delta) {
+        return Some(changed);
+    }
+    let layout = bands.picker;
+    if !layout.card.contains(point) {
+        return None;
+    }
+    if !layout.list.contains(point) {
+        return Some(false);
+    }
+    let ui = &mut state.editor_ui;
+    let max = layout.scroll_max(
+        &state.chat.available_models,
+        ui.chat_model_picker_input.text(),
+    );
+    let next = (ui.chat_model_picker.scroll.offset.clamp(0.0, max) - delta).clamp(0.0, max);
+    let changed = next != ui.chat_model_picker.scroll.offset;
+    ui.chat_model_picker.scroll.offset = next;
+    if changed {
+        ui.chat_model_picker.hover = None;
+    }
+    Some(changed)
 }
 
 // Use the painted group order and scroll band, not flat catalog order.
@@ -146,14 +306,13 @@ fn rows(state: &EditorState, list: Rect) -> Vec<(usize, f32, f32)> {
     rows
 }
 
-fn reveal(state: &mut EditorState, card: Rect, (index, y, h): (usize, f32, f32)) {
-    let list = model_list_rect(card);
+fn reveal(state: &mut EditorState, layout: PickerLayout, (index, y, h): (usize, f32, f32)) {
+    let list = layout.list;
     let picker = &mut state.editor_ui.chat_model_picker;
     let top = y - list.origin.y;
-    let max = super::max_picker_scroll_in_rect(
+    let max = layout.scroll_max(
         &state.chat.available_models,
         state.editor_ui.chat_model_picker_input.text(),
-        card,
     );
     let offset = picker.scroll.offset.min(top).max(top + h - list.size.y);
     picker.hover = Some(index);
@@ -164,13 +323,14 @@ fn reveal(state: &mut EditorState, card: Rect, (index, y, h): (usize, f32, f32))
 pub(crate) fn key(
     state: &mut EditorState,
     dock: Rect,
+    width: f32,
     key: &str,
     value: Option<&str>,
     (modified, shift, alt): (bool, bool, bool),
     dom_text: bool,
     now: u64,
 ) -> Option<bool> {
-    state.editor_ui.composer_model_focus?;
+    let focus = state.editor_ui.composer_model_focus?;
     let panel = AIChatPlaceholder::from_editor(state);
     if !panel.floating_draft() {
         return None;
@@ -184,32 +344,58 @@ pub(crate) fn key(
         }
         return None;
     }
-    let card = panel.model_picker_bounds(dock)?;
+    let bands = Bands::new(panel.model_picker_bounds(dock)?);
+    let layout = bands.picker;
+    if matches!(focus, Focus::ImageMenu { .. }) && !modified && !alt {
+        groups::key(state, bands, width, key, shift, now);
+        return Some(true);
+    }
     match key {
+        "Escape" if !modified && focus == Focus::ImagePreview => focus_search(state, now),
         "Escape" if !modified => {
             state.editor_ui.close_chat_model_picker();
             state.chat.input.touch(now);
         }
-        "Tab" if !modified => {
-            if search_focused(state) && footer_rect(card).size.y > 0.0 {
-                state.editor_ui.composer_model_focus = Some(Focus::Connect);
-            } else {
+        "Tab" if !modified && !alt => {
+            let mut order = vec![Focus::Search];
+            if bands.image.is_some() {
+                order.push(Focus::Image);
+            }
+            if layout.footer.size.y > 0.0 {
+                order.push(Focus::Connect);
+            }
+            let old = order.iter().position(|f| *f == focus).unwrap_or(0);
+            let next = order[(old + if shift { order.len() - 1 } else { 1 }) % order.len()];
+            if next == Focus::Search {
                 focus_search(state, now);
+            } else {
+                state.editor_ui.composer_model_focus = Some(next);
             }
         }
-        "Enter" | " " if !modified && !alt && !search_focused(state) => {
+        "Enter" | " " | "ArrowRight" | "ArrowDown"
+            if !modified && !alt && focus == Focus::Image =>
+        {
+            if bands.image.is_some() {
+                groups::toggle(state);
+            }
+        }
+        "Enter" | " "
+            if !modified && !alt && focus == Focus::Connect && layout.footer.size.y > 0.0 =>
+        {
             apply_chat_hit(state, AIChatHit::ConnectMoreModels, now);
         }
-        "Enter" if !modified && !shift && !alt => {
+        "Enter" if !modified && !shift && !alt && search_focused(state) => {
             let hot = state.editor_ui.chat_model_picker.hover;
-            if let Some(index) =
-                hot.filter(|i| rows(state, model_list_rect(card)).iter().any(|r| r.0 == *i))
+            if let Some(index) = hot.filter(|i| rows(state, layout.list).iter().any(|r| r.0 == *i))
             {
                 apply_chat_hit(state, AIChatHit::SelectModel(index), now);
             }
         }
         "ArrowDown" | "ArrowUp" if !modified && !alt => {
-            let options = rows(state, model_list_rect(card));
+            if focus == Focus::ImagePreview {
+                focus_search(state, now);
+            }
+            let options = rows(state, layout.list);
             if let Some(last) = options.len().checked_sub(1) {
                 let current = options
                     .iter()
@@ -220,7 +406,7 @@ pub(crate) fn key(
                     current.map_or(last, |i| i.saturating_sub(1))
                 };
                 focus_search(state, now);
-                reveal(state, card, options[next]);
+                reveal(state, layout, options[next]);
             }
         }
         _ if !search_focused(state) => {}
@@ -280,6 +466,7 @@ pub(crate) fn extend(
     panel: &AIChatPlaceholder<'_>,
     state: &EditorState,
     dock: Rect,
+    width: f32,
 ) {
     if !panel.floating_draft() {
         return;
@@ -321,13 +508,11 @@ pub(crate) fn extend(
         }
         return;
     };
-    let list_rect = model_list_rect(card);
+    let bands = Bands::new(card);
+    let layout = bands.picker;
+    let list_rect = layout.list;
     let mut list = node(Role::ListBox, tr("ai.models"), list_rect);
-    let mut search = node(
-        Role::EditableComboBox,
-        tr("ai.searchModels"),
-        search_field_rect(card),
-    );
+    let mut search = node(Role::EditableComboBox, tr("ai.searchModels"), layout.search);
     search.set_value(panel.model_picker_input.text());
     search.set_expanded(true);
     search.push_controlled(NodeId(LIST));
@@ -336,10 +521,9 @@ pub(crate) fn extend(
     let options = rows(state, list_rect);
     let scroll = panel.model_picker.scroll.offset.clamp(
         0.0,
-        super::max_picker_scroll_in_rect(
+        layout.scroll_max(
             &state.chat.available_models,
             panel.model_picker_input.text(),
-            card,
         ),
     );
     for (idx, y, h) in &options {
@@ -375,25 +559,12 @@ pub(crate) fn extend(
         ));
         children.push(NodeId(EMPTY));
     }
-    let footer = footer_rect(card);
-    if footer.size.y > 0.0 {
-        let mut connect = node(Role::Button, tr("home.connectMoreModels"), footer);
-        connect.add_action(Action::Click);
-        connect.add_action(Action::Focus);
-        children.push(NodeId(CONNECT));
-        tree.nodes.push((NodeId(CONNECT), connect));
-    }
+    let focus = groups::extend(tree, &mut children, panel, bands, width);
     let mut dialog = node(Role::Dialog, tr("ai.chooseModel"), card);
     dialog.set_modal();
     dialog.set_children(children);
     tree.nodes.push((NodeId(DIALOG), dialog));
-    tree.focus = NodeId(
-        if panel.composer_model_focus == Some(Focus::Connect) && footer.size.y > 0.0 {
-            CONNECT
-        } else {
-            SEARCH
-        },
-    );
+    tree.focus = focus.unwrap_or(NodeId(SEARCH));
 }
 
 pub(crate) fn host_action<H: NavigationHost>(
@@ -419,7 +590,7 @@ pub(crate) fn host_action<H: NavigationHost>(
     if !panel.floating_draft() {
         return Some(false);
     }
-    let picker = panel.model_picker_bounds(dock);
+    let picker = panel.model_picker_bounds(dock).map(Bands::new);
     match id {
         TRIGGER if !is_focus => {
             apply_chat_hit(state, AIChatHit::ToggleModelPicker, now);
@@ -430,22 +601,36 @@ pub(crate) fn host_action<H: NavigationHost>(
             state.chat.focused = false; // Retain the caret and its selection for return.
         }
         SEARCH if picker.is_some() => focus_search(state, now),
-        CONNECT if picker.is_some_and(|card| footer_rect(card).size.y > 0.0) => {
+        IMAGE if picker.is_some_and(|bands| bands.image.is_some()) => {
+            if is_focus {
+                state.editor_ui.composer_model_focus = Some(Focus::Image);
+                state.editor_ui.chat_model_picker.hover = None;
+            } else {
+                groups::toggle(state);
+            }
+        }
+        CONNECT if picker.is_some_and(|bands| bands.picker.footer.size.y > 0.0) => {
             if is_focus {
                 state.editor_ui.composer_model_focus = Some(Focus::Connect);
             } else {
                 apply_chat_hit(state, AIChatHit::ConnectMoreModels, now);
             }
         }
+        id if id >= IMAGE_CHOICE => {
+            let Some(bands) = picker else {
+                return Some(false);
+            };
+            if !groups::option_action(state, bands, w, (id - IMAGE_CHOICE) as usize, is_focus, now)
+            {
+                return Some(false);
+            }
+        }
         id if id >= OPTION && !is_focus => {
-            let Some(card) = picker else {
+            let Some(bands) = picker else {
                 return Some(false);
             };
             let index = (id - OPTION) as usize;
-            if !rows(state, model_list_rect(card))
-                .iter()
-                .any(|r| r.0 == index)
-            {
+            if !rows(state, bands.picker.list).iter().any(|r| r.0 == index) {
                 return Some(false);
             }
             apply_chat_hit(state, AIChatHit::SelectModel(index), now);

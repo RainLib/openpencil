@@ -10,6 +10,7 @@
 
 use super::helpers::GIT_PANEL_CARET_GAP;
 use super::WidgetHostNative;
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 use op_editor_ui::widgets::host_overlay_geometry as overlay_geometry;
 use op_editor_ui::widgets::{
     AIChatPlaceholder, AlignToolbar, GitPanel, GitPanelHit, TopBar, GIT_PANEL_INSET, TOP_BAR_HEIGHT,
@@ -406,6 +407,7 @@ impl WidgetHostNative {
             || self
                 .chat_model_picker_rect(viewport_w, viewport_h)
                 .is_some_and(|r| (r).contains(p))
+            || self.composer_picker_child_contains(p, viewport_w, viewport_h)
             || (!self.editor_state.editor_ui.touch_chrome()
                 && (self.toolbar_rect(viewport_w, viewport_h)).contains(p))
             || (!self.editor_state.editor_ui.touch_chrome()

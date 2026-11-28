@@ -48,6 +48,48 @@ pub const MODEL_FOOTER_H: f32 = 36.0;
 pub const MODEL_PICKER_MAX_H: f32 = 288.0;
 const MODEL_EMPTY_H: f32 = 44.0;
 
+/// The catalog consumes the same bands for painting, hits and scroll, even
+/// when the floating composer reserves different space for its footer.
+#[derive(Clone, Copy)]
+struct PickerLayout {
+    card: Rect,
+    search: Rect,
+    list: Rect,
+    footer: Rect,
+    floating: bool,
+}
+
+impl PickerLayout {
+    fn standard(card: Rect) -> Self {
+        Self {
+            card,
+            search: search_field_rect(card),
+            list: model_list_rect(card),
+            footer: footer_rect(card),
+            floating: false,
+        }
+    }
+
+    fn search_text_x(self) -> f32 {
+        self.search.origin.x + if self.floating { 26.0 } else { 32.0 }
+    }
+
+    fn scroll_max(self, models: &[ModelEntry], query: &str) -> f32 {
+        let content = picker_list_height(models, query);
+        if self.floating && content == MODEL_EMPTY_H {
+            0.0
+        } else {
+            (content - self.list.size.y).max(0.0)
+        }
+    }
+
+    fn clear_hit(self, point: Point2D, query: &str) -> bool {
+        !query.is_empty()
+            && self.card.contains(point)
+            && clear_rect_in_search(self.search).contains(point)
+    }
+}
+
 /// Painted height of the dropdown for `models` — the content height
 /// clamped to [`MODEL_PICKER_MAX_H`].
 pub fn picker_view_height(models: &[ModelEntry], search: &str) -> f32 {
@@ -68,7 +110,7 @@ pub fn max_picker_scroll(models: &[ModelEntry], search: &str) -> f32 {
 
 /// Scroll range for the actual card, including keyboard-constrained cards.
 pub fn max_picker_scroll_in_rect(models: &[ModelEntry], search: &str, rect: Rect) -> f32 {
-    (picker_list_height(models, search) - model_list_rect(rect).size.y).max(0.0)
+    PickerLayout::standard(rect).scroll_max(models, search)
 }
 
 /// Keep fixed search/footer chrome and the scrolling list inside the visible
@@ -264,9 +306,20 @@ pub fn model_picker_hit(
     models: &[ModelEntry],
     search: &str,
 ) -> SelectHit {
+    hit_in_layout(state, PickerLayout::standard(rect), point, models, search)
+}
+
+fn hit_in_layout(
+    state: &SelectState,
+    layout: PickerLayout,
+    point: Point2D,
+    models: &[ModelEntry],
+    search: &str,
+) -> SelectHit {
     if !state.open {
         return SelectHit::Outside;
     }
+    let rect = layout.card;
     if point.x < rect.origin.x
         || point.x > rect.origin.x + rect.size.x
         || point.y < rect.origin.y
@@ -274,7 +327,7 @@ pub fn model_picker_hit(
     {
         return SelectHit::Outside;
     }
-    let list_rect = model_list_rect(rect);
+    let list_rect = layout.list;
     if point.y < list_rect.origin.y {
         return SelectHit::Inside;
     }
@@ -291,7 +344,7 @@ pub fn model_picker_hit(
             - state
                 .scroll
                 .offset
-                .clamp(0.0, max_picker_scroll_in_rect(models, search, rect)),
+                .clamp(0.0, layout.scroll_max(models, search)),
         |row, y, h| {
             if point.y >= y
                 && point.y < y + h
@@ -335,7 +388,7 @@ pub fn footer_action_hit(rect: Rect, point: Point2D) -> bool {
 }
 
 pub fn search_clear_hit(rect: Rect, point: Point2D, search: &str) -> bool {
-    !search.is_empty() && rect.contains(point) && search_clear_rect(rect).contains(point)
+    PickerLayout::standard(rect).clear_hit(point, search)
 }
 
 /// The scrollable list band between the fixed search strip and the
@@ -358,8 +411,7 @@ fn search_field_rect(rect: Rect) -> Rect {
     }
 }
 
-fn search_clear_rect(rect: Rect) -> Rect {
-    let search = search_field_rect(rect);
+fn clear_rect_in_search(search: Rect) -> Rect {
     Rect {
         origin: Point2D::new(search.origin.x + search.size.x - 28.0, search.origin.y),
         size: Point2D::new(28.0, search.size.y),

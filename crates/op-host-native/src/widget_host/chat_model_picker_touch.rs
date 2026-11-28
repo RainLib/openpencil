@@ -3,6 +3,7 @@
 use super::touch_panel_gesture::TouchPanelTarget;
 use super::WidgetHostNative;
 use op_editor_ui::widgets::ai_chat_model_picker::max_picker_scroll_in_rect;
+use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 use op_editor_ui::Point2D;
 use std::hash::{Hash, Hasher};
 
@@ -67,6 +68,17 @@ impl WidgetHostNative {
         viewport_width: f32,
         viewport_height: f32,
     ) -> bool {
+        if self
+            .scroll_composer_model_picker(
+                Point2D::new(x, y),
+                delta_y,
+                viewport_width,
+                viewport_height,
+            )
+            .is_some()
+        {
+            return true;
+        }
         let Some(card) = self.chat_model_picker_rect(viewport_width, viewport_height) else {
             return false;
         };

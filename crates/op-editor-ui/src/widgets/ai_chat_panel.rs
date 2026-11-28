@@ -107,6 +107,7 @@ pub struct AIChatPlaceholder<'a> {
     pub model_picker_input: &'a TextInputState,
     pub(super) composer_model_focus:
         Option<op_editor_core::editor_ui_state::pickers::ComposerModelFocus>,
+    pub(super) agent_settings: &'a op_editor_core::agent_settings::AgentSettings,
     pub design_hover: Option<(usize, usize)>,
     /// Empty-state quick action card under the cursor.
     pub example_hover: Option<usize>,
@@ -253,6 +254,7 @@ impl<'a> AIChatPlaceholder<'a> {
             composer_context_focus: ui.composer_context_focus,
             model_picker_input: &ui.chat_model_picker_input,
             composer_model_focus: ui.composer_model_focus,
+            agent_settings: &ui.agent_settings,
             design_hover: ui.chat_design_block_hover,
             example_hover: ui.chat_example_hover,
             example_pressed: match ui.pressed_button {
@@ -572,13 +574,13 @@ impl<'a> AIChatPlaceholder<'a> {
     }
 
     pub(crate) fn model_picker_rect(&self, rect: Rect, input_rect: Rect) -> Rect {
+        if self.floating_draft() {
+            return super::ai_chat_model_picker::composer::popup_rect(rect, self);
+        }
         let height = crate::widgets::ai_chat_model_picker::picker_view_height(
             &self.state.available_models,
             self.model_picker_input.text(),
         );
-        if self.floating_draft() {
-            return super::ai_chat_model_picker::composer::popup_rect(rect, height);
-        }
         let toolbar_top = input_rect.origin.y
             + self.chip_row_h()
             + self.input_area_height_for_rect(rect)

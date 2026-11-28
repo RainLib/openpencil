@@ -11,8 +11,8 @@
 //! so dark mode derives each value from the closest `Theme` field.
 
 use super::{
-    is_acp, is_builtin, model_list_rect, model_row_pill_rect, normalized_query, paint_model_logo,
-    search_field_rect, visible_model_indices, walk_rows, Row, MODEL_EMPTY_H, MODEL_FOOTER_H,
+    is_acp, is_builtin, model_row_pill_rect, normalized_query, paint_model_logo,
+    visible_model_indices, walk_rows, PickerLayout, Row, MODEL_EMPTY_H, MODEL_FOOTER_H,
     MODEL_GROUP_H, MODEL_PICKER_PAD_Y, MODEL_ROW_H,
 };
 use crate::theme::Theme;
@@ -71,21 +71,21 @@ const FOOTER_GLYPH: f32 = 14.0;
 const CHECK_SIZE: f32 = 14.0;
 
 /// Resolved picker colours for one paint pass.
-struct PickerTokens {
+pub(super) struct PickerTokens {
     card: Color,
     border: Color,
     shadow: Color,
     search_well: Color,
     search_border: Color,
     search_focus_border: Color,
-    hover_fill: Color,
+    pub(super) hover_fill: Color,
     pressed_fill: Color,
-    selected_fill: Color,
+    pub(super) selected_fill: Color,
     selected_ink: Color,
-    ink: Color,
-    muted: Color,
+    pub(super) ink: Color,
+    pub(super) muted: Color,
     placeholder: Color,
-    hairline: Color,
+    pub(super) hairline: Color,
     action_blue: Color,
 }
 
@@ -130,6 +130,26 @@ impl PickerTokens {
                 action_blue: STUDIO_ACTION_BLUE,
             }
         }
+    }
+
+    pub(super) fn floating(theme: &Theme) -> Self {
+        let mut t = Self::for_theme(theme);
+        if theme_is_dark(theme) {
+            t.card = Color::rgb_u8(39, 39, 42);
+            t.border = Color::rgb_u8(32, 32, 32);
+            t.ink = Color::rgb_u8(200, 200, 200);
+            t.hover_fill = Color::rgb_u8(49, 49, 53);
+        } else {
+            t.border = Color::rgb_u8(228, 228, 231);
+            t.ink = Color::rgb_u8(2, 2, 2);
+            t.hover_fill = Color::rgb_u8(244, 244, 245);
+        }
+        t.muted = t.ink.with_alpha(0.7);
+        t.placeholder = t.ink.with_alpha(0.4);
+        t.hairline = t.border;
+        t.selected_fill = t.hover_fill;
+        t.selected_ink = t.ink;
+        t
     }
 }
 
@@ -229,16 +249,25 @@ pub fn paint_model_picker(
     now_ms: u64,
     locale: Locale,
 ) {
-    paint_model_picker_with_focus(
-        cx, theme, rect, models, selected, state, input, now_ms, locale, true,
+    paint_model_picker_with_layout(
+        cx,
+        theme,
+        PickerLayout::standard(rect),
+        models,
+        selected,
+        state,
+        input,
+        now_ms,
+        locale,
+        true,
     );
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(super) fn paint_model_picker_with_focus(
+pub(super) fn paint_model_picker_with_layout(
     cx: &mut PaintCx<'_>,
     theme: &Theme,
-    rect: Rect,
+    picker: PickerLayout,
     models: &[ModelEntry],
     selected: usize,
     state: &SelectState,
@@ -247,29 +276,23 @@ pub(super) fn paint_model_picker_with_focus(
     locale: Locale,
     search_focused: bool,
 ) {
-    let tokens = PickerTokens::for_theme(theme);
+    let rect = picker.card;
+    let tokens = if picker.floating {
+        PickerTokens::floating(theme)
+    } else {
+        PickerTokens::for_theme(theme)
+    };
     let search = input.text();
     let scroll = state
         .scroll
         .offset
-        .clamp(0.0, super::max_picker_scroll_in_rect(models, search, rect));
-    // Card shadow + surface — painted unscrolled so the frame stays
-    // put while the rows scroll inside it. The shadow rect is offset
-    // +12 and inset so the no-blur fallback stays mostly hidden
-    // under the card.
-    cx.backend.fill_drop_shadow(
-        Rect {
-            origin: Point2D::new(rect.origin.x + 8.0, rect.origin.y + 12.0),
-            size: Point2D::new((rect.size.x - 16.0).max(0.0), (rect.size.y - 12.0).max(0.0)),
-        },
-        POPOVER_RADIUS,
-        32.0,
-        tokens.shadow,
+        .clamp(0.0, picker.scroll_max(models, search));
+    paint_frame(
+        cx,
+        &tokens,
+        rect,
+        if picker.floating { 8.0 } else { POPOVER_RADIUS },
     );
-    cx.backend
-        .fill_round_rect(rect, POPOVER_RADIUS, tokens.card);
-    cx.backend
-        .stroke_round_rect(rect, POPOVER_RADIUS, tokens.border, 1.0);
     // Extreme keyboard occlusion can leave less than the fixed chrome's
     // natural height. Keep every painted control inside the resolved card.
     cx.backend.save();
@@ -278,32 +301,53 @@ pub(super) fn paint_model_picker_with_focus(
         cx,
         theme,
         &tokens,
-        rect,
+        picker,
         input,
         now_ms,
         locale,
         search_focused,
     );
-    let list_rect = model_list_rect(rect);
-    if visible_model_indices(models, search).is_empty() {
+    let list_rect = picker.list;
+    if (!picker.floating || list_rect.size.y > 0.0)
+        && visible_model_indices(models, search).is_empty()
+    {
         let empty = op_i18n::translate(locale, "ai.noModelsFound");
         let layout = TextLayout::single_run(
             empty,
             "system-ui",
-            12.0,
-            (tokens.muted).to_jian(),
+            if picker.floating { 11.0 } else { 12.0 },
+            (if picker.floating {
+                tokens.placeholder
+            } else {
+                tokens.muted
+            })
+            .to_jian(),
             Point2D::new(0.0, 0.0),
         );
-        let band = Rect {
-            origin: Point2D::new(rect.origin.x, list_rect.origin.y + MODEL_PICKER_PAD_Y),
-            size: Point2D::new(rect.size.x, MODEL_EMPTY_H),
+        let band = if picker.floating {
+            list_rect
+        } else {
+            Rect {
+                origin: Point2D::new(rect.origin.x, list_rect.origin.y + MODEL_PICKER_PAD_Y),
+                size: Point2D::new(rect.size.x, MODEL_EMPTY_H),
+            }
         };
-        let empty_x = text_metrics::centered_text_x(cx.backend, empty, 12.0, band);
+        let size = if picker.floating { 11.0 } else { 12.0 };
+        let empty_x = if picker.floating {
+            band.origin.x + ROW_INSET_X
+        } else {
+            text_metrics::centered_text_x(cx.backend, empty, size, band)
+        };
+        cx.backend.save();
+        if picker.floating {
+            cx.backend.clip_rect(list_rect);
+        }
         cx.backend.draw_text(
             &layout,
-            Point2D::new(empty_x, jian_widgets::centered_text_baseline_y(band, 12.0)),
+            Point2D::new(empty_x, jian_widgets::centered_text_baseline_y(band, size)),
         );
-    } else {
+        cx.backend.restore();
+    } else if list_rect.size.y > 0.0 {
         // Clip to the list band and shift by `-scroll` so off-card
         // rows are trimmed and the visible band tracks the scroll
         // offset.
@@ -356,8 +400,29 @@ pub(super) fn paint_model_picker_with_focus(
             cx.backend.fill_round_rect(thumb, 1.5, tokens.muted);
         }
     }
-    paint_footer_row(cx, &tokens, rect, locale);
+    if !picker.floating {
+        paint_footer_row(cx, &tokens, picker.footer, locale);
+    }
     cx.backend.restore();
+}
+
+pub(super) fn paint_frame(cx: &mut PaintCx<'_>, tokens: &PickerTokens, rect: Rect, radius: f32) {
+    // The frame stays still while its list scrolls. Inset the shadow so
+    // backends without blur don't paint a hard box outside the surface.
+    cx.backend.fill_drop_shadow(
+        Rect::xywh(
+            rect.origin.x + 8.0,
+            rect.origin.y + 12.0,
+            (rect.size.x - 16.0).max(0.0),
+            (rect.size.y - 12.0).max(0.0),
+        ),
+        radius,
+        32.0,
+        tokens.shadow,
+    );
+    cx.backend.fill_round_rect(rect, radius, tokens.card);
+    cx.backend
+        .stroke_round_rect(rect, radius, tokens.border, 1.0);
 }
 
 /// Group header: hairline above every group but the first, then the
@@ -506,35 +571,49 @@ fn paint_search_row(
     cx: &mut PaintCx<'_>,
     theme: &Theme,
     tokens: &PickerTokens,
-    rect: Rect,
+    picker: PickerLayout,
     input: &TextInputState,
     now_ms: u64,
     locale: Locale,
     focused: bool,
 ) {
     let raw = input.text();
-    let well = search_field_rect(rect);
-    cx.backend.fill_round_rect(well, 8.0, tokens.search_well);
+    let well = picker.search;
     let engaged = focused && (!raw.is_empty() || input.caret() > 0);
     let border = if engaged {
         tokens.search_focus_border
     } else {
         tokens.search_border
     };
-    cx.backend.stroke_round_rect(well, 8.0, border, 1.0);
+    if picker.floating {
+        cx.backend.fill_rect(
+            Rect::xywh(
+                well.origin.x,
+                well.origin.y + well.size.y - 1.0,
+                well.size.x,
+                1.0,
+            ),
+            tokens.hairline,
+        );
+    } else {
+        cx.backend.fill_round_rect(well, 8.0, tokens.search_well);
+        cx.backend.stroke_round_rect(well, 8.0, border, 1.0);
+    }
+    let glyph = if picker.floating { 11.0 } else { SEARCH_GLYPH };
+    let size = if picker.floating { 11.0 } else { 12.0 };
     draw_icon(
         cx.backend,
         Icon::Search,
         Point2D::new(
             well.origin.x + 10.0,
-            well.origin.y + (well.size.y - SEARCH_GLYPH) / 2.0,
+            well.origin.y + (well.size.y - glyph) / 2.0,
         ),
-        SEARCH_GLYPH,
+        glyph,
         tokens.muted,
         1.5,
     );
-    let text_x = well.origin.x + 10.0 + SEARCH_GLYPH + 8.0;
-    let baseline = jian_widgets::centered_text_baseline_y(well, 12.0);
+    let text_x = picker.search_text_x();
+    let baseline = jian_widgets::centered_text_baseline_y(well, size);
     let input_rect = Rect {
         origin: Point2D::new(text_x, well.origin.y),
         size: Point2D::new(
@@ -547,7 +626,7 @@ fn paint_search_row(
         let layout = TextLayout::single_run(
             placeholder,
             "system-ui",
-            12.0,
+            size,
             (tokens.placeholder).to_jian(),
             Point2D::new(0.0, 0.0),
         );
@@ -555,7 +634,7 @@ fn paint_search_row(
             .draw_text(&layout, Point2D::new(text_x, baseline));
     }
     paint_text_input_view(
-        cx, theme, input, input_rect, 12.0, 0.0, baseline, now_ms, "", focused,
+        cx, theme, input, input_rect, size, 0.0, baseline, now_ms, "", focused,
     );
     if !raw.is_empty() {
         draw_icon(
@@ -575,16 +654,15 @@ fn paint_search_row(
 /// Footer action row: a full-width hairline, then the 14 px plus
 /// glyph and the blue label so the row reads as an action rather
 /// than another model.
-fn paint_footer_row(cx: &mut PaintCx<'_>, tokens: &PickerTokens, rect: Rect, locale: Locale) {
-    let row = super::footer_rect(rect);
+fn paint_footer_row(cx: &mut PaintCx<'_>, tokens: &PickerTokens, row: Rect, locale: Locale) {
     if row.size.y <= 0.0 {
         return;
     }
     let top = row.origin.y;
     cx.backend.fill_rect(
         Rect {
-            origin: Point2D::new(rect.origin.x, top),
-            size: Point2D::new(rect.size.x, 1.0),
+            origin: Point2D::new(row.origin.x, top),
+            size: Point2D::new(row.size.x, 1.0),
         },
         tokens.hairline,
     );
@@ -592,7 +670,7 @@ fn paint_footer_row(cx: &mut PaintCx<'_>, tokens: &PickerTokens, rect: Rect, loc
         cx.backend,
         Icon::Plus,
         Point2D::new(
-            rect.origin.x + ROW_INSET_X,
+            row.origin.x + ROW_INSET_X,
             top + (MODEL_FOOTER_H - FOOTER_GLYPH) / 2.0,
         ),
         FOOTER_GLYPH,
@@ -611,7 +689,7 @@ fn paint_footer_row(cx: &mut PaintCx<'_>, tokens: &PickerTokens, rect: Rect, loc
     cx.backend.draw_text(
         &layout,
         Point2D::new(
-            rect.origin.x + ROW_INSET_X + FOOTER_GLYPH + ROW_TEXT_GAP,
+            row.origin.x + ROW_INSET_X + FOOTER_GLYPH + ROW_TEXT_GAP,
             jian_widgets::centered_text_baseline_y(row, 12.0),
         ),
     );

@@ -473,6 +473,11 @@ impl WidgetHost {
         {
             return changed;
         }
+        if let Some(changed) =
+            self.scroll_composer_model_picker(point, dy, viewport_width, viewport_height)
+        {
+            return changed;
+        }
         if let Some(scrolled) = self.wheel_home(x, y, dy, viewport_width, viewport_height) {
             return scrolled;
         }

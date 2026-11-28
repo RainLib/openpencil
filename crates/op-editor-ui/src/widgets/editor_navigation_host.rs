@@ -230,7 +230,13 @@ pub trait NavigationHost {
                 self.navigation_invalidate();
                 return true;
             }
-            if model_picker::dismiss_outside(self.navigation_state(), composer, point, now) {
+            if model_picker::press_child_or_dismiss(
+                self.navigation_state(),
+                composer,
+                w,
+                point,
+                now,
+            ) {
                 self.navigation_invalidate();
                 return true;
             }
@@ -255,6 +261,31 @@ pub trait NavigationHost {
         nav::dismiss(self.navigation_state(), now);
         self.navigation_invalidate();
         was_visible
+    }
+
+    fn composer_picker_child_contains(&self, point: Point2D, w: f32, h: f32) -> bool {
+        model_picker::child_open(self.navigation_cached_scene().0)
+            && self.navigation_composer(w, h).is_some_and(|composer| {
+                model_picker::child_contains(self.navigation_cached_scene().0, composer, w, point)
+            })
+    }
+
+    fn scroll_composer_model_picker(
+        &mut self,
+        point: Point2D,
+        delta: f32,
+        w: f32,
+        h: f32,
+    ) -> Option<bool> {
+        if !model_picker::owns_keyboard(self.navigation_cached_scene().0) {
+            return None;
+        }
+        let composer = self.navigation_composer(w, h)?;
+        let changed = model_picker::scroll(self.navigation_state(), composer, w, point, delta)?;
+        if changed {
+            self.navigation_invalidate();
+        }
+        Some(changed)
     }
 
     fn editor_navigation_a11y_action(&mut self, id: u64, focus: bool) -> Option<bool> {
@@ -334,6 +365,10 @@ pub trait NavigationHost {
                 }
                 return Some(changed);
             }
+            if model_picker::hover(self.navigation_state(), composer, w, point) {
+                self.navigation_invalidate();
+                return Some(true);
+            }
         }
         if super::editor_panel_chrome::inspector_hover(self.navigation_state(), point, w) {
             self.navigation_invalidate();
@@ -371,6 +406,9 @@ pub trait NavigationHost {
                 }
                 return Some(changed);
             }
+        }
+        if let Some(changed) = self.scroll_composer_model_picker(point, delta, w, h) {
+            return Some(changed);
         }
         if self.navigation_state().editor_ui.file_menu_open {
             let anchor = self.navigation_file_anchor(w);
@@ -484,6 +522,7 @@ pub trait NavigationHost {
             if let Some(handled) = model_picker::key(
                 self.navigation_state(),
                 composer,
+                w,
                 key,
                 value,
                 modifiers,

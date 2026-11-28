@@ -44,6 +44,7 @@ impl WidgetHost {
         if self
             .chat_model_picker_rect(viewport_w, viewport_h)
             .is_some_and(|rect| rect.contains(Point2D::new(x, y)))
+            || self.composer_picker_child_contains(Point2D::new(x, y), viewport_w, viewport_h)
         {
             return true;
         }

@@ -26,7 +26,16 @@ fn open(state: &mut EditorState, dock: Rect) {
 
 fn press(state: &mut EditorState, dock: Rect, pressed: &str) {
     assert_eq!(
-        key(state, dock, pressed, None, (false, false, false), false, 20),
+        key(
+            state,
+            dock,
+            820.0,
+            pressed,
+            None,
+            (false, false, false),
+            false,
+            20
+        ),
         Some(true)
     );
 }
@@ -113,6 +122,7 @@ fn composer_model_picker_routes_filtered_keyboard_selection_to_saved_provider() 
         &AIChatPlaceholder::from_editor(&state),
         &state,
         dock,
+        820.0,
     );
     let get = |id| &tree.nodes.iter().find(|(node, _)| node.0 == id).unwrap().1;
     assert_eq!(
@@ -143,4 +153,240 @@ fn composer_model_picker_routes_filtered_keyboard_selection_to_saved_provider() 
         .agent_settings
         .pending_builtin_model_catalog_refreshes
         .is_empty());
+}
+
+fn image_config(state: &mut EditorState, title: &str, usable: bool) -> String {
+    let settings = &mut state.editor_ui.agent_settings;
+    let id = settings.add_image_gen_profile();
+    let p = settings.image_gen_profiles.last_mut().unwrap();
+    p.name = title.into();
+    if usable {
+        p.api_key = "fixture-not-used".into();
+    }
+    id
+}
+
+fn chooser_tree(state: &EditorState, dock: Rect, width: f32) -> TreeUpdate {
+    let root = NodeId(1);
+    let mut tree = TreeUpdate {
+        nodes: vec![(root, Node::new(Role::Window))],
+        tree: Some(accesskit::Tree::new(root)),
+        tree_id: accesskit::TreeId::ROOT,
+        focus: root,
+    };
+    extend(
+        &mut tree,
+        &AIChatPlaceholder::from_editor(state),
+        state,
+        dock,
+        width,
+    );
+    tree
+}
+
+fn tree_node(tree: &TreeUpdate, id: u64) -> &Node {
+    &tree.nodes.iter().find(|(node, _)| node.0 == id).unwrap().1
+}
+
+#[test]
+fn floating_groups_keep_the_measured_bands_and_image_child_flips_without_a_fake_svg_menu() {
+    for (width, height) in [(820.0, 900.0), (1298.0, 1029.0)] {
+        let mut state = editor();
+        let dock = canvas_composer_rect(&state, width, height).unwrap();
+        open(&mut state, dock);
+        let panel = AIChatPlaceholder::from_editor(&state);
+        let card = panel.model_picker_bounds(dock).unwrap();
+        let bands = Bands::new(card);
+        assert_eq!(card.size, Point2D::new(240.0, 170.0));
+        assert_eq!(bands.picker.list.size.y, 36.0);
+        assert_eq!(bands.image.unwrap().size.y, 33.0);
+        assert_eq!(bands.picker.footer.size.y, 33.0);
+        let tree = chooser_tree(&state, dock, width);
+        let svg = tree_node(&tree, SVG);
+        assert!(svg.is_disabled());
+        assert!(svg.controls().is_empty());
+        let r = svg.bounds().unwrap();
+        let svg_center = Point2D::new(((r.x0 + r.x1) * 0.5) as f32, ((r.y0 + r.y1) * 0.5) as f32);
+        assert_eq!(
+            panel.hit_test(dock, svg_center),
+            Some(AIChatHit::InactiveModelPickerRow)
+        );
+        assert_eq!(
+            apply_chat_hit(&mut state, AIChatHit::InactiveModelPickerRow, 11),
+            super::super::super::chat_click_flow::ChatClickStep::Clean
+        );
+        assert!(search_focused(&state));
+
+        let image = bands.image.unwrap();
+        let at = image.origin + image.size * 0.5;
+        assert!(hover(&mut state, dock, width, at));
+        assert!(search_focused(&state));
+        assert_eq!(chooser_tree(&state, dock, width).focus, NodeId(SEARCH));
+        apply_chat_hit(&mut state, AIChatHit::ToggleImageModelMenu, 12);
+        assert!(!child_open(&state));
+        assert!(search_focused(&state));
+        assert!(hover(&mut state, dock, width, at));
+        assert!(hover(&mut state, dock, width, Point2D::new(20.0, 200.0)));
+        assert!(search_focused(&state));
+        assert!(!child_open(&state));
+        let panel = AIChatPlaceholder::from_editor(&state);
+        let hit = panel.hit_test(dock, at).unwrap();
+        assert_eq!(hit, AIChatHit::ToggleImageModelMenu);
+        apply_chat_hit(&mut state, hit, 12);
+        let panel = AIChatPlaceholder::from_editor(&state);
+        let child = groups::popup_bounds(&panel, bands, width).unwrap();
+        let right = child.origin.x > card.origin.x;
+        assert_eq!(right, width > 900.0);
+        assert_eq!(child.size.x, 166.0);
+        let witness = child.origin + Point2D::new(20.0, 19.0);
+        assert!(child_contains(&state, dock, width, witness));
+        assert!(press_child_or_dismiss(&mut state, dock, width, witness, 13));
+        // The information row absorbs the press. Only the explicit Settings
+        // item changes the active surface.
+        assert!(child_open(&state));
+        assert!(!state.editor_ui.agent_settings_open);
+        let tree = chooser_tree(&state, dock, width);
+        assert_eq!(tree_node(&tree, IMAGE).has_popup(), Some(HasPopup::Menu));
+        assert_eq!(
+            tree_node(&tree, IMAGE_EMPTY).label(),
+            Some("No image models configured")
+        );
+        assert_eq!(tree.focus, NodeId(IMAGE_CHOICE));
+        assert!(press_child_or_dismiss(
+            &mut state,
+            dock,
+            width,
+            Point2D::new(20.0, 200.0),
+            14
+        ));
+        assert!(!owns_keyboard(&state));
+    }
+}
+
+#[test]
+fn image_choice_and_settings_are_local_and_leave_text_model_draft_and_selection_alone() {
+    let mut state = editor();
+    state.set_single_selection(DesignId::new("r82-box"));
+    state.chat.set_input_text("Leave my draft here");
+    state.chat.input.set_caret(8, 0);
+    state.editor_ui.agent_settings.add_builtin_agent_configs(
+        "Saved chat",
+        "fixture-only",
+        ["piano"],
+        BuiltinAgentKind::OpenAiCompat,
+        "http://127.0.0.1:9/v1",
+    );
+    let a = image_config(&mut state, "Image A", true);
+    let unused = image_config(&mut state, "Never configured", false);
+    let b = image_config(&mut state, "Image B", true);
+    let dock = canvas_composer_rect(&state, 820.0, 900.0).unwrap();
+    open(&mut state, dock);
+    assert!(text(&mut state, "not a chat model", 11));
+    press(&mut state, dock, "Tab");
+    assert_eq!(state.editor_ui.composer_model_focus, Some(Focus::Image));
+    press(&mut state, dock, " ");
+    let tree = chooser_tree(&state, dock, 820.0);
+    assert_eq!(tree_node(&tree, IMAGE_CHOICE).label(), Some("Image A"));
+    assert_eq!(tree_node(&tree, IMAGE_CHOICE + 1).label(), Some("Image B"));
+    assert_eq!(
+        tree_node(&tree, IMAGE_CHOICE).toggled(),
+        Some(accesskit::Toggled::True)
+    );
+    press(&mut state, dock, "Escape");
+    assert_eq!(state.editor_ui.composer_model_focus, Some(Focus::Image));
+    assert!(owns_keyboard(&state));
+    assert_eq!(
+        state.editor_ui.chat_model_picker_input.text(),
+        "not a chat model"
+    );
+    press(&mut state, dock, " ");
+    press(&mut state, dock, "ArrowDown");
+    press(&mut state, dock, "Enter");
+    assert_eq!(
+        state
+            .editor_ui
+            .agent_settings
+            .active_image_gen_profile_id
+            .as_deref(),
+        Some(b.as_str())
+    );
+    assert_eq!(
+        state.chat.selected_model_entry().unwrap().display_name,
+        "piano"
+    );
+    assert_eq!(state.chat.input.text(), "Leave my draft here");
+    assert_eq!(state.chat.input.caret(), 8);
+    assert_eq!(state.selection.anchor, DesignId::new("r82-box"));
+    assert!(state.chat.focused);
+    assert!(state.chat.pending_send.is_none());
+    assert!(!state.editor_ui.agent_settings.image_gen_enabled);
+
+    state.editor_ui.agent_settings.remove_image_gen_profile(&a);
+    state.editor_ui.agent_settings.remove_image_gen_profile(&b);
+    assert_eq!(
+        state.editor_ui.agent_settings.image_gen_profiles[0].id,
+        unused
+    );
+    open(&mut state, dock);
+    press(&mut state, dock, "Tab");
+    press(&mut state, dock, "Enter");
+    press(&mut state, dock, "Enter");
+    assert!(state.editor_ui.agent_settings_open);
+    assert_eq!(
+        state.editor_ui.agent_settings.tab,
+        op_editor_core::AgentSettingsTab::Images
+    );
+    assert_eq!(state.chat.input.caret(), 8);
+    assert_eq!(state.chat.input.text(), "Leave my draft here");
+    assert!(state.chat.pending_send.is_none());
+    assert!(state
+        .editor_ui
+        .agent_settings
+        .pending_image_gen_test
+        .is_none());
+}
+
+#[test]
+fn overflowed_image_choices_keep_the_keyboard_and_pointer_on_the_same_visible_rows() {
+    let mut state = editor();
+    let last = (0..32)
+        .map(|index| image_config(&mut state, &format!("Image {index}"), true))
+        .last()
+        .unwrap();
+    let viewport = (820.0, 600.0);
+    let dock = canvas_composer_rect(&state, viewport.0, viewport.1).unwrap();
+    open(&mut state, dock);
+    press(&mut state, dock, "Tab");
+    press(&mut state, dock, "Enter");
+    let tree = chooser_tree(&state, dock, viewport.0);
+    assert!(!tree.nodes.iter().any(|(id, _)| id.0 == IMAGE_CHOICE + 31));
+    let menu = tree_node(&tree, IMAGE_MENU).bounds().unwrap();
+    let center = Point2D::new(
+        ((menu.x0 + menu.x1) * 0.5) as f32,
+        ((menu.y0 + menu.y1) * 0.5) as f32,
+    );
+    assert_eq!(
+        scroll(&mut state, dock, viewport.0, center, -28.0),
+        Some(true)
+    );
+    press(&mut state, dock, "End");
+    let tree = chooser_tree(&state, dock, viewport.0);
+    assert_eq!(tree.focus, NodeId(IMAGE_CHOICE + 31));
+    let end = tree_node(&tree, IMAGE_CHOICE + 31).bounds().unwrap();
+    let row_center = Point2D::new(
+        ((end.x0 + end.x1) * 0.5) as f32,
+        ((end.y0 + end.y1) * 0.5) as f32,
+    );
+    assert!(press_child_or_dismiss(
+        &mut state, dock, viewport.0, row_center, 24
+    ));
+    assert_eq!(
+        state
+            .editor_ui
+            .agent_settings
+            .active_image_gen_profile_id
+            .as_deref(),
+        Some(last.as_str())
+    );
+    assert!(!owns_keyboard(&state));
 }

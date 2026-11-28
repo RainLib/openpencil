@@ -21,6 +21,9 @@ impl<'a> AIChatPlaceholder<'a> {
     /// interactive and wins over controls painted underneath it.
     fn open_model_picker_hit(&self, rect: Rect, point: Point2D) -> Option<AIChatHit> {
         let picker = self.model_picker_bounds(rect)?;
+        if self.floating_draft() {
+            return super::ai_chat_model_picker::composer::hit(self, picker, point);
+        }
         if crate::widgets::ai_chat_model_picker::search_clear_hit(
             picker,
             point,
