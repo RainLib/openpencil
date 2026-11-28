@@ -43,7 +43,7 @@ const absolute = (rect,panel) => [rect[0]+panel[0],rect[1]+panel[1],...rect.slic
 
 async function exercise(b, localFile, base, lane, old) {
   const p=reference[lane], view=p.view, [w,h]=view;
-  assert(!/^431[0-6]$/.test(new URL(base).port));
+  assert(!/^431[0-8]$/.test(new URL(base).port));
   const start=await digest(localFile);
   assert.equal(start,await digest(op));
   await b.size(...view);

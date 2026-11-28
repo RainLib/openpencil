@@ -32,6 +32,7 @@ pub use crate::widgets::editor_navigation::{
     is_zoom_menu_id, EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID, ZOOM_MENU_ID, ZOOM_TRIGGER_ID,
 };
 pub use crate::widgets::file_menu::{is_file_menu_id, FILE_MENU_ID, FILE_MENU_TRIGGER_ID};
+pub use crate::widgets::primary_gradient::is_picker_control as is_gradient_picker_control;
 
 /// Navigator IDs shared by the host and the platform accessibility mirror.
 pub mod slides_a11y_ids {

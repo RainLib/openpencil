@@ -41,11 +41,11 @@ use web_sys::{Document, Element, HtmlElement};
 use crate::ime_input::{SEARCH_COMPOSITION_ATTR, SEARCH_VALUE_ATTR};
 use op_editor_ui::accessibility_regions::{
     composer_context_a11y as context, composer_model_a11y as model, is_file_menu_id,
-    is_rail_menu_root, is_team_roster_control, is_zoom_menu_id, scale_a11y_ids as scale,
-    slides_a11y_ids as slides, DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID, EDITOR_NAV_INPUT_ID,
-    EDITOR_NAV_PANEL_ID, FILE_MENU_ID, FILE_MENU_TRIGGER_ID, GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID,
-    MOVE_TOOLS_TRIGGER_ID, RUN_SETTINGS_DIALOG_ID, RUN_SETTINGS_SEARCH_ID, ZOOM_MENU_ID,
-    ZOOM_TRIGGER_ID,
+    is_gradient_picker_control, is_rail_menu_root, is_team_roster_control, is_zoom_menu_id,
+    scale_a11y_ids as scale, slides_a11y_ids as slides, DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID,
+    EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID, FILE_MENU_ID, FILE_MENU_TRIGGER_ID,
+    GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID, MOVE_TOOLS_TRIGGER_ID, RUN_SETTINGS_DIALOG_ID,
+    RUN_SETTINGS_SEARCH_ID, ZOOM_MENU_ID, ZOOM_TRIGGER_ID,
 };
 
 /// `data-*` attribute holding the stable `accesskit::NodeId` of a mirror
@@ -271,7 +271,7 @@ impl A11yDomMirror {
             || focus_file
             || focus_zoom
             || focus_stroke_edge
-            || op_editor_ui::widgets::primary_gradient::is_picker_control(tree.focus.0)
+            || is_gradient_picker_control(tree.focus.0)
             || inspector_focus(tree.focus.0)
             || focused_id.is_some_and(|id| inspector_focus(id.0))
             || slides::is_control(tree.focus.0)
