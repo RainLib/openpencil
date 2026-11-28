@@ -2,11 +2,11 @@ use super::*;
 use op_editor_core::{pen_node_ext::PenNodeExt, walkers::find_node_mut, NodeId};
 use op_pen_loader::editor_state_to_active_page_layout_scene as scene;
 
-const SIZE: (f32, f32) = (1100.0, 760.0);
+pub(super) const SIZE: (f32, f32) = (1100.0, 760.0);
 const START_GRIP: Point2D = Point2D::new(520.0, 309.0);
 const MID_INSIDE: Point2D = Point2D::new(554.0, 288.0);
 
-fn fixture() -> (EditorState, LayoutScene) {
+pub(super) fn fixture() -> (EditorState, LayoutScene) {
     let doc = jian_ops_schema::load_str(include_str!(
         "../../../../../docs/testing/r122-svg-import-reference/editable.op"
     ))
@@ -176,6 +176,35 @@ fn canvas_stop_insert_release_and_loss_of_the_surface() {
     assert_eq!(state.selection.anchor.as_str(), "n7");
     assert_eq!(state.doc, original);
     assert!(state.history.past.is_empty());
+}
+
+#[test]
+fn fractional_canvas_hit_samples_the_paint_without_rebasing_held_travel() {
+    let (mut state, layout) = fixture();
+    state.viewport.pan_x += 0.5;
+    assert!(model::open(&mut state));
+    let actual = Point2D::new(554.5, 288.0);
+    let legacy = Point2D::new(555.0, 288.0);
+    hover(&mut state, &layout, SIZE, actual, 20);
+    assert_eq!(model::session(&state).unwrap().canvas_hover, Some(0.5));
+    assert!(press_with_anchor(
+        &mut state,
+        &layout,
+        SIZE,
+        (actual, legacy),
+        21,
+        false
+    ));
+    assert_eq!(model::stops(&state).unwrap()[1].offset, 0.5);
+    assert_eq!(model::stops(&state).unwrap()[1].color, "#7173b2");
+    assert!(drag(
+        &mut state,
+        &layout,
+        legacy + Point2D::new(13.0, 0.0),
+        22
+    ));
+    assert!(model::finish_drag(&mut state));
+    assert!((model::stops(&state).unwrap()[1].offset - 47.0 / 68.0).abs() < 1e-6);
 }
 
 #[test]

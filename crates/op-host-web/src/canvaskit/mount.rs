@@ -445,6 +445,11 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                 let Ok(mut b) = inner.try_borrow_mut() else {
                     return;
                 };
+                if matches!(action, MousePressAction::MiddlePan)
+                    && b.host.gradient_endpoint_drag_captured()
+                {
+                    return;
+                }
                 b.host.set_modifier_shift(evt.shift_key());
                 b.host.set_modifier_alt(evt.alt_key());
                 b.host.set_modifier_direct_select(
@@ -461,13 +466,19 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                         && !b.host.is_preview_active(),
                 );
                 let (x, y) = b.event_offset_to_logical(offset[0] as f32, offset[1] as f32);
+                let gradient_point = node_drag_pointer
+                    .gradient_press()
+                    .map(|(px, py)| b.event_offset_to_logical(px, py));
                 let run_settings_active = |ui: &op_editor_core::editor_ui_state::EditorUiState| {
                     ui.run_settings.visible(ui.parallel_agents_picker_open)
                 };
                 let run_settings_was_active = run_settings_active(&b.host.editor_state().editor_ui);
                 let rail_menu_was_active = b.host.editor_rail_menu_active();
                 let consumed = match action {
-                    MousePressAction::PrimaryPress => b.host.apply_press(x, y, w, h),
+                    MousePressAction::PrimaryPress => {
+                        b.host
+                            .apply_press_with_gradient_point(x, y, w, h, gradient_point)
+                    }
                     MousePressAction::MiddlePan => {
                         let started = b.host.apply_pan_press(x, y, w, h);
                         b.host.set_space_pan(started);
@@ -560,7 +571,9 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
             b.host.set_modifier_alt(evt.alt_key());
             b.host.set_clocks(now_ms_perf(), now_unix_secs());
             let (w, h) = b.backend.logical_size();
-            let clear_move_cursor = evt.button() == 0 && b.host.has_escaped_move_resize();
+            let white_drag = b.host.gradient_endpoint_drag_captured();
+            let clear_move_cursor =
+                evt.button() == 0 && (b.host.has_escaped_move_resize() || white_drag);
             if evt.button() == 0 {
                 let bounds = b.canvas.get_bounding_client_rect();
                 let client = [evt.client_x(), evt.client_y()];
@@ -583,8 +596,8 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                     }
                     b.host.update_slides_release_point(x, y, w, h);
                 }
-            } else if b.host.is_preview_active() {
-                return; // middle-button release does not end a primary Play gesture
+            } else if b.host.is_preview_active() || white_drag {
+                return; // middle-button release does not end a captured primary gesture
             }
             let was_middle = evt.button() == 1;
             use op_editor_core::SlidesPanelTarget::{ExportAllSlides, ExportSelectedSlides};

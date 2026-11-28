@@ -144,6 +144,17 @@ impl WidgetHost {
         viewport_width: f32,
         viewport_height: f32,
     ) -> bool {
+        self.apply_press_with_gradient_point(x, y, viewport_width, viewport_height, None)
+    }
+
+    pub(crate) fn apply_press_with_gradient_point(
+        &mut self,
+        x: f32,
+        y: f32,
+        viewport_width: f32,
+        viewport_height: f32,
+        gradient_point: Option<(f32, f32)>,
+    ) -> bool {
         // Cache the viewport dims so `apply_cursor_move(x, y)` (no
         // viewport params in signature) can rebuild the canvas region
         // for the floating align toolbar's hover sync. Mirrors the
@@ -207,6 +218,8 @@ impl WidgetHost {
         }
         let mut ctx = PressCtx {
             canvas_gradient: self.canvas_gradient_press_allowed(),
+            gradient_point: gradient_point
+                .map_or(Point2D::new(x, y), |(px, py)| Point2D::new(px, py)),
             x,
             y,
             viewport_width,

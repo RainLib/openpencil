@@ -15,8 +15,25 @@ pub(in crate::widget_host) struct HandleDragState {
 }
 
 impl WidgetHost {
-    pub(crate) fn selection_transform_cursor_css(&self, x: f32, y: f32) -> &'static str {
+    pub(crate) fn selection_transform_cursor_css(
+        &self,
+        x: f32,
+        y: f32,
+        gradient_hover: Option<(f32, f32)>,
+    ) -> &'static str {
         let view = (self.last_viewport_w, self.last_viewport_h);
+        if self.editor_state.ui.gradient_inspector.is_some()
+            && !self.over_topmost_panel(x, y, view.0, view.1)
+        {
+            use op_editor_ui::widgets::primary_gradient::canvas::EndpointCursor;
+            let (gx, gy) = gradient_hover.unwrap_or((x, y));
+            match self.gradient_endpoint_cursor(gx, gy, view) {
+                Some(EndpointCursor::Grab) => return "grab",
+                Some(EndpointCursor::Grabbing) => return "grabbing",
+                Some(EndpointCursor::Default) => return "default",
+                _ => (),
+            }
+        }
         let handle = if self.editor_state.tool != op_editor_core::Tool::Scale {
             self.move_selection_handle_hint(x, y, view)
         } else if let Some(gesture) = &self.scale_gesture {

@@ -156,6 +156,10 @@ pub fn canvas_selection_preview(
     scale
         .and_then(|gesture| gesture.preview(state, cache))
         .or_else(|| movement?.preview(state, cache))
+        .or_else(|| {
+            let roots = op_editor_core::primary_gradient::endpoint_preview_roots(state)?;
+            Some(cache.preview_roots(state, &roots))
+        })
 }
 
 impl MoveGesture {

@@ -30,21 +30,26 @@ pub(super) fn install(
                 b.host.set_clocks(now_ms_perf(), now_unix_secs());
                 let offset = [evt.offset_x(), evt.offset_y()];
                 let (x, y) = b.event_offset_to_logical(offset[0] as f32, offset[1] as f32);
-                let moved = if let Some((px, py)) =
-                    node_drag_pointer.moved(evt.time_stamp(), offset, evt.buttons())
-                {
-                    let drag_point = b.event_offset_to_logical(px, py);
-                    b.host
-                        .apply_cursor_move_with_drag_point(x, y, Some(drag_point))
+                let (drag, hover) = if evt.buttons() == 0 {
+                    (
+                        None,
+                        node_drag_pointer.gradient_hover(evt.time_stamp(), offset),
+                    )
                 } else {
-                    b.host.apply_cursor_move(x, y)
+                    (
+                        node_drag_pointer.moved(evt.time_stamp(), offset, evt.buttons()),
+                        None,
+                    )
                 };
+                let drag = drag.map(|(px, py)| b.event_offset_to_logical(px, py));
+                let hover = hover.map(|(px, py)| b.event_offset_to_logical(px, py));
+                let moved = b.host.apply_cursor_move_with_drag_point(x, y, drag, hover);
                 if moved {
                     crate::repaint_coalescer::request();
                 }
                 let cursor = b.host.motion_timeline_cursor_css(x, y);
                 let cursor = if cursor.is_empty() {
-                    b.host.selection_transform_cursor_css(x, y)
+                    b.host.selection_transform_cursor_css(x, y, hover)
                 } else {
                     cursor
                 };

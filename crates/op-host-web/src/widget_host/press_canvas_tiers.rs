@@ -49,6 +49,7 @@ impl WidgetHost {
         if self.editor_state.tool.is_selection() {
             return Some(self.press_canvas_select_tier(&CanvasPressCtx {
                 canvas_gradient: ctx.canvas_gradient,
+                gradient_point: ctx.gradient_point,
                 x,
                 y,
                 viewport_width,
@@ -106,9 +107,9 @@ impl WidgetHost {
         if self.try_path_anchor_press(x, y, viewport_width, viewport_height) {
             return true;
         }
-        if ctx.canvas_gradient
-            && self.press_canvas_gradient(x, y, viewport_width, viewport_height, true)
-        {
+        let points = (ctx.gradient_point, Point2D::new(x, y));
+        let view = (viewport_width, viewport_height);
+        if ctx.canvas_gradient && self.press_canvas_gradient(points, view, true) {
             return true;
         }
         let (cx0, cy0, cw, ch) = self.canvas_region(viewport_width, viewport_height);
@@ -134,9 +135,7 @@ impl WidgetHost {
                 viewport_height,
             );
         }
-        if ctx.canvas_gradient
-            && self.press_canvas_gradient(x, y, viewport_width, viewport_height, false)
-        {
+        if ctx.canvas_gradient && self.press_canvas_gradient(points, view, false) {
             return true;
         }
         let hit_path = self

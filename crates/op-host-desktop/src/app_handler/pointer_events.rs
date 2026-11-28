@@ -383,6 +383,9 @@ impl DesktopApp {
     }
 
     pub(super) fn on_middle_press(&mut self) {
+        if self.host.gradient_endpoint_drag_captured() {
+            return;
+        }
         if self.drain_pending_cursor_move() {
             self.redraw_dirty = true;
         }
@@ -394,6 +397,9 @@ impl DesktopApp {
     }
 
     pub(super) fn on_middle_release(&mut self) {
+        if self.host.gradient_endpoint_drag_captured() {
+            return;
+        }
         if self.drain_pending_cursor_move() {
             self.redraw_dirty = true;
         }
@@ -461,7 +467,8 @@ impl DesktopApp {
         if self.drain_pending_cursor_move() {
             self.redraw_dirty = true;
         }
-        let clear_move_cursor = self.host.has_escaped_move_resize();
+        let clear_move_cursor =
+            self.host.has_escaped_move_resize() || self.host.gradient_endpoint_drag_captured();
         let consumed = self
             .host
             .apply_release_with_viewport(self.viewport_width, self.viewport_height);

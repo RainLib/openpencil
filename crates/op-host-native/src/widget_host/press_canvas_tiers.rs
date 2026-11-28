@@ -150,9 +150,9 @@ impl WidgetHostNative {
         if self.try_path_anchor_press(x, y, viewport_width, viewport_height) {
             return true;
         }
-        if ctx.canvas_gradient
-            && self.press_canvas_gradient(x, y, viewport_width, viewport_height, true)
-        {
+        let point = Point2D::new(x, y);
+        let view = (viewport_width, viewport_height);
+        if ctx.canvas_gradient && self.press_canvas_gradient((point, point), view, true) {
             return true;
         }
         // The selected anchor's resolved scene node — shared
@@ -280,9 +280,7 @@ impl WidgetHostNative {
                 viewport_height,
             );
         }
-        if ctx.canvas_gradient
-            && self.press_canvas_gradient(x, y, viewport_width, viewport_height, false)
-        {
+        if ctx.canvas_gradient && self.press_canvas_gradient((point, point), view, false) {
             return true;
         }
         if let Some(hit_path) = self

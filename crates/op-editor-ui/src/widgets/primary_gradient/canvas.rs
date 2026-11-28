@@ -1,5 +1,5 @@
-//! Color stops on the renderer's existing Linear ramp. This is not a
-//! gradient-geometry editor: the guide has no endpoints or center control.
+//! Shared Linear canvas overlay. Color stops sample the actual paint ramp.
+//! Explicit box-space fills also expose two independent white grips.
 
 use crate::layout_scene::{
     LayoutScene, LinearBoxGradient, NodeKind, SceneFillLayer, SceneGradient, SceneNode,
@@ -12,6 +12,13 @@ use jian_ops_schema::node::PenNode;
 use op_editor_core::primary_gradient::{self as model, GradientDragKind};
 use op_editor_core::{EditorState, PropertyTab, Tool, Viewport};
 
+#[path = "canvas_endpoint.rs"]
+mod endpoint;
+pub use endpoint::{
+    cursor as endpoint_cursor, press as press_endpoint, EndpointPointer, EndpointPress,
+};
+pub use jian_core::CursorHint as EndpointCursor;
+
 const CONNECTOR: f32 = 18.0;
 const GRIP_RADIUS: f32 = 7.0;
 
@@ -22,6 +29,7 @@ struct Ramp {
     // The authored guide and the actual shader line can differ on an
     // explicit non-square box. Pointer positions sample the latter.
     projection: [Point2D; 2],
+    box_endpoints: Option<[[f64; 2]; 2]>,
 }
 
 impl Ramp {
@@ -45,16 +53,23 @@ impl Ramp {
     }
 
     fn from_box(bounds: Rect, ramp: LinearBoxGradient) -> Option<Self> {
-        let [start, end] = ramp.box_endpoints()?.map(|[x, y]| {
+        let points = ramp.box_endpoints()?;
+        let [start, end] = Self::box_to_doc(bounds, points);
+        let projection = ramp
+            .shader_endpoints(bounds)?
+            .map(|[x, y]| Point2D::new(x as f32, y as f32));
+        let mut rendered = Self::with_projection(start, end, projection)?;
+        rendered.box_endpoints = Some(points);
+        Some(rendered)
+    }
+
+    fn box_to_doc(bounds: Rect, points: [[f64; 2]; 2]) -> [Point2D; 2] {
+        points.map(|[x, y]| {
             Point2D::new(
                 (f64::from(bounds.origin.x) + x * f64::from(bounds.size.x)) as f32,
                 (f64::from(bounds.origin.y) + y * f64::from(bounds.size.y)) as f32,
             )
-        });
-        let projection = ramp
-            .shader_endpoints(bounds)?
-            .map(|[x, y]| Point2D::new(x as f32, y as f32));
-        Self::with_projection(start, end, projection)
+        })
     }
 
     fn with_projection(start: Point2D, end: Point2D, projection: [Point2D; 2]) -> Option<Self> {
@@ -65,6 +80,7 @@ impl Ramp {
             start,
             end,
             projection,
+            box_endpoints: None,
         })
     }
 
@@ -73,6 +89,7 @@ impl Ramp {
             start: origin + self.start * zoom,
             end: origin + self.end * zoom,
             projection: self.projection.map(|p| origin + p * zoom),
+            box_endpoints: self.box_endpoints,
         }
     }
 
@@ -180,7 +197,7 @@ fn resolve_path<'a>(
 fn resolved<'a>(
     state: &EditorState,
     scene: &'a LayoutScene,
-) -> Option<(&'a SceneNode, Ramp, Option<Rect>)> {
+) -> Option<(&'a SceneNode, Ramp, Option<Rect>, bool)> {
     if !on_canvas(state) {
         return None;
     }
@@ -210,17 +227,15 @@ fn resolved<'a>(
         } => (Ramp::from_box(node.bounds, *ramp), opacity, stops),
         _ => return None,
     };
-    let authored = model::stops(state)?;
-    if *opacity <= 0.0
-        || stops.len() < 2
-        || !model::canvas_stops_supported(authored)
-        || (model::drag_kind(state) != Some(GradientDragKind::CanvasPosition)
-            && authored.len() != stops.len())
-        || !stops.iter().any(|stop| stop.color.a > 0.0)
-    {
+    if *opacity <= 0.0 || stops.len() < 2 || !stops.iter().any(|stop| stop.color.a > 0.0) {
         return None;
     }
-    Some((node, ramp?, clip))
+    let ramp = ramp?;
+    let authored = model::stops(state)?;
+    let colors = model::canvas_stops_supported(authored)
+        && (model::drag_kind(state) == Some(GradientDragKind::CanvasPosition)
+            || authored.len() == stops.len());
+    (colors || endpoint::pair(state, ramp).is_some()).then_some((node, ramp, clip, colors))
 }
 
 /// True fill containment, without the general Path hit-test's stroke
@@ -271,12 +286,15 @@ fn hit(
     point: Point2D,
     now: u64,
 ) -> Option<(Hit, f32)> {
-    if !allows_input(state, now) || model::drag_kind(state).is_some() {
+    if !allows_input(state, now)
+        || model::drag_kind(state).is_some()
+        || model::endpoint_drag_kind(state).is_some()
+    {
         return None;
     }
     let doc = canvas::canvas_doc_point(state, point.x, point.y, size.0, size.1)?;
-    let (node, ramp, clip) = resolved(state, scene)?;
-    if clip.is_some_and(|c| !c.contains(doc)) {
+    let (node, ramp, clip, colors) = resolved(state, scene)?;
+    if !colors || clip.is_some_and(|c| !c.contains(doc)) {
         return None;
     }
     let fraction = ramp.fraction(doc);
@@ -287,6 +305,9 @@ fn hit(
     let page = canvas::canvas_rect(state, size.0, size.1);
     let origin = page.origin + Point2D::new(state.viewport.pan_x, state.viewport.pan_y);
     let screen = ramp.project(origin, zoom);
+    if endpoint::pair(state, ramp).is_some() && endpoint::target(screen, point).is_some() {
+        return None;
+    }
     let stops = model::stops(state)?;
     let active = model::session(state)?.active_stop;
     let grip_at = |i: usize| {
@@ -315,6 +336,20 @@ pub fn press(
     now: u64,
     grips_only: bool,
 ) -> bool {
+    press_with_anchor(state, scene, size, (point, point), now, grips_only)
+}
+
+/// On Web the physical hit can be fractional, while the existing drag
+/// bridge measures precise travel relative to the compatibility down event.
+pub fn press_with_anchor(
+    state: &mut EditorState,
+    scene: &LayoutScene,
+    size: (f32, f32),
+    points: (Point2D, Point2D),
+    now: u64,
+    grips_only: bool,
+) -> bool {
+    let (point, travel_anchor) = points;
     let Some((candidate, _)) = hit(state, scene, size, point, now) else {
         return false;
     };
@@ -324,11 +359,18 @@ pub fn press(
     // Reuse the existing focus commit rule, before capturing history so
     // the drag cannot merge with an unrelated Inspector text edit.
     super::flow::commit(state);
-    let Some((hit, origin)) = hit(state, scene, size, point, now) else {
+    let Some((hit, mut origin)) = hit(state, scene, size, point, now) else {
         return true;
     };
     if grips_only != matches!(hit, Hit::Grip(_)) {
         return true;
+    }
+    if travel_anchor != point {
+        let Some((_, ramp, _, _)) = resolved(state, scene) else {
+            return true;
+        };
+        let anchor = canvas::canvas_doc_point_unclamped(state, travel_anchor.x, travel_anchor.y);
+        origin = ramp.fraction(anchor);
     }
     let started = match hit {
         Hit::Grip(i) => model::begin_drag(state, GradientDragKind::CanvasPosition, i),
@@ -360,7 +402,8 @@ pub fn hover(
 }
 
 pub fn drag(state: &mut EditorState, scene: &LayoutScene, point: Point2D, now: u64) -> bool {
-    let Some((_, ramp, _)) = resolved(state, scene).filter(|_| allows_input(state, now)) else {
+    let Some((_, ramp, _, true)) = resolved(state, scene).filter(|_| allows_input(state, now))
+    else {
         return model::cancel_drag(state);
     };
     let p = canvas::canvas_doc_point_unclamped(state, point.x, point.y);
@@ -369,7 +412,7 @@ pub fn drag(state: &mut EditorState, scene: &LayoutScene, point: Point2D, now: u
 }
 
 pub fn can_finish(state: &EditorState, scene: &LayoutScene, now: u64) -> bool {
-    allows_input(state, now) && resolved(state, scene).is_some()
+    allows_input(state, now) && resolved(state, scene).is_some_and(|(_, _, _, colors)| colors)
 }
 
 pub(crate) struct Overlay {
@@ -378,6 +421,7 @@ pub(crate) struct Overlay {
     stops: Vec<(f32, Color)>,
     active: Option<usize>,
     preview: Option<(f32, Color)>,
+    white_endpoints: bool,
 }
 
 fn color([r, g, b, a]: [u8; 4]) -> Color {
@@ -386,20 +430,29 @@ fn color([r, g, b, a]: [u8; 4]) -> Color {
 
 impl Overlay {
     pub(crate) fn from_editor(state: &EditorState, scene: &LayoutScene) -> Option<Self> {
-        let (_, ramp, clip) = resolved(state, scene)?;
+        let (node, mut ramp, clip, colors) = resolved(state, scene)?;
         let ui = model::session(state)?;
+        let white_endpoints = endpoint::pair(state, ramp).is_some();
+        if let Some(held) = model::endpoint_preview(state).filter(|_| white_endpoints) {
+            [ramp.start, ramp.end] = Ramp::box_to_doc(node.bounds, held.endpoints);
+        }
         Some(Self {
             ramp,
             clip,
-            stops: model::stops(state)?
-                .iter()
-                .map(|s| (s.offset, color(model::rgba(&s.color))))
-                .collect(),
+            stops: if colors {
+                model::stops(state)?
+                    .iter()
+                    .map(|s| (s.offset, color(model::rgba(&s.color))))
+                    .collect()
+            } else {
+                Vec::new()
+            },
             active: ui.active_stop,
             preview: ui
                 .canvas_hover
-                .filter(|_| ui.nested_stop.is_none() && !ui.type_menu_open)
+                .filter(|_| colors && ui.nested_stop.is_none() && !ui.type_menu_open)
                 .and_then(|t| model::sample_stop_color(state, t).map(|c| (t, color(c)))),
+            white_endpoints,
         })
     }
 
@@ -443,6 +496,9 @@ impl Overlay {
         }
         if let Some((t, swatch)) = self.preview {
             stop(t, swatch, false, true);
+        }
+        if self.white_endpoints {
+            endpoint::paint_controls(cx, ramp.start, ramp.end);
         }
         cx.backend.restore();
     }

@@ -82,6 +82,7 @@ impl WidgetHostNative {
             handle_drag: None,
             scale_gesture: None,
             move_selection: None,
+            gradient_endpoint_pointer: None,
             rotate_drag: None,
             create_drag: None,
             marquee_drag: None,

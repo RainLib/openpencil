@@ -373,7 +373,7 @@ pub fn tab(
     let Some(layout) = layout(state, scene, inspector, w, h) else {
         return false;
     };
-    if model::drag_kind(state).is_some() {
+    if model::drag_kind(state).is_some() || model::endpoint_drag_kind(state).is_some() {
         return true;
     }
     if model::session(state).unwrap().format_menu.is_some() {

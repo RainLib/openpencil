@@ -52,6 +52,7 @@ impl WidgetHost {
             handle_drag: None,
             scale_gesture: None,
             move_selection: None,
+            gradient_endpoint_pointer: None,
             node_drag: None,
             canvas_snap: None,
             option_drag_source_ids: Vec::new(),

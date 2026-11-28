@@ -81,7 +81,7 @@ impl NodeDragPointer {
         })?;
         let motion = signal.clone();
         add_listener::<PointerEvent, _, _>(target, "pointermove", listeners, move |e| {
-            if motion.origin.get().is_some() && e.buttons() == 1 {
+            if e.buttons() == 0 || (motion.origin.get().is_some() && e.buttons() == 1) {
                 motion.step.set(Sample::from_event(&e, false));
             }
         })?;
@@ -92,6 +92,21 @@ impl NodeDragPointer {
             }
         })?;
         Ok(signal)
+    }
+
+    /// Raw hit for the gradient only. Existing Move/Scale capture still
+    /// starts at the compatibility offset and follows precise relative travel.
+    pub(super) fn gradient_press(&self) -> Option<(f32, f32)> {
+        let [x, y] = self.origin.get()?.0.offset;
+        Some((x as f32, y as f32))
+    }
+
+    pub(super) fn gradient_hover(&self, time: f64, legacy: [i32; 2]) -> Option<(f32, f32)> {
+        let sample = self
+            .step
+            .take()
+            .filter(|sample| sample.matches(time, legacy))?;
+        Some((sample.offset[0] as f32, sample.offset[1] as f32))
     }
 
     pub(super) fn press(&self, time: f64, legacy: [i32; 2], primary_editor_press: bool) {
@@ -166,6 +181,28 @@ mod tests {
         assert_eq!(cursor.moved(6.0, [824, 641], 1), Some((823.25, 641.0)));
         cursor.step.set(Some(sample(7.0, 1, [824.25, 640.5])));
         assert_eq!(cursor.moved(7.0, [824, 641], 1), Some((824.0, 641.0)));
+    }
+
+    #[test]
+    fn gradient_samples_are_absolute_but_shared_drag_travel_is_still_relative() {
+        let cursor = NodeDragPointer::default();
+        cursor.step.set(Some(sample(1.0, 1, [503.5, 410.25])));
+        assert_eq!(
+            cursor.gradient_hover(1.0, [504, 410]),
+            Some((503.5, 410.25))
+        );
+        cursor.down.set(Some(sample(2.0, 1, [503.5, 410.25])));
+        cursor.press(2.0, [504, 410], true);
+        assert_eq!(cursor.gradient_press(), Some((503.5, 410.25)));
+        cursor.step.set(Some(sample(3.0, 1, [516.5, 415.0])));
+        assert_eq!(cursor.moved(3.0, [517, 415], 1), Some((517.0, 414.75)));
+        cursor.up.set(Some(sample(4.0, 1, [526.5, 435.0])));
+        assert_eq!(
+            cursor.release_point(4.0, [527, 435], [10.0, 20.0]),
+            Some((517.0, 414.75))
+        );
+        cursor.release();
+        assert_eq!(cursor.gradient_press(), None);
     }
 
     #[test]

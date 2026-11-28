@@ -221,6 +221,9 @@ impl WidgetHostNative {
         if !self.over_canvas(x, y, viewport_w, viewport_h) {
             return CursorHint::Default;
         }
+        if let Some(cursor) = self.gradient_endpoint_cursor(x, y, (viewport_w, viewport_h)) {
+            return cursor;
+        }
         let (cx0, cy0, cw, ch) = self.canvas_region(viewport_w, viewport_h);
         let canvas_local = Point2D::new(x - cx0, y - cy0);
         let doc_point = self.editor_state.viewport.to_document(canvas_local);

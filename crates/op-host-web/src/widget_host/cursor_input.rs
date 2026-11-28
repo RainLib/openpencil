@@ -1,9 +1,4 @@
-//! Cursor-move dispatch for the web `WidgetHost` — canvas pan-drag,
-//! marquee / layer / chat drags, and every hover wash (agent
-//! settings, toolbar, top bar, status bar, chat, property panel,
-//! code panel, align toolbar). Split out of `widget_host.rs` to keep
-//! the spine under the repo's 800-line cap (mirrors the native
-//! host's `widget_host/input.rs` split).
+//! Web pointer dispatch for captured drags and chrome/canvas hover.
 
 use op_editor_ui::widgets::cursor_hover_flow as hover_flow;
 use op_editor_ui::widgets::PropertyPanel;
@@ -15,10 +10,9 @@ use super::WidgetHost;
 use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 
 impl WidgetHost {
-    /// Cursor-move handler — drives canvas pan-drag, marquee /
-    /// layer / chat / overlay drags, and the chrome hover washes.
+    /// Apply canvas/panel drag and chrome hover.
     pub fn apply_cursor_move(&mut self, x: f32, y: f32) -> bool {
-        self.apply_cursor_move_with_drag_point(x, y, None)
+        self.apply_cursor_move_with_drag_point(x, y, None, None)
     }
 
     pub(crate) fn apply_cursor_move_with_drag_point(
@@ -26,11 +20,20 @@ impl WidgetHost {
         x: f32,
         y: f32,
         node_drag_point: Option<(f32, f32)>,
+        gradient_hover: Option<(f32, f32)>,
     ) -> bool {
-        self.with_canvas_gradient_hover(|host| host.route_cursor_move(x, y, node_drag_point))
+        self.with_canvas_gradient_hover(|host| {
+            host.route_cursor_move(x, y, node_drag_point, gradient_hover)
+        })
     }
 
-    fn route_cursor_move(&mut self, x: f32, y: f32, node_drag_point: Option<(f32, f32)>) -> bool {
+    fn route_cursor_move(
+        &mut self,
+        x: f32,
+        y: f32,
+        node_drag_point: Option<(f32, f32)>,
+        gradient_hover: Option<(f32, f32)>,
+    ) -> bool {
         self.last_cursor_x = x;
         self.last_cursor_y = y;
         let (precise_x, precise_y) = node_drag_point.unwrap_or((x, y));
@@ -86,7 +89,6 @@ impl WidgetHost {
         {
             return consumed;
         }
-        // Comment popover button wash — non-consuming (native parity).
         self.hover_comment_popover(x, y);
         // Pointer-capture drags + the modal surfaces, in `cursor_input_modals`.
         // They run FIRST — a modal that does not claim the cursor lets the
@@ -764,16 +766,15 @@ impl WidgetHost {
         let hover_eligible = !over_topmost
             && self.editor_state.tool.is_selection()
             && self.over_canvas(x, y, self.last_viewport_w, self.last_viewport_h);
-        // A move leaving the Inspector may clear its hover and return
-        // early. The exposed gradient needs that very same pointer sample.
+        // The gradient gets the pointer before an Inspector-hover clear returns.
         if hover_eligible {
-            self.hover_canvas_gradient(x, y);
+            let (gx, gy) = gradient_hover.unwrap_or((x, y));
+            self.hover_canvas_gradient(gx, gy);
         }
         if property_hover_changed {
             self.mark_dirty();
             return true;
         }
-        // Canvas hierarchy hover resolves the intended level and its children.
         let new_canvas_hover = if hover_eligible {
             let (cx0, cy0, cw, ch) = self.canvas_region(self.last_viewport_w, self.last_viewport_h);
             let canvas_rect = Rect {

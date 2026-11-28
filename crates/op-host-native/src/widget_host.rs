@@ -457,11 +457,11 @@ pub struct WidgetHostNative {
     pub(in crate::widget_host) handle_drag: Option<HandleDragState>,
     scale_gesture: Option<op_editor_ui::widgets::selection_scale::ScaleGesture>,
     move_selection: Option<op_editor_ui::widgets::selection_move::MoveGesture>,
-    /// Active rotation drag — set when the user pressed in the
-    /// rotation ring just outside one of the four corners.
+    gradient_endpoint_pointer:
+        Option<op_editor_ui::widgets::primary_gradient::canvas::EndpointPointer>,
+    /// Active rotation drag from a ring outside a selection corner.
     pub(in crate::widget_host) rotate_drag: Option<RotateDragState>,
-    /// Active shape-create drag — set when the user presses
-    /// empty canvas with a shape tool selected.
+    /// Active shape creation from a canvas press.
     pub(in crate::widget_host) create_drag: Option<CreateDragState>,
     /// Active marquee rect-select drag — set when the user
     /// presses empty canvas with the Select tool. On release,

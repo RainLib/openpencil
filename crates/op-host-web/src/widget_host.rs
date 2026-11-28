@@ -369,6 +369,8 @@ pub struct WidgetHost {
     pub(in crate::widget_host) handle_drag: Option<resize_drag::HandleDragState>,
     scale_gesture: Option<op_editor_ui::widgets::selection_scale::ScaleGesture>,
     move_selection: Option<op_editor_ui::widgets::selection_move::MoveGesture>,
+    gradient_endpoint_pointer:
+        Option<op_editor_ui::widgets::primary_gradient::canvas::EndpointPointer>,
     /// Active Select-tool node move drag. Mirrors native
     /// `node_drag`: press a selected canvas node, translate the
     /// selection live on cursor move, then end the transient state on
