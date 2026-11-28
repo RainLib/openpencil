@@ -229,7 +229,13 @@ try {
   assert.equal(zoom.doc, initial.doc);
   report.camera = { pan, zoom };
   await delay(250); // Let Chrome publish the moved iframe's hit-test transform.
-  const inside = (x, y) => canvasOrFrame(zoom.x + x * zoom.w / 540, zoom.y + y * zoom.h / 540);
+  const inside = async (x, y) => {
+    // Resume can fit the same iframe without reloading it. Route each
+    // trusted click through its current on-screen transform.
+    const current = await geometry();
+    assert.ok(current?.visible && current.same);
+    return canvasOrFrame(current.x + x * current.w / 540, current.y + y * current.h / 540);
+  };
   await inside(129, 438); // Open receipt
   await until("receipt carrying both real inputs", () => response("/receipt.html?label=WEB01-42&taps=1"));
   await delay(150);

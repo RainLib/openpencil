@@ -44,6 +44,13 @@ confirmed the same opt-out with a newly created iframe.
 [Narrow before](narrow-before.png) · [Narrow fit](narrow-fit.png) ·
 [Actual site receipt](site-receipt.png) · [Settings switch](settings.png)
 
+Both widths passed again with the integrated Goodies release pair.
+The original live Browser regression also passed real site Back,
+reopening the saved source, both modal focus handoffs and the browser's
+own refusal to frame the controlled no-embedding page. The replay uses
+the same iframe's current screen transform after Resume.
+[Integrated two-width receipt](release.json) · [Original flow regression](r9-regression.json)
+
 ```sh
 node docs/testing/r148-live-browser-camera/replay.mjs "$NEW_OUT" "$WEB_PACKAGE" "$WEB_SERVER"
 bash scripts/cargo-local-verify.sh test --locked -p op-editor-core browser_layer
