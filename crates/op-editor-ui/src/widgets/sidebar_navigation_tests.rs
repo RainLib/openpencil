@@ -44,9 +44,15 @@ fn workbench_navigation_keeps_tab_hit_regions_fixed_when_the_body_switches() {
         assert_eq!(state.editor_ui.slides_panel.tab, LeftPanelTab::Layers);
         let gap = Point2D::new(284.5, 78.5);
         assert!(layers.hit(gap).is_none());
-        assert!(layers.hit(Point2D::new(329.0, 78.5)).is_none());
-        row().hover(&mut state, gap);
+        let blank = Point2D::new(329.0, 78.5);
+        assert!(layers.hit(blank).is_none());
+        assert_eq!(row().hover(&mut state, gap), (true, true));
         assert_eq!(flow::tab_release(&mut state), SlidesRelease::Cancelled);
+        for point in [gap, blank] {
+            assert!(row().press(&mut state, point));
+            assert!(state.editor_ui.slides_panel.pressed.is_none());
+        }
+        assert!(!row().press(&mut state, Point2D::new(430.0, 78.5)));
         assert!(row().press(&mut state, slides));
         assert_eq!(
             flow::tab_release(&mut state),

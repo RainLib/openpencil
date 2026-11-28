@@ -453,12 +453,15 @@ impl SidebarPointerSurface<'_> {
         match self {
             Self::Slides(layout) => matches!(press(state, layout, point), SlidesPress::Claimed(_)),
             Self::Tabs(tabs) => {
-                let Some(target) = tabs.hit(point) else {
+                let target = tabs.hit(point);
+                if target.is_none() && !(tabs.workspace_strip && tabs.row.contains(point)) {
                     return false;
-                };
+                }
+                // The professional strip is opaque chrome. Its gaps and
+                // intentionally empty destinations never reach the canvas.
                 let panel = &mut state.editor_ui.slides_panel;
-                panel.pressed = Some(target);
-                panel.hover = Some(target);
+                panel.pressed = target;
+                panel.hover = target;
                 true
             }
             Self::Hidden => false,
@@ -477,7 +480,7 @@ impl SidebarPointerSurface<'_> {
                 (owns, changed)
             }
             Self::Tabs(tabs) => (
-                tabs.hit(point).is_some(),
+                tabs.hit(point).is_some() || (tabs.workspace_strip && tabs.row.contains(point)),
                 tab_cursor_move(state, tabs, point),
             ),
             Self::Hidden => (false, state.editor_ui.slides_panel.clear_pointer()),
