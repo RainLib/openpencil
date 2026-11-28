@@ -277,6 +277,11 @@ impl<'a> Toolbar<'a> {
     }
 }
 
+pub(super) fn paint_scale_glyph(backend: &mut dyn RenderBackend, rect: Rect, ink: Color) {
+    // This particular path is shared by the two rail palettes and the inspector.
+    glyphs::paint(backend, ToolbarHit::Tool(Tool::Scale), rect, ink, false);
+}
+
 pub fn icon_for_shape(tool: Tool) -> Icon {
     match tool {
         Tool::Rect => Icon::Square,

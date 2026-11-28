@@ -37,6 +37,9 @@ pub trait NavigationHost {
     fn navigation_delete(&mut self);
     fn navigation_play(&mut self) -> bool;
     fn navigation_menu_effect(&mut self, effect: super::editor_menus::Effect) -> bool;
+    fn apply_editor_menu_a11y(&mut self, _: u64, _: bool) -> Option<bool> {
+        None
+    }
     fn navigation_scale_key(&mut self, _: &str, _: (bool, bool, bool)) -> Option<bool> {
         None
     }
@@ -682,19 +685,7 @@ macro_rules! impl_professional_editor_host {
                     self.editor_state.editor_ui.editor_menus.returned_focus = None;
                 }
             }
-        }
-
-        impl $host {
-            pub fn editor_rail_menu_active(&self) -> bool {
-                use $crate::widgets::editor_menus::{layer_open, shape_open};
-                shape_open(&self.editor_state) || layer_open(&self.editor_state)
-            }
-            pub(super) fn apply_editor_menu_a11y(
-                &mut self,
-                target: u64,
-                focus: bool,
-            ) -> Option<bool> {
-                use $crate::widgets::editor_navigation_host::NavigationHost;
+            fn apply_editor_menu_a11y(&mut self, target: u64, focus: bool) -> Option<bool> {
                 let panel = self.layer_panel();
                 let (w, h, now) = self.navigation_metrics();
                 let effect = $crate::widgets::editor_menus::accessibility_action(
@@ -706,6 +697,13 @@ macro_rules! impl_professional_editor_host {
                     now,
                 )?;
                 Some(self.navigation_menu_effect(effect))
+            }
+        }
+
+        impl $host {
+            pub fn editor_rail_menu_active(&self) -> bool {
+                use $crate::widgets::editor_menus::{layer_open, shape_open};
+                shape_open(&self.editor_state) || layer_open(&self.editor_state)
             }
 
             pub(super) fn dispatch_file_menu_press(&mut self, x: f32, y: f32, w: f32) {

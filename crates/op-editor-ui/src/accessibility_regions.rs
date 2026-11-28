@@ -37,6 +37,9 @@ pub use crate::widgets::file_menu::{is_file_menu_id, FILE_MENU_ID, FILE_MENU_TRI
 pub mod slides_a11y_ids {
     pub use crate::widgets::slides_panel_accessibility::{is_control, is_row, EXPORT, TREE};
 }
+pub mod scale_a11y_ids {
+    pub use crate::widgets::property_panel::scale_accessibility::{owns_focus, text_focus};
+}
 
 /// Stable widget ids of the always-present regions, mirrored from each
 /// widget's constructor (`WidgetId::new(..)`). Used for focus targeting

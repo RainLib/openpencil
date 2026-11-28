@@ -370,9 +370,8 @@ impl PropertyPanel {
                     Rect::xywh(l.preset_button.origin.x - 1.0, r.origin.y + 1.0, 1.0, 22.0),
                     theme.editor_panel_colors().0,
                 );
-                crate::widgets::toolbar::paint_tool_glyph(
+                crate::widgets::toolbar::paint_scale_glyph(
                     cx.backend,
-                    Tool::Scale,
                     Rect::xywh(r.origin.x + 5.0, r.origin.y + 6.0, 12.0, 12.0),
                     theme.muted_foreground,
                 );

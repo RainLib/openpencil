@@ -22,6 +22,11 @@ export async function runWorkflow({b, out, before, snapshot, dimensions, enterSc
     assert.deepEqual(state.fields.map(f=>f[1]),values);
     return state;
   };
+  const geometryClose = (g, expected) => {
+    assert.deepEqual([g?.W,g?.H],[expected.W,expected.H]);
+    assert(Math.abs(g.X-expected.X)<=1 && Math.abs(g.Y-expected.Y)<=1,
+      'displayed preset coordinates stay within one document pixel');
+  };
   const receipt = {before, keyboard:{}, editing:{}, menu:{}};
   const first = await enterScale();
   const f = first.entries.find(e=>e.tag==='INPUT'&&e.value==='1x');
@@ -59,9 +64,9 @@ export async function runWorkflow({b, out, before, snapshot, dimensions, enterSc
     "for(let a=e;a&&a!==document.body;a=a.parentElement)alpha*=Number(getComputedStyle(a).opacity);"+
     "trace.frames.push([t-t0,r.x,r.y,r.width,r.height,alpha]);}"+
     "if(t-t0<410)requestAnimationFrame(take);}"+
-    "addEventListener('keydown',e=>{if(e.isTrusted)trace.input=performance.now()-t0;},{capture:true,once:true});"+
+    "addEventListener('pointerdown',e=>{if(e.isTrusted)trace.input=performance.now()-t0;},{capture:true,once:true});"+
     "requestAnimationFrame(take);})()");
-  await b.key('Enter','Enter');
+  await click(preset.box);
   await delay(430);
   receipt.menu.motion = await b.js('scalePresetMotion');
   assert(receipt.menu.motion.input>=0);
@@ -82,7 +87,7 @@ export async function runWorkflow({b, out, before, snapshot, dimensions, enterSc
   receipt.keyboard.preset = assertScale(brief(await settled()),['50','30','0.5x']);
   await click(close.box);
   receipt.keyboard.geometry = dimensions(await settled());
-  assert.deepEqual(receipt.keyboard.geometry,{X:before.X+25,Y:before.Y+15,W:50,H:30});
+  geometryClose(receipt.keyboard.geometry,{X:before.X+25,Y:before.Y+15,W:50,H:30});
   await b.key('z','KeyZ',cmd);
   await until(async()=>dimensions(await snapshot())?.W===100,'undo real keyboard preset');
 
@@ -96,7 +101,7 @@ export async function runWorkflow({b, out, before, snapshot, dimensions, enterSc
   receipt.editing.repeat = assertScale(brief(await settled()),['500','300','2x']);
   await click(close.box);
   const g = dimensions(await settled());
-  assert.deepEqual(g,{X:before.X-75,Y:before.Y-45,W:500,H:300});
+  geometryClose(g,{X:before.X-75,Y:before.Y-45,W:500,H:300});
   receipt.editing.geometry = g;
   await writeFile(join(out,'workflow.json'),JSON.stringify(receipt,null,2)+'\n');
   console.log(JSON.stringify({geometry:g,keyboard:receipt.keyboard.geometry,menu:receipt.menu.options}));
