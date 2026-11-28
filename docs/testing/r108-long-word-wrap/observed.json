@@ -1,0 +1,188 @@
+{
+  "wasmSha256": "037ad3f2f61a3247572dcb0370249302cf4e4794a2d7b0cf5ffd4b30757fcfd0",
+  "bridgeSha256": "b7c7edfe14c91e79ae2b3ecac749f1b5354ebfbbb9edb5f1e80bde3afdca5c97",
+  "font": {
+    "url": "https://fonts.gstatic.com/s/inter/v20/UcCo3FwrK3iLTfvlaQc78lA2.ttf",
+    "bytes": 874708,
+    "sha256": "0be2399ea925f1f83ff974764761da9860ec50742ed29a5d4c1ffd0c5c7ac3a8"
+  },
+  "diagnostics": {
+    "canvasKit": {
+      "Text for": 60,
+      "Text for ": 65,
+      "Text for a": 74,
+      "alignment": 73,
+      "alignme": 59,
+      "alignmen": 68,
+      "nt": 14,
+      "t": 5,
+      "X alignm": 66,
+      "X alignme": 75,
+      "re-": 22,
+      "re-align": 58,
+      "re-alignment": 95,
+      "Studio notes": 94,
+      "Studio notes ": 99,
+      "Text for alignment": 138,
+      "X alignment": 89
+    },
+    "canvasKitSubpixel": {
+      "Text for": 60,
+      "Text for ": 65,
+      "Text for a": 74,
+      "alignment": 73,
+      "alignme": 59,
+      "alignmen": 68,
+      "nt": 14,
+      "t": 5,
+      "X alignm": 66,
+      "X alignme": 75,
+      "re-": 22,
+      "re-align": 58,
+      "re-alignment": 95,
+      "Studio notes": 94,
+      "Studio notes ": 99,
+      "Text for alignment": 138,
+      "X alignment": 89
+    },
+    "chromeCanvas2D": {
+      "Text for": 57.2431640625,
+      "Text for ": 61.6876220703125,
+      "Text for a": 70.59388732910156,
+      "alignment": 73.40550231933594,
+      "alignme": 58.82475280761719,
+      "alignmen": 68.19976806640625,
+      "nt": 14.58074951171875,
+      "t": 5.2057342529296875,
+      "X alignm": 64.87336730957031,
+      "X alignme": 74.11817932128906,
+      "re-": 22.222274780273438,
+      "re-align": 57.85255432128906,
+      "re-alignment": 95.62777709960938,
+      "Studio notes": 93.80052185058594,
+      "Studio notes ": 98.24497985839844,
+      "Text for alignment": 135.09312438964844,
+      "X alignment": 88.69892883300781
+    }
+  },
+  "clipping": {
+    "penW68": [
+      {
+        "top": 4.5,
+        "bottom": 15.5,
+        "right": 57.5
+      },
+      {
+        "top": 26.5,
+        "bottom": 34.5,
+        "right": 58.5
+      },
+      {
+        "top": 36.5,
+        "bottom": 38.5,
+        "right": 25
+      },
+      {
+        "top": 44,
+        "bottom": 53.5,
+        "right": 14
+      }
+    ],
+    "openpencilW68": [
+      {
+        "lastInkFromLeft": 60,
+        "exteriorPixels": 0
+      },
+      {
+        "lastInkFromLeft": 73,
+        "exteriorPixels": 65
+      }
+    ]
+  },
+  "saved": [
+    {
+      "id": "sentence",
+      "width": 76,
+      "autoHeight": true
+    },
+    {
+      "id": "word",
+      "width": 76,
+      "autoHeight": true
+    },
+    {
+      "id": "prefix",
+      "width": 68,
+      "autoHeight": true
+    },
+    {
+      "id": "spaced",
+      "width": 92,
+      "autoHeight": true
+    },
+    {
+      "id": "hyphen",
+      "width": 88,
+      "autoHeight": true
+    }
+  ],
+  "pen": [
+    {"id":"sentence","width":null,"inspector":[138,22],"outline":[137,19],"heightReadOnly":true,"widthReadOnly":true,"lines":["Text for alignment"],"guides":[16],"trusted":[{"insert":"Text for alignment"}]},
+    {"id":"sentence","width":64,"inspector":[64,57],"outline":[64,57],"heightReadOnly":true,"widthReadOnly":false,"lines":["Text for","alignme","nt"],"guides":[16,35,54],"trusted":[{"insert":"64"},{"key":"Enter"}]},
+    {"id":"sentence","width":68,"inspector":[68,57],"outline":[68,57],"heightReadOnly":true,"widthReadOnly":false,"lines":["Text for","alignme","nt"],"guides":[16,35,54],"trusted":[{"insert":"68"},{"key":"Enter"}]},
+    {"id":"sentence","width":69,"inspector":[69,57],"outline":[69,57],"heightReadOnly":true,"widthReadOnly":false,"lines":["Text for","alignmen","t"],"guides":[16,35],"trusted":[{"insert":"69"},{"key":"Enter"}]},
+    {"id":"sentence","width":70,"inspector":[70,57],"outline":[70,57],"heightReadOnly":true,"widthReadOnly":false,"lines":["Text for","alignmen","t"],"guides":[16,35],"trusted":[{"insert":"70"},{"key":"Enter"}]},
+    {"id":"sentence","width":71,"inspector":[71,57],"outline":[71,57],"heightReadOnly":true,"widthReadOnly":false,"lines":["Text for","alignmen","t"],"guides":[16,35],"trusted":[{"insert":"71"},{"key":"Enter"}]},
+    {"id":"sentence","width":72,"inspector":[72,57],"outline":[72,57],"heightReadOnly":true,"widthReadOnly":false,"lines":["Text for","alignmen","t"],"guides":[16,35],"trusted":[{"insert":"72"},{"key":"Enter"}]},
+    {"id":"sentence","width":73,"inspector":[73,57],"outline":[73,57],"heightReadOnly":true,"widthReadOnly":false,"lines":["Text for","alignmen","t"],"guides":[16,35],"trusted":[{"insert":"73"},{"key":"Enter"}]},
+    {"id":"sentence","width":74,"inspector":[74,57],"outline":[74,57],"heightReadOnly":true,"widthReadOnly":false,"lines":["Text for","alignmen","t"],"guides":[16,35],"trusted":[{"insert":"74"},{"key":"Enter"}]},
+    {"id":"sentence","width":75,"inspector":[75,38],"outline":[75,38],"heightReadOnly":true,"widthReadOnly":false,"lines":["Text for","alignment"],"guides":[16,35],"trusted":[{"insert":"75"},{"key":"Enter"}]},
+    {"id":"sentence","width":76,"inspector":[76,38],"outline":[76,38],"heightReadOnly":true,"widthReadOnly":false,"lines":["Text for","alignment"],"guides":[16,35],"trusted":[{"insert":"76"},{"key":"Enter"}]},
+    {"id":"word","width":null,"inspector":[75,19],"outline":[75,19],"heightReadOnly":true,"widthReadOnly":true,"lines":["alignment"],"guides":[16],"trusted":[{"insert":"alignment"}]},
+    {"id":"word","width":68,"inspector":[68,38],"outline":[68,38],"heightReadOnly":true,"widthReadOnly":false,"lines":["alignme","nt"],"guides":[16,35],"trusted":[{"insert":"68"},{"key":"Enter"}]},
+    {"id":"word","width":70,"inspector":[70,38],"outline":[70,38],"heightReadOnly":true,"widthReadOnly":false,"lines":["alignmen","t"],"guides":[16],"trusted":[{"insert":"70"},{"key":"Enter"}]},
+    {"id":"word","width":72,"inspector":[72,38],"outline":[72,38],"heightReadOnly":true,"widthReadOnly":false,"lines":["alignmen","t"],"guides":[16],"trusted":[{"insert":"72"},{"key":"Enter"}]},
+    {"id":"word","width":73,"inspector":[73,38],"outline":[73,38],"heightReadOnly":true,"widthReadOnly":false,"lines":["alignmen","t"],"guides":[16],"trusted":[{"insert":"73"},{"key":"Enter"}]},
+    {"id":"word","width":74,"inspector":[74,38],"outline":[74,38],"heightReadOnly":true,"widthReadOnly":false,"lines":["alignmen","t"],"guides":[16],"trusted":[{"insert":"74"},{"key":"Enter"}]},
+    {"id":"word","width":75,"inspector":[75,19],"outline":[75,19],"heightReadOnly":true,"widthReadOnly":false,"lines":["alignment"],"guides":[16],"trusted":[{"insert":"75"},{"key":"Enter"}]},
+    {"id":"word","width":76,"inspector":[76,19],"outline":[76,19],"heightReadOnly":true,"widthReadOnly":false,"lines":["alignment"],"guides":[16],"trusted":[{"insert":"76"},{"key":"Enter"}]},
+    {"id":"prefix","width":null,"inspector":[90,19],"outline":[90,19],"heightReadOnly":true,"widthReadOnly":true,"lines":["X alignment"],"guides":[16],"trusted":[{"insert":"X alignment"}]},
+    {"id":"prefix","width":68,"inspector":[68,38],"outline":[68,38],"heightReadOnly":true,"widthReadOnly":false,"lines":["X alignm","ent"],"guides":[16,35],"trusted":[{"insert":"68"},{"key":"Enter"}]},
+    {"id":"spaced","width":null,"inspector":[95,19],"outline":[95,19],"heightReadOnly":true,"widthReadOnly":true,"lines":["Studio notes"],"guides":[16],"trusted":[{"insert":"Studio notes"}]},
+    {"id":"spaced","width":72,"inspector":[72,38],"outline":[72,38],"heightReadOnly":true,"widthReadOnly":false,"lines":["Studio","notes"],"guides":[16,35],"trusted":[{"insert":"72"},{"key":"Enter"}]},
+    {"id":"spaced","width":92,"inspector":[92,38],"outline":[92,38],"heightReadOnly":true,"widthReadOnly":false,"lines":["Studio","notes"],"guides":[16,35],"trusted":[{"insert":"92"},{"key":"Enter"}]},
+    {"id":"hyphen","width":null,"inspector":[97,19],"outline":[97,19],"heightReadOnly":true,"widthReadOnly":true,"lines":["re-alignment"],"guides":[16],"trusted":[{"insert":"re-alignment"}]},
+    {"id":"hyphen","width":68,"inspector":[68,38],"outline":[68,38],"heightReadOnly":true,"widthReadOnly":false,"lines":["re-align","ment"],"guides":[16,35],"trusted":[{"insert":"68"},{"key":"Enter"}]},
+    {"id":"hyphen","width":88,"inspector":[88,38],"outline":[88,38],"heightReadOnly":true,"widthReadOnly":false,"lines":["re-","alignment"],"guides":[16,35],"trusted":[{"insert":"88"},{"key":"Enter"}]},
+    {"id":"sentence-warm","width":null,"inspector":[137,19],"outline":[137,19],"heightReadOnly":true,"widthReadOnly":true,"lines":["Text for alignment"],"guides":[16],"trusted":[{"insert":"Text for alignment"}]}
+  ],
+  "openpencil": [
+    {"id":"sentence","width":null,"dimensions":[138,19],"authored":{"width":null,"height":null},"lines":["Text for alignment"],"advances":[138],"baselines":[16],"trusted":[]},
+    {"id":"sentence","width":64,"dimensions":[64,38],"authored":{"width":64,"height":null},"lines":["Text for ","alignment"],"advances":[65,73],"baselines":[16,35],"trusted":[{"insert":"64","target":"op-ime-input"},{"key":"Enter"}]},
+    {"id":"sentence","width":68,"dimensions":[68,38],"authored":{"width":68,"height":null},"lines":["Text for ","alignment"],"advances":[65,73],"baselines":[16,35],"trusted":[{"insert":"68","target":"op-ime-input"},{"key":"Enter"}]},
+    {"id":"sentence","width":69,"dimensions":[69,38],"authored":{"width":69,"height":null},"lines":["Text for ","alignment"],"advances":[65,73],"baselines":[16,35],"trusted":[{"insert":"69","target":"op-ime-input"},{"key":"Enter"}]},
+    {"id":"sentence","width":70,"dimensions":[70,38],"authored":{"width":70,"height":null},"lines":["Text for ","alignment"],"advances":[65,73],"baselines":[16,35],"trusted":[{"insert":"70","target":"op-ime-input"},{"key":"Enter"}]},
+    {"id":"sentence","width":71,"dimensions":[71,38],"authored":{"width":71,"height":null},"lines":["Text for ","alignment"],"advances":[65,73],"baselines":[16,35],"trusted":[{"insert":"71","target":"op-ime-input"},{"key":"Enter"}]},
+    {"id":"sentence","width":72,"dimensions":[72,38],"authored":{"width":72,"height":null},"lines":["Text for ","alignment"],"advances":[65,73],"baselines":[16,35],"trusted":[{"insert":"72","target":"op-ime-input"},{"key":"Enter"}]},
+    {"id":"sentence","width":73,"dimensions":[73,38],"authored":{"width":73,"height":null},"lines":["Text for ","alignment"],"advances":[65,73],"baselines":[16,35],"trusted":[{"insert":"73","target":"op-ime-input"},{"key":"Enter"}]},
+    {"id":"sentence","width":74,"dimensions":[74,38],"authored":{"width":74,"height":null},"lines":["Text for ","alignment"],"advances":[65,73],"baselines":[16,35],"trusted":[{"insert":"74","target":"op-ime-input"},{"key":"Enter"}]},
+    {"id":"sentence","width":75,"dimensions":[75,38],"authored":{"width":75,"height":null},"lines":["Text for ","alignment"],"advances":[65,73],"baselines":[16,35],"trusted":[{"insert":"75","target":"op-ime-input"},{"key":"Enter"}]},
+    {"id":"sentence","width":76,"dimensions":[76,38],"authored":{"width":76,"height":null},"lines":["Text for ","alignment"],"advances":[65,73],"baselines":[16,35],"trusted":[{"insert":"76","target":"op-ime-input"},{"key":"Enter"}]},
+    {"id":"word","width":null,"dimensions":[73,19],"authored":{"width":null,"height":null},"lines":["alignment"],"advances":[73],"baselines":[16],"trusted":[]},
+    {"id":"word","width":68,"dimensions":[68,19],"authored":{"width":68,"height":null},"lines":["alignment"],"advances":[73],"baselines":[16],"trusted":[{"insert":"68","target":"op-ime-input"},{"key":"Enter"}]},
+    {"id":"word","width":70,"dimensions":[70,19],"authored":{"width":70,"height":null},"lines":["alignment"],"advances":[73],"baselines":[16],"trusted":[{"insert":"70","target":"op-ime-input"},{"key":"Enter"}]},
+    {"id":"word","width":72,"dimensions":[72,19],"authored":{"width":72,"height":null},"lines":["alignment"],"advances":[73],"baselines":[16],"trusted":[{"insert":"72","target":"op-ime-input"},{"key":"Enter"}]},
+    {"id":"word","width":73,"dimensions":[73,19],"authored":{"width":73,"height":null},"lines":["alignment"],"advances":[73],"baselines":[16],"trusted":[{"insert":"73","target":"op-ime-input"},{"key":"Enter"}]},
+    {"id":"word","width":74,"dimensions":[74,19],"authored":{"width":74,"height":null},"lines":["alignment"],"advances":[73],"baselines":[16],"trusted":[{"insert":"74","target":"op-ime-input"},{"key":"Enter"}]},
+    {"id":"word","width":75,"dimensions":[75,19],"authored":{"width":75,"height":null},"lines":["alignment"],"advances":[73],"baselines":[16],"trusted":[{"insert":"75","target":"op-ime-input"},{"key":"Enter"}]},
+    {"id":"word","width":76,"dimensions":[76,19],"authored":{"width":76,"height":null},"lines":["alignment"],"advances":[73],"baselines":[16],"trusted":[{"insert":"76","target":"op-ime-input"},{"key":"Enter"}]},
+    {"id":"prefix","width":null,"dimensions":[89,19],"authored":{"width":null,"height":null},"lines":["X alignment"],"advances":[89],"baselines":[16],"trusted":[]},
+    {"id":"prefix","width":68,"dimensions":[68,38],"authored":{"width":68,"height":null},"lines":["X ","alignment"],"advances":[16,73],"baselines":[16,35],"trusted":[{"insert":"68","target":"op-ime-input"},{"key":"Enter"}]},
+    {"id":"spaced","width":null,"dimensions":[94,19],"authored":{"width":null,"height":null},"lines":["Studio notes"],"advances":[94],"baselines":[16],"trusted":[]},
+    {"id":"spaced","width":72,"dimensions":[72,38],"authored":{"width":72,"height":null},"lines":["Studio ","notes"],"advances":[53,41],"baselines":[16,35],"trusted":[{"insert":"72","target":"op-ime-input"},{"key":"Enter"}]},
+    {"id":"spaced","width":92,"dimensions":[92,19],"authored":{"width":92,"height":null},"lines":["Studio notes"],"advances":[94],"baselines":[16],"trusted":[{"insert":"92","target":"op-ime-input"},{"key":"Enter"}]},
+    {"id":"hyphen","width":null,"dimensions":[95,19],"authored":{"width":null,"height":null},"lines":["re-alignment"],"advances":[95],"baselines":[16],"trusted":[]},
+    {"id":"hyphen","width":68,"dimensions":[68,19],"authored":{"width":68,"height":null},"lines":["re-alignment"],"advances":[95],"baselines":[16],"trusted":[{"insert":"68","target":"op-ime-input"},{"key":"Enter"}]},
+    {"id":"hyphen","width":88,"dimensions":[88,19],"authored":{"width":88,"height":null},"lines":["re-alignment"],"advances":[95],"baselines":[16],"trusted":[{"insert":"88","target":"op-ime-input"},{"key":"Enter"}]}
+  ]
+}
