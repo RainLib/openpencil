@@ -52,7 +52,7 @@ impl MoveOverlay<'_> {
         let line_box = self
             .details
             .auto_line_boxes
-            .and_then(|boxes| boxes.get(&node.id).copied());
+            .and_then(|boxes| boxes.get(&node.id).cloned());
         let text = text_edit_layout_with_line_box(cx.backend, node, line_box);
         let first = text.auto_baseline.unwrap_or_else(|| {
             if node.line_height > 0.0 {
