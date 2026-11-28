@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
+import {isDeepStrictEqual} from 'node:util';
 import {until, withChrome} from '../../../tools/replay-layer-tree-browser.mjs';
 import {screenPng} from '../../../tools/replay-editor-pixels.mjs';
 
@@ -76,8 +77,12 @@ for (const [width, height] of viewports) await withApp((url, work) => withChrome
   const canvasFrame = async () => (await document()).pages[0].children[0];
   const docsEqual = async (expected, label) => until(async () => {
     const current = await document();
-    return JSON.stringify(current) === JSON.stringify(expected) && current;
-  }, label, 7000);
+    return isDeepStrictEqual(current, expected) && current;
+  }, label, 7000).catch(async error => {
+    await writeFile(join(out, prefix+'document-mismatch.json'),
+      JSON.stringify({label, expected, observed:await document()}, null, 2)+'\n');
+    throw error;
+  });
   const undo = () => key('z', 'KeyZ', 2);
   const focus = () => js(`(() => {
     const e=document.activeElement, r=e.getBoundingClientRect(); return {id:e.id,x:r.x,y:r.y};
