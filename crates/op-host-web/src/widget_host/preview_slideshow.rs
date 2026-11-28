@@ -275,9 +275,9 @@ impl WidgetHost {
     ) {
         self.settle_slideshow_zoom_for_paint();
         self.settle_deck_entry_for_paint(w, h);
-        let Some(session) = self.preview.as_ref() else {
+        if self.preview.is_none() {
             return;
-        };
+        }
         let ui = &self.editor_state.editor_ui;
         let shell = self.presentation_shell(w, h);
         shell.paint_stage(
@@ -296,14 +296,7 @@ impl WidgetHost {
             if self.device_mode_active() {
                 self.paint_device_frame(backend, shell.stage);
             } else {
-                let camera = self.preview_canvas_camera();
-                session.paint_scene(
-                    backend,
-                    shell.stage,
-                    (camera.pan_x, camera.pan_y),
-                    camera.zoom,
-                    self.now_ms,
-                );
+                self.paint_editor_play_stage(backend, shell.stage, self.preview_canvas_camera());
             }
             self.paint_preview_switcher(backend, shell.stage);
             self.paint_screen_switcher(backend, shell.stage);

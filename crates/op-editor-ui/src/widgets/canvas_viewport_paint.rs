@@ -71,14 +71,16 @@ mod shapes;
 #[path = "canvas_viewport_paint/vector_mask.rs"]
 mod vector_mask;
 
+#[cfg(test)]
+pub(crate) use entry::paint_scene_nodes_with_options_hiding;
 pub use entry::{
-    paint_node, paint_scene_nodes, paint_scene_page, paint_scene_page_with_options,
-    paint_scene_page_without_video_badge,
+    paint_node, paint_scene_nodes, paint_scene_nodes_with_rect_strokes, paint_scene_page,
+    paint_scene_page_with_options, paint_scene_page_without_video_badge,
 };
 #[allow(unused_imports)]
 pub(crate) use entry::{
     paint_node_with_options, paint_node_with_options_hiding,
-    paint_node_with_options_hiding_without_video_badge, paint_scene_nodes_with_options_hiding,
+    paint_node_with_options_hiding_without_video_badge,
     paint_scene_nodes_with_options_hiding_without_video_badge,
 };
 pub(super) use entry::{

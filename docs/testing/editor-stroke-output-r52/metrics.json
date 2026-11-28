@@ -1,0 +1,358 @@
+[
+  {
+    "width": 1298,
+    "height": 1029,
+    "dpr": 1,
+    "cornerOrder": [
+      "miter",
+      "round",
+      "bevel"
+    ],
+    "baseline": {
+      "edit": [
+        38244,
+        30264,
+        19890
+      ],
+      "filePng": [
+        36720,
+        36720,
+        36720
+      ],
+      "fileSvg": [
+        36720,
+        36720,
+        36720
+      ],
+      "playCanvas": [
+        30264,
+        30264,
+        30264
+      ]
+    },
+    "web": {
+      "edit": [
+        38244,
+        30264,
+        19890
+      ],
+      "filePng": [
+        36720,
+        28746,
+        18233
+      ],
+      "fileSvg": [
+        36720,
+        28685,
+        18354
+      ],
+      "playCanvas": [
+        38244,
+        30264,
+        19890
+      ],
+      "playDeckAt100": [
+        38244,
+        30264,
+        19890
+      ],
+      "filePngVsCanvasKitL1": [
+        null,
+        null,
+        null
+      ]
+    },
+    "native": {
+      "edit": [
+        38256,
+        30267,
+        19845
+      ],
+      "filePng": [
+        36720,
+        28746,
+        18233
+      ],
+      "playCanvas": [
+        38256,
+        30267,
+        19845
+      ],
+      "playDeckBevelAt100": 19845,
+      "filePngVsSkiaCanvasL1": [
+        1536,
+        1543,
+        1612
+      ]
+    },
+    "editPixelsAndUnsetJoinExact": true,
+    "selectedPngAndSvgExact": true
+  },
+  {
+    "width": 1298,
+    "height": 1029,
+    "dpr": 2,
+    "cornerOrder": [
+      "miter",
+      "round",
+      "bevel"
+    ],
+    "baseline": {
+      "edit": [
+        146880,
+        114934,
+        73452
+      ],
+      "filePng": [
+        146880,
+        146880,
+        146880
+      ],
+      "fileSvg": [
+        146880,
+        146880,
+        146880
+      ],
+      "playCanvas": [
+        114934,
+        114934,
+        114934
+      ]
+    },
+    "web": {
+      "edit": [
+        146880,
+        114934,
+        73452
+      ],
+      "filePng": [
+        146880,
+        114937,
+        73452
+      ],
+      "fileSvg": [
+        146880,
+        114616,
+        73428
+      ],
+      "playCanvas": [
+        146880,
+        114934,
+        73452
+      ],
+      "playDeckAt100": [
+        146880,
+        114934,
+        73452
+      ],
+      "filePngVsCanvasKitL1": [
+        0,
+        3,
+        0
+      ]
+    },
+    "native": {
+      "edit": [
+        146880,
+        114937,
+        73452
+      ],
+      "filePng": [
+        146880,
+        114937,
+        73452
+      ],
+      "playCanvas": [
+        146880,
+        114937,
+        73452
+      ],
+      "playDeckBevelAt100": 73452,
+      "filePngVsSkiaCanvasL1": [
+        0,
+        0,
+        0
+      ]
+    },
+    "editPixelsAndUnsetJoinExact": true,
+    "selectedPngAndSvgExact": true
+  },
+  {
+    "width": 820,
+    "height": 700,
+    "dpr": 1,
+    "cornerOrder": [
+      "miter",
+      "round",
+      "bevel"
+    ],
+    "baseline": {
+      "edit": [
+        36720,
+        28733,
+        18366
+      ],
+      "filePng": [
+        36720,
+        36720,
+        36720
+      ],
+      "fileSvg": [
+        36720,
+        36720,
+        36720
+      ],
+      "playCanvas": [
+        28733,
+        28733,
+        28733
+      ]
+    },
+    "web": {
+      "edit": [
+        36720,
+        28733,
+        18366
+      ],
+      "filePng": [
+        36720,
+        28746,
+        18233
+      ],
+      "fileSvg": [
+        36720,
+        28685,
+        18354
+      ],
+      "playCanvas": [
+        36720,
+        28733,
+        18366
+      ],
+      "playDeckAt100": [
+        36720,
+        28733,
+        18366
+      ],
+      "filePngVsCanvasKitL1": [
+        null,
+        null,
+        null
+      ]
+    },
+    "native": {
+      "edit": [
+        36720,
+        28746,
+        18233
+      ],
+      "filePng": [
+        36720,
+        28746,
+        18233
+      ],
+      "playCanvas": [
+        36720,
+        28746,
+        18233
+      ],
+      "playDeckBevelAt100": 18233,
+      "filePngVsSkiaCanvasL1": [
+        0,
+        0,
+        0
+      ]
+    },
+    "editPixelsAndUnsetJoinExact": true,
+    "selectedPngAndSvgExact": true
+  },
+  {
+    "width": 820,
+    "height": 700,
+    "dpr": 2,
+    "cornerOrder": [
+      "miter",
+      "round",
+      "bevel"
+    ],
+    "baseline": {
+      "edit": [
+        146880,
+        114934,
+        73452
+      ],
+      "filePng": [
+        146880,
+        146880,
+        146880
+      ],
+      "fileSvg": [
+        146880,
+        146880,
+        146880
+      ],
+      "playCanvas": [
+        114934,
+        114934,
+        114934
+      ]
+    },
+    "web": {
+      "edit": [
+        146880,
+        114934,
+        73452
+      ],
+      "filePng": [
+        146880,
+        114937,
+        73452
+      ],
+      "fileSvg": [
+        146880,
+        114616,
+        73428
+      ],
+      "playCanvas": [
+        146880,
+        114934,
+        73452
+      ],
+      "playDeckAt100": [
+        146880,
+        114934,
+        73452
+      ],
+      "filePngVsCanvasKitL1": [
+        0,
+        3,
+        0
+      ]
+    },
+    "native": {
+      "edit": [
+        146880,
+        114937,
+        73452
+      ],
+      "filePng": [
+        146880,
+        114937,
+        73452
+      ],
+      "playCanvas": [
+        146880,
+        114937,
+        73452
+      ],
+      "playDeckBevelAt100": 73452,
+      "filePngVsSkiaCanvasL1": [
+        0,
+        0,
+        0
+      ]
+    },
+    "editPixelsAndUnsetJoinExact": true,
+    "selectedPngAndSvgExact": true
+  }
+]

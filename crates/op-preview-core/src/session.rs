@@ -106,6 +106,9 @@ pub struct PreviewSession {
     /// match design mode by construction. Live widget values are
     /// overlaid onto a clone of this each frame in `paint_scene`.
     pub(crate) scene: LayoutScene,
+    /// Populated only by the editor's static Play shell. Routed and framed
+    /// runtime paint, external consumers and motion export do not opt in.
+    pub(crate) play_rect_strokes: std::cell::OnceCell<op_pen_loader::CanvasRectStrokes>,
     /// The prepared (ref/token-resolved, page-projected / screen-
     /// normalized) but UNPROMOTED document — the geometry source the
     /// design canvas would lay out. Kept so app-mode screen switches
@@ -546,6 +549,7 @@ impl PreviewSession {
             pending_activation: None,
             root_frames,
             scene,
+            play_rect_strokes: std::cell::OnceCell::new(),
             layout_doc,
             preserve_authored_geometry,
             warnings,

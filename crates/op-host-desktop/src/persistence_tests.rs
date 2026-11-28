@@ -460,6 +460,84 @@ fn opening_document_leaves_nothing_selected() {
     let _ = std::fs::remove_file(sidecar_path(&path));
 }
 
+#[cfg(not(target_os = "windows"))]
+#[test]
+fn desktop_file_page_keeps_join_pixels_vector_and_editable_source() {
+    use op_editor_core::ExportFormat;
+    use serde_json::{json, Value};
+    use skia_safe::{image::CachingHint, AlphaType, ColorType, Data, Image, ImageInfo};
+    use std::fs;
+
+    let fixture = include_str!("../../../docs/testing/fixtures/editor-stroke-join-geometry.op");
+    let folder = std::env::var_os("OPENPENCIL_R52_DESKTOP_DIR")
+        .map_or_else(|| temp_op_path("r52-files"), PathBuf::from);
+    fs::create_dir_all(&folder).unwrap();
+    for (join, corners) in [
+        ("miter", [255, 255]),
+        ("round", [0, 255]),
+        ("bevel", [0, 0]),
+    ] {
+        let mut doc: Value = serde_json::from_str(fixture).unwrap();
+        doc["pages"][0]["children"][0]["children"][1]["stroke"]["join"] = json!(join);
+        let state = op_host_services::doc_io::load_editor_state_from_source(
+            &doc.to_string(),
+            op_editor_core::Locale::EnUs,
+        )
+        .unwrap();
+        let path = folder.join(format!("{join}.op"));
+        save_to_path(&state, &path).unwrap();
+        let mut host = WidgetHostNative::new();
+        load_into_host(&mut host, &path).unwrap();
+        assert_eq!(host.editor_state().doc, state.doc);
+        assert!(!host.editor_state().history.can_undo());
+        assert!(host.editor_state().selection.is_empty());
+        let state = host.editor_state_mut();
+        state.editor_ui.export_format = ExportFormat::Png;
+        for scale in [1, 2] {
+            state.editor_ui.export_scale = scale as f32;
+            let path = folder.join(format!("file-{join}-{scale}x.png"));
+            export_editor_state_to_path(state, &path).unwrap();
+            let png = Image::from_encoded(Data::new_copy(&fs::read(path).unwrap())).unwrap();
+            assert_eq!((png.width(), png.height()), (252 * scale, 240 * scale));
+            let pixel = |(x, y)| {
+                let info = ImageInfo::new((1, 1), ColorType::RGBA8888, AlphaType::Unpremul, None);
+                let mut rgba = [0_u8; 4];
+                assert!(png.read_pixels(&info, &mut rgba, 4, (x, y), CachingHint::Disallow));
+                rgba
+            };
+            let corner = [11.5, 7.5].map(|v| {
+                let s = scale as f32;
+                255 - pixel((
+                    ((42.0 - v) * s).floor() as i32,
+                    ((58.0 - v) * s).floor() as i32,
+                ))[0]
+            });
+            assert_eq!(corner, corners);
+            assert_eq!(pixel((100 * scale, 103 * scale)), [204, 204, 204, 255]);
+            assert_eq!(pixel((40 * scale, 56 * scale)), [0, 0, 0, 255]);
+            println!("desktop file {join} {scale}x, corner coverage {corner:?}");
+        }
+        state.editor_ui.export_format = ExportFormat::Svg;
+        let path = folder.join(format!("file-{join}.svg"));
+        export_editor_state_to_path(state, &path).unwrap();
+        let svg = fs::read_to_string(path).unwrap();
+        assert_eq!(svg.matches("fill-rule=\"evenodd\"").count(), 1);
+        assert!(!svg.contains("<image"));
+        let scene = op_pen_loader::editor_state_to_active_page_export_layout_scene(state);
+        let page = scene.active_page().unwrap();
+        let contours = op_pen_loader::CanvasRectStrokes::for_whole_page_output(
+            &state.doc,
+            state.ui.active_page_index,
+            page,
+        );
+        let outline = contours.outline(page.find("r50-join").unwrap()).unwrap();
+        assert!(svg.contains(&format!("d=\"{outline}\"")));
+    }
+    if std::env::var_os("OPENPENCIL_R52_DESKTOP_DIR").is_none() {
+        fs::remove_dir_all(folder).unwrap();
+    }
+}
+
 #[test]
 fn selected_node_svg_export_routes_through_desktop_dispatch() {
     let doc = jian_ops_schema::load_str(

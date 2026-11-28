@@ -1,5 +1,5 @@
-//! R50 is professional-canvas-only. Check the real File producers and the
-//! Play projection instead of inferring their output from an editor capture.
+//! Scene-only APIs must not silently opt in to the editor-authored joins.
+//! The File action and static editor Play take explicit projections in R52.
 
 use op_editor_core::EditorState;
 use op_render_export::{render_page_raster_bytes, RasterFormat};
@@ -37,12 +37,12 @@ fn output(join: &str, cap: &str) -> (Vec<u8>, String, op_editor_ui::layout_scene
 }
 
 #[test]
-fn file_png_svg_and_play_projection_still_use_legacy_stroke_geometry() {
+fn scene_only_png_svg_and_raw_preview_projection_keep_legacy_stroke_geometry() {
     let (png, svg, play) = output("miter", "none");
     for (join, cap) in [("round", "round"), ("bevel", "square")] {
         let (other_png, other_svg, other_play) = output(join, cap);
-        assert_eq!(other_png, png, "File PNG route remains unchanged");
-        assert_eq!(other_svg, svg, "File SVG route remains unchanged");
+        assert_eq!(other_png, png, "scene-only PNG route remains unchanged");
+        assert_eq!(other_svg, svg, "scene-only SVG route remains unchanged");
         assert_eq!(
             other_play, play,
             "Play scene still lacks a Join/Cap projection"

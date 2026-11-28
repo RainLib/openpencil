@@ -210,6 +210,7 @@ pub(crate) fn paint_node_with_options_hiding_mode<'a>(
 /// nested containers. Keeping page roots on this path is essential because a
 /// Figma mask may legally be a direct child of the canvas.
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 pub(crate) fn paint_scene_nodes_with_options_hiding<'a>(
     cx: &mut PaintCx<'_>,
     nodes: &'a [SceneNode],
@@ -426,7 +427,16 @@ pub fn paint_scene_page_with_options(
     cull: Rect,
     edit_caret: Option<EditCaret>,
 ) {
-    paint_scene_nodes_base(cx, &page.children, viewport_origin, zoom, cull, edit_caret);
+    paint_scene_nodes_base(
+        cx,
+        &page.children,
+        viewport_origin,
+        zoom,
+        cull,
+        edit_caret,
+        None,
+        true,
+    );
 }
 
 /// Paint a topmost-first slice through the shared sibling compositor,
@@ -439,9 +449,33 @@ pub fn paint_scene_nodes(
     zoom: f32,
     cull: Rect,
 ) {
-    paint_scene_nodes_base(cx, nodes, viewport_origin, zoom, cull, None);
+    paint_scene_nodes_base(cx, nodes, viewport_origin, zoom, cull, None, None, true);
 }
 
+/// Opt in to a whole page's projected authored joins. Editor Play supplies
+/// its own video overlay; static raster keeps its ordinary poster chrome.
+pub fn paint_scene_nodes_with_rect_strokes(
+    cx: &mut PaintCx<'_>,
+    nodes: &[SceneNode],
+    viewport_origin: Point2D,
+    zoom: f32,
+    cull: Rect,
+    rect_strokes: &op_pen_loader::CanvasRectStrokes,
+    show_video_badge: bool,
+) {
+    paint_scene_nodes_base(
+        cx,
+        nodes,
+        viewport_origin,
+        zoom,
+        cull,
+        None,
+        Some(rect_strokes),
+        show_video_badge,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
 fn paint_scene_nodes_base(
     cx: &mut PaintCx<'_>,
     nodes: &[SceneNode],
@@ -449,8 +483,10 @@ fn paint_scene_nodes_base(
     zoom: f32,
     cull: Rect,
     edit_caret: Option<EditCaret>,
+    rect_strokes: Option<&op_pen_loader::CanvasRectStrokes>,
+    show_video_badge: bool,
 ) {
-    let _ = paint_scene_nodes_with_options_hiding(
+    let _ = paint_scene_nodes_with_options_hiding_mode(
         cx,
         nodes,
         viewport_origin,
@@ -467,5 +503,10 @@ fn paint_scene_nodes_base(
         None,
         None,
         false,
+        show_video_badge,
+        CanvasPaintDetails {
+            rect_strokes,
+            ..CanvasPaintDetails::default()
+        },
     );
 }

@@ -26,6 +26,7 @@ use op_editor_ui::layout_scene::{
     BlurEffect, DropShadow, Effect, LayoutScene, SceneNode, SceneStroke, SceneStrokeAlign,
     SceneVideo,
 };
+use op_editor_ui::widgets::canvas_viewport_paint::paint_scene_nodes_with_rect_strokes;
 use op_editor_ui::widgets::{paint_scene_page_without_video_badge, PaintCx};
 use op_editor_ui::{Color, Point2D, Rect, RenderBackend};
 
@@ -106,6 +107,18 @@ impl PreviewSession {
         zoom: f32,
         now_ms: u64,
     ) {
+        self.paint_scene_for_output(backend, canvas_region, pan, zoom, now_ms, false);
+    }
+
+    pub(crate) fn paint_scene_for_output(
+        &self,
+        backend: &mut dyn RenderBackend,
+        canvas_region: Rect,
+        pan: (f32, f32),
+        zoom: f32,
+        now_ms: u64,
+        editor_play: bool,
+    ) {
         // Avoid cloning the (potentially large) design scene when it has no
         // live state and no preview widgets. A widget scene must use the
         // overlay from its first frame because a static disabled flag or a
@@ -163,7 +176,28 @@ impl PreviewSession {
             let mut cx = PaintCx {
                 backend: &mut *backend,
             };
-            paint_scene_page_without_video_badge(&mut cx, page, viewport_origin, zoom, cull);
+            // Only a static editor stage uses the authored projection. The
+            // promoted/routed or animated runtime can apply its own styles.
+            if editor_play && std::ptr::eq(scene, &self.scene) && !self.is_app_mode() {
+                let paths = self.play_rect_strokes.get_or_init(|| {
+                    op_pen_loader::CanvasRectStrokes::for_whole_page_output(
+                        &self.reset_seed.document,
+                        self.reset_seed.active_page_index,
+                        page,
+                    )
+                });
+                paint_scene_nodes_with_rect_strokes(
+                    &mut cx,
+                    &page.children,
+                    viewport_origin,
+                    zoom,
+                    cull,
+                    paths,
+                    false,
+                );
+            } else {
+                paint_scene_page_without_video_badge(&mut cx, page, viewport_origin, zoom, cull);
+            }
         }
         self.paint_focus_caret(
             backend,

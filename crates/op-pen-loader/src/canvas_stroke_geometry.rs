@@ -1,4 +1,4 @@
-//! Optional design-canvas geometry absent from the shared Jian scene types.
+//! Optional rectangle stroke geometry absent from the shared Jian scene types.
 //! Only authored, centered, scalar, solid joins on sharp leaf rectangles
 //! have a measured contour here. Nothing is written back to the document.
 
@@ -7,8 +7,10 @@ use std::{borrow::Cow, collections::HashMap, fmt::Write};
 use jian_ops_schema::{
     node::PenNode,
     style::{PenFill, StrokeAlign, StrokeJoin, StrokeThickness},
+    PenDocument,
 };
 use jian_scene::layout_scene::{NodeKind, SceneNode, ScenePage, SceneStrokeAlign};
+use op_editor_core::render_backend::Rect;
 use op_editor_core::PenNodeExt;
 
 #[derive(Default)]
@@ -27,11 +29,27 @@ impl CanvasRectStrokes {
         let Some(page) = page else {
             return Self::default();
         };
+        Self::compile_page(roots, page, false)
+    }
+
+    /// Pair a static whole-page output with its original authored page.
+    /// Presentation can project the active page to zero in the scene, so
+    /// the caller supplies the index in the source document, not the scene.
+    pub fn for_whole_page_output(doc: &PenDocument, page_index: usize, page: &ScenePage) -> Self {
+        let roots = match doc.pages.as_deref() {
+            Some(pages) if !pages.is_empty() => &pages[page_index.min(pages.len() - 1)].children,
+            _ => &doc.children,
+        };
+        Self::compile_page(roots, page, true)
+    }
+
+    fn compile_page(roots: &[PenNode], page: &ScenePage, plain_output_only: bool) -> Self {
         let mut authored = HashMap::new();
         collect_authored(roots, &mut authored);
         let mut paths = HashMap::new();
-        if !authored.is_empty() {
-            compile_scene(&page.children, &authored, &mut paths);
+        if !authored.is_empty() && (!plain_output_only || !page.children.iter().any(reads_backdrop))
+        {
+            compile_scene(&page.children, &authored, &mut paths, plain_output_only);
         }
         Self(paths)
     }
@@ -47,6 +65,30 @@ impl CanvasRectStrokes {
         } else {
             outline(&entry.join, shape).map(Cow::Owned)
         }
+    }
+
+    /// The shared path lives in a local box that includes its outside half
+    /// stroke. Use the same placement when drawing and when writing SVG.
+    pub fn placed_outline(
+        &self,
+        node: &SceneNode,
+        rect: Rect,
+        zoom: f32,
+    ) -> Option<(Cow<'_, str>, Rect)> {
+        let path = self.outline(node)?;
+        let w = node.stroke?.width * zoom;
+        if !w.is_finite() || w <= 0.0 {
+            return None;
+        }
+        Some((
+            path,
+            Rect::xywh(
+                rect.origin.x - w / 2.0,
+                rect.origin.y - w / 2.0,
+                rect.size.x + w,
+                rect.size.y + w,
+            ),
+        ))
     }
 }
 
@@ -85,8 +127,22 @@ fn compile_scene(
     nodes: &[SceneNode],
     authored: &HashMap<&str, &StrokeJoin>,
     out: &mut HashMap<String, PreparedJoin>,
+    plain_output_only: bool,
 ) {
+    // Leave sibling-mask stacks intact in static outputs.
+    if plain_output_only
+        && nodes
+            .iter()
+            .any(|node| !node.hidden && (node.is_mask || node.mask_type.is_some()))
+    {
+        return;
+    }
     for node in nodes {
+        if plain_output_only
+            && (node.hidden || !node.effects.is_empty() || !node.effect_stack.is_empty())
+        {
+            continue;
+        }
         if let Some(&join) = authored.get(node.id.as_str()) {
             if let Some(shape) = simple_scene_rect(node) {
                 if let Some(path) = outline(join, shape) {
@@ -101,8 +157,25 @@ fn compile_scene(
                 }
             }
         }
-        compile_scene(&node.children, authored, out);
+        compile_scene(&node.children, authored, out, plain_output_only);
     }
+}
+
+fn reads_backdrop(node: &SceneNode) -> bool {
+    use jian_scene::layout_scene::{Effect, SceneEffectStage};
+
+    // A page-space backdrop may observe another branch's changed corner.
+    !node.hidden
+        && (node.needs_shader_backdrop
+            || node
+                .effect_stack
+                .iter()
+                .any(SceneEffectStage::reads_backdrop)
+            || node
+                .effects
+                .iter()
+                .any(|effect| matches!(effect, Effect::BackgroundBlur { .. }))
+            || node.children.iter().any(reads_backdrop))
 }
 
 fn simple_scene_rect(node: &SceneNode) -> Option<[f32; 3]> {

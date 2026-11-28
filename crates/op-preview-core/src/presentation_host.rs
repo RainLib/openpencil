@@ -141,9 +141,6 @@ pub trait PresentationHost {
         theme: &Theme,
         dark: bool,
     ) {
-        let Some(session) = self.play_session() else {
-            return;
-        };
         let Some((camera, board)) = self.slideshow_camera(shell.stage.size.x, shell.stage.size.y)
         else {
             return;
@@ -159,16 +156,28 @@ pub trait PresentationHost {
         if context <= 0.0 {
             backend.clip_rect(board);
         }
-        session.paint_scene(
-            backend,
-            shell.stage,
-            (camera.pan_x, camera.pan_y),
-            camera.zoom,
-            now,
-        );
+        self.paint_editor_play_stage(backend, shell.stage, camera);
         backend.restore();
         if context > 0.0 {
             shell.paint_context_mask(backend, theme, dark, board, 1.0 - context);
+        }
+    }
+
+    fn paint_editor_play_stage(
+        &self,
+        backend: &mut dyn RenderBackend,
+        stage: Rect,
+        camera: Viewport,
+    ) {
+        if let Some(session) = self.play_session() {
+            session.paint_scene_for_output(
+                backend,
+                stage,
+                (camera.pan_x, camera.pan_y),
+                camera.zoom,
+                self.play_now_ms(),
+                true,
+            );
         }
     }
 

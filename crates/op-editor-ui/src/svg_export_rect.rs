@@ -1,6 +1,9 @@
 //! Rectangle emission helpers for the SVG serializer.
 
-use super::{fill_attrs, fill_stroke_attrs, normalize_rect, stroke_attrs, xml_escape};
+use super::{
+    color_to_rgb, fill_attrs, fill_stroke_attrs, normalize_rect, stroke_attrs, xml_escape,
+    CanvasRectStrokes,
+};
 use crate::layout_scene::{NodeKind, SceneNode};
 use std::fmt::Write as _;
 
@@ -17,6 +20,29 @@ pub(super) fn emit_rect(out: &mut String, node: &SceneNode) {
 
 pub(super) fn emit_rect_fill(out: &mut String, node: &SceneNode) {
     emit_rect_shape(out, node, Some(&node.id), &fill_attrs(node));
+}
+
+pub(super) fn emit_rect_with_join(
+    out: &mut String,
+    node: &SceneNode,
+    paths: &CanvasRectStrokes,
+) -> bool {
+    let Some((path, bounds)) = paths.placed_outline(node, node.bounds, 1.0) else {
+        return false;
+    };
+    let Some(stroke) = node.stroke else {
+        return false;
+    };
+    emit_rect_fill(out, node);
+    let _ = write!(
+        out,
+        r#"<path d="{path}" transform="translate({} {})" fill="{}" fill-opacity="{}" fill-rule="evenodd"/>"#,
+        bounds.origin.x,
+        bounds.origin.y,
+        color_to_rgb(stroke.color),
+        stroke.color.a,
+    );
+    true
 }
 
 pub(super) fn emit_widget_frame_background(out: &mut String, node: &SceneNode, defer_stroke: bool) {

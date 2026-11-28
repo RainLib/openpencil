@@ -93,6 +93,23 @@ pub(super) fn build_raster_download(body: &str, fallback: &EditorState) -> Resul
         editor.selection.set = vec![editor.selection.anchor.clone()];
     }
     let scene = op_pen_loader::editor_state_to_active_page_export_layout_scene(&editor);
+    if selected_node_id.is_none() && format == crate::export::RasterFormat::Png {
+        use crate::export::ExportError;
+
+        let page = scene.active_page().ok_or(ExportError::NoActivePage)?;
+        let bytes =
+            crate::export::render_file_page_png(&editor, page, scale).map_err(
+                |error| match error {
+                    ExportError::PageEmpty { .. } => ExportError::NothingToExport,
+                    other => other,
+                },
+            )?;
+        return Ok(RasterDownload {
+            file_name,
+            mime,
+            bytes,
+        });
+    }
     let tmp = tmp_export_path(ext);
     let result = match selected_node_id {
         Some(id) => crate::export::export_node_raster(&scene, &id, &tmp, format, scale),

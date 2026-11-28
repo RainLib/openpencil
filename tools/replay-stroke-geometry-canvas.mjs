@@ -12,6 +12,7 @@ import {isDeepStrictEqual} from 'node:util';
 import {until,withChrome} from './replay-layer-tree-browser.mjs';
 import {screenPng} from './replay-editor-pixels.mjs';
 import {corners,strokePixels} from './replay-stroke-geometry-pixels.mjs';
+import {strokeFileOutputs} from './replay-stroke-file-output.mjs';
 
 const [,,arg,bundleArg,mode='verify']=process.argv;
 assert.ok(arg&&bundleArg&&['verify','observe'].includes(mode),
@@ -35,6 +36,11 @@ async function withFile(use){
   let worker;
   try {
     await copyFile(fixture,file);
+    if(process.env.OPENPENCIL_R52_PLAY==='deck'){
+      const doc=JSON.parse(await readFile(file,'utf8'));
+      doc.editorMeta.scenario='slides';
+      await writeFile(file,JSON.stringify(doc));
+    }
     worker=spawn(daemon,['--serve-web','--managed','--port','0','--file',file,'--config-root',join(work,'config')],{
       cwd:repo,env:{...process.env,OPENPENCIL_WEB_BUNDLE_DIR:bundle,
         OPENPENCIL_CANVASKIT_DIR:join(repo,'crates/op-host-web/assets/canvaskit')},stdio:['pipe','pipe','inherit']});
@@ -54,13 +60,13 @@ async function withFile(use){
   }
 }
 
-function marker(decoded,dpr,zoom){
+function marker(decoded,dpr,zoom,minX=390){
   const matches=(x,y)=> {
     const p=decoded.pixel(x,y);return p[0]===231&&p[1]===32&&p[2]===173;
   };
   let firstX=decoded.width,firstY=decoded.height,lastX=0,lastY=0;
   for(let y=70*dpr;y<decoded.height-64*dpr;y++){
-    for(let x=390*dpr;x<decoded.width;x++)if(matches(x,y)){
+    for(let x=minX*dpr;x<decoded.width;x++)if(matches(x,y)){
       firstX=Math.min(firstX,x);firstY=Math.min(firstY,y);lastX=Math.max(lastX,x);lastY=Math.max(lastY,y);
     }
   }
@@ -121,7 +127,8 @@ for(const [width,height] of [[1298,1029],[820,700]])for(const dpr of [1,2]){
       const [lx,ly]=[x+148*zoom,y+185*zoom];
       const legacy=zoom===1?strokePixels(decoded,dpr,[lx-8,ly-8,8,8],{}):null;
       const primary=strokePixels(decoded,dpr,p.box,p.points);
-      stages[name]={cal,zoomTag:await by(43510),primary,legacy};
+      stages[name]={cal,zoomTag:await by(43510),primary,legacy,
+        interior:[...decoded.pixel(Math.floor((x+100*zoom)*dpr),Math.floor((y+103*zoom)*dpr))]};
       await writeFile(join(out,tag+'-'+name+'.png'),Buffer.from(data,'base64'));
       return primary;
     };
@@ -172,6 +179,11 @@ for(const [width,height] of [[1298,1029],[820,700]])for(const dpr of [1,2]){
       const node=await until(async()=> (await ui()).find(e=>e.r==='menuitem'&&expr.test(e.n??'')),'File '+expr);
       await click(center(node));
     };
+    const outputs=process.env.OPENPENCIL_R52_FILE
+      ? await strokeFileOutputs({b,width,height,dpr,tag,work,out,fileChoice,
+        inEditor:()=>by(43540),calibrate:decoded=>marker(decoded,dpr,1,0)},process.env.OPENPENCIL_R52_FILE)
+      : null;
+    if(outputs)trace.fileOutputs=outputs.receipts;
     await row('Centered Join');await fit();
     trace.env=await js('({width:innerWidth,height:innerHeight,dpr:devicePixelRatio,dark:matchMedia("(prefers-color-scheme:dark)").matches})');
     assert.deepEqual(trace.env,{width,height,dpr,dark:true});
@@ -180,10 +192,14 @@ for(const [width,height] of [[1298,1029],[820,700]])for(const dpr of [1,2]){
       const original=await doc();
       assert.equal(target(original).stroke.join,'miter');
       assert.equal(await paletteUndo(),false);await capture('miter');
+      await outputs?.page('miter',stages.miter);
       await edit('Round');await compareDoc(original,'round');await capture('round');
+      await outputs?.page('round',stages.round);
+      if(outputs){await click(center(await row('Centered Join')));await outputs.local();await clear();}
       assert.equal(await paletteUndo(),true);await key('z','KeyZ',2);
       await compareDoc(original,'miter');assert.equal(await paletteUndo(),false);await clear();await capture('undone');
       await edit('Bevel');const bevel=await compareDoc(original,'bevel');await capture('bevel');
+      await outputs?.page('bevel',stages.bevel);
       assert.equal(await paletteUndo(),true);
 
       const since=events.length;
@@ -201,6 +217,7 @@ for(const [width,height] of [[1298,1029],[820,700]])for(const dpr of [1,2]){
       await cdp('DOM.setFileInputFiles',{backendNodeId:picker.params.backendNodeId,files:[file]});
       await until(async()=>!await paletteUndo(),'reopened document with clean Undo',10000);
       await fit();await capture('reopened');
+      await outputs?.page('reopened',stages.reopened);
 
       const dl=join(work,'downloads');await mkdir(dl);
       await cdp('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:dl});

@@ -1,12 +1,15 @@
 //! Native CPU patches for File/Inspector SVG export.
 
 use op_editor_ui::layout_scene::LayoutScene;
-use op_editor_ui::svg_export::{serialize_file_svg, SvgBitmap, SvgExportError};
+use op_editor_ui::svg_export::{serialize_editor_file_svg, SvgBitmap, SvgExportError};
 
 use crate::{encode_surface, raster_surface, scene_painter, ExportError, RasterFormat};
 
-pub(super) fn render(scene: LayoutScene, selected: Option<&str>) -> Result<Vec<u8>, ExportError> {
-    serialize_file_svg(scene, selected, rasterize)
+pub(super) fn render(
+    state: &op_editor_core::EditorState,
+    scene: LayoutScene,
+) -> Result<Vec<u8>, ExportError> {
+    serialize_editor_file_svg(state, scene, rasterize)
         .map(String::into_bytes)
         .map_err(|error| ExportError::SvgSerialize(error.to_string()))
 }

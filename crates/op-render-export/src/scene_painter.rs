@@ -84,6 +84,24 @@ pub fn paint_nodes(canvas: &Canvas, nodes: &[SceneNode]) {
     });
 }
 
+pub(super) fn paint_nodes_with_rect_strokes(
+    canvas: &Canvas,
+    nodes: &[SceneNode],
+    rect_strokes: &op_pen_loader::CanvasRectStrokes,
+) {
+    paint_with_images(canvas, |cx| {
+        canvas_viewport_paint::paint_scene_nodes_with_rect_strokes(
+            cx,
+            nodes,
+            Point2D::ZERO,
+            1.0,
+            no_cull(),
+            rect_strokes,
+            true,
+        );
+    });
+}
+
 fn paint_with_images(canvas: &Canvas, paint: impl Fn(&mut PaintCx<'_>)) {
     EXPORT_BACKEND.with(|cell| {
         let mut backend = cell.borrow_mut();

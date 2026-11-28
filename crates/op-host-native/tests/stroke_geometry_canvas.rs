@@ -8,9 +8,9 @@ use op_editor_core::{
 };
 use op_editor_ui::widgets::{
     editor_navigation::ZOOM_TRIGGER_ID, file_menu::FILE_MENU_TRIGGER_ID, host_canvas_geometry,
-    PropertyPanel,
+    PreviewDeviceSwitcher, PropertyPanel,
 };
-use op_editor_ui::Point2D;
+use op_editor_ui::{Point2D, Rect};
 use op_host_native::{NativeBackend, NativeFrameBackend, WidgetHostNative};
 use serde_json::{json, Value};
 use skia_safe::{surfaces, AlphaType, ColorType, EncodedImageFormat, ImageInfo};
@@ -33,11 +33,12 @@ struct PixelSample {
     primary: Vec<u8>,
     legacy: Vec<u8>,
     probes: [u8; 4],
+    interior: [u8; 3],
 }
 
 impl PixelSample {
     fn receipt(&self) -> Value {
-        json!({"origin":self.origin,"probes":self.probes,
+        json!({"origin":self.origin,"probes":self.probes,"interior":self.interior,
             "sum":self.primary.iter().map(|&p|u32::from(p)).sum::<u32>(),
             "partial":self.primary.iter().filter(|&&p|p>0&&p<255).count(),
             "primary":self.primary,"legacy":self.legacy})
@@ -88,9 +89,10 @@ impl Replay {
                 primary: Vec::new(),
                 legacy: Vec::new(),
                 probes: [0; 4],
+                interior: [0; 3],
             };
         }
-        assert!(self.host.editor_state().selection.is_empty());
+        assert!(self.host.preview_active() || self.host.editor_state().selection.is_empty());
         assert_eq!(self.host.editor_state().viewport.zoom, zoom);
         let info = ImageInfo::new((pw, ph), ColorType::RGBA8888, AlphaType::Unpremul, None);
         let mut pixels = vec![0; (pw * ph * 4) as usize];
@@ -100,8 +102,13 @@ impl Replay {
             [pixels[i], pixels[i + 1], pixels[i + 2]]
         };
         let (mut mark_x, mut mark_y, mut max_x, mut max_y) = (pw, ph, 0, 0);
+        let scan_x = if self.host.preview_active() {
+            0.0
+        } else {
+            390.0
+        };
         for y in (70.0 * dpr) as i32..ph {
-            for x in (390.0 * dpr) as i32..pw {
+            for x in (scan_x * dpr) as i32..pw {
                 if at(x, y) == [231, 32, 173] {
                     mark_x = mark_x.min(x);
                     mark_y = mark_y.min(y);
@@ -152,7 +159,68 @@ impl Replay {
             primary: region(28.0, 44.0, 14.0),
             legacy: region(140.0, 177.0, 8.0),
             probes,
+            interior: at(
+                ((origin.0 + 100.0 * zoom) * dpr).floor() as i32,
+                ((origin.1 + 103.0 * zoom) * dpr).floor() as i32,
+            ),
         }
+    }
+
+    fn play_canvas(&mut self, name: &str, edit: &PixelSample) -> Value {
+        let original = self.host.editor_state().doc.clone();
+        let depth = self.depth();
+        // Same host entry invoked by the desktop Mod+Enter dispatcher.
+        assert!(self.host.toggle_preview_with_cached_viewport());
+        assert!(self.host.preview_active());
+        self.capture("", 1.0); // Settle the inferred device frame first.
+        let canvas = Rect::xywh(0.0, 0.0, self.view.0, self.view.1);
+        let (_, segment) = PreviewDeviceSwitcher::segment_rects(canvas)[2];
+        let center = segment.origin + segment.size * 0.5;
+        self.click_at(center.x, center.y);
+        assert_eq!(
+            self.host.editor_state().editor_ui.preview.device,
+            Some(op_editor_core::PreviewDeviceKind::Canvas)
+        );
+        let play = self.capture(name, 1.0);
+        assert_eq!(play.probes, edit.probes);
+        assert_eq!(play.interior, [204; 3]);
+        assert!(self.host.apply_escape());
+        self.capture("", 1.0);
+        assert!(!self.host.preview_active());
+        assert_eq!(self.host.editor_state().doc, original);
+        assert_eq!(self.depth(), depth);
+        play.receipt()
+    }
+
+    fn play_deck(&mut self, edit: &PixelSample) -> Value {
+        use op_editor_core::scene_template_catalog::TemplateScene;
+        use op_preview_core::presentation_host::PresentationHost;
+
+        let state = self.host.editor_state_mut();
+        state.editor_ui.scenario = Some(TemplateScene::Slides);
+        state.set_single_selection(NodeId::new("r50-board"));
+        let selection = state.selection.clone();
+        let original = state.doc.clone();
+        assert!(self.host.toggle_preview_with_cached_viewport());
+        assert!(self.host.preview_slideshow_active());
+        self.capture("", 1.0);
+        assert!(self.host.dispatch_play_key("1", false));
+        self.capture("", 1.0);
+        // Suppress only selection sampling assertions in the full-screen
+        // preview; the selected board is preserved in editor state.
+        let play = self.capture("play-deck-bevel", 1.0);
+        assert_eq!(play.probes, edit.probes);
+        assert_eq!(play.interior, [204; 3]);
+        assert!(self.host.apply_escape());
+        self.capture("", 1.0);
+        assert!(!self.host.preview_active());
+        assert_eq!(self.host.editor_state().selection, selection);
+        assert_eq!(self.host.editor_state().doc, original);
+        assert_eq!(self.depth(), 0);
+        self.host.editor_state_mut().editor_ui.scenario = None;
+        self.clear();
+        self.host.apply_workspace_fit(self.view.0, self.view.1);
+        play.receipt()
     }
 
     fn access(&mut self, role: Role, label: &str) -> Option<(u64, Node)> {
@@ -318,11 +386,13 @@ fn centered_join_edit_undo_and_reopen_change_real_pixels_at_both_widths_and_dprs
             let original = r.host.editor_state().doc.clone();
             let m = r.capture("miter", 1.0);
             assert_eq!(m.probes, [0, 255, 255, 255]);
+            let play_miter = r.play_canvas("play-miter", &m);
             r.edit("Round");
             assert_eq!(r.join(), "round");
             assert_eq!(r.depth(), 1);
             let round = r.capture("round", 1.0);
             assert_eq!(round.probes, [0, 0, 255, 255]);
+            let play_round = r.play_canvas("play-round", &round);
             assert!(r.host.apply_undo());
             r.clear();
             let undone = r.capture("undone", 1.0);
@@ -334,6 +404,7 @@ fn centered_join_edit_undo_and_reopen_change_real_pixels_at_both_widths_and_dprs
             assert_eq!(r.depth(), 1);
             let bevel = r.capture("bevel", 1.0);
             assert_eq!(bevel.probes, [0, 0, 0, 255]);
+            let play_bevel = r.play_canvas("play-bevel", &bevel);
             assert!(bevel.primary.iter().any(|&v| v > 0 && v < 255));
             assert!(round.primary.iter().any(|&v| v > 0 && v < 255));
             let mut expected = serde_json::to_value(&original).unwrap();
@@ -345,6 +416,7 @@ fn centered_join_edit_undo_and_reopen_change_real_pixels_at_both_widths_and_dprs
             r.reopen();
             let reopened = r.capture("reopened", 1.0);
             assert_eq!(reopened.primary, bevel.primary);
+            let deck_bevel = r.play_deck(&reopened);
             for s in [&round, &undone, &bevel, &reopened] {
                 assert_eq!(m.legacy, s.legacy);
             }
@@ -372,6 +444,8 @@ fn centered_join_edit_undo_and_reopen_change_real_pixels_at_both_widths_and_dprs
             };
             let report = json!({"view":view,"dpr":dpr,"zoom":1,"undo":[0,1,0,1,0],
                 "miter":m.receipt(),"round":round.receipt(),"bevel":bevel.receipt(),
+                "playCanvas":{"miter":play_miter,"round":play_round,"bevel":play_bevel,"escapeRestored":true},
+                "playDeck":{"bevel":deck_bevel,"escapeRestoredSelectedBoard":true},
                 "zoom200":zoomed,
                 "undoMatchesMiter":true,"reopenMatchesBevel":true,"unchangedUnsetJoinPixels":true});
             if let Some(out) = &r.out {

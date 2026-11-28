@@ -1,7 +1,8 @@
 //! File/Inspector SVG only. Keep clipboard and code generation on their existing path.
 
 use super::{
-    active_page_svg, layer_blur::LayerBlur, node_svg, LayerBlurs, SelectionClip, SvgExportError,
+    active_page_svg, layer_blur::LayerBlur, node_svg, CanvasRectStrokes, LayerBlurs, SelectionClip,
+    SvgExportError,
 };
 use crate::layout_scene::{
     stable_image_source_id, LayoutScene, NodeKind, SceneFillLayer, SceneFillType, SceneGradient,
@@ -37,8 +38,36 @@ struct FilePlan {
 /// in paint order. Requiring a paintable PNG at this seam prevents exporting
 /// an unresolved URI, a thumbnail, or the painter's placeholder as the image.
 pub fn serialize_file_svg(
+    scene: LayoutScene,
+    selected: Option<&str>,
+    rasterize: impl FnMut(SvgBitmap<'_>) -> Result<Vec<u8>, SvgExportError>,
+) -> Result<String, SvgExportError> {
+    serialize_file(scene, selected, None, rasterize)
+}
+
+/// Editor File/Inspector export. Only the whole page receives the authored
+/// join projection; selected SVGs keep their existing crop and writer.
+pub fn serialize_editor_file_svg(
+    state: &op_editor_core::EditorState,
+    scene: LayoutScene,
+    rasterize: impl FnMut(SvgBitmap<'_>) -> Result<Vec<u8>, SvgExportError>,
+) -> Result<String, SvgExportError> {
+    let selected = (state.selection_count() == 1 && state.selection.anchor.is_real())
+        .then(|| state.selection.anchor.as_str());
+    let rect_strokes = if selected.is_none() {
+        scene.active_page().map(|page| {
+            CanvasRectStrokes::for_whole_page_output(&state.doc, state.ui.active_page_index, page)
+        })
+    } else {
+        None
+    };
+    serialize_file(scene, selected, rect_strokes.as_ref(), rasterize)
+}
+
+fn serialize_file(
     mut scene: LayoutScene,
     selected: Option<&str>,
+    rect_strokes: Option<&CanvasRectStrokes>,
     mut rasterize: impl FnMut(SvgBitmap<'_>) -> Result<Vec<u8>, SvgExportError>,
 ) -> Result<String, SvgExportError> {
     let page = scene
@@ -83,7 +112,7 @@ pub fn serialize_file_svg(
         node_svg(&scene, id, &plan.filters, clip)
     } else {
         prepare_nodes(&mut page.children, &mut plan, &mut rasterize)?;
-        active_page_svg(&scene, &plan.filters)
+        active_page_svg(&scene, &plan.filters, rect_strokes)
     }
 }
 

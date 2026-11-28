@@ -218,6 +218,32 @@ pub fn render_page_raster_bytes(
     })
 }
 
+/// Whole active page for the static File PNG action. The authored join
+/// projection is optional painter data, not a mutation of the export scene.
+pub fn render_file_page_png(
+    state: &op_editor_core::EditorState,
+    page: &ScenePage,
+    scale: f32,
+) -> Result<Vec<u8>, ExportError> {
+    let bounds = page_bounds(page).ok_or_else(|| ExportError::PageEmpty {
+        page_id: page.id.clone(),
+    })?;
+    let rect_strokes = op_pen_loader::CanvasRectStrokes::for_whole_page_output(
+        &state.doc,
+        state.ui.active_page_index,
+        page,
+    );
+    render_raster_bytes(
+        bounds,
+        RasterFormat::Png,
+        clamp_scale(scale),
+        MARGIN,
+        |canvas| {
+            scene_painter::paint_nodes_with_rect_strokes(canvas, &page.children, &rect_strokes);
+        },
+    )
+}
+
 /// Render one node from its resolved containing page to encoded raster bytes.
 pub fn render_node_on_page_raster_bytes(
     page: &ScenePage,

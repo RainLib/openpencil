@@ -57,10 +57,8 @@ pub fn export_svg_document(
     ) -> Result<Vec<u8>, op_editor_ui::svg_export::SvgExportError>,
 ) -> Result<String, DocumentExportError> {
     let scene = op_pen_loader::editor_state_to_active_page_export_layout_scene(state);
-    let selected = (state.selection_count() == 1 && state.selection.anchor.is_real())
-        .then(|| state.selection.anchor.as_str());
-    Ok(op_editor_ui::svg_export::serialize_file_svg(
-        scene, selected, rasterize,
+    Ok(op_editor_ui::svg_export::serialize_editor_file_svg(
+        state, scene, rasterize,
     )?)
 }
 

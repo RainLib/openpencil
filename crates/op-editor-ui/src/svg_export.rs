@@ -5,6 +5,7 @@ use crate::layout_scene::{
 };
 use crate::scene_bounds::{node_transform, normalize_rect, BoundsAcc};
 use crate::{Color, Rect};
+use op_pen_loader::CanvasRectStrokes;
 use std::fmt::Write as _;
 
 mod bounds;
@@ -19,11 +20,14 @@ mod rect;
 mod text_anchor;
 mod transform;
 
-pub use file::{serialize_file_svg, SvgBitmap};
+pub use file::{serialize_editor_file_svg, serialize_file_svg, SvgBitmap};
 
 use bounds::{collect_bounds, page_bounds};
 use layer_blur::LayerBlurs;
-use rect::{emit_rect, emit_rect_fill, emit_rect_stroke_overlay, emit_widget_frame_background};
+use rect::{
+    emit_rect, emit_rect_fill, emit_rect_stroke_overlay, emit_rect_with_join,
+    emit_widget_frame_background,
+};
 use transform::{
     apply_ancestor_clip_bounds, close_ancestor_clip_groups, emit_affine_group_start,
     emit_ancestor_clip_defs, emit_ancestor_clip_groups_start, find_node_with_ancestor_context,
@@ -116,10 +120,14 @@ impl From<SvgExportError> for String {
 
 /// Serialize the active page in `scene` as an SVG string.
 pub fn serialize_active_page_svg(scene: &LayoutScene) -> Result<String, SvgExportError> {
-    active_page_svg(scene, &LayerBlurs::new())
+    active_page_svg(scene, &LayerBlurs::new(), None)
 }
 
-fn active_page_svg(scene: &LayoutScene, filters: &LayerBlurs) -> Result<String, SvgExportError> {
+fn active_page_svg(
+    scene: &LayoutScene,
+    filters: &LayerBlurs,
+    rect_strokes: Option<&CanvasRectStrokes>,
+) -> Result<String, SvgExportError> {
     let Some(page) = scene.active_page() else {
         return Err(SvgExportError::NoActivePage);
     };
@@ -132,6 +140,7 @@ fn active_page_svg(scene: &LayoutScene, filters: &LayerBlurs) -> Result<String, 
         glam::Affine2::IDENTITY,
         &[],
         filters,
+        rect_strokes,
     )
 }
 
@@ -184,6 +193,7 @@ fn node_svg(
         ancestor_xform,
         clips,
         filters,
+        None,
     )
 }
 
@@ -220,6 +230,7 @@ fn serialize_svg(
     root_xform: glam::Affine2,
     ancestor_clips: &[AncestorClip],
     filters: &LayerBlurs,
+    rect_strokes: Option<&CanvasRectStrokes>,
 ) -> Result<String, SvgExportError> {
     let view_x = bounds.origin.x - margin;
     let view_y = bounds.origin.y - margin;
@@ -240,7 +251,7 @@ fn serialize_svg(
         emit_affine_group_start(&mut svg, root_xform);
     }
     for node in nodes {
-        emit_node(&mut svg, node, filters);
+        emit_node(&mut svg, node, filters, rect_strokes);
     }
     if wraps_root {
         svg.push_str("</g>");
@@ -377,7 +388,12 @@ fn emit_stops(out: &mut String, stops: &[crate::layout_scene::SceneGradientStop]
     }
 }
 
-fn emit_node(out: &mut String, n: &SceneNode, filters: &LayerBlurs) {
+fn emit_node(
+    out: &mut String,
+    n: &SceneNode,
+    filters: &LayerBlurs,
+    rect_strokes: Option<&CanvasRectStrokes>,
+) {
     if n.hidden {
         return;
     }
@@ -410,6 +426,8 @@ fn emit_node(out: &mut String, n: &SceneNode, filters: &LayerBlurs) {
     if !composite_painted {
         match &n.kind {
             NodeKind::Rect | NodeKind::Frame if defers_rect_stroke => emit_rect_fill(out, n),
+            NodeKind::Rect
+                if rect_strokes.is_some_and(|paths| emit_rect_with_join(out, n, paths)) => {}
             NodeKind::Rect | NodeKind::Frame => emit_rect(out, n),
             NodeKind::Ellipse => emit_ellipse(out, n),
             NodeKind::Polygon => emit_polygon(out, n),
@@ -434,7 +452,7 @@ fn emit_node(out: &mut String, n: &SceneNode, filters: &LayerBlurs) {
         let _ = write!(out, r#"<g clip-path="url(#clip-{})">"#, svg_id(&n.id));
     }
     for child in n.visible_children() {
-        emit_node(out, child, filters);
+        emit_node(out, child, filters, rect_strokes);
     }
     if clips_children {
         out.push_str("</g>");
