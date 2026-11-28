@@ -1,0 +1,58 @@
+[
+  {
+    "fixtureKind": "rectangles",
+    "viewport": [
+      1298,
+      1029,
+      2
+    ],
+    "wasm": "037ad3f2f61a3247572dcb0370249302cf4e4794a2d7b0cf5ffd4b30757fcfd0",
+    "union": [
+      479,
+      383.5,
+      668,
+      503.5
+    ],
+    "original": [
+      {"type": "rectangle","id": "a","name": "R107 Box A","x": -196,"y": -132,"width": 100,"height": 60,"fill": [{"type": "solid","color": "#CCCCCC"}]},
+      {"type": "rectangle","id": "b","name": "R107 Box B","x": -65,"y": -52,"width": 58,"height": 40,"fill": [{"type": "solid","color": "#CCCCCC"}]}
+    ],
+    "gestures": {
+      "move-corner": {"delta": [60,26],"shift": false,"from": [668,503.5],"to": [728,529.5],"changed": false,"beforeCur": {"point": [668,503.5],"modifiers": 0,"target": "op","element": "auto","canvas": "auto"},"author": [{"type": "rectangle","id": "a","name": "R107 Box A","x": -196,"y": -132,"width": 100,"height": 60,"fill": [{"type": "solid","color": "#CCCCCC"}]},{"type": "rectangle","id": "b","name": "R107 Box B","x": -65,"y": -52,"width": 58,"height": 40,"fill": [{"type": "solid","color": "#CCCCCC"}]}],"selection": {"held": {"count": 0,"ids": [],"version": null},"released": {"count": 0,"ids": [],"version": null}}},
+      "move-corner-shift": {"delta": [60,26],"shift": true,"from": [668,503.5],"to": [728,529.5],"changed": false,"beforeCur": {"point": [668,503.5],"modifiers": 8,"target": "op","element": "auto","canvas": "auto"},"author": [{"type": "rectangle","id": "a","name": "R107 Box A","x": -196,"y": -132,"width": 100,"height": 60,"fill": [{"type": "solid","color": "#CCCCCC"}]},{"type": "rectangle","id": "b","name": "R107 Box B","x": -65,"y": -52,"width": 58,"height": 40,"fill": [{"type": "solid","color": "#CCCCCC"}]}],"selection": {"held": {"count": 2,"ids": ["a","b"],"version": null},"released": {"count": 2,"ids": ["a","b"],"version": null}}},
+      "move-blank": {"delta": [36,26],"shift": false,"from": [591,449.5],"to": [627,475.5],"changed": false,"beforeCur": {"point": [591,449.5],"modifiers": 0,"target": "op","element": "auto","canvas": "auto"},"author": [{"type": "rectangle","id": "a","name": "R107 Box A","x": -196,"y": -132,"width": 100,"height": 60,"fill": [{"type": "solid","color": "#CCCCCC"}]},{"type": "rectangle","id": "b","name": "R107 Box B","x": -65,"y": -52,"width": 58,"height": 40,"fill": [{"type": "solid","color": "#CCCCCC"}]}],"selection": {"held": {"count": 0,"ids": [],"version": null},"released": {"count": 1,"ids": ["b"],"version": null}}},
+      "move-blank-shift": {"delta": [36,26],"shift": true,"from": [591,449.5],"to": [627,475.5],"changed": false,"beforeCur": {"point": [591,449.5],"modifiers": 8,"target": "op","element": "auto","canvas": "auto"},"author": [{"type": "rectangle","id": "a","name": "R107 Box A","x": -196,"y": -132,"width": 100,"height": 60,"fill": [{"type": "solid","color": "#CCCCCC"}]},{"type": "rectangle","id": "b","name": "R107 Box B","x": -65,"y": -52,"width": 58,"height": 40,"fill": [{"type": "solid","color": "#CCCCCC"}]}],"selection": {"held": {"count": 2,"ids": ["a","b"],"version": null},"released": {"count": 2,"ids": ["a","b"],"version": null}}},
+      "move-edge-right": {"delta": [42,11],"shift": false,"from": [668,443.5],"to": [710,454.5],"changed": true,"beforeCur": {"point": [668,443.5],"modifiers": 0,"target": "op","element": "auto","canvas": "auto"},"author": [{"type": "rectangle","id": "a","name": "R107 Box A","x": -154,"y": -121,"width": 100,"height": 60,"fill": [{"type": "solid","color": "#CCCCCC"}]},{"type": "rectangle","id": "b","name": "R107 Box B","x": -23,"y": -41,"width": 58,"height": 40,"fill": [{"type": "solid","color": "#CCCCCC"}]}],"selection": {"held": {"count": 2,"ids": ["a","b"],"version": null},"released": {"count": 2,"ids": ["a","b"],"version": null}}},
+      "move-node-interior": {"delta": [28,17],"shift": false,"from": [529,413.5],"to": [557,430.5],"changed": true,"beforeCur": {"point": [529,413.5],"modifiers": 0,"target": "op","element": "auto","canvas": "auto"},"author": [{"type": "rectangle","id": "a","name": "R107 Box A","x": -168,"y": -115,"width": 100,"height": 60,"fill": [{"type": "solid","color": "#CCCCCC"}]},{"type": "rectangle","id": "b","name": "R107 Box B","x": -37,"y": -35,"width": 58,"height": 40,"fill": [{"type": "solid","color": "#CCCCCC"}]}],"selection": {"held": {"count": 2,"ids": ["a","b"],"version": null},"released": {"count": 2,"ids": ["a","b"],"version": null}}},
+      "scale-corner": {"delta": [60,26],"shift": false,"from": [668,503.5],"to": [728,529.5],"changed": true,"beforeCur": {"point": [668,503.5],"modifiers": 0,"target": "op","element": "nwse-resize","canvas": "nwse-resize"},"author": [{"type": "rectangle","id": "a","name": "R107 Box A","x": -196,"y": -132,"width": 131.74603174603175,"height": 79.04761904761905,"fill": [{"type": "solid","color": "#CCCCCC"}],"children": []},{"type": "rectangle","id": "b","name": "R107 Box B","x": -23.41269841269842,"y": -26.603174603174605,"width": 76.41269841269842,"height": 52.698412698412696,"fill": [{"type": "solid","color": "#CCCCCC"}],"children": []}],"selection": {"held": {"count": 2,"ids": ["a","b"],"version": null},"released": {"count": 2,"ids": ["a","b"],"version": null}}}
+    }
+  },
+  {
+    "fixtureKind": "mixed",
+    "viewport": [
+      1298,
+      1029,
+      2
+    ],
+    "wasm": "037ad3f2f61a3247572dcb0370249302cf4e4794a2d7b0cf5ffd4b30757fcfd0",
+    "union": [
+      479,
+      383,
+      684.25,
+      482
+    ],
+    "original": [
+      {"type": "rectangle","id": "a","name": "R107 Box A","x": -196,"y": -132,"width": 100,"height": 60,"fill": [{"type": "solid","color": "#CCCCCC"}]},
+      {"type": "text","id": "t","name": "R107 Auto Text","x": -65,"y": -52,"content": "R107 auto","fontFamily": "Inter","fontSize": 16,"textGrowth": "auto","fill": [{"type": "solid","color": "#F27D98"}]}
+    ],
+    "gestures": {
+      "move-corner": {"delta": [60,26],"shift": false,"from": [684.25,482],"to": [744.25,508],"changed": true,"beforeCur": {"point": [684.25,482],"modifiers": 0,"target": "op","element": "auto","canvas": "auto"},"author": [{"type": "rectangle","id": "a","name": "R107 Box A","x": -136,"y": -106,"width": 100,"height": 60,"fill": [{"type": "solid","color": "#CCCCCC"}]},{"type": "text","id": "t","name": "R107 Auto Text","x": -5,"y": -26,"content": "R107 auto","fontFamily": "Inter","fontSize": 16,"textGrowth": "auto","fill": [{"type": "solid","color": "#F27D98"}]}],"selection": {"held": {"count": 2,"ids": ["a","t"],"version": null},"released": {"count": 2,"ids": ["a","t"],"version": null}}},
+      "move-corner-shift": {"delta": [60,26],"shift": true,"from": [684.25,482],"to": [744.25,508],"changed": false,"beforeCur": {"point": [684.25,482],"modifiers": 8,"target": "op","element": "auto","canvas": "auto"},"author": [{"type": "rectangle","id": "a","name": "R107 Box A","x": -196,"y": -132,"width": 100,"height": 60,"fill": [{"type": "solid","color": "#CCCCCC"}]},{"type": "text","id": "t","name": "R107 Auto Text","x": -65,"y": -52,"content": "R107 auto","fontFamily": "Inter","fontSize": 16,"textGrowth": "auto","fill": [{"type": "solid","color": "#F27D98"}]}],"selection": {"held": {"count": 1,"ids": ["a"],"version": null},"released": {"count": 1,"ids": ["a"],"version": null}}},
+      "move-blank": {"delta": [36,26],"shift": false,"from": [591,449],"to": [627,475],"changed": false,"beforeCur": {"point": [591,449],"modifiers": 0,"target": "op","element": "auto","canvas": "auto"},"author": [{"type": "rectangle","id": "a","name": "R107 Box A","x": -196,"y": -132,"width": 100,"height": 60,"fill": [{"type": "solid","color": "#CCCCCC"}]},{"type": "text","id": "t","name": "R107 Auto Text","x": -65,"y": -52,"content": "R107 auto","fontFamily": "Inter","fontSize": 16,"textGrowth": "auto","fill": [{"type": "solid","color": "#F27D98"}]}],"selection": {"held": {"count": 0,"ids": [],"version": null},"released": {"count": 1,"ids": ["t"],"version": null}}},
+      "move-blank-shift": {"delta": [36,26],"shift": true,"from": [591,449],"to": [627,475],"changed": false,"beforeCur": {"point": [591,449],"modifiers": 8,"target": "op","element": "auto","canvas": "auto"},"author": [{"type": "rectangle","id": "a","name": "R107 Box A","x": -196,"y": -132,"width": 100,"height": 60,"fill": [{"type": "solid","color": "#CCCCCC"}]},{"type": "text","id": "t","name": "R107 Auto Text","x": -65,"y": -52,"content": "R107 auto","fontFamily": "Inter","fontSize": 16,"textGrowth": "auto","fill": [{"type": "solid","color": "#F27D98"}]}],"selection": {"held": {"count": 2,"ids": ["a","t"],"version": null},"released": {"count": 2,"ids": ["a","t"],"version": null}}},
+      "move-edge-right": {"delta": [42,11],"shift": false,"from": [684.25,432.5],"to": [726.25,443.5],"changed": false,"beforeCur": {"point": [684.25,432.5],"modifiers": 0,"target": "op","element": "auto","canvas": "auto"},"author": [{"type": "rectangle","id": "a","name": "R107 Box A","x": -196,"y": -132,"width": 100,"height": 60,"fill": [{"type": "solid","color": "#CCCCCC"}]},{"type": "text","id": "t","name": "R107 Auto Text","x": -65,"y": -52,"content": "R107 auto","fontFamily": "Inter","fontSize": 16,"textGrowth": "auto","fill": [{"type": "solid","color": "#F27D98"}]}],"selection": {"held": {"count": 0,"ids": [],"version": null},"released": {"count": 0,"ids": [],"version": null}}},
+      "move-node-interior": {"delta": [28,17],"shift": false,"from": [529,413],"to": [557,430],"changed": true,"beforeCur": {"point": [529,413],"modifiers": 0,"target": "op","element": "auto","canvas": "auto"},"author": [{"type": "rectangle","id": "a","name": "R107 Box A","x": -168,"y": -115,"width": 100,"height": 60,"fill": [{"type": "solid","color": "#CCCCCC"}]},{"type": "text","id": "t","name": "R107 Auto Text","x": -37,"y": -35,"content": "R107 auto","fontFamily": "Inter","fontSize": 16,"textGrowth": "auto","fill": [{"type": "solid","color": "#F27D98"}]}],"selection": {"held": {"count": 2,"ids": ["a","t"],"version": null},"released": {"count": 2,"ids": ["a","t"],"version": null}}},
+      "scale-corner": {"delta": [60,26],"shift": false,"from": [684.25,482],"to": [744.25,508],"changed": true,"beforeCur": {"point": [684.25,482],"modifiers": 0,"target": "op","element": "nwse-resize","canvas": "nwse-resize"},"author": [{"type": "rectangle","id": "a","name": "R107 Box A","x": -196,"y": -132,"width": 129.26829268292684,"height": 77.5609756097561,"fill": [{"type": "solid","color": "#CCCCCC"}],"children": []},{"type": "text","id": "t","name": "R107 Auto Text","x": -26.65853658536585,"y": -28.585365853658537,"content": "R107 auto","fontFamily": "Inter","fontSize": 20.682926829268293,"textGrowth": "auto","fill": [{"type": "solid","color": "#F27D98"}]}],"selection": {"held": {"count": 2,"ids": ["a","t"],"version": null},"released": {"count": 2,"ids": ["a","t"],"version": null}}}
+    }
+  }
+]

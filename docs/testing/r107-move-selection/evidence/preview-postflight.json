@@ -1,0 +1,33 @@
+{
+  "readAt": "2026-11-28T13:32:14.467Z",
+  "url": "http://127.0.0.1:4310/pkg/op_host_web_bg.wasm",
+  "method": "GET",
+  "status": 200,
+  "sha256": "037ad3f2f61a3247572dcb0370249302cf4e4794a2d7b0cf5ffd4b30757fcfd0",
+  "tested": [
+    {
+      "lane": "op/narrow/rectangles/observations.json",
+      "recordedAt": "2026-11-28T13:25:14.261Z",
+      "coordinatorWasmSha": "9964b1bba8a29bd2823d9a4cbb615b15fb100cd71f035b6f16275a2e337109d7",
+      "privateWasmSha": "9964b1bba8a29bd2823d9a4cbb615b15fb100cd71f035b6f16275a2e337109d7"
+    },
+    {
+      "lane": "op/narrow/mixed/observations.json",
+      "recordedAt": "2026-11-28T13:25:14.124Z",
+      "coordinatorWasmSha": "9964b1bba8a29bd2823d9a4cbb615b15fb100cd71f035b6f16275a2e337109d7",
+      "privateWasmSha": "9964b1bba8a29bd2823d9a4cbb615b15fb100cd71f035b6f16275a2e337109d7"
+    },
+    {
+      "lane": "op/wide/rectangles/observations.json",
+      "recordedAt": "2026-11-28T13:29:19.817Z",
+      "coordinatorWasmSha": "9964b1bba8a29bd2823d9a4cbb615b15fb100cd71f035b6f16275a2e337109d7",
+      "privateWasmSha": "9964b1bba8a29bd2823d9a4cbb615b15fb100cd71f035b6f16275a2e337109d7"
+    },
+    {
+      "lane": "op/wide/mixed/observations.json",
+      "recordedAt": "2026-11-28T13:25:13.979Z",
+      "coordinatorWasmSha": "9964b1bba8a29bd2823d9a4cbb615b15fb100cd71f035b6f16275a2e337109d7",
+      "privateWasmSha": "9964b1bba8a29bd2823d9a4cbb615b15fb100cd71f035b6f16275a2e337109d7"
+    }
+  ]
+}
