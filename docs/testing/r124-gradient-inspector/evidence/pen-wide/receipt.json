@@ -1,0 +1,152 @@
+{
+  "lane": "pen",
+  "view": [
+    1100,
+    760,
+    2
+  ],
+  "browser": "Chrome/158.0.8127.37",
+  "fixture": {
+    "svgSha256": "ec7dd9dff6a4aa2f96f93e93d3f36a54532f81f7cb525c01c8eaddfce7a9a829",
+    "opSha256": "ea844cef59585acf9a425cc2749b30996769fc1eff2fdbc8c1f5c081435a7c90",
+    "targetBox": [
+      22,
+      98,
+      68,
+      22
+    ]
+  },
+  "fileChooser": {
+    "mode": "selectMultiple",
+    "events": [
+      {
+        "kind": "input",
+        "trusted": true,
+        "files": [
+          [
+            "r122-editable-import.svg",
+            "image/svg+xml",
+            1144
+          ]
+        ]
+      },
+      {
+        "kind": "change",
+        "trusted": true,
+        "files": [
+          [
+            "r122-editable-import.svg",
+            "image/svg+xml",
+            1144
+          ]
+        ]
+      }
+    ]
+  },
+  "artworkOrigin": [
+    446,
+    305
+  ],
+  "initialR122Witness": [
+    [
+      15,
+      182,
+      109
+    ],
+    [
+      110,
+      116,
+      176
+    ],
+    [
+      205,
+      51,
+      244
+    ]
+  ],
+  "network": {
+    "staticGets": 48,
+    "applicationOrProviderRequestsDelivered": 0,
+    "blocked": {
+      "GET https://fonts.googleapis.com/css2": 1,
+      "GET https://fonts.gstatic.com/s/inter/v20/UcCo3FwrK3iLTfvlaQc78lA2.ttf": 3,
+      "GET https://fonts.gstatic.com/s/notosans/v42/o-0IIpQlx3QUlC5A4PNb4j5Ba_2c7A.ttf": 3,
+      "GET https://us-assets.i.posthog.com/array/phc_2wPD6fAAVKHsNwHZW6VjSAYE9ZebYNUA8ybuPhXkGO2/config": 1,
+      "GET https://us-assets.i.posthog.com/array/phc_2wPD6fAAVKHsNwHZW6VjSAYE9ZebYNUA8ybuPhXkGO2/config.js": 1,
+      "GET https://us-assets.i.posthog.com/static/exception-autocapture.js": 1,
+      "POST https://app.pen.dev/monitoring": 4,
+      "POST https://us.i.posthog.com/flags/": 1
+    },
+    "publicEditorChunk": "/_next/static/chunks/app/(editor)/page-de931e5f62c3b46b.js"
+  },
+  "steps": {
+    "artwork": {"pngSha256":"00a3db051131a512e852515944c18cf22c35bc2482c7506295a7e9c15ea38245","active":{"tag":"BODY","role":null,"box":[0,0,1100,0],"withinColorDialog":false},"paint":[[39,165,126],[101,123,170],[187,63,230]]},
+    "selected": {"pngSha256":"6094bb3e22191d2f4497e2706e21647ae32c9e96f10f68e451e038fcdf821d6c","inspector":[871,52,221,879],"name":[883,60,163,24],"active":{"tag":"BODY","role":null,"box":[0,0,1100,0],"withinColorDialog":false},"entry":{"label":"Linear","box":[887,572,90,24],"swatch":[891,576,16,16],"swatchFromStyle":true},"paint":[[39,165,126],[101,123,170],[187,63,230]]},
+    "entry": {"pngSha256":"6094bb3e22191d2f4497e2706e21647ae32c9e96f10f68e451e038fcdf821d6c","inspector":[871,52,221,879],"name":[883,60,163,24],"active":{"tag":"BODY","role":null,"box":[0,0,1100,0],"withinColorDialog":false},"entry":{"label":"Linear","box":[887,572,90,24],"swatch":[891,576,16,16],"swatchFromStyle":true},"paint":[[39,165,126],[101,123,170],[187,63,230]],"probes":[[50,157,134],[181,67,226]]},
+    "editor": {"pngSha256":"5cd496e8b41b0a4a6da07308310bdf23fcf7d39e77dba05cac41f5663d61da26","inspector":[871,52,221,879],"name":[883,60,163,24],"active":{"tag":"DIV","role":null,"box":[887,570,191,28],"withinColorDialog":false},"entry":{"label":"Linear","box":[887,572,90,24],"swatch":[891,576,16,16],"swatchFromStyle":true},"gradient":{"box":[603,467.5,264,233],"tabs":["Color","Gradient","Image","Shader"],"type":{"box":[616,529.5,238,24],"label":"Linear"},"rail":[616,573.5,238,24],"handles":[{"at":"0%","box":[606,561.5,20,24]},{"at":"100%","box":[844,561.5,20,24]}],"add":[830,604.5,24,24],"rows":[{"fields":[{"value":"0%","box":[616,633.5,56,24]},{"value":"08BB68","box":[676,633.5,93,24]},{"value":"100","box":[770,633.5,56,24]}],"swatch":[680,637.5,16,16],"remove":[830,633.5,24,24]},{"fields":[{"value":"100%","box":[616,661.5,56,24]},{"value":"D92BFC","box":[676,661.5,93,24]},{"value":"100","box":[770,661.5,56,24]}],"swatch":[680,665.5,16,16],"remove":[830,661.5,24,24]}]},"paint":[[39,165,126],[101,123,170],[187,63,230]]},
+    "type-menu": {"pngSha256":"f557050039004244d7312504d4e070686fcefac7750f7a5768bda315ab9476ee","inspector":[871,52,221,879],"name":[883,60,163,24],"active":{"tag":"DIV","role":"option","box":[616,526.5,228,28],"withinColorDialog":false},"entry":{"label":"Linear","box":[887,572,90,24],"swatch":[891,576,16,16],"swatchFromStyle":true},"gradient":{"box":[603,467.5,264,233],"tabs":["Color","Gradient","Image","Shader"],"type":{"box":[616,529.5,238,24],"label":"Linear"},"rail":[616,573.5,238,24],"handles":[{"at":"0%","box":[606,561.5,20,24]},{"at":"100%","box":[844,561.5,20,24]}],"add":[830,604.5,24,24],"rows":[{"fields":[{"value":"0%","box":[616,633.5,56,24]},{"value":"08BB68","box":[676,633.5,93,24]},{"value":"100","box":[770,633.5,56,24]}],"swatch":[680,637.5,16,16],"remove":[830,633.5,24,24]},{"fields":[{"value":"100%","box":[616,661.5,56,24]},{"value":"D92BFC","box":[676,661.5,93,24]},{"value":"100","box":[770,661.5,56,24]}],"swatch":[680,665.5,16,16],"remove":[830,661.5,24,24]}]},"typeMenu":{"box":[612,522.5,236,120],"options":["Linear","Radial","Angular","Mesh"]},"paint":[[39,165,126],[101,123,170],[187,63,230]]},
+    "type-menu-escape": {"pngSha256":"ed1b55a97eb6e96b8bc7edbfec0443360337b4276b1ad205407d4686910d2735","inspector":[871,52,221,879],"name":[883,60,163,24],"active":{"tag":"BODY","role":null,"box":[0,0,1100,0],"withinColorDialog":false},"entry":{"label":"Linear","box":[887,572,90,24],"swatch":[891,576,16,16],"swatchFromStyle":true},"paint":[[39,165,126],[101,123,170],[187,63,230]]},
+    "color-focus": {"pngSha256":"5164ef1f801f851c0c1c745bcdb65fe07612460b7c32b61743683d6440562e00","inspector":[871,52,221,879],"name":[883,60,163,24],"active":{"tag":"INPUT","role":null,"value":"08BB68","box":[676,633.5,93,24],"stopField":1,"withinColorDialog":false},"entry":{"label":"Linear","box":[887,572,90,24],"swatch":[891,576,16,16],"swatchFromStyle":true},"gradient":{"box":[603,467.5,264,233],"tabs":["Color","Gradient","Image","Shader"],"type":{"box":[616,529.5,238,24],"label":"Linear"},"rail":[616,573.5,238,24],"handles":[{"at":"0%","box":[606,561.5,20,24]},{"at":"100%","box":[844,561.5,20,24]}],"add":[830,604.5,24,24],"rows":[{"fields":[{"value":"0%","box":[616,633.5,56,24]},{"value":"08BB68","box":[676,633.5,93,24]},{"value":"100","box":[770,633.5,56,24]}],"swatch":[680,637.5,16,16],"remove":[830,633.5,24,24]},{"fields":[{"value":"100%","box":[616,661.5,56,24]},{"value":"D92BFC","box":[676,661.5,93,24]},{"value":"100","box":[770,661.5,56,24]}],"swatch":[680,665.5,16,16],"remove":[830,661.5,24,24]}]},"paint":[[39,165,126],[101,123,170],[187,63,230]]},
+    "color-tab": {"pngSha256":"5c92103347b58073e64748db81c4e2e20277e9e3533a09528a639129f13fa834","inspector":[871,52,221,879],"name":[883,60,163,24],"active":{"tag":"INPUT","role":null,"value":"100","box":[770,633.5,56,24],"stopField":2,"withinColorDialog":false},"entry":{"label":"Linear","box":[887,572,90,24],"swatch":[891,576,16,16],"swatchFromStyle":true},"gradient":{"box":[603,467.5,264,233],"tabs":["Color","Gradient","Image","Shader"],"type":{"box":[616,529.5,238,24],"label":"Linear"},"rail":[616,573.5,238,24],"handles":[{"at":"0%","box":[606,561.5,20,24]},{"at":"100%","box":[844,561.5,20,24]}],"add":[830,604.5,24,24],"rows":[{"fields":[{"value":"0%","box":[616,633.5,56,24]},{"value":"08BB68","box":[676,633.5,93,24]},{"value":"100","box":[770,633.5,56,24]}],"swatch":[680,637.5,16,16],"remove":[830,633.5,24,24]},{"fields":[{"value":"100%","box":[616,661.5,56,24]},{"value":"D92BFC","box":[676,661.5,93,24]},{"value":"100","box":[770,661.5,56,24]}],"swatch":[680,665.5,16,16],"remove":[830,661.5,24,24]}]},"paint":[[39,165,126],[101,123,170],[187,63,230]]},
+    "color-shift-tab": {"pngSha256":"ac482dcd4133514ff25b9df610bd0d9f7fdc6d1a565b102f2bf4484d3c347ba6","inspector":[871,52,221,879],"name":[883,60,163,24],"active":{"tag":"INPUT","role":null,"value":"08BB68","box":[676,633.5,93,24],"stopField":1,"withinColorDialog":false},"entry":{"label":"Linear","box":[887,572,90,24],"swatch":[891,576,16,16],"swatchFromStyle":true},"gradient":{"box":[603,467.5,264,233],"tabs":["Color","Gradient","Image","Shader"],"type":{"box":[616,529.5,238,24],"label":"Linear"},"rail":[616,573.5,238,24],"handles":[{"at":"0%","box":[606,561.5,20,24]},{"at":"100%","box":[844,561.5,20,24]}],"add":[830,604.5,24,24],"rows":[{"fields":[{"value":"0%","box":[616,633.5,56,24]},{"value":"08BB68","box":[676,633.5,93,24]},{"value":"100","box":[770,633.5,56,24]}],"swatch":[680,637.5,16,16],"remove":[830,633.5,24,24]},{"fields":[{"value":"100%","box":[616,661.5,56,24]},{"value":"D92BFC","box":[676,661.5,93,24]},{"value":"100","box":[770,661.5,56,24]}],"swatch":[680,665.5,16,16],"remove":[830,661.5,24,24]}]},"paint":[[39,165,126],[101,123,170],[187,63,230]]},
+    "color-draft": {"pngSha256":"480342756ca58a5a622c850e398eae84c9918b19b0cf43f16ded22bae897f007","inspector":[871,52,221,879],"name":[883,60,163,24],"active":{"tag":"INPUT","role":null,"value":"FFB020","box":[676,633.5,93,24],"stopField":1,"withinColorDialog":false},"entry":{"label":"Linear","box":[887,572,90,24],"swatch":[891,576,16,16],"swatchFromStyle":true},"gradient":{"box":[603,467.5,264,233],"tabs":["Color","Gradient","Image","Shader"],"type":{"box":[616,529.5,238,24],"label":"Linear"},"rail":[616,573.5,238,24],"handles":[{"at":"0%","box":[606,561.5,20,24]},{"at":"100%","box":[844,561.5,20,24]}],"add":[830,604.5,24,24],"rows":[{"fields":[{"value":"0%","box":[616,633.5,56,24]},{"value":"FFB020","box":[676,633.5,93,24]},{"value":"100","box":[770,633.5,56,24]}],"swatch":[680,637.5,16,16],"remove":[830,633.5,24,24]},{"fields":[{"value":"100%","box":[616,661.5,56,24]},{"value":"D92BFC","box":[676,661.5,93,24]},{"value":"100","box":[770,661.5,56,24]}],"swatch":[680,665.5,16,16],"remove":[830,661.5,24,24]}]},"paint":[[39,165,126],[101,123,170],[187,63,230]]},
+    "color-applied": {"pngSha256":"aa35b1b71471470daefef1778e375389d4a663f3b887bbd5795578a2615741fd","inspector":[871,52,221,879],"name":[883,60,163,24],"active":{"tag":"BODY","role":null,"box":[0,0,1100,0],"withinColorDialog":false},"entry":{"label":"Linear","box":[887,572,90,24],"swatch":[891,576,16,16],"swatchFromStyle":true},"gradient":{"box":[603,467.5,264,233],"tabs":["Color","Gradient","Image","Shader"],"type":{"box":[616,529.5,238,24],"label":"Linear"},"rail":[616,573.5,238,24],"handles":[{"at":"0%","box":[606,561.5,20,24]},{"at":"100%","box":[844,561.5,20,24]}],"add":[830,604.5,24,24],"rows":[{"fields":[{"value":"0%","box":[616,633.5,56,24]},{"value":"FFB020","box":[676,633.5,93,24]},{"value":"100","box":[770,633.5,56,24]}],"swatch":[680,637.5,16,16],"remove":[830,633.5,24,24]},{"fields":[{"value":"100%","box":[616,661.5,56,24]},{"value":"D92BFC","box":[676,661.5,93,24]},{"value":"100","box":[770,661.5,56,24]}],"swatch":[680,665.5,16,16],"remove":[830,661.5,24,24]}]},"paint":[[249,156,65],[238,117,130],[222,62,220]]},
+    "editor-escape": {"pngSha256":"a7641fc5c31fa2971ed79764c777bd781e4c00826e8fbc0e430ab8295c299fe4","inspector":[871,52,221,879],"name":[883,60,163,24],"active":{"tag":"BODY","role":null,"box":[0,0,1100,0],"withinColorDialog":false},"entry":{"label":"Linear","box":[887,572,90,24],"swatch":[891,576,16,16],"swatchFromStyle":true},"paint":[[249,156,65],[238,117,130],[222,62,220]]},
+    "color-undo": {"pngSha256":"cceebf879c264d900aa77763c135b9c890da241bbb36dbeb008836073b017b6f","inspector":[871,52,221,879],"name":[883,60,163,24],"active":{"tag":"BODY","role":null,"box":[0,0,1100,0],"withinColorDialog":false},"entry":{"label":"Linear","box":[887,572,90,24],"swatch":[891,576,16,16],"swatchFromStyle":true},"paint":[[39,165,126],[101,123,170],[187,63,230]]},
+    "color-restored": {"pngSha256":"e6a597fb66cba0571bb8faf392ec3c734a2cccaae9ead7bab45500ecef7eeef2","inspector":[871,52,221,879],"name":[883,60,163,24],"active":{"tag":"DIV","role":null,"box":[887,570,191,28],"withinColorDialog":false},"entry":{"label":"Linear","box":[887,572,90,24],"swatch":[891,576,16,16],"swatchFromStyle":true},"gradient":{"box":[603,467.5,264,233],"tabs":["Color","Gradient","Image","Shader"],"type":{"box":[616,529.5,238,24],"label":"Linear"},"rail":[616,573.5,238,24],"handles":[{"at":"0%","box":[606,561.5,20,24]},{"at":"100%","box":[844,561.5,20,24]}],"add":[830,604.5,24,24],"rows":[{"fields":[{"value":"0%","box":[616,633.5,56,24]},{"value":"08BB68","box":[676,633.5,93,24]},{"value":"100","box":[770,633.5,56,24]}],"swatch":[680,637.5,16,16],"remove":[830,633.5,24,24]},{"fields":[{"value":"100%","box":[616,661.5,56,24]},{"value":"D92BFC","box":[676,661.5,93,24]},{"value":"100","box":[770,661.5,56,24]}],"swatch":[680,665.5,16,16],"remove":[830,661.5,24,24]}]},"paint":[[39,165,126],[101,123,170],[187,63,230]]},
+    "offset-applied": {"pngSha256":"8d6772a9f06b69a951b9c853b8fc0690424e9ed5148a8f8fee9974f9c2def6c9","inspector":[871,52,221,879],"name":[883,60,163,24],"active":{"tag":"BODY","role":null,"box":[0,0,1100,0],"withinColorDialog":false},"entry":{"label":"Linear","box":[887,572,90,24],"swatch":[891,576,16,16],"swatchFromStyle":true},"gradient":{"box":[603,467.5,264,233],"tabs":["Color","Gradient","Image","Shader"],"type":{"box":[616,529.5,238,24],"label":"Linear"},"rail":[616,573.5,238,24],"handles":[{"at":"25%","box":[665.5,561.5,20,24]},{"at":"100%","box":[844,561.5,20,24]}],"add":[830,604.5,24,24],"rows":[{"fields":[{"value":"25%","box":[616,633.5,56,24]},{"value":"08BB68","box":[676,633.5,93,24]},{"value":"100","box":[770,633.5,56,24]}],"swatch":[680,637.5,16,16],"remove":[830,633.5,24,24]},{"fields":[{"value":"100%","box":[616,661.5,56,24]},{"value":"D92BFC","box":[676,661.5,93,24]},{"value":"100","box":[770,661.5,56,24]}],"swatch":[680,665.5,16,16],"remove":[830,661.5,24,24]}]},"paint":[[8,187,104],[62,149,142],[177,70,223]]},
+    "outside-canvas": {"pngSha256":"c09814b7728cc43483078d05bb0f218c2f75c6dd5f3de3516d0fb11547e1d864","inspector":[871,52,221,879],"name":[883,60,163,24],"active":{"tag":"BODY","role":null,"box":[0,0,1100,0],"withinColorDialog":false},"entry":{"label":"Linear","box":[887,572,90,24],"swatch":[891,576,16,16],"swatchFromStyle":true},"gradient":{"box":[603,467.5,264,233],"tabs":["Color","Gradient","Image","Shader"],"type":{"box":[616,529.5,238,24],"label":"Linear"},"rail":[616,573.5,238,24],"handles":[{"at":"25%","box":[665.5,561.5,20,24]},{"at":"100%","box":[844,561.5,20,24]}],"add":[830,604.5,24,24],"rows":[{"fields":[{"value":"25%","box":[616,633.5,56,24]},{"value":"08BB68","box":[676,633.5,93,24]},{"value":"100","box":[770,633.5,56,24]}],"swatch":[680,637.5,16,16],"remove":[830,633.5,24,24]},{"fields":[{"value":"100%","box":[616,661.5,56,24]},{"value":"D92BFC","box":[676,661.5,93,24]},{"value":"100","box":[770,661.5,56,24]}],"swatch":[680,665.5,16,16],"remove":[830,661.5,24,24]}]},"paint":[[8,187,104],[62,149,142],[177,70,223]]},
+    "offset-undo": {"pngSha256":"6987ab4ac2c68a71ed9f5a83c00d1b40df8712de5c3612ff929c82f7efbac3cb","inspector":[871,52,221,879],"name":[883,60,163,24],"active":{"tag":"BODY","role":null,"box":[0,0,1100,0],"withinColorDialog":false},"entry":{"label":"Linear","box":[887,572,90,24],"swatch":[891,576,16,16],"swatchFromStyle":true},"gradient":{"box":[603,467.5,264,233],"tabs":["Color","Gradient","Image","Shader"],"type":{"box":[616,529.5,238,24],"label":"Linear"},"rail":[616,573.5,238,24],"handles":[{"at":"0%","box":[606,561.5,20,24]},{"at":"100%","box":[844,561.5,20,24]}],"add":[830,604.5,24,24],"rows":[{"fields":[{"value":"0%","box":[616,633.5,56,24]},{"value":"08BB68","box":[676,633.5,93,24]},{"value":"100","box":[770,633.5,56,24]}],"swatch":[680,637.5,16,16],"remove":[830,633.5,24,24]},{"fields":[{"value":"100%","box":[616,661.5,56,24]},{"value":"D92BFC","box":[676,661.5,93,24]},{"value":"100","box":[770,661.5,56,24]}],"swatch":[680,665.5,16,16],"remove":[830,661.5,24,24]}]},"paint":[[39,165,126],[101,123,170],[187,63,230]]},
+    "rail-added": {"pngSha256":"c733c2adbfb19a6404ef142e557f5e452e1ffebe64f9a2f4925080337f3b6d27","inspector":[871,52,221,879],"name":[883,60,163,24],"active":{"tag":"BODY","role":null,"box":[0,0,1100,0],"withinColorDialog":false},"entry":{"label":"Linear","box":[887,572,90,24],"swatch":[891,576,16,16],"swatchFromStyle":true},"gradient":{"box":[603,453.5,264,261],"tabs":["Color","Gradient","Image","Shader"],"type":{"box":[616,515.5,238,24],"label":"Linear"},"rail":[616,559.5,238,24],"handles":[{"at":"0%","box":[606,547.5,20,24]},{"at":"100%","box":[844,547.5,20,24]},{"at":"37%","box":[694.047,547.5,20,24]}],"add":[830,590.5,24,24],"rows":[{"fields":[{"value":"0%","box":[616,619.5,56,24]},{"value":"08BB68","box":[676,619.5,93,24]},{"value":"100","box":[770,619.5,56,24]}],"swatch":[680,623.5,16,16],"remove":[830,619.5,24,24]},{"fields":[{"value":"37%","box":[616,647.5,56,24]},{"value":"55869F","box":[676,647.5,93,24]},{"value":"100","box":[770,647.5,56,24]}],"swatch":[680,651.5,16,16],"remove":[830,647.5,24,24]},{"fields":[{"value":"100%","box":[616,675.5,56,24]},{"value":"D92BFC","box":[676,675.5,93,24]},{"value":"100","box":[770,675.5,56,24]}],"swatch":[680,679.5,16,16],"remove":[830,675.5,24,24]}]},"paint":[[39,165,126],[100,123,170],[187,63,231]]},
+    "rail-dragged": {"pngSha256":"bdd4193ac465ed562a58228c3af57814662d30fb773eb93c88c7777f151978a3","inspector":[871,52,221,879],"name":[883,60,163,24],"active":{"tag":"BODY","role":null,"box":[0,0,1100,0],"withinColorDialog":false},"entry":{"label":"Linear","box":[887,572,90,24],"swatch":[891,576,16,16],"swatchFromStyle":true},"gradient":{"box":[603,453.5,264,261],"tabs":["Color","Gradient","Image","Shader"],"type":{"box":[616,515.5,238,24],"label":"Linear"},"rail":[616,559.5,238,24],"handles":[{"at":"0%","box":[606,547.5,20,24]},{"at":"100%","box":[844,547.5,20,24]},{"at":"60%","box":[748.797,547.5,20,24]}],"add":[830,590.5,24,24],"rows":[{"fields":[{"value":"0%","box":[616,619.5,56,24]},{"value":"08BB68","box":[676,619.5,93,24]},{"value":"100","box":[770,619.5,56,24]}],"swatch":[680,623.5,16,16],"remove":[830,619.5,24,24]},{"fields":[{"value":"60%","box":[616,647.5,56,24]},{"value":"55869F","box":[676,647.5,93,24]},{"value":"100","box":[770,647.5,56,24]}],"swatch":[680,651.5,16,16],"remove":[830,647.5,24,24]},{"fields":[{"value":"100%","box":[616,675.5,56,24]},{"value":"D92BFC","box":[676,675.5,93,24]},{"value":"100","box":[770,675.5,56,24]}],"swatch":[680,679.5,16,16],"remove":[830,675.5,24,24]}]},"paint":[[27,173,117],[65,147,144],[169,75,218]]},
+    "rail-undo": {"pngSha256":"6987ab4ac2c68a71ed9f5a83c00d1b40df8712de5c3612ff929c82f7efbac3cb","inspector":[871,52,221,879],"name":[883,60,163,24],"active":{"tag":"BODY","role":null,"box":[0,0,1100,0],"withinColorDialog":false},"entry":{"label":"Linear","box":[887,572,90,24],"swatch":[891,576,16,16],"swatchFromStyle":true},"gradient":{"box":[603,467.5,264,233],"tabs":["Color","Gradient","Image","Shader"],"type":{"box":[616,529.5,238,24],"label":"Linear"},"rail":[616,573.5,238,24],"handles":[{"at":"0%","box":[606,561.5,20,24]},{"at":"100%","box":[844,561.5,20,24]}],"add":[830,604.5,24,24],"rows":[{"fields":[{"value":"0%","box":[616,633.5,56,24]},{"value":"08BB68","box":[676,633.5,93,24]},{"value":"100","box":[770,633.5,56,24]}],"swatch":[680,637.5,16,16],"remove":[830,633.5,24,24]},{"fields":[{"value":"100%","box":[616,661.5,56,24]},{"value":"D92BFC","box":[676,661.5,93,24]},{"value":"100","box":[770,661.5,56,24]}],"swatch":[680,665.5,16,16],"remove":[830,661.5,24,24]}]},"paint":[[39,165,126],[101,123,170],[187,63,230]]},
+    "plus-added": {"pngSha256":"96afa42f7960714ac7e7d5916cc20eca87b6020e7bd9cf34a9e6fa2ecf3cb6d3","inspector":[871,52,221,879],"name":[883,60,163,24],"active":{"tag":"BUTTON","role":null,"box":[830,590.5,24,24],"withinColorDialog":false},"entry":{"label":"Linear","box":[887,572,90,24],"swatch":[891,576,16,16],"swatchFromStyle":true},"gradient":{"box":[603,453.5,264,261],"tabs":["Color","Gradient","Image","Shader"],"type":{"box":[616,515.5,238,24],"label":"Linear"},"rail":[616,559.5,238,24],"handles":[{"at":"0%","box":[606,547.5,20,24]},{"at":"100%","box":[844,547.5,20,24]},{"at":"50%","box":[725,547.5,20,24]}],"add":[830,590.5,24,24],"rows":[{"fields":[{"value":"0%","box":[616,619.5,56,24]},{"value":"08BB68","box":[676,619.5,93,24]},{"value":"100","box":[770,619.5,56,24]}],"swatch":[680,623.5,16,16],"remove":[830,619.5,24,24]},{"fields":[{"value":"50%","box":[616,647.5,56,24]},{"value":"7173B2","box":[676,647.5,93,24]},{"value":"100","box":[770,647.5,56,24]}],"swatch":[680,651.5,16,16],"remove":[830,647.5,24,24]},{"fields":[{"value":"100%","box":[616,675.5,56,24]},{"value":"D92BFC","box":[676,675.5,93,24]},{"value":"100","box":[770,675.5,56,24]}],"swatch":[680,679.5,16,16],"remove":[830,675.5,24,24]}]},"paint":[[39,165,126],[101,123,170],[187,63,230]]},
+    "plus-undo": {"pngSha256":"e114da04b6e91eb593747d0c6615dd044b51d003b8aac8a7c80751381c2016f4","inspector":[871,52,221,879],"name":[883,60,163,24],"active":{"tag":"BUTTON","role":null,"box":[830,604.5,24,24],"withinColorDialog":false},"entry":{"label":"Linear","box":[887,572,90,24],"swatch":[891,576,16,16],"swatchFromStyle":true},"gradient":{"box":[603,467.5,264,233],"tabs":["Color","Gradient","Image","Shader"],"type":{"box":[616,529.5,238,24],"label":"Linear"},"rail":[616,573.5,238,24],"handles":[{"at":"0%","box":[606,561.5,20,24]},{"at":"100%","box":[844,561.5,20,24]}],"add":[830,604.5,24,24],"rows":[{"fields":[{"value":"0%","box":[616,633.5,56,24]},{"value":"08BB68","box":[676,633.5,93,24]},{"value":"100","box":[770,633.5,56,24]}],"swatch":[680,637.5,16,16],"remove":[830,633.5,24,24]},{"fields":[{"value":"100%","box":[616,661.5,56,24]},{"value":"D92BFC","box":[676,661.5,93,24]},{"value":"100","box":[770,661.5,56,24]}],"swatch":[680,665.5,16,16],"remove":[830,661.5,24,24]}]},"paint":[[39,165,126],[101,123,170],[187,63,230]]},
+    "draft-escape": {"pngSha256":"cceebf879c264d900aa77763c135b9c890da241bbb36dbeb008836073b017b6f","inspector":[871,52,221,879],"name":[883,60,163,24],"active":{"tag":"BODY","role":null,"box":[0,0,1100,0],"withinColorDialog":false},"entry":{"label":"Linear","box":[887,572,90,24],"swatch":[891,576,16,16],"swatchFromStyle":true},"paint":[[39,165,126],[101,123,170],[187,63,230]]},
+    "draft-restored": {"pngSha256":"e6a597fb66cba0571bb8faf392ec3c734a2cccaae9ead7bab45500ecef7eeef2","inspector":[871,52,221,879],"name":[883,60,163,24],"active":{"tag":"DIV","role":null,"box":[887,570,191,28],"withinColorDialog":false},"entry":{"label":"Linear","box":[887,572,90,24],"swatch":[891,576,16,16],"swatchFromStyle":true},"gradient":{"box":[603,467.5,264,233],"tabs":["Color","Gradient","Image","Shader"],"type":{"box":[616,529.5,238,24],"label":"Linear"},"rail":[616,573.5,238,24],"handles":[{"at":"0%","box":[606,561.5,20,24]},{"at":"100%","box":[844,561.5,20,24]}],"add":[830,604.5,24,24],"rows":[{"fields":[{"value":"0%","box":[616,633.5,56,24]},{"value":"08BB68","box":[676,633.5,93,24]},{"value":"100","box":[770,633.5,56,24]}],"swatch":[680,637.5,16,16],"remove":[830,633.5,24,24]},{"fields":[{"value":"100%","box":[616,661.5,56,24]},{"value":"D92BFC","box":[676,661.5,93,24]},{"value":"100","box":[770,661.5,56,24]}],"swatch":[680,665.5,16,16],"remove":[830,661.5,24,24]}]},"paint":[[39,165,126],[101,123,170],[187,63,230]]},
+    "outside-name": {"pngSha256":"7c8d0d08914f1cee360ae3282741e1a4d02a9e32a3d733e989271c253fd25f0f","inspector":[871,52,221,879],"name":[883,60,163,24],"active":{"tag":"INPUT","role":null,"value":"Path","box":[883,60,163,24],"withinColorDialog":false},"entry":{"label":"Linear","box":[887,572,90,24],"swatch":[891,576,16,16],"swatchFromStyle":true},"paint":[[39,165,126],[101,123,170],[187,63,230]]},
+    "stop-color-picker": {"pngSha256":"49ee9fb086926b569e71cf7b59e339512ae639ac0b2b51ed76c8078193c41d4d","inspector":[871,52,221,879],"name":[883,60,163,24],"active":{"tag":"BUTTON","role":null,"box":[588,560.5,24,24],"withinColorDialog":true},"entry":{"label":"Linear","box":[887,572,90,24],"swatch":[891,576,16,16],"swatchFromStyle":true},"gradient":{"box":[603,467.5,264,233],"tabs":["Color","Gradient","Image","Shader"],"type":{"box":[616,529.5,238,24],"label":"Linear"},"rail":[616,573.5,238,24],"handles":[{"at":"0%","box":[606,561.5,20,24]},{"at":"100%","box":[844,561.5,20,24]}],"add":[830,604.5,24,24],"rows":[{"fields":[{"value":"0%","box":[616,633.5,56,24]},{"value":"08BB68","box":[676,633.5,93,24]},{"value":"100","box":[770,633.5,56,24]}],"swatch":[680,637.5,16,16],"remove":[830,633.5,24,24]},{"fields":[{"value":"100%","box":[616,661.5,56,24]},{"value":"D92BFC","box":[676,661.5,93,24]},{"value":"100","box":[770,661.5,56,24]}],"swatch":[680,665.5,16,16],"remove":[830,661.5,24,24]}]},"stopColor":{"box":[575,335.5,226,298],"format":"RGBA"}},
+    "stop-color-escape": {"pngSha256":"134d9dd422785a1c3dab51dc8bf2f2267979ff78a3fbc018b35d969fd2470e32","inspector":[871,52,221,879],"name":[883,60,163,24],"active":{"tag":"BUTTON","role":null,"box":[680,637.5,16,16],"withinColorDialog":false},"entry":{"label":"Linear","box":[887,572,90,24],"swatch":[891,576,16,16],"swatchFromStyle":true},"gradient":{"box":[603,467.5,264,233],"tabs":["Color","Gradient","Image","Shader"],"type":{"box":[616,529.5,238,24],"label":"Linear"},"rail":[616,573.5,238,24],"handles":[{"at":"0%","box":[606,561.5,20,24]},{"at":"100%","box":[844,561.5,20,24]}],"add":[830,604.5,24,24],"rows":[{"fields":[{"value":"0%","box":[616,633.5,56,24]},{"value":"08BB68","box":[676,633.5,93,24]},{"value":"100","box":[770,633.5,56,24]}],"swatch":[680,637.5,16,16],"remove":[830,633.5,24,24]},{"fields":[{"value":"100%","box":[616,661.5,56,24]},{"value":"D92BFC","box":[676,661.5,93,24]},{"value":"100","box":[770,661.5,56,24]}],"swatch":[680,665.5,16,16],"remove":[830,661.5,24,24]}]},"paint":[[39,165,126],[101,123,170],[187,63,230]]}
+  },
+  "input": [
+    {"kind":"pointerdown","tag":"BUTTON","key":null,"data":null,"at":[26,304]},
+    {"kind":"pointerdown","tag":"DIV","key":null,"data":null,"at":[137.79061889648438,449.04998779296875]},
+    {"kind":"pointerdown","tag":"DIV","key":null,"data":null,"at":[671,195]},
+    {"kind":"pointerdown","tag":"DIV","key":null,"data":null,"at":[501,411]},
+    {"kind":"pointerdown","tag":"DIV","key":null,"data":null,"at":[899,584]},
+    {"kind":"pointerdown","tag":"BUTTON","key":null,"data":null,"at":[735,541.5]},
+    {"kind":"keydown","tag":"DIV","key":"Escape","data":null},
+    {"kind":"pointerdown","tag":"DIV","key":null,"data":null,"at":[899,584]},
+    {"kind":"pointerdown","tag":"INPUT","key":null,"data":null,"at":[722.5,645.5]},
+    {"kind":"keydown","tag":"INPUT","key":"Tab","data":null},
+    {"kind":"keydown","tag":"INPUT","key":"Tab","data":null},
+    {"kind":"pointerdown","tag":"INPUT","key":null,"data":null,"at":[722.5,645.5]},
+    {"kind":"keydown","tag":"INPUT","key":"a","data":null},
+    {"kind":"pointerdown","tag":"INPUT","key":null,"data":null,"at":[722.5,645.5]},
+    {"kind":"input","tag":"INPUT","key":null,"data":"FFB020"},
+    {"kind":"keydown","tag":"INPUT","key":"Enter","data":null},
+    {"kind":"keydown","tag":"BODY","key":"Escape","data":null},
+    {"kind":"keydown","tag":"BODY","key":"z","data":null},
+    {"kind":"pointerdown","tag":"DIV","key":null,"data":null,"at":[899,584]},
+    {"kind":"pointerdown","tag":"INPUT","key":null,"data":null,"at":[644,645.5]},
+    {"kind":"keydown","tag":"INPUT","key":"a","data":null},
+    {"kind":"input","tag":"INPUT","key":null,"data":"25"},
+    {"kind":"keydown","tag":"INPUT","key":"Enter","data":null},
+    {"kind":"pointerdown","tag":"DIV","key":null,"data":null,"at":[110,210]},
+    {"kind":"keydown","tag":"BODY","key":"z","data":null},
+    {"kind":"pointerdown","tag":"DIV","key":null,"data":null,"at":[704.0599975585938,585.5]},
+    {"kind":"pointerdown","tag":"DIV","key":null,"data":null,"at":[704.0469970703125,559.5]},
+    {"kind":"keydown","tag":"BODY","key":"z","data":null},
+    {"kind":"pointerdown","tag":"path","key":null,"data":null,"at":[842,616.5]},
+    {"kind":"keydown","tag":"BUTTON","key":"z","data":null},
+    {"kind":"pointerdown","tag":"INPUT","key":null,"data":null,"at":[722.5,645.5]},
+    {"kind":"keydown","tag":"INPUT","key":"a","data":null},
+    {"kind":"input","tag":"INPUT","key":null,"data":"123ABC"},
+    {"kind":"keydown","tag":"INPUT","key":"Escape","data":null},
+    {"kind":"pointerdown","tag":"DIV","key":null,"data":null,"at":[899,584]},
+    {"kind":"pointerdown","tag":"INPUT","key":null,"data":null,"at":[964.5,72]},
+    {"kind":"pointerdown","tag":"DIV","key":null,"data":null,"at":[899,584]},
+    {"kind":"pointerdown","tag":"DIV","key":null,"data":null,"at":[688,645.5]},
+    {"kind":"keydown","tag":"BUTTON","key":"Escape","data":null}
+  ]
+}

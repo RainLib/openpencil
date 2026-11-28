@@ -1,0 +1,244 @@
+{
+  "lane": "openpencil",
+  "view": [
+    1100,
+    760,
+    2
+  ],
+  "browser": "Chrome/158.0.8127.37",
+  "fixture": {
+    "svgSha256": "ec7dd9dff6a4aa2f96f93e93d3f36a54532f81f7cb525c01c8eaddfce7a9a829",
+    "opSha256": "ea844cef59585acf9a425cc2749b30996769fc1eff2fdbc8c1f5c081435a7c90",
+    "targetBox": [
+      22,
+      98,
+      68,
+      22
+    ]
+  },
+  "artifacts": {
+    "wasmSha256": "7a917685f7e29d7e23393d175cd43b2e451db981851d9922c1475809415750d9",
+    "serverSha256": "9f899b88efec32aa776fb139c4362a435f8a486c9dbddf4a3fa528a8e417af72"
+  },
+  "loopbackPort": 53280,
+  "fileChooser": {
+    "mode": "selectSingle",
+    "events": [
+      {
+        "kind": "input",
+        "trusted": true,
+        "files": [
+          [
+            "east.op",
+            "",
+            5311
+          ]
+        ]
+      },
+      {
+        "kind": "change",
+        "trusted": true,
+        "files": [
+          [
+            "east.op",
+            "",
+            5311
+          ]
+        ]
+      }
+    ]
+  },
+  "artworkOrigin": [
+    613,
+    331
+  ],
+  "initialR122Witness": [
+    [
+      15,
+      182,
+      109
+    ],
+    [
+      110,
+      117,
+      176
+    ],
+    [
+      205,
+      51,
+      244
+    ]
+  ],
+  "geometry": {
+    "inspector": [
+      871,
+      52,
+      221,
+      700
+    ],
+    "headSwatch": [
+      887,
+      492,
+      22,
+      22
+    ],
+    "typeTrigger": [
+      915,
+      490,
+      77,
+      30
+    ],
+    "typeMenu": [
+      915,
+      524,
+      77,
+      150
+    ],
+    "angle": [
+      887,
+      526,
+      189,
+      30
+    ],
+    "stopsHeader": [
+      887,
+      562,
+      189,
+      24
+    ],
+    "add": [
+      1054,
+      562,
+      28,
+      24
+    ],
+    "rows": [
+      {
+        "hex": [
+          887,
+          586,
+          125,
+          30
+        ],
+        "offset": [
+          1020,
+          586,
+          56,
+          30
+        ],
+        "swatch": [
+          893,
+          591,
+          16,
+          16
+        ]
+      },
+      {
+        "hex": [
+          887,
+          620,
+          125,
+          30
+        ],
+        "offset": [
+          1020,
+          620,
+          56,
+          30
+        ],
+        "swatch": [
+          893,
+          625,
+          16,
+          16
+        ]
+      }
+    ],
+    "thirdSwatchWhenAdded": [
+      893,
+      659,
+      16,
+      16
+    ],
+    "stopColorPicker": [
+      624,
+      416,
+      240,
+      336
+    ]
+  },
+  "network": {
+    "staticGets": 44,
+    "applicationOrProviderRequestsDelivered": 0,
+    "blocked": {
+      "GET http://127.0.0.1:53280/api/ai/models": 1,
+      "GET http://127.0.0.1:53280/api/auth/status": 1,
+      "GET http://127.0.0.1:53280/api/collab/state": 22,
+      "GET http://127.0.0.1:53280/api/mcp/events": 3,
+      "GET http://127.0.0.1:53280/api/mcp/indicators": 22,
+      "GET http://127.0.0.1:53280/api/mcp/server": 3,
+      "GET http://127.0.0.1:53280/api/mcp/version": 22,
+      "GET http://127.0.0.1:53280/api/settings/credential-policy": 1,
+      "POST http://127.0.0.1:53280/api/file/unbind": 1,
+      "POST http://127.0.0.1:53280/api/mcp/selection": 5,
+      "POST http://127.0.0.1:53280/api/mcp/sync-reset": 2
+    }
+  },
+  "steps": {
+    "artwork": {"pngSha256":"faca870a9d6447d7162629ae954aea4fdb5c01bfc73b087e31d70ee083ab585f","active":{"tag":"BODY","label":null,"role":null},"inspector":null,"sidebar":[12,182,28,28],"hasFileMenu":true,"canvas":[0,52,1100,708],"zoom":"100%","hasGradientLayer":false,"paint":[[40,165,126],[101,123,170],[187,64,231]]},
+    "editor": {"pngSha256":"de4fa43755c7bb570aebc8d5c2d5eb5539f8e3d15c41805cbadb542f82152c5c","active":{"tag":"BODY","label":null,"role":null},"inspector":[871,52,221,700],"selection":"Path","sidebar":[12,182,28,28],"hasFileMenu":true,"canvas":[0,52,871,708],"zoom":"100%","hasGradientLayer":false,"paint":[[40,165,126],[101,123,170],[187,64,231]],"probes":[[0,0,0],[255,255,255],[8,187,104],[217,43,252],[38,38,40]]},
+    "head-swatch-click": {"pngSha256":"de4fa43755c7bb570aebc8d5c2d5eb5539f8e3d15c41805cbadb542f82152c5c","active":{"tag":"BODY","label":null,"role":null},"inspector":[871,52,221,700],"selection":"Path","sidebar":[12,182,28,28],"hasFileMenu":true,"canvas":[0,52,871,708],"zoom":"100%","hasGradientLayer":false,"paint":[[40,165,126],[101,123,170],[187,64,231]],"probes":[[0,0,0],[255,255,255],[8,187,104],[217,43,252],[38,38,40]]},
+    "type-menu": {"pngSha256":"fc98e965841aec63c693bd134544dfc96d5832c4330de96e3af4600e49262a6b","active":{"tag":"BODY","label":null,"role":null},"inspector":[871,52,221,700],"selection":"Path","sidebar":[12,182,28,28],"hasFileMenu":true,"canvas":[0,52,871,708],"zoom":"100%","hasGradientLayer":false,"paint":[[40,165,126],[101,123,170],[187,64,231]],"probes":[[24,24,24]]},
+    "type-menu-escape": {"pngSha256":"035bf4bdf03d1afe6c4a6d210cca29cd8b2f15ea227f617090ab455da578ebc7","active":{"tag":"BODY","label":null,"role":null},"inspector":[871,52,221,700],"selection":"Path","sidebar":[12,182,28,28],"hasFileMenu":true,"canvas":[0,52,871,708],"zoom":"100%","hasGradientLayer":false,"paint":[[40,165,126],[101,123,170],[187,64,231]],"probes":[[39,39,39]]},
+    "color-focus": {"pngSha256":"03339f23cf294b113fa57cbce2642b9f9f54ca705e93cf68f85eff56d691b784","active":{"tag":"INPUT","label":null,"role":null,"value":""},"inspector":[871,52,221,700],"selection":"Path","sidebar":[12,182,28,28],"hasFileMenu":true,"canvas":[0,52,871,708],"zoom":"100%","hasGradientLayer":false,"paint":[[40,165,126],[101,123,170],[187,64,231]]},
+    "color-tab": {"pngSha256":"03339f23cf294b113fa57cbce2642b9f9f54ca705e93cf68f85eff56d691b784","active":{"tag":"DIV","label":"Title bar","role":"banner"},"inspector":[871,52,221,700],"selection":"Path","sidebar":[12,182,28,28],"hasFileMenu":true,"canvas":[0,52,871,708],"zoom":"100%","hasGradientLayer":false,"paint":[[40,165,126],[101,123,170],[187,64,231]]},
+    "color-draft": {"pngSha256":"61815bf0273f729a6270213a4c8ada7038ad2707d163dc3c7cd8736ec86cf1ec","active":{"tag":"INPUT","label":null,"role":null,"value":"#FFB020"},"inspector":[871,52,221,700],"selection":"Path","sidebar":[12,182,28,28],"hasFileMenu":true,"canvas":[0,52,871,708],"zoom":"100%","hasGradientLayer":false,"paint":[[40,165,126],[101,123,170],[187,64,231]],"probes":[[0,0,0],[255,255,255],[8,187,104],[217,43,252],[38,38,40]]},
+    "color-applied": {"pngSha256":"d1098a052476171ab335d4d9dc7666e734953b2ced54f7f9e72322730957d210","active":{"tag":"BODY","label":null,"role":null},"inspector":[871,52,221,700],"selection":"Path","sidebar":[12,182,28,28],"hasFileMenu":true,"canvas":[0,52,871,708],"zoom":"100%","hasGradientLayer":false,"paint":[[249,156,65],[238,117,130],[222,62,220]],"probes":[[0,0,0],[255,255,255],[255,176,32],[217,43,252],[38,38,40]]},
+    "color-undo": {"pngSha256":"1b06b8772cd68c26440d0778406a2ee4be34462896204d4d2b9057ba414ec9ae","active":{"tag":"BODY","label":null,"role":null},"inspector":[871,52,221,700],"selection":"Path","sidebar":[12,182,28,28],"hasFileMenu":true,"canvas":[0,52,871,708],"zoom":"100%","hasGradientLayer":false,"paint":[[40,165,126],[101,123,170],[187,64,231]],"probes":[[0,0,0],[255,255,255],[8,187,104],[217,43,252],[38,38,40]]},
+    "offset-applied": {"pngSha256":"db0278c6026f6087e2cf3bd73cb58cfdde9047b23b3ce6b7d7f62bd2fbdca512","active":{"tag":"BODY","label":null,"role":null},"inspector":[871,52,221,700],"selection":"Path","sidebar":[12,182,28,28],"hasFileMenu":true,"canvas":[0,52,871,708],"zoom":"100%","hasGradientLayer":false,"paint":[[8,187,104],[62,150,142],[177,71,224]],"probes":[[0,0,0],[255,255,255],[8,187,104],[217,43,252],[38,38,40]]},
+    "offset-undo": {"pngSha256":"1b06b8772cd68c26440d0778406a2ee4be34462896204d4d2b9057ba414ec9ae","active":{"tag":"BODY","label":null,"role":null},"inspector":[871,52,221,700],"selection":"Path","sidebar":[12,182,28,28],"hasFileMenu":true,"canvas":[0,52,871,708],"zoom":"100%","hasGradientLayer":false,"paint":[[40,165,126],[101,123,170],[187,64,231]],"probes":[[0,0,0],[255,255,255],[8,187,104],[217,43,252],[38,38,40]]},
+    "plus-added": {"pngSha256":"cd18c1ac3f3649efe716194c633af5ca1944ff42bf632c2853799885c3dcd22a","active":{"tag":"BODY","label":null,"role":null},"inspector":[871,52,221,700],"selection":"Path","sidebar":[12,182,28,28],"hasFileMenu":true,"canvas":[0,52,871,708],"zoom":"100%","hasGradientLayer":false,"paint":[[40,165,126],[101,123,170],[187,64,231]],"probes":[[0,0,0],[255,255,255],[8,187,104],[217,43,252],[136,136,136]]},
+    "plus-undo": {"pngSha256":"0d92656a60eb89e178095080c4d2d36a610b0d6f1f4d162aa3c239cdec756962","active":{"tag":"BODY","label":null,"role":null},"inspector":[871,52,221,700],"selection":"Path","sidebar":[12,182,28,28],"hasFileMenu":true,"canvas":[0,52,871,708],"zoom":"100%","hasGradientLayer":false,"paint":[[40,165,126],[101,123,170],[187,64,231]],"probes":[[0,0,0],[255,255,255],[8,187,104],[217,43,252],[38,38,40]]},
+    "draft-escape": {"pngSha256":"de4fa43755c7bb570aebc8d5c2d5eb5539f8e3d15c41805cbadb542f82152c5c","active":{"tag":"BODY","label":null,"role":null},"inspector":[871,52,221,700],"selection":"Path","sidebar":[12,182,28,28],"hasFileMenu":true,"canvas":[0,52,871,708],"zoom":"100%","hasGradientLayer":false,"paint":[[40,165,126],[101,123,170],[187,64,231]],"probes":[[0,0,0],[255,255,255],[8,187,104],[217,43,252],[38,38,40]]},
+    "stop-color-picker": {"pngSha256":"dae9c25b465b730130b3cd2a82ff1f170f7262b76ca352d02fcdfd9ce3268176","active":{"tag":"BODY","label":null,"role":null},"inspector":[871,52,221,700],"selection":"Path","sidebar":[12,182,28,28],"hasFileMenu":true,"canvas":[0,52,871,708],"zoom":"100%","hasGradientLayer":false,"probes":[[30,30,30]]},
+    "stop-color-hex-click": {"pngSha256":"3b2efb9d0dda922799d5bd68f0870fea2681e5f52d941726cf938a6375f108b6","active":{"tag":"BODY","label":null,"role":null},"inspector":[871,52,221,700],"selection":"Path","sidebar":[12,182,28,28],"hasFileMenu":true,"canvas":[0,52,871,708],"zoom":"100%","hasGradientLayer":false,"probes":[[30,30,30]]},
+    "stop-color-outside": {"pngSha256":"faca870a9d6447d7162629ae954aea4fdb5c01bfc73b087e31d70ee083ab585f","active":{"tag":"BODY","label":null,"role":null},"inspector":null,"sidebar":[12,182,28,28],"hasFileMenu":true,"canvas":[0,52,1100,708],"zoom":"100%","hasGradientLayer":false,"paint":[[40,165,126],[101,123,170],[187,64,231]],"probes":[[24,24,27]]},
+    "stop-color-escape": {"pngSha256":"4c9928323c7183b041e80c9c8ee09d7a8d3bbd18cba751c6447a1e6adbeb0358","active":{"tag":"BODY","label":null,"role":null},"inspector":null,"sidebar":[12,182,28,28],"hasFileMenu":true,"canvas":[0,52,1100,708],"zoom":"100%","hasGradientLayer":false,"probes":[[30,30,30]]},
+    "restored": {"pngSha256":"faca870a9d6447d7162629ae954aea4fdb5c01bfc73b087e31d70ee083ab585f","active":{"tag":"BODY","label":null,"role":null},"inspector":null,"sidebar":[12,182,28,28],"hasFileMenu":true,"canvas":[0,52,1100,708],"zoom":"100%","hasGradientLayer":false,"paint":[[40,165,126],[101,123,170],[187,64,231]]}
+  },
+  "input": [
+    {"kind":"pointerdown","tag":"CANVAS","key":null,"data":null,"at":[808,28]},
+    {"kind":"input","tag":"INPUT","key":null,"data":null},
+    {"kind":"pointerdown","tag":"CANVAS","key":null,"data":null,"at":[412,196]},
+    {"kind":"pointerdown","tag":"CANVAS","key":null,"data":null,"at":[110,210]},
+    {"kind":"pointerdown","tag":"CANVAS","key":null,"data":null,"at":[668,437]},
+    {"kind":"pointerdown","tag":"CANVAS","key":null,"data":null,"at":[898,503]},
+    {"kind":"pointerdown","tag":"CANVAS","key":null,"data":null,"at":[953.5,505]},
+    {"kind":"keydown","tag":"BODY","key":"Escape","data":null},
+    {"kind":"pointerdown","tag":"CANVAS","key":null,"data":null,"at":[954,601]},
+    {"kind":"keydown","tag":"INPUT","key":"Tab","data":null},
+    {"kind":"pointerdown","tag":"CANVAS","key":null,"data":null,"at":[954,601]},
+    {"kind":"keydown","tag":"INPUT","key":"a","data":null},
+    {"kind":"input","tag":"INPUT","key":null,"data":"#FFB020"},
+    {"kind":"keydown","tag":"INPUT","key":"Enter","data":null},
+    {"kind":"keydown","tag":"BODY","key":"z","data":null},
+    {"kind":"pointerdown","tag":"CANVAS","key":null,"data":null,"at":[1048,601]},
+    {"kind":"keydown","tag":"INPUT","key":"a","data":null},
+    {"kind":"input","tag":"INPUT","key":null,"data":"25"},
+    {"kind":"keydown","tag":"INPUT","key":"Enter","data":null},
+    {"kind":"keydown","tag":"BODY","key":"z","data":null},
+    {"kind":"pointerdown","tag":"CANVAS","key":null,"data":null,"at":[1068,574]},
+    {"kind":"keydown","tag":"BODY","key":"z","data":null},
+    {"kind":"pointerdown","tag":"CANVAS","key":null,"data":null,"at":[954,601]},
+    {"kind":"keydown","tag":"INPUT","key":"a","data":null},
+    {"kind":"input","tag":"INPUT","key":null,"data":"123ABC"},
+    {"kind":"keydown","tag":"INPUT","key":"Escape","data":null},
+    {"kind":"pointerdown","tag":"CANVAS","key":null,"data":null,"at":[901,599]},
+    {"kind":"pointerdown","tag":"CANVAS","key":null,"data":null,"at":[744,729]},
+    {"kind":"pointerdown","tag":"CANVAS","key":null,"data":null,"at":[110,210]},
+    {"kind":"pointerdown","tag":"CANVAS","key":null,"data":null,"at":[668,437]},
+    {"kind":"pointerdown","tag":"CANVAS","key":null,"data":null,"at":[901,599]},
+    {"kind":"keydown","tag":"BODY","key":"Escape","data":null},
+    {"kind":"pointerdown","tag":"CANVAS","key":null,"data":null,"at":[110,210]}
+  ]
+}
