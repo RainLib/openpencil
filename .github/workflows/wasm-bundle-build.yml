@@ -167,7 +167,7 @@ jobs:
       # order in `crates/op-host-services/src/web_static.rs`.
       #
       # `pkg/` also carries `assets/` — previews, templates, the icon catalog,
-      # fonts, and the 13 locale catalogs the wasm bundle no longer embeds.
+      # style guides, fonts and the 13 locale catalogs no longer in the wasm.
       # The browser fetches them from `/pkg/assets/…` after
       # `tools/stage-web-assets.sh` stages them. The assertion below is what
       # stops a bundle shipping without them.
@@ -182,10 +182,12 @@ jobs:
                           assets/home_examples/coffee-demo.jpg \
                           assets/shader_gallery \
                           assets/scene_templates assets/iconify-catalog-core.json \
+                          assets/style-guides-v1.json \
                           assets/i18n; do
             test -e "web-bundle/$required" \
               || { echo "::error::web-bundle is missing $required"; exit 1; }
           done
+          python3 tools/export-style-guides.py --check web-bundle/assets/style-guides-v1.json
           expected_i18n_files="$(
             printf '%s\n' \
               de.json es.json fr.json hi.json id.json ja.json ko.json pt.json ru.json \
