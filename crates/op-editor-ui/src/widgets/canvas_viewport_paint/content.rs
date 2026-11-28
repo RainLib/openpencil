@@ -138,7 +138,9 @@ pub(super) fn paint_contents<'a>(
                     } else {
                         paint_node_fill(cx, node, world_rect, zoom, node.fill);
                     }
-                } else if paint_fill_layers_then_stroke(cx, node, world_rect, zoom) {
+                } else if super::rect_join::paint(cx, node, world_rect, options)
+                    || paint_fill_layers_then_stroke(cx, node, world_rect, zoom)
+                {
                     // painted
                 } else if let Some(src) = node.image_src.as_deref() {
                     // Image nodes land as `kind="rect"` (the loader rewrites
@@ -319,6 +321,7 @@ pub(super) fn paint_contents<'a>(
                 cx.backend.translate(viewport_origin);
                 cx.backend.scale(Point2D::new(zoom, zoom), Point2D::ZERO);
                 let line_box = options
+                    .details
                     .auto_line_boxes
                     .and_then(|boxes| boxes.get(&node.id))
                     .copied();

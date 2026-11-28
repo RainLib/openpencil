@@ -67,13 +67,19 @@ pub struct EditCaret {
     pub selection_color: Color,
 }
 
+#[derive(Clone, Copy, Default)]
+pub(crate) struct CanvasPaintDetails<'a> {
+    pub(crate) auto_line_boxes: Option<&'a op_editor_core::canvas_line_box::CanvasLineBoxes>,
+    pub(crate) rect_strokes: Option<&'a op_pen_loader::CanvasRectStrokes>,
+}
+
 pub struct CanvasViewport<'a> {
     pub id: WidgetId,
     /// Pan / zoom of the infinite canvas — read from `EditorState`.
     pub(super) viewport: DocViewport,
     /// The resolved render scene — the node tree the painter walks.
     pub(super) scene: &'a LayoutScene,
-    pub(super) auto_line_boxes: Option<&'a op_editor_core::canvas_line_box::CanvasLineBoxes>,
+    pub(super) details: CanvasPaintDetails<'a>,
     /// A normal reader or single-page workspace paints only this root subtree.
     pub(super) focused_board: Option<String>,
     /// Anchor-selected node id (scene-space string). Empty = none.
@@ -165,7 +171,14 @@ impl<'a> CanvasViewport<'a> {
         &mut self,
         line_boxes: &'a op_editor_core::canvas_line_box::CanvasLineBoxes,
     ) {
-        self.auto_line_boxes = Some(line_boxes);
+        self.details.auto_line_boxes = Some(line_boxes);
+    }
+
+    /// Install the derived professional paint data paired with this scene.
+    /// Play, export and other consumers can keep the unmodified Jian scene.
+    pub fn set_professional_paint_details(&mut self, cache: &'a op_pen_loader::SceneBuildCache) {
+        self.set_auto_line_boxes(cache.canvas_line_boxes());
+        self.details.rect_strokes = Some(cache.canvas_rect_strokes());
     }
 }
 
@@ -325,7 +338,7 @@ impl<'a> Widget for CanvasViewport<'a> {
                     generation_sets.as_ref().map(|sets| &sets.queued),
                     self.fast_interaction,
                     true,
-                    self.auto_line_boxes,
+                    self.details,
                 );
             paint_hits.merge_missing(child_hits);
             if let Some((node, transforms)) = &paint_hits.edit_text_chrome {
@@ -340,7 +353,8 @@ impl<'a> Widget for CanvasViewport<'a> {
                     node,
                     viewport.zoom,
                     &edit_caret,
-                    self.auto_line_boxes
+                    self.details
+                        .auto_line_boxes
                         .and_then(|boxes| boxes.get(&node.id))
                         .copied(),
                 );
@@ -376,7 +390,7 @@ impl<'a> Widget for CanvasViewport<'a> {
                         None,
                         false,
                         true,
-                        self.auto_line_boxes,
+                        self.details,
                     );
                 }
             }

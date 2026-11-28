@@ -19,7 +19,7 @@ use op_editor_core::canvas_line_box::CanvasLineBoxes;
 use op_editor_core::scene_vars::VariableTable;
 use std::rc::Rc;
 
-use crate::CanvasTextHeight;
+use crate::{CanvasRectStrokes, CanvasTextHeight};
 
 /// The inputs of the last layout-scene build, retained so an unchanged refresh
 /// can skip the (taffy + reshape) rebuild.
@@ -28,6 +28,7 @@ pub struct SceneBuildCache {
     last: Option<BuiltInputs>,
     canvas_text_height: Option<Rc<CanvasTextHeight>>,
     canvas_line_boxes: CanvasLineBoxes,
+    canvas_rect_strokes: CanvasRectStrokes,
 }
 
 /// Every value `editor_state_to_active_page_layout_scene` reads off the
@@ -43,7 +44,7 @@ struct BuiltInputs {
     preserve_authored_geometry: bool,
     normal_table_view: bool,
     normal_presentation: bool,
-    uses_canvas_text_height: bool,
+    professional_canvas: bool,
     active_page_index: usize,
     var_table: VariableTable,
     /// Font-registry generation the scene was laid out against. A runtime
@@ -71,6 +72,10 @@ impl SceneBuildCache {
         &self.canvas_line_boxes
     }
 
+    pub fn canvas_rect_strokes(&self) -> &CanvasRectStrokes {
+        &self.canvas_rect_strokes
+    }
+
     /// Build a fresh [`LayoutScene`] only if the scene-relevant inputs (doc,
     /// active theme, active page) changed since the last build.
     ///
@@ -84,10 +89,12 @@ impl SceneBuildCache {
         let active_page_index = state.ui.active_page_index;
         let normal_table_view = state.editor_ui.workspace.visible;
         let normal_presentation = crate::editor_scene::normal_presentation(state);
-        let canvas_text_height = self.canvas_text_height.as_deref().filter(|_| {
-            !normal_table_view && !state.editor_ui.preview.mode && !preserve_authored_geometry
-        });
-        let uses_canvas_text_height = canvas_text_height.is_some();
+        let professional_canvas =
+            !normal_table_view && !state.editor_ui.preview.mode && !preserve_authored_geometry;
+        let canvas_text_height = self
+            .canvas_text_height
+            .as_deref()
+            .filter(|_| professional_canvas);
         // Resolves the active theme + transient fill/stroke ref caches + the
         // doc-defined variables — every non-doc input the builder consumes.
         // Proportional to variable count, not node count, so cheap to rebuild
@@ -101,7 +108,7 @@ impl SceneBuildCache {
                 && last.preserve_authored_geometry == preserve_authored_geometry
                 && last.normal_table_view == normal_table_view
                 && last.normal_presentation == normal_presentation
-                && last.uses_canvas_text_height == uses_canvas_text_height
+                && last.professional_canvas == professional_canvas
                 && last.font_generation == font_generation
                 && last.project_images.same_snapshot(&state.project_images)
                 && last.var_table == var_table
@@ -115,13 +122,18 @@ impl SceneBuildCache {
             canvas_text_height,
             &mut self.canvas_line_boxes,
         );
+        self.canvas_rect_strokes = if professional_canvas {
+            CanvasRectStrokes::compile(state.active_children(), scene.active_page())
+        } else {
+            CanvasRectStrokes::default()
+        };
         self.last = Some(BuiltInputs {
             document_generation,
             document_revision,
             preserve_authored_geometry,
             normal_table_view,
             normal_presentation,
-            uses_canvas_text_height,
+            professional_canvas,
             active_page_index,
             var_table,
             font_generation,

@@ -250,7 +250,7 @@ impl WidgetHost {
                 if let Some(camera) = return_camera {
                     canvas.set_presentation_return_camera(camera);
                 }
-                canvas.set_auto_line_boxes(self.scene_cache.canvas_line_boxes());
+                canvas.set_professional_paint_details(&self.scene_cache);
                 canvas.now_ms = self.now_ms;
                 canvas.set_node_drag_active(self.node_drag.as_ref().is_some_and(|drag| drag.moved));
                 canvas.set_node_drag_overlay(self.node_drag_overlay_for_paint());

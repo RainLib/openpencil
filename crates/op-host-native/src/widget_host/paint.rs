@@ -230,7 +230,7 @@ impl WidgetHostNative {
                     if let Some(camera) = return_camera {
                         canvas.set_presentation_return_camera(camera);
                     }
-                    canvas.set_auto_line_boxes(self.scene_cache.canvas_line_boxes());
+                    canvas.set_professional_paint_details(&self.scene_cache);
                     canvas.now_ms = self.now_ms;
                     canvas.fast_interaction = self.canvas_fast_interaction_active();
                     canvas.set_node_drag_active(

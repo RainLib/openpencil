@@ -7,11 +7,10 @@ use super::mask::paint_child_siblings;
 use super::{paint_node_inner, PaintNodeHits, PaintNodeOptions, RevealSchedule};
 use crate::layout_scene::SceneNode;
 use crate::render_backend::{TextureComposite, TextureLayer};
-use crate::widgets::canvas_viewport::EditCaret;
+use crate::widgets::canvas_viewport::{CanvasPaintDetails, EditCaret};
 use crate::widgets::texture_paint::with_layer;
 use crate::widgets::PaintCx;
 use crate::{Color, Point2D, Rect};
-use op_editor_core::canvas_line_box::CanvasLineBoxes;
 use std::cell::RefCell;
 use std::collections::HashSet;
 /// Off-canvas public entry for painters outside this crate (raster/PDF
@@ -110,7 +109,7 @@ pub(crate) fn paint_node_with_options_hiding<'a>(
         queued_shell_ids,
         false,
         true,
-        None,
+        CanvasPaintDetails::default(),
     )
 }
 
@@ -150,7 +149,7 @@ pub(crate) fn paint_node_with_options_hiding_without_video_badge<'a>(
         queued_shell_ids,
         false,
         false,
-        None,
+        CanvasPaintDetails::default(),
     )
 }
 
@@ -173,11 +172,11 @@ pub(crate) fn paint_node_with_options_hiding_mode<'a>(
     queued_shell_ids: Option<&HashSet<String>>,
     fast_interaction: bool,
     show_video_badge: bool,
-    auto_line_boxes: Option<&CanvasLineBoxes>,
+    details: CanvasPaintDetails<'_>,
 ) -> PaintNodeHits<'a> {
     let child_clips = RefCell::new(Vec::new());
     let options = PaintNodeOptions {
-        auto_line_boxes,
+        details,
         viewport_origin,
         zoom,
         edit_caret,
@@ -247,7 +246,7 @@ pub(crate) fn paint_scene_nodes_with_options_hiding<'a>(
         queued_shell_ids,
         fast_interaction,
         true,
-        None,
+        CanvasPaintDetails::default(),
     )
 }
 
@@ -288,7 +287,7 @@ pub(crate) fn paint_scene_nodes_with_options_hiding_without_video_badge<'a>(
         queued_shell_ids,
         fast_interaction,
         false,
-        None,
+        CanvasPaintDetails::default(),
     )
 }
 
@@ -311,11 +310,11 @@ pub(crate) fn paint_scene_nodes_with_options_hiding_mode<'a>(
     queued_shell_ids: Option<&HashSet<String>>,
     fast_interaction: bool,
     show_video_badge: bool,
-    auto_line_boxes: Option<&CanvasLineBoxes>,
+    details: CanvasPaintDetails<'_>,
 ) -> PaintNodeHits<'a> {
     let child_clips = RefCell::new(Vec::new());
     let options = PaintNodeOptions {
-        auto_line_boxes,
+        details,
         viewport_origin,
         zoom,
         edit_caret,

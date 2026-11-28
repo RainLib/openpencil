@@ -65,9 +65,9 @@ export async function withChrome(use) {
       if (res.exceptionDetails) throw Error(res.exceptionDetails.exception?.description ?? res.exceptionDetails.text);
       return res.result.value;
     };
-    const size = async (width, height) => {
+    const size = async (width, height, deviceScaleFactor = 2) => {
       await cdp('Emulation.setDeviceMetricsOverride', {
-        width, height, deviceScaleFactor: 2, mobile: false,
+        width, height, deviceScaleFactor, mobile: false,
       });
       await cdp('Emulation.setEmulatedMedia', {
         features: [{name: 'prefers-color-scheme', value: 'dark'}],

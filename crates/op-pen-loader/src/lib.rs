@@ -21,6 +21,7 @@
 
 mod adapter;
 mod authored_geometry;
+mod canvas_stroke_geometry;
 mod canvas_text_height;
 mod editor_meta;
 mod editor_meta_error;
@@ -84,6 +85,7 @@ mod widget_payload_tests;
 pub mod payload;
 pub mod variables;
 
+pub use canvas_stroke_geometry::CanvasRectStrokes;
 pub use canvas_text_height::{CanvasTextHeight, CanvasTextMeasurement};
 /// Build a paint-only, layout-resolved `LayoutScene` from an
 /// `EditorState`. Reuses the same jian `LayoutEngine` + `SkiaMeasure`

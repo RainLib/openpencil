@@ -231,7 +231,7 @@ fn paint_mask_source(
         return;
     }
     let mask_options = PaintNodeOptions {
-        auto_line_boxes: options.auto_line_boxes,
+        details: options.details,
         viewport_origin: options.viewport_origin,
         zoom: options.zoom,
         edit_caret: None,

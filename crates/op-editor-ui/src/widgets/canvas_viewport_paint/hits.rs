@@ -5,13 +5,12 @@
 use super::RevealSchedule;
 use crate::layout_scene::SceneNode;
 use crate::widgets::canvas_overlay_transform::OverlayTransform;
-use crate::widgets::canvas_viewport::EditCaret;
+use crate::widgets::canvas_viewport::{CanvasPaintDetails, EditCaret};
 use crate::{Color, Point2D, Rect};
 use std::cell::RefCell;
 use std::collections::HashSet;
 pub(super) struct PaintNodeOptions<'a, 'generation> {
-    pub(super) auto_line_boxes:
-        Option<&'generation op_editor_core::canvas_line_box::CanvasLineBoxes>,
+    pub(super) details: CanvasPaintDetails<'generation>,
     pub(super) viewport_origin: Point2D,
     pub(super) zoom: f32,
     pub(super) edit_caret: Option<EditCaret>,

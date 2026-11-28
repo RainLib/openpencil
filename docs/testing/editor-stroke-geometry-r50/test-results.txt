@@ -1,0 +1,45 @@
+R50 / ED-01. Functional source starts at b2f598781d13b8c25084388eb5404ade021194e2 (R44).
+Fixed Jian gitlink: 1963ccb80995acc2a9de7b2810e57a8b54ef29cc.
+
+RASTER COMPARISON
+PASS node tools/replay-stroke-geometry-pen.mjs OUTPUT
+  Pen guest, original authored UI actions in a disposable blank, offline before editing.
+  1298 x 1029 CSS px, 2x DPR, 100% zoom, rotation 0°, Weight 24.
+  Center Miter/Round/Bevel, Inside control, both open Cap endpoints and Undo.
+PASS node tools/replay-stroke-geometry-canvas.mjs OUTPUT R44_PKG observe
+  Same authored file edits and round trip, physically identical Miter/Round/Bevel.
+PASS OPENPENCIL_R50_BASELINE_RECEIPT=OLD_CANVAS_NDJSON node tools/replay-stroke-geometry-canvas.mjs OUTPUT R50_PKG verify
+  1298 x 1029 and 820 x 700, 1x and 2x DPR each, 100% zoom, width 24 Center.
+  Miter/Round/Bevel differ, exact matching Undo and reopen pixels, detached download.
+  Unset Join probe matches the exact R44 baseline in all four runs.
+  Wide 200% canvas zoom holds Bevel geometry at both DPRs.
+PASS OPENPENCIL_R50_SKIA_DIR=OUTPUT cargo test --locked --offline -p op-host-native --features gl-host,bundled-design-fonts --test stroke_geometry_canvas -- --nocapture
+  1 test, actual raster host through all four width/DPR combinations and wide 200%.
+  Inspect, edit, Undo, stable pixel matrices, actual isolated file writer/installer.
+PASS cargo test --locked --offline -p op-pen-loader canvas_stroke_geometry --lib
+  2 tests, narrow eligibility + preview/page state excludes stale outlines.
+PASS cargo test --locked --offline -p op-render-export --test stroke_geometry_routes
+  1 test. Actual File page PNG producer and File SVG serializer unchanged across
+  three respective Join/Cap combinations, plus unchanged Play scene projection.
+
+BUILDS AND REGRESSIONS
+PASS cargo check --locked --offline -p op-pen-loader -p op-editor-ui
+PASS cargo build --locked --offline -p op-host-web --target wasm32-unknown-unknown --no-default-features --features canvaskit --release
+PASS wasm-bindgen --target web
+  Exact R44 baseline CanvasKit shell WASM SHA-256:
+    7da216bf8b26c0c9271cc9d9093b5a3236745f297ade891f91a3802b37d1fac8
+  R50 product CanvasKit shell WASM SHA-256:
+    139e3bd66b86e8a6eb58f3ec31cdefa4a25cbbc2b0d950e751ceb8966a689c7b
+  Final release rebuild produced byte-identical WASM and JS bindings.
+PASS cargo test --locked --offline -p op-editor-ui --lib (2133)
+PASS cargo test --locked --offline -p op-host-web --features canvaskit --lib (858)
+PASS cargo test --locked --offline -p op-host-native --features gl-host,bundled-design-fonts --test mixed_typography_workspace (4)
+PASS node tools/replay-mixed-stroke.mjs OUTPUT R50_PKG edges (R44, both widths)
+PASS node tools/replay-mixed-stroke.mjs OUTPUT R50_PKG paint (R41, both widths)
+PASS node tools/replay-mixed-stroke.mjs OUTPUT R50_PKG verify (R38, both widths)
+PASS node tools/replay-mixed-inspector.mjs OUTPUT R50_PKG verify (R34, both widths)
+PASS OPENPENCIL_R29_NAMED_INTER=1 OPENPENCIL_R29_NARROW=1 OPENPENCIL_R29_BATCH=r25-boundary OPENPENCIL_R29_VERIFY=1 node tools/replay-auto-leading-product.mjs OUTPUT R50_PKG
+  Auto H=38, baselines 16 and 35, 150% H=48, W=92 Roboto H=19.
+PASS OPENPENCIL_R29_PUBLIC_INTER=PUBLIC_INTER_SCRATCH OPENPENCIL_R29_VERIFY=1 cargo test --locked --offline -p op-host-native --features gl-host,bundled-design-fonts --test auto_leading_matrix -- --nocapture
+PASS cargo fmt --all -- --check, node --check on changed replay scripts, git diff --check.
+PASS python3 tools/check-duplication.py (existing baseline unchanged).

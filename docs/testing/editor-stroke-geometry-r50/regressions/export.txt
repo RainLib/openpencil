@@ -1,0 +1,36 @@
+    Blocking waiting for file lock on artifact directory
+   Compiling bindgen v0.72.1
+   Compiling tiny-skia v0.12.0
+   Compiling rustix v1.1.6
+   Compiling op-preview-contracts v0.8.6 (/Users/will/orca/workspaces/openpencil/op-pen-workspace-rebuild/crates/op-preview-contracts)
+   Compiling num-rational v0.4.2
+   Compiling jian-core v0.0.1 (/Users/will/orca/workspaces/openpencil/op-pen-workspace-rebuild/vendor/jian/crates/jian-core)
+   Compiling op-collab v0.8.6 (/Users/will/orca/workspaces/openpencil/op-pen-workspace-rebuild/crates/op-collab)
+   Compiling rusty_h264-decoder v0.17.2
+   Compiling op-auth-bridge v0.8.6 (/Users/will/orca/workspaces/openpencil/op-pen-workspace-rebuild/crates/op-auth-bridge)
+   Compiling zip v9.0.5
+   Compiling mp4 v0.14.0
+   Compiling resvg v0.48.1
+   Compiling skia-bindings v0.97.2
+   Compiling tempfile v3.27.0
+   Compiling jian-widgets v0.0.1 (/Users/will/orca/workspaces/openpencil/op-pen-workspace-rebuild/vendor/jian/crates/jian-widgets)
+   Compiling op-editor-core v0.8.6 (/Users/will/orca/workspaces/openpencil/op-pen-workspace-rebuild/crates/op-editor-core)
+   Compiling jian-scene v0.0.1 (/Users/will/orca/workspaces/openpencil/op-pen-workspace-rebuild/vendor/jian/crates/jian-scene)
+   Compiling skia-safe v0.97.2
+   Compiling jian-skia v0.0.1 (/Users/will/orca/workspaces/openpencil/op-pen-workspace-rebuild/vendor/jian/crates/jian-skia)
+   Compiling op-codegen v0.8.6 (/Users/will/orca/workspaces/openpencil/op-pen-workspace-rebuild/crates/op-codegen)
+   Compiling op-pen-loader v0.8.6 (/Users/will/orca/workspaces/openpencil/op-pen-workspace-rebuild/crates/op-pen-loader)
+   Compiling op-editor-host-core v0.8.6 (/Users/will/orca/workspaces/openpencil/op-pen-workspace-rebuild/crates/op-editor-host-core)
+   Compiling op-audio v0.8.6 (/Users/will/orca/workspaces/openpencil/op-pen-workspace-rebuild/crates/op-audio)
+   Compiling op-editor-ui v0.8.6 (/Users/will/orca/workspaces/openpencil/op-pen-workspace-rebuild/crates/op-editor-ui)
+   Compiling op-preview-core v0.8.6 (/Users/will/orca/workspaces/openpencil/op-pen-workspace-rebuild/crates/op-preview-core)
+   Compiling op-motion-export v0.8.6 (/Users/will/orca/workspaces/openpencil/op-pen-workspace-rebuild/crates/op-motion-export)
+   Compiling op-host-native v0.8.6 (/Users/will/orca/workspaces/openpencil/op-pen-workspace-rebuild/crates/op-host-native)
+   Compiling op-render-export v0.8.6 (/Users/will/orca/workspaces/openpencil/op-pen-workspace-rebuild/crates/op-render-export)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 54.36s
+     Running tests/stroke_geometry_routes.rs (target/debug/deps/stroke_geometry_routes-c9597099d1bd9901)
+
+running 1 test
+test file_png_svg_and_play_projection_still_use_legacy_stroke_geometry ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.26s

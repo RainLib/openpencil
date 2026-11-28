@@ -62,6 +62,8 @@ mod legacy_layers;
 mod node_layers;
 #[path = "canvas_viewport_paint/path_points.rs"]
 mod path_points;
+#[path = "canvas_viewport_paint/rect_join.rs"]
+mod rect_join;
 #[path = "canvas_viewport_paint/reveal.rs"]
 mod reveal;
 #[path = "canvas_viewport_paint/shapes.rs"]
