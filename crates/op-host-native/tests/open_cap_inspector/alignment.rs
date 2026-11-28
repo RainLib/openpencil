@@ -40,7 +40,7 @@ impl RailCapture {
             assert_eq!(node.supports_action(Action::Focus), !disabled);
             assert_eq!(node.supports_action(Action::Click), !disabled);
             let b = node.bounds().unwrap();
-            assert_eq!((b.y0, b.y1), (154.0, 178.0));
+            assert_eq!((b.y0, b.y1), (193.0, 217.0));
             boxes.push([b.x0, b.y0, b.x1, b.y1]);
         }
         boxes

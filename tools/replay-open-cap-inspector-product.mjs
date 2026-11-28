@@ -150,7 +150,7 @@ export async function replayOpenCapInspector({b,trace,fixture,out,work,tag,paths
     await screen('r67-below-fold');
     // Real short rail: scroll only as far as Width. Cap still cannot
     // receive a pointer press until the host moves it into view.
-    const shortWidthScroll=122;
+    const shortWidthScroll=161;
     await wheel(shortWidthScroll*2,short);
     assert.equal(await by(CAP),undefined,'scroll Width into view before Cap');
     await click([widthPoint[0],546]);await ime();
@@ -162,7 +162,7 @@ export async function replayOpenCapInspector({b,trace,fixture,out,work,tag,paths
     await key('Escape');await focus(CAP);
     await wheel(-1600,short);
     await until(async()=>!await by(CAP),'back at the top of the short rail');
-    await wheel(342,short);
+    await wheel(420,short);
     const wheelBox=(await until(()=>by(CAP),'wheel exposes the clipped Cap')).b;
     assert.equal(wheelBox[2]-wheelBox[0],78.5);
     assert.equal(wheelBox[3]-wheelBox[1],24);

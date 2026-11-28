@@ -8,6 +8,7 @@ import {capEnd,corners,directedCapEnd,strokePixels} from './replay-stroke-geomet
 import {probeOpenCapInspector} from './replay-open-cap-inspector-pen.mjs';
 import {probeStrokeUpstream} from './replay-stroke-upstream-pen.mjs';
 import {probeOpenPathHeader} from './replay-open-path-header-pen.mjs';
+import {probePathContextReference} from './replay-open-path-context-pen.mjs';
 
 const [,,out]=process.argv;
 assert.ok(out,'Usage: node tools/replay-stroke-geometry-pen.mjs OUTPUT');
@@ -219,9 +220,10 @@ await withChrome(async({cdp,js,size,stable,move,click,drag,key,shot})=>{
     if(process.env.OPENPENCIL_R70_REFERENCE){
       await probeStrokeUpstream({log,save,rows,controls,guard,click,stable,cdp,js,size});
     }
-    if(process.env.OPENPENCIL_R71_REFERENCE){
+    if(process.env.OPENPENCIL_R71_REFERENCE||process.env.OPENPENCIL_R74_REFERENCE){
       await probeOpenPathHeader({log,save,rows,guard,click,stable,cdp,js,size,key,press,ensureStroke,
-        nested:path,rectangle:shape});
+        nested:path,rectangle:shape,move,out,
+        contextReplay:process.env.OPENPENCIL_R74_REFERENCE?probePathContextReference:null});
     }
     if(process.env.OPENPENCIL_R64_REFERENCE){
       await probeOpenCapInspector({log,save,rows,controls,headers,stroke,widthField,edge,
@@ -232,6 +234,6 @@ await withChrome(async({cdp,js,size,stable,move,click,drag,key,shot})=>{
     await save('diagnostic');
     throw error;
   }finally{
-    await log('trusted-input',{events:await js('r50Input')});
+    await log('trusted-input',{events:await js('window.r50Input??[]')});
   }
 });

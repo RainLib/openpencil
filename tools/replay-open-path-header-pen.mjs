@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {until} from './replay-layer-tree-browser.mjs';
 
 export async function probeOpenPathHeader({log,save,rows,guard,click,stable,cdp,js,size,key,press,
-  ensureStroke,nested,rectangle}){
+  ensureStroke,nested,rectangle,move,out,contextReplay}){
   const settle=async()=>{await new Promise(r=>setTimeout(r,180));await stable();};
   const at=({box:[x,y,w,h]})=>[x+w/2,y+h/2];
   const match=(a,b)=>a.label===b.label&&a.level===b.level;
@@ -66,6 +66,8 @@ export async function probeOpenPathHeader({log,save,rows,guard,click,stable,cdp,
     await settle();
     if(open)await until(async()=>context(await inspect())?.expanded==='true','real Context opens');
   };
+  if(contextReplay)return contextReplay({log,save,rows,guard,click,stable,cdp,js,size,key,move,out,
+    root,nested,rectangle,settle,at,select,inspect,context,information,sections,disclose});
   for(const [w,h] of [[1298,1029],[820,700]]){
     await size(w,h);await settle();
     const collect=async(name,control=null)=>{

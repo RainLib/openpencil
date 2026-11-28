@@ -34,7 +34,7 @@ export async function replayOpenPathAlignment({b,trace,fixture,paths,out,work,ta
   const check=async disabled=>{
     const entries=await until(async()=>{const a=await actual();return a.length===6&&a;},'six painted alignment actions');
     assert.deepEqual(entries.map(e=>[e.n,e.r,e.disabled==='true']),NAMES.map(n=>[n,'button',disabled]));
-    assert.ok(entries.every(e=>e.b[1]===154&&e.b[3]===178));
+    assert.ok(entries.every(e=>e.b[1]===193&&e.b[3]===217));
     return entries;
   };
   const select=async(label,modifiers=0)=>{

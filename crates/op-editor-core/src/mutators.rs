@@ -224,6 +224,7 @@ impl EditorState {
             self.editor_ui.image_panel.close_popovers();
             self.editor_ui.image_crop_editing = None;
             self.editor_ui.path_alignment_focus = None;
+            self.editor_ui.path_context_focus = None;
             self.selection = next;
         }
     }
@@ -237,6 +238,7 @@ impl EditorState {
         self.editor_ui.image_panel.close_popovers();
         self.editor_ui.image_crop_editing = None;
         self.editor_ui.path_alignment_focus = None;
+        self.editor_ui.path_context_focus = None;
         if let Some(pos) = self.selection.set.iter().position(|n| *n == id) {
             self.selection.set.remove(pos);
             self.selection.anchor = self.selection.set.last().cloned().unwrap_or(NodeId::NONE);
@@ -253,6 +255,7 @@ impl EditorState {
         }
         self.editor_ui.image_crop_editing = None;
         self.editor_ui.path_alignment_focus = None;
+        self.editor_ui.path_context_focus = None;
         self.selection = SelectionState::empty();
     }
 
@@ -277,6 +280,7 @@ impl EditorState {
         if self.selection.anchor != next_anchor || self.selection.set != ids {
             self.editor_ui.image_panel.close_popovers();
             self.editor_ui.path_alignment_focus = None;
+            self.editor_ui.path_context_focus = None;
         }
         self.selection.anchor = next_anchor;
         self.selection.set = ids;

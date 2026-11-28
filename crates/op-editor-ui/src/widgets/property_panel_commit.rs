@@ -377,7 +377,11 @@ pub fn workspace_text_inspector_ime_rect(
     let visible = panel.visible_sections();
     let scrolled = panel.scrolled_rect(logical);
     let open_stroke = visible.open_stroke_cap && matches!(focus, F::StrokeHex | F::StrokeWidth);
-    let row = if open_stroke {
+    let row = if focus == F::NodeContext && visible.path_context.is_some() {
+        super::property_panel::path_context::section(scrolled, visible)?
+            .input()?
+            .1
+    } else if open_stroke {
         super::property_panel::open_stroke_cap::focused_input_rect(&panel, scrolled, focus)?
     } else if panel.mixed.is_some() {
         ShapeLayout::new(scrolled, visible)?
@@ -400,6 +404,7 @@ pub fn workspace_text_inspector_ime_rect(
     }
     let inset = match focus {
         F::StrokeOpacity => 7.0,
+        F::NodeContext => 8.0,
         F::StrokeHex if open_stroke => 30.0,
         _ => 24.0,
     };
@@ -409,7 +414,7 @@ pub fn workspace_text_inspector_ime_rect(
     ))
 }
 
-fn seed_workspace_input(
+pub(crate) fn seed_workspace_input(
     state: &mut EditorState,
     focus: PropertyFocus,
     initial: String,
@@ -743,9 +748,11 @@ pub(crate) fn store_shader_result(
             });
 }
 
-/// Code can contain line comments, so paste the whole draft without the
-/// single-line clipboard route dropping the newlines after `//`.
-pub fn paste_shader_source(state: &mut EditorState, text: &str, now_ms: u64) -> Option<bool> {
+/// Preserve newlines in Context and shader source without widening legacy single-line inputs.
+pub fn paste_property_multiline(state: &mut EditorState, text: &str, now_ms: u64) -> Option<bool> {
+    if let Some(changed) = super::property_panel::path_context::insert(state, text, now_ms) {
+        return Some(changed);
+    }
     if !matches!(
         state.ui.property_focus,
         Some(PropertyFocus::ShaderSource(_))

@@ -16,10 +16,11 @@ import {actualFileDownloads,rasterizeDownloadedSvg} from './replay-file-image-do
 import {replayOpenCapInspector} from './replay-open-cap-inspector-product.mjs';
 import {replayStrokeUpstream} from './replay-stroke-upstream-product.mjs';
 import {replayOpenPathAlignment} from './replay-open-path-alignment-product.mjs';
+import {replayOpenPathContext} from './replay-open-path-context-product.mjs';
 
 const [,,target,bundleArg,mode='verify']=process.argv;
-assert.ok(target&&bundleArg&&['observe','verify','inspector','inspector-reopen','upstream','alignment','alignment-reopen'].includes(mode),
-  'node tools/replay-open-cap-product.mjs OUTPUT BUNDLE [observe|verify|inspector|inspector-reopen|upstream|alignment|alignment-reopen]');
+assert.ok(target&&bundleArg&&['observe','verify','inspector','inspector-reopen','upstream','alignment','alignment-reopen','context','context-reopen'].includes(mode),
+  'node tools/replay-open-cap-product.mjs OUTPUT BUNDLE [observe|verify|inspector|inspector-reopen|upstream|alignment|alignment-reopen|context|context-reopen]');
 const deck=process.env.OPENPENCIL_R56_PLAY==='deck';
 const repo=fileURLToPath(new URL('..',import.meta.url));
 const daemon=resolve(process.env.OPENPENCIL_REPLAY_DAEMON??'target/debug/op-host-web-server');
@@ -28,8 +29,11 @@ const authored=process.env.OPENPENCIL_R64_AUTHORED_DIR;
 if(mode==='inspector-reopen')assert.ok(authored,'Set OPENPENCIL_R64_AUTHORED_DIR to the Inspector replay output');
 const pathAuthored=process.env.OPENPENCIL_R71_AUTHORED_DIR;
 if(mode==='alignment-reopen')assert.ok(pathAuthored,'Set OPENPENCIL_R71_AUTHORED_DIR to the alignment replay output');
+const contextAuthored=process.env.OPENPENCIL_R74_AUTHORED_DIR;
+if(mode==='context-reopen')assert.ok(contextAuthored,'Set OPENPENCIL_R74_AUTHORED_DIR to the context replay output');
 const out=resolve(target),bundle=await realpath(bundleArg);
-const sourceName=mode.startsWith('alignment')?'editor-open-path-alignment.op':
+const customPath=mode.startsWith('alignment')||mode.startsWith('context');
+const sourceName=customPath?'editor-open-path-alignment.op':
   mode==='upstream'?'editor-open-stroke-upstream.op':'editor-open-cap-geometry.op';
 const fixture=JSON.parse(await readFile(join(repo,'docs/testing/fixtures',sourceName),'utf8'));
 const styles=['none','round','square'];
@@ -46,7 +50,7 @@ await mkdir(out,{recursive:true});
 
 function source(cap){
   const doc=structuredClone(fixture);
-  if(mode==='upstream'||mode.startsWith('alignment'))return doc;
+  if(mode==='upstream'||customPath)return doc;
   if(deck)doc.editorMeta.scenario='slides';
   for(const n of nodes(doc))if(n.id!=='r56-unset'&&n.stroke)n.stroke.cap=cap;
   return doc;
@@ -117,7 +121,7 @@ for(const [width,height] of [[1298,1029],[820,700]])for(const dpr of [1,2]){
     const {cdp,js,events,size,click,key,stable,shot,move}=b;
     const trace={mode,deck,width,height,dpr,stages:{}};
     const write=async(name,data)=>writeFile(join(out,tag+'-'+name+'.png'),Buffer.from(data,'base64'));
-    const ui=()=>js("Array.from(document.querySelectorAll('[data-op-a11y-id]'),e=>({id:e.dataset.opA11yId,n:e.getAttribute('aria-label'),r:e.getAttribute('role'),sel:e.getAttribute('aria-selected'),value:e.getAttribute('aria-description'),expanded:e.getAttribute('aria-expanded'),disabled:e.getAttribute('aria-disabled'),b:e.dataset.opBounds.split(',').map(Number)}))");
+    const ui=()=>js("Array.from(document.querySelectorAll('[data-op-a11y-id]'),e=>({id:e.dataset.opA11yId,n:e.getAttribute('aria-label'),r:e.getAttribute('role'),sel:e.getAttribute('aria-selected'),value:e.getAttribute('aria-description'),expanded:e.getAttribute('aria-expanded'),disabled:e.getAttribute('aria-disabled'),multiline:e.getAttribute('aria-multiline'),b:e.dataset.opBounds.split(',').map(Number)}))");
     const by=async id=>(await ui()).find(e=>e.id===String(id));
     const row=n=>until(async()=> (await ui()).find(e=>e.r==='treeitem'&&e.n===n),n,20000);
     const clear=async()=>{
@@ -170,6 +174,12 @@ for(const [width,height] of [[1298,1029],[820,700]])for(const dpr of [1,2]){
     const download=await actualFileDownloads({b,width,height,dpr,tag,work,out,fileChoice});
     await js(`(()=>{window.capInputs=[];for(const type of ['pointerdown','keydown','focusin'])document.addEventListener(type,e=>window.capInputs.push({type,key:e.key??null,x:e.clientX??null,y:e.clientY??null,trusted:e.isTrusted,a11y:e.target.dataset?.opA11yId??null}),true);})()`);
     try {
+      if(mode.startsWith('context')){
+        trace.context=await replayOpenPathContext({b,trace,fixture,paths,out,work,tag,ui,by,row,
+          authored:mode==='context-reopen'?contextAuthored:null,open,clear,fileChoice,paletteUndo,saveShot:write});
+        console.log(tag,'real Path Context',mode,'PASS');
+        return;
+      }
       if(mode.startsWith('alignment')){
         trace.alignment=await replayOpenPathAlignment({b,trace,fixture,paths,out,work,tag,ui,by,row,
           authored:mode==='alignment-reopen'?pathAuthored:null,open,clear,fileChoice,paletteUndo,saveShot:write});

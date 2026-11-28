@@ -1,0 +1,51 @@
+{
+  "base": "53f6a327d",
+  "pen": [
+    {"stage":"r74-1298-root-empty","viewport":[1298,1029,2],"level":1,"section":[124,39],"alignment":[163,200],"expanded":"false","text":null,"inputBox":null,"focus":null},
+    {"stage":"r74-1298-root-opened","viewport":[1298,1029,2],"level":1,"section":[124,107.984375],"alignment":[231.984375,268.984375],"expanded":"true","text":"","inputBox":[1085,161,191,56],"focus":"BUTTON"},
+    {"stage":"r74-1298-nested-empty","viewport":[1298,1029,2],"level":2,"section":[124,39],"alignment":[163,200],"expanded":"false","text":null,"inputBox":null,"focus":null},
+    {"stage":"r74-1298-nested-opened","viewport":[1298,1029,2],"level":2,"section":[124,108],"alignment":[232,269],"expanded":"true","text":"","inputBox":[1085,161,191,56],"focus":"BUTTON"},
+    {"stage":"r74-820-root-empty","viewport":[820,700,2],"level":1,"section":[124,39],"alignment":[163,200],"expanded":"false","text":null,"inputBox":null,"focus":null},
+    {"stage":"r74-820-root-opened","viewport":[820,700,2],"level":1,"section":[124,108],"alignment":[232,269],"expanded":"true","text":"","inputBox":[607,161,191,56],"focus":"BUTTON"},
+    {"stage":"r74-820-nested-empty","viewport":[820,700,2],"level":2,"section":[124,39],"alignment":[163,200],"expanded":"false","text":null,"inputBox":null,"focus":null},
+    {"stage":"r74-820-nested-opened","viewport":[820,700,2],"level":2,"section":[124,107.984375],"alignment":[231.984375,268.984375],"expanded":"true","text":"","inputBox":[607,161,191,56],"focus":"BUTTON"},
+    {"stage":"r74-1298-root-enter","viewport":[1298,1029,2],"level":1,"section":[124,108],"alignment":[232,269],"expanded":"true","text":"R74 root 1298\nSecond line 中文","inputBox":[1085,161,191,56],"focus":"TEXTAREA"},
+    {"stage":"r74-1298-root-typed","viewport":[1298,1029,2],"level":1,"section":[124,108],"alignment":[232,269],"expanded":"true","text":"R74 root 1298\nSecond line 中文","inputBox":[1085,161,191,56],"focus":"TEXTAREA"},
+    {"stage":"r74-1298-root-escape","viewport":[1298,1029,2],"level":1,"section":[124,108],"alignment":[232,269],"expanded":"true","text":"R74 root 1298\nSecond line 中文","inputBox":[1085,161,191,56],"focus":"TEXTAREA"},
+    {"stage":"r74-1298-root-selected-again","viewport":[1298,1029,2],"level":1,"section":[124,108],"alignment":[232,269],"expanded":"true","text":"","inputBox":[1085,161,191,56],"focus":"BUTTON"},
+    {"stage":"r74-1298-root-committed","viewport":[1298,1029,2],"level":1,"section":[124,108],"alignment":[232,269],"expanded":"true","text":"R74 root 1298\nSecond line 中文\nSaved candidate","inputBox":[1085,161,191,56],"focus":null},
+    {"stage":"r74-1298-nested-enter","viewport":[1298,1029,2],"level":2,"section":[124,108],"alignment":[232,269],"expanded":"true","text":"R74 nested 1298\nSecond line 中文","inputBox":[1085,161,191,56],"focus":"TEXTAREA"},
+    {"stage":"r74-1298-nested-typed","viewport":[1298,1029,2],"level":2,"section":[124,108],"alignment":[232,269],"expanded":"true","text":"R74 nested 1298\nSecond line 中文","inputBox":[1085,161,191,56],"focus":"TEXTAREA"},
+    {"stage":"r74-1298-nested-escape","viewport":[1298,1029,2],"level":2,"section":[124,108],"alignment":[232,269],"expanded":"true","text":"R74 nested 1298\nSecond line 中文","inputBox":[1085,161,191,56],"focus":"TEXTAREA"},
+    {"stage":"r74-1298-nested-selected-again","viewport":[1298,1029,2],"level":2,"section":[124,107.984375],"alignment":[231.984375,268.984375],"expanded":"true","text":"","inputBox":[1085,161,191,56],"focus":"BUTTON"},
+    {"stage":"r74-1298-nested-committed","viewport":[1298,1029,2],"level":2,"section":[124,108],"alignment":[232,269],"expanded":"true","text":"R74 nested 1298\nSecond line 中文\nSaved candidate","inputBox":[1085,161,191,56],"focus":null},
+    {"stage":"r74-820-root-typed","viewport":[820,700,2],"level":1,"section":[124,108],"alignment":[232,269],"expanded":"true","text":"R74 root 820\nSecond line 中文","inputBox":[607,161,191,56],"focus":"TEXTAREA"},
+    {"stage":"r74-820-root-escape","viewport":[820,700,2],"level":1,"section":[124,108],"alignment":[232,269],"expanded":"true","text":"R74 root 820\nSecond line 中文","inputBox":[607,161,191,56],"focus":"TEXTAREA"},
+    {"stage":"r74-820-root-selected-again","viewport":[820,700,2],"level":1,"section":[124,108],"alignment":[232,269],"expanded":"true","text":"R74 root 1298\nSecond line 中文\nSaved candidate","inputBox":[607,161,191,56],"focus":null},
+    {"stage":"r74-820-root-committed","viewport":[820,700,2],"level":1,"section":[124,108],"alignment":[232,269],"expanded":"true","text":"R74 root 820\nSecond line 中文\nSaved candidate","inputBox":[607,161,191,56],"focus":null},
+    {"stage":"r74-820-nested-typed","viewport":[820,700,2],"level":2,"section":[124,108],"alignment":[232,269],"expanded":"true","text":"R74 nested 820\nSecond line 中文","inputBox":[607,161,191,56],"focus":"TEXTAREA"},
+    {"stage":"r74-820-nested-escape","viewport":[820,700,2],"level":2,"section":[124,108],"alignment":[232,269],"expanded":"true","text":"R74 nested 820\nSecond line 中文","inputBox":[607,161,191,56],"focus":"TEXTAREA"},
+    {"stage":"r74-820-nested-selected-again","viewport":[820,700,2],"level":2,"section":[124,108],"alignment":[232,269],"expanded":"true","text":"R74 nested 1298\nSecond line 中文\nSaved candidate","inputBox":[607,161,191,56],"focus":null},
+    {"stage":"r74-820-nested-committed","viewport":[820,700,2],"level":2,"section":[124,108],"alignment":[232,269],"expanded":"true","text":"R74 nested 820\nSecond line 中文\nSaved candidate","inputBox":[607,161,191,56],"focus":null}
+  ],
+  "copies": [
+    {"w":1298,"kind":"root","keys":["type","id","x","y","context","geometry","width","height","stroke","strokeWidth"],"context":"R74 root 1298\nSecond line 中文\nSaved candidate"},
+    {"w":1298,"kind":"nested","keys":["type","id","x","y","context","geometry","width","height","stroke","strokeWidth","strokeLinecap"],"context":"R74 nested 1298\nSecond line 中文\nSaved candidate"},
+    {"w":820,"kind":"root","keys":["type","id","x","y","context","geometry","width","height","stroke","strokeWidth"],"context":"R74 root 820\nSecond line 中文\nSaved candidate"},
+    {"w":820,"kind":"nested","keys":["type","id","x","y","context","geometry","width","height","stroke","strokeWidth","strokeLinecap"],"context":"R74 nested 820\nSecond line 中文\nSaved candidate"}
+  ],
+  "offlineReload": {"stage":"r74-offline-reload","editor":true,"status":{"online":false,"canvas":true,"layerCount":0,"offlineError":true},"sameScratch":false,"values":[],"notesVerified":false},
+  "web": [
+    {"run":"web-context","viewport":[1298,1029,2],"context":{"rootNote":"Root note\n第二行","childNote":">Nested note\nFrame context","exactUndoRedo":true,"shortTab":null,"closed":[1085,127,1276,149],"noteRect":[1085,155,1276,211],"collapsedGeometry":{"alignmentTop":193,"capTop":741,"widthTop":695,"scroll":0,"capAtTop":[1169.5,741,1248,765],"visibleCap":[1169.5,741,1248,765],"imeY":719},"expandedGeometry":{"alignmentTop":262,"capTop":810,"widthTop":764,"scroll":0,"capAtTop":[1169.5,810,1248,834],"visibleCap":[1169.5,810,1248,834],"imeY":788}}},
+    {"run":"web-context","viewport":[820,700,2],"context":{"rootNote":"Root note\n第二行","childNote":">Nested note\nFrame context","exactUndoRedo":true,"shortTab":{"viewport":[820,578],"cap":[691.5,542,770,566]},"closed":[607,127,798,149],"noteRect":[607,155,798,211],"collapsedGeometry":{"alignmentTop":193,"capTop":741,"widthTop":695,"scroll":100,"capAtTop":null,"visibleCap":[691.5,641,770,665],"imeY":619},"expandedGeometry":{"alignmentTop":262,"capTop":810,"widthTop":764,"scroll":160,"capAtTop":null,"visibleCap":[691.5,650,770,674],"imeY":628}}},
+    {"run":"web-context-cold","viewport":[1298,1029,2],"context":{"freshProfile":true,"rootNote":"Root note\n第二行","childNote":">Nested note\nFrame context","collapseIsUiOnly":true,"reopenedGeometry":{"alignmentTop":262,"capTop":810,"widthTop":764,"scroll":0,"capAtTop":[1169.5,810,1248,834],"visibleCap":[1169.5,810,1248,834],"imeY":788}}},
+    {"run":"web-context-cold","viewport":[820,700,2],"context":{"freshProfile":true,"rootNote":"Root note\n第二行","childNote":">Nested note\nFrame context","collapseIsUiOnly":true,"reopenedGeometry":{"alignmentTop":262,"capTop":810,"widthTop":764,"scroll":160,"capAtTop":null,"visibleCap":[691.5,650,770,674],"imeY":628}}}
+  ],
+  "native": [
+    {"viewport":[1298,1029],"dpr":2,"notes":["Root note\n第二行",">Nested note\nFrame context"],"alignmentY":[193,262],"short":null,"exactUndoRedo":true,"nativeHostCold":true},
+    {"viewport":[820,700],"dpr":2,"notes":["Root note\n第二行",">Nested note\nFrame context"],"alignmentY":[193,262],"short":{"viewport":[820,578],"cap":[691.5,542,770,566]},"exactUndoRedo":true,"nativeHostCold":true}
+  ],
+  "shortCollapsedNative": {"viewport":[820,578],"dpr":2,"unscrolledTop":741,"hiddenAtStart":true,"wheelToWidth":161,"tabScroll":199,"tabBox":[691.5,542,770,566],"wheelScroll":265,"wheelBox":[691.5,476,770,500],"maxScroll":551,"effectsPoint":[788,246],"effectsHit":true},
+  "negativeScreensPngEquality": 32,
+  "oldFilesByteEquality": 21
+}

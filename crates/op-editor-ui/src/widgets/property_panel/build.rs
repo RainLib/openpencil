@@ -259,8 +259,10 @@ impl PropertyPanel {
             }
             panel.shape = authored_node
                 .and_then(|node| super::shape::ShapeProfile::for_node(state, node, &panel));
-            if panel.shape.is_some() {
+            if panel.shape.is_some() || panel.path_context.is_some() {
                 panel.shape_context = node.base().explain.clone().unwrap_or_default();
+            }
+            if panel.shape.is_some() {
                 super::shape_paint::style_theme(&mut panel.theme);
             }
             if let Some(target) = authored_ref_target {
@@ -391,11 +393,13 @@ impl PropertyPanel {
         // overlap the next section's action row.
         let action_hover_blocked =
             ui.effect_add_picker_open || ui.interaction_menu_open || ui.compositing_picker.open;
+        let path_alignment = super::path_alignment::for_selection(state);
         Self {
             id: WidgetId::new(2000),
             density_scale,
             shape: None,
-            path_alignment: super::path_alignment::for_selection(state),
+            path_alignment,
+            path_context: path_alignment.map(|_| super::path_context::for_state(state)),
             mixed: None,
             open_stroke_cap: None,
             stroke_edge_focus: None,

@@ -294,6 +294,11 @@ impl WidgetHostNative {
             self.mark_dirty();
             return true;
         }
+        if self.editor_state.ui.property_focus == Some(op_editor_core::PropertyFocus::NodeContext)
+            && self.insert_multiline_property_text(text)
+        {
+            return true;
+        }
         let mut consumed = false;
         for ch in text.chars() {
             if !ch.is_control() && self.apply_text(ch) {

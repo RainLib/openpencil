@@ -126,9 +126,8 @@ impl WidgetHost {
     }
 
     /// Route a multi-character text payload (IME commit, clipboard paste)
-    /// into whichever input owns the keyboard. The built-in provider Model
-    /// list preserves normalized newlines; all other fields retain their
-    /// existing single-line and per-character filters.
+    /// into whichever input owns the keyboard. Multiline controls accept
+    /// normalized newlines, while single-line inputs retain their filters.
     pub fn apply_paste_text(&mut self, text: &str) -> bool {
         if self.insert_editor_navigation_text(text) {
             return true;
@@ -147,11 +146,13 @@ impl WidgetHost {
             }
             return changed;
         }
-        if let Some(changed) = op_editor_ui::widgets::property_panel_commit::paste_shader_source(
-            &mut self.editor_state,
-            text,
-            self.now_ms,
-        ) {
+        if let Some(changed) =
+            op_editor_ui::widgets::property_panel_commit::paste_property_multiline(
+                &mut self.editor_state,
+                text,
+                self.now_ms,
+            )
+        {
             if changed {
                 self.mark_dirty();
             }

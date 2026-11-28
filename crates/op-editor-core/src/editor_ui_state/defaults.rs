@@ -72,6 +72,7 @@ impl Default for EditorUiState {
             property_panel_scroll: Default::default(),
             mixed_stroke_edge: None,
             path_alignment_focus: None,
+            path_context_focus: None,
             open_stroke_cap_layout: None,
             layer_pages_scroll: Default::default(),
             layer_layers_scroll: Default::default(),

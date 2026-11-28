@@ -1,0 +1,129 @@
+{
+  "version": "1.1",
+  "name": "Horizontal Path Alignment",
+  "pages": [
+    {
+      "id": "r71-page",
+      "name": "Alignment",
+      "children": [
+        {
+          "type": "frame",
+          "id": "r56-board",
+          "name": "Alignment Frame",
+          "x": 0.0,
+          "y": 0.0,
+          "width": 252.0,
+          "height": 240.0,
+          "layout": "none",
+          "clipContent": true,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#FFFFFF"
+            }
+          ],
+          "children": [
+            {
+              "type": "rectangle",
+              "id": "r70-rect",
+              "name": "Filled Rectangle",
+              "x": 157.0,
+              "y": 12.0,
+              "width": 80.0,
+              "height": 42.0,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#CCCCCC"
+                }
+              ],
+              "stroke": {
+                "thickness": 3.0,
+                "align": "inside",
+                "fill": [
+                  {
+                    "type": "solid",
+                    "color": "#111111"
+                  }
+                ]
+              },
+              "children": []
+            },
+            {
+              "type": "path",
+              "id": "r56-path",
+              "name": "Open Horizontal",
+              "explain": ">Nested note\nFrame context",
+              "x": 50.0,
+              "y": 56.0,
+              "d": "M12 -5 L154 -5",
+              "closed": false,
+              "width": 142.0,
+              "height": 1.0,
+              "stroke": {
+                "thickness": 24.0,
+                "align": "center",
+                "cap": "none",
+                "fill": [
+                  {
+                    "type": "solid",
+                    "color": "#000000"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "line",
+              "id": "r56-line",
+              "name": "Open Diagonal",
+              "x": 53.0,
+              "y": 108.0,
+              "x2": 105.0,
+              "y2": 68.0,
+              "stroke": {
+                "thickness": 24.0,
+                "align": "center",
+                "cap": "none",
+                "fill": [
+                  {
+                    "type": "solid",
+                    "color": "#000000"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "path",
+          "id": "r71-root",
+          "name": "Root Horizontal",
+          "explain": "Root note\n第二行",
+          "x": 50.0,
+          "y": 280.0,
+          "d": "M12 -5 L154 -5",
+          "closed": false,
+          "width": 142.0,
+          "height": 0.0,
+          "stroke": {
+            "thickness": 24.0,
+            "align": "center",
+            "cap": "none",
+            "fill": [
+              {
+                "type": "solid",
+                "color": "#CCCCCC"
+              }
+            ]
+          }
+        }
+      ],
+      "backgroundColor": "#18181B"
+    }
+  ],
+  "children": [],
+  "editorMeta": {
+    "activePageIndex": 0,
+    "preserveAuthoredGeometry": false
+  }
+}

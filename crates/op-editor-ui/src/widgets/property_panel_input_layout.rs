@@ -98,6 +98,10 @@ pub fn editable_input_rects_with_interactions(
         }
         let variant_y = y;
         y += SECTION_HEADER_HEIGHT + visible.variant_rows.height();
+        rects = super::property_panel::path_context::section(panel_rect, visible)
+            .and_then(|s| s.input())
+            .into_iter()
+            .collect();
         if let Some(section) = super::property_panel::path_alignment::section(panel_rect, visible) {
             y = section.bottom() + SECTION_HEADER_HEIGHT;
         }
@@ -127,11 +131,11 @@ pub fn editable_input_rects_with_interactions(
             },
         );
         y += INPUT_HEIGHT;
-        rects = vec![
+        rects.extend([
             (PropertyFocus::PositionX, x_rect),
             (PropertyFocus::PositionY, y_rect),
             (PropertyFocus::Rotation, rotation_rect),
-        ];
+        ]);
         visible
             .variant_rows
             .push_input_rects(&mut rects, x0, variant_y, w);

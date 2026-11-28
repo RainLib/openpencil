@@ -98,7 +98,7 @@ fn horizontal(path: &PathNode) -> bool {
         && b.handle_out.is_none()
 }
 
-fn available(state: &EditorState) -> bool {
+pub(super) fn available(state: &EditorState) -> bool {
     let ui = &state.editor_ui;
     crate::widgets::editor_navigation::search_available(state)
         && ui.editor_navigation.view.is_none()
@@ -121,18 +121,11 @@ pub(crate) fn section(
     panel: Rect,
     visible: crate::widgets::property_panel_layout::VisibleSections,
 ) -> Option<AlignmentSection> {
-    use crate::widgets::property_panel_inputs as inputs;
     visible.path_alignment?;
-    let y = panel.origin.y
-        + inputs::TAB_HEIGHT
-        + inputs::HEADER_HEIGHT
-        + if visible.create_component {
-            inputs::create_component_block_height(visible.component_button)
-        } else {
-            0.0
-        }
-        + visible.variant_rows.height();
-    Some(AlignmentSection::new(panel, y))
+    Some(AlignmentSection::new(
+        panel,
+        super::path_context::section(panel, visible)?.bottom(),
+    ))
 }
 
 pub(super) fn paint(cx: &mut PaintCx<'_>, panel: &PropertyPanel, section: AlignmentSection) {

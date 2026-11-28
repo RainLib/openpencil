@@ -5,7 +5,7 @@
 //! 800-line cap.
 
 use super::WidgetHostNative;
-use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
+use op_editor_ui::widgets::{editor_navigation_host::NavigationHost, property_panel_commit};
 
 impl WidgetHostNative {
     /// Paste `text` into the focused chat input — appended at the
@@ -87,14 +87,7 @@ impl WidgetHostNative {
             }
             return changed;
         }
-        if let Some(changed) = op_editor_ui::widgets::property_panel_commit::paste_shader_source(
-            &mut self.editor_state,
-            text,
-            self.now_ms,
-        ) {
-            if changed {
-                self.mark_dirty();
-            }
+        if self.insert_multiline_property_text(text) {
             return true;
         }
         let mut inserted = false;
@@ -107,6 +100,20 @@ impl WidgetHostNative {
             }
         }
         inserted
+    }
+
+    pub(super) fn insert_multiline_property_text(&mut self, text: &str) -> bool {
+        let Some(changed) = property_panel_commit::paste_property_multiline(
+            &mut self.editor_state,
+            text,
+            self.now_ms,
+        ) else {
+            return false;
+        };
+        if changed {
+            self.mark_dirty();
+        }
+        true
     }
 
     /// Cut the focused chat input — returns its text and empties the

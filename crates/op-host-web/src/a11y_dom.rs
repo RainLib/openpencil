@@ -165,7 +165,10 @@ impl A11yDomMirror {
                 .then(|| Self::node_id_for_target(&element))
                 .flatten()
         });
-        let alignment_focus = op_editor_ui::accessibility_regions::is_path_alignment_focus;
+        let path_focus = |id| {
+            op_editor_ui::accessibility_regions::is_path_alignment_focus(id)
+                || op_editor_ui::accessibility_regions::is_path_context_focus(id)
+        };
 
         // The mirror container stands in for the synthetic root. Remove
         // obsolete nodes from their actual parent, including modal children.
@@ -239,8 +242,8 @@ impl A11yDomMirror {
             let _ = self.container.focus();
             return;
         }
-        if run_settings
-            && tree.focus.0 == RUN_SETTINGS_SEARCH_ID
+        if (run_settings && tree.focus.0 == RUN_SETTINGS_SEARCH_ID
+            || op_editor_ui::accessibility_regions::is_path_context_text_focus(tree.focus.0))
             && self
                 .document
                 .active_element()
@@ -258,8 +261,8 @@ impl A11yDomMirror {
             || focus_file
             || focus_zoom
             || focus_stroke_edge
-            || alignment_focus(tree.focus.0)
-            || focused_id.is_some_and(|id| alignment_focus(id.0))
+            || path_focus(tree.focus.0)
+            || focused_id.is_some_and(|id| path_focus(id.0))
             || slides::is_control(tree.focus.0)
             || focused_id.is_some_and(|id| slides::is_control(id.0))
         {
@@ -381,6 +384,11 @@ impl A11yDomMirror {
         for (name, value) in [
             ("aria-selected", node.is_selected()),
             ("aria-expanded", node.is_expanded()),
+            (
+                "aria-multiline",
+                (node.role() == Role::MultilineTextInput).then_some(true),
+            ),
+            ("aria-readonly", node.is_read_only().then_some(true)),
             ("aria-modal", node.is_modal().then_some(true)),
             ("aria-disabled", node.is_disabled().then_some(true)),
             (
@@ -410,7 +418,9 @@ impl A11yDomMirror {
                 }
             }
         }
-        let _ = el.set_attribute("tabindex", if node.is_disabled() { "-1" } else { "0" });
+        let text_area = node.role() == Role::MultilineTextInput;
+        let can_focus = !node.is_disabled() && !(text_area && node.is_read_only());
+        let _ = el.set_attribute("tabindex", if can_focus { "0" } else { "-1" });
         if node.role() == Role::MenuItem {
             let _ = el.set_attribute("tabindex", "-1");
         }
@@ -475,10 +485,10 @@ impl A11yDomMirror {
             && Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
                 op_editor_ui::accessibility_regions::is_mixed_stroke_edge_focus(id.0)
             });
-        if stroke_edge {
+        if stroke_edge || text_area {
             let _ = el.set_attribute("aria-description", node.value().unwrap_or(""));
         }
-        let label = if editor_search || stroke_edge {
+        let label = if editor_search || stroke_edge || text_area {
             node.label()
         } else {
             node.value().or_else(|| node.label())
@@ -574,7 +584,7 @@ fn aria_role_for(role: Role) -> &'static str {
         Role::ListBox => "listbox",
         Role::ListBoxOption => "option",
         Role::ComboBox | Role::EditableComboBox => "combobox",
-        Role::TextInput => "textbox",
+        Role::TextInput | Role::MultilineTextInput => "textbox",
         Role::Search => "search",
         Role::Status => "status",
         Role::Menu => "menu",
@@ -607,6 +617,7 @@ fn tree_signature(tree: &TreeUpdate) -> u64 {
         node.label().unwrap_or("").hash(&mut h);
         node.value().unwrap_or("").hash(&mut h);
         node.is_selected().hash(&mut h);
+        node.is_read_only().hash(&mut h);
         if id.0 == slides::TREE {
             node.active_descendant().hash(&mut h);
         }

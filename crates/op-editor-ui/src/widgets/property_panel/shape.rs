@@ -602,14 +602,24 @@ pub(super) fn trailing(panel: Rect, y: f32, index: usize) -> Rect {
 pub(crate) fn apply(state: &mut EditorState, action: ShapeAction) {
     let anchor = state.selection.anchor.clone();
     if let ShapeAction::Toggle(section) = action {
-        let default = section == D::Layout
-            && state.selected_node().is_some_and(|node| {
-                crate::widgets::property_panel_snapshot::flex_layout_of(node) != FlexLayout::Free
-            });
+        let path_context =
+            section == D::Context && super::path_alignment::for_selection(state).is_some();
+        let default = if path_context {
+            super::path_context::default_open(state)
+        } else {
+            section == D::Layout
+                && state.selected_node().is_some_and(|node| {
+                    crate::widgets::property_panel_snapshot::flex_layout_of(node)
+                        != FlexLayout::Free
+                })
+        };
         state
             .editor_ui
             .inspector_sections
             .toggle(&anchor, section, default);
+        if path_context {
+            super::path_context::remember_focus(state);
+        }
         state.editor_ui.close_compositing_picker();
         state.editor_ui.close_fill_type_picker();
         return;
