@@ -130,3 +130,35 @@ fn primary_linear_draft_and_held_preview_do_not_follow_selection() {
     s.set_single_selection(NodeId::new("gradient"));
     assert_eq!(stops(&s).unwrap(), original.as_slice());
 }
+
+#[test]
+fn primary_linear_loses_edit_ownership_when_inspector_folds() {
+    use crate::editor_ui_state::inspector_presentation::InspectorPresentation;
+
+    for expected in [InspectorPresentation::Header, InspectorPresentation::Hidden] {
+        let mut s = fixture();
+        s.editor_ui.sidebar_open = true;
+        s.sync_inspector_viewport(1100.0);
+        let original = stops(&s).unwrap().to_vec();
+        let revision = s.document_revision();
+        assert!(begin_drag(&mut s, GradientDragKind::Position, 0));
+        assert!(update_drag(&mut s, 0.25, 0.0));
+        let field = GradientField::Hex(0);
+        s.ui.property_focus = Some(PropertyFocus::LinearGradient(field));
+        s.ui.property_input_draft = "FFFFFF".into();
+
+        match expected {
+            InspectorPresentation::Header => s.toggle_inspector_disclosure(1100.0),
+            InspectorPresentation::Hidden => s.sync_inspector_viewport(760.0),
+            InspectorPresentation::Full => unreachable!(),
+        }
+        assert_eq!(s.inspector_presentation(), expected);
+        assert!(s.ui.property_focus.is_none() && s.ui.property_input_draft.is_empty());
+        assert!(session(&s).is_none());
+        assert!(!commit_field(&mut s, field, "FFFFFF"));
+        assert!(close(&mut s));
+        assert_eq!(stops(&s).unwrap(), original.as_slice());
+        assert_eq!(s.document_revision(), revision);
+        assert!(s.history.past.is_empty());
+    }
+}

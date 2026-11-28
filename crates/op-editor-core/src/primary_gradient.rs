@@ -77,6 +77,7 @@ struct StopDrag {
 pub fn available(state: &EditorState) -> bool {
     !state.editor_ui.touch_chrome()
         && state.selection_count() == 1
+        && state.property_panel_visible()
         && state.tool != crate::Tool::Scale
         && state.is_editable(&state.selection.anchor)
         && stops(state).is_some()

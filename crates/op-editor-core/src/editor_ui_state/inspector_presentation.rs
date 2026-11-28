@@ -14,8 +14,9 @@ pub enum InspectorPresentation {
     Hidden,
 }
 
+/// Transient Inspector workspace state, updated by the shared viewport API.
 #[derive(Debug, Clone, Default)]
-pub(super) struct InspectorWorkspace {
+pub struct InspectorWorkspace {
     width: f32,
     // Initial professional-editor fold, retained across resizing until
     // the user makes an explicit choice. None before the first viewport.

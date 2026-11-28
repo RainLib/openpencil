@@ -260,7 +260,7 @@ fn a_shader_example_inserts_once_in_the_existing_camera_and_selects_the_frame() 
         );
         assert_eq!(editor.viewport, camera);
         if w < 768.0 {
-            use super::host_canvas_geometry as geometry;
+            use crate::widgets::host_canvas_geometry as geometry;
             assert!(!editor.property_panel_visible());
             assert!(!crate::accessibility_regions::chrome_control_present(
                 &editor, 2010, w, h

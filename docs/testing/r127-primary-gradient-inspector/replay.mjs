@@ -24,7 +24,7 @@ function visibleUI() {
     return [x,y,r-x,b-y];
   };
   const a=document.activeElement;
-  return {pane:bounds(get(2000)),selection:label(get(2000)),sidebar:bounds(get(3010)),
+  return {pane:bounds(get(2000)),disclosure:bounds(get(2010)),selection:label(get(2000)),sidebar:bounds(get(3010)),
     canvas:bounds(get(4000)),zoom:label(get(43510)),ready:!!get(43540)&&
       [...document.querySelectorAll('[role=treeitem]')].some(e=>label(e)==='gradient-target'),
     active:{tag:a.tagName,label:label(a),value:a.value}};
@@ -55,6 +55,15 @@ async function exercise(b,view,dir,base,localFile,old) {
   const read=()=>b.js(`(${visibleUI})()`);
   const wait=(fn,label)=>until(async()=>fn(await read()),label,15000);
   const take=(tag,points=[],paint=true)=>step(tag,read,{points,paint});
+  const pickPathWithInspector=async()=>{
+    await pickPath();
+    const chrome=await wait(s=>s.pane||s.disclosure,'Path Inspector or compact disclosure');
+    if(!(await read()).pane){
+      await b.click(center(chrome));
+      receipt.inspectorDisclosure=chrome;
+    }
+    return wait(s=>s.selection==='Path'&&s.pane,'gradient Path Inspector');
+  };
   const enter=()=>b.key('Enter');
   const esc=()=>b.key('Escape');
   const outside=[110,210];
@@ -74,8 +83,7 @@ async function exercise(b,view,dir,base,localFile,old) {
   await settled();
   await b.click(outside);
   await step('artwork',read,{locate:true});
-  await pickPath();
-  const pane=await wait(s=>s.selection==='Path'&&s.pane,'gradient path inspector');
+  const pane=await pickPathWithInspector();
   const g=plan(pane,old), grow=plan(pane,old,3);
   // Never compare popup background pixels as if they were the edited Path.
   // Keep the actual artwork and both nested editors in view at 760 CSS px.
@@ -98,8 +106,7 @@ async function exercise(b,view,dir,base,localFile,old) {
     await wait(s=>s.selection!=='Path','temporarily deselect for the clean baseline');
     await step('artwork-clear-of-popover',read,{locate:true});
     receipt.canvasPan={trusted:'Space drag',dx,beforeOrigin,afterOrigin:receipt.artworkOrigin};
-    await pickPath();
-    assert.deepEqual(await wait(s=>s.selection==='Path'&&s.pane,'reselect the same Path'),pane);
+    assert.deepEqual(await pickPathWithInspector(),pane);
   }
   assert(rightmost()<popupLeft,'the authored paint probes are outside the popup');
   const [ex,ey]=g.entry;
