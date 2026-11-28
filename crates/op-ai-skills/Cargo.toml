@@ -30,3 +30,6 @@ default = []
 # — that happens daemon-side — so the ~330 KB of phase/domain/knowledge
 # markdown was dead weight there. Native keeps the full embed.
 slim-corpus = []
+# Only the wasm editor shell opts in. Other consumers of slim-corpus can
+# still use the embedded guides without a shell asset transport.
+runtime-style-guides = ["slim-corpus"]

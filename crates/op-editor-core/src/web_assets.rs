@@ -42,7 +42,7 @@ pub enum WebAssetState {
     Absent,
     /// A fetch is in flight. Callers paint their placeholder and wait.
     Pending,
-    /// Installed and available from [`installed_bytes`] / [`installed_str`].
+    /// Installed as raw bytes or published directly into a typed catalogue.
     Ready,
     /// The fetch failed. The asset stays unavailable and its feature degrades;
     /// [`begin_fetch`] will hand out the request again so a later user action
@@ -115,14 +115,24 @@ pub fn begin_fetch(route: &str) -> bool {
 /// response cannot swap the bytes under a renderer that already cached them).
 pub fn install(route: &str, bytes: Vec<u8>) -> bool {
     let mut registry = lock();
-    if registry.bytes.contains_key(route) {
-        registry
-            .state
-            .insert(route.to_string(), WebAssetState::Ready);
+    if registry.state.get(route) == Some(&WebAssetState::Ready) {
         return false;
     }
     let leaked: &'static [u8] = Box::leak(bytes.into_boxed_slice());
     registry.bytes.insert(route.to_string(), leaked);
+    registry
+        .state
+        .insert(route.to_string(), WebAssetState::Ready);
+    true
+}
+
+/// Complete a route whose consumer installed a decoded immutable catalogue.
+/// No second copy of the input stays in the byte registry.
+pub fn mark_decoded_ready(route: &str) -> bool {
+    let mut registry = lock();
+    if registry.state.get(route) == Some(&WebAssetState::Ready) {
+        return false;
+    }
     registry
         .state
         .insert(route.to_string(), WebAssetState::Ready);
@@ -135,7 +145,7 @@ pub fn install(route: &str, bytes: Vec<u8>) -> bool {
 /// empty state, or a notice — never a panic and never a hang.
 pub fn mark_failed(route: &str) {
     let mut registry = lock();
-    if registry.bytes.contains_key(route) {
+    if registry.state.get(route) == Some(&WebAssetState::Ready) {
         // A late failure for an asset that already landed changes nothing.
         return;
     }
@@ -157,9 +167,8 @@ pub fn request(route: &str) {
 
 /// Take up to `max` routes the widget layer asked for.
 ///
-/// The host owns them from here: it must answer every one with [`install`] or
-/// [`mark_failed`], or the asset stays `Pending` forever and its card never
-/// stops showing a placeholder.
+/// The host owns them from here: each route must end with [`install`],
+/// [`mark_decoded_ready`] or [`mark_failed`], or it remains pending.
 pub fn take_pending_requests(max: usize) -> Vec<String> {
     let mut registry = lock();
     let take = max.min(registry.pending.len());
@@ -264,6 +273,24 @@ mod tests {
         assert_eq!(installed_bytes(route), Some(&[1u8, 2, 3][..]));
         // And nothing re-fetches something already in hand.
         assert!(!begin_fetch(route));
+    }
+
+    #[test]
+    fn decoded_catalog_completes_single_flight_without_storing_raw_bytes() {
+        let _guard = lock_registry();
+        reset_for_test();
+        let route = "/pkg/assets/decoded.json";
+        request(route);
+        assert_eq!(take_pending_requests(4), [route.to_owned()]);
+        assert!(!begin_fetch(route));
+        assert!(mark_decoded_ready(route));
+        mark_failed(route);
+        assert_eq!(state(route), WebAssetState::Ready);
+        assert!(installed_bytes(route).is_none());
+        assert!(!begin_fetch(route));
+        assert!(!mark_decoded_ready(route));
+        assert!(!install(route, b"cannot replace a decoded asset".to_vec()));
+        assert!(installed_bytes(route).is_none());
     }
 
     #[test]

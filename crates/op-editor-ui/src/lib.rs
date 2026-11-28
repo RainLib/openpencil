@@ -53,6 +53,7 @@ pub mod shader_clock;
 pub mod svg_export;
 pub mod theme;
 pub mod util;
+pub mod web_style_guides;
 pub mod widgets;
 
 // Re-export the primary API for the hosts / widgets / tests.

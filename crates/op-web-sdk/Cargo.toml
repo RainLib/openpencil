@@ -23,7 +23,7 @@ console_error_panic_hook = "0.1"
 
 # CanvasKit render backend — reuse op-host-web's CanvasKitBackend + init_backend
 # so op-web-sdk never re-declares the op_ck_bridge.js JS module binding.
-op-host-web = { path = "../op-host-web", optional = true, default-features = false, features = ["canvaskit"] }
+op-host-web = { path = "../op-host-web", optional = true, default-features = false, features = ["canvaskit-backend"] }
 # Async rAF helpers for the RAF loop
 wasm-bindgen-futures = { version = "0.4", optional = true }
 

@@ -108,7 +108,10 @@ pub(super) fn apply_scene_template_hit(
             changed
         }
         SceneTemplateHit::SelectTab(tab) => {
-            focus_gallery_control(state, AssetCenterFocus::Tab(tab))
+            let requested = tab == op_editor_core::AssetCenterTab::Styles
+                && crate::web_style_guides::request_on_use();
+            requested
+                | focus_gallery_control(state, AssetCenterFocus::Tab(tab))
                 | state.editor_ui.scene_template_center.select_tab(tab)
         }
         SceneTemplateHit::SelectShaderCategory(category) => {
@@ -143,9 +146,15 @@ pub(super) fn apply_scene_template_hit(
         // the user is being pointed at is inside it.
         SceneTemplateHit::GenerateFromTemplate(id) => {
             match op_editor_core::scene_template_catalog::scene_template_by_id(&id) {
-                Some(template) => state
-                    .editor_ui
-                    .use_scene_template_as_generate_basis(template),
+                Some(template) => {
+                    let changed = state
+                        .editor_ui
+                        .use_scene_template_as_generate_basis(template);
+                    if changed {
+                        crate::web_style_guides::request_on_use();
+                    }
+                    changed
+                }
                 // The id came out of the catalogue a frame ago; an unknown one
                 // means the two disagree, and doing nothing is better than
                 // pinning a guide chosen for a template we cannot name.

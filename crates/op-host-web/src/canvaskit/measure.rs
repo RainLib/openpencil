@@ -86,6 +86,7 @@ impl MeasureBackend for BrowserMeasure {
 
 /// Use the same registered-face metrics as CanvasKit's place-first-baseline
 /// path. No paragraph width or fallback CSS height is used for editor boxes.
+#[cfg(feature = "canvaskit")]
 pub(super) fn editor_canvas_line_box(
     ck: &OpCk,
     text: &str,

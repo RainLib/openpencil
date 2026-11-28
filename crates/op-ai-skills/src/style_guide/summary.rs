@@ -7,7 +7,7 @@
 //! paint path the renderer is already tight on.
 //!
 //! So it is memoized by id. The two halves of the catalogue make that safe in
-//! different ways: corpus guides are baked into the binary and cannot change at
+//! different ways: shipped guides are embedded or installed once and cannot change at
 //! all, and imported ones only change through the mutators in
 //! [`super::user_registry`], each of which drops the memo. There is no third
 //! way for a guide's content to move.
@@ -66,9 +66,12 @@ pub fn style_guide_summary(id: &str) -> Option<Arc<StyleGuideSummary>> {
     if id.is_empty() {
         return None;
     }
-    if let Ok(memo) = memo().read() {
-        if let Some(hit) = memo.get(id) {
-            return hit.clone();
+    let cacheable = super::loader::can_memoize_lookup(id);
+    if cacheable {
+        if let Ok(memo) = memo().read() {
+            if let Some(hit) = memo.get(id) {
+                return hit.clone();
+            }
         }
     }
     let summary = find_style_guide(id).map(|guide| {
@@ -89,8 +92,10 @@ pub fn style_guide_summary(id: &str) -> Option<Arc<StyleGuideSummary>> {
             .collect(),
         })
     });
-    if let Ok(mut memo) = memo().write() {
-        memo.insert(id.to_string(), summary.clone());
+    if cacheable {
+        if let Ok(mut memo) = memo().write() {
+            memo.insert(id.to_string(), summary.clone());
+        }
     }
     summary
 }

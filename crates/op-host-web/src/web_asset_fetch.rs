@@ -290,7 +290,14 @@ fn fetch_asset_with_timeout(
     timeout_ms: u32,
     on_settled: impl FnOnce(bool) + 'static,
 ) {
-    let url = crate::daemon_base::daemon_url(&route);
+    let is_style_catalogue = route == op_editor_ui::web_style_guides::STYLE_GUIDES_ROUTE;
+    // Styles are immutable package assets. Keep this request on the page
+    // origin even in hosts with a different daemon base.
+    let url = if is_style_catalogue {
+        route.clone()
+    } else {
+        crate::daemon_base::daemon_url(&route)
+    };
     let route_for_result = route.clone();
     let xhr = fetch_bytes_with_timeout(&url, timeout_ms, move |result| {
         forget_in_flight(&route_for_result);
@@ -304,11 +311,10 @@ fn fetch_asset_with_timeout(
                 false
             }
         };
-        // Locale success promotes pending state on the next paint; locale
-        // failure clears it without changing the painted language. Both edges
-        // therefore need a repaint. Other assets keep the existing success-only
-        // wakeup because their failed placeholder is already on screen.
-        if ready || is_locale {
+        // Both catalogue outcomes need a repaint: the locale updates its
+        // pending state, and the Styles panel can paint a retry notice.
+        // Other assets keep their existing success-only wakeup.
+        if ready || is_locale || is_style_catalogue {
             crate::repaint_coalescer::request();
         }
         resolve_waiters(&route_for_result, ready);
@@ -320,6 +326,13 @@ fn fetch_asset_with_timeout(
 }
 
 fn install_fetched_asset(route: &str, bytes: Vec<u8>) -> bool {
+    if route == op_editor_ui::web_style_guides::STYLE_GUIDES_ROUTE {
+        if !op_editor_ui::web_style_guides::install(&bytes) {
+            op_editor_core::web_assets::mark_failed(route);
+            return false;
+        }
+        return op_editor_core::web_assets::mark_decoded_ready(route);
+    }
     if let Some(locale) = locale_for_catalog_route(route) {
         let Ok(entries) = serde_json::from_slice::<HashMap<String, String>>(&bytes) else {
             op_editor_core::web_assets::mark_failed(route);

@@ -186,11 +186,15 @@ features = [
 # the crate compile-checks as a wasm32-clean stub without pulling skia.
 default = ["web"]
 web = []
+# Read-only viewers share the renderer without depending on the editor
+# shell or requiring its staged style catalogue.
+canvaskit-backend = ["dep:wasm-bindgen-futures"]
 # `canvaskit` renders the Rust web shell through the official CanvasKit skia
 # WASM artifact (no embedded skia-safe, no libc/GL shim). The backend calls
 # CanvasKit via the `op_ck_bridge.js` FFI; all widget/draw logic stays in Rust.
 canvaskit = [
-  "dep:wasm-bindgen-futures",
+  "canvaskit-backend",
+  "op-editor-ui/runtime-style-guides",
   "dep:op-pen-loader",
   "dep:op-motion-export",
   "dep:jian-ops-schema",

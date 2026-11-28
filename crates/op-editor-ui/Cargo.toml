@@ -82,3 +82,5 @@ runtime-locale-catalog = ["op-i18n/runtime-locale-catalog"]
 # reason — the daemon owns prompt composition, so the phase corpus is
 # dead weight in the browser bundle.
 slim-corpus = ["op-ai-skills/slim-corpus"]
+# The editor shell can install the same shipped corpus after mount.
+runtime-style-guides = ["op-ai-skills/runtime-style-guides"]

@@ -1,11 +1,11 @@
 //! Style guides — port of `pen-ai-skills/src/style-guide`.
 //!
 //! A style guide is a markdown file (frontmatter + prose) describing a
-//! visual aesthetic. This module loads the embedded `style-guides/`
+//! visual aesthetic. This module loads the shipped `style-guides/`
 //! corpus, selects one by name or tag score, and extracts structured
 //! colour / typography / radius values for style-switching.
 
-//! The catalogue has two halves — the corpus baked in here and the guides a
+//! The catalogue has two halves — the shipped corpus and the guides a
 //! user imported at runtime ([`user_registry`]). Resolve a name through
 //! [`find_style_guide`] rather than [`style_guide_registry`] whenever the name
 //! could have come from a user: pins, plans, and sub-agent specs all can.
@@ -29,7 +29,12 @@ pub use design_md_import::{
     parse_design_md, slugify, DesignMdImportError, ImportedDesignMd, MAX_DESIGN_MD_BYTES,
 };
 pub use key_aesthetics::{key_aesthetics, signature_recipes};
-pub use loader::{parse_style_guide_file, select_style_guide, style_guide_registry, SelectOptions};
+#[cfg(all(feature = "runtime-style-guides", target_arch = "wasm32"))]
+pub use loader::install_runtime_style_guides;
+pub use loader::{
+    builtin_style_guides_ready, parse_style_guide_file, select_style_guide, style_guide_registry,
+    SelectOptions,
+};
 pub use mapping::{build_style_mapping, ColorReplacement, PropertyReplacement, RadiusReplacement};
 pub use parser::{extract_style_guide_values, StyleGuideValues};
 pub use summary::{style_guide_summary, StyleGuideSummary};

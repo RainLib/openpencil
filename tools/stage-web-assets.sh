@@ -12,7 +12,7 @@
 # `prompt_center_previews.rs`, `scene_template_previews.rs`, `home_surface_paint_art.rs`,
 # `property_panel_shader_gallery.rs`, `login_modal.rs`,
 # `prompt_center_catalog.rs`, `scene_template_catalog.rs`, `icon_catalog.rs`, `bundled_fonts_web.rs` and
-# `op_i18n::catalog_route` — those are `concat!`ed / formatted at compile time,
+# `op_i18n::catalog_route`, and `web_style_guides.rs` — those are built into Rust,
 # so a mismatch is a silent 404 per asset rather than a build error. The Rust
 # side pins its half with route tests (the font manifest additionally asserts
 # every listed file exists in the source directories staged below); this script
@@ -31,7 +31,7 @@ NATIVE_ASSETS="crates/op-host-native/assets"
 I18N_EXPORTER="tools/export-i18n-catalogs.py"
 
 command -v python3 >/dev/null 2>&1 || {
-  printf 'FAIL: python3 is required to export runtime i18n catalogs\n' >&2
+  printf 'FAIL: python3 is required to export runtime catalogs\n' >&2
   exit 1
 }
 
@@ -61,6 +61,8 @@ mkdir -p "${DEST}"
 copy_dir "${UI_ASSETS}/prompt_center_previews" "prompt_center_previews"
 # Use the same source as desktop without embedding it in the boot Wasm.
 copy_file "${CORE_ASSETS}/prompt_center.toml" "prompt_center.toml"
+# Serve the exact guide files as one versioned asset. Native keeps its embed.
+python3 tools/export-style-guides.py "${DEST}/style-guides-v1.json"
 copy_dir "${UI_ASSETS}/scene_template_previews" "scene_template_previews"
 # The Home tutorial card requests the same JPEG as the embedded desktop build.
 copy_file "${UI_ASSETS}/home_examples/coffee-demo.jpg" "home_examples/coffee-demo.jpg"

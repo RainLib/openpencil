@@ -122,6 +122,7 @@ fn activate(state: &mut EditorState, index: usize, now: u64) {
             let goodies = &mut state.editor_ui.scene_template_center;
             goodies.select_tab(AssetCenterTab::Styles);
             goodies.chrome_focus = AssetCenterFocus::Tab(AssetCenterTab::Styles);
+            crate::web_style_guides::request_on_use();
         }
         Some(Item::Workspace | Item::Skill) | None => {}
     }

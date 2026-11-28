@@ -25,16 +25,22 @@ mod backend;
 mod backend_state;
 mod bindings;
 mod convert;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(feature = "canvaskit", target_arch = "wasm32"))]
 pub(crate) mod file_svg;
+#[cfg(feature = "canvaskit")]
 mod inner;
+#[cfg(feature = "canvaskit")]
 mod live_browser;
 mod measure;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(feature = "canvaskit", target_arch = "wasm32"))]
 pub(crate) mod motion_export;
+#[cfg(feature = "canvaskit")]
 mod mount;
+#[cfg(feature = "canvaskit")]
 mod mount_canvas_motion;
+#[cfg(feature = "canvaskit")]
 mod mount_keyboard;
+#[cfg(feature = "canvaskit")]
 mod node_drag_pointer;
 mod ops;
 #[cfg(test)]
@@ -49,6 +55,7 @@ pub use measure::BrowserMeasure;
 /// GPU, with mouse / wheel / keyboard interactivity. Builds the shared
 /// `WidgetHost` (skia-free under this feature) and drives it through
 /// `CanvasKitBackend`, behind the same `RenderBackend` the desktop host uses.
+#[cfg(feature = "canvaskit")]
 #[wasm_bindgen]
 pub async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
     mount::mount_ck(canvas_id).await
