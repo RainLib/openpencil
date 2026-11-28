@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="230" height="138" viewBox="0 0 230 138">
+  <defs>
+    <linearGradient id="box-gradient" gradientUnits="objectBoundingBox" x1=".08" y1=".17" x2=".9" y2=".75"
+        gradientTransform="translate(.5 .5) rotate(32) scale(.82 .24) translate(-.5 -.5)">
+      <stop offset="0" stop-color="#1641e9"/>
+      <stop offset=".42" stop-color="#f7be37"/>
+      <stop offset="1" stop-color="#16bb6e"/>
+    </linearGradient>
+    <linearGradient id="box-shape" gradientUnits="objectBoundingBox" x1=".2" y1=".22" x2=".82" y2=".66">
+      <stop offset="0" stop-color="#1641e9"/>
+      <stop offset=".42" stop-color="#f7be37"/>
+      <stop offset="1" stop-color="#16bb6e"/>
+    </linearGradient>
+    <linearGradient id="user-shape" gradientUnits="userSpaceOnUse" x1="9" y1="5" x2="70" y2="25">
+      <stop offset="0" stop-color="#1641e9"/>
+      <stop offset=".42" stop-color="#f7be37"/>
+      <stop offset="1" stop-color="#16bb6e"/>
+    </linearGradient>
+  </defs>
+  <path d="M0 0H8V8H0Z M222 130H230V138H222Z" fill="#159f88"/>
+  <path id="box-gradient-path" d="M19 20H117V55H19Z" fill="url(#box-gradient) #ff00ae"/>
+  <g transform="translate(155 17) rotate(25) scale(.7 .95)">
+    <path id="box-shape-path" d="M0 0H76V35H0Z" fill="url(#box-shape) #ff00ae"/>
+  </g>
+  <g transform="translate(69 76) rotate(22) scale(1.06 .69)">
+    <path id="user-shape-path" d="M0 0H86V35H0Z" fill="url(#user-shape) #ff00ae"/>
+  </g>
+</svg>
