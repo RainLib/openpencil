@@ -130,12 +130,39 @@ fn host_owned_chat_hides_agent_and_recovers_a_stale_chat_selection() {
 
 #[test]
 fn clicking_a_row_frames_that_board() {
+    use op_editor_ui::widgets::host_frame_bookkeeping::sample_editor_canvas;
+
     let mut host = host_with(Some(TemplateScene::Slides));
     let point = row_centre(&mut host, 2);
     let before = host.editor_state.viewport;
+    host.editor_state.editor_ui.reduced_motion = false;
+    host.set_now_ms(1_000);
     host.apply_press(point.x, point.y, VW, VH);
     host.apply_release_with_viewport(VW, VH);
-    assert_ne!(host.editor_state.viewport, before, "the camera moved");
+    assert_eq!(
+        host.editor_state.selection.set.as_slice(),
+        &[op_editor_core::NodeId::new("slide-3")]
+    );
+    let target = host
+        .editor_state
+        .editor_ui
+        .slide_camera
+        .as_ref()
+        .expect("the click schedules the framed pose")
+        .target();
+    assert_ne!(target, before);
+    assert_eq!(host.editor_state.viewport, before);
+    sample_editor_canvas(&mut host.editor_state, (VW, VH), 1_016);
+    assert_eq!(host.editor_state.viewport, before, "first frame holds pose");
+    sample_editor_canvas(&mut host.editor_state, (VW, VH), 1_096);
+    assert_ne!(host.editor_state.viewport, before);
+    assert_ne!(host.editor_state.viewport, target);
+    sample_editor_canvas(&mut host.editor_state, (VW, VH), 1_300);
+    assert_eq!(
+        host.editor_state.viewport, target,
+        "the camera fits the row"
+    );
+    assert!(host.editor_state.editor_ui.slide_camera.is_none());
     assert!(
         host.editor_state.history.past.is_empty(),
         "navigating a deck never lands on the undo stack"

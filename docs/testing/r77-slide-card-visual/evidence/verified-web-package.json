@@ -1,0 +1,16 @@
+{
+  "source": "f66f7fb4b132014e77edf4e1d6bfe770c704a797",
+  "package": "target/web-package/op_host_web_bg.wasm",
+  "bytes": 17860344,
+  "gzipBytes": 6285675,
+  "limit": 6291456,
+  "remainingBytes": 5781,
+  "envImports": 0,
+  "wasmSha256": "c20a2ec6ff516ea1ba942dc9c3d3e5642f176a4c7cfb206132bb0c822838b32b",
+  "daemon": "target/release/op-host-web-server",
+  "daemonSha256": "d06018c55a355992e70211d702ba6b07d05d907c246d3670a6fc826fab2e9efe",
+  "singlePackageWasm": [
+    "op_host_web_bg.wasm"
+  ],
+  "passed": true
+}

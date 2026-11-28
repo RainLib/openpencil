@@ -2,7 +2,8 @@
 
 [结论与边界](report.md) · [参考及基线](evidence/baseline.tar.gz) ·
 [旧候选原始截图、状态和事件](evidence/first-candidate.tar.gz) ·
-[复算结果](evidence/first-candidate.json)
+[旧候选复算结果](evidence/first-candidate.json) ·
+[合流严格通过](evidence/verified-candidate.json) · [最终发布包回执](evidence/verified-web-package.json)
 
 用 R69/R76 同一份 [A/C/B](../r48-deck-fallback/east.op)、[竖幅](../r69-slides-framing/portrait.op)
 和 [11 板](../r76-slides-keyboard/long.op)。匿名 Pen 空板先断网，再由可见工具重建；
@@ -63,7 +64,11 @@ export R77_WASM_OPT=/absolute/path/to/cached/binaryen-version_123/bin/wasm-opt
 bash "$r77/bundle-size.sh" /absolute/path/to/raw/op_host_web_bg.wasm "$proof/size"
 ```
 
-该命令复用正式门禁的 Binaryen 版本、特性和压缩参数。本工作树不新增 Native
-构建。合流侧固定 target 与 compact profile 可串行运行
-`cargo test --locked --offline -p op-host-native --features gl-host --test r60_slides_rail r77_card_visual`。
-该测试走真实 Native 宿主和 2x Skia raster，仍不等于操作系统真实窗口或读屏。
+该命令复用正式门禁的 Binaryen 版本、特性和压缩参数。合流侧复用固定 target，
+按下列命令串行验 Native 的 Slides 全组。测试走真实 Native 宿主和 2x Skia raster，
+仍不等于操作系统真实窗口或读屏。
+
+```sh
+CARGO_BUILD_JOBS=2 bash scripts/cargo-local-verify.sh test --locked --offline --release \
+  -p op-host-native --features gl-host,bundled-design-fonts --test r60_slides_rail
+```

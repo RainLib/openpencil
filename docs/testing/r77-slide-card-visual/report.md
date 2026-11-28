@@ -81,3 +81,19 @@ wasm-bindgen 0.2.117。post-bindgen 为 19,597,368 字节，Binaryen 123
 
 Native 有 2× Skia 宿主断言源码覆盖真选区、悬停、浅深焦点及不改稿 Present。
 按本轮磁盘约束，本独立工作树未执行 Native，不能把断言源码或浏览器当实测。
+
+## 合流修复和严格复验
+
+`f66f7fb4b` 保留输入所有权与重绘两个独立信号，Web 和 Native 都在离开栏时
+让低层照常处理输入，又不会丢掉之前的 hover 变化。没有增加绘制循环。
+同一个正式 gzip 包在 Chrome CanvasKit 严格跑完五组，十次真实离栏均在第一次
+移出后的采样恢复空闲。四个受控采样与 Pen 的底色每通道最多差 1。五组的相机边缘相对
+基线逐项保持，拖排各一次 Undo 恢复，原稿字节不变。Native 11 个 Slides 宿主
+用例通过，含两宽、双主题真实 Skia 读色。CanvasKit 宿主 11 项单测也通过，
+点击取景旧用例按真实首帧、中间帧和终点时钟断言。发布包 gzip 6,285,675 B，余 5,781 B，
+0 个 `env` 导入，只保留一份正式 Wasm。 [严格合流对照](evidence/verified-candidate.json) ·
+[包与复用 daemon 指纹](evidence/verified-web-package.json)
+
+保留的焦点描边仍不同。1298×1029 的无选区 Present 在这次平移后仍启动 B，而
+参考 Pen 为 C。产品保留原拖排反馈。这里的通过只覆盖图卡底色和离栏重绘，
+不是无选区放映、交互时序或完整页面同版。
