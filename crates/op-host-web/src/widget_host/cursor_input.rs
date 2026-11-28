@@ -29,6 +29,9 @@ impl WidgetHost {
     ) -> bool {
         self.last_cursor_x = x;
         self.last_cursor_y = y;
+        if let Some(changed) = self.drag_primary_gradient(x, y) {
+            return changed;
+        }
         let (precise_x, precise_y) = node_drag_point.unwrap_or((x, y));
         if self.update_move_selection(precise_x, precise_y)
             || self.update_scale_gesture(precise_x, precise_y)

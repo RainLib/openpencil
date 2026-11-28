@@ -496,9 +496,8 @@ fn push_document_if_changed<C: RepaintContext + 'static>(
         let Ok(mut b) = inner.try_borrow_mut() else {
             return;
         };
-        // Consume the hint — NEVER a gate. A false positive here just costs
-        // one wasted `needs_push` check below; a false negative would be
-        // caught by the gate anyway since it reads the live pair directly.
+        // The live pair decides pushes, not this hint. A held gradient drag
+        // still must never serialize its transient preview.
         let _ = b.host_mut().take_doc_sync_dirty();
         let pair = current_pair(&*b);
         let state = b.host().editor_state();
@@ -510,7 +509,7 @@ fn push_document_if_changed<C: RepaintContext + 'static>(
             active_page_index,
             preserve_authored_geometry,
         );
-        if !reasons.any() {
+        if !reasons.any() || op_editor_core::primary_gradient::drag_kind(state).is_some() {
             return;
         }
         let oversize_identity = current_oversize_identity(&*b);

@@ -148,6 +148,10 @@ impl WidgetHost {
         if !text_edit_was_active && self.start_move_selection(canvas_rect, x, y, true) {
             return true;
         }
+        if op_editor_ui::widgets::primary_gradient::keep_empty_canvas(&mut self.editor_state) {
+            self.mark_dirty();
+            return true;
+        }
         // Other empty canvas with Select → marquee.
         self.editor_state.editor_ui.last_canvas_click = None;
         // Shared with native: clear the selection and step out of

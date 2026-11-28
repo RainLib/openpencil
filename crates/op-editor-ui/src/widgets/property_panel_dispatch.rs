@@ -61,8 +61,7 @@ pub enum InstanceLifecycleOutcome {
     },
 }
 
-/// Host-owned state the shared arms need to touch. Built inline at the
-/// call site so the borrows stay disjoint from `&mut EditorState`.
+/// Host-owned state borrowed disjointly from `&mut EditorState`.
 pub struct PropertyActionContext<'a> {
     pub now_ms: u64,
     /// Fill/Hug pixel size read off the real layout scene BEFORE the
@@ -108,9 +107,8 @@ pub fn compositing_picker_target(
     }
 }
 
-/// Instance / component lifecycle actions. They act on the REAL Ref
-/// node, so they dispatch BEFORE the instance-write redirect swaps in
-/// the merged display node.
+/// Instance/component lifecycle actions target the real Ref before the
+/// instance-write scope swaps in its effective display node.
 pub fn apply_instance_lifecycle_action(
     state: &mut EditorState,
     action: &PropertyPanelAction,
@@ -190,8 +188,11 @@ pub fn apply_property_action(
             super::property_panel::shape::apply(state, *action);
             Handled
         }
-        // Its transaction is applied before either host opens an instance scope.
         A::Scale(_) => Handled,
+        A::TogglePrimaryLinearGradient => {
+            op_editor_core::primary_gradient::open(state);
+            Handled
+        }
         // Dispatched by `apply_instance_lifecycle_action` before the
         // instance-write scope opened; unreachable here.
         A::GoToComponent

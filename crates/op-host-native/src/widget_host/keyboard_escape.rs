@@ -317,6 +317,9 @@ impl WidgetHostNative {
             self.mark_dirty();
             return true;
         }
+        if self.escape_primary_gradient() {
+            return true;
+        }
         if escape::escape_property_focus(&mut self.editor_state) {
             self.mark_dirty();
             return true;

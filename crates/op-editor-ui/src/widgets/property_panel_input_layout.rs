@@ -340,14 +340,16 @@ pub fn editable_input_rects_with_interactions(
                             size: Point2D::new(usable_w, INPUT_HEIGHT),
                         },
                     ));
-                    let mut stop_y = y + INPUT_HEIGHT + 6.0 + SECTION_HEADER_HEIGHT;
-                    push_gradient_stop_rects(
-                        &mut rects,
-                        x0,
-                        &mut stop_y,
-                        usable_w,
-                        visible.gradient_stop_count,
-                    );
+                    if !visible.primary_linear_editor {
+                        let mut stop_y = y + INPUT_HEIGHT + 6.0 + SECTION_HEADER_HEIGHT;
+                        push_gradient_stop_rects(
+                            &mut rects,
+                            x0,
+                            &mut stop_y,
+                            usable_w,
+                            visible.gradient_stop_count,
+                        );
+                    }
                 }
                 FillType::RadialGradient if is_primary => {
                     let mut stop_y = y + SECTION_HEADER_HEIGHT;
@@ -372,7 +374,12 @@ pub fn editable_input_rects_with_interactions(
                 | FillType::MeshGradient
                 | FillType::Image => {}
             }
-            y += fill_row_body_height(fill, is_primary, primary_stop_count);
+            y += fill_row_body_height(
+                fill,
+                is_primary,
+                primary_stop_count,
+                visible.primary_linear_editor,
+            );
         }
         y += 12.0;
         y += SECTION_GAP;
@@ -502,6 +509,14 @@ pub(crate) fn push_fill_action_rects(
         let fill_type = fill.fill_type;
         // Head row: type dropdown + opacity + adjacent reorder / remove controls.
         let head = fill_head_rects(x0, y, w, visible.touch_controls, fi, fills.len());
+        let live_entry =
+            is_primary && visible.primary_linear_editor && fill_type == FillType::LinearGradient;
+        if live_entry {
+            out.push((
+                PropertyPanelAction::TogglePrimaryLinearGradient,
+                super::property_panel_fill::primary_linear_entry(&head),
+            ));
+        }
         let dropdown_rect = head.dropdown;
         out.push((PropertyPanelAction::ToggleFillTypePicker(fi), dropdown_rect));
         if fi > 0 {
@@ -594,7 +609,7 @@ pub(crate) fn push_fill_action_rects(
                     },
                 ));
             }
-            FillType::LinearGradient | FillType::RadialGradient if is_primary => {
+            FillType::LinearGradient | FillType::RadialGradient if is_primary && !live_entry => {
                 let mut stop_y = y;
                 if fill_type == FillType::LinearGradient {
                     stop_y += INPUT_HEIGHT + 6.0; // Angle row above the stops header.
@@ -650,6 +665,7 @@ pub(crate) fn push_fill_action_rects(
             fill,
             is_primary,
             primary_stop_count,
+            visible.primary_linear_editor,
         );
         out.push((
             PropertyPanelAction::ToggleCompositingPicker(
@@ -657,7 +673,12 @@ pub(crate) fn push_fill_action_rects(
             ),
             crate::widgets::property_panel_compositing::fill_trigger_rect(x0, blend_y, w),
         ));
-        y += fill_row_body_height(fill, is_primary, primary_stop_count);
+        y += fill_row_body_height(
+            fill,
+            is_primary,
+            primary_stop_count,
+            visible.primary_linear_editor,
+        );
     }
     y + 12.0 // trailing gap before the divider
 }

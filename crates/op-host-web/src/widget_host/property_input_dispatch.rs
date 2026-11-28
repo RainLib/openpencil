@@ -43,6 +43,9 @@ fn validate_shader_source(source: &str) -> Result<(), ShaderEditError> {
 
 impl WidgetHost {
     pub(crate) fn apply_workspace_property_tab(&mut self, backward: bool) -> bool {
+        if self.tab_primary_gradient(backward) {
+            return true;
+        }
         let Some(current) = self.editor_state.ui.property_focus else {
             return false;
         };

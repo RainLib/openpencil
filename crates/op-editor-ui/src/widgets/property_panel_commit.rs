@@ -260,6 +260,7 @@ pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> St
             .get(i)
             .map(|s| ((s.offset * 100.0).round() as i32).to_string())
             .unwrap_or_else(|| "0".to_string()),
+        F::LinearGradient(_) => String::new(), // Seeded from the live popover owner.
     }
 }
 
@@ -487,6 +488,10 @@ pub fn commit_property_focus(
         .as_ref()
         .is_some_and(|(field, initial)| *field == focus && *initial == draft);
     clear_property_draft(state);
+    if let PropertyFocus::LinearGradient(field) = focus {
+        op_editor_core::primary_gradient::commit_field(state, field, &draft);
+        return true;
+    }
     if unchanged_geometry {
         return true;
     }

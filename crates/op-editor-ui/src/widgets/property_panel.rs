@@ -155,6 +155,7 @@ pub struct PropertyPanel {
     pub size_flags: sections::SizeFlags,
     /// Active fill type — drives the dropdown label + picker.
     pub fill_type: op_editor_core::FillType,
+    pub(crate) primary_linear_editor: bool,
     pub fill_type_picker: SelectState,
     /// Which fill row the open fill-type dropdown targets (the Fill
     /// section stacks one type dropdown per fill).
@@ -472,6 +473,7 @@ impl PropertyPanel {
             export: caps.export,
             fill_type: self.fill_type,
             gradient_stop_count: self.snapshot.gradient_stops.len(),
+            primary_linear_editor: self.primary_linear_editor,
             interactions: caps.interactions,
         }
     }

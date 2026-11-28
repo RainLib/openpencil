@@ -165,6 +165,7 @@ pub mod path_edit;
 pub mod pen;
 pub mod pen_node_ext;
 pub mod preview_slideshow;
+pub mod primary_gradient;
 pub mod project_images;
 pub mod prompt_center_catalog;
 pub mod prompt_center_keyboard;

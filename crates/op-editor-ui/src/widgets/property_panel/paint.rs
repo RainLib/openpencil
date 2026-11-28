@@ -146,7 +146,7 @@ impl Widget for PropertyPanel {
             y = layout.styles;
             flex_section_y = layout.flex;
         } else {
-            y = self.paint_aggregate_start(cx, scrolled, tab_bottom - scroll);
+            y = self.paint_aggregate_start(cx, scrolled, tab_bottom - scroll, &edit_ctx);
             if self.visible_sections().create_component {
                 y = crate::widgets::property_panel_instance::paint_component_block(
                     cx,
@@ -328,7 +328,7 @@ impl Widget for PropertyPanel {
                 &self.snapshot,
                 &edit_ctx,
                 &self.labels,
-                self.fill_type,
+                self.primary_linear_editor,
                 self.fill_type_picker.open,
                 self.fill_variable_ref.as_deref(),
                 self.color_variable_count > 0 || self.fill_variable_ref.is_some(),

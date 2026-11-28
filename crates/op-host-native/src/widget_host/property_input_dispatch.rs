@@ -6,6 +6,9 @@ use op_editor_ui::widgets::property_panel_commit as commit;
 
 impl WidgetHostNative {
     pub fn apply_workspace_property_tab(&mut self, backward: bool) -> bool {
+        if self.tab_primary_gradient(backward) {
+            return true;
+        }
         let Some(current) = self.editor_state.ui.property_focus else {
             return false;
         };

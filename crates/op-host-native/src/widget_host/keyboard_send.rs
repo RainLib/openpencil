@@ -12,6 +12,10 @@ impl WidgetHostNative {
     }
 
     pub fn apply_enter(&mut self, line_break: bool) -> bool {
+        if op_editor_ui::widgets::primary_gradient::activate_swatch(&mut self.editor_state) {
+            self.mark_dirty();
+            return true;
+        }
         if self.editor_state.editor_ui.composer_context_focus.open() {
             return true;
         }

@@ -239,6 +239,7 @@ pub enum PropertyPanelAction {
     },
     /// User clicked the gradient-stops header "+".
     AddGradientStop,
+    TogglePrimaryLinearGradient,
     /// User clicked a gradient stop row remove button.
     RemoveGradientStop(usize),
     /// User clicked a colour swatch (Fill or Stroke section). Host

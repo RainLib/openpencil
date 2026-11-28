@@ -241,9 +241,10 @@ impl PropertyFocus {
             P::EffectRadius(_) => D::Unsupported(U::Effects),
             P::ShaderEffectTexture(..) => D::Unsupported(U::Effects),
             P::ImageTileScale => D::Unsupported(U::ExternalAssets),
-            P::GradientAngle | P::GradientStopHex(_) | P::GradientStopOffset(_) => {
-                D::Unsupported(U::UnsupportedNodeProperty)
-            }
+            P::GradientAngle
+            | P::GradientStopHex(_)
+            | P::GradientStopOffset(_)
+            | P::LinearGradient(_) => D::Unsupported(U::UnsupportedNodeProperty),
             P::ShaderSource(_) | P::ShaderUniform(..) => D::Unsupported(U::UnsupportedNodeProperty),
             P::PolygonSides | P::EllipseStart | P::EllipseSweep | P::EllipseInnerRadius => {
                 D::Unsupported(U::UnsupportedNodeProperty)

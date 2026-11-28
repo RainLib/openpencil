@@ -12,6 +12,8 @@ use op_editor_ui::widgets::press_flow;
 use op_editor_ui::widgets::PropertyPanel;
 use op_editor_ui::Point2D;
 
+op_editor_ui::impl_primary_gradient_host!(WidgetHost);
+
 impl WidgetHost {
     /// Fill-type, compositing, effects, colour-variable, and export
     /// pickers. `None` — none of them claimed the press.
@@ -22,6 +24,9 @@ impl WidgetHost {
         let (x, y) = (ctx.x, ctx.y);
         let viewport_width = ctx.viewport_width;
         let viewport_height = ctx.viewport_height;
+        if let Some(handled) = self.press_primary_gradient(x, y, viewport_width, viewport_height) {
+            return Some(handled);
+        }
         if self.press_numeric_scale_popup(Point2D::new(x, y), viewport_width, viewport_height) {
             return Some(true);
         }

@@ -147,6 +147,7 @@ pub(crate) fn paint_fill_gradient_body(
     y: f32,
     width: f32,
     show_angle: bool,
+    show_stops: bool,
 ) {
     let usable_w = width - PAD_X * 2.0;
     let mut yy = y;
@@ -241,6 +242,9 @@ pub(crate) fn paint_fill_gradient_body(
             ),
         );
         yy += INPUT_HEIGHT + 6.0;
+    }
+    if !show_stops {
+        return;
     }
     // Color stops header + plus.
     let header = TextLayout::single_run(

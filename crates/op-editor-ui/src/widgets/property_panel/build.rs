@@ -468,6 +468,7 @@ impl PropertyPanel {
             size_flags,
             fill_type,
             fill_type_picker: ui.fill_type_picker.clone(),
+            primary_linear_editor: op_editor_core::primary_gradient::available(state),
             fill_type_picker_shader_sources: ui.fill_type_picker_shader_sources,
             fill_type_picker_index: ui.fill_type_picker_index,
             compositing_picker: ui.compositing_picker.clone(),

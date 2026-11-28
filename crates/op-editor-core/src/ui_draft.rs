@@ -84,6 +84,8 @@ pub enum PropertyFocus {
     /// (stored as 0.0..=1.0 in the canonical schema). Same indexing
     /// + scope rules as [`GradientStopHex`].
     GradientStopOffset(usize),
+    /// A field owned by the selection-bound primary Linear popover.
+    LinearGradient(crate::primary_gradient::GradientField),
     /// Polygon side count input. UI clamps to `3..=100`.
     PolygonSides,
     /// Ellipse arc start angle, in degrees.
@@ -162,7 +164,11 @@ impl PropertyFocus {
     pub fn hex_max_len(self) -> Option<usize> {
         match self {
             PropertyFocus::PageBackgroundHex | PropertyFocus::FillHex(_) => Some(9),
-            PropertyFocus::StrokeHex | PropertyFocus::GradientStopHex(_) => Some(7),
+            PropertyFocus::StrokeHex
+            | PropertyFocus::GradientStopHex(_)
+            | PropertyFocus::LinearGradient(crate::primary_gradient::GradientField::Hex(_)) => {
+                Some(7)
+            }
             _ => None,
         }
     }
@@ -233,6 +239,7 @@ impl PropertyFocus {
                     | PropertyFocus::StrokeLeftWidth
                     | PropertyFocus::GradientAngle
                     | PropertyFocus::GradientStopOffset(_)
+                    | PropertyFocus::LinearGradient(_)
                     | PropertyFocus::EllipseStart
                     | PropertyFocus::EllipseSweep
                     | PropertyFocus::EllipseInnerRadius
@@ -411,6 +418,8 @@ pub struct UiDraftState {
     pub property_focus: Option<PropertyFocus>,
     /// Numeric Scale controls are owned by the currently resolved selection.
     pub scale_inspector: crate::selection_scale::ScaleInspector,
+    /// Floating editor for the selected node's first Linear fill.
+    pub gradient_inspector: Option<crate::primary_gradient::GradientInspector>,
     /// Draft, caret, selection, and blink state for the focused
     /// property-panel input.
     pub property_input: jian_core::text_input::TextInputState,

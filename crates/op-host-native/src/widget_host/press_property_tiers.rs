@@ -13,6 +13,8 @@ use op_editor_ui::widgets::press_flow;
 use op_editor_ui::widgets::PropertyPanel;
 use op_editor_ui::Point2D;
 
+op_editor_ui::impl_primary_gradient_host!(WidgetHostNative);
+
 impl WidgetHostNative {
     /// `None` — no property popover claimed the press.
     pub(in crate::widget_host) fn press_property_overlay_tiers(
@@ -24,6 +26,13 @@ impl WidgetHostNative {
         let viewport_width = ctx.viewport_width;
         let viewport_height = ctx.viewport_height;
         let in_git_panel = ctx.in_git_panel;
+        if !in_git_panel {
+            if let Some(handled) =
+                self.press_primary_gradient(x, y, viewport_width, viewport_height)
+            {
+                return Some(handled);
+            }
+        }
         if !in_git_panel
             && self.press_numeric_scale_popup(Point2D::new(x, y), viewport_width, viewport_height)
         {

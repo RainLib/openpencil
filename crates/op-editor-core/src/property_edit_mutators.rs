@@ -423,6 +423,7 @@ impl EditorState {
                 let _ = crate::fills::set_primary_gradient_stop_offset(node, index, value / 100.0);
             }
             PropertyFocus::GradientStopHex(_)
+            | PropertyFocus::LinearGradient(_)
             | PropertyFocus::ShaderEffectTexture(..)
             | PropertyFocus::Scale(_)
             | PropertyFocus::NodeName

@@ -106,6 +106,18 @@ pub(crate) fn fill_head_rects(
     }
 }
 
+/// Primary Linear's entry replaces the swatch and label, but leaves a
+/// separate chevron hit area for the existing type menu.
+pub(crate) fn primary_linear_entry(head: &FillHeadRects) -> Rect {
+    let right = head.dropdown.origin.x + head.dropdown.size.x;
+    Rect::xywh(
+        head.swatch.origin.x,
+        head.dropdown.origin.y + 3.0,
+        (right - head.swatch.origin.x - 15.0).clamp(0.0, 90.0),
+        24.0,
+    )
+}
+
 /// Display label for a fill-type variant (Solid / Gradient /
 /// Image), localised against `locale` via the `fill.*` keys.
 pub fn fill_type_label(
@@ -172,8 +184,9 @@ pub fn fill_row_body_height(
     fill: &FillSummary,
     is_primary: bool,
     primary_stop_count: usize,
+    primary_linear_editor: bool,
 ) -> f32 {
-    fill_content_body_height(fill, is_primary, primary_stop_count)
+    fill_content_body_height(fill, is_primary, primary_stop_count, primary_linear_editor)
         + crate::widgets::property_panel_compositing::COMPOSITING_ROW_HEIGHT
 }
 
@@ -184,9 +197,11 @@ pub(crate) fn fill_content_body_height(
     fill: &FillSummary,
     is_primary: bool,
     primary_stop_count: usize,
+    primary_linear_editor: bool,
 ) -> f32 {
     use op_editor_core::FillType;
     match fill.fill_type {
+        FillType::LinearGradient if is_primary && primary_linear_editor => INPUT_HEIGHT + 6.0,
         FillType::Solid => INPUT_HEIGHT + 6.0,
         FillType::Shader => fill
             .shader
@@ -207,8 +222,15 @@ pub(crate) fn fill_content_body_height(
 
 /// Total height (px) one fill row consumes — its head row plus its
 /// body. Mirrors the y-walk in `paint_one_fill`.
-pub fn fill_row_height(fill: &FillSummary, is_primary: bool, primary_stop_count: usize) -> f32 {
-    INPUT_HEIGHT + 6.0 + fill_row_body_height(fill, is_primary, primary_stop_count)
+pub fn fill_row_height(
+    fill: &FillSummary,
+    is_primary: bool,
+    primary_stop_count: usize,
+    primary_linear_editor: bool,
+) -> f32 {
+    INPUT_HEIGHT
+        + 6.0
+        + fill_row_body_height(fill, is_primary, primary_stop_count, primary_linear_editor)
 }
 
 /// Vertical offset (px) of fill `index`'s head row relative to the
@@ -219,12 +241,13 @@ pub fn fill_row_offset(
     fills: &[crate::widgets::property_panel_snapshot::FillSummary],
     index: usize,
     primary_stop_count: usize,
+    primary_linear_editor: bool,
 ) -> f32 {
     fills
         .iter()
         .take(index)
         .enumerate()
-        .map(|(i, f)| fill_row_height(f, i == 0, primary_stop_count))
+        .map(|(i, f)| fill_row_height(f, i == 0, primary_stop_count, primary_linear_editor))
         .sum()
 }
 
@@ -236,7 +259,7 @@ pub fn paint_fill_section(
     snapshot: &NodeSnapshot,
     edit: &EditContext<'_>,
     labels: &PropertyLabels,
-    _fill_type: op_editor_core::FillType,
+    primary_linear_editor: bool,
     _fill_picker_open: bool,
     _fill_variable_ref: Option<&str>,
     show_variable_button: bool,
@@ -276,6 +299,7 @@ pub fn paint_fill_section(
             y,
             width,
             primary_stop_count,
+            primary_linear_editor,
         );
     }
     y += 12.0;
@@ -369,6 +393,7 @@ fn paint_one_fill(
     y: f32,
     width: f32,
     primary_stop_count: usize,
+    primary_linear_editor: bool,
 ) -> f32 {
     let mut y = y;
     let fill_type = fill.fill_type;
@@ -385,11 +410,22 @@ fn paint_one_fill(
     // Swatch icon depends on the fill type so the head row reads
     // as a small preview of what's rendered below.
     use op_editor_core::FillType;
+    let live_entry = is_primary && primary_linear_editor && fill_type == FillType::LinearGradient;
     match fill_type {
         FillType::Solid => {
             cx.backend.fill_round_rect(swatch_rect, 4.0, fill_color);
             cx.backend
                 .stroke_round_rect(swatch_rect, 4.0, theme.border, 1.0);
+        }
+        FillType::LinearGradient if live_entry => {
+            super::primary_gradient::paint_entry(
+                cx,
+                theme,
+                primary_linear_entry(&head),
+                &snapshot.gradient_stops,
+                fill_type_label(locale, fill_type),
+                fill.opacity,
+            );
         }
         FillType::LinearGradient => {
             // Visual stand-in for a horizontal black→white gradient
@@ -481,21 +517,35 @@ fn paint_one_fill(
         dropdown_rect,
         12.0,
     );
-    jian_widgets::components::select_trigger::SelectTrigger {
-        icon_paths: None,
-        label: &fill_label,
-        placeholder: "",
-        hovered: false,
-        pressed: false,
-        enabled: true,
-        font_size: 12.0,
-        bordered: true,
+    if live_entry {
+        draw_icon(
+            cx.backend,
+            Icon::ChevronDown,
+            Point2D::new(
+                dropdown_rect.origin.x + dropdown_rect.size.x - 14.0,
+                y + 9.0,
+            ),
+            12.0,
+            theme.muted_foreground,
+            1.4,
+        );
+    } else {
+        jian_widgets::components::select_trigger::SelectTrigger {
+            icon_paths: None,
+            label: &fill_label,
+            placeholder: "",
+            hovered: false,
+            pressed: false,
+            enabled: true,
+            font_size: 12.0,
+            bordered: true,
+        }
+        .paint(
+            cx.backend,
+            dropdown_rect,
+            &crate::widgets::button::tokens_from_theme(theme),
+        );
     }
-    .paint(
-        cx.backend,
-        dropdown_rect,
-        &crate::widgets::button::tokens_from_theme(theme),
-    );
     let opacity_focus = PropertyFocus::FillOpacity(fill_index);
     let pct_rect = head.opacity;
     cx.backend
@@ -630,10 +680,21 @@ fn paint_one_fill(
         // only the primary fill paints them; a non-primary gradient /
         // image fill shows head-row only until retyped to Solid.
         FillType::LinearGradient if is_primary => {
-            paint_fill_gradient_body(cx, theme, edit, snapshot, locale, x, y, width, true);
+            paint_fill_gradient_body(
+                cx,
+                theme,
+                edit,
+                snapshot,
+                locale,
+                x,
+                y,
+                width,
+                true,
+                !live_entry,
+            );
         }
         FillType::RadialGradient if is_primary => {
-            paint_fill_gradient_body(cx, theme, edit, snapshot, locale, x, y, width, false);
+            paint_fill_gradient_body(cx, theme, edit, snapshot, locale, x, y, width, false, true);
         }
         FillType::Image if is_primary => {
             paint_fill_image_body(cx, theme, snapshot, locale, x, y, width);
@@ -655,7 +716,7 @@ fn paint_one_fill(
         | FillType::MeshGradient
         | FillType::Image => {}
     }
-    y += fill_content_body_height(fill, is_primary, primary_stop_count);
+    y += fill_content_body_height(fill, is_primary, primary_stop_count, primary_linear_editor);
     crate::widgets::property_panel_compositing::paint_fill_trigger(
         cx,
         theme,

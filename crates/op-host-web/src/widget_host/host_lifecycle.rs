@@ -173,6 +173,10 @@ impl WidgetHost {
     /// when the scene is already current. The input hit-test + the
     /// paint pass both call this before reading `layout_scene`.
     pub(in crate::widget_host) fn refresh_layout_scene(&mut self) {
+        if op_editor_ui::widgets::primary_gradient::sync(&mut self.editor_state) {
+            self.scene_cache.invalidate();
+            self.mark_dirty();
+        }
         let mut scene_rebuilt = false;
         if self.editor_state_dirty {
             // Only re-derive when the scene inputs (doc / theme / active page)

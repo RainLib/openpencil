@@ -286,6 +286,7 @@ pub struct VisibleSections {
     pub export: bool,
     pub fill_type: FillType,
     pub gradient_stop_count: usize,
+    pub(crate) primary_linear_editor: bool,
     /// Whether the Interactions section paints — see
     /// [`SectionCapabilities::interactions`].
     pub interactions: bool,
@@ -341,6 +342,7 @@ impl VisibleSections {
         export: true,
         fill_type: FillType::Solid,
         gradient_stop_count: 0,
+        primary_linear_editor: false,
         interactions: true,
     };
 }

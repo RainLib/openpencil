@@ -349,6 +349,9 @@ impl WidgetHost {
         if self.try_scroll_icon_picker(x, y, delta_y, viewport_width, viewport_height) {
             return true;
         }
+        if self.primary_gradient_wheel(x, y, delta_y, viewport_width, viewport_height) {
+            return true;
+        }
         if self.try_scroll_scene_template_center(x, y, delta_y, viewport_width, viewport_height) {
             return true;
         }

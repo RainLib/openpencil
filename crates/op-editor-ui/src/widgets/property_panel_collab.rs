@@ -102,6 +102,7 @@ pub fn collab_gate_action(action: &PropertyPanelAction) -> op_editor_core::Colla
         | A::GoToComponent
         | A::ToggleInstanceComponentPicker
         | A::ToggleFillTypePicker(_)
+        | A::TogglePrimaryLinearGradient
         | A::OpenShaderSourcePicker(_)
         | A::OpenColorPicker(_)
         | A::OpenFillColorPicker(_)

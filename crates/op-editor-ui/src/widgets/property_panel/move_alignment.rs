@@ -141,10 +141,31 @@ impl PropertyPanel {
         self.move_alignment && self.shape.is_none()
     }
 
-    pub(super) fn paint_aggregate_start(&self, cx: &mut PaintCx<'_>, panel: Rect, y: f32) -> f32 {
+    pub(super) fn paint_aggregate_start(
+        &self,
+        cx: &mut PaintCx<'_>,
+        panel: Rect,
+        y: f32,
+        edit: &crate::widgets::property_panel_sections::EditContext<'_>,
+    ) -> f32 {
         if let Some(section) = aggregate_section(panel, self.visible_sections()) {
             self.paint_move_alignment(cx, section);
             section.bottom()
+        } else if self.primary_linear_editor
+            && edit.focus == Some(op_editor_core::PropertyFocus::NodeName)
+        {
+            use crate::widgets::primary_gradient;
+            primary_gradient::paint_field(
+                cx,
+                &self.theme,
+                edit,
+                op_editor_core::PropertyFocus::NodeName,
+                primary_gradient::name_rect(panel, y),
+                &self.snapshot.name,
+                7.0,
+                "",
+            );
+            y + HEADER_HEIGHT
         } else {
             crate::widgets::property_panel_sections::paint_node_header(
                 cx,

@@ -292,6 +292,10 @@ impl WidgetHostNative {
         if !text_edit_was_active && self.start_move_selection(canvas_rect, x, y, true) {
             return true;
         }
+        if op_editor_ui::widgets::primary_gradient::keep_empty_canvas(&mut self.editor_state) {
+            self.mark_dirty();
+            return true;
+        }
         // A touch down on empty canvas stays pending until it either crosses
         // gesture slop (viewport pan) or releases as a tap (clear selection).
         // Node hits above retain their ordinary selection / node-drag path.

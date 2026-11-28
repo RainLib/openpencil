@@ -55,6 +55,7 @@ pub(super) fn workspace_fill_height(visible: VisibleSections, fills: &[FillSumma
             + super::super::property_panel_layout::fills_section_height(
                 fills,
                 visible.gradient_stop_count,
+                visible.primary_linear_editor,
             )
             + super::super::property_panel_inputs::SECTION_GAP
     }
@@ -151,7 +152,7 @@ pub(super) fn paint_fill(
             &panel.snapshot,
             edit,
             &panel.labels,
-            panel.fill_type,
+            visible.primary_linear_editor,
             panel.fill_type_picker.open,
             panel.fill_variable_ref.as_deref(),
             panel.color_variable_count > 0 || panel.fill_variable_ref.is_some(),

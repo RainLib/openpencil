@@ -61,11 +61,15 @@ pub fn effects_section_height(effects: &[EffectSummary]) -> f32 {
 /// gap painted before the divider. `primary_stop_count` sizes the
 /// primary fill's gradient body (the gradient-stop editor keys off the
 /// primary fill). Mirrors the y-walk in `paint_fill_section`.
-pub fn fills_section_height(fills: &[FillSummary], primary_stop_count: usize) -> f32 {
+pub fn fills_section_height(
+    fills: &[FillSummary],
+    primary_stop_count: usize,
+    primary_linear_editor: bool,
+) -> f32 {
     let rows: f32 = fills
         .iter()
         .enumerate()
-        .map(|(i, f)| fill_row_height(f, i == 0, primary_stop_count))
+        .map(|(i, f)| fill_row_height(f, i == 0, primary_stop_count, primary_linear_editor))
         .sum();
     SECTION_HEADER_HEIGHT + rows + 12.0
 }

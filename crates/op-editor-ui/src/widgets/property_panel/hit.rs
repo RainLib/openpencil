@@ -435,6 +435,21 @@ impl PropertyPanel {
         if !self.point_in_section_viewport(panel_rect, point) {
             return None;
         }
+        if self.primary_linear_editor
+            && self.scale.is_none()
+            && self.shape.is_none()
+            && !self.aggregate_move_alignment()
+        {
+            let scrolled = self.scrolled_rect(panel_rect);
+            if super::super::primary_gradient::name_rect(
+                scrolled,
+                scrolled.origin.y + self.pinned_height(),
+            )
+            .contains(point)
+            {
+                return Some(PropertyFocus::NodeName);
+            }
+        }
         if self.scale.is_some() {
             return self.scale_input_at(self.scrolled_rect(panel_rect), point);
         }
