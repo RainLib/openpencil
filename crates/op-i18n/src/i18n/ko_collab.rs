@@ -667,6 +667,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "interactions.changeTo" => "다음으로 변경:",
         "interactions.moveUp" => "위로 이동",
         "interactions.moveDown" => "아래로 이동",
+        "interactions.markScreen" => "화면으로 설정",
         "interactions.noScreens" => "이 문서에 화면이 없습니다",
         "interactions.noLayers" => "이 화면에 다른 레이어가 없습니다",
         "interactions.hiddenSuffix" => "(숨김)",

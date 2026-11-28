@@ -655,6 +655,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "interactions.changeTo" => "इसमें बदलें",
         "interactions.moveUp" => "ऊपर ले जाएँ",
         "interactions.moveDown" => "नीचे ले जाएँ",
+        "interactions.markScreen" => "स्क्रीन के रूप में चिह्नित करें",
         "interactions.noScreens" => "इस दस्तावेज़ में कोई स्क्रीन नहीं है",
         "interactions.noLayers" => "इस स्क्रीन में कोई अन्य लेयर नहीं",
         "interactions.hiddenSuffix" => "(छिपा)",

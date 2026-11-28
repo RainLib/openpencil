@@ -651,6 +651,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "interactions.changeTo" => "改為",
         "interactions.moveUp" => "上移",
         "interactions.moveDown" => "下移",
+        "interactions.markScreen" => "設為原型畫面",
         "interactions.noScreens" => "此文件沒有畫面",
         "interactions.noLayers" => "此畫面沒有其他圖層",
         "interactions.hiddenSuffix" => "(已隱藏)",

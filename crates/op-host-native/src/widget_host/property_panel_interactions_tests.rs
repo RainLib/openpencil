@@ -116,6 +116,35 @@ fn reveal_interactions(host: &mut WidgetHostNative) {
 }
 
 #[test]
+fn a_bare_frame_can_be_registered_from_the_native_inspector() {
+    let mut host = WidgetHostNative::new();
+    seed(
+        &mut host,
+        r#"{"version":"1.1","children":[{"type":"frame","id":"cover","width":320,"height":480}]}"#,
+    );
+    host.last_viewport_w = VIEWPORT_W;
+    host.last_viewport_h = VIEWPORT_H;
+    host.editor_state_mut()
+        .set_single_selection(NodeId::new("cover"));
+    reveal_interactions(&mut host);
+    let panel = PropertyPanel::for_selection(host.editor_state()).unwrap();
+    let rect = host.property_rect(VIEWPORT_W, VIEWPORT_H);
+    let action = (0..rect.size.y as usize)
+        .step_by(2)
+        .find_map(|dy| {
+            let p = Point2D::new(rect.origin.x + 32.0, rect.origin.y + dy as f32);
+            panel
+                .hit_test_action(rect, p)
+                .filter(|action| *action == PropertyPanelAction::MarkPrototypeScreen)
+        })
+        .expect("native inspector provides a clickable screen registration row");
+    host.apply_property_action(action);
+    assert_eq!(node_events_json(&host, "cover")["screen"], "/");
+    host.editor_state_mut().undo();
+    assert!(node_events_json(&host, "cover").get("screen").is_none());
+}
+
+#[test]
 fn toggle_interaction_menu_opens_swaps_and_closes() {
     let mut host = host_with_button();
     host.apply_property_action(PropertyPanelAction::ToggleInteractionMenu(

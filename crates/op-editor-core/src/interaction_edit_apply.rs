@@ -6,6 +6,7 @@ use crate::interaction_edit::{
     InteractionParamKind, InteractionTrigger,
 };
 use crate::pen_node_ext::PenNodeExt;
+use crate::prototype_screens::screen_path;
 use crate::{EditorCommand, EditorState};
 use jian_core::motion::screen_transition::ScreenTransitionKind;
 use jian_core::motion::MotionControlMode;
@@ -496,12 +497,6 @@ fn contains_id(node: &PenNode, id: &str) -> bool {
             .is_some_and(|c| c.iter().any(|child| contains_id(child, id)))
 }
 
-fn screen_route(node: &PenNode) -> Option<&str> {
-    // Match screen projection: only an explicit top-level frame with a
-    // slash-prefixed marker is routable in Play.
-    node.screen().filter(|path| path.starts_with('/'))
-}
-
 impl EditorState {
     /// Picker sources for the current selection: the document's routes, the
     /// selection's own screen, and the layers of its top-level frame.
@@ -520,7 +515,7 @@ impl EditorState {
         let screens = active
             .iter()
             .chain(elsewhere)
-            .filter_map(screen_route)
+            .filter_map(screen_path)
             .filter(|path| seen.insert(*path))
             .map(str::to_owned)
             .collect();
@@ -536,7 +531,7 @@ impl EditorState {
         }
         InteractionContext {
             screens,
-            own_screen: root.and_then(screen_route).map(str::to_owned),
+            own_screen: root.and_then(screen_path).map(str::to_owned),
             nodes,
             motion_targets,
             manual_clips,

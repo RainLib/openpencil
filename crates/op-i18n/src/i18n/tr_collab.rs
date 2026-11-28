@@ -651,6 +651,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "interactions.changeTo" => "Şuna değiştir",
         "interactions.moveUp" => "Yukarı taşı",
         "interactions.moveDown" => "Aşağı taşı",
+        "interactions.markScreen" => "Ekran olarak işaretle",
         "interactions.noScreens" => "Bu belgede ekran yok",
         "interactions.noLayers" => "Bu ekranda başka katman yok",
         "interactions.hiddenSuffix" => "(gizli)",

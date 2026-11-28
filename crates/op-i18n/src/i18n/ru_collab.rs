@@ -681,6 +681,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "interactions.changeTo" => "Изменить на",
         "interactions.moveUp" => "Вверх",
         "interactions.moveDown" => "Вниз",
+        "interactions.markScreen" => "Отметить как экран",
         "interactions.noScreens" => "В этом документе нет экранов",
         "interactions.noLayers" => "На этом экране нет других слоёв",
         "interactions.hiddenSuffix" => "(скрыт)",

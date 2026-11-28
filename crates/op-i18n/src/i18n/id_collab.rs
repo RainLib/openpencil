@@ -651,6 +651,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "interactions.changeTo" => "Ubah ke",
         "interactions.moveUp" => "Naikkan",
         "interactions.moveDown" => "Turunkan",
+        "interactions.markScreen" => "Tandai sebagai layar",
         "interactions.noScreens" => "Tidak ada layar di dokumen ini",
         "interactions.noLayers" => "Tidak ada layer lain di layar ini",
         "interactions.hiddenSuffix" => "(tersembunyi)",

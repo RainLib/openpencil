@@ -101,6 +101,32 @@ fn actions(summary: &InteractionSummary) -> Vec<(PropertyPanelAction, Rect)> {
 }
 
 #[test]
+fn registration_button_is_only_on_editable_top_level_frames_without_a_route() {
+    let mark = |node, root| {
+        actions(&interactions_of(&node_from(node), root))
+            .iter()
+            .any(|(action, rect)| {
+                *action == PropertyPanelAction::MarkPrototypeScreen && rect.size.y > 0.0
+            })
+    };
+    assert!(mark(r#"{"type":"frame","id":"bare"}"#, true));
+    assert!(mark(
+        r#"{"type":"frame","id":"bare","screen":"invalid"}"#,
+        true
+    ));
+    assert!(!mark(r#"{"type":"frame","id":"nested"}"#, false));
+    assert!(!mark(
+        r#"{"type":"frame","id":"routed","screen":"/"}"#,
+        true
+    ));
+    assert!(!mark(
+        r#"{"type":"frame","id":"locked","locked":true}"#,
+        true
+    ));
+    assert!(!mark(r#"{"type":"rectangle","id":"rect"}"#, true));
+}
+
+#[test]
 fn empty_state_has_only_the_add_row() {
     let summary = InteractionSummary::default();
     let rects = actions(&summary);

@@ -547,6 +547,18 @@ pub fn paint_input_with_icon_focused_state(
 
 #[allow(dead_code)]
 pub fn paint_dropdown(cx: &mut PaintCx<'_>, theme: &Theme, rect: Rect, value: &str) {
+    paint_property_button(cx, theme, rect, value);
+    draw_icon(
+        cx.backend,
+        Icon::ChevronDown,
+        Point2D::new(rect.origin.x + rect.size.x - 22.0, rect.origin.y + 5.0),
+        16.0,
+        theme.muted_foreground,
+        1.4,
+    );
+}
+
+pub(super) fn paint_property_button(cx: &mut PaintCx<'_>, theme: &Theme, rect: Rect, value: &str) {
     cx.backend.fill_round_rect(rect, INPUT_RADIUS, theme.muted);
     let value_layout = TextLayout::single_run(
         value,
@@ -558,14 +570,6 @@ pub fn paint_dropdown(cx: &mut PaintCx<'_>, theme: &Theme, rect: Rect, value: &s
     cx.backend.draw_text(
         &value_layout,
         Point2D::new(rect.origin.x + 12.0, rect.origin.y + 19.0),
-    );
-    draw_icon(
-        cx.backend,
-        Icon::ChevronDown,
-        Point2D::new(rect.origin.x + rect.size.x - 22.0, rect.origin.y + 5.0),
-        16.0,
-        theme.muted_foreground,
-        1.4,
     );
 }
 

@@ -755,6 +755,10 @@ pub fn apply_property_action(
             state.editor_ui.close_interaction_menu();
             Handled
         }
+        A::MarkPrototypeScreen => {
+            state.mark_selected_frame_as_screen();
+            Handled
+        }
         A::EditInteraction(edit) => {
             let _ = state.apply_selected_interaction_edit(edit);
             state.editor_ui.close_interaction_menu();

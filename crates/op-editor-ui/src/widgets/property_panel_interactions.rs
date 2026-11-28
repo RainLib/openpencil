@@ -5,7 +5,7 @@
 //! Layout, one `INPUT_HEIGHT + 6` row each:
 //!
 //! ```text
-//! Screen: /home                       (top-level screen frames only)
+//! [Mark as screen] or Screen: /home    (top-level frames only)
 //! [On tap               ▾] [+]        trigger row   → trigger menu
 //!   [Navigate to        ▾] [×]        action row    → action-kind menu
 //!     [/detail          ▾]            picker param  → screen / layer menu
@@ -24,8 +24,9 @@ use crate::theme::Theme;
 use crate::widgets::icons::{draw_icon, Icon};
 use crate::widgets::property_panel::PropertyPanelAction;
 use crate::widgets::property_panel_inputs::{
-    paint_dropdown, paint_input_with_prefix_focused_state, paint_section_divider,
-    paint_section_label, INPUT_HEIGHT, PAD_X, SECTION_GAP, SECTION_HEADER_HEIGHT,
+    paint_dropdown, paint_input_with_prefix_focused_state, paint_property_button,
+    paint_section_divider, paint_section_label, INPUT_HEIGHT, PAD_X, SECTION_GAP,
+    SECTION_HEADER_HEIGHT,
 };
 use crate::widgets::property_panel_sections::EditContext;
 use crate::widgets::PaintCx;
@@ -39,6 +40,7 @@ use op_editor_core::interaction_edit_apply::{
     InteractionContext, InteractionEdit, InteractionMenuTarget, InteractionOption,
 };
 use op_editor_core::pen_node_ext::PenNodeExt;
+use op_editor_core::prototype_screens::{can_mark_screen, screen_path};
 use op_editor_core::PropertyFocus;
 
 pub use crate::widgets::property_panel_interactions_menu::{
@@ -60,6 +62,7 @@ pub(crate) use crate::widgets::property_panel_interactions_menu::{
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct InteractionSummary {
     pub screen: Option<String>,
+    pub can_mark_screen: bool,
     pub triggers: Vec<InteractionTriggerView>,
     pub motion: op_editor_core::motion_summary::MotionSummary,
 }
@@ -94,9 +97,10 @@ impl InteractionSummary {
 pub(crate) fn interactions_of(node: &PenNode, is_top_level: bool) -> InteractionSummary {
     InteractionSummary {
         screen: is_top_level
-            .then(|| node.screen())
+            .then(|| screen_path(node))
             .flatten()
             .map(str::to_string),
+        can_mark_screen: is_top_level && can_mark_screen(node),
         triggers: summarize_events(node.events()),
         motion: op_editor_core::motion_summary::MotionSummary::of(node),
     }
@@ -125,7 +129,7 @@ const ICON_BUTTON_W: f32 = 26.0;
 
 fn rows(summary: &InteractionSummary) -> Vec<Row> {
     let mut out = Vec::new();
-    if summary.screen.is_some() {
+    if summary.screen.is_some() || summary.can_mark_screen {
         out.push(Row::Screen);
     }
     for (ti, trigger) in summary.triggers.iter().enumerate() {
@@ -216,6 +220,9 @@ pub fn push_interaction_action_rects(
 ) {
     for g in row_geometry(summary, x, y, width) {
         match g.row {
+            Row::Screen if summary.can_mark_screen => {
+                out.push((PropertyPanelAction::MarkPrototypeScreen, g.main));
+            }
             Row::Screen => {}
             Row::Trigger(ti) => {
                 let view = &summary.triggers[ti];
@@ -374,16 +381,19 @@ pub fn paint_interactions_section(
     let geometry = row_geometry(summary, x, start_y, width);
     for g in &geometry {
         match &g.row {
-            Row::Screen => paint_plain_row(
-                cx,
-                theme,
-                g.main,
-                &format!(
-                    "{}: {}",
-                    tr(locale, ("interactions.screen", "Screen")),
-                    summary.screen.as_deref().unwrap_or_default()
-                ),
-            ),
+            Row::Screen => {
+                if let Some(path) = &summary.screen {
+                    let label = tr(locale, ("interactions.screen", "Screen"));
+                    paint_plain_row(cx, theme, g.main, &format!("{label}: {path}"));
+                } else {
+                    paint_property_button(
+                        cx,
+                        theme,
+                        g.main,
+                        tr(locale, ("interactions.markScreen", "Mark as screen")),
+                    );
+                }
+            }
             Row::Trigger(ti) => {
                 let view = &summary.triggers[*ti];
                 paint_dropdown(cx, theme, g.main, &trigger_label(locale, view));

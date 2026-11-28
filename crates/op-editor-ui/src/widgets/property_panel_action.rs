@@ -429,9 +429,11 @@ pub enum PropertyPanelAction {
     /// parameter row, or "+ Add interaction") — toggles that popover
     /// (`editor_ui.interaction_menu_{open,target}`).
     ToggleInteractionMenu(op_editor_core::interaction_edit_apply::InteractionMenuTarget),
-    /// An inert informational menu row ("No screens on this page") —
+    /// An inert informational menu row ("No screens in this document") —
     /// just closes the popover.
     CloseInteractionMenu,
+    /// Register the selected top-level frame as a Play screen.
+    MarkPrototypeScreen,
     /// Apply one structured edit to the selected node's `events` block
     /// (see `op_editor_core::interaction_edit_apply`), one undo step.
     EditInteraction(op_editor_core::interaction_edit_apply::InteractionEdit),
