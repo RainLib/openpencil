@@ -30,6 +30,8 @@ const BANDS: [(f32, f32); 3] = [
     (TOOLBAR_WIDTH + GAP, COLUMN_HEIGHT),
     (HEIGHT - TOOLBAR_WIDTH, TOOLBAR_WIDTH),
 ];
+pub(super) const LIGHT_OUTLINE: Color = Color::rgb_u8(228, 228, 231);
+pub(super) const LIGHT_SELECTED_HOVER: Color = Color::rgb_u8(244, 244, 245);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToolbarHit {
@@ -74,6 +76,21 @@ impl<'a> Toolbar<'a> {
                 _ => None,
             },
         }
+    }
+
+    pub(super) fn light_appearance(&self) -> bool {
+        self.theme.background.r >= 0.5
+    }
+
+    /// The selector and rail display the same glyph for a persistent tool.
+    pub(super) fn paint_glyph(
+        &self,
+        backend: &mut dyn RenderBackend,
+        hit: ToolbarHit,
+        rect: Rect,
+        ink: Color,
+    ) {
+        glyphs::paint(backend, hit, rect, ink, self.light_appearance());
     }
 
     /// Preserve the slot order in a short window, with smaller gaps and
@@ -260,15 +277,6 @@ impl<'a> Toolbar<'a> {
     }
 }
 
-pub(super) fn paint_tool_glyph(
-    backend: &mut dyn RenderBackend,
-    tool: Tool,
-    rect: Rect,
-    ink: Color,
-) {
-    glyphs::paint(backend, ToolbarHit::Tool(tool), rect, ink);
-}
-
 pub fn icon_for_shape(tool: Tool) -> Icon {
     match tool {
         Tool::Rect => Icon::Square,
@@ -288,7 +296,12 @@ pub(super) fn main_shape_tool(ui: &EditorUiState) -> Tool {
 }
 
 /// A stroke wholly inside the shared slot instead of straddling its hit box.
-fn paint_hairline(backend: &mut dyn RenderBackend, rect: Rect, radius: f32, color: Color) {
+pub(super) fn paint_hairline(
+    backend: &mut dyn RenderBackend,
+    rect: Rect,
+    radius: f32,
+    color: Color,
+) {
     if rect.size.min_element() > 1.0 {
         backend.stroke_round_rect(
             Rect {
@@ -314,23 +327,31 @@ impl Widget for Toolbar<'_> {
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
-        let (mut surface, mut border) = self.theme.editor_panel_colors();
-        let mut foreground = self.theme.foreground;
-        let mut muted = self.theme.muted_foreground;
-        let mut wash = self.theme.button_hover;
-        let mut selected = self.theme.row_selected;
-        let mut selection_border = border;
-        if self.theme.background.r < 0.5 {
-            // Stable DPR2 samples of the public rail. Local to this chrome;
-            // panel, document and mobile icon tokens are deliberately untouched.
-            surface = Color::rgb_u8(39, 39, 42);
-            border = Color::rgb_u8(55, 57, 63);
-            foreground = Color::rgb_u8(244, 244, 245);
-            muted = Color::rgb_u8(200, 200, 200);
-            wash = Color::rgba_u8(200, 200, 200, 0.1);
-            selected = Color::rgb_u8(46, 46, 50);
-            selection_border = Color::rgb_u8(63, 63, 70);
-        }
+        let light = self.light_appearance();
+        // Measured DPR 2 swatches for this chrome, not a global panel palette.
+        let (surface, border, foreground, sidebar_ink, wash, selected, selection_border) = if light
+        {
+            let body = Color::rgb_u8(250, 250, 250);
+            (
+                body,
+                LIGHT_OUTLINE,
+                Color::rgb_u8(39, 39, 42),
+                Color::rgb_u8(2, 2, 2),
+                Color::rgba_u8(2, 2, 2, 0.05),
+                body,
+                LIGHT_OUTLINE,
+            )
+        } else {
+            (
+                Color::rgb_u8(39, 39, 42),
+                Color::rgb_u8(55, 57, 63),
+                Color::rgb_u8(244, 244, 245),
+                Color::rgb_u8(200, 200, 200),
+                Color::rgba_u8(200, 200, 200, 0.1),
+                Color::rgb_u8(46, 46, 50),
+                Color::rgb_u8(63, 63, 70),
+            )
+        };
         for (y, h) in BANDS {
             let band = Self::band(rect, 0.0, y, TOOLBAR_WIDTH, h);
             let radius = band.size.min_element() / 2.0;
@@ -350,7 +371,12 @@ impl Widget for Toolbar<'_> {
             );
             let radius = slot.rect.size.min_element() / 2.0;
             if active && !disclosure {
-                cx.backend.fill_round_rect(slot.rect, radius, selected);
+                let fill = if light && hovered {
+                    LIGHT_SELECTED_HOVER
+                } else {
+                    selected
+                };
+                cx.backend.fill_round_rect(slot.rect, radius, fill);
                 paint_hairline(cx.backend, slot.rect, radius, selection_border);
             }
             let sidebar = slot.hit == ToolbarHit::Action(ToolbarAction::ToggleSidebar);
@@ -366,11 +392,17 @@ impl Widget for Toolbar<'_> {
             };
             let opacity = if pressed { 1.8 } else { amount };
             if opacity > 0.0 {
-                cx.backend
-                    .fill_round_rect(slot.rect, radius, wash.with_alpha(wash.a * opacity));
+                let feedback = if light && disclosure && active && !pressed {
+                    LIGHT_SELECTED_HOVER
+                } else {
+                    wash.with_alpha(wash.a * opacity)
+                };
+                cx.backend.fill_round_rect(slot.rect, radius, feedback);
             }
-            let ink = if sidebar && !pressed {
-                super::button::blend_feedback_ink(muted, foreground, amount)
+            let ink = if sidebar && light {
+                sidebar_ink
+            } else if sidebar && !pressed {
+                super::button::blend_feedback_ink(sidebar_ink, foreground, amount)
             } else {
                 foreground
             };
@@ -395,7 +427,7 @@ impl Widget for Toolbar<'_> {
                     &self.theme,
                 );
             }
-            glyphs::paint(cx.backend, slot.hit, slot.rect, ink);
+            self.paint_glyph(cx.backend, slot.hit, slot.rect, ink);
             if hovered && !pressed {
                 tooltip_slot = Some(slot);
             }
@@ -426,6 +458,10 @@ impl Widget for Toolbar<'_> {
         node
     }
 }
+
+#[cfg(test)]
+#[path = "toolbar_light_tests.rs"]
+mod light_tests;
 
 #[cfg(test)]
 mod tests {

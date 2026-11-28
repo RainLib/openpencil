@@ -7,8 +7,9 @@ use op_editor_core::{EditorState, Tool};
 use crate::widgets::editor_menu_popup::{palette, MenuFrame};
 use crate::widgets::editor_state_ext::{theme_for, translate};
 use crate::widgets::icons::{draw_icon, Icon};
+use crate::widgets::toolbar::{paint_hairline, LIGHT_OUTLINE, LIGHT_SELECTED_HOVER};
 use crate::widgets::{host_canvas_geometry, host_overlay_geometry, PaintCx, Toolbar, ToolbarHit};
-use crate::{Point2D, Rect, RenderBackend};
+use crate::{Color, Point2D, Rect, RenderBackend};
 
 const WIDTH: f32 = 128.0;
 const HEIGHT: f32 = 66.0;
@@ -117,10 +118,39 @@ pub fn paint(backend: &mut dyn RenderBackend, state: &EditorState, size: (f32, f
     let ui = &state.editor_ui;
     let theme = palette(theme_for(ui));
     let toolbar = Toolbar::for_editor(state);
+    let light = toolbar.light_appearance();
+    let (label_ink, icon_ink, shortcut_ink, row_radius, row_wash) = if light {
+        let muted = Color::rgb_u8(113, 113, 122);
+        (
+            Color::rgb_u8(24, 24, 27),
+            muted,
+            muted,
+            6.0,
+            LIGHT_SELECTED_HOVER,
+        )
+    } else {
+        (
+            theme.foreground,
+            theme.foreground,
+            theme.muted_foreground,
+            5.0,
+            theme.button_hover.with_alpha(0.12),
+        )
+    };
+    let (label_x, shortcut_x, shortcut_size) = if light {
+        (51.0, bounds.size.x - 21.0, 11.0)
+    } else {
+        (50.0, bounds.size.x - 19.0, 10.5)
+    };
     let checked = ui.editor_menus.selection_tool(state.tool);
     frame.paint(backend, |backend| {
-        backend.fill_round_rect(bounds, 8.0, theme.popover);
-        backend.stroke_round_rect(bounds, 8.0, theme.border.with_alpha(0.55), 1.0);
+        if light {
+            backend.fill_round_rect(bounds, 8.0, Color::WHITE);
+            paint_hairline(backend, bounds, 8.0, LIGHT_OUTLINE);
+        } else {
+            backend.fill_round_rect(bounds, 8.0, theme.popover);
+            backend.stroke_round_rect(bounds, 8.0, theme.border.with_alpha(0.55), 1.0);
+        }
         backend.save();
         backend.clip_round_rect(bounds, 8.0);
         let mut cx = PaintCx { backend };
@@ -129,46 +159,45 @@ pub fn paint(backend: &mut dyn RenderBackend, state: &EditorState, size: (f32, f
             let y = row.origin.y + 14.0;
             let x = bounds.origin.x;
             if ui.editor_menus.move_tools_hover == Some(i) || ui.editor_menus.row_focus == Some(i) {
-                cx.backend
-                    .fill_round_rect(row, 5.0, theme.button_hover.with_alpha(0.12));
+                cx.backend.fill_round_rect(row, row_radius, row_wash);
             }
             if tool == checked {
                 draw_icon(
                     cx.backend,
                     Icon::Check,
-                    Point2D::new(x + 10.0, y - 6.0),
+                    Point2D::new(x + if light { 11.0 } else { 10.0 }, y - 6.0),
                     12.0,
-                    theme.foreground,
-                    1.2,
+                    icon_ink,
+                    if light { 0.9 } else { 1.2 },
                 );
             }
-            super::super::toolbar::paint_tool_glyph(
+            toolbar.paint_glyph(
                 cx.backend,
-                tool,
+                ToolbarHit::Tool(tool),
                 Rect::xywh(x + 27.0, y - 8.0, 16.0, 16.0),
-                theme.foreground,
+                icon_ink,
             );
             if let Some((label, Some(shortcut))) = toolbar.label(ToolbarHit::Tool(tool)) {
                 let label = super::super::ai_chat_panel_footer::fit_footer_label(
                     cx.backend,
                     label,
                     12.0,
-                    (bounds.size.x - 69.0).max(0.0),
+                    (shortcut_x - label_x).max(0.0),
                 );
                 super::super::ai_chat_panel_controls::draw_label(
                     &mut cx,
                     &label,
                     12.0,
-                    theme.foreground,
-                    x + 50.0,
+                    label_ink,
+                    x + label_x,
                     y + 4.0,
                 );
                 super::super::ai_chat_panel_controls::draw_label(
                     &mut cx,
                     shortcut,
-                    10.5,
-                    theme.muted_foreground,
-                    x + bounds.size.x - 19.0,
+                    shortcut_size,
+                    shortcut_ink,
+                    x + shortcut_x,
                     y + 3.5,
                 );
             }
