@@ -1,0 +1,270 @@
+{
+  "downA": {
+    "viewport": {
+      "pan": [
+        0.0,
+        0.0
+      ],
+      "zoom": 1.0
+    },
+    "selectedIds": [],
+    "anchor": "",
+    "focus": "Canvas",
+    "inspector": null,
+    "inspectorProperty": null,
+    "order": [
+      "r48-a",
+      "r48-c",
+      "r48-b"
+    ],
+    "history": 0
+  },
+  "releaseA": {
+    "viewport": {
+      "pan": [
+        266.1745910644531,
+        430.1507873535156
+      ],
+      "zoom": 0.17301587760448456
+    },
+    "selectedIds": [
+      "r48-a"
+    ],
+    "anchor": "r48-a",
+    "focus": "R48 A",
+    "inspector": "Frame",
+    "inspectorProperty": null,
+    "order": [
+      "r48-a",
+      "r48-c",
+      "r48-b"
+    ],
+    "history": 0
+  },
+  "sameA": {
+    "viewport": {
+      "pan": [
+        266.1745910644531,
+        430.1507873535156
+      ],
+      "zoom": 0.17301587760448456
+    },
+    "selectedIds": [
+      "r48-a"
+    ],
+    "anchor": "r48-a",
+    "focus": "R48 A",
+    "inspector": "Frame",
+    "inspectorProperty": null,
+    "order": [
+      "r48-a",
+      "r48-c",
+      "r48-b"
+    ],
+    "history": 0
+  },
+  "cancel": {
+    "viewport": {
+      "pan": [
+        266.1745910644531,
+        430.1507873535156
+      ],
+      "zoom": 0.17301587760448456
+    },
+    "selectedIds": [
+      "r48-a"
+    ],
+    "anchor": "r48-a",
+    "focus": "Canvas",
+    "inspector": "Frame",
+    "inspectorProperty": null,
+    "order": [
+      "r48-a",
+      "r48-c",
+      "r48-b"
+    ],
+    "history": 0
+  },
+  "clickC": {
+    "viewport": {
+      "pan": [
+        418.739990234375,
+        230.75
+      ],
+      "zoom": 0.21799999475479126
+    },
+    "selectedIds": [
+      "r48-c"
+    ],
+    "anchor": "r48-c",
+    "focus": "R48 C",
+    "inspector": "Frame",
+    "inspectorProperty": null,
+    "order": [
+      "r48-a",
+      "r48-c",
+      "r48-b"
+    ],
+    "history": 0
+  },
+  "tab": {
+    "viewport": {
+      "pan": [
+        418.739990234375,
+        230.75
+      ],
+      "zoom": 0.21799999475479126
+    },
+    "selectedIds": [
+      "r48-c"
+    ],
+    "anchor": "r48-c",
+    "focus": "Export PDF",
+    "inspector": "Frame",
+    "inspectorProperty": null,
+    "order": [
+      "r48-a",
+      "r48-c",
+      "r48-b"
+    ],
+    "history": 0
+  },
+  "escPdf": {
+    "viewport": {
+      "pan": [
+        418.739990234375,
+        230.75
+      ],
+      "zoom": 0.21799999475479126
+    },
+    "selectedIds": [
+      "r48-c"
+    ],
+    "anchor": "r48-c",
+    "focus": "Export PDF",
+    "inspector": "Frame",
+    "inspectorProperty": null,
+    "order": [
+      "r48-a",
+      "r48-c",
+      "r48-b"
+    ],
+    "history": 0
+  },
+  "stage": {
+    "board": "r48-c",
+    "center": [
+      112,
+      169,
+      248
+    ]
+  },
+  "return": {
+    "viewport": {
+      "pan": [
+        418.739990234375,
+        230.75
+      ],
+      "zoom": 0.21799999475479126
+    },
+    "selectedIds": [
+      "r48-c"
+    ],
+    "anchor": "r48-c",
+    "focus": "Canvas",
+    "inspector": "Frame",
+    "inspectorProperty": null,
+    "order": [
+      "r48-a",
+      "r48-c",
+      "r48-b"
+    ],
+    "history": 0
+  },
+  "inspector": {
+    "viewport": {
+      "pan": [
+        418.739990234375,
+        230.75
+      ],
+      "zoom": 0.21799999475479126
+    },
+    "selectedIds": [
+      "r48-c"
+    ],
+    "anchor": "r48-c",
+    "focus": "Frame",
+    "inspector": "Frame",
+    "inspectorProperty": "NodeName",
+    "order": [
+      "r48-a",
+      "r48-c",
+      "r48-b"
+    ],
+    "history": 0
+  },
+  "keys": {
+    "viewport": {
+      "pan": [
+        266.1745910644531,
+        430.1507873535156
+      ],
+      "zoom": 0.17301587760448456
+    },
+    "selectedIds": [
+      "r48-c"
+    ],
+    "anchor": "r48-c",
+    "focus": "R48 A",
+    "inspector": "Frame",
+    "inspectorProperty": null,
+    "order": [
+      "r48-a",
+      "r48-c",
+      "r48-b"
+    ],
+    "history": 0
+  },
+  "reorder": {
+    "viewport": {
+      "pan": [
+        418.739990234375,
+        230.75
+      ],
+      "zoom": 0.21799999475479126
+    },
+    "selectedIds": [
+      "r48-c"
+    ],
+    "anchor": "r48-c",
+    "focus": "Canvas",
+    "inspector": "Frame",
+    "inspectorProperty": null,
+    "order": [
+      "r48-c",
+      "r48-a",
+      "r48-b"
+    ],
+    "history": 1
+  },
+  "escRow": {
+    "viewport": {
+      "pan": [
+        418.739990234375,
+        230.75
+      ],
+      "zoom": 0.21799999475479126
+    },
+    "selectedIds": [],
+    "anchor": "",
+    "focus": "Canvas",
+    "inspector": null,
+    "inspectorProperty": null,
+    "order": [
+      "r48-a",
+      "r48-c",
+      "r48-b"
+    ],
+    "history": 0
+  }
+}

@@ -1,0 +1,50 @@
+[
+  {
+    "a-to-b": {
+      "incomingFirstMs": 16,
+      "incomingLastDualMs": 783,
+      "frozenOutgoingMs": 1246,
+      "incomingFirstSoloMs": 800,
+      "firstSoloAfterFirstDualMs": 783.1
+    },
+    "b-to-a": {
+      "incomingFirstMs": 18,
+      "incomingLastDualMs": 784,
+      "frozenOutgoingMs": 2566,
+      "incomingFirstSoloMs": 800,
+      "firstSoloAfterFirstDualMs": 782.5
+    }
+  },
+  {
+    "a-to-b": {
+      "incomingFirstMs": 16,
+      "incomingLastDualMs": 799,
+      "frozenOutgoingMs": 1248,
+      "incomingFirstSoloMs": 816,
+      "firstSoloAfterFirstDualMs": 799.8
+    },
+    "b-to-a": {
+      "incomingFirstMs": 16,
+      "incomingLastDualMs": 783,
+      "frozenOutgoingMs": 2566,
+      "incomingFirstSoloMs": 800,
+      "firstSoloAfterFirstDualMs": 783.5
+    }
+  },
+  {
+    "a-to-b": {
+      "incomingFirstMs": 17,
+      "incomingLastDualMs": 784,
+      "frozenOutgoingMs": 1259,
+      "incomingFirstSoloMs": 800,
+      "firstSoloAfterFirstDualMs": 783.3
+    },
+    "b-to-a": {
+      "incomingFirstMs": 16,
+      "incomingLastDualMs": 799,
+      "frozenOutgoingMs": 2568,
+      "incomingFirstSoloMs": 816,
+      "firstSoloAfterFirstDualMs": 799.8
+    }
+  }
+]

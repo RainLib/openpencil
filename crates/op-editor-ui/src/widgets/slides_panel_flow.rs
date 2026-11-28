@@ -8,9 +8,9 @@
 //! written twice; this one is written once.
 //!
 //! The gesture: press marks a row pressed, movement past the drag
-//! threshold turns the press into a reorder, release either frames the
-//! row's board (a click) or moves the board in the child order (a
-//! drag). Deciding on release is what lets a click with a shaky hand
+//! threshold turns the press into a reorder, release either selects and
+//! frames the row's board (a plain click) or moves the board in the child
+//! order (a drag). Deciding on release is what lets a click with a shaky hand
 //! still navigate.
 
 use op_editor_core::scene_template_catalog::TemplateScene;
@@ -471,8 +471,14 @@ impl SidebarPointerSurface<'_> {
     }
 }
 
-/// Close the gesture. The host applies whatever comes back.
-pub fn release(state: &mut EditorState, layout: &SlidesPanelLayout) -> SlidesRelease {
+/// Commit a completed pointer gesture. Only a plain desktop click on the
+/// same slide row makes a document selection. The host still frames the board.
+pub fn release(
+    state: &mut EditorState,
+    layout: &SlidesPanelLayout,
+    chips: &[BoardChip],
+    shift_or_alt: bool,
+) -> SlidesRelease {
     let hover = state.editor_ui.slides_panel.hover;
     let panel = &mut state.editor_ui.slides_panel;
     let pressed = panel.pressed.take();
@@ -500,11 +506,22 @@ pub fn release(state: &mut EditorState, layout: &SlidesPanelLayout) -> SlidesRel
     if hover != Some(pressed) {
         return SlidesRelease::Cancelled;
     }
+    if let SlidesPanelTarget::Slide(index) = pressed {
+        let Some(chip) = chips.get(index) else {
+            return SlidesRelease::Cancelled;
+        };
+        if !shift_or_alt
+            && !state.editor_ui.canvas_direct_select_held
+            && !state.editor_ui.touch_chrome()
+        {
+            state.set_single_selection(NodeId::new(chip.id.clone()));
+        }
+    }
     activate(state, pressed, false)
 }
 
-/// Keyboard and pointer activation share the same real host outcome and
-/// export request. The callers validate availability with the current layout.
+/// Resolve the host action shared by pointer and keyboard. This does not
+/// select a board. Only the confirmed pointer release above does so.
 pub fn activate(
     state: &mut EditorState,
     target: SlidesPanelTarget,

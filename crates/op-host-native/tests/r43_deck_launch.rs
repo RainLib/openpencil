@@ -131,6 +131,7 @@ fn selected_board_wins_from_ordinary_play_and_rail_even_when_the_other_is_in_vie
             &slides_panel_flow::slides(rail.editor_state()),
             &LayoutScene::default(),
             panel,
+            view.1,
         )
         .expect("real Slides layout");
         let p = layout.actions.present.origin + layout.actions.present.size * 0.5;

@@ -273,7 +273,12 @@ impl WidgetHost {
         let outcome = match self.slides_panel_frame(viewport_w, viewport_h) {
             Some(slides) => {
                 start = slides.active;
-                let outcome = flow::release(&mut self.editor_state, &slides.layout);
+                let outcome = flow::release(
+                    &mut self.editor_state,
+                    &slides.layout,
+                    &slides.chips,
+                    self.shift_held || self.alt_held,
+                );
                 if let flow::SlidesRelease::Activate(index) = outcome {
                     if let Some(chip) = slides.chips.get(index) {
                         self.frame_slide_board(&chip.id.clone(), viewport_w, viewport_h);

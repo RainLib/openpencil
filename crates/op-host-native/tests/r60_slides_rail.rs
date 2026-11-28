@@ -9,6 +9,9 @@ use op_editor_ui::Point2D;
 use op_host_native::{NativeBackend, NativeFrameBackend, WidgetHostNative};
 use skia_safe::{surfaces, AlphaType, ColorType, EncodedImageFormat, ImageInfo, Surface};
 
+#[path = "r60_slides_rail/r66_selection.rs"]
+mod r66_selection;
+
 const EAST: &str = include_str!("../../../docs/testing/r48-deck-fallback/east.op");
 const VIEWS: [(f32, f32); 2] = [(1298.0, 1029.0), (820.0, 900.0)];
 

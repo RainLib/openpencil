@@ -196,8 +196,13 @@ fn every_board_reports_its_own_aspect() {
         .all(|a| (a - DEFAULT_BOARD_ASPECT).abs() < 0.001));
 }
 
+fn release_plain(deck: &mut EditorState, layout: &SlidesPanelLayout) -> SlidesRelease {
+    let chips = slides(deck);
+    release(deck, layout, &chips, false)
+}
+
 #[test]
-fn clicking_a_row_activates_that_slide() {
+fn pointer_release_selects_and_activates_that_slide() {
     let mut deck = deck_state(THREE_BOARDS);
     let (_, layout) = laid_out(&deck);
     let point = row_centre(&layout, 1);
@@ -205,8 +210,14 @@ fn clicking_a_row_activates_that_slide() {
         press(&mut deck, &layout, point),
         SlidesPress::Claimed(Some(SlidesPanelTarget::Slide(1)))
     );
-    assert_eq!(release(&mut deck, &layout), SlidesRelease::Activate(1));
+    assert!(deck.selection.is_empty(), "press only seeds the gesture");
+    assert_eq!(
+        release_plain(&mut deck, &layout),
+        SlidesRelease::Activate(1)
+    );
+    assert_eq!(deck.selection.set, [NodeId::new("slide-2")]);
     assert_eq!(deck.editor_ui.slides_panel.pressed, None);
+    assert!(deck.history.past.is_empty(), "selection is not an edit");
 }
 
 #[test]
@@ -217,7 +228,7 @@ fn a_press_off_the_rail_is_not_the_panels() {
         press(&mut deck, &layout, Point2D::new(900.0, 400.0)),
         SlidesPress::Missed
     );
-    assert_eq!(release(&mut deck, &layout), SlidesRelease::Idle);
+    assert_eq!(release_plain(&mut deck, &layout), SlidesRelease::Idle);
 }
 
 #[test]
@@ -228,21 +239,23 @@ fn releasing_off_the_pressed_row_cancels() {
     // The cursor wandered onto a different row without travelling far
     // enough to be a drag: neither slide activates.
     deck.editor_ui.slides_panel.hover = Some(SlidesPanelTarget::Slide(2));
-    assert_eq!(release(&mut deck, &layout), SlidesRelease::Cancelled);
+    assert_eq!(release_plain(&mut deck, &layout), SlidesRelease::Cancelled);
 }
 
 #[test]
 fn dragging_a_row_past_a_neighbour_reorders() {
     let mut deck = deck_state(THREE_BOARDS);
+    deck.set_single_selection(NodeId::new("slide-2"));
     let (_, layout) = laid_out(&deck);
     press(&mut deck, &layout, row_centre(&layout, 0));
     let target = row_centre(&layout, 2);
     assert!(cursor_move(&mut deck, &layout, target), "the drag moved");
     assert_eq!(
-        release(&mut deck, &layout),
+        release_plain(&mut deck, &layout),
         SlidesRelease::Reorder { from: 0, to: 1 },
         "dropping on row 2's lower half lands after row 1"
     );
+    assert_eq!(deck.selection.set, [NodeId::new("slide-2")]);
 }
 
 #[test]
@@ -256,7 +269,7 @@ fn a_drag_dropped_where_it_started_changes_nothing() {
         &layout,
         Point2D::new(start.x, start.y + DRAG_THRESHOLD_PX + 1.0),
     );
-    assert_eq!(release(&mut deck, &layout), SlidesRelease::Cancelled);
+    assert_eq!(release_plain(&mut deck, &layout), SlidesRelease::Cancelled);
 }
 
 #[test]
@@ -284,7 +297,7 @@ fn the_tabs_switch_and_dropping_the_slides_tab_drops_its_gesture() {
     );
     press(&mut deck, &layout, layers_tab);
     assert_eq!(
-        release(&mut deck, &layout),
+        release_plain(&mut deck, &layout),
         SlidesRelease::SelectTab(LeftPanelTab::Layers)
     );
 
@@ -334,7 +347,7 @@ fn the_footer_button_asks_to_present() {
         press(&mut deck, &layout, point),
         SlidesPress::Claimed(Some(SlidesPanelTarget::Present))
     );
-    assert_eq!(release(&mut deck, &layout), SlidesRelease::Present);
+    assert_eq!(release_plain(&mut deck, &layout), SlidesRelease::Present);
 }
 
 #[test]
@@ -427,7 +440,7 @@ fn press_release(
         "the panel claims a press at {point:?}"
     );
     cursor_move(state, layout, point);
-    release(state, layout)
+    release_plain(state, layout)
 }
 
 fn button_centre(rect: Rect) -> Point2D {
@@ -554,7 +567,7 @@ fn a_press_outside_the_open_menu_dismisses_it_and_is_swallowed() {
     assert_eq!(press(&mut deck, &l, outside), SlidesPress::Claimed(None));
     assert!(!deck.editor_ui.slides_panel.export_menu_open);
     assert_eq!(
-        release(&mut deck, &l),
+        release_plain(&mut deck, &l),
         SlidesRelease::Idle,
         "the dismiss armed nothing, so its release activates nothing"
     );
@@ -598,7 +611,7 @@ fn the_menus_chrome_swallows_presses_meant_for_the_rows_it_covers() {
         deck.editor_ui.slides_panel.export_menu_open,
         "chrome keeps the menu open"
     );
-    assert_eq!(release(&mut deck, &l), SlidesRelease::Idle);
+    assert_eq!(release_plain(&mut deck, &l), SlidesRelease::Idle);
 }
 
 /// "Export all slides" queues the very file action the TopBar's PDF row
@@ -693,7 +706,7 @@ fn nothing_selected_makes_the_selected_row_unclickable() {
     // Pressing it is swallowed by the menu's surface and activates
     // nothing — it does not fall through to a slide row either.
     assert_eq!(press(&mut deck, &l, row), SlidesPress::Claimed(None));
-    assert_eq!(release(&mut deck, &l), SlidesRelease::Idle);
+    assert_eq!(release_plain(&mut deck, &l), SlidesRelease::Idle);
     assert!(deck.editor_ui.slides_panel.export_menu_open);
 }
 

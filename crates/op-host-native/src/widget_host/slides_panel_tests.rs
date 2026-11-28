@@ -233,8 +233,10 @@ fn clicking_a_row_frames_that_board() {
     let before = host.editor_state.viewport;
 
     host.apply_press(point.x, point.y, VW, VH);
+    assert!(host.editor_state.selection.is_empty());
     host.apply_release_with_viewport(VW, VH);
 
+    assert_eq!(host.editor_state.selection.anchor.as_str(), "slide-3");
     assert_ne!(host.editor_state.viewport, before, "the camera moved");
     // The third board's centre is doc (4200 + 960, 540); framing it puts
     // that point at the centre of the canvas region.
@@ -250,7 +252,7 @@ fn clicking_a_row_frames_that_board() {
     );
     assert!(
         host.editor_state.history.past.is_empty(),
-        "navigating a deck is camera-only and never lands on the undo stack"
+        "framing and selecting a board do not land on the undo stack"
     );
 }
 

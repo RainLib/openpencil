@@ -354,7 +354,12 @@ impl WidgetHostNative {
         let outcome = match self.slides_panel_frame(viewport_w, viewport_h) {
             Some(slides) => {
                 start = slides.active;
-                let outcome = flow::release(&mut self.editor_state, &slides.layout);
+                let outcome = flow::release(
+                    &mut self.editor_state,
+                    &slides.layout,
+                    &slides.chips,
+                    self.shift_held || self.alt_held,
+                );
                 if let flow::SlidesRelease::Activate(index) = outcome {
                     if let Some(chip) = slides.chips.get(index) {
                         self.frame_slide_board(&chip.id.clone(), viewport_w, viewport_h);
@@ -435,8 +440,8 @@ impl WidgetHostNative {
         a11y::host_key(self, key, shift)
     }
 
-    /// Frame one board in the canvas region. Camera only — navigating a
-    /// deck must not land on the undo stack.
+    /// Frame one board in the canvas region using its current selection
+    /// layout. The pointer flow has already applied any selection change.
     fn frame_slide_board(&mut self, board_id: &str, viewport_w: f32, viewport_h: f32) {
         self.refresh_layout_scene();
         op_editor_ui::widgets::host_overlay_geometry::zoom_to_fit_node(
