@@ -219,9 +219,9 @@ pub(super) fn paint_trigger(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>,
     let hovered = panel.footer_hover == Some(ChatFooterButton::AddAttachment);
     if hovered {
         let wash = if dark {
-            Color::rgba_u8(255, 255, 255, 26)
+            Color::rgba_u8(255, 255, 255, 26.0 / 255.0)
         } else {
-            Color::rgba_u8(0, 0, 0, 13)
+            Color::rgba_u8(0, 0, 0, 13.0 / 255.0)
         };
         cx.backend.fill_round_rect(anchor, 12.0, wash);
     }
@@ -230,7 +230,12 @@ pub(super) fn paint_trigger(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>,
             .stroke_round_rect(anchor, 12.0, panel.theme.ring, 1.0);
     }
     let channel = if dark { 200 } else { 2 };
-    let ink = Color::rgba_u8(channel, channel, channel, if hovered { 230 } else { 179 });
+    let alpha = if hovered {
+        230.0 / 255.0
+    } else {
+        179.0 / 255.0
+    };
+    let ink = Color::rgba_u8(channel, channel, channel, alpha);
     draw_icon(
         cx.backend,
         Icon::Plus,
@@ -299,8 +304,12 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, dock: R
             menu.size.x - 2.0 * inset,
             menu.size.y - 2.0 * inset,
         );
-        cx.backend
-            .fill_drop_shadow(shadow, 8.0 - inset, blur, Color::rgba_u8(0, 0, 0, 26));
+        cx.backend.fill_drop_shadow(
+            shadow,
+            8.0 - inset,
+            blur,
+            Color::rgba_u8(0, 0, 0, 26.0 / 255.0),
+        );
     }
     cx.backend.fill_round_rect(menu, 8.0, color(base));
     let border_rect = Rect::xywh(
@@ -336,7 +345,7 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, dock: R
         if active == Some(index) && enabled {
             cx.backend.fill_round_rect(row, 6.0, color(highlight));
         }
-        let dim = |(r, g, b)| Color::rgba_u8(r, g, b, if enabled { 255 } else { 115 });
+        let dim = |(r, g, b)| Color::rgba_u8(r, g, b, if enabled { 1.0 } else { 115.0 / 255.0 });
         item_icon(cx, item, row.origin + Point2D::new(8.0, 6.0), dim(ink));
         let name = super::file_menu::truncate_to_width_measured(
             item.label(panel.locale),
