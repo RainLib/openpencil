@@ -19,7 +19,7 @@ fn fixture() -> (EditorState, LayoutScene) {
     state.set_single_selection(NodeId::new("n7"));
     state.sync_inspector_viewport(SIZE.0);
     let layout = scene(&state);
-    let bounds = layout.find("n7").unwrap().bounds;
+    let bounds = layout.active_page().unwrap().find("n7").unwrap().bounds;
     assert_eq!(bounds.size, Point2D::new(68.0, 22.0));
     let page = canvas::canvas_rect(&state, SIZE.0, SIZE.1);
     state.viewport.zoom = 1.0;
@@ -38,6 +38,63 @@ fn canvas_stop_guide_uses_physical_linear_projection_on_a_non_square_path() {
     assert!((css.fraction(css.grip(t)) - t).abs() < 0.000001);
     assert!((css.grip(t).distance(css.anchor(t)) - CONNECTOR).abs() < 0.00001);
     assert_eq!(css.anchor(4.0), css.end);
+}
+
+#[test]
+fn placed_stop_guide_uses_authored_anchors_but_samples_the_shader_line() {
+    use jian_ops_schema::style::LinearBoxGeometry;
+
+    let bounds = Rect::xywh(22.0, 98.0, 68.0, 22.0);
+    let geometry = LinearBoxGeometry {
+        center: [0.375, -0.3409090909090909],
+        length: 1.4238595552433715,
+    };
+    let ramp = Ramp::from_box(
+        bounds,
+        LinearBoxGradient {
+            angle_deg: 118.61045966596521,
+            geometry,
+        },
+    )
+    .unwrap();
+    assert_eq!(ramp.start, Point2D::new(5.0, 83.0));
+    assert_eq!(ramp.end, Point2D::new(90.0, 98.0));
+    assert!((ramp.fraction(ramp.anchor(0.38125)) - 0.38125).abs() < 1e-6);
+    let sample = bounds.origin + Point2D::new(30.25, 17.25);
+    let t = ramp.fraction(sample);
+    let physical = Ramp::with_projection(ramp.start, ramp.end, [ramp.start, ramp.end]).unwrap();
+    assert!((8.0 + (217.0 - 8.0) * t).round() == 201.0);
+    assert!((t - physical.fraction(sample)).abs() > 0.25);
+}
+
+#[test]
+fn the_placed_top_edge_guide_does_not_insert_but_the_painted_interior_does() {
+    use jian_ops_schema::style::{LinearBoxGeometry, PenFill};
+    use op_editor_core::fills::node_fills_mut;
+
+    let (mut state, _) = fixture();
+    let target = state.selection.anchor.clone();
+    let node = find_node_mut(state.active_children_mut(), &target).unwrap();
+    let PenFill::LinearGradient(body) = &mut node_fills_mut(node).unwrap()[0] else {
+        panic!("fixture gradient");
+    };
+    body.box_geometry = Some(LinearBoxGeometry {
+        center: [0.5, 0.0],
+        length: 1.0,
+    });
+    let layout = scene(&state);
+    assert!(model::open(&mut state));
+    assert!(hit(&state, &layout, SIZE, Point2D::new(554.0, 280.0), 20).is_none());
+    assert_eq!(
+        hit(&state, &layout, SIZE, Point2D::new(520.0, 298.0), 20)
+            .unwrap()
+            .0,
+        Hit::Grip(0)
+    );
+    assert_eq!(
+        hit(&state, &layout, SIZE, MID_INSIDE, 20).unwrap().0,
+        Hit::Insert(0.5)
+    );
 }
 
 #[test]

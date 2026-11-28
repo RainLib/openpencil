@@ -10,9 +10,9 @@ import { get, withDaemon } from '../r60-slides-rail/harness.mjs';
 import { guardNetwork, localBoot } from '../r118-model-picker/network.mjs';
 import { center, delta, digest, editWitness, op, sha, validateFixtures } from '../r124-gradient-inspector/browser.mjs';
 
-const [outArg, bundleArg, daemonArg, choice = 'both'] = process.argv.slice(2);
-assert(outArg && bundleArg && daemonArg && ['both', 'wide', 'narrow'].includes(choice),
-  'Usage: node replay.mjs NEW_OUT_DIR INTEGRATED_PACKAGE WEB_SERVER [both|wide|narrow]');
+const [outArg, bundleArg, daemonArg, choice = 'both', projection = 'legacy'] = process.argv.slice(2);
+assert(outArg && bundleArg && daemonArg && ['both', 'wide', 'narrow'].includes(choice) && ['legacy', 'placed'].includes(projection),
+  'Usage: node replay.mjs NEW_OUT_DIR INTEGRATED_PACKAGE WEB_SERVER [both|wide|narrow] [legacy|placed]');
 const out = resolve(outArg), bundle = await realpath(bundleArg), daemon = await realpath(daemonArg);
 process.env.OPENPENCIL_REPLAY_DAEMON = daemon;
 process.env.OPENPENCIL_PERSIST_WEB_CREDENTIALS_SERVER = '0';
@@ -22,13 +22,16 @@ const authored = JSON.parse(await readFile(op));
 const frame = doc => doc.pages[0].children.find(node => node.id === 'n9');
 const path = doc => frame(doc).children.find(node => node.id === 'n7');
 const ramp = doc => path(doc).fill[0];
+if (projection === 'placed') ramp(authored).boxGeometry = { center: [0.5, 0], length: 1 };
 const secondary = { type: 'solid', color: '#000001', opacity: 0.125 };
 path(authored).fill.push(secondary);
 const witness = join(out, 'witness.op');
 await writeFile(witness, JSON.stringify(authored));
 const artifact = { wasm: await digest(join(bundle,'op_host_web_bg.wasm')), server: await digest(daemon) };
 const originalColors = ['#08bb68', '#d92bfc'];
-const gripStart = [22, 127], gripEnd = [90, 127], guide = [56, 109], midpoint = [56, 106];
+const guideY = projection === 'placed' ? 98 : 109;
+const gripY = guideY + 18;
+const gripStart = [22, gripY], gripEnd = [90, gripY], guide = [56, guideY], midpoint = [56, 109];
 
 function semantics() {
   const nodes = [...document.querySelectorAll('[data-op-a11y-id]')].map(e => {
@@ -81,7 +84,7 @@ async function session(b, base, folder, view, lane) {
   const image = async () => { await settle(); return b.shot(); };
   const mod = await until(() => b.js('document.readyState!=="loading" && (navigator.platform.includes("Mac")?4:2)'), 'primary modifier');
   assert.deepEqual(await b.js('[innerWidth,innerHeight,devicePixelRatio]'),view);
-  const receipt = { view, fixture, artifact, steps:{} };
+  const receipt = { view, fixture, artifact, projection, steps:{} };
   const old = JSON.parse(await readFile(new URL(`../r124-gradient-inspector/evidence/openpencil-${lane}/receipt.json`,import.meta.url)));
   await find(4000);
   // The bound scratch file is adopted automatically by the managed browser.
@@ -132,12 +135,15 @@ async function session(b, base, folder, view, lane) {
   const snap = async (label, extra=[]) => {
     const png = await image(), pixels = screenPng(png), bytes = Buffer.from(png,'base64');
     assert.deepEqual([pixels.width,pixels.height],view.slice(0,2).map(v=>v*dpr));
-    const sample = points => points.map(pt => [...pixels.pixel(...at(pt).map(v=>Math.round(v*dpr)))]);
+    const registration = locate(pixels,dpr);
+    assert(registration,`${label}: visible authored markers`);
+    const sample = points => points.map(pt => [...pixels.pixel(...pt.map((v,i)=>Math.round((registration[i]+v)*dpr)))]);
     await writeFile(join(folder,label+'.png'),bytes);
-    return receipt.steps[label] = { paint:sample(editWitness), grips:sample([gripStart,gripEnd]),
+    return receipt.steps[label] = { origin:registration, paint:sample(editWitness), grips:sample([gripStart,gripEnd]),
       probes:sample(extra), pngSha256:sha(bytes) };
   };
-  const swatch = 'Stop 1 color', combo = 'Stop color format', formats='Stop color formats';
+  // The browser accessibility mirror labels the combo by its current value.
+  const swatch = 'Stop 1 color', combo = 6*2**48, formats = combo+1;
   const open = async () => {
     if(!(await lookup(swatch,'button'))) await b.click([(await find(2000)).box[0]+28,old.geometry.typeTrigger[1]+15]);
     await find(swatch,'button');
@@ -187,11 +193,11 @@ async function exercise(b, base, file, folder, view, lane) {
   assert(delta(original.probes,closed.probes)>20,'real guide affects guide pixels');
   same(original,closed);
   await b.move(at(midpoint));
-  const hover = await snap('02-interior-hover',[[56,127]]);
-  assert(delta(hover.probes,[[113,115,178]])<=3,'actual projected sample swatch');
+  const hover = await snap('02-interior-hover',[[56,gripY]]);
+  assert(delta(hover.probes,[[113,115,178]])<=3,`actual projected sample swatch ${JSON.stringify(hover.probes)} at ${at(midpoint)}`);
   same(hover,original);
   await b.move(at([36,143]));
-  const left = await snap('03-hover-ended',[[56,127]]);
+  const left = await snap('03-hover-ended',[[56,gripY]]);
   assert(delta(left.probes,hover.probes)>20);
   await expectedDoc(initial,'hover never publishes or alters the document');
 
@@ -289,6 +295,6 @@ for(const [lane,view] of [['wide',[1100,760,2]],['narrow',[760,760,2]]]) {
     s.receipt.reopened = { path:path(actual), sha256:await digest(saved) };
     await s.done();
   }),saved);
-  console.log(`PASS R136 ${lane}: real stops, paint, cancel, single Undo, focus, Save and cold reopen`);
+  console.log(`PASS R136 ${lane} ${projection}: real stops, paint, cancel, single Undo, focus, Save and cold reopen`);
 }
 assert.equal(await digest(op),fixture.opSha256,'checked-in source fixture was untouched');

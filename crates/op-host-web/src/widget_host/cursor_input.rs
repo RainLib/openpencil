@@ -761,19 +761,20 @@ impl WidgetHost {
             }
             return true;
         }
+        let hover_eligible = !over_topmost
+            && self.editor_state.tool.is_selection()
+            && self.over_canvas(x, y, self.last_viewport_w, self.last_viewport_h);
+        // A move leaving the Inspector may clear its hover and return
+        // early. The exposed gradient needs that very same pointer sample.
+        if hover_eligible {
+            self.hover_canvas_gradient(x, y);
+        }
         if property_hover_changed {
             self.mark_dirty();
             return true;
         }
-        // Canvas hierarchy hover. The scene hit path is resolved to
-        // the current level's primary target; shared canvas paint then
-        // draws that node solid plus all of its direct children dashed.
-        // Frame labels participate as explicit root targets.
-        let hover_eligible = !over_topmost
-            && self.editor_state.tool.is_selection()
-            && self.over_canvas(x, y, self.last_viewport_w, self.last_viewport_h);
+        // Canvas hierarchy hover resolves the intended level and its children.
         let new_canvas_hover = if hover_eligible {
-            self.hover_canvas_gradient(x, y);
             let (cx0, cy0, cw, ch) = self.canvas_region(self.last_viewport_w, self.last_viewport_h);
             let canvas_rect = Rect {
                 origin: Point2D::new(cx0, cy0),

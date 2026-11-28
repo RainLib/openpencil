@@ -205,6 +205,16 @@ impl WidgetHostNative {
             self.mark_dirty();
             return true;
         }
+        let hover_eligible = !over_topmost
+            && self.editor_state.tool.is_selection()
+            && self.over_canvas(x, y, self.last_viewport_w, self.last_viewport_h);
+        // Preserve the entering canvas sample while clearing an old panel
+        // hover. Never compute it underneath the inspector itself.
+        if hover_eligible
+            && !(self.editor_state.property_panel_visible() && property_rect.contains(point))
+        {
+            self.hover_canvas_gradient(x, y);
+        }
         if property_hover_changed {
             self.mark_dirty();
             return true;
@@ -214,11 +224,7 @@ impl WidgetHostNative {
         // the focus solid and all direct children dashed. Reads the
         // CURRENT layout scene without refreshing (same discipline as
         // layer-row hover — hover must not rebuild a stale scene).
-        let hover_eligible = !over_topmost
-            && self.editor_state.tool.is_selection()
-            && self.over_canvas(x, y, self.last_viewport_w, self.last_viewport_h);
         let new_canvas_hover = if hover_eligible {
-            self.hover_canvas_gradient(x, y);
             // Skip the (full-tree) hover hit-test for sub-3px jitter —
             // the outline can't visibly change inside that radius and
             // path-heavy documents pay real cost per walk. The skip

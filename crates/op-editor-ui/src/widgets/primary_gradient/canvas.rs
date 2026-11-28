@@ -1,7 +1,9 @@
 //! Color stops on the renderer's existing Linear ramp. This is not a
 //! gradient-geometry editor: the guide has no endpoints or center control.
 
-use crate::layout_scene::{LayoutScene, NodeKind, SceneFillLayer, SceneGradient, SceneNode};
+use crate::layout_scene::{
+    LayoutScene, LinearBoxGradient, NodeKind, SceneFillLayer, SceneGradient, SceneNode,
+};
 use crate::widgets::{
     host_canvas_geometry as canvas, rotation_corner_at_point, selection_handle_at_point, PaintCx,
 };
@@ -17,6 +19,9 @@ const GRIP_RADIUS: f32 = 7.0;
 struct Ramp {
     start: Point2D,
     end: Point2D,
+    // The authored guide and the actual shader line can differ on an
+    // explicit non-square box. Pointer positions sample the latter.
+    projection: [Point2D; 2],
 }
 
 impl Ramp {
@@ -34,24 +39,47 @@ impl Ramp {
         let (sin, cos) = (angle - 90.0).to_radians().sin_cos();
         let center = bounds.origin + bounds.size * 0.5;
         let half = Point2D::new(cos, sin) * bounds.size * 0.5;
-        let ramp = Self {
-            start: center - half,
-            end: center + half,
-        };
-        let length_squared = (ramp.end - ramp.start).length_squared();
-        (length_squared.is_finite() && length_squared > 0.0).then_some(ramp)
+        let start = center - half;
+        let end = center + half;
+        Self::with_projection(start, end, [start, end])
+    }
+
+    fn from_box(bounds: Rect, ramp: LinearBoxGradient) -> Option<Self> {
+        let [start, end] = ramp.box_endpoints()?.map(|[x, y]| {
+            Point2D::new(
+                (f64::from(bounds.origin.x) + x * f64::from(bounds.size.x)) as f32,
+                (f64::from(bounds.origin.y) + y * f64::from(bounds.size.y)) as f32,
+            )
+        });
+        let projection = ramp
+            .shader_endpoints(bounds)?
+            .map(|[x, y]| Point2D::new(x as f32, y as f32));
+        Self::with_projection(start, end, projection)
+    }
+
+    fn with_projection(start: Point2D, end: Point2D, projection: [Point2D; 2]) -> Option<Self> {
+        let present = |len: f32| len.is_finite() && len > 0.0;
+        (present((end - start).length_squared())
+            && present((projection[1] - projection[0]).length_squared()))
+        .then_some(Self {
+            start,
+            end,
+            projection,
+        })
     }
 
     fn project(self, origin: Point2D, zoom: f32) -> Self {
         Self {
             start: origin + self.start * zoom,
             end: origin + self.end * zoom,
+            projection: self.projection.map(|p| origin + p * zoom),
         }
     }
 
     fn fraction(self, point: Point2D) -> f32 {
-        let direction = self.end - self.start;
-        (point - self.start).dot(direction) / direction.length_squared()
+        let [start, end] = self.projection;
+        let direction = end - start;
+        (point - start).dot(direction) / direction.length_squared()
     }
 
     fn anchor(self, fraction: f32) -> Point2D {
@@ -169,13 +197,18 @@ fn resolved<'a>(
         None => node.gradient.as_ref()?,
         _ => return None,
     };
-    let SceneGradient::Linear {
-        angle_deg,
-        opacity,
-        stops,
-    } = gradient
-    else {
-        return None;
+    let (ramp, opacity, stops) = match gradient {
+        SceneGradient::Linear {
+            angle_deg,
+            opacity,
+            stops,
+        } => (Ramp::from_bounds(node.bounds, *angle_deg), opacity, stops),
+        SceneGradient::BoxLinear {
+            ramp,
+            opacity,
+            stops,
+        } => (Ramp::from_box(node.bounds, *ramp), opacity, stops),
+        _ => return None,
     };
     let authored = model::stops(state)?;
     if *opacity <= 0.0
@@ -187,7 +220,7 @@ fn resolved<'a>(
     {
         return None;
     }
-    Some((node, Ramp::from_bounds(node.bounds, *angle_deg)?, clip))
+    Some((node, ramp?, clip))
 }
 
 /// True fill containment, without the general Path hit-test's stroke
@@ -205,11 +238,15 @@ fn winding(points: &[Point2D], p: Point2D) -> i32 {
 }
 
 fn contains_fill(node: &SceneNode, point: Point2D) -> bool {
-    if !node.bounds.contains(point) {
+    let offset = point - node.bounds.origin;
+    if !node.bounds.contains(point)
+        || offset.min_element() <= 0.0
+        || (node.bounds.size - offset).min_element() <= 0.0
+    {
         return false;
     }
     if let Some(contours) = node.svg_hit_contours.as_deref() {
-        let q = (point - node.bounds.origin) / node.bounds.size;
+        let q = offset / node.bounds.size;
         let n = contours.iter().map(|c| winding(&c.points, q)).sum::<i32>();
         return if node.even_odd_fill {
             n & 1 != 0

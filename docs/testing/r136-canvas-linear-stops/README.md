@@ -1,8 +1,10 @@
 # R136 · On-canvas Linear color stops
 
 Opening the first Linear Fill editor on the single editable Path exposes the
-renderer’s existing centered guide and its actual colored stops. Drag a colored
-grip to change its offset. Hover the topmost painted Path interior to preview
+guide and its actual colored stops. Legacy angle-only fills use their centered
+line. Placed Linear fills use their authored guide and sample the actual
+box-projected shader. Drag a colored grip to change its offset. Hover the
+topmost painted Path interior to preview
 the projected fraction, then press to insert that sampled color and optionally
 drag it before release. There are no new white endpoint or midpoint grips.
 
@@ -29,7 +31,7 @@ higher-panel interactions. Explicit Inspector fold clears the overlay without
 changing selection or reopening the panel. The baseline empty-canvas policy of
 the existing R127 Inspector remains separate.
 
-Scope is the legacy angle-only Linear first fill on a single, editable,
+Scope is the Linear first fill on a single, editable,
 unrotated, unflipped Path with an open, visible Design Inspector. The shared
 pipeline resolves the actual Scene bounds and rectangular ancestor clipping.
 It declines locked, hidden, nonpainted, transformed or arbitrary-mask scopes,
@@ -40,13 +42,12 @@ is included in the replay so it cannot pass by rewriting the fill stack.
 
 ## What this does not solve
 
-Pen’s R135 default witness uses a top-edge pose, and its off-axis behavior fits
-a **box-normalized** scalar field. This code projects the **physical** endpoints
-already used by CanvasKit and Skia for legacy Linear fills. On a non-square box,
-the two projections are not interchangeable. This change does not alter what
-either renderer paints for an untouched fill. Independently moving endpoints
-requires the separate normalized geometry work across schema, compat/import,
-Scene, hit/paint and save. See [R135’s source audit](../r135-gradient-handles/source-audit.md).
+Pen’s R135 default witness uses a top-edge pose. R137 enabled that authored
+guide without migrating any legacy fills. On a non-square box the authored
+guide coordinates and shader line are not interchangeable. The shared overlay
+now uses the former for anchors and the latter to sample paint and update stop
+offsets. This does not establish Pen’s off-axis grip or pointer parity, and
+does not move the two white endpoints. See [R135’s source audit](../r135-gradient-handles/source-audit.md).
 
 ## Reproduce with the coordinator’s fixed build
 
@@ -61,7 +62,8 @@ node docs/testing/r136-canvas-linear-stops/replay.mjs "$REPLAY_ROOT/check" \
   "$INTEGRATED_PACKAGE" "$FIXED_WEB_SERVER"
 ```
 
-An optional final `wide` or `narrow` selects a single lane. Both default lanes
+An optional `wide` or `narrow` selects a single lane. Pass `both placed` to
+replay the same Path with the R135 top-edge authored guide. Both default lanes
 use real trusted mouse and key input at 1100×760 and 760×760, DPR 2, 100% camera.
 The server binds a fresh loopback port with an isolated config and a disposable
 copy of the fixture. Chrome uses a fresh profile, retains no external clipboard,
