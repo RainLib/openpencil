@@ -307,11 +307,13 @@ fn horizontal_path_appearance_visibility_opacity_and_round_trip_skia() {
         save(&mut r, &path);
         let opened = fs::read_to_string(&path).unwrap();
         let mut cold = RailCapture::new(view, SOURCE, out.clone());
-        cold.host.install_open_document(
-            op_pen_loader::load_canonical(&opened).unwrap().value,
-            op_pen_loader::extract_editor_meta(&opened),
-            Some(path.to_string_lossy().into_owned()),
-        );
+        cold.host
+            .install_open_document(
+                op_pen_loader::load_canonical(&opened).unwrap().value,
+                op_pen_loader::extract_editor_meta(&opened),
+                Some(path.to_string_lossy().into_owned()),
+            )
+            .unwrap();
         cold.host.apply_workspace_fit(view.0, view.1);
         assert_eq!(document(&cold), expected);
         assert!(cold.host.editor_state().history.past.is_empty());
