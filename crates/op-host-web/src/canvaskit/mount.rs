@@ -509,6 +509,7 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
     {
         let inner = inner.clone();
         let node_drag_pointer = node_drag_pointer.clone();
+        let tooltip_wake = crate::tooltip_pump::Wake::default();
         add_listener::<MouseEvent, _, _>(
             &canvas_target,
             "mousemove",
@@ -543,9 +544,9 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                 }
                 // Landing on a top-bar button owes a repaint once its
                 // tooltip's dwell expires, and no further DOM event is
-                // coming to carry it. Arm the rAF pump after the borrow
+                // coming to carry it. Arm the deadline after the borrow
                 // is released so it can read the host it just updated.
-                crate::tooltip_pump::ensure(&inner);
+                tooltip_wake.ensure(&inner);
             },
         )?;
     }

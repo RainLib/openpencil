@@ -580,11 +580,23 @@ impl WidgetHost {
             .is_some()
     }
 
+    /// The actual due instant for the currently eligible hover visit.
+    /// An event advancing the host clock past it must not discard its
+    /// still-pending browser wake.
+    pub(crate) fn top_bar_tooltip_wake_deadline_ms(&self) -> Option<u64> {
+        if self.is_preview_active() {
+            return None;
+        }
+        let ui = &self.editor_state.editor_ui;
+        op_editor_ui::widgets::top_bar_tooltip::next_deadline_ms(ui, ui.topbar_hover_since_ms?)
+    }
+
     /// Whether a top-bar tooltip is waiting out its dwell — i.e. a
     /// repaint is owed at a future instant with no DOM event to carry
-    /// it. The mount's rAF pump (`tooltip_pump`) drives that repaint,
-    /// standing in for the deadline scheduler the browser host lacks.
-    pub fn top_bar_tooltip_pending(&self) -> bool {
+    /// it. The mount's tooltip wake uses the absolute due instant so
+    /// the repaint can still be requested after the dwell has expired.
+    #[cfg(test)]
+    fn top_bar_tooltip_pending(&self) -> bool {
         op_editor_ui::widgets::top_bar_tooltip::next_deadline_ms(
             &self.editor_state.editor_ui,
             self.now_ms,

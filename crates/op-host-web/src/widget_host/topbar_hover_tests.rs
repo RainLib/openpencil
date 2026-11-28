@@ -132,6 +132,24 @@ fn web_topbar_hover_reports_a_pending_tooltip_until_it_is_due() {
     assert!(!host.top_bar_tooltip_pending());
 }
 
+#[test]
+fn dwell_wake_survives_a_clock_advance_but_not_leaving_the_button_row() {
+    let mut host = WidgetHost::new();
+    let ui = &mut host.editor_state_mut().editor_ui;
+    ui.set_topbar_button_hover(Some(TopBarButton::TogglePreview), 1_000);
+    let due = 1_000 + op_editor_ui::widgets::top_bar_tooltip::TOOLTIP_DWELL_MS;
+    assert_eq!(host.top_bar_tooltip_wake_deadline_ms(), Some(due));
+    host.set_now_ms(due + 5);
+    assert_eq!(host.top_bar_tooltip_wake_deadline_ms(), Some(due));
+    let ui = &mut host.editor_state_mut().editor_ui;
+    ui.set_topbar_button_hover(Some(TopBarButton::ToggleTheme), due + 5);
+    assert_eq!(host.top_bar_tooltip_wake_deadline_ms(), Some(due));
+    host.editor_state_mut()
+        .editor_ui
+        .set_topbar_button_hover(None, due + 12);
+    assert_eq!(host.top_bar_tooltip_wake_deadline_ms(), None);
+}
+
 #[derive(Default)]
 struct CaptureBackend {
     ovals: Vec<Rect>,

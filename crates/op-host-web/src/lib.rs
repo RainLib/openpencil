@@ -41,8 +41,7 @@ mod live_sync;
 // Daemon → browser agent-indicator relay (poll + local mirror + rAF pump).
 #[cfg(feature = "canvaskit")]
 mod agent_indicator_sync;
-// Top-bar hover-tooltip dwell → rAF repaint (the web host has no
-// animation-deadline scheduler of its own).
+// Top-bar hover-tooltip dwell → one wake of the editor frame coalescer.
 #[cfg(feature = "canvaskit")]
 mod tooltip_pump;
 #[cfg(feature = "canvaskit")]
