@@ -1,0 +1,298 @@
+{
+  "desktop": "e7c166ed3c8e65e718a002c705596dc1a20c805f6fb52cac4b496ef7e2aa6d27",
+  "liveNativeInput": false,
+  "cases": [
+    {
+      "mode": "legacy",
+      "lane": "wide",
+      "view": [
+        1100,
+        760,
+        2
+      ],
+      "artifact": {
+        "wasm": "a5185a62fd0edd23b231860baba6893286b1f65daaea48cf4d26ad46ed214e4c",
+        "server": "7f94d74d1ec8c7fbb9dab20c85e84c5ec57780fdc79aebbeb82dbefeeadb9506"
+      },
+      "trustedInputs": 83,
+      "hoverSample": [
+        114,
+        114,
+        179
+      ],
+      "saved": {
+        "status": 200,
+        "sha256": "e69ef6c5404b9ba27507ddf18ef789e6cf2d76ef4c2aa521cfae79fbd49fe7f2",
+        "stopOffsets": [
+          0,
+          0.6985294,
+          1
+        ]
+      },
+      "edits": {
+        "grip-move": [
+          {
+            "offset": 0.19485293,
+            "color": "#08bb68"
+          },
+          {
+            "offset": 1,
+            "color": "#d92bfc"
+          }
+        ],
+        "insert-and-drag": [
+          {
+            "offset": 0,
+            "color": "#08bb68"
+          },
+          {
+            "offset": 0.6985294,
+            "color": "#7272b3"
+          },
+          {
+            "offset": 1,
+            "color": "#d92bfc"
+          }
+        ]
+      },
+      "pngSha256": "fde9884d7899b1ac6dbc05c461f3acc9d839edcfdbe70596bda5b414ff2139af",
+      "maxChannelDelta": 0,
+      "actual": [
+        [
+          31,
+          171,
+          120
+        ],
+        [
+          76,
+          141,
+          152
+        ],
+        [
+          168,
+          77,
+          217
+        ]
+      ]
+    },
+    {
+      "mode": "legacy",
+      "lane": "narrow",
+      "view": [
+        760,
+        760,
+        2
+      ],
+      "artifact": {
+        "wasm": "a5185a62fd0edd23b231860baba6893286b1f65daaea48cf4d26ad46ed214e4c",
+        "server": "7f94d74d1ec8c7fbb9dab20c85e84c5ec57780fdc79aebbeb82dbefeeadb9506"
+      },
+      "trustedInputs": 85,
+      "hoverSample": [
+        114,
+        114,
+        179
+      ],
+      "saved": {
+        "status": 200,
+        "sha256": "e69ef6c5404b9ba27507ddf18ef789e6cf2d76ef4c2aa521cfae79fbd49fe7f2",
+        "stopOffsets": [
+          0,
+          0.6985294,
+          1
+        ]
+      },
+      "edits": {
+        "grip-move": [
+          {
+            "offset": 0.19485293,
+            "color": "#08bb68"
+          },
+          {
+            "offset": 1,
+            "color": "#d92bfc"
+          }
+        ],
+        "insert-and-drag": [
+          {
+            "offset": 0,
+            "color": "#08bb68"
+          },
+          {
+            "offset": 0.6985294,
+            "color": "#7272b3"
+          },
+          {
+            "offset": 1,
+            "color": "#d92bfc"
+          }
+        ]
+      },
+      "pngSha256": "fde9884d7899b1ac6dbc05c461f3acc9d839edcfdbe70596bda5b414ff2139af",
+      "maxChannelDelta": 0,
+      "actual": [
+        [
+          31,
+          171,
+          120
+        ],
+        [
+          76,
+          141,
+          152
+        ],
+        [
+          168,
+          77,
+          217
+        ]
+      ]
+    },
+    {
+      "mode": "placed",
+      "lane": "wide",
+      "view": [
+        1100,
+        760,
+        2
+      ],
+      "artifact": {
+        "wasm": "a5185a62fd0edd23b231860baba6893286b1f65daaea48cf4d26ad46ed214e4c",
+        "server": "7f94d74d1ec8c7fbb9dab20c85e84c5ec57780fdc79aebbeb82dbefeeadb9506"
+      },
+      "trustedInputs": 83,
+      "hoverSample": [
+        114,
+        114,
+        179
+      ],
+      "saved": {
+        "status": 200,
+        "sha256": "b92b89fc97324361944a437e98b83b5fedb4bcdb694e486c9cffabe0d35509ae",
+        "stopOffsets": [
+          0,
+          0.6985294,
+          1
+        ]
+      },
+      "edits": {
+        "grip-move": [
+          {
+            "offset": 0.19485293,
+            "color": "#08bb68"
+          },
+          {
+            "offset": 1,
+            "color": "#d92bfc"
+          }
+        ],
+        "insert-and-drag": [
+          {
+            "offset": 0,
+            "color": "#08bb68"
+          },
+          {
+            "offset": 0.6985294,
+            "color": "#7272b3"
+          },
+          {
+            "offset": 1,
+            "color": "#d92bfc"
+          }
+        ]
+      },
+      "pngSha256": "fde9884d7899b1ac6dbc05c461f3acc9d839edcfdbe70596bda5b414ff2139af",
+      "maxChannelDelta": 0,
+      "actual": [
+        [
+          31,
+          171,
+          120
+        ],
+        [
+          76,
+          141,
+          152
+        ],
+        [
+          168,
+          77,
+          217
+        ]
+      ]
+    },
+    {
+      "mode": "placed",
+      "lane": "narrow",
+      "view": [
+        760,
+        760,
+        2
+      ],
+      "artifact": {
+        "wasm": "a5185a62fd0edd23b231860baba6893286b1f65daaea48cf4d26ad46ed214e4c",
+        "server": "7f94d74d1ec8c7fbb9dab20c85e84c5ec57780fdc79aebbeb82dbefeeadb9506"
+      },
+      "trustedInputs": 85,
+      "hoverSample": [
+        114,
+        114,
+        179
+      ],
+      "saved": {
+        "status": 200,
+        "sha256": "b92b89fc97324361944a437e98b83b5fedb4bcdb694e486c9cffabe0d35509ae",
+        "stopOffsets": [
+          0,
+          0.6985294,
+          1
+        ]
+      },
+      "edits": {
+        "grip-move": [
+          {
+            "offset": 0.19485293,
+            "color": "#08bb68"
+          },
+          {
+            "offset": 1,
+            "color": "#d92bfc"
+          }
+        ],
+        "insert-and-drag": [
+          {
+            "offset": 0,
+            "color": "#08bb68"
+          },
+          {
+            "offset": 0.6985294,
+            "color": "#7272b3"
+          },
+          {
+            "offset": 1,
+            "color": "#d92bfc"
+          }
+        ]
+      },
+      "pngSha256": "fde9884d7899b1ac6dbc05c461f3acc9d839edcfdbe70596bda5b414ff2139af",
+      "maxChannelDelta": 0,
+      "actual": [
+        [
+          31,
+          171,
+          120
+        ],
+        [
+          76,
+          141,
+          152
+        ],
+        [
+          168,
+          77,
+          217
+        ]
+      ]
+    }
+  ]
+}

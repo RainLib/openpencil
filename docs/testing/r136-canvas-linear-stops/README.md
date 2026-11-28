@@ -8,8 +8,9 @@ topmost painted Path interior to preview
 the projected fraction, then press to insert that sampled color and optionally
 drag it before release. There are no new white endpoint or midpoint grips.
 
-At 100% the local 68 × 22 R122 witness runs between Path-local `(0,11)` and
-`(68,11)`. Grips sit 18 CSS px normal to that line, with a 7 CSS px hit radius.
+At 100% the legacy 68 × 22 R122 witness runs between Path-local `(0,11)`
+and `(68,11)`. The placed witness uses the top edge. Grips sit 18 CSS px
+normal to the line, with a 7 CSS px hit radius.
 The guide has no independent gesture. Outside the painted Path only the actual
 colored circles accept a gradient edit. A 13.25 CSS px horizontal grip drag
 moves the stop by `13.25/68`, not the Inspector rail’s `19%`. One midpoint
@@ -66,7 +67,7 @@ An optional `wide` or `narrow` selects a single lane. Pass `both placed` to
 replay the same Path with the R135 top-edge authored guide. Both default lanes
 use real trusted mouse and key input at 1100×760 and 760×760, DPR 2, 100% camera.
 The server binds a fresh loopback port with an isolated config and a disposable
-copy of the fixture. Chrome uses a fresh profile, retains no external clipboard,
+copy of the imported frame. Chrome uses a fresh profile, retains no external clipboard,
 and admits only explicitly allowed scratch-server routes. The replay registers
 against the teal/blue R122 marks and samples unaffected interior pixels, grip
 colors and guide pixels before, during and after real gestures. It checks exact
@@ -87,3 +88,37 @@ pins transaction, rail/canvas distinctions, sampling and save/load. The latter
 uses the real R122 Path and scene to test projection/hits, cancellation,
 Inspector/modal ownership and transformed/hidden/locked ancestors. No Cargo,
 Wasm build or live browser run was performed in this child.
+
+## Integrated verification
+
+`0c61488eb` and `0e51c2a35` pass the mounted release on both viewport widths
+for **both** legacy and placed geometry. The four runs record **336** trusted
+inputs, a real hover swatch on the first move into the Path, live paint while
+held, cancellation, one Undo and one Redo, nested picker and Inspector
+ownership, four **Save HTTP 200** responses and cold reopens. The first
+grip moves by `13.25/68`, rather than an Inspector-percent increment. Only
+the first fill's stops are serialized differently, including in the placed
+case. The second backing fill remains intact.
+
+The inserted stop in the mounted replay lands at `47.5/68`, 0.5 CSS px from
+the R135 Pen witness. The authored placement and the 13 px drag delta are
+preserved. Keep exact initial pointer projection open rather than claiming
+identical fractions from this receipt. Independently moving white endpoints
+and matching the complete pointer feedback are also open.
+
+Native Skia rendered the **actual browser-saved files** at 2× and matched
+all 12 checked interior samples exactly. This uses R137's unchanged native
+paint path. The latest native host sources passed type-check, not live OS
+pointer replay. The Web package is **6,168,105** gzip bytes with zero `env.*`
+imports and is running at the separate [Chrome preview](http://127.0.0.1:4319/).
+The Orca embedded browser on this machine could not create a WebGL context.
+The preview uses a sample copy, and previews 4310–4318 are unchanged.
+
+```sh
+node docs/testing/r136-canvas-linear-stops/native.mjs \
+  target/release/openpencil-desktop "$LEGACY_WEB_OUT" "$PLACED_WEB_OUT" "$NATIVE_OUT"
+```
+
+[Browser/Skia receipts](integrated-receipts.json) ·
+[Placed color stops at 760](placed-narrow.png) ·
+[White endpoint reference](../r138-linear-endpoint-reference/README.md)

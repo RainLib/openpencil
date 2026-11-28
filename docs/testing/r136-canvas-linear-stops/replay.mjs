@@ -22,6 +22,9 @@ const authored = JSON.parse(await readFile(op));
 const frame = doc => doc.pages[0].children.find(node => node.id === 'n9');
 const path = doc => frame(doc).children.find(node => node.id === 'n7');
 const ramp = doc => path(doc).fill[0];
+// Use the exact imported frame, without unrelated large deck boards. A
+// modal can re-fit the document and otherwise shrink a 68 px witness away.
+authored.pages[0].children = [frame(authored)];
 if (projection === 'placed') ramp(authored).boxGeometry = { center: [0.5, 0], length: 1 };
 const secondary = { type: 'solid', color: '#000001', opacity: 0.125 };
 path(authored).fill.push(secondary);
@@ -102,7 +105,7 @@ async function session(b, base, folder, view, lane) {
   const blank = [110,210];
   await b.click(blank);
   let origin, traveled = 0;
-  for(const amount of [w<900?390:428, 250, 125, 0, -125]) {
+  for(const amount of [0, w<900?390:428, 250, 125, -125]) {
     await b.cdp('Input.dispatchMouseEvent',{ type:'mouseWheel',x:260,y:205,deltaX:amount-traveled,deltaY:0 });
     traveled = amount;
     origin = locate(screenPng(await image()),dpr);
@@ -133,10 +136,16 @@ async function session(b, base, folder, view, lane) {
   assert(at(gripEnd)[0]<pane.box[0]-296-18,'artwork stays clear of popup hit zones');
   receipt.origin = origin;
   const snap = async (label, extra=[]) => {
-    const png = await image(), pixels = screenPng(png), bytes = Buffer.from(png,'base64');
-    assert.deepEqual([pixels.width,pixels.height],view.slice(0,2).map(v=>v*dpr));
-    const registration = locate(pixels,dpr);
-    assert(registration,`${label}: visible authored markers`);
+    let bytes, pixels;
+    const registration = await until(async () => {
+      const png = await image();
+      pixels = screenPng(png);
+      bytes = Buffer.from(png,'base64');
+      assert.deepEqual([pixels.width,pixels.height],view.slice(0,2).map(v=>v*dpr));
+      const observed = locate(pixels,dpr);
+      if (!observed) await writeFile(join(folder,label+'-unregistered.png'),bytes);
+      return observed;
+    },`${label}: visible authored markers`,4000);
     const sample = points => points.map(pt => [...pixels.pixel(...pt.map((v,i)=>Math.round((registration[i]+v)*dpr)))]);
     await writeFile(join(folder,label+'.png'),bytes);
     return receipt.steps[label] = { origin:registration, paint:sample(editWitness), grips:sample([gripStart,gripEnd]),
@@ -240,7 +249,23 @@ async function exercise(b, base, file, folder, view, lane) {
   assert(delta(insertedPaint.paint,original.paint)>10);
   await undo(); await expectedDoc(initial,'one Undo removed inserted stop and movement');
   same(await snap('11-insert-undo'),original);
+  await b.key('Z','KeyZ',mod|8);
+  await expectedDoc(inserted,'one Redo restored the insertion');
+  same(await snap('11b-insert-redo'),insertedPaint);
+
+  const beforeSave = b.events.length;
+  await click('File menu','button'); await click('Save','menuitem');
+  const response = await until(() => b.events.slice(beforeSave).find(e=>e.method==='Network.responseReceived' &&
+    new URL(e.params.response.url).pathname==='/api/file/save'),'File > Save response',12000);
+  assert.equal(response.params.response.status,200);
+  const saved = await readFile(file);
+  assert.deepEqual(path(JSON.parse(saved)),path(inserted));
+  receipt.saved = { status:200, sha256:sha(saved), stopOffsets:ramp(inserted).stops.map(stop=>stop.offset) };
+  receipt.savedPaint = insertedPaint.paint;
+  await writeFile(join(folder,'saved.op'),saved);
+  await undo(); await expectedDoc(initial,'return to the unchanged file for focus checks');
   await undo(); await settle(); assert.deepEqual(await doc(),initial,'no second insertion history entry');
+  await open();
 
   // R133's real nested controls and higher-surface ordering still win.
   await click(swatch,'button'); await click(combo,'combobox'); await find(formats,'listbox');
@@ -254,29 +279,24 @@ async function exercise(b, base, file, folder, view, lane) {
   await expectedDoc(initial,'outside picker press did not become canvas edit'); await selectsPath();
   await click(42100);
   await until(async () => (await ui()).nodes.some(n=>n.role==='dialog'),'Goodies overlay');
-  await b.click(at(midpoint));
-  await expectedDoc(initial,'higher overlay prevented canvas insertion');
-  if((await ui()).nodes.some(n=>n.role==='dialog')) await esc();
+  // The modal can put a real template card over this point. Exercise its
+  // hover ownership here and the nested picker's press ownership above.
+  await b.move(at(midpoint));
+  await expectedDoc(initial,'higher overlay hover stays read-only');
+  await esc();
+  await until(async () => !(await ui()).nodes.some(n=>n.role==='dialog'),'Goodies overlay dismissed');
   await open();
   await click(2010); await absent(2000);
+  if ((await find(43510)).name !== '100%') {
+    await b.key('0','Digit0',mod);
+    await until(async () => (await find(43510)).name === '100%','folded inspector at the same sample zoom');
+  }
   const folded = await snap('12-explicit-fold',[guide]);
   assert(delta(folded.probes,original.probes)>20);
   same(folded,original); await selectsPath();
   await click(2010); await find(2000); await absent(swatch,'button');
   await expectedDoc(initial,'focus and fold did not author a change');
 
-  await b.key('Z','KeyZ',mod|8);
-  await expectedDoc(inserted,'Redo replays the one insertion edit');
-  const beforeSave = b.events.length;
-  await click('File menu','button'); await click('Save','menuitem');
-  const response = await until(() => b.events.slice(beforeSave).find(e=>e.method==='Network.responseReceived' &&
-    new URL(e.params.response.url).pathname==='/api/file/save'),'File > Save response',12000);
-  assert.equal(response.params.response.status,200);
-  const saved = await readFile(file);
-  assert.deepEqual(path(JSON.parse(saved)),path(inserted));
-  receipt.saved = { status:200, sha256:sha(saved), stopOffsets:ramp(inserted).stops.map(stop=>stop.offset) };
-  receipt.savedPaint = insertedPaint.paint;
-  await writeFile(join(folder,'saved.op'),saved);
   await s.done();
   return { inserted, paint:insertedPaint.paint };
 }
@@ -284,7 +304,11 @@ async function exercise(b, base, file, folder, view, lane) {
 for(const [lane,view] of [['wide',[1100,760,2]],['narrow',[760,760,2]]]) {
   if(choice!=='both' && lane!==choice) continue;
   const folder = join(out,lane);
-  const expected = await withDaemon(bundle,false,(base,file)=>withChrome(b=>exercise(b,base,file,folder,view,lane)),witness);
+  let expected;
+  await withDaemon(bundle,false,(base,file)=>withChrome(async b=> {
+    expected = await exercise(b,base,file,folder,view,lane);
+  }),witness);
+  assert(expected, 'recorded the actual edited document before reopening');
   const saved = join(folder,'saved.op');
   await withDaemon(bundle,false,base=>withChrome(async b=>{
     const s = await session(b,base,join(folder,'reopen'),view,lane);
