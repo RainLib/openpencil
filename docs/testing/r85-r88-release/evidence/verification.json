@@ -1,0 +1,45 @@
+{
+  "previewSource": "87f5d9a0bf8097609c8b2dfd6602def0aae2ded4",
+  "wasmSha256": "11801aa5b55b491cb3759dbb1c8c850e49f31d8e03853de439bb3f5674ee7c3a",
+  "wasmGzipBytes": 6285588,
+  "gzipLimitBytes": 6291456,
+  "envImports": 0,
+  "localeCatalogs": 15,
+  "keysPerLocale": 2293,
+  "previewPort": 4310,
+  "structureCheckSource": "f90d251c0",
+  "r15": [
+    {
+      "trial": 1,
+      "firstIndependentB_ms": 812.6,
+      "idleSubmits": 0
+    },
+    {
+      "trial": 2,
+      "firstIndependentB_ms": 812.7,
+      "idleSubmits": 0
+    },
+    {
+      "trial": 3,
+      "firstIndependentB_ms": 814.5,
+      "idleSubmits": 0
+    }
+  ],
+  "sharedInspectorTests": 276,
+  "sharedLightRailTests": 3,
+  "candidateNativePresentationTestCases": 1,
+  "scaleAndDragLanes": [
+    "1298x1029 DPR 2",
+    "820x900 DPR 2"
+  ],
+  "nativeReplaySource": "f90d251c06ef4e9b3232a7819fe31dd4d4ac4f15",
+  "rustTestGroups": {
+    "coreScale": 4,
+    "corePlay": 9,
+    "sharedLightRail": 3,
+    "sharedInspector": 276,
+    "nativeScale": 8,
+    "nativeSkiaPlay": 1,
+    "nativeSkiaAndAccessKitTeam": 1
+  }
+}

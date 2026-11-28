@@ -1,0 +1,66 @@
+{
+  "wide": {
+    "actual": {
+      "incomingAmount": 1,
+      "fromKeyMs": 15.42,
+      "intermediate": 0,
+      "baselineIntermediate": 6
+    },
+    "fit": {
+      "incomingAmount": 0,
+      "fromKeyMs": 29.08,
+      "intermediate": 0,
+      "baselineIntermediate": 11
+    },
+    "prefersReducedMotion": {
+      "actual": [
+        329,
+        304.5,
+        969,
+        724.5
+      ],
+      "fit": [
+        40,
+        115,
+        1258,
+        914
+      ],
+      "editor": [
+        386,
+        52
+      ]
+    }
+  },
+  "narrow": {
+    "actual": {
+      "incomingAmount": 1,
+      "fromKeyMs": 18.06,
+      "intermediate": 0,
+      "baselineIntermediate": 4
+    },
+    "fit": {
+      "incomingAmount": 0,
+      "fromKeyMs": 18.99,
+      "intermediate": 0,
+      "baselineIntermediate": 7
+    },
+    "prefersReducedMotion": {
+      "actual": [
+        90,
+        240,
+        730,
+        660
+      ],
+      "fit": [
+        40,
+        207.5,
+        780,
+        692.5
+      ],
+      "editor": [
+        -49.5,
+        480
+      ]
+    }
+  }
+}

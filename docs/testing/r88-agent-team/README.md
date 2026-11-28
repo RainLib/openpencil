@@ -50,6 +50,7 @@ The combined CanvasKit package passes the positive replay. The queued member's
 Stop returns a real 202 while A is held. The sequential scheduler confirms B's
 Stopped outcome once A settles and B's slot is reached. The recorded provider
 calls include A and C only. The terminal receipt removes B's Stop and restores
-focus to B's record. Native OS assistive technology and Hosted/Online user
-flows still require separate verification. This change does not add a provider
-conversation history or layer links to committed results.
+focus to B's record. The native Skia and AccessKit replay also passes the
+same-member focus recovery check. OS assistive technology and Hosted/Online
+user flows still require separate verification. This change does not add a
+provider conversation history or layer links to committed results.

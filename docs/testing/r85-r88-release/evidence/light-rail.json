@@ -1,0 +1,186 @@
+{
+  "candidateWasmSha256": "11801aa5b55b491cb3759dbb1c8c850e49f31d8e03853de439bb3f5674ee7c3a",
+  "preservedDarkRegionsPerLane": 7,
+  "baselineGlyphErrorCssPx2": {
+    "Sidebar": 0.47,
+    "Move": 28.81,
+    "Scale": 1.25,
+    "Move Tools": 1.57,
+    "Text": 1.68,
+    "Frame": 2.49,
+    "Hand": 41.48,
+    "Variables": 1.6,
+    "Menu Check": 16.32,
+    "Menu Move": 28.82,
+    "Menu Scale": 1.27
+  },
+  "candidateGlyphErrorCssPx2": {
+    "Sidebar": 0.47,
+    "Move": 0.33,
+    "Scale": 1.25,
+    "Move Tools": 0.15,
+    "Text": 2.38,
+    "Frame": 0,
+    "Hand": 13.85,
+    "Variables": 1.79,
+    "Menu Check": 0,
+    "Menu Move": 0.39,
+    "Menu Scale": 1.24
+  },
+  "glyphs": {
+    "Sidebar": {
+      "ink": [
+        2,
+        2,
+        2
+      ],
+      "bounds": [
+        1.5,
+        1.5,
+        13,
+        13
+      ],
+      "area": 57
+    },
+    "Move": {
+      "ink": [
+        39,
+        39,
+        42
+      ],
+      "bounds": [
+        2,
+        2,
+        13,
+        13
+      ],
+      "area": 37.76
+    },
+    "Scale": {
+      "ink": [
+        39,
+        39,
+        42
+      ],
+      "bounds": [
+        1.5,
+        1.5,
+        13,
+        13
+      ],
+      "area": 57.88
+    },
+    "Move Tools": {
+      "ink": [
+        39,
+        39,
+        42
+      ],
+      "bounds": [
+        2.5,
+        4,
+        7,
+        4
+      ],
+      "area": 6.51
+    },
+    "Text": {
+      "ink": [
+        39,
+        39,
+        42
+      ],
+      "bounds": [
+        2,
+        2,
+        12,
+        12
+      ],
+      "area": 29.32
+    },
+    "Frame": {
+      "ink": [
+        39,
+        39,
+        42
+      ],
+      "bounds": [
+        2,
+        2,
+        12,
+        12
+      ],
+      "area": 44
+    },
+    "Hand": {
+      "ink": [
+        39,
+        39,
+        42
+      ],
+      "bounds": [
+        0.5,
+        0.5,
+        14.5,
+        15
+      ],
+      "area": 68.03
+    },
+    "Variables": {
+      "ink": [
+        39,
+        39,
+        42
+      ],
+      "bounds": [
+        0.5,
+        0.5,
+        15,
+        15
+      ],
+      "area": 49.72
+    },
+    "Menu Check": {
+      "ink": [
+        113,
+        113,
+        122
+      ],
+      "bounds": [
+        3.5,
+        2.5,
+        9,
+        6.5
+      ],
+      "area": 10.4
+    },
+    "Menu Move": {
+      "ink": [
+        113,
+        113,
+        122
+      ],
+      "bounds": [
+        2,
+        2,
+        13,
+        13
+      ],
+      "area": 37.75
+    },
+    "Menu Scale": {
+      "ink": [
+        113,
+        113,
+        122
+      ],
+      "bounds": [
+        1.5,
+        1.5,
+        13,
+        13
+      ],
+      "area": 57.85
+    }
+  }
+}

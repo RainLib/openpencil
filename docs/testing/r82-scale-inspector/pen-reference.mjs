@@ -8,8 +8,8 @@ import {until, withChrome} from '../../../tools/replay-layer-tree-browser.mjs';
 
 const [dir, size = 'wide', motionOption] = process.argv.slice(2);
 const view = {wide:[1298,1029,2], narrow:[820,900,2]}[size];
-assert(dir && view && [undefined,'--motion','--workflow'].includes(motionOption),
-  'Usage: node pen-reference.mjs /output wide|narrow [--motion|--workflow]');
+assert(dir && view && [undefined,'--motion','--workflow','--complex'].includes(motionOption),
+  'Usage: node pen-reference.mjs /output wide|narrow [--motion|--workflow|--complex]');
 const out = resolve(dir);
 await mkdir(out, {recursive:true});
 
@@ -93,6 +93,11 @@ await withChrome(async b => {
   if (motionOption==='--workflow') {
     const {runWorkflow} = await import('../r85-scale-panel/reference-workflow.mjs');
     await runWorkflow({b, out, before, snapshot, dimensions, enterScale, read, click, w});
+    return;
+  }
+  if (motionOption==='--complex') {
+    const {runComplex} = await import('../r89-scale-complex/reference.mjs');
+    await runComplex({b,out,before,snapshot,dimensions,enterScale,read,click,from});
     return;
   }
   const cases = [];

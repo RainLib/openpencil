@@ -24,6 +24,6 @@ OPENPENCIL_REPLAY_DAEMON="$PWD/target/release/op-host-web-server" \
 
 ## Web 实测
 
-正式候选包在 1298 × 1029 与 820 × 900（DPR 2）两宽均通过。两组分别验证了百分比、数字倍率、W、H、键盘预设、失焦提交和会话内替换倍率，订正了 Web 弹层没有持续请求下一幀的问题。守住的是这些几何和交互，不是相同的文本或所有像素。顶端 Create Component 图标轮廓及焦点蓝色仍可分辨。
+正式候选包在 1298 × 1029 与 820 × 900（DPR 2）两宽均通过。两组分别验证了百分比、数字倍率、W、H、键盘预设、失焦提交和会话内替换倍率，订正了 Web 弹层没有持续请求下一帧的问题。守住的是这些几何和交互，不是相同的文本或所有像素。顶端 Create Component 图标轮廓及焦点蓝色仍可分辨。
 
 [Pen 两宽数据](evidence/pen-reference.json) · [Web 宽窗回执](evidence/openpencil-wide.json) · [Web 窄窗回执](evidence/openpencil-narrow.json) · [倍率框实拍](evidence/openpencil-center-wide.png) · [Pen 预设](evidence/pen-presets-narrow.png) · [OpenPencil 预设](evidence/openpencil-presets-narrow.png)
