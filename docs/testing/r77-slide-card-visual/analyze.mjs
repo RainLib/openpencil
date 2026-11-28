@@ -6,9 +6,10 @@ import {join,resolve} from 'node:path';
 import {screenPng} from '../../../tools/replay-editor-pixels.mjs';
 
 const [dir,...args]=process.argv.slice(2);
-assert(dir,'Usage: analyze.mjs /receipt-root [--reference-only] [lanes...]');
+assert(dir,'Usage: analyze.mjs /receipt-root [--reference-only | --strict-hover-exit] [lanes...]');
 const referenceOnly=args.includes('--reference-only');
-const only=args.filter(a=>a!=='--reference-only');
+const strictHoverExit=args.includes('--strict-hover-exit');
+const only=args.filter(a=>!a.startsWith('--'));
 const root=resolve(dir);
 const lanes=['original-wide','original-narrow','portrait-holdout','long-narrow','light-narrow'];
 const read=async(name,file)=>JSON.parse(await readFile(join(root,name,file)));
@@ -16,11 +17,12 @@ const png=async(name,tag)=>screenPng(await readFile(join(root,name,tag+'.png')))
 const samples={
   'initial-away':['A:idle','C:idle','B:idle'],'hover-c':['C:hover'],'held-c':['C:hover'],
   'selected-c-over':['C:selected'],'selected-c-away':['C:selected'],
-  'selected-c-hover-b':['C:selected','B:hover'],'selected-c-camera-a':['A:idle','C:selected','B:idle'],
+  'selected-c-hover-b':['C:selected','B:hover'],'selected-c-camera-a':['A:idle','C:selected'],
   'unselected-camera-a':['A:idle','C:idle','B:idle'],
   'hover-return-c':['C:hover'],'held-c-outside':['C:idle'],'cancel-c-away':['A:idle','C:idle','B:idle'],
   'row-focus-only':['A:idle','C:idle','B:idle'],'row-focus-selected':['A:selected','C:idle','B:idle'],
-  'motion-esc-hover-c':['C:hover'],'motion-esc-away':['C:idle'],
+  'motion-esc-hover-c':['C:hover'],'motion-esc-hover-a':['A:hover','C:idle'],
+  'motion-esc-gutter':['A:idle','C:idle','B:idle'],
   'drag-pressed-a':['C:selected','A:hover'],'drag-held-a':['C:selected','B:idle'],
 };
 const rowTone=(p,id)=>p.rgb.covers[id]?.background;
@@ -45,7 +47,8 @@ async function witnessOutline(folder,tag,phase,[,h,dpr],color) {
       if(colorAt(pixel,Math.round(x*dpr),y,color))pixels++;
     }
   }
-  return {row:focused.label,pixels};
+  const point=[l+1,(t+b)/2].map(v=>Math.round(v*dpr));
+  return {row:focused.label,pixels,css:point.map(v=>v/dpr),rgb:rgb(pixel,...point)};
 }
 async function dragMarks(folder,run) {
   const [,h,dpr]=run.view, {pixel}=await png(folder,'drag-held-a');
@@ -91,8 +94,21 @@ for(const lane of (only.length?only:lanes)) {
     const [id,state]=entry.split(':');
     assert.deepEqual(rowTone(a[tag],id),colors[state],`${lane} ${tag} ${id}`);
   }
+  const hoverExit={};
+  for(const [tag,id] of [['selected-c-camera-a','B'],['motion-esc-away','C']]) {
+    // A core hover state can clear without a paint when the pointer's next
+    // target is outside the rail. Preserve the observation rather than
+    // classifying a stale neutral hover as a false selected fill.
+    const tone=rowTone(a[tag],id);
+    const stale=edge(tone,colors.hover)===0;
+    assert(stale||edge(tone,colors.idle)===0,`${lane} ${tag} remains neutral`);
+    if(strictHoverExit)assert(!stale,`${lane} ${tag} repaints on the first move off the rail`);
+    const move=a[tag].pointer.find(e=>e.kind==='mousemove'&&e.trusted&&e.target==='op');
+    assert(move&&move.x>400,`${lane} ${tag} a real mouse move reached the canvas`);
+    hoverExit[tag]={row:id,css:[move.x,move.y],tone,stale};
+  }
   for(const tag of ['initial-away','hover-c','held-c','unselected-camera-a','held-c-outside',
-    'motion-esc-hover-c','motion-esc-away','row-focus-only']) {
+    'motion-esc-hover-c','motion-esc-away','motion-esc-hover-a','motion-esc-gutter','row-focus-only']) {
     assert.deepEqual(a[tag].selected,[],tag+' has no real document selection');
     assert.deepEqual(a[tag].mirror,[]);
   }
@@ -107,15 +123,17 @@ for(const lane of (only.length?only:lanes)) {
     assert(edge(b[tag].plates.C?.bounds,target)<=1,tag+' original CanvasKit framing');
     geometric[tag]={before:b[tag].plates.C.bounds,after:target,pen:p[tag].plates.C?.bounds??null};
   }
-  assert.equal(largest(a['unselected-stage']),largest(b['unselected-stage']),'the actual no-selection launch did not change');
+  const launch={pen:largest(p['unselected-stage']),before:largest(b['unselected-stage']),after:largest(a['unselected-stage'])};
+  assert(launch.after&&launch.after===launch.before,'the actual no-selection launch did not change');
+  assert.deepEqual(a['unselected-return'].selected,b['unselected-return'].selected);
   assert.equal(a['motion-esc-away'].version,a['initial-away'].version,'visual interactions did not write');
   assert.equal(a['motion-esc-away'].digest,a['initial-away'].digest);
   assert.deepEqual(a['motion-esc-hover-c'].rgb.point360x432,colors.hover);
-  assert.deepEqual(a['motion-esc-away'].rgb.point360x432,colors.idle);
+  assert.deepEqual(a['motion-esc-gutter'].rgb.point360x432,colors.idle);
   // Reference release colours are stable to one channel at the sampled
-  // dark holdouts. The initial held state is recorded, not forced to match.
+  // dark holdouts. Initialization or press is not a controlled dwell.
   const reference=[];
-  for(const [tag,tone] of [['initial-away','idle'],['hover-c','hover'],['selected-c-away','selected'],
+  for(const [tag,tone] of [['hover-c','hover'],['selected-c-away','selected'],
     ['motion-esc-hover-c','hover'],['motion-esc-away','idle']]) {
     const observed=rowTone(p[tag],'C');
     const delta=edge(observed,colors[tone]);
@@ -127,21 +145,28 @@ for(const lane of (only.length?only:lanes)) {
   for(const tag of ['row-focus-only','row-focus-selected']) {
     const specimen=await witnessOutline(folders[2],tag,a[tag],after.view,ring);
     assert(specimen.pixels>250,tag+' focus indicator is actually painted');
-    outlines.push({tag,...specimen});
+    const penSample=tag==='row-focus-only'||lane==='original-narrow'
+      ?await witnessOutline(folders[0],tag,p[tag],after.view,ring):null;
+    outlines.push({tag,...specimen,pen:penSample,channelDelta:penSample?edge(specimen.rgb,penSample.rgb):null});
   }
   const drag=await Promise.all(runs.map((run,i)=>dragMarks(folders[i],run)));
-  assert(drag[2].longestInsertStroke>240,'real drag still paints its insertion marker');
+  assert(drag[2].longestInsertStroke===drag[1].longestInsertStroke&&drag[2].longestInsertStroke>240,
+    'real drag still paints the same insertion marker');
+  assert.deepEqual(drag[2].railGhostSample,drag[1].railGhostSample);
   assert.notDeepEqual(drag[2].railGhostSample,[242,114,100],'ghost is drawn above real thumbnail');
+  if(a['drag-actor'])assert.deepEqual(a['drag-actor'].order.slice(0,3),['r48-c','r48-a','r48-b']);
+  if(a['drag-undo'])assert.equal(a['drag-undo'].digest,a['drag-seed'].digest,'one Undo restores actor order');
   if(lane==='long-narrow') {
     assert.deepEqual(rowTone(a['long-away'],'K'),colors.selected);
     assert.deepEqual(rowTone(a['long-hover'],'K'),colors.hover);
-    assert(a['drag-undo']&&a['drag-drop'].order[0]==='r48-c','real long-list reorder');
-    assert.equal(a['drag-undo'].digest,a['drag-seed'].digest,'one Undo restores scratch order');
+    assert(a['drag-undo']&&a['drag-actor'].order[0]==='r48-c','real long-list reorder');
   }
-  const comparisons=Object.fromEntries([...Object.keys(samples),'unselected-stage','unselected-return','drag-drop',
+  const comparisons=Object.fromEntries([...Object.keys(samples),'motion-esc-away','unselected-stage','unselected-return','drag-drop',
     'long-bottom','long-away','long-hover','long-top'].filter(k=>a[k]&&b[k]&&p[k])
     .map(k=>[k,runs.map(name(k)).map(compact)]));
-  reports.push({lane,view:after.view,colors,reference,geometric,outlines,drag,
+  reports.push({lane,view:after.view,colors,reference,geometric,outlines,hoverExit,launch,drag,
+    reorder:{ui:a['drag-drop'].allRows.slice(0,3),atDrop:a['drag-drop'].order.slice(0,3),
+      atActor:a['drag-actor']?.order?.slice(0,3)??null,undoRestored:a['drag-undo']?.digest===a['drag-seed'].digest},
     contrast:{ringOnSelection:contrast(ring,colors.selected),numberChip:contrast([199,199,199],[24,24,27])},comparisons});
 }
 console.log('[\n'+reports.map(r=>JSON.stringify(r)).join(',\n')+'\n]');

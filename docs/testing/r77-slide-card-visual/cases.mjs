@@ -14,9 +14,10 @@ const center=([l,t,r,b])=>[(l+r)/2,(t+b)/2];
 
 function trackPointer() {
   const input=[];
-  for(const kind of ['pointermove','pointerdown','pointerup']) {
+  for(const kind of ['pointermove','pointerdown','pointerup','mousemove']) {
     addEventListener(kind,e=>input.push({kind,x:e.clientX,y:e.clientY,buttons:e.buttons,
-      t:e.timeStamp,at:performance.now(),trusted:e.isTrusted}),{capture:true,passive:true});
+      t:e.timeStamp,at:performance.now(),trusted:e.isTrusted,
+      target:e.target?.id||e.target?.tagName}),{capture:true,passive:true});
   }
   window.r77Pointer=()=>input.splice(0);
 }
@@ -124,6 +125,11 @@ export async function exercise({b,out,view,shape,spec,theme,record,select,contro
   assert.deepEqual(interrupted.selected,[]);
   assert.notDeepEqual(interrupted.plates.C?.bounds,panned.plates.C?.bounds);
   await move(away);await take('motion-esc-away');
+  // A plain move off the rail may leave the last hover pixel until another
+  // paint. Re-enter with real input, then separately cross the rail gutter.
+  await move(a);await take('motion-esc-hover-a');
+  const [left]=(await row('C')).rect;
+  await move([left-5,c[1]]);await take('motion-esc-gutter');
 
   const beforeDrag=await choose('C','drag-seed');
   const [ax,ay]=center((await row('A')).rect);
@@ -135,12 +141,19 @@ export async function exercise({b,out,view,shape,spec,theme,record,select,contro
   }
   await take('drag-held-a');await up(end);
   const drop=await take('drag-drop',{wait:430});
-  const reordered=web?JSON.stringify(beforeDrag.order)!==JSON.stringify(drop.order):
-    JSON.stringify(beforeDrag.allRows)!==JSON.stringify(drop.allRows);
+  const reordered=JSON.stringify(beforeDrag.allRows)!==JSON.stringify(drop.allRows);
   if(reordered) {
+    // The visible order commits on release. The file actor can observe that
+    // edit later than the screenshot, so wait for it before sending Undo.
+    if(web) {
+      await until(async()=>digest((await apiState()).document)!==original,'drag edit reaches actor',7000);
+      const committed=await take('drag-actor');
+      assert.deepEqual(committed.order?.slice(0,3),['r48-c','r48-a','r48-b']);
+    }
     await key('z',primary);
     if(web)await until(async()=>digest((await apiState()).document)===original,'drag edit undone in actor',7000);
-    await take('drag-undo');
+    const undone=await take('drag-undo');
+    assert.deepEqual(undone.allRows,beforeDrag.allRows,'one Undo restores the visible order');
   }
   if(shape==='long') {
     await wheelRail(5000);await take('long-bottom');
