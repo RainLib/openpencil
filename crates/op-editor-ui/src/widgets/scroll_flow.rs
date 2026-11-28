@@ -257,8 +257,8 @@ pub fn scroll_property_panel_body_2d(
     ))
 }
 
-/// Scroll the layer rail: the Layers region below `layers_rows_top`,
-/// the Pages region above it, each on both axes.
+/// Scroll the Layers and Pages viewports independently, including the
+/// pinned Pages footer in the workbench.
 pub fn scroll_layer_panel(
     state: &mut EditorState,
     panel: &LayerPanel,
@@ -275,7 +275,20 @@ pub fn scroll_layer_panel(
     }
     let r = panel.regions(rect);
     let mut changed = false;
-    let (vertical, horizontal, max_v, max_h) = if point.y >= r.layers_rows_top {
+    let layers = if panel.metrics.workbench {
+        if point.y >= r.pages_header_y {
+            false
+        } else if point.y >= r.layers_rows_top && point.y < r.layers_rows_top + r.layers_view_h {
+            true
+        } else {
+            // The fixed title and separating gutter are not scrollers,
+            // but a wheel still must not reach the canvas behind them.
+            return Some(false);
+        }
+    } else {
+        point.y >= r.layers_rows_top
+    };
+    let (vertical, horizontal, max_v, max_h) = if layers {
         (
             &mut state.editor_ui.layer_layers_scroll,
             &mut state.editor_ui.layer_layers_h_scroll,

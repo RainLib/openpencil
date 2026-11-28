@@ -73,7 +73,7 @@ impl ChromeButton {
                             control: ChromeControl::WorkspaceTab(tab),
                             rect,
                             label,
-                            expanded: ui.slides_panel.tab == tab,
+                            expanded: tabs.active == tab,
                             shortcut: None,
                         });
                     }
@@ -186,7 +186,25 @@ pub fn paint_tab_focus(
             LeftPanelTab::Layers => tabs.layers,
             LeftPanelTab::Slides => tabs.slides,
         };
-        if rect.size.x > 0.0 {
+        if rect.size.x <= 0.0 {
+            return;
+        }
+        if editor_workspace::active(state) && theme.background.r < 0.5 {
+            // The measured dark focus ring sits outside the tab. It
+            // mustn't make an inactive tab read as selected or hovered.
+            let ring = Rect::xywh(
+                rect.origin.x - 1.5,
+                rect.origin.y - 1.5,
+                rect.size.x + 3.0,
+                rect.size.y + 3.0,
+            );
+            backend.stroke_round_rect(
+                ring,
+                9.5,
+                crate::Color::rgb_u8(83, 81, 90).with_alpha(0.5),
+                3.0,
+            );
+        } else {
             paint_focus(backend, rect, 8.0, theme);
         }
     }

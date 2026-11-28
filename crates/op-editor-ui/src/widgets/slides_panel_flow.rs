@@ -163,13 +163,14 @@ fn tabs_for_state(state: &EditorState, panel: Rect) -> SlidesPanelTabs {
     let desc = tab_row_desc(state);
     let active = match state.editor_ui.slides_panel.tab {
         LeftPanelTab::Chat if !desc.chat_available => LeftPanelTab::Layers,
+        LeftPanelTab::Slides if !desc.slides_available => LeftPanelTab::Layers,
         tab => tab,
     };
     if state.editor_ui.touch_chrome() {
         SlidesPanelTabs::new_touch(panel, active, &desc)
     } else if super::editor_workspace::active(state) {
         SlidesPanelTabs::new_editor(panel, active, &desc)
-            .with_highlight(state.editor_ui.editor_chrome_motion.tabs())
+            .with_hover_motion(state.editor_ui.editor_chrome_motion.tabs())
     } else {
         SlidesPanelTabs::new(panel, active, &desc)
     }

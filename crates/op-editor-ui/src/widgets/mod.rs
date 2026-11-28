@@ -459,6 +459,9 @@ mod run_settings_layout;
 pub mod save_name_dialog;
 pub(crate) mod settings_form;
 pub mod shape_picker;
+mod sidebar_navigation_chrome;
+#[cfg(test)]
+mod sidebar_navigation_tests;
 pub mod slides_panel;
 pub mod slides_panel_accessibility;
 pub mod slides_panel_actions;

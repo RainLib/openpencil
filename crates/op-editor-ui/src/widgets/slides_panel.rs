@@ -16,6 +16,7 @@ use op_editor_core::{NodeId, SlidesDrag, SlidesPanelTarget};
 
 use crate::widgets::deck_boards::BoardChip;
 use crate::widgets::icons::{draw_icon, Icon};
+use crate::widgets::sidebar_navigation_chrome::{self, SidebarColors, TITLE_HEIGHT};
 use crate::widgets::slides_panel_actions::{
     SlidesActionLabels, SlidesActionLayout, SlidesActionState,
 };
@@ -54,9 +55,6 @@ pub(super) const ROW_PAD_X: f32 = 12.0;
 /// 160px card and reserves 4px above and below their picture.
 const CARD_PAD: f32 = 4.0;
 const CARD_RADIUS: f32 = 10.0;
-const TITLE_HEIGHT: f32 = 48.0;
-const TITLE_INSET: f32 = 16.0;
-const TITLE_FONT: f32 = 13.0;
 const LIST_PAD_Y: f32 = 12.0;
 const ROW_GAP: f32 = 4.0;
 const SCROLL_GUTTER: f32 = 10.0;
@@ -460,35 +458,19 @@ impl SlidesPanel<'_> {
         chips: &[BoardChip],
         selection: &[NodeId],
     ) {
-        let (surface, divider) = theme.editor_panel_colors();
+        let surface = if layout.tabs.workspace_strip {
+            SidebarColors::new(theme).surface
+        } else {
+            theme.editor_panel_colors().0
+        };
         cx.backend.fill_rect(layout.panel, surface);
         layout.tabs.paint(cx, theme, self.hover, self.tabs);
-        let title = layout.title;
-        if title.size.y >= 24.0 {
-            let label = super::file_menu::truncate_to_width(
-                cx,
-                self.tabs.slides_label,
-                TITLE_FONT,
-                (title.size.x - TITLE_INSET * 2.0).max(0.0),
-            );
-            cx.backend.draw_text(
-                &TextLayout::single_run(
-                    &label,
-                    "system-ui",
-                    TITLE_FONT,
-                    theme.foreground.with_alpha(0.78).to_jian(),
-                    Point2D::ZERO,
-                )
-                .with_font_weight(600),
-                Point2D::new(
-                    title.origin.x + TITLE_INSET,
-                    centered_text_baseline_y(title, TITLE_FONT),
-                ),
-            );
-        }
-        cx.backend.fill_rect(
-            Rect::xywh(title.origin.x, bottom(title) - 1.0, title.size.x, 1.0),
-            divider,
+        sidebar_navigation_chrome::paint_title(
+            cx,
+            layout.title,
+            self.tabs.slides_label,
+            theme,
+            layout.tabs.workspace_strip,
         );
 
         cx.backend.save();

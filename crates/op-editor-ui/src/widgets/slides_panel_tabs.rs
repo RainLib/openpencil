@@ -12,6 +12,7 @@
 
 use op_editor_core::{LeftPanelTab, SlidesPanelTarget};
 
+use super::super::sidebar_navigation_chrome::SidebarColors;
 use super::{
     contains, TAB_FONT, TAB_GAP, TAB_ICON_GAP, TAB_ICON_SIZE, TAB_INSET_X, TAB_INSET_Y, TAB_PAD_X,
     TAB_RADIUS, TAB_ROW_HEIGHT, TOUCH_SLIDES_TAB_ROW_HEIGHT, TOUCH_SLIDES_TAB_TARGET,
@@ -21,6 +22,11 @@ use crate::widgets::text_metrics;
 use crate::widgets::top_bar_geometry::estimated_text_width;
 use crate::widgets::PaintCx;
 use crate::{Point2D, Rect, TextLayout, Theme};
+
+const WORKBENCH_TAB_HEIGHT: f32 = 43.0;
+const WORKBENCH_TAB_TARGET: f32 = 29.0;
+const WORKBENCH_TAB_GAP: f32 = 1.0;
+const WORKBENCH_TAB_RADIUS: f32 = 8.0;
 
 /// The row's labels plus which of the optional tabs exist.
 ///
@@ -82,8 +88,8 @@ pub struct SlidesPanelTabs {
     /// mode. Stored because the tabs then have different widths, so
     /// the rects themselves depend on it.
     pub active: LeftPanelTab,
-    workspace_strip: bool,
-    highlight_motion: Option<[f32; 3]>,
+    pub(super) workspace_strip: bool,
+    hover_motion: Option<[f32; 3]>,
 }
 
 impl SlidesPanelTabs {
@@ -114,23 +120,27 @@ impl SlidesPanelTabs {
         active: LeftPanelTab,
         tabs: &SlidesTabRow<'_>,
     ) -> Self {
-        if !tabs.chat_available {
-            return Self::with_row_height(panel, active, tabs, TAB_ROW_HEIGHT);
-        }
-        let show_slides = active == LeftPanelTab::Slides && tabs.slides_available;
-        let height = if show_slides { 43.0 } else { TAB_ROW_HEIGHT };
-        let row = Rect::xywh(panel.origin.x, panel.origin.y, panel.size.x, height);
-        let control = (if show_slides { 29.0_f32 } else { 28.0 }).min(panel.size.x * 0.25);
+        let row = Rect::xywh(
+            panel.origin.x,
+            panel.origin.y,
+            panel.size.x,
+            WORKBENCH_TAB_HEIGHT,
+        );
+        let control = WORKBENCH_TAB_TARGET.min(panel.size.x * 0.25);
         let inset = 12.0_f32.min(panel.size.x * 0.08);
-        let y = row.origin.y + (row.size.y - control) * 0.5 + if show_slides { 5.0 } else { 4.0 };
-        // The end of this strip belongs to the library/component group.
-        // Keep that space on full-width docks but let actual tabs use it on
-        // a narrow dock; deferred controls are not fabricated here.
-        let accessory = if row.size.x >= 320.0 { 60.0 } else { 0.0 };
+        let y = row.origin.y + 12.0;
+        // Pen leaves two trailing control slots beyond Slides. Match the
+        // common controls' anchor without painting or hit-testing those
+        // destinations. Give the space back gradually on constrained docks.
+        let accessory = (row.size.x - 260.0).clamp(0.0, 60.0);
         let trailing = row.origin.x + row.size.x - inset - accessory;
-        let layers_x = trailing - control * if tabs.slides_available { 2.0 } else { 1.0 };
-        let chat_w = (estimated_text_width(tabs.chat_label, TAB_FONT) + 40.0)
-            .min((layers_x - row.origin.x - 2.0 * inset).max(0.0));
+        let layers_x = trailing - control * 2.0 - WORKBENCH_TAB_GAP.min(control);
+        let chat_w = if tabs.chat_available {
+            (estimated_text_width(tabs.chat_label, TAB_FONT) + 40.0)
+                .min((layers_x - row.origin.x - 2.0 * inset).max(0.0))
+        } else {
+            0.0
+        };
         Self {
             row,
             chat: Rect::xywh(row.origin.x + inset, y, chat_w, control),
@@ -143,7 +153,7 @@ impl SlidesPanelTabs {
             compact: true,
             active,
             workspace_strip: true,
-            highlight_motion: None,
+            hover_motion: None,
         }
     }
 
@@ -181,7 +191,7 @@ impl SlidesPanelTabs {
             compact: !text_mode,
             active,
             workspace_strip: false,
-            highlight_motion: None,
+            hover_motion: None,
         }
     }
 
@@ -287,8 +297,8 @@ impl SlidesPanelTabs {
         }
     }
 
-    pub(in crate::widgets) fn with_highlight(mut self, motion: Option<[f32; 3]>) -> Self {
-        self.highlight_motion = motion;
+    pub(in crate::widgets) fn with_hover_motion(mut self, motion: Option<[f32; 3]>) -> Self {
+        self.hover_motion = motion;
         self
     }
 
@@ -341,13 +351,10 @@ impl SlidesPanelTabs {
         hover: Option<SlidesPanelTarget>,
         tabs: &SlidesTabRow<'_>,
     ) {
+        let sidebar = self.workspace_strip.then(|| SidebarColors::new(theme));
         cx.backend.fill_rect(
             self.row,
-            if self.workspace_strip {
-                theme.editor_panel_colors().0
-            } else {
-                theme.card
-            },
+            sidebar.as_ref().map_or(theme.card, |colors| colors.surface),
         );
         // No segmented track. The row is a set of headings on the rail's
         // own ground, and a filled track around them is precisely what
@@ -372,31 +379,29 @@ impl SlidesPanelTabs {
                 LeftPanelTab::Slides => SlidesPanelTarget::SlidesTab,
             };
             let selected = self.active == tab;
-            if selected && tab == LeftPanelTab::Slides && self.workspace_strip {
-                cx.backend
-                    .fill_round_rect(rect, 8.0, theme.foreground.with_alpha(0.10));
-            } else if let Some(motion) = self.highlight_motion.filter(|_| self.workspace_strip) {
-                let color = if selected {
-                    theme.muted
+            let color = if let Some(colors) = &sidebar {
+                let amount = if selected {
+                    1.0
                 } else {
-                    theme.button_hover
+                    self.hover_motion
+                        .map_or(f32::from(hover == Some(target)), |m| m[index])
                 };
-                cx.backend.fill_round_rect(
-                    rect,
-                    TAB_RADIUS,
-                    color.with_alpha(color.a * motion[index]),
-                );
+                if amount > 0.0 {
+                    cx.backend.fill_round_rect(
+                        rect,
+                        WORKBENCH_TAB_RADIUS,
+                        colors.tab_wash.with_alpha(colors.tab_wash.a * amount),
+                    );
+                }
+                colors.tab_ink(amount)
             } else if selected {
-                // A soft fill and nothing else: the border used to draw a
-                // second box inside the track and read as a button.
                 cx.backend.fill_round_rect(rect, TAB_RADIUS, theme.muted);
-            } else if hover == Some(target) {
-                cx.backend
-                    .fill_round_rect(rect, TAB_RADIUS, theme.button_hover);
-            }
-            let color = if selected {
                 theme.foreground
             } else {
+                if hover == Some(target) {
+                    cx.backend
+                        .fill_round_rect(rect, TAB_RADIUS, theme.button_hover);
+                }
                 theme.muted_foreground
             };
             let baseline = rect.origin.y + rect.size.y / 2.0 + TAB_FONT / 2.0 - 1.5;
@@ -435,7 +440,7 @@ impl SlidesPanelTabs {
                     Point2D::new(rect.origin.x + (rect.size.x - TAB_ICON_SIZE) / 2.0, icon_y),
                     TAB_ICON_SIZE,
                     color,
-                    1.6,
+                    if self.workspace_strip { 1.3 } else { 1.6 },
                 );
                 continue;
             }

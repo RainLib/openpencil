@@ -22,7 +22,7 @@ pub enum ChromeControl {
     Play,
     Sidebar,
     Inspector,
-    WorkspaceTab(crate::LeftPanelTab),
+    WorkspaceTab(LeftPanelTab),
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -177,12 +177,15 @@ impl EditorUiState {
                 .sidebar
                 .get_or_insert_with(|| Ramp::settled(self.sidebar_open, now, Curve::Dock))
                 .set(self.sidebar_open, now, self.reduced_motion);
+            // Selection is a settled fill. Only the temporary pointer
+            // feedback belongs to this clock, so changing tabs cannot
+            // leave a second tab looking selected while its ramp retires.
             let targets = [
-                (LeftPanelTab::Chat, SlidesPanelTarget::ChatTab),
-                (LeftPanelTab::Layers, SlidesPanelTarget::LayersTab),
-                (LeftPanelTab::Slides, SlidesPanelTarget::SlidesTab),
+                SlidesPanelTarget::ChatTab,
+                SlidesPanelTarget::LayersTab,
+                SlidesPanelTarget::SlidesTab,
             ]
-            .map(|(tab, hit)| self.slides_panel.tab == tab || self.slides_panel.hover == Some(hit));
+            .map(|hit| self.slides_panel.hover == Some(hit));
             let tabs = chrome.tabs.get_or_insert_with(|| {
                 targets.map(|target| Ramp::settled(target, now, Curve::Tab))
             });
@@ -226,5 +229,26 @@ mod tests {
         ui.sample_editor_chrome(100);
         assert_eq!(ui.editor_chrome_motion.hover(ChromeHover::Zoom), 1.0);
         assert_eq!(ui.editor_chrome_motion.deadline(100), None);
+    }
+
+    #[test]
+    fn workspace_tab_motion_tracks_hover_without_encoding_selection() {
+        let mut ui = EditorUiState::default();
+        ui.slides_panel.tab = LeftPanelTab::Layers;
+        ui.sample_editor_chrome(200);
+        assert_eq!(ui.editor_chrome_motion.tabs(), Some([0.0; 3]));
+
+        ui.slides_panel.hover = Some(SlidesPanelTarget::SlidesTab);
+        ui.sample_editor_chrome(201);
+        ui.sample_editor_chrome(351);
+        assert_eq!(ui.editor_chrome_motion.tabs(), Some([0.0, 0.0, 1.0]));
+        assert_eq!(ui.slides_panel.tab, LeftPanelTab::Layers);
+
+        ui.slides_panel.tab = LeftPanelTab::Slides;
+        ui.slides_panel.hover = None;
+        ui.sample_editor_chrome(352);
+        ui.sample_editor_chrome(502);
+        assert_eq!(ui.editor_chrome_motion.tabs(), Some([0.0; 3]));
+        assert_eq!(ui.slides_panel.tab, LeftPanelTab::Slides);
     }
 }

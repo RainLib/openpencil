@@ -188,7 +188,7 @@ impl LayerPanel {
     /// Hit test a (rect, point) — returns `Page(idx)` for a page
     /// row, `Layer(node_id)` for a layer row, eye/lock/chevron
     /// toggles for the trailing icons, or `AddPage` for the `+`
-    /// on the Pages section header.
+    /// on the Pages section header (at the bottom in the workbench).
     pub fn hit_test(&self, rect: Rect, point: Point2D) -> Option<LayerPanelHit> {
         if !(rect).contains(point) {
             return None;
@@ -234,16 +234,13 @@ impl LayerPanel {
             point.y,
         ) {
             let item = &self.items[index];
-            let row = Rect {
-                origin: Point2D::new(rect.origin.x, y),
-                size: Point2D::new(rect.size.x, self.metrics.layer_row_height),
-            };
-            if !(row).contains(point) {
+            let inner = self.inner_layer_row(rect, y);
+            if self.metrics.workbench
+                && (point.x < inner.origin.x || point.x >= inner.origin.x + inner.size.x)
+            {
                 return None;
             }
-            // Match the paint geometry — same 14 px icon boxes with
-            // 4 px slop so small mouse offsets still register.
-            let inner = self.inner_layer_row(rect, y);
+            // Match the same action targets the painter uses.
             let (eye_target, lock_target) = layer_action_targets(inner, self.metrics);
             let row_hovered = self.is_row_hovered(&item.node_id);
             let actions_visible = self.metrics.touch || row_hovered;
@@ -270,6 +267,14 @@ impl LayerPanel {
     }
 
     pub(super) fn inner_layer_row(&self, rect: Rect, y: f32) -> Rect {
+        if self.metrics.workbench {
+            return Rect::xywh(
+                rect.origin.x + 1.0,
+                y,
+                (rect.size.x - 2.0).max(0.0),
+                self.metrics.layer_row_height,
+            );
+        }
         Rect::xywh(
             rect.origin.x + 6.0,
             y + 2.0,

@@ -2,7 +2,7 @@
 //! extracted to keep `layer_panel.rs` under the 800-line cap.
 
 use crate::theme::Theme;
-use crate::widgets::icons::draw_icon;
+use crate::widgets::icons::{draw_icon, Icon};
 use crate::widgets::property_panel_text_input::paint_text_input_view_value;
 use crate::widgets::{PaintCx, WidgetId};
 use crate::{Color, Point2D, Rect, RenderBackend, TextLayout};
@@ -10,9 +10,13 @@ use jian_core::text_input::TextInputState;
 
 use super::layer_panel::{LayerItem, LayerPanel};
 use super::layer_panel_metrics::{
-    glyph_rect_in, layer_action_targets, layer_drag_target, layer_node_icon_x, LayerPanelMetrics,
+    add_page_target, delete_page_target, glyph_rect_in, layer_action_targets, layer_drag_target,
+    layer_node_icon_x, LayerPanelMetrics,
 };
-use super::layer_panel_walkers::LayerScrollSnapshot;
+use super::layer_panel_walkers::{
+    visible_row_range, LayerRegions, LayerScrollSnapshot, WORKBENCH_TREE_TOP,
+};
+use super::sidebar_navigation_chrome::{self, SidebarColors};
 use op_editor_core::SelectionState;
 use std::rc::Rc;
 
@@ -91,6 +95,165 @@ fn sibling_parent_outline(
         (rect.size.x - 15.0).max(0.0),
         (row_height - 1.0).max(0.0),
     ))
+}
+
+pub(super) fn paint_pages(cx: &mut PaintCx<'_>, panel: &LayerPanel, rect: Rect, r: &LayerRegions) {
+    let mut y = r.pages_header_y;
+
+    // Pages section header.
+    paint_section_header_with_metrics(
+        cx,
+        &panel.theme,
+        rect.origin.x,
+        y,
+        rect.size.x,
+        panel.pages_label,
+        panel.metrics,
+    );
+    // "+" add-page affordance, top-right of header row.
+    let plus = glyph_rect_in(
+        add_page_target(rect, y, panel.metrics),
+        panel.metrics.glyph_size,
+    );
+    draw_icon(
+        cx.backend,
+        Icon::Plus,
+        plus.origin,
+        panel.metrics.glyph_size,
+        panel.theme.muted_foreground,
+        1.4,
+    );
+    // Page rows — clipped + scrolled inside the bounded viewport.
+    cx.backend.save();
+    cx.backend.clip_rect(Rect {
+        origin: Point2D::new(rect.origin.x, r.pages_rows_top),
+        size: Point2D::new(rect.size.x, r.pages_view_h),
+    });
+    for index in visible_row_range(
+        panel.pages.len(),
+        r.pages.offset,
+        r.pages_view_h,
+        panel.metrics.page_row_height,
+    ) {
+        let page = &panel.pages[index];
+        y = r.pages_rows_top - r.pages.offset + index as f32 * panel.metrics.page_row_height;
+        let row = Rect {
+            origin: Point2D::new(rect.origin.x + 6.0, y + 2.0),
+            size: Point2D::new(rect.size.x - 12.0, panel.metrics.page_row_height - 4.0),
+        };
+        let page_hovered = panel.is_page_hovered(index);
+        if page.active {
+            cx.backend
+                .fill_round_rect(row, 6.0, panel.theme.row_selected);
+        } else if page_hovered {
+            cx.backend
+                .fill_round_rect(row, 6.0, panel.theme.button_hover);
+        }
+        let label_x = row.origin.x + 12.0;
+        let delete_target = delete_page_target(rect, y, panel.metrics);
+        let label_max_x = if panel.metrics.touch {
+            delete_target.origin.x - 4.0
+        } else {
+            rect.origin.x + rect.size.x - panel.metrics.row_pad_x - 18.0
+        };
+        let available_w = (label_max_x - label_x).max(0.0);
+        if page.renaming {
+            paint_rename_input_with_metrics(
+                cx,
+                &panel.theme,
+                panel.rename_input.as_ref().expect("renaming row has input"),
+                label_x,
+                y + 2.0,
+                available_w.max(40.0),
+                panel.now_ms,
+                panel.metrics,
+            );
+        } else {
+            let display = truncate_to_fit(&page.label, panel.metrics.row_font, available_w);
+            let label = TextLayout::single_run(
+                &display,
+                "system-ui",
+                panel.metrics.row_font,
+                (if page.active {
+                    panel.theme.foreground
+                } else {
+                    panel.theme.muted_foreground
+                })
+                .to_jian(),
+                Point2D::new(0.0, 0.0),
+            );
+            let baseline = if panel.metrics.touch {
+                jian_widgets::centered_text_baseline_y(row, panel.metrics.row_font)
+            } else {
+                row.origin.y + 19.0
+            };
+            cx.backend
+                .draw_text(&label, Point2D::new(label_x, baseline));
+        }
+        // Hover-reveal × delete button on the trailing edge —
+        // matches TS page-row hover affordance. Hit-test geometry
+        // mirrors the paint exactly.
+        if page_hovered || panel.metrics.touch {
+            let close = glyph_rect_in(delete_target, panel.metrics.glyph_size);
+            draw_icon(
+                cx.backend,
+                Icon::Close,
+                close.origin,
+                panel.metrics.glyph_size,
+                panel.theme.muted_foreground,
+                1.4,
+            );
+        }
+    }
+    cx.backend.restore();
+}
+
+pub(super) fn paint_layers_header(
+    cx: &mut PaintCx<'_>,
+    panel: &LayerPanel,
+    rect: Rect,
+    r: &LayerRegions,
+) {
+    let y = r.layers_header_y;
+    let (boundary, color, min_y) = if panel.metrics.workbench {
+        let height = r.layers_rows_top - y - WORKBENCH_TREE_TOP;
+        sidebar_navigation_chrome::paint_title(
+            cx,
+            Rect::xywh(rect.origin.x, y, rect.size.x, height),
+            panel.layers_label,
+            &panel.theme,
+            true,
+        );
+        (
+            r.pages_header_y,
+            SidebarColors::new(&panel.theme).divider,
+            y + height,
+        )
+    } else {
+        paint_section_header_with_metrics(
+            cx,
+            &panel.theme,
+            rect.origin.x,
+            y,
+            rect.size.x,
+            panel.layers_label,
+            panel.metrics,
+        );
+        (y, panel.theme.border, rect.origin.y)
+    };
+    let pad = panel.metrics.row_pad_x;
+    let divider_y = boundary - panel.metrics.section_gap / 2.0;
+    if divider_y >= min_y {
+        cx.backend.fill_rect(
+            Rect::xywh(
+                rect.origin.x + pad,
+                divider_y,
+                (rect.size.x - pad * 2.0).max(0.0),
+                1.0,
+            ),
+            color,
+        );
+    }
 }
 
 pub(super) fn paint_empty_layers(
@@ -417,7 +580,7 @@ pub(super) fn paint_rename_input_with_metrics(
         return;
     }
     let input_w = available_w;
-    let input_h = metrics.layer_row_height - 4.0;
+    let input_h = metrics.layer_row_height - if metrics.workbench { 0.0 } else { 4.0 };
     let rect = Rect {
         origin: Point2D::new(x - 2.0, row_y),
         size: Point2D::new(input_w + 4.0, input_h),
@@ -429,7 +592,7 @@ pub(super) fn paint_rename_input_with_metrics(
         rect,
         metrics.row_font,
         2.0,
-        if metrics.touch {
+        if metrics.touch || metrics.workbench {
             jian_widgets::centered_text_baseline_y(rect, metrics.row_font)
         } else {
             row_y + 17.0

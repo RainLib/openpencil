@@ -13,7 +13,6 @@ use op_editor_core::{EditorState, NodeId};
 
 const LONG_NAME: &str = "CodexLiveCanvasSmoke-1783-Long-Layer-Name";
 const WIDE_NAME: &str = "设计系统图层名称设计系统图层名称设计系统图层名称";
-const LAYER_ROW_HEIGHT: f32 = 28.0;
 
 #[derive(Debug)]
 struct CapturedText {
@@ -150,12 +149,7 @@ fn captured_layer_label(backend: &LayerLabelBackend) -> &CapturedText {
 }
 
 fn first_layer_row(panel: &LayerPanel, rect: Rect) -> Rect {
-    Rect::xywh(
-        rect.origin.x + 6.0,
-        panel.regions(rect).layers_rows_top + 2.0,
-        rect.size.x - 12.0,
-        LAYER_ROW_HEIGHT - 4.0,
-    )
+    panel.inner_layer_row(rect, panel.regions(rect).layers_rows_top)
 }
 
 fn approx_point(a: Point2D, b: Point2D) -> bool {

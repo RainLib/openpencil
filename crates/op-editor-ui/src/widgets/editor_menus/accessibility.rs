@@ -163,11 +163,22 @@ fn visible_layers(
         region.layers_view_h,
         row_height,
     )
-    .map(move |index| {
+    .filter_map(move |index| {
         let y = region.layers_rows_top - region.layers.offset + row_height * index as f32;
         let row = panel.inner_layer_row(rect, y);
+        let clip = |rect: Rect| {
+            let top = rect.origin.y.max(region.layers_rows_top);
+            let bottom =
+                (rect.origin.y + rect.size.y).min(region.layers_rows_top + region.layers_view_h);
+            (bottom > top).then(|| Rect::xywh(rect.origin.x, top, rect.size.x, bottom - top))
+        };
         let (eye, _) = layer_action_targets(row, panel.metrics);
-        (&panel.items[index], row, eye)
+        let bounds = clip(row)?;
+        Some((
+            &panel.items[index],
+            bounds,
+            clip(eye).unwrap_or(Rect::xywh(eye.origin.x, bounds.origin.y, eye.size.x, 0.0)),
+        ))
     })
 }
 

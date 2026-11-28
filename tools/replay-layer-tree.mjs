@@ -187,7 +187,7 @@ for (const [width,height] of [[1298,1029],[820,760]]) await withDaemon((base,fil
   log.undo.initial=await undoUsable();
   assert.equal(log.undo.initial.disabled,'true','no initial browser edit history');
   const parent=await row('stack-a');
-  const collapsePoint=[parent.box[0]+26,(parent.box[1]+parent.box[3])/2];
+  const collapsePoint=[parent.box[0]+21,(parent.box[1]+parent.box[3])/2];
   if(await row('leaf-a')){
     await click(collapsePoint);
     await until(async()=>!await row('leaf-a'),'collapse actual parent');

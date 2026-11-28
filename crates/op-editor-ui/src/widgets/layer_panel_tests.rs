@@ -6,16 +6,15 @@
 //! shell-core `Document`.
 
 use super::layer_panel::*;
+use super::layer_panel_metrics::{add_page_target, layer_action_targets};
 use super::layer_panel_walkers::{row_index_at, visible_row_range};
 use super::Widget;
 use crate::{Point2D, Rect};
 use op_editor_core::EditorState;
 use op_editor_core::NodeId;
 
-const SECTION_HEADER_HEIGHT: f32 = 28.0;
 const PAGE_ROW_HEIGHT: f32 = 32.0;
 const LAYER_ROW_HEIGHT: f32 = 28.0;
-const SECTION_GAP: f32 = 8.0;
 
 /// Build an `EditorState` from a canonical `.op` JSON string.
 fn state_from(src: &str) -> EditorState {
@@ -248,12 +247,7 @@ fn hit_test_resolves_first_layer_row() {
         origin: Point2D::new(0.0, 0.0),
         size: Point2D::new(LAYER_PANEL_WIDTH, panel.intrinsic_height()),
     };
-    let layer_y = 8.0
-        + SECTION_HEADER_HEIGHT
-        + PAGE_ROW_HEIGHT
-        + SECTION_GAP
-        + SECTION_HEADER_HEIGHT
-        + LAYER_ROW_HEIGHT / 2.0;
+    let layer_y = panel.regions(rect).layers_rows_top + LAYER_ROW_HEIGHT / 2.0;
     let p = Point2D::new(rect.size.x / 2.0, layer_y);
     match panel.hit_test(rect, p) {
         Some(LayerPanelHit::Layer(id)) => assert_eq!(id, panel.items[0].node_id),
@@ -262,33 +256,19 @@ fn hit_test_resolves_first_layer_row() {
 }
 
 fn first_layer_trailing_points(panel: &LayerPanel, rect: Rect) -> (Point2D, Point2D) {
-    let y = 8.0
-        + SECTION_HEADER_HEIGHT
-        + panel.pages.len() as f32 * PAGE_ROW_HEIGHT
-        + SECTION_GAP
-        + SECTION_HEADER_HEIGHT;
-    let row = Rect {
-        origin: Point2D::new(rect.origin.x + 6.0, y + 2.0),
-        size: Point2D::new(rect.size.x - 12.0, LAYER_ROW_HEIGHT - 4.0),
-    };
-    let trailing_right = row.origin.x + row.size.x - 8.0;
-    let lock_x = trailing_right - 14.0;
-    let eye_x = lock_x - 22.0;
-    let icon_y = row.origin.y + 6.0;
-    (
-        Point2D::new(eye_x + 6.0, icon_y + 6.0),
-        Point2D::new(lock_x + 6.0, icon_y + 6.0),
-    )
+    let row = panel.inner_layer_row(rect, panel.regions(rect).layers_rows_top);
+    let (eye, lock) = layer_action_targets(row, panel.metrics);
+    (eye.origin + eye.size / 2.0, lock.origin + lock.size / 2.0)
 }
 
 fn first_layer_eye_top_left(panel: &LayerPanel, rect: Rect) -> Point2D {
     let (eye_center, _) = first_layer_trailing_points(panel, rect);
-    Point2D::new(eye_center.x - 6.0, eye_center.y - 5.0)
+    eye_center - Point2D::splat(6.0)
 }
 
 fn first_layer_lock_top_left(panel: &LayerPanel, rect: Rect) -> Point2D {
     let (_, lock_center) = first_layer_trailing_points(panel, rect);
-    Point2D::new(lock_center.x - 6.0, lock_center.y - 5.0)
+    lock_center - Point2D::splat(6.0)
 }
 
 #[test]
@@ -471,14 +451,14 @@ fn hit_test_resolves_add_page_plus_icon() {
         origin: Point2D::new(0.0, 0.0),
         size: Point2D::new(LAYER_PANEL_WIDTH, panel.intrinsic_height()),
     };
-    let plus_x = rect.size.x - ROW_PAD_X - 12.0;
-    let plus_y = 8.0 + (SECTION_HEADER_HEIGHT - 14.0) / 2.0;
+    let plus = add_page_target(rect, panel.regions(rect).pages_header_y, panel.metrics);
+    let plus_center = plus.origin + plus.size / 2.0;
     assert_eq!(
-        panel.hit_test(rect, Point2D::new(plus_x + 7.0, plus_y + 7.0)),
+        panel.hit_test(rect, plus_center),
         Some(LayerPanelHit::AddPage)
     );
     assert_eq!(
-        panel.hit_test(rect, Point2D::new(plus_x - 3.0, plus_y + 7.0)),
+        panel.hit_test(rect, plus_center - Point2D::new(10.0, 0.0)),
         Some(LayerPanelHit::AddPage)
     );
 }
@@ -491,7 +471,7 @@ fn hit_test_resolves_first_page_row() {
         origin: Point2D::new(0.0, 0.0),
         size: Point2D::new(LAYER_PANEL_WIDTH, panel.intrinsic_height()),
     };
-    let page_y = 8.0 + SECTION_HEADER_HEIGHT + PAGE_ROW_HEIGHT / 2.0;
+    let page_y = panel.regions(rect).pages_rows_top + PAGE_ROW_HEIGHT / 2.0;
     let p = Point2D::new(rect.size.x / 2.0, page_y);
     assert_eq!(panel.hit_test(rect, p), Some(LayerPanelHit::Page(0)));
 }
@@ -533,11 +513,7 @@ fn drop_indicator_matches_post_commit_layout_when_dragging_down() {
         origin: Point2D::new(0.0, 0.0),
         size: Point2D::new(LAYER_PANEL_WIDTH, panel.intrinsic_height()),
     };
-    let layers_top = 8.0
-        + SECTION_HEADER_HEIGHT
-        + panel.pages.len() as f32 * PAGE_ROW_HEIGHT
-        + SECTION_GAP
-        + SECTION_HEADER_HEIGHT;
+    let layers_top = panel.regions(rect).layers_rows_top;
     let row_top_of_d = layers_top + 2.0 * LAYER_ROW_HEIGHT;
     let drop = panel
         .drop_target_at(rect, Point2D::new(rect.size.x / 2.0, row_top_of_d + 4.0))
@@ -569,11 +545,7 @@ fn drop_target_at_resolves_before_and_after_halves() {
         origin: Point2D::new(0.0, 0.0),
         size: Point2D::new(LAYER_PANEL_WIDTH, panel.intrinsic_height()),
     };
-    let y0 = 8.0
-        + SECTION_HEADER_HEIGHT
-        + panel.pages.len() as f32 * PAGE_ROW_HEIGHT
-        + SECTION_GAP
-        + SECTION_HEADER_HEIGHT;
+    let y0 = panel.regions(rect).layers_rows_top;
     let mid_x = rect.size.x / 2.0;
     let before = panel
         .drop_target_at(rect, Point2D::new(mid_x, y0 + 4.0))
@@ -596,11 +568,7 @@ fn drop_target_at_in_empty_area_below_rows_drops_at_end() {
         origin: Point2D::new(0.0, 0.0),
         size: Point2D::new(LAYER_PANEL_WIDTH, panel.intrinsic_height() + 200.0),
     };
-    let layers_top = 8.0
-        + SECTION_HEADER_HEIGHT
-        + panel.pages.len() as f32 * PAGE_ROW_HEIGHT
-        + SECTION_GAP
-        + SECTION_HEADER_HEIGHT;
+    let layers_top = panel.regions(rect).layers_rows_top;
     let rows_bottom = layers_top + panel.items.len() as f32 * LAYER_ROW_HEIGHT;
     let drop = panel
         .drop_target_at(rect, Point2D::new(rect.size.x / 2.0, rows_bottom + 50.0))

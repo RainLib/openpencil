@@ -27,7 +27,13 @@ pub fn end_sidebar(
     rect: Rect,
     theme: &Theme,
 ) {
-    end_card(backend, rect, PANEL_RADIUS, theme);
+    if super::editor_workspace::active(state) {
+        backend.restore();
+        let edge = super::sidebar_navigation_chrome::SidebarColors::new(theme).edge;
+        backend.stroke_round_rect(rect, PANEL_RADIUS, edge, 1.0);
+    } else {
+        end_card(backend, rect, PANEL_RADIUS, theme);
+    }
     crate::workspace_accessibility::paint_tab_focus(backend, state, rect, theme);
 }
 
