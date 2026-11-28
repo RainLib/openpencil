@@ -620,7 +620,7 @@ mod editor_viewport_tests {
         })
         .expect("pixel grid fixture");
         let mut surface = SkiaSurface::new_raster(480, 480);
-        let mut capture = |zoom, dx, dy, enabled| {
+        let mut capture = |zoom: f32, dx: f32, dy: f32, enabled: bool| {
             let host = session.editor.as_mut().unwrap();
             let state = host.editor_state_mut();
             state.editor_ui.home.visible = false;

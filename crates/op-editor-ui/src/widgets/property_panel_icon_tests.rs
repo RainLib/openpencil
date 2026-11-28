@@ -20,6 +20,7 @@ fn visible_for(panel: &PropertyPanel) -> sections::VisibleSections {
         path_appearance: None,
         path_context: None,
         shape: None,
+        move_alignment: false,
         create_component: caps.create_component && panel.snapshot.can_create_component,
         component_button: crate::widgets::property_panel_visibility::ComponentButtonState::Create,
         variant_rows: crate::widgets::property_panel_variants::VariantRows::Hidden,

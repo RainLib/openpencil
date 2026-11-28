@@ -1,0 +1,131 @@
+[
+  {
+    "rep": 1,
+    "phase": "a-replay",
+    "submits": 50,
+    "duplicateTimestamps": 0,
+    "outsideRaf": 0
+  },
+  {
+    "rep": 1,
+    "phase": "a-to-b",
+    "submits": 50,
+    "duplicateTimestamps": 0,
+    "outsideRaf": 0,
+    "incomingFirstSoloMs": 800
+  },
+  {
+    "rep": 1,
+    "phase": "b-settled",
+    "submits": 84,
+    "duplicateTimestamps": 0,
+    "outsideRaf": 0
+  },
+  {
+    "rep": 1,
+    "phase": "b-to-a",
+    "submits": 58,
+    "duplicateTimestamps": 0,
+    "outsideRaf": 0
+  },
+  {
+    "rep": 1,
+    "phase": "exit-preview",
+    "submits": 15,
+    "duplicateTimestamps": 0,
+    "outsideRaf": 0
+  },
+  {
+    "rep": 1,
+    "phase": "closed-idle",
+    "submits": 0,
+    "duplicateTimestamps": 0,
+    "outsideRaf": 0
+  },
+  {
+    "rep": 2,
+    "phase": "a-replay",
+    "submits": 50,
+    "duplicateTimestamps": 0,
+    "outsideRaf": 0
+  },
+  {
+    "rep": 2,
+    "phase": "a-to-b",
+    "submits": 50,
+    "duplicateTimestamps": 0,
+    "outsideRaf": 0,
+    "incomingFirstSoloMs": 800
+  },
+  {
+    "rep": 2,
+    "phase": "b-settled",
+    "submits": 84,
+    "duplicateTimestamps": 0,
+    "outsideRaf": 0
+  },
+  {
+    "rep": 2,
+    "phase": "b-to-a",
+    "submits": 58,
+    "duplicateTimestamps": 0,
+    "outsideRaf": 0
+  },
+  {
+    "rep": 2,
+    "phase": "exit-preview",
+    "submits": 15,
+    "duplicateTimestamps": 0,
+    "outsideRaf": 0
+  },
+  {
+    "rep": 2,
+    "phase": "closed-idle",
+    "submits": 0,
+    "duplicateTimestamps": 0,
+    "outsideRaf": 0
+  },
+  {
+    "rep": 3,
+    "phase": "a-replay",
+    "submits": 50,
+    "duplicateTimestamps": 0,
+    "outsideRaf": 0
+  },
+  {
+    "rep": 3,
+    "phase": "a-to-b",
+    "submits": 50,
+    "duplicateTimestamps": 0,
+    "outsideRaf": 0,
+    "incomingFirstSoloMs": 800
+  },
+  {
+    "rep": 3,
+    "phase": "b-settled",
+    "submits": 84,
+    "duplicateTimestamps": 0,
+    "outsideRaf": 0
+  },
+  {
+    "rep": 3,
+    "phase": "b-to-a",
+    "submits": 58,
+    "duplicateTimestamps": 0,
+    "outsideRaf": 0
+  },
+  {
+    "rep": 3,
+    "phase": "exit-preview",
+    "submits": 15,
+    "duplicateTimestamps": 0,
+    "outsideRaf": 0
+  },
+  {
+    "rep": 3,
+    "phase": "closed-idle",
+    "submits": 0,
+    "duplicateTimestamps": 0,
+    "outsideRaf": 0
+  }
+]

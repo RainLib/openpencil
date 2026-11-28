@@ -28,6 +28,8 @@ Changing theme did not change the samples over the same shape. Turning the switc
 Use a fresh anonymous document, the same CSS viewport, and native-size PNGs. Pen's wheel control is under the same Canvas settings as the grid. Compare the same crop on and off before changing zoom or camera. For OpenPencil after integration, exercise below threshold, 800%, Space-drag, then Settings → System and Tab/Space. Reload the same private origin and re-enable with Tab/Enter. Repeat in light and check an authored background, a filled rectangle and Play. `verify_pixels.py` checks the named PNGs produced by the worker replays.
 
 ```sh
+OPENPENCIL_REPLAY_DAEMON=target/release/op-host-web-server \
+  node docs/testing/r96-pixel-grid/replay.mjs target/web-package /new-output
 python3 docs/testing/r96-pixel-grid/verify_pixels.py pen /path/to/pen-captures
 python3 docs/testing/r96-pixel-grid/verify_pixels.py candidate /path/to/integrated-captures
 python3 tools/export-i18n-catalogs.py --check
@@ -44,4 +46,4 @@ cargo test --locked -p op-host-web --features canvaskit --lib pixel_grid
 cargo test --locked -p op-engine-ffi --features editor --lib professional_pixel_grid_raster
 ```
 
-No Pen captures or assets are checked in. Browser replay of the compiled OpenPencil candidate remains pending integration.
+The parent ran the compiled CanvasKit candidate. Dark at 100% and 800% with the switch off had zero changed pixels. At 800% with the switch on, the crop had 14,336 grid pixels in both themes, with 8 px repeat at DPR 1 and 16 device px at DPR 2. A trusted Space-drag of +19,+11 translated the physical crop exactly. Tab/Space disabled it, reload kept it off, and Tab/Enter enabled it again. The document stayed unchanged. No Pen captures or assets are checked in. [Exact browser receipt](../r95-r96-release/grid.json)
