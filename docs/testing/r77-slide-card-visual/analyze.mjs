@@ -6,9 +6,10 @@ import {join,resolve} from 'node:path';
 import {screenPng} from '../../../tools/replay-editor-pixels.mjs';
 
 const [dir,...args]=process.argv.slice(2);
-assert(dir,'Usage: analyze.mjs /receipt-root [--reference-only | --strict-hover-exit] [lanes...]');
+assert(dir,'Usage: analyze.mjs /receipt-root [--reference-only | --strict-hover-exit] [--match-canvas-wheel] [lanes...]');
 const referenceOnly=args.includes('--reference-only');
 const strictHoverExit=args.includes('--strict-hover-exit');
+const matchCanvasWheel=args.includes('--match-canvas-wheel');
 const only=args.filter(a=>!a.startsWith('--'));
 const root=resolve(dir);
 const lanes=['original-wide','original-narrow','portrait-holdout','long-narrow','light-narrow'];
@@ -124,8 +125,11 @@ for(const lane of (only.length?only:lanes)) {
     geometric[tag]={before:b[tag].plates.C.bounds,after:target,pen:p[tag].plates.C?.bounds??null};
   }
   const launch={pen:largest(p['unselected-stage']),before:largest(b['unselected-stage']),after:largest(a['unselected-stage'])};
-  assert(launch.after&&launch.after===launch.before,'the actual no-selection launch did not change');
-  assert.deepEqual(a['unselected-return'].selected,b['unselected-return'].selected);
+  // R81 intentionally changes the pre-launch wheel pose, not the deck rule.
+  // Retain R77's original launch control when recomputing historical proof.
+  assert(launch.after&&launch.after===(matchCanvasWheel?launch.pen:launch.before),
+    matchCanvasWheel?'actual launch at the matched wheel response':'the actual no-selection launch did not change');
+  assert.deepEqual(a['unselected-return'].selected,(matchCanvasWheel?p:b)['unselected-return'].selected);
   assert.equal(a['motion-esc-away'].version,a['initial-away'].version,'visual interactions did not write');
   assert.equal(a['motion-esc-away'].digest,a['initial-away'].digest);
   assert.deepEqual(a['motion-esc-hover-c'].rgb.point360x432,colors.hover);

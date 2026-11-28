@@ -32,6 +32,10 @@ done
 node "$r77/analyze.mjs" "$proof" --strict-hover-exit >"$proof/summary.json"
 ```
 
+当候选包含 R81 像素滚轮响应时，在 `--strict-hover-exit` 后加 `--match-canvas-wheel`。
+R77 归档仍使用原参数保留历史回执。新模式保持色值、重绘、焦点和拖排的断言，
+但无选区启动需匹配 Pen 经同一滚轮输入后实际打开的画板。 [R81 独立光学控制](../r81-canvas-wheel-pose/report.md)
+
 候选的浅色和暗色焦点都按实际像素核对。回放区分鼠标移动、按下、抬起、
 拖持、撤销和真实键事件，另存画板边界、可见行、选区及 REST 镜像。比较
 拖排时分 UI 当下顺序和文件 actor 发布顺序，等待发布后才发送一次 Undo。
