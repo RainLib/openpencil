@@ -109,8 +109,29 @@ node docs/testing/r137-linear-box/summarize-control.mjs \
   "$CONTROL/web/browser.json" "$CONTROL/native/native.json" "$CONTROL/control.json"
 ~~~
 
-The normalized candidate checks are authored but **not run** here. No
-compatible updated renderer was supplied, and no builds were performed.
-Interactive endpoint or color-stop edits, other fills, transformed
-objects, zoom levels other than 100%, and translucent interpolation
-are not claimed by this lane.
+## Integrated release
+
+`f650fa15c` passes in Chrome at **1100 × 760** and **760 × 760** at DPR 2.
+All 150 normalized browser samples across picker, bound document and cold
+reopen agree exactly with the box-projection oracle. All 50 normalized
+desktop samples of those real saved files agree to within **one 8-bit
+channel level**. The old angle-only control matches the frozen browser
+and desktop samples exactly. At the pulled-start discriminator `(30,17)`,
+the release reads `[201,54,240]` versus the signed-out Pen observation
+`[200,54,240]`, not the older renderer's `[104,121,172]`.
+
+For both widths all five Paths survived the actual Save As, bound **Save
+HTTP 200**, and a new-profile open with their outlines, colors and authored
+geometry. Saved negative center coordinates and spans above one are not
+replaced by an approximation. The pre-authored 92 × 44 aspect witness was
+tested, but not an interactive resize. The unrelated SVG import and four
+stop color formats also passed their real browser regressions. The fixed
+release bundle is **6,162,465** gzip bytes with zero `env.*` imports.
+
+[Integrated receipts](integrated-receipts.json) ·
+[Selected Path at 760](browser-start.png) · [Desktop Skia](skia-frame.png) ·
+[Shared implementation and scope](integration.md)
+
+The installed release does not implement editing the two white endpoints.
+Interactive stop edits, transforms, other fills, additional zooms,
+translucent interpolation and native window input are not verified here.
