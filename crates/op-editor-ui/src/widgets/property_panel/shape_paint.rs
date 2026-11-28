@@ -428,7 +428,7 @@ impl PropertyPanel {
                 cx,
                 t,
                 l.trailing(l.layout + 7.0, 0),
-                if l.flex.is_some() {
+                if l.profile.layout_open {
                     Icon::ChevronUp
                 } else {
                     Icon::LayoutGrid
@@ -451,6 +451,9 @@ impl PropertyPanel {
                 }
                 button_icon(cx, t, r, icon, true);
             }
+        }
+        if let Some(details) = l.frame_flex {
+            details.paint(cx, t, s, edit, self.locale, self.padding_edit_mode);
         }
         let dim = l.dimensions();
         text(

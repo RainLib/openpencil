@@ -622,7 +622,18 @@ impl Widget for PropertyPanel {
         // the gear. Anchored off the flex section's body top (after its
         // header), matching the y the action-rect walker passes to
         // `push_flex_action_rects`.
-        if let Some(flex_section_y) = flex_section_y.filter(|_| self.padding_mode_popover_open) {
+        let frame_details = shape_layout.as_ref().and_then(|layout| layout.frame_flex);
+        if let Some(details) = frame_details.filter(|_| self.padding_mode_popover_open) {
+            details.paint_popup(
+                cx,
+                &self.theme,
+                self.locale,
+                self.padding_edit_mode,
+                self.padding_mode_popover_hover,
+            );
+        } else if let Some(flex_section_y) =
+            flex_section_y.filter(|_| self.padding_mode_popover_open)
+        {
             crate::widgets::property_panel_flex::paint_padding_mode_popover(
                 cx,
                 &self.theme,

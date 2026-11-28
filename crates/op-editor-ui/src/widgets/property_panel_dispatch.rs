@@ -288,8 +288,7 @@ pub fn apply_property_action(
             Handled
         }
         A::SetLayoutAlignment { justify, align } => {
-            layout_ops::set_selected_layout_justify(state, *justify);
-            layout_ops::set_selected_layout_align(state, *align);
+            layout_ops::set_selected_layout_alignment(state, *justify, *align);
             Handled
         }
         A::CreateComponent => {

@@ -356,7 +356,7 @@ pub(crate) fn step_workspace_stop(
     Some(focus)
 }
 
-/// Follow the active compact text or Stroke row, even after Tab or scroll.
+/// Follow the active compact Inspector field, even after Tab or scroll.
 pub fn workspace_text_inspector_ime_rect(
     state: &EditorState,
     w: f32,
@@ -374,6 +374,7 @@ pub fn workspace_text_inspector_ime_rect(
     let visible = panel.visible_sections();
     let scrolled = panel.scrolled_rect(logical);
     let open_stroke = visible.open_stroke_cap && matches!(focus, F::StrokeHex | F::StrokeWidth);
+    let frame_flex = super::property_panel::shape::frame_flex_ime_rect(&panel, scrolled, focus);
     let row = if focus == F::NodeContext && visible.path_context.is_some() {
         super::property_panel::path_context::section(scrolled, visible)?
             .input()?
@@ -382,6 +383,8 @@ pub fn workspace_text_inspector_ime_rect(
         super::property_panel::path_appearance::focused_input_rect(&panel, scrolled)?
     } else if open_stroke {
         super::property_panel::open_stroke_cap::focused_input_rect(&panel, scrolled, focus)?
+    } else if let Some((rect, _)) = frame_flex {
+        rect
     } else if panel.mixed.is_some() {
         ShapeLayout::new(scrolled, visible)?
             .input_rects(visible, &panel.snapshot.interactions)
@@ -401,16 +404,14 @@ pub fn workspace_text_inspector_ime_rect(
     {
         return None;
     }
-    let inset = match focus {
+    let inset = frame_flex.map(|(_, inset)| inset).unwrap_or(match focus {
         F::StrokeOpacity => 7.0,
         F::NodeContext => 8.0,
         F::StrokeHex if open_stroke => 30.0,
         _ => 24.0,
-    };
-    Some(panel.physical_rect(
-        logical,
-        crate::Rect::xywh(row.origin.x + inset, row.origin.y, 1.5, row.size.y),
-    ))
+    });
+    let caret = crate::Rect::xywh(row.origin.x + inset, row.origin.y, 1.5, row.size.y);
+    Some(panel.physical_rect(logical, caret))
 }
 
 pub(crate) fn seed_workspace_input(

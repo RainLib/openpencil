@@ -193,6 +193,8 @@ pub(crate) struct ShapeLayout {
     pub alignment: f32,
     pub position: f32,
     pub layout: f32,
+    dimensions: f32,
+    pub frame_flex: Option<flex::FlexDetails>,
     pub flex: Option<f32>,
     pub appearance: f32,
     pub compositing: Option<f32>,
@@ -229,15 +231,29 @@ impl ShapeLayout {
         };
         let position = alignment + AlignmentSection::HEIGHT;
         let layout = position + 106.0;
-        let layout_base = layout
-            + 114.0
-            + if profile.frame { 36.0 } else { 0.0 }
+        // The Frame already has a real direction selector in Layout. Its
+        // advanced controls belong directly below that selector, before
+        // Dimensions. Do not append a second standalone flex section.
+        let frame_flex =
+            (profile.frame && profile.layout_open && visible.flex_layout_mode != FlexLayout::Free)
+                .then(|| flex::FlexDetails::frame(x, layout_modes_y(layout) + ROW + 5.0, w));
+        let dimensions = frame_flex.map_or(
+            layout + 52.0 + if profile.frame { 36.0 } else { 0.0 },
+            |details| details.padding_bottom(visible.padding_edit_mode) + 22.0,
+        );
+        let layout_base = dimensions
+            + 62.0
+            + if profile.frame && profile.layout_open {
+                21.0
+            } else {
+                0.0
+            }
             + if profile.text() || profile.mixed() {
                 46.0
             } else {
                 0.0
             };
-        let flex_y = profile.layout_open.then_some(layout_base + 22.0);
+        let flex_y = (profile.layout_open && !profile.frame).then_some(layout_base + 22.0);
         let appearance = flex_y.map_or(layout_base, |y| {
             y + flex::flex_section_height(
                 visible.flex_layout_mode,
@@ -276,6 +292,8 @@ impl ShapeLayout {
             alignment,
             position,
             layout,
+            dimensions,
+            frame_flex,
             flex: flex_y,
             appearance,
             compositing,
@@ -308,11 +326,11 @@ impl ShapeLayout {
     }
 
     pub fn layout_modes(&self) -> Rect {
-        self.row(self.layout + 36.0)
+        self.row(layout_modes_y(self.layout))
     }
 
     pub fn dimensions(&self) -> f32 {
-        self.layout + 52.0 + if self.profile.frame { 36.0 } else { 0.0 }
+        self.dimensions
     }
 
     pub(super) fn text_resizing(&self) -> Rect {
@@ -363,8 +381,13 @@ impl ShapeLayout {
                 };
             toggles.push((A::ToggleSizeClipContent, self.halves(y)[0]));
         }
-        if let Some(flex_y) = self.flex {
-            let [left, right] = self.halves(flex_y - 22.0);
+        let hug_y = if self.profile.frame && self.profile.layout_open {
+            Some(self.dimensions() + 50.0)
+        } else {
+            self.flex.map(|y| y - 22.0)
+        };
+        if let Some(y) = hug_y {
+            let [left, right] = self.halves(y);
             toggles.extend([
                 (A::ToggleSizeHugWidth, left),
                 (A::ToggleSizeHugHeight, right),
@@ -417,7 +440,9 @@ impl ShapeLayout {
                 out.push((F::PositionR, self.appearance_fields()[1]));
             }
         }
-        if let Some(y) = self.flex {
+        if let Some(details) = self.frame_flex {
+            details.push_inputs(&mut out, visible.layout_justify, visible.padding_edit_mode);
+        } else if let Some(y) = self.flex {
             flex::push_flex_input_rects(
                 &mut out,
                 x,
@@ -531,7 +556,14 @@ impl ShapeLayout {
         if self.profile.text() {
             out.extend(super::workspace_text::resize_actions(self.text_resizing()));
         }
-        if let Some(y) = self.flex {
+        if let Some(details) = self.frame_flex {
+            details.push_actions(
+                &mut out,
+                visible.flex_layout_mode,
+                visible.layout_justify,
+                padding_open,
+            );
+        } else if let Some(y) = self.flex {
             flex::push_flex_action_rects(
                 &mut out,
                 x,
@@ -564,6 +596,39 @@ impl ShapeLayout {
         }
         out
     }
+}
+
+fn layout_modes_y(layout: f32) -> f32 {
+    layout + 36.0
+}
+
+pub(crate) fn frame_flex_ime_rect(
+    panel: &PropertyPanel,
+    rect: Rect,
+    focus: F,
+) -> Option<(Rect, f32)> {
+    let inset = match focus {
+        F::LayoutGap => 10.0,
+        F::PaddingTop | F::PaddingRight | F::PaddingBottom | F::PaddingLeft => {
+            if panel.padding_edit_mode == op_editor_core::PaddingEditMode::Single {
+                18.0
+            } else {
+                26.0
+            }
+        }
+        _ => return None,
+    };
+    let visible = panel.visible_sections();
+    let details = ShapeLayout::new(rect, visible)?.frame_flex?;
+    let mut inputs = Vec::new();
+    details.push_inputs(
+        &mut inputs,
+        visible.layout_justify,
+        visible.padding_edit_mode,
+    );
+    inputs
+        .into_iter()
+        .find_map(|(field, rect)| (field == focus).then_some((rect, inset)))
 }
 
 pub(super) fn three(rect: Rect) -> [Rect; 3] {

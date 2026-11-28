@@ -112,23 +112,55 @@ pub fn set_selected_text_align(state: &mut EditorState, value: TextAlignValue) {
 }
 
 pub fn set_selected_layout_align(state: &mut EditorState, value: LayoutAlignValue) {
-    let keyword = match value {
+    set_selected_layout_keyword(state, "alignItems", align_keyword(value));
+}
+
+fn align_keyword(value: LayoutAlignValue) -> &'static str {
+    match value {
         LayoutAlignValue::Start => "start",
         LayoutAlignValue::Center => "center",
         LayoutAlignValue::End => "end",
-    };
-    set_selected_layout_keyword(state, "alignItems", keyword);
+    }
 }
 
 pub fn set_selected_layout_justify(state: &mut EditorState, value: LayoutJustifyValue) {
-    let keyword = match value {
+    set_selected_layout_keyword(state, "justifyContent", justify_keyword(value));
+}
+
+fn justify_keyword(value: LayoutJustifyValue) -> &'static str {
+    match value {
         LayoutJustifyValue::Start => "start",
         LayoutJustifyValue::Center => "center",
         LayoutJustifyValue::End => "end",
         LayoutJustifyValue::SpaceBetween => "space_between",
         LayoutJustifyValue::SpaceAround => "space_around",
-    };
-    set_selected_layout_keyword(state, "justifyContent", keyword);
+    }
+}
+
+/// One alignment-grid cell sets both axes as one Inspector edit.
+pub(super) fn set_selected_layout_alignment(
+    state: &mut EditorState,
+    justify: LayoutJustifyValue,
+    align: LayoutAlignValue,
+) {
+    let id = state.selection.anchor.clone();
+    if !id.is_real() {
+        return;
+    }
+    let before = state.snapshot_for_history();
+    for (property, keyword) in [
+        ("justifyContent", justify_keyword(justify)),
+        ("alignItems", align_keyword(align)),
+    ] {
+        let _ = state.apply(op_editor_core::EditorCommand::SetNodeLayoutProp {
+            node_id: id.clone(),
+            property: property.into(),
+            value: op_editor_core::LayoutPropValue::Keyword(keyword.into()),
+        });
+    }
+    if state.snapshot_for_history() != before {
+        state.history_push_past(before);
+    }
 }
 
 pub fn set_selected_text_vertical_align(state: &mut EditorState, value: TextVerticalAlignValue) {
