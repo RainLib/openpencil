@@ -318,7 +318,14 @@ fn layers_copy_as_projects_the_child_and_delivers_selected_svg_without_history()
         } else {
             assert!(rect.x1 <= root.x0 - 3.99 && rect.x0 >= 8.0);
         }
-        assert_alpha(&prior, &mid, &open, (rect.x0 + 142.0, rect.y0 + 18.0));
+        // The compact left-flipped menu uses the same fill as the sidebar.
+        // At 520 px witness the fade over the painted tree disclosure glyph.
+        let witness = if w == 520.0 {
+            (rect.x0 + 8.0, rect.y0 + 2.0)
+        } else {
+            (rect.x0 + 142.0, rect.y0 + 18.0)
+        };
+        assert_alpha(&prior, &mid, &open, witness);
         let (sx, sy) = center(svg_rect);
         let gap_x = if rect.x0 > root.x0 {
             root.x1 + 2.0
