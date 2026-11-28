@@ -126,7 +126,8 @@ pub(super) fn toggle(state: &mut EditorState) {
 /// destination used by the existing image-generation UI.
 fn activate(state: &mut EditorState, index: usize, now: u64) {
     let settings = &mut state.editor_ui.agent_settings;
-    if let Some(id) = profiles(settings).nth(index).map(|p| p.id.clone()) {
+    let selected = profiles(settings).nth(index).map(|p| p.id.clone());
+    if let Some(id) = selected {
         if settings.set_active_image_gen_profile(&id) {
             state.editor_ui.close_chat_model_picker();
             state.chat.input.touch(now);

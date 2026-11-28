@@ -36,6 +36,9 @@ macro_rules! impl_professional_editor_host {
             fn navigation_composer(&self, w: f32, h: f32) -> Option<$crate::Rect> {
                 self.ai_chat_rect(w, h)
             }
+            fn navigation_model_picker_bounds(&self, w: f32, h: f32) -> Option<$crate::Rect> {
+                self.chat_model_picker_rect(w, h)
+            }
 
             fn navigation_input_active(&self) -> bool {
                 self.input_active()

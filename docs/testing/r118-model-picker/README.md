@@ -146,3 +146,22 @@ saved baseline, changed-Rust `rustfmt --edition 2021 --config skip_children=true
 --check`, `node --check` for each replay source, `git diff --check`, and
 `bash tools/check-file-line-cap.sh`. No Rust/Wasm build, new target, candidate
 execution, or release was made by the worker.
+
+## Integrated package
+
+The build owner integrated the worker change as `906e0bfa6`, fixed the
+compiled Image selection borrow and shared the remaining popup geometry and
+paint dispatch between the hosts. The [compiled candidate matrix](candidate-evidence.json)
+passed all five Chrome lanes, with 502 trusted input events. The blank picker
+landed at exactly (450.5, 684) and (689.5, 813) with a 240 × 170 size in
+both themes. The child opened left on the narrow blank fixture and right on
+the wide one. The saved lane chose each synthetic local Image profile by
+keyboard and pointer, preserved its chosen text model, and restored the
+pinned draft and caret. Existing shared, native and web host model picker
+tests ran from the same fixed target.
+
+The gate did not deliver boot-time authentication or AI requests. This proves
+the local photo model setting, not provider invocation. Pen's selectable SVG
+catalog, signed-in provider settings and actual SVG generation still have no
+verified counterpart in this candidate. Browser behavior and native host
+test coverage do not imply signed-in or OS-window parity.

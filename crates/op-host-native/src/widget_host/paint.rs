@@ -433,13 +433,7 @@ impl WidgetHostNative {
             let mut cx = PaintCx {
                 backend: &mut *frame,
             };
-            chat.paint(&mut cx, chat_rect);
-            op_editor_ui::widgets::ai_chat_model_picker::composer::paint_child(
-                &chat,
-                &mut cx,
-                chat_rect,
-                viewport_width,
-            );
+            chat.paint_with_model_child(&mut cx, chat_rect, viewport_width);
         }
         {
             self.paint_rail_canvas_edge(frame, viewport_height);

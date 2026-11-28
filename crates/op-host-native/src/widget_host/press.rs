@@ -136,11 +136,7 @@ impl WidgetHostNative {
         // The model picker can extend across the LayerPanel. A secondary
         // press on its visible card belongs to that floating surface and must
         // never open a context menu for the covered layer/page underneath.
-        if self
-            .chat_model_picker_rect(viewport_w, viewport_h)
-            .is_some_and(|rect| rect.contains(Point2D::new(x, y)))
-            || self.composer_picker_child_contains(Point2D::new(x, y), viewport_w, viewport_h)
-        {
+        if self.model_picker_overlay_contains(x, y, viewport_w, viewport_h) {
             return true;
         }
         // Select-tool right-click on a path anchor / handle opens the

@@ -8,7 +8,7 @@ use super::{hit_in_layout, walk_rows, PickerLayout, Row, SelectHit};
 use crate::widgets::chat_click_flow::apply_chat_hit;
 use crate::widgets::editor_composer_card::model_trigger;
 use crate::widgets::editor_navigation_host::NavigationHost;
-use crate::widgets::{AIChatHit, AIChatPlaceholder, PaintCx, TOP_BAR_HEIGHT};
+use crate::widgets::{AIChatHit, AIChatPlaceholder, PaintCx, Widget, TOP_BAR_HEIGHT};
 use crate::{Point2D, Rect};
 
 #[path = "composer_model_groups.rs"]
@@ -126,10 +126,13 @@ pub(crate) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, picker:
 
 /// The child uses the host's viewport to flip sides without changing the
 /// chevron anchor or inventing a wider hit box across the gap.
-pub fn paint_child(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, dock: Rect, width: f32) {
-    if panel.floating_draft() {
-        if let Some(card) = panel.model_picker_bounds(dock) {
-            groups::paint_child(panel, cx, Bands::new(card), width);
+impl AIChatPlaceholder<'_> {
+    pub fn paint_with_model_child(&self, cx: &mut PaintCx<'_>, dock: Rect, width: f32) {
+        self.paint(cx, dock);
+        if self.floating_draft() {
+            if let Some(card) = self.model_picker_bounds(dock) {
+                groups::paint_child(self, cx, Bands::new(card), width);
+            }
         }
     }
 }

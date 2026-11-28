@@ -1,0 +1,166 @@
+{
+  "wasmSha256": "d35371e0bf07d7a6ea9e9b9618848b6a7f490733e766796b2e9f6431b46d5b42",
+  "totalTrustedInputs": 502,
+  "cases": [
+    {
+      "view": [
+        820,
+        900,
+        2
+      ],
+      "theme": "dark",
+      "catalog": "empty",
+      "menuBoxCss": [
+        450.5,
+        684,
+        240,
+        170
+      ],
+      "submenuBoxCss": [
+        282.5,
+        721,
+        166,
+        66
+      ],
+      "side": "left",
+      "svgDisabled": true,
+      "trustedInputs": 98,
+      "keyboardAndPointerSelection": false,
+      "resumedPinnedDraft": true,
+      "settingsReached": true,
+      "deniedBootPaths": [
+        "/api/settings/credential-policy",
+        "/api/ai/models",
+        "/api/auth/status"
+      ]
+    },
+    {
+      "view": [
+        820,
+        900,
+        2
+      ],
+      "theme": "dark",
+      "catalog": "saved",
+      "menuBoxCss": [
+        450.5,
+        606,
+        240,
+        248
+      ],
+      "submenuBoxCss": [
+        282.5,
+        721,
+        166,
+        66
+      ],
+      "side": "left",
+      "svgDisabled": true,
+      "trustedInputs": 110,
+      "keyboardAndPointerSelection": true,
+      "resumedPinnedDraft": true,
+      "settingsReached": true,
+      "deniedBootPaths": [
+        "/api/settings/credential-policy",
+        "/api/ai/models",
+        "/api/auth/status"
+      ]
+    },
+    {
+      "view": [
+        820,
+        900,
+        2
+      ],
+      "theme": "light",
+      "catalog": "empty",
+      "menuBoxCss": [
+        450.5,
+        684,
+        240,
+        170
+      ],
+      "submenuBoxCss": [
+        282.5,
+        721,
+        166,
+        66
+      ],
+      "side": "left",
+      "svgDisabled": true,
+      "trustedInputs": 98,
+      "keyboardAndPointerSelection": false,
+      "resumedPinnedDraft": true,
+      "settingsReached": true,
+      "deniedBootPaths": [
+        "/api/settings/credential-policy",
+        "/api/ai/models",
+        "/api/auth/status"
+      ]
+    },
+    {
+      "view": [
+        1298,
+        1029,
+        2
+      ],
+      "theme": "dark",
+      "catalog": "empty",
+      "menuBoxCss": [
+        689.5,
+        813,
+        240,
+        170
+      ],
+      "submenuBoxCss": [
+        931.5,
+        850,
+        166,
+        66
+      ],
+      "side": "right",
+      "svgDisabled": true,
+      "trustedInputs": 98,
+      "keyboardAndPointerSelection": false,
+      "resumedPinnedDraft": true,
+      "settingsReached": true,
+      "deniedBootPaths": [
+        "/api/settings/credential-policy",
+        "/api/ai/models",
+        "/api/auth/status"
+      ]
+    },
+    {
+      "view": [
+        1298,
+        1029,
+        2
+      ],
+      "theme": "light",
+      "catalog": "empty",
+      "menuBoxCss": [
+        689.5,
+        813,
+        240,
+        170
+      ],
+      "submenuBoxCss": [
+        931.5,
+        850,
+        166,
+        66
+      ],
+      "side": "right",
+      "svgDisabled": true,
+      "trustedInputs": 98,
+      "keyboardAndPointerSelection": false,
+      "resumedPinnedDraft": true,
+      "settingsReached": true,
+      "deniedBootPaths": [
+        "/api/settings/credential-policy",
+        "/api/ai/models",
+        "/api/auth/status"
+      ]
+    }
+  ]
+}

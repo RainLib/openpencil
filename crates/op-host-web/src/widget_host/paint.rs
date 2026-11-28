@@ -378,13 +378,7 @@ impl WidgetHost {
             let mut cx = PaintCx {
                 backend: &mut *backend,
             };
-            chat.paint(&mut cx, chat_rect);
-            op_editor_ui::widgets::ai_chat_model_picker::composer::paint_child(
-                &chat,
-                &mut cx,
-                chat_rect,
-                viewport_width,
-            );
+            chat.paint_with_model_child(&mut cx, chat_rect, viewport_width);
         }
 
         // Motion timeline, docked under the canvas region (native §7.9).

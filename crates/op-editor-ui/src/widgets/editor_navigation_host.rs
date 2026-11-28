@@ -32,6 +32,7 @@ pub trait NavigationHost {
     fn navigation_cached_scene(&self) -> (&EditorState, &LayoutScene);
     fn navigation_metrics(&self) -> (f32, f32, u64);
     fn navigation_composer(&self, w: f32, h: f32) -> Option<Rect>;
+    fn navigation_model_picker_bounds(&self, w: f32, h: f32) -> Option<Rect>;
     fn navigation_input_active(&self) -> bool;
     fn navigation_blur(&mut self);
     fn navigation_invalidate(&mut self);
@@ -268,6 +269,13 @@ pub trait NavigationHost {
             && self.navigation_composer(w, h).is_some_and(|composer| {
                 model_picker::child_contains(self.navigation_cached_scene().0, composer, w, point)
             })
+    }
+
+    fn model_picker_overlay_contains(&self, x: f32, y: f32, w: f32, h: f32) -> bool {
+        let point = Point2D::new(x, y);
+        self.navigation_model_picker_bounds(w, h)
+            .is_some_and(|rect| rect.contains(point))
+            || self.composer_picker_child_contains(point, w, h)
     }
 
     fn scroll_composer_model_picker(
