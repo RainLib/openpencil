@@ -1,0 +1,374 @@
+{
+  "releaseCandidate": {
+    "git": "ca4bd1e88dc02b0b943ad8f45329ec7745f787c4",
+    "profile": "release",
+    "wasm_sha256": "99e98bf694dc9b0a2b92da7d2036b83a4d0c805957eef08b588b3f00b8678006",
+    "canvaskit_sha256": "2abfa191f92f0aee6e0c8e3ff9612294a7721a40761216867c1c059e7993c9d3",
+    "bridge_original_sha256": "e60ff366aeea9635df669d151a78c3c4d41d42b879b04e2521eec78c04f5a1f0",
+    "bridge_observed_sha256": "485f3e952166c8a9f92a91964a8c25bec1effae24f780d55531e0504dbc2505e"
+  },
+  "publicReference": {
+    "count": 76,
+    "certified": 66,
+    "launch": {
+      "strip": 66,
+      "stripWithoutGutter": 64,
+      "fullCenter": 36,
+      "boundary": 30,
+      "rawCoverage": 26,
+      "exposedCoverage": 33,
+      "firstVisible": 43,
+      "lastSelection": 14,
+      "firstSlide": 27
+    },
+    "zoomMatches": 66,
+    "selectedOffscreen": 6,
+    "returnEdges": {
+      "count": 393,
+      "absMedian": 0.564,
+      "absP95": 1.126,
+      "absMax": 438.697,
+      "flagged": [
+        {
+          "id": "A",
+          "edge": 1,
+          "measured": 0,
+          "expected": -39.0924418604651,
+          "residual": 39.0924418604651,
+          "lane": "pen-east-wide",
+          "key": "edge-pair"
+        },
+        {
+          "id": "A",
+          "edge": 2,
+          "measured": 1298,
+          "expected": 1560.9598837209303,
+          "residual": -262.9598837209303,
+          "lane": "pen-east-wide",
+          "key": "edge-pair"
+        },
+        {
+          "id": "A",
+          "edge": 0,
+          "measured": 63,
+          "expected": -375.69651162790694,
+          "residual": 438.69651162790694,
+          "lane": "pen-west-wide",
+          "key": "edge-pair"
+        },
+        {
+          "id": "A",
+          "edge": 1,
+          "measured": 0,
+          "expected": -39.0924418604651,
+          "residual": 39.0924418604651,
+          "lane": "pen-west-wide",
+          "key": "edge-pair"
+        },
+        {
+          "id": "C",
+          "edge": 1,
+          "measured": 482,
+          "expected": 590.1832460732984,
+          "residual": -108.18324607329839,
+          "lane": "sweep-east-narrow",
+          "key": "bisector-3"
+        },
+        {
+          "id": "C",
+          "edge": 2,
+          "measured": 480.5,
+          "expected": 396.5458115183246,
+          "residual": 83.95418848167537,
+          "lane": "sweep-east-narrow",
+          "key": "bisector-3"
+        }
+      ]
+    }
+  },
+  "browser": {
+    "pair-base": {
+      "trials": 40,
+      "measuredPoses": 36,
+      "pairedReference": 36,
+      "agreesWithReference": 24,
+      "deliveredEntrySubmits": {
+        "27": 40
+      },
+      "deliveredExitSubmits": {
+        "24": 17,
+        "25": 23
+      }
+    },
+    "pair-fixed": {
+      "trials": 40,
+      "measuredPoses": 36,
+      "pairedReference": 36,
+      "agreesWithReference": 36,
+      "deliveredEntrySubmits": {
+        "27": 39,
+        "28": 1
+      },
+      "deliveredExitSubmits": {
+        "24": 17,
+        "25": 23
+      }
+    },
+    "reduce": {
+      "trials": 2,
+      "measuredPoses": 2,
+      "pairedReference": 2,
+      "agreesWithReference": 2,
+      "deliveredEntrySubmits": {
+        "1": 2
+      },
+      "deliveredExitSubmits": {
+        "1": 2
+      }
+    },
+    "saved": {
+      "trials": 1,
+      "measuredPoses": 1,
+      "pairedReference": 1,
+      "agreesWithReference": 1,
+      "deliveredEntrySubmits": {
+        "27": 1
+      },
+      "deliveredExitSubmits": {
+        "24": 1
+      }
+    },
+    "reopen": {
+      "trials": 1,
+      "measuredPoses": 1,
+      "pairedReference": 1,
+      "agreesWithReference": 1,
+      "deliveredEntrySubmits": {
+        "27": 1
+      },
+      "deliveredExitSubmits": {
+        "25": 1
+      }
+    },
+    "compat": {
+      "trials": 2,
+      "measuredPoses": 2,
+      "pairedReference": 2,
+      "agreesWithReference": 2,
+      "deliveredEntrySubmits": {
+        "27": 2
+      },
+      "deliveredExitSubmits": {
+        "24": 1,
+        "25": 1
+      }
+    }
+  },
+  "matchedPixelPosePairs": 32,
+  "maxPairedCSSPanDifference": 0,
+  "launchDifferences": [
+    {
+      "case": "inside-large-edge",
+      "draft": "east-narrow",
+      "baseline": "B",
+      "candidate": "A"
+    },
+    {
+      "case": "gap-last-b",
+      "draft": "east-narrow",
+      "baseline": "B",
+      "candidate": "A"
+    },
+    {
+      "case": "gap-last-c",
+      "draft": "east-narrow",
+      "baseline": "B",
+      "candidate": "A"
+    },
+    {
+      "case": "gap-half",
+      "draft": "east-narrow",
+      "baseline": "B",
+      "candidate": "A"
+    },
+    {
+      "case": "edge-only-open",
+      "draft": "east-narrow",
+      "baseline": "B",
+      "candidate": "A"
+    },
+    {
+      "case": "inside-large-edge",
+      "draft": "east-wide",
+      "baseline": "B",
+      "candidate": "A"
+    },
+    {
+      "case": "gap-last-b",
+      "draft": "east-wide",
+      "baseline": "B",
+      "candidate": "A"
+    },
+    {
+      "case": "gap-last-c",
+      "draft": "east-wide",
+      "baseline": "B",
+      "candidate": "A"
+    },
+    {
+      "case": "gap-half",
+      "draft": "east-wide",
+      "baseline": "B",
+      "candidate": "A"
+    },
+    {
+      "case": "edge-only-open",
+      "draft": "east-wide",
+      "baseline": "B",
+      "candidate": "A"
+    },
+    {
+      "case": "blank-split-certified",
+      "draft": "west-narrow",
+      "baseline": "B",
+      "candidate": "C"
+    },
+    {
+      "case": "blank-split-certified",
+      "draft": "west-wide",
+      "baseline": "B",
+      "candidate": "C"
+    }
+  ],
+  "film": [
+    {
+      "rep": 1,
+      "phase": "a-replay",
+      "submits": 50,
+      "observerRaf": 50,
+      "submitSpanMs": 816.7,
+      "firstSoloBFromPressMs": null
+    },
+    {
+      "rep": 1,
+      "phase": "a-to-b",
+      "submits": 50,
+      "observerRaf": 50,
+      "submitSpanMs": 815.3,
+      "firstSoloBFromPressMs": 815
+    },
+    {
+      "rep": 1,
+      "phase": "b-settled",
+      "submits": 84,
+      "observerRaf": 84,
+      "submitSpanMs": 1383.7,
+      "firstSoloBFromPressMs": null
+    },
+    {
+      "rep": 1,
+      "phase": "b-to-a",
+      "submits": 58,
+      "observerRaf": 58,
+      "submitSpanMs": 945.7,
+      "firstSoloBFromPressMs": null
+    },
+    {
+      "rep": 1,
+      "phase": "closed-idle",
+      "submits": 0,
+      "observerRaf": 18,
+      "submitSpanMs": null,
+      "firstSoloBFromPressMs": null
+    },
+    {
+      "rep": 2,
+      "phase": "a-replay",
+      "submits": 50,
+      "observerRaf": 50,
+      "submitSpanMs": 816.4,
+      "firstSoloBFromPressMs": null
+    },
+    {
+      "rep": 2,
+      "phase": "a-to-b",
+      "submits": 50,
+      "observerRaf": 50,
+      "submitSpanMs": 816.6,
+      "firstSoloBFromPressMs": 816.3
+    },
+    {
+      "rep": 2,
+      "phase": "b-settled",
+      "submits": 84,
+      "observerRaf": 84,
+      "submitSpanMs": 1383.8,
+      "firstSoloBFromPressMs": null
+    },
+    {
+      "rep": 2,
+      "phase": "b-to-a",
+      "submits": 58,
+      "observerRaf": 58,
+      "submitSpanMs": 949.6,
+      "firstSoloBFromPressMs": null
+    },
+    {
+      "rep": 2,
+      "phase": "closed-idle",
+      "submits": 0,
+      "observerRaf": 17,
+      "submitSpanMs": null,
+      "firstSoloBFromPressMs": null
+    },
+    {
+      "rep": 3,
+      "phase": "a-replay",
+      "submits": 50,
+      "observerRaf": 50,
+      "submitSpanMs": 817.8,
+      "firstSoloBFromPressMs": null
+    },
+    {
+      "rep": 3,
+      "phase": "a-to-b",
+      "submits": 50,
+      "observerRaf": 50,
+      "submitSpanMs": 815.9,
+      "firstSoloBFromPressMs": 832.9
+    },
+    {
+      "rep": 3,
+      "phase": "b-settled",
+      "submits": 84,
+      "observerRaf": 84,
+      "submitSpanMs": 1383.3,
+      "firstSoloBFromPressMs": null
+    },
+    {
+      "rep": 3,
+      "phase": "b-to-a",
+      "submits": 58,
+      "observerRaf": 58,
+      "submitSpanMs": 948.9,
+      "firstSoloBFromPressMs": null
+    },
+    {
+      "rep": 3,
+      "phase": "closed-idle",
+      "submits": 0,
+      "observerRaf": 18,
+      "submitSpanMs": null,
+      "firstSoloBFromPressMs": null
+    }
+  ],
+  "tests": {
+    "editorCore": 1571,
+    "editorUI": 2136,
+    "nativeHost": 1090,
+    "webHost": 858,
+    "previewCore": 250,
+    "ignored": 8,
+    "nativeDeckIntegration": 8
+  }
+}
