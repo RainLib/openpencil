@@ -1,0 +1,667 @@
+{
+  "artifact": {
+    "wasmSha256": "7a917685f7e29d7e23393d175cd43b2e451db981851d9922c1475809415750d9",
+    "wasmGzipBytes": 6274685,
+    "capBytes": 6291456,
+    "overCapBeforePromptAssetSplit": 6293636,
+    "envImports": 0,
+    "cargoTarget": "target",
+    "desktopSha256": "acfe7d9394152f2055c2867918509ebbce65815a653a5b86a7238acfb2bfa227"
+  },
+  "fixtureSha256": "ec7dd9dff6a4aa2f96f93e93d3f36a54532f81f7cb525c01c8eaddfce7a9a829",
+  "preR122": {
+    "wasmSha256": "468b085419fe05feec73d5fe018960eee9072061df4af7ebe77e1b4d1a5ca0fe",
+    "rootType": "group",
+    "rootBox": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "gradientBecomesBlack": true,
+    "transformRemainsUnbaked": true
+  },
+  "browser": {
+    "viewport": [
+      1100,
+      760,
+      2
+    ],
+    "imported": {
+      "name": "r122-editable-import.svg",
+      "type": "frame",
+      "box": [
+        112.5,
+        279,
+        260,
+        150
+      ],
+      "clipContent": true,
+      "children": [
+        {
+          "id": "n8",
+          "type": "path",
+          "name": "clip-target",
+          "box": [
+            124,
+            93,
+            62,
+            36
+          ],
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#ed20b6"
+            }
+          ]
+        },
+        {
+          "id": "n7",
+          "type": "path",
+          "name": "gradient-target",
+          "box": [
+            22,
+            98,
+            68,
+            22
+          ],
+          "fill": [
+            {
+              "type": "linear_gradient",
+              "angle": 90,
+              "stops": [
+                {
+                  "offset": 0,
+                  "color": "#08bb68"
+                },
+                {
+                  "offset": 1,
+                  "color": "#d92bfc"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "n6",
+          "type": "path",
+          "name": "group-inset",
+          "box": [
+            108.46410161513776,
+            29.196152422706632,
+            12.062177826491066,
+            13.892304845413264
+          ],
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#a7da38"
+            }
+          ]
+        },
+        {
+          "id": "n5",
+          "type": "path",
+          "name": "group-hook",
+          "box": [
+            101,
+            22,
+            47.64101615137755,
+            30.51666049839541
+          ],
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#7040c8"
+            }
+          ]
+        },
+        {
+          "id": "n4",
+          "type": "path",
+          "name": "overlap-over",
+          "box": [
+            39,
+            33,
+            41,
+            34
+          ],
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#ff8630"
+            }
+          ]
+        },
+        {
+          "id": "n3",
+          "type": "path",
+          "name": "overlap-under",
+          "box": [
+            17,
+            17,
+            46,
+            35
+          ],
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#2060e0"
+            }
+          ]
+        },
+        {
+          "id": "n2",
+          "type": "path",
+          "name": "end-marker",
+          "box": [
+            252,
+            142,
+            8,
+            8
+          ],
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#159f88"
+            }
+          ]
+        },
+        {
+          "id": "n1",
+          "type": "path",
+          "name": "origin-marker",
+          "box": [
+            0,
+            0,
+            8,
+            8
+          ],
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#159f88"
+            }
+          ]
+        }
+      ]
+    },
+    "crop": {
+      "size": [
+        520,
+        300
+      ],
+      "total": 156000,
+      "maxChannelDelta0": 152480,
+      "maxChannelDelta1": 3225,
+      "maxChannelDelta2": 0,
+      "maxChannelDeltaOver2": 295
+    },
+    "samples": {
+      "under": {
+        "at": [
+          22,
+          20
+        ],
+        "actual": [
+          32,
+          96,
+          224
+        ],
+        "pen": [
+          32,
+          96,
+          224
+        ],
+        "standaloneSvg": [
+          32,
+          96,
+          224
+        ]
+      },
+      "overlap": {
+        "at": [
+          45,
+          40
+        ],
+        "actual": [
+          255,
+          134,
+          48
+        ],
+        "pen": [
+          255,
+          134,
+          48
+        ],
+        "standaloneSvg": [
+          255,
+          134,
+          48
+        ]
+      },
+      "over": {
+        "at": [
+          74,
+          63
+        ],
+        "actual": [
+          255,
+          134,
+          48
+        ],
+        "pen": [
+          255,
+          134,
+          48
+        ],
+        "standaloneSvg": [
+          255,
+          134,
+          48
+        ]
+      },
+      "origin": {
+        "at": [
+          4,
+          4
+        ],
+        "actual": [
+          21,
+          159,
+          136
+        ],
+        "pen": [
+          21,
+          159,
+          136
+        ],
+        "standaloneSvg": [
+          21,
+          159,
+          136
+        ]
+      },
+      "end": {
+        "at": [
+          255,
+          145
+        ],
+        "actual": [
+          21,
+          159,
+          136
+        ],
+        "pen": [
+          21,
+          159,
+          136
+        ],
+        "standaloneSvg": [
+          21,
+          159,
+          136
+        ]
+      },
+      "groupPurple": {
+        "at": [
+          132,
+          38
+        ],
+        "actual": [
+          112,
+          64,
+          200
+        ],
+        "pen": [
+          112,
+          64,
+          200
+        ],
+        "standaloneSvg": [
+          112,
+          64,
+          200
+        ]
+      },
+      "groupLime": {
+        "at": [
+          113,
+          35
+        ],
+        "actual": [
+          167,
+          218,
+          56
+        ],
+        "pen": [
+          167,
+          218,
+          56
+        ],
+        "standaloneSvg": [
+          167,
+          218,
+          56
+        ]
+      },
+      "gradientLeft": {
+        "at": [
+          24,
+          106
+        ],
+        "actual": [
+          15,
+          182,
+          109
+        ],
+        "pen": [
+          15,
+          182,
+          109
+        ],
+        "standaloneSvg": [
+          14,
+          182,
+          108
+        ]
+      },
+      "gradientMid": {
+        "at": [
+          55,
+          106
+        ],
+        "actual": [
+          110,
+          117,
+          176
+        ],
+        "pen": [
+          110,
+          116,
+          176
+        ],
+        "standaloneSvg": [
+          110,
+          116,
+          176
+        ]
+      },
+      "gradientRight": {
+        "at": [
+          86,
+          106
+        ],
+        "actual": [
+          205,
+          51,
+          244
+        ],
+        "pen": [
+          205,
+          51,
+          244
+        ],
+        "standaloneSvg": [
+          205,
+          50,
+          243
+        ]
+      },
+      "clipInside": {
+        "at": [
+          151,
+          109
+        ],
+        "actual": [
+          237,
+          32,
+          182
+        ],
+        "pen": [
+          237,
+          32,
+          182
+        ],
+        "standaloneSvg": [
+          237,
+          32,
+          182
+        ]
+      },
+      "clipOutside": {
+        "at": [
+          130,
+          98
+        ],
+        "actual": [
+          237,
+          32,
+          182
+        ],
+        "pen": [
+          237,
+          32,
+          182
+        ],
+        "standaloneSvg": [
+          255,
+          255,
+          255
+        ]
+      }
+    },
+    "maxChannelDelta": 1,
+    "edit": {
+      "id": "n4",
+      "property": "x",
+      "before": 39,
+      "after": 40,
+      "undo": 39
+    },
+    "trustedFileEvents": [
+      {
+        "type": "input",
+        "key": null,
+        "files": [
+          [
+            "r122-editable-import.svg",
+            "image/svg+xml",
+            1144
+          ]
+        ]
+      },
+      {
+        "type": "change",
+        "key": null,
+        "files": [
+          [
+            "r122-editable-import.svg",
+            "image/svg+xml",
+            1144
+          ]
+        ]
+      }
+    ],
+    "saved": {
+      "status": 200,
+      "sha256": "ea844cef59585acf9a425cc2749b30996769fc1eff2fdbc8c1f5c081435a7c90"
+    },
+    "coldReopen": true
+  },
+  "nativeSkia": {
+    "size": [
+      520,
+      300
+    ],
+    "savedSha256": "ea844cef59585acf9a425cc2749b30996769fc1eff2fdbc8c1f5c081435a7c90",
+    "samples": {
+      "under": [
+        32,
+        96,
+        224
+      ],
+      "overlap": [
+        255,
+        134,
+        48
+      ],
+      "over": [
+        255,
+        134,
+        48
+      ],
+      "origin": [
+        21,
+        159,
+        136
+      ],
+      "end": [
+        21,
+        159,
+        136
+      ],
+      "groupPurple": [
+        112,
+        64,
+        200
+      ],
+      "groupLime": [
+        167,
+        218,
+        56
+      ],
+      "gradientLeft": [
+        15,
+        182,
+        109
+      ],
+      "gradientMid": [
+        110,
+        117,
+        176
+      ],
+      "gradientRight": [
+        205,
+        51,
+        244
+      ],
+      "clipInside": [
+        237,
+        32,
+        182
+      ],
+      "clipOutside": [
+        237,
+        32,
+        182
+      ]
+    },
+    "maxChannelDelta": 1
+  },
+  "promptCatalogue": {
+    "unchangedWarmCard": true,
+    "mode": "candidate",
+    "catalog": {
+      "status": 200,
+      "sha256": "f5b409f622eb3a4746e1bfa0bb21dfd3d8f5cc7dfe28a46e7d12ed5e4e5c05e1",
+      "requests": 1
+    },
+    "firstPreview": "/pkg/assets/prompt_center_previews/gallery-wander.jpg",
+    "firstPreviewStatus": 200,
+    "firstCardSha256": "ca1e573785f95229bf8e4f363d69158a556901ab265969912d9417907eabe3b9"
+  },
+  "r121GenerationRegression": {
+    "wasmSha256": "7a917685f7e29d7e23393d175cd43b2e451db981851d9922c1475809415750d9",
+    "size": [
+      1298,
+      1029,
+      2
+    ],
+    "canvasColorSamples": {
+      "252,130,93": 2740,
+      "39,169,187": 3145,
+      "34,84,126": 2060
+    },
+    "hoverKeepsIme": true,
+    "explicitRequests": 2,
+    "busyRejectsDuplicate": true,
+    "keyboardSameDraft": true,
+    "failedRequestLeftDocumentUntouched": true,
+    "oneUndoAndRedo": true,
+    "dragCssPx": [
+      16,
+      12
+    ],
+    "generated": {
+      "id": "n4",
+      "children": [
+        {
+          "id": "n3",
+          "type": "path"
+        },
+        {
+          "id": "n2",
+          "type": "path"
+        },
+        {
+          "id": "n1",
+          "type": "ellipse"
+        }
+      ]
+    },
+    "save": {
+      "status": 200,
+      "sha256": "b71779377521e95ae107255444c35c890e4b5e88e01f14246fc95c5434a584a7"
+    },
+    "blockedExternalOrUnneeded": [
+      "GET http://127.0.0.1:60043/api/ai/models"
+    ],
+    "reopened": true,
+    "unconfiguredSvgDisabled": true
+  },
+  "rustChecks": {
+    "svg": 113,
+    "svgGroups": [
+      1,
+      32,
+      69,
+      6,
+      4,
+      1
+    ],
+    "promptCenter": 57,
+    "promptCenterGroups": [
+      15,
+      34,
+      8
+    ],
+    "widgetBoundary": "pass",
+    "duplication": "pass"
+  },
+  "earlierShellReplays": {
+    "status": "same failure on R121 and R122 before the import",
+    "r1": "Tab reaches the visible sidebar toggle timed out",
+    "r8": {
+      "observedAnchor": [
+        201,
+        186
+      ],
+      "expectedAnchor": [
+        199,
+        191
+      ]
+    }
+  },
+  "livePreview": {
+    "url": "http://127.0.0.1:4315/",
+    "wasmSha256": "7a917685f7e29d7e23393d175cd43b2e451db981851d9922c1475809415750d9",
+    "fileSha256": "ea844cef59585acf9a425cc2749b30996769fc1eff2fdbc8c1f5c081435a7c90",
+    "orangePixels": 5576,
+    "view": [
+      1100,
+      760,
+      2
+    ]
+  }
+}

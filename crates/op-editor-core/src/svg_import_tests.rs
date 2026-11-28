@@ -14,6 +14,95 @@ use crate::test_support::{frame, state_with};
 use jian_ops_schema::node::PenNode;
 use jian_ops_schema::page::PenPage;
 
+const REFERENCE: &str =
+    include_str!("../../../docs/testing/r122-svg-import-reference/r122-editable-import.svg");
+
+#[test]
+fn named_svg_matches_pen_viewport_baked_bounds_and_editable_stops() {
+    use crate::geometry::own_bounds;
+    use jian_ops_schema::style::PenFill;
+
+    let mut s = state_with(vec![]);
+    let mut next = 1;
+    assert_eq!(
+        s.import_svg_named(&mut next, REFERENCE, (280.0, 120.0), Some("fixture.svg")),
+        8
+    );
+    let PenNode::Frame(frame) = &s.active_children()[0] else {
+        panic!("named SVG viewport")
+    };
+    assert_eq!(frame.base.name.as_deref(), Some("fixture.svg"));
+    assert_eq!((frame.base.x, frame.base.y), (Some(280.0), Some(120.0)));
+    assert_eq!(frame.container.clip_content, Some(true));
+    assert!(frame.container.fill.is_none());
+    let size = own_bounds(&s.active_children()[0]);
+    assert_eq!((size.w, size.h), (260.0, 150.0));
+    let nodes = frame.children.as_deref().unwrap();
+    assert!(nodes.iter().all(|n| matches!(n, PenNode::Path(_))));
+    let named = |name| {
+        nodes
+            .iter()
+            .find(|n| n.base().name.as_deref() == Some(name))
+            .unwrap()
+    };
+    let hook = own_bounds(named("group-hook"));
+    let inset = own_bounds(named("group-inset"));
+    for (actual, expected) in [
+        (
+            [hook.x, hook.y, hook.w, hook.h],
+            [101.0, 22.0, 47.64, 30.52],
+        ),
+        (
+            [inset.x, inset.y, inset.w, inset.h],
+            [108.46, 29.20, 12.06, 13.89],
+        ),
+    ] {
+        assert!(
+            actual
+                .iter()
+                .zip(expected)
+                .all(|(a, b)| (*a - b).abs() < 0.011),
+            "{actual:?}"
+        );
+    }
+    let overlap = own_bounds(named("overlap-over"));
+    assert_eq!(
+        (overlap.x, overlap.y, overlap.w, overlap.h),
+        (39., 33., 41., 34.)
+    );
+    assert_eq!(named("group-hook").base().rotation, None);
+    let fills = crate::fills::node_fills(named("gradient-target")).unwrap();
+    let [PenFill::LinearGradient(fill)] = fills.as_slice() else {
+        panic!("editable gradient")
+    };
+    assert_eq!(fill.angle, Some(90.0));
+    assert_eq!(
+        fill.stops
+            .iter()
+            .map(|s| (s.offset, s.color.as_str()))
+            .collect::<Vec<_>>(),
+        [(0.0, "#08bb68"), (1.0, "#d92bfc")]
+    );
+    assert!(s.undo());
+    assert!(s.active_children().is_empty());
+}
+
+#[test]
+fn unnamed_svg_keeps_the_document_insertion_anchor_and_geometry_groups() {
+    let mut s = state_with(vec![]);
+    assert_eq!(s.import_svg(&mut 1, REFERENCE, (280.0, 120.0)), 7);
+    let nodes = imported_nodes(&s);
+    let origin = nodes
+        .iter()
+        .find(|n| n.base().name.as_deref() == Some("origin-marker"))
+        .unwrap();
+    assert_eq!(
+        (origin.base().x, origin.base().y),
+        (Some(280.0), Some(120.0))
+    );
+    assert!(nodes.iter().any(|n| matches!(n, PenNode::Group(_))));
+}
+
 /// Return the imported top-level nodes regardless of whether they
 /// were wrapped in a Group (multi-node SVG) or left flat (single
 /// node). Mirrors `wrapIfMultiple` in the TS parser.

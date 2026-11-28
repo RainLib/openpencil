@@ -17,6 +17,7 @@ pub(super) fn merge_style_ctx(parent: &StyleCtx, attrs: &[(String, String)]) -> 
             .as_deref()
             .and_then(parse_svg_fill_rule)
             .or(parent.fill_rule),
+        fill_opacity: opacity(attrs, "fill-opacity").or(parent.fill_opacity),
     }
 }
 
@@ -50,12 +51,13 @@ pub(super) fn extract_style_or_attr(attrs: &[(String, String)], name: &str) -> O
         .map(|(_, v)| v.to_string())
 }
 
-pub(super) fn resolve_svg_fill_hex(attrs: &[(String, String)], ctx: &StyleCtx) -> Option<String> {
-    let raw = extract_style_or_attr(attrs, "fill").or_else(|| ctx.fill.clone());
-    match raw.as_deref().map(str::trim) {
+pub(super) fn resolve_svg_fill_hex(ctx: &StyleCtx) -> Option<String> {
+    match ctx.fill.as_deref().map(str::trim) {
         None => Some("#000000".to_string()),
         Some(v) if v.eq_ignore_ascii_case("none") || v.eq_ignore_ascii_case("transparent") => None,
-        Some(v) if v.to_ascii_lowercase().starts_with("url(") => Some("#000000".to_string()),
+        Some(v) if v.starts_with("url(") => v
+            .split_once(')')
+            .and_then(|(_, fallback)| parse_svg_color(fallback)),
         Some(v) => parse_svg_color(v),
     }
 }
@@ -96,73 +98,30 @@ pub(super) fn solid_fill(hex: &str) -> PenFill {
 }
 
 pub(super) fn set_node_stroke(node: &mut PenNode, stroke: PenStroke) {
-    match node {
-        PenNode::Frame(n) => n.container.stroke = Some(stroke),
-        PenNode::Group(n) => n.container.stroke = Some(stroke),
-        PenNode::Rectangle(n) => n.container.stroke = Some(stroke),
-        PenNode::Ellipse(n) => n.stroke = Some(stroke),
-        PenNode::Polygon(n) => n.stroke = Some(stroke),
-        PenNode::Path(n) => n.stroke = Some(stroke),
-        PenNode::Line(n) => n.stroke = Some(stroke),
-        PenNode::TextInput(n) => n.stroke = Some(stroke),
-        PenNode::TextArea(n) => n.stroke = Some(stroke),
-        PenNode::Select(n) => n.stroke = Some(stroke),
-        PenNode::Switch(n) => n.stroke = Some(stroke),
-        PenNode::Checkbox(n) => n.stroke = Some(stroke),
-        PenNode::Slider(n) => n.stroke = Some(stroke),
-        PenNode::RadioGroup(n) => n.stroke = Some(stroke),
-        PenNode::NumberInput(n) => n.stroke = Some(stroke),
-        PenNode::Progress(n) => n.stroke = Some(stroke),
-        PenNode::Tabs(n) => n.stroke = Some(stroke),
-        PenNode::Text(_) | PenNode::IconFont(_) | PenNode::Image(_) | PenNode::Ref(_) => {}
+    if let Some(current) = crate::fills::node_stroke_mut(node) {
+        *current = Some(stroke);
     }
 }
 
 pub(super) fn clear_node_fill(node: &mut PenNode) {
     match node {
-        PenNode::Frame(n) => n.container.fill = None,
-        PenNode::Group(n) => n.container.fill = None,
         PenNode::Rectangle(n) => n.container.fill = None,
         PenNode::Ellipse(n) => n.fill = None,
-        PenNode::Polygon(n) => n.fill = None,
         PenNode::Path(n) => n.fill = None,
-        PenNode::Text(n) => n.fill = None,
-        PenNode::TextInput(n) => n.fill = None,
-        PenNode::IconFont(n) => n.fill = None,
-        PenNode::TextArea(n) => n.fill = None,
-        PenNode::Select(n) => n.fill = None,
-        PenNode::Switch(n) => n.fill = None,
-        PenNode::Checkbox(n) => n.fill = None,
-        PenNode::Slider(n) => n.fill = None,
-        PenNode::RadioGroup(n) => n.fill = None,
-        PenNode::NumberInput(n) => n.fill = None,
-        PenNode::Progress(n) => n.fill = None,
-        PenNode::Tabs(n) => n.fill = None,
-        PenNode::Line(_) | PenNode::Image(_) | PenNode::Ref(_) => {}
+        _ => {}
     }
 }
 
-/// Parse an SVG `fill` value into a `#rrggbb` hex string. `none` /
+/// Parse an SVG colour into a canonical hex string. `none` /
 /// `transparent` and unparseable values return `None` (no fill).
 pub(super) fn parse_svg_color(raw: &str) -> Option<String> {
     let v = raw.trim().to_ascii_lowercase();
     if v.is_empty() || v == "none" || v == "transparent" {
         return None;
     }
-    if let Some(hex) = v.strip_prefix('#') {
-        return match hex.len() {
-            3 => {
-                let mut out = String::with_capacity(7);
-                out.push('#');
-                for ch in hex.chars() {
-                    out.push(ch);
-                    out.push(ch);
-                }
-                Some(out)
-            }
-            6 | 8 => Some(format!("#{}", &hex[..6])),
-            _ => None,
-        };
+    if v.starts_with('#') {
+        return op_util::hex_color::parse_hex_rgba8(&v, op_util::hex_color::HexOptions::LENIENT)
+            .map(super::gradients::hex);
     }
     // Minimal named-colour table — the common SVG presentation names.
     let named = match v.as_str() {

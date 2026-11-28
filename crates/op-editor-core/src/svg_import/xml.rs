@@ -26,68 +26,6 @@ pub(super) fn extract_svg_root(svg: &str) -> Option<(&str, Vec<(String, String)>
     Some((&svg[body_start..close_marker], attrs))
 }
 
-/// Compute the viewBox-aware scale factor + seed style context. The
-/// TS port caps the longer side at `maxDim` (400 px) and scales
-/// every coord uniformly so an icon authored in a 24-unit viewBox
-/// lands at 400 px instead of 24 px on the canvas.
-pub(super) fn compute_root_scale(root_attrs: &[(String, String)]) -> (f64, StyleCtx) {
-    let attr = |key: &str| -> Option<&str> {
-        root_attrs
-            .iter()
-            .find(|(k, _)| k == key)
-            .map(|(_, v)| v.as_str())
-    };
-    let view_box = attr("viewBox").or_else(|| attr("viewbox"));
-    let mut vb_w = 100.0_f64;
-    let mut vb_h = 100.0_f64;
-    if let Some(vb) = view_box {
-        let nums: Vec<f64> = vb
-            .split(|c: char| c.is_whitespace() || c == ',')
-            .filter(|s| !s.is_empty())
-            .filter_map(|s| s.parse::<f64>().ok())
-            .collect();
-        if nums.len() >= 4 {
-            vb_w = nums[2].max(0.001);
-            vb_h = nums[3].max(0.001);
-        }
-    }
-    let parse_dim = |raw: &str| -> Option<f64> {
-        // Strip a trailing `px` so `width="24px"` round-trips; bail
-        // on `%` / `em` / `vh` since they need parent context.
-        let trimmed = raw.trim().trim_end_matches("px");
-        if trimmed.is_empty() {
-            return None;
-        }
-        if trimmed.chars().any(|c| !c.is_ascii_digit() && c != '.') {
-            return None;
-        }
-        trimmed.parse::<f64>().ok()
-    };
-    let svg_w = attr("width").and_then(parse_dim).unwrap_or(vb_w);
-    let svg_h = attr("height").and_then(parse_dim).unwrap_or(vb_h);
-    let mut out_w = svg_w;
-    let mut out_h = svg_h;
-    if out_w > SVG_MAX_DIM || out_h > SVG_MAX_DIM {
-        let s = SVG_MAX_DIM / out_w.max(out_h);
-        out_w *= s;
-        out_h *= s;
-    }
-    // Children scale by `out / vb` — matches the TS impl exactly.
-    let scale = (out_w / vb_w).min(out_h / vb_h).max(0.001);
-    let stroke_w = attr("stroke-width")
-        .and_then(|s| s.trim().parse::<f64>().ok())
-        .unwrap_or(1.0);
-    let ctx = StyleCtx {
-        fill: attr("fill").map(|s| s.to_string()),
-        stroke: attr("stroke").map(|s| s.to_string()),
-        stroke_width: stroke_w,
-        fill_rule: extract_style_or_attr(root_attrs, "fill-rule")
-            .as_deref()
-            .and_then(parse_svg_fill_rule),
-    };
-    (scale, ctx)
-}
-
 /// Recursive tree walker — depth-tracking version of
 /// `parse_svg_elements`. Each opening tag pairs with its matching
 /// `</tag>` so `<g>` children land under the right parent. Skip

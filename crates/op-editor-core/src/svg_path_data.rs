@@ -4,6 +4,15 @@
 //! separate preserve-`d` path so arc commands and compound fill rules
 //! keep the same visual result as the TS renderer.
 
+#[path = "svg_path_transform.rs"]
+mod affine;
+pub(crate) use affine::{transform_segments, transform_svg_path};
+#[path = "svg_path_arc.rs"]
+mod arc;
+#[path = "svg_path_outline.rs"]
+mod outline;
+pub use outline::{svg_path_outline, SvgOutline};
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct SvgPathBounds {
     pub x: f64,
@@ -19,7 +28,7 @@ enum PathToken {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-enum Segment {
+pub(crate) enum Segment {
     Move(f64, f64),
     Line(f64, f64),
     HLine(f64),
@@ -33,18 +42,22 @@ enum Segment {
 }
 
 /// Convert any supported relative commands to absolute commands,
-/// compute a coarse path bbox, then shift absolute coordinates so
+/// compute the path bounds, then shift absolute coordinates so
 /// the path is local to its own bbox origin.
+#[cfg(test)]
 pub(crate) fn localize_svg_path(d: &str) -> Option<(String, SvgPathBounds)> {
     let segments = absolute_segments(d)?;
-    let tight = segment_bounds(&segments)?;
+    localize_segments(&segments)
+}
+
+fn localize_segments(segments: &[Segment]) -> Option<(String, SvgPathBounds)> {
+    let tight = segment_bounds(segments)?;
     let bounds = SvgPathBounds {
-        x: tight.x.floor(),
-        y: tight.y.floor(),
-        w: (tight.x + tight.w - tight.x.floor()).ceil().max(1.0),
-        h: (tight.y + tight.h - tight.y.floor()).ceil().max(1.0),
+        w: if tight.w > 0.0 { tight.w } else { 1.0 },
+        h: if tight.h > 0.0 { tight.h } else { 1.0 },
+        ..tight
     };
-    let local = serialize_local_segments(&segments, bounds.x, bounds.y);
+    let local = serialize_local_segments(segments, bounds.x, bounds.y);
     Some((local, bounds))
 }
 
@@ -182,6 +195,7 @@ fn absolute_segments(d: &str) -> Option<Vec<Segment>> {
     Some(out)
 }
 
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn segment_bounds(segments: &[Segment]) -> Option<SvgPathBounds> {
     let mut min_x = f64::INFINITY;
     let mut min_y = f64::INFINITY;
@@ -263,7 +277,19 @@ fn segment_bounds(segments: &[Segment]) -> Option<SvgPathBounds> {
                 last_quad_ctrl = Some((qx, qy));
                 last_cubic_ctrl = None;
             }
-            Segment::Arc(_, _, _, _, _, x, y) => {
+            Segment::Arc(rx, ry, degrees, large, forward, x, y) => {
+                use glam::DVec2;
+                let arc = arc::Arc::new(
+                    DVec2::new(cx, cy),
+                    DVec2::new(x, y),
+                    DVec2::new(rx, ry),
+                    degrees,
+                    large != 0.0,
+                    forward != 0.0,
+                );
+                if let Some(arc) = arc {
+                    arc.extrema(&mut include);
+                }
                 include(x, y);
                 cx = x;
                 cy = y;
@@ -289,6 +315,7 @@ fn segment_bounds(segments: &[Segment]) -> Option<SvgPathBounds> {
     })
 }
 
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn include_cubic_bounds(include: &mut impl FnMut(f64, f64), points: [(f64, f64); 4]) {
     let [(p0x, p0y), (p1x, p1y), (p2x, p2y), (p3x, p3y)] = points;
     include(p0x, p0y);
@@ -316,31 +343,27 @@ fn quad_to_cubic(x0: f64, y0: f64, qx: f64, qy: f64, x1: f64, y1: f64) -> (f64, 
     )
 }
 
-fn cubic_derivative_roots(p0: f64, p1: f64, p2: f64, p3: f64) -> Vec<f64> {
+fn cubic_derivative_roots(p0: f64, p1: f64, p2: f64, p3: f64) -> impl Iterator<Item = f64> {
     const EPS: f64 = 1e-9;
     let a = -p0 + 3.0 * p1 - 3.0 * p2 + p3;
     let b = 2.0 * (p0 - 2.0 * p1 + p2);
     let c = -p0 + p1;
-    let in_unit = |t: f64| t > 0.0 && t < 1.0;
-    if a.abs() <= EPS {
+    let roots = if a.abs() <= EPS {
         if b.abs() <= EPS {
-            return Vec::new();
+            [0.0; 2]
+        } else {
+            [-c / b, 0.0]
         }
-        let t = -c / b;
-        return if in_unit(t) { vec![t] } else { Vec::new() };
-    }
-    let disc = b * b - 4.0 * a * c;
-    if disc < 0.0 {
-        return Vec::new();
-    }
-    let s = disc.sqrt();
-    let mut out = Vec::with_capacity(2);
-    for t in [(-b + s) / (2.0 * a), (-b - s) / (2.0 * a)] {
-        if in_unit(t) {
-            out.push(t);
+    } else {
+        let disc = b * b - 4.0 * a * c;
+        if disc < 0.0 {
+            [0.0; 2]
+        } else {
+            let s = disc.sqrt();
+            [(-b + s) / (2.0 * a), (-b - s) / (2.0 * a)]
         }
-    }
-    out
+    };
+    roots.into_iter().filter(|&t| t > 0.0 && t < 1.0)
 }
 
 fn eval_cubic(p0: f64, p1: f64, p2: f64, p3: f64, t: f64) -> f64 {
@@ -411,13 +434,16 @@ fn write_one(out: &mut String, cmd: char, n: f64) {
 }
 
 fn push_num(out: &mut String, n: f64) {
+    use std::fmt::Write;
     out.push(' ');
     let n = if n.abs() < 1e-9 { 0.0 } else { n };
-    out.push_str(
-        format!("{n:.6}")
-            .trim_end_matches('0')
-            .trim_end_matches('.'),
-    );
+    let start = out.len();
+    let _ = write!(out, "{n:.6}");
+    let len = out[start..]
+        .trim_end_matches('0')
+        .trim_end_matches('.')
+        .len();
+    out.truncate(start + len);
 }
 
 fn abs_pt(rel: bool, cx: f64, cy: f64, x: f64, y: f64) -> (f64, f64) {
@@ -445,29 +471,8 @@ fn tokenize_path_impl(d: &str, strict: bool) -> Option<Vec<PathToken>> {
             }
             out.push(PathToken::Cmd(c));
             i += 1;
-        } else if c == b'-' || c == b'+' || c == b'.' || c.is_ascii_digit() {
-            let start = i;
-            i += 1;
-            let mut seen_dot = c == b'.';
-            let mut seen_exp = false;
-            while i < bytes.len() {
-                let d = bytes[i];
-                if d.is_ascii_digit() {
-                    i += 1;
-                } else if d == b'.' && !seen_dot && !seen_exp {
-                    seen_dot = true;
-                    i += 1;
-                } else if (d == b'e' || d == b'E') && !seen_exp {
-                    seen_exp = true;
-                    i += 1;
-                    if i < bytes.len() && (bytes[i] == b'-' || bytes[i] == b'+') {
-                        i += 1;
-                    }
-                } else {
-                    break;
-                }
-            }
-            if let Ok(n) = d[start..i].parse::<f64>() {
+        } else if starts_number(c) {
+            if let Some(n) = take_number(d, &mut i) {
                 out.push(PathToken::Num(n));
                 comma = false;
             } else if strict {
@@ -484,6 +489,40 @@ fn tokenize_path_impl(d: &str, strict: bool) -> Option<Vec<PathToken>> {
         }
     }
     (!comma).then_some(out)
+}
+
+pub(crate) fn starts_number(byte: u8) -> bool {
+    matches!(byte, b'-' | b'+' | b'.' | b'0'..=b'9')
+}
+
+/// Consume one SVG number starting at a sign, digit, or decimal point.
+/// A malformed numeric token still advances so relaxed import cannot stall.
+#[cfg_attr(target_arch = "wasm32", inline(never))]
+pub(crate) fn take_number(input: &str, cursor: &mut usize) -> Option<f64> {
+    let bytes = input.as_bytes();
+    let start = *cursor;
+    let mut i = start + 1;
+    let mut seen_dot = bytes[start] == b'.';
+    let mut seen_exp = false;
+    while let Some(&byte) = bytes.get(i) {
+        match byte {
+            b'0'..=b'9' => i += 1,
+            b'.' if !seen_dot && !seen_exp => {
+                seen_dot = true;
+                i += 1;
+            }
+            b'e' | b'E' if !seen_exp => {
+                seen_exp = true;
+                i += 1;
+                if matches!(bytes.get(i), Some(b'-' | b'+')) {
+                    i += 1;
+                }
+            }
+            _ => break,
+        }
+    }
+    *cursor = i;
+    input[start..i].parse().ok()
 }
 
 #[cfg(test)]

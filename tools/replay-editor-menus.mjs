@@ -391,11 +391,11 @@ try {
     });
     const fileHandle=await until(()=>chooser?.backendNodeId,'semantic Primitives action opens the real file chooser');
     await call('DOM.setFileInputFiles',{backendNodeId:fileHandle,files:[importSvg]});
-    const imported=await until(async()=>matches(await doc(),n=>n.type==='group' && n.name==='r8-semantic-import'),
-      'semantic import adds an editable SVG group');
+    const imported=await until(async()=>matches(await doc(),n=>n.type==='frame' && n.name==='r8-semantic-import.svg'),
+      'semantic import adds an editable SVG viewport');
     assert.equal(imported.children[0].type,'rectangle');
     await key('z','KeyZ',2);
-    await until(async()=>!matches(await doc(),n=>n.id===imported.id),'undo removes the imported group');
+    await until(async()=>!matches(await doc(),n=>n.id===imported.id),'undo removes the imported frame');
     await call('Page.setInterceptFileChooserDialog',{enabled:false});
     runs.push({viewport,trigger,main,primitive,layer,open,escape,layerOpen,layerEscape,reducedOpen,
       reducedEscape,reducedLayer,reducedLayerEscape,rectangle,eye,clickPoint,disabled,moved,starter,modalPriority,

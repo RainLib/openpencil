@@ -116,8 +116,8 @@ pub fn place_imported_selection(state: &mut EditorState, w: f32, h: f32) {
         .to_document(canvas.origin + canvas.size * 0.5);
     let dx = f64::from(center.x) - (bounds.x + bounds.w * 0.5);
     let dy = f64::from(center.y) - (bounds.y + bounds.h * 0.5);
-    // SVG's wrapper is an unbounded group with an identity position. Its
-    // authored root items, rather than the wrapper, own the import offset.
+    // An unnamed SVG insertion is an unbounded group. Its root items own
+    // the offset. Named SVG files are fixed frames and move at the frame.
     use jian_ops_schema::node::PenNode;
     use op_editor_core::walkers::{find_node_mut, translate_subtree};
     let id = state.selection.anchor.clone();

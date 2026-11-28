@@ -339,10 +339,10 @@ try {
         }, 'Primitives menu reaches its stable bounds');
         await click(...await centers(71105));
         await pickFile(svgPath, beforeImport, 'SVG import from the primitives rail');
-        await until(async () => (await lookup(2000))?.label === 'Group', 'import creates an editable selected group');
+        await until(async () => (await lookup(2000))?.label === 'Frame', 'import selects an editable viewport frame');
         const imported = await until(async () => {
           const page = (await doc()).document.pages[1];
-          return page.children.find(item => item.name === 'r1-import' && item.type === 'group');
+          return page.children.find(item => item.name === 'r1-import.svg' && item.type === 'frame');
         }, 'daemon receives the editable SVG tree');
         assert.equal(imported.children[0].type, 'rectangle');
         await shot('r1-820-import-at-editor-zoom');
@@ -385,7 +385,7 @@ try {
           const file = JSON.parse(await readFile(copy,'utf8'));
           return rectX(file) === old + 1 && file.editorMeta?.scenario === 'slides' && file;
         }, 'edited .op persisted with deck metadata');
-        assert.ok(saved.pages[1].children.some(item => item.name === 'r1-import' && item.children.length === 1));
+        assert.ok(saved.pages[1].children.some(item => item.name === 'r1-import.svg' && item.children.length === 1));
         const beforeOpen = events.length;
         await clickFileAction(43563, 46 + 6 + 90 + 15);
         await pickFile(copy, beforeOpen, 'Open file chooser');

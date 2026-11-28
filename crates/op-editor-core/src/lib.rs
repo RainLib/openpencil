@@ -194,6 +194,7 @@ pub mod svg_generation_session;
 pub mod svg_import;
 pub mod svg_path_bounds;
 mod svg_path_data;
+pub use svg_path_data::{svg_path_outline, SvgOutline};
 pub mod sync_gate;
 pub mod user_scene_templates;
 pub mod variant_wire;

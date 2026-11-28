@@ -444,12 +444,11 @@ fn insert_svg<C: RepaintContext + 'static>(inner: &InnerRc<C>, svg: &str, file_n
     let centre_x = -pan_x / zoom;
     let centre_y = -pan_y / zoom;
     let mut next_id = 0u64;
-    let stem = file_actions::file_stem(file_name);
     let count = b.host_mut().editor_state_mut().import_svg_named(
         &mut next_id,
         svg,
         (centre_x - 200.0, centre_y - 150.0),
-        Some(stem),
+        Some(file_name),
     );
     if count == 0 {
         console_warn(&format!("[import-svg] {file_name} yielded no nodes"));

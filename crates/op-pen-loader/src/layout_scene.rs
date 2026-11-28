@@ -34,6 +34,9 @@ use std::sync::Arc;
 use crate::payload::{DocPayload, GradientPayload, GradientStopPayload, NodePayload};
 use crate::shader_effects::{payload_shader_to_scene, texture_flags};
 
+#[path = "layout_scene_svg.rs"]
+mod svg;
+
 // Keep the legacy test module's historical local name; implementation lives in `editor_scene`.
 #[cfg(test)]
 use crate::editor_scene::editor_state_to_layout_scene;
@@ -328,6 +331,7 @@ pub(crate) fn node_payload_to_scene(
         mask_type,
         even_odd_fill: node.even_odd_fill,
         svg_path: node.svg_path.clone(),
+        svg_hit_contours: node.svg_path.as_deref().and_then(svg::hit_contours),
         arc_start_angle: node.arc_start_angle,
         arc_sweep_angle: node.arc_sweep_angle,
         arc_inner_radius: node.arc_inner_radius,

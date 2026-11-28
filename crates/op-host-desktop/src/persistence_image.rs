@@ -113,15 +113,15 @@ pub fn handle_import_image_or_svg(host: &mut WidgetHostNative, (w, h): (f32, f32
         let centre_x = -pan_x / zoom;
         let centre_y = -pan_y / zoom;
         let mut next_id = 0u64;
-        let stem = path
-            .file_stem()
+        let name = path
+            .file_name()
             .and_then(|s| s.to_str())
             .map(str::to_string);
         let count = host.editor_state_mut().import_svg_named(
             &mut next_id,
             &svg,
             (centre_x - 200.0, centre_y - 150.0),
-            stem.as_deref(),
+            name.as_deref(),
         );
         if count == 0 {
             eprintln!("[import-svg] {} yielded no nodes", path.display());

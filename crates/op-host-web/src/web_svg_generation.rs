@@ -5,7 +5,6 @@ use std::rc::Rc;
 
 use op_editor_core::svg_generation_session::{SvgGenerationFailure, QUIVER_SVG_ROUTE};
 use op_editor_core::Point2D;
-use op_editor_ui::widgets::host_canvas_geometry::canvas_centre_doc_point;
 
 use crate::repaint_ctx::RepaintContext;
 
@@ -22,7 +21,7 @@ pub(crate) fn drain<C: RepaintContext + 'static>(inner: &Rc<RefCell<C>>) {
         let Some(request) = state.svg_generation.take_request() else {
             return;
         };
-        let origin = canvas_centre_doc_point(state, w, h);
+        let origin = context.host().canvas_centre_doc_point(w, h);
         let body = serde_json::json!({"prompt": request.prompt}).to_string();
         (request.id, epoch, origin, body)
     };

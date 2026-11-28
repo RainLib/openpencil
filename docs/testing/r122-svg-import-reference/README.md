@@ -39,7 +39,7 @@ canvas position. The editable path and fill witnesses use the visible Inspector,
 Layers tree, and trusted direct selection, not an internal Pen model.
 [Pen selection, Frame clipping, and Undo](https://docs.pen.dev/core-concepts/pencil-interface)
 
-## OpenPencil source facts
+## Original OpenPencil importer before R122
 
 Read-only audit of `f27b7d53e403ce0373bf045231a7df0a578fddcd` with the same
 importer at the coordinator's evidence commit `13de53cc000dc5d42cc72e525df3d4f7fb216a80`.
@@ -69,7 +69,7 @@ These are source findings, not OpenPencil screenshots or a new package test.
   representation and a primary-gradient Inspector editor. The path builder
   leaves its per-path mask unset and does not resolve `clip-path`.
 
-## Smallest useful follow-up
+## Follow-up identified by the reference run
 
 Start with origin-aware coordinates and a bounded translate/rotate composition
 for basic editable paths. Verify the direct importer at a known non-zero
@@ -107,3 +107,59 @@ renders the same bytes locally. Raw receipts and full screenshots from this
 run are in `/tmp/op-r122.0UlaN2/{final-pen,oracle}`. No real document, credentials,
 generation or auth APIs, private daemon, existing preview, compiled package,
 Rust build, or target directory was used or changed by this reference run.
+
+## OpenPencil implementation and verified comparison
+
+The file picker now adds a transparent 260 × 150 viewport Frame named with
+the actual `.svg` extension. Geometry-only groups flatten into the Frame,
+transforms bake into editable geometry, later SVG elements paint on top, and
+the gradient is a native editable fill. The normalized contour hit test lets
+a direct canvas click select the upper painted path instead of the empty Frame
+or a path bounding box. The generated-SVG lane keeps the existing Group and
+caller anchor.
+
+[OpenPencil CanvasKit crop](openpencil-artwork.png) · [Desktop Skia crop](skia-artwork.png) ·
+[Actual browser-saved design](editable.op) · [Measured receipts](evidence.json)
+
+- Both web crops are 520 × 300 pixels at 100% CSS zoom and 2× DPR. Across the
+  entire crop, 152,480 pixels match Pen exactly and another 3,225 are within
+  one 8-bit RGB level on every channel. The 12 named interior samples differ
+  by at most one RGB level in both CanvasKit and the Skia render of the saved
+  `.op`. Skia's PNG retains a transparent background.
+- Trusted picker input used the same 1,144 bytes as Pen. Cmd/Ctrl-click in
+  the orange/blue overlap selected the actual upper path. Right Arrow moved
+  its local X `39 → 40`, Undo restored `39`, File → Save returned HTTP 200,
+  and a new daemon plus fresh Chrome reopened the editable paths and gradient.
+  The renderer used the resulting file, not a reconstructed screenshot.
+- The current document keeps eight separately editable, source-named paths.
+  Pen's seven visible paths include a single merged path for the two matching
+  teal corners. The outer Frame has Clip Content on, but the per-shape SVG
+  `clipPath` in this sample is ignored, as it is in the Pen reference.
+  Arbitrary SVG clipping, radial gradients, filters, animation, transformed
+  stroke fidelity, and Pen's exact gradient Inspector remain outside the
+  verified comparison. Desktop coverage is a real Skia raster and shared
+  logic tests, not a native window or system file-picker test.
+
+The final CanvasKit package is 6,274,685 gzip bytes, below the existing
+6,291,456-byte cap with zero `env.*` imports. The browser now fetches the
+same built-in Prompt Center catalogue on first open, once per cold editor.
+The delivered asset bytes and first visible card crop were byte-identical to
+the respective source asset and old package crop. R121's isolated provider
+replay still covers generating, editing, undoing, saving and reopening SVG.
+113 SVG and 57 Prompt Center Rust checks passed. The historical R1 and R8
+full-shell replays still stop before their import cases on sidebar focus and
+context-menu anchoring, respectively. Both reproduced the same early failure
+on the unchanged R121 package. R122's dedicated import replay passes.
+
+A separate loopback [Web preview](http://127.0.0.1:4315/) opens a copy of this
+design, leaving previews 4310–4314 unchanged. Native and wasm builds share
+the worktree's single Cargo `target` directory. To replay the implementation:
+
+```sh
+export OPENPENCIL_REPLAY_DAEMON=target/release/op-host-web-server
+R122=docs/testing/r122-svg-import-reference
+OUT=target/pen-alignment-r122
+node "$R122/openpencil.mjs" target/web-package-build "$OUT/candidate" candidate
+node "$R122/native.mjs" target/release/openpencil-desktop "$OUT/candidate/saved.op" "$OUT/native"
+node "$R122/prompt.mjs" target/web-package-build "$OUT/prompt-candidate" candidate
+```

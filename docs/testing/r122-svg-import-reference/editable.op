@@ -1,0 +1,201 @@
+{
+  "version": "1.0.0",
+  "pages": [
+    {
+      "id": "r82-page",
+      "name": "Scale witness",
+      "children": [
+        {
+          "type": "frame",
+          "id": "n9",
+          "name": "r122-editable-import.svg",
+          "x": 112.5,
+          "y": 279.0,
+          "width": 260.0,
+          "height": 150.0,
+          "clipContent": true,
+          "children": [
+            {
+              "type": "path",
+              "id": "n8",
+              "name": "clip-target",
+              "x": 124.0,
+              "y": 93.0,
+              "d": "M 0 0 L 62 0 L 62 36 L 0 36 Z",
+              "closed": true,
+              "width": 62.0,
+              "height": 36.0,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#ed20b6"
+                }
+              ]
+            },
+            {
+              "type": "path",
+              "id": "n7",
+              "name": "gradient-target",
+              "x": 22.0,
+              "y": 98.0,
+              "d": "M 0 0 L 68 0 L 68 22 L 0 22 Z",
+              "closed": true,
+              "width": 68.0,
+              "height": 22.0,
+              "fill": [
+                {
+                  "type": "linear_gradient",
+                  "angle": 90.0,
+                  "stops": [
+                    {
+                      "offset": 0.0,
+                      "color": "#08bb68"
+                    },
+                    {
+                      "offset": 1.0,
+                      "color": "#d92bfc"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "path",
+              "id": "n6",
+              "name": "group-inset",
+              "x": 108.46410161513776,
+              "y": 29.196152422706632,
+              "d": "M 6 0 L 12.062178 3.5 L 6.062178 13.892305 L 0 10.392305 Z",
+              "closed": true,
+              "width": 12.062177826491066,
+              "height": 13.892304845413264,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#a7da38"
+                }
+              ]
+            },
+            {
+              "type": "path",
+              "id": "n5",
+              "name": "group-hook",
+              "x": 101.0,
+              "y": 22.0,
+              "d": "M 13 0 L 47.641016 20 L 42.641016 28.660254 L 21.856406 16.660254 L 13.856406 30.51666 L 0 22.51666 Z",
+              "closed": true,
+              "width": 47.64101615137755,
+              "height": 30.51666049839541,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#7040c8"
+                }
+              ]
+            },
+            {
+              "type": "path",
+              "id": "n4",
+              "name": "overlap-over",
+              "x": 39.0,
+              "y": 33.0,
+              "d": "M 0 0 L 41 0 L 41 34 L 0 34 Z",
+              "closed": true,
+              "width": 41.0,
+              "height": 34.0,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#ff8630"
+                }
+              ]
+            },
+            {
+              "type": "path",
+              "id": "n3",
+              "name": "overlap-under",
+              "x": 17.0,
+              "y": 17.0,
+              "d": "M 0 0 L 46 0 L 46 35 L 0 35 Z",
+              "closed": true,
+              "width": 46.0,
+              "height": 35.0,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#2060e0"
+                }
+              ]
+            },
+            {
+              "type": "path",
+              "id": "n2",
+              "name": "end-marker",
+              "x": 252.0,
+              "y": 142.0,
+              "d": "M 0 0 L 8 0 L 8 8 L 0 8 Z",
+              "closed": true,
+              "width": 8.0,
+              "height": 8.0,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#159f88"
+                }
+              ]
+            },
+            {
+              "type": "path",
+              "id": "n1",
+              "name": "origin-marker",
+              "x": 0.0,
+              "y": 0.0,
+              "d": "M 0 0 L 8 0 L 8 8 L 0 8 Z",
+              "closed": true,
+              "width": 8.0,
+              "height": 8.0,
+              "fill": [
+                {
+                  "type": "solid",
+                  "color": "#159f88"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "rectangle",
+          "id": "r82-box",
+          "name": "R82 Rectangle",
+          "x": 40.0,
+          "y": 0.0,
+          "visible": false,
+          "width": 120.0,
+          "height": 80.0,
+          "cornerRadius": 10.0,
+          "fill": [
+            {
+              "type": "solid",
+              "color": "#E2719A"
+            }
+          ],
+          "stroke": {
+            "thickness": 8.0,
+            "align": "inside",
+            "fill": [
+              {
+                "type": "solid",
+                "color": "#24A869"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "children": [],
+  "editorMeta": {
+    "activePageIndex": 0,
+    "preserveAuthoredGeometry": false
+  }
+}
