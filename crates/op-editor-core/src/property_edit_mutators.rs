@@ -284,14 +284,14 @@ impl EditorState {
                 if !value.is_finite() {
                     return false;
                 }
-                let selected = self.selected_node();
+                let padding = self.selected_node().and_then(container_padding_values);
                 let v = value.max(0.0) as f64;
                 // The Inspector displays absent padding as 0. Traversing
                 // that field must not author an explicit four-sided value.
-                if v == 0.0 && selected.and_then(container_padding).is_none() {
+                if v == 0.0 && padding.is_none() {
                     return false;
                 }
-                let mut values = selected.map(container_padding_values).unwrap_or([0.0; 4]);
+                let mut values = padding.unwrap_or([0.0; 4]);
                 // Fan the edit out to the sides the active mode binds
                 // together (TS: Single writes all four; Axis-V =
                 // top+bottom, Axis-H = right+left).
@@ -574,7 +574,7 @@ impl EditorState {
         }
         let v = self
             .selected_node()
-            .map(container_padding_values)
+            .and_then(container_padding_values)
             .unwrap_or([0.0; 4]);
         let reshaped = match mode {
             crate::PaddingEditMode::Single => [v[0]; 4],
@@ -777,20 +777,17 @@ fn corner_radii_uniform(values: [f64; 4]) -> bool {
         .all(|value| (*value - values[0]).abs() < f64::EPSILON)
 }
 
-fn container_padding(node: &PenNode) -> Option<&Padding> {
-    match node {
+fn container_padding_values(node: &PenNode) -> Option<[f64; 4]> {
+    let padding = match node {
         PenNode::Frame(n) => n.container.padding.as_ref(),
         PenNode::Group(n) => n.container.padding.as_ref(),
         PenNode::Rectangle(n) => n.container.padding.as_ref(),
         _ => None,
-    }
-}
-
-fn container_padding_values(node: &PenNode) -> [f64; 4] {
-    match container_padding(node) {
-        Some(Padding::Uniform(v)) => [*v, *v, *v, *v],
-        Some(Padding::XY(v)) => [v[0], v[1], v[0], v[1]],
-        Some(Padding::LtrB(v)) => *v,
-        Some(Padding::Expression(_)) | None => [0.0; 4],
-    }
+    }?;
+    Some(match padding {
+        Padding::Uniform(v) => [*v, *v, *v, *v],
+        Padding::XY(v) => [v[0], v[1], v[0], v[1]],
+        Padding::LtrB(v) => *v,
+        Padding::Expression(_) => [0.0; 4],
+    })
 }
