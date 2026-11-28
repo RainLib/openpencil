@@ -1,0 +1,219 @@
+{
+  "wide": {
+    "viewport": [1298,1029,2],
+    "browser": "Chrome/158.0.8127.37",
+    "capturedUtc": "2026-11-28T22:40:40.044Z",
+    "theme": "dark",
+    "zoom": "100%",
+    "network": {
+      "allowlistedResponseEvents": 63,
+      "blocked": 419,
+      "canceled": 1,
+      "serviceOrProviderResponses": 0,
+      "shader200": 3
+    },
+    "menu": {
+      "idle": {
+        "dialog": [16,66,1266,897],
+        "trigger": [1186,12,28,28],
+        "tile": {"box":[59.656,594.75,277.5,156.094],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Use shader example: ASCII Echo — Shader only","tabIndex":0,"hasHit":true},
+        "stack": {"box":[63.656,652.844,269.5,94],"tag":"DIV","role":null,"radius":"6px","bg":"oklab(0 0 0 / 0.8)","opacity":"0","pointerEvents":"none","tabIndex":-1,"hasHit":false},
+        "rows": [{"box":[67.656,656.844,261.5,20],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"none","label":"Use Shader Example: ASCII Echo — Shader only","tabIndex":0,"hasHit":false},{"box":[67.656,678.844,261.5,20],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"none","label":"Add Shader Fill: ASCII Echo — Shader only","tabIndex":0,"hasHit":false},{"box":[67.656,700.844,261.5,20],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"none","label":"Apply Shader Effect: ASCII Echo — Shader only","tabIndex":0,"hasHit":false},{"box":[67.656,722.844,261.5,20],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"none","label":"Copy Fill: ASCII Echo — Shader only","tabIndex":0,"hasHit":false}],
+        "media": [{"tag":"IMG","naturalWidth":0}],
+        "focus": "Shaders",
+        "sha256": "92e5152ba27f9d43a1eab69f2e924338005233d5326de49551cf2f1d0e38669f"
+      },
+      "hover": {
+        "dialog": [16,66,1266,897],
+        "trigger": [1186,12,28,28],
+        "tile": {"box":[59.656,594.75,277.5,156.094],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Use shader example: ASCII Echo — Shader only","tabIndex":0,"hasHit":false},
+        "stack": {"box":[63.656,652.844,269.5,94],"tag":"DIV","role":null,"radius":"6px","bg":"oklab(0 0 0 / 0.8)","opacity":"1","pointerEvents":"auto","tabIndex":-1,"hasHit":false},
+        "rows": [{"box":[67.656,656.844,261.5,20],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Use Shader Example: ASCII Echo — Shader only","tabIndex":0,"hasHit":true},{"box":[67.656,678.844,261.5,20],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Add Shader Fill: ASCII Echo — Shader only","tabIndex":0,"hasHit":true},{"box":[67.656,700.844,261.5,20],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Apply Shader Effect: ASCII Echo — Shader only","tabIndex":0,"hasHit":true},{"box":[67.656,722.844,261.5,20],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Copy Fill: ASCII Echo — Shader only","tabIndex":0,"hasHit":true}],
+        "media": [{"tag":"IMG","naturalWidth":512}],
+        "focus": "Shaders",
+        "sha256": "0b8b6c0448c71cbf681480d0dc978fe57f2ab6b8396432fdb4c148209b18a7d4"
+      },
+      "row-hover": {
+        "dialog": [16,66,1266,897],
+        "trigger": [1186,12,28,28],
+        "tile": {"box":[59.656,594.75,277.5,156.094],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Use shader example: ASCII Echo — Shader only","tabIndex":0,"hasHit":false},
+        "stack": {"box":[63.656,652.844,269.5,94],"tag":"DIV","role":null,"radius":"6px","bg":"oklab(0 0 0 / 0.8)","opacity":"1","pointerEvents":"auto","tabIndex":-1,"hasHit":false},
+        "rows": [{"box":[67.656,656.844,261.5,20],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Use Shader Example: ASCII Echo — Shader only","tabIndex":0,"hasHit":true},{"box":[67.656,678.844,261.5,20],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Add Shader Fill: ASCII Echo — Shader only","tabIndex":0,"hasHit":true},{"box":[67.656,700.844,261.5,20],"tag":"BUTTON","role":null,"radius":"6px","bg":"oklab(0.832789 0.0000379384 0.0000166297 / 0.1)","opacity":"1","pointerEvents":"auto","label":"Apply Shader Effect: ASCII Echo — Shader only","tabIndex":0,"hasHit":true},{"box":[67.656,722.844,261.5,20],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Copy Fill: ASCII Echo — Shader only","tabIndex":0,"hasHit":true}],
+        "media": [{"tag":"IMG","naturalWidth":512}],
+        "focus": "Shaders",
+        "sha256": "32d0cf96f35286927fe1167c73c9162c1a47c1d38441d49b1f4ed22f330db59e"
+      },
+      "mouseleave": {
+        "dialog": [16,66,1266,897],
+        "trigger": [1186,12,28,28],
+        "tile": {"box":[59.656,594.75,277.5,156.094],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Use shader example: ASCII Echo — Shader only","tabIndex":0,"hasHit":true},
+        "stack": {"box":[63.656,652.844,269.5,94],"tag":"DIV","role":null,"radius":"6px","bg":"oklab(0 0 0 / 0.8)","opacity":"0","pointerEvents":"none","tabIndex":-1,"hasHit":false},
+        "rows": [{"box":[67.656,656.844,261.5,20],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"none","label":"Use Shader Example: ASCII Echo — Shader only","tabIndex":0,"hasHit":false},{"box":[67.656,678.844,261.5,20],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"none","label":"Add Shader Fill: ASCII Echo — Shader only","tabIndex":0,"hasHit":false},{"box":[67.656,700.844,261.5,20],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"none","label":"Apply Shader Effect: ASCII Echo — Shader only","tabIndex":0,"hasHit":false},{"box":[67.656,722.844,261.5,20],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"none","label":"Copy Fill: ASCII Echo — Shader only","tabIndex":0,"hasHit":false}],
+        "media": [{"tag":"IMG","naturalWidth":512}],
+        "focus": "Shaders",
+        "sha256": "15c31c027c486b85adbad768cb308593f2ecb4222d0820fb0594db5b9f4d93f8"
+      },
+      "keyboard-focus": {
+        "dialog": [16,66,1266,897],
+        "trigger": [1186,12,28,28],
+        "tile": {"box":[59.656,594.75,277.5,156.094],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Use shader example: ASCII Echo — Shader only","tabIndex":0,"hasHit":false},
+        "stack": {"box":[63.656,652.844,269.5,94],"tag":"DIV","role":null,"radius":"6px","bg":"oklab(0 0 0 / 0.8)","opacity":"1","pointerEvents":"auto","tabIndex":-1,"hasHit":false},
+        "rows": [{"box":[67.656,656.844,261.5,20],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Use Shader Example: ASCII Echo — Shader only","tabIndex":0,"hasHit":true},{"box":[67.656,678.844,261.5,20],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Add Shader Fill: ASCII Echo — Shader only","tabIndex":0,"hasHit":true},{"box":[67.656,700.844,261.5,20],"tag":"BUTTON","role":null,"radius":"6px","bg":"oklab(0.999994 0.0000455678 0.0000200868 / 0.15)","opacity":"1","pointerEvents":"auto","label":"Apply Shader Effect: ASCII Echo — Shader only","tabIndex":0,"hasHit":true},{"box":[67.656,722.844,261.5,20],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Copy Fill: ASCII Echo — Shader only","tabIndex":0,"hasHit":true}],
+        "media": [{"tag":"IMG","naturalWidth":512}],
+        "focus": "Apply Shader Effect: ASCII Echo — Shader only",
+        "sha256": "b53be590b5ca89092b954cbe9ee45b201f356ce58c2d3f06842965e9a9d2a1b7"
+      }
+    },
+    "keyboard": [["Shaders","0","none"],["Use shader example: ASCII Echo — Real usage scene","0","none"],["Use Shader Example: ASCII Echo — Real usage scene","0","none"],["Add Shader Fill: ASCII Echo — Real usage scene","0","none"],["Apply Shader Effect: ASCII Echo — Real usage scene","0","none"],["Copy Fill: ASCII Echo — Real usage scene","0","none"],["Use shader example: ASCII Echo — Shader only","0","auto"],["Use Shader Example: ASCII Echo — Shader only","0","auto"],["Add Shader Fill: ASCII Echo — Shader only","0.458581","auto"],["Apply Shader Effect: ASCII Echo — Shader only","0.921056","auto"]],
+    "escape": {
+      "dialogClosed": true,
+      "focus": "BODY",
+      "selection": "R144 Frame"
+    },
+    "hoverPoint": [212.281,621.28598],
+    "trustedInput": [{"kind":"keydown","key":"Tab","at":null,"command":"Shaders"},{"kind":"keydown","key":"Tab","at":null,"command":"Use shader example: ASCII Echo — Real usage scene"},{"kind":"keydown","key":"Tab","at":null,"command":"Use Shader Example: ASCII Echo — Real usage scene"},{"kind":"keydown","key":"Tab","at":null,"command":"Add Shader Fill: ASCII Echo — Real usage scene"},{"kind":"keydown","key":"Tab","at":null,"command":"Apply Shader Effect: ASCII Echo — Real usage scene"},{"kind":"keydown","key":"Tab","at":null,"command":"Copy Fill: ASCII Echo — Real usage scene"},{"kind":"keydown","key":"Tab","at":null,"command":"Use shader example: ASCII Echo — Shader only"},{"kind":"keydown","key":"Tab","at":null,"command":"Use Shader Example: ASCII Echo — Shader only"},{"kind":"keydown","key":"Tab","at":null,"command":"Add Shader Fill: ASCII Echo — Shader only"},{"kind":"keydown","key":"Escape","at":null,"command":"Apply Shader Effect: ASCII Echo — Shader only"},{"kind":"click","key":null,"at":[198,710],"command":"Apply Shader Effect: ASCII Echo — Shader only"},{"kind":"click","key":null,"at":[410,202],"command":null},{"kind":"keydown","key":"Escape","at":null,"command":"Sidebar"},{"kind":"keydown","key":"z","at":null,"command":"Sidebar"},{"kind":"click","key":null,"at":[198,688],"command":"Add Shader Fill: ASCII Echo — Shader only"},{"kind":"keydown","key":"z","at":null,"command":"Sidebar"},{"kind":"click","key":null,"at":[198,710],"command":"Apply Shader Effect: ASCII Echo — Shader only"},{"kind":"keydown","key":"z","at":null,"command":"Sidebar"}],
+    "cases": {
+      "frame-effect": {
+        "clicked": {"label":"Apply Shader Effect: ASCII Echo — Shader only","point":[198.406,710.844]},
+        "toast": ["Applied ASCII Echo — Shader only to 1 layer"],
+        "before": {"node":{"type":"frame","id":"fmV4f","x":-537,"y":-296,"name":"R144 Frame","clip":true,"width":318,"height":275,"fill":"#e6dfd5","effect":{"type":"shadow","shadowType":"outer","color":"#00000040","offset":{"x":0,"y":4},"blur":4},"layout":"none","children":[{"type":"text","id":"jJOEA","x":34,"y":49,"fill":"#000000","content":"ECHO 144","fontFamily":"Inter","fontSize":42,"fontWeight":"normal"},{"type":"rectangle","id":"SoRui","x":64,"y":148,"name":"R144 Vector","fill":"#CCCCCC","width":203,"height":82}]},"nodeSha256":"2682cdf0ccbea53bbcc5b440680a12c5c9f2b55c34c0560e308a847459ba9e75","layers":[{"label":"R144 Frame","level":"1","selected":"true"},{"label":"R144 Vector","level":"2","selected":"false"},{"label":"ECHO 144","level":"2","selected":"false"}]},
+        "after": {"node":{"type":"frame","id":"fmV4f","x":-537,"y":-296,"name":"R144 Frame","clip":true,"width":318,"height":275,"fill":"#e6dfd5","effect":[{"type":"shadow","shadowType":"outer","color":"#00000040","offset":{"x":0,"y":4},"blur":4},{"type":"shader","url":"file:///<scratch>/shaders/ascii-echo.glsl","uniforms":{"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#57f7ffff"}}],"layout":"none","children":[{"type":"text","id":"jJOEA","x":34,"y":49,"fill":"#000000","content":"ECHO 144","fontFamily":"Inter","fontSize":42,"fontWeight":"normal"},{"type":"rectangle","id":"SoRui","x":64,"y":148,"name":"R144 Vector","fill":"#CCCCCC","width":203,"height":82}]},"nodeSha256":"6916ebb928ba53f9bfa71e653808bf3c6e4f7ccb603d505b834609350a628782","layers":[{"label":"R144 Frame","level":"1","selected":"true"},{"label":"R144 Vector","level":"2","selected":"false"},{"label":"ECHO 144","level":"2","selected":"false"}]},
+        "undo": {"node":{"type":"frame","id":"fmV4f","x":-537,"y":-296,"name":"R144 Frame","clip":true,"width":318,"height":275,"fill":"#e6dfd5","effect":{"type":"shadow","shadowType":"outer","color":"#00000040","offset":{"x":0,"y":4},"blur":4},"layout":"none","children":[{"type":"text","id":"jJOEA","x":34,"y":49,"fill":"#000000","content":"ECHO 144","fontFamily":"Inter","fontSize":42,"fontWeight":"normal"},{"type":"rectangle","id":"SoRui","x":64,"y":148,"name":"R144 Vector","fill":"#CCCCCC","width":203,"height":82}]},"nodeSha256":"2682cdf0ccbea53bbcc5b440680a12c5c9f2b55c34c0560e308a847459ba9e75","layers":[{"label":"R144 Frame","level":"1","selected":"true"},{"label":"R144 Vector","level":"2","selected":"false"},{"label":"ECHO 144","level":"2","selected":"false"}]},
+        "childText": {"node":{"type":"text","id":"jJOEA","x":34,"y":49,"fill":"#000000","content":"ECHO 144","fontFamily":"Inter","fontSize":42,"fontWeight":"normal"},"nodeSha256":"0fa114839f90b4cef993f79b51e8987979ed461fbcf2858d274be5c4eece787f","layers":[{"label":"R144 Frame","level":"1","selected":"false"},{"label":"R144 Vector","level":"2","selected":"false"},{"label":"ECHO 144","level":"2","selected":"true"}]},
+        "childVector": {"node":{"type":"rectangle","id":"SoRui","x":64,"y":148,"name":"R144 Vector","fill":"#CCCCCC","width":203,"height":82},"nodeSha256":"97128f2fdc435d4974051db1cfb8e38e021c2a3e9197f874fb0f49d7fc3a0b8a","layers":[{"label":"R144 Frame","level":"1","selected":"false"},{"label":"R144 Vector","level":"2","selected":"true"},{"label":"ECHO 144","level":"2","selected":"false"}]},
+        "canvasLabel": {"rgb":[61,153,255],"cssBox":[365,193.5,91,19],"devicePixels":5675,"text":"ascii-echo.glsl","clickedAt":[410.5,202.5],"fields":[["Rows","68",[1247.047,412,20.953,24]],["Key","1.00",[1240.063,444,27.938,24]],["Gain","1.30",[1240.063,476,27.938,24]],["Shimmer","0.50",[1240.063,508,27.938,24]],["Stars","0.50",[1240.063,540,27.938,24]],["Echo","0.60",[1240.063,572,27.938,24]],["Speed","1.00",[1240.063,604,27.938,24]],["Use paper colour","1.00",[1240.063,740,27.938,24]],["Source colour","1.00",[1240.063,772,27.938,24]]],"bodySubset":["Used in this file","u_backdrop","Rows","Source colour"],"openedInspector":"480ed6ff176e73e4604f03d7e5b4e1babc81a7c80e7f208a13eb2d7f54edbefe","escapedInspector":"b1724be7b428b983d04fe2b523465bd2f9d305e15cc6970336aec3c74288f96d","effectsRestored":[1085,720,38.125,16],"copyUnchanged":true},
+        "inspector": {"selectionName":"R144 Frame","zoom":"100%","headings":{"Fill":[1085,605,15.344,16],"Stroke":[1085,681,34.969,16],"Effects":[1085,720,38.125,16],"Code":[1085,824,27.141,16]},"visibleRows":[["E6DFD5",[1085,630,90,24]],["ascii-echo.glsl",[1085,745,139,24]],["Drop Shadow",[1085,773,139,24]]],"focus":"BODY","sha256":"f94f441cbca7f8d497f06ad4b88047f6bcafcb3e818263e78beb55ba15a75758"},
+        "pixels": {"after":{"blackGlyph":{"devicePixels":6429,"changed":6429,"maxDelta":234},"blankInsideTextBox":{"devicePixels":24574,"changed":24574,"maxDelta":230},"solidVector":{"devicePixels":15232,"changed":15232,"maxDelta":204},"framePaperAwayFromText":{"devicePixels":4352,"changed":4352,"maxDelta":230},"outside":{"devicePixels":6840,"changed":0,"maxDelta":0}},"later":{"blackGlyph":{"devicePixels":6429,"changed":6429,"maxDelta":156},"blankInsideTextBox":{"devicePixels":24574,"changed":24574,"maxDelta":230},"solidVector":{"devicePixels":15232,"changed":15232,"maxDelta":204},"framePaperAwayFromText":{"devicePixels":4352,"changed":4352,"maxDelta":230},"outside":{"devicePixels":6840,"changed":0,"maxDelta":0}},"undo":{"blackGlyph":{"devicePixels":6429,"changed":0,"maxDelta":0},"blankInsideTextBox":{"devicePixels":24574,"changed":0,"maxDelta":0},"solidVector":{"devicePixels":15232,"changed":0,"maxDelta":0},"framePaperAwayFromText":{"devicePixels":4352,"changed":0,"maxDelta":0},"outside":{"devicePixels":6840,"changed":0,"maxDelta":0}},"motion":{"devicePixels":288684,"changed":5313,"maxDelta":197}},
+        "pngSha256": {"before-frame-effect":"aa60a4ba73a16d80dce5caabf6ff327609e8ec15cb112aa6598dab3495b5a24d","after-frame-effect":"f94f441cbca7f8d497f06ad4b88047f6bcafcb3e818263e78beb55ba15a75758","moving-frame-effect":"543273d2392adc27e8ae5aaca3ee3fb26a48778cce874f5f53ae3a6dc398d2be","undo-frame-effect":"31d4e318cb725c70a3d74c92879ed7b471d710f33c00a2629882967c5f4d7edd"}
+      },
+      "frame-fill-control": {
+        "clicked": {"label":"Add Shader Fill: ASCII Echo — Shader only","point":[198.406,688.844]},
+        "toast": ["Applied ASCII Echo — Shader only to 1 layer"],
+        "before": {"node":{"type":"frame","id":"fmV4f","x":-537,"y":-296,"name":"R144 Frame","clip":true,"width":318,"height":275,"fill":"#e6dfd5","effect":{"type":"shadow","shadowType":"outer","color":"#00000040","offset":{"x":0,"y":4},"blur":4},"layout":"none","children":[{"type":"text","id":"jJOEA","x":34,"y":49,"fill":"#000000","content":"ECHO 144","fontFamily":"Inter","fontSize":42,"fontWeight":"normal"},{"type":"rectangle","id":"SoRui","x":64,"y":148,"name":"R144 Vector","fill":"#CCCCCC","width":203,"height":82}]},"nodeSha256":"2682cdf0ccbea53bbcc5b440680a12c5c9f2b55c34c0560e308a847459ba9e75","layers":[{"label":"R144 Frame","level":"1","selected":"true"},{"label":"R144 Vector","level":"2","selected":"false"},{"label":"ECHO 144","level":"2","selected":"false"}]},
+        "after": {"node":{"type":"frame","id":"fmV4f","x":-537,"y":-296,"name":"R144 Frame","clip":true,"width":318,"height":275,"fill":["#e6dfd5",{"type":"shader","enabled":true,"url":"file:///<scratch>/shaders/ascii-echo.glsl","uniforms":{"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#57f7ffff"}}],"effect":{"type":"shadow","shadowType":"outer","color":"#00000040","offset":{"x":0,"y":4},"blur":4},"layout":"none","children":[{"type":"text","id":"jJOEA","x":34,"y":49,"fill":"#000000","content":"ECHO 144","fontFamily":"Inter","fontSize":42,"fontWeight":"normal"},{"type":"rectangle","id":"SoRui","x":64,"y":148,"name":"R144 Vector","fill":"#CCCCCC","width":203,"height":82}]},"nodeSha256":"5be776172a81fa2f8feb322e9408d99658559b8ed1f4aafc8bcae7d3ec8aaba7","layers":[{"label":"R144 Frame","level":"1","selected":"true"},{"label":"R144 Vector","level":"2","selected":"false"},{"label":"ECHO 144","level":"2","selected":"false"}]},
+        "undo": {"node":{"type":"frame","id":"fmV4f","x":-537,"y":-296,"name":"R144 Frame","clip":true,"width":318,"height":275,"fill":"#e6dfd5","effect":{"type":"shadow","shadowType":"outer","color":"#00000040","offset":{"x":0,"y":4},"blur":4},"layout":"none","children":[{"type":"text","id":"jJOEA","x":34,"y":49,"fill":"#000000","content":"ECHO 144","fontFamily":"Inter","fontSize":42,"fontWeight":"normal"},{"type":"rectangle","id":"SoRui","x":64,"y":148,"name":"R144 Vector","fill":"#CCCCCC","width":203,"height":82}]},"nodeSha256":"2682cdf0ccbea53bbcc5b440680a12c5c9f2b55c34c0560e308a847459ba9e75","layers":[{"label":"R144 Frame","level":"1","selected":"true"},{"label":"R144 Vector","level":"2","selected":"false"},{"label":"ECHO 144","level":"2","selected":"false"}]},
+        "inspector": {"selectionName":"R144 Frame","zoom":"100%","headings":{"Fill":[1085,605,15.344,16],"Stroke":[1085,709,34.969,16],"Effects":[1085,748,38.125,16],"Code":[1085,824,27.141,16]},"visibleRows":[["E6DFD5",[1085,658,90,24]],["Drop Shadow",[1085,773,139,24]]],"focus":"BODY","sha256":"cacfd99c0ba56cba07fb2510d42beb2ebe30502b610f35cc66bd73e36bb05407"},
+        "pixels": {"after":{"blackGlyph":{"devicePixels":6429,"changed":0,"maxDelta":0},"blankInsideTextBox":{"devicePixels":24574,"changed":24574,"maxDelta":230},"solidVector":{"devicePixels":15232,"changed":0,"maxDelta":0},"framePaperAwayFromText":{"devicePixels":4352,"changed":4352,"maxDelta":230},"outside":{"devicePixels":6840,"changed":0,"maxDelta":0}},"later":{"blackGlyph":{"devicePixels":6429,"changed":0,"maxDelta":0},"blankInsideTextBox":{"devicePixels":24574,"changed":24574,"maxDelta":230},"solidVector":{"devicePixels":15232,"changed":0,"maxDelta":0},"framePaperAwayFromText":{"devicePixels":4352,"changed":4352,"maxDelta":230},"outside":{"devicePixels":6840,"changed":0,"maxDelta":0}},"undo":{"blackGlyph":{"devicePixels":6429,"changed":0,"maxDelta":0},"blankInsideTextBox":{"devicePixels":24574,"changed":0,"maxDelta":0},"solidVector":{"devicePixels":15232,"changed":0,"maxDelta":0},"framePaperAwayFromText":{"devicePixels":4352,"changed":0,"maxDelta":0},"outside":{"devicePixels":6840,"changed":0,"maxDelta":0}},"motion":{"devicePixels":288684,"changed":4531,"maxDelta":197}},
+        "pngSha256": {"before-frame-fill-control":"16267a3d9150abd63fc0feea8209aca6e27ebf429ddda760ccae783c017e9c5b","after-frame-fill-control":"cacfd99c0ba56cba07fb2510d42beb2ebe30502b610f35cc66bd73e36bb05407","moving-frame-fill-control":"34a042cbde89cc93fceb7455cec396f1c6f8354b46623238562aa3677ab807b8","undo-frame-fill-control":"9a1de8344fda20015e01b48451c69532a8186678dc0cd6c963197bf2f58d4dab"}
+      },
+      "text-effect": {
+        "clicked": {"label":"Apply Shader Effect: ASCII Echo — Shader only","point":[198.406,710.844]},
+        "toast": ["Applied ASCII Echo — Shader only to 1 layer"],
+        "before": {"node":{"type":"text","id":"jJOEA","x":34,"y":49,"fill":"#000000","content":"ECHO 144","fontFamily":"Inter","fontSize":42,"fontWeight":"normal"},"nodeSha256":"0fa114839f90b4cef993f79b51e8987979ed461fbcf2858d274be5c4eece787f","layers":[{"label":"R144 Frame","level":"1","selected":"false"},{"label":"R144 Vector","level":"2","selected":"false"},{"label":"ECHO 144","level":"2","selected":"true"}]},
+        "after": {"node":{"type":"text","id":"jJOEA","x":34,"y":49,"fill":"#000000","effect":{"type":"shader","url":"file:///<scratch>/shaders/ascii-echo.glsl","uniforms":{"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#57f7ffff"}},"content":"ECHO 144","fontFamily":"Inter","fontSize":42,"fontWeight":"normal"},"nodeSha256":"d2231e73d87bf0653e6873eab45c4afbbfb0ecf062fda080c644f3295ece2d49","layers":[{"label":"R144 Frame","level":"1","selected":"false"},{"label":"R144 Vector","level":"2","selected":"false"},{"label":"ECHO 144","level":"2","selected":"true"}]},
+        "undo": {"node":{"type":"text","id":"jJOEA","x":34,"y":49,"fill":"#000000","content":"ECHO 144","fontFamily":"Inter","fontSize":42,"fontWeight":"normal"},"nodeSha256":"0fa114839f90b4cef993f79b51e8987979ed461fbcf2858d274be5c4eece787f","layers":[{"label":"R144 Frame","level":"1","selected":"false"},{"label":"R144 Vector","level":"2","selected":"false"},{"label":"ECHO 144","level":"2","selected":"true"}]},
+        "inspector": {"selectionName":"Text","zoom":"100%","headings":{"Fill":[1085,593,15.344,16],"Effects":[1085,867,38.125,16],"Typography":[1085,669,62.891,16],"Code":[1085,943,27.141,16]},"visibleRows":[["000000",[1085,618,90,24]],["ascii-echo.glsl",[1085,892,139,24]]],"focus":"BODY","sha256":"5adb0bf746f8ac732c44712cc5cecd9d0a76359ed17ea52cd8c69a4b2d767b98"},
+        "pixels": {"after":{"blackGlyph":{"devicePixels":6329,"changed":6329,"maxDelta":158},"blankInsideTextBox":{"devicePixels":23949,"changed":15969,"maxDelta":230},"solidVector":{"devicePixels":15232,"changed":0,"maxDelta":0},"framePaperAwayFromText":{"devicePixels":4352,"changed":0,"maxDelta":0},"outside":{"devicePixels":6840,"changed":0,"maxDelta":0}},"later":{"blackGlyph":{"devicePixels":6329,"changed":6329,"maxDelta":160},"blankInsideTextBox":{"devicePixels":23949,"changed":15969,"maxDelta":230},"solidVector":{"devicePixels":15232,"changed":0,"maxDelta":0},"framePaperAwayFromText":{"devicePixels":4352,"changed":0,"maxDelta":0},"outside":{"devicePixels":6840,"changed":0,"maxDelta":0}},"undo":{"blackGlyph":{"devicePixels":6329,"changed":0,"maxDelta":0},"blankInsideTextBox":{"devicePixels":23949,"changed":0,"maxDelta":0},"solidVector":{"devicePixels":15232,"changed":0,"maxDelta":0},"framePaperAwayFromText":{"devicePixels":4352,"changed":0,"maxDelta":0},"outside":{"devicePixels":6840,"changed":0,"maxDelta":0}},"motion":{"devicePixels":29600,"changed":1017,"maxDelta":110}},
+        "pngSha256": {"before-text-effect":"2ca575583c7255b20df91c7bc2906cc58c544c626baa42287eb7245f24600b6b","after-text-effect":"5adb0bf746f8ac732c44712cc5cecd9d0a76359ed17ea52cd8c69a4b2d767b98","moving-text-effect":"55da44b781476170eabc97c4e6d8901c0ba699bae768bc8206123f70e0375d57","undo-text-effect":"c5dee30bab6e7ac42b00f2dad239d13397d73b2de4b7b4b8e467fa0b26e4efbb"}
+      }
+    }
+  },
+  "narrow": {
+    "viewport": [760,760,2],
+    "browser": "Chrome/158.0.8127.37",
+    "capturedUtc": "2026-11-28T22:41:21.139Z",
+    "theme": "dark",
+    "zoom": "100%",
+    "network": {
+      "allowlistedResponseEvents": 57,
+      "blocked": 226,
+      "canceled": 3,
+      "serviceOrProviderResponses": 0,
+      "shader200": 1
+    },
+    "menu": {
+      "idle": {
+        "dialog": [16,66,728,628],
+        "trigger": [648,12,28,28],
+        "tile": {"box":[385,202.422,154.203,86.734],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Use shader example: ASCII Echo — Shader only","tabIndex":0,"hasHit":true},
+        "stack": {"box":[389,207.156,146.203,78],"tag":"DIV","role":null,"radius":"6px","bg":"oklab(0 0 0 / 0.8)","opacity":"0","pointerEvents":"none","tabIndex":-1,"hasHit":false},
+        "rows": [{"box":[393,211.156,138.203,16],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"none","label":"Use Shader Example: ASCII Echo — Shader only","tabIndex":0,"hasHit":false},{"box":[393,229.156,138.203,16],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"none","label":"Add Shader Fill: ASCII Echo — Shader only","tabIndex":0,"hasHit":false},{"box":[393,247.156,138.203,16],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"none","label":"Apply Shader Effect: ASCII Echo — Shader only","tabIndex":0,"hasHit":false},{"box":[393,265.156,138.203,16],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"none","label":"Copy Fill: ASCII Echo — Shader only","tabIndex":0,"hasHit":false}],
+        "media": [{"tag":"IMG","naturalWidth":0}],
+        "focus": "Shaders",
+        "sha256": "096b0da5c043c1e9043f5fdde86b3abbf6e0d3ecea2bb0f4ede16b5f7c50c81d"
+      },
+      "hover": {
+        "dialog": [16,66,728,628],
+        "trigger": [648,12,28,28],
+        "tile": {"box":[385,202.422,154.203,86.734],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Use shader example: ASCII Echo — Shader only","tabIndex":0,"hasHit":false},
+        "stack": {"box":[389,207.156,146.203,78],"tag":"DIV","role":null,"radius":"6px","bg":"oklab(0 0 0 / 0.8)","opacity":"1","pointerEvents":"auto","tabIndex":-1,"hasHit":false},
+        "rows": [{"box":[393,211.156,138.203,16],"tag":"BUTTON","role":null,"radius":"6px","bg":"oklab(0.832789 0.0000379384 0.0000166297 / 0.1)","opacity":"1","pointerEvents":"auto","label":"Use Shader Example: ASCII Echo — Shader only","tabIndex":0,"hasHit":true},{"box":[393,229.156,138.203,16],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Add Shader Fill: ASCII Echo — Shader only","tabIndex":0,"hasHit":true},{"box":[393,247.156,138.203,16],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Apply Shader Effect: ASCII Echo — Shader only","tabIndex":0,"hasHit":true},{"box":[393,265.156,138.203,16],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Copy Fill: ASCII Echo — Shader only","tabIndex":0,"hasHit":true}],
+        "media": [{"tag":"IMG","naturalWidth":512}],
+        "focus": "Shaders",
+        "sha256": "685cebef1132b634e5f4ae3696749e409e3ab794be18f77a3327d16d0ffd255f"
+      },
+      "row-hover": {
+        "dialog": [16,66,728,628],
+        "trigger": [648,12,28,28],
+        "tile": {"box":[385,202.422,154.203,86.734],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Use shader example: ASCII Echo — Shader only","tabIndex":0,"hasHit":false},
+        "stack": {"box":[389,207.156,146.203,78],"tag":"DIV","role":null,"radius":"6px","bg":"oklab(0 0 0 / 0.8)","opacity":"1","pointerEvents":"auto","tabIndex":-1,"hasHit":false},
+        "rows": [{"box":[393,211.156,138.203,16],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Use Shader Example: ASCII Echo — Shader only","tabIndex":0,"hasHit":true},{"box":[393,229.156,138.203,16],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Add Shader Fill: ASCII Echo — Shader only","tabIndex":0,"hasHit":true},{"box":[393,247.156,138.203,16],"tag":"BUTTON","role":null,"radius":"6px","bg":"oklab(0.832789 0.0000379384 0.0000166297 / 0.1)","opacity":"1","pointerEvents":"auto","label":"Apply Shader Effect: ASCII Echo — Shader only","tabIndex":0,"hasHit":true},{"box":[393,265.156,138.203,16],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Copy Fill: ASCII Echo — Shader only","tabIndex":0,"hasHit":true}],
+        "media": [{"tag":"IMG","naturalWidth":512}],
+        "focus": "Shaders",
+        "sha256": "83d396ec287785f655e8e2859ef4f9e869f18c28b194b229242db5f3df5fe864"
+      },
+      "mouseleave": {
+        "dialog": [16,66,728,628],
+        "trigger": [648,12,28,28],
+        "tile": {"box":[385,202.422,154.203,86.734],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Use shader example: ASCII Echo — Shader only","tabIndex":0,"hasHit":true},
+        "stack": {"box":[389,207.156,146.203,78],"tag":"DIV","role":null,"radius":"6px","bg":"oklab(0 0 0 / 0.8)","opacity":"0","pointerEvents":"none","tabIndex":-1,"hasHit":false},
+        "rows": [{"box":[393,211.156,138.203,16],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"none","label":"Use Shader Example: ASCII Echo — Shader only","tabIndex":0,"hasHit":false},{"box":[393,229.156,138.203,16],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"none","label":"Add Shader Fill: ASCII Echo — Shader only","tabIndex":0,"hasHit":false},{"box":[393,247.156,138.203,16],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"none","label":"Apply Shader Effect: ASCII Echo — Shader only","tabIndex":0,"hasHit":false},{"box":[393,265.156,138.203,16],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"none","label":"Copy Fill: ASCII Echo — Shader only","tabIndex":0,"hasHit":false}],
+        "media": [{"tag":"IMG","naturalWidth":512}],
+        "focus": "Shaders",
+        "sha256": "0c3c6a74a3a92c3f7e27099bdb06e79517eb1a145b96bf1f8cb04e0d8293019c"
+      },
+      "keyboard-focus": {
+        "dialog": [16,66,728,628],
+        "trigger": [648,12,28,28],
+        "tile": {"box":[385,202.422,154.203,86.734],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Use shader example: ASCII Echo — Shader only","tabIndex":0,"hasHit":false},
+        "stack": {"box":[389,207.156,146.203,78],"tag":"DIV","role":null,"radius":"6px","bg":"oklab(0 0 0 / 0.8)","opacity":"1","pointerEvents":"auto","tabIndex":-1,"hasHit":false},
+        "rows": [{"box":[393,211.156,138.203,16],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Use Shader Example: ASCII Echo — Shader only","tabIndex":0,"hasHit":true},{"box":[393,229.156,138.203,16],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Add Shader Fill: ASCII Echo — Shader only","tabIndex":0,"hasHit":true},{"box":[393,247.156,138.203,16],"tag":"BUTTON","role":null,"radius":"6px","bg":"oklab(0.999994 0.0000455678 0.0000200868 / 0.15)","opacity":"1","pointerEvents":"auto","label":"Apply Shader Effect: ASCII Echo — Shader only","tabIndex":0,"hasHit":true},{"box":[393,265.156,138.203,16],"tag":"BUTTON","role":null,"radius":"6px","bg":"rgba(0, 0, 0, 0)","opacity":"1","pointerEvents":"auto","label":"Copy Fill: ASCII Echo — Shader only","tabIndex":0,"hasHit":true}],
+        "media": [{"tag":"IMG","naturalWidth":512}],
+        "focus": "Apply Shader Effect: ASCII Echo — Shader only",
+        "sha256": "7013dbadb894ace5e5e8f62297ca25486824045392edab50bd8fd9623c68a724"
+      }
+    },
+    "keyboard": [["Shaders","0","none"],["Use shader example: ASCII Echo — Real usage scene","0","none"],["Use Shader Example: ASCII Echo — Real usage scene","0","none"],["Add Shader Fill: ASCII Echo — Real usage scene","0","none"],["Apply Shader Effect: ASCII Echo — Real usage scene","0","none"],["Copy Fill: ASCII Echo — Real usage scene","0","none"],["Use shader example: ASCII Echo — Shader only","0","auto"],["Use Shader Example: ASCII Echo — Shader only","0","auto"],["Add Shader Fill: ASCII Echo — Shader only","0.458546","auto"],["Apply Shader Effect: ASCII Echo — Shader only","0.921056","auto"]],
+    "escape": {
+      "dialogClosed": true,
+      "focus": "BODY",
+      "selection": "R144 Frame"
+    },
+    "hoverPoint": [469.81165,217.16678],
+    "trustedInput": [{"kind":"keydown","key":"Tab","at":null,"command":"Shaders"},{"kind":"keydown","key":"Tab","at":null,"command":"Use shader example: ASCII Echo — Real usage scene"},{"kind":"keydown","key":"Tab","at":null,"command":"Use Shader Example: ASCII Echo — Real usage scene"},{"kind":"keydown","key":"Tab","at":null,"command":"Add Shader Fill: ASCII Echo — Real usage scene"},{"kind":"keydown","key":"Tab","at":null,"command":"Apply Shader Effect: ASCII Echo — Real usage scene"},{"kind":"keydown","key":"Tab","at":null,"command":"Copy Fill: ASCII Echo — Real usage scene"},{"kind":"keydown","key":"Tab","at":null,"command":"Use shader example: ASCII Echo — Shader only"},{"kind":"keydown","key":"Tab","at":null,"command":"Use Shader Example: ASCII Echo — Shader only"},{"kind":"keydown","key":"Tab","at":null,"command":"Add Shader Fill: ASCII Echo — Shader only"},{"kind":"keydown","key":"Escape","at":null,"command":"Apply Shader Effect: ASCII Echo — Shader only"},{"kind":"click","key":null,"at":[462,255],"command":"Apply Shader Effect: ASCII Echo — Shader only"},{"kind":"click","key":null,"at":[410,202],"command":null},{"kind":"keydown","key":"Escape","at":null,"command":"Sidebar"},{"kind":"keydown","key":"z","at":null,"command":"Sidebar"}],
+    "cases": {
+      "frame-effect": {
+        "clicked": {"label":"Apply Shader Effect: ASCII Echo — Shader only","point":[462.1015,255.156]},
+        "toast": ["Applied ASCII Echo — Shader only to 1 layer"],
+        "before": {"node":{"type":"frame","id":"MCNse","x":-268,"y":-162,"name":"R144 Frame","clip":true,"width":318,"height":275,"fill":"#e6dfd5","effect":{"type":"shadow","shadowType":"outer","color":"#00000040","offset":{"x":0,"y":4},"blur":4},"layout":"none","children":[{"type":"text","id":"Y2535","x":34,"y":49,"fill":"#000000","content":"ECHO 144","fontFamily":"Inter","fontSize":42,"fontWeight":"normal"},{"type":"rectangle","id":"JiNFZ","x":64,"y":148,"name":"R144 Vector","fill":"#CCCCCC","width":203,"height":82}]},"nodeSha256":"9ae44c090c2d19311b96e83d7397624c609d7749e0c57a662e76274f5332e294","layers":[{"label":"R144 Frame","level":"1","selected":"true"},{"label":"R144 Vector","level":"2","selected":"false"},{"label":"ECHO 144","level":"2","selected":"false"}]},
+        "after": {"node":{"type":"frame","id":"MCNse","x":-268,"y":-162,"name":"R144 Frame","clip":true,"width":318,"height":275,"fill":"#e6dfd5","effect":[{"type":"shadow","shadowType":"outer","color":"#00000040","offset":{"x":0,"y":4},"blur":4},{"type":"shader","url":"file:///<scratch>/shaders/ascii-echo.glsl","uniforms":{"u_rows":68.08,"u_paper":"#004a25ff","u_ink":"#57f7ffff"}}],"layout":"none","children":[{"type":"text","id":"Y2535","x":34,"y":49,"fill":"#000000","content":"ECHO 144","fontFamily":"Inter","fontSize":42,"fontWeight":"normal"},{"type":"rectangle","id":"JiNFZ","x":64,"y":148,"name":"R144 Vector","fill":"#CCCCCC","width":203,"height":82}]},"nodeSha256":"1b6659470a763216902e696a1a821343b86751512c53e8623472364dd4ba7ceb","layers":[{"label":"R144 Frame","level":"1","selected":"true"},{"label":"R144 Vector","level":"2","selected":"false"},{"label":"ECHO 144","level":"2","selected":"false"}]},
+        "undo": {"node":{"type":"frame","id":"MCNse","x":-268,"y":-162,"name":"R144 Frame","clip":true,"width":318,"height":275,"fill":"#e6dfd5","effect":{"type":"shadow","shadowType":"outer","color":"#00000040","offset":{"x":0,"y":4},"blur":4},"layout":"none","children":[{"type":"text","id":"Y2535","x":34,"y":49,"fill":"#000000","content":"ECHO 144","fontFamily":"Inter","fontSize":42,"fontWeight":"normal"},{"type":"rectangle","id":"JiNFZ","x":64,"y":148,"name":"R144 Vector","fill":"#CCCCCC","width":203,"height":82}]},"nodeSha256":"9ae44c090c2d19311b96e83d7397624c609d7749e0c57a662e76274f5332e294","layers":[{"label":"R144 Frame","level":"1","selected":"true"},{"label":"R144 Vector","level":"2","selected":"false"},{"label":"ECHO 144","level":"2","selected":"false"}]},
+        "childText": {"node":{"type":"text","id":"Y2535","x":34,"y":49,"fill":"#000000","content":"ECHO 144","fontFamily":"Inter","fontSize":42,"fontWeight":"normal"},"nodeSha256":"d7dd8a0a675c7efa298660ec0c841a18c67379e3eef99d324fe4e71f4e78ec37","layers":[{"label":"R144 Frame","level":"1","selected":"false"},{"label":"R144 Vector","level":"2","selected":"false"},{"label":"ECHO 144","level":"2","selected":"true"}]},
+        "childVector": {"node":{"type":"rectangle","id":"JiNFZ","x":64,"y":148,"name":"R144 Vector","fill":"#CCCCCC","width":203,"height":82},"nodeSha256":"fcb9890d3b46eb0844c8513243822df438e662547daf0d779ba5322f4b8b80d1","layers":[{"label":"R144 Frame","level":"1","selected":"false"},{"label":"R144 Vector","level":"2","selected":"true"},{"label":"ECHO 144","level":"2","selected":"false"}]},
+        "canvasLabel": {"rgb":[61,153,255],"cssBox":[365,193,91,19],"devicePixels":5675,"text":"ascii-echo.glsl","clickedAt":[410.5,202.5],"fields":[["Rows","68",[709.047,412,20.953,24]],["Key","1.00",[702.063,444,27.938,24]],["Gain","1.30",[702.063,476,27.938,24]],["Shimmer","0.50",[702.063,508,27.938,24]],["Stars","0.50",[702.063,540,27.938,24]],["Echo","0.60",[702.063,572,27.938,24]],["Speed","1.00",[702.063,604,27.938,24]],["Use paper colour","1.00",[702.063,740,27.938,24]]],"bodySubset":["Used in this file","u_backdrop","Rows","Source colour"],"openedInspector":"937975cad2cf8ce8449fb2980d3fa5d6d127af08f737134d87493584bb16c3d4","escapedInspector":"4bb3aa32f0489bc93aca8b8dc1249d9a6555e1596d78104d18c51b2f7e590b07","effectsRestored":[547,720,38.125,16],"copyUnchanged":true},
+        "inspector": {"selectionName":"R144 Frame","zoom":"100%","headings":{"Fill":[547,605,15.344,16],"Stroke":[547,681,34.969,16],"Effects":[547,720,38.125,16]},"visibleRows":[["E6DFD5",[547,630,90,24]],["ascii-echo.glsl",[547,745,139,24]]],"focus":"BODY","sha256":"3da2115022098ffa07ff2befba842f6c261e80ec698f4aec8eb997dec77ba5a7"},
+        "pixels": {"after":{"blackGlyph":{"devicePixels":6429,"changed":6429,"maxDelta":234},"blankInsideTextBox":{"devicePixels":24574,"changed":24574,"maxDelta":230},"solidVector":{"devicePixels":15232,"changed":15232,"maxDelta":204},"framePaperAwayFromText":{"devicePixels":4352,"changed":4352,"maxDelta":230},"outside":{"devicePixels":6840,"changed":0,"maxDelta":0}},"later":{"blackGlyph":{"devicePixels":6429,"changed":6429,"maxDelta":156},"blankInsideTextBox":{"devicePixels":24574,"changed":24574,"maxDelta":230},"solidVector":{"devicePixels":15232,"changed":15232,"maxDelta":204},"framePaperAwayFromText":{"devicePixels":4352,"changed":4352,"maxDelta":230},"outside":{"devicePixels":6840,"changed":0,"maxDelta":0}},"undo":{"blackGlyph":{"devicePixels":6429,"changed":0,"maxDelta":0},"blankInsideTextBox":{"devicePixels":24574,"changed":0,"maxDelta":0},"solidVector":{"devicePixels":15232,"changed":0,"maxDelta":0},"framePaperAwayFromText":{"devicePixels":4352,"changed":0,"maxDelta":0},"outside":{"devicePixels":6840,"changed":0,"maxDelta":0}},"motion":{"devicePixels":288684,"changed":5324,"maxDelta":197}},
+        "pngSha256": {"before-frame-effect":"b20efe3bb1b7f038e2b7bd54a65c09501aebe7e4f7122a69ea830053caa15e43","after-frame-effect":"3da2115022098ffa07ff2befba842f6c261e80ec698f4aec8eb997dec77ba5a7","moving-frame-effect":"c1d7b705b5c5a2a1223649b09f92df473f464310b0ed5772e7b055005c45a1c1","undo-frame-effect":"7564408b1e848af97f38088dafc8ab8485ff80268327453e91aad7df6f6cf4d0"}
+      }
+    }
+  },
+  "crops": {
+    "menus.png": "b7918303dc8157f37e42e6c1fbbde5c062a056ddb80e7981ee8cc21084a7169f",
+    "frame.png": "4196c7f1d1ff9826cf6ec25f8afc274866be0ea457fde43df535f574d8cafe92",
+    "controls.png": "750e04989ae084bb29c6c4e13bc7b8f5d335ce616d24a1f4da3fa28caf33bd95",
+    "inspector.png": "244eb00d16c8c0e0c248b159e007ec7fa858e9b488ab7c34ae3ca3d97712d930",
+    "badge.png": "cb2d8f67cb5fe55481392c6af88e8940a5ea4a4126f2ac6725acce20785e617a"
+  },
+  "probes": {
+    "blackGlyph": [169,266,225,58],
+    "blankInsideTextBox": [177,272,190,42],
+    "solidVector": [226,386,112,34],
+    "framePaperAwayFromText": [155,350,34,32],
+    "outside": [77,317,30,57]
+  },
+  "registration": {
+    "canvasFrameCss": [138,218,318,275],
+    "devicePixelRatio": 2,
+    "rule": "CSS rectangles scaled once into the unscaled screenshot; RGB max delta > 2 marks change"
+  }
+}

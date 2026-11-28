@@ -1,0 +1,52 @@
+{
+  "version": "1.0.0",
+  "children": [],
+  "pages": [
+    {
+      "id": "r144-page",
+      "name": "Goodies effect witness",
+      "children": [
+        {
+          "type": "frame",
+          "id": "r144-frame",
+          "name": "R144 Frame",
+          "x": 80,
+          "y": 110,
+          "width": 318,
+          "height": 275,
+          "layout": "none",
+          "clipContent": true,
+          "fill": [{"type": "solid", "color": "#E6DFD5"}],
+          "effects": [{"type": "shadow", "offsetX": 0, "offsetY": 4, "blur": 4, "spread": 0, "color": "#00000040"}],
+          "children": [
+            {
+              "type": "text",
+              "id": "r144-text",
+              "name": "ECHO 144",
+              "x": 34,
+              "y": 49,
+              "width": 203,
+              "height": 51,
+              "textGrowth": "fixed-width-height",
+              "content": "ECHO 144",
+              "fontFamily": "Inter",
+              "fontSize": 42,
+              "fill": [{"type": "solid", "color": "#000000"}]
+            },
+            {
+              "type": "rectangle",
+              "id": "r144-vector",
+              "name": "R144 Vector",
+              "x": 64,
+              "y": 148,
+              "width": 203,
+              "height": 82,
+              "children": [],
+              "fill": [{"type": "solid", "color": "#CCCCCC"}]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
