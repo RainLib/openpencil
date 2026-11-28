@@ -38,7 +38,7 @@ ready "http://127.0.0.1:$play_port/build-manifest.json" "${pids[0]}"
 node docs/testing/r15-play-frame-owner/replay.mjs "http://127.0.0.1:$play_port" "$out/play" --play-only >"$out/play.log" 2>&1
 python3 "$here/check-play.py" "$out/play" >"$out/play-summary.json"
 
-node docs/testing/r66-slides-selection/replay.mjs "$site/pkg" "$out/r66" >"$out/r66.log" 2>&1
+node docs/testing/r66-slides-selection/replay.mjs "$site/pkg" "$out/r66" "${OPENPENCIL_R66_MODE:-verify}" >"$out/r66.log" 2>&1
 node docs/testing/r68-file-selection/replay.mjs "$site/pkg" "$out/r68" >"$out/r68.log" 2>&1
 
 r48=docs/testing/r48-deck-fallback

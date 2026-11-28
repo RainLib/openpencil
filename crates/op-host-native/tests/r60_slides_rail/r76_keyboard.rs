@@ -2,6 +2,7 @@ use super::*;
 use serde_json::{json, Value};
 
 const PORTRAIT: &str = include_str!("../../../../docs/testing/r69-slides-framing/portrait.op");
+const LONG: &str = include_str!("../../../../docs/testing/r76-slides-keyboard/long.op");
 
 fn observed(host: &mut WidgetHostNative, view: (f32, f32)) -> Value {
     let tree = tree(host, view);
@@ -116,7 +117,7 @@ fn plain_arrows_select_by_authored_order_with_editable_focus_and_no_history() {
 #[test]
 fn native_arrows_reveal_the_next_row_across_a_long_rail_and_wrap() {
     let view = VIEWS[1];
-    let mut host = new_host(true);
+    let mut host = host_from_sample(LONG);
     paint(&mut host, view, "");
     let a = center(named(&tree(&mut host, view), "R48 A").1);
     pointer(&mut host, view, a);
@@ -124,7 +125,7 @@ fn native_arrows_reveal_the_next_row_across_a_long_rail_and_wrap() {
     for _ in 0..10 {
         assert!(host.apply_slides_key("ArrowDown", false));
     }
-    selected_and_focused(&mut host, view, "Slide 11", "r60-extra-11");
+    selected_and_focused(&mut host, view, "R48 K", "r76-k");
     let bottom = observed(&mut host, view);
     assert!(bottom["scroll"].as_f64().unwrap() > 500.0);
     paint(&mut host, view, "r76-last-row");
@@ -135,7 +136,7 @@ fn native_arrows_reveal_the_next_row_across_a_long_rail_and_wrap() {
     assert_eq!(first.y1 - first.y0, 160.0, "first card is fully revealed");
     assert!(top["scroll"].as_f64().unwrap() < bottom["scroll"].as_f64().unwrap());
     assert!(host.apply_slides_key("ArrowUp", false));
-    selected_and_focused(&mut host, view, "Slide 11", "r60-extra-11");
+    selected_and_focused(&mut host, view, "R48 K", "r76-k");
     assert_eq!(host.editor_state().doc, doc);
     assert!(host.editor_state().history.past.is_empty());
     eprintln!(
@@ -153,6 +154,21 @@ fn a_row_arrow_can_take_over_its_click_camera_but_not_the_name_or_layers() {
     let doc = host.editor_state().doc.clone();
     let c = center(named(&tree(&mut host, view), "R48 C").1);
     pointer(&mut host, view, c);
+    assert!(host.editor_state().editor_ui.slide_camera.is_some());
+    let prior = host.editor_state().viewport;
+    let mut surface =
+        surfaces::raster_n32_premul(((view.0 * 2.0) as i32, (view.1 * 2.0) as i32)).unwrap();
+    surface.canvas().scale((2.0, 2.0));
+    let mut backend = NativeBackend::with_dpi(2.0);
+    for now in [7010, 7090] {
+        host.set_now_ms(now);
+        host.paint(
+            &mut NativeFrameBackend::new(&mut backend, surface.canvas()),
+            view.0,
+            view.1,
+        );
+    }
+    assert_ne!(host.editor_state().viewport, prior);
     assert!(host.editor_state().editor_ui.slide_camera.is_some());
     assert!(host.apply_slides_key("ArrowUp", false));
     selected_and_focused(&mut host, view, "R48 A", "r48-a");

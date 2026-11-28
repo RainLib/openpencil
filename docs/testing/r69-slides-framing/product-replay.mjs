@@ -11,13 +11,14 @@ import {until,withChrome} from '../../../tools/replay-layer-tree-browser.mjs';
 import {fixture,get,repo} from '../r60-slides-rail/harness.mjs';
 import {photograph} from './optics.mjs';
 import {framingDraft,portraitFixture,sizes} from './matrix.mjs';
+import {append,longFixture} from '../r76-slides-keyboard/long-draft.mjs';
 
 const [bundleArg,dir,size,shape='original',lane='after',probe]=process.argv.slice(2);
-assert(bundleArg&&dir&&sizes[size]&&['original','portrait'].includes(shape)&&
-  ['before','after'].includes(lane)&&(!probe||['--r72','--r73'].includes(probe)),
-  'Usage: product-replay.mjs /staged/pkg /new-output wide|narrow|holdout original|portrait before|after [--r72|--r73]');
+assert(bundleArg&&dir&&sizes[size]&&(['original','portrait'].includes(shape)||shape==='long'&&probe==='--r76')&&
+  ['before','after'].includes(lane)&&(!probe||['--r72','--r73','--r76'].includes(probe)),
+  'Usage: product-replay.mjs /staged/pkg /new-output wide|narrow|holdout original|portrait|long before|after [--r72|--r73|--r76]');
 const [w,h,dpr]=sizes[size];
-const bundle=await realpath(bundleArg),out=resolve(dir),spec=framingDraft(shape);
+const bundle=await realpath(bundleArg),out=resolve(dir),spec=shape==='long'?append(framingDraft('original')):framingDraft(shape);
 const rectMid=([x,y,r,b])=>[(x+r)/2,(y+b)/2];
 const phase={};
 await mkdir(out);
@@ -26,7 +27,7 @@ const file=join(scratch,'scratch.op');
 const daemon=resolve(process.env.OPENPENCIL_REPLAY_DAEMON??'target/debug/op-host-web-server');
 let child;
 try {
-  const disk=await readFile(shape==='original'?fixture:portraitFixture);
+  const disk=await readFile(shape==='portrait'?portraitFixture:shape==='long'?longFixture:fixture);
   await writeFile(file,disk);
   child=spawn(daemon,['--serve-web','--managed','--port','0','--file',file,'--config-root',join(scratch,'config')],{
     cwd:repo,env:{...process.env,OPENPENCIL_WEB_BUNDLE_DIR:bundle,
@@ -103,7 +104,11 @@ async function run(b,base,disk) {
     return {boxes,bytes:bytes.length};
   }
   async function finish(original) {
-    assert.deepEqual(await apiDocument(),original,'camera/input did not edit JSON');
+    // R76 also deliberately probes legacy fallthrough to canvas nudge.
+    // Record an observed edit even when the actor has not mirrored its Undo.
+    if(probe!=='--r76') {
+      assert.deepEqual(await apiDocument(),original,'camera/input did not edit JSON');
+    }
     assert.deepEqual(await readFile(file),disk,'file bytes unchanged');
     trace.contexts=await b.js('r69.contexts');
     assert(trace.contexts.some(c=>/^webgl2?$/.test(c.kind)&&c.ok),'real CanvasKit GL context');
@@ -142,8 +147,9 @@ async function run(b,base,disk) {
     await hit('Slides','button');await until(()=>find('R48 A','treeitem'),'actual Slides rail');
     const original=await apiDocument();
     if(probe) {
-      const {exercise}=probe==='--r73'?await import('../r73-slides-camera/product-cases.mjs'):
-        await import('../r72-slides-escape/product-cases.mjs');
+      const {exercise}=probe==='--r76'?await import('../r76-slides-keyboard/cases.mjs'):
+        probe==='--r73'?await import('../r73-slides-camera/product-cases.mjs'):
+          await import('../r72-slides-escape/product-cases.mjs');
       trace.measures=await exercise({b,out,lane,size,shape,spec,view:[w,h,dpr],record,select,hit,find,focus,wheel,
         mirror,apiState,downloadSelected});
       await finish(original);

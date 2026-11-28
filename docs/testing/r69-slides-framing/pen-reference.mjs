@@ -9,11 +9,13 @@ import {button,click,clickControl,evaluate,key,move,observe,snapshot} from '../r
 import {chrome,json,media,viewport,wide} from '../r32-presentation-camera/capture.mjs';
 import {photograph} from './optics.mjs';
 import {framingDraft,palette,sizes} from './matrix.mjs';
+import {append,extraFill} from '../r76-slides-keyboard/long-draft.mjs';
 
 const [dir,size,shape='original',probe]=process.argv.slice(2);
-assert(dir&&sizes[size]&&['original','portrait'].includes(shape)&&(!probe||['--r72','--r72-sweep','--r73'].includes(probe)),
-  'Usage: pen-reference.mjs /new-output wide|narrow|holdout original|portrait [--r72|--r72-sweep|--r73]');
-const out=resolve(dir), view=sizes[size], spec=framingDraft(shape);
+assert(dir&&sizes[size]&&(['original','portrait'].includes(shape)||shape==='long'&&probe==='--r76')&&
+  (!probe||['--r72','--r72-sweep','--r73','--r76'].includes(probe)),
+  'Usage: pen-reference.mjs /new-output wide|narrow|holdout original|portrait|long [--r72|--r72-sweep|--r73|--r76]');
+const out=resolve(dir), view=sizes[size], spec=shape==='long'?append(framingDraft('original')):framingDraft(shape);
 const primary=process.platform==='darwin'?4:2, phases={};
 await mkdir(out);
 const b=await openChrome(chrome,out);
@@ -43,9 +45,9 @@ async function build() {
     if(i) {await press('d',primary);await sleep(325);}
     const [x,y,w,h]=spec.boards[id];
     for(const [j,v] of [[0,named(id)],[1,x],[2,y],[4,w],[5,h]])await field(j,v);
-    const fill=(await fields()).findIndex(f=>/^#?(FFFFFF|F27264|45BB89|70A9F8)$/i.test(f.value));
+    const fill=(await fields()).findIndex(f=>/^#?(FFFFFF|F27264|45BB89|70A9F8|D9A545)$/i.test(f.value));
     assert(fill>5);
-    await field(fill,palette[id].slice(1));
+    await field(fill,(palette[id]??extraFill).slice(1));
   }
 }
 
@@ -70,7 +72,7 @@ function instrument() {
   }
   window.r69={
     ui(){
-      const input=[...document.querySelectorAll('input')].find(e=>/^R48 [ACB]$/.test(e.value)&&rect(e)[2]>12);
+      const input=[...document.querySelectorAll('input')].find(e=>/^R48 [A-K]$/.test(e.value)&&rect(e)[2]>12);
       const buttons=[...document.querySelectorAll('button,[role=button]')].map(describe);
       const inspectorTrigger=buttons.find(e=>/inspector|properties.panel/i.test([e.label,e.title].join(' '))&&
         e.rect[0]>innerWidth-465&&e.rect[1]>50&&e.rect[1]<95);
@@ -193,11 +195,12 @@ try {
   await ev(`(${instrument})()`);
 
   if(probe) {
-    const cases=probe==='--r73'?await import('../r73-slides-camera/pen-curves.mjs'):
+    const cases=probe==='--r76'?await import('../r76-slides-keyboard/cases.mjs'):
+      probe==='--r73'?await import('../r73-slides-camera/pen-curves.mjs'):
       await import('../r72-slides-escape/pen-cases.mjs');
     const run=probe==='--r72-sweep'?cases.sweep:cases.exercise;
     const measures=await run({
-      b,out,view,size,shape,record,select,press,point,control,find,wheel,selectedPdf,
+      b,out,view,size,shape,record,select,press,point,control,find,wheel,selectedPdf,fields,
     });
     await json(out,'complete.json',{view,shape,spec,phases,measures,browser:b.meta,
       offline:!(await snapshot(b)).online});

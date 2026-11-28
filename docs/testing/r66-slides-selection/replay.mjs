@@ -9,7 +9,7 @@ import {get, withDaemon} from '../r60-slides-rail/harness.mjs';
 import {photograph} from '../r48-deck-fallback/optics.mjs';
 
 const [bundle, output, mode='verify']=process.argv.slice(2);
-assert(bundle && output && ['verify','before'].includes(mode),'Usage: replay.mjs /bundle/pkg /output [verify|before]');
+assert(bundle && output && ['verify','before','r76'].includes(mode),'Usage: replay.mjs /bundle/pkg /output [verify|before|r76]');
 const out=resolve(output), old=mode==='before', primary=process.platform==='darwin'?4:2;
 const views=[[1298,1029],[820,900]];
 const center=([x0,y0,x1,y1])=>[(x0+x1)*.5,(y0+y1)*.5];
@@ -151,8 +151,13 @@ async function run(b,base,file,scratch,view,longer) {
     await b.cdp('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:dir});
     await hit('Export PDF','button');
     await hit('Export selected slides (1)','menuitem');
-    const pdf=await until(async()=> (await readdir(dir)).find(n=>n.endsWith('.pdf')),'real selected PDF',13000);
-    const bytes=await readFile(join(dir,pdf)), raw=bytes.toString('latin1');
+    const {pdf,bytes,raw}=await until(async()=>{
+      const pdf=(await readdir(dir)).find(n=>n.endsWith('.pdf'));
+      if(!pdf)return false;
+      const bytes=await readFile(join(dir,pdf)).catch(()=>null);
+      const raw=bytes?.toString('latin1');
+      return raw?.startsWith('%PDF-')&&/%%EOF\s*$/.test(raw)&&{pdf,bytes,raw};
+    },'completed selected PDF',13000);
     const boxes=[...raw.matchAll(/\/MediaBox\s*\[([^\]]+)\]/g)].map(m=>m[1].trim().split(/\s+/).map(Number));
     assert.deepEqual(boxes,old?[[0,0,630,420]]:[[0,0,500,260]]);
     assert.equal([...raw.matchAll(/\/Type\s*\/Page\b/g)].length,1);
@@ -181,15 +186,18 @@ async function run(b,base,file,scratch,view,longer) {
     await b.key('Escape'); await until(async()=> (await active()).id!=='op-ime-input','Inspector releases focus');
     await record('inspector-esc',ids(selected));
 
-    // R60 kept separate keyboard framing. Arrow focus and Enter must not
-    // acquire the document-selection side effect added to a mouse click.
+    // R76 adds arrow selection but keeps Enter as semantic framing.
+    // Check the expected result for the editor generation under test.
     await b.click(c);
     await b.key('ArrowUp','ArrowUp'); await focusOn(name('A'));
-    await record('arrow-focus',ids(selected));
+    const arrowSelection=mode==='r76'?'A':selected;
+    await record('arrow-focus',ids(arrowSelection));
     await b.key('Enter','Enter');
-    await record('keyboard-frame',ids(selected));
+    await record('keyboard-frame',ids(arrowSelection));
+    assert.deepEqual(await document(),original);
 
     await b.click(c);
+    if(mode==='r76')await delay(100); // let the independent R73 click finish before drag
     const from=await target('A'), to=await target('C'); to[1]+=37;
     const beforeDrag=await record('before-drag',ids(selected));
     await b.drag(from,to,{mid:()=>record('drag-held',ids(selected))});
