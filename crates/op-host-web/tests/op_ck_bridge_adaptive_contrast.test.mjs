@@ -46,7 +46,7 @@ function tryMask(bridge, dpr, pitch, phase, opacity, mask = MASK) {
 
 // Same production bridge and pinned CanvasKit as in the browser. This test
 // substitutes the DOM surface selection so it can also exercise raster alpha.
-async function withSurface(dpr, run, { supported = true, blender = BLENDER } = {}) {
+async function withSurface(dpr, run, { supported = true, blender = BLENDER, displayDpr = dpr } = {}) {
   const info = {
     width: width * dpr,
     height: height * dpr,
@@ -68,7 +68,10 @@ async function withSurface(dpr, run, { supported = true, blender = BLENDER } = {
     calls.shader++;
     return CK.RuntimeEffect.Make(...args);
   };
-  const canvasElement = { getContext: () => null };
+  const canvasElement = {
+    getContext: () => null,
+    ownerDocument: { defaultView: { devicePixelRatio: displayDpr } },
+  };
   globalThis.document = {
     getElementById: () => canvasElement,
     createElement: () => canvasElement,
@@ -165,6 +168,35 @@ test('opacity is applied once and straight RGB is classified without changing al
     fits(at(28, 11), [195, 195, 195, 128], 2);
     assert.deepEqual(at(44, 11), [0, 0, 0, 0], 'zero-alpha destination is a no-op');
   });
+});
+
+test('the supersampled editor uses the same coverage in every backing pixel of one display pixel', async () => {
+  await withSurface(2, (render, calls) => {
+    const displayPixel = (at, x, y, expected) => {
+      for (const dy of [0, 1]) for (const dx of [0, 1]) {
+        assert.deepEqual(at(x * 2 + dx, y * 2 + dy), expected);
+      }
+    };
+    for (const pitch of [8, 16]) {
+      const { at } = render((op) => {
+        fillSwatches(op);
+        assert(tryMask(op, 2, pitch, [8, 8], 0.15));
+      });
+      // Aligned arms and their crossing must survive any 2:1 downsample.
+      for (const [x, y] of [[12, 11], [16, 14], [12, 14]]) {
+        displayPixel(at, x, y, bytes('131313'));
+      }
+      displayPixel(at, 16, 11, bytes('000000'));
+    }
+    const { at } = render((op) => {
+      op.fillRect(...rect, 0, 0, 0, 1);
+      assert(tryMask(op, 2, 16.62, [1.902, 1.902], 0.15));
+    });
+    displayPixel(at, 5, 13, [23, 23, 23, 255]);
+    displayPixel(at, 6, 13, [15, 15, 15, 255]);
+    displayPixel(at, 5, 8, [23, 23, 23, 255]);
+    assert.deepEqual(calls, { blender: 1, shader: 2 }, 'mask and display sampler compile once each');
+  }, { displayDpr: 1 });
 });
 
 test('missing APIs or rejected programs leave the canvas unchanged for the Rust fallback', async () => {

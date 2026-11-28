@@ -137,6 +137,9 @@ for (const [lane,w,h,blankBox,selectedBox] of [
       await dismiss(blankBox);
 
       await tap('Sidebar');
+      await until(async()=>(await by(3010)).box[0]>200,'sidebar expansion');
+      await delay(300);
+      await b.stable();
       await tap('R82 Rectangle');
       await sel(['r82-box']);
       await tap('Sidebar');

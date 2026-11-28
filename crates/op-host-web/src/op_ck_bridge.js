@@ -30,7 +30,7 @@ export function setTexturePipelineFactory(factory) {
 }
 
 export function setAdaptiveContrastMaskFactory(factory, blenderSksl) {
-  createAdaptiveContrastMask = (CK, makeMask) => factory(CK, makeMask, blenderSksl);
+  createAdaptiveContrastMask = (CK, makeMask, displayScale) => factory(CK, makeMask, blenderSksl, displayScale);
 }
 
 const TEXT_SCALE_STEPS_PER_OCTAVE = 4;
@@ -330,7 +330,9 @@ export async function opCkInit(canvasId) {
   const runtimeEffects = opCkCreateRuntimeEffectCache(CK);
   const makeRectShader = (sksl, names, values, arities, x, y, w, h) =>
     opCkMakeRuntimeShaderForRect(runtimeEffects.get(sksl), names, values, arities, x, y, w, h);
-  const paintAdaptiveContrastMask = createAdaptiveContrastMask?.(CK, makeRectShader);
+  const paintAdaptiveContrastMask = createAdaptiveContrastMask?.(
+    CK, makeRectShader, () => el.ownerDocument?.defaultView?.devicePixelRatio,
+  );
 
   const systemTypefaces = [];
   const systemTypefaceKeys = new Set();
