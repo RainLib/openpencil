@@ -52,3 +52,12 @@ bash scripts/cargo-local-verify.sh test --locked -p op-host-native --features gl
 bash scripts/cargo-local-verify.sh test --locked -p op-host-native --features gl-host --lib r110_native_backspace
 node docs/testing/r114-held-move-escape/replay.mjs candidate "$proof" "$CANDIDATE_PKG" "$DAEMON" "$CANDIDATE_SHA"
 ```
+
+The build-owning checkout later ran the candidate replay against Wasm
+`8ec92e18270880040b4eaea0cf8319ec79018fa2ab28bbc3d36915aabc8f93ca`.
+All 11 control combinations at each viewport passed, including both
+after-Escape cancellation controls, the one-Undo empty selection, and each
+private file save and cold reopen. Eight focused core and eight focused
+Native gesture tests also passed. The resize freezing and held translation
+are available to try on the Move witness page of the independent 4312
+preview. [Integrated browser receipt](../r115-canvaskit-bridge/integrated-observed.json)

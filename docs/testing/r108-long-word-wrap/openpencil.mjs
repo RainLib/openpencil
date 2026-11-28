@@ -28,8 +28,8 @@ const replace=(source,seam,edit)=>{
   return source.replace(seam,()=>edit(seam));
 };
 const normal=r112?r112Matrix.map(s=>({...s,widths:s.widths.filter(Number.isInteger)})):matrix;
-// The current web W input filters its decimal point. Seed these rows in the
-// disposable .op so the replay can verify the actual fractional geometry.
+// Preserve the R112 matrix's fixture-based decimal controls. Its old baseline
+// filtered the point; R116 separately verifies actual decimal input.
 const decimals=r112?r112Matrix.flatMap(s=>s.widths.filter(w=>!Number.isInteger(w)).map(w=>({
   ...s,id:s.id+'-seed-'+w,originId:s.id,seeded:w,widths:[w],
 }))):[];

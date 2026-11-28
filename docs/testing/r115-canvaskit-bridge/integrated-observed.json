@@ -1,0 +1,629 @@
+{
+  "build": {
+    "source": "2828e5e36ba0109f9bd8fe5f58d5a2988ab3e9de",
+    "wasm": "8ec92e18270880040b4eaea0cf8319ec79018fa2ab28bbc3d36915aabc8f93ca",
+    "gzipBytes": 6273654,
+    "envImports": 0,
+    "snippetModules": 4,
+    "wasmBundleDirectory": "target/web-package-latest",
+    "hostDaemonSha256": "9f899b88efec32aa776fb139c4362a435f8a486c9dbddf4a3fa528a8e417af72",
+    "modes": [
+      "pure CanvasKit",
+      "daemon root"
+    ],
+    "sharedTarget": "target"
+  },
+  "canvas": {
+    "caseCount": 40,
+    "savedAutoAxes": 13,
+    "matchedInter": "0be2399ea925f1f83ff974764761da9860ec50742ed29a5d4c1ffd0c5c7ac3a8",
+    "metricSamples": [
+      {
+        "id": "alignment16",
+        "requested": 67.99,
+        "box": [
+          67.99,
+          38
+        ],
+        "runs": [
+          "alignme",
+          "nt"
+        ]
+      },
+      {
+        "id": "alignment16",
+        "requested": 68.01,
+        "box": [
+          68.01,
+          38
+        ],
+        "runs": [
+          "alignmen",
+          "t"
+        ]
+      },
+      {
+        "id": "alignment16",
+        "requested": 73.99,
+        "box": [
+          73.99,
+          38
+        ],
+        "runs": [
+          "alignmen",
+          "t"
+        ]
+      },
+      {
+        "id": "one-cluster16",
+        "requested": 38.01,
+        "box": [
+          38.01,
+          57
+        ],
+        "runs": [
+          "Go al",
+          "ignm",
+          "ent"
+        ]
+      },
+      {
+        "id": "alignment24",
+        "requested": 103.01,
+        "box": [
+          103.01,
+          58
+        ],
+        "runs": [
+          "alignmen",
+          "t"
+        ]
+      },
+      {
+        "id": "alignment16",
+        "requested": 74,
+        "box": [
+          74,
+          19
+        ],
+        "runs": [
+          "alignmen"
+        ]
+      }
+    ]
+  },
+  "fractional": [
+    {
+      "viewport": [
+        1298,
+        1029,
+        2
+      ],
+      "registeredFont": "0be2399ea925f1f83ff974764761da9860ec50742ed29a5d4c1ffd0c5c7ac3a8",
+      "edits": 12,
+      "trustedEvents": 48,
+      "saveStatus": 200,
+      "saveSha256": "645c7424d76b764060400e788881c2490174cfecd1d943b93903f2e4c88944e0",
+      "geometry": [
+        130.25,
+        -12.75,
+        68.123456,
+        42.25
+      ],
+      "reopened": true,
+      "renderedLabels": [
+        {
+          "field": "W",
+          "label": "67.99",
+          "width": 67.99,
+          "runs": [
+            "alignme",
+            "nt"
+          ]
+        },
+        {
+          "field": "W",
+          "label": "68",
+          "width": 68,
+          "runs": [
+            "alignme",
+            "nt"
+          ]
+        },
+        {
+          "field": "W",
+          "label": "68",
+          "width": 68.000001,
+          "runs": [
+            "alignmen",
+            "t"
+          ]
+        },
+        {
+          "field": "W",
+          "label": "68",
+          "width": 68.000001,
+          "runs": [
+            "alignmen",
+            "t"
+          ]
+        },
+        {
+          "field": "W",
+          "label": "68.01",
+          "width": 68.01,
+          "runs": [
+            "alignmen",
+            "t"
+          ]
+        },
+        {
+          "field": "W",
+          "label": "68.13",
+          "width": 68.125,
+          "runs": [
+            "alignmen",
+            "t"
+          ]
+        },
+        {
+          "field": "W",
+          "label": "68.12",
+          "width": 68.123456,
+          "runs": [
+            "alignmen",
+            "t"
+          ]
+        },
+        {
+          "field": "H",
+          "label": "42.13",
+          "width": 68.123456,
+          "runs": null
+        },
+        {
+          "field": "X",
+          "label": "130.25",
+          "width": 68.123456,
+          "runs": null
+        },
+        {
+          "field": "Y",
+          "label": "-12.75",
+          "width": 68.123456,
+          "runs": null
+        }
+      ]
+    },
+    {
+      "viewport": [
+        931,
+        1029,
+        2
+      ],
+      "registeredFont": "0be2399ea925f1f83ff974764761da9860ec50742ed29a5d4c1ffd0c5c7ac3a8",
+      "edits": 12,
+      "trustedEvents": 48,
+      "saveStatus": 200,
+      "saveSha256": "645c7424d76b764060400e788881c2490174cfecd1d943b93903f2e4c88944e0",
+      "geometry": [
+        130.25,
+        -12.75,
+        68.123456,
+        42.25
+      ],
+      "reopened": true,
+      "renderedLabels": [
+        {
+          "field": "W",
+          "label": "67.99",
+          "width": 67.99,
+          "runs": [
+            "alignme",
+            "nt"
+          ]
+        },
+        {
+          "field": "W",
+          "label": "68",
+          "width": 68,
+          "runs": [
+            "alignme",
+            "nt"
+          ]
+        },
+        {
+          "field": "W",
+          "label": "68",
+          "width": 68.000001,
+          "runs": [
+            "alignmen",
+            "t"
+          ]
+        },
+        {
+          "field": "W",
+          "label": "68",
+          "width": 68.000001,
+          "runs": [
+            "alignmen",
+            "t"
+          ]
+        },
+        {
+          "field": "W",
+          "label": "68.01",
+          "width": 68.01,
+          "runs": [
+            "alignmen",
+            "t"
+          ]
+        },
+        {
+          "field": "W",
+          "label": "68.13",
+          "width": 68.125,
+          "runs": [
+            "alignmen",
+            "t"
+          ]
+        },
+        {
+          "field": "W",
+          "label": "68.12",
+          "width": 68.123456,
+          "runs": [
+            "alignmen",
+            "t"
+          ]
+        },
+        {
+          "field": "H",
+          "label": "42.13",
+          "width": 68.123456,
+          "runs": null
+        },
+        {
+          "field": "X",
+          "label": "130.25",
+          "width": 68.123456,
+          "runs": null
+        },
+        {
+          "field": "Y",
+          "label": "-12.75",
+          "width": 68.123456,
+          "runs": null
+        }
+      ]
+    },
+    {
+      "viewport": [
+        931,
+        1029,
+        2
+      ],
+      "registeredFont": null,
+      "edits": 12,
+      "trustedEvents": 48,
+      "saveStatus": 200,
+      "saveSha256": "645c7424d76b764060400e788881c2490174cfecd1d943b93903f2e4c88944e0",
+      "geometry": [
+        130.25,
+        -12.75,
+        68.123456,
+        42.25
+      ],
+      "reopened": true,
+      "renderedLabels": null
+    }
+  ],
+  "heldMove": [
+    {
+      "view": [
+        1298,
+        1029,
+        2
+      ],
+      "scenarios": [
+        "blank-release",
+        "blank-escape",
+        "blank-blur",
+        "blank-escape-blur",
+        "blank-escape-press",
+        "blank-escape-return",
+        "corner-release",
+        "corner-escape",
+        "corner-blur",
+        "corner-escape-blur",
+        "corner-escape-press"
+      ],
+      "events": 360,
+      "blankAtEscape": [],
+      "cornerAtEscape": [],
+      "savedStatus": 200,
+      "saveSha256": "3a0104ec3beed82236347092819cf62bde087b411d120069178892ea31a00257",
+      "reopenedSelection": []
+    },
+    {
+      "view": [
+        820,
+        900,
+        2
+      ],
+      "scenarios": [
+        "blank-release",
+        "blank-escape",
+        "blank-blur",
+        "blank-escape-blur",
+        "blank-escape-press",
+        "blank-escape-return",
+        "corner-release",
+        "corner-escape",
+        "corner-blur",
+        "corner-escape-blur",
+        "corner-escape-press"
+      ],
+      "events": 360,
+      "blankAtEscape": [],
+      "cornerAtEscape": [],
+      "savedStatus": 200,
+      "saveSha256": "3a0104ec3beed82236347092819cf62bde087b411d120069178892ea31a00257",
+      "reopenedSelection": []
+    }
+  ],
+  "regressions": {
+    "r105": [
+      "default-single",
+      "inter-cold",
+      "inter-ready",
+      "inter-wrap-68",
+      "hard-breaks",
+      "after-typing"
+    ],
+    "r25": 4,
+    "r29": 39,
+    "grid": [
+      {
+        "dpr": 1,
+        "atThreshold": [
+          0,
+          0,
+          0
+        ],
+        "fade": [
+          13,
+          13,
+          13
+        ],
+        "panSamples": 31821,
+        "fractional": [
+          3,
+          35,
+          0
+        ],
+        "bridge": true,
+        "table": [
+          {
+            "zoom": 800,
+            "exact": 67,
+            "maxError": 1
+          },
+          {
+            "zoom": 1600,
+            "exact": 67,
+            "maxError": 1
+          }
+        ]
+      },
+      {
+        "dpr": 2,
+        "atThreshold": [
+          0,
+          0,
+          0
+        ],
+        "fade": [
+          6,
+          6,
+          6
+        ],
+        "panSamples": 101373,
+        "fractional": [
+          3,
+          35,
+          0
+        ],
+        "bridge": true,
+        "table": [
+          {
+            "zoom": 800,
+            "exact": 67,
+            "maxError": 1
+          },
+          {
+            "zoom": 1600,
+            "exact": 67,
+            "maxError": 1
+          }
+        ]
+      }
+    ],
+    "align": [
+      {
+        "stem": "wide-auto-width",
+        "mode": "verify",
+        "boxes": [
+          [
+            -117,
+            -216,
+            107,
+            62
+          ],
+          [
+            23,
+            -76,
+            130.09375,
+            19.200000762939453
+          ]
+        ],
+        "oldPixels": 0,
+        "moves": 10,
+        "right": {
+          "name": "Align right",
+          "actual": [
+            [
+              46.09375,
+              -216
+            ],
+            [
+              23,
+              -76
+            ]
+          ],
+          "expected": [
+            [
+              46.09375,
+              -216
+            ],
+            [
+              23,
+              -76
+            ]
+          ]
+        }
+      },
+      {
+        "stem": "wide-auto-height",
+        "mode": "verify",
+        "boxes": [
+          [
+            -117,
+            -216,
+            107,
+            62
+          ],
+          [
+            23,
+            -76,
+            68,
+            38
+          ]
+        ],
+        "oldPixels": 0,
+        "moves": 11,
+        "right": {
+          "name": "Align right",
+          "actual": [
+            [
+              -16,
+              -216
+            ],
+            [
+              23,
+              -76
+            ]
+          ],
+          "expected": [
+            [
+              -16,
+              -216
+            ],
+            [
+              23,
+              -76
+            ]
+          ]
+        }
+      },
+      {
+        "stem": "narrow-auto-width",
+        "mode": "verify",
+        "boxes": [
+          [
+            -83,
+            -189,
+            107,
+            62
+          ],
+          [
+            57,
+            -49,
+            130.09375,
+            19.200000762939453
+          ]
+        ],
+        "oldPixels": 0,
+        "moves": 10,
+        "right": {
+          "name": "Align right",
+          "actual": [
+            [
+              80.09375,
+              -189
+            ],
+            [
+              57,
+              -49
+            ]
+          ],
+          "expected": [
+            [
+              80.09375,
+              -189
+            ],
+            [
+              57,
+              -49
+            ]
+          ]
+        }
+      },
+      {
+        "stem": "narrow-auto-height",
+        "mode": "verify",
+        "boxes": [
+          [
+            -83,
+            -189,
+            107,
+            62
+          ],
+          [
+            57,
+            -49,
+            68,
+            38
+          ]
+        ],
+        "oldPixels": 0,
+        "moves": 11,
+        "right": {
+          "name": "Align right",
+          "actual": [
+            [
+              18,
+              -189
+            ],
+            [
+              57,
+              -49
+            ]
+          ],
+          "expected": [
+            [
+              18,
+              -189
+            ],
+            [
+              57,
+              -49
+            ]
+          ]
+        }
+      }
+    ],
+    "skiaSdkSource": "972076bc4",
+    "sdkBrowser": "sdk-observed.json"
+  }
+}

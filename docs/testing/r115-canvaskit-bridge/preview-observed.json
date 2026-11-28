@@ -1,0 +1,14 @@
+{
+  "origin": "http://127.0.0.1:4312/",
+  "served": {
+    "4310": "d056a968d866f5c277158141571ca17125b755913b15bf2c44add209d6fca281",
+    "4311": "4755667f34806cafc1bea183e8319d6da9488374069fbdf0aedbd4b8fb2ce68e",
+    "4312": "8ec92e18270880040b4eaea0cf8319ec79018fa2ab28bbc3d36915aabc8f93ca"
+  },
+  "pages": [
+    "Inspector decimals",
+    "Move witness"
+  ],
+  "mount": "ok",
+  "proof": "Fractional geometry"
+}

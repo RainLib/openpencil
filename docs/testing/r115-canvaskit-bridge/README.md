@@ -42,7 +42,7 @@ git diff --check 058d9a6f6 HEAD
 
 The R112 public font SHA-256 is `0be2399ea925f1f83ff974764761da9860ec50742ed29a5d4c1ffd0c5c7ac3a8`. The optional exact comparison needs those bytes and the original source file from the command above. The other Node gates do not need them.
 
-## Build-owner checks still open
+## Build-owner replay commands
 
 Run the standard bundle gate and native Web CanvasKit tests using the existing integration target. Check the emitted bundle and both smoke mounts against a private daemon. Then run the R105/R112 exact-line replay and R25/R29 trace replays on the compiled candidate, the texture/shader WebGL proof, and the R114 pointer smoke on the integrated branch. The source-only test does not validate emitted Rust/Wasm imports or a real browser's fetches. The Docker build/copy and generated Web SDK/DSH artifacts were not rebuilt here. The historical R112 in-memory Chrome metric replay still requires the exact pinned R103–R106 baseline artifact.
 
@@ -59,3 +59,44 @@ node tools/replay-text-metrics.mjs "$scratch/r25" "$candidate" verify
 OPENPENCIL_R29_PUBLIC_INTER="$inter" OPENPENCIL_R29_VERIFY=1 \
   node tools/replay-auto-leading-product.mjs "$scratch/r29" "$candidate"
 ```
+
+## Integrated product result
+
+The build-owning worktree compiled `2828e5e36` in the single root `target`
+with the fixed `web-package-next` staging directory. The final optimized Wasm
+is `8ec92e18270880040b4eaea0cf8319ec79018fa2ab28bbc3d36915aabc8f93ca`,
+with 0 `env.*` imports and 6,273,654 gzip bytes against a 6,291,456-byte cap.
+No secondary hash-named staging directory was left by the second build. All
+four generated snippets exactly matched source. The legacy-copy and generated
+Docker package graph checks were exercised locally without rebuilding a Linux
+container or publishing the SDK.
+
+The exact editor package mounted the pure CanvasKit smoke and the daemon
+editor. Browser replays passed 40 R112 text cases, 22 R114 held-pointer
+cases at two widths, 36 R116 input cases across two matched-font lanes and
+one stock lane, R104 at both widths and both automatic sizes, R105, R25 and
+39 R29 cases. R101 passed at both DPRs, with 67/68 exact swatches at both
+checked zoom stops and at most one channel code of difference. The changed
+Web paint order and shader source tests passed 22 and 4 cases respectively.
+The first product run caught a pixel-rounding issue between the loader and
+paint, fixed in `2828e5e36`, before this final run.
+
+A separately generated SDK from `972076bc4` requested all four identical
+modules and rendered a real document through the `Viewer` API in private
+Chrome. The pixel check sampled 4,968 points at the expected rectangle color.
+This checks emitted SDK Wasm and its browser seam, not a published npm
+package. [SDK receipt](sdk-observed.json) · [Editor receipt](integrated-observed.json)
+
+```sh
+bash scripts/cargo-local-verify.sh build --locked --release -p op-web-sdk \
+  --target wasm32-unknown-unknown --features canvaskit
+wasm-bindgen --target web --out-dir target/pen-alignment-r115-r116/sdk/pkg \
+  target/wasm32-unknown-unknown/release/op_web_sdk.wasm
+node docs/testing/r115-canvaskit-bridge/sdk-browser.mjs \
+  target/pen-alignment-r115-r116/sdk/pkg target/pen-alignment-r115-r116/sdk-browser.json
+```
+
+The verified editor bundle was moved to `target/web-package-latest` and is
+served at `http://127.0.0.1:4312/` with a separate sample document and
+configuration. The editor packages on 4310 and 4311 were not replaced.
+[Preview mount and asset pin](preview-observed.json)

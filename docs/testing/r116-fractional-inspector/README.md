@@ -27,11 +27,19 @@ OPENPENCIL_REPLAY_DAEMON=target/release/op-host-web-server \
   target/web-package-review target/pen-alignment-r116/baseline baseline 1298
 OPENPENCIL_REPLAY_DAEMON=target/release/op-host-web-server \
   node docs/testing/r116-fractional-inspector/openpencil.mjs \
-  target/web-package-next target/pen-alignment-r116/candidate verify 1298 \
+  target/web-package-latest target/pen-alignment-r116/candidate verify 1298 \
   target/pen-alignment-r116/pen/inter.ttf
 bash scripts/cargo-local-verify.sh test --locked --release -p op-editor-ui --lib
 ```
 
 候选脚本用面板真实控件提交、取消和撤销，用 File → Save 得到 200 后再用冷 daemon 打开磁盘副本。可选字体参数将 Pen 使用的同一份 Inter 仅换入私有浏览器的资源响应，记录实际绘制的字段标签和文本行。不写入构建包或原稿。省略最后一个参数可验证未拦截的正式包的数据路径，实拍标签和字行需带字体参数。
 
-[Pen 参考](pen-observed.json) · [旧包可信输入](baseline-observed.json)
+[Pen 参考](pen-observed.json) · [旧包宽窗](baseline-observed.json) · [旧包窄窗](baseline-narrow-observed.json)
+
+## 合流验收
+
+最终 Web 包在 1298 与 931 CSS px 两组同字体对照中，实际绘制 `67.99`、`68`、`68.000001`、`68.01`、`68.125` 和 `68.123456` 对应的标签与文本行。不同的原始宽度可以得到同一个标签和不同的折行。第三组使用未拦截的原包，输入、取消和撤销也通过。三组各有 12 次可信输入，真实 Save 都返回 200，冷开读回 `X130.25 / Y−12.75 / W68.123456 / H42.25`。未切 Fixed size 前，H 仍由文字测量且没有写入 `.op`。
+
+首轮正式包曾出现文档已写 `67.99`，布局引擎仍把它取整到 68，导致断行计划无法在画布复用。`2828e5e36` 让已经匹配的应急断行和画布共享同一个精确盒宽，也避免 Inspector 用取整值覆盖已明确输入的尺寸。另有 2,202 项编辑器 UI 和 278 项 loader 测试通过。 [最终 Web 回执](../r115-canvaskit-bridge/integrated-observed.json)
+
+桌面通过真实 `WidgetHostNative` 指针和键盘入口。排除普通字宽测量和笔画后发现，Skia 禁止 fallback 时，原有 default-only 字体集合在 W68 和 W69 实际都返回空的断行列表。同一已解析的 Inter 接入 asset 集合后，两组分别返回 `[0,7), [7,9)` 和 `[0,8), [8,9)`。`b2bff10c3` 只改应急断行的集合配置。正式 Native 测试通过真实宽度、保留 H 自动、重复焦点不改稿、一次 Undo、同字体两侧断行，以及 39 项旧行高样本。未重打桌面安装包。 [桌面诊断](native-font-manager-observed.json) · [桌面验收](native-observed.json)
