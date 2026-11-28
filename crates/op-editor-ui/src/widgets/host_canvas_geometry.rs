@@ -659,21 +659,19 @@ pub fn toggle_editor_sidebar(state: &mut EditorState) {
 /// hit-test must agree, so both read this one answer.
 pub fn status_bar_rect(state: &EditorState, viewport_w: f32, viewport_h: f32) -> Option<Rect> {
     let canvas = usable_canvas_rect(state, viewport_w, viewport_h);
-    let (canvas_left, canvas_top, canvas_w, canvas_h) = (
-        canvas.origin.x,
-        canvas.origin.y,
-        canvas.size.x,
-        canvas.size.y,
-    );
+    let canvas_right = if editor_workspace::active(state) {
+        EditorWorkspaceLayout::bottom_right(state, viewport_w)
+    } else {
+        canvas.origin.x + canvas.size.x
+    };
     let width = crate::widgets::status_bar::status_bar_width(state);
-    if canvas_w <= width + STATUS_INSET * 2.0 {
+    if canvas_right - canvas.origin.x <= width + STATUS_INSET * 2.0 {
         return None;
     }
-    let canvas_right = canvas_left + canvas_w;
     Some(Rect {
         origin: Point2D::new(
             canvas_right - width - STATUS_INSET,
-            canvas_top + canvas_h - STATUS_BAR_HEIGHT - STATUS_INSET,
+            canvas.origin.y + canvas.size.y - STATUS_BAR_HEIGHT - STATUS_INSET,
         ),
         size: Point2D::new(width, STATUS_BAR_HEIGHT),
     })

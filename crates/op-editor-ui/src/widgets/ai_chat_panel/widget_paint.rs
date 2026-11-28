@@ -21,9 +21,7 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
     }
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
-        if rect.size.y <= super::super::editor_workspace::COMPOSER_MIN_SIDE_HEIGHT
-            && self.workbench_composer_resting()
-        {
+        if self.docks_as_card(rect) {
             super::super::editor_composer_card::paint(self, cx, rect);
             return;
         }

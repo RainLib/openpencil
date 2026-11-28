@@ -178,6 +178,7 @@ jobs:
           cp -R crates/op-host-web/assets/canvaskit web-bundle/canvaskit
           for required in assets/prompt_center_previews assets/scene_template_previews \
                           assets/home_examples/coffee-demo.jpg \
+                          assets/shader_gallery \
                           assets/scene_templates assets/iconify-catalog-core.json \
                           assets/i18n; do
             test -e "web-bundle/$required" \

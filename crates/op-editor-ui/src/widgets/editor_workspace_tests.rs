@@ -105,10 +105,53 @@ fn halfway_motion_uses_one_clock_for_hit_boxes_composer_and_camera() {
             .composer
             .unwrap()
             .rect(&AIChatPlaceholder::from_editor(&state)),
-        Rect::xywh(214.5, 973.0, 640.0, 44.0)
+        Rect::xywh(215.0, 973.0, 639.0, 44.0)
     );
     assert_eq!(state.editor_ui.editor_chrome_motion.deadline(1250), None);
     assert!(editor_panel_chrome::inspector_button_at(&state, 1298.0, 1029.0).is_some());
+}
+
+#[test]
+fn floating_composer_uses_the_floor_available_to_the_current_tool() {
+    use crate::widgets::StatusBar;
+    use op_editor_core::{selection_scale::ScaleSelection, StatusBarButton, Tool};
+
+    let mut state = selected_editor();
+    state.editor_ui.sidebar_open = false;
+    let (w, h) = (820.0, 900.0);
+    let move_box = canvas_composer_rect(&state, w, h).unwrap();
+    let move_status = geometry::status_bar_rect(&state, w, h).unwrap();
+    assert_eq!(move_box, Rect::xywh(20.0, 844.0, 551.0, 44.0));
+    assert_eq!(move_status.origin.x + move_status.size.x, 583.0);
+    let overlaps = Point2D::new(520.0, 876.0);
+    assert!(move_box.contains(overlaps));
+    assert_eq!(
+        StatusBar::editor_pointer(&state, move_status, overlaps, (w, h), false),
+        (false, None)
+    );
+
+    let source = ScaleSelection::capture(&state, |_| state.selection_bounds());
+    assert!(source.is_some());
+    state.tool = Tool::Scale;
+    state.ui.scale_inspector.replace_source(source, false);
+    let scale_box = canvas_composer_rect(&state, w, h).unwrap();
+    let scale_status = geometry::status_bar_rect(&state, w, h).unwrap();
+    assert_eq!(scale_box, Rect::xywh(90.5, 844.0, 639.0, 44.0));
+    assert_eq!(scale_status.origin.x + scale_status.size.x, 812.0);
+    let plus = Point2D::new(796.0, 876.0);
+    assert_eq!(
+        StatusBar::editor_pointer(&state, scale_status, plus, (w, h), false),
+        (true, Some(StatusBarButton::ZoomIn))
+    );
+
+    state.chat.focused = true;
+    state.chat.set_input_text("one line");
+    assert_eq!(canvas_composer_rect(&state, w, h), Some(scale_box));
+    state.chat.set_input_text("first\nsecond");
+    let draft = canvas_composer_rect(&state, w, h).unwrap();
+    assert_eq!(draft, Rect::xywh(90.5, 792.5, 639.0, 95.5));
+    state.chat.focused = false;
+    assert_eq!(canvas_composer_rect(&state, w, h), Some(draft));
 }
 
 #[test]

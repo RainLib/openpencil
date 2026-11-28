@@ -140,8 +140,10 @@ impl DesktopApp {
                 consumed = self.host.apply_delete();
             }
             Key::Named(NamedKey::Enter) if !self.zoom_modifier => {
-                consumed = self.host.apply_send();
-                // apply_send may raise pending_send (chat send).
+                consumed = self
+                    .host
+                    .apply_enter(self.shift_modifier && !self.alt_modifier);
+                // Enter may raise pending_send (chat send).
                 if self.launch_chat_if_pending() {
                     self.request_redraw(true);
                 }

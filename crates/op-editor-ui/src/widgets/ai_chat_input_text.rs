@@ -115,7 +115,7 @@ pub(crate) fn input_text_view(
     let max_scroll = (lines.len().saturating_sub(visible_rows) as f32) * INPUT_LINE_H;
     let scroll = resolved_scroll(chat, &lines, visible_rows, max_scroll);
 
-    let band_top = input_rect.origin.y + ((input_area_h - band_h) / 2.0).max(0.0);
+    let band_top = input_rect.origin.y + ((input_rect.size.y - band_h) / 2.0).max(0.0);
     let text_rect = Rect {
         origin: Point2D::new(input_rect.origin.x, band_top - TEXT_AREA_PAD_Y - scroll),
         size: input_rect.size,
@@ -181,6 +181,7 @@ pub(crate) fn input_text_offset_at(
     chat: &ChatState,
     input_rect: Rect,
     point: Point2D,
+    input_area_h: f32,
 ) -> Option<usize> {
     if !(input_rect).contains(point) {
         return None;
@@ -189,7 +190,7 @@ pub(crate) fn input_text_offset_at(
     if text.is_empty() {
         return Some(0);
     }
-    let view = measured_input_text_view(chat, input_rect, input_rect.size.y);
+    let view = measured_input_text_view(chat, input_rect, input_area_h);
     let mut backend = MeasureOnlyBackend;
     let area = TextArea {
         state: &chat.input,

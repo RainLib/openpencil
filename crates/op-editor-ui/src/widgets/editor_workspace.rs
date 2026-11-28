@@ -4,7 +4,7 @@
 use op_editor_core::{EditorState, EmbedHost};
 
 use super::host_canvas_geometry::motion_timeline_height;
-use super::{AIChatPlaceholder, STATUS_BAR_HEIGHT, TOP_BAR_HEIGHT};
+use super::{AIChatPlaceholder, TOP_BAR_HEIGHT};
 use crate::Rect;
 
 pub const INSET: f32 = 8.0;
@@ -13,9 +13,10 @@ pub const INSPECTOR_RADIUS: f32 = 14.0;
 const DEFAULT_INSPECTOR_WIDTH: f32 = 221.0;
 const BASE_INSPECTOR_PREFERENCE: f32 = 228.0;
 const MIN_CANVAS_WIDTH: f32 = 200.0;
-const COMPOSER_MAX_WIDTH: f32 = 640.0;
+const COMPOSER_MAX_WIDTH: f32 = 639.0;
+const COMPOSER_FLOAT_MARGIN: f32 = 20.0;
 pub(super) const COMPOSER_MIN_SIDE_HEIGHT: f32 = 91.0;
-const COMPOSER_REST_HEIGHT: f32 = 44.0;
+pub(super) const COMPOSER_REST_HEIGHT: f32 = 44.0;
 
 #[derive(Debug, Clone, Copy)]
 pub struct EditorWorkspaceLayout {
@@ -49,7 +50,9 @@ impl ComposerDock {
         } else {
             0.0
         };
-        let height = if panel.workbench_composer_resting() {
+        let height = if panel.floating_draft() {
+            super::editor_composer_card::draft_height(panel, self.width)
+        } else if panel.workbench_composer_resting() {
             COMPOSER_REST_HEIGHT
                 + (COMPOSER_MIN_SIDE_HEIGHT - COMPOSER_REST_HEIGHT) * self.sidebar_fraction
         } else if panel.editor_column {
@@ -78,12 +81,16 @@ pub fn top_bar_rect(width: f32) -> Rect {
 }
 
 pub fn canvas_composer_rect(state: &EditorState, w: f32, h: f32) -> Option<Rect> {
-    if !active(state) || sidebar_fraction(state) >= 1.0 {
+    if !canvas_composer_visible(state) {
         return None;
     }
     EditorWorkspaceLayout::new(state, w, h)
         .composer
         .map(|dock| dock.rect(&AIChatPlaceholder::from_editor(state)))
+}
+
+pub(super) fn canvas_composer_visible(state: &EditorState) -> bool {
+    active(state) && sidebar_fraction(state) < 1.0
 }
 
 pub fn sidebar_fraction(state: &EditorState) -> f32 {
@@ -159,6 +166,18 @@ impl EditorWorkspaceLayout {
         (sidebar_w, inspector_w, right)
     }
 
+    /// Move's Inspector reserves a right column. The short Scale card
+    /// floats over the top of that column without reserving the floor.
+    pub(super) fn bottom_right(state: &EditorState, w: f32) -> f32 {
+        if state.tool == op_editor_core::Tool::Scale
+            && state.ui.scale_inspector.source(state).is_some()
+        {
+            w.max(0.0)
+        } else {
+            Self::column_edges(state, w).2
+        }
+    }
+
     pub fn canvas(state: &EditorState, w: f32, h: f32) -> Rect {
         let (sidebar_w, _, right) = Self::column_edges(state, w);
         let left = ((INSET + sidebar_w) * sidebar_fraction(state)).min(right);
@@ -218,24 +237,14 @@ impl EditorWorkspaceLayout {
         // then constrain the side column by the space left for editing.
         // The narrowest views keep a usable centre before either rail can
         // take more of the window. Preferences survive window resizing.
-        let (sidebar_w, _, right) = Self::column_edges(state, w);
+        let (sidebar_w, _, _) = Self::column_edges(state, w);
         let canvas = Self::canvas(state, w, h);
 
         let mut sidebar_bottom = bottom;
         let composer = if ui.embed != EmbedHost::VsCode && !ui.host_owns_chat {
-            let status_w = super::status_bar::status_bar_width(state) + INSET * 2.0;
-            let clear = right - 2.0 * status_w;
-            let floating_w = (if clear >= 320.0 {
-                clear
-            } else {
-                right - INSET * 2.0
-            })
-            .clamp(0.0, COMPOSER_MAX_WIDTH);
-            let floating_bottom = if right - floating_w < status_w * 2.0 {
-                stage_h - STATUS_BAR_HEIGHT - INSET * 2.0
-            } else {
-                stage_h - INSET * 1.5
-            };
+            let right = Self::bottom_right(state, w);
+            let floating_w = (right - COMPOSER_FLOAT_MARGIN * 2.0).clamp(0.0, COMPOSER_MAX_WIDTH);
+            let floating_bottom = stage_h - INSET * 1.5;
             let side = ComposerDock {
                 x: INSET,
                 bottom,

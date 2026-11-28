@@ -1,0 +1,475 @@
+{
+  "reference": "page-de931e5f62c3b46b.js",
+  "bundleGzipBytes": 6236855,
+  "bundleGzipCeiling": 6291456,
+  "bundleSha256": "13d886e893fb6fc06bd06726ee3b954ae87ceb5cbac98d4f4e22cf45d13bbd6f",
+  "flatCanvasFrames": 25,
+  "shaderAssets": {
+    "fetched": [
+      {
+        "name": "iridescent_glass.png",
+        "status": 200,
+        "size": 16799
+      },
+      {
+        "name": "spark_burst.png",
+        "status": 200,
+        "size": 11564
+      },
+      {
+        "name": "candlesticks_3d.png",
+        "status": 200,
+        "size": 6007
+      },
+      {
+        "name": "turbulence.png",
+        "status": 200,
+        "size": 21426
+      }
+    ],
+    "cropHashes": [
+      "f5ba8ef3fea3d1cb13a516e6b43d2e3b51d2f69f2a95ed6324d197d8e568a91c",
+      "b59e7b544243c20ae1d3f56551bc296e5543f76ba7836c46fce3bb5c8fddb5d4",
+      "26fe3ecf8aa913db4b6dce1eed11ab166e30ba61fe05c0b0476d23a47aafb607",
+      "698a9501de3fc26c505eb44074cc18973a69c0b8cc1ccf21f9c3e7f6527ea662"
+    ],
+    "apply": "spark_burst",
+    "undo": true
+  },
+  "lanes": [
+    {
+      "lane": "wide",
+      "viewport": [
+        1298,
+        1029,
+        2
+      ],
+      "productEvents": 26,
+      "allTrusted": true,
+      "referenceZoomTargetsScale": [
+        true,
+        true,
+        true
+      ],
+      "bounds": {
+        "move": {
+          "pen": [
+            215,
+            973,
+            639,
+            44
+          ],
+          "baseline": [
+            214.5,
+            973,
+            640,
+            44
+          ],
+          "candidate": [
+            215,
+            973,
+            639,
+            44
+          ]
+        },
+        "move-inspector-closed": {
+          "pen": [
+            329.5,
+            973,
+            639,
+            44
+          ],
+          "baseline": [
+            329,
+            973,
+            640,
+            44
+          ],
+          "candidate": [
+            329.5,
+            973,
+            639,
+            44
+          ]
+        },
+        "scale": {
+          "pen": [
+            329.5,
+            973,
+            639,
+            44
+          ],
+          "baseline": [
+            214.5,
+            973,
+            640,
+            44
+          ],
+          "candidate": [
+            329.5,
+            973,
+            639,
+            44
+          ]
+        },
+        "scale-sidebar-open": {
+          "pen": [
+            8,
+            930,
+            378,
+            91
+          ],
+          "baseline": [
+            8,
+            930,
+            378,
+            91
+          ],
+          "candidate": [
+            8,
+            930,
+            378,
+            91
+          ]
+        },
+        "focused": {
+          "pen": [
+            329.5,
+            973,
+            639,
+            44
+          ],
+          "baseline": [
+            214.5,
+            863,
+            640,
+            154
+          ],
+          "candidate": [
+            329.5,
+            973,
+            639,
+            44
+          ]
+        },
+        "draft": {
+          "pen": [
+            329.5,
+            973,
+            639,
+            44
+          ],
+          "baseline": [
+            214.5,
+            863,
+            640,
+            154
+          ],
+          "candidate": [
+            329.5,
+            973,
+            639,
+            44
+          ]
+        },
+        "draft-2-lines": {
+          "pen": [
+            329.5,
+            921.5,
+            639,
+            95.5
+          ],
+          "baseline": [
+            214.5,
+            863,
+            640,
+            154
+          ],
+          "candidate": [
+            329.5,
+            921.5,
+            639,
+            95.5
+          ]
+        },
+        "draft-3-lines": {
+          "pen": [
+            329.5,
+            902,
+            639,
+            115
+          ],
+          "baseline": [
+            214.5,
+            863,
+            640,
+            154
+          ],
+          "candidate": [
+            329.5,
+            902,
+            639,
+            115
+          ]
+        },
+        "draft-4-lines": {
+          "pen": [
+            329.5,
+            882.5,
+            639,
+            134.5
+          ],
+          "baseline": [
+            214.5,
+            863,
+            640,
+            154
+          ],
+          "candidate": [
+            329.5,
+            882.5,
+            639,
+            134.5
+          ]
+        },
+        "draft-blurred": {
+          "pen": [
+            329.5,
+            882.5,
+            639,
+            134.5
+          ],
+          "baseline": [
+            214.5,
+            893,
+            640,
+            124
+          ],
+          "candidate": [
+            329.5,
+            882.5,
+            639,
+            134.5
+          ]
+        }
+      }
+    },
+    {
+      "lane": "narrow",
+      "viewport": [
+        820,
+        900,
+        2
+      ],
+      "productEvents": 31,
+      "allTrusted": true,
+      "referenceZoomTargetsScale": [
+        false,
+        true,
+        true
+      ],
+      "bounds": {
+        "move": {
+          "pen": [
+            20,
+            844,
+            551,
+            44
+          ],
+          "baseline": [
+            8,
+            808,
+            575,
+            44
+          ],
+          "candidate": [
+            20,
+            844,
+            551,
+            44
+          ]
+        },
+        "move-inspector-closed": {
+          "pen": [
+            90.5,
+            844,
+            639,
+            44
+          ],
+          "baseline": [
+            160,
+            844,
+            500,
+            44
+          ],
+          "candidate": [
+            90.5,
+            844,
+            639,
+            44
+          ]
+        },
+        "scale": {
+          "pen": [
+            90.5,
+            844,
+            639,
+            44
+          ],
+          "baseline": [
+            8,
+            808,
+            575,
+            44
+          ],
+          "candidate": [
+            90.5,
+            844,
+            639,
+            44
+          ]
+        },
+        "scale-sidebar-open": {
+          "pen": [
+            8,
+            801,
+            378,
+            91
+          ],
+          "baseline": [
+            8,
+            801,
+            378,
+            91
+          ],
+          "candidate": [
+            8,
+            801,
+            378,
+            91
+          ]
+        },
+        "focused": {
+          "pen": [
+            90.5,
+            844,
+            639,
+            44
+          ],
+          "baseline": [
+            8,
+            698,
+            575,
+            154
+          ],
+          "candidate": [
+            90.5,
+            844,
+            639,
+            44
+          ]
+        },
+        "draft": {
+          "pen": [
+            90.5,
+            844,
+            639,
+            44
+          ],
+          "baseline": [
+            8,
+            698,
+            575,
+            154
+          ],
+          "candidate": [
+            90.5,
+            844,
+            639,
+            44
+          ]
+        },
+        "draft-2-lines": {
+          "pen": [
+            90.5,
+            792.5,
+            639,
+            95.5
+          ],
+          "baseline": [
+            8,
+            698,
+            575,
+            154
+          ],
+          "candidate": [
+            90.5,
+            792.5,
+            639,
+            95.5
+          ]
+        },
+        "draft-3-lines": {
+          "pen": [
+            90.5,
+            773,
+            639,
+            115
+          ],
+          "baseline": [
+            8,
+            698,
+            575,
+            154
+          ],
+          "candidate": [
+            90.5,
+            773,
+            639,
+            115
+          ]
+        },
+        "draft-4-lines": {
+          "pen": [
+            90.5,
+            753.5,
+            639,
+            134.5
+          ],
+          "baseline": [
+            8,
+            698,
+            575,
+            154
+          ],
+          "candidate": [
+            90.5,
+            753.5,
+            639,
+            134.5
+          ]
+        },
+        "draft-blurred": {
+          "pen": [
+            90.5,
+            753.5,
+            639,
+            134.5
+          ],
+          "baseline": [
+            8,
+            728,
+            575,
+            124
+          ],
+          "candidate": [
+            90.5,
+            753.5,
+            639,
+            134.5
+          ]
+        }
+      }
+    }
+  ]
+}

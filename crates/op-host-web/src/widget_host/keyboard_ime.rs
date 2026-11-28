@@ -158,6 +158,20 @@ impl WidgetHost {
             }
             return true;
         }
+        if text.contains(['\r', '\n'])
+            && self.editor_state.chat.focused
+            && !self.non_chat_input_owns_keyboard()
+        {
+            let changed = op_editor_core::host_keyboard_transitions::chat_input_paste(
+                &mut self.editor_state,
+                text,
+                self.now_ms,
+            );
+            if changed {
+                self.mark_dirty();
+            }
+            return changed;
+        }
         let mut consumed = false;
         for c in text.chars() {
             if !c.is_control() && self.apply_text(c) {

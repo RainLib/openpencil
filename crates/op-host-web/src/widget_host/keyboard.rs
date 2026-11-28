@@ -285,7 +285,12 @@ impl WidgetHost {
         false
     }
 
+    #[cfg(test)]
     pub fn apply_send(&mut self) -> bool {
+        self.apply_enter(false)
+    }
+
+    pub(crate) fn apply_enter(&mut self, line_break: bool) -> bool {
         if let Some(consumed) = self.home_enter() {
             return consumed;
         }
@@ -380,6 +385,13 @@ impl WidgetHost {
         }
         if self.editor_state.ui.property_focus.is_some() {
             self.commit_property_focus_if_any();
+            return true;
+        }
+        if line_break && self.editor_state.chat.focused && !self.non_chat_input_owns_keyboard() {
+            if !self.editor_state.chat.has_streaming_turn() {
+                self.editor_state.chat.insert_input_text("\n", self.now_ms);
+                self.mark_dirty();
+            }
             return true;
         }
         if self.editor_state.chat.available_models.is_empty() {

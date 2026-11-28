@@ -235,7 +235,7 @@ fn input_hit_testing_matches_painted_wrapping_for_chinese_text() {
     );
     let view = measured_input_text_view(&chat, rect, rect.size.y);
     assert_eq!(
-        input_text_offset_at(&chat, rect, click_near_start_of_second_line),
+        input_text_offset_at(&chat, rect, click_near_start_of_second_line, rect.size.y),
         Some(view.lines[1].start)
     );
 }

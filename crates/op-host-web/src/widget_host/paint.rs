@@ -359,6 +359,8 @@ impl WidgetHost {
             toolbar.paint(&mut cx, toolbar_rect);
         }
 
+        let status_rect = self.status_bar_rect(viewport_width, viewport_height);
+        StatusBar::paint_editor_layer(&self.editor_state, backend, status_rect, true);
         if let Some(chat_rect) = self.ai_chat_rect(viewport_width, viewport_height) {
             // Owner-stamp so paint stores the canonical build under THIS host's
             // owner (mirrors native).
@@ -371,16 +373,8 @@ impl WidgetHost {
         }
 
         // Motion timeline, docked under the canvas region (native §7.9).
-        {
-            motion_timeline::paint(backend, &self.editor_state, viewport_width, viewport_height);
-            if let Some(status_rect) = self.status_bar_rect(viewport_width, viewport_height) {
-                let status = StatusBar::for_editor(&self.editor_state);
-                let mut cx = PaintCx {
-                    backend: &mut *backend,
-                };
-                status.paint(&mut cx, status_rect);
-            }
-        }
+        motion_timeline::paint(backend, &self.editor_state, viewport_width, viewport_height);
+        StatusBar::paint_editor_layer(&self.editor_state, backend, status_rect, false);
 
         // Workspace deck strip previews, canvas banners and the quality
         // report — above the canvas and the pinned chat, below every

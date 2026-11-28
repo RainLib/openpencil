@@ -589,16 +589,6 @@ impl WidgetHostNative {
     /// Step the canvas zoom from a StatusBar `[-]` / `[+]` click.
     /// Shared with the web host — see
     /// `op_editor_ui::widgets::host_overlay_geometry::status_bar_zoom`.
-    pub(in crate::widget_host) fn status_bar_zoom(
-        &mut self,
-        zoom_in: bool,
-        viewport_w: f32,
-        viewport_h: f32,
-    ) {
-        overlay_geometry::status_bar_zoom(&mut self.editor_state, zoom_in, viewport_w, viewport_h);
-        self.mark_dirty();
-    }
-
     /// Zoom + pan so the active page's content is framed within the
     /// canvas region (the StatusBar search action). No-op for an empty
     /// page.

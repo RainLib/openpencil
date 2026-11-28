@@ -126,6 +126,7 @@ pub struct AIChatPlaceholder<'a> {
     pub composer_only: bool,
     pub(super) editor_column: bool,
     pub(super) workbench: bool,
+    pub(super) floating_workbench: bool,
     /// Which bottom-toolbar chat control the cursor is over.
     pub footer_hover: Option<op_editor_core::ChatFooterButton>,
     /// Whether an image-generation profile is usable at all (the 🖼
@@ -220,7 +221,8 @@ impl<'a> AIChatPlaceholder<'a> {
             .collect();
         let active_tab_index = state.chat.active_index();
         let workbench = super::editor_workspace::active(state);
-        let moving = workbench && super::editor_workspace::sidebar_fraction(state) < 1.0;
+        let fraction = super::editor_workspace::sidebar_fraction(state);
+        let moving = workbench && fraction < 1.0;
         Self {
             id: WidgetId::new(7000),
             theme: theme_for(ui),
@@ -256,6 +258,7 @@ impl<'a> AIChatPlaceholder<'a> {
             composer_only: ui.chat_composer_only() || moving,
             editor_column: workbench && ui.chat_pinned() && !moving,
             workbench,
+            floating_workbench: workbench && fraction <= 0.0,
             header_hover: ui.chat_header_hover,
             footer_hover: ui.chat_footer_hover,
             image_gen_available: ui.agent_settings.image_gen_available(),
@@ -655,6 +658,9 @@ impl<'a> AIChatPlaceholder<'a> {
     }
 
     pub fn input_text_rect(&self, rect: Rect) -> Rect {
+        if self.floating_draft() {
+            return super::editor_composer_card::draft_input(self, rect);
+        }
         let input_block = self.input_rows_rect(rect);
         Rect {
             origin: Point2D::new(
@@ -670,7 +676,7 @@ impl<'a> AIChatPlaceholder<'a> {
         crate::widgets::ai_chat_input_text::input_caret_rect(
             self.state,
             input_text,
-            input_text.size.y,
+            self.draft_text_budget(input_text),
         )
     }
 
@@ -685,7 +691,7 @@ impl<'a> AIChatPlaceholder<'a> {
         let view = crate::widgets::ai_chat_input_text::measured_input_text_view(
             self.state,
             input_text,
-            input_text.size.y,
+            self.draft_text_budget(input_text),
         );
         (view.scroll, view.max_scroll)
     }
@@ -697,7 +703,7 @@ impl<'a> AIChatPlaceholder<'a> {
         crate::widgets::ai_chat_input_text::vertical_caret_offset(
             self.state,
             input_text,
-            input_text.size.y,
+            self.draft_text_budget(input_text),
             down,
         )
     }

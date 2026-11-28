@@ -240,6 +240,13 @@ pub fn chat_input_text(state: &mut EditorState, c: char, now_ms: u64) -> bool {
     true
 }
 
+/// Insert a multiline payload after the host has resolved focus to chat.
+pub fn chat_input_paste(state: &mut EditorState, text: &str, now_ms: u64) -> bool {
+    let mut normalized = text.replace("\r\n", "\n").replace('\r', "\n");
+    normalized.retain(|ch| !ch.is_control() || ch == '\n');
+    state.chat.insert_input_text(&normalized, now_ms)
+}
+
 /// Backspace in the focused chat input.
 pub fn chat_input_backspace(state: &mut EditorState, now_ms: u64) -> Option<bool> {
     if !state.chat.focused {

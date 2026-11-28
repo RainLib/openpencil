@@ -8,6 +8,10 @@ use super::WidgetHostNative;
 
 impl WidgetHostNative {
     pub fn apply_send(&mut self) -> bool {
+        self.apply_enter(false)
+    }
+
+    pub fn apply_enter(&mut self, line_break: bool) -> bool {
         if self.editor_state.editor_ui.home.visible {
             // The overlays Home opens own Enter above the sheet: the
             // settings modal falls through to its own ladder arm, the
@@ -298,6 +302,13 @@ impl WidgetHostNative {
         }
         if self.editor_state.ui.property_focus.is_some() {
             self.commit_property_focus_if_any();
+            return true;
+        }
+        if line_break && self.chat_input_owns_keyboard_pub() {
+            if !self.editor_state.chat.has_streaming_turn() {
+                self.editor_state.chat.insert_input_text("\n", self.now_ms);
+                self.mark_dirty();
+            }
             return true;
         }
         if self.editor_state.chat.available_models.is_empty() {

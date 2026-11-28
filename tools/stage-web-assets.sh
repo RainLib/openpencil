@@ -10,6 +10,7 @@
 #
 # The layout under the destination MUST match the route literals in
 # `prompt_center_previews.rs`, `scene_template_previews.rs`, `home_surface_paint_art.rs`,
+# `property_panel_shader_gallery.rs`,
 # `scene_template_catalog.rs`, `icon_catalog.rs`, `bundled_fonts_web.rs` and
 # `op_i18n::catalog_route` — those are `concat!`ed / formatted at compile time,
 # so a mismatch is a silent 404 per asset rather than a build error. The Rust
@@ -61,6 +62,9 @@ copy_dir "${UI_ASSETS}/prompt_center_previews" "prompt_center_previews"
 copy_dir "${UI_ASSETS}/scene_template_previews" "scene_template_previews"
 # The Home tutorial card requests the same JPEG as the embedded desktop build.
 copy_file "${UI_ASSETS}/home_examples/coffee-demo.jpg" "home_examples/coffee-demo.jpg"
+for shader in iridescent_glass spark_burst candlesticks_3d turbulence; do
+  copy_file "${UI_ASSETS}/shader_gallery/${shader}.png" "shader_gallery/${shader}.png"
+done
 # Scene-template `.op` documents — fetched when a template is instantiated.
 copy_dir "${CORE_ASSETS}/scene_templates" "scene_templates"
 # Core (lucide + feather) icon catalog — fetched when the icon panel opens.

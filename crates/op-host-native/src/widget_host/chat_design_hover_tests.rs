@@ -342,9 +342,12 @@ fn ordinary_chat_surface_wins_when_overlapping_variables_panel() {
     host.last_viewport_h = viewport_h;
     // The floating panel that could be dragged over the VariablesPanel
     // is retired; the chat surface that can still overlap it is the
-    // composer card at the canvas floor, under a VariablesPanel the
-    // user stretched tall. The point is derived from BOTH live rects.
+    // multiline draft docked at the canvas floor, under a VariablesPanel
+    // the user stretched tall. Focus alone no longer grows the composer.
     host.editor_state_mut().editor_ui.sidebar_open = false;
+    host.editor_state_mut()
+        .chat
+        .set_input_text("one\ntwo\nthree\nfour");
     host.editor_state_mut().chat.focus_input_at_end(0);
     host.editor_state_mut().editor_ui.variables_panel_open = true;
     host.editor_state_mut().editor_ui.variables_panel_size = Some((744.0, 760.0));

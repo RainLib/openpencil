@@ -3,7 +3,7 @@
 use crate::theme::Theme;
 use crate::widgets::icons::{draw_icon, Icon};
 use crate::widgets::{LayoutBox, LayoutCx, PaintCx, Widget, WidgetId};
-use crate::{Point2D, Rect, TextLayout};
+use crate::{Point2D, Rect, RenderBackend, TextLayout};
 use op_editor_core::editor_ui_state::editor_chrome_motion::ChromeHover;
 use op_editor_core::{ButtonPressTarget, EditorState, StatusBarButton};
 
@@ -36,6 +36,50 @@ pub struct StatusBar {
 }
 
 impl StatusBar {
+    /// The floating composer sits over zoom controls whenever the two bands
+    /// intersect. The sidebar and every other chat surface keep their old tier.
+    pub fn paint_editor_layer(
+        state: &EditorState,
+        backend: &mut dyn RenderBackend,
+        rect: Option<Rect>,
+        before_chat: bool,
+    ) {
+        if before_chat == super::editor_workspace::canvas_composer_visible(state) {
+            if let Some(rect) = rect {
+                Self::for_editor(state).paint(&mut PaintCx { backend }, rect);
+            }
+        }
+    }
+
+    pub fn editor_pointer(
+        state: &EditorState,
+        rect: Rect,
+        point: Point2D,
+        (width, height): (f32, f32),
+        blocked: bool,
+    ) -> (bool, Option<StatusBarButton>) {
+        let owns = !blocked
+            && rect.contains(point)
+            && !super::editor_workspace::canvas_composer_rect(state, width, height)
+                .is_some_and(|dock| dock.contains(point));
+        (
+            owns,
+            owns.then(|| Self::for_editor(state).control_at(rect, point))
+                .flatten(),
+        )
+    }
+
+    pub(super) fn press_editor(
+        state: &mut EditorState,
+        rect: Option<Rect>,
+        point: Point2D,
+        viewport: (f32, f32),
+    ) -> Option<StatusBarButton> {
+        let button = Self::editor_pointer(state, rect?, point, viewport, false).1?;
+        state.editor_ui.pressed_button = Some(ButtonPressTarget::StatusBar(button));
+        Some(button)
+    }
+
     pub fn new() -> Self {
         Self {
             id: WidgetId::new(6000),

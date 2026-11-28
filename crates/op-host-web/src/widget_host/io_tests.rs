@@ -72,6 +72,19 @@ fn ime_commit_lands_in_focused_chat_input() {
 }
 
 #[test]
+fn shift_enter_and_paste_keep_composer_lines_without_queuing_a_send() {
+    let mut host = WidgetHost::new();
+    host.editor_state.chat.focused = true;
+    host.editor_state.chat.set_input_text("A");
+    assert!(host.apply_enter(true));
+    assert!(host.apply_paste_text("B\r\nC\rD"));
+    let chat = &host.editor_state.chat;
+    assert_eq!(chat.input.text(), "A\nB\nC\nD");
+    assert!(chat.pending_send.is_none());
+    assert!(chat.messages.is_empty());
+}
+
+#[test]
 fn ime_preedit_updates_do_not_mutate_the_input() {
     let mut host = WidgetHost::new();
     host.editor_state.chat.focused = true;

@@ -90,6 +90,17 @@ impl WidgetHostNative {
         if self.insert_multiline_property_text(text) {
             return true;
         }
+        if text.contains(['\r', '\n']) && self.chat_input_owns_keyboard_pub() {
+            let changed = op_editor_core::host_keyboard_transitions::chat_input_paste(
+                &mut self.editor_state,
+                text,
+                self.now_ms,
+            );
+            if changed {
+                self.mark_dirty();
+            }
+            return changed;
+        }
         let mut inserted = false;
         for c in text.chars() {
             if c.is_control() {

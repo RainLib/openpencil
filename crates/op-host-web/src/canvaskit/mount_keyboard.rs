@@ -149,7 +149,7 @@ pub(super) fn register_keyboard_listeners(
                 "Tab" if !is_mod && b.host.apply_workspace_property_tab(shift) => consumed = true,
                 "Backspace" if !is_mod => consumed = b.host.apply_backspace(),
                 "Delete" if !is_mod => consumed = b.host.apply_delete(),
-                "Enter" if !is_mod => consumed = b.host.apply_send(),
+                "Enter" if !is_mod => consumed = b.host.apply_enter(shift && !evt.alt_key()),
                 "Escape" if !is_mod => consumed = b.host.apply_escape(),
                 "ArrowUp" | "ArrowDown" if !is_mod && prompt_center_open => consumed = true,
                 "ArrowLeft" | "ArrowRight" if is_mod && prompt_center_open => consumed = true,

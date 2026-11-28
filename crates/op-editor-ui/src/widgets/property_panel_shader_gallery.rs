@@ -157,7 +157,9 @@ pub(crate) fn paint(
 
 fn paint_thumbnail(cx: &mut PaintCx<'_>, rect: Rect, row: usize, choice: ShaderSourceChoice) {
     let image_id = 0x388f_d617_9ab7_10d2 + row as u64;
-    let encoded = thumbnail(choice);
+    let Some(encoded) = thumbnail(choice) else {
+        return;
+    };
     if !has_cached_image_bytes(image_id) {
         store_remote_image_bytes(image_id, encoded.to_vec());
     }
@@ -175,13 +177,33 @@ fn paint_thumbnail(cx: &mut PaintCx<'_>, rect: Rect, row: usize, choice: ShaderS
     }
 }
 
-fn thumbnail(choice: ShaderSourceChoice) -> &'static [u8] {
+// The initial Web bootstrap does not need the raster cards. Request them
+// through the same single-flight cache as the other shipped galleries.
+macro_rules! thumbnail_asset {
+    ($name:literal) => {{
+        #[cfg(not(target_arch = "wasm32"))]
+        let bytes = Some(include_bytes!(concat!("../../assets/shader_gallery/", $name)).as_slice());
+        #[cfg(target_arch = "wasm32")]
+        let bytes = {
+            use op_editor_core::web_assets::{installed_bytes, request};
+            const ROUTE: &str = concat!("/pkg/assets/shader_gallery/", $name);
+            let result = installed_bytes(ROUTE);
+            if result.is_none() {
+                request(ROUTE);
+            }
+            result
+        };
+        bytes
+    }};
+}
+
+fn thumbnail(choice: ShaderSourceChoice) -> Option<&'static [u8]> {
     use ShaderSourceChoice::*;
     match choice {
-        IridescentGlass => include_bytes!("../../assets/shader_gallery/iridescent_glass.png"),
-        SparkBurst => include_bytes!("../../assets/shader_gallery/spark_burst.png"),
-        Candlesticks => include_bytes!("../../assets/shader_gallery/candlesticks_3d.png"),
-        Turbulence => include_bytes!("../../assets/shader_gallery/turbulence.png"),
-        Custom => &[],
+        IridescentGlass => thumbnail_asset!("iridescent_glass.png"),
+        SparkBurst => thumbnail_asset!("spark_burst.png"),
+        Candlesticks => thumbnail_asset!("candlesticks_3d.png"),
+        Turbulence => thumbnail_asset!("turbulence.png"),
+        Custom => None,
     }
 }

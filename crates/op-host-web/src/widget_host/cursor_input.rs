@@ -484,17 +484,16 @@ impl WidgetHost {
         if rail_owns_point {
             return upper_hover_changed;
         }
-        // StatusBar paints and presses above Chat. Preserve its ownership
-        // before the model picker truncates LayerPanel / toolbar / base UI.
+        // Match the paint tier. The floating composer can cover these controls.
         if let Some(status_rect) = self.status_bar_rect(self.last_viewport_w, self.last_viewport_h)
         {
-            let over_status = !over_topmost && status_rect.contains(point);
-            let new_hover = if over_topmost {
-                None
-            } else {
-                op_editor_ui::widgets::StatusBar::for_editor(&self.editor_state)
-                    .control_at(status_rect, point)
-            };
+            let (over_status, new_hover) = op_editor_ui::widgets::StatusBar::editor_pointer(
+                &self.editor_state,
+                status_rect,
+                point,
+                (self.last_viewport_w, self.last_viewport_h),
+                over_topmost,
+            );
             if new_hover != self.editor_state.editor_ui.statusbar_hover {
                 self.editor_state.editor_ui.statusbar_hover = new_hover;
                 self.mark_dirty();

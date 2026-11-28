@@ -46,6 +46,20 @@ fn apply_send_queues_chat_when_model_is_available() {
 }
 
 #[test]
+fn shift_enter_and_paste_keep_composer_lines_without_queuing_a_send() {
+    let mut host = WidgetHostNative::new();
+    seed_available_model(&mut host);
+    host.editor_state_mut().chat.focused = true;
+    host.editor_state_mut().chat.set_input_text("A");
+    assert!(host.apply_enter(true));
+    assert!(host.apply_input_paste("B\r\nC\rD"));
+    let chat = &host.editor_state().chat;
+    assert_eq!(chat.input.text(), "A\nB\nC\nD");
+    assert!(chat.pending_send.is_none());
+    assert!(chat.messages.is_empty());
+}
+
+#[test]
 fn chat_collapse_click_stays_expanded_while_streaming_like_ts() {
     let mut host = WidgetHostNative::new();
     // The expanded chat panel lives in the rail's Agent tab; anywhere

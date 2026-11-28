@@ -72,10 +72,8 @@ impl<'a> AIChatPlaceholder<'a> {
         if !(rect).contains(point) {
             return None;
         }
-        if rect.size.y <= super::editor_workspace::COMPOSER_MIN_SIDE_HEIGHT
-            && self.workbench_composer_resting()
-        {
-            return Some(super::editor_composer_card::hit(rect, point));
+        if self.docks_as_card(rect) {
+            return Some(super::editor_composer_card::hit(self, rect, point));
         }
         // When minimized: anywhere on the compact bar expands it. The bar
         // carries no interactive sub-controls and cannot be dragged — a
@@ -211,7 +209,10 @@ impl<'a> AIChatPlaceholder<'a> {
                     size: Point2D::new(input_rect.size.x, input_area_h),
                 };
                 let offset = crate::widgets::ai_chat_input_text::input_text_offset_at(
-                    self.state, text_area, point,
+                    self.state,
+                    text_area,
+                    point,
+                    input_area_h,
                 )
                 .unwrap_or(self.state.input.text().len());
                 return Some(AIChatHit::SelectInputText(offset));
@@ -571,10 +572,8 @@ impl<'a> AIChatPlaceholder<'a> {
         if self.state.is_minimized() || self.model_picker.open {
             return None;
         }
-        if rect.size.y <= super::editor_workspace::COMPOSER_MIN_SIDE_HEIGHT
-            && self.workbench_composer_resting()
-        {
-            return super::editor_composer_card::run_trigger(rect)
+        if self.docks_as_card(rect) {
+            return super::editor_composer_card::run_trigger(self, rect)
                 .contains(point)
                 .then_some(op_editor_core::ChatFooterButton::SpeedChip);
         }

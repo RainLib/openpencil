@@ -410,6 +410,8 @@ impl WidgetHostNative {
             toolbar.paint(&mut cx, toolbar_rect);
         }
 
+        let status_rect = self.status_bar_rect(viewport_width, viewport_height);
+        StatusBar::paint_editor_layer(&self.editor_state, frame, status_rect, true);
         let chat_open = !touch_layout
             || self.editor_state.editor_ui.mobile_sheet
                 == Some(op_editor_core::size_class::MobileSheetKind::Ai);
@@ -433,16 +435,7 @@ impl WidgetHostNative {
         // 7.9. Motion timeline, docked under the canvas region.
         motion_timeline::paint(frame, &self.editor_state, viewport_width, viewport_height);
 
-        if let Some(status_rect) =
-            canvas_geometry::status_bar_rect(&self.editor_state, viewport_width, viewport_height)
-                .filter(|_| !touch_layout)
-        {
-            let status = StatusBar::for_editor(&self.editor_state);
-            let mut cx = PaintCx {
-                backend: &mut *frame,
-            };
-            status.paint(&mut cx, status_rect);
-        }
+        StatusBar::paint_editor_layer(&self.editor_state, frame, status_rect, false);
 
         // 8.1. Workspace deck strip — the presentation family's board
         //      rasters blit over the strip's placeholder plates, above

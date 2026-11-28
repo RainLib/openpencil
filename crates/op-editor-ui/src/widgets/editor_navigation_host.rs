@@ -149,6 +149,36 @@ pub trait NavigationHost {
         self.navigation_invalidate();
     }
 
+    /// Route the physical zoom/timeline controls under the same composer
+    /// overlap rule in both hosts. Covered controls remain in the AX tree.
+    fn press_editor_status(
+        &mut self,
+        rect: Option<Rect>,
+        point: Point2D,
+        (w, h): (f32, f32),
+    ) -> bool {
+        use super::host_overlay_geometry::{status_bar_zoom, zoom_to_fit};
+        use op_editor_core::StatusBarButton::*;
+        let Some(button) =
+            super::StatusBar::press_editor(self.navigation_state(), rect, point, (w, h))
+        else {
+            return false;
+        };
+        match button {
+            ZoomMenu if nav::available(self.navigation_state()) => {
+                self.toggle_editor_navigation(View::Zoom);
+            }
+            ZoomMenu => {
+                let (state, scene) = self.navigation_scene();
+                zoom_to_fit(state, scene, w, h);
+            }
+            ZoomOut | ZoomIn => status_bar_zoom(self.navigation_state(), button == ZoomIn, w, h),
+            Timeline => self.navigation_state().toggle_motion_timeline(),
+        }
+        self.navigation_invalidate();
+        true
+    }
+
     fn press_editor_navigation(&mut self, point: Point2D, w: f32, h: f32) -> bool {
         path_inspector::blur(self);
         super::ai_chat_team_navigation::clear_focus(self);

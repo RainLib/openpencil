@@ -85,10 +85,8 @@ pub(super) fn trigger(state: &EditorState, composer: Rect) -> Option<Rect> {
     if chat.is_streaming() || (chat.state.is_minimized() && !chat.composer_only) {
         return None;
     }
-    if composer.size.y <= super::editor_workspace::COMPOSER_MIN_SIDE_HEIGHT
-        && chat.workbench_composer_resting()
-    {
-        return Some(super::editor_composer_card::run_trigger(composer));
+    if chat.docks_as_card(composer) {
+        return Some(super::editor_composer_card::run_trigger(&chat, composer));
     }
     let input = chat.input_rect(composer);
     let toolbar_y = input.origin.y

@@ -22,19 +22,6 @@ impl WidgetHost {
         canvas_geometry::status_bar_rect(&self.editor_state, viewport_w, viewport_h)
     }
 
-    /// Step the canvas zoom from a StatusBar `[-]` / `[+]` click,
-    /// anchored at the canvas-region centre so the visible content
-    /// scales in place (≈ ±20 % per click via `Viewport::zoom_at`).
-    pub(in crate::widget_host) fn status_bar_zoom(
-        &mut self,
-        zoom_in: bool,
-        viewport_w: f32,
-        viewport_h: f32,
-    ) {
-        overlay_geometry::status_bar_zoom(&mut self.editor_state, zoom_in, viewport_w, viewport_h);
-        self.mark_dirty();
-    }
-
     /// Zoom + pan so the active page's content is framed within the canvas.
     pub(in crate::widget_host) fn zoom_to_fit(&mut self, viewport_w: f32, viewport_h: f32) {
         self.refresh_layout_scene();
