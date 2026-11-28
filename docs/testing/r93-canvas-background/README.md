@@ -19,15 +19,17 @@ Pen's public **Settings → General → Canvas → Show pixel grid** was on in b
 
 - Resolve the flat `#18181B` and `#F6F6F6` fallback only for professional editing, including a workspace parked behind it. The existing effective theme is honored. A valid authored page color, including alpha, still takes precedence and child paint is unchanged.
 - Visible Studio and the touch reader retain the old surface and dots. The SDK scene viewer, Play, the grid painter, and the shared theme palette retain their existing paths. The professional touch margin uses the new fallback without adopting document colors. No settings, file format, or high-zoom pixel-grid feature are added.
-- Replay the browser matrix in a fresh document after integration. The same empty and shaped crop should now have zero off-surface pixels in both themes. Set and clear an authored page background, enter and exit Play, and return from Studio to the professional canvas to check the mode boundary. The crop analyzer takes native-size PNG screenshots and outputs exact colors, counts and periodicity.
+- The integrated browser package passed all 24 empty/shaped matrix captures. Each 32,768-pixel witness agrees with Pen's flat surface, and the real rectangle's 120 × 80 authored geometry and fill remain intact. A 25th capture preserved an authored `#244A79` background. Shared Rust tests cover the Studio, preview and scene-viewer palette boundaries. The crop analyzer reports native-size screenshot colors, counts and periodicity.
 
 ```sh
+OPENPENCIL_REPLAY_DAEMON=target/release/op-host-web-server \
+  node docs/testing/r93-canvas-background/replay.mjs target/web-package /new-output
 python3 docs/testing/r93-canvas-background/measure_pixels.py /path/to/captures/*.png
 bash tools/check-file-line-cap.sh
 git diff --check
 ```
 
-The before-build replay, pixel analysis, Rust formatting, and line-cap check ran in the worker. The new test bodies and post-change browser replay are for the integration worktree's fixed build target. Suggested focused commands there are:
+The integration worktree also ran the `canvas_viewport` release tests with the fixed target. The touch safe-band test remains separately runnable:
 
 ```sh
 cargo test --locked -p op-editor-ui --lib canvas_viewport

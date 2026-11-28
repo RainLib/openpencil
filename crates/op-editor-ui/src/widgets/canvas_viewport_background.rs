@@ -26,7 +26,12 @@ fn editor_fallback(state: &EditorState, theme: &Theme) -> (Color, bool) {
     // A parked workspace stays active even when its document is being edited
     // in the professional canvas. Visibility also covers the touch reader.
     if ui.workspace.visible || ui.preview.mode {
-        return (theme.canvas_surface, true);
+        let surface = if ui.workspace.active {
+            super::home_surface::StudioPalette::for_mode(ui.effective_theme_mode()).canvas
+        } else {
+            theme.canvas_surface
+        };
+        return (surface, true);
     }
     let surface = match ui.effective_theme_mode() {
         ThemeMode::Dark => Color::rgb_u8(0x18, 0x18, 0x1b),

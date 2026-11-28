@@ -55,8 +55,7 @@ pub fn paint(
         let canvas = host_canvas_geometry::usable_canvas_rect(state, w, h);
         // Dim artwork toward the canvas color, not toward black. This
         // leaves the empty backdrop unchanged while highlighting a result.
-        let surface_color =
-            crate::widgets::canvas_viewport_background::editor_canvas_surface(state, &theme);
+        let (surface_color, _) = crate::widgets::canvas_viewport_background::resolve(state, &theme);
         backend.save();
         backend.clip_rect(canvas);
         backend.fill_rect(canvas, surface_color.with_alpha(0.60));
