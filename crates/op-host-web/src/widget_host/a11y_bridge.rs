@@ -69,6 +69,7 @@ impl WidgetHost {
             ai_chat_rect: (!self.preview_slideshow_active())
                 .then(|| self.ai_chat_rect(viewport_width, viewport_height))
                 .flatten(),
+            chat_owner: self.chat_panel_owner,
             status_bar_rect: (!self.preview_slideshow_active())
                 .then(|| self.status_bar_rect(viewport_width, viewport_height))
                 .flatten(),
@@ -122,34 +123,19 @@ impl WidgetHost {
         {
             return false;
         }
-        use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
         let play_blurred = op_editor_ui::workspace_accessibility::clear_play_focus(
             &mut self.editor_state,
             target,
             is_focus,
         );
-        if let Some(result) = self.apply_run_settings_a11y(target, is_focus) {
-            return result;
-        }
-        if let Some(result) = self.editor_file_menu_a11y_action(target, is_focus) {
-            return result;
-        }
-        if let Some(handled) = self.editor_navigation_a11y_action(target, is_focus) {
-            return handled;
-        }
-        if let Some(result) = self.apply_editor_menu_a11y(target, is_focus) {
+        let chat_owner = self.chat_panel_owner;
+        if let Some(result) =
+            a11y_regions::editor_control_action(self, chat_owner, target, is_focus)
+        {
             return result;
         }
         if let Some(result) = self.numeric_scale_a11y(target, is_focus) {
             return result;
-        }
-        if let Some(result) = op_editor_ui::widgets::slides_panel_accessibility::host_access_action(
-            self, target, is_focus,
-        ) {
-            return result;
-        }
-        if op_editor_ui::workspace_accessibility::control_for_id(target).is_some() {
-            return self.workspace_control_action(target, is_focus);
         }
         if a11y_regions::apply_region_action(&mut self.editor_state, target, is_focus, self.now_ms)
             || play_blurred

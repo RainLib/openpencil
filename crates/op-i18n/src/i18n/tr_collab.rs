@@ -39,6 +39,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.team.sharedModel" => "2–4 sürüm {{model}} modelini paylaşır",
         "ai.team.screenBudget" => "Sayı, eş zamanlı çalışan ekran ajanlarını sınırlar.",
         "ai.team.title" => "Ajan ekibi",
+        "ai.team.jumpToLatest" => "Son ajan ekibine git",
         "ai.team.screenSplit" => "Ekranlara bölme",
         "ai.team.wholeVariant" => "Tam tasarım sürümü",
         "ai.team.subAgent" => "Masaüstü alt ajanı",

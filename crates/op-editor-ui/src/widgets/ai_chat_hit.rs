@@ -121,6 +121,8 @@ pub enum AIChatHit {
     RetrySubtask(usize, usize),
     ToggleMemberRecord(usize, op_editor_core::agent_team::TeamMemberId),
     StopMember(op_editor_core::agent_team::TeamMemberId),
+    /// Return to the latest admitted team at this whole-CSS-pixel transcript offset.
+    JumpToTeam(u32),
 }
 
 /// Everything a host needs from the chat panel for a single cursor event,

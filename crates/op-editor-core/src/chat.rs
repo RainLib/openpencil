@@ -261,6 +261,8 @@ pub struct ChatState {
     pub pending_stop_chat: bool,
     pub pending_team_stops: Vec<crate::agent_team::TeamMemberId>,
     pub team_stop_available: bool,
+    /// Opaque UI control identity in this tab's team roster. Never sent to the host.
+    pub team_keyboard_focus: Option<u64>,
     /// Raised when the user clicks a transcript copy affordance; hosts
     /// drain this into the platform clipboard.
     pub pending_copy_text: Option<String>,
@@ -373,6 +375,7 @@ impl Default for ChatState {
             pending_stop_chat: false,
             pending_team_stops: Vec::new(),
             team_stop_available: true,
+            team_keyboard_focus: None,
             pending_copy_text: None,
             launch_route: LaunchRoute::Auto,
             discovered_models: Vec::new(),

@@ -22,6 +22,11 @@ cross-restart history guarantee. For CLI providers that do not expose the actual
 model, the record explicitly says the provider default was used. Member records
 are scoped to the originating chat turn. Stop is terminal, not pause or resume.
 
+When a tab has team records, **Jump to latest agent team** returns to its most
+recent roster without waiting for the turn to finish. The accessible record
+and Stop controls use the same receipt-backed rows as pointer interaction.
+[R88 baseline and replay](r88-agent-team/README.md)
+
 ## External MCP `spawn_agents`
 
 - The unrestricted external MCP registry, including desktop's external endpoint,

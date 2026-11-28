@@ -39,6 +39,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.team.sharedModel" => "2–4 个整稿方案共用 {{model}}",
         "ai.team.screenBudget" => "数量限制同时运行的拆屏成员。",
         "ai.team.title" => "Agent 团队",
+        "ai.team.jumpToLatest" => "跳转到最近的 Agent 团队",
         "ai.team.screenSplit" => "拆屏",
         "ai.team.wholeVariant" => "整稿方案",
         "ai.team.subAgent" => "桌面子 Agent",

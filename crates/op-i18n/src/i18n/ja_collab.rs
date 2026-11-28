@@ -39,6 +39,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.team.sharedModel" => "2～4案で {{model}} を共有",
         "ai.team.screenBudget" => "同時に作業するエージェント数の上限です。",
         "ai.team.title" => "エージェントチーム",
+        "ai.team.jumpToLatest" => "最新のエージェントチームへ移動",
         "ai.team.screenSplit" => "画面の分担",
         "ai.team.wholeVariant" => "デザイン案",
         "ai.team.subAgent" => "デスクトップのサブエージェント",

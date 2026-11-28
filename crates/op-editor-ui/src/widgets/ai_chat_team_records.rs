@@ -18,20 +18,20 @@ const LINE: f32 = 15.0;
 pub(crate) struct TeamRecords {
     title: String,
     stop_label: String,
-    origin: Point2D,
-    rows: Vec<MemberRow>,
+    pub(super) origin: Point2D,
+    pub(super) rows: Vec<MemberRow>,
 }
 
-struct MemberRow {
-    header: Rect,
-    stop: Option<Rect>,
-    id: TeamMemberId,
-    status: String,
-    name: String,
+pub(super) struct MemberRow {
+    pub(super) header: Rect,
+    pub(super) stop: Option<Rect>,
+    pub(super) id: TeamMemberId,
+    pub(super) status: String,
+    pub(super) name: String,
     color: String,
-    caption: String,
-    open: bool,
-    details: Vec<String>,
+    pub(super) caption: String,
+    pub(super) open: bool,
+    pub(super) details: Vec<String>,
 }
 
 impl TeamRecords {

@@ -39,6 +39,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.team.sharedModel" => "2–4 phiên bản dùng chung {{model}}",
         "ai.team.screenBudget" => "Số này giới hạn các tác nhân làm việc đồng thời.",
         "ai.team.title" => "Nhóm tác nhân",
+        "ai.team.jumpToLatest" => "Đến nhóm tác nhân gần nhất",
         "ai.team.screenSplit" => "Chia theo màn hình",
         "ai.team.wholeVariant" => "Phiên bản thiết kế hoàn chỉnh",
         "ai.team.subAgent" => "Tác nhân phụ trên máy tính",

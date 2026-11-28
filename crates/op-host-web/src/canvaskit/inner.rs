@@ -328,6 +328,11 @@ pub(super) fn dispatch_a11y_dom_event(
     if handled {
         crate::repaint_coalescer::request();
     }
+    if handled && !is_focus && op_editor_ui::accessibility_regions::is_team_roster_stop(node_id.0) {
+        drop(b);
+        crate::web_chat::drain_chat_flags(inner);
+        return;
+    }
     let rail_import = handled
         && rail_menu_was_open
         && matches!(

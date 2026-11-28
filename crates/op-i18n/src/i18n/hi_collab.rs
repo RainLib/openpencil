@@ -39,6 +39,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.team.sharedModel" => "2–4 संस्करणों में {{model}} इस्तेमाल होता है",
         "ai.team.screenBudget" => "संख्या एक साथ काम करने वाले एजेंटों की सीमा है।",
         "ai.team.title" => "एजेंट टीम",
+        "ai.team.jumpToLatest" => "सबसे हाल की एजेंट टीम पर जाएँ",
         "ai.team.screenSplit" => "स्क्रीन के हिसाब से बँटा काम",
         "ai.team.wholeVariant" => "पूरे डिज़ाइन का संस्करण",
         "ai.team.subAgent" => "डेस्कटॉप उप-एजेंट",

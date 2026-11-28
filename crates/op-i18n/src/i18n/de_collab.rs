@@ -39,6 +39,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.team.sharedModel" => "2–4 Versionen verwenden {{model}}",
         "ai.team.screenBudget" => "Die Anzahl begrenzt die gleichzeitig aktiven Agenten.",
         "ai.team.title" => "Agententeam",
+        "ai.team.jumpToLatest" => "Zum letzten Agententeam springen",
         "ai.team.screenSplit" => "Aufteilung nach Ansichten",
         "ai.team.wholeVariant" => "Vollständiger Entwurf",
         "ai.team.subAgent" => "Desktop-Unteragent",

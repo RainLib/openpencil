@@ -519,15 +519,6 @@ impl<'a> AIChatPlaceholder<'a> {
         }
     }
 
-    pub fn body_rect(&self, rect: Rect) -> Rect {
-        let body_top = rect.origin.y + HEADER_HEIGHT + 14.0; // gap before first bubble
-        let body_bottom = self.composer_start_y(rect) - PAD - 8.0;
-        Rect {
-            origin: Point2D::new(rect.origin.x + PAD, body_top),
-            size: Point2D::new(rect.size.x - PAD * 2.0, (body_bottom - body_top).max(0.0)),
-        }
-    }
-
     pub(super) fn composer_start_y(&self, rect: Rect) -> f32 {
         let height = self.input_height_for_rect(rect);
         let bottom = rect.origin.y + rect.size.y;

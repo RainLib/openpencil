@@ -39,6 +39,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.team.sharedModel" => "2–4개 버전에서 {{model}} 공유",
         "ai.team.screenBudget" => "동시에 실행할 화면 에이전트 수의 한도입니다.",
         "ai.team.title" => "에이전트 팀",
+        "ai.team.jumpToLatest" => "최근 에이전트 팀으로 이동",
         "ai.team.screenSplit" => "화면 분담",
         "ai.team.wholeVariant" => "전체 디자인 버전",
         "ai.team.subAgent" => "데스크톱 하위 에이전트",

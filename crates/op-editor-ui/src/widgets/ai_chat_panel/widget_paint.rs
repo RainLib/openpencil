@@ -248,7 +248,7 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
                 );
                 cx.backend.restore();
             } else {
-                let body = self.body_rect(rect);
+                let (body, team_shortcut) = self.transcript_rects(rect);
                 // Fingerprint + resolve the transcript ONCE for the whole paint
                 // pass, then thread the build into both the scroll clamp and the
                 // painter so neither re-hashes.
@@ -276,6 +276,16 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
                     self.state.transcript_selection,
                     scroll_offset,
                 );
+                if let Some(shortcut) = team_shortcut {
+                    super::super::ai_chat_team_navigation::paint(
+                        self,
+                        cx,
+                        body,
+                        shortcut,
+                        &canonical,
+                        scroll_offset,
+                    );
+                }
             }
         }
         let input_block_rect = self.input_rect(rect);

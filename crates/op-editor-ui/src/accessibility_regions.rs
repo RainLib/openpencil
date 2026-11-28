@@ -25,7 +25,9 @@ use crate::workspace_accessibility::{self, ChromeButton};
 use crate::{Point2D, Rect};
 
 pub use crate::widgets::dashboard::{DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID};
-pub use crate::widgets::editor_menus::{LAYER_MENU_ID, PRIMITIVES_MENU_ID};
+pub use crate::widgets::editor_menus::{
+    is_rail_menu_root, LAYER_MENU_ID, MOVE_TOOLS_TRIGGER_ID, PRIMITIVES_MENU_ID,
+};
 pub use crate::widgets::editor_navigation::{
     is_zoom_menu_id, EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID, ZOOM_MENU_ID, ZOOM_TRIGGER_ID,
 };
@@ -60,6 +62,9 @@ pub const GOODIES_DIALOG_ID: u64 = 42_101;
 pub use crate::widgets::ai_chat_run_settings::accessibility::{
     ROOT_ID as RUN_SETTINGS_DIALOG_ID, SEARCH_ID as RUN_SETTINGS_SEARCH_ID,
 };
+pub use crate::widgets::ai_chat_team_navigation::{
+    is_control as is_team_roster_control, is_stop as is_team_roster_stop,
+};
 
 /// Host-resolved placement of the floating / band regions.
 ///
@@ -76,6 +81,8 @@ pub struct RegionPlacement {
     pub viewport_height: f32,
     /// Floating chat panel rect, `None` when it does not fit.
     pub ai_chat_rect: Option<Rect>,
+    /// Transcript cache owner shared with the host's paint and hit testing.
+    pub chat_owner: u64,
     /// Floating status pill rect, `None` when the canvas is too narrow.
     pub status_bar_rect: Option<Rect>,
     /// Visible navigator rail (including the native touch sheet content rect).
@@ -103,6 +110,7 @@ pub fn editor_tree_update(
         viewport_width,
         viewport_height,
         ai_chat_rect,
+        chat_owner,
         status_bar_rect,
         slides_rail,
         dashboard_trigger,
@@ -150,7 +158,7 @@ pub fn editor_tree_update(
     let chrome = ChromeButton::controls(state, viewport_width, viewport_height, rail, toolbar_rect);
 
     // 6. AIChatPlaceholder — floating chat panel.
-    let chat = AIChatPlaceholder::from_editor_at(state, now_ms);
+    let chat = AIChatPlaceholder::from_editor_at(state, now_ms).owned_by(chat_owner);
 
     // 7. StatusBar — floating bottom-right zoom pill.
     let status = StatusBar::for_editor(state);
@@ -267,6 +275,7 @@ pub fn editor_tree_update(
     {
         if !crate::widgets::editor_navigation::owns_text(state) {
             if let Some(rect) = ai_chat_rect {
+                crate::widgets::ai_chat_team_navigation::extend(&mut tree, &chat, state, rect);
                 crate::widgets::ai_chat_run_settings::accessibility::extend(
                     &mut tree,
                     state,
@@ -404,6 +413,26 @@ pub fn apply_region_action(
 pub fn chrome_control_present(state: &EditorState, target: u64, w: f32, h: f32) -> bool {
     workspace_accessibility::control_for_id(target)
         .is_some_and(|control| workspace_accessibility::present(control, state, w, h))
+}
+
+/// Native and browser adapters route the same painted controls in the same order.
+pub fn editor_control_action<H: crate::widgets::slides_panel_accessibility::Host>(
+    host: &mut H,
+    chat_owner: u64,
+    id: u64,
+    focus: bool,
+) -> Option<bool> {
+    use crate::widgets::{ai_chat_team_navigation as team, slides_panel_accessibility as slides};
+    team::host_action(host, chat_owner, id, focus)
+        .or_else(|| host.apply_run_settings_a11y(id, focus))
+        .or_else(|| host.editor_file_menu_a11y_action(id, focus))
+        .or_else(|| host.editor_navigation_a11y_action(id, focus))
+        .or_else(|| host.apply_editor_menu_a11y(id, focus))
+        .or_else(|| slides::host_access_action(host, id, focus))
+        .or_else(|| {
+            workspace_accessibility::control_for_id(id)
+                .map(|_| host.workspace_control_action(id, focus))
+        })
 }
 
 /// Focus the chat input from the hidden a11y mirror — mirrors

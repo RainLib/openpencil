@@ -146,6 +146,7 @@ pub trait NavigationHost {
 
     fn press_editor_navigation(&mut self, point: Point2D, w: f32, h: f32) -> bool {
         path_inspector::blur(self);
+        super::ai_chat_team_navigation::clear_focus(self);
         self.clear_editor_menu_focus_on_press(point, w, h);
         self.navigation_state().editor_ui.file_menu_return_focus = false;
         let (_, _, now) = self.navigation_metrics();

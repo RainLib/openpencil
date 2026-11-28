@@ -39,6 +39,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.team.sharedModel" => "2–4 versi memakai {{model}} bersama",
         "ai.team.screenBudget" => "Angka ini membatasi agen layar yang bekerja sekaligus.",
         "ai.team.title" => "Tim agen",
+        "ai.team.jumpToLatest" => "Ke tim agen terbaru",
         "ai.team.screenSplit" => "Pembagian per layar",
         "ai.team.wholeVariant" => "Versi desain lengkap",
         "ai.team.subAgent" => "Subagen desktop",

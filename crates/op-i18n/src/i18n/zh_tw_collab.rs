@@ -39,6 +39,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.team.sharedModel" => "2–4 個版本共用 {{model}}",
         "ai.team.screenBudget" => "數量限制同時執行的畫面代理。",
         "ai.team.title" => "代理團隊",
+        "ai.team.jumpToLatest" => "跳至最近的代理團隊",
         "ai.team.screenSplit" => "拆頁分工",
         "ai.team.wholeVariant" => "整稿版本",
         "ai.team.subAgent" => "桌面子代理",

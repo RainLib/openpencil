@@ -128,6 +128,12 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
                 ChatClickStep::Clean
             }
         }
+        AIChatHit::JumpToTeam(offset) => {
+            state.chat.blur_input(now_ms);
+            state.chat.transcript_pinned = false;
+            state.chat.transcript_scroll.offset = offset as f32;
+            ChatClickStep::Dirty
+        }
         AIChatHit::Example { prompt, .. } => {
             state.chat.set_input_text(prompt);
             state.chat.focus_input_at_end(now_ms);

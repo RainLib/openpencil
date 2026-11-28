@@ -39,6 +39,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.team.sharedModel" => "2–4 เวอร์ชันใช้ {{model}} ร่วมกัน",
         "ai.team.screenBudget" => "จำนวนนี้จำกัดเอเจนต์ที่ทำงานพร้อมกัน",
         "ai.team.title" => "ทีมเอเจนต์",
+        "ai.team.jumpToLatest" => "ไปยังทีมเอเจนต์ล่าสุด",
         "ai.team.screenSplit" => "แบ่งตามหน้าจอ",
         "ai.team.wholeVariant" => "เวอร์ชันงานออกแบบทั้งชุด",
         "ai.team.subAgent" => "เอเจนต์ย่อยบนเดสก์ท็อป",

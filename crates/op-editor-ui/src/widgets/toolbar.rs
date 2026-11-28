@@ -550,6 +550,7 @@ mod tests {
                         viewport_width: w,
                         viewport_height: h,
                         ai_chat_rect: None,
+                        chat_owner: 0,
                         status_bar_rect: None,
                         slides_rail: None,
                         dashboard_trigger: Rect::ZERO,

@@ -232,6 +232,7 @@ impl ChatState {
         self.pending_send = None;
         self.pending_stop_chat = false;
         self.pending_team_stops.clear();
+        self.team_keyboard_focus = None;
         self.pending_copy_text = None;
         self.launch_route = LaunchRoute::Auto;
         self.transcript_selection = None;
@@ -281,6 +282,7 @@ impl ChatState {
     }
 
     pub fn focus_input_at_end(&mut self, now_ms: u64) {
+        self.team_keyboard_focus = None;
         self.focused = true;
         self.input.set_caret(self.input.text().len(), now_ms);
     }

@@ -40,10 +40,11 @@ use web_sys::{Document, Element, HtmlElement};
 
 use crate::ime_input::{SEARCH_COMPOSITION_ATTR, SEARCH_VALUE_ATTR};
 use op_editor_ui::accessibility_regions::{
-    is_file_menu_id, is_zoom_menu_id, slides_a11y_ids as slides, DASHBOARD_DIALOG_ID,
-    DASHBOARD_TRIGGER_ID, EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID, FILE_MENU_ID,
-    FILE_MENU_TRIGGER_ID, GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID, RUN_SETTINGS_DIALOG_ID,
-    RUN_SETTINGS_SEARCH_ID, ZOOM_MENU_ID, ZOOM_TRIGGER_ID,
+    is_file_menu_id, is_rail_menu_root, is_team_roster_control, is_zoom_menu_id,
+    slides_a11y_ids as slides, DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID, EDITOR_NAV_INPUT_ID,
+    EDITOR_NAV_PANEL_ID, FILE_MENU_ID, FILE_MENU_TRIGGER_ID, GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID,
+    MOVE_TOOLS_TRIGGER_ID, RUN_SETTINGS_DIALOG_ID, RUN_SETTINGS_SEARCH_ID, ZOOM_MENU_ID,
+    ZOOM_TRIGGER_ID,
 };
 use op_editor_ui::widgets::property_panel::scale_accessibility as scale;
 
@@ -157,7 +158,7 @@ impl A11yDomMirror {
         if was_search && !is_search {
             self.release_editor_search_input(search_id);
         }
-        let menu = |id: NodeId| op_editor_ui::widgets::editor_menus::is_rail_menu_root(id.0);
+        let menu = |id: NodeId| is_rail_menu_root(id.0);
         let was_rail_menu = self.elements.keys().copied().any(menu);
         let is_rail_menu = tree.nodes.iter().any(|(id, _)| menu(*id));
         let focused_id = self.document.active_element().and_then(|element| {
@@ -270,6 +271,8 @@ impl A11yDomMirror {
             || focused_id.is_some_and(|id| inspector_focus(id.0))
             || slides::is_control(tree.focus.0)
             || focused_id.is_some_and(|id| slides::is_control(id.0))
+            || is_team_roster_control(tree.focus.0)
+            || focused_id.is_some_and(|id| is_team_roster_control(id.0))
         {
             self.elements.get(&tree.focus)
         } else if was_search || was_zoom || was_file {
@@ -437,10 +440,7 @@ impl A11yDomMirror {
         if Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
             matches!(
                 id.0,
-                FILE_MENU_TRIGGER_ID
-                    | ZOOM_TRIGGER_ID
-                    | slides::EXPORT
-                    | op_editor_ui::widgets::editor_menus::MOVE_TOOLS_TRIGGER_ID
+                FILE_MENU_TRIGGER_ID | ZOOM_TRIGGER_ID | slides::EXPORT | MOVE_TOOLS_TRIGGER_ID
             )
         }) {
             let _ = el.set_attribute("aria-haspopup", "menu");
@@ -500,6 +500,13 @@ impl A11yDomMirror {
             });
         if stroke_edge || property_input {
             let _ = el.set_attribute("aria-description", node.value().unwrap_or(""));
+        }
+        if Self::node_id_for_target(el.as_ref()).is_some_and(|id| is_team_roster_control(id.0)) {
+            if let Some(description) = node.description() {
+                let _ = el.set_attribute("aria-description", description);
+            } else {
+                let _ = el.remove_attribute("aria-description");
+            }
         }
         let label = if editor_search || stroke_edge || property_input {
             node.label()
@@ -639,7 +646,7 @@ fn tree_signature(tree: &TreeUpdate) -> u64 {
             node.position_in_set().hash(&mut h);
             node.size_of_set().hash(&mut h);
         }
-        if is_editor_navigation_node(id.0) {
+        if is_editor_navigation_node(id.0) || is_team_roster_control(id.0) {
             node.description().unwrap_or("").hash(&mut h);
             node.active_descendant().hash(&mut h);
         }

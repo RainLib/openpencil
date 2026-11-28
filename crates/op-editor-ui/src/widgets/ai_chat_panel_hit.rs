@@ -314,7 +314,7 @@ impl<'a> AIChatPlaceholder<'a> {
         // tool-call collapsible header toggles it. Checked before the
         // drag-handle fallback so the headers are interactive.
         if !self.state.messages.is_empty() {
-            let body = self.body_rect(rect);
+            let (body, team_shortcut) = self.transcript_rects(rect);
             // Fingerprint + resolve the transcript ONCE for this event, then
             // thread the build into the scroll clamp and every transcript
             // probe below so none of them re-hashes. `cursor_probe` passes a
@@ -333,6 +333,9 @@ impl<'a> AIChatPlaceholder<'a> {
                     &resolved
                 }
             };
+            if team_shortcut.is_some_and(|shortcut| shortcut.contains(point)) {
+                return super::ai_chat_team_navigation::jump_hit(canonical, body);
+            }
             let scroll_offset = crate::widgets::ai_chat_transcript::effective_offset_of(
                 canonical,
                 body,
