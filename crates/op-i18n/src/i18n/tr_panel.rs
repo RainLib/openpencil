@@ -8,6 +8,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "settings.system.snapToPixelGrid" => "Piksel ızgarasına yapış",
         "settings.system.snapToObjects" => "Nesnelere yapış",
+        "settings.system.fitBrowserOnActivate" => "Tarayıcı etkinleşince tuvali kaydır ve yakınlaştır",
         "layerMenu.openSettings" => "Ayarları aç…",
         "componentVariants.create" => "Varyant oluştur",
         "componentVariants.title" => "Varyant özellikleri",

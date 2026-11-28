@@ -2,7 +2,10 @@
 //! text child. Legacy .op readers and unsupported hosts paint that ordinary
 //! child. Only the Web host interprets its role and authored source.
 
-use crate::{DocumentIdAllocator, EditorState, IdAllocator, NodeId, PenNodeExt};
+use crate::viewport::ZoomRange;
+use crate::{
+    DocumentIdAllocator, EditorState, IdAllocator, NodeId, PenNodeExt, Point2D, Rect, Viewport,
+};
 use jian_ops_schema::node::{
     base::{BoolOrExpression, NumberOrExpression},
     container::{CornerRadius, LayoutMode},
@@ -15,6 +18,58 @@ const ROLE: &str = "openpencil:live-browser:v1";
 const MAX_URL_BYTES: usize = 2048;
 const MIN_SIZE: f64 = 80.0;
 const MAX_SIZE: f64 = 8192.0;
+
+/// Fit a live Browser's solved document bounds inside the unobscured editor
+/// area, at no more than 100%. Scale around the current visual center of the
+/// layer and translate only as far as needed on each axis. Camera ownership
+/// stays with the host, so this calculation cannot write a document or undo.
+pub fn viewport_for_activation(
+    layer: Rect,
+    canvas_origin: Point2D,
+    clear: Rect,
+    current: Viewport,
+    range: ZoomRange,
+) -> Option<Viewport> {
+    let pan = Point2D::new(current.pan_x, current.pan_y);
+    if ![
+        layer.origin,
+        layer.size,
+        canvas_origin,
+        clear.origin,
+        clear.size,
+        pan,
+    ]
+    .into_iter()
+    .all(Point2D::is_finite)
+        || layer.size.min_element() <= 0.0
+        || clear.size.min_element() <= 0.0
+        || !current.zoom.is_finite()
+        || current.zoom <= 0.0
+    {
+        return None;
+    }
+    let fit = (clear.size / layer.size).min_element().min(1.0);
+    let zoom = range.clamp(fit);
+    if zoom > fit {
+        return None;
+    }
+    let screen = canvas_origin + pan + layer.origin * current.zoom;
+    let size = layer.size * zoom;
+    let end = clear.origin + (clear.size - size).max(Point2D::ZERO);
+    if !screen.is_finite() || !end.is_finite() {
+        return None;
+    }
+    if zoom == current.zoom && screen.cmpge(clear.origin).all() && screen.cmple(end).all() {
+        return Some(current);
+    }
+    let anchored = screen + layer.size * ((current.zoom - zoom) * 0.5);
+    let target = anchored.clamp(clear.origin, end) - canvas_origin - layer.origin * zoom;
+    target.is_finite().then_some(Viewport {
+        pan_x: target.x,
+        pan_y: target.y,
+        zoom,
+    })
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BrowserSource(url::Url);
@@ -184,6 +239,58 @@ mod tests {
     const FIXTURE: &str =
         include_str!("../../../docs/testing/fixtures/web-browser-parity/live-browser-slot.op");
     const SOURCE: &str = "http://127.0.0.1:8741/index.html";
+
+    #[test]
+    fn browser_activation_keeps_the_visual_center_unless_it_needs_to_pan() {
+        let origin = Point2D::new(140.0, 52.0);
+        let clear = Rect::xywh(200.0, 70.0, 500.0, 450.0);
+        let layer = Rect::xywh(40.0, 32.0, 200.0, 160.0);
+        let current = Viewport {
+            pan_x: 210.0,
+            pan_y: 210.0,
+            zoom: 0.5,
+        };
+        let fit =
+            |pose| viewport_for_activation(layer, origin, clear, pose, ZoomRange::PROFESSIONAL);
+        let next = fit(current).unwrap();
+        assert_eq!(next.zoom, 1.0);
+        assert_eq!((next.pan_x, next.pan_y), (140.0, 154.0));
+        assert_eq!(fit(next), Some(next));
+        let clipped = Viewport {
+            pan_x: 5.0,
+            pan_y: 154.0,
+            ..next
+        };
+        assert_eq!(
+            fit(clipped).unwrap(),
+            Viewport {
+                pan_x: 20.0,
+                ..clipped
+            }
+        );
+    }
+
+    #[test]
+    fn browser_activation_fits_the_unobscured_band_even_below_100_percent() {
+        let layer = Rect::xywh(-60.0, 20.0, 600.0, 240.0);
+        let clear = Rect::xywh(200.0, 80.0, 400.0, 400.0);
+        let origin = Point2D::new(150.0, 54.0);
+        let pose = Viewport {
+            pan_x: -90.0,
+            pan_y: 10.0,
+            zoom: 0.5,
+        };
+        let next =
+            viewport_for_activation(layer, origin, clear, pose, ZoomRange::PROFESSIONAL).unwrap();
+        assert!((next.zoom - 2.0 / 3.0).abs() < 1e-6);
+        assert!((next.pan_x - 90.0).abs() < 1e-6);
+        assert!((next.pan_y - 12.666667).abs() < 1e-5);
+        let invalid = Rect::xywh(0.0, 0.0, f32::NAN, 2.0);
+        assert_eq!(
+            viewport_for_activation(layer, origin, invalid, pose, ZoomRange::PROFESSIONAL),
+            None
+        );
+    }
 
     fn selected_fixture() -> EditorState {
         let mut state = EditorState::from_document(serde_json::from_str(FIXTURE).unwrap());

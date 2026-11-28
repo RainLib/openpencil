@@ -8,6 +8,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "settings.system.snapToPixelGrid" => "Привязка к пиксельной сетке",
         "settings.system.snapToObjects" => "Привязка к объектам",
+        "settings.system.fitBrowserOnActivate" => "Сдвигать и масштабировать холст при активации браузера",
         "layerMenu.openSettings" => "Открыть настройки…",
         "componentVariants.create" => "Создать варианты",
         "componentVariants.title" => "Свойства вариантов",

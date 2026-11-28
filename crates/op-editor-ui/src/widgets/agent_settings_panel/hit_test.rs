@@ -282,13 +282,14 @@ impl AgentSettingsPanel<'_> {
             AgentSettingsTab::System => match agent_settings_system::hit_test(
                 content,
                 scrolled,
-                self.mode.has_scroll_wheel_zoom(),
+                self.mode.has_web_canvas_preferences(),
             ) {
                 SystemHit::SelectThemeMode(mode) => return AgentSettingsHit::SelectThemeMode(mode),
                 SystemHit::TogglePixelGrid => return AgentSettingsHit::TogglePixelGrid,
                 SystemHit::ToggleSnapPixelGrid => return AgentSettingsHit::ToggleSnapPixelGrid,
                 SystemHit::ToggleSnapObjects => return AgentSettingsHit::ToggleSnapObjects,
                 SystemHit::ToggleWheelZoom => return AgentSettingsHit::ToggleWheelZoom,
+                SystemHit::ToggleBrowserCamera => return AgentSettingsHit::ToggleBrowserCamera,
                 SystemHit::ToggleAutoUpdate => return AgentSettingsHit::ToggleAutoUpdate,
                 SystemHit::ToggleExperimental => return AgentSettingsHit::ToggleExperimental,
                 SystemHit::SelectPencilCursor(style) => {
@@ -520,7 +521,7 @@ impl AgentSettingsPanel<'_> {
                     + agent_settings_fonts::content_height(self.ui)
             }
             AgentSettingsTab::System => {
-                agent_settings_system::content_height(self.mode.has_scroll_wheel_zoom())
+                agent_settings_system::content_height(self.mode.has_web_canvas_preferences())
             }
             AgentSettingsTab::Account => {
                 secondary_hero_height(self.ui.touch_chrome())

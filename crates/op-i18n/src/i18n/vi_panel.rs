@@ -8,6 +8,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "settings.system.snapToPixelGrid" => "Bám vào lưới pixel",
         "settings.system.snapToObjects" => "Bám vào đối tượng",
+        "settings.system.fitBrowserOnActivate" => "Di chuyển và thu phóng canvas khi kích hoạt trình duyệt",
         "layerMenu.openSettings" => "Mở cài đặt…",
         "componentVariants.create" => "Tạo biến thể",
         "componentVariants.title" => "Thuộc tính biến thể",

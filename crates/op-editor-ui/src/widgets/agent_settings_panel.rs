@@ -167,7 +167,7 @@ pub enum AgentSettingsPanelMode {
 }
 
 impl AgentSettingsPanelMode {
-    fn has_scroll_wheel_zoom(self) -> bool {
+    fn has_web_canvas_preferences(self) -> bool {
         matches!(self, Self::WebBuiltinOnly | Self::WebBuiltinOnlyWithAccount)
     }
 
@@ -340,6 +340,7 @@ pub enum AgentSettingsHit {
     ToggleSnapPixelGrid,
     ToggleSnapObjects,
     ToggleWheelZoom,
+    ToggleBrowserCamera,
     SelectPencilCursor(op_editor_core::PencilCursorStyle),
     ToggleAgentSwarm,
     FocusMcpPort,

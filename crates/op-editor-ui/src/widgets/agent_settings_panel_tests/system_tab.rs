@@ -195,7 +195,7 @@ fn web_system_wheel_zoom_switch_is_labelled_and_clickable_not_a_desktop_control(
         );
         assert_eq!(
             web.content_total_height() - desktop.content_total_height(),
-            row_height(RowLines::One)
+            2.0 * row_height(RowLines::One)
         );
         assert_ne!(
             desktop.hit_test(rect, point),
@@ -229,6 +229,57 @@ fn web_system_wheel_zoom_switch_is_labelled_and_clickable_not_a_desktop_control(
     assert!(state.editor_ui.agent_settings.scroll_wheel_zoom);
     assert!(state.editor_ui.agent_settings.show_pixel_grid);
     assert_eq!(state.document_revision(), doc_revision);
+}
+
+#[test]
+fn live_browser_camera_has_its_own_web_pointer_and_keyboard_control() {
+    use crate::widgets::agent_settings_system::apply_web_system_switch_key;
+    let mut state = EditorState::default();
+    state.editor_ui.locale = op_editor_core::Locale::EnUs;
+    state.editor_ui.agent_settings.tab = AgentSettingsTab::System;
+    state.editor_ui.agent_settings_open = true;
+    let hit = {
+        let web = AgentSettingsPanel::for_web_editor(&state);
+        let desktop = AgentSettingsPanel::for_editor(&state);
+        let rect = web.rect(1200.0, 800.0);
+        let content = web.resolved_content_viewport(rect);
+        let point = crate::Point2D::new(
+            content.origin.x + content.size.x - 18.0,
+            content.origin.y + tab_intro_height(true) + 5.5 * row_height(RowLines::One),
+        );
+        assert_ne!(
+            desktop.hit_test(rect, point),
+            AgentSettingsHit::ToggleBrowserCamera
+        );
+        web.hit_test(rect, point)
+    };
+    assert_eq!(hit, AgentSettingsHit::ToggleBrowserCamera);
+    let revision = state.document_revision();
+    assert!(state.editor_ui.agent_settings.fit_browser_on_activate);
+    crate::widgets::agent_settings_press_flow::apply_agent_settings_hit(
+        &mut state,
+        hit,
+        op_editor_core::host_settings_commit::SettingsCommitScope::Browser,
+        0,
+    );
+    assert!(!state.editor_ui.agent_settings.fit_browser_on_activate);
+    for _ in 0..5 {
+        assert!(apply_web_system_switch_key(&mut state, "Tab", false, false));
+    }
+    assert_eq!(
+        state.editor_ui.agent_settings.system_switch_focus,
+        Some(op_editor_core::agent_settings::SystemSwitchFocus::BrowserCamera)
+    );
+    assert!(apply_web_system_switch_key(
+        &mut state, "Enter", false, false
+    ));
+    assert!(state.editor_ui.agent_settings.fit_browser_on_activate);
+    assert!(apply_web_system_switch_key(
+        &mut state, "Enter", true, false
+    ));
+    assert!(state.editor_ui.agent_settings.fit_browser_on_activate);
+    assert!(!state.editor_ui.agent_settings.scroll_wheel_zoom);
+    assert_eq!(state.document_revision(), revision);
 }
 
 #[test]

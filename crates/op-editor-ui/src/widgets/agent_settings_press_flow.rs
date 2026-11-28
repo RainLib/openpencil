@@ -255,6 +255,10 @@ pub fn apply_agent_settings_hit(
             state.editor_ui.agent_settings.scroll_wheel_zoom ^= true;
             SettingsPressOutcome::handled()
         }
+        AgentSettingsHit::ToggleBrowserCamera => {
+            state.editor_ui.agent_settings.fit_browser_on_activate ^= true;
+            SettingsPressOutcome::handled()
+        }
         AgentSettingsHit::SelectPencilCursor(style) => {
             state.editor_ui.pencil_cursor_style = style;
             SettingsPressOutcome::handled()

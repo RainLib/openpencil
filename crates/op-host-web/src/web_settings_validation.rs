@@ -204,6 +204,7 @@ fn settings_payload_with_legacy_model_card_migration(
             "snap_to_pixel_grid",
             "snap_to_objects",
             "scroll_wheel_zoom",
+            "fit_browser_on_activate",
             "experimental_features_enabled",
             "builtin_agents",
             "image_gen_profiles",

@@ -53,6 +53,7 @@ pub enum SystemSwitchFocus {
     SnapPixelGrid,
     SnapObjects,
     WheelZoom,
+    BrowserCamera,
 }
 
 /// Local canvas preferences shared by the System tab and context menus.
@@ -396,6 +397,8 @@ pub struct AgentSettings {
     pub snap_to_objects: bool,
     /// Opt into zoom instead of pan for unmodified pixel wheels on the Web canvas.
     pub scroll_wheel_zoom: bool,
+    /// Fit an active Live Browser in the unobscured canvas, at no more than 100%.
+    pub fit_browser_on_activate: bool,
     /// Opt-in gate for experimental surfaces (canvas Preview mode +
     /// the property-panel Widget section). Off by default.
     pub experimental_features_enabled: bool,
@@ -487,6 +490,7 @@ impl Default for AgentSettings {
             snap_to_pixel_grid: true,
             snap_to_objects: true,
             scroll_wheel_zoom: false,
+            fit_browser_on_activate: true,
             experimental_features_enabled: false,
             focus: None,
             system_switch_focus: None,

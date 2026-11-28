@@ -534,6 +534,7 @@ pub(crate) fn apply_entry_hit(
         | AgentSettingsHit::ToggleSnapPixelGrid
         | AgentSettingsHit::ToggleSnapObjects
         | AgentSettingsHit::ToggleWheelZoom
+        | AgentSettingsHit::ToggleBrowserCamera
         | AgentSettingsHit::SelectThemeMode(_)
         | AgentSettingsHit::ToggleExperimental
         | AgentSettingsHit::OpenLoginModal

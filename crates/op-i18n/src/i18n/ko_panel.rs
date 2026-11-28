@@ -8,6 +8,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "settings.system.snapToPixelGrid" => "픽셀 격자에 맞추기",
         "settings.system.snapToObjects" => "개체에 맞추기",
+        "settings.system.fitBrowserOnActivate" => "캔버스에서 브라우저를 활성화할 때 이동 및 확대/축소",
         "layerMenu.openSettings" => "설정 열기…",
         "componentVariants.create" => "변형 만들기",
         "componentVariants.title" => "변형 속성",

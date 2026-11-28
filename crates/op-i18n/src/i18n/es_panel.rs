@@ -8,6 +8,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "settings.system.snapToPixelGrid" => "Ajustar a la cuadrícula de píxeles",
         "settings.system.snapToObjects" => "Ajustar a objetos",
+        "settings.system.fitBrowserOnActivate" => "Al activar el navegador, desplazar y ajustar el zoom del lienzo",
         "layerMenu.openSettings" => "Abrir ajustes…",
         "componentVariants.create" => "Crear variantes",
         "componentVariants.title" => "Propiedades de variante",

@@ -8,6 +8,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "settings.system.snapToPixelGrid" => "貼齊像素格線",
         "settings.system.snapToObjects" => "貼齊物件",
+        "settings.system.fitBrowserOnActivate" => "啟用畫布上的瀏覽器時平移並縮放",
         "layerMenu.openSettings" => "開啟設定…",
         "componentVariants.create" => "建立變體",
         "componentVariants.title" => "變體屬性",

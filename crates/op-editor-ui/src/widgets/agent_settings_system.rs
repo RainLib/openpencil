@@ -38,6 +38,7 @@ pub enum SystemHit {
     ToggleSnapPixelGrid,
     ToggleSnapObjects,
     ToggleWheelZoom,
+    ToggleBrowserCamera,
     ToggleAutoUpdate,
     ToggleExperimental,
     /// Click on one of the pencil-cursor swatches.
@@ -60,19 +61,21 @@ enum SystemRow {
     SnapPixelGrid,
     SnapObjects,
     WheelZoom,
+    BrowserCamera,
     AutoUpdate,
     Experimental,
     PencilCursor,
     AgentSwarm,
 }
 
-fn visible_rows(wheel_zoom: bool) -> impl Iterator<Item = SystemRow> {
+fn visible_rows(web_canvas_preferences: bool) -> impl Iterator<Item = SystemRow> {
     [
         SystemRow::Appearance,
         SystemRow::PixelGrid,
         SystemRow::SnapPixelGrid,
         SystemRow::SnapObjects,
         SystemRow::WheelZoom,
+        SystemRow::BrowserCamera,
         SystemRow::AutoUpdate,
         SystemRow::Experimental,
         SystemRow::PencilCursor,
@@ -81,7 +84,7 @@ fn visible_rows(wheel_zoom: bool) -> impl Iterator<Item = SystemRow> {
     .into_iter()
     .filter(move |row| match row {
         SystemRow::AutoUpdate => AUTO_UPDATE_AVAILABLE,
-        SystemRow::WheelZoom => wheel_zoom,
+        SystemRow::WheelZoom | SystemRow::BrowserCamera => web_canvas_preferences,
         _ => true,
     })
 }
@@ -100,13 +103,16 @@ impl SystemRow {
             | SystemRow::SnapPixelGrid
             | SystemRow::SnapObjects
             | SystemRow::WheelZoom
+            | SystemRow::BrowserCamera
             | SystemRow::PencilCursor => RowLines::One,
         }
     }
 }
 
-fn row_kinds(wheel_zoom: bool) -> Vec<RowLines> {
-    visible_rows(wheel_zoom).map(SystemRow::lines).collect()
+fn row_kinds(web_canvas_preferences: bool) -> Vec<RowLines> {
+    visible_rows(web_canvas_preferences)
+        .map(SystemRow::lines)
+        .collect()
 }
 
 /// Row boxes for this tab, paired with their line count. The traversal
@@ -123,16 +129,21 @@ fn body_top(content: Rect) -> f32 {
     content.origin.y + tab_intro_height(HEADING_HAS_DESC)
 }
 
-fn rect_for(content: Rect, row: SystemRow, wheel_zoom: bool) -> Rect {
-    let index = visible_rows(wheel_zoom)
+fn rect_for(content: Rect, row: SystemRow, web_canvas_preferences: bool) -> Rect {
+    let index = visible_rows(web_canvas_preferences)
         .position(|candidate| candidate == row)
         .unwrap_or(0);
-    row_rect_in(content, body_top(content), &row_kinds(wheel_zoom), index)
+    row_rect_in(
+        content,
+        body_top(content),
+        &row_kinds(web_canvas_preferences),
+        index,
+    )
 }
 
-pub(super) fn content_height(wheel_zoom: bool) -> f32 {
+pub(super) fn content_height(web_canvas_preferences: bool) -> f32 {
     tab_intro_height(HEADING_HAS_DESC)
-        + rows_block_height(&row_kinds(wheel_zoom))
+        + rows_block_height(&row_kinds(web_canvas_preferences))
         + FOOTNOTE_H
         + CONTENT_TAIL_PAD
 }
@@ -167,7 +178,7 @@ pub fn apply_native_system_switch_key(
     apply_system_switch_key(state, key, repeat, false, reverse_tab)
 }
 
-/// Web additionally exposes the wheel zoom preference.
+/// Web additionally exposes preferences for the mouse wheel and Live Browser.
 pub fn apply_web_system_switch_key(
     state: &mut EditorState,
     key: &str,
@@ -181,7 +192,7 @@ fn apply_system_switch_key(
     state: &mut EditorState,
     key: &str,
     repeat: bool,
-    wheel_zoom: bool,
+    web_canvas_preferences: bool,
     reverse_tab: bool,
 ) -> bool {
     let ui = &mut state.editor_ui;
@@ -197,9 +208,17 @@ fn apply_system_switch_key(
     match key {
         "Tab" => {
             if !repeat {
-                use SystemSwitchFocus::{PixelGrid, SnapObjects, SnapPixelGrid, WheelZoom};
-                let order = [PixelGrid, SnapPixelGrid, SnapObjects, WheelZoom];
-                let order = &order[..if wheel_zoom { 4 } else { 3 }];
+                use SystemSwitchFocus::{
+                    BrowserCamera, PixelGrid, SnapObjects, SnapPixelGrid, WheelZoom,
+                };
+                let order = [
+                    PixelGrid,
+                    SnapPixelGrid,
+                    SnapObjects,
+                    WheelZoom,
+                    BrowserCamera,
+                ];
+                let order = &order[..if web_canvas_preferences { 5 } else { 3 }];
                 let count = order.len();
                 let index = order
                     .iter()
@@ -229,9 +248,15 @@ fn apply_system_switch_key(
                 }
                 true
             }
-            Some(SystemSwitchFocus::WheelZoom) if wheel_zoom => {
+            Some(SystemSwitchFocus::WheelZoom) if web_canvas_preferences => {
                 if !repeat {
                     settings.scroll_wheel_zoom = !settings.scroll_wheel_zoom;
+                }
+                true
+            }
+            Some(SystemSwitchFocus::BrowserCamera) if web_canvas_preferences => {
+                if !repeat {
+                    settings.fit_browser_on_activate ^= true;
                 }
                 true
             }
@@ -255,8 +280,8 @@ fn cursor_swatch_rect(row: Rect, i: usize) -> Rect {
     }
 }
 
-pub fn hit_test(content: Rect, scrolled: Point2D, wheel_zoom: bool) -> SystemHit {
-    let row = |kind| rect_for(content, kind, wheel_zoom);
+pub fn hit_test(content: Rect, scrolled: Point2D, web_canvas_preferences: bool) -> SystemHit {
+    let row = |kind| rect_for(content, kind, web_canvas_preferences);
     let on_switch = |kind| switch_track(row(kind)).contains(scrolled);
     for (i, mode) in SEGMENT_MODES.iter().enumerate() {
         if segment_rect(row(SystemRow::Appearance), i).contains(scrolled) {
@@ -272,8 +297,11 @@ pub fn hit_test(content: Rect, scrolled: Point2D, wheel_zoom: bool) -> SystemHit
     if on_switch(SystemRow::SnapObjects) {
         return SystemHit::ToggleSnapObjects;
     }
-    if wheel_zoom && on_switch(SystemRow::WheelZoom) {
+    if web_canvas_preferences && on_switch(SystemRow::WheelZoom) {
         return SystemHit::ToggleWheelZoom;
+    }
+    if web_canvas_preferences && on_switch(SystemRow::BrowserCamera) {
+        return SystemHit::ToggleBrowserCamera;
     }
     if AUTO_UPDATE_AVAILABLE && on_switch(SystemRow::AutoUpdate) {
         return SystemHit::ToggleAutoUpdate;
@@ -298,7 +326,7 @@ pub(super) fn paint_system_tab(
     settings: &AgentSettings,
     ui: &EditorUiState,
     content: Rect,
-    wheel_zoom: bool,
+    web_canvas_preferences: bool,
 ) {
     paint_tab_intro(
         cx,
@@ -308,9 +336,9 @@ pub(super) fn paint_system_tab(
         Some(t_settings(ui, "settings.system.heroSubtitle")),
     );
 
-    let kinds = row_kinds(wheel_zoom);
+    let kinds = row_kinds(web_canvas_preferences);
     let last = kinds.len() - 1;
-    for (index, row) in visible_rows(wheel_zoom).enumerate() {
+    for (index, row) in visible_rows(web_canvas_preferences).enumerate() {
         let rect = row_rect_in(content, body_top(content), &kinds, index);
         match row {
             SystemRow::Appearance => paint_appearance_row(cx, theme, ui, rect),
@@ -345,6 +373,14 @@ pub(super) fn paint_system_tab(
                 t_settings(ui, "settings.system.scrollWheelZoom"),
                 settings.scroll_wheel_zoom,
                 settings.system_switch_focus == Some(SystemSwitchFocus::WheelZoom),
+            ),
+            SystemRow::BrowserCamera => paint_keyboard_switch(
+                cx,
+                theme,
+                rect,
+                t_settings(ui, "settings.system.fitBrowserOnActivate"),
+                settings.fit_browser_on_activate,
+                settings.system_switch_focus == Some(SystemSwitchFocus::BrowserCamera),
             ),
             SystemRow::AutoUpdate => {
                 paint_auto_update_row(cx, theme, ui, rect, settings.auto_update_enabled)

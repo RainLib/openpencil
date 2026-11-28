@@ -8,6 +8,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "settings.system.snapToPixelGrid" => "Aligner sur la grille de pixels",
         "settings.system.snapToObjects" => "Aligner sur les objets",
+        "settings.system.fitBrowserOnActivate" => "Ajuster la vue du canevas à l’activation du navigateur",
         "layerMenu.openSettings" => "Ouvrir les réglages…",
         "componentVariants.create" => "Créer des variantes",
         "componentVariants.title" => "Propriétés de variante",

@@ -175,7 +175,7 @@ fn paint_panel(cx: &mut PaintCx<'_>, panel: Rect, args: PanelPaintArgs<'_>) {
             settings,
             ui,
             content_rect,
-            mode.has_scroll_wheel_zoom(),
+            mode.has_web_canvas_preferences(),
         ),
         AgentSettingsTab::Account => {
             paint_secondary_hero(cx, theme, ui, content_rect, "settings.account");

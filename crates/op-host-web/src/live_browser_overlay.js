@@ -208,15 +208,15 @@ class LiveBrowserOverlay {
       this.status.textContent = "This source address cannot be embedded. The placeholder is unchanged.";
       return;
     }
-    if (!this.canEdit("focus")) return;
+    const frame = this.frame ?? this.doc.createElement("iframe");
+    if (!this.frame && (!win.isSecureContext || !("credentialless" in frame))) {
+      this.status.textContent = "This browser lacks isolated embedding. Keep the placeholder or use a compatible browser.";
+      return;
+    }
+    if (!this.canEdit("activate")) return;
     if (!this.frame) {
-      const frame = this.doc.createElement("iframe");
       // No credentialed fallback. Set the complete policy before creating a
       // browsing context or assigning its address.
-      if (!win.isSecureContext || !("credentialless" in frame)) {
-        this.status.textContent = "This browser lacks isolated embedding. Keep the placeholder or use a compatible browser.";
-        return;
-      }
       frame.credentialless = true;
       frame.setAttribute("sandbox", "allow-scripts allow-forms");
       frame.setAttribute("allow", DENIED);

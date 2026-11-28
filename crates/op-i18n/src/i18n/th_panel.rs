@@ -8,6 +8,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "settings.system.snapToPixelGrid" => "จัดชิดเส้นตารางพิกเซล",
         "settings.system.snapToObjects" => "จัดชิดวัตถุ",
+        "settings.system.fitBrowserOnActivate" => "เลื่อนและซูมแคนวาสเมื่อเปิดใช้งานเบราว์เซอร์",
         "layerMenu.openSettings" => "เปิดการตั้งค่า…",
         "componentVariants.create" => "สร้างตัวแปรรูปแบบ",
         "componentVariants.title" => "คุณสมบัติตัวแปรรูปแบบ",

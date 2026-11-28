@@ -169,6 +169,10 @@ impl WidgetHost {
         self.blur_text_inputs_on_blank_press();
         match command {
             "focus" => true,
+            "activate" if view.url.is_some() => {
+                self.fit_live_browser_camera();
+                true
+            }
             "configure" if source.is_some() => {
                 let applied = self.editor_state_mut().configure_selected_browser(source);
                 if applied {
@@ -184,6 +188,32 @@ impl WidgetHost {
                 applied
             }
             _ => false,
+        }
+    }
+
+    fn fit_live_browser_camera(&mut self) {
+        let state = self.editor_state();
+        if !state.editor_ui.agent_settings.fit_browser_on_activate {
+            return;
+        }
+        let Some(node) = browser_layer::selected_slot(state)
+            .and_then(|slot| self.layout_scene.active_page()?.find(&slot.base.id))
+        else {
+            return;
+        };
+        let (w, h) = (self.last_viewport_w, self.last_viewport_h);
+        let (x, y, _, _) = geometry::canvas_region(state, w, h);
+        let clear = browser_clear_area(state, w, h);
+        if let Some(viewport) = browser_layer::viewport_for_activation(
+            node.bounds,
+            Point2D::new(x, y),
+            clear,
+            state.viewport,
+            state.canvas_zoom_range(),
+        ) {
+            let state = self.editor_state_mut();
+            state.editor_ui.slide_camera = None;
+            state.viewport = viewport;
         }
     }
 }

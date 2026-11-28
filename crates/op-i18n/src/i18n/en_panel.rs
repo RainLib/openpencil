@@ -8,6 +8,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "settings.system.snapToPixelGrid" => "Snap to pixel grid",
         "settings.system.snapToObjects" => "Snap to objects",
+        "settings.system.fitBrowserOnActivate" => "Pan and zoom to browser on canvas when activated",
         "layerMenu.openSettings" => "Open settings…",
         "componentVariants.create" => "Create variants",
         "componentVariants.title" => "Variant properties",

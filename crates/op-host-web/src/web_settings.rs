@@ -86,6 +86,7 @@ pub(super) fn reset_account_scoped_settings(state: &mut EditorState) {
     eui.agent_settings.auto_update_enabled = defaults.auto_update_enabled;
     CanvasPreferencesPayload::default().apply_to(&mut eui.agent_settings);
     eui.agent_settings.scroll_wheel_zoom = defaults.scroll_wheel_zoom;
+    eui.agent_settings.fit_browser_on_activate = defaults.fit_browser_on_activate;
     eui.agent_settings.experimental_features_enabled = defaults.experimental_features_enabled;
     eui.agent_settings.builtin_agents = defaults.builtin_agents;
     eui.agent_settings.next_builtin_agent_id = defaults.next_builtin_agent_id;
@@ -217,6 +218,7 @@ pub(crate) struct Fingerprint {
     auto_update_enabled: bool,
     canvas: CanvasPreferencesPayload,
     scroll_wheel_zoom: bool,
+    fit_browser_on_activate: bool,
     experimental_features_enabled: bool,
     recent_files: Vec<RecentFile>,
     entry_surface: op_editor_core::EntrySurface,
@@ -266,6 +268,8 @@ struct SettingsPayload {
     #[serde(default)]
     scroll_wheel_zoom: Option<bool>,
     #[serde(default)]
+    fit_browser_on_activate: Option<bool>,
+    #[serde(default)]
     experimental_features_enabled: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     builtin_agents: Option<Vec<BuiltinAgentPayload>>,
@@ -302,6 +306,7 @@ pub(crate) fn fingerprint(state: &EditorState) -> Fingerprint {
         auto_update_enabled: eui.agent_settings.auto_update_enabled,
         canvas: CanvasPreferencesPayload::capture(&eui.agent_settings),
         scroll_wheel_zoom: eui.agent_settings.scroll_wheel_zoom,
+        fit_browser_on_activate: eui.agent_settings.fit_browser_on_activate,
         experimental_features_enabled: eui.agent_settings.experimental_features_enabled,
         recent_files: eui.recent_files.clone(),
         entry_surface: eui.entry_surface,
@@ -390,6 +395,7 @@ fn to_payload(state: &EditorState) -> SettingsPayload {
         auto_update_enabled: Some(eui.agent_settings.auto_update_enabled),
         canvas: CanvasPreferencesPayload::capture(&eui.agent_settings),
         scroll_wheel_zoom: Some(eui.agent_settings.scroll_wheel_zoom),
+        fit_browser_on_activate: Some(eui.agent_settings.fit_browser_on_activate),
         experimental_features_enabled: Some(eui.agent_settings.experimental_features_enabled),
         builtin_agents: None,
         image_gen_profiles: None,
@@ -458,6 +464,7 @@ fn apply_payload(state: &mut EditorState, payload: SettingsPayload) {
     }
     payload.canvas.apply_to(&mut eui.agent_settings);
     eui.agent_settings.scroll_wheel_zoom = payload.scroll_wheel_zoom.unwrap_or_default();
+    eui.agent_settings.fit_browser_on_activate = payload.fit_browser_on_activate.unwrap_or(true);
     if let Some(enabled) = payload.experimental_features_enabled {
         eui.agent_settings.experimental_features_enabled = enabled;
     }
