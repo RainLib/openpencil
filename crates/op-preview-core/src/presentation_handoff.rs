@@ -134,13 +134,7 @@ fn stage_mid_y(state: &EditorState, w: f32, h: f32) -> f32 {
         * 0.5
 }
 
-fn preserve_composition(
-    state: &mut EditorState,
-    before: Rect,
-    bounds: Rect,
-    w: f32,
-    h: f32,
-) -> bool {
+fn preserve_composition(state: &mut EditorState, before: Rect, w: f32, h: f32) -> bool {
     let Some(after) = working_band(state, w, h) else {
         return false;
     };
@@ -150,23 +144,15 @@ fn preserve_composition(
     let zoom = (old.zoom * (after.size.x / before.size.x).min(1.0))
         .clamp(Viewport::MIN_ZOOM, Viewport::MAX_ZOOM);
     let pan = Point2D::new(after.origin.x, y) - anchor * zoom;
-    let camera = Viewport {
-        pan_x: pan.x,
-        pan_y: pan.y,
-        zoom,
-    };
-    let board = project_board(camera, bounds);
-    let min = board.origin.max(after.origin);
-    let max = (board.origin + board.size).min(after.origin + after.size);
-    if max.x <= min.x || max.y <= min.y || !pan.is_finite() {
-        // If the resulting composition has no usable part of the board,
-        // keep the existing fit-to-edit behavior instead of a blank editor.
+    if !pan.is_finite() {
         return false;
     }
+    // The selected board can remain offscreen. Returning to the editor
+    // must not replace the prior composition with a new board fit.
     let (x, y) = host_canvas_geometry::canvas_origin(state);
     state.viewport = Viewport {
-        pan_x: camera.pan_x - x,
-        pan_y: camera.pan_y - y,
+        pan_x: pan.x - x,
+        pan_y: pan.y - y,
         zoom,
     };
     true
@@ -183,17 +169,17 @@ pub fn return_to_editor(
     now_ms: u64,
 ) {
     if let Some((board, policy)) = exit.editor_board {
-        let bounds = scene
+        let exists = scene
             .active_page()
             .and_then(|page| page.find(&board))
-            .map(|node| node.aggregate_bounds());
-        if let Some(bounds) = bounds {
+            .is_some();
+        if exists {
             let before = (policy == DeckReturnCamera::PreserveComposition)
                 .then(|| working_band(state, w, h))
                 .flatten();
             state.set_single_selection(NodeId::new(&board));
             if policy != DeckReturnCamera::Keep
-                && !before.is_some_and(|band| preserve_composition(state, band, bounds, w, h))
+                && !before.is_some_and(|band| preserve_composition(state, band, w, h))
             {
                 host_overlay_geometry::zoom_to_fit_node(state, scene, &board, w, h);
             }

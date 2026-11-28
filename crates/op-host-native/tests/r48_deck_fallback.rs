@@ -61,6 +61,29 @@ fn pixel(surface: &mut Surface, x: f32, y: f32) -> [u8; 3] {
     bytes[..3].try_into().unwrap()
 }
 
+const INK: [[u8; 3]; 3] = [[242, 114, 100], [69, 187, 137], [112, 169, 248]];
+
+fn visible_plates(surface: &mut Surface, (w, h): (f32, f32)) -> [bool; 3] {
+    let width = ((w - 229.0 - 442.0) * 2.0) as i32;
+    let height = ((h - 59.0) * 2.0) as i32;
+    let info = ImageInfo::new(
+        (width, height),
+        ColorType::RGBA8888,
+        AlphaType::Unpremul,
+        None,
+    );
+    let row_bytes = width as usize * 4;
+    let mut rgba = vec![0; row_bytes * height as usize];
+    assert!(surface.read_pixels(&info, &mut rgba, row_bytes, (884, 112)));
+    INK.map(|color| {
+        rgba.chunks_exact(4)
+            .filter(|pixel| pixel[..3] == color)
+            .take(16)
+            .count()
+            == 16
+    })
+}
+
 fn pan_to(host: &mut WidgetHostNative, view: (f32, f32), center: (f32, f32)) {
     let zoom = host.editor_state().viewport.zoom;
     assert!(host.apply_pan_gesture(
@@ -174,49 +197,111 @@ fn mirrored_deck_open_rail_and_no_rail_choose_differently_at_the_same_camera() {
 }
 
 #[test]
-fn all_offscreen_can_choose_a_different_board_and_still_return_to_an_editable_target() {
+fn unselected_same_board_return_keeps_blank_composition_and_the_offscreen_edit_target() {
     for (w, h) in VIEWS {
-        for (fixture, center, id, rgb) in [
-            (WEST, (1650.0, 280.0), "r48-c", [112, 169, 248]),
-            (EAST, (-50.0, 335.0), "r48-b", [69, 187, 137]),
+        let wide = w == 1298.0;
+        for (tag, fixture, center, zoom, id, color, visible) in [
+            (
+                "west-split",
+                WEST,
+                (1650.0, 280.0),
+                1.0,
+                "r48-c",
+                INK[2],
+                [false, false, wide],
+            ),
+            (
+                "east-split",
+                EAST,
+                (-50.0, 335.0),
+                1.0,
+                "r48-b",
+                INK[1],
+                [false, false, true],
+            ),
+            (
+                "west-above",
+                WEST,
+                (400.0, -810.0),
+                1.0,
+                "r48-a",
+                INK[0],
+                [!wide, !wide, false],
+            ),
+            (
+                "east-above",
+                EAST,
+                (1200.0, -755.0),
+                1.0,
+                "r48-a",
+                INK[0],
+                [!wide, false, false],
+            ),
+            (
+                "west-half",
+                WEST,
+                (2370.0, 200.0),
+                0.5,
+                "r48-c",
+                INK[2],
+                [false, false, false],
+            ),
         ] {
             let view = (w, h);
-            let mut host = host(fixture, view, 1.0, true);
+            let mut host = host(fixture, view, zoom, true);
             host.editor_state_mut().editor_ui.reduced_motion = true;
             pan_to(&mut host, view, center);
             let doc = host.editor_state().doc.clone();
-            let prefix = format!("blank-{id}");
-            let mut blank = paint(&mut host, view, &format!("{prefix}-before"));
+            let before = host.editor_state().viewport;
+            let mut blank = paint(&mut host, view, &format!("{tag}-before"));
             assert_eq!(pixel(&mut blank, (438.0 + w) * 0.5, h * 0.5), [24, 24, 27]);
             rail_present(&mut host, view);
-            stage(&mut host, view, id, rgb, &format!("{prefix}-stage"));
+            stage(&mut host, view, id, color, &format!("{tag}-stage"));
             assert!(host.editor_state().editor_ui.preview.deck_handoff.is_none());
             assert!(host.apply_escape());
             assert!(host.editor_state().editor_ui.preview.deck_handoff.is_none());
             assert_eq!(host.editor_state().doc, doc);
             let after_pose = host.editor_state().viewport;
-            let mut after = paint(&mut host, view, &format!("{prefix}-return"));
-            if id == "r48-c" && w == 1298.0 {
-                // The anchored compression brings a thin lower rim onto
-                // the wide canvas. The narrow workbench still has no rim.
-                assert!((after_pose.zoom - 631.0 / 860.0).abs() < 0.001);
-                assert_eq!(pixel(&mut after, 469.0, 1014.0), rgb);
-            } else {
-                let (x, y) = if id == "r48-c" {
-                    (1280.0, 1070.0)
-                } else {
-                    (770.0, 315.0)
-                };
-                assert_eq!(
-                    pixel(
-                        &mut after,
-                        after_pose.pan_x + x * after_pose.zoom,
-                        after_pose.pan_y + y * after_pose.zoom,
-                    ),
-                    rgb
-                );
-            }
+            let factor = (w - 438.0 - 229.0) / (w - 438.0);
+            assert!((after_pose.zoom - zoom * factor).abs() < 0.001);
+            assert!((after_pose.pan_x - (438.0 + (before.pan_x - 438.0) * factor)).abs() < 0.01);
+            assert!(
+                (after_pose.pan_y - (h * 0.5 + (before.pan_y - h * 0.5) * factor)).abs() < 0.01
+            );
+            let mut after = paint(&mut host, view, &format!("{tag}-return"));
+            assert_eq!(visible_plates(&mut after, view), visible, "{tag} at {w}");
             undo_one_edit(&mut host, id);
+            assert_eq!(host.editor_state().viewport, after_pose);
         }
+    }
+}
+
+#[test]
+fn changing_slide_from_a_blank_launch_still_fits_the_new_edit_target() {
+    for (w, h) in VIEWS {
+        let view = (w, h);
+        let mut host = host(EAST, view, 1.0, true);
+        pan_to(&mut host, view, (-50.0, 335.0));
+        let doc = host.editor_state().doc.clone();
+        rail_present(&mut host, view);
+        host.set_now_ms(1_480);
+        stage(&mut host, view, "r48-b", INK[1], "");
+        assert!(host.preview_dispatch_key("ArrowRight", false));
+        stage(&mut host, view, "r48-a", INK[0], "");
+        assert!(host.apply_escape());
+        host.set_now_ms(2_000);
+        let after = host.editor_state().viewport;
+        let mut surface = paint(&mut host, view, "changed-slide-fit");
+        assert!(after.zoom < 0.95 && after.zoom > 0.15);
+        assert_eq!(
+            pixel(
+                &mut surface,
+                after.pan_x + 1285.0 * after.zoom,
+                after.pan_y + 265.0 * after.zoom
+            ),
+            INK[0]
+        );
+        assert_eq!(host.editor_state().doc, doc);
+        undo_one_edit(&mut host, "r48-a");
     }
 }
