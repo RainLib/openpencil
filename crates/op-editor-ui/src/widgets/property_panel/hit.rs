@@ -395,12 +395,6 @@ impl PropertyPanel {
     ) -> Option<PropertyFocus> {
         let point = self.logical_point(panel_rect, point);
         let panel_rect = self.logical_rect(panel_rect);
-        if let Some(layout) = self.ascii_motion_layout(panel_rect) {
-            return panel_rect
-                .contains(point)
-                .then(|| layout.focus_at(point))
-                .flatten();
-        }
         if self.is_multi || !self.image_fill_popover_open {
             return None;
         }
@@ -424,6 +418,12 @@ impl PropertyPanel {
     pub fn hit_test(&self, panel_rect: Rect, point: Point2D) -> Option<PropertyFocus> {
         let point = self.logical_point(panel_rect, point);
         let panel_rect = self.logical_rect(panel_rect);
+        if let Some(layout) = self.ascii_motion_layout(panel_rect) {
+            return panel_rect
+                .contains(point)
+                .then(|| layout.focus_at(point))
+                .flatten();
+        }
         if self.is_multi && self.mixed.is_none() && self.scale.is_none() {
             // Inputs inert in v1 multi-select aggregate view.
             return None;

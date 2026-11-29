@@ -351,6 +351,10 @@ mod tests {
                 Some(rows)
             );
             assert_eq!(
+                panel.image_fill_popover_input_at(rect, row.origin + row.size * 0.5),
+                None
+            );
+            assert_eq!(
                 panel.hit_test_action(rect, layout.close().origin + Point2D::splat(4.0)),
                 Some(A::CloseAsciiMotionPane)
             );

@@ -4,7 +4,7 @@ use crate::widgets::{
     host_overlay_geometry::scene_template_panel_rect, press_flow,
     test_capture_backend::CaptureBackend, TopBarHit,
 };
-use op_editor_core::{AssetCenterTab, EditorCommand};
+use op_editor_core::{AssetCenterTab, EditorCommand, PenNodeExt};
 
 const WIDE: (f32, f32) = (1298.0, 1029.0);
 const NARROW: (f32, f32) = (760.0, 760.0);
