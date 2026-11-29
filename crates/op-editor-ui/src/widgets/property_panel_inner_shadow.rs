@@ -22,6 +22,10 @@ mod keyboard;
 pub(crate) mod shader_card;
 #[path = "property_panel_effect_shader_geometry.rs"]
 mod shader_geometry;
+#[path = "property_panel_effect_shader_input.rs"]
+pub(crate) mod shader_input;
+#[path = "property_panel_effect_shader_loaded.rs"]
+mod shader_loaded;
 #[path = "property_panel_effect_shader_source.rs"]
 mod shader_source;
 pub use shader_source::*;
@@ -216,14 +220,19 @@ impl Layout {
         if !clip.contains(center(row)) {
             return None;
         }
-        Self::new(
+        let layout = Self::new(
             rail,
             row,
             size,
             super::editor_workspace::canvas_composer_rect(state, size.0, size.1),
             kind,
             kind == Kind::Shader && shader_card::empty(state),
-        )
+        )?;
+        Some(if kind == Kind::Shader && !layout.empty_shader {
+            shader_loaded::fit(state, layout, row)
+        } else {
+            layout
+        })
     }
 
     fn trigger(self) -> Rect {
@@ -614,8 +623,14 @@ pub fn press(
         host.navigation_invalidate();
         return Some(PropertyOverlayPress::Swallow);
     }
+    let shader_target = (layout.kind == Kind::Shader)
+        .then(|| shader_input::BlurScope::capture(state))
+        .flatten();
     host.navigation_blur();
     let state = host.navigation_state();
+    if layout.kind == Kind::Shader && !shader_target.is_some_and(|target| target.allows(state)) {
+        return Some(PropertyOverlayPress::Swallow);
+    }
     let picker_press = if blend_picker::open_menu(state, layout).is_some() {
         blend_picker::press(state, layout, point)
     } else {

@@ -345,6 +345,13 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "effects.shaderSourceLoaded" => "Sumber shader dimuat",
         "effects.shaderSourceUnresolved" => "Sumber shader belum dimuat",
         "effects.shaderLegacySource" => "Sumber shader tersemat",
+        "effects.shaderUsedInFile" => "Digunakan dalam berkas ini",
+        "effects.shaderTextureBackground" => "Latar belakang",
+        "effects.shaderTextureObject" => "Objek",
+        "effects.shaderTextureImageHint" => "Masukkan referensi gambar dari proyek ini.",
+        "effects.shaderTextureBackgroundHint" => "Mengambil sampel konten yang dirender di belakang lapisan.",
+        "effects.shaderTextureObjectHint" => "Mengambil sampel konten yang dirender dari lapisan ini.",
+        "effects.shaderTextureImageReference" => "Referensi gambar",
         _ => return super::id_panel::lookup(key),
     })
 }

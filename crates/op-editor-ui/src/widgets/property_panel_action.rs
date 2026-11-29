@@ -37,6 +37,18 @@ impl ShaderEffectTarget {
         Self::capture(state).as_ref() == Some(self)
     }
 
+    /// Blur before a new click/Tab may commit a draft and advance the
+    /// revision. Carry the interaction forward only on the same live row;
+    /// the new write will still carry a freshly captured revision stamp.
+    pub(crate) fn is_same_row(&self, state: &EditorState) -> bool {
+        Self::capture(state).is_some_and(|current| {
+            self.node == current.node
+                && self.page == current.page
+                && self.generation == current.generation
+                && self.effect == current.effect
+        })
+    }
+
     pub fn effect(&self) -> usize {
         self.effect
     }
@@ -328,6 +340,17 @@ pub enum PropertyPanelAction {
     AddEffect(crate::widgets::property_panel_snapshot::EffectKind),
     /// Focus the shared text draft for this still-open Shader row.
     FocusShaderEffectSource(ShaderEffectTarget),
+    /// Seed the real free-text draft of an indexed reflected parameter.
+    FocusShaderEffectParameter {
+        target: ShaderEffectTarget,
+        parameter: usize,
+    },
+    /// Change only the authoritative sampler mode of one reflected texture.
+    SetShaderEffectTextureMode {
+        target: ShaderEffectTarget,
+        parameter: usize,
+        mode: op_editor_core::inner_shadow::ShaderTextureMode,
+    },
     /// Commit a typed path or URL. The host owns resolution and applies
     /// the result to this exact row, or ignores a stale target.
     SetShaderEffectSource {

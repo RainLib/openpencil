@@ -70,6 +70,7 @@ pub use crate::widgets::property_panel::path_appearance::input::{
 pub use crate::widgets::property_panel::path_context::input::{
     owns_focus as is_path_context_focus, text_focus as is_path_context_text_focus,
 };
+pub use crate::widgets::property_panel_inner_shadow::accessibility::owns_focus as is_effect_inspector_focus;
 /// Canvas region id.
 pub const CANVAS_WIDGET_ID: u64 = 4000;
 /// Toolbar region id.

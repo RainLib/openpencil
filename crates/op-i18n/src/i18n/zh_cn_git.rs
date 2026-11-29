@@ -351,6 +351,13 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "effects.shaderSourceLoaded" => "已加载着色器源",
         "effects.shaderSourceUnresolved" => "未加载着色器源",
         "effects.shaderLegacySource" => "内嵌着色器源",
+        "effects.shaderUsedInFile" => "在此文件中使用",
+        "effects.shaderTextureBackground" => "背景",
+        "effects.shaderTextureObject" => "对象",
+        "effects.shaderTextureImageHint" => "输入此项目中的图片引用。",
+        "effects.shaderTextureBackgroundHint" => "采样此图层后方已渲染的内容。",
+        "effects.shaderTextureObjectHint" => "采样此图层自身已渲染的内容。",
+        "effects.shaderTextureImageReference" => "图片引用",
         _ => return super::zh_cn_panel::lookup(key),
     })
 }

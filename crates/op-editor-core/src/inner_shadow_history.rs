@@ -25,7 +25,9 @@ pub(super) enum EffectInspectorEdit {
         from: Option<BlendMode>,
         to: Option<BlendMode>,
     },
-    Shader,
+    Shader {
+        close_on_redo: bool,
+    },
 }
 
 impl EffectInspectorEdit {
@@ -47,7 +49,7 @@ impl EffectInspectorEdit {
                 expected.blend_mode.clone_from(to);
                 &expected == after
             }
-            Self::Shader => matches!((before, after),
+            Self::Shader { .. } => matches!((before, after),
                 (PenEffect::Shader(before), PenEffect::Shader(after))
                     if before.visible == after.visible && before != after),
         }
@@ -84,6 +86,16 @@ pub(crate) fn history_index(state: &EditorState, destination: &EditorSnapshot) -
         (live, dest) if live == before_revision && dest == after_revision => false,
         _ => return None,
     };
+    if !undo
+        && matches!(
+            edge.edit,
+            EffectInspectorEdit::Shader {
+                close_on_redo: true
+            }
+        )
+    {
+        return None;
+    }
     let live = node_effects(state.selected_node()?);
     let restored = node_effects(
         destination

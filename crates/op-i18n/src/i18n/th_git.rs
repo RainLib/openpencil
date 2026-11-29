@@ -345,6 +345,13 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "effects.shaderSourceLoaded" => "โหลดซอร์สของเชดเดอร์แล้ว",
         "effects.shaderSourceUnresolved" => "ยังไม่ได้โหลดซอร์สของเชดเดอร์",
         "effects.shaderLegacySource" => "ซอร์สของเชดเดอร์แบบฝัง",
+        "effects.shaderUsedInFile" => "ใช้ในไฟล์นี้",
+        "effects.shaderTextureBackground" => "พื้นหลัง",
+        "effects.shaderTextureObject" => "วัตถุ",
+        "effects.shaderTextureImageHint" => "ป้อนการอ้างอิงรูปภาพจากโปรเจกต์นี้",
+        "effects.shaderTextureBackgroundHint" => "สุ่มตัวอย่างเนื้อหาที่เรนเดอร์อยู่หลังเลเยอร์",
+        "effects.shaderTextureObjectHint" => "สุ่มตัวอย่างเนื้อหาที่เรนเดอร์ในเลเยอร์นี้เอง",
+        "effects.shaderTextureImageReference" => "การอ้างอิงรูปภาพ",
         _ => return super::th_panel::lookup(key),
     })
 }

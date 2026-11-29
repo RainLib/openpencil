@@ -4,11 +4,16 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 
 use accesskit::{Action, HasPopup, Node, NodeId, Role, Toggled, TreeUpdate};
 
-use super::shader_geometry::Element as ShaderElement;
+use super::shader_geometry::{Element as ShaderElement, Part as ShaderPart};
 use super::*;
 use crate::widgets::{property_panel_effects as effects, property_panel_sections::PropertyLabels};
+use op_editor_core::pen_glsl::ParameterKind;
 
 const NAMESPACE: u64 = 0x0011_0000_0000_0000;
+
+pub fn owns_focus(id: u64) -> bool {
+    id >> 48 == NAMESPACE >> 48
+}
 
 enum Control {
     Action(A),
@@ -41,6 +46,10 @@ struct Entry {
 }
 
 fn scoped_id(state: &EditorState, class: u8, index: usize) -> NodeId {
+    scoped_hash(state, class, index)
+}
+
+fn scoped_hash(state: &EditorState, class: u8, index: impl Hash) -> NodeId {
     let mut hash = DefaultHasher::new();
     (
         state.document_generation(),
@@ -127,7 +136,12 @@ fn body_entries(state: &EditorState, panel: &PropertyPanel, rail: Rect) -> Vec<E
     entries
 }
 
-fn card_entries(state: &EditorState, layout: Layout, menu: Option<Menu>) -> Vec<Entry> {
+fn card_entries(
+    state: &EditorState,
+    layout: Layout,
+    menu: Option<Menu>,
+    shader: Option<&shader_loaded::View>,
+) -> Vec<Entry> {
     let effect = model::index(state).unwrap();
     let mut entries = Vec::new();
     if !matches!(menu, Some(Menu::Blend(_))) {
@@ -178,21 +192,19 @@ fn card_entries(state: &EditorState, layout: Layout, menu: Option<Menu>) -> Vec<
             label: tr(state, "effects.color").into(),
         });
     }
-    if layout.kind == Kind::Shader {
-        let body = shader_card::body(state, layout);
-        entries.extend(
-            shader_card::elements(layout)
-                .iter()
-                .copied()
-                .filter_map(|element| {
-                    Some(Entry {
-                        id: scoped_id(state, 60 + element.key() as u8, effect),
-                        target: Control::Shader(layout, element),
-                        bounds: body.visible(element)?,
-                        label: element.label(state).into(),
-                    })
-                }),
-        );
+    if let Some(body) = shader {
+        entries.extend(body.elements().iter().copied().filter_map(|element| {
+            Some(Entry {
+                id: if element.key() < 16 {
+                    scoped_id(state, 60 + element.key() as u8, effect)
+                } else {
+                    scoped_hash(state, 76, (effect, element.key()))
+                },
+                target: Control::Shader(layout, element),
+                bounds: body.visible(element)?,
+                label: element.label(state, body).into(),
+            })
+        }));
     }
     entries.extend(
         fields(layout.kind)
@@ -325,12 +337,14 @@ fn extend_card(
     );
     let mut options = Vec::new();
     let mut controls = Vec::new();
+    let shader =
+        (layout.kind == Kind::Shader && menu.is_none()).then(|| shader_card::body(state, layout));
     for Entry {
         id,
         target,
         bounds,
         label,
-    } in card_entries(state, layout, menu)
+    } in card_entries(state, layout, menu, shader.as_ref())
     {
         let control = match target {
             Control::Field(field) => {
@@ -399,8 +413,17 @@ fn extend_card(
                 continue;
             }
             Control::Shader(_, element) => {
+                let view = shader.as_ref().unwrap();
                 let role = match element {
                     ShaderElement::Source => Role::TextInput,
+                    ShaderElement::Parameter(i, ShaderPart::Value)
+                        if view.parameter(i).kind == ParameterKind::Boolean =>
+                    {
+                        Role::Switch
+                    }
+                    ShaderElement::Parameter(_, ShaderPart::Value | ShaderPart::ImageReference) => {
+                        Role::TextInput
+                    }
                     ShaderElement::SourceStatus => Role::Status,
                     ShaderElement::Tip if shader_card::notice(state).is_some() => Role::Status,
                     _ if element.interactive() => Role::Button,
@@ -418,6 +441,25 @@ fn extend_card(
                 }
                 if element == ShaderElement::Source {
                     control.set_value(shader_card::source_value(state));
+                }
+                match element {
+                    ShaderElement::Parameter(i, ShaderPart::Mode(mode)) => {
+                        control.set_description(shader_loaded::name(view.parameter(i)));
+                        control.set_toggled(toggled(view.mode(i) == Some(mode)));
+                    }
+                    ShaderElement::Parameter(i, ShaderPart::Value) if role == Role::Switch => {
+                        control.set_toggled(toggled(shader_loaded::checked(state, i)));
+                    }
+                    ShaderElement::Parameter(i, ShaderPart::Value | ShaderPart::ImageReference) => {
+                        if matches!(
+                            element,
+                            ShaderElement::Parameter(_, ShaderPart::ImageReference)
+                        ) {
+                            control.set_description(shader_loaded::name(view.parameter(i)));
+                        }
+                        control.set_value(shader_loaded::value(state, i));
+                    }
+                    _ => {}
                 }
                 control
             }
@@ -471,12 +513,20 @@ fn extend_card(
     id
 }
 
+fn toggled(value: bool) -> Toggled {
+    if value {
+        Toggled::True
+    } else {
+        Toggled::False
+    }
+}
+
 pub(crate) fn host_action(
     host: &mut impl NavigationHost,
     id: u64,
     focus_only: bool,
 ) -> Option<bool> {
-    if id >> 48 != NAMESPACE >> 48 {
+    if !owns_focus(id) {
         return None;
     }
     let (w, h, now) = host.navigation_metrics();
@@ -500,7 +550,9 @@ pub(crate) fn host_action(
         .flatten()
         .or_else(|| {
             layout.and_then(|layout| {
-                card_entries(state, layout, menu)
+                let shader = (layout.kind == Kind::Shader && menu.is_none())
+                    .then(|| shader_card::body(state, layout));
+                card_entries(state, layout, menu, shader.as_ref())
                     .into_iter()
                     .find(|entry| entry.id.0 == id)
             })
@@ -528,11 +580,18 @@ pub(crate) fn host_action(
     if matches!(&entry.target, Control::Field(field) if field.focused(state)) {
         return Some(true);
     }
-    if matches!(&entry.target, Control::Shader(_, ShaderElement::Source) if shader_card::focused(state, ShaderElement::Source))
+    if matches!(&entry.target, Control::Shader(_, element) if shader_card::text_focused(state, *element))
     {
         return Some(true);
     }
+    let shader_target = shader_action
+        .then(|| shader_input::BlurScope::capture(state))
+        .flatten();
     host.navigation_blur();
+    if shader_action && !shader_target.is_some_and(|target| target.allows(host.navigation_state()))
+    {
+        return Some(false);
+    }
     host.navigation_state().close_color_picker();
     let changed = match entry.target {
         Control::Action(action) => {

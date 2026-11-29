@@ -345,6 +345,13 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "effects.shaderSourceLoaded" => "Источник шейдера загружен",
         "effects.shaderSourceUnresolved" => "Источник шейдера не загружен",
         "effects.shaderLegacySource" => "Встроенный источник шейдера",
+        "effects.shaderUsedInFile" => "Используется в этом файле",
+        "effects.shaderTextureBackground" => "Фон",
+        "effects.shaderTextureObject" => "Объект",
+        "effects.shaderTextureImageHint" => "Введите ссылку на изображение из этого проекта.",
+        "effects.shaderTextureBackgroundHint" => "Выбирает данные отрисовки позади слоя.",
+        "effects.shaderTextureObjectHint" => "Выбирает данные отрисовки самого слоя.",
+        "effects.shaderTextureImageReference" => "Ссылка на изображение",
         _ => return super::ru_panel::lookup(key),
     })
 }

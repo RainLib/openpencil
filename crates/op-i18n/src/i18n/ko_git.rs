@@ -345,6 +345,13 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "effects.shaderSourceLoaded" => "셰이더 소스가 로드됨",
         "effects.shaderSourceUnresolved" => "셰이더 소스가 로드되지 않음",
         "effects.shaderLegacySource" => "포함된 셰이더 소스",
+        "effects.shaderUsedInFile" => "이 파일에서 사용 중",
+        "effects.shaderTextureBackground" => "배경",
+        "effects.shaderTextureObject" => "오브젝트",
+        "effects.shaderTextureImageHint" => "이 프로젝트의 이미지 참조를 입력하세요.",
+        "effects.shaderTextureBackgroundHint" => "레이어 뒤에 렌더링된 내용을 샘플링합니다.",
+        "effects.shaderTextureObjectHint" => "이 레이어 자체에 렌더링된 내용을 샘플링합니다.",
+        "effects.shaderTextureImageReference" => "이미지 참조",
         _ => return super::ko_panel::lookup(key),
     })
 }

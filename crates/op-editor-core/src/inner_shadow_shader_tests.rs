@@ -97,6 +97,29 @@ fn install_and_typed_edits_each_take_one_owned_history_edge() {
 }
 
 #[test]
+fn inline_sample_undo_keeps_the_card_and_redo_closes_it_without_losing_source() {
+    let mut state = editor();
+    assert!(add_shader(&mut state));
+    let request = start(
+        &mut state,
+        ShaderSourceKind::Sample(ShaderSample::AsciiEchoAlternate),
+    );
+    assert!(finish_shader_source(
+        &mut state,
+        request,
+        Ok(file()),
+        |_| Ok(())
+    ));
+    let authored = body(&state).unwrap().clone();
+    assert!(state.undo());
+    assert_eq!(index(&state), Some(2));
+    assert!(body(&state).unwrap().pen_shader.is_none());
+    assert!(state.redo());
+    assert_eq!(index(&state), None);
+    assert_eq!(effect_at(&state, 2), Some(&PenEffect::Shader(authored)));
+}
+
+#[test]
 fn expired_results_finishing_after_another_pick_or_card_reopen_cannot_write() {
     let mut state = editor();
     assert!(add_shader(&mut state));

@@ -345,6 +345,13 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "effects.shaderSourceLoaded" => "Đã tải nguồn shader",
         "effects.shaderSourceUnresolved" => "Chưa tải nguồn shader",
         "effects.shaderLegacySource" => "Nguồn shader nhúng",
+        "effects.shaderUsedInFile" => "Được dùng trong tệp này",
+        "effects.shaderTextureBackground" => "Nền",
+        "effects.shaderTextureObject" => "Đối tượng",
+        "effects.shaderTextureImageHint" => "Nhập tham chiếu ảnh từ dự án này.",
+        "effects.shaderTextureBackgroundHint" => "Lấy mẫu nội dung được kết xuất phía sau lớp.",
+        "effects.shaderTextureObjectHint" => "Lấy mẫu nội dung được kết xuất của chính lớp này.",
+        "effects.shaderTextureImageReference" => "Tham chiếu ảnh",
         _ => return super::vi_panel::lookup(key),
     })
 }

@@ -345,6 +345,13 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "effects.shaderSourceLoaded" => "Gölgelendirici kaynağı yüklendi",
         "effects.shaderSourceUnresolved" => "Gölgelendirici kaynağı yüklenmedi",
         "effects.shaderLegacySource" => "Gömülü gölgelendirici kaynağı",
+        "effects.shaderUsedInFile" => "Bu dosyada kullanılıyor",
+        "effects.shaderTextureBackground" => "Arka plan",
+        "effects.shaderTextureObject" => "Nesne",
+        "effects.shaderTextureImageHint" => "Bu projeden bir görsel referansı girin.",
+        "effects.shaderTextureBackgroundHint" => "Katmanın arkasında işlenen içeriği örnekler.",
+        "effects.shaderTextureObjectHint" => "Bu katmanın kendi işlenmiş içeriğini örnekler.",
+        "effects.shaderTextureImageReference" => "Görsel referansı",
         _ => return super::tr_panel::lookup(key),
     })
 }

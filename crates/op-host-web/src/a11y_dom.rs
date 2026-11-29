@@ -30,11 +30,12 @@ use web_sys::{Document, Element, HtmlElement};
 use crate::ime_input::{SEARCH_COMPOSITION_ATTR, SEARCH_VALUE_ATTR};
 use op_editor_ui::accessibility_regions::{
     composer_context_a11y as context, composer_model_a11y as model, is_ascii_motion_focus,
-    is_ascii_motion_text_focus, is_file_menu_id, is_gradient_picker_control,
-    is_pinned_chat_header_control, is_rail_menu_root, is_team_roster_control, is_zoom_menu_id,
-    left_assets_a11y_ids as assets, pinned_composer_footer_focus, scale_a11y_ids as scale,
-    slides_a11y_ids as slides, DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID, EDITOR_NAV_INPUT_ID,
-    EDITOR_NAV_PANEL_ID, FILE_MENU_ID, FILE_MENU_TRIGGER_ID, GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID,
+    is_ascii_motion_text_focus, is_effect_inspector_focus, is_file_menu_id,
+    is_gradient_picker_control, is_pinned_chat_header_control, is_rail_menu_root,
+    is_team_roster_control, is_zoom_menu_id, left_assets_a11y_ids as assets,
+    pinned_composer_footer_focus, scale_a11y_ids as scale, slides_a11y_ids as slides,
+    DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID, EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID,
+    FILE_MENU_ID, FILE_MENU_TRIGGER_ID, GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID,
     MOVE_TOOLS_TRIGGER_ID, RUN_SETTINGS_DIALOG_ID, RUN_SETTINGS_SEARCH_ID, ZOOM_MENU_ID,
     ZOOM_TRIGGER_ID,
 };
@@ -166,6 +167,7 @@ impl A11yDomMirror {
                 || op_editor_ui::accessibility_regions::is_path_appearance_focus(id)
                 || is_ascii_motion_focus(id)
                 || scale::owns_focus(id)
+                || is_effect_inspector_focus(id)
         };
 
         // Remove obsolete nodes from their actual parent, including modal children.
@@ -244,7 +246,12 @@ impl A11yDomMirror {
             || op_editor_ui::accessibility_regions::is_path_context_text_focus(tree.focus.0)
             || op_editor_ui::accessibility_regions::is_path_appearance_text_focus(tree.focus.0)
             || is_ascii_motion_text_focus(tree.focus.0)
-            || scale::text_focus(tree.focus.0))
+            || scale::text_focus(tree.focus.0)
+            || is_effect_inspector_focus(tree.focus.0)
+                && tree
+                    .nodes
+                    .iter()
+                    .any(|(id, node)| *id == tree.focus && node.role() == Role::TextInput))
             && self
                 .document
                 .active_element()
@@ -391,7 +398,10 @@ impl A11yDomMirror {
     }
 
     fn update_node_element(el: &HtmlElement, node: &accesskit::Node) {
-        let is_menu_checkable = matches!(node.role(), Role::MenuItemRadio | Role::MenuItemCheckBox);
+        let is_checkable = matches!(
+            node.role(),
+            Role::MenuItemRadio | Role::MenuItemCheckBox | Role::Switch
+        );
         let toggled = node
             .toggled()
             .map(|value| value == accesskit::Toggled::True);
@@ -405,8 +415,8 @@ impl A11yDomMirror {
             ("aria-readonly", node.is_read_only().then_some(true)),
             ("aria-modal", node.is_modal().then_some(true)),
             ("aria-disabled", node.is_disabled().then_some(true)),
-            ("aria-pressed", toggled.filter(|_| !is_menu_checkable)),
-            ("aria-checked", toggled.filter(|_| is_menu_checkable)),
+            ("aria-pressed", toggled.filter(|_| !is_checkable)),
+            ("aria-checked", toggled.filter(|_| is_checkable)),
         ] {
             if let Some(value) = value {
                 let _ = el.set_attribute(name, if value { "true" } else { "false" });
@@ -431,7 +441,9 @@ impl A11yDomMirror {
         }
         let asset_id = Self::node_id_for_target(el.as_ref()).map(|id| id.0);
         let asset_search = asset_id == Some(assets::SEARCH_ID);
+        let effect_inspector = asset_id.is_some_and(is_effect_inspector_focus);
         let property_input = node.role() == Role::MultilineTextInput
+            || effect_inspector && node.role() == Role::TextInput
             || Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
                 op_editor_ui::accessibility_regions::is_path_appearance_text_focus(id.0)
                     || is_ascii_motion_text_focus(id.0)
@@ -521,7 +533,8 @@ impl A11yDomMirror {
         }
         if Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
             is_team_roster_control(id.0) || model::owns_id(id.0) || context::owns_id(id.0)
-        }) {
+        }) || effect_inspector && !property_input
+        {
             if let Some(description) = node.description() {
                 let _ = el.set_attribute("aria-description", description);
             } else {
@@ -625,6 +638,7 @@ fn aria_role_for(role: Role) -> &'static str {
         Role::Tab => "tab",
         Role::TabPanel => "tabpanel",
         Role::Button => "button",
+        Role::Switch => "switch",
         Role::ListBox => "listbox",
         Role::ListBoxOption => "option",
         Role::ComboBox | Role::EditableComboBox => "combobox",
@@ -672,7 +686,11 @@ fn tree_signature(tree: &TreeUpdate) -> u64 {
             node.position_in_set().hash(&mut h);
             node.size_of_set().hash(&mut h);
         }
-        if is_editor_navigation_node(id.0) || is_team_roster_control(id.0) || model::owns_id(id.0) {
+        if is_editor_navigation_node(id.0)
+            || is_team_roster_control(id.0)
+            || model::owns_id(id.0)
+            || is_effect_inspector_focus(id.0)
+        {
             node.description().unwrap_or("").hash(&mut h);
             node.active_descendant().hash(&mut h);
         }
@@ -702,97 +720,5 @@ fn tree_signature(tree: &TreeUpdate) -> u64 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn signature_is_stable_and_label_sensitive() {
-        fn node(role: Role, label: &str) -> accesskit::Node {
-            let mut n = accesskit::Node::new(role);
-            n.set_label(label);
-            n
-        }
-        let mk = |label: &str| TreeUpdate {
-            nodes: vec![(NodeId(1), node(Role::Toolbar, label))],
-            tree: Some(accesskit::Tree::new(NodeId(0))),
-            tree_id: accesskit::TreeId::ROOT,
-            focus: NodeId(1),
-        };
-        // Same tree → same signature (no rebuild); changed label → different.
-        assert_eq!(tree_signature(&mk("A")), tree_signature(&mk("A")));
-        assert_ne!(tree_signature(&mk("A")), tree_signature(&mk("B")));
-    }
-
-    #[test]
-    fn signature_is_independent_of_node_order() {
-        fn node(role: Role, label: &str) -> accesskit::Node {
-            let mut n = accesskit::Node::new(role);
-            n.set_label(label);
-            n
-        }
-        let a = (NodeId(1), node(Role::Toolbar, "Toolbar"));
-        let b = (NodeId(2), node(Role::Tree, "Layers"));
-        let forward = TreeUpdate {
-            nodes: vec![a.clone(), b.clone()],
-            tree: Some(accesskit::Tree::new(NodeId(0))),
-            tree_id: accesskit::TreeId::ROOT,
-            focus: NodeId(1),
-        };
-        let reversed = TreeUpdate {
-            nodes: vec![b, a],
-            tree: Some(accesskit::Tree::new(NodeId(0))),
-            tree_id: accesskit::TreeId::ROOT,
-            focus: NodeId(1),
-        };
-        // Same node set + focus, different vec order → identical signature.
-        assert_eq!(tree_signature(&forward), tree_signature(&reversed));
-    }
-
-    #[test]
-    fn signature_tracks_modal_and_child_order() {
-        let mk = |children, modal| {
-            let mut dialog = accesskit::Node::new(Role::Dialog);
-            dialog.set_children(children);
-            if modal {
-                dialog.set_modal();
-            }
-            TreeUpdate {
-                nodes: vec![(NodeId(1), dialog)],
-                tree: Some(accesskit::Tree::new(NodeId(0))),
-                tree_id: accesskit::TreeId::ROOT,
-                focus: NodeId(1),
-            }
-        };
-        let signature = tree_signature(&mk(vec![NodeId(2), NodeId(3)], true));
-        assert_ne!(
-            signature,
-            tree_signature(&mk(vec![NodeId(3), NodeId(2)], true))
-        );
-        assert_ne!(
-            signature,
-            tree_signature(&mk(vec![NodeId(2), NodeId(3)], false))
-        );
-    }
-
-    #[test]
-    fn known_roles_map_to_expected_aria_tokens() {
-        assert_eq!(aria_role_for(Role::Window), "application");
-        assert_eq!(aria_role_for(Role::Header), "banner");
-        assert_eq!(aria_role_for(Role::Tree), "tree");
-        assert_eq!(aria_role_for(Role::Canvas), "img");
-        assert_eq!(aria_role_for(Role::Toolbar), "toolbar");
-        assert_eq!(aria_role_for(Role::Group), "group");
-        assert_eq!(aria_role_for(Role::GenericContainer), "group");
-        assert_eq!(aria_role_for(Role::Dialog), "dialog");
-        assert_eq!(aria_role_for(Role::Button), "button");
-        assert_eq!(aria_role_for(Role::Tab), "tab");
-        assert_eq!(aria_role_for(Role::ListBox), "listbox");
-        assert_eq!(aria_role_for(Role::Menu), "menu");
-    }
-
-    #[test]
-    fn unmapped_role_falls_back_to_group() {
-        // A role outside the v1 region set must still yield a valid token.
-        assert_eq!(aria_role_for(Role::Slider), "group");
-    }
-}
+#[path = "a11y_dom_tests.rs"]
+mod tests;

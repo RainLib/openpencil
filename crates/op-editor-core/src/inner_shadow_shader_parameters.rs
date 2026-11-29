@@ -178,7 +178,7 @@ fn write(state: &mut EditorState, key: String, value: Option<Value>) -> bool {
         let picker = &live_owner(state).unwrap().shader_picker;
         (picker.focus, picker.scroll)
     };
-    if !replace(state, next) {
+    if !replace(state, next, false) {
         return false;
     }
     let picker = &mut state

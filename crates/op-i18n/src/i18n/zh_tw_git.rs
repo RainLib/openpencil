@@ -345,6 +345,13 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "effects.shaderSourceLoaded" => "已載入著色器來源",
         "effects.shaderSourceUnresolved" => "未載入著色器來源",
         "effects.shaderLegacySource" => "內嵌著色器來源",
+        "effects.shaderUsedInFile" => "在此檔案中使用",
+        "effects.shaderTextureBackground" => "背景",
+        "effects.shaderTextureObject" => "物件",
+        "effects.shaderTextureImageHint" => "輸入此專案中的圖片參照。",
+        "effects.shaderTextureBackgroundHint" => "取樣此圖層後方已渲染的內容。",
+        "effects.shaderTextureObjectHint" => "取樣此圖層本身已渲染的內容。",
+        "effects.shaderTextureImageReference" => "圖片參照",
         _ => return super::zh_tw_panel::lookup(key),
     })
 }

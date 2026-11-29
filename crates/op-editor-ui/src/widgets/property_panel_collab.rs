@@ -68,6 +68,7 @@ pub fn collab_gate_action(action: &PropertyPanelAction) -> op_editor_core::Colla
         }
         A::AddEffect(_)
         | A::SetShaderEffectSource { .. }
+        | A::SetShaderEffectTextureMode { .. }
         | A::ImportShaderEffectFile(_)
         | A::SelectShaderEffectSample { .. }
         | A::SetAsciiMotionSource(_)
@@ -119,6 +120,7 @@ pub fn collab_gate_action(action: &PropertyPanelAction) -> op_editor_core::Colla
         | A::ToggleEffectAddPicker
         | A::OpenInnerShadow(_)
         | A::FocusShaderEffectSource(_)
+        | A::FocusShaderEffectParameter { .. }
         | A::OpenShaderEffectGallery(_)
         | A::OpenAsciiMotionPane(_)
         | A::CloseAsciiMotionPane

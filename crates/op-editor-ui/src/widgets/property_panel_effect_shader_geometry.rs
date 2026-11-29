@@ -1,6 +1,10 @@
 //! Logical screen geometry for the floating Shader Effect card.
 
-use crate::{Point2D, Rect};
+use op_editor_core::inner_shadow::ShaderTextureMode;
+
+#[cfg(test)]
+use crate::Point2D;
+use crate::Rect;
 
 pub(super) const WIDTH: f32 = 264.0;
 pub(super) const EMPTY_HEIGHT: f32 = 418.75;
@@ -23,6 +27,32 @@ pub(super) enum Element {
     Gallery,
     Tip,
     SourceStatus,
+    SourceCaption,
+    SourceReference,
+    Parameter(usize, Part),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Part {
+    Value,
+    Label,
+    Mode(ShaderTextureMode),
+    Preview,
+    ImageReference,
+}
+
+impl Part {
+    pub(super) fn slot(self) -> usize {
+        match self {
+            Self::Value => 0,
+            Self::Label => 1,
+            Self::Mode(ShaderTextureMode::Image) => 2,
+            Self::Mode(ShaderTextureMode::Background) => 3,
+            Self::Mode(ShaderTextureMode::Object) => 4,
+            Self::Preview => 5,
+            Self::ImageReference => 6,
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -51,9 +81,8 @@ impl Body {
     }
 
     pub(super) fn control(self, element: Element) -> Rect {
-        let x = self.card.origin.x + INSET;
-        let y = self.card.origin.y - self.offset;
-        let width = self.card.size.x - 2.0 * INSET;
+        let r = self.row(0.0, CONTROL_HEIGHT);
+        let (x, y, width) = (r.origin.x, r.origin.y, r.size.x);
         match element {
             Element::Source => Rect::xywh(x, y + 62.0, width - 28.0, CONTROL_HEIGHT),
             Element::ChooseFile => Rect::xywh(
@@ -75,11 +104,27 @@ impl Body {
             Element::Gallery => Rect::xywh(x, y + 309.75, width, CONTROL_HEIGHT),
             Element::Tip => Rect::xywh(x, y + 349.75, width, 56.0),
             Element::SourceStatus => Rect::xywh(x, y + 94.0, width, 80.0),
+            Element::SourceCaption => self.row(94.0, 18.0),
+            Element::SourceReference => self.row(116.0, CONTROL_HEIGHT),
+            Element::Parameter(..) => unreachable!("reflected geometry owns parameter rows"),
         }
     }
 
-    pub(super) fn visible(self, element: Element) -> Option<Rect> {
-        let rect = self.control(element);
+    pub(super) fn row(self, y: f32, height: f32) -> Rect {
+        Rect::xywh(
+            self.card.origin.x + INSET,
+            self.card.origin.y - self.offset + y,
+            self.card.size.x - 2.0 * INSET,
+            height,
+        )
+    }
+
+    #[cfg(test)]
+    fn visible(self, element: Element) -> Option<Rect> {
+        self.visible_rect(self.control(element))
+    }
+
+    pub(super) fn visible_rect(self, rect: Rect) -> Option<Rect> {
         let clip = self.clip();
         let origin = rect.origin.max(clip.origin);
         let end = (rect.origin + rect.size).min(clip.origin + clip.size);
@@ -87,7 +132,8 @@ impl Body {
         (size.x > 0.0 && size.y > 0.0).then_some(Rect { origin, size })
     }
 
-    pub(super) fn at(self, element: Element, point: Point2D) -> bool {
+    #[cfg(test)]
+    fn at(self, element: Element, point: Point2D) -> bool {
         self.visible(element)
             .is_some_and(|rect| rect.contains(point))
     }
@@ -100,8 +146,12 @@ impl Body {
         self.offset
     }
 
-    pub(super) fn reveal(self, element: Element) -> f32 {
-        let rect = self.control(element);
+    #[cfg(test)]
+    fn reveal(self, element: Element) -> f32 {
+        self.reveal_rect(self.control(element))
+    }
+
+    pub(super) fn reveal_rect(self, rect: Rect) -> f32 {
         let clip = self.clip();
         let delta = if rect.origin.y < clip.origin.y {
             rect.origin.y - clip.origin.y

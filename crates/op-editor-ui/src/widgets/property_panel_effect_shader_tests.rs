@@ -1,9 +1,13 @@
 //! The shared surfaces emit scoped intents, not a simulated source resolver.
 
 use super::*;
+use crate::widgets::property_panel_action::ShaderEffectTarget;
 use crate::widgets::property_panel::EffectKind;
 use crate::widgets::test_capture_backend::CaptureBackend;
 use shader_geometry::Element;
+
+#[path = "property_panel_effect_shader_loaded_tests.rs"]
+mod loaded;
 
 fn add_shader(host: &mut Host) {
     model::close(&mut host.state);
@@ -84,14 +88,14 @@ fn effect_shader_add_paints_the_pointer_and_semantic_geometry() {
         let tree = host.tree();
         let (_, dialog) = Host::node(&tree, Role::Dialog, "Shader");
         assert_eq!(dialog.bounds(), Some(ax_rect(layout.bounds)));
-        for &element in shader_card::elements(layout) {
+        for &element in body.elements() {
             let rect = body.visible(element).unwrap();
             let role = match element {
                 Element::Source => Role::TextInput,
                 _ if element.interactive() => Role::Button,
                 _ => Role::Label,
             };
-            let (_, node) = Host::node(&tree, role, element.label(&host.state));
+            let (_, node) = Host::node(&tree, role, element.label(&host.state, &body));
             assert_eq!(node.bounds(), Some(ax_rect(rect)));
             assert_eq!(node.supports_action(Action::Click), element.interactive());
             assert_eq!(node.supports_action(Action::Focus), element.interactive());

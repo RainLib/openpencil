@@ -9,8 +9,10 @@
 use op_editor_core::{EditorState, NodeId};
 
 use crate::widgets::property_panel_action::CompositingTarget;
-use crate::widgets::property_panel_layout_ops as layout_ops;
 use crate::widgets::PropertyPanelAction;
+use crate::widgets::{
+    property_panel_inner_shadow::shader_input, property_panel_layout_ops as layout_ops,
+};
 
 // The Code-panel action half, the effect-param focus seed and the
 // font / colour resolution helpers live in a sibling module (800-line
@@ -668,12 +670,9 @@ pub fn apply_property_action(
             super::property_panel_effects::add_effect(state, *kind);
             Handled
         }
-        A::FocusShaderEffectSource(target) => {
-            super::property_panel_inner_shadow::shader_card::focus_source(
-                state, target, ctx.now_ms,
-            );
-            Handled
-        }
+        A::FocusShaderEffectSource(_)
+        | A::FocusShaderEffectParameter { .. }
+        | A::SetShaderEffectTextureMode { .. } => shader_input::apply(state, action, ctx.now_ms),
         A::SetShaderEffectSource { target, .. }
         | A::ImportShaderEffectFile(target)
         | A::SelectShaderEffectSample { target, .. }

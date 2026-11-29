@@ -126,6 +126,17 @@ impl NavigationHost for Host {
             self.navigation_property_action(action);
         }
         commit_effect_param_focus(&mut self.state);
+        if matches!(
+            self.state.ui.property_focus,
+            Some(PropertyFocus::ShaderEffectParameter(..))
+        ) {
+            assert!(
+                crate::widgets::property_panel_commit::commit_property_focus(
+                    &mut self.state,
+                    |_| Ok(())
+                )
+            );
+        }
         op_editor_core::host_escape_transitions::escape_property_focus(&mut self.state);
     }
     fn navigation_invalidate(&mut self) {}
@@ -137,6 +148,10 @@ impl NavigationHost for Host {
                 reveal(&mut self.state, self.size);
             }
             A::FocusShaderEffectSource(_) => {
+                assert_eq!(self.dispatch(&action), PropertyActionOutcome::Handled);
+                self.shader_actions.push(action);
+            }
+            A::FocusShaderEffectParameter { .. } | A::SetShaderEffectTextureMode { .. } => {
                 assert_eq!(self.dispatch(&action), PropertyActionOutcome::Handled);
                 self.shader_actions.push(action);
             }

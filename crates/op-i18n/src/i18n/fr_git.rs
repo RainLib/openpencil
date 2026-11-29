@@ -345,6 +345,13 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "effects.shaderSourceLoaded" => "Source du shader chargée",
         "effects.shaderSourceUnresolved" => "Source du shader non chargée",
         "effects.shaderLegacySource" => "Source du shader intégrée",
+        "effects.shaderUsedInFile" => "Utilisé dans ce fichier",
+        "effects.shaderTextureBackground" => "Arrière-plan",
+        "effects.shaderTextureObject" => "Objet",
+        "effects.shaderTextureImageHint" => "Saisissez une référence d’image de ce projet.",
+        "effects.shaderTextureBackgroundHint" => "Échantillonne le rendu derrière le calque.",
+        "effects.shaderTextureObjectHint" => "Échantillonne le rendu de ce calque.",
+        "effects.shaderTextureImageReference" => "Référence d’image",
         _ => return super::fr_panel::lookup(key),
     })
 }

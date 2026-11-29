@@ -70,7 +70,7 @@ fn body(state: &EditorState) -> Option<&ShaderEffectBody> {
     }
 }
 
-fn replace(state: &mut EditorState, next: ShaderEffectBody) -> bool {
+fn replace(state: &mut EditorState, next: ShaderEffectBody, close_on_redo: bool) -> bool {
     let Some(owner) = live_owner(state).cloned() else {
         return false;
     };
@@ -95,7 +95,13 @@ fn replace(state: &mut EditorState, next: ShaderEffectBody) -> bool {
     }
     state.editor_ui.shader_effect_notice = None;
     super::clear_card_drafts(state, row);
-    remember_change(state, owner, before, EffectInspectorEdit::Shader, row);
+    remember_change(
+        state,
+        owner,
+        before,
+        EffectInspectorEdit::Shader { close_on_redo },
+        row,
+    );
     true
 }
 
@@ -209,7 +215,7 @@ fn start_shader_source(state: &mut EditorState, kind: ShaderSourceKind, gallery:
             return false;
         }
         let visible = old.visible;
-        return replace(state, new_body(visible, String::new(), None, None));
+        return replace(state, new_body(visible, String::new(), None, None), false);
     }
     let picker = &mut state
         .ui
@@ -287,6 +293,8 @@ pub fn finish_shader_source(
     });
     match result {
         Ok(file) => {
+            let close_on_redo =
+                !request.gallery && matches!(request.kind, ShaderSourceKind::Sample(_));
             let (url, uniforms) = match request.kind {
                 ShaderSourceKind::Reference(reference) => (reference, None),
                 ShaderSourceKind::File => (file.name, None),
@@ -304,7 +312,11 @@ pub fn finish_shader_source(
                     }
                 }
             }
-            let _ = replace(state, new_body(visible, url, Some(file.glsl), uniforms));
+            let _ = replace(
+                state,
+                new_body(visible, url, Some(file.glsl), uniforms),
+                close_on_redo,
+            );
             if request.gallery {
                 state.editor_ui.close_scene_template_center();
             }
@@ -312,7 +324,7 @@ pub fn finish_shader_source(
         Err(message) => {
             if let ShaderSourceKind::Reference(reference) = request.kind {
                 if current_url.as_deref() != Some(reference.as_str()) {
-                    let _ = replace(state, new_body(visible, reference, None, None));
+                    let _ = replace(state, new_body(visible, reference, None, None), false);
                 }
             }
             state.editor_ui.shader_effect_notice = Some(ShaderFillNotice {

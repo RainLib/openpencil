@@ -347,6 +347,13 @@ english_shard! {
         "effects.shaderSourceLoaded" => "Shader source loaded",
         "effects.shaderSourceUnresolved" => "Shader source not loaded",
         "effects.shaderLegacySource" => "Embedded shader source",
+        "effects.shaderUsedInFile" => "Used in this file",
+        "effects.shaderTextureBackground" => "Background",
+        "effects.shaderTextureObject" => "Object",
+        "effects.shaderTextureImageHint" => "Enter an image reference from this project.",
+        "effects.shaderTextureBackgroundHint" => "Samples what is rendered behind the layer.",
+        "effects.shaderTextureObjectHint" => "Samples this layer’s rendered content.",
+        "effects.shaderTextureImageReference" => "Image reference",
         _ => return super::en_panel::lookup(key),
     }
 }

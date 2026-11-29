@@ -345,6 +345,13 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "effects.shaderSourceLoaded" => "シェーダーのソースを読み込みました",
         "effects.shaderSourceUnresolved" => "シェーダーのソースを読み込めませんでした",
         "effects.shaderLegacySource" => "埋め込みシェーダーソース",
+        "effects.shaderUsedInFile" => "このファイルで使用中",
+        "effects.shaderTextureBackground" => "背景",
+        "effects.shaderTextureObject" => "オブジェクト",
+        "effects.shaderTextureImageHint" => "このプロジェクト内の画像参照を入力してください。",
+        "effects.shaderTextureBackgroundHint" => "レイヤーの背後に描画された内容をサンプリングします。",
+        "effects.shaderTextureObjectHint" => "このレイヤー自体の描画内容をサンプリングします。",
+        "effects.shaderTextureImageReference" => "画像参照",
         _ => return super::ja_panel::lookup(key),
     })
 }

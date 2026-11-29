@@ -345,6 +345,13 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "effects.shaderSourceLoaded" => "शेडर स्रोत लोड हो गया",
         "effects.shaderSourceUnresolved" => "शेडर स्रोत लोड नहीं हुआ",
         "effects.shaderLegacySource" => "एम्बेड किया गया शेडर स्रोत",
+        "effects.shaderUsedInFile" => "इस फ़ाइल में इस्तेमाल किया गया",
+        "effects.shaderTextureBackground" => "पृष्ठभूमि",
+        "effects.shaderTextureObject" => "ऑब्जेक्ट",
+        "effects.shaderTextureImageHint" => "इस प्रोजेक्ट की किसी इमेज का संदर्भ डालें।",
+        "effects.shaderTextureBackgroundHint" => "लेयर के पीछे रेंडर हुई सामग्री का सैंपल लेता है।",
+        "effects.shaderTextureObjectHint" => "इसी लेयर पर रेंडर हुई सामग्री का सैंपल लेता है।",
+        "effects.shaderTextureImageReference" => "इमेज का संदर्भ",
         _ => return super::hi_panel::lookup(key),
     })
 }
