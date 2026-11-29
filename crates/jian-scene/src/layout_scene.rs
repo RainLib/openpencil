@@ -258,13 +258,30 @@ impl SceneShader {
 #[derive(Debug, Clone, PartialEq)]
 pub enum SceneEffectStage {
     Ordinary(Effect),
+    /// A native SkSL stage in the editor's ordered effect stack.
     Shader(SceneShader),
+    /// A Pen GLSL stage with a binding-relative content capture cut.
+    PenShader(SceneShader),
 }
 
 impl SceneEffectStage {
+    pub fn shader(&self) -> Option<&SceneShader> {
+        match self {
+            Self::Shader(shader) | Self::PenShader(shader) => Some(shader),
+            Self::Ordinary(_) => None,
+        }
+    }
+
+    pub fn shader_mut(&mut self) -> Option<&mut SceneShader> {
+        match self {
+            Self::Shader(shader) | Self::PenShader(shader) => Some(shader),
+            Self::Ordinary(_) => None,
+        }
+    }
+
     pub fn reads_backdrop(&self) -> bool {
         match self {
-            Self::Shader(shader) => shader
+            Self::Shader(shader) | Self::PenShader(shader) => shader
                 .textures
                 .iter()
                 .any(|t| matches!(t.input, jian_ops_schema::style::ShaderTexture::Backdrop)),
