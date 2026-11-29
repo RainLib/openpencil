@@ -678,6 +678,12 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "assetCenter.style.importNotText" => "Bu dosya Markdown metni olarak okunamıyor.",
         "assetCenter.style.importTooLarge" => "Bu dosya 512 KB'tan büyük.",
         "topbar.home" => "Ana sayfa",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.documentTabs" => "Belge sekmeleri",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.moreDocumentTabs" => "Daha fazla belge sekmesi göster",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.nextDocumentTab" => "Sonraki belgeye geç",
         "leftPanel.tab.chat" => "Sohbet",
         "leftPanel.tab.components" => "Bileşenler",
         "leftPanel.tab.libraries" => "Kitaplıklar",

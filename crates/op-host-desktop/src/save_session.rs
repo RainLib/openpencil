@@ -462,6 +462,9 @@ impl crate::DesktopApp {
         let Some(path) = crate::persistence::pick_save_as_path(self.host.editor_state()) else {
             return false;
         };
+        if self.save_target_belongs_to_other_tab(&path) {
+            return false;
+        }
         if collaboration_bound
             && !collaboration_fork_target_is_safe(self.current_path.as_deref(), &path)
         {

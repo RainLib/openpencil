@@ -710,6 +710,12 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "assetCenter.style.importNotText" => "यह फ़ाइल Markdown पाठ के रूप में नहीं पढ़ी जा सकती।",
         "assetCenter.style.importTooLarge" => "यह फ़ाइल 512 KB से बड़ी है।",
         "topbar.home" => "होम",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.documentTabs" => "दस्तावेज़ टैब",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.moreDocumentTabs" => "और दस्तावेज़ टैब दिखाएँ",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.nextDocumentTab" => "अगले दस्तावेज़ पर जाएँ",
         "leftPanel.tab.chat" => "चैट",
         "leftPanel.tab.components" => "कंपोनेंट",
         "leftPanel.tab.libraries" => "लाइब्रेरी",

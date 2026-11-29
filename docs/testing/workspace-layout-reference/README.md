@@ -120,3 +120,11 @@ desktop-only tabs are not part of this Web preview.
 [Workspace layout receipt](drag-layout-receipt.json) ·
 [Saved instance receipt](drag-assets-receipt.json) ·
 [Drag and asset behavior](../editor-left-assets-r155.md#r159-drag-release).
+
+## R161 native document sessions
+
+[Desktop tabs](desktop-document-tabs.md) are mounted from real window
+sessions. Opening or creating another file parks the previous editing
+state. Two equally named files on separate paths were switched and saved
+through the actual desktop action router. The Web gallery remains as a
+single editing session.

@@ -694,6 +694,12 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "assetCenter.style.importNotText" => "ไฟล์นี้อ่านเป็นข้อความ Markdown ไม่ได้",
         "assetCenter.style.importTooLarge" => "ไฟล์นี้ใหญ่กว่า 512 KB",
         "topbar.home" => "หน้าแรก",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.documentTabs" => "แท็บเอกสาร",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.moreDocumentTabs" => "แสดงแท็บเอกสารเพิ่มเติม",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.nextDocumentTab" => "สลับไปยังเอกสารถัดไป",
         "leftPanel.tab.chat" => "แชท",
         "leftPanel.tab.components" => "คอมโพเนนต์",
         "leftPanel.tab.libraries" => "ไลบรารี",

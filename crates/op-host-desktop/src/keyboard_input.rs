@@ -106,7 +106,6 @@ impl DesktopApp {
             panel.search_open || panel.generate_open
         };
         let prompt_center_open = self.host.editor_state().editor_ui.prompt_center.open;
-        let home_visible = self.host.home_visible();
         let home_composer_owns_keyboard = self
             .host
             .editor_state()
@@ -309,18 +308,8 @@ impl DesktopApp {
                     consumed = true;
                 } else {
                     match lower.as_str() {
-                        "n" if home_visible => {
-                            let outcome = persistence::run_action(
-                                op_editor_core::editor_ui_state::FileAction::New,
-                                &mut self.host,
-                                &mut self.current_path,
-                                self.window.as_ref(),
-                            );
-                            consumed = outcome == op_host_services::doc_io::ActionOutcome::Saved;
-                            if consumed {
-                                self.mark_document_saved();
-                            }
-                        }
+                        "n" => consumed = self.new_document_tab(),
+                        "w" => consumed = self.close_current_document_tab(),
                         // Cmd+, toggles the settings modal.
                         "," => consumed = self.host.apply_toggle_agent_settings(),
                         "s" => {
@@ -328,17 +317,7 @@ impl DesktopApp {
                             self.host.commit_variable_row_focus_if_any_pub();
                             consumed = self.request_background_save();
                         }
-                        "o" => {
-                            self.host.commit_variable_row_focus_if_any_pub();
-                            consumed = persistence::handle_open(
-                                &mut self.host,
-                                &mut self.current_path,
-                                self.window.as_ref(),
-                            );
-                            if consumed {
-                                self.mark_document_saved();
-                            }
-                        }
+                        "o" => consumed = self.pick_document_tab(),
                         // Clipboard chords target the focused input before canvas.
                         "c" => consumed = self.handle_cmd_copy(),
                         "x" => consumed = self.handle_cmd_cut(),

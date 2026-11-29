@@ -688,6 +688,12 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "assetCenter.style.importNotText" => "Ese archivo no se puede leer como texto Markdown.",
         "assetCenter.style.importTooLarge" => "Ese archivo supera los 512 KB.",
         "topbar.home" => "Inicio",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.documentTabs" => "Pestañas de documentos",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.moreDocumentTabs" => "Mostrar más pestañas de documentos",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.nextDocumentTab" => "Cambiar al documento siguiente",
         "leftPanel.tab.chat" => "Chat",
         "leftPanel.tab.components" => "Componentes",
         "leftPanel.tab.libraries" => "Bibliotecas",

@@ -207,7 +207,7 @@ fn actual_titles_close_icons_and_dirty_marker_are_painted_in_their_slots() {
             1
         );
     }
-    let measure = |text| estimated_text_width(text, FILE_LABEL_SIZE);
+    let measure = |text: &str| estimated_text_width(text, FILE_LABEL_SIZE);
     assert!(caption(CJK_NAME, 96.0, measure).ends_with(".op"));
     assert!(caption(CJK_NAME, 27.0, measure).starts_with('品'));
 }

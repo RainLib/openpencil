@@ -538,6 +538,12 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "assetCenter.style.importNotText" => "このファイルは Markdown テキストとして読めません。",
         "assetCenter.style.importTooLarge" => "このファイルは 512 KB を超えています。",
         "topbar.home" => "ホーム",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.documentTabs" => "ドキュメントタブ",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.moreDocumentTabs" => "他のドキュメントタブを表示",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.nextDocumentTab" => "次のドキュメントに切り替え",
         "leftPanel.tab.chat" => "チャット",
         "leftPanel.tab.components" => "コンポーネント",
         "leftPanel.tab.libraries" => "ライブラリ",

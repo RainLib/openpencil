@@ -132,6 +132,9 @@ impl DesktopApp {
                 let ui = &self.host.editor_state().editor_ui;
                 let file_action_target = !action.is_focus
                     && (op_editor_ui::accessibility_regions::is_file_menu_id(action.target)
+                        || op_editor_ui::workspace_accessibility::is_document_tab_action_id(
+                            action.target,
+                        )
                         || ui.home.dashboard.interactive()
                         || self.host.editor_rail_menu_active());
                 if self.host.apply_a11y_action(action.target, action.is_focus) {
@@ -140,7 +143,15 @@ impl DesktopApp {
                 }
             }
         }
-        if file_action_overlay && self.drain_editor_file_action() {
+        let tab_action = matches!(
+            self.host.editor_state().editor_ui.pending_file_action,
+            Some(
+                op_editor_core::FileAction::New
+                    | op_editor_core::FileAction::ActivateDocumentTab(_)
+                    | op_editor_core::FileAction::CloseDocumentTab(_)
+            )
+        );
+        if (file_action_overlay || tab_action) && self.drain_editor_file_action() {
             self.redraw_dirty = true;
         }
         if crate::chat_attachment::drain_attachment_pick(&mut self.host) {
@@ -576,6 +587,7 @@ impl DesktopApp {
             self.host.mark_editor_state_dirty();
             self.redraw_dirty = true;
         }
+        self.sync_document_tab_view();
         let should_paint = self.prepare_redraw();
         if should_paint {
             self.refresh_host_clock();

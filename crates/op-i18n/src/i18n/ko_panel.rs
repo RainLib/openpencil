@@ -560,6 +560,12 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "assetCenter.style.importNotText" => "이 파일은 Markdown 텍스트로 읽을 수 없습니다.",
         "assetCenter.style.importTooLarge" => "이 파일은 512 KB를 넘습니다.",
         "topbar.home" => "홈",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.documentTabs" => "문서 탭",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.moreDocumentTabs" => "문서 탭 더 보기",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.nextDocumentTab" => "다음 문서로 전환",
         "leftPanel.tab.chat" => "채팅",
         "leftPanel.tab.components" => "컴포넌트",
         "leftPanel.tab.libraries" => "라이브러리",

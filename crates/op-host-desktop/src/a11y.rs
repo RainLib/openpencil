@@ -63,8 +63,8 @@
 //! builds + caches a current, full (non-incremental) tree, satisfying the
 //! "must contain a full tree" requirement the docs call out for the
 //! post-`None` case. Incoming [`accesskit::ActionRequest`]s (Focus /
-//! Click) land in a thread-safe queue the runner drains each frame and
-//! routes back into host state via `WidgetHostNative::apply_a11y_action`.
+//! Click) wake the same loop after entering a thread-safe queue, so an
+//! idle window handles them without waiting for unrelated pointer input.
 
 use accesskit::{ActionHandler, ActionRequest, ActivationHandler, TreeUpdate};
 use std::collections::VecDeque;
@@ -78,7 +78,7 @@ impl crate::DesktopApp {
         let wake_proxy = self.mcp_wake_proxy.clone();
         let mut a11y = DesktopA11y::new(window, move || {
             if let Some(proxy) = wake_proxy.as_ref() {
-                let _ = proxy.send_event(crate::DesktopEvent::A11yActivated);
+                let _ = proxy.send_event(crate::DesktopEvent::A11yWake);
             }
         });
         let (width, height) = (self.viewport_width, self.viewport_height);
@@ -129,12 +129,18 @@ impl ActivationHandler for CachedTreeActivation {
 /// Pushes incoming action requests onto the shared queue.
 struct QueueingActionHandler {
     queue: ActionQueue,
+    wake: WakeFn,
 }
 
 impl ActionHandler for QueueingActionHandler {
     fn do_action(&mut self, request: ActionRequest) {
-        if let Ok(mut q) = self.queue.lock() {
-            q.push_back(request);
+        let should_wake = self.queue.lock().is_ok_and(|mut queue| {
+            let was_empty = queue.is_empty();
+            queue.push_back(request);
+            was_empty
+        });
+        if should_wake {
+            (self.wake)();
         }
     }
 }
@@ -173,10 +179,9 @@ impl DesktopA11y {
     /// Build the adapter for `window`. The platform adapter is created
     /// from the window's raw handle; if that can't be resolved the
     /// adapter is left inert (every method becomes a no-op) so the editor
-    /// still runs. `wake` is called from the platform's activation
-    /// handler — possibly off the main/render thread — to ask the host to
-    /// schedule a repaint (see [`WakeFn`]); the caller wires this to the
-    /// same `EventLoopProxy` wake-up mechanism used for live-MCP requests.
+    /// still runs. `wake` is called when the platform activates the tree
+    /// or queues an action. The caller wires this to the same
+    /// `EventLoopProxy` wake-up mechanism used for live-MCP requests.
     pub fn new(window: &winit::window::Window, wake: impl Fn() + Send + Sync + 'static) -> Self {
         let tree: SharedTree = Arc::new(Mutex::new(None));
         let queue: ActionQueue = Arc::new(Mutex::new(VecDeque::new()));
@@ -238,8 +243,11 @@ impl DesktopA11y {
             return None;
         };
         let ns_view = handle.ns_view.as_ptr();
-        let activation = CachedTreeActivation { tree, wake };
-        let action = QueueingActionHandler { queue };
+        let activation = CachedTreeActivation {
+            tree,
+            wake: wake.clone(),
+        };
+        let action = QueueingActionHandler { queue, wake };
         // SAFETY: `ns_view` is the live NSView of `window`, which outlives
         // this adapter (the adapter is dropped with the host, before the
         // window). The handle came straight from `window.window_handle()`.
@@ -274,8 +282,11 @@ impl DesktopA11y {
         // raw-window-handle 0.6 exposes the HWND as a `NonZeroIsize`;
         // accesskit_windows' re-exported `HWND` wraps a `*mut c_void`.
         let hwnd = HWND(handle.hwnd.get() as *mut core::ffi::c_void);
-        let activation = CachedTreeActivation { tree, wake };
-        let action = QueueingActionHandler { queue };
+        let activation = CachedTreeActivation {
+            tree,
+            wake: wake.clone(),
+        };
+        let action = QueueingActionHandler { queue, wake };
         Some(accesskit_windows::SubclassingAdapter::new(
             hwnd, activation, action,
         ))
@@ -306,8 +317,11 @@ impl DesktopA11y {
         impl accesskit::DeactivationHandler for NoopDeactivation {
             fn deactivate_accessibility(&mut self) {}
         }
-        let activation = CachedTreeActivation { tree, wake };
-        let action = QueueingActionHandler { queue };
+        let activation = CachedTreeActivation {
+            tree,
+            wake: wake.clone(),
+        };
+        let action = QueueingActionHandler { queue, wake };
         Some(accesskit_unix::Adapter::new(
             activation,
             action,
@@ -391,6 +405,40 @@ mod tests {
     fn drain_actions_is_empty_with_no_platform_adapter() {
         let mut a11y = DesktopA11y::new_for_test();
         assert!(a11y.drain_actions().is_empty());
+    }
+
+    #[test]
+    fn queued_actions_wake_an_idle_loop_once_per_batch() {
+        let mut a11y = DesktopA11y::new_for_test();
+        let wakes = Arc::new(AtomicUsize::new(0));
+        let counter = wakes.clone();
+        let queue = a11y.queue.clone();
+        let mut handler = QueueingActionHandler {
+            queue: queue.clone(),
+            wake: Arc::new(move || {
+                assert!(!queue.try_lock().expect("wake runs after unlock").is_empty());
+                counter.fetch_add(1, Ordering::Relaxed);
+            }),
+        };
+        let request = |action, id| ActionRequest {
+            action,
+            target_tree: TreeId::ROOT,
+            target_node: NodeId(id),
+            data: None,
+        };
+        handler.do_action(request(accesskit::Action::Focus, 1013));
+        handler.do_action(request(accesskit::Action::Click, 1013));
+        assert_eq!(wakes.load(Ordering::Relaxed), 1);
+        let batch = a11y.drain_actions();
+        assert_eq!(
+            batch
+                .iter()
+                .map(|a| (a.target, a.is_focus))
+                .collect::<Vec<_>>(),
+            [(1013, true), (1013, false)]
+        );
+        handler.do_action(request(accesskit::Action::Click, 1023));
+        assert_eq!(wakes.load(Ordering::Relaxed), 2);
     }
 
     /// Minimal valid `TreeUpdate` for equality assertions — shape mirrors

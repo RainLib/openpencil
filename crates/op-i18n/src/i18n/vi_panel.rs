@@ -698,6 +698,12 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "assetCenter.style.importNotText" => "Tệp này không đọc được dưới dạng văn bản Markdown.",
         "assetCenter.style.importTooLarge" => "Tệp này lớn hơn 512 KB.",
         "topbar.home" => "Trang chủ",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.documentTabs" => "Thẻ tài liệu",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.moreDocumentTabs" => "Hiện thêm thẻ tài liệu",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.nextDocumentTab" => "Chuyển sang tài liệu tiếp theo",
         "leftPanel.tab.chat" => "Trò chuyện",
         "leftPanel.tab.components" => "Thành phần",
         "leftPanel.tab.libraries" => "Thư viện",

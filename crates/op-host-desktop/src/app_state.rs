@@ -7,9 +7,8 @@
 use crate::{
     collab_avatar_host, figma_import_session, git_session, html_import_session, image_decode_host,
     image_panel_host, image_search_session, ime_window, init_auth_runtime, kit_persistence,
-    persistence, prompt_center_store, remote_image_host, save_session, single_instance,
-    theme_preset_host, update_check, DesktopApp, PaintedPageIdentity, INITIAL_VIEWPORT_H,
-    INITIAL_VIEWPORT_W,
+    prompt_center_store, remote_image_host, save_session, single_instance, theme_preset_host,
+    update_check, DesktopApp, PaintedPageIdentity, INITIAL_VIEWPORT_H, INITIAL_VIEWPORT_W,
 };
 use op_host_native::WidgetHostNative;
 use std::path::PathBuf;
@@ -155,6 +154,7 @@ impl DesktopApp {
             let connected = host.editor_state().editor_ui.agent_settings.connected;
             op_host_services::model_discovery::ModelProbe::spawn_for_connected(connected)
         };
+        let document_tabs = crate::document_tabs::DesktopDocumentTabs::new(!host.home_visible());
         Self {
             browser_presentation: Default::default(),
             window: None,
@@ -180,6 +180,7 @@ impl DesktopApp {
             clock_start: Instant::now(),
             rotate_cursor: None,
             current_path: None,
+            document_tabs,
             save_session: save_session::SaveSession::new(),
             collab_fork_saves: Vec::new(),
             error: None,
@@ -448,9 +449,9 @@ impl DesktopApp {
     /// Apple event — a Finder double-click, `open file.op`, or a file
     /// dropped on the Dock icon. macOS routes these out-of-band of
     /// argv; the `casement` winit fork captures them and this drains
-    /// the buffer. The single-window editor opens the first supported
-    /// document and logs any extras. Returns `true` when a document
-    /// was opened. A no-op on non-macOS (the buffer is always empty).
+    /// the buffer. Ordinary documents open as independent tabs. An
+    /// accepted whole-document importer still owns the active window
+    /// until its result arrives. A no-op on non-macOS.
     pub(crate) fn drain_opened_files(&mut self) -> bool {
         #[cfg(target_os = "macos")]
         {
@@ -462,30 +463,20 @@ impl DesktopApp {
                 if !is_op && !is_fig && !is_html {
                     continue;
                 }
-                if opened {
-                    eprintln!(
-                        "openpencil-desktop: ignoring extra opened file \
-                         (single-window editor): {}",
-                        path.display()
-                    );
-                    continue;
-                }
                 if is_fig {
                     // `.fig` → background import. An accepted destination
                     // marks this batch handled; cancelling the dialog leaves
                     // the current import untouched and allows the next path.
                     // `pump` applies accepted imports when the worker finishes.
-                    opened = self.begin_figma_import(path);
+                    if self.begin_figma_import(path) {
+                        return true;
+                    }
                 } else if is_html {
-                    opened = self.begin_html_import(path);
-                } else if persistence::open_path(
-                    &mut self.host,
-                    path,
-                    &mut self.current_path,
-                    self.window.as_ref(),
-                ) {
-                    self.mark_document_saved();
-                    opened = true;
+                    if self.begin_html_import(path) {
+                        return true;
+                    }
+                } else {
+                    opened |= self.open_document_tab(path);
                 }
             }
             opened
@@ -513,23 +504,16 @@ impl DesktopApp {
             if (!is_op && !is_fig && !is_html) || !path.is_file() {
                 continue;
             }
-            // Single-window editor: the first forwarded document wins, the
-            // rest are ignored (mirrors `drain_opened_files`).
-            if opened {
-                continue;
-            }
             if is_fig {
-                opened = self.begin_figma_import(path);
+                if self.begin_figma_import(path) {
+                    return true;
+                }
             } else if is_html {
-                opened = self.begin_html_import(path);
-            } else if persistence::open_path(
-                &mut self.host,
-                path,
-                &mut self.current_path,
-                self.window.as_ref(),
-            ) {
-                self.mark_document_saved();
-                opened = true;
+                if self.begin_html_import(path) {
+                    return true;
+                }
+            } else {
+                opened |= self.open_document_tab(path);
             }
         }
         opened
@@ -586,6 +570,11 @@ impl DesktopApp {
     }
 
     pub(crate) fn confirm_close(&mut self) -> bool {
+        self.confirm_active_document_close() && self.confirm_parked_document_closes()
+    }
+
+    pub(crate) fn confirm_active_document_close(&mut self) -> bool {
+        self.finish_document_tab_input();
         // A Save-As may be writing an otherwise-clean document to a new path.
         // Finish it before the process can exit and abandon the worker.
         if self.save_session.is_active() && !self.finish_background_saves() {

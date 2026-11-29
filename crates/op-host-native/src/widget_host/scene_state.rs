@@ -267,6 +267,39 @@ impl WidgetHostNative {
         if !self.collab_allows_user_action(op_editor_core::CollabGateAction::ReplaceDocument) {
             return false;
         }
+        // Ordinary Open/New installs must never restore the departed
+        // document's workspace. Switching a parked tab is different.
+        state.editor_ui.workspace.reset_for_new_document();
+        self.swap_live_editor_state(state);
+        true
+    }
+
+    /// Install a tab and hand back the exact departed editor. Do not clone,
+    /// serialize, reframe, or reset its undo stack to park it.
+    pub fn exchange_document_tab_state(
+        &mut self,
+        state: Box<op_editor_core::EditorState>,
+    ) -> Result<Box<op_editor_core::EditorState>, Box<op_editor_core::EditorState>> {
+        if !self.collab_allows_user_action(op_editor_core::CollabGateAction::ReplaceDocument) {
+            return Err(state);
+        }
+        // A release or coalesced move from the old tab must not finish a
+        // gesture against another document, even when both use the same IDs.
+        self.cancel_canvas_gradient_interaction();
+        self.cancel_native_touch_gestures();
+        self.canvas_drop_index = None;
+        self.last_hover_probe = None;
+        self.interaction_hot_until_ms = 0;
+        let previous = self.swap_live_editor_state(*state);
+        self.force_rotate_layer_panel_owner();
+        self.arm_missing_fonts_detection();
+        Ok(Box::new(previous))
+    }
+
+    fn swap_live_editor_state(
+        &mut self,
+        mut state: op_editor_core::EditorState,
+    ) -> op_editor_core::EditorState {
         self.drop_preview_runtime();
         state.svg_generation.quiver_available = self.editor_state.svg_generation.quiver_available;
         state.editor_ui.editor_menus.layer_png_copy_available = self
@@ -274,23 +307,15 @@ impl WidgetHostNative {
             .editor_ui
             .editor_menus
             .layer_png_copy_available;
-        self.editor_state = state;
-        self.editor_state.editor_ui.exit_preview();
-        // A New / Open while a Home-launched generation is still running
-        // must never repaint a workspace for boards that no longer
-        // exist — the incoming state never carries one, but reset it
-        // anyway so the seam guarantees that itself.
-        self.editor_state
-            .editor_ui
-            .workspace
-            .reset_for_new_document();
+        state.editor_ui.exit_preview();
+        let previous = std::mem::replace(&mut self.editor_state, state);
         self.document_epoch = self.document_epoch.wrapping_add(1);
         self.layout_transition = None;
         self.scene_cache.invalidate();
         self.editor_state_dirty = true;
         self.drop_pan_cache();
         self.take_reader_on_open();
-        true
+        previous
     }
 
     /// Install a user-opened `.op` document while retaining app and touch
@@ -409,7 +434,10 @@ impl WidgetHostNative {
         self.drop_preview_runtime();
         state.svg_generation.quiver_available = self.editor_state.svg_generation.quiver_available;
         let mut preserved = self.editor_state.editor_ui.clone();
-        preserved.editor_navigation.browser_presentation.clear_request();
+        preserved
+            .editor_navigation
+            .browser_presentation
+            .clear_request();
         preserved.figma_import_in_progress = false;
         preserved.file_name_display = state.editor_ui.file_name_display.take();
         preserved.preserve_authored_geometry = state.editor_ui.preserve_authored_geometry;

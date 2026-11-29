@@ -29,6 +29,7 @@ pub enum MenuAction {
     /// (the File ▸ Open Recent submenu is rebuilt in sync with that list,
     /// so the index is valid at click time).
     OpenRecent(usize),
+    CloseDocumentTab,
     Save,
     SaveAs,
     /// Save the open document as a reusable `user:` scene template.
@@ -84,6 +85,7 @@ mod backend {
     const ID_NEW: &str = "new";
     const ID_HOME: &str = "home";
     const ID_OPEN: &str = "open";
+    const ID_CLOSE_DOCUMENT_TAB: &str = "close-document-tab";
     const ID_SAVE: &str = "save";
     const ID_SAVE_AS: &str = "save-as";
     const ID_SAVE_AS_TEMPLATE: &str = "save-as-template";
@@ -119,6 +121,7 @@ mod backend {
             ID_HOME => MenuAction::Home,
             ID_NEW => MenuAction::New,
             ID_OPEN => MenuAction::Open,
+            ID_CLOSE_DOCUMENT_TAB => MenuAction::CloseDocumentTab,
             ID_SAVE => MenuAction::Save,
             ID_SAVE_AS => MenuAction::SaveAs,
             ID_SAVE_AS_TEMPLATE => MenuAction::SaveAsTemplate,
@@ -219,6 +222,11 @@ mod backend {
                 &item(ID_NEW, tr(locale, "menu.new"), Some(accel(Code::KeyN))),
                 &item(ID_OPEN, tr(locale, "menu.open"), Some(accel(Code::KeyO))),
                 &recent_submenu,
+                &item(
+                    ID_CLOSE_DOCUMENT_TAB,
+                    tr(locale, "common.close"),
+                    Some(accel(Code::KeyW)),
+                ),
                 &PredefinedMenuItem::separator(),
                 &item(ID_SAVE, tr(locale, "common.save"), Some(accel(Code::KeyS))),
                 &item(
@@ -358,6 +366,7 @@ mod backend {
             for id in [
                 ID_NEW,
                 ID_OPEN,
+                ID_CLOSE_DOCUMENT_TAB,
                 ID_SAVE,
                 ID_SAVE_AS,
                 ID_SAVE_AS_TEMPLATE,

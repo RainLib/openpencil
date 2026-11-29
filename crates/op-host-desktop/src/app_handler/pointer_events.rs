@@ -277,7 +277,7 @@ impl DesktopApp {
     }
 
     /// Flush the same queued file operations after pointer, key or semantic activation.
-    pub(super) fn drain_editor_file_action(&mut self) -> bool {
+    pub(crate) fn drain_editor_file_action(&mut self) -> bool {
         if let Some(action) = self
             .host
             .editor_state_mut()
@@ -285,6 +285,12 @@ impl DesktopApp {
             .pending_file_action
             .take()
         {
+            if let Some(changed) = self.dispatch_document_tab_action(action) {
+                if changed {
+                    self.request_redraw(true);
+                }
+                return true;
+            }
             // ExportImage → close source overlay + open picker dialog.
             if matches!(
                 action,

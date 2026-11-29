@@ -676,6 +676,12 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "assetCenter.style.importNotText" => "Berkas itu tidak terbaca sebagai teks Markdown.",
         "assetCenter.style.importTooLarge" => "Berkas itu lebih besar dari 512 KB.",
         "topbar.home" => "Beranda",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.documentTabs" => "Tab dokumen",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.moreDocumentTabs" => "Tampilkan lebih banyak tab dokumen",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.nextDocumentTab" => "Beralih ke dokumen berikutnya",
         "leftPanel.tab.chat" => "Obrolan",
         "leftPanel.tab.components" => "Komponen",
         "leftPanel.tab.libraries" => "Pustaka",

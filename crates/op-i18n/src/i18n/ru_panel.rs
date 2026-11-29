@@ -714,6 +714,12 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "editorRail.zoomFit" => "Показать всё",
         "editorRail.zoomSelection" => "Масштаб по выделению",
         "topbar.home" => "Главная",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.documentTabs" => "Вкладки документов",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.moreDocumentTabs" => "Показать другие вкладки документов",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.nextDocumentTab" => "Перейти к следующему документу",
         "leftPanel.tab.chat" => "Чат",
         "leftPanel.tab.components" => "Компоненты",
         "leftPanel.tab.libraries" => "Библиотеки",

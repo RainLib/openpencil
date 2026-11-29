@@ -37,6 +37,7 @@ mod design_loop_indicator;
 mod design_md_error;
 mod design_md_host;
 mod design_session;
+mod document_tabs;
 mod drag_cursor;
 mod figma_import_session;
 mod font_import_host;
@@ -157,13 +158,9 @@ enum DesktopEvent {
     /// `single_instance`). Wakes the loop to drain the forward queue + raise
     /// the window.
     ForwardedFileReady,
-    /// The OS accessibility adapter reported activation (a screen reader
-    /// attached). `DesktopA11y`'s cached tree may be stale or empty at this
-    /// exact instant (the activation callback runs off the render loop, see
-    /// `a11y.rs`), so this wakes the loop to force a repaint — the next
-    /// painted frame republishes a current full tree via the normal
-    /// `RedrawRequested` a11y push.
-    A11yActivated,
+    /// A native accessibility adapter activated or queued a new action
+    /// batch. Wake the idle window to apply actions and publish its tree.
+    A11yWake,
     /// A background document save finished. The UI thread drains the
     /// completion, applies its generation-scoped revision ack, and surfaces
     /// any native error dialog.
@@ -245,6 +242,7 @@ struct DesktopApp {
     rotate_cursor: Option<winit::window::CustomCursor>,
     /// Path of the currently-open .pen/.op document; None when unsaved.
     current_path: Option<PathBuf>,
+    document_tabs: document_tabs::DesktopDocumentTabs,
     /// At most one background document serialization / atomic write. Keeping
     /// saves serialized prevents an older snapshot from committing after a
     /// newer Save request to the same path.

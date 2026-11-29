@@ -404,13 +404,9 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
                 // launch surfaces the running editor.
                 self.raise_window();
             }
-            DesktopEvent::A11yActivated => {
-                // Assistive tech just attached (see `a11y.rs`'s
-                // `CachedTreeActivation::request_initial_tree`, which sent
-                // this event). The app may have been fully idle
-                // (`ControlFlow::Wait`, no dirty frame), so force a real
-                // repaint here — the `RedrawRequested` handler's a11y push
-                // then republishes a current, full tree.
+            DesktopEvent::A11yWake => {
+                // The loop can be parked in Wait. A redraw routes queued
+                // accessibility actions and publishes the current tree.
                 self.request_redraw(true);
             }
             DesktopEvent::SaveReady => {

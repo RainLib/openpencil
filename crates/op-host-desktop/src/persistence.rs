@@ -209,6 +209,32 @@ fn load_into_host(
     ) {
         return Ok(None);
     }
+    let PreparedDocumentOpen {
+        state,
+        path: bound_path,
+        normal_workspace,
+        pending_project_assets,
+    } = prepare_document_open(host, path)?;
+    if !host.replace_editor_state(state) {
+        return Ok(None);
+    }
+    finish_document_open(host, normal_workspace, pending_project_assets);
+    Ok(Some(bound_path))
+}
+
+pub(crate) struct PreparedDocumentOpen {
+    pub state: EditorState,
+    pub path: PathBuf,
+    pub normal_workspace: bool,
+    pub pending_project_assets: bool,
+}
+
+/// Prepare the complete replacement before unmounting the active document.
+/// A read, parse or conversion failure leaves the current tab untouched.
+pub(crate) fn prepare_document_open(
+    host: &WidgetHostNative,
+    path: &std::path::Path,
+) -> Result<PreparedDocumentOpen, DocumentOpenError> {
     // Home, its recent list, and an ordinary workspace all open into the
     // same simple view. A hidden workspace can belong to a professional
     // editor, so its existence (or the startup preference) is not the mode.
@@ -220,6 +246,7 @@ fn load_into_host(
     let loaded = loaded?;
     let mut state = loaded.state;
     preserve_app_preferences(host.editor_state(), &mut state);
+    state.editor_ui.window_fullscreen = host.editor_state().editor_ui.window_fullscreen;
     state.editor_ui.home.hide();
     let bound_path = crate::legacy_op_upgrade::prompt_and_save(
         &mut state,
@@ -234,10 +261,20 @@ fn load_into_host(
         "[open] {} active-page top-level nodes",
         state.active_children().len()
     );
-    if !host.replace_editor_state(state) {
-        return Ok(None);
-    }
-    if open_in_normal_mode {
+    Ok(PreparedDocumentOpen {
+        state,
+        path: bound_path,
+        normal_workspace: open_in_normal_mode,
+        pending_project_assets,
+    })
+}
+
+pub(crate) fn finish_document_open(
+    host: &mut WidgetHostNative,
+    normal_workspace: bool,
+    pending_project_assets: bool,
+) {
+    if normal_workspace {
         open_loaded_normal_workspace(host);
     }
     if pending_project_assets {
@@ -247,7 +284,6 @@ fn load_into_host(
     host.force_rotate_layer_panel_owner();
     host.mark_editor_state_dirty();
     host.arm_missing_fonts_detection();
-    Ok(Some(bound_path))
 }
 
 /// Reopen existing work without inventing a generation or carrying the
@@ -273,18 +309,24 @@ pub fn handle_open(
     if !crate::persistence_replace_guard::confirm_replace(host, current_path, window) {
         return false;
     }
+    pick_open_path(host.editor_state(), current_path.as_deref())
+        .is_some_and(|path| open_path(host, path, current_path, window))
+}
+
+pub(crate) fn pick_open_path(
+    state: &EditorState,
+    current_path: Option<&std::path::Path>,
+) -> Option<PathBuf> {
     let mut dialog = rfd::FileDialog::new()
         .set_title(op_i18n::translate(
-            host.editor_state().editor_ui.locale,
+            state.editor_ui.locale,
             "dialog.pickerOpenTitle",
         ))
         .add_filter(op_editor_ui::PRODUCT_NAME, DOCUMENT_EXTENSIONS);
-    if let Some(parent) = current_path.as_deref().and_then(std::path::Path::parent) {
+    if let Some(parent) = current_path.and_then(std::path::Path::parent) {
         dialog = dialog.set_directory(parent);
     }
-    dialog
-        .pick_file()
-        .is_some_and(|path| open_path(host, path, current_path, window))
+    dialog.pick_file()
 }
 
 /// Open a drag/drop or file-association path without a picker.
@@ -367,6 +409,7 @@ pub fn run_action(
 ) -> ActionOutcome {
     use op_editor_core::editor_ui_state::FileAction;
     match action {
+        FileAction::ActivateDocumentTab(_) | FileAction::CloseDocumentTab(_) => ActionOutcome::Noop,
         FileAction::New => {
             if !crate::persistence_replace_guard::confirm_replace(host, current_path, window) {
                 return ActionOutcome::Noop;
