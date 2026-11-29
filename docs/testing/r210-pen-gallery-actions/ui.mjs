@@ -81,8 +81,8 @@ function inspect(names) {
   };
 }
 
-export function browserUi(b) {
-  const read=()=>b.js('('+inspect+')('+JSON.stringify([small,large])+')');
+export function browserUi(b,names=[small,large]) {
+  const read=()=>b.js('('+inspect+')('+JSON.stringify(names)+')');
   const find=(f,name,ms=5000)=>until(async()=>f(await read()),name,ms);
   const settle=async(ms=160)=>{await delay(ms);await b.stable();};
   const click=x=>b.click(center(x.box));

@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use jian_ops_schema::style::{PenShaderSource, ShaderTexture, ShaderUniformValue as Value};
+use jian_ops_schema::style::{PenShaderSource, ShaderUniformValue as Value};
 use op_editor_core::pen_glsl::{self, Parameter, ParameterKind as Kind};
 
 use crate::payload::{ShaderPayload, ShaderUniformPayload};
@@ -12,6 +12,7 @@ use crate::style_payload::parse_color;
 pub(super) fn project(
     source: &PenShaderSource,
     values: Option<&BTreeMap<String, Value>>,
+    effect: bool,
 ) -> Option<ShaderPayload> {
     let program = pen_glsl::compile(source.glsl.as_deref()?).ok()?;
     let mut uniforms = Vec::new();
@@ -20,8 +21,8 @@ pub(super) fn project(
     for parameter in program.parameters {
         let value = values.and_then(|values| values.get(&parameter.name));
         match parameter.kind {
-            Kind::Texture { backdrop } => {
-                textures.push((parameter.slot, texture(value, backdrop)?));
+            Kind::Texture { default } => {
+                textures.push((parameter.slot, default.resolve(value, effect)?));
             }
             _ => {
                 let values = numbers(&parameter, value);
@@ -39,22 +40,6 @@ pub(super) fn project(
         opacity: 1.0,
         fallback: [0.0; 4],
     })
-}
-
-fn texture(value: Option<&Value>, backdrop: bool) -> Option<ShaderTexture> {
-    match value {
-        Some(Value::Texture(texture)) => Some(texture.clone()),
-        Some(Value::Color(value)) => match value.as_str() {
-            "pencil:object" => Some(ShaderTexture::Object),
-            "pencil:background" => Some(ShaderTexture::Backdrop),
-            url if !url.is_empty() && !url.starts_with(['$', '#']) => {
-                Some(ShaderTexture::Image { url: url.into() })
-            }
-            _ => None,
-        },
-        None if backdrop => Some(ShaderTexture::Backdrop),
-        _ => None,
-    }
 }
 
 fn numbers(parameter: &Parameter, value: Option<&Value>) -> Vec<f32> {
@@ -98,4 +83,33 @@ fn numbers(parameter: &Parameter, value: Option<&Value>) -> Vec<f32> {
 
 fn finite_number(text: &str) -> Option<f32> {
     text.parse::<f32>().ok().filter(|value| value.is_finite())
+}
+
+#[cfg(test)]
+mod tests {
+    use jian_ops_schema::style::ShaderTexture;
+
+    use super::*;
+
+    #[test]
+    fn sparse_pen_content_projects_to_the_right_canvas_stage() {
+        let src = PenShaderSource {
+            url: "content.glsl".into(),
+            glsl: Some(
+                "/** @content */ uniform sampler2D content; void main() { gl_FragColor = texture2D(content, vec2(0.5)); }"
+                    .into(),
+            ),
+        };
+        let fill = project(&src, None, false).unwrap();
+        let effect = project(&src, None, true).unwrap();
+        assert_eq!(fill.textures[0].1, ShaderTexture::PreviousFill);
+        assert_eq!(effect.textures[0].1, ShaderTexture::Object);
+        assert_eq!(fill.textures[0].0, effect.textures[0].0);
+        let explicit =
+            BTreeMap::from([("content".into(), Value::Color("pencil:background".into()))]);
+        assert_eq!(
+            project(&src, Some(&explicit), true).unwrap().textures[0].1,
+            ShaderTexture::Backdrop,
+        );
+    }
 }

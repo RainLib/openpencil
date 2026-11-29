@@ -120,3 +120,7 @@ fn deliver_copy(
 #[cfg(test)]
 #[path = "shader_catalog_host_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "shader_catalog_coverage_tests.rs"]
+mod coverage;

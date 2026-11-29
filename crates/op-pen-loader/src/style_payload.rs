@@ -316,7 +316,7 @@ pub(crate) fn shader_payload(fill: &PenFill) -> Option<ShaderPayload> {
         // Reflect the original Pen controls through the same binder as an
         // imported Shader Effect. The attached translated program is
         // executable on the existing native and CanvasKit paths.
-        let mut payload = crate::pen_glsl_payload::project(&source, body.uniforms.as_ref())?;
+        let mut payload = crate::pen_glsl_payload::project(&source, body.uniforms.as_ref(), false)?;
         payload.sksl = sksl.to_owned();
         payload.opacity = body.opacity.unwrap_or(1.0).clamp(0.0, 1.0);
         return Some(payload);

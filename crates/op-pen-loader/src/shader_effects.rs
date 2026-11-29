@@ -89,7 +89,7 @@ pub(crate) fn project(effects: &[PenEffect]) -> Vec<SceneEffectStage> {
         .filter_map(|effect| match effect {
             PenEffect::Shader(shader) if shader.visible != Some(false) => {
                 let payload = if let Some(source) = &shader.pen_shader {
-                    crate::pen_glsl_payload::project(source, shader.uniforms.as_ref())?
+                    crate::pen_glsl_payload::project(source, shader.uniforms.as_ref(), true)?
                 } else {
                     let body = effect_program(shader)?;
                     crate::style_payload::shader_payload(&PenFill::Shader(body))?

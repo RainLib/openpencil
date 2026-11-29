@@ -20,10 +20,10 @@ export const assets=[
     sha256:'87e9bb52d3d9d199ddf44af9e31ff6293ba4b94aa8ad6e37f30abef920eb520c'},
 ];
 
-export async function gated(b) {
+export async function gated(b,reviewed=assets) {
   let phase='boot', caseName='boot';
   const allowed=[], responses=[], errors=[], pending=new Set(), responseIds=new Map(), blocked=new Map();
-  const match=(u,type)=>assets.find(a=>a.origin===u.origin&&a.path===u.pathname&&a.types.includes(type));
+  const match=(u,type)=>reviewed.find(a=>a.origin===u.origin&&a.path===u.pathname&&a.types.includes(type));
   const queue=job=>{
     const tracked=job.catch(e=>{if(!e.message.includes('Invalid InterceptionId'))errors.push('CDP gate or verification failed');}).finally(()=>pending.delete(tracked));
     pending.add(tracked);

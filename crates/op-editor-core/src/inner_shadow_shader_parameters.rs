@@ -3,6 +3,7 @@
 use super::{
     body, live_owner, replace, EditorState, Parameter, ParameterKind as Kind, ShaderTexture, Value,
 };
+use crate::pen_glsl::TextureDefault;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShaderTextureMode {
@@ -25,7 +26,7 @@ pub(super) fn authored<'a>(state: &'a EditorState, param: &Parameter) -> Option<
 
 pub fn shader_texture_mode(state: &EditorState, index: usize) -> Option<ShaderTextureMode> {
     let param = parameter(state, index)?;
-    let Kind::Texture { backdrop } = param.kind else {
+    let Kind::Texture { default } = param.kind else {
         return None;
     };
     use ShaderTextureMode::*;
@@ -34,7 +35,8 @@ pub fn shader_texture_mode(state: &EditorState, index: usize) -> Option<ShaderTe
         Some(Value::Texture(ShaderTexture::Backdrop)) => Background,
         Some(Value::Color(source)) if source == "pencil:object" => Object,
         Some(Value::Color(source)) if source == "pencil:background" => Background,
-        None if backdrop => Background,
+        None if default == TextureDefault::Backdrop => Background,
+        None if default == TextureDefault::Content => Object,
         _ => Image,
     })
 }
@@ -62,11 +64,15 @@ pub fn set_shader_texture_mode(
     let Some(param) = parameter(state, index) else {
         return false;
     };
-    let value = match mode {
-        ShaderTextureMode::Image => Some(Value::Color(String::new())),
-        ShaderTextureMode::Object => Some(Value::Color("pencil:object".into())),
-        ShaderTextureMode::Background if param.kind == (Kind::Texture { backdrop: true }) => None,
-        ShaderTextureMode::Background => Some(Value::Color("pencil:background".into())),
+    let Kind::Texture { default } = param.kind else {
+        return false;
+    };
+    let value = match (mode, default) {
+        (ShaderTextureMode::Image, _) => Some(Value::Color(String::new())),
+        (ShaderTextureMode::Object, TextureDefault::Content)
+        | (ShaderTextureMode::Background, TextureDefault::Backdrop) => None,
+        (ShaderTextureMode::Object, _) => Some(Value::Color("pencil:object".into())),
+        (ShaderTextureMode::Background, _) => Some(Value::Color("pencil:background".into())),
     };
     write(state, param.name.clone(), value)
 }
@@ -154,8 +160,14 @@ pub(super) fn default_value(param: &Parameter) -> Value {
             Kind::Boolean => Value::Bool(false),
             Kind::Color(_) => Value::Color("#00000000".into()),
             Kind::Vector(n) => Value::Vec(vec![0.0; usize::from(n)]),
-            Kind::Texture { backdrop: true } => Value::Color("pencil:background".into()),
-            Kind::Texture { backdrop: false } => Value::Color(String::new()),
+            Kind::Texture { default } => Value::Color(
+                match default {
+                    TextureDefault::Backdrop => "pencil:background",
+                    TextureDefault::Content => "pencil:object",
+                    TextureDefault::Explicit => "",
+                }
+                .into(),
+            ),
         })
 }
 

@@ -99,23 +99,14 @@ pub(crate) fn validate_inputs(
     uniforms: &BTreeMap<String, ShaderUniformValue>,
     effect: bool,
 ) -> Result<(), String> {
-    use ShaderUniformValue as Value;
     for parameter in &program.parameters {
-        let ParameterKind::Texture { backdrop } = parameter.kind else {
+        let ParameterKind::Texture { default } = parameter.kind else {
             continue;
         };
-        let supplied = uniforms.get(&parameter.name);
-        let supported = match supplied {
-            None => backdrop,
-            Some(Value::Texture(ShaderTexture::Backdrop)) => true,
-            Some(Value::Texture(ShaderTexture::PreviousFill)) => !effect,
-            Some(Value::Texture(ShaderTexture::Object)) => effect,
-            Some(Value::Color(value)) => {
-                value == "pencil:background" || (value == "pencil:object" && effect)
-            }
-            _ => false,
-        };
-        if !supported {
+        if !matches!(
+            default.resolve(uniforms.get(&parameter.name), effect),
+            Some(ShaderTexture::Backdrop | ShaderTexture::PreviousFill | ShaderTexture::Object)
+        ) {
             return Err(format!(
                 "The Shader input {} needs an unavailable texture.",
                 parameter.name

@@ -6,8 +6,10 @@ pub mod catalog_fill;
 mod defines;
 mod lexer;
 mod project_sources;
+mod texture;
 
 pub use project_sources::materialize_project_sources;
+pub use texture::TextureDefault;
 
 use std::fmt::{self, Write};
 
@@ -21,7 +23,7 @@ pub enum ParameterKind {
     Boolean,
     Vector(u8),
     Color(u8),
-    Texture { backdrop: bool },
+    Texture { default: TextureDefault },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -107,7 +109,15 @@ fn binding(ty: &str, description: &str) -> Option<Binding> {
         "vec3" => ParameterKind::Vector(3),
         "vec4" => ParameterKind::Vector(4),
         "sampler2D" if annotation(description, "sdf").is_none() => ParameterKind::Texture {
-            backdrop: annotation(description, "backdrop").is_some(),
+            default: match (
+                annotation(description, "backdrop").is_some(),
+                annotation(description, "content").is_some(),
+            ) {
+                (true, false) => TextureDefault::Backdrop,
+                (false, true) => TextureDefault::Content,
+                (false, false) => TextureDefault::Explicit,
+                (true, true) => return None,
+            },
         },
         _ => return None,
     }))

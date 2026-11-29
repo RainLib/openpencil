@@ -585,7 +585,9 @@ mod tests {
     #[test]
     fn reflected_ascii_pitches_match_the_742px_witness() {
         let scalar = Kind::Float;
-        let mut kinds = vec![Kind::Texture { backdrop: true }];
+        let mut kinds = vec![Kind::Texture {
+            default: op_editor_core::pen_glsl::TextureDefault::Backdrop,
+        }];
         kinds.extend([scalar; 7]);
         kinds.extend([Kind::Color(4); 2]);
         kinds.extend([scalar; 2]);

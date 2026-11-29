@@ -55,7 +55,9 @@ void main(void) {
     assert_eq!(program.parameters[1].default.as_deref(), Some("#dbabae80"));
     assert_eq!(
         program.parameters[2].kind,
-        ParameterKind::Texture { backdrop: true }
+        ParameterKind::Texture {
+            default: TextureDefault::Backdrop
+        }
     );
     assert_eq!(program.parameters[3].kind, ParameterKind::Boolean);
     assert_eq!(program.parameters[4].kind, ParameterKind::Integer);
@@ -65,6 +67,25 @@ void main(void) {
     assert!(program.sksl.contains("+= 3.e-2"));
     assert!(program.sksl.contains("i ++"));
     assert!(!program.sksl.contains("texture2D"));
+}
+
+#[test]
+fn recognizes_content_as_a_texture_default_without_conflating_sdf() {
+    let shader = "/** @content */ uniform sampler2D art; void main() { gl_FragColor = texture2D(art, vec2(0.5)); }";
+    let program = compile(shader).unwrap();
+    assert_eq!(
+        program.parameters[0].kind,
+        ParameterKind::Texture {
+            default: TextureDefault::Content,
+        }
+    );
+    for annotation in ["@sdf", "@content @backdrop"] {
+        let invalid = shader.replace("@content", annotation);
+        assert_eq!(
+            compile(&invalid).unwrap_err().message,
+            "unsupported uniform type or annotation"
+        );
+    }
 }
 
 #[test]
