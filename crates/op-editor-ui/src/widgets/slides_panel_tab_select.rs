@@ -1,6 +1,8 @@
 //! Shared tab selection for both editor hosts.
 
-use op_editor_core::{EditorState, LeftPanelTab};
+use op_editor_core::{
+    editor_ui_state::editor_chrome_motion::ChromeControl, EditorState, LeftPanelTab,
+};
 
 /// Switch tabs. Returns whether the rail changed what it shows.
 ///
@@ -11,7 +13,8 @@ use op_editor_core::{EditorState, LeftPanelTab};
 /// one-time width bump.
 pub fn select_tab(state: &mut EditorState, tab: LeftPanelTab) -> bool {
     if tab == LeftPanelTab::Chat {
-        return state.editor_ui.enter_chat_tab();
+        let changed = state.editor_ui.enter_chat_tab();
+        return state.editor_ui.pinned_chat_header.dismiss() || changed;
     }
     if tab.is_assets() && !super::super::editor_workspace::active(state) {
         return false;
@@ -31,11 +34,8 @@ pub fn select_tab_at(state: &mut EditorState, tab: LeftPanelTab, now_ms: u64) ->
     let changed = select_tab(state, tab);
     if super::super::editor_workspace::active(state) {
         if tab.is_assets() {
-            state.editor_ui.editor_chrome_motion.keyboard_focus = Some(
-                op_editor_core::editor_ui_state::editor_chrome_motion::ChromeControl::WorkspaceTab(
-                    tab,
-                ),
-            );
+            state.editor_ui.editor_chrome_motion.keyboard_focus =
+                Some(ChromeControl::WorkspaceTab(tab));
         }
         if tab == LeftPanelTab::Chat && state.editor_ui.chat_tab_available() {
             state.chat.focus_input_at_end(now_ms);
@@ -48,4 +48,21 @@ pub fn select_tab_at(state: &mut EditorState, tab: LeftPanelTab, now_ms: u64) ->
         }
     }
     changed
+}
+
+pub fn select_chat_history(state: &mut EditorState, now_ms: u64) -> bool {
+    if !super::super::editor_workspace::active(state) || !state.editor_ui.chat_tab_available() {
+        return false;
+    }
+    state.editor_ui.enter_chat_tab();
+    let header = &mut state.editor_ui.pinned_chat_header;
+    if !header.menu_open {
+        header.history_scroll = 0.0;
+    }
+    header.menu_open = true;
+    header.focus = None;
+    state.editor_ui.close_chat_model_picker();
+    state.chat.blur_input(now_ms);
+    state.editor_ui.editor_chrome_motion.keyboard_focus = Some(ChromeControl::ChatHistory);
+    true
 }

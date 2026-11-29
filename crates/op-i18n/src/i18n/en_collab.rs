@@ -793,6 +793,8 @@ english_shard! {
         "ai.context.style" => "Choose a style",
         "ai.context.skill" => "Pick a skill",
         "ai.context.unavailable" => "Not available in OpenPencil",
+        "ai.chatHistory" => "Chat history",
+        "ai.chatHistory.empty" => "No conversations yet",
         _ => return None,
     }
 }

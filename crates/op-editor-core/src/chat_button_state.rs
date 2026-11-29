@@ -34,12 +34,12 @@ pub enum PinnedChatControl {
 }
 
 /// Transient chrome for the professional editor's pinned conversation.
-/// Neither expansion nor menu focus belongs to an individual chat session.
+/// Neither expansion nor history navigation belongs to an individual chat session.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct PinnedChatHeader {
     pub expanded: bool,
     pub menu_open: bool,
-    pub menu_page: usize,
+    pub history_scroll: f32,
     pub focus: Option<PinnedChatControl>,
 }
 

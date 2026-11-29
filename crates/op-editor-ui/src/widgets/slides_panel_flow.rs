@@ -18,7 +18,7 @@ use crate::{Point2D, Rect, Theme};
 
 #[path = "slides_panel_tab_select.rs"]
 mod tab_select;
-pub use tab_select::{select_tab, select_tab_at};
+pub use tab_select::{select_chat_history, select_tab, select_tab_at};
 
 /// What a press on the panel amounted to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,6 +42,8 @@ pub enum SlidesRelease {
     Cancelled,
     /// Show this tab.
     SelectTab(LeftPanelTab),
+    /// Show Chat history in the rail instead of the current transcript.
+    ShowChatHistory,
     /// Frame this slide's board.
     Activate { index: usize, framing: SlideFraming },
     /// Move the board at `from` to slide index `to`.
@@ -167,6 +169,9 @@ fn tabs_for_state(state: &EditorState, panel: Rect) -> SlidesPanelTabs {
         SlidesPanelTabs::new_touch(panel, active, &desc)
     } else if super::editor_workspace::active(state) {
         SlidesPanelTabs::new_editor(panel, active, &desc)
+            .with_history_open(
+                active == LeftPanelTab::Chat && state.editor_ui.pinned_chat_header.menu_open,
+            )
             .with_hover_motion(state.editor_ui.editor_chrome_motion.tabs())
     } else {
         SlidesPanelTabs::new(panel, active, &desc)
@@ -648,6 +653,7 @@ fn activate_with_framing(
         panel.focus_visible = keyboard;
     }
     match target {
+        ChatHistory => SlidesRelease::ShowChatHistory,
         SlidesPanelTarget::Slide(index) => SlidesRelease::Activate { index, framing },
         SlidesPanelTarget::Present => SlidesRelease::Present,
         SlidesPanelTarget::ExportMenu => {
@@ -720,6 +726,9 @@ pub fn tab_release(state: &mut EditorState) -> SlidesRelease {
     };
     if hover != Some(pressed) {
         return SlidesRelease::Cancelled;
+    }
+    if pressed == SlidesPanelTarget::ChatHistory {
+        return SlidesRelease::ShowChatHistory;
     }
     pressed
         .tab()

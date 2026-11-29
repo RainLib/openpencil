@@ -1,5 +1,3 @@
-//! コラボレーション UI の文言。
-
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "effects.shaderNoSource" => "シェーダーのソースが設定されていません",
@@ -795,6 +793,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.context.style" => "スタイルを選択",
         "ai.context.skill" => "スキルを選択",
         "ai.context.unavailable" => "OpenPencil では利用できません",
+        "ai.chatHistory" => "チャット履歴",
+        "ai.chatHistory.empty" => "まだ会話がありません",
         _ => return None,
     })
 }

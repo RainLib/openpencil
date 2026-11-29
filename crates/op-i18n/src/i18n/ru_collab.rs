@@ -783,6 +783,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.context.style" => "Выбрать стиль",
         "ai.context.skill" => "Выбрать навык",
         "ai.context.unavailable" => "Недоступно в OpenPencil",
+        "ai.chatHistory" => "История чатов",
+        "ai.chatHistory.empty" => "Пока нет бесед",
         _ => return None,
     })
 }

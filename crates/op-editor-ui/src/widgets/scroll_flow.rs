@@ -22,6 +22,15 @@ use crate::{Point2D, Rect};
 /// scroll callers need only one import.
 pub use crate::widgets::host_canvas_geometry::layer_panel_rect_at as layer_panel_rect;
 
+pub fn scroll_chat_history(
+    state: &mut EditorState,
+    rect: Rect,
+    point: Point2D,
+    delta: f32,
+) -> Option<bool> {
+    super::ai_chat_workspace_header::scroll(state, rect, point, delta)
+}
+
 /// Scroll the floating VariablesPanel row list (TS `overflow-y-auto`
 /// rows region). The whole panel rect swallows the event so a wheel
 /// over its header can't zoom the canvas beneath.

@@ -27,6 +27,8 @@ const WORKBENCH_TAB_HEIGHT: f32 = 43.0;
 const WORKBENCH_TAB_TARGET: f32 = 29.0;
 const WORKBENCH_TAB_GAP: f32 = 1.0;
 const WORKBENCH_TAB_RADIUS: f32 = 8.0;
+const HISTORY_TO_CHAT_GAP: f32 = 3.0;
+const HISTORY_ICON: &str = "M15 9.5a6.5 6.5 0 0 1-9.4 5.8l-3.1 1 .8-3.1A6.5 6.5 0 1 1 15 9.5z M17.9 9.6a5.5 5.5 0 0 1 2.6 7.7l.8 2.7-2.9-.8a5.5 5.5 0 0 1-6.2-.5";
 
 /// The row's labels plus which of the optional tabs exist.
 ///
@@ -82,6 +84,7 @@ impl<'a> SlidesTabRow<'a> {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SlidesPanelTabs {
     pub row: Rect,
+    pub history: Rect,
     pub chat: Rect,
     pub layers: Rect,
     pub slides: Rect,
@@ -94,6 +97,7 @@ pub struct SlidesPanelTabs {
     /// mode. Stored because the tabs then have different widths, so
     /// the rects themselves depend on it.
     pub active: LeftPanelTab,
+    pub history_open: bool,
     pub(super) workspace_strip: bool,
     hover_motion: Option<[f32; LeftPanelTab::ORDER.len()]>,
 }
@@ -139,7 +143,7 @@ impl SlidesPanelTabs {
         let width = panel.size.x.max(0.0);
         let inset = 12.0_f32.min(width * 0.08);
         let gap = WORKBENCH_TAB_GAP.min(width * 0.01);
-        let slots = if tabs.chat_available { 5.0 } else { 4.0 };
+        let slots = if tabs.chat_available { 6.0 } else { 4.0 };
         let control = WORKBENCH_TAB_TARGET.min(((width - 2.0 * inset) / slots - gap).max(0.0));
         let y = row.origin.y + 12.0;
         let trailing = row.origin.x + width - inset;
@@ -152,15 +156,22 @@ impl SlidesPanelTabs {
                 WORKBENCH_TAB_TARGET,
             )
         };
-        let chat_w = if tabs.chat_available {
-            (estimated_text_width(tabs.chat_label, TAB_FONT) + 40.0)
-                .min((layers_x - row.origin.x - inset - gap).max(0.0))
+        let leading = row.origin.x + inset;
+        let (history, chat) = if tabs.chat_available {
+            let chat_x = leading + control + HISTORY_TO_CHAT_GAP;
+            let chat_w = (estimated_text_width(tabs.chat_label, TAB_FONT) + 31.0)
+                .min((layers_x - chat_x - gap).max(0.0));
+            (
+                Rect::xywh(leading, y, control, WORKBENCH_TAB_TARGET),
+                Rect::xywh(chat_x, y, chat_w, WORKBENCH_TAB_TARGET),
+            )
         } else {
-            0.0
+            (Rect::ZERO, Rect::ZERO)
         };
         Self {
             row,
-            chat: Rect::xywh(row.origin.x + inset, y, chat_w, WORKBENCH_TAB_TARGET),
+            history,
+            chat,
             layers: slot(0),
             slides: if tabs.slides_available {
                 slot(1)
@@ -171,6 +182,7 @@ impl SlidesPanelTabs {
             libraries: slot(3),
             compact: true,
             active,
+            history_open: false,
             workspace_strip: true,
             hover_motion: None,
         }
@@ -204,6 +216,7 @@ impl SlidesPanelTabs {
 
         Self {
             row,
+            history: Rect::ZERO,
             chat: rect_for(&rects, LeftPanelTab::Chat),
             layers: rect_for(&rects, LeftPanelTab::Layers),
             slides: rect_for(&rects, LeftPanelTab::Slides),
@@ -211,6 +224,7 @@ impl SlidesPanelTabs {
             libraries: Rect::ZERO,
             compact: !text_mode,
             active,
+            history_open: false,
             workspace_strip: false,
             hover_motion: None,
         }
@@ -320,6 +334,15 @@ impl SlidesPanelTabs {
         }
     }
 
+    pub fn selected(&self, tab: LeftPanelTab) -> bool {
+        self.active == tab && !(tab == LeftPanelTab::Chat && self.history_open)
+    }
+
+    pub(in crate::widgets) fn with_history_open(mut self, open: bool) -> Self {
+        self.history_open = open;
+        self
+    }
+
     pub(in crate::widgets) fn with_hover_motion(
         mut self,
         motion: Option<[f32; LeftPanelTab::ORDER.len()]>,
@@ -337,6 +360,10 @@ impl SlidesPanelTabs {
     pub fn hit(&self, point: Point2D) -> Option<SlidesPanelTarget> {
         if !contains(self.row, point) {
             return None;
+        }
+        let history_end = self.history.origin + self.history.size;
+        if contains(self.history, point) && point.x < history_end.x && point.y < history_end.y {
+            return Some(SlidesPanelTarget::ChatHistory);
         }
         for tab in LeftPanelTab::ORDER {
             let rect = self.rect_of(tab);
@@ -381,6 +408,22 @@ impl SlidesPanelTabs {
             self.row,
             sidebar.as_ref().map_or(theme.card, |colors| colors.surface),
         );
+        if let Some(colors) = sidebar.as_ref().filter(|_| self.history.size.x > 0.0) {
+            let highlighted = self.history_open || hover == Some(SlidesPanelTarget::ChatHistory);
+            let amount = f32::from(highlighted);
+            if highlighted {
+                cx.backend
+                    .fill_round_rect(self.history, WORKBENCH_TAB_RADIUS, colors.tab_wash);
+            }
+            let size = 16.0_f32.min(self.history.size.x);
+            cx.backend.stroke_svg_path(
+                HISTORY_ICON,
+                self.history.origin + (self.history.size - Point2D::splat(size)) / 2.0,
+                size,
+                colors.tab_ink(amount),
+                1.4,
+            );
+        }
         // No segmented track. The row is a set of headings on the rail's
         // own ground, and a filled track around them is precisely what
         // made the tabs read as a control sitting on top of the panel
@@ -402,7 +445,7 @@ impl SlidesPanelTabs {
             }
             let label = tabs.label(tab);
             let target = tab.target();
-            let selected = self.active == tab;
+            let selected = self.selected(tab);
             let color = if let Some(colors) = &sidebar {
                 let amount = if selected {
                     1.0

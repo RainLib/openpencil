@@ -6,7 +6,8 @@ use op_editor_core::{ButtonPressTarget, ChatHeaderButton, EditorState};
 use super::super::chat_click_flow::{apply_chat_hit, ChatClickStep};
 use super::super::editor_navigation_host::NavigationHost;
 use super::{
-    expansion_key, label, title, AIChatHit, AIChatPlaceholder, Control, Header, Point2D, Rect,
+    expansion_key, history, label, title, AIChatHit, AIChatPlaceholder, Control, Header, Point2D,
+    Rect,
 };
 
 const BASE: u64 = 0x000F_0000_0000_0000;
@@ -69,29 +70,28 @@ pub(crate) fn activate(state: &mut EditorState, control: Control, now: u64) -> C
     let (next_focus, action) = match control {
         Control::Sessions => {
             header.menu_open = !header.menu_open;
-            header.menu_page = 0;
+            header.history_scroll = 0.0;
             (Control::Sessions, None)
         }
         Control::Expand => {
             header.expanded = !header.expanded;
-            header.menu_open = false;
             state.editor_ui.chat_header_hover = None;
             (Control::Expand, None)
         }
         Control::Previous | Control::Next => {
-            header.menu_page = if control == Control::Previous {
-                header.menu_page.saturating_sub(1)
+            header.history_scroll = if control == Control::Previous {
+                (header.history_scroll - history::PAGE_STEP).max(0.0)
             } else {
-                header.menu_page.saturating_add(1)
+                header.history_scroll + history::PAGE_STEP
             };
             (Control::New, None)
         }
+        Control::Close(i) => (Control::New, Some(AIChatHit::CloseTab(i))),
         control => {
             header.menu_open = false;
             let hit = match control {
                 Control::New => AIChatHit::NewChat,
                 Control::Switch(i) => AIChatHit::SwitchTab(i),
-                Control::Close(i) => AIChatHit::CloseTab(i),
                 _ => unreachable!(),
             };
             (Control::Sessions, Some(hit))
@@ -120,9 +120,9 @@ fn target_at(
     mut visit: impl FnMut(super::Target),
 ) -> Option<()> {
     let header = Header::new(panel, rect)?;
-    header.targets().into_iter().for_each(&mut visit);
-    if let Some(menu) = header.menu(panel, rect) {
-        menu.targets.into_iter().for_each(visit);
+    header.targets().for_each(&mut visit);
+    if let Some(history) = history::History::new(panel, rect) {
+        history.visible_targets().for_each(visit);
     }
     Some(())
 }
@@ -133,12 +133,11 @@ pub(crate) fn dismiss_on_press(
     point: Point2D,
 ) {
     let state = host.navigation_state();
-    let header = state.editor_ui.pinned_chat_header;
-    if (header.menu_open || header.focus.is_some())
+    if state.editor_ui.pinned_chat_header.focus.is_some()
         && !rect
             .is_some_and(|r| super::hit(&AIChatPlaceholder::from_editor(state), r, point).is_some())
-        && state.editor_ui.pinned_chat_header.dismiss()
     {
+        state.editor_ui.pinned_chat_header.focus = None;
         host.navigation_invalidate();
     }
 }
@@ -169,10 +168,14 @@ pub(crate) fn key(
     let current = current.filter(|control| order.contains(control));
     let from_draft = state.chat.focused;
     use op_editor_core::editor_ui_state::editor_chrome_motion::ChromeControl;
-    let from_tab = state.editor_ui.editor_chrome_motion.keyboard_focus
-        == Some(ChromeControl::WorkspaceTab(
-            op_editor_core::LeftPanelTab::Chat,
-        ));
+    let chrome = state.editor_ui.editor_chrome_motion.keyboard_focus;
+    let from_tab = matches!(
+        chrome,
+        Some(
+            ChromeControl::WorkspaceTab(op_editor_core::LeftPanelTab::Chat)
+                | ChromeControl::ChatHistory
+        )
+    );
     let step = match key {
         "Escape" if state.editor_ui.pinned_chat_header.menu_open => Some(Control::Sessions),
         "Escape"
@@ -241,7 +244,11 @@ pub(crate) fn extend(
         let name = match target.control {
             Control::Sessions => {
                 node.set_expanded(panel.pinned_header.menu_open);
-                format!("{} · {}", label(panel, "a11y.aiChat"), title(panel))
+                if panel.pinned_header.menu_open {
+                    label(panel, "leftPanel.tab.chat").to_owned()
+                } else {
+                    format!("{} · {}", label(panel, "a11y.aiChat"), title(panel))
+                }
             }
             Control::Expand => {
                 node.set_expanded(panel.pinned_header.expanded);
@@ -308,7 +315,9 @@ pub(crate) fn host_action(
                 .navigation_state()
                 .editor_ui
                 .pinned_chat_header
-                .dismiss()
+                .focus
+                .take()
+                .is_some()
         {
             host.navigation_invalidate();
         }

@@ -23,6 +23,7 @@ pub enum ChromeControl {
     TopBar(TopBarButton),
     Sidebar,
     Inspector,
+    ChatHistory,
     WorkspaceTab(LeftPanelTab),
 }
 

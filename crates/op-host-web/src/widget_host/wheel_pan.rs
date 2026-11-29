@@ -143,13 +143,24 @@ impl WidgetHost {
         viewport_width: f32,
         viewport_height: f32,
     ) -> bool {
-        if self.editor_state.chat.messages.is_empty() {
-            return false;
-        }
         let point = Point2D::new(x, y);
         let Some(chat_rect) = self.ai_chat_rect(viewport_width, viewport_height) else {
             return false;
         };
+        if let Some(changed) = op_editor_ui::widgets::scroll_flow::scroll_chat_history(
+            &mut self.editor_state,
+            chat_rect,
+            point,
+            delta,
+        ) {
+            if changed {
+                self.mark_dirty();
+            }
+            return true;
+        }
+        if self.editor_state.chat.messages.is_empty() {
+            return false;
+        }
         let (body, max) = {
             // `transcript_scroll_max` resolves the cache; owner-stamp so a rebuild
             // here tags the slot with this host's panel rather than UNOWNED.

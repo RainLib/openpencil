@@ -791,6 +791,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.context.style" => "Chọn kiểu",
         "ai.context.skill" => "Chọn kỹ năng",
         "ai.context.unavailable" => "Không có trong OpenPencil",
+        "ai.chatHistory" => "Lịch sử trò chuyện",
+        "ai.chatHistory.empty" => "Chưa có cuộc trò chuyện",
         _ => return None,
     })
 }

@@ -241,7 +241,9 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
                 self.column_pinned,
             );
         }
-        if !self.composer_only {
+        if !self.composer_only
+            && !super::super::ai_chat_workspace_header::paint_history(self, cx, rect)
+        {
             if self.state.messages.is_empty() {
                 // The empty-state stack is laid out from the top while the
                 // composer block is bottom-anchored; on a keyboard-shrunk

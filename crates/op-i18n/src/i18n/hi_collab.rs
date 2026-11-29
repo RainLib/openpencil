@@ -783,6 +783,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.context.style" => "शैली चुनें",
         "ai.context.skill" => "कौशल चुनें",
         "ai.context.unavailable" => "OpenPencil में उपलब्ध नहीं",
+        "ai.chatHistory" => "चैट इतिहास",
+        "ai.chatHistory.empty" => "अभी कोई बातचीत नहीं है",
         _ => return None,
     })
 }

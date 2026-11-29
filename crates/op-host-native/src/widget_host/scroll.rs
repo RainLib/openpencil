@@ -47,13 +47,24 @@ impl WidgetHostNative {
         viewport_height: f32,
     ) -> bool {
         use op_editor_ui::widgets::AIChatPlaceholder;
-        if self.editor_state.chat.messages.is_empty() {
-            return false;
-        }
         let point = Point2D::new(x, y);
         let Some(chat_rect) = self.ai_chat_rect(viewport_width, viewport_height) else {
             return false;
         };
+        if let Some(changed) = op_editor_ui::widgets::scroll_flow::scroll_chat_history(
+            &mut self.editor_state,
+            chat_rect,
+            point,
+            delta,
+        ) {
+            if changed {
+                self.mark_dirty();
+            }
+            return true;
+        }
+        if self.editor_state.chat.messages.is_empty() {
+            return false;
+        }
         let (body, max) = {
             // Owner-stamp: `transcript_scroll_max` resolves the cache, so a
             // rebuild here tags the slot with this host's owner (not UNOWNED),

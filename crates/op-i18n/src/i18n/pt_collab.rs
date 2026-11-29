@@ -779,6 +779,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.context.style" => "Escolher um estilo",
         "ai.context.skill" => "Escolher uma habilidade",
         "ai.context.unavailable" => "Indisponível no OpenPencil",
+        "ai.chatHistory" => "Histórico de conversas",
+        "ai.chatHistory.empty" => "Ainda não há conversas",
         _ => return None,
     })
 }

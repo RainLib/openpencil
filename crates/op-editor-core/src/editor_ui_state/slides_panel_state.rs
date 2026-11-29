@@ -112,6 +112,8 @@ pub struct SlidesLanding {
 /// the cursor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SlidesPanelTarget {
+    /// The independent history view of the pinned Chat panel.
+    ChatHistory,
     /// The "Chat" tab in the tab row.
     ChatTab,
     /// The "Layers" tab in the tab row.

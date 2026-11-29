@@ -351,6 +351,13 @@ impl WidgetHost {
     ) -> bool {
         match outcome {
             flow::SlidesRelease::Idle => false,
+            flow::SlidesRelease::ShowChatHistory => {
+                if flow::select_chat_history(&mut self.editor_state, self.now_ms) {
+                    self.force_rotate_layer_panel_owner();
+                    self.mark_dirty();
+                }
+                true
+            }
             flow::SlidesRelease::SelectTab(tab) => {
                 if flow::select_tab_at(&mut self.editor_state, tab, self.now_ms) {
                     self.force_rotate_layer_panel_owner();

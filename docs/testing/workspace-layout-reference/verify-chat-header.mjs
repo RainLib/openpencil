@@ -8,7 +8,7 @@ import {get, withDaemon} from '../r60-slides-rail/harness.mjs';
 import {guardNetwork, localBoot} from '../r118-model-picker/network.mjs';
 import {hashFile, sha} from '../r137-linear-box/model.mjs';
 
-const [outArg, bundleArg, daemonArg, fixtureArg] = process.argv.slice(2);
+const [outArg, bundleArg, daemonArg, fixtureArg, ...mode] = process.argv.slice(2);
 assert(outArg && bundleArg && daemonArg && fixtureArg, 'Usage: node verify-chat-header.mjs OUTPUT BUNDLE DAEMON FIXTURE.op');
 const out = resolve(outArg), bundle = await realpath(bundleArg), daemon = await realpath(daemonArg);
 const fixture = await realpath(fixtureArg);
@@ -20,6 +20,7 @@ const report = {wasm, daemon: await hashFile(daemon), views: []};
 const baseId = 0x000F_0000_0000_0000;
 const [sessions, expand, newChat, originalChat] = [0, 1, 2, 6].map(id => baseId + id);
 const chat = 7000;
+const historyTab = 1015;
 
 function controls() {
   return Array.from(document.querySelectorAll('[data-op-a11y-id]'), element => {
@@ -135,6 +136,35 @@ async function replay(b, base, file, width, height) {
   await isOpen(sessions, false);
   const restoredPixels = pixelDelta(typed, await shot('restored-draft'));
   assert(restoredPixels < 12, `original draft survived the session switch (${restoredPixels})`);
+  let historyCheck;
+  if (mode.includes('--chat-history')) {
+    const entry = await find(historyTab, 'button');
+    assert.equal(entry.name, 'Chat history');
+    assert.equal(entry.pressed, 'false');
+    assert.deepEqual(entry.box, [20, 68, 29, 29]);
+    assert.equal((await find(1010)).box[0], 52, 'a separate leading history slot');
+    await click(1011);
+    await find('Workspace component catalog', 'treeitem');
+    await click(historyTab);
+    await until(async () => (await lookup(historyTab))?.pressed === 'true', 'history tab active');
+    assert.equal((await find(1010)).pressed, 'false');
+    await isOpen(sessions, true);
+    await find(newChat);
+    assert.deepEqual((await find('Comments', 'group')).box, dock);
+    await click('Resolved', 'button');
+    assert.equal((await find(historyTab)).pressed, 'true', 'right-dock input does not dismiss history');
+    await click('Open', 'button');
+    await shot('history-comments');
+    await b.key('Escape');
+    await isOpen(sessions, false);
+    assert.equal((await find(historyTab)).pressed, 'false');
+    assert.equal((await find(1010)).pressed, 'true');
+    const pixelsAfterHistory = pixelDelta(typed, await shot('history-restored'));
+    assert(pixelsAfterHistory < 12, 'history navigation retained the original draft');
+    assert.equal((await find(43510)).name, zoom);
+    historyCheck = {entry: entry.box, chatStart: 52, independentOfComments: true,
+      opensFromLayers: true, escapeRestores: true, pixelsAfterHistory};
+  }
   assert.deepEqual(await doc(), before);
   assert.equal(await hashFile(file), digest);
   const templateCheck = width === 1280 ? await checkTemplates() : undefined;
@@ -143,7 +173,7 @@ async function replay(b, base, file, width, height) {
   assert(!landed.blocked.some(([method, , path]) => method === 'POST' && /^\/api\/(?:ai|chat)(?:\/|$)/.test(path)));
   report.views.push({viewport: [width, height], dpr: 2, expand: start.box, dividerY: dividerY / 2 - 0.5,
     normal, expanded, dock, zoom, draftedPixels, newDraftPixels, restoredPixels, documentUnchangedByChat: true,
-    templateCheck});
+    templateCheck, historyCheck});
 
   async function checkTemplates() {
     const catalogue = '/pkg/assets/scene-templates-v1.toml';

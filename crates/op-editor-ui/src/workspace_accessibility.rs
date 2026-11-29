@@ -32,6 +32,7 @@ pub(crate) struct ChromeButton {
 pub const TOP_BAR_PLAY_ID: u64 = 1_021;
 pub const COMPONENTS_TAB_ID: u64 = 1_013;
 pub const LIBRARIES_TAB_ID: u64 = 1_014;
+pub const CHAT_HISTORY_TAB_ID: u64 = 1_015;
 pub const TOP_BAR_SIDEBAR_ID: u64 = 1_022;
 pub const TOP_BAR_NEW_FILE_ID: u64 = 1_023;
 pub const TOP_BAR_BROWSER_ID: u64 = 1_024;
@@ -111,12 +112,21 @@ impl ChromeButton {
         if ui.sidebar_open {
             if let Some(tabs) = slides_panel_flow::tab_row(state, rail) {
                 let labels = slides_panel_flow::tab_row_desc(state);
+                if tabs.history.size.x > 0.0 {
+                    let mut history = Self::new(
+                        ChromeControl::ChatHistory,
+                        tabs.history,
+                        t("ai.chatHistory"),
+                    );
+                    history.expanded = tabs.history_open;
+                    buttons.push(history);
+                }
                 for tab in LeftPanelTab::ORDER {
                     let rect = tabs.rect_of(tab);
                     if rect.size.x > 0.0 && rect.size.y > 0.0 {
                         let mut button =
                             Self::new(ChromeControl::WorkspaceTab(tab), rect, labels.label(tab));
-                        button.expanded = tabs.active == tab;
+                        button.expanded = tabs.selected(tab);
                         buttons.push(button);
                     }
                 }
@@ -148,6 +158,7 @@ pub fn control_for_id(target: u64) -> Option<ChromeControl> {
         1012 => ChromeControl::WorkspaceTab(LeftPanelTab::Slides),
         COMPONENTS_TAB_ID => ChromeControl::WorkspaceTab(LeftPanelTab::Components),
         LIBRARIES_TAB_ID => ChromeControl::WorkspaceTab(LeftPanelTab::Libraries),
+        CHAT_HISTORY_TAB_ID => ChromeControl::ChatHistory,
         _ => return None,
     })
 }
@@ -163,6 +174,7 @@ fn control_id(control: ChromeControl) -> WidgetId {
         ChromeControl::TopBar(_) => unreachable!("unregistered top-bar semantic control"),
         ChromeControl::Sidebar => 3010,
         ChromeControl::Inspector => 2010,
+        ChromeControl::ChatHistory => CHAT_HISTORY_TAB_ID,
         ChromeControl::WorkspaceTab(LeftPanelTab::Chat) => 1010,
         ChromeControl::WorkspaceTab(LeftPanelTab::Layers) => 1011,
         ChromeControl::WorkspaceTab(LeftPanelTab::Slides) => 1012,
@@ -257,13 +269,15 @@ pub fn paint_tab_focus(
     rail: Rect,
     theme: &Theme,
 ) {
-    let Some(ChromeControl::WorkspaceTab(tab)) =
-        state.editor_ui.editor_chrome_motion.keyboard_focus
-    else {
+    let Some(focus) = state.editor_ui.editor_chrome_motion.keyboard_focus else {
         return;
     };
     if let Some(tabs) = slides_panel_flow::tab_row(state, rail) {
-        let rect = tabs.rect_of(tab);
+        let rect = match focus {
+            ChromeControl::WorkspaceTab(tab) => tabs.rect_of(tab),
+            ChromeControl::ChatHistory => tabs.history,
+            _ => return,
+        };
         if rect.size.x <= 0.0 {
             return;
         }

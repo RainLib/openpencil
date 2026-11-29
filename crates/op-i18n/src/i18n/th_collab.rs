@@ -781,6 +781,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.context.style" => "เลือกสไตล์",
         "ai.context.skill" => "เลือกทักษะ",
         "ai.context.unavailable" => "ไม่พร้อมใช้งานใน OpenPencil",
+        "ai.chatHistory" => "ประวัติการแชท",
+        "ai.chatHistory.empty" => "ยังไม่มีการสนทนา",
         _ => return None,
     })
 }

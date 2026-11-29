@@ -199,6 +199,9 @@ pub trait NavigationHost {
                 }
                 ChromeControl::Sidebar => super::host_canvas_geometry::toggle_editor_sidebar(state),
                 ChromeControl::Inspector => state.toggle_inspector_disclosure(w),
+                ChromeControl::ChatHistory => {
+                    super::slides_panel_flow::select_chat_history(state, now);
+                }
                 ChromeControl::WorkspaceTab(tab) => {
                     super::slides_panel_flow::select_tab_at(state, tab, now);
                 }

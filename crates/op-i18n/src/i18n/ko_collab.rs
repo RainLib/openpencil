@@ -1,5 +1,3 @@
-//! 협업 UI 문자열.
-
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "effects.shaderNoSource" => "셰이더 소스가 설정되지 않았습니다",
@@ -795,6 +793,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.context.style" => "스타일 선택",
         "ai.context.skill" => "스킬 선택",
         "ai.context.unavailable" => "OpenPencil에서 사용할 수 없음",
+        "ai.chatHistory" => "채팅 기록",
+        "ai.chatHistory.empty" => "아직 대화가 없습니다",
         _ => return None,
     })
 }
