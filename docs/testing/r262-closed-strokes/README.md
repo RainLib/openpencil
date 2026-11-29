@@ -36,9 +36,25 @@ For a renderer, the reusable split is the original contour and dash
 measure, the aligned clipped stem, and a shaped cap at each true dash
 endpoint. Open contours and Center must retain their existing placement.
 At compound closed contours, determine the interior from the fill rule
-before applying alignment. Seam endpoints, concave joins, Square caps,
-clip bounds and alpha compositing still need explicit verification. A
-single doubled Round stroke cannot meet this contract.
+before applying alignment. Seam endpoints, concave joins, clip bounds
+and alpha compositing still need explicit verification. A single doubled
+Round stroke cannot meet this contract.
+
+## R264 · Square caps and Stroke plus
+
+The same shape's Square cap profiles also translate exactly on the four
+straight edges. A doubled Butt stem with fixed-size tangent extensions
+matched Center and Inside Square exactly. It added 64 Outside pixels at
+the lower-left corner, so that corner still needs a separate rule.
+
+Stroke plus on an already-stroked Path inserted a **black 20% paint row**
+above the original purple paint. No second Weight, Style or Position
+block appeared. Editing the top paint to green changed only the 2,368
+existing stroke pixels. The two Undo commands restored the exact previous
+RGB crops. This establishes a shared geometry with multiple paint rows,
+not multiple independently weighted strokes.
+[Pen paint-stack Inspector](reference/pen-stroke-plus.png) ·
+[Square and paint-stack receipt](reference/r264-receipt.json)
 
 ## Independent Rectangle behavior
 
