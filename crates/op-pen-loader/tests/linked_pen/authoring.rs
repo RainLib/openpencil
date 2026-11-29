@@ -90,9 +90,28 @@ fn edit_save_and_reopen_the_authored_consumer_with_updated_library_bytes() {
     assert!(projection.pen_dev_diagnostics.is_empty());
     let after = scene(&projection);
     let moved = at(&after, "v-night");
-    assert!((moved.bounds.origin.x - 54.5).abs() < 0.5);
-    assert!((moved.bounds.origin.y - 18.25).abs() < 0.5);
-    assert!((moved.bounds.size.x - 136.0).abs() < 0.5);
+    assert_eq!(
+        (moved.bounds.origin.x, moved.bounds.origin.y),
+        (55.0, 18.0),
+        "the standard adapter uses Taffy's rounded layout"
+    );
+    assert_eq!(moved.bounds.size.x, 136.0);
+    let exact_scene = op_pen_loader::pen_document_to_layout_scene_with_geometry_mode(
+        projection.paint_document(),
+        &BTreeMap::new(),
+        0,
+        true,
+    );
+    let exact = at(&exact_scene, "v-night");
+    assert_eq!(
+        (
+            exact.bounds.origin.x,
+            exact.bounds.origin.y,
+            exact.bounds.size.x
+        ),
+        (54.5, 18.25, 136.0),
+        "authored geometry mode retains the subpixel position and width override"
+    );
     rgb(moved, [0x29, 0x4A, 0x6B]);
     let caption = at(&after, "v-night__v:caption");
     assert_eq!(caption.font_size, 19.0);

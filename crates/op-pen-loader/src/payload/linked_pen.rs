@@ -255,6 +255,13 @@ pub struct LinkedPenProjection {
 
 impl LinkedPenProjection {
     /// For the normal scene adapter, never for Save or editor state mutation.
+    ///
+    /// The regular layout path resolves flow and intrinsic sizes and may
+    /// round positions through Taffy. When the projection already has the
+    /// required numeric geometry, pass this to
+    /// [`crate::pen_document_to_layout_scene_with_geometry_mode`] with
+    /// `preserve_authored_geometry = true` to retain subpixel placement.
+    /// This bypasses layout for the whole scene, not just linked instances.
     pub fn paint_document(&self) -> &PenDocument {
         &self.document
     }
