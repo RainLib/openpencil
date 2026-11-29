@@ -73,6 +73,10 @@ for shader in iridescent_glass spark_burst candlesticks_3d turbulence; do
 done
 # Scene-template `.op` documents — fetched when a template is instantiated.
 copy_dir "${CORE_ASSETS}/scene_templates" "scene_templates"
+# Keep exactly the desktop's catalogue order and bytes in one lazy request.
+cat "${CORE_ASSETS}/scene_templates_prefix.toml" "${CORE_ASSETS}/scene_templates.toml" \
+    "${CORE_ASSETS}/scene_templates_app.toml" "${CORE_ASSETS}/scene_templates_examples.toml" \
+    > "${DEST}/scene-templates-v1.toml"
 # Core (lucide + feather) icon catalog — fetched when the icon panel opens.
 copy_file "${UI_ASSETS}/iconify-catalog-core.json" "iconify-catalog-core.json"
 # The OFL design fonts the desktop binary embeds with `include_bytes!`. The

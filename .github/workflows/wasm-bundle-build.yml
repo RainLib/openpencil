@@ -181,7 +181,7 @@ jobs:
           for required in assets/prompt_center_previews assets/scene_template_previews \
                           assets/home_examples/coffee-demo.jpg \
                           assets/shader_gallery \
-                          assets/scene_templates assets/iconify-catalog-core.json \
+                          assets/scene_templates assets/scene-templates-v1.toml assets/iconify-catalog-core.json \
                           assets/style-guides-v1.json \
                           assets/i18n; do
             test -e "web-bundle/$required" \

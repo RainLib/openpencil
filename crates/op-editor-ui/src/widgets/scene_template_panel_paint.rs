@@ -376,6 +376,9 @@ impl SceneTemplatePanel<'_> {
         let user_cards = self.user_cards();
         let templates = self.filtered();
         if user_cards.is_empty() && templates.is_empty() {
+            if op_editor_core::scene_template_catalog::scene_template_catalogue_loading() {
+                return;
+            }
             self.paint_text(
                 cx,
                 self.t("sceneTemplate.empty", "没有匹配的模板"),

@@ -34,7 +34,8 @@
 use super::WidgetHost;
 use op_editor_core::scene_template_append::template_boards;
 use op_editor_core::scene_template_catalog::{
-    scene_template_by_id, scene_template_document, scene_template_document_route,
+    scene_template_by_id, scene_template_catalogue, scene_template_document,
+    scene_template_document_route,
 };
 use op_editor_core::{ChatMessage, HomeSendMode, LaunchRoute, NodeId, SelectionState, Tool};
 use op_editor_ui::widgets::HomeSurface;
@@ -257,6 +258,9 @@ impl WidgetHost {
         let Some(template) = self.editor_state.editor_ui.home.example_draft_template() else {
             return;
         };
+        // Queue the title and scenario metadata along with the example's
+        // document so the local result has the same label as desktop.
+        let _ = scene_template_catalogue();
         if scene_template_document(template).is_none() {
             if let Some(route) = scene_template_document_route(template) {
                 op_editor_core::web_assets::request(route);
