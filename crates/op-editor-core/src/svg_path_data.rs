@@ -65,6 +65,43 @@ pub(crate) fn svg_path_bounds(d: &str) -> Option<SvgPathBounds> {
     segment_bounds(&absolute_segments(d)?)
 }
 
+pub(crate) fn has_closed_contours(d: &str) -> bool {
+    if !d.contains(['z', 'Z']) {
+        return false;
+    }
+    let Some(segments) = absolute_segments(d) else {
+        return false;
+    };
+    let mut drawing = false;
+    let mut closed = false;
+    for segment in segments {
+        match segment {
+            Segment::Move(..) if drawing => return false,
+            Segment::Move(..) => {}
+            Segment::Close => {
+                closed |= drawing;
+                drawing = false;
+            }
+            _ => drawing = true,
+        }
+    }
+    closed && !drawing
+}
+
+pub(crate) fn fit_path_data(d: &str, size: [f32; 2]) -> Option<String> {
+    let mut segments = absolute_segments(d)?;
+    let bounds = segment_bounds(&segments)?;
+    let [w, h] = size.map(f64::from);
+    if bounds.w <= 0.0 || bounds.h <= 0.0 || w <= 0.0 || h <= 0.0 {
+        return None;
+    }
+    let scale = glam::DVec2::new(w / bounds.w, h / bounds.h);
+    if !scale.is_finite() {
+        return None;
+    }
+    transform_segments(&mut segments, glam::DAffine2::from_scale(scale)).map(|(d, _)| d)
+}
+
 pub(crate) fn single_segment(d: &str) -> Option<[crate::Point2D; 2]> {
     use PathToken::{Cmd, Num};
 

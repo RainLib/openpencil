@@ -2,6 +2,7 @@
 
 use std::fmt::Write as _;
 
+use crate::closed_path_stroke::{is_sided, AlignedPathStroke};
 use crate::layout_scene::{SceneNode, SceneStroke};
 use crate::rect_dash_fit::FittedRectStroke;
 use crate::render_backend::PatternedPath;
@@ -27,6 +28,13 @@ pub(super) fn paint_path(
     zoom: f32,
     stroke: SceneStroke,
 ) -> bool {
+    if zoom.is_finite()
+        && zoom > 0.0
+        && AlignedPathStroke::new(node, stroke, d, rect.size / zoom)
+            .is_some_and(|aligned| aligned.paint(cx.backend, node, stroke, d, rect, zoom))
+    {
+        return true;
+    }
     let Some(pattern) = node
         .stroke_pattern
         .as_ref()
@@ -108,7 +116,11 @@ pub(super) fn paint_polyline(
     zoom: f32,
     stroke: SceneStroke,
 ) -> bool {
-    if !enabled(node, stroke, zoom) || points.len() < 2 {
+    if points.len() < 2
+        || !zoom.is_finite()
+        || zoom <= 0.0
+        || !(enabled(node, stroke, zoom) || closed && is_sided(node, stroke))
+    {
         return false;
     }
     let (min, max) = points.iter().fold((points[0], points[0]), |(min, max), p| {

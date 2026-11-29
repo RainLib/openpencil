@@ -201,7 +201,7 @@ fn open_path_stroke_tab_draft_commit_cancel_and_reverse_use_the_shared_order() {
 }
 
 #[test]
-fn open_path_stroke_excludes_closed_and_multi_and_shifts_effects_only_with_a_pattern_row() {
+fn path_stroke_supports_closed_and_excludes_multi_and_shifts_effects_with_pattern_rows() {
     let mut state = fixture();
     let open = state.selection.anchor.clone();
     let closed = node_id(&state, "css-color");
@@ -223,7 +223,11 @@ fn open_path_stroke_excludes_closed_and_multi_and_shifts_effects_only_with_a_pat
     state.toggle_selection(closed.clone());
     assert!(panel(&state).path_stroke.is_none());
     state.set_single_selection(closed);
-    assert!(panel(&state).path_stroke.is_none());
+    let profile = panel(&state).path_stroke.unwrap();
+    assert!(profile.layout.editable);
+    assert_eq!(profile.position, 0);
+    assert!(state.edit_selected_path_stroke(Edit::Position(StrokeAlign::Outside)));
+    assert_eq!(panel(&state).path_stroke.unwrap().position, 2);
     state.set_single_selection(open);
     assert!(panel(&state).path_stroke.is_some());
     state.editor_ui.preserve_authored_geometry = true;

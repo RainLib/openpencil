@@ -44,8 +44,9 @@ Round stroke cannot meet this contract.
 
 The same shape's Square cap profiles also translate exactly on the four
 straight edges. A doubled Butt stem with fixed-size tangent extensions
-matched Center and Inside Square exactly. It added 64 Outside pixels at
-the lower-left corner, so that corner still needs a separate rule.
+matched Center and Inside Square exactly. Pen paints 64 additional
+Outside pixels at the lower-left corner, so that corner still needs a
+separate rule.
 
 Stroke plus on an already-stroked Path inserted a **black 20% paint row**
 above the original purple paint. No second Weight, Style or Position
@@ -70,6 +71,34 @@ Imported SVG with its own continuous phase must remain an independent
 behavior. Do not infer support for all rounded, asymmetrically weighted
 and multi-interval patterns from these two boxes.
 
+## Product implementation and native verification
+
+The shared editor now exposes Position on eligible closed Paths. Both
+hosts use the same authored contour and dash phase for the clipped
+stem. Rounded and square caps use the authored width and shift to the
+chosen side. Native and CanvasKit preserve the contour's winding rule.
+File SVG uses vector clipping or a luminance mask, and a stroke with
+overlapping translucent ends composites once. Mixed open and closed
+contours retain their previous behavior. The cap endpoint measure uses
+sampled Bézier/arc geometry and is not proof of exact curved Path
+parity. Reimporting the exported Outside mask as an editable Path is
+not part of this verification.
+
+The actual native Skia result has no exact-colour mask difference for
+any Butt position or for Square Center and Inside. Round Center, Inside
+and Outside have 55, 43 and 73 missing exact-colour pixels respectively
+at 2×. This includes Skia antialiasing at the round tips. Square Outside
+misses the 64 reference pixels at the lower-left corner. Compound
+EvenOdd clipping and one half-alpha composite over overlapping caps
+and stem are covered in the same Rust integration tests.
+
+The staged browser candidate was exercised with real canvas clicks and
+Inspector Cap and Position menus, then Undo, Redo and a file-bound Save.
+The browser harness also checks native .pen rectangle resizing and
+cold reopening, and separately rasterizes the actual vector exports in
+Chromium. These are measured stroke lanes, not acceptance of all Pen
+stroke styles, multiple stroke paints or platform UI.
+
 ## Reproduce
 
 ```sh
@@ -78,3 +107,11 @@ node docs/testing/r262-closed-strokes/offset-oracle.mjs
 
 The replay opens no external URL, makes no Rust build, and leaves
 measurements and oracle captures in the fixed evidence directory.
+
+The product comparison uses the same shared Cargo target directory.
+
+    OPENPENCIL_PEN_STROKE_CAPTURE="$PWD/target/pen-alignment-workspace/r262-r263-skia" \
+      bash scripts/cargo-local-verify.sh test --locked -p op-render-export --test pen_stroke_parity -- --nocapture
+    node docs/testing/r262-closed-strokes/replay-product.mjs \
+      target/web-package-build target/debug/op-host-web-server \
+      target/pen-alignment-workspace/r262-r263-skia target/pen-alignment-workspace/r262-r263-web

@@ -9,6 +9,7 @@ use op_pen_loader::CanvasStrokeGeometry;
 use std::fmt::Write as _;
 
 mod bounds;
+mod closed_path;
 mod composite;
 #[cfg(test)]
 mod composite_tests;
@@ -518,15 +519,23 @@ fn emit_text(out: &mut String, n: &SceneNode) {
 }
 
 fn emit_path(out: &mut String, n: &SceneNode) {
+    let sided = n
+        .stroke
+        .filter(|stroke| crate::closed_path_stroke::is_sided(n, *stroke));
     let (d, transform) = if let Some(d) = &n.svg_path {
         (d.clone(), svg_path_fit_transform(d, n.bounds))
     } else {
-        if n.points.len() < 2 {
+        let outline = (sided.is_some() && n.path_closed)
+            .then(|| jian_scene::path_geometry::flatten_path_points(n));
+        let points = outline
+            .as_ref()
+            .map_or(n.points.as_slice(), |p| p.as_slice());
+        if points.len() < 2 {
             return;
         }
-        let mut d = String::with_capacity(n.points.len() * 16);
-        let _ = write!(d, "M{} {}", n.points[0].x, n.points[0].y);
-        for p in &n.points[1..] {
+        let mut d = String::with_capacity(points.len() * 16);
+        let _ = write!(d, "M{} {}", points[0].x, points[0].y);
+        for p in &points[1..] {
             let _ = write!(d, " L{} {}", p.x, p.y);
         }
         if n.path_closed {
@@ -534,6 +543,16 @@ fn emit_path(out: &mut String, n: &SceneNode) {
         }
         (d, String::new())
     };
+    if let Some(stroke) = sided {
+        let bounds = if n.svg_path.is_some() {
+            Some(normalize_rect(n.bounds))
+        } else {
+            op_editor_core::svg_path_data_bounds(&d).map(|(x, y, w, h)| Rect::xywh(x, y, w, h))
+        };
+        if bounds.is_some_and(|rect| closed_path::emit(out, n, stroke, &d, &transform, rect)) {
+            return;
+        }
+    }
     let attrs = if n.svg_path.is_none() && !n.path_closed && n.stroke.is_none() {
         let color = n.fill.unwrap_or(Color::BLACK);
         format!(r#" fill="none"{}"#, stroke_attrs(color, 1.5))

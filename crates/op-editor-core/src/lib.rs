@@ -228,6 +228,16 @@ pub fn svg_path_data_bounds(d: &str) -> Option<(f32, f32, f32, f32)> {
     ))
 }
 
+/// All drawable SVG contours explicitly close, rather than merely sharing endpoints.
+pub fn svg_path_has_closed_contours(d: &str) -> bool {
+    svg_path_data::has_closed_contours(d)
+}
+
+/// Fit the SVG outline to document units, local to its top-left, retaining curve verbs.
+pub fn svg_fit_path_data(d: &str, size: [f32; 2]) -> Option<String> {
+    svg_path_data::fit_path_data(d, size)
+}
+
 /// The source endpoints of one explicit M/m followed by one L/l. Other
 /// path commands keep their existing geometry and paint handling.
 pub fn svg_path_single_segment(d: &str) -> Option<[render_backend::Point2D; 2]> {

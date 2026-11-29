@@ -72,7 +72,7 @@ pub(super) fn attach(panel: &mut PropertyPanel, state: &EditorState, node: &PenN
     if !workspace(state) || panel.snapshot.is_instance {
         return;
     }
-    let Some(path) = model::open_path(node) else {
+    let Some(path) = model::authorable_path(node) else {
         return;
     };
     let stroke = path.stroke.as_ref();
@@ -170,7 +170,7 @@ pub(crate) fn select_all(state: &EditorState, field: F) -> bool {
         && workspace(state)
         && state
             .selected_node()
-            .and_then(model::open_path)
+            .and_then(model::authorable_path)
             .is_some_and(|path| path.stroke.is_some())
 }
 

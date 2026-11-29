@@ -46,7 +46,8 @@ const methods = `beginTextureLayer:0 finishTextureLayer:0 drawTextureShader:0 pe
   createExportSurface:2 withExportSurface:2 readExportSurface:3 deleteExportSurface:1 encodeFileSvgPng:1 validateFileSvgPng:1
   beginFrame:0 endFrame:0 setGoodiesVideoRepaint:1 drawGoodiesVideo:4
   clear:4 fillRect:8 strokeRect:9 fillRoundRect:9 fillDropShadow:10 fillRoundRectPerCorner:12
-  fillLinearGradientRect:7 fillRoundRectLinearGradient:8 fillRoundRectLinearGradientPerCorner:11 fillRoundRectRadialGradient:10
+  fillLinearGradientRect:7 fillPlacedGradientRect:8 fillRoundRectLinearGradient:8
+  fillRoundRectLinearGradientPerCorner:11 fillRoundRectRadialGradient:10
   fillRoundRectRadialGradientPerCorner:13 fillRoundRectMeshGradient:9 fillRoundRectMeshGradientPerCorner:12
   fillRoundRectShader:14 fillRoundRectShaderPerCorner:17 strokeRoundRect:10 strokeRoundRectPerCorner:13
   fillOval:8 strokeOval:9 strokeLine:9 fillPolygon:5 strokeSvgPath:9 fillSvgPath:9 fillSvgPathInRect:10 strokeSvgPathInRect:10
@@ -98,6 +99,28 @@ test('explicit linear gradient uses the passed line and respects the shape clip'
     const expected = [255 * (1 - t), 0, 255 * t, 255];
     const actual = pixel(x, y);
     assert(actual.every((c, i) => Math.abs(c - expected[i]) <= 1), `${x},${y}: ${actual} != ${expected}`);
+  }
+});
+
+test('fitted SVG path clip combines intersection or difference with the authored fill rule', async () => {
+  const ck = await entry.opCkInit('path-clip');
+  const canvas = surfaceForId.get('path-clip').getCanvas();
+  const alpha = (x, y) => canvas.readPixels(x, y, {
+    width: 1, height: 1, colorType: CK.ColorType.RGBA_8888,
+    alphaType: CK.AlphaType.Unpremul, colorSpace: CK.ColorSpace.SRGB,
+  })[3];
+  const d = 'M0 0H36V24H0Z M12 8H24V16H12Z';
+  for (const [flags, expected] of [
+    [0, [0, 255, 255]], [1, [0, 255, 0]], [2, [255, 0, 0]], [3, [255, 0, 255]],
+  ]) {
+    ck.clear(0, 0, 0, 0);
+    ck.save();
+    ck.clipSvgPathInRect(d, 4, 4, 36, 24, flags);
+    ck.fillRect(0, 0, 48, 32, 1, 0, 0, 1);
+    ck.restore();
+    assert.deepEqual([alpha(1, 1), alpha(10, 10), alpha(22, 16)], expected);
+    ck.fillRect(0, 0, 48, 32, 0, 1, 0, 1);
+    assert.deepEqual([alpha(1, 1), alpha(10, 10), alpha(22, 16)], [255, 255, 255]);
   }
 });
 

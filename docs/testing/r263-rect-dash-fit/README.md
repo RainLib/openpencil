@@ -42,4 +42,12 @@ bash scripts/cargo-local-verify.sh test --locked -p op-pen-loader --test linked_
 bash scripts/cargo-local-verify.sh test --locked -p op-editor-ui rect_dash_fit::
 ```
 
-The fixture and recording painter do not prove native Skia, CanvasKit or browser SVG pixel parity. Verify the same three poses on those surfaces after the integration build. Frame authoring parity needs its own native Pen capture.
+The integrated loader, linked override and editor fitter checks passed 3, 1
+and 8 tests. The production Native Skia painter, the staged live CanvasKit
+editor and Chromium loading the actual vector export each matched all
+800, 916 and 820 sampled straight-edge device pixels across the three
+poses at 2×. The live browser also dragged the 137 × 91 rectangle to
+154 × 103, verified the newly fitted paint and saved the file. A new
+editor process reopened the saved file with all 916 shape samples
+matching again. The Frame is a synthetic child-clipping test and does
+not establish Pen's Frame authoring parity. [Product replay](../r262-closed-strokes/README.md#product-implementation-and-native-verification)

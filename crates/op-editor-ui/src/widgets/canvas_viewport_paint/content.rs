@@ -287,18 +287,15 @@ pub(super) fn paint_contents_with_effects<'a>(
                 )),
                 None => None,
             };
-            let patterned = node.stroke_pattern.is_some()
-                && node.stroke.is_some_and(|stroke| {
-                    let world = world_path_points(points, viewport_origin, zoom);
-                    pattern::paint_polyline(
-                        cx,
-                        node,
-                        world.as_slice(),
-                        node.path_closed,
-                        zoom,
-                        stroke,
-                    )
-                });
+            let patterned = node.stroke.is_some_and(|stroke| {
+                if node.stroke_pattern.is_none()
+                    && !(node.path_closed && crate::closed_path_stroke::is_sided(node, stroke))
+                {
+                    return false;
+                }
+                let world = world_path_points(points, viewport_origin, zoom);
+                pattern::paint_polyline(cx, node, world.as_slice(), node.path_closed, zoom, stroke)
+            });
             if let Some((color, width)) = stroke.filter(|_| !patterned) {
                 for pair in points.windows(2) {
                     cx.backend.stroke_line(

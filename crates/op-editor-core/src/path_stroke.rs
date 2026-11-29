@@ -1,4 +1,4 @@
-//! Scoped edits to the authored stroke of one open Path.
+//! Scoped edits to the authored stroke of one Path.
 
 use jian_ops_schema::{
     node::{PathNode, PenNode},
@@ -52,12 +52,11 @@ pub enum Edit {
     ToggleVisibility,
 }
 
-pub fn open_path(node: &PenNode) -> Option<&PathNode> {
+pub fn authorable_path(node: &PenNode) -> Option<&PathNode> {
     let PenNode::Path(path) = node else {
         return None;
     };
-    if path.closed == Some(true)
-        || path.icon_id.is_some()
+    if path.icon_id.is_some()
         || path.mask == Some(true)
         || path.base.mask_type.is_some()
         || path.stroke.as_ref().is_some_and(|stroke| {
@@ -69,11 +68,16 @@ pub fn open_path(node: &PenNode) -> Option<&PathNode> {
         return None;
     }
     let has_geometry = if let Some(d) = path.d.as_deref() {
-        !d.trim().is_empty() && !d.contains(['z', 'Z'])
+        if d.contains(['z', 'Z']) {
+            crate::svg_path_has_closed_contours(d)
+        } else {
+            path.closed != Some(true) && !d.trim().is_empty()
+        }
     } else {
+        let minimum = if path.closed == Some(true) { 3 } else { 2 };
         path.anchors
             .as_ref()
-            .is_some_and(|anchors| anchors.len() >= 2)
+            .is_some_and(|anchors| anchors.len() >= minimum)
     };
     has_geometry.then_some(path)
 }
@@ -230,7 +234,7 @@ pub(crate) fn retained_rgb_alpha(node: &PenNode, rgb: &str) -> Option<String> {
     if !matches!(rgb.strip_prefix('#').unwrap_or(rgb).len(), 3 | 6) {
         return None;
     }
-    let paint = solid_paint(open_path(node)?.stroke.as_ref()?)?;
+    let paint = solid_paint(authorable_path(node)?.stroke.as_ref()?)?;
     let alpha = literal_rgba(paint)?[3];
     if alpha == 255 {
         return None;
@@ -255,7 +259,7 @@ impl EditorState {
         {
             return false;
         }
-        let Some(path) = self.selected_node().and_then(open_path) else {
+        let Some(path) = self.selected_node().and_then(authorable_path) else {
             return false;
         };
         if matches!(edit, Edit::Opacity(_) | Edit::ToggleVisibility)

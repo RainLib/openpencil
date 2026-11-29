@@ -21,7 +21,7 @@ fn imported() -> (EditorState, NodeId) {
 }
 
 fn stroke(state: &EditorState) -> &PenStroke {
-    open_path(state.selected_node().unwrap())
+    authorable_path(state.selected_node().unwrap())
         .unwrap()
         .stroke
         .as_ref()
@@ -106,7 +106,7 @@ fn path_stroke_position_cap_join_eye_and_removal_are_real_undoable_edits() {
     paint.opacity = Some(0.45);
     assert_eq!(stroke(&state), &expected);
     assert!(state.edit_selected_path_stroke(Edit::Remove));
-    assert!(open_path(state.selected_node().unwrap())
+    assert!(authorable_path(state.selected_node().unwrap())
         .unwrap()
         .stroke
         .is_none());
@@ -115,7 +115,7 @@ fn path_stroke_position_cap_join_eye_and_removal_are_real_undoable_edits() {
 }
 
 #[test]
-fn path_stroke_rejects_closed_multi_and_locked_targets_and_invalid_patterns() {
+fn path_stroke_aligns_closed_but_rejects_mixed_multi_and_locked_targets() {
     let (mut state, open) = imported();
     let closed = state.active_children()[0]
         .children()
@@ -125,6 +125,15 @@ fn path_stroke_rejects_closed_multi_and_locked_targets_and_invalid_patterns() {
         .unwrap();
     let closed = NodeId::new(closed.id_str());
     state.set_single_selection(closed.clone());
+    let initial = state.selected_node().unwrap().clone();
+    assert!(state.edit_selected_path_stroke(Edit::Position(StrokeAlign::Outside)));
+    assert_eq!(stroke(&state).align, Some(StrokeAlign::Outside));
+    assert!(state.undo());
+    assert_eq!(state.selected_node(), Some(&initial));
+    let Some(PenNode::Path(path)) = find_node_mut(state.active_children_mut(), &closed) else {
+        panic!("closed path expected");
+    };
+    path.d.as_mut().unwrap().push_str(" M5 5L6 6");
     assert!(!state.edit_selected_path_stroke(Edit::Weight(1.0)));
     state.toggle_selection(open.clone());
     assert!(!state.edit_selected_path_stroke(Edit::Remove));
