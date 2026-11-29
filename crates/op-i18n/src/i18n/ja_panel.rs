@@ -6,6 +6,8 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "effects.addInnerShadow" => "内側のシャドウ",
+        "effects.offset" => "オフセット",
         "settings.system.snapToPixelGrid" => "ピクセルグリッドにスナップ",
         "settings.system.snapToObjects" => "オブジェクトにスナップ",
         "settings.system.fitBrowserOnActivate" => "ブラウザーを有効にするとキャンバスを移動・拡大する",

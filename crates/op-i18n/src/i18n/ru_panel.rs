@@ -6,6 +6,8 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "effects.addInnerShadow" => "Внутренняя тень",
+        "effects.offset" => "Смещение",
         "settings.system.snapToPixelGrid" => "Привязка к пиксельной сетке",
         "settings.system.snapToObjects" => "Привязка к объектам",
         "settings.system.fitBrowserOnActivate" => "Сдвигать и масштабировать холст при активации браузера",

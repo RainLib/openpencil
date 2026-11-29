@@ -11,6 +11,9 @@ pub fn workspace_text_inspector_ime_rect(
 ) -> Option<crate::Rect> {
     use super::shape::ShapeLayout;
     use PropertyFocus as F;
+    if let Some(rect) = super::super::property_panel_inner_shadow::ime_rect(state, w, h) {
+        return Some(rect);
+    }
     let focus = state.ui.property_focus?;
     if !state.property_panel_visible() {
         return None;

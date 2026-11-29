@@ -186,6 +186,7 @@ impl EditorState {
     /// Materialize and restore all undoable editor state from a snapshot.
     pub(crate) fn restore(&mut self, snapshot: EditorSnapshot) {
         self.dismiss_ascii_effect_inspector();
+        crate::inner_shadow::discard(self);
         self.doc = snapshot.doc.materialize();
         self.selection = snapshot.selection;
         self.ui.active_page_index = snapshot.active_page_index;
@@ -246,6 +247,7 @@ impl EditorState {
 
     /// Undo the last change. Returns false when the undo stack is empty.
     pub fn undo(&mut self) -> bool {
+        crate::inner_shadow::finish_picker(self);
         let Some(previous) = self.history.past.pop_back() else {
             return false;
         };
@@ -257,6 +259,7 @@ impl EditorState {
 
     /// Redo the last undone change. Returns false when redo is empty.
     pub fn redo(&mut self) -> bool {
+        crate::inner_shadow::finish_picker(self);
         let Some(next) = self.history.future.pop_back() else {
             return false;
         };

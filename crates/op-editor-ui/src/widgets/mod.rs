@@ -101,6 +101,7 @@ pub mod property_panel_corner;
 pub mod property_panel_dispatch;
 pub mod property_panel_dispatch_support;
 pub mod property_panel_effects;
+pub mod property_panel_inner_shadow;
 pub mod property_panel_export;
 #[cfg(test)]
 mod property_panel_export_tests;

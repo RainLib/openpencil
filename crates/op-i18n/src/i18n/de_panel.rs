@@ -6,6 +6,8 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "effects.addInnerShadow" => "Innerer Schatten",
+        "effects.offset" => "Versatz",
         "settings.system.snapToPixelGrid" => "Am Pixelraster ausrichten",
         "settings.system.snapToObjects" => "An Objekten ausrichten",
         "settings.system.fitBrowserOnActivate" => "Beim Aktivieren den Canvas zum Browser verschieben und zoomen",

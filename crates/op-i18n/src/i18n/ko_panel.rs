@@ -6,6 +6,8 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "effects.addInnerShadow" => "내부 그림자",
+        "effects.offset" => "오프셋",
         "settings.system.snapToPixelGrid" => "픽셀 격자에 맞추기",
         "settings.system.snapToObjects" => "개체에 맞추기",
         "settings.system.fitBrowserOnActivate" => "캔버스에서 브라우저를 활성화할 때 이동 및 확대/축소",

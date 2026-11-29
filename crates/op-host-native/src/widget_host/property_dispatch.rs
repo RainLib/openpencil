@@ -23,6 +23,10 @@ impl WidgetHostNative {
             InstanceLifecycleOutcome, PropertyActionFollowUp as F, PropertyActionOutcome as O,
         };
         use PropertyPanelAction as A;
+        let reveal_shadow = matches!(
+            action,
+            A::AddEffect(op_editor_ui::widgets::property_panel::EffectKind::InnerShadow)
+        );
         if !self.collab_allows_user_action(dispatch::collab_gate_action(&action))
             || self.apply_numeric_scale_action(&action)
         {
@@ -129,6 +133,12 @@ impl WidgetHostNative {
         // keyboard is already visible must reveal it immediately. This is
         // idempotent for ordinary actions and complements body-row focus,
         // which is seeded directly by the press tier.
+        if reveal_shadow {
+            op_editor_ui::widgets::property_panel_inner_shadow::reveal(
+                &mut self.editor_state,
+                (self.last_viewport_w, self.last_viewport_h),
+            );
+        }
         self.reveal_property_keyboard_owner();
         self.mark_dirty();
     }

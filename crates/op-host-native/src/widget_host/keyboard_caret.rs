@@ -15,6 +15,14 @@ impl WidgetHostNative {
     /// stepper). Returns `false` when no numeric property input is
     /// focused, so the caller falls back to nudging the selection.
     pub fn apply_property_step(&mut self, delta: f32) -> bool {
+        if op_editor_ui::widgets::property_panel_inner_shadow::step(
+            &mut self.editor_state,
+            delta,
+            self.now_ms,
+        ) {
+            self.mark_dirty();
+            return true;
+        }
         // Effect-parameter focus: step the value, commit via
         // `SetEffectParam`, and reflect it back into the draft.
         if let Some(ef) = self.editor_state.editor_ui.effect_param_focus {

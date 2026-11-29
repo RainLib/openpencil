@@ -238,7 +238,7 @@ impl PropertyFocus {
 
             P::PageBackgroundHex => D::Unsupported(U::PageBackground),
             P::ComponentVariantAxes | P::ComponentVariantText(_) => D::Unsupported(U::Components),
-            P::EffectRadius(_) => D::Unsupported(U::Effects),
+            P::EffectRadius(_) | P::InnerShadowColor(_) => D::Unsupported(U::Effects),
             P::ShaderEffectTexture(..) | P::AsciiMotion(_) => D::Unsupported(U::Effects),
             P::ImageTileScale => D::Unsupported(U::ExternalAssets),
             P::GradientAngle

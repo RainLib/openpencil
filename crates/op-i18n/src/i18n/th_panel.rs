@@ -6,6 +6,8 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "effects.addInnerShadow" => "เงาด้านใน",
+        "effects.offset" => "ออฟเซต",
         "settings.system.snapToPixelGrid" => "จัดชิดเส้นตารางพิกเซล",
         "settings.system.snapToObjects" => "จัดชิดวัตถุ",
         "settings.system.fitBrowserOnActivate" => "เลื่อนและซูมแคนวาสเมื่อเปิดใช้งานเบราว์เซอร์",

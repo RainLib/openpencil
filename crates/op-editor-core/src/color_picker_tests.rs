@@ -43,6 +43,45 @@ fn add_drop_shadow_appends_effect() {
 }
 
 #[test]
+fn inner_shadow_is_a_distinct_authored_effect_with_one_undo() {
+    use jian_ops_schema::style::PenEffect;
+    let mut state = doc_with_rect();
+    assert!(state.add_drop_shadow_to_selected());
+    let before = state.doc.clone();
+    assert!(state.can_add_inner_shadow_to_selected());
+    assert!(state.add_inner_shadow_to_selected());
+    let effects = crate::node_effects(state.selected_node().unwrap());
+    let [PenEffect::Shadow(outer), PenEffect::Shadow(inner)] = effects else {
+        panic!("expected the existing outer shadow followed by one new inset shadow");
+    };
+    assert_eq!(outer.inner, None);
+    assert_eq!(inner.inner, Some(true));
+    assert_eq!(
+        (inner.offset_x, inner.offset_y, inner.blur),
+        (0.0, 4.0, 4.0)
+    );
+    assert_eq!(inner.color, "#00000040");
+    assert_eq!(inner.spread, 0.0);
+    let authored = state.doc.clone();
+    assert!(state.undo());
+    assert_eq!(state.doc, before);
+    assert!(state.redo());
+    assert_eq!(state.doc, authored);
+}
+
+#[test]
+fn unsupported_inner_shadow_target_does_not_add_effect_or_history() {
+    let text = crate::test_support::text("n1", "label", 0.0, 0.0, 40.0, 30.0, "Label");
+    let mut state = state_with(vec![text]);
+    state.set_single_selection(NodeId::new("n1"));
+    let before = state.doc.clone();
+    assert!(!state.can_add_inner_shadow_to_selected());
+    assert!(!state.add_inner_shadow_to_selected());
+    assert_eq!(before, state.doc);
+    assert!(!state.undo());
+}
+
+#[test]
 fn add_layer_blur_appends_blur_effect() {
     use jian_ops_schema::style::PenEffect;
     let mut s = doc_with_rect();

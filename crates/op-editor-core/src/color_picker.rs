@@ -106,6 +106,21 @@ impl EditorState {
         self.add_effect_to_selected(push_drop_shadow)
     }
 
+    pub fn can_add_inner_shadow_to_selected(&self) -> bool {
+        let id = &self.selection.anchor;
+        id.is_real()
+            && self.is_editable(id)
+            && crate::walkers::find_node(self.active_children(), id)
+                .is_some_and(crate::fills::node_supports_inner_shadow)
+    }
+
+    /// Append one inset shadow using the same authored effect and undo stack
+    /// as the other ordinary effects.
+    pub fn add_inner_shadow_to_selected(&mut self) -> bool {
+        self.can_add_inner_shadow_to_selected()
+            && self.add_effect_to_selected(crate::fills::edits::push_inner_shadow)
+    }
+
     /// Append a default Gaussian layer-blur effect to the anchor node.
     /// Editable-gated companion to [`Self::add_drop_shadow_to_selected`].
     pub fn add_layer_blur_to_selected(&mut self) -> bool {
@@ -345,6 +360,14 @@ impl EditorState {
     /// `color_picker = None` so hosts can pipe move events
     /// unconditionally.
     pub fn color_picker_set_hsv(&mut self, hue: f32, sat: f32, val: f32) -> bool {
+        let Some(target) = self.ui.color_picker.as_ref().map(|picker| picker.target) else {
+            return false;
+        };
+        let inner = crate::inner_shadow::owns_picker(self, target);
+        if inner && crate::inner_shadow::discard_if_stale(self) {
+            return false;
+        }
+        let revision = self.document_revision();
         let Some(state) = self.ui.color_picker.as_mut() else {
             return false;
         };
@@ -411,6 +434,9 @@ impl EditorState {
         if let Some(scope) = instance_scope {
             self.finish_instance_write(scope);
         }
+        if inner {
+            crate::inner_shadow::accept_write(self, revision);
+        }
         true
     }
 
@@ -436,6 +462,15 @@ impl EditorState {
     /// stack when the colour actually changed; drops it otherwise.
     /// Returns true when a picker was open.
     pub fn close_color_picker(&mut self) -> bool {
+        let inner = self
+            .ui
+            .color_picker
+            .as_ref()
+            .is_some_and(|picker| crate::inner_shadow::owns_picker(self, picker.target));
+        if inner && crate::inner_shadow::discard_if_stale(self) {
+            return true;
+        }
+        let revision = self.document_revision();
         let Some(state) = self.ui.color_picker.take() else {
             return false;
         };
@@ -491,6 +526,9 @@ impl EditorState {
         };
         if changed {
             self.history_push_past(snap);
+            if inner {
+                crate::inner_shadow::accept_write(self, revision);
+            }
         }
         true
     }

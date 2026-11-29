@@ -18,7 +18,7 @@ impl PropertyPanel {
             && point.y >= panel_rect.origin.y + self.pinned_height()
     }
 
-    fn popup_action_rects(
+    pub(crate) fn popup_action_rects(
         &self,
         panel_rect: Rect,
     ) -> Vec<(crate::widgets::property_panel::PropertyPanelAction, Rect)> {

@@ -261,7 +261,7 @@ pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> St
             .get(i)
             .map(|s| ((s.offset * 100.0).round() as i32).to_string())
             .unwrap_or_else(|| "0".to_string()),
-        F::LinearGradient(_) => String::new(), // Seeded from the live popover owner.
+        F::LinearGradient(_) | F::InnerShadowColor(_) => String::new(), // Seeded by the popover.
     }
 }
 
@@ -439,24 +439,7 @@ pub fn commit_effect_param_focus(state: &mut EditorState) -> bool {
     state.ui.property_input_draft.clear();
     state.ui.property_caret_pos = 0;
     if let Ok(value) = draft.trim().parse::<f32>() {
-        if value.is_finite() {
-            let id = state.selection.anchor.clone();
-            if id.is_real() {
-                // Instance-write redirect (GAP #10) — see
-                // `apply_property_action` for the choke-point note.
-                let instance_scope = state.begin_instance_write_for_anchor();
-                state.commit_history();
-                let _ = state.apply(op_editor_core::EditorCommand::SetEffectParam {
-                    node_id: id,
-                    index: focus.effect as u32,
-                    field: focus.field,
-                    value,
-                });
-                if let Some(scope) = instance_scope {
-                    state.finish_instance_write(scope);
-                }
-            }
-        }
+        super::property_panel_dispatch_support::commit_effect_param(state, focus, value);
     }
     true
 }
@@ -510,6 +493,10 @@ pub fn commit_property_focus(
         .as_ref()
         .is_some_and(|(field, initial)| *field == focus && *initial == draft);
     clear_property_draft(state);
+    if let PropertyFocus::InnerShadowColor(field) = focus {
+        op_editor_core::inner_shadow::commit_color(state, field, &draft);
+        return true;
+    }
     if let PropertyFocus::LinearGradient(field) = focus {
         op_editor_core::primary_gradient::commit_field(state, field, &draft);
         return true;

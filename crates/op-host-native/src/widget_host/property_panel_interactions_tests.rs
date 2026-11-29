@@ -15,6 +15,98 @@ use op_editor_ui::Point2D;
 const VIEWPORT_W: f32 = 1200.0;
 const VIEWPORT_H: f32 = 800.0;
 
+#[test]
+fn inner_shadow_native_plus_click_enables_canonical_live_hex_and_offset_inputs() {
+    use accesskit::Role;
+    use op_editor_core::inner_shadow as model;
+
+    let mut host = WidgetHostNative::new();
+    seed(
+        &mut host,
+        r#"{"version":"1.0.0","children":[{"type":"rectangle","id":"r","width":120,"height":80}]}"#,
+    );
+    let state = host.editor_state_mut();
+    state.editor_ui.home.hide();
+    state.editor_ui.workspace.enter_professional();
+    state.editor_ui.locale = op_i18n::Locale::EnUs;
+    state.set_single_selection(NodeId::new("r"));
+    let size = (1298.0, 900.0);
+    let target = |host: &mut WidgetHostNative, role, label: &str| {
+        let tree = host.accessibility_tree_update(size.0, size.1);
+        tree.nodes.into_iter().find_map(|(id, node)| {
+            (node.role() == role && node.label() == Some(label)).then(|| {
+                let b = node.bounds().unwrap();
+                (
+                    id.0,
+                    Point2D::new(((b.x0 + b.x1) * 0.5) as f32, ((b.y0 + b.y1) * 0.5) as f32),
+                )
+            })
+        })
+    };
+    let click = |host: &mut WidgetHostNative, p: Point2D| {
+        assert!(host.apply_press(p.x, p.y, size.0, size.1));
+        host.apply_release_with_viewport(size.0, size.1);
+    };
+    let plus = [0.0, 120.0, 240.0, 480.0]
+        .into_iter()
+        .find_map(|offset| {
+            host.editor_state_mut()
+                .editor_ui
+                .property_panel_scroll
+                .offset = offset;
+            target(&mut host, Role::Button, "Effects +")
+        })
+        .unwrap();
+    click(&mut host, plus.1);
+    let (_, item) = target(&mut host, Role::Button, "Inner Shadow").unwrap();
+    let history = host.editor_state().history.past.len();
+    click(&mut host, item);
+    assert_eq!(host.editor_state().history.past.len(), history + 1);
+    assert_eq!(model::index(host.editor_state()), Some(0));
+    assert!(target(&mut host, Role::Dialog, "Inner Shadow").is_some());
+    let (_, hex) = target(&mut host, Role::TextInput, "Color").unwrap();
+    click(&mut host, hex);
+    for c in "336699".chars() {
+        assert!(host.apply_text(c));
+    }
+    assert!(host.apply_enter(false));
+    assert_eq!(
+        model::shadow(host.editor_state()).unwrap().color,
+        "#33669940"
+    );
+    assert_eq!(host.editor_state().history.past.len(), history + 2);
+
+    let (_, offset) = target(&mut host, Role::TextInput, "Offset X").unwrap();
+    click(&mut host, offset);
+    for c in "-7.5".chars() {
+        assert!(host.apply_text(c));
+    }
+    assert!(host.apply_enter(false));
+    assert_eq!(model::shadow(host.editor_state()).unwrap().offset_x, -7.5);
+    assert_eq!(host.editor_state().history.past.len(), history + 3);
+    assert!(host.apply_escape());
+    assert!(model::index(host.editor_state()).is_none());
+    assert_eq!(host.editor_state().selection.anchor, NodeId::new("r"));
+    let tree = host.accessibility_tree_update(size.0, size.1);
+    let row = tree
+        .nodes
+        .iter()
+        .find(|(_, n)| n.label() == Some("Inner Shadow") && n.is_expanded() == Some(false))
+        .unwrap()
+        .1
+        .bounds()
+        .unwrap();
+    click(
+        &mut host,
+        Point2D::new(
+            ((row.x0 + row.x1) * 0.5) as f32,
+            ((row.y0 + row.y1) * 0.5) as f32,
+        ),
+    );
+    assert_eq!(model::shadow(host.editor_state()).unwrap().offset_x, -7.5);
+    assert_eq!(host.editor_state().history.past.len(), history + 3);
+}
+
 fn seed(host: &mut WidgetHostNative, json: &str) {
     let doc = jian_ops_schema::load_str(json)
         .expect("fixture JSON parses")

@@ -43,6 +43,7 @@ pub enum PropertyFocus {
     /// Compact Effects-row strength input. Shadow targets `blur`;
     /// layer/background blur target `radius`.
     EffectRadius(usize),
+    InnerShadowColor(crate::inner_shadow::ColorField),
     SizeW,
     SizeH,
     /// Uniform Scale tool inputs; never route through ordinary Move resize.
@@ -171,6 +172,7 @@ impl PropertyFocus {
                 Some(9)
             }
             PropertyFocus::StrokeHex
+            | PropertyFocus::InnerShadowColor(crate::inner_shadow::ColorField::Hex)
             | PropertyFocus::GradientStopHex(_)
             | PropertyFocus::LinearGradient(crate::primary_gradient::GradientField::Hex(_)) => {
                 Some(7)
@@ -232,6 +234,7 @@ impl PropertyFocus {
                     | PropertyFocus::Scale(_)
                     | PropertyFocus::PositionR
                     | PropertyFocus::Opacity
+                    | PropertyFocus::InnerShadowColor(crate::inner_shadow::ColorField::Opacity)
                     | PropertyFocus::FillOpacity(_)
                     | PropertyFocus::StrokeOpacity
                     | PropertyFocus::ImageTileScale
@@ -429,6 +432,7 @@ pub struct UiDraftState {
     pub scale_inspector: crate::selection_scale::ScaleInspector,
     /// Floating editor for the selected node's first Linear fill.
     pub gradient_inspector: Option<crate::primary_gradient::GradientInspector>,
+    pub inner_shadow_inspector: Option<crate::inner_shadow::InnerShadowInspector>,
     /// Draft, caret, selection, and blink state for the focused
     /// property-panel input.
     pub property_input: jian_core::text_input::TextInputState,

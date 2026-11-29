@@ -10,6 +10,15 @@ use crate::widgets::property_panel_sections as sections;
 use crate::{Point2D, Rect};
 
 impl PropertyPanel {
+    pub(crate) fn effect_add_options(
+        &self,
+    ) -> crate::widgets::property_panel_effects::EffectAddOptions {
+        crate::widgets::property_panel_effects::EffectAddOptions {
+            motion: self.can_edit_ascii_motion,
+            inner_shadow: self.can_add_inner_shadow,
+        }
+    }
+
     /// Hit-test the Effects "+" add-menu against `point` (panel space).
     /// `Row` = a choice was clicked, `Inside` = swallow (keep open),
     /// `Outside` = dismiss. Only meaningful while the menu is open.
@@ -49,14 +58,14 @@ impl PropertyPanel {
             .map(|rect| self.physical_rect(logical, rect))
     }
 
-    pub(super) fn effect_add_menu_rect_logical(&self, panel_rect: Rect) -> Option<Rect> {
+    pub(crate) fn effect_add_menu_rect_logical(&self, panel_rect: Rect) -> Option<Rect> {
         if !self.effect_add_picker_open || self.ascii_motion.is_some() {
             return None;
         }
         let trigger = self.effect_add_button_rect(self.scrolled_rect(panel_rect))?;
         let mut menu = crate::widgets::property_panel_effects::effect_add_menu_rect(
             trigger,
-            self.can_edit_ascii_motion,
+            self.effect_add_options(),
         );
         if self.content_sized() {
             let viewport = self.scrolling_viewport(panel_rect);
@@ -96,7 +105,7 @@ impl PropertyPanel {
     pub(crate) fn effect_add_menu_rows(&self, menu: Rect) -> Vec<(PropertyPanelAction, Rect)> {
         crate::widgets::property_panel_effects::effect_add_menu_row_rects(
             menu,
-            self.can_edit_ascii_motion,
+            self.effect_add_options(),
         )
     }
 

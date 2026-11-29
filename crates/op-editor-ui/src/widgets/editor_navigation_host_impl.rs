@@ -46,6 +46,9 @@ macro_rules! impl_professional_editor_host {
             fn navigation_invalidate(&mut self) {
                 self.mark_dirty();
             }
+            fn navigation_property_action(&mut self, action: $crate::widgets::PropertyPanelAction) {
+                self.apply_property_action(action);
+            }
             fn navigation_chat_hit(&mut self, hit: $crate::widgets::AIChatHit) -> bool {
                 self.dispatch_chat_click(hit)
             }

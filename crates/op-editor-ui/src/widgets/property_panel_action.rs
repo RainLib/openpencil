@@ -288,6 +288,7 @@ pub enum PropertyPanelAction {
     SetAsciiMotionSource(jian_ops_schema::style::ShaderTexture),
     /// User picked an effect kind in the add-menu.
     AddEffect(crate::widgets::property_panel_snapshot::EffectKind),
+    OpenInnerShadow(usize),
     MoveEffect {
         from: usize,
         to: usize,

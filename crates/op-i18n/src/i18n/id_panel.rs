@@ -6,6 +6,8 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "effects.addInnerShadow" => "Bayangan dalam",
+        "effects.offset" => "Ofset",
         "settings.system.snapToPixelGrid" => "Jepret ke kisi piksel",
         "settings.system.snapToObjects" => "Jepret ke objek",
         "settings.system.fitBrowserOnActivate" => "Geser dan perbesar kanvas saat browser diaktifkan",

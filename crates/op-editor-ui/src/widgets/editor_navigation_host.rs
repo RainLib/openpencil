@@ -36,6 +36,7 @@ pub trait NavigationHost {
     fn navigation_input_active(&self) -> bool;
     fn navigation_blur(&mut self);
     fn navigation_invalidate(&mut self);
+    fn navigation_property_action(&mut self, action: super::PropertyPanelAction);
     fn navigation_chat_hit(&mut self, hit: super::AIChatHit) -> bool;
     fn navigation_tool(&mut self, tool: Tool);
     fn navigation_toolbar(&mut self, action: ToolbarAction);

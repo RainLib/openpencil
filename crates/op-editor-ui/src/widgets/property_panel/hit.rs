@@ -248,6 +248,11 @@ impl PropertyPanel {
         // toggle, otherwise clicking a row would just re-toggle.
         for (action, rect) in rects.into_iter().rev() {
             if (rect).contains(point) {
+                if matches!(action, PropertyPanelAction::OpenInnerShadow(_))
+                    && !self.can_add_inner_shadow
+                {
+                    return None;
+                }
                 if let PropertyPanelAction::AdjustEffectParam { effect, field, .. } = &action {
                     return Some(PropertyPanelAction::AdjustEffectParam {
                         effect: *effect,

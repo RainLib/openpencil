@@ -6,6 +6,8 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "effects.addInnerShadow" => "İç gölge",
+        "effects.offset" => "Ofset",
         "settings.system.snapToPixelGrid" => "Piksel ızgarasına yapış",
         "settings.system.snapToObjects" => "Nesnelere yapış",
         "settings.system.fitBrowserOnActivate" => "Tarayıcı etkinleşince tuvali kaydır ve yakınlaştır",

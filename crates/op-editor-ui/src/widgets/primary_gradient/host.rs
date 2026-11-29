@@ -17,6 +17,7 @@ pub fn paint_inspector_overlays(
     let mut cx = PaintCx { backend };
     panel.paint_overlays(&mut cx, inspector);
     super::paint(&mut cx, state, panel, inspector, viewport.0, viewport.1);
+    crate::widgets::property_panel_inner_shadow::paint(&mut cx, state, panel, inspector, viewport);
     panel.image_popover_input_geometry(inspector, backend)
 }
 
@@ -27,6 +28,9 @@ macro_rules! impl_primary_gradient_host {
             pub(in crate::widget_host) fn sync_primary_gradient(&mut self) {
                 use op_editor_core::primary_gradient as model;
                 use $crate::widgets::primary_gradient::{self as gradient, canvas};
+                if op_editor_core::inner_shadow::discard_if_stale(&mut self.editor_state) {
+                    self.mark_dirty();
+                }
                 if gradient::sync(&mut self.editor_state) {
                     self.scene_cache.invalidate();
                     self.mark_dirty();

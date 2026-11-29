@@ -32,13 +32,20 @@ fn effects_add_menu_hits_ordinary_effects_and_shader_presets() {
     let add_rect = panel
         .effect_add_button_rect(panel.scrolled_rect(rect))
         .expect("effects header emits an AddEffect '+' rect");
-    let menu = crate::widgets::property_panel_effects::effect_add_menu_rect(add_rect, true);
+    let menu = crate::widgets::property_panel_effects::effect_add_menu_rect(
+        add_rect,
+        panel.effect_add_options(),
+    );
     let rows = panel.effect_add_menu_rows(menu);
     assert_eq!(
         rows.len(),
-        7,
-        "the editable Frame offers three ordinary effects and four shader presets"
+        8,
+        "the editable Frame offers four ordinary effects and four shader presets"
     );
+    use crate::widgets::property_panel::EffectKind;
+    assert!(rows
+        .iter()
+        .any(|(action, _)| { *action == PropertyPanelAction::AddEffect(EffectKind::InnerShadow) }));
     // Hit-testing each row centre resolves to the matching add action.
     for (expected, row) in rows {
         let center = Point2D::new(

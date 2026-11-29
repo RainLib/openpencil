@@ -117,6 +117,7 @@ pub mod host_drag_transitions;
 pub mod host_escape_transitions;
 pub mod host_image_panel_transitions;
 pub mod host_keyboard_transitions;
+pub mod inner_shadow;
 pub mod host_preset_name_draft;
 pub mod host_press_transitions;
 pub mod host_settings_commit;

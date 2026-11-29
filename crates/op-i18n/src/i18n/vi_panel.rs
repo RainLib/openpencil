@@ -6,6 +6,8 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "effects.addInnerShadow" => "Bóng trong",
+        "effects.offset" => "Độ lệch",
         "settings.system.snapToPixelGrid" => "Bám vào lưới pixel",
         "settings.system.snapToObjects" => "Bám vào đối tượng",
         "settings.system.fitBrowserOnActivate" => "Di chuyển và thu phóng canvas khi kích hoạt trình duyệt",

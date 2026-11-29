@@ -75,6 +75,15 @@ pub(crate) fn effect_order_rects(row: EffectRowRects) -> [Rect; 2] {
     [at(2.0), at(1.0)]
 }
 
+pub(crate) fn effect_name_rect(row: EffectRowRects) -> Rect {
+    Rect::xywh(
+        row.row.origin.x,
+        row.row.origin.y,
+        (row.eye.origin.x - row.row.origin.x - 2.0).max(0.0),
+        row.row.size.y,
+    )
+}
+
 /// The ASCII inspector shows the last-applied filter first. This is
 /// presentation only: all actions retain the original render-stack index.
 pub(crate) fn display_effects(
@@ -160,10 +169,14 @@ pub fn paint_effects_section(
     row_y + SECTION_GAP
 }
 
-pub(crate) const EFFECT_ADD_MENU_ROWS: [(PropertyPanelAction, EffectKind); 7] = [
+pub(crate) const EFFECT_ADD_MENU_ROWS: [(PropertyPanelAction, EffectKind); 8] = [
     (
         PropertyPanelAction::AddEffect(EffectKind::Shadow),
         EffectKind::Shadow,
+    ),
+    (
+        PropertyPanelAction::AddEffect(EffectKind::InnerShadow),
+        EffectKind::InnerShadow,
     ),
     (
         PropertyPanelAction::AddEffect(EffectKind::LayerBlur),
@@ -194,8 +207,50 @@ pub(crate) const EFFECT_ADD_MENU_ROWS: [(PropertyPanelAction, EffectKind); 7] = 
 pub(crate) const EFFECT_ADD_MENU_ROW_H: f32 = 30.0;
 pub(crate) const EFFECT_ADD_MENU_W: f32 = 160.0;
 
-pub(crate) fn effect_add_menu_rect(add_rect: Rect, motion: bool) -> Rect {
-    let rows = effect_add_choices(motion).count();
+pub(super) fn add_effect(state: &mut op_editor_core::EditorState, kind: EffectKind) {
+    op_editor_core::inner_shadow::close(state);
+    match kind {
+        EffectKind::Shadow => {
+            state.add_drop_shadow_to_selected();
+        }
+        EffectKind::InnerShadow => {
+            if state.add_inner_shadow_to_selected() {
+                let index =
+                    op_editor_core::fills::node_effects(state.selected_node().unwrap()).len() - 1;
+                op_editor_core::inner_shadow::open(state, index);
+            }
+        }
+        EffectKind::LayerBlur => {
+            state.add_layer_blur_to_selected();
+        }
+        EffectKind::BackgroundBlur => {
+            state.add_background_blur_to_selected();
+        }
+        EffectKind::ShaderAscii => {
+            state.add_selected_shader_effect("shader_ascii");
+        }
+        EffectKind::ShaderAsciiMotion => {
+            super::property_panel::ascii_motion::apply(state, &PropertyPanelAction::AddEffect(kind))
+        }
+        EffectKind::ShaderDispersion => {
+            state.add_selected_shader_effect("shader_dispersion");
+        }
+        EffectKind::ShaderGlass => {
+            state.add_selected_shader_effect("shader_glass");
+        }
+        EffectKind::ShaderCustom => {}
+    }
+    state.editor_ui.close_effect_add_picker();
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct EffectAddOptions {
+    pub motion: bool,
+    pub inner_shadow: bool,
+}
+
+pub(crate) fn effect_add_menu_rect(add_rect: Rect, options: EffectAddOptions) -> Rect {
+    let rows = effect_add_choices(options).count();
     let h = rows as f32 * EFFECT_ADD_MENU_ROW_H + 8.0;
     let right = add_rect.origin.x + add_rect.size.x;
     Rect::xywh(
@@ -207,18 +262,22 @@ pub(crate) fn effect_add_menu_rect(add_rect: Rect, motion: bool) -> Rect {
 }
 
 fn effect_add_choices(
-    motion: bool,
+    options: EffectAddOptions,
 ) -> impl Iterator<Item = &'static (PropertyPanelAction, EffectKind)> {
     EFFECT_ADD_MENU_ROWS
         .iter()
-        .filter(move |(_, kind)| motion || *kind != EffectKind::ShaderAsciiMotion)
+        .filter(move |(_, kind)| match kind {
+            EffectKind::ShaderAsciiMotion => options.motion,
+            EffectKind::InnerShadow => options.inner_shadow,
+            _ => true,
+        })
 }
 
 pub(crate) fn effect_add_menu_row_rects(
     menu: Rect,
-    motion: bool,
+    options: EffectAddOptions,
 ) -> Vec<(PropertyPanelAction, Rect)> {
-    effect_add_choices(motion)
+    effect_add_choices(options)
         .enumerate()
         .map(|(index, (action, _))| {
             (
@@ -240,13 +299,13 @@ pub(crate) fn paint_effect_add_menu(
     labels: &PropertyLabels,
     menu: Rect,
     hover: Option<usize>,
-    motion: bool,
+    options: EffectAddOptions,
 ) {
     cx.backend
         .fill_round_rect(menu, INPUT_RADIUS, theme.popover);
     cx.backend
         .stroke_round_rect(menu, INPUT_RADIUS, theme.border, 1.0);
-    for (index, (_, kind)) in effect_add_choices(motion).enumerate() {
+    for (index, (_, kind)) in effect_add_choices(options).enumerate() {
         let row = Rect::xywh(
             menu.origin.x + 4.0,
             menu.origin.y + 4.0 + index as f32 * EFFECT_ADD_MENU_ROW_H,
@@ -271,9 +330,10 @@ pub(crate) fn paint_effect_add_menu(
     }
 }
 
-fn effect_label(labels: &PropertyLabels, kind: EffectKind) -> &'static str {
+pub(crate) fn effect_label(labels: &PropertyLabels, kind: EffectKind) -> &'static str {
     match kind {
         EffectKind::Shadow => labels.effects_add_shadow,
+        EffectKind::InnerShadow => labels.effects_add_inner_shadow,
         EffectKind::LayerBlur => labels.effects_add_layer_blur,
         EffectKind::BackgroundBlur => labels.effects_add_background_blur,
         EffectKind::ShaderAscii => labels.effects_add_ascii,
@@ -286,7 +346,7 @@ fn effect_label(labels: &PropertyLabels, kind: EffectKind) -> &'static str {
 
 fn effect_icon(kind: EffectKind) -> Icon {
     match kind {
-        EffectKind::Shadow => Icon::Square,
+        EffectKind::Shadow | EffectKind::InnerShadow => Icon::Square,
         EffectKind::LayerBlur => Icon::Focus,
         EffectKind::BackgroundBlur => Icon::SquareRoundCorner,
         _ => Icon::Sparkles,
@@ -308,9 +368,14 @@ fn paint_effect_row(
     width: f32,
 ) {
     let rects = effect_row_rects(x, y, width, touch_controls);
+    let inset = effect.kind == EffectKind::InnerShadow && !touch_controls;
     cx.backend.fill_round_rect(rects.row, 8.0, theme.muted);
     cx.backend.stroke_round_rect(
-        rects.row,
+        if inset {
+            effect_name_rect(rects)
+        } else {
+            rects.row
+        },
         8.0,
         if effect.focused_from_canvas {
             theme.ring
@@ -334,14 +399,17 @@ fn paint_effect_row(
     );
     let label = effect_label(labels, effect.kind);
     let [up, down] = effect_order_rects(rects);
-    let label_right = if effect.kind.is_shader() {
+    let label_right = if inset {
+        rects.eye.origin.x
+    } else if effect.kind.is_shader() {
         up.origin.x
     } else {
         rects.slider.origin.x
     };
     let max_label_w = (label_right - (rects.row.origin.x + 27.0) - 4.0).max(1.0);
-    let measured = text_metrics::measure_chrome(cx.backend, label, 10.0).max(1.0);
-    let label_size = (10.0 * max_label_w / measured).clamp(8.0, 10.0);
+    let font = if inset { 11.0 } else { 10.0 };
+    let measured = text_metrics::measure_chrome(cx.backend, label, font).max(1.0);
+    let label_size = (font * max_label_w / measured).clamp(8.0, font);
     let label_layout = TextLayout::single_run(
         label,
         "system-ui",
@@ -375,7 +443,7 @@ fn paint_effect_row(
                 1.3,
             );
         }
-    } else {
+    } else if !inset {
         let value = effect.blur.clamp(0.0, 100.0);
         let track = Rect::xywh(
             rects.slider.origin.x,
@@ -459,7 +527,7 @@ fn paint_effect_row(
     );
     draw_icon(
         cx.backend,
-        Icon::Close,
+        if inset { Icon::Minus } else { Icon::Close },
         Point2D::new(
             rects.remove.origin.x + (rects.remove.size.x - 14.0) / 2.0,
             rects.remove.origin.y + (rects.remove.size.y - 14.0) / 2.0,

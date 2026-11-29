@@ -6,6 +6,8 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "effects.addInnerShadow" => "內陰影",
+        "effects.offset" => "位移",
         "settings.system.snapToPixelGrid" => "貼齊像素格線",
         "settings.system.snapToObjects" => "貼齊物件",
         "settings.system.fitBrowserOnActivate" => "啟用畫布上的瀏覽器時平移並縮放",

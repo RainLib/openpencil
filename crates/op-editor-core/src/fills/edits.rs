@@ -312,15 +312,46 @@ pub fn set_primary_stroke_hex(node: &mut PenNode, hex: &str) -> bool {
 /// shadow (`0 4px 8px rgba(0,0,0,0.25)`). `false` for variants that
 /// carry no `effects` field.
 pub fn push_drop_shadow(node: &mut PenNode) -> bool {
+    push_shadow(node, false)
+}
+
+/// Inner shadows are authored only where the canvas has a filled silhouette.
+/// Keep the gate shared by the Inspector menu and the mutator.
+pub fn node_supports_inner_shadow(node: &PenNode) -> bool {
+    match node {
+        PenNode::Frame(_) | PenNode::Rectangle(_) | PenNode::Polygon(_) => true,
+        PenNode::Ellipse(shape) => {
+            shape.inner_radius.unwrap_or(0.0) <= 0.001
+                && shape.sweep_angle.unwrap_or(360.0).abs() >= 359.9
+        }
+        PenNode::Path(path) => {
+            path.d
+                .as_deref()
+                .is_some_and(|d| d.bytes().any(|byte| matches!(byte, b'z' | b'Z')))
+                || (path.closed == Some(true)
+                    && path
+                        .anchors
+                        .as_ref()
+                        .is_some_and(|anchors| anchors.len() >= 3))
+        }
+        _ => false,
+    }
+}
+
+pub(crate) fn push_inner_shadow(node: &mut PenNode) -> bool {
+    push_shadow(node, true)
+}
+
+fn push_shadow(node: &mut PenNode, inner: bool) -> bool {
     let Some(effects) = node_effects_mut(node) else {
         return false;
     };
     effects.push(PenEffect::Shadow(ShadowBody {
-        inner: None,
+        inner: inner.then_some(true),
         visible: None,
         offset_x: 0.0,
         offset_y: 4.0,
-        blur: 8.0,
+        blur: if inner { 4.0 } else { 8.0 },
         spread: 0.0,
         color: "#00000040".to_string(),
     }));

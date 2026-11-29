@@ -438,7 +438,10 @@ pub fn editable_input_rects_with_interactions(
                 w,
                 visible.touch_controls,
             );
-            if !effect.kind.is_shader() {
+            if !effect.kind.is_shader()
+                && (effect.kind != super::property_panel::EffectKind::InnerShadow
+                    || visible.touch_controls)
+            {
                 rects.push((PropertyFocus::EffectRadius(index), row.value));
             }
             y += crate::widgets::property_panel_effects::EFFECT_ROW_HEIGHT

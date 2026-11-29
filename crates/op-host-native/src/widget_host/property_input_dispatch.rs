@@ -6,7 +6,9 @@ use op_editor_ui::widgets::property_panel_commit as commit;
 
 impl WidgetHostNative {
     pub fn apply_workspace_property_tab(&mut self, backward: bool) -> bool {
-        if self.tab_primary_gradient(backward) {
+        if op_editor_ui::widgets::property_panel_inner_shadow::tab(self, backward)
+            || self.tab_primary_gradient(backward)
+        {
             return true;
         }
         let Some(current) = commit::workspace_tab_anchor(&self.editor_state, &self.layout_scene)

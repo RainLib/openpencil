@@ -205,6 +205,9 @@ pub fn apply_property_action(
         | A::SetInstanceComponent(_)
         | A::ComponentVariant(_) => Handled,
         A::SetPropertyTab(tab) => {
+            if *tab != op_editor_core::PropertyTab::Design {
+                op_editor_core::inner_shadow::close(state);
+            }
             state.editor_ui.set_property_tab(*tab);
             Handled
         }
@@ -657,47 +660,29 @@ pub fn apply_property_action(
             Handled
         }
         A::ToggleEffectAddPicker => {
+            op_editor_core::inner_shadow::close(state);
             state.editor_ui.toggle_effect_add_picker();
             Handled
         }
         A::AddEffect(kind) => {
-            use crate::widgets::property_panel_snapshot::EffectKind;
-            match kind {
-                EffectKind::Shadow => {
-                    state.add_drop_shadow_to_selected();
-                }
-                EffectKind::LayerBlur => {
-                    state.add_layer_blur_to_selected();
-                }
-                EffectKind::BackgroundBlur => {
-                    state.add_background_blur_to_selected();
-                }
-                EffectKind::ShaderAscii => {
-                    state.add_selected_shader_effect("shader_ascii");
-                }
-                EffectKind::ShaderAsciiMotion => {
-                    super::property_panel::ascii_motion::apply(state, action)
-                }
-                EffectKind::ShaderDispersion => {
-                    state.add_selected_shader_effect("shader_dispersion");
-                }
-                EffectKind::ShaderGlass => {
-                    state.add_selected_shader_effect("shader_glass");
-                }
-                EffectKind::ShaderCustom => {}
-            }
-            state.editor_ui.close_effect_add_picker();
+            super::property_panel_effects::add_effect(state, *kind);
+            Handled
+        }
+        A::OpenInnerShadow(index) => {
+            op_editor_core::inner_shadow::open(state, *index);
             Handled
         }
         A::SetEffectVisible(index, visible) => {
-            let _ = state.set_selected_effect_visible(*index, *visible);
+            op_editor_core::inner_shadow::set_visible(state, *index, *visible);
             Handled
         }
         A::RemoveEffect(index) => {
+            op_editor_core::inner_shadow::close(state);
             let _ = state.remove_selected_effect(*index);
             Handled
         }
         A::MoveEffect { from, to } => {
+            op_editor_core::inner_shadow::close(state);
             state.move_selected_effect(*from, *to);
             Handled
         }

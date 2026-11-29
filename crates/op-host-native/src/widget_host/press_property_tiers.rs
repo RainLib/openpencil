@@ -27,6 +27,15 @@ impl WidgetHostNative {
         let viewport_height = ctx.viewport_height;
         let in_git_panel = ctx.in_git_panel;
         if !in_git_panel {
+            if let Some(press) = op_editor_ui::widgets::property_panel_inner_shadow::press(
+                self,
+                (viewport_width, viewport_height),
+                Point2D::new(x, y),
+            ) {
+                return Some(self.finish_property_overlay_press(press));
+            }
+        }
+        if !in_git_panel {
             if let Some(handled) =
                 self.press_primary_gradient(x, y, viewport_width, viewport_height)
             {

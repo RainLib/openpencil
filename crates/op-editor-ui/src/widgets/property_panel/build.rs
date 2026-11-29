@@ -216,6 +216,11 @@ impl PropertyPanel {
             {
                 effect.focused_from_canvas = true;
             }
+            if let Some(effect) = op_editor_core::inner_shadow::index(state)
+                .and_then(|index| snapshot.effects.get_mut(index))
+            {
+                effect.focused_from_canvas = true;
+            }
             if let Some(notice) = &state.editor_ui.shader_fill_notice {
                 if notice.node == state.selection.anchor
                     && notice.revision == state.document_revision()
@@ -434,6 +439,7 @@ impl PropertyPanel {
                 .then(|| super::ascii_motion::Values::for_editor(state))
                 .flatten(),
             can_edit_ascii_motion: state.can_edit_ascii_motion(),
+            can_add_inner_shadow: state.can_add_inner_shadow_to_selected(),
             move_alignment,
             move_alignment_focus: if move_alignment {
                 super::alignment_input::focused(state)

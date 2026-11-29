@@ -422,6 +422,7 @@ impl EditorState {
                 let _ = crate::fills::set_primary_gradient_stop_offset(node, index, value / 100.0);
             }
             PropertyFocus::GradientStopHex(_)
+            | PropertyFocus::InnerShadowColor(_)
             | PropertyFocus::LinearGradient(_)
             | PropertyFocus::ShaderEffectTexture(..)
             | PropertyFocus::AsciiMotion(_)
@@ -431,7 +432,6 @@ impl EditorState {
         }
         true
     }
-
     /// Set the selected Path's winding rule and record one undo step.
     pub fn set_selected_fill_rule(
         &mut self,

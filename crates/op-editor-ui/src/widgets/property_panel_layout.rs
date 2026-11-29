@@ -639,7 +639,16 @@ pub fn action_button_rects_with_fill_picker(
                     + super::property_panel_shader_body::effect_body_height(eff);
                 continue;
             }
-            let field = if matches!(eff.kind, crate::widgets::property_panel::EffectKind::Shadow) {
+            if eff.kind == super::property_panel::EffectKind::InnerShadow && !visible.touch_controls
+            {
+                out.push((
+                    PropertyPanelAction::OpenInnerShadow(ei),
+                    super::property_panel_effects::effect_name_rect(rects),
+                ));
+                y += EFFECT_ROW_HEIGHT + EFFECT_ROW_GAP;
+                continue;
+            }
+            let field = if eff.kind.is_shadow() {
                 op_editor_core::EffectField::Blur
             } else {
                 op_editor_core::EffectField::Radius

@@ -222,6 +222,7 @@ impl EditorState {
             self.editor_ui.image_panel.close_popovers();
             self.editor_ui.image_crop_editing = None;
             self.dismiss_ascii_effect_inspector();
+            crate::inner_shadow::close(self);
             self.editor_ui.inspector_alignment_focus = None;
             self.editor_ui.path_context_focus = None;
             self.editor_ui.path_appearance_focus = None;
@@ -238,6 +239,7 @@ impl EditorState {
         self.editor_ui.image_panel.close_popovers();
         self.editor_ui.image_crop_editing = None;
         self.dismiss_ascii_effect_inspector();
+        crate::inner_shadow::close(self);
         self.editor_ui.inspector_alignment_focus = None;
         self.editor_ui.path_context_focus = None;
         self.editor_ui.path_appearance_focus = None;
@@ -257,6 +259,7 @@ impl EditorState {
         }
         self.editor_ui.image_crop_editing = None;
         self.dismiss_ascii_effect_inspector();
+        crate::inner_shadow::close(self);
         self.editor_ui.inspector_alignment_focus = None;
         self.editor_ui.path_context_focus = None;
         self.editor_ui.path_appearance_focus = None;
@@ -284,6 +287,7 @@ impl EditorState {
         if self.selection.anchor != next_anchor || self.selection.set != ids {
             self.editor_ui.image_panel.close_popovers();
             self.dismiss_ascii_effect_inspector();
+            crate::inner_shadow::close(self);
             self.editor_ui.inspector_alignment_focus = None;
             self.editor_ui.path_context_focus = None;
             self.editor_ui.path_appearance_focus = None;

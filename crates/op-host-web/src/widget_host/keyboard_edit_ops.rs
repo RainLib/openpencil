@@ -197,6 +197,17 @@ impl WidgetHost {
     /// `(dx, dy)` document px. Shift-arrow callers pass 10 px;
     /// plain arrows pass 1 px.
     pub fn apply_nudge(&mut self, dx: f32, dy: f32) -> bool {
+        if dx == 0.0
+            && dy != 0.0
+            && op_editor_ui::widgets::property_panel_inner_shadow::step(
+                &mut self.editor_state,
+                -dy,
+                self.now_ms,
+            )
+        {
+            self.mark_dirty();
+            return true;
+        }
         if self.step_primary_gradient_format(dy) {
             return true;
         }

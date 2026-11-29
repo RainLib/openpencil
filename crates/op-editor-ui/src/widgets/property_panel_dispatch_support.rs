@@ -34,6 +34,36 @@ pub fn focus_effect_param(
     ui.property_draft_select_all = false;
     state.editor_ui.effect_param_focus =
         Some(op_editor_core::editor_ui_state::EffectParamFocus { effect, field });
+    if op_editor_core::inner_shadow::index(state) == Some(effect) {
+        state.ui.property_input.select_all();
+        state.ui.property_draft_select_all = true;
+    }
+}
+
+pub(crate) fn commit_effect_param(
+    state: &mut EditorState,
+    focus: op_editor_core::editor_ui_state::EffectParamFocus,
+    value: f32,
+) {
+    if state.ui.inner_shadow_inspector.is_some() {
+        op_editor_core::inner_shadow::commit_param(state, focus.effect, focus.field, value);
+        return;
+    }
+    let id = state.selection.anchor.clone();
+    if !id.is_real() || !value.is_finite() {
+        return;
+    }
+    let instance = state.begin_instance_write_for_anchor();
+    state.commit_history();
+    state.apply(op_editor_core::EditorCommand::SetEffectParam {
+        node_id: id,
+        index: focus.effect as u32,
+        field: focus.field,
+        value,
+    });
+    if let Some(instance) = instance {
+        state.finish_instance_write(instance);
+    }
 }
 
 /// Platform work a Code-panel action still needs after

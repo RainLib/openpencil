@@ -154,6 +154,7 @@ impl EditorState {
         // discards unsubmitted text without applying a property change.
         crate::host_escape_transitions::escape_property_focus(self);
         crate::host_escape_transitions::escape_effect_param_focus(self);
+        crate::inner_shadow::discard(self);
         self.ui.property_geometry_initial = None;
         self.ui.scale_inspector.button_focus = None;
         self.ui.scale_inspector.close_presets(0, true);

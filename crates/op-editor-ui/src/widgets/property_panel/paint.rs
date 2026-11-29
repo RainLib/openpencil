@@ -532,7 +532,7 @@ impl Widget for PropertyPanel {
                     &self.labels,
                     menu,
                     self.effect_add_menu_hover,
-                    self.can_edit_ascii_motion,
+                    self.effect_add_options(),
                 );
             }
         }

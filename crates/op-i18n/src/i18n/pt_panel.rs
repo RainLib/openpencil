@@ -6,6 +6,8 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "effects.addInnerShadow" => "Sombra interna",
+        "effects.offset" => "Deslocamento",
         "settings.system.snapToPixelGrid" => "Ajustar à grade de pixels",
         "settings.system.snapToObjects" => "Ajustar a objetos",
         "settings.system.fitBrowserOnActivate" => "Deslocar e ajustar o zoom da tela ao ativar o navegador",

@@ -40,8 +40,8 @@ use op_editor_core::PropertyFocus;
 // ceiling. They contribute inherent methods, so every existing call
 // site resolves unchanged.
 mod alignment;
-pub(crate) mod ascii_motion;
 pub(crate) mod alignment_input;
+pub(crate) mod ascii_motion;
 mod build;
 mod density;
 mod hit;
@@ -109,6 +109,7 @@ pub struct PropertyPanel {
     scale: Option<scale::ScaleView>,
     ascii_motion: Option<ascii_motion::Values>,
     can_edit_ascii_motion: bool,
+    can_add_inner_shadow: bool,
     move_alignment: bool,
     move_alignment_focus: Option<op_editor_core::AlignAction>,
     path_alignment: Option<path_alignment::PathAlignment>,

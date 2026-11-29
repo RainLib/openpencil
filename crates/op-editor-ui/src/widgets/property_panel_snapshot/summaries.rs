@@ -237,6 +237,7 @@ pub struct GradientStopSummary {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EffectKind {
     Shadow,
+    InnerShadow,
     LayerBlur,
     BackgroundBlur,
     ShaderAscii,
@@ -251,6 +252,7 @@ impl EffectKind {
     pub fn label(self) -> &'static str {
         match self {
             EffectKind::Shadow => "Shadow",
+            EffectKind::InnerShadow => "Inner Shadow",
             EffectKind::LayerBlur => "Layer Blur",
             EffectKind::BackgroundBlur => "Background Blur",
             EffectKind::ShaderAscii => "ASCII",
@@ -259,6 +261,10 @@ impl EffectKind {
             EffectKind::ShaderGlass => "Backdrop glass",
             EffectKind::ShaderCustom => "Shader effect",
         }
+    }
+
+    pub const fn is_shadow(self) -> bool {
+        matches!(self, Self::Shadow | Self::InnerShadow)
     }
 
     pub fn is_shader(self) -> bool {
@@ -312,7 +318,11 @@ impl EffectSummary {
         match e {
             PenEffect::Shadow(s) => EffectSummary {
                 focused_from_canvas: false,
-                kind: EffectKind::Shadow,
+                kind: if s.inner == Some(true) {
+                    EffectKind::InnerShadow
+                } else {
+                    EffectKind::Shadow
+                },
                 visible: s.visible != Some(false),
                 offset_x: s.offset_x,
                 offset_y: s.offset_y,

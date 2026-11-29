@@ -2,12 +2,14 @@
 
 #[test]
 fn task9_keys_exist_in_every_locale_table() {
-    const KEYS: [&str; 7] = [
+    const KEYS: [&str; 8] = [
         "property.cornerPerCorner",
         "property.mixed",
         "fill.ruleNonzero",
         "fill.ruleEvenodd",
         "effects.addShadow",
+        "effects.addInnerShadow",
+        "effects.offset",
         "effects.addLayerBlur",
         "effects.addBackgroundBlur",
     ];

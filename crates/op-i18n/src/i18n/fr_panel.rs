@@ -6,6 +6,8 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "effects.addInnerShadow" => "Ombre intérieure",
+        "effects.offset" => "Décalage",
         "settings.system.snapToPixelGrid" => "Aligner sur la grille de pixels",
         "settings.system.snapToObjects" => "Aligner sur les objets",
         "settings.system.fitBrowserOnActivate" => "Ajuster la vue du canevas à l’activation du navigateur",

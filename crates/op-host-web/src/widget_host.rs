@@ -199,6 +199,8 @@ mod property_focus_press;
 mod property_hover_tests;
 #[cfg(test)]
 mod property_input_tests;
+#[cfg(test)]
+mod inner_shadow_tests;
 mod property_layout_dispatch;
 #[cfg(test)]
 mod property_panel_press_tests;
