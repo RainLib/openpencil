@@ -128,3 +128,10 @@ sessions. Opening or creating another file parks the previous editing
 state. Two equally named files on separate paths were switched and saved
 through the actual desktop action router. The Web gallery remains as a
 single editing session.
+
+## R164 authenticated snapshot feedback
+
+[The read-only review contract](snapshot-review.md) records the real
+snapshot route, normalized pins, replies, owner resolution, and safe
+inspection data. It is separate from the editable Web preview. The
+interactive short rail is being integrated on that route.

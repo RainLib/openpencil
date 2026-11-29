@@ -8,6 +8,9 @@ use crate::web_canvas_server::{
     tenant_store::TenantStore,
 };
 
+#[path = "thread_tests.rs"]
+mod threads;
+
 const HOST: &str = "127.0.0.1:39420";
 const ORIGIN: &str = "http://127.0.0.1:39420";
 

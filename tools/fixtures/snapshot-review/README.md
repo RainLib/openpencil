@@ -89,8 +89,12 @@ done
 
 Run the router regressions with `cargo test --locked -p op-host-services --lib web_canvas_server::review::tests`. Close both disposable browser profiles and stop only the fixture daemon (`kill "$review_daemon"`) when finished.
 
+## Anchored thread API replay
+
+After building the same daemon, `node tools/fixtures/snapshot-review/verify-thread-api.mjs target/debug/op-host-web-server "$receipt_file"` starts and cleans up its own daemon and disposable identities. It checks a real anchor on v1, reply, owner resolve and reopen, visible-layer and color inspection, blocked download, no change to the draft or frozen PNG, stale versions, and revocation. The API accepts unanchored comments as before. The coordinates, when provided, are fractions of the published image and remain bound to that version.
+
 ## Boundaries
 
 - This is a private, explicitly enabled loopback review lane. It neither creates accounts nor changes online live-canvas access grants. Enter an existing exact account ID and deliver the local URL yourself. The recipient has to authenticate as that identity.
 - The raster uses the active page. An allowed source download includes the entire frozen editable document, including hidden layers and other pages. Images and timed media, including component image fills, are not packaged, so these documents are rejected instead of reading external files. Use vector/text fixtures.
-- Feedback is plain text attached to its reviewed version, not comments on the live canvas. This lane publishes one current version per link. Updating the same link replaces preview/source. Revoking or stopping the daemon blocks future requests, not already opened or downloaded copies.
+- Feedback is review-scoped plain text, optionally pinned to its reviewed image. It is never applied to the live canvas. This lane publishes one current version per link. Updating the same link replaces preview/source. Earlier comments keep their reviewed version and are not remapped to the new image. Revoking or stopping the daemon blocks future requests, not already opened or downloaded copies.

@@ -5,11 +5,12 @@ use std::sync::{Arc, MutexGuard};
 
 use serde::Serialize;
 
-use super::{Error, Policy, Reviews};
+use super::projection::CanvasProjection;
+use super::{Anchor, Error, Policy, Resolution, Reviews};
 use crate::web_canvas_server::tenant_auth::ResolvedIdentity;
 
 const MAX_REVIEWS: usize = 24;
-const MAX_COMMENTS: usize = 100;
+const MAX_FEEDBACK_MESSAGES: usize = 100;
 
 pub(super) struct Capture {
     pub title: String,
@@ -17,6 +18,7 @@ pub(super) struct Capture {
     pub live_version: u64,
     pub preview: Arc<[u8]>,
     pub source: Arc<[u8]>,
+    pub canvas: CanvasProjection,
 }
 
 pub(super) struct Review {
@@ -33,6 +35,16 @@ pub(super) struct Review {
 struct Comment {
     id: usize,
     version: u32,
+    author: String,
+    text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    anchor: Option<Anchor>,
+    resolved: bool,
+    replies: Vec<CommentReply>,
+}
+
+#[derive(Clone, Serialize)]
+struct CommentReply {
     author: String,
     text: String,
 }
@@ -52,6 +64,8 @@ pub(super) struct ReviewView {
     can_comment: bool,
     can_download: bool,
     comments: Vec<Comment>,
+    #[serde(flatten)]
+    canvas: CanvasProjection,
 }
 
 impl Review {
@@ -69,6 +83,7 @@ impl Review {
             can_comment: owner || self.policy.allow_comments,
             can_download: owner || self.policy.allow_download,
             comments: self.comments.clone(),
+            canvas: self.capture.canvas.clone(),
         }
     }
 
@@ -88,6 +103,30 @@ impl Review {
         } else {
             Err(Error::VersionChanged)
         }
+    }
+
+    fn can_append_feedback(&self, who: &ResolvedIdentity, version: u32) -> Result<bool, Error> {
+        let owner = self.owner(who)?;
+        if !owner && !self.policy.allow_comments {
+            return Err(Error::CommentsDisabled);
+        }
+        self.check_version(version)?;
+        let count = self
+            .comments
+            .iter()
+            .map(|thread| 1 + thread.replies.len())
+            .sum::<usize>();
+        if count >= MAX_FEEDBACK_MESSAGES {
+            return Err(Error::Capacity);
+        }
+        Ok(owner)
+    }
+
+    fn thread(&mut self, comment_id: usize) -> Result<&mut Comment, Error> {
+        self.comments
+            .iter_mut()
+            .find(|thread| thread.id == comment_id)
+            .ok_or(Error::ThreadNotFound)
     }
 }
 
@@ -198,24 +237,55 @@ impl Reviews {
         who: &ResolvedIdentity,
         version: u32,
         text: String,
+        anchor: Option<Anchor>,
     ) -> Result<ReviewView, Error> {
         let mut entries = self.lock()?;
         let review = entries.get_mut(id).ok_or(Error::NotFound)?;
-        let owner = review.owner(who)?;
-        if !owner && !review.policy.allow_comments {
-            return Err(Error::CommentsDisabled);
-        }
-        review.check_version(version)?;
-        if review.comments.len() >= MAX_COMMENTS {
-            return Err(Error::Capacity);
-        }
+        let owner = review.can_append_feedback(who, version)?;
         review.comments.push(Comment {
             id: review.comments.len() + 1,
             version,
             author: who.display_name.clone(),
             text,
+            anchor,
+            resolved: false,
+            replies: Vec::new(),
         });
         Ok(review.view(id, owner))
+    }
+
+    pub(super) fn reply(
+        &self,
+        id: &str,
+        who: &ResolvedIdentity,
+        version: u32,
+        comment_id: usize,
+        text: String,
+    ) -> Result<ReviewView, Error> {
+        let mut entries = self.lock()?;
+        let review = entries.get_mut(id).ok_or(Error::NotFound)?;
+        let owner = review.can_append_feedback(who, version)?;
+        review.thread(comment_id)?.replies.push(CommentReply {
+            author: who.display_name.clone(),
+            text,
+        });
+        Ok(review.view(id, owner))
+    }
+
+    pub(super) fn resolve(
+        &self,
+        id: &str,
+        who: &ResolvedIdentity,
+        resolution: Resolution,
+    ) -> Result<ReviewView, Error> {
+        let mut entries = self.lock()?;
+        let review = entries.get_mut(id).ok_or(Error::NotFound)?;
+        if !review.owner(who)? {
+            return Err(Error::OwnerRequired);
+        }
+        review.check_version(resolution.version)?;
+        review.thread(resolution.comment_id)?.resolved = resolution.resolved;
+        Ok(review.view(id, true))
     }
 
     pub(super) fn revoke(

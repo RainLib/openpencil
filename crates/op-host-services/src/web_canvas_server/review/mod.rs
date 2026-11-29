@@ -1,6 +1,7 @@
 //! Authenticated, loopback-only snapshot reviews. Not live tenant sharing.
 
 mod capture;
+mod projection;
 mod store;
 
 use std::collections::HashMap;
@@ -87,6 +88,38 @@ struct Version {
 struct Feedback {
     version: u32,
     text: String,
+    #[serde(default)]
+    anchor: Option<Anchor>,
+}
+
+/// A point on the published raster, independent of any reviewer camera.
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Anchor {
+    x: f64,
+    y: f64,
+}
+
+impl Anchor {
+    fn inside(self) -> bool {
+        (0.0..=1.0).contains(&self.x) && (0.0..=1.0).contains(&self.y)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Reply {
+    version: u32,
+    comment_id: usize,
+    text: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Resolution {
+    version: u32,
+    comment_id: usize,
+    resolved: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -98,6 +131,7 @@ enum Error {
     OwnerRequired,
     DownloadDisabled,
     CommentsDisabled,
+    ThreadNotFound,
     VersionChanged,
     PayloadTooLarge,
     ArtifactTooLarge,
@@ -114,9 +148,10 @@ impl Error {
             Self::BadRequest => ("400 Bad Request", "invalid-review-request", "Check the account ID, version and review fields."),
             Self::WrongMethod => ("405 Method Not Allowed", "review-method-not-allowed", "This method is not allowed for the review route."),
             Self::InvalidAuthority => ("403 Forbidden", "review-local-origin-required", "Local reviews require their configured loopback origin."),
-            Self::OwnerRequired => ("403 Forbidden", "review-owner-required", "Only the publishing owner can update or revoke this review."),
+            Self::OwnerRequired => ("403 Forbidden", "review-owner-required", "Only the publishing owner can manage this review or resolve its threads."),
             Self::DownloadDisabled => ("403 Forbidden", "review-download-disabled", "The owner has not allowed downloading the design."),
             Self::CommentsDisabled => ("403 Forbidden", "review-comments-disabled", "The owner has not allowed posting comments."),
+            Self::ThreadNotFound => ("404 Not Found", "review-thread-not-found", "This feedback thread is no longer available."),
             Self::VersionChanged => ("409 Conflict", "review-version-changed", "This snapshot changed. Reload the current version and retry."),
             Self::PayloadTooLarge => ("413 Payload Too Large", "review-request-too-large", "This review request is too large."),
             Self::ArtifactTooLarge => ("413 Payload Too Large", "review-artifact-too-large", "The design or its preview is too large for this local review."),
@@ -291,13 +326,28 @@ impl Reviews {
             }
             ("POST", "comment") => {
                 let feedback: Feedback = body(req)?;
-                let text = feedback.text.trim();
-                if text.is_empty() || text.chars().count() > 1000 {
+                if feedback.anchor.is_some_and(|anchor| !anchor.inside()) {
                     return Err(Error::BadRequest);
                 }
+                let text = feedback_text(&feedback.text)?;
                 Ok(Response::json(
                     "201 Created",
-                    &self.comment(id, who, feedback.version, text.to_owned())?,
+                    &self.comment(id, who, feedback.version, text, feedback.anchor)?,
+                ))
+            }
+            ("POST", "reply") => {
+                let reply: Reply = body(req)?;
+                let text = feedback_text(&reply.text)?;
+                Ok(Response::json(
+                    "201 Created",
+                    &self.reply(id, who, reply.version, reply.comment_id, text)?,
+                ))
+            }
+            ("POST", "resolve") => {
+                let resolution: Resolution = body(req)?;
+                Ok(Response::json(
+                    "200 OK",
+                    &self.resolve(id, who, resolution)?,
                 ))
             }
             ("POST", "revoke") => {
@@ -352,6 +402,14 @@ fn body<T: DeserializeOwned>(req: &HttpRequest) -> std::result::Result<T, Error>
         return Err(Error::BadRequest);
     }
     serde_json::from_str(&req.body).map_err(|_| Error::BadRequest)
+}
+
+fn feedback_text(value: &str) -> std::result::Result<String, Error> {
+    let value = value.trim();
+    if value.is_empty() || value.chars().count() > 1000 {
+        return Err(Error::BadRequest);
+    }
+    Ok(value.to_owned())
 }
 
 #[cfg(test)]

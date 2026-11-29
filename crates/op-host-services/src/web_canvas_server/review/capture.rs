@@ -40,15 +40,17 @@ pub(super) fn current(registry: &TenantRegistry, who: &ResolvedIdentity) -> Resu
     if !side.is_finite() || side <= 0.0 {
         return Err(Error::PreviewUnavailable);
     }
+    let scale = (PREVIEW_SIDE / side).clamp(0.5, 1.0);
     let preview = op_render_export::render_page_raster_bytes(
         page,
         op_render_export::RasterFormat::Png,
-        (PREVIEW_SIDE / side).min(1.0),
+        scale,
     )
     .map_err(|_| Error::PreviewUnavailable)?;
     if preview.len() > MAX_ARTIFACT_BYTES {
         return Err(Error::ArtifactTooLarge);
     }
+    let canvas = super::projection::for_preview(&doc, &raw, page, &theme, bounds, scale, &preview);
     Ok(Capture {
         title: label(doc.name.as_deref(), "Untitled design"),
         page: label(
@@ -61,6 +63,7 @@ pub(super) fn current(registry: &TenantRegistry, who: &ResolvedIdentity) -> Resu
         live_version,
         preview: preview.into(),
         source: source.into(),
+        canvas,
     })
 }
 
