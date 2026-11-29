@@ -29,6 +29,11 @@ actual row geometry, rewrites one hex and one opacity, hides and removes
 only the selected paint, steps both ways through history, saves and opens
 the same file in a new process.
 
+The [release receipt](release-receipt.json) records the same optimized Web
+package at 1100 × 760 and 1440 × 960. All seven masks match in each view,
+including the independently hidden paint and the cold-opened file. The
+comparison uses a three-level tolerance per RGB channel.
+
     bash scripts/cargo-local-verify.sh test --locked \
       -p op-editor-core -p op-editor-ui -p op-pen-loader --lib path_stroke
     bash scripts/cargo-local-verify.sh test --locked -p op-render-export \

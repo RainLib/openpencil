@@ -41,6 +41,10 @@ Chat. It checks that the left transcript and the 280 px right review dock
 remain visible and that the catalogue stays at 40%. When given an output
 directory it saves this empty review state as `library-chat-comments.png`,
 separately from the Components search result and populated comment image.
+The [reference comparison](review-layout-gap.json) records one remaining
+alignment error. At the same logical viewport, the local-only scope row
+pushes the empty-state circle 23.5 CSS px below the supplied Pen screenshot.
+The two side panels and 40% framing remain in the measured positions.
 
 File → Save as uses the ordinary Blob download with the localized copy
 name (`OpenPencil Starter Copy.op` in English). This is ordinary editable

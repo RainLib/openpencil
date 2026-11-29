@@ -1,0 +1,58 @@
+{
+  "source": "User-provided Pen desktop screenshot, measured in CSS pixels",
+  "pen": {
+    "dpr": 2,
+    "viewport": [
+      1280,
+      1130
+    ],
+    "circleBoundsCss": [
+      1114,
+      168.5,
+      1150,
+      204.5
+    ],
+    "circleFillRgb": [
+      45,
+      45,
+      48
+    ],
+    "sha256": "95e531014c058add2b7bafc810212894ac273f53642894dfcd1291d96f57caa1"
+  },
+  "web": {
+    "dpr": 1,
+    "viewport": [
+      1280,
+      1130
+    ],
+    "circleBoundsCss": [
+      1114,
+      192,
+      1150,
+      228
+    ],
+    "circleFillRgb": [
+      49,
+      49,
+      51
+    ],
+    "sha256": "240dce9e017ade9c99d8ce17ea549619e248118c14d8bf2a62f3889baa2690ed"
+  },
+  "editorSha256": "62163df26e56f56ce08d1a983609414f778f1d7b76a2c2d594f130fd97ae9757",
+  "reviewLayout": {
+    "chat": [
+      8,
+      99,
+      386,
+      1122
+    ],
+    "comments": [
+      992,
+      56,
+      1272,
+      1122
+    ],
+    "zoom": "40%"
+  },
+  "emptyCircleOffsetCssY": 23.5
+}

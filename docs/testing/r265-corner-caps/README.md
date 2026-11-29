@@ -30,6 +30,14 @@ The largest estimated coverage difference is 0.305. This is not evidence
 that every arbitrary curve, pattern, or GPU driver is identical. The
 document keeps its dash array and original paint and geometry fields.
 
+The [optimized package receipt](release-receipt.json) records 34 exact
+File SVG masks and 36 exact CanvasKit masks, including the live cadence
+edit and Undo. The same package passed supported Canvas Play at DPR 1/2,
+two-width Chat, and the document-backed library's review and editable-copy
+workflow. Its editor Wasm measured 6,284,949 gzip bytes with no `env.*`
+imports. Packaging shortened only the matched private Wasm and JS import
+keys. There is no change to the Rust release profile or 6 MiB gate.
+
 ## Replay
 
     OPENPENCIL_PEN_STROKE_CAPTURE="$PWD/target/pen-alignment-workspace/r265-product" \

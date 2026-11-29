@@ -16,6 +16,10 @@ cut works before navigation, and B's cyan cut and orange Backdrop both
 work once B settles. See the actual [before](before.png), [mid-Fade](mid.png)
 and [settled](after.png) frames.
 
+The [optimized R264/R265 build](../r265-corner-caps/release-receipt.json)
+reproduced it. All six intermediate Backdrop samples matched, but none
+of the four early overlap samples contained the expected two Object cuts.
+
 The missing Web path is the dedicated Fade scene hook. The CanvasKit
 adapter binds Pen painters for settled Canvas content but does not
 override the Fade callback. Native R257 explicitly binds that callback
