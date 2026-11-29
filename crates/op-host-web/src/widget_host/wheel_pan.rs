@@ -38,6 +38,9 @@ impl WidgetHost {
         delta_mode: u32,
         modifiers: Modifiers,
     ) -> bool {
+        if self.locate_library_owns_input() {
+            return true;
+        }
         let professional = (delta_mode == 0
             && editor_workspace::active(&self.editor_state)
             && self.editor_state.editor_ui.embed == op_editor_core::EmbedHost::None)
@@ -586,6 +589,9 @@ impl WidgetHost {
         viewport_width: f32,
         viewport_height: f32,
     ) -> bool {
+        if self.locate_library_owns_input() {
+            return false;
+        }
         #[cfg(feature = "canvaskit")]
         if self.is_preview_active() {
             return false;

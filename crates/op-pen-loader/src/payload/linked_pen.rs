@@ -2,12 +2,18 @@
 //! native Pen libraries. This does not change normal File Open/Save.
 
 mod authoring;
+mod canvas;
+mod canvas_edits;
 mod catalogue;
 mod insertion;
 mod projection;
 mod styles;
 
 pub use authoring::{LinkedPenEdit, LinkedPenEditError, LinkedPenImportAddition};
+pub use canvas::{
+    linked_asset_libraries, source_slices, LinkedPenCanvas, LinkedPenCanvasError,
+    LinkedPenCanvasRevision, LinkedPenCanvasSnapshot, LinkedPenSavedRevision, LinkedPenSources,
+};
 pub use catalogue::{LinkedPenCatalogue, LinkedPenComponentAsset, LinkedPenLibraryAsset};
 pub use insertion::{LinkedPenInsertionIdentity, LinkedPenReferenceInsertion, LinkedPenRootList};
 
@@ -27,6 +33,40 @@ pub const MAX_DOCUMENT_BYTES: usize = 4 * 1024 * 1024;
 const MAX_IMPORTS: usize = 32;
 /// Maximum combined bytes a host may bind for one consumer.
 pub const MAX_BOUND_BYTES: usize = 16 * 1024 * 1024;
+
+/// A browser-only picker cannot supply a linked consumer's filesystem
+/// binding. Detect declarations (including malformed nonempty manifests)
+/// before falling back to loading a canonical shadow.
+pub fn declares_library_imports(src: &str) -> bool {
+    struct Probe;
+    impl<'de> Visitor<'de> for Probe {
+        type Value = bool;
+
+        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("a document object")
+        }
+
+        fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> Result<bool, M::Error> {
+            let mut found = false;
+            while let Some(key) = map.next_key::<String>()? {
+                if key == "imports" {
+                    let raw = map.next_value::<&serde_json::value::RawValue>()?.get();
+                    let empty = raw
+                        .strip_prefix('{')
+                        .and_then(|rest| rest.strip_suffix('}'))
+                        .is_some_and(|inner| inner.trim().is_empty());
+                    found |= !empty && raw != "null";
+                } else {
+                    map.next_value::<de::IgnoredAny>()?;
+                }
+            }
+            Ok(found)
+        }
+    }
+    serde_json::Deserializer::from_str(src)
+        .deserialize_map(Probe)
+        .unwrap_or(false)
+}
 
 /// Exact authored alias-to-relative-URI declarations. URIs are not accessed,
 /// joined, decoded, or normalized by the loader.
@@ -99,7 +139,8 @@ fn qualified_target(target: &str) -> Option<(&str, &str)> {
         .filter(|(alias, component)| valid_id(alias) && valid_id(component))
 }
 
-fn portable_uri(uri: &str) -> bool {
+/// The native manifest and local hosts accept literal downward paths only.
+pub fn portable_uri(uri: &str) -> bool {
     // Accept a literal downward relative path with optional `./`. Do not
     // guess at URI decoding, Windows paths, or parent-directory grants.
     let path = uri.strip_prefix("./").unwrap_or(uri);

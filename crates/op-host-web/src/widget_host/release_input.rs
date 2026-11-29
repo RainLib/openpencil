@@ -38,6 +38,9 @@ impl WidgetHost {
     pub fn apply_release_with_viewport(&mut self, viewport_w: f32, viewport_h: f32) -> bool {
         self.last_viewport_w = viewport_w;
         self.last_viewport_h = viewport_h;
+        if self.release_locate_library() {
+            return true;
+        }
         if self.release_selection_edit_gesture() {
             return true;
         }

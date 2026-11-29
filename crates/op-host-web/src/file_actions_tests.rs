@@ -562,3 +562,19 @@ fn export_download_file_name_joins_document_and_selected_node() {
     state.editor_ui.file_name_display = Some("re:port/v2.op".to_string());
     assert_eq!(export_download_file_name(&state), "re-port-v2-星图.png");
 }
+#[test]
+fn browser_picker_does_not_open_or_drop_an_unbound_pen_manifest() {
+    let source = r#"{"version":"2.26","imports":{"v":"./v.lib.pen"},"children":[]}"#;
+    assert_eq!(
+        super::ingest_op_source(source, &op_editor_core::EditorState::starter()).err(),
+        Some(super::DocumentIngestError::LinkedPenNeedsFileBinding)
+    );
+    let local = r#"{"version":"2.26","imports":{},"children":[]}"#;
+    assert!(super::ingest_op_source(local, &op_editor_core::EditorState::starter()).is_ok());
+    assert!(matches!(
+        super::parse_save_response(
+            r#"{"ok":false,"error":"Source cannot be overwritten", "linkedPen":true}"#
+        ),
+        Err(super::SavePayloadError::LinkedPen(_))
+    ));
+}

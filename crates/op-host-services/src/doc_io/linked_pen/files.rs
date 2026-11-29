@@ -2,11 +2,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
 
 use op_pen_loader::payload::linked_pen::{
-    LinkedPenDocument, LinkedPenError, LinkedPenIssue, PenImportManifest, MAX_BOUND_BYTES,
-    MAX_DOCUMENT_BYTES,
+    LinkedPenDocument, LinkedPenError, LinkedPenIssue, LinkedPenSources, PenImportManifest,
+    MAX_BOUND_BYTES, MAX_DOCUMENT_BYTES,
 };
 
 use super::super::atomic_file::{create_sibling_temp, replace_file};
@@ -120,11 +119,9 @@ fn read_regular_file(file: File, limit: usize) -> io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-pub(super) type Sources = BTreeMap<String, Rc<[u8]>>;
-
 #[derive(Clone, Default)]
 pub(super) struct Bindings {
-    pub(super) sources: Sources,
+    pub(super) sources: LinkedPenSources,
     pub(super) paths: BTreeMap<String, Vec<PathBuf>>,
     pub(super) issues: Vec<LinkedPenIssue>,
     pub(super) invalid_aliases: BTreeSet<String>,
@@ -282,6 +279,61 @@ fn library_path(root: &Path, consumer: &Path, declared: &Path) -> io::Result<Pat
         ));
     }
     Ok(canonical)
+}
+
+/// List real files through directory handles, never through a browser path.
+/// Only portable relative labels leave the daemon. Symlinks, other file
+/// types, and excessive depth / count are deliberately outside this picker.
+#[cfg(unix)]
+pub(crate) fn selectable_libraries(consumer: &Path) -> io::Result<Vec<String>> {
+    use rustix::fs::{openat, Dir, FileType, Mode, OFlags};
+
+    const MAX_CHOICES: usize = 128;
+    const MAX_ENTRIES: usize = 4096;
+    const MAX_SUBDIRS: usize = 128;
+    const MAX_DEPTH: usize = 6;
+    const DIRECTORY: OFlags = OFlags::RDONLY
+        .union(OFlags::DIRECTORY)
+        .union(OFlags::NOFOLLOW)
+        .union(OFlags::CLOEXEC);
+    let root = directory(consumer);
+    let mut pending = vec![(open_canonical_file(root, root)?, String::new(), 0)];
+    let mut entries_left = MAX_ENTRIES;
+    let mut subdirs_left = MAX_SUBDIRS;
+    let mut choices = Vec::new();
+    while let Some((parent, prefix, depth)) = pending.pop() {
+        for entry in Dir::read_from(&parent)? {
+            if entries_left == 0 || choices.len() == MAX_CHOICES {
+                break;
+            }
+            entries_left -= 1;
+            let entry = entry?;
+            let Ok(name) = entry.file_name().to_str() else {
+                continue;
+            };
+            if !op_pen_loader::payload::linked_pen::portable_uri(name) {
+                continue;
+            }
+            let relative = format!("{prefix}{name}");
+            match entry.file_type() {
+                FileType::Directory if depth < MAX_DEPTH && subdirs_left > 0 => {
+                    if let Ok(fd) = openat(&parent, entry.file_name(), DIRECTORY, Mode::empty()) {
+                        pending.push((fd.into(), format!("{relative}/"), depth + 1));
+                        subdirs_left -= 1;
+                    }
+                }
+                FileType::RegularFile if is_library_name(Path::new(name)) => {
+                    choices.push(relative);
+                }
+                _ => {}
+            }
+        }
+        if entries_left == 0 || choices.len() == MAX_CHOICES {
+            break;
+        }
+    }
+    choices.sort_unstable();
+    Ok(choices)
 }
 
 /// Check legacy/canonical desktop Save routes, including Save As before a

@@ -404,13 +404,15 @@ impl WidgetHost {
         center: Point2D,
     ) {
         use op_editor_core::editor_ui_state::left_assets::ComponentOrigin;
-        match origin {
-            ComponentOrigin::Document(id) => {
-                self.editor_state.insert_component_ref_at(id, center);
-            }
-            #[cfg(not(target_arch = "wasm32"))]
-            ComponentOrigin::Linked(_) => {}
+        if matches!(origin, ComponentOrigin::Linked(_))
+            && (!self.linked_pen_requires_native_save()
+                || !op_editor_core::editor_ui_state::left_assets::linked_library_pick_allowed(
+                    &self.editor_state,
+                ))
+        {
+            return;
         }
+        self.editor_state.insert_component_origin_at(origin, center);
     }
 }
 

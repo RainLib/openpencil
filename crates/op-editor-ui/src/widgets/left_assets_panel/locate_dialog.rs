@@ -1,4 +1,4 @@
-//! Native confirmation for a missing linked library. It queues the same
+//! Confirmation for a missing linked library. It queues the same
 //! scoped picker lane as Add; it never opens a file chooser itself.
 
 use accesskit::{Action, Node, NodeId, Role, Tree, TreeUpdate};

@@ -164,7 +164,7 @@ fn poll_version<C: RepaintContext + 'static>(
     fetch_busy: &Rc<Cell<bool>>,
     last_selection_key: &Rc<RefCell<Option<String>>>,
 ) {
-    if fetch_busy.get() {
+    if fetch_busy.get() || inner.borrow().host().web_pen_picker_busy() {
         return;
     }
     let pair = current_pair(&*inner.borrow());
@@ -300,6 +300,9 @@ fn apply_document_response<C: RepaintContext + 'static>(
         return;
     };
     let inner_ref = &mut *inner_mut;
+    if inner_ref.host().web_pen_picker_busy() {
+        return;
+    }
     // Apply-time re-check: a local edit may have landed while the fetch was
     // in flight; re-read the CURRENT pair and re-run `pull_allowed` before
     // taking any mutable borrow of the controller. Borrow ends at the end of
@@ -331,7 +334,21 @@ fn apply_document_response<C: RepaintContext + 'static>(
                     let scenario = next
                         .scenario
                         .resolve(host.editor_state().editor_ui.scenario);
-                    host.replace_document_from_sync(next.document, undoable);
+                    let pen = next.pen_file.and_then(|value| {
+                        serde_json::from_value::<crate::widget_host::WebPenSnapshot>(value).ok()
+                    });
+                    let old_binding = host.web_pen_binding_id();
+                    let new_binding = pen.as_ref().map(|file| file.binding_id.as_str());
+                    let binding_changed = old_binding != new_binding;
+                    let same_bound_document = old_binding.is_some()
+                        && !binding_changed
+                        && host.editor_state().doc == next.document;
+                    if !same_bound_document {
+                        host.replace_document_from_sync(
+                            next.document,
+                            undoable && !binding_changed,
+                        );
+                    }
                     let state = host.editor_state_mut();
                     state.project_images = next.project_images;
                     if let Some(name) = next.project_file_name {
@@ -365,7 +382,8 @@ fn apply_document_response<C: RepaintContext + 'static>(
                             imported_from,
                         },
                     );
-                    if !undoable {
+                    host.mount_web_pen(pen);
+                    if !undoable || binding_changed {
                         host.anchor_initial_document_in_canvas(viewport_w, viewport_h);
                     }
                     inner_ref.repaint().is_ok()
@@ -449,6 +467,9 @@ fn push_document_if_changed<C: RepaintContext + 'static>(
         let Ok(mut b) = inner.try_borrow_mut() else {
             return;
         };
+        if b.host().web_pen_picker_busy() {
+            return;
+        }
         // The live pair decides pushes, not this hint. A held gradient drag
         // still must never serialize its transient preview.
         let _ = b.host_mut().take_doc_sync_dirty();
@@ -712,8 +733,8 @@ thread_local! {
 #[path = "live_sync_controller.rs"]
 mod live_sync_controller;
 pub(crate) use live_sync_controller::{
-    acknowledge_daemon_save, daemon_save_sync_context, mark_bound_file_edit, SharedSync,
-    SyncController,
+    acknowledge_daemon_save, acknowledge_pen_stage, daemon_pen_picker_version,
+    daemon_save_sync_context, mark_bound_file_edit, SharedSync, SyncController,
 };
 // Spine-local: the two identity pairs every gating decision here is keyed on.
 use live_sync_controller::{current_oversize_identity, current_pair};

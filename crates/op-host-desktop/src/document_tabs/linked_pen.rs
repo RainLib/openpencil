@@ -1,7 +1,6 @@
 //! Desktop ownership and persistence routing for linked Pen tab bindings.
 
 use super::*;
-use op_editor_core::editor_ui_state::left_assets::{LinkedAssetComponent, LinkedAssetLibrary};
 
 impl DesktopApp {
     pub(super) fn set_active_linked_pen(&mut self, session: Option<LinkedPenSession>) {
@@ -20,25 +19,9 @@ impl DesktopApp {
             return;
         };
         let project = session.canvas_projector();
-        let libraries = session
-            .library_catalogue()
-            .into_iter()
-            .map(|library| LinkedAssetLibrary {
-                alias: library.alias,
-                relative_uri: library.relative_uri,
-                available: library.available,
-                components: library
-                    .components
-                    .into_iter()
-                    .map(|asset| LinkedAssetComponent {
-                        target: asset.target,
-                        name: asset.name,
-                        width: asset.width,
-                        height: asset.height,
-                    })
-                    .collect(),
-            })
-            .collect();
+        let libraries = op_pen_loader::payload::linked_pen::linked_asset_libraries(
+            &session.library_catalogue(),
+        );
         self.host.bind_linked_pen_projection(project, libraries);
     }
 

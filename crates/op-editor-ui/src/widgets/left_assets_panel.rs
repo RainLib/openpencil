@@ -1,10 +1,9 @@
-//! The desktop rail's document origins and UI kit library. Paint, pointer,
+//! The editor rail's document origins and UI kit library. Paint, pointer,
 //! keyboard and assistive actions are all projections of this layout.
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use op_editor_core::editor_ui_state::left_assets::ComponentOrigin;
-#[cfg(not(target_arch = "wasm32"))]
 use op_editor_core::editor_ui_state::left_assets::{
     LeftAssetsState, LinkedLibraryPickScope, MissingLinkedLibrary,
 };
@@ -18,13 +17,10 @@ mod input;
 pub use input::{
     blur_pointer, host_action, host_hover, host_key, host_press, host_release, scroll, text,
 };
-#[cfg(not(target_arch = "wasm32"))]
 mod linked;
-#[cfg(not(target_arch = "wasm32"))]
 pub use linked::{
     file_name as linked_library_file_name, link_picker_at, linked_picker_surface_available,
 };
-#[cfg(not(target_arch = "wasm32"))]
 pub mod locate_dialog;
 mod placement;
 pub use placement::{paint_drop_target, track_component_placement};
@@ -78,13 +74,10 @@ fn t(state: &EditorState, key: &'static str) -> &'static str {
 #[derive(Clone)]
 enum Item {
     Heading,
-    #[cfg(not(target_arch = "wasm32"))]
     LinkedHeading(LinkedLibraryPickScope),
     Caption,
     Origin(ComponentOrigin),
-    #[cfg(not(target_arch = "wasm32"))]
     LinkedLibrary(String),
-    #[cfg(not(target_arch = "wasm32"))]
     MissingLibrary {
         alias: String,
         relative_uri: String,
@@ -99,16 +92,12 @@ impl Item {
     fn id(&self) -> Option<u64> {
         Some(match self {
             Self::Heading | Self::Caption => return None,
-            #[cfg(not(target_arch = "wasm32"))]
             Self::LinkedHeading(scope) => linked::picker_id(*scope),
             Self::Browse => BROWSE_ID,
             Self::Import => IMPORT_ID,
             Self::Origin(ComponentOrigin::Document(id)) => row_id(false, id.as_str()),
-            #[cfg(not(target_arch = "wasm32"))]
             Self::Origin(ComponentOrigin::Linked(target)) => linked::row_id(false, target),
-            #[cfg(not(target_arch = "wasm32"))]
             Self::LinkedLibrary(_) => return None,
-            #[cfg(not(target_arch = "wasm32"))]
             Self::MissingLibrary { target, .. } => linked::missing_row_id(target.as_ref()?),
             Self::Kit(id) => row_id(true, id),
         })
@@ -117,10 +106,8 @@ impl Item {
     fn icon(&self) -> Option<Icon> {
         Some(match self {
             Self::Heading | Self::Caption => return None,
-            #[cfg(not(target_arch = "wasm32"))]
             Self::LinkedHeading(_) => return None,
             Self::Browse | Self::Kit(_) => Icon::Library,
-            #[cfg(not(target_arch = "wasm32"))]
             Self::LinkedLibrary(_) | Self::MissingLibrary { .. } => Icon::Library,
             Self::Import => Icon::Upload,
             Self::Origin(_) => Icon::Component,
@@ -128,7 +115,6 @@ impl Item {
     }
 
     fn is_link_picker(&self) -> bool {
-        #[cfg(not(target_arch = "wasm32"))]
         {
             matches!(self, Self::LinkedHeading(_))
         }
@@ -142,8 +128,7 @@ impl Item {
         matches!(self, Self::Heading) || self.is_link_picker()
     }
 
-    fn is_native_picker_target(&self) -> bool {
-        #[cfg(not(target_arch = "wasm32"))]
+    fn is_bound_picker_target(&self) -> bool {
         if matches!(
             self,
             Self::MissingLibrary {
@@ -320,7 +305,6 @@ impl Panel {
                 None,
             );
         }
-        #[cfg(not(target_arch = "wasm32"))]
         self.linked_components(state, &terms);
         if self.rows.len() == start {
             self.push(Item::Caption, t(state, "leftAssets.noMatches"), None);
@@ -328,7 +312,6 @@ impl Panel {
     }
 
     fn libraries(&mut self, state: &EditorState) {
-        #[cfg(not(target_arch = "wasm32"))]
         self.linked_libraries(state);
         self.push(Item::Import, t(state, "leftAssets.import"), None);
         self.push(Item::Browse, t(state, "leftAssets.browse"), None);
@@ -480,7 +463,6 @@ pub fn paint(
                 crate::workspace_accessibility::paint_focus(cx.backend, target, 6.0, theme);
             }
         }
-        #[cfg(not(target_arch = "wasm32"))]
         if matches!(row.item, Item::MissingLibrary { .. }) {
             let size = 12.0_f32.min(rect.size.x * 0.2);
             draw_icon(

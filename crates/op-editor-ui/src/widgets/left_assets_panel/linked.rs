@@ -1,4 +1,4 @@
-//! Native linked-library rows. These come from the active file session, not
+//! Linked-library rows. These come from the active file session, not
 //! the kit browser or the renderer's expanded document.
 
 use op_editor_core::editor_ui_state::left_assets::{

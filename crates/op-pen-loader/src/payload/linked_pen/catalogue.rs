@@ -11,7 +11,7 @@ use super::{
     LinkedPenError, LinkedPenInsertionIdentity, LinkedReferenceProblem,
 };
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct LinkedPenLibraryAsset {
     pub alias: String,
     pub relative_uri: String,
@@ -19,7 +19,7 @@ pub struct LinkedPenLibraryAsset {
     pub components: Vec<LinkedPenComponentAsset>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct LinkedPenComponentAsset {
     /// The authored alias and source ID, never a virtual scene ID.
     pub target: String,
@@ -30,7 +30,7 @@ pub struct LinkedPenComponentAsset {
 
 /// Insertion allowlist produced from bound source bytes. UI metadata is a
 /// view, so fabricated asset rows cannot authorize a native edit.
-#[derive(Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct LinkedPenCatalogue {
     libraries: Vec<LinkedPenLibraryAsset>,
     // Native refs already admitted by this editing session, not placeable

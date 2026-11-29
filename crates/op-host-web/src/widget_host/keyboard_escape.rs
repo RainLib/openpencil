@@ -15,6 +15,14 @@ use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 impl WidgetHost {
     /// Escape — handles one layer per press.
     pub fn apply_escape(&mut self) -> bool {
+        if self.locate_library_owns_input() {
+            self.editor_state
+                .editor_ui
+                .left_assets
+                .dismiss_locate_library();
+            self.mark_dirty();
+            return true;
+        }
         if self.cancel_component_placement() {
             return true;
         }

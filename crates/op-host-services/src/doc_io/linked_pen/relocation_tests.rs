@@ -76,9 +76,9 @@ fn moving_a_used_library_keeps_the_alias_overrides_live_edit_and_undo() {
     assert_eq!(catalogue[1].alias, "v");
     assert_eq!(catalogue[1].relative_uri, "kits/recovered.lib.pen");
     assert_eq!(catalogue[1].components[0].target, "v:card");
-    assert!(Rc::ptr_eq(
-        &opening.canvas.bindings.sources["alt"],
-        &staged.canvas.bindings.sources["alt"]
+    assert!(Arc::ptr_eq(
+        &opening.bindings.sources["alt"],
+        &staged.bindings.sources["alt"]
     ));
     let live = scene(&staged, &editor);
     assert_eq!(rgb(&live, "v-night"), [0x11, 0x22, 0x33]);

@@ -2,18 +2,18 @@
 //! replacing the editor shadow.
 
 use std::borrow::Cow;
-use std::cell::RefCell;
 use std::path::Path;
-use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 
 use op_editor_core::EditorState;
 use op_pen_loader::payload::linked_pen::{
-    LinkedPenDocument, LinkedPenEditError, LinkedPenError, LinkedPenIssue,
+    LinkedPenCanvas, LinkedPenDocument, LinkedPenEditError, LinkedPenError, LinkedPenIssue,
+    LinkedPenSavedRevision,
 };
 
 use super::{
-    binding_issues, edits, files, inspect_bindings, CanvasInputs, DocIoError, LinkedPenSession,
-    LinkedPenSessionError as Error, SavedRevision,
+    binding_issues, files, inspect_bindings, DocIoError, LinkedPenSession,
+    LinkedPenSessionError as Error,
 };
 
 /// Stage one explicitly selected, consumer-relative `.lib.pen` connection.
@@ -76,17 +76,18 @@ fn stage(
         }
         // Fork the receipt instead of mutating the old session. Two sessions
         // staged from the same bytes cannot bless each other's later writes.
-        let receipt = current.last_written.borrow().clone();
+        let receipt = current
+            .last_written
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
         if receipt.bytes.as_ref() != disk.as_slice() {
             return Err(Error::ExternalChange(path));
         }
-        (Rc::clone(&current.canvas.raw), receipt)
+        (Arc::clone(&current.canvas.raw), receipt)
     } else {
-        let bytes: Rc<[u8]> = disk.into();
-        let receipt = SavedRevision {
-            bytes: Rc::clone(&bytes),
-            layout: Default::default(),
-        };
+        let bytes: Arc<[u8]> = disk.into();
+        let receipt = LinkedPenSavedRevision::opening(Arc::clone(&bytes));
         (bytes, receipt)
     };
     let authored = LinkedPenDocument::parse(&raw)?;
@@ -94,7 +95,7 @@ fn stage(
         return Err(LinkedPenEditError::UnknownImportAlias(alias.into()).into());
     }
     let baseline = if let Some(current) = current {
-        Rc::clone(&current.canvas.baseline)
+        Arc::clone(&current.canvas.baseline)
     } else {
         // Compare to the same importer as Open, without creating a new
         // EditorState or replacing its history or transient view data.
@@ -106,20 +107,20 @@ fn stage(
         if shadow != editor.doc {
             return Err(Error::ConsumerEdited(path));
         }
-        Rc::new(shadow)
+        Arc::new(shadow)
     };
 
     let (source, relative_uri) = files::select_library(
         &path,
         source,
         authored.imports(),
-        current.map(|session| &session.canvas.bindings),
+        current.map(|session| &session.bindings),
         relocating,
     )?;
     let (alias, edited_raw) = if let Some(alias) = relocating {
         let bytes = match authored.relocate_library_import(alias, &relative_uri)? {
-            Cow::Owned(bytes) => Rc::<[u8]>::from(bytes),
-            Cow::Borrowed(_) => Rc::clone(&raw),
+            Cow::Owned(bytes) => Arc::<[u8]>::from(bytes),
+            Cow::Borrowed(_) => Arc::clone(&raw),
         };
         (Cow::Borrowed(alias), bytes)
     } else {
@@ -128,7 +129,7 @@ fn stage(
     };
     let mut bindings = current.map_or_else(
         || files::bind_libraries(&path, authored.imports()),
-        |session| session.canvas.bindings.clone(),
+        |session| session.bindings.clone(),
     );
     bindings.bind_selected(&path, alias.to_string(), &source)?;
     let (mut catalogue, opening_issues) = {
@@ -157,14 +158,10 @@ fn stage(
         });
     }
 
-    let admitted_layout = current
-        .map(|session| session.canvas.admitted_layout.borrow().clone())
-        .unwrap_or_default();
     if let Some(current) = current {
+        let admitted = current.canvas.admitted_revision(Arc::clone(&receipt.bytes));
         let previous = if relocating.is_some() {
-            let revision = current
-                .canvas
-                .authored_revision(&editor.doc, &receipt.layout)?;
+            let revision = current.canvas.authored_revision(&editor.doc, &receipt)?;
             current
                 .canvas
                 .project_revision(&revision, &editor.ui.variables.active_theme)?;
@@ -179,39 +176,33 @@ fn stage(
             &current.canvas.catalogue,
             relocating,
             receipt
-                .layout
                 .identities()
-                .chain(admitted_layout.identities())
-                .chain(
-                    previous
-                        .iter()
-                        .flat_map(|revision| revision.insertions.iter().map(|row| row.identity())),
-                ),
+                .chain(admitted.identities())
+                .chain(previous.iter().flat_map(|revision| revision.identities())),
         );
     }
-    let canvas = Rc::new(CanvasInputs {
-        raw: edited_raw,
+    let canvas = Arc::new(LinkedPenCanvas::new(
+        edited_raw,
         baseline,
-        bindings,
+        bindings.sources.clone(),
         catalogue,
-        admitted_layout: RefCell::new(admitted_layout),
-    });
+        current.map(|session| session.canvas.as_ref()),
+    ));
     // Validate what the live editor would save, not just the empty-baseline
     // projection. Previously inserted rows and supported fields still replay
     // against the original baseline. Reject unrelated draft changes safely.
     let issues = {
-        let revision = canvas.authored_revision(&editor.doc, &receipt.layout)?;
+        let revision = canvas.authored_revision(&editor.doc, &receipt)?;
         let projection = canvas.project_revision(&revision, &editor.ui.variables.active_theme)?;
-        canvas
-            .admitted_layout
-            .replace(edits::InsertLayout::record(&revision.insertions));
-        binding_issues(&canvas.bindings, projection.diagnostics)
+        canvas.admit(&revision);
+        binding_issues(&bindings, projection.diagnostics)
     };
 
     Ok(LinkedPenSession {
         path,
         canvas,
-        last_written: Rc::new(RefCell::new(receipt)),
+        bindings,
+        last_written: Arc::new(Mutex::new(receipt)),
         issues,
         pending_library_links: true,
     })

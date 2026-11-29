@@ -22,9 +22,12 @@ impl WidgetHost {
         node_drag_point: Option<(f32, f32)>,
         gradient_hover: Option<(f32, f32)>,
     ) -> bool {
-        self.with_canvas_gradient_hover(|host| {
-            host.route_cursor_move(x, y, node_drag_point, gradient_hover)
-        })
+        self.hover_locate_library(Point2D::new(x, y))
+            .unwrap_or_else(|| {
+                self.with_canvas_gradient_hover(|host| {
+                    host.route_cursor_move(x, y, node_drag_point, gradient_hover)
+                })
+            })
     }
 
     fn route_cursor_move(
@@ -72,12 +75,9 @@ impl WidgetHost {
         if let Some(changed) = self.hover_move_tools(x, y) {
             return changed;
         }
-        // Session-switch owner rotation before the cursor_probe resolve stores
-        // the canonical build (mirrors native).
+        // Rotate session owners before resolving the cursor probe.
         self.rotate_chat_owner_if_session_changed();
-        // Refresh the derived paint doc once up front so every hit-test
-        // below (layer context menu, layer drag, align toolbar) reads
-        // current geometry, never a stale snapshot.
+        // Every hit-test below needs the current derived geometry.
         self.refresh_layout_scene();
         // Studio Home owns the cursor while it is up; the overlays it opens
         // hover first.

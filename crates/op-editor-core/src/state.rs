@@ -285,9 +285,17 @@ impl EditorState {
         self.document_generation
     }
 
-    /// True when document content changed since the last saved baseline.
+    /// True when authored content or a file-bound library change is unsaved.
     pub fn is_dirty(&self) -> bool {
         self.revision != self.saved_revision
+            || self.editor_ui.left_assets.linked_pending_save == Some(self.document_generation)
+    }
+
+    /// A staged Pen manifest mutation is intentionally outside canvas Undo.
+    pub fn set_linked_pen_pending_save(&mut self, pending: bool) {
+        self.editor_ui.left_assets.linked_pending_save =
+            pending.then_some(self.document_generation);
+        self.sync_dirty_flag();
     }
 
     /// Mark `revision` saved iff `generation` still names the live document.

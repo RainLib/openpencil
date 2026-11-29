@@ -3,14 +3,13 @@
 
 use std::collections::{HashMap, HashSet};
 
+use super::canvas::LinkedPenCanvasError as Error;
+use super::{
+    LinkedPenEdit, LinkedPenInsertionIdentity, LinkedPenReferenceInsertion, LinkedPenRootList,
+};
 use jian_ops_schema::node::{PenNode, PenNodeBase, RefNode, TextContent};
 use jian_ops_schema::PenDocument;
 use op_editor_core::{collect_document_ids, NodeId, PenNodeExt};
-use op_pen_loader::payload::linked_pen::{
-    LinkedPenEdit, LinkedPenInsertionIdentity, LinkedPenReferenceInsertion, LinkedPenRootList,
-};
-
-use super::LinkedPenSessionError as Error;
 
 #[derive(Default)]
 pub(super) struct Patch<'a> {
@@ -214,12 +213,12 @@ fn reconcile_layer<'a>(
 /// Order/location of previously accepted inserts, separate from original
 /// rows that must never disappear. Undo can remove any subset of the new
 /// rows, but rows retained across revisions cannot change parent or order.
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct InsertLayout {
     rows: HashMap<String, AdmittedRow>,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct AdmittedRow {
     list: LinkedPenRootList,
     before: usize,

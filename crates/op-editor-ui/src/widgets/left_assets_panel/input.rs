@@ -56,8 +56,7 @@ pub fn host_press(
     };
     let target = panel.hit(point);
     let item = target.and_then(|id| visible_item(&panel, id));
-    let link_picker = item.as_ref().is_some_and(Item::is_native_picker_target);
-    #[cfg(not(target_arch = "wasm32"))]
+    let link_picker = item.as_ref().is_some_and(Item::is_bound_picker_target);
     let link_picker = link_picker || panel.missing_library_at(point);
     let component = match item {
         Some(Item::Origin(origin)) => Some(ComponentPlacement {
@@ -198,11 +197,8 @@ fn activate(host: &mut (impl NavigationHost + ?Sized), item: Item, w: f32, h: f3
         host.navigation_insert_component_ref(&component, center);
         return;
     }
-    #[cfg(not(target_arch = "wasm32"))]
     let epoch = host.navigation_document_epoch();
-    #[cfg(not(target_arch = "wasm32"))]
     let now = host.navigation_metrics().2;
-    #[cfg(not(target_arch = "wasm32"))]
     if let Item::MissingLibrary {
         target: Some(target),
         ..
@@ -216,7 +212,6 @@ fn activate(host: &mut (impl NavigationHost + ?Sized), item: Item, w: f32, h: f3
     }
     let ui = &mut host.navigation_state().editor_ui;
     match item {
-        #[cfg(not(target_arch = "wasm32"))]
         Item::LinkedHeading(scope) if scope.document_epoch == epoch => {
             ui.left_assets.request_link_pick(scope)
         }
@@ -248,7 +243,6 @@ pub fn host_action(
     focus_only: bool,
 ) -> Option<bool> {
     let (w, h, now) = host.navigation_metrics();
-    #[cfg(not(target_arch = "wasm32"))]
     let epoch = host.navigation_document_epoch();
     if !is_control(id) {
         if focus_only && host.navigation_state().editor_ui.left_assets.blur() {
@@ -264,7 +258,6 @@ pub fn host_action(
         return Some(false);
     };
     let item = visible_item(&panel, id);
-    #[cfg(not(target_arch = "wasm32"))]
     if matches!(&item, Some(Item::MissingLibrary { target: Some(target), .. }) if target.scope.document_epoch != epoch)
     {
         return Some(false);
@@ -277,7 +270,7 @@ pub fn host_action(
         || state.ui.property_focus.is_some()
         || state.chat.focused
     {
-        if !item.as_ref().is_some_and(Item::is_native_picker_target) {
+        if !item.as_ref().is_some_and(Item::is_bound_picker_target) {
             host.navigation_blur();
         }
         focus(host.navigation_state(), id, true, now);

@@ -14,7 +14,6 @@ impl EditorState {
     ) -> Option<NodeId> {
         match origin {
             ComponentOrigin::Document(id) => self.insert_component_ref_at(id, center),
-            #[cfg(not(target_arch = "wasm32"))]
             ComponentOrigin::Linked(target) => {
                 let asset = self
                     .editor_ui

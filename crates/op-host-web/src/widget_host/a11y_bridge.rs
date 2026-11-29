@@ -17,6 +17,7 @@
 
 use super::WidgetHost;
 use op_editor_ui::accessibility_regions::{self as a11y_regions, RegionPlacement};
+use op_editor_ui::widgets::left_assets_panel::locate_dialog;
 #[cfg(feature = "canvaskit")]
 use op_editor_ui::widgets::presentation_shell::accessibility as play_a11y;
 #[cfg(feature = "canvaskit")]
@@ -60,6 +61,15 @@ impl WidgetHost {
                 &self.editor_state.editor_ui.preview,
                 self.browser_is_fullscreen(),
             );
+        }
+        if let Some(tree) = locate_dialog::accessibility_tree(
+            &self.editor_state,
+            self.document_epoch,
+            self.now_ms,
+            viewport_width,
+            viewport_height,
+        ) {
+            return tree;
         }
         let placement = RegionPlacement {
             viewport_width,
@@ -113,6 +123,22 @@ impl WidgetHost {
             }
             self.mark_dirty();
             return true;
+        }
+        if self.locate_library_owns_input() || locate_dialog::is_id(target) {
+            let changed = locate_dialog::accessibility_action(
+                &mut self.editor_state,
+                self.document_epoch,
+                self.now_ms,
+                self.last_viewport_w,
+                self.last_viewport_h,
+                target,
+                is_focus,
+            )
+            .unwrap_or(false);
+            if changed {
+                self.mark_dirty();
+            }
+            return changed;
         }
         // The a11y tree only emits the chat node when `ai_chat_rect` is
         // Some, but a stale assistive-tech target could still replay the

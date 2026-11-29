@@ -12,7 +12,9 @@ use super::{
     MAX_DOCUMENT_BYTES,
 };
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(
+    Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, serde::Serialize, serde::Deserialize,
+)]
 pub enum LinkedPenRootList {
     Document,
     /// Index in canonical page order, after lifting native page nodes.

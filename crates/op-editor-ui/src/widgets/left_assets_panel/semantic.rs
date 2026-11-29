@@ -40,7 +40,6 @@ pub fn extend(tree: &mut TreeUpdate, state: &EditorState, rail: Rect, now: u64) 
         controls.push((NodeId(SEARCH_ID), search));
     }
     for (row, rect) in panel.visible_rows() {
-        #[cfg(not(target_arch = "wasm32"))]
         if let Item::LinkedLibrary(alias) = &row.item {
             let text = format!("{} · {}", row.title, row.detail.as_deref().unwrap_or(""));
             controls.push((
@@ -54,7 +53,6 @@ pub fn extend(tree: &mut TreeUpdate, state: &EditorState, rail: Rect, now: u64) 
             ));
             continue;
         }
-        #[cfg(not(target_arch = "wasm32"))]
         if let Item::MissingLibrary {
             alias,
             relative_uri,
@@ -86,7 +84,6 @@ pub fn extend(tree: &mut TreeUpdate, state: &EditorState, rail: Rect, now: u64) 
             continue;
         };
         let label = match row.item {
-            #[cfg(not(target_arch = "wasm32"))]
             Item::LinkedHeading(_) => t(state, "leftAssets.importLinkedPen").to_owned(),
             Item::Origin(_) => {
                 t(state, "leftAssets.insertInstance").replace("{{name}}", &row.title)
@@ -94,13 +91,10 @@ pub fn extend(tree: &mut TreeUpdate, state: &EditorState, rail: Rect, now: u64) 
             Item::Kit(_) => t(state, "leftAssets.browseKit").replace("{{name}}", &row.title),
             _ => row.title.clone(),
         };
-        #[allow(unused_mut)]
         let mut control = node(Role::Button, bounds, &label, true);
-        #[cfg(not(target_arch = "wasm32"))]
         if let Item::Origin(ComponentOrigin::Linked(target)) = &row.item {
             control.set_description(target.as_str());
         }
-        #[cfg(not(target_arch = "wasm32"))]
         if let Item::MissingLibrary { relative_uri, .. } = &row.item {
             control.set_description(format!(
                 "{} · {relative_uri}",

@@ -394,6 +394,26 @@ pub(super) fn dispatch<S: Read + Write>(
                 None if req.method == "GET" && req.path == "/api/mcp/server" => {
                     server_status_reply(&guard, quiver_svg_route::request_allowed(req, ctx.mode))
                 }
+                None if linked_pen_routes::is_picker_request(req) => {
+                    if linked_pen_routes::request_allowed(req, ctx.mode, &allow_origins) {
+                        linked_pen_routes::handle_picker(req, &mut guard)
+                    } else {
+                        linked_pen_routes::forbidden()
+                    }
+                }
+                None if req.method == "POST"
+                    && matches!(
+                        req.path.as_str(),
+                        "/api/file/save" | "/api/file/unbind" | "/api/file/open-recent"
+                    )
+                    && (guard.pen_binding.is_some()
+                        || (req.path == "/api/file/open-recent"
+                            && matches!(ctx.mode, ServeMode::Managed)))
+                    && (!linked_pen_routes::request_allowed(req, ctx.mode, &allow_origins)
+                        || !origin_guard::content_type_is_json(req.content_type.as_deref())) =>
+                {
+                    linked_pen_routes::forbidden()
+                }
                 None if req.method == "GET"
                     && req.path == "/api/mcp/document"
                     && ctx.mode.allows_local_file_routes()

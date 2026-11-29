@@ -384,6 +384,11 @@ pub(super) fn dispatch_a11y_dom_event(
         crate::dom_io::drain_pending_kit_io(inner);
         return;
     }
+    if handled && !is_focus && b.host.has_pending_web_pen_pick() {
+        drop(b);
+        crate::dom_io::drain_pending_web_pen_pick(inner);
+        return;
+    }
     let rail_import = handled
         && rail_menu_was_open
         && matches!(

@@ -45,7 +45,15 @@ pub fn run_web_canvas(options: ServeWebOptions) -> Result<()> {
     } = options;
     let current_path = path.clone();
     let credential_persistence = crate::web_credential_policy::from_env();
-    let mut editor = startup_editor_for_web_canvas_with_policy(path, credential_persistence)?;
+    let mut editor = startup_editor_for_web_canvas_with_policy(None, credential_persistence)?;
+    let pen_binding = if let Some(path) = path.as_deref() {
+        let (mut next, binding) = linked_pen_routes::load_bound_file(path, mode)?;
+        serve_options::initialize_startup_file(&editor, &mut next, path);
+        editor = next;
+        binding
+    } else {
+        None
+    };
     enforce_credential_persistence_policy(
         &mut editor,
         credential_persistence,
@@ -62,6 +70,11 @@ pub fn run_web_canvas(options: ServeWebOptions) -> Result<()> {
     let local_addr = listener
         .local_addr()
         .map_err(|e| WebCanvasError::Config(e.to_string()))?;
+    if managed && !local_addr.ip().is_loopback() {
+        return Err(WebCanvasError::Config(
+            "managed Web requires a loopback listener".into(),
+        ));
+    }
     let bound = local_addr.port();
     eprintln!("openpencil-desktop --serve-web: listening on {host}:{bound}");
     match crate::web_static::resolve_bundle_dir() {
@@ -84,6 +97,7 @@ pub fn run_web_canvas(options: ServeWebOptions) -> Result<()> {
         credential_persistence,
     );
     state.asset_root = asset_root;
+    state.pen_binding = pen_binding;
     if quiver_svg_route::allows_operator_key(mode, local_addr.ip()) {
         state.quiver_svg_key = crate::svg_generation::operator_quiver_api_key().map(Into::into);
     }

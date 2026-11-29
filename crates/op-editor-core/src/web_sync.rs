@@ -34,6 +34,8 @@ pub struct WebSyncDocument {
     pub scenario: ScenarioUpdate,
     pub project_images: crate::project_images::ProjectImages,
     pub project_file_name: Option<String>,
+    /// Managed native-file metadata, detached from the authored document.
+    pub pen_file: Option<serde_json::Value>,
 }
 
 /// Document-scoped scene metadata. An older peer can omit the field; a
@@ -204,6 +206,7 @@ impl WebSyncClient {
             .get_mut("projectImages")
             .map(|images| crate::project_images::ProjectImages::from_wire(images.take()))
             .unwrap_or_default();
+        let pen_file = value.get_mut("penFile").map(serde_json::Value::take);
         Ok(Some(WebSyncDocument {
             document: doc,
             version,
@@ -212,6 +215,7 @@ impl WebSyncClient {
             scenario,
             project_images,
             project_file_name,
+            pen_file,
         }))
     }
 

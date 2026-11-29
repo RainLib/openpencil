@@ -112,6 +112,8 @@ mod geometry;
 mod group_ops;
 mod history_guard;
 mod host_lifecycle;
+mod linked_pen;
+pub(crate) use linked_pen::WebPenSnapshot;
 mod hover_clear;
 mod hover_property_panel;
 mod html_import_diagnostics_press;
@@ -125,6 +127,8 @@ mod image_panel_overlay_tests;
 mod image_panel_selection;
 #[cfg(test)]
 mod image_panel_selection_tests;
+#[cfg(test)]
+mod inner_shadow_tests;
 #[cfg(all(test, feature = "canvaskit"))]
 mod io_tests;
 mod keyboard;
@@ -199,8 +203,6 @@ mod property_focus_press;
 mod property_hover_tests;
 #[cfg(test)]
 mod property_input_tests;
-#[cfg(test)]
-mod inner_shadow_tests;
 mod property_layout_dispatch;
 #[cfg(test)]
 mod property_panel_press_tests;
@@ -277,6 +279,8 @@ pub(in crate::widget_host) use op_editor_ui::widgets::host_canvas_geometry::{
 };
 
 pub struct WidgetHost {
+    web_pen: Option<linked_pen::WebPenBinding>,
+    web_pen_picker_ticket: u64,
     /// **The host's single source of truth.** All input handlers
     /// mutate this; paint + the input hit-test read the derived
     /// `layout_scene` rebuilt from it (see `refresh_layout_scene`).
@@ -692,6 +696,9 @@ impl WidgetHost {
             .editor_menus
             .layer_png_copy_available;
         self.finish_exit_teardown();
+        self.web_pen = None;
+        state.editor_ui.left_assets.clear_linked();
+        state.set_linked_pen_pending_save(false);
         self.editor_state = state;
         self.editor_state.editor_ui.exit_preview();
         self.document_epoch = self.document_epoch.wrapping_add(1).max(1);

@@ -25,6 +25,8 @@ pub enum SavePayloadError {
     /// The daemon reported a failed save (message verbatim from the daemon, or
     /// the fallback when it sent none).
     Daemon(String),
+    /// The authorized native path refused this write. Never download a shadow.
+    LinkedPen(String),
     /// A newer daemon snapshot won the race. It must not be overwritten.
     VersionConflict(u64),
 }
@@ -37,6 +39,7 @@ impl std::fmt::Display for SavePayloadError {
             SavePayloadError::SerializeRequest(error) => write!(f, "{error}"),
             SavePayloadError::ResponseParse(error) => write!(f, "{error}"),
             SavePayloadError::Daemon(message) => write!(f, "{message}"),
+            SavePayloadError::LinkedPen(message) => write!(f, "{message}"),
             SavePayloadError::VersionConflict(version) => {
                 write!(f, "document advanced to daemon version {version}")
             }
@@ -200,7 +203,11 @@ pub fn parse_save_response(response: &str) -> Result<SaveResponse, SavePayloadEr
             .get("error")
             .and_then(|v| v.as_str())
             .unwrap_or("Save failed");
-        return Err(SavePayloadError::Daemon(message.to_string()));
+        return Err(if parsed["linkedPen"] == true {
+            SavePayloadError::LinkedPen(message.to_string())
+        } else {
+            SavePayloadError::Daemon(message.to_string())
+        });
     }
     let file_name = parsed
         .get("fileName")

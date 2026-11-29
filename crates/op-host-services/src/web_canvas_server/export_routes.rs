@@ -348,28 +348,65 @@ pub(super) fn save_current_file(body: &str, state: &mut WebCanvasState) -> WebRe
     }
     let selection =
         state.file_update_selection(payload.file_bound_edit && payload.base_version.is_some());
-    match save_editor_from_payload(payload, &state.editor, &path) {
-        Ok(mut next) => {
-            if let Some(selection) = selection {
-                selection.restore(&mut next);
-            }
-            state.editor = next;
-            state.version += 1;
-            let file_name = path
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_else(|| "untitled.op".to_string());
-            WebReply {
-                status: "200 OK",
-                body: serde_json::json!({
-                    "ok": true,
-                    "version": state.version,
-                    "fileName": file_name,
-                })
-                .to_string(),
-            }
+    if state
+        .pen_binding
+        .as_ref()
+        .is_some_and(|bound| !bound.is_path_current(&path))
+    {
+        return linked_pen_routes::session_error_reply(
+            crate::doc_io::linked_pen::LinkedPenSessionError::ExternalChange(path),
+        );
+    }
+    let linked = state
+        .pen_binding
+        .as_mut()
+        .and_then(|binding| binding.session.as_mut());
+    if linked.is_some() && (!payload.file_bound_edit || payload.base_version.is_none()) {
+        return linked_pen_routes::forbidden();
+    }
+    let next = match editor_from_save_payload(payload, &state.editor, &path) {
+        Ok(next) => next,
+        Err(error) => return save_error_reply(error),
+    };
+    if let Some(session) = linked {
+        let destination = session.path().to_owned();
+        if let Err(error) = session.save(&next, &destination) {
+            return linked_pen_routes::session_error_reply(error);
         }
-        Err(error) => save_error_reply(error),
+    } else {
+        if let Err(error) = crate::doc_io::linked_pen::guard_canonical_target(&path) {
+            return linked_pen_routes::session_error_reply(error);
+        }
+        if let Err(error) = crate::doc_io::save_to_path(&next, &path) {
+            return save_error_reply(error.into());
+        }
+    }
+    finish_file_save(state, &path, next, selection)
+}
+
+fn finish_file_save(
+    state: &mut WebCanvasState,
+    path: &std::path::Path,
+    mut next: EditorState,
+    selection: Option<doc_routes::FileUpdateSelection>,
+) -> WebReply {
+    if let Some(selection) = selection {
+        selection.restore(&mut next);
+    }
+    state.editor = next;
+    state.version += 1;
+    let file_name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "untitled.op".to_string());
+    WebReply {
+        status: "200 OK",
+        body: serde_json::json!({
+            "ok": true,
+            "version": state.version,
+            "fileName": file_name,
+        })
+        .to_string(),
     }
 }
 
@@ -380,7 +417,7 @@ fn save_error_reply(error: WebCanvasError) -> WebReply {
     }
 }
 
-fn save_editor_from_payload(
+fn editor_from_save_payload(
     payload: crate::mcp_serve::BorrowedDocumentEnvelope<'_>,
     previous: &EditorState,
     path: &std::path::Path,
@@ -402,11 +439,10 @@ fn save_editor_from_payload(
         next.ui.active_page_index = (index as usize).min(page_count - 1);
     }
     set_file_name_display(&mut next, path);
-    crate::doc_io::save_to_path(&next, path)?;
     Ok(next)
 }
 
-fn load_save_document(
+pub(super) fn load_save_document(
     document_json: Option<&str>,
 ) -> Result<(
     jian_ops_schema::PenDocument,

@@ -27,7 +27,7 @@ impl WidgetHost {
     /// Right-click handler — opens the LayerPanel context menu on
     /// a layer or page row.
     pub fn apply_right_press(&mut self, x: f32, y: f32, viewport_w: f32, viewport_h: f32) -> bool {
-        if self.is_preview_active() {
+        if self.locate_library_owns_input() || self.is_preview_active() {
             return true;
         }
         if self.dismiss_editor_navigation() {
@@ -182,6 +182,9 @@ impl WidgetHost {
         self.blur_numeric_scale_button();
         self.last_cursor_x = x;
         self.last_cursor_y = y;
+        if self.press_locate_library(x, y, viewport_width, viewport_height) {
+            return true;
+        }
         #[cfg(feature = "canvaskit")]
         if self.is_preview_active() {
             if self.slideshow_toolbar_press(x, y, viewport_width, viewport_height) {
@@ -215,10 +218,19 @@ impl WidgetHost {
         // 0-pre. Commit any in-flight rename + canvas text-edit on
         // first press anywhere. Tracked so the final return reports
         // the visible change.
-        let rename_committed =
-            self.editor_state.ui.layer_rename.is_some() && self.editor_state.rename_commit();
-        let text_edit_was_active = self.editor_state.ui.text_editing.is_some();
-        let text_edit_committed = self.editor_state.text_edit_commit();
+        let pick_library = op_editor_ui::widgets::left_assets_panel::link_picker_at(
+            &self.editor_state,
+            self.document_epoch,
+            Point2D::new(x, y),
+            viewport_width,
+            viewport_height,
+            self.now_ms,
+        );
+        let rename_committed = !pick_library
+            && self.editor_state.ui.layer_rename.is_some()
+            && self.editor_state.rename_commit();
+        let text_edit_was_active = !pick_library && self.editor_state.ui.text_editing.is_some();
+        let text_edit_committed = !pick_library && self.editor_state.text_edit_commit();
         if rename_committed || text_edit_committed {
             self.mark_dirty();
         }
@@ -300,7 +312,7 @@ impl WidgetHost {
                 return consumed;
             }
         }
-        ctx.property_focus_committed = self.commit_property_family_focus_if_any();
+        ctx.property_focus_committed = !pick_library && self.commit_property_family_focus_if_any();
         let property_focus_committed = ctx.property_focus_committed;
         // Tier 9 — AI chat panel.
         if let Some(consumed) = self.press_chat_tier(&ctx) {

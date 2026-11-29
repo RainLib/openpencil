@@ -82,6 +82,7 @@ pub struct WebCanvasState {
     /// Local file backing this daemon document, when `--serve-web` was launched
     /// with a path or the user opened a recent local file through the daemon.
     pub(crate) current_path: Option<PathBuf>,
+    pen_binding: Option<linked_pen_routes::BoundPenFile>,
     asset_root: Option<PathBuf>,
     // Deliberately separate from the daemon editor: ordinary document reads
     // and untrusted API renders must not expose operator-selected files.
@@ -162,6 +163,7 @@ impl WebCanvasState {
             editor,
             credential_persistence,
             current_path,
+            pen_binding: None,
             asset_root: None,
             project_images: Default::default(),
             version: 0,
@@ -206,11 +208,13 @@ impl WebCanvasState {
     /// fresh browser shell paints before the daemon applies updates.
     pub(crate) fn reset_document(&mut self) -> Result<u64> {
         if let Some(path) = self.current_path.clone() {
-            let mut next = crate::mcp_serve::load_editor_state(&path)?;
+            let (mut next, binding) = linked_pen_routes::load_bound_file(&path, self.mode)?;
+            self.pen_binding = binding;
             preserve_web_canvas_preferences(&self.editor, &mut next);
             set_file_name_display(&mut next, &path);
             self.editor = next;
         } else {
+            self.pen_binding = None;
             self.editor.replace_document(EditorState::starter().doc);
         }
         if let Err(error) = self.refresh_project_images() {
@@ -742,6 +746,7 @@ mod connection_ai_routes;
 mod doc_routes;
 mod export_routes;
 mod hub_verifier;
+mod linked_pen_routes;
 pub mod online_policy;
 mod online_run_loop;
 mod origin_guard;

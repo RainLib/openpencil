@@ -36,6 +36,7 @@ mod figma_import;
 mod html_directory_session;
 mod html_zip_session;
 mod import_generation;
+mod linked_pen;
 mod project_images;
 #[cfg(any(target_arch = "wasm32", test))]
 mod unified_mp4;
@@ -51,6 +52,7 @@ use import_generation::{
     begin_document_import, clear_document_import_if_owned, document_import_activity,
     document_import_is_current,
 };
+pub(crate) use linked_pen::drain_pending_web_pen_pick;
 pub(crate) use project_images::note_link_project_assets;
 
 type InnerRc<C> = Rc<RefCell<C>>;

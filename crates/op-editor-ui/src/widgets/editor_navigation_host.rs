@@ -559,7 +559,6 @@ pub trait NavigationHost {
         modifiers: (bool, bool, bool),
         dom_text: bool,
     ) -> Option<bool> {
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(handled) = super::left_assets_panel::locate_dialog::key(self, key, modifiers) {
             return Some(handled);
         }

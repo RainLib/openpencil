@@ -333,6 +333,9 @@ pub fn ingest_op_source(
     src: &str,
     previous: &EditorState,
 ) -> Result<IngestedDoc, DocumentIngestError> {
+    if op_pen_loader::payload::linked_pen::declares_library_imports(src) {
+        return Err(DocumentIngestError::LinkedPenNeedsFileBinding);
+    }
     let editor_meta = op_pen_loader::extract_editor_meta(src);
     let canonical = op_pen_loader::load_canonical_with_compatibility(src)
         .map_err(|e| DocumentIngestError::LoadCanonical(e.to_string()))?;

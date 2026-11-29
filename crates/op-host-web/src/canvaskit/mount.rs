@@ -623,7 +623,8 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                 .editor_ui
                 .component_browser_kit_request
                 .is_some();
-            if slides_pdf || kit_io {
+            let pen_pick = b.host.has_pending_web_pen_pick();
+            if slides_pdf || kit_io || pen_pick {
                 // The rail queues PDF on release, after the press drain.
                 drop(b);
                 if slides_pdf {
@@ -631,6 +632,9 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                 }
                 if kit_io {
                     crate::dom_io::drain_pending_kit_io(&inner);
+                }
+                if pen_pick {
+                    crate::dom_io::drain_pending_web_pen_pick(&inner);
                 }
             }
         })?;

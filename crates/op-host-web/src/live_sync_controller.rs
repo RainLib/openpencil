@@ -60,6 +60,36 @@ pub(crate) fn daemon_save_sync_context(identity: (u64, u64)) -> Option<(u64, boo
     })
 }
 
+pub(crate) fn daemon_pen_picker_version(identity: (u64, u64)) -> Option<u64> {
+    ACTIVE_SYNC.with(|slot| {
+        let sync = slot.borrow().as_ref().and_then(Weak::upgrade)?;
+        let sync = sync.borrow();
+        (sync.client.initialized()
+            && sync.bound_file_identity == Some(identity)
+            && !sync.push_busy
+            && sync.gate.conflict().is_none())
+        .then(|| sync.client.last_version())
+    })
+}
+
+/// Staging changes the file capsule, not the browser's document or Undo
+/// stack. Acknowledge just the version, leaving any pending canvas edit.
+pub(crate) fn acknowledge_pen_stage(identity: (u64, u64), base: u64, version: u64) -> bool {
+    ACTIVE_SYNC.with(|slot| {
+        let Some(sync) = slot.borrow().as_ref().and_then(Weak::upgrade) else {
+            return false;
+        };
+        let mut sync = sync.borrow_mut();
+        if sync.bound_file_identity != Some(identity)
+            || sync.client.last_version() != base
+            || version <= base
+        {
+            return false;
+        }
+        sync.client.mark_applied(version);
+        true
+    })
+}
 /// Tag an already serialized request object, without re-parsing a large
 /// document or storing this transport hint in the document itself.
 pub(crate) fn mark_bound_file_edit(body: &mut String) {

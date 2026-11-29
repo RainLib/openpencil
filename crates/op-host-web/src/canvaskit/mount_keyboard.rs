@@ -132,7 +132,10 @@ pub(super) fn register_keyboard_listeners(
                     evt.prevent_default();
                     crate::repaint_coalescer::request();
                 }
-                if context_open {
+                if b.host.has_pending_web_pen_pick() {
+                    drop(b);
+                    crate::dom_io::drain_pending_web_pen_pick(&inner);
+                } else if context_open {
                     drop(b);
                     crate::dom_io::drain_pending_attachment_pick(&inner);
                 } else if consumed

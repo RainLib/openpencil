@@ -19,6 +19,8 @@ impl WidgetHost {
         let layout_scene = op_pen_loader::editor_state_to_active_page_layout_scene(&editor_state);
         let last_chat_session_index = editor_state.chat.active_index();
         Self {
+            web_pen: None,
+            web_pen_picker_ticket: 0,
             editor_state,
             layout_scene,
             layout_transition: None,
@@ -182,7 +184,21 @@ impl WidgetHost {
             // actually changed — most `editor_state_dirty` marks (hover, scroll,
             // selection, caret drafts, per-frame chat / codegen streaming) leave
             // them identical, and the scene carries no editor state.
-            if let Some(scene) = self.scene_cache.maybe_rebuild(&self.editor_state) {
+            let state = &self.editor_state;
+            let epoch = self.document_epoch;
+            let linked = self
+                .web_pen
+                .as_ref()
+                .filter(|bound| bound.is_current(epoch, state.document_generation()));
+            let mut unsupported_edit = None;
+            if let Some(scene) =
+                self.scene_cache
+                    .maybe_rebuild_with_linked_projection(state, || {
+                        let (projection, unsupported) = linked?.project(state);
+                        unsupported_edit = Some(unsupported);
+                        projection
+                    })
+            {
                 self.layout_scene = scene;
                 scene_rebuilt = true;
                 if let Some(preview) = self.preview.as_mut() {
@@ -192,6 +208,9 @@ impl WidgetHost {
                         self.editor_state.document_generation(),
                     );
                 }
+            }
+            if let Some(unsupported) = unsupported_edit {
+                self.note_linked_pen_projection(unsupported);
             }
             self.editor_state_dirty = false;
         }

@@ -265,6 +265,7 @@ fn start_daemon_save<C: RepaintContext + 'static>(
         snap_active_page_index,
         snap_preserve_authored_geometry,
         snap_scenario,
+        linked_receipt,
     ) = {
         let b = inner.borrow();
         let state = b.host().editor_state();
@@ -283,6 +284,12 @@ fn start_daemon_save<C: RepaintContext + 'static>(
         let Some((base_version, bound_file_edit)) =
             crate::live_sync_glue::daemon_save_sync_context((snap_epoch, snap_gen))
         else {
+            if b.host().linked_pen_requires_native_save() {
+                drop(b);
+                note_pen_save_error(inner, "The linked Pen file is not ready to save. Reopen the file-bound editor if it remains disconnected.");
+                finish_daemon_save();
+                return;
+            }
             drop(b);
             save_to_browser(inner);
             finish_daemon_save();
@@ -304,6 +311,7 @@ fn start_daemon_save<C: RepaintContext + 'static>(
             state.ui.active_page_index,
             state.editor_ui.preserve_authored_geometry,
             state.editor_ui.scenario,
+            b.host().linked_pen_save_receipt(),
         )
     };
     let body = match body {
@@ -333,6 +341,9 @@ fn start_daemon_save<C: RepaintContext + 'static>(
                         .editor_state_mut()
                         .mark_saved_revision_at(snap_gen, snap_rev);
                     if acknowledged {
+                        if let Some(receipt) = linked_receipt.clone() {
+                            b.host_mut().acknowledge_linked_pen_save(receipt);
+                        }
                         if let Some(version) = saved.version {
                             crate::live_sync_glue::acknowledge_daemon_save(
                                 version,
@@ -367,12 +378,16 @@ fn start_daemon_save<C: RepaintContext + 'static>(
                 ) {
                     // Neither save nor download stale bytes as a successful
                     // Save. Live sync can catch up when no local edits conflict.
-                    b.host_mut().editor_state_mut().editor_ui.show_toast(
-                        SAVE_CONFLICT_KEY,
-                        Vec::new(),
-                        op_editor_core::editor_toast::EditorToastLevel::Warn,
-                        crate::listener::now_ms_perf(),
-                    );
+                    if b.host().linked_pen_requires_native_save() {
+                        b.host_mut().note_web_pen("The file changed in another editor. Review the current Pen document before retrying Save.");
+                    } else {
+                        b.host_mut().editor_state_mut().editor_ui.show_toast(
+                            SAVE_CONFLICT_KEY,
+                            Vec::new(),
+                            op_editor_core::editor_toast::EditorToastLevel::Warn,
+                            crate::listener::now_ms_perf(),
+                        );
+                    }
                     b.host_mut().mark_editor_state_dirty();
                     let _ = b.repaint();
                 }
@@ -383,12 +398,30 @@ fn start_daemon_save<C: RepaintContext + 'static>(
                 // Open/New. Build a fallback only while the exact snapshot
                 // is still live; otherwise it would download and mark
                 // saved an unrelated current document.
-                save_to_browser_if_snapshot_current(
-                    &inner_for_response,
-                    snap_epoch,
-                    snap_gen,
-                    snap_rev,
-                );
+                {
+                    let b = inner_for_response.borrow();
+                    let was_linked = b.host().linked_pen_requires_native_save();
+                    let current = file_actions::save_ack_matches_document(
+                        b.host().document_epoch(),
+                        b.host().editor_state().document_generation(),
+                        snap_epoch,
+                        snap_gen,
+                    );
+                    drop(b);
+                    if current
+                        && (was_linked
+                            || matches!(&e, file_actions::SavePayloadError::LinkedPen(_)))
+                    {
+                        note_pen_save_error(&inner_for_response, &e.to_string());
+                    } else {
+                        save_to_browser_if_snapshot_current(
+                            &inner_for_response,
+                            snap_epoch,
+                            snap_gen,
+                            snap_rev,
+                        );
+                    }
+                }
             }
         }
         finish_daemon_save();
@@ -428,6 +461,10 @@ fn save_to_browser_if_snapshot_current<C: RepaintContext + 'static>(
 }
 
 fn save_to_browser<C: RepaintContext + 'static>(inner: &InnerRc<C>) {
+    if inner.borrow().host().linked_pen_requires_native_save() {
+        note_pen_save_error(inner, "Use File → Save in the connected editor. A download cannot preserve the linked Pen file’s relative library bindings.");
+        return;
+    }
     let (name, json) = {
         let b = inner.borrow();
         let state = b.host().editor_state();
@@ -442,6 +479,12 @@ fn save_to_browser<C: RepaintContext + 'static>(inner: &InnerRc<C>) {
         Ok(json) => download_saved_document(inner, &name, &json),
         Err(error) => console_error(&format!("[save] {error}")),
     }
+}
+
+fn note_pen_save_error<C: RepaintContext>(inner: &InnerRc<C>, message: &str) {
+    let mut b = inner.borrow_mut();
+    b.host_mut().note_web_pen(message);
+    let _ = b.repaint();
 }
 
 fn download_saved_document<C: RepaintContext + 'static>(
@@ -741,6 +784,11 @@ fn apply_opened_document<C: RepaintContext + 'static>(
             // A file read in the browser is not the daemon's bound file; its
             // Save downloads rather than overwriting that file.
             crate::studio_web::unbind_daemon_file(b.host().editor_state().editor_ui.embed);
+        }
+        Err(file_actions::DocumentIngestError::LinkedPenNeedsFileBinding) => {
+            let message = file_actions::DocumentIngestError::LinkedPenNeedsFileBinding.to_string();
+            b.host_mut().note_web_pen(&message);
+            let _ = b.repaint();
         }
         Err(e) => console_error(&format!("[open] {file_name}: {e}")),
     }

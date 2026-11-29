@@ -113,5 +113,13 @@ impl WidgetHost {
                 self.now_ms,
             );
         }
+        op_editor_ui::widgets::left_assets_panel::locate_dialog::paint(
+            backend,
+            &self.editor_state,
+            self.document_epoch,
+            self.now_ms,
+            viewport_width,
+            viewport_height,
+        );
     }
 }

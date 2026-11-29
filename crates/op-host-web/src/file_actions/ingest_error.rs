@@ -9,6 +9,8 @@
 /// A source document that could not be turned into an `EditorState`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DocumentIngestError {
+    /// Browser File objects do not authorize reads alongside their name.
+    LinkedPenNeedsFileBinding,
     /// The canonical `.op` / `.pen` loader rejected the source.
     LoadCanonical(String),
     /// The Figma `.fig` binary parser rejected the bytes.
@@ -24,6 +26,9 @@ pub enum DocumentIngestError {
 impl std::fmt::Display for DocumentIngestError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            DocumentIngestError::LinkedPenNeedsFileBinding => f.write_str(
+                "Open this .pen file with a managed, file-bound OpenPencil editor to use its linked libraries. The browser file picker cannot access sibling sources.",
+            ),
             DocumentIngestError::LoadCanonical(error) => write!(f, "{error}"),
             DocumentIngestError::FigmaParse(error) => write!(f, "{error}"),
             DocumentIngestError::WorkerWarningsParse(error) => {

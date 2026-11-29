@@ -276,21 +276,28 @@ pub(super) fn startup_editor_from_base_for_web_canvas(
     match path {
         Some(p) => {
             let mut next = crate::mcp_serve::load_editor_state(&p)?;
-            preserve_web_canvas_preferences(&base, &mut next);
-            set_file_name_display(&mut next, &p);
-            next.editor_ui.touch_recent_file(
-                p.to_string_lossy().into_owned(),
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map(|d| d.as_secs())
-                    .unwrap_or(0),
-            );
+            initialize_startup_file(&base, &mut next, &p);
             Ok(next)
         }
         None => Ok(base),
     }
 }
 
+pub(super) fn initialize_startup_file(
+    base: &EditorState,
+    next: &mut EditorState,
+    path: &std::path::Path,
+) {
+    preserve_web_canvas_preferences(base, next);
+    set_file_name_display(next, path);
+    next.editor_ui.touch_recent_file(
+        path.to_string_lossy().into_owned(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0),
+    );
+}
 pub(super) fn startup_editor_for_web_canvas_with_loader<Checked>(
     path: Option<PathBuf>,
     _policy: WebCredentialPersistence,

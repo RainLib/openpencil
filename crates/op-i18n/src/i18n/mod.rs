@@ -352,7 +352,6 @@ pub fn translate(locale: Locale, key: &'static str) -> &'static str {
 /// the importer's warning codes — use this instead and supply their own
 /// fallback text when it returns `None`.
 pub fn translate_dynamic(locale: Locale, key: &str) -> Option<&'static str> {
-    #[cfg(not(target_arch = "wasm32"))]
     if let Some(copy) = linked_pen_copy(locale, key) {
         return Some(copy);
     }
@@ -455,7 +454,6 @@ pub fn translate_dynamic(locale: Locale, key: &str) -> Option<&'static str> {
     lookup.or_else(|| en::lookup(key))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn linked_pen_copy(locale: Locale, key: &str) -> Option<&'static str> {
     let (en, zh, tw) = match key {
         "leftAssets.linkedLibraries" => (
@@ -464,6 +462,7 @@ fn linked_pen_copy(locale: Locale, key: &str) -> Option<&'static str> {
             "連結的 Pen 元件庫",
         ),
         "leftAssets.unavailableLibrary" => ("Unavailable", "不可用", "無法使用"),
+        "leftAssets.linkedPenNotice" => ("{{message}}", "{{message}}", "{{message}}"),
         "leftAssets.importLinkedPen" => (
             "Add linked Pen library",
             "添加链接的 Pen 组件库",

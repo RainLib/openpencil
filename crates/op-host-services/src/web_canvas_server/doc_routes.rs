@@ -154,6 +154,8 @@ pub(super) fn document_reply(state: &WebCanvasState, include_project: bool) -> W
             Option<&'a std::collections::BTreeMap<String, jian_ops_schema::node::ImageSrc>>,
         #[serde(skip_serializing_if = "Option::is_none")]
         project_file_name: Option<&'a str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pen_file: Option<linked_pen_routes::PenSnapshot<'a>>,
     }
 
     let project_file_name = include_project
@@ -173,6 +175,9 @@ pub(super) fn document_reply(state: &WebCanvasState, include_project: bool) -> W
             None
         },
         project_file_name,
+        pen_file: include_project
+            .then(|| linked_pen_routes::snapshot(state))
+            .flatten(),
     };
     match serde_json::to_string(&snapshot) {
         Ok(body) => WebReply {
@@ -230,8 +235,8 @@ pub(super) fn open_recent_file(body: &str, state: &mut WebCanvasState) -> WebRep
         };
     }
     let path = PathBuf::from(&path_s);
-    match crate::mcp_serve::load_editor_state(&path) {
-        Ok(mut next) => {
+    match linked_pen_routes::load_bound_file(&path, state.mode) {
+        Ok((mut next, binding)) => {
             preserve_web_canvas_preferences(&state.editor, &mut next);
             set_file_name_display(&mut next, &path);
             let now = std::time::SystemTime::now()
@@ -244,6 +249,7 @@ pub(super) fn open_recent_file(body: &str, state: &mut WebCanvasState) -> WebRep
                 state.asset_root = None;
             }
             state.current_path = Some(path);
+            state.pen_binding = binding;
             if let Err(error) = state.refresh_project_images() {
                 eprintln!("[open] project images unavailable: {error}");
             }
@@ -279,6 +285,7 @@ pub(super) fn open_recent_file(body: &str, state: &mut WebCanvasState) -> WebRep
 /// tenant, which never has a path) answers the same way.
 pub(super) fn unbind_current_file(state: &mut WebCanvasState) -> WebReply {
     let unbound = state.current_path.take().is_some();
+    state.pen_binding = None;
     state.asset_root = None;
     state.project_images = Default::default();
     if unbound {
