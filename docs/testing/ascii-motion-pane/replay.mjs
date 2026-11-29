@@ -28,7 +28,7 @@ const active=doc=>node(doc,frame).effects[1];
 node(witness,frame).effects.push({type:'shader',preset:'ascii_motion',uniforms:{rows:68.08}});
 await write(source,witness);
 await write(landing,{version:'1.0.0',pages:[{id:'cold',name:'Unrelated landing',children:[
-  {type:'rectangle',id:'landing',width:72,height:60},
+  {type:'rectangle',id:'landing',name:'ASCII cold landing',width:72,height:60},
 ]}]});
 
 const saveRoute='/api/file/save';
@@ -77,7 +77,7 @@ const change=(doc,key,value)=>{
 
 async function open(base,b,view,folder,r,bound) {
   const where=new URL(base);
-  assert(where.hostname==='127.0.0.1'&&!/^43(?:1[0-9]|20)$/.test(where.port));
+  assert(where.hostname==='127.0.0.1'&&!/^43[1-9][0-9]$/.test(where.port));
   await b.size(...view);
   await b.cdp('Emulation.setFocusEmulationEnabled',{enabled:true});
   await b.cdp('Network.setCacheDisabled',{cacheDisabled:true});
@@ -86,7 +86,7 @@ async function open(base,b,view,folder,r,bound) {
     method==='GET'&&(read.has(url.pathname)||['/','/favicon.ico'].includes(url.pathname)
       ||['/pkg/','/canvaskit/','/assets/'].some(dir=>url.pathname.startsWith(dir)))||
     method==='POST'&&(bound?(sync.has(url.pathname)||saving&&url.pathname===saveRoute):
-      ['/api/mcp/selection','/api/file/unbind'].includes(url.pathname))));
+      ['/api/mcp/sync-reset','/api/mcp/selection','/api/file/unbind'].includes(url.pathname))));
   await b.cdp('Page.addScriptToEvaluateOnNewDocument',{source:`window.motionInput=[];
     for(const kind of ['pointerdown','keydown','input'])addEventListener(kind,e=>{
       if(e.isTrusted)motionInput.push({kind,key:e.key??null,data:e.data??null,tag:e.target.tagName});
@@ -122,9 +122,15 @@ async function open(base,b,view,folder,r,bound) {
     }
     return {image,origin:point};
   }
-  async function position() {
+  async function showLayers() {
+    if((await find(4000)).box[0]===0)await click(3010);
+    await pause(260);
+    if(!(await getNode(1000)))await click(1011);
+  }
+  async function position(refit=false) {
     if((await find(4000)).box[0]>0)await click(3010);
     await until(async()=>(await getNode(4000))?.box[0]===0,'sidebar folded',9000);
+    if(refit){await pause(260);await key('!','Digit1',8);await pause(260);}
     await key('0','Digit0',mod);
     await until(async()=>(await getNode(43510))?.name==='100%','100% canvas zoom');
     const first=await until(async()=>firstMark((await photo(null,false)).image),'first scratch mark',9000);
@@ -160,18 +166,17 @@ async function open(base,b,view,folder,r,bound) {
   async function edit(name,text,submit='Enter') {
     const row=await find(name);
     await b.click([row.box[0]+row.box[2]-18,row.box[1]+12]);
-    await b.stable();
-    const field=await activeField();
-    if(field.id==='op-ime-input')assert.deepEqual(field.selection,[0,String(field.value).length]);
+    await until(async()=>(await activeField()).id==='op-ime-input','real Inspector IME focus');
+    // The hidden input buffers composition only. The painted field's Rust
+    // selection is tested by replacing its entire current value below.
     if(text!==null)await b.cdp('Input.insertText',{text});
     if(text!==null)await value(name,text);
     if(submit)await key(submit);
   }
   const openFile=path=>chooser(b,async()=>{
     await click('File menu');
-    const items=await b.js(`(${mirror})()`);
-    const item=items.find(n=>/^Open File\b/i.test(n.name??'')&&n.role==='menuitem');
-    assert(item,'user-facing File menu exposes Open File');
+    const item=await until(async()=>(await b.js(`(${mirror})()`))
+      .find(n=>/^Open File\b/i.test(n.name??'')&&n.role==='menuitem'),'user-facing Open File');
     await b.click(center(item.box));
   },path);
   async function save(path,dest,expected) {
@@ -196,9 +201,8 @@ async function open(base,b,view,folder,r,bound) {
     await mkdir(dest);
     await b.cdp('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:dest});
     await click('File menu');
-    const items=await b.js(`(${mirror})()`);
-    const item=items.find(n=>/^Save As\b(?!.*Template)/i.test(n.name??'')&&n.role==='menuitem');
-    assert(item,'user-facing Save As');
+    const item=await until(async()=>(await b.js(`(${mirror})()`))
+      .find(n=>/^Save As\b(?!.*Template)/i.test(n.name??'')&&n.role==='menuitem'),'user-facing Save As');
     await b.click(center(item.box));
     const name=await until(async()=>(await readdir(dest)).find(f=>/\.(?:op|pen)$/i.test(f)),
       'actual cold file download',10000);
@@ -206,7 +210,7 @@ async function open(base,b,view,folder,r,bound) {
     assert.deepEqual(page(JSON.parse(bytes)),page(expected));
     return {name,sha256:sha(bytes),effect:active(JSON.parse(bytes))};
   }
-  return {click,position,photo,pane,edit,activeField,value,key,mod,doc,match,selection,openFile,save,saveAs,
+  return {click,find,showLayers,position,photo,pane,edit,activeField,value,key,mod,doc,match,selection,openFile,save,saveAs,
     trace:()=>b.js('motionInput'),routes:()=>gate.result().delivered};
 }
 
@@ -289,14 +293,21 @@ async function lane(name,view) {
     r.phase='cold File Open';
     await withDaemon(pkg,false,(base,file)=>withChrome(async b=>{
       const s=await open(base,b,view,folder,r,false);
-      await until(async()=>node(await s.doc(),'landing'),'different initial document');
+      await s.showLayers();
+      await s.find('ASCII cold landing');
       const before=await artifact(file);
+      const events=b.events.length;
       r.picker=await s.openFile(saved);
-      await s.position();await s.pane();await s.value('Rows','43');
+      const unbind=await until(()=>b.events.slice(events).find(e=>e.method==='Network.responseReceived'
+        &&e.params.response.url===base+'/api/file/unbind'),'actual Open unbinds the previous file');
+      assert.equal(unbind.params.response.status,200);
+      await s.find('R144 Frame');
+      await s.position(true);await s.pane();await s.value('Rows','43');
       const first=await s.photo('10-cold-rows-43');await pause(430);
       r.paint.cold=delta(first,await s.photo('11-cold-motion'));
       assert(inside(r.paint.cold)>150,'cold paint still animates');
       r.coldSaved=await s.saveAs(expected);
+      assert.equal(r.coldSaved.sha256,r.saved.sha256,'cold reopen preserves authored bytes');
       assert.equal(await artifact(file),before,'prior managed file is untouched');
       r.coldRoutes=s.routes();
     }),landing);
