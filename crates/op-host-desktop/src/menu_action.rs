@@ -71,6 +71,11 @@ impl DesktopApp {
         event_loop: &ActiveEventLoop,
     ) {
         use menu::MenuAction as A;
+        // Native text and WebKit responders own editing in the Browser.
+        // Ignore canvas menu fallbacks without changing Window/Quit behavior.
+        if self.browser_presentation.active() && !matches!(action, A::ToggleFullscreen | A::Quit) {
+            return;
+        }
         // Native menu accelerators can bypass winit's Play key routing.
         if self.host.preview_active() && !matches!(action, A::ToggleFullscreen | A::Quit) {
             if action == A::Paste && !self.host.preview_slideshow_active() {

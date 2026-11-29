@@ -12,8 +12,8 @@ mod scheduling;
 mod window_events;
 
 use crate::{
-    a11y, chat_session, cursor_icon, frame, menu, persistence, window_state, DesktopApp,
-    DesktopEvent, INITIAL_VIEWPORT_H, INITIAL_VIEWPORT_W,
+    chat_session, cursor_icon, frame, menu, persistence, window_state, DesktopApp, DesktopEvent,
+    INITIAL_VIEWPORT_H, INITIAL_VIEWPORT_W,
 };
 use std::time::{Duration, Instant};
 use winit::application::ApplicationHandler;
@@ -87,6 +87,7 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
         if self.drain_opened_files() {
             self.request_redraw(true);
         }
+        self.maintain_browser_presentation();
         // Keep the native File ▸ Open Recent submenu in sync with the recent
         // list every iteration — cheap (rebuilds only on change) and catches
         // in-canvas File-menu opens/saves that never reach `handle_menu_action`.
@@ -227,25 +228,7 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
         // handle and publish the initial tree so a screen reader sees the
         // editor's regions immediately (subsequent frames push fresh
         // trees from `RedrawRequested`).
-        if let Some(window) = self.window.as_ref() {
-            // Same cross-thread wake-up mechanism live MCP requests use
-            // (`mcp_runtime.rs::mcp_wake_callback`): the activation
-            // handler may run off the render thread and can't repaint
-            // directly, so it sends a `DesktopEvent` that
-            // `user_event` turns into `request_redraw(true)`.
-            let wake_proxy = self.mcp_wake_proxy.clone();
-            let wake = move || {
-                if let Some(proxy) = wake_proxy.as_ref() {
-                    let _ = proxy.send_event(DesktopEvent::A11yActivated);
-                }
-            };
-            let mut a11y = a11y::DesktopA11y::new(window, wake);
-            let viewport_width = self.viewport_width;
-            let viewport_height = self.viewport_height;
-            let host = &mut self.host;
-            a11y.push(move || host.accessibility_tree_update(viewport_width, viewport_height));
-            self.a11y = Some(a11y);
-        }
+        self.install_editor_a11y();
 
         // Windows: now that the a11y adapter is attached to the hidden HWND,
         // reveal the window (see the `with_visible(false)` note above).
@@ -434,7 +417,10 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
                     self.request_redraw(true);
                 }
             }
+            #[cfg(target_os = "macos")]
+            DesktopEvent::BrowserPresentationExit(id) => self.exit_browser_presentation(Some(id)),
         }
+        self.maintain_browser_presentation();
     }
 
     fn window_event(
@@ -443,6 +429,9 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
         _window_id: WindowId,
         event: WindowEvent,
     ) {
+        if self.browser_presentation_filters(&event) {
+            return;
+        }
         // Refresh the host's monotonic clock at the top of every
         // WindowEvent so `apply_press` / `apply_text` /
         // `apply_backspace` etc. stamp `caret_anchor_ms` with the
@@ -470,6 +459,7 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
         };
         match event {
             WindowEvent::CloseRequested => self.on_close_requested(event_loop),
+            WindowEvent::Destroyed => self.browser_presentation.shutdown(),
             WindowEvent::Resized(size) => self.on_resized(event_loop, size),
             WindowEvent::Moved(pos) => self.on_moved(pos),
             WindowEvent::HoveredFile(path) => self.on_hovered_file(&path),
@@ -586,9 +576,11 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
         // Component-Browser kit Import / Export + uikits.json flush.
         self.drain_kit_io();
         crate::prompt_center_store::flush_user_prompts_if_dirty(&mut self.host);
+        self.maintain_browser_presentation();
     }
 
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        self.browser_presentation.shutdown();
         // Queue an authenticated Bye before transport workers are stopped.
         self.collab_runtime.leave(&mut self.host);
         // macOS Cmd+Q / Alt+F4 / WM-close can deliver `exiting` without

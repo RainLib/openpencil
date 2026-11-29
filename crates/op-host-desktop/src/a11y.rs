@@ -70,6 +70,24 @@ use accesskit::{ActionHandler, ActionRequest, ActivationHandler, TreeUpdate};
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
+impl crate::DesktopApp {
+    pub(crate) fn install_editor_a11y(&mut self) {
+        let Some(window) = self.window.as_ref() else {
+            return;
+        };
+        let wake_proxy = self.mcp_wake_proxy.clone();
+        let mut a11y = DesktopA11y::new(window, move || {
+            if let Some(proxy) = wake_proxy.as_ref() {
+                let _ = proxy.send_event(crate::DesktopEvent::A11yActivated);
+            }
+        });
+        let (width, height) = (self.viewport_width, self.viewport_height);
+        let host = &mut self.host;
+        a11y.push(move || host.accessibility_tree_update(width, height));
+        self.a11y = Some(a11y);
+    }
+}
+
 /// Latest assembled tree, shared with the platform adapter's activation
 /// handler (which may run on a platform thread).
 type SharedTree = Arc<Mutex<Option<TreeUpdate>>>;

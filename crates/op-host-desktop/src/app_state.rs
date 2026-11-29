@@ -156,6 +156,7 @@ impl DesktopApp {
             op_host_services::model_discovery::ModelProbe::spawn_for_connected(connected)
         };
         Self {
+            browser_presentation: Default::default(),
             window: None,
             a11y: None,
             ctx: None,

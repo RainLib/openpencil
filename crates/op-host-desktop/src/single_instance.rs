@@ -43,7 +43,7 @@ use crate::DesktopEvent;
 
 /// App-specific high loopback port. Distinct from the live-MCP default (3100)
 /// and from common dev-server ports so an unrelated listener rarely collides.
-const INSTANCE_PORT: u16 = 47823;
+pub(crate) const INSTANCE_PORT: u16 = 47823;
 
 /// Protocol header. A peer that doesn't open with this isn't our editor, so the
 /// secondary won't treat a stray listener as a forward target.
@@ -73,7 +73,7 @@ pub struct PrimaryHandle {
 /// so a second dev instance can run side-by-side (e.g. collaboration testing
 /// with two accounts via two `HOME` directories); release builds keep the
 /// fixed port so end users always get single-instance behaviour.
-fn instance_port() -> u16 {
+pub(crate) fn instance_port() -> u16 {
     #[cfg(any(test, debug_assertions))]
     {
         let configured = std::env::var("OPENPENCIL_DEV_INSTANCE_PORT").ok();

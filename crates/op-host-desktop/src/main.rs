@@ -18,6 +18,7 @@ mod app_poll;
 mod app_state;
 mod asset_fetch_error;
 mod brand_extract_host;
+mod browser_presentation;
 mod builtin_model_refresh_host;
 mod bundled_fonts;
 mod chat_acp;
@@ -167,6 +168,8 @@ enum DesktopEvent {
     /// completion, applies its generation-scoped revision ack, and surfaces
     /// any native error dialog.
     SaveReady,
+    #[cfg(target_os = "macos")]
+    BrowserPresentationExit(u64),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -179,6 +182,7 @@ struct PaintedPageIdentity {
 }
 
 struct DesktopApp {
+    browser_presentation: browser_presentation::BrowserPresentation,
     window: Option<Window>,
     /// OS accessibility bridge (#67) — publishes the assembled
     /// `accesskit::TreeUpdate` to VoiceOver / Narrator / Orca and queues

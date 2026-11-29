@@ -311,17 +311,27 @@ tempfile = "3"
 # objc2 0.2 line winit / casement already use.
 [target.'cfg(target_os = "macos")'.dependencies]
 muda = { version = "0.17", default-features = false }
+block2 = "0.5"
 objc2 = "0.5"
 objc2-app-kit = { version = "0.2", default-features = false, features = [
   "std",
+  "block2",
   "NSApplication",
+  "NSButton",
+  "NSCell",
+  "NSColor",
   "NSColorSpace",
+  "NSControl",
   # `NSEvent::mouseLocation` — the live pointer position during a native
   # file drag, which winit's drag events do not carry (`src/drag_cursor.rs`).
   "NSEvent",
+  "NSGraphics",
   "NSImage",
+  "NSMenu",
   "NSPasteboard",
   "NSResponder",
+  "NSText",
+  "NSTextField",
   "NSView",
   "NSWindow",
   # `NSWorkspace::accessibilityDisplayShouldReduceMotion` — the system
@@ -333,9 +343,37 @@ objc2-foundation = { version = "0.2", default-features = false, features = [
   "std",
   "NSArray",
   "NSData",
+  "NSKeyValueObserving",
   "NSString",
   "NSProcessInfo",
+  "NSThread",
+  "NSURLError",
+  "NSURLProtectionSpace",
 ] }
+# The production Browser presenter links the system framework, using the same
+# objc2/AppKit ABI as casement. Neither the R13 shim nor Swift is part of the app.
+objc2-web-kit = { version = "0.2.2", features = [
+  "block2",
+  "objc2-app-kit",
+  "WKContentRuleList",
+  "WKContentRuleListStore",
+  "WKDownload",
+  "WKFrameInfo",
+  "WKNavigation",
+  "WKNavigationAction",
+  "WKNavigationDelegate",
+  "WKNavigationResponse",
+  "WKOpenPanelParameters",
+  "WKPreferences",
+  "WKSecurityOrigin",
+  "WKUIDelegate",
+  "WKUserContentController",
+  "WKWebView",
+  "WKWebViewConfiguration",
+  "WKWebsiteDataStore",
+  "WKWindowFeatures",
+] }
+url = "2"
 # Accessibility (#67) — macOS AT-SPI bridge. `SubclassingAdapter`
 # subclasses the window's NSView (raw pointer from
 # `Window::window_handle()`) so VoiceOver reads the assembled

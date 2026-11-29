@@ -110,6 +110,13 @@ impl DesktopApp {
         let Some(window) = self.window.as_ref() else {
             return;
         };
+        if self.browser_presentation.active() {
+            if self.ime_window_sync.allowed {
+                window.set_ime_allowed(false);
+                self.ime_window_sync.allowed = false;
+            }
+            return;
+        }
         self.ime_window_sync.sync(
             &mut self.host,
             window,
