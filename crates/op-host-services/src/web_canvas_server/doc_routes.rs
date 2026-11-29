@@ -27,6 +27,49 @@ pub(super) fn read_shader_source(body: &str, state: &WebCanvasState) -> WebReply
     }
 }
 
+#[cfg(test)]
+mod shader_source_tests {
+    use super::*;
+
+    #[test]
+    fn local_shader_route_reads_only_adjacent_files_without_editing() {
+        let root = std::env::temp_dir().join(format!("op-shader-route-{}", std::process::id()));
+        let project = root.join("project");
+        std::fs::create_dir_all(&project).unwrap();
+        let file = project.join("test.op");
+        let source = "void main() { gl_FragColor = vec4(1.0); }";
+        std::fs::write(&file, "{}").unwrap();
+        std::fs::write(project.join("near.glsl"), source).unwrap();
+        std::fs::write(root.join("outside.glsl"), source).unwrap();
+        let mut state = WebCanvasState::new(EditorState::new(), 3100);
+        state.current_path = Some(file);
+        let before = state.editor.doc.clone();
+        let version = state.version;
+        let mut request = |source| {
+            handle_web_canvas_request(
+                "POST",
+                "/api/file/shader-source",
+                &serde_json::json!({"source":source}).to_string(),
+                &mut state,
+            )
+        };
+        let reply = request("./near.glsl");
+        assert_eq!(reply.status, "200 OK");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&reply.body).unwrap()["glsl"],
+            source
+        );
+        assert_eq!(request("../outside.glsl").status, "404 Not Found");
+        assert_eq!(
+            request("https://example.invalid/remote.glsl").status,
+            "404 Not Found"
+        );
+        assert_eq!(state.editor.doc, before);
+        assert_eq!(state.version, version);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+}
+
 impl WebCanvasState {
     /// Capture the current MCP mirror under the document lock. Do not infer
     /// selection from the incoming file or ask the browser to reassert it

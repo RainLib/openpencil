@@ -492,6 +492,7 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                 crate::codegen_web::drain_codegen_flags(&inner);
                 crate::web_design_md::drain_design_md_action(&inner);
                 crate::web_style_import::drain_pending_style_import(&inner);
+                #[cfg(target_arch = "wasm32")]
                 crate::web_shader_effect_source::drain(&inner);
                 crate::dom_io::drain_pending_file_action(&inner);
                 crate::dom_io::drain_pending_attachment_pick(&inner);

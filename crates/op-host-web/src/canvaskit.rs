@@ -38,7 +38,7 @@ pub(crate) mod motion_export;
 mod mount;
 #[cfg(feature = "canvaskit")]
 mod mount_canvas_motion;
-#[cfg(target_arch = "wasm32")]
+#[cfg(feature = "canvaskit")]
 mod mount_frame;
 #[cfg(feature = "canvaskit")]
 mod mount_keyboard;
