@@ -21,7 +21,18 @@ struct Catalog {
 #[derive(Debug, Deserialize)]
 pub struct Family {
     pub family: String,
+    #[serde(default)]
+    pub caption: String,
+    pub credit: Option<String>,
     pub tiles: [Tile; 5],
+}
+
+#[derive(Debug, Deserialize)]
+enum PreviewCodec {
+    #[serde(rename = "av01.0.00M.08.0.111.01.01.01.0")]
+    Av1Level0,
+    #[serde(rename = "av01.0.04M.08.0.111.01.01.01.0")]
+    Av1Level4,
 }
 
 #[derive(Debug, Deserialize)]
@@ -33,6 +44,7 @@ pub struct Tile {
     example: String,
     still: String,
     video: Option<String>,
+    video_codec: Option<PreviewCodec>,
     pub example_index: usize,
     pub size: [u32; 2],
     pub effect: bool,
@@ -59,6 +71,20 @@ impl Tile {
 
     pub fn video_url(&self) -> Option<String> {
         Some(format!("{MEDIA}/videos/{}", self.video.as_deref()?))
+    }
+
+    pub fn video_mime_type(&self) -> Option<&'static str> {
+        self.video.as_ref()?;
+        Some(match self.video_codec {
+            Some(PreviewCodec::Av1Level0) => {
+                "video/webm; codecs=\"av01.0.00M.08.0.111.01.01.01.0\""
+            }
+            Some(PreviewCodec::Av1Level4) => {
+                "video/webm; codecs=\"av01.0.04M.08.0.111.01.01.01.0\""
+            }
+            // A cached R208 index has a video URL but no codec hint.
+            None => "video/webm",
+        })
     }
 }
 
@@ -93,6 +119,12 @@ pub fn is_still_url(url: &str) -> bool {
         .is_some_and(|name| hashed_name(name, ".webp"))
 }
 
+pub fn is_video_url(url: &str) -> bool {
+    url.strip_prefix(MEDIA)
+        .and_then(|path| path.strip_prefix("/videos/"))
+        .is_some_and(|name| hashed_name(name, ".webm"))
+}
+
 fn parse(bytes: &[u8]) -> Option<Catalog> {
     if bytes.len() > MAX_BYTES {
         return None;
@@ -106,6 +138,8 @@ fn parse(bytes: &[u8]) -> Option<Catalog> {
         .iter()
         .all(|family| {
             valid_label(&family.family)
+                && (family.caption.is_empty() || valid_label(&family.caption))
+                && family.credit.as_deref().is_none_or(valid_label)
                 && family.tiles.iter().enumerate().all(|(index, tile)| {
                     tile.example_index == index
                         && tile.size.iter().all(|&extent| (1..=4096).contains(&extent))
@@ -118,6 +152,7 @@ fn parse(bytes: &[u8]) -> Option<Catalog> {
                             .video
                             .as_deref()
                             .is_none_or(|video| hashed_name(video, ".webm"))
+                        && (tile.video.is_some() || tile.video_codec.is_none())
                         && tile.uniforms.len() <= 96
                 })
         })
@@ -177,6 +212,40 @@ mod tests {
         assert_eq!(tile(index + 1).unwrap().1.variant, "Blue wave");
         assert!(is_still_url(&tube.still_url()));
         assert!(tube.video_url().is_some());
+    }
+
+    #[test]
+    fn gallery_hero_credits_and_video_metadata_match_the_measured_catalog() {
+        let catalog = families().expect("checked snapshot");
+        let first = &catalog[0];
+        assert_eq!(first.caption, "In use  /  Original design study");
+        assert_eq!(
+            first.credit.as_deref(),
+            Some("shaders-gallery-2.pen  /  b1-3")
+        );
+        assert_eq!(
+            catalog
+                .iter()
+                .filter(|family| family.credit.is_some())
+                .count(),
+            74
+        );
+        let hero = &first.tiles[0];
+        let clip = hero.video_url().unwrap();
+        assert!(is_video_url(&clip));
+        assert!(!is_video_url(&format!("{clip}?q=unexpected")));
+        assert!(!is_video_url(&hero.still_url()));
+        assert_eq!(
+            hero.video_mime_type(),
+            Some("video/webm; codecs=\"av01.0.04M.08.0.111.01.01.01.0\""),
+        );
+        let videos: Vec<_> = catalog
+            .iter()
+            .flat_map(|family| &family.tiles)
+            .filter(|tile| tile.video_url().is_some())
+            .collect();
+        assert_eq!(videos.len(), 223);
+        assert!(videos.iter().all(|tile| tile.video_codec.is_some()));
     }
 
     #[test]

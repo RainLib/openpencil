@@ -64,6 +64,8 @@ const data=order.map(([name,variants])=>{
     const example=filename(sample.exampleFile,'examples',/^[a-z0-9][a-z0-9_-]*\.pen\.json$/);
     const still=media(sample.thumbnail,'images','webp');
     const video=sample.previewVideo?media(sample.previewVideo,'videos','webm'):null;
+    const videoCodec=video?sample.previewCodec:null;
+    if(video)assert(/^av01\.0\.(00|04)M\.08\.0\.111\.01\.01\.01\.0$/.test(videoCodec));
     const uniforms=Object.fromEntries(Object.entries(sample.uniforms).map(([key,value])=>{
       assert(/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(key));
       assert(typeof value==='string'||Number.isFinite(value));
@@ -73,10 +75,11 @@ const data=order.map(([name,variants])=>{
     examples.add(example);
     stills.add(still);
     if(video)videos.add(video);
-    return {variant,label:sample.label,glsl,example,exampleIndex:sample.exampleIndex,still,video,
+    return {variant,label:sample.label,glsl,example,exampleIndex:sample.exampleIndex,still,video,videoCodec,
       size:[sample.width,sample.height],effect:sample.placement===1,uniforms,hasBitmaps:!!sample.bitmaps?.length};
   });
-  return {family:name,tiles};
+  assert(typeof group.caption==='string'&&group.caption.length>0);
+  return {family:name,caption:group.caption,credit:group.credit||null,tiles};
 });
 assert.equal(ids.size,375);
 assert.equal(assets.size,102);

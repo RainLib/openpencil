@@ -225,3 +225,60 @@ fn translating_the_panel_moves_tiles_and_menu_hits_without_changing_scroll_exten
         Some(Action::Effect)
     );
 }
+
+#[test]
+fn r216_switches_at_the_measured_container_edges() {
+    // The modal and scroller are the same instance during these resizes.
+    // Widths are CSS viewport widths, not the card container thresholds.
+    for (viewport, columns, side_by_side, hero_w, detail_w, actions_across, row_h) in [
+        (737.0, 1, false, 639.094, 313.547, 2, 20.0),
+        (738.0, 1, true, 310.031, 149.016, 1, 16.0),
+        (1047.0, 1, true, 452.828, 219.906, 1, 16.0),
+        (1048.0, 1, true, 453.281, 220.125, 1, 20.0),
+        (1193.0, 1, true, 519.813, 252.422, 1, 20.0),
+        (1194.0, 1, true, 520.266, 252.641, 2, 20.0),
+        (1259.0, 1, true, 550.094, 267.125, 2, 20.0),
+        (1260.0, 2, false, 549.609, 268.797, 2, 20.0),
+        (3544.0, 2, true, 799.953, 388.469, 2, 20.0),
+        (3545.0, 2, true, 800.203, 388.578, 4, 20.0),
+    ] {
+        let panel = Rect::xywh(16.0, 66.0, viewport - 32.0, 768.0);
+        let layout = CatalogLayout::new(panel, FAMILY_COUNT, 0.0);
+        let hero = layout.family(0).unwrap().hero;
+        let detail = layout.family(0).unwrap().variants[0];
+        assert_eq!(layout.family_columns, columns, "viewport {viewport}");
+        assert_eq!(
+            hero.origin.y == detail.origin.y,
+            side_by_side,
+            "viewport {viewport}"
+        );
+        // Chromium quantizes grid tracks to 1/64 px. Off the two detailed
+        // R208 anchors Rust may apportion a remainder one step differently.
+        for (actual, expected) in [(hero.size.x, hero_w), (detail.size.x, detail_w)] {
+            assert!(
+                (actual - expected).abs() < 0.017,
+                "{viewport}: {actual} != {expected}"
+            );
+        }
+        let menu = layout.actions(0, Tile::Hero).unwrap();
+        let first = menu.button(Action::Example);
+        assert_eq!(
+            menu.buttons
+                .iter()
+                .filter(|button| button.origin.y == first.origin.y)
+                .count(),
+            actions_across,
+            "viewport {viewport}",
+        );
+        assert_eq!(
+            layout
+                .actions(0, Tile::Variant(0))
+                .unwrap()
+                .button(Action::Example)
+                .size
+                .y,
+            row_h,
+            "viewport {viewport}",
+        );
+    }
+}

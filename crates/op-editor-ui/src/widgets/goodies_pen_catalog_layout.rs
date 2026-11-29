@@ -1,5 +1,5 @@
 //! Viewport-space geometry for the Pen Shader family catalogue.
-//! Calibrated against the R208 Chrome receipts, with R144 detail-tile menus.
+//! Calibrated against the R208 and R216 Chrome receipts.
 
 use std::ops::Range;
 
@@ -11,16 +11,14 @@ const SCROLLER_PADDING: f32 = 8.0;
 const SCROLLBAR_RESERVE: f32 = 10.0;
 const CSS_GRID_UNIT: f32 = 64.0;
 
-// The anchors bracket these switches, but do not identify their exact values.
-const TWO_FAMILY_COLUMNS_AT: f32 = 1120.0; // content width
+// Container widths, not window widths. Pen's content wrapper reserves space
+// for the modal inset, panel border, scroll padding and scrollbar.
+const TWO_FAMILY_COLUMNS_AT: f32 = 1200.0; // content width
 const SIDE_BY_SIDE_AT: f32 = 640.0; // family width
-const TWO_ACTION_COLUMNS_AT: f32 = 400.0; // tile width
-const MIN_SIDE_PADDING: f32 = 18.0; // below the R144 narrow anchor
+const TWO_ACTION_COLUMNS_AT: f32 = 520.0; // tile width
+const FOUR_ACTION_COLUMNS_AT: f32 = 800.0;
+const TALL_ACTIONS_AT: f32 = 220.0;
 
-const VARIANT_COLUMN_GAP: f32 = 12.0;
-const HERO_CAPTION_H: f32 = 40.875;
-const VARIANT_FIRST_ROW_AFTER_MEDIA: f32 = 37.125;
-const VARIANT_CAPTION_H: f32 = 23.125;
 const ACTION_INSET: f32 = 4.0;
 const ACTION_PADDING: f32 = 4.0;
 const ACTION_GAP: f32 = 2.0;
@@ -128,14 +126,14 @@ impl CatalogLayout {
             viewport.size.y,
         );
         let width = snap_down((clip.size.x - 2.0 * SCROLLER_PADDING).max(0.0));
-        let side_padding = snap_down((width * 0.028).max(MIN_SIDE_PADDING).min(width * 0.5));
-        let top_padding = snap_down((width * 0.028).max(24.0));
-        let bottom_padding = snap_down((width * 0.043).max(40.0));
-        let row_gap = snap_down((width * 0.054).max(48.0));
-        let title_gap = snap_down((width * 0.018).max(20.0));
+        let side_padding = snap_down((width * 0.028).clamp(16.0, 64.0).min(width * 0.5));
+        let top_padding = snap_down((width * 0.028).clamp(24.0, 64.0));
+        let bottom_padding = snap_down((width * 0.043).clamp(40.0, 96.0));
+        let row_gap = snap_down((width * 0.054).clamp(48.0, 120.0));
+        let title_gap = snap_down((width * 0.018).clamp(20.0, 40.0));
         let family_columns = if width >= TWO_FAMILY_COLUMNS_AT { 2 } else { 1 };
         let column_gap = if family_columns == 2 {
-            snap_down((width * 0.028).max(32.0))
+            snap_down((width * 0.028).clamp(32.0, 64.0))
         } else {
             0.0
         };
@@ -304,19 +302,23 @@ struct FamilyMetrics {
     media_y: f32,
     hero_w: f32,
     hero_h: f32,
+    hero_caption_h: f32,
     variant_x: f32,
     variant_y: f32,
+    variant_gap_x: f32,
+    variant_gap_y: f32,
     variant_widths: [f32; 2],
     variant_heights: [f32; 2],
     variant_row_h: f32,
+    variant_caption_h: f32,
     height: f32,
 }
 
 impl FamilyMetrics {
     fn new(x: f32, width: f32, title_gap: f32) -> Self {
-        let title_h = ((width * 0.043).max(28.0) * CSS_GRID_UNIT).round() / CSS_GRID_UNIT;
+        let title_h = ((width * 0.043).clamp(28.0, 96.0) * CSS_GRID_UNIT).round() / CSS_GRID_UNIT;
         let media_y = title_h + title_gap;
-        let gap = snap_down((width * 0.028).max(20.0));
+        let gap = snap_down((width * 0.028).clamp(20.0, 64.0));
         let side_by_side = width >= SIDE_BY_SIDE_AT;
         let (hero_w, variants_w, variant_x) = if side_by_side {
             let [hero_w, variants_w] = split_columns(width, gap);
@@ -325,17 +327,23 @@ impl FamilyMetrics {
             (width, width, 0.0)
         };
         let hero_h = image_height(hero_w);
-        let hero_bottom = media_y + hero_h + HERO_CAPTION_H;
+        // Reserve a one-line caption and credit. The measured catalog rows
+        // use this reserve even when a paired section carries no credit.
+        let hero_caption_h =
+            caption_height(hero_w) + 4.0 + snap_down((hero_w * 0.0075).clamp(10.0, 16.0) * 1.375);
+        let hero_bottom = media_y + hero_h + hero_caption_h;
         let variant_y = if side_by_side {
             media_y
         } else {
             hero_bottom + gap
         };
-        let variant_widths = split_columns(variants_w, VARIANT_COLUMN_GAP);
+        let variant_gap_x = snap_down((width * 0.014).clamp(12.0, 32.0));
+        let variant_gap_y = snap_down((width * 0.0125).clamp(14.0, 28.0));
+        let variant_widths = split_columns(variants_w, variant_gap_x);
         let variant_heights = variant_widths.map(image_height);
         let variant_row_h = variant_heights[0].max(variant_heights[1]);
-        let variant_bottom =
-            variant_y + 2.0 * variant_row_h + VARIANT_FIRST_ROW_AFTER_MEDIA + VARIANT_CAPTION_H;
+        let variant_caption_h = caption_height(variant_widths[0].max(variant_widths[1]));
+        let variant_bottom = variant_y + 2.0 * (variant_row_h + variant_caption_h) + variant_gap_y;
         Self {
             x,
             width,
@@ -343,11 +351,15 @@ impl FamilyMetrics {
             media_y,
             hero_w,
             hero_h,
+            hero_caption_h,
             variant_x,
             variant_y,
+            variant_gap_x,
+            variant_gap_y,
             variant_widths,
             variant_heights,
             variant_row_h,
+            variant_caption_h,
             height: hero_bottom.max(variant_bottom),
         }
     }
@@ -360,12 +372,12 @@ impl FamilyMetrics {
             let dx = if column == 0 {
                 0.0
             } else {
-                self.variant_widths[0] + VARIANT_COLUMN_GAP
+                self.variant_widths[0] + self.variant_gap_x
             };
             let dy = if index < 2 {
                 0.0
             } else {
-                self.variant_row_h + VARIANT_FIRST_ROW_AFTER_MEDIA
+                self.variant_row_h + self.variant_caption_h + self.variant_gap_y
             };
             Rect::xywh(
                 x + self.variant_x + dx,
@@ -378,36 +390,32 @@ impl FamilyMetrics {
             bounds: Rect::xywh(x, y, self.width, height),
             title: Rect::xywh(x, y, self.width, self.title_h),
             hero,
-            hero_caption: caption_reserve(hero, HERO_CAPTION_H),
+            hero_caption: caption_reserve(hero, self.hero_caption_h),
             variants,
-            variant_captions: variants.map(|rect| caption_reserve(rect, VARIANT_CAPTION_H)),
+            variant_captions: variants.map(|rect| caption_reserve(rect, self.variant_caption_h)),
         }
     }
 }
 
 fn action_menu(tile: Rect) -> Option<ActionMenu> {
-    let columns = if tile.size.x >= TWO_ACTION_COLUMNS_AT {
+    let columns = if tile.size.x >= FOUR_ACTION_COLUMNS_AT {
+        4
+    } else if tile.size.x >= TWO_ACTION_COLUMNS_AT {
         2
     } else {
         1
     };
     let rows = Action::ALL.len() / columns;
-    let rim = ACTION_INSET + ACTION_PADDING;
     let gaps_height = (rows - 1) as f32 * ACTION_GAP;
-    let available_row_height = snap_down((tile.size.y - 2.0 * rim - gaps_height) / rows as f32);
-    let available_width = tile.size.x - 2.0 * rim;
-    if available_row_height <= 0.0 || available_width <= 0.0 {
+    let available_width =
+        tile.size.x - 2.0 * (ACTION_INSET + ACTION_PADDING) - (columns - 1) as f32 * ACTION_GAP;
+    if tile.size.y <= 0.0 || available_width <= 0.0 {
         return None;
     }
-    let row_height = if available_row_height >= ACTION_H {
+    let row_height = if tile.size.x >= TALL_ACTIONS_AT {
         ACTION_H
     } else {
-        SMALL_ACTION_H.min(available_row_height)
-    };
-    let widths = if columns == 2 {
-        split_columns(available_width, ACTION_GAP)
-    } else {
-        [available_width, 0.0]
+        SMALL_ACTION_H
     };
     let menu_height = rows as f32 * row_height + gaps_height + 2.0 * ACTION_PADDING;
     let menu = Rect::xywh(
@@ -418,21 +426,21 @@ fn action_menu(tile: Rect) -> Option<ActionMenu> {
     );
     let buttons = std::array::from_fn(|index| {
         let column = index % columns;
-        let x = menu.origin.x
-            + ACTION_PADDING
-            + if column == 0 {
-                0.0
-            } else {
-                widths[0] + ACTION_GAP
-            };
+        let start = snap_down(available_width * column as f32 / columns as f32);
+        let end = snap_down(available_width * (column + 1) as f32 / columns as f32);
+        let x = menu.origin.x + ACTION_PADDING + start + column as f32 * ACTION_GAP;
         let y =
             menu.origin.y + ACTION_PADDING + (index / columns) as f32 * (row_height + ACTION_GAP);
-        Rect::xywh(x, y, widths[column], row_height)
+        Rect::xywh(x, y, end - start, row_height)
     });
     Some(ActionMenu {
         bounds: menu,
         buttons,
     })
+}
+
+fn caption_height(width: f32) -> f32 {
+    8.0 + snap_down((width * 0.0085).clamp(11.0, 18.0) * 1.375)
 }
 
 fn snap_down(px: f32) -> f32 {
