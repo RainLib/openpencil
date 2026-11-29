@@ -233,7 +233,14 @@ pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> St
         // Seed the SAME color the stroke swatch paints (the real stroke
         // when set, else the slate placeholder) so clicking the hex input
         // doesn't flip it to #000000.
-        F::StrokeHex => color_to_hex(panel.snapshot.stroke_swatch_color()),
+        F::StrokeHex => {
+            let hex = color_to_hex(panel.snapshot.stroke_swatch_color());
+            if panel.path_stroke.is_some() {
+                hex.trim_start_matches('#').to_owned()
+            } else {
+                hex
+            }
+        }
         F::StrokeOpacity | F::StrokeDash | F::StrokeGap | F::StrokePattern => panel
             .path_stroke
             .as_ref()

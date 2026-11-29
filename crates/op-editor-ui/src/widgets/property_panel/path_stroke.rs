@@ -16,7 +16,7 @@ use crate::{Point2D, Rect};
 use edges::Edge;
 use jian_ops_schema::{
     node::PenNode,
-    style::{StrokeAlign, StrokeCap, StrokeJoin, StrokeThickness},
+    style::{StrokeAlign, StrokeJoin, StrokeThickness},
 };
 use op_editor_core::{
     path_stroke::{self as model, Edit, Interval, Style},
@@ -267,7 +267,7 @@ impl Layout {
 
     pub(super) fn opacity(self) -> Rect {
         Rect::xywh(
-            self.right() - 2.0 * HEIGHT - 4.0 - OPACITY_WIDTH,
+            self.right() - 2.0 * HEIGHT - 3.0 - OPACITY_WIDTH,
             self.top,
             OPACITY_WIDTH,
             HEIGHT,
@@ -284,7 +284,7 @@ impl Layout {
         Rect::xywh(
             left,
             self.top,
-            (self.opacity().origin.x - left - 1.0 - variable).max(0.0),
+            (self.opacity().origin.x - left - variable).max(0.0),
             HEIGHT,
         )
     }
@@ -412,6 +412,7 @@ fn input(
     rect: Rect,
     field: F,
     value: &str,
+    paint_surface: bool,
 ) {
     let theme = &panel.theme;
     let prefix = match field {
@@ -421,7 +422,9 @@ fn input(
         _ => "",
     };
     let suffix = field == F::StrokeOpacity;
-    cx.backend.fill_round_rect(rect, INPUT_RADIUS, theme.input);
+    if paint_surface {
+        cx.backend.fill_round_rect(rect, INPUT_RADIUS, theme.input);
+    }
     if edit.focus == Some(field) {
         cx.backend
             .stroke_round_rect(rect, INPUT_RADIUS, theme.ring, 1.0);
@@ -477,7 +480,26 @@ pub(super) fn paint_section(
         let show_variable = bound.is_some() || panel.color_variable_count > 0;
         let hex = layout.paint_hex(show_variable);
         let color = panel.snapshot.stroke_swatch_color().with_alpha(1.0);
-        cx.backend.fill_round_rect(hex, INPUT_RADIUS, theme.input);
+        let shared = profile.layout.opacity && !show_variable;
+        let opacity = layout.opacity();
+        let surface = if shared {
+            Rect::xywh(
+                hex.origin.x,
+                hex.origin.y,
+                hex.size.x + opacity.size.x,
+                HEIGHT,
+            )
+        } else {
+            hex
+        };
+        cx.backend
+            .fill_round_rect(surface, INPUT_RADIUS, theme.input);
+        if shared {
+            cx.backend.fill_rect(
+                Rect::xywh(opacity.origin.x, opacity.origin.y, 1.0, HEIGHT),
+                theme.border,
+            );
+        }
         cx.backend.fill_round_rect(
             Rect::xywh(hex.origin.x + 4.0, hex.origin.y + 4.0, 16.0, 16.0),
             4.0,
@@ -488,7 +510,7 @@ pub(super) fn paint_section(
                 .stroke_round_rect(hex, INPUT_RADIUS, theme.ring, 1.0);
         }
         super::super::property_panel_stroke::paint_stroke_hex_text(
-            cx, theme, edit, bound, color, hex,
+            cx, theme, edit, bound, color, hex, true,
         );
         if show_variable {
             super::super::property_panel_color_variables::paint_color_variable_button(
@@ -528,6 +550,7 @@ pub(super) fn paint_section(
                     rect,
                     key,
                     &profile.initial(key).unwrap_or_default(),
+                    key != F::StrokeOpacity || !shared,
                 );
             }
         }

@@ -205,7 +205,7 @@ fn open_path_stroke_excludes_closed_and_multi_and_shifts_effects_only_with_a_pat
     let mut state = fixture();
     let open = state.selection.anchor.clone();
     let closed = node_id(&state, "css-color");
-    let effects = |state| {
+    let effects = |state: &EditorState| {
         panel(state)
             .popup_action_rects(RAIL)
             .into_iter()

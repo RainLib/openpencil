@@ -298,7 +298,15 @@ fn paint_stroke_fields(
         3.0,
         stroke_color,
     );
-    paint_stroke_hex_text(cx, theme, edit, stroke_variable_ref, stroke_color, hex_rect);
+    paint_stroke_hex_text(
+        cx,
+        theme,
+        edit,
+        stroke_variable_ref,
+        stroke_color,
+        hex_rect,
+        false,
+    );
     if let Some(variable) = fields.variable {
         paint_color_variable_button(cx, theme, variable, stroke_variable_ref.is_some());
     }
@@ -319,6 +327,8 @@ fn paint_stroke_fields(
     }
 }
 
+pub(super) const PATH_STROKE_HEX_INSET: f32 = 24.0;
+
 pub(super) fn paint_stroke_hex_text(
     cx: &mut PaintCx<'_>,
     theme: &Theme,
@@ -326,13 +336,24 @@ pub(super) fn paint_stroke_hex_text(
     stroke_variable_ref: Option<&str>,
     stroke_color: crate::Color,
     hex_rect: Rect,
+    bare_hex: bool,
 ) {
     let hex_owned = format_color_hex(stroke_color);
     let variable_text = stroke_variable_ref.map(|name| format!("${name}"));
+    let display = if bare_hex {
+        hex_owned.trim_start_matches('#')
+    } else {
+        &hex_owned
+    };
     let hex_text = variable_text
         .as_deref()
-        .unwrap_or_else(|| edit.value_for(PropertyFocus::StrokeHex, &hex_owned));
-    let hex_x = hex_rect.origin.x + 30.0;
+        .unwrap_or_else(|| edit.value_for(PropertyFocus::StrokeHex, display));
+    let inset = if bare_hex {
+        PATH_STROKE_HEX_INSET
+    } else {
+        30.0
+    };
+    let hex_x = hex_rect.origin.x + inset;
     let baseline = hex_rect.origin.y + 19.0 + (hex_rect.size.y - INPUT_HEIGHT) * 0.5;
     let painted_hex = stroke_variable_ref.is_none()
         && edit.paint_input_view_at(

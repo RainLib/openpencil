@@ -63,6 +63,9 @@ pub fn workspace_text_inspector_ime_rect(
         F::Scale(op_editor_core::selection_scale::ScaleField::Factor) => 20.0,
         F::NodeContext => 8.0,
         F::AsciiMotion(_) => (row.size.x - 32.0).max(0.0),
+        F::StrokeHex if visible.path_stroke.is_some() => {
+            crate::widgets::property_panel_stroke::PATH_STROKE_HEX_INSET
+        }
         F::StrokeHex if open_stroke => 30.0,
         _ => 24.0,
     });
