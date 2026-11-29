@@ -18,9 +18,11 @@ use serde_json::{Map, Value};
 use super::PenDevImportDiagnostic;
 use styles::{StyleScope, Theme};
 
-const MAX_DOCUMENT_BYTES: usize = 4 * 1024 * 1024;
+/// Maximum bytes per linked native consumer or library document.
+pub const MAX_DOCUMENT_BYTES: usize = 4 * 1024 * 1024;
 const MAX_IMPORTS: usize = 32;
-const MAX_BOUND_BYTES: usize = 16 * 1024 * 1024;
+/// Maximum combined bytes a host may bind for one consumer.
+pub const MAX_BOUND_BYTES: usize = 16 * 1024 * 1024;
 
 /// Exact authored alias-to-relative-URI declarations. URIs are not accessed,
 /// joined, decoded, or normalized by the loader.

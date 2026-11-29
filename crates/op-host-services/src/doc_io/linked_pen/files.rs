@@ -1,0 +1,246 @@
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs::{self, File};
+use std::io::{self, Read, Write};
+use std::path::{Path, PathBuf};
+
+use op_pen_loader::payload::linked_pen::{
+    LinkedPenDocument, LinkedPenError, LinkedPenIssue, PenImportManifest, MAX_BOUND_BYTES,
+    MAX_DOCUMENT_BYTES,
+};
+
+use super::super::atomic_file::{create_sibling_temp, replace_file};
+use super::super::project_images::open_canonical_file;
+use super::LinkedPenSessionError as Error;
+
+fn pen_extension(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("pen"))
+}
+
+pub(super) fn is_library_name(path: &Path) -> bool {
+    const SUFFIX: &str = ".lib.pen";
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .and_then(|name| name.get(name.len().checked_sub(SUFFIX.len())?..))
+        .is_some_and(|suffix| suffix.eq_ignore_ascii_case(SUFFIX))
+}
+
+fn directory(path: &Path) -> &Path {
+    path.parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."))
+}
+
+fn file_error(path: &Path, error: io::Error) -> Error {
+    Error::File {
+        path: path.to_owned(),
+        error,
+    }
+}
+
+pub(super) fn path_identity(path: &Path) -> Option<PathBuf> {
+    path.canonicalize()
+        .ok()
+        .or_else(|| Some(directory(path).canonicalize().ok()?.join(path.file_name()?)))
+}
+
+pub(super) fn read_pen_candidate(path: &Path) -> Result<Option<(PathBuf, Vec<u8>)>, Error> {
+    if !pen_extension(path) {
+        return Ok(None);
+    }
+    let root = directory(path)
+        .canonicalize()
+        .map_err(|e| file_error(path, e))?;
+    let canonical = path.canonicalize().map_err(|e| file_error(path, e))?;
+    if canonical.parent() != Some(root.as_path()) {
+        return Err(file_error(
+            path,
+            io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "native Pen consumer resolves outside its parent directory",
+            ),
+        ));
+    }
+    let bytes =
+        read_bounded(&root, &canonical, MAX_DOCUMENT_BYTES).map_err(|e| file_error(path, e))?;
+    Ok(Some((canonical, bytes)))
+}
+
+pub(super) fn parse_linked_consumer(bytes: &[u8]) -> Result<Option<LinkedPenDocument<'_>>, Error> {
+    match LinkedPenDocument::parse(bytes) {
+        Ok(document) if document.imports().declarations().next().is_some() => Ok(Some(document)),
+        Ok(_) => Ok(None),
+        Err(LinkedPenError::NotNativePen) => {
+            // A manifest on an unsupported wire version cannot safely fall
+            // back into the importer that discards that manifest.
+            let root: serde_json::Value =
+                serde_json::from_slice(bytes).map_err(LinkedPenError::Json)?;
+            if root
+                .get("imports")
+                .and_then(serde_json::Value::as_object)
+                .is_some_and(|imports| !imports.is_empty())
+            {
+                return Err(LinkedPenError::NotNativePen.into());
+            }
+            Ok(None)
+        }
+        Err(error) => Err(error.into()),
+    }
+}
+
+fn read_bounded(root: &Path, canonical: &Path, limit: usize) -> io::Result<Vec<u8>> {
+    let file = open_canonical_file(root, canonical)?;
+    read_regular_file(file, limit)
+}
+
+fn read_regular_file(file: File, limit: usize) -> io::Result<Vec<u8>> {
+    let meta = file.metadata()?;
+    if !meta.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "expected a regular Pen file",
+        ));
+    }
+    let over_limit = || {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            "linked Pen file exceeds the byte budget",
+        )
+    };
+    if meta.len() > limit as u64 {
+        return Err(over_limit());
+    }
+    let mut bytes = Vec::new();
+    file.take(limit as u64 + 1).read_to_end(&mut bytes)?;
+    if bytes.len() > limit {
+        return Err(over_limit());
+    }
+    Ok(bytes)
+}
+
+#[derive(Default)]
+pub(super) struct Bindings {
+    pub(super) sources: BTreeMap<String, Vec<u8>>,
+    pub(super) paths: Vec<PathBuf>,
+    pub(super) issues: Vec<LinkedPenIssue>,
+    pub(super) invalid_aliases: BTreeSet<String>,
+}
+
+pub(super) fn bind_libraries(consumer: &Path, imports: &PenImportManifest) -> Bindings {
+    let root = directory(consumer);
+    let mut bindings = Bindings::default();
+    let mut available = MAX_BOUND_BYTES;
+    for (alias, relative_uri) in imports.declarations() {
+        // The manifest parser already excludes schemes, traversal, escapes and
+        // absolute paths. Checking the canonical result also contains symlinks.
+        let declared = root.join(relative_uri);
+        if is_library_name(&declared) {
+            bindings.paths.push(declared.clone());
+        }
+        let source = library_path(root, consumer, &declared).and_then(|canonical| {
+            bindings.paths.push(canonical.clone());
+            if available == 0 {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "linked Pen source budget exhausted",
+                ));
+            }
+            read_bounded(root, &canonical, available.min(MAX_DOCUMENT_BYTES))
+        });
+        match source {
+            Ok(bytes) => {
+                available -= bytes.len();
+                bindings.sources.insert(alias.into(), bytes);
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                // The projection emits MissingSource for this declared alias.
+            }
+            Err(error) => {
+                bindings.invalid_aliases.insert(alias.into());
+                bindings.issues.push(LinkedPenIssue::InvalidSource {
+                    alias: alias.into(),
+                    relative_uri: relative_uri.into(),
+                    error: error.to_string(),
+                });
+            }
+        }
+    }
+    bindings
+}
+
+fn library_path(root: &Path, consumer: &Path, declared: &Path) -> io::Result<PathBuf> {
+    if !is_library_name(declared) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "expected a declared .lib.pen source",
+        ));
+    }
+    let canonical = declared.canonicalize()?;
+    if canonical == root || canonical == consumer || !canonical.starts_with(root) {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "expected a library inside the consumer's directory and distinct from the consumer",
+        ));
+    }
+    Ok(canonical)
+}
+
+/// Check legacy/canonical desktop Save routes, including Save As before a
+/// target can be rebound. Neither this check nor a canonical Save loads any
+/// libraries. Linked-session Save uses the original authored bytes instead.
+pub fn guard_canonical_target(path: &Path) -> Result<(), Error> {
+    if is_library_name(path) {
+        return Err(Error::LibraryTarget(path.to_owned()));
+    }
+    let canonical = match path.canonicalize() {
+        Ok(path) => path,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(file_error(path, error)),
+    };
+    if is_library_name(&canonical) {
+        return Err(Error::LibraryTarget(path.to_owned()));
+    }
+    if !pen_extension(path) && !pen_extension(&canonical) {
+        return Ok(());
+    }
+    let bytes = read_bounded(directory(&canonical), &canonical, MAX_DOCUMENT_BYTES)
+        .map_err(|error| file_error(path, error))?;
+    if parse_linked_consumer(&bytes)?.is_some() {
+        return Err(Error::SessionRequired(path.to_owned()));
+    }
+    Ok(())
+}
+
+pub(super) fn replace_consumer(path: &Path, previous: &[u8], bytes: &[u8]) -> Result<(), Error> {
+    let validate = || {
+        let changed = || Error::ExternalChange(path.to_owned());
+        if path.canonicalize().map_err(|_| changed())?.as_path() != path {
+            return Err(changed());
+        }
+        let disk =
+            read_bounded(directory(path), path, MAX_DOCUMENT_BYTES).map_err(|_| changed())?;
+        if disk.as_slice() != previous {
+            return Err(changed());
+        }
+        Ok(())
+    };
+    validate()?;
+    if bytes == previous {
+        return Ok(());
+    }
+    let (temporary, mut file) = create_sibling_temp(path)?;
+    let result = (|| {
+        file.write_all(bytes)
+            .map_err(|error| file_error(path, error))?;
+        file.sync_all().map_err(|error| file_error(path, error))?;
+        drop(file);
+        validate()?;
+        replace_file(&temporary, path)?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    result
+}

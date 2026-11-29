@@ -44,6 +44,7 @@ mod editor_meta_roundtrip_tests;
 mod error;
 #[cfg(test)]
 mod hosted_catalog_tests;
+pub mod linked_pen;
 mod load;
 mod load_report;
 #[cfg(test)]

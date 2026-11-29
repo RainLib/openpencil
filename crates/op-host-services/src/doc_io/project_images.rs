@@ -114,7 +114,7 @@ fn read_project_file(root: &Path, relative: &Path, limit: usize) -> io::Result<V
 }
 
 #[cfg(unix)]
-fn open_canonical_file(_root: &Path, path: &Path) -> io::Result<File> {
+pub(super) fn open_canonical_file(_root: &Path, path: &Path) -> io::Result<File> {
     use rustix::fs::{openat, Mode, OFlags};
     // Re-open canonical components without following links. If a component
     // is replaced with a symlink after canonicalization, fail instead of
@@ -136,19 +136,19 @@ fn open_canonical_file(_root: &Path, path: &Path) -> io::Result<File> {
     }
     Err(io::Error::new(
         io::ErrorKind::InvalidInput,
-        "missing image file name",
+        "missing file name",
     ))
 }
 
 #[cfg(windows)]
-fn open_canonical_file(root: &Path, path: &Path) -> io::Result<File> {
+pub(super) fn open_canonical_file(root: &Path, path: &Path) -> io::Result<File> {
     use std::os::windows::{ffi::OsStringExt, io::AsRawHandle};
     use windows_sys::Win32::Storage::FileSystem::GetFinalPathNameByHandleW;
 
     if !path.metadata()?.is_file() {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            "not an image file",
+            "not a regular file",
         ));
     }
     let file = File::open(path)?;
@@ -169,14 +169,14 @@ fn open_canonical_file(root: &Path, path: &Path) -> io::Result<File> {
     if !resolved.starts_with(root) {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
-            "image outside project",
+            "file outside project",
         ));
     }
     Ok(file)
 }
 
 #[cfg(not(any(unix, windows)))]
-fn open_canonical_file(_root: &Path, _path: &Path) -> io::Result<File> {
+pub(super) fn open_canonical_file(_root: &Path, _path: &Path) -> io::Result<File> {
     Err(io::Error::new(
         io::ErrorKind::Unsupported,
         "project files are not supported",

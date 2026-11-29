@@ -51,7 +51,7 @@ pub fn load_editor_state_with_report(
         .map_err(|e| DocIoError::Io(e.to_string()))?
         .len();
     if file_len == 0 {
-        let (state, embedded_meta, report) = parse_editor_state_source("", locale)?;
+        let (state, embedded_meta, report) = parse_editor_state_source("", locale, true)?;
         return Ok(finish_loaded_state_with_report(
             state,
             embedded_meta,
@@ -72,7 +72,7 @@ pub fn load_editor_state_with_report(
                 .replace("{{detail}}", &error.to_string()),
         )
     })?;
-    let (state, embedded_meta, report) = parse_editor_state_source(src, locale)?;
+    let (state, embedded_meta, report) = parse_editor_state_source(src, locale, true)?;
     Ok(finish_loaded_state_with_report(
         state,
         embedded_meta,
@@ -85,13 +85,24 @@ pub fn load_editor_state_from_source(
     src: &str,
     locale: op_editor_core::Locale,
 ) -> Result<EditorState, DocIoError> {
-    let (state, embedded_meta, _) = parse_editor_state_source(src, locale)?;
+    let (state, embedded_meta, _) = parse_editor_state_source(src, locale, true)?;
+    Ok(finish_loaded_state(state, embedded_meta))
+}
+
+/// The desktop session will report the actual external binding results, not
+/// the canonical shadow's lack of library resolution.
+pub(super) fn load_linked_editor_shadow(
+    src: &str,
+    locale: op_editor_core::Locale,
+) -> Result<EditorState, DocIoError> {
+    let (state, embedded_meta, _) = parse_editor_state_source(src, locale, false)?;
     Ok(finish_loaded_state(state, embedded_meta))
 }
 
 fn parse_editor_state_source(
     src: &str,
     locale: op_editor_core::Locale,
+    log_external_refs: bool,
 ) -> Result<(EditorState, Option<EditorMeta>, DocumentLoadReport), DocIoError> {
     let embedded = extract_editor_meta_with_report(src);
     let canonical = match op_pen_loader::payload::load_canonical_with_compatibility(src) {
@@ -121,6 +132,14 @@ fn parse_editor_state_source(
         eprintln!("[open] schema warning: {warning:?}");
     }
     for diagnostic in &canonical.compatibility.pen_dev_diagnostics {
+        if !log_external_refs
+            && matches!(
+                &diagnostic.issue,
+                op_pen_loader::PenDevImportIssue::ExternalComponentNotLoaded { .. }
+            )
+        {
+            continue;
+        }
         eprintln!("[open] {diagnostic}");
     }
     let malformed_format_version = loaded
