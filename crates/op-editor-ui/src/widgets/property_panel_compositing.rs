@@ -74,7 +74,7 @@ fn mask_choices() -> [Option<MaskType>; 4] {
     ]
 }
 
-fn blend_key(mode: Option<&BlendMode>) -> &'static str {
+pub(super) fn blend_key(mode: Option<&BlendMode>) -> &'static str {
     match mode {
         None | Some(BlendMode::Normal) => "blendMode.normal",
         Some(BlendMode::Darken) => "blendMode.darken",

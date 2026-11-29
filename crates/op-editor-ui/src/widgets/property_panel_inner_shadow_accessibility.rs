@@ -15,7 +15,21 @@ enum Control {
     Field(Field),
     TypeTrigger(Layout),
     TypeChoice(Kind),
+    BlendTrigger(Layout),
+    BlendChoice(u8),
     ShaderStatus,
+}
+
+#[derive(Clone, Copy)]
+enum Menu {
+    Type(type_picker::Menu),
+    Blend(blend_picker::Menu),
+}
+
+fn menu_at(state: &EditorState, layout: Layout) -> Option<Menu> {
+    blend_picker::open_menu(state, layout)
+        .map(Menu::Blend)
+        .or_else(|| type_picker::open_menu(state, layout).map(Menu::Type))
 }
 
 struct Entry {
@@ -110,22 +124,48 @@ fn body_entries(state: &EditorState, panel: &PropertyPanel, rail: Rect) -> Vec<E
     entries
 }
 
-fn card_entries(state: &EditorState, layout: Layout) -> Vec<Entry> {
+fn card_entries(state: &EditorState, layout: Layout, menu: Option<Menu>) -> Vec<Entry> {
     let effect = model::index(state).unwrap();
-    let mut entries = vec![Entry {
-        id: scoped_id(state, 16, effect),
-        target: Control::TypeTrigger(layout),
-        bounds: layout.trigger(),
-        label: type_picker::label(state, layout.kind).into(),
-    }];
-    if let Some(menu) = type_picker::open_menu(state, layout) {
-        entries.extend(type_picker::KINDS.into_iter().map(|kind| Entry {
-            id: scoped_id(state, 20 + type_picker::slot(kind) as u8, effect),
-            target: Control::TypeChoice(kind),
-            bounds: menu.row(kind),
-            label: type_picker::label(state, kind).into(),
-        }));
-        return entries;
+    let mut entries = Vec::new();
+    if !matches!(menu, Some(Menu::Blend(_))) {
+        entries.push(Entry {
+            id: scoped_id(state, 16, effect),
+            target: Control::TypeTrigger(layout),
+            bounds: layout.trigger(),
+            label: type_picker::label(state, layout.kind).into(),
+        });
+    }
+    if let Some(bounds) = layout
+        .blend_trigger()
+        .filter(|_| !matches!(menu, Some(Menu::Type(_))))
+    {
+        entries.push(Entry {
+            id: scoped_id(state, 30, effect),
+            target: Control::BlendTrigger(layout),
+            bounds,
+            label: blend_picker::label(state, blend_picker::selected(state)).into(),
+        });
+    }
+    match menu {
+        Some(Menu::Type(menu)) => {
+            entries.extend(type_picker::KINDS.into_iter().map(|kind| Entry {
+                id: scoped_id(state, 20 + type_picker::slot(kind) as u8, effect),
+                target: Control::TypeChoice(kind),
+                bounds: menu.row(kind),
+                label: type_picker::label(state, kind).into(),
+            }));
+            return entries;
+        }
+        Some(Menu::Blend(menu)) => {
+            entries.extend(menu.rows().map(|row| Entry {
+                id: scoped_id(state, 40 + row.index, effect),
+                target: Control::BlendChoice(row.index),
+                bounds: row.bounds,
+                label: blend_picker::label(state, row.index).into(),
+            }));
+            return entries;
+        }
+        None => {}
     }
     if has_shadow_fields(layout.kind) {
         entries.push(Entry {
@@ -195,9 +235,9 @@ pub(crate) fn extend(
     let layout = (!super::super::editor_menus::higher_surface(state, panel.now_ms))
         .then(|| Layout::for_panel(state, panel, rail, size))
         .flatten();
-    let type_menu_open =
-        layout.is_some_and(|layout| type_picker::open_menu(state, layout).is_some());
-    for entry in (!type_menu_open)
+    let menu = layout.and_then(|layout| menu_at(state, layout));
+    for entry in menu
+        .is_none()
         .then(|| body_entries(state, panel, rail))
         .unwrap_or_default()
     {
@@ -219,7 +259,7 @@ pub(crate) fn extend(
         tree.nodes.push((entry.id, control));
     }
     if let Some(layout) = layout {
-        children.push(extend_card(tree, state, layout));
+        children.push(extend_card(tree, state, layout, menu));
     }
     if let Some((_, root)) = tree.nodes.iter_mut().find(|(id, _)| id.0 == panel.id.0) {
         let mut existing = root.children().to_vec();
@@ -228,11 +268,50 @@ pub(crate) fn extend(
     }
 }
 
-fn extend_card(tree: &mut TreeUpdate, state: &EditorState, layout: Layout) -> NodeId {
+fn combo(
+    tree: &mut TreeUpdate,
+    id: NodeId,
+    label: String,
+    bounds: Rect,
+    list: Option<NodeId>,
+    focused: bool,
+    enabled: bool,
+) -> Node {
+    let mut trigger = node(Role::ComboBox, label, bounds);
+    trigger.set_has_popup(HasPopup::Listbox);
+    trigger.set_expanded(list.is_some());
+    if enabled {
+        trigger.add_action(Action::Click);
+        trigger.add_action(Action::Focus);
+    } else {
+        trigger.set_disabled();
+    }
+    if let Some(list) = list {
+        trigger.set_controls(vec![list]);
+    } else if focused && enabled {
+        tree.focus = id;
+    }
+    trigger
+}
+
+fn extend_card(
+    tree: &mut TreeUpdate,
+    state: &EditorState,
+    layout: Layout,
+    menu: Option<Menu>,
+) -> NodeId {
     let effect = model::index(state).unwrap();
-    let mode = type_picker::mode(state);
-    let menu = type_picker::open_menu(state, layout);
-    let list_id = scoped_id(state, 19, effect);
+    let type_mode = type_picker::mode(state);
+    let blend_mode = blend_picker::mode(state);
+    let list_id = scoped_id(
+        state,
+        if matches!(menu, Some(Menu::Blend(_))) {
+            31
+        } else {
+            19
+        },
+        effect,
+    );
     let mut options = Vec::new();
     let mut controls = Vec::new();
     for Entry {
@@ -240,7 +319,7 @@ fn extend_card(tree: &mut TreeUpdate, state: &EditorState, layout: Layout) -> No
         target,
         bounds,
         label,
-    } in card_entries(state, layout)
+    } in card_entries(state, layout, menu)
     {
         let control = match target {
             Control::Field(field) => {
@@ -256,17 +335,26 @@ fn extend_card(tree: &mut TreeUpdate, state: &EditorState, layout: Layout) -> No
                 input.set_value(value);
                 input
             }
-            Control::TypeTrigger(_) => {
-                let mut trigger = node(Role::ComboBox, label, bounds);
-                trigger.set_has_popup(HasPopup::Listbox);
-                trigger.set_expanded(menu.is_some());
-                trigger.add_action(Action::Click);
-                trigger.add_action(Action::Focus);
-                if menu.is_some() {
-                    trigger.set_controls(vec![list_id]);
-                } else if mode == Picker::Trigger {
-                    tree.focus = id;
-                }
+            Control::TypeTrigger(_) => combo(
+                tree,
+                id,
+                label,
+                bounds,
+                matches!(menu, Some(Menu::Type(_))).then_some(list_id),
+                type_mode == Picker::Trigger,
+                true,
+            ),
+            Control::BlendTrigger(layout) => {
+                let mut trigger = combo(
+                    tree,
+                    id,
+                    label,
+                    bounds,
+                    matches!(menu, Some(Menu::Blend(_))).then_some(list_id),
+                    blend_mode == BlendPicker::Trigger,
+                    blend_picker::can_open(state, layout),
+                );
+                trigger.set_description(tr(state, "appearance.blendMode"));
                 trigger
             }
             Control::TypeChoice(kind) => {
@@ -278,7 +366,21 @@ fn extend_card(tree: &mut TreeUpdate, state: &EditorState, layout: Layout) -> No
                 } else {
                     option.set_disabled();
                 }
-                if mode == Picker::Menu(kind) {
+                if type_mode == Picker::Menu(kind) {
+                    tree.focus = id;
+                }
+                options.push(id);
+                tree.nodes.push((id, option));
+                continue;
+            }
+            Control::BlendChoice(index) => {
+                let mut option = node(Role::ListBoxOption, label, bounds);
+                option.add_action(Action::Click);
+                option.add_action(Action::Focus);
+                option.set_selected(blend_picker::selected(state) == index);
+                option.set_position_in_set(usize::from(index) + 1);
+                option.set_size_of_set(blend_picker::MODES.len());
+                if matches!(blend_mode, BlendPicker::Menu { highlight, .. } if highlight == index) {
                     tree.focus = id;
                 }
                 options.push(id);
@@ -296,21 +398,41 @@ fn extend_card(tree: &mut TreeUpdate, state: &EditorState, layout: Layout) -> No
         tree.nodes.push((id, control));
     }
     if let Some(menu) = menu {
-        let mut list = node(
-            Role::ListBox,
-            tr(state, "effects.title").into(),
-            menu.bounds,
-        );
+        let (bounds, key, count) = match menu {
+            Menu::Type(menu) => (menu.bounds, "effects.title", type_picker::KINDS.len()),
+            Menu::Blend(menu) => (
+                menu.bounds(),
+                "appearance.blendMode",
+                blend_picker::MODES.len(),
+            ),
+        };
+        let mut list = node(Role::ListBox, tr(state, key).into(), bounds);
+        list.set_size_of_set(count);
         list.set_children(options);
         controls.push(list_id);
         tree.nodes.push((list_id, list));
     }
     let id = scoped_id(state, 7, effect);
+    let modal = match menu {
+        Some(Menu::Blend(menu)) => Some(menu.bounds()),
+        _ => None,
+    };
+    let bounds = modal.map_or(layout.bounds, |menu| {
+        let origin = layout.bounds.origin.min(menu.origin);
+        let end = (layout.bounds.origin + layout.bounds.size).max(menu.origin + menu.size);
+        Rect {
+            origin,
+            size: end - origin,
+        }
+    });
     let mut dialog = node(
         Role::Dialog,
         type_picker::label(state, layout.kind).into(),
-        layout.bounds,
+        bounds,
     );
+    if modal.is_some() {
+        dialog.set_modal();
+    }
     dialog.set_children(controls);
     tree.nodes.push((id, dialog));
     id
@@ -334,8 +456,9 @@ pub(crate) fn host_action(
     }
     let rail = property_panel_rect(state, w, h);
     let layout = Layout::for_panel(state, &panel, rail, (w, h));
-    let menu_open = layout.is_some_and(|layout| type_picker::open_menu(state, layout).is_some());
-    let target = (!menu_open)
+    let menu = layout.and_then(|layout| menu_at(state, layout));
+    let target = menu
+        .is_none()
         .then(|| {
             body_entries(state, &panel, rail)
                 .into_iter()
@@ -344,7 +467,7 @@ pub(crate) fn host_action(
         .flatten()
         .or_else(|| {
             layout.and_then(|layout| {
-                card_entries(state, layout)
+                card_entries(state, layout, menu)
                     .into_iter()
                     .find(|entry| entry.id.0 == id)
             })
@@ -356,8 +479,13 @@ pub(crate) fn host_action(
         || focus_only
             && !matches!(
                 entry.target,
-                Control::Field(_) | Control::TypeTrigger(_) | Control::TypeChoice(_)
+                Control::Field(_)
+                    | Control::TypeTrigger(_)
+                    | Control::TypeChoice(_)
+                    | Control::BlendTrigger(_)
+                    | Control::BlendChoice(_)
             )
+        || matches!(&entry.target, Control::BlendTrigger(layout) if !blend_picker::can_open(state, *layout))
     {
         return Some(false);
     }
@@ -387,6 +515,23 @@ pub(crate) fn host_action(
             let state = host.navigation_state();
             model::can_set_kind(state, kind) && type_picker::set(state, Picker::Menu(kind))
         }
+        Control::BlendTrigger(layout) if !focus_only => {
+            blend_picker::trigger(host.navigation_state(), layout)
+        }
+        Control::BlendTrigger(_) => {
+            blend_picker::focus_trigger(host.navigation_state());
+            true
+        }
+        Control::BlendChoice(index) if !focus_only => {
+            blend_picker::choose(host.navigation_state(), index)
+        }
+        Control::BlendChoice(index) => match menu {
+            Some(Menu::Blend(menu)) => {
+                blend_picker::focus_row(host.navigation_state(), menu, index);
+                true
+            }
+            _ => false,
+        },
         Control::ShaderStatus => false,
     };
     if changed {

@@ -2,7 +2,8 @@
 //! paint, pointer input and accessibility on both widget hosts.
 
 use op_editor_core::inner_shadow::{
-    self as model, ColorField, EffectInspectorKind as Kind, EffectTypePicker as Picker,
+    self as model, ColorField, EffectBlendPicker as BlendPicker, EffectInspectorKind as Kind,
+    EffectTypePicker as Picker,
 };
 use op_editor_core::{EditorState, EffectField, PropertyFocus};
 
@@ -13,8 +14,15 @@ use crate::{Color, Point2D, Rect, TextLayout, Theme};
 
 #[path = "property_panel_inner_shadow_accessibility.rs"]
 pub(crate) mod accessibility;
+#[path = "property_panel_inner_shadow_blend.rs"]
+pub(crate) mod blend_picker;
+#[path = "property_panel_inner_shadow_keyboard.rs"]
+mod keyboard;
 #[path = "property_panel_inner_shadow_type_picker.rs"]
 pub(crate) mod type_picker;
+
+pub(crate) use keyboard::key;
+pub use keyboard::tab;
 
 const WIDTH: f32 = 262.0;
 const SHADOW_HEIGHT: f32 = 157.0;
@@ -93,7 +101,7 @@ impl Field {
         let Some(value) = self.value(state) else {
             return false;
         };
-        type_picker::set(state, Picker::Idle);
+        clear_header_focus(state);
         match self {
             Self::Color(field) => {
                 super::property_panel_commit::seed_workspace_input(
@@ -128,7 +136,17 @@ struct Layout {
     bounds: Rect,
     kind: Kind,
     bottom: f32,
+    viewport: (f32, f32),
+    composer: Option<Rect>,
     empty_shader: bool,
+}
+
+fn bottom_above_composer(height: f32, composer: Option<Rect>, x: f32, width: f32) -> f32 {
+    composer
+        .filter(|dock| x + width > dock.origin.x && x < dock.origin.x + dock.size.x)
+        .map_or(height - EDGE, |dock| {
+            (height - EDGE).min(dock.origin.y - GAP)
+        })
 }
 
 impl Layout {
@@ -146,9 +164,7 @@ impl Layout {
             return None;
         }
         let x = (rail.origin.x - GAP - width).clamp(EDGE, w - width - EDGE);
-        let bottom = composer
-            .filter(|dock| x + width > dock.origin.x && x < dock.origin.x + dock.size.x)
-            .map_or(h - EDGE, |dock| (h - EDGE).min(dock.origin.y - GAP));
+        let bottom = bottom_above_composer(h, composer, x, width);
         let height = match kind {
             Kind::DropShadow | Kind::InnerShadow => SHADOW_HEIGHT,
             Kind::LayerBlur | Kind::BackgroundBlur => BLUR_HEIGHT,
@@ -164,6 +180,8 @@ impl Layout {
             bounds: Rect::xywh(x, y, width, height),
             kind,
             bottom,
+            viewport: (w, h),
+            composer,
             empty_shader,
         })
     }
@@ -192,8 +210,7 @@ impl Layout {
     }
 
     fn trigger(self) -> Rect {
-        // Leave the shadow-only slot available for a real blend control,
-        // but do not paint a fake control before blend editing exists.
+        // A four-pixel gap separates the type and 24-pixel blend controls.
         let trailing = if has_shadow_fields(self.kind) {
             28.0
         } else {
@@ -205,6 +222,15 @@ impl Layout {
             self.bounds.size.x - 2.0 * PAD - trailing,
             FIELD_HEIGHT,
         )
+    }
+
+    fn blend_trigger(self) -> Option<Rect> {
+        has_shadow_fields(self.kind).then_some(Rect::xywh(
+            self.bounds.origin.x + self.bounds.size.x - PAD - FIELD_HEIGHT,
+            self.bounds.origin.y + PAD,
+            FIELD_HEIGHT,
+            FIELD_HEIGHT,
+        ))
     }
 
     fn field(self, field: Field) -> Rect {
@@ -282,6 +308,26 @@ fn layout_at(state: &EditorState, size: (f32, f32)) -> Option<Layout> {
     )
 }
 
+fn clear_header_focus(state: &mut EditorState) {
+    type_picker::set(state, Picker::Idle);
+    blend_picker::set(state, BlendPicker::Idle);
+}
+
+fn take_header_focus(state: &mut EditorState) {
+    let ui = &mut state.editor_ui;
+    ui.editor_chrome_motion.keyboard_focus = None;
+    ui.editor_menus.returned_focus = None;
+    ui.pinned_chat_header.focus = None;
+    ui.pinned_composer_action_focused = false;
+    ui.run_settings.focus = None;
+    ui.run_settings.keyboard_focus = false;
+    ui.composer_model_focus = None;
+}
+
+pub(crate) fn hover(host: &mut (impl NavigationHost + ?Sized), point: Point2D) -> Option<bool> {
+    blend_picker::hover(host, point).or_else(|| type_picker::hover(host, point))
+}
+
 /// Shared host wheel tier must not scroll the canvas through the list.
 pub fn type_menu_covers(state: &EditorState, size: (f32, f32), point: Point2D, now: u64) -> bool {
     type_picker::covers(state, size, point, now)
@@ -356,6 +402,7 @@ pub(crate) fn paint(
     cx.backend.fill_round_rect(bounds, 8.0, theme.popover);
     cx.backend.stroke_round_rect(bounds, 8.0, theme.border, 1.0);
     type_picker::paint(cx, state, theme, layout);
+    blend_picker::paint_trigger(cx, state, theme, layout);
     if bounds.size.y > HEADER_HEIGHT {
         cx.backend.stroke_line(
             Point2D::new(x + 1.0, y + 48.0),
@@ -398,6 +445,7 @@ pub(crate) fn paint(
         );
     }
     type_picker::paint_menu(cx, state, theme, layout);
+    blend_picker::paint_menu(cx, state, theme, layout);
 }
 
 fn paint_swatch(cx: &mut PaintCx<'_>, state: &EditorState, theme: &Theme, layout: Layout) {
@@ -492,7 +540,7 @@ fn open_swatch(state: &mut EditorState, layout: Layout) -> bool {
     }
     state.ui.color_picker.as_mut().unwrap().anchor_x =
         Some(layout.bounds.origin.x - PICKER_WIDTH - 12.0);
-    type_picker::set(state, Picker::Idle);
+    clear_header_focus(state);
     true
 }
 
@@ -519,7 +567,13 @@ pub fn press(
     };
     host.navigation_blur();
     let state = host.navigation_state();
-    if let Some(press) = type_picker::press(state, layout, size, point) {
+    let picker_press = if blend_picker::open_menu(state, layout).is_some() {
+        blend_picker::press(state, layout, point)
+    } else {
+        type_picker::press(state, layout, size, point)
+            .or_else(|| blend_picker::press(state, layout, point))
+    };
+    if let Some(press) = picker_press {
         host.navigation_invalidate();
         return Some(press);
     }
@@ -531,7 +585,7 @@ pub fn press(
             .copied()
             .find(|field| layout.field(*field).contains(point))
         {
-            type_picker::set(state, Picker::Idle);
+            clear_header_focus(state);
             if let Some(action) = field.action(state) {
                 return Some(PropertyOverlayPress::Action(action));
             }
@@ -554,82 +608,6 @@ pub fn press(
     }
     model::close(state);
     Some(PropertyOverlayPress::Dismissed)
-}
-
-pub fn tab(host: &mut (impl NavigationHost + ?Sized), backward: bool) -> bool {
-    let (w, h, now) = host.navigation_metrics();
-    let state = host.navigation_state();
-    let Some(layout) = keyboard_layout(state, (w, h), now) else {
-        return false;
-    };
-    let fields = fields(layout.kind);
-    let count = fields.len() + 1;
-    let current = match type_picker::mode(state) {
-        Picker::Trigger | Picker::Menu(_) => Some(0),
-        Picker::Idle => fields
-            .iter()
-            .position(|field| field.focused(state))
-            .map(|i| i + 1),
-    };
-    let next = match (current, backward) {
-        (Some(i), false) => (i + 1) % count,
-        (Some(i), true) => (i + count - 1) % count,
-        (None, false) => 0,
-        (None, true) => count - 1,
-    };
-    host.navigation_blur();
-    let state = host.navigation_state();
-    if next == 0 {
-        type_picker::take_header_focus(state, Picker::Trigger);
-    } else {
-        fields[next - 1].focus(state, now);
-    }
-    host.navigation_invalidate();
-    true
-}
-
-fn keyboard_layout(state: &EditorState, size: (f32, f32), now: u64) -> Option<Layout> {
-    if state.ui.color_picker.is_some()
-        || state.chat.focused
-        || super::editor_menus::higher_surface(state, now)
-    {
-        return None;
-    }
-    layout_at(state, size)
-}
-
-pub(crate) fn key(
-    host: &mut (impl NavigationHost + ?Sized),
-    key: &str,
-    (modified, backward, alt): (bool, bool, bool),
-) -> Option<bool> {
-    if key == "Tab" && !modified && !alt {
-        return tab(host, backward).then_some(true);
-    }
-    let (w, h, now) = host.navigation_metrics();
-    let state = host.navigation_state();
-    let mode = type_picker::mode(state);
-    if mode == Picker::Idle || modified && matches!(key, "z" | "Z" | "y" | "Y") {
-        return None;
-    }
-    let layout = keyboard_layout(state, (w, h), now)?;
-    match mode {
-        Picker::Menu(active) => {
-            if key == "Escape" || !modified && !alt {
-                type_picker::menu_key(state, key, active, (w, h));
-            }
-        }
-        Picker::Trigger
-            if !modified
-                && !alt
-                && matches!(key, "Enter" | " " | "Space" | "ArrowUp" | "ArrowDown") =>
-        {
-            type_picker::trigger(state, layout);
-        }
-        _ => return None,
-    }
-    host.navigation_invalidate();
-    Some(true)
 }
 
 pub(crate) fn ime_rect(state: &EditorState, w: f32, h: f32) -> Option<Rect> {

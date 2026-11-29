@@ -307,6 +307,11 @@ pub fn scroll(
     if layer_open(state) {
         return Some(false);
     }
+    if let Some(changed) =
+        super::property_panel_inner_shadow::blend_picker::scroll(state, point, delta, size, now)
+    {
+        return Some(changed);
+    }
     if !shape_open(state) {
         return None;
     }

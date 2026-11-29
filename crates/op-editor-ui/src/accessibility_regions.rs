@@ -500,10 +500,14 @@ pub fn editor_control_action<H: crate::widgets::slides_panel_accessibility::Host
     id: u64,
     focus: bool,
 ) -> Option<bool> {
+    use crate::widgets::property_panel_inner_shadow as effects;
     use crate::widgets::{
         ai_chat_team_navigation as team, ai_chat_workspace_header as header,
         slides_panel_accessibility as slides,
     };
+    if effects::blend_picker::owns_accessibility(host) {
+        return Some(effects::accessibility::host_action(host, id, focus).unwrap_or(false));
+    }
     crate::widgets::ai_chat_pinned_composer::input::host_action(host, id, focus)
         .or_else(|| header::host_action(host, id, focus))
         .or_else(|| composer_context_a11y::host_action(host, id, focus))

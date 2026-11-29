@@ -4,9 +4,28 @@ use op_editor_core::editor_ui_state::{
     editor_menus::MenuKind, LayerContextMenuState, LayerContextTarget,
 };
 
-use super::NavigationHost;
-use crate::widgets::{editor_menus, host_canvas_geometry as canvas, press_flow, LayerPanelHit};
+use super::{nav, NavigationHost};
+use crate::widgets::{
+    editor_menus, host_canvas_geometry as canvas, press_flow,
+    property_panel_inner_shadow::blend_picker, LayerPanelHit,
+};
 use crate::Point2D;
+
+pub(super) fn dismiss_before_context_or_escape(host: &mut (impl NavigationHost + ?Sized)) -> bool {
+    let (w, h, now) = host.navigation_metrics();
+    let state = host.navigation_state();
+    if state.editor_ui.editor_navigation.view.is_none() {
+        let closed = blend_picker::dismiss_open(state, (w, h), now);
+        if closed {
+            host.navigation_invalidate();
+        }
+        return closed;
+    }
+    let was_visible = nav::available(state);
+    nav::dismiss(state, now);
+    host.navigation_invalidate();
+    was_visible
+}
 
 pub(super) fn open(
     host: &mut (impl NavigationHost + ?Sized),

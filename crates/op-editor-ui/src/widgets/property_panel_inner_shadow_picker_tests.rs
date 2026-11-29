@@ -5,6 +5,9 @@ use crate::layout_scene::LayoutScene;
 use crate::widgets::property_panel_commit::commit_effect_param_focus;
 use accesskit::{Action, Node, NodeId, Role, TreeId, TreeUpdate};
 
+#[path = "property_panel_inner_shadow_blend_tests.rs"]
+mod blend;
+
 struct Host {
     state: EditorState,
     size: (f32, f32),

@@ -260,7 +260,16 @@ pub trait NavigationHost {
         self.clear_editor_menu_focus_on_press(point, w, h);
         self.navigation_state().editor_ui.file_menu_return_focus = false;
         let (_, _, now) = self.navigation_metrics();
-        if let Some(changed) = super::dashboard::press(self.navigation_state(), point, w, h, now) {
+        if let Some(changed) = super::dashboard::press(self.navigation_state(), point, w, h, now)
+            .or_else(|| {
+                super::property_panel_inner_shadow::blend_picker::press_open(
+                    self.navigation_state(),
+                    point,
+                    (w, h),
+                    now,
+                )
+            })
+        {
             if changed {
                 self.navigation_invalidate();
             }
@@ -305,20 +314,7 @@ pub trait NavigationHost {
     }
 
     fn dismiss_editor_navigation(&mut self) -> bool {
-        let (_, _, now) = self.navigation_metrics();
-        let was_visible = nav::available(self.navigation_state());
-        if self
-            .navigation_state()
-            .editor_ui
-            .editor_navigation
-            .view
-            .is_none()
-        {
-            return false;
-        }
-        nav::dismiss(self.navigation_state(), now);
-        self.navigation_invalidate();
-        was_visible
+        context::dismiss_before_context_or_escape(self)
     }
 
     fn composer_picker_child_contains(&self, point: Point2D, w: f32, h: f32) -> bool {
@@ -418,7 +414,7 @@ pub trait NavigationHost {
     fn hover_editor_navigation(&mut self, point: Point2D) -> Option<bool> {
         let (w, h, now) = self.navigation_metrics();
         if let Some(changed) = super::dashboard::hover(self.navigation_state(), point, w, h, now)
-            .or_else(|| super::property_panel_inner_shadow::type_picker::hover(self, point))
+            .or_else(|| super::property_panel_inner_shadow::hover(self, point))
         {
             return Some(changed);
         }

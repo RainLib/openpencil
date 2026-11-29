@@ -120,14 +120,8 @@ pub(super) fn trigger(state: &mut EditorState, layout: Layout) -> bool {
 }
 
 pub(super) fn take_header_focus(state: &mut EditorState, mode: Picker) -> bool {
-    let ui = &mut state.editor_ui;
-    ui.editor_chrome_motion.keyboard_focus = None;
-    ui.editor_menus.returned_focus = None;
-    ui.pinned_chat_header.focus = None;
-    ui.pinned_composer_action_focused = false;
-    ui.run_settings.focus = None;
-    ui.run_settings.keyboard_focus = false;
-    ui.composer_model_focus = None;
+    super::take_header_focus(state);
+    blend_picker::set(state, BlendPicker::Idle);
     set(state, mode)
 }
 
