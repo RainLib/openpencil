@@ -386,24 +386,7 @@ pub enum AssetCenterFocus {
     Trigger,
     Close,
     Tab(AssetCenterTab),
-    Category(AssetShaderCategory),
-    AddShader(usize),
-    AsciiPreview,
-    AsciiExample,
-    AsciiEffect,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum AssetShaderCategory {
-    #[default]
-    All,
-    Material,
-    Motion,
-    Texture,
-}
-
-impl AssetShaderCategory {
-    pub const ALL: [Self; 4] = [Self::All, Self::Material, Self::Motion, Self::Texture];
+    ShaderCatalog(super::ShaderCatalogControl),
 }
 
 /// Grouped state for the Asset Center dialog.
@@ -413,8 +396,8 @@ impl AssetShaderCategory {
 /// There is no template authoring form in this state.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SceneTemplateCenterState {
-    /// A shader opened this session to apply to one still-owned effect.
-    /// The normal insert and fill actions are never valid in that mode.
+    /// Apply Effect may replace this still-owned Shader row. It does not
+    /// change the destination of the fill, example or clipboard actions.
     pub shader_effect_scope: Option<crate::inner_shadow::ShaderGalleryScope>,
     /// Whether this host can persist the open document into the user's local
     /// template library. Unsupported hosts omit the File-menu action.
@@ -427,7 +410,6 @@ pub struct SceneTemplateCenterState {
     /// points keep their existing direct-open behaviour.
     pub entrance_started_ms: Option<u64>,
     pub chrome_focus: AssetCenterFocus,
-    pub shader_category: AssetShaderCategory,
     /// Search text, caret, selection, and IME state.
     pub search: jian_core::text_input::TextInputState,
     /// Topic text for the generate row.
@@ -513,7 +495,6 @@ impl Default for SceneTemplateCenterState {
             open: false,
             entrance_started_ms: None,
             chrome_focus: AssetCenterFocus::Editor,
-            shader_category: AssetShaderCategory::All,
             search: Default::default(),
             generate: Default::default(),
             focus: SceneTemplateFocus::Search,
@@ -562,7 +543,6 @@ impl SceneTemplateCenterState {
     /// The top-bar entry opens on Featured and leaves text input inactive.
     pub fn begin_goodies(&mut self, now_ms: u64) {
         self.tab = AssetCenterTab::Templates;
-        self.shader_category = AssetShaderCategory::All;
         self.open(now_ms, false);
         self.chrome_focus = AssetCenterFocus::Trigger;
         self.entrance_started_ms = Some(now_ms);

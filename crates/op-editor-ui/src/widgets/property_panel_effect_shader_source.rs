@@ -58,6 +58,7 @@ pub fn show_targeted_shader_gallery(
     }
     gallery.select_tab(AssetCenterTab::Shaders);
     gallery.chrome_focus = AssetCenterFocus::Tab(AssetCenterTab::Shaders);
+    op_editor_core::pen_shader_catalog::request();
     true
 }
 

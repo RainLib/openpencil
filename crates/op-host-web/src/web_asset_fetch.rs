@@ -23,6 +23,12 @@ use wasm_bindgen::prelude::JsValue;
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::JsFuture;
 
+#[cfg(target_arch = "wasm32")]
+#[path = "web_shader_posters.rs"]
+mod shader_posters;
+#[cfg(target_arch = "wasm32")]
+pub(crate) use shader_posters::fetch_shader_posters;
+
 /// How many assets may be in flight from one drain.
 ///
 /// The Prompt Center opens with dozens of cards visible; firing every request
@@ -291,9 +297,9 @@ fn fetch_asset_with_timeout(
     on_settled: impl FnOnce(bool) + 'static,
 ) {
     let is_style_catalogue = route == op_editor_ui::web_style_guides::STYLE_GUIDES_ROUTE;
-    // Styles are immutable package assets. Keep this request on the page
-    // origin even in hosts with a different daemon base.
-    let url = if is_style_catalogue {
+    let is_catalogue = is_style_catalogue || route == op_editor_core::pen_shader_catalog::ROUTE;
+    // Static catalogue indexes use the page origin, even with a remote daemon.
+    let url = if is_catalogue {
         route.clone()
     } else {
         crate::daemon_base::daemon_url(&route)
@@ -314,7 +320,7 @@ fn fetch_asset_with_timeout(
         // Both catalogue outcomes need a repaint: the locale updates its
         // pending state, and the Styles panel can paint a retry notice.
         // Other assets keep their existing success-only wakeup.
-        if ready || is_locale || is_style_catalogue {
+        if ready || is_locale || is_catalogue {
             crate::repaint_coalescer::request();
         }
         resolve_waiters(&route_for_result, ready);

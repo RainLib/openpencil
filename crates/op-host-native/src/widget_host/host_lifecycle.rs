@@ -216,6 +216,11 @@ impl WidgetHostNative {
         viewport_h: f32,
     ) {
         let changed = self.last_viewport_w != viewport_w || self.last_viewport_h != viewport_h;
+        op_editor_ui::widgets::scene_template_panel::reconcile_shader_catalog_viewport(
+            &mut self.editor_state,
+            (viewport_w, viewport_h),
+            changed,
+        );
         self.last_viewport_w = viewport_w;
         self.last_viewport_h = viewport_h;
         self.editor_state.sync_inspector_viewport(viewport_w);

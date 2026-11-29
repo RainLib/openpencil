@@ -403,7 +403,7 @@ pub fn apply_shared_top_bar_hit(
             state.editor_ui.import_menu.open = false;
             state.editor_ui.import_menu.hover = None;
             state.editor_ui.account_menu_open = false;
-            state.editor_ui.open_goodies(now_ms);
+            super::scene_template_panel::goodies_catalog::open_goodies_from_trigger(state, now_ms);
             state.chat.blur_input(now_ms);
             TopBarPress::Handled
         }

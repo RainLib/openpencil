@@ -10,10 +10,6 @@
 use op_editor_core::AssetCenterTab;
 
 use super::scene_template_card_actions::SCENE_TEMPLATE_BASIS_CHIP_HOVER;
-use super::scene_template_panel::goodies_shader_effect as ascii;
-use super::scene_template_panel::goodies_shaders::{
-    action_for, category_hover, preview_hover, ASCII, TUBE,
-};
 use super::scene_template_panel::{
     filter_hover_token, tab_hover_token, SceneTemplateHit, SceneTemplatePanel,
     GENERATE_INPUT_PAD_X, GENERATE_TEXT_SIZE, SCENE_TEMPLATE_CLOSE_HOVER,
@@ -60,22 +56,7 @@ impl SceneTemplatePanel<'_> {
             return Some(tab_hover_token(index));
         }
         if self.tab() == AssetCenterTab::Shaders {
-            let gallery = self.shader_layout(panel);
-            if let Some(index) = gallery
-                .categories
-                .iter()
-                .position(|(rect, _)| rect.contains(point))
-            {
-                return Some(category_hover(index));
-            }
-            let (index, sample) = gallery.preview_at(point)?;
-            if index == ASCII {
-                let menu = ascii::Menu::new(self.state, gallery.ascii_preview()?, panel.size.x);
-                if let Some(hover) = menu.hover(point) {
-                    return Some(hover);
-                }
-            }
-            return Some(preview_hover(index, sample));
+            return self.shader_hover_at(panel, point);
         }
         if !self.tab().has_search() {
             return None;
@@ -144,35 +125,10 @@ impl SceneTemplatePanel<'_> {
             return Some(SceneTemplateHit::SelectTab(tab));
         }
         if self.tab() == AssetCenterTab::Shaders {
-            let gallery = self.shader_layout(panel);
-            if let Some((_, category)) = gallery
-                .categories
-                .iter()
-                .find(|(rect, _)| rect.contains(point))
-            {
-                return Some(SceneTemplateHit::SelectShaderCategory(*category));
-            }
-            if let Some((index, _)) = gallery.preview_at(point) {
-                if index == ASCII {
-                    let menu = ascii::Menu::new(self.state, gallery.ascii_preview()?, panel.size.x);
-                    if ascii::revealed(&self.state.editor_ui.scene_template_center) {
-                        if let Some(hit) = menu.row_hit(point) {
-                            return Some(hit);
-                        }
-                    }
-                    if menu.controls().next().is_some() {
-                        return Some(SceneTemplateHit::FocusAsciiPreview);
-                    }
-                } else if action_for(self.state, index).is_some()
-                    && (index != TUBE
-                        || gallery
-                            .action_rect(index)
-                            .is_some_and(|r| r.contains(point)))
-                {
-                    return Some(SceneTemplateHit::ActivateShader(index));
-                }
-            }
-            return Some(SceneTemplateHit::Inside);
+            return Some(
+                self.shader_control_at(panel, point, false)
+                    .map_or(SceneTemplateHit::Inside, SceneTemplateHit::ShaderCatalog),
+            );
         }
         if !self.tab().has_search() {
             return Some(SceneTemplateHit::Inside);

@@ -14,9 +14,36 @@ pub use crate::widgets::canvas_viewport_image::{
 /// ratio on native and web.
 pub use op_util::encoded_image_dimensions;
 
+/// Bound each lazy public Shader catalogue poster before decoding it.
+pub const SHADER_POSTER_MAX_BYTES: usize = 512 * 1024;
+
+pub fn valid_shader_poster(bytes: &[u8]) -> bool {
+    bytes.len() <= SHADER_POSTER_MAX_BYTES
+        && bytes.starts_with(b"RIFF")
+        && bytes.get(8..12) == Some(b"WEBP")
+        && encoded_image_dimensions(bytes).is_some_and(|(w, h)| w <= 4096 && h <= 4096)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::encoded_image_dimensions;
+    use super::{encoded_image_dimensions, valid_shader_poster, SHADER_POSTER_MAX_BYTES};
+
+    #[test]
+    fn shader_posters_require_a_bounded_webp_header() {
+        let mut webp = [0u8; 30];
+        webp[..4].copy_from_slice(b"RIFF");
+        webp[4..8].copy_from_slice(&22u32.to_le_bytes());
+        webp[8..16].copy_from_slice(b"WEBPVP8X");
+        webp[16..20].copy_from_slice(&10u32.to_le_bytes());
+        assert!(valid_shader_poster(&webp));
+        webp[25] = 16; // 4097 px wide
+        assert!(!valid_shader_poster(&webp));
+        webp[25] = 0;
+        let mut large = Vec::from(webp);
+        large.resize(SHADER_POSTER_MAX_BYTES + 1, 0);
+        assert!(!valid_shader_poster(&large));
+        assert!(!valid_shader_poster(b"not a WebP response"));
+    }
 
     #[test]
     fn encoded_headers_report_nonzero_intrinsic_dimensions() {

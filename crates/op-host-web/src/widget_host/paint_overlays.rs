@@ -243,6 +243,12 @@ impl WidgetHost {
                 panel_rect,
                 self.scene_template_scrim_rect(viewport_width, viewport_height),
             );
+            #[cfg(target_arch = "wasm32")]
+            if panel.tab() == op_editor_core::AssetCenterTab::Shaders {
+                crate::web_asset_fetch::fetch_shader_posters(
+                    panel.visible_shader_posters(panel_rect),
+                );
+            }
         }
 
         if let (Some(panel), Some(panel_rect)) = (

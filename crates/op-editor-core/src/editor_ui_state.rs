@@ -33,6 +33,7 @@ mod motion_inspector;
 pub mod motion_timeline;
 pub mod pickers;
 pub mod run_settings;
+mod shader_catalog_controls;
 pub mod slide_camera;
 pub mod slides_panel_state;
 mod state;
@@ -42,4 +43,5 @@ pub mod top_bar_tip_motion;
 pub mod workspace;
 
 pub use exports::*;
+pub use shader_catalog_controls::{ShaderCatalogAction, ShaderCatalogControl};
 pub use state::EditorUiState;

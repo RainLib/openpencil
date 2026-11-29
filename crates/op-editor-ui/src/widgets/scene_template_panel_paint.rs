@@ -53,6 +53,27 @@ fn css_ease(progress: f32) -> f32 {
 }
 
 impl SceneTemplatePanel<'_> {
+    fn catalog_dark(&self) -> bool {
+        self.tab() == AssetCenterTab::Shaders
+            && self.state.editor_ui.theme_mode == op_editor_core::editor_ui_state::ThemeMode::Dark
+    }
+
+    fn panel_surface(&self) -> Color {
+        if self.catalog_dark() {
+            self.theme.canvas_surface
+        } else {
+            self.theme.popover
+        }
+    }
+
+    fn panel_border(&self) -> Color {
+        if self.catalog_dark() {
+            Color::rgb_u8(39, 39, 42)
+        } else {
+            self.theme.border
+        }
+    }
+
     pub fn paint_dialog(&self, cx: &mut PaintCx<'_>, panel: Rect, scrim: Option<Rect>) {
         let alpha = self.entrance_alpha();
         if let Some(scrim) = scrim {
@@ -91,9 +112,9 @@ impl SceneTemplatePanel<'_> {
 
     fn paint_dialog_contents(&self, cx: &mut PaintCx<'_>, panel: Rect) {
         cx.backend
-            .fill_round_rect(panel, PANEL_RADIUS, self.theme.popover);
+            .fill_round_rect(panel, PANEL_RADIUS, self.panel_surface());
         cx.backend
-            .stroke_round_rect(panel, PANEL_RADIUS, self.theme.border, 1.0);
+            .stroke_round_rect(panel, PANEL_RADIUS, self.panel_border(), 1.0);
         cx.backend.save();
         cx.backend.clip_round_rect(panel, PANEL_RADIUS);
         self.paint_header(cx, panel);
@@ -166,7 +187,7 @@ impl SceneTemplatePanel<'_> {
             }
         });
         let theme = crate::Theme {
-            primary: self.theme.popover,
+            primary: self.panel_surface(),
             primary_foreground: self.theme.foreground,
             background: self.theme.muted,
             ..self.theme
@@ -182,11 +203,17 @@ impl SceneTemplatePanel<'_> {
 
     fn paint_header(&self, cx: &mut PaintCx<'_>, panel: Rect) {
         let content = Self::content_rect(panel);
+        let (x, title_size) =
+            if self.tab() == AssetCenterTab::Shaders && !self.touch_density_active() {
+                (panel.origin.x + 17.0, 18.0)
+            } else {
+                (content.origin.x, TITLE_SIZE)
+            };
         self.paint_text(
             cx,
             "Goodies",
             Point2D::new(
-                content.origin.x,
+                x,
                 jian_widgets::centered_text_baseline_y(
                     Rect::xywh(
                         content.origin.x,
@@ -194,10 +221,10 @@ impl SceneTemplatePanel<'_> {
                         content.size.x,
                         self.header_height_for(panel),
                     ),
-                    TITLE_SIZE,
+                    title_size,
                 ),
             ),
-            TITLE_SIZE,
+            title_size,
             self.theme.foreground,
         );
 
@@ -229,7 +256,7 @@ impl SceneTemplatePanel<'_> {
                 panel.size.x,
                 1.0,
             ),
-            self.theme.border,
+            self.panel_border(),
         );
     }
 

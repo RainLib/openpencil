@@ -19,7 +19,7 @@ process.env.OPENPENCIL_REPLAY_DAEMON=daemon;
 process.env.OPENPENCIL_PERSIST_WEB_CREDENTIALS_SERVER='0';
 const origin='https://app.pen.dev', sourcePath='/goodies/shader-library/assets/tube.glsl';
 const reference='shaders/tube.glsl', sourceHash='1dfb0cd0022670a6b8051ff56bb10f87b187e24b3169c40ab315484d92fe484c';
-const poster='/pkg/assets/shader_gallery/tube_real_usage.jpg';
+const poster='https://hctfc8iexhqk0x3o.public.blob.vercel-storage.com/goodies/shader-library/images/f245f8ee663f7a5bba7b.webp';
 const shadow={type:'shadow',offsetX:0,offsetY:4,blur:4,spread:0,color:'#00000040'};
 const marker=[255,2,202], dpr=2;
 const keys=['u_hueSpread','u_hueShadow','u_thickness','u_posY','u_tilt','u_curveAmt','u_curveScale','u_curvePhase',
@@ -76,7 +76,7 @@ const stats=(a,b,[x0,y0,x1,y1])=>{
 };
 const inside=[80,75,237,227], outside=[53,265,103,284];
 const tone=probe=>new Set(Array.from({length:100},(_,i)=>probe.pixel(90+(i%10)*13,83+Math.floor(i/10)*14).join(','))).size;
-const label='Apply Shader Effect · Tube — Real usage scene';
+const label='Apply Shader Effect: Tube — Real usage scene';
 const shaOfEffect=e=>sha(Buffer.from(e.penShader.glsl));
 function checkDocument(doc,loaded) {
   const sheet=doc.pages[0].children[0];
@@ -104,6 +104,7 @@ async function lane(viewport,cold=false) {
     const boot=localBoot(base);
     const gate=await guardNetwork(b,(u,m,t)=>boot(u,m,t)
       || (u.origin===base&&m==='POST'&&['/api/mcp/document','/api/file/save'].includes(u.pathname))
+      || (m==='GET'&&u.href===poster)
       || (sourceAllowed&&u.origin===origin&&u.pathname===sourcePath&&!u.search&&m==='GET'));
     const data=await fetch(base+'/pkg/op_host_web_bg.wasm',{cache:'no-store',redirect:'error'});
     assert(data.ok&&sha(Buffer.from(await data.arrayBuffer()))===receipt.wasm);
@@ -189,21 +190,16 @@ async function lane(viewport,cold=false) {
       const before=await snap('empty');
       assert(before&&tone(before)===1,'empty shader keeps the flat source');
       await click(await button('Shader Gallery…'));
-      await click(await button('Motion'));
       const dlg=await find(named('Goodies','dialog'),'targeted Goodies');
       const [x,y]=center(dlg.box);
-      let tube=await lookup(named(label,'button'));
-      for(let i=0;i<7;i++){
-        if(tube&&tube.box[1]>=dlg.box[1]+108&&tube.box[3]<=dlg.box[3]-12) break;
-        await b.cdp('Input.dispatchMouseEvent',{type:'mouseWheel',x,y,deltaY:390,deltaX:0});
-        await b.stable();
-        tube=await lookup(named(label,'button'));
-      }
-      assert(tube,'Tube is reachable in the Motion section');
-      await b.move(center(tube.box));
-      const jpeg=await until(()=>b.events.find(e=>e.method==='Network.responseReceived'&&e.params.response.url===base+poster),
+      const deltaY=(viewport[0]===1298?30643:24946)-210;
+      await b.cdp('Input.dispatchMouseEvent',{type:'mouseWheel',x,y,deltaY,deltaX:0});
+      const preview=await button('Use shader example: Tube — Real usage scene');
+      await b.move([center(preview.box)[0],preview.box[1]+24]);
+      const tube=await button(label);
+      const webp=await until(()=>b.events.find(e=>e.method==='Network.responseReceived'&&e.params.response.url===poster),
         'the lazy thumbnail is served');
-      assert.equal(jpeg.params.response.status,200);
+      assert.equal(webp.params.response.status,200);
       await delay(300);
       await snap('gallery');
       assert(!gate.result().delivered.some(([,o,p])=>o===origin&&p===sourcePath),'opening/hovering the gallery does not fetch the source');

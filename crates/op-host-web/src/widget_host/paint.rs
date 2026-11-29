@@ -56,6 +56,11 @@ impl WidgetHost {
         viewport_height: f32,
     ) {
         self.image_input_geometry = None;
+        op_editor_ui::widgets::scene_template_panel::reconcile_shader_catalog_viewport(
+            &mut self.editor_state,
+            (viewport_width, viewport_height),
+            self.last_viewport_w != viewport_width || self.last_viewport_h != viewport_height,
+        );
         self.last_viewport_w = viewport_width;
         self.last_viewport_h = viewport_height;
         self.editor_state.sync_inspector_viewport(viewport_width);

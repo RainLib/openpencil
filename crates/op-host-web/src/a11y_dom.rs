@@ -237,6 +237,7 @@ impl A11yDomMirror {
             && !focus_file
             && !focus_zoom
             && tree.focus.0 != GOODIES_TRIGGER_ID
+            && !is_effect_inspector_focus(tree.focus.0)
         {
             let _ = self.container.focus();
             return;

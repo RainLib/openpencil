@@ -216,9 +216,3 @@ fn thumbnail(choice: ShaderSourceChoice) -> Option<&'static [u8]> {
         Custom => None,
     }
 }
-
-pub(crate) fn paint_tube_thumbnail(cx: &mut PaintCx<'_>, rect: Rect) {
-    if let Some(encoded) = thumbnail_asset!("tube_real_usage.jpg") {
-        paint_encoded_thumbnail(cx, rect, 0x388f_d617_9ab7_10e0, encoded, 6.0);
-    }
-}

@@ -1,9 +1,9 @@
 //! Shared Scene Template Center press transitions for native and web hosts.
 
 use op_editor_core::editor_ui_state::AssetCenterFocus;
-use op_editor_core::{ButtonPressTarget, EditorState, SceneTemplateFocus};
+use op_editor_core::{AssetCenterTab, ButtonPressTarget, EditorState, SceneTemplateFocus};
 
-use super::scene_template_panel::{goodies_shader_effect, goodies_shaders};
+use super::scene_template_panel::goodies_catalog;
 use crate::widgets::{SceneTemplateHit, SceneTemplatePanel};
 use crate::{Point2D, Rect};
 
@@ -61,29 +61,9 @@ pub fn press_scene_template_center(
 pub(super) fn apply_scene_template_hit(
     state: &mut EditorState,
     hit: SceneTemplateHit,
-    viewport: (f32, f32),
+    _viewport: (f32, f32),
     now_ms: u64,
 ) -> bool {
-    if state
-        .editor_ui
-        .scene_template_center
-        .shader_effect_scope
-        .is_some()
-    {
-        match hit {
-            SceneTemplateHit::ApplyAsciiEffect => {
-                return goodies_shader_effect::apply(state);
-            }
-            SceneTemplateHit::ActivateShader(index) => {
-                return goodies_shaders::apply_scoped(state, index);
-            }
-            SceneTemplateHit::Close
-            | SceneTemplateHit::FocusAsciiPreview
-            | SceneTemplateHit::SelectShaderCategory(_)
-            | SceneTemplateHit::SelectTab(op_editor_core::AssetCenterTab::Shaders) => {}
-            _ => return false,
-        }
-    }
     match hit {
         SceneTemplateHit::Close => {
             state.editor_ui.scene_template_center.chrome_focus = AssetCenterFocus::Close;
@@ -130,46 +110,15 @@ pub(super) fn apply_scene_template_hit(
         SceneTemplateHit::SelectTab(tab) => {
             let requested = tab == op_editor_core::AssetCenterTab::Styles
                 && crate::web_style_guides::request_on_use();
+            if tab == AssetCenterTab::Shaders {
+                // Retry a failed index explicitly, never on a repaint loop.
+                op_editor_core::pen_shader_catalog::request();
+            }
             requested
                 | focus_gallery_control(state, AssetCenterFocus::Tab(tab))
                 | state.editor_ui.scene_template_center.select_tab(tab)
         }
-        SceneTemplateHit::SelectShaderCategory(category) => {
-            let changed = focus_gallery_control(state, AssetCenterFocus::Category(category));
-            let center = &mut state.editor_ui.scene_template_center;
-            if center.shader_category != category {
-                center.shader_category = category;
-                center.scroll.offset = 0.0;
-                center.hover = None;
-                true
-            } else {
-                changed
-            }
-        }
-        SceneTemplateHit::ActivateShader(index) => {
-            if goodies_shaders::activate(state, index, viewport) {
-                state.editor_ui.scene_template_center.chrome_focus = AssetCenterFocus::Editor;
-                state.editor_ui.close_scene_template_center();
-                true
-            } else {
-                false
-            }
-        }
-        SceneTemplateHit::FocusAsciiPreview => {
-            focus_gallery_control(state, AssetCenterFocus::AsciiPreview)
-        }
-        SceneTemplateHit::InsertAsciiExample | SceneTemplateHit::ApplyAsciiEffect => {
-            let wrote = if hit == SceneTemplateHit::ApplyAsciiEffect {
-                goodies_shader_effect::apply(state)
-            } else {
-                goodies_shader_effect::insert(state, viewport)
-            };
-            if wrote {
-                state.editor_ui.scene_template_center.chrome_focus = AssetCenterFocus::Editor;
-                state.editor_ui.close_scene_template_center();
-            }
-            wrote
-        }
+        SceneTemplateHit::ShaderCatalog(control) => goodies_catalog::activate(state, control),
         SceneTemplateHit::AddTemplateToCanvas(id) => {
             state.editor_ui.scene_template_center.request_open(id);
             true
@@ -380,13 +329,18 @@ pub fn scroll_scene_template_center(
     delta_y: f32,
 ) -> Option<bool> {
     let panel = SceneTemplatePanel::for_editor(state)?;
-    if !panel_rect.contains(point) {
+    if !panel_rect.contains(point)
+        || panel.tab() == AssetCenterTab::Shaders
+            && !panel.cards_viewport(panel_rect).contains(point)
+    {
         return Some(false);
     }
     let max_scroll = panel.max_scroll(panel_rect);
     let center = &mut state.editor_ui.scene_template_center;
     let previous = center.scroll.offset;
-    center.scroll.offset = (previous - delta_y).clamp(0.0, max_scroll);
+    center.scroll.offset = (previous.clamp(0.0, max_scroll) - delta_y)
+        .max(0.0)
+        .min(max_scroll);
     if previous != center.scroll.offset {
         center.hover = None;
     }

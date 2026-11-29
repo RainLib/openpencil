@@ -4,7 +4,7 @@
 //! the returned hit through their shared press flow, and the widget reads only
 //! [`EditorState`] so both the native and wasm hosts can use it.
 //!
-//! Goodies owns its own chrome and authors shader fills and effects in place.
+//! Goodies owns its chrome and hands catalogue actions to the shared flow.
 
 use op_editor_core::scene_template_catalog::{
     scene_template_catalogue, SceneTemplateDefinition, TemplateScene,
@@ -26,15 +26,15 @@ pub const SCENE_TEMPLATE_GALLERY_INSET: f32 = 16.0;
 
 #[path = "goodies_accessibility.rs"]
 pub(crate) mod goodies_accessibility;
+#[path = "goodies_catalog.rs"]
+pub(super) mod goodies_catalog;
+pub use goodies_catalog::reconcile_shader_catalog_viewport;
+#[path = "goodies_catalog_paint.rs"]
+mod goodies_catalog_paint;
 #[path = "goodies_keyboard.rs"]
 pub(crate) mod goodies_keyboard;
-#[cfg(test)]
 #[path = "goodies_pen_catalog_layout.rs"]
 mod goodies_pen_catalog_layout;
-#[path = "goodies_shader_effect.rs"]
-pub(super) mod goodies_shader_effect;
-#[path = "goodies_shaders.rs"]
-pub(super) mod goodies_shaders;
 #[cfg(test)]
 #[path = "goodies_tests.rs"]
 mod goodies_tests;
@@ -203,11 +203,7 @@ pub(super) fn tab_hover_token(index: usize) -> usize {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SceneTemplateHit {
     Close,
-    SelectShaderCategory(op_editor_core::editor_ui_state::AssetShaderCategory),
-    ActivateShader(usize),
-    FocusAsciiPreview,
-    InsertAsciiExample,
-    ApplyAsciiEffect,
+    ShaderCatalog(op_editor_core::editor_ui_state::ShaderCatalogControl),
     FocusSearch(usize),
     /// Put the caret in the generate row's topic field.
     FocusGenerate(usize),
@@ -575,6 +571,9 @@ impl<'a> SceneTemplatePanel<'a> {
     }
 
     pub fn cards_viewport(&self, panel: Rect) -> Rect {
+        if self.tab() == AssetCenterTab::Shaders {
+            return self.shader_layout(panel).viewport;
+        }
         let content = Self::content_rect(panel);
         let top = self.cards_top(panel);
         Rect::xywh(

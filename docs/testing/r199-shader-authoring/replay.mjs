@@ -296,10 +296,10 @@ async function lane(viewport, cold=false) {
       await find(mode,'same card after the second Undo');
     }
     await click(await find(named('button','Shader Gallery…'),'targeted Gallery'));
-    await click(await find(named('button','Textures'),'actual Goodies texture category'));
-    const preview=await find(named('button','Shader only · ASCII'),'actual ASCII preview in the targeted Gallery');
+    const variant='ASCII Echo — Shader only';
+    const preview=await find(named('button','Use shader example: '+variant),'actual ASCII preview in the targeted Gallery');
     await b.move(boxCenter(preview.box));
-    await click(await find(named('button','Apply Shader Effect · ASCII'),'targeted Gallery apply action'));
+    await click(await find(named('button','Apply Shader Effect: '+variant),'targeted Gallery apply action'));
     await check('Gallery uses other variant and replaces the same active row',
       e=>loaded(e,'shaders/ascii-echo.glsl')&&e[1].uniforms?.u_ink==='#57f7ffff');
     result.loaded=(await find(mode,'successful Gallery apply restores the card')).box;

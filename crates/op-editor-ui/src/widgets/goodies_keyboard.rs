@@ -2,49 +2,39 @@
 //! for the legacy search, generator and DESIGN.md fields.
 
 use op_editor_core::{
-    editor_ui_state::{AssetCenterFocus as Focus, AssetCenterTab},
-    EditorState,
+    editor_ui_state::{AssetCenterFocus as Focus, AssetCenterTab, ShaderCatalogAction as Action},
+    pen_shader_catalog, EditorState,
 };
 
-use super::{
-    goodies_shader_effect as ascii, goodies_shaders, SceneTemplateHit, SceneTemplatePanel,
-};
+use super::goodies_catalog::{control, control_rect, enabled, TILES_PER_FAMILY};
+use super::{SceneTemplateHit, SceneTemplatePanel};
 use crate::widgets::scene_template_press_flow::{apply_scene_template_hit, focus_gallery_control};
 use crate::Rect;
 
-impl SceneTemplatePanel<'_> {
-    pub(crate) fn goodies_controls(&self, panel: Rect) -> Vec<(Focus, Rect)> {
-        let mut controls: Vec<_> = self
-            .tab_chip_rects(panel)
-            .into_iter()
-            .map(|(rect, tab)| (Focus::Tab(tab), rect))
-            .collect();
-        if self.tab() == AssetCenterTab::Shaders {
-            let gallery = self.shader_layout(panel);
-            controls.extend(
-                gallery
-                    .categories
-                    .iter()
-                    .map(|&(rect, kind)| (Focus::Category(kind), rect)),
-            );
-            controls.extend(
-                gallery
-                    .cards
-                    .iter()
-                    .filter(|card| goodies_shaders::action_for(self.state, card.index).is_some())
-                    .map(|card| (Focus::AddShader(card.index), card.action())),
-            );
-            if let Some(preview) = gallery.ascii_preview() {
-                let menu = ascii::Menu::new(self.state, preview, panel.size.x);
-                if menu.controls().next().is_some() {
-                    controls.push((Focus::AsciiPreview, preview));
-                    controls.extend(menu.controls());
-                }
+fn tab_order(state: &EditorState, panel: Rect) -> Vec<Focus> {
+    let mut controls: Vec<_> = AssetCenterTab::ALL.into_iter().map(Focus::Tab).collect();
+    if let Some(view) =
+        SceneTemplatePanel::for_editor(state).filter(|view| view.tab() == AssetCenterTab::Shaders)
+    {
+        let layout = view.shader_layout(panel);
+        let count = pen_shader_catalog::families().map_or(0, <[_]>::len) * TILES_PER_FAMILY;
+        for entry in 0..count {
+            let body = control(entry, None);
+            if !control_rect(layout, body)
+                .is_some_and(|rect| rect.size.x > 0.0 && rect.size.y > 0.0)
+            {
+                continue;
             }
+            controls.push(Focus::ShaderCatalog(body));
+            controls.extend(Action::ALL.into_iter().filter_map(|action| {
+                let button = control(entry, Some(action));
+                (enabled(state, button) && control_rect(layout, button).is_some())
+                    .then_some(Focus::ShaderCatalog(button))
+            }));
         }
-        controls.push((Focus::Close, self.close_rect_for(panel)));
-        controls
     }
+    controls.push(Focus::Close);
+    controls
 }
 
 fn cycle_index<T: PartialEq>(items: &[T], current: T, reverse: bool) -> usize {
@@ -65,11 +55,7 @@ pub(crate) fn activate(
     let hit = match focus {
         Focus::Close => SceneTemplateHit::Close,
         Focus::Tab(tab) => SceneTemplateHit::SelectTab(tab),
-        Focus::Category(category) => SceneTemplateHit::SelectShaderCategory(category),
-        Focus::AddShader(index) => SceneTemplateHit::ActivateShader(index),
-        Focus::AsciiPreview => SceneTemplateHit::FocusAsciiPreview,
-        Focus::AsciiExample => SceneTemplateHit::InsertAsciiExample,
-        Focus::AsciiEffect => SceneTemplateHit::ApplyAsciiEffect,
+        Focus::ShaderCatalog(c) => SceneTemplateHit::ShaderCatalog(c),
         _ => return false,
     };
     apply_scene_template_hit(state, hit, viewport, now_ms)
@@ -77,29 +63,20 @@ pub(crate) fn activate(
 
 pub(crate) fn set_focus(state: &mut EditorState, focus: Focus, panel: Rect) -> bool {
     let mut scrolled = false;
-    if matches!(focus, Focus::AddShader(_)) || ascii::is_focus(focus) {
-        if let Some(view) = SceneTemplatePanel::for_editor(state) {
-            let layout = view.shader_layout(panel);
-            let bounds = if let Focus::AddShader(index) = focus {
-                layout.action_rect(index)
-            } else {
-                layout.ascii_preview()
-            };
-            if let Some(action) = bounds {
-                let top = layout.viewport.origin.y;
-                let visible_bottom = top + layout.viewport.size.y;
-                let bottom = action.origin.y + action.size.y;
-                let shift = if action.origin.y < top {
-                    action.origin.y - top
-                } else {
-                    (bottom - visible_bottom).max(0.0)
-                };
-                let offset = (layout.offset + shift).clamp(0.0, layout.max_scroll);
-                let scroll = &mut state.editor_ui.scene_template_center.scroll.offset;
-                scrolled = offset != *scroll;
-                *scroll = offset;
-            }
-        }
+    if let Focus::ShaderCatalog(c) = focus {
+        let Some(view) = SceneTemplatePanel::for_editor(state)
+            .filter(|view| view.tab() == AssetCenterTab::Shaders)
+        else {
+            return false;
+        };
+        let layout = view.shader_layout(panel);
+        let Some(bounds) = control_rect(layout, c) else {
+            return false;
+        };
+        let offset = layout.scroll_to_reveal(bounds);
+        let center = &mut state.editor_ui.scene_template_center;
+        scrolled = (offset != center.scroll.offset) | center.hover.take().is_some();
+        center.scroll.offset = offset;
     }
     focus_gallery_control(state, focus) | scrolled
 }
@@ -125,12 +102,7 @@ pub(crate) fn route(
     }
     if !modified && !alt {
         if key == "Tab" {
-            let view = SceneTemplatePanel::for_editor(state)?;
-            let targets: Vec<_> = view
-                .goodies_controls(panel)
-                .into_iter()
-                .map(|(target, _)| target)
-                .collect();
+            let targets = tab_order(state, panel);
             let target = targets[cycle_index(&targets, center.chrome_focus, shift)];
             set_focus(state, target, panel);
             return Some(true);

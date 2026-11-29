@@ -14,6 +14,7 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::Arc;
 use std::time::Duration;
 
+use op_editor_ui::image_runtime::{valid_shader_poster, SHADER_POSTER_MAX_BYTES};
 use op_editor_ui::widgets::canvas_viewport_image::{
     mark_remote_image_failed, store_remote_image_bytes, take_remote_image_requests,
 };
@@ -126,12 +127,18 @@ fn spawn_fetch(id: u64, url: String, fetcher: Fetcher) -> FetchJob {
 /// (content type or magic bytes) and bounded in size.
 fn fetch_remote_image_blocking(url: &str) -> Result<Vec<u8>, AssetFetchError> {
     op_host_services::chat_runtime::block_on_anywhere(async {
+        let poster = op_editor_core::pen_shader_catalog::is_still_url(url);
         let client = reqwest::Client::builder()
             .use_rustls_tls()
             .timeout(Duration::from_secs(20))
-            .user_agent(concat!("openpencil-desktop/", env!("CARGO_PKG_VERSION")))
-            .build()
-            .map_err(|e| AssetFetchError::HttpClient(e.to_string()))?;
+            .user_agent(concat!("openpencil-desktop/", env!("CARGO_PKG_VERSION")));
+        let client = if poster {
+            client.redirect(reqwest::redirect::Policy::none())
+        } else {
+            client
+        }
+        .build()
+        .map_err(|e| AssetFetchError::HttpClient(e.to_string()))?;
         let resp = client
             .get(url)
             .send()
@@ -139,6 +146,9 @@ fn fetch_remote_image_blocking(url: &str) -> Result<Vec<u8>, AssetFetchError> {
             .map_err(|e| AssetFetchError::Request(e.to_string()))?
             .error_for_status()
             .map_err(|e| AssetFetchError::Request(e.to_string()))?;
+        if poster {
+            return read_catalogue_poster(resp).await;
+        }
         if resp
             .content_length()
             .is_some_and(|len| len > MAX_REMOTE_IMAGE_BYTES as u64)
@@ -166,6 +176,44 @@ fn fetch_remote_image_blocking(url: &str) -> Result<Vec<u8>, AssetFetchError> {
         }
         Ok(bytes.to_vec())
     })
+}
+
+async fn read_catalogue_poster(
+    mut response: reqwest::Response,
+) -> Result<Vec<u8>, AssetFetchError> {
+    if !response.status().is_success() {
+        return Err(AssetFetchError::Request(response.status().to_string()));
+    }
+    if response
+        .content_length()
+        .is_some_and(|len| len > SHADER_POSTER_MAX_BYTES as u64)
+    {
+        return Err(AssetFetchError::TooLarge);
+    }
+    if !response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.split(';').next() == Some("image/webp"))
+    {
+        return Err(AssetFetchError::NotAnImage);
+    }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|e| AssetFetchError::Request(e.to_string()))?
+    {
+        if chunk.len() > SHADER_POSTER_MAX_BYTES - bytes.len() {
+            return Err(AssetFetchError::TooLarge);
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    if valid_shader_poster(&bytes) {
+        Ok(bytes)
+    } else {
+        Err(AssetFetchError::NotAnImage)
+    }
 }
 
 /// Magic-byte sniff for the codecs skia decodes (PNG / JPEG / GIF /

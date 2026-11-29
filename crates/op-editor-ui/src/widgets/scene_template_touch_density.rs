@@ -106,6 +106,14 @@ impl SceneTemplatePanel<'_> {
 
     pub fn close_rect_for(&self, panel: Rect) -> Rect {
         if !self.touch_density_active() {
+            if self.tab() == AssetCenterTab::Shaders && panel.size.x >= INLINE_TAB_MIN_W {
+                return Rect::xywh(
+                    panel.origin.x + panel.size.x - 10.0 - CLOSE_BTN,
+                    panel.origin.y + 25.0 - CLOSE_BTN / 2.0,
+                    CLOSE_BTN,
+                    CLOSE_BTN,
+                );
+            }
             return Self::close_rect(panel);
         }
         let content = Self::content_rect(panel);
