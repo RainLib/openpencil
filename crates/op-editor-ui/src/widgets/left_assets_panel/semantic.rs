@@ -85,13 +85,18 @@ pub fn extend(tree: &mut TreeUpdate, state: &EditorState, rail: Rect, now: u64) 
         };
         let label = match row.item {
             Item::LinkedHeading(_) => t(state, "leftAssets.importLinkedPen").to_owned(),
+            Item::Origin(_) if super::input::browser_library(state) => row.title.clone(),
             Item::Origin(_) => {
                 t(state, "leftAssets.insertInstance").replace("{{name}}", &row.title)
             }
             Item::Kit(_) => t(state, "leftAssets.browseKit").replace("{{name}}", &row.title),
             _ => row.title.clone(),
         };
-        let mut control = node(Role::Button, bounds, &label, true);
+        let blocked = super::input::browser_library(state) && matches!(row.item, Item::Origin(_));
+        let mut control = node(Role::Button, bounds, &label, !blocked);
+        if blocked {
+            control.set_disabled();
+        }
         if let Item::Origin(ComponentOrigin::Linked(target)) = &row.item {
             control.set_description(target.as_str());
         }

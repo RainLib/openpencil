@@ -42,6 +42,8 @@ mod live_sync;
 // Daemon → browser agent-indicator relay (poll + local mirror + rAF pump).
 #[cfg(feature = "canvaskit")]
 mod agent_indicator_sync;
+#[cfg(feature = "canvaskit")]
+mod bundled_library;
 // Top-bar hover-tooltip dwell → one wake of the editor frame coalescer.
 #[cfg(feature = "canvaskit")]
 mod tooltip_pump;

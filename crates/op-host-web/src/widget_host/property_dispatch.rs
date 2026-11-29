@@ -59,6 +59,17 @@ impl WidgetHost {
         };
         use op_editor_ui::widgets::property_panel_inner_shadow as inner_shadow;
         use PropertyPanelAction as A;
+        if self.editor_state.is_bundled_library() {
+            if let Err(reason) = self.editor_state.gate_document_action(
+                dispatch::collab_gate_action(&action),
+                op_editor_core::CollabEditSource::User,
+            ) {
+                self.editor_state
+                    .notify_document_rejection(reason, self.now_ms);
+                self.mark_dirty();
+                return;
+            }
+        }
         let reveal_shadow = inner_shadow::requests_add(&action);
         if self.apply_numeric_scale_action(&action) {
             return;

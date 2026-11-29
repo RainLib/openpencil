@@ -62,6 +62,8 @@ mod blur_inputs_tests;
 #[cfg(test)]
 mod boolean_toolbar_tests;
 #[cfg(test)]
+mod bundled_library_tests;
+#[cfg(test)]
 mod canvas_hierarchy_tests;
 mod chat_design_apply;
 #[cfg(test)]
@@ -678,6 +680,12 @@ impl WidgetHost {
     /// observes one monotonic identity and host caches cannot alias revision 0.
     #[cfg(feature = "canvaskit")]
     pub(crate) fn replace_editor_state(&mut self, mut state: op_editor_core::EditorState) {
+        if self.editor_state.is_bundled_library() {
+            return;
+        }
+        if !state.is_bundled_library() {
+            state.editor_ui.browser_library_menu = self.editor_state.editor_ui.browser_library_menu;
+        }
         state
             .editor_ui
             .editor_navigation

@@ -94,8 +94,7 @@ pub struct AIChatPlaceholder<'a> {
     pub label_input_placeholder: String,
     pub label_tip_select_elements: String,
     pub label_no_models: String,
-    /// Number of currently selected canvas nodes.
-    /// Kept for future affordances; paint tests verify it is seeded correctly.
+    /// Number of currently selected canvas nodes, kept for future affordances.
     #[allow(dead_code)]
     pub(crate) selected_count: usize,
     pub(super) inline_layer_labels: Vec<super::composer_inline_draft::LayerLabel>,
@@ -216,8 +215,6 @@ impl<'a> AIChatPlaceholder<'a> {
             .tabs()
             .iter()
             .map(|tab| ChatTabInfo {
-                // The untitled sentinel is stored in English; show it in
-                // the UI locale ("New Chat" sat in every Chinese UI).
                 title: if op_editor_core::is_default_chat_title(&tab.title) {
                     op_i18n::translate(ui.effective_locale(), "ai.newChat").to_string()
                 } else {
@@ -238,10 +235,16 @@ impl<'a> AIChatPlaceholder<'a> {
                 .as_ref()
                 .map(|c| c.hint.clone())
                 .unwrap_or_else(|| translate(ui, "ai.tryExample").to_string()),
-            label_input_placeholder: workspace_copy
-                .as_ref()
-                .map(|c| c.placeholder.clone())
-                .unwrap_or_else(|| translate(ui, "ai.designWithAgent").to_string()),
+            label_input_placeholder: if ui.browser_library_menu
+                == op_editor_core::editor_ui_state::chrome::BrowserLibraryMenu::DownloadCopy
+            {
+                translate(ui, "bundledLibrary.browserChatUnavailable").to_string()
+            } else {
+                workspace_copy
+                    .as_ref()
+                    .map(|c| c.placeholder.clone())
+                    .unwrap_or_else(|| translate(ui, "ai.designWithAgent").to_string())
+            },
             label_tip_select_elements: workspace_copy
                 .as_ref()
                 .map(|c| c.tip.clone())

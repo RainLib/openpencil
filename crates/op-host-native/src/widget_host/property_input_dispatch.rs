@@ -143,7 +143,6 @@ impl WidgetHostNative {
         use op_editor_ui::widgets::file_menu::FileMenuChoice as Choice;
         let action = match choice {
             Choice::NewFile | Choice::OpenFile | Choice::OpenRecent(_) => Gate::ReplaceDocument,
-            #[cfg(not(target_arch = "wasm32"))]
             Choice::OpenBundledLibrary => Gate::ReplaceDocument,
             Choice::Save => Gate::SaveShared,
             Choice::SaveAs => Gate::SaveFork,

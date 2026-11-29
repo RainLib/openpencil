@@ -103,7 +103,6 @@ pub mod property_panel_corner;
 pub mod property_panel_dispatch;
 pub mod property_panel_dispatch_support;
 pub mod property_panel_effects;
-pub mod property_panel_inner_shadow;
 pub mod property_panel_export;
 #[cfg(test)]
 mod property_panel_export_tests;
@@ -130,6 +129,7 @@ mod property_panel_image_preview;
 pub mod property_panel_image_ratio;
 #[cfg(test)]
 mod property_panel_image_ratio_tests;
+pub mod property_panel_inner_shadow;
 pub mod property_panel_input_layout;
 pub mod property_panel_inputs;
 pub mod property_panel_instance;
@@ -262,6 +262,7 @@ pub mod screen_switcher_pills;
 pub mod editor_state_ext;
 
 // Host-shared press/click dispatch flows (native + web widget hosts).
+pub mod bundled_catalog;
 pub mod chat_click_flow;
 mod collab_avatar_paint;
 pub mod collab_panel;
@@ -372,6 +373,7 @@ pub(crate) mod ai_chat_panel_header;
 mod ai_chat_panel_hit;
 mod ai_chat_panel_minimized;
 pub mod ai_chat_panel_paint;
+pub(crate) mod ai_chat_pinned_composer;
 pub mod ai_chat_run_settings;
 pub mod ai_chat_style_card;
 pub(crate) mod ai_chat_style_receipt;
@@ -401,14 +403,13 @@ pub(crate) mod ai_chat_transcript_text;
 pub(crate) mod ai_chat_transcript_tools;
 mod ai_chat_workspace_copy;
 pub(crate) mod ai_chat_workspace_header;
-pub(crate) mod ai_chat_pinned_composer;
 mod ai_chat_workspace_welcome;
 pub mod align_toolbar;
 pub mod color_picker;
 pub mod comment_flow;
-pub mod comment_sidebar;
 pub mod comment_pins;
 pub mod comment_popover;
+pub mod comment_sidebar;
 mod component_browser_kits;
 pub mod component_browser_panel;
 pub mod deck_boards;

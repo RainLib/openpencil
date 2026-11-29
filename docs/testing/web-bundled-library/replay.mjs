@@ -1,0 +1,197 @@
+// Product replay against coordinator-built artifacts. Does not build, stage or
+// change a preview. Every file, daemon, Chrome profile and port is disposable.
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {copyFile, mkdir, mkdtemp, readFile, realpath, readdir, rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createInterface} from 'node:readline';
+import {fileURLToPath} from 'node:url';
+import {setTimeout as delay} from 'node:timers/promises';
+import {until, withChrome} from '../../../tools/replay-layer-tree-browser.mjs';
+import {bootStatus, byId, byLabel, nodes, openTab, point} from './browser.mjs';
+
+assert.ok(process.argv.length === 4, 'node replay.mjs /path/to/op-host-web-server /path/to/staged/pkg');
+const daemon = await realpath(process.argv[2]);
+const pkg = await realpath(process.argv[3]);
+const repo = fileURLToPath(new URL('../../..', import.meta.url));
+const archivePath = '/pkg/assets/starter-library.op';
+const archiveSha = bytes => createHash('sha256').update(bytes).digest('hex');
+const bytes = await readFile(join(pkg, 'assets/starter-library.op'));
+assert.deepEqual(bytes, await readFile(join(repo, 'crates/op-host-desktop/assets/starter-library.op')));
+const archive = JSON.parse(bytes);
+const scratch = await mkdtemp(join(tmpdir(), 'op-web-library-replay-'));
+const original = join(scratch, 'original.op');
+const downloads = join(scratch, 'downloads');
+const note = 'Local browser review fixture, not file content';
+const copyName = 'OpenPencil Starter Copy.op';
+
+async function withDaemon(file, use) {
+  const config = await mkdtemp(join(scratch, 'config-'));
+  const child = spawn(daemon, ['--serve-web', '--managed', '--host', '127.0.0.1', '--port', '0',
+    '--file', file, '--config-root', config], {cwd: repo, env: {...process.env,
+      OPENPENCIL_WEB_BUNDLE_DIR: pkg,
+      OPENPENCIL_CANVASKIT_DIR: join(repo, 'crates/op-host-web/assets/canvaskit'),
+      OPENPENCIL_PERSIST_WEB_CREDENTIALS_SERVER: '0',
+    }, stdio: ['ignore', 'pipe', 'inherit']});
+  try {
+    const {port} = await new Promise((resolve, reject) => {
+      createInterface({input: child.stdout}).once('line', line => {
+        try { resolve(JSON.parse(line)); } catch (error) { reject(error); }
+      });
+      child.once('error', reject);
+      child.once('exit', code => reject(Error(`daemon exited ${code}`)));
+    });
+    assert.ok(port && Number(port) !== 4336, 'only a fresh random port');
+    return await use(`http://127.0.0.1:${port}`);
+  } finally {
+    if (child.exitCode === null && !child.signalCode && child.pid) {
+      child.kill();
+      await Promise.race([new Promise(done => child.once('exit', done)), delay(1000)]);
+    }
+  }
+}
+
+async function get(base, path) {
+  const response = await fetch(base + path, {cache: 'no-store'});
+  assert.equal(response.status, 200, path);
+  return response.json();
+}
+const live = base => get(base, '/api/mcp/document');
+const needle = state => state.document.pages[0].children.find(node => node.id === 'independent');
+const network = tab => tab.events.filter(e => e.method === 'Network.requestWillBeSent')
+  .map(e => new URL(e.params.request.url).pathname);
+async function assertNoDaemon(tab) {
+  const resources = await tab.js("performance.getEntriesByType('resource').map(i=>new URL(i.name).pathname)");
+  assert.ok([...resources, ...network(tab)].every(path => !/^\/(api|mcp)\b/.test(path)),
+    'library sends no daemon requests, including startup');
+  return resources;
+}
+
+async function mount(tab, base) {
+  await tab.cdp('Network.setBlockedURLs', {urls: ['https://*']});
+  // Chrome opens the next tab in this same disposable window. Arm its
+  // initial CSS area before File activation, not after the catalog camera.
+  const {windowId} = await tab.cdp('Browser.getWindowForTarget');
+  await tab.cdp('Browser.setWindowBounds', {windowId, bounds: {width: 1280, height: 1130}});
+  await tab.size(1280, 1130, 1);
+  await tab.cdp('Page.navigate', {url: base + '/?locale=en-US'});
+  await until(async () => await bootStatus(tab) === 'ok', 'mounted CanvasKit editor', 22000);
+}
+
+async function fileRow(tab, label) {
+  await tab.click(point(await byId(tab, 43540)));
+  const row = await byLabel(tab, label, 'menuitem');
+  await tab.click(point(row));
+}
+
+async function searchTable(tab, readOnly) {
+  await tab.click(point(await byId(tab, 1013))); // Real Components tab
+  await tab.click(point(await byLabel(tab, 'Search components')));
+  await tab.cdp('Input.insertText', {text: 'Records table'});
+  return byLabel(tab, (readOnly ? '' : 'Insert instance: ') + 'Tables / Records table', 'button');
+}
+
+function walk(nodes) {
+  return nodes.flatMap(node => [node, ...walk(node.children ?? [])]);
+}
+
+try {
+  await mkdir(downloads);
+  await copyFile(join(repo, 'docs/testing/fixtures/editor-left-assets.op'), original);
+  const originalBytes = await readFile(original);
+  const result = await withDaemon(original, base => withChrome(async root => {
+    await mount(root, base);
+    const row = await byLabel(root, 'Unrelated rectangle', 'treeitem');
+    const before = await live(base);
+    await root.click(point(row));
+    await until(async () => (await get(base, '/api/mcp/selection')).selectedIds?.includes('independent'), 'daemon selection');
+    await root.key('ArrowRight', 'ArrowRight');
+    const edited = await until(async () => {
+      const state = await live(base);
+      return needle(state)?.x !== needle(before)?.x && state;
+    }, 'a real unsaved nudged layer');
+    assert.deepEqual(await readFile(original), originalBytes);
+    const mark = root.events.length;
+
+    await fileRow(root, 'Open bundled library');
+    const dest = base + '/?openpencil-library=starter&locale=en-US';
+    const library = await openTab(root.debugPort, url => url === dest);
+    try {
+      await library.cdp('Network.setBlockedURLs', {urls: ['https://*']});
+      await until(async () => await bootStatus(library) === 'ok', 'mounted bundled library', 22000);
+      assert.equal(await library.js('window.opener === null && self === top'), true);
+      assert.match(await library.js('document.title'), /Starter \(read-only\)/);
+      const resources = await assertNoDaemon(library);
+      assert.ok(resources.includes(archivePath), 'the archive was fetched, not embedded');
+
+      const component = await searchTable(library, true);
+      assert.equal(component.disabled, 'true');
+      await library.click(point(component)); // Pointer cannot place a Ref here.
+      await library.key('Escape'); // Leaves the component-search text field.
+      await library.key('r', 'KeyR'); // Cannot enter the rectangle tool.
+      await library.key('c', 'KeyC'); // The real comment-mode shortcut.
+      await byLabel(library, 'Local comments', 'group');
+      await library.click([660, 310]);
+      await until(() => library.js("document.activeElement.id === 'op-ime-input'"), 'real local comment input');
+      await library.cdp('Input.insertText', {text: note});
+      await library.key('Enter');
+      await byLabel(library, note, 'button');
+      await byLabel(library, 'Only in this browser profile');
+
+      await library.cdp('Page.setDownloadBehavior', {behavior: 'allow', downloadPath: downloads});
+      await fileRow(library, 'Save as');
+      await until(async () => (await readdir(downloads)).includes(copyName), 'ordinary browser download');
+      const copied = await readFile(join(downloads, copyName), 'utf8');
+      assert.ok(!copied.includes(note), 'browser-local review is not serialized');
+      const copy = JSON.parse(copied);
+      const geometry = doc => walk(doc.pages[0].children).map(node => [node.id, node.type,
+        node.x ?? 0, node.y ?? 0, node.width, node.height, node.ref, !!node.reusable, node.content]);
+      assert.deepEqual(geometry(copy), geometry(archive), 'read-only denial preserves catalogue nodes');
+      assert.ok(walk(copy.pages[0].children).some(node => node.id === 'cat-action-demo' && node.type === 'ref'));
+
+      await library.cdp('Page.reload');
+      await until(async () => await bootStatus(library) === 'ok', 'cold library reload', 22000);
+      await library.key('c', 'KeyC');
+      await byLabel(library, note, 'button');
+      await assertNoDaemon(library);
+
+      await library.cdp('Network.setCacheDisabled', {cacheDisabled: true});
+      await library.cdp('Fetch.enable', {patterns: [{urlPattern: `*${archivePath}`}]});
+      const cursor = library.events.length;
+      await library.cdp('Page.reload');
+      const paused = await until(() => library.events.slice(cursor).find(e => e.method === 'Fetch.requestPaused'), 'archive error lane', 15000);
+      await library.cdp('Fetch.fulfillRequest', {requestId: paused.params.requestId, responseCode: 200,
+        responseHeaders: [{name: 'Content-Type', value: 'application/json'}], body: Buffer.from('{invalid').toString('base64')});
+      await until(async () => await bootStatus(library) === 'error', 'malformed archive fails closed', 15000);
+      assert.equal((await nodes(library)).length, 0, 'no fallback CanvasKit editor');
+      await assertNoDaemon(library);
+    } finally { library.close(); }
+
+    assert.equal(await root.js('location.search'), '?locale=en-US');
+    assert.equal(await root.js('document.title'), 'OpenPencil');
+    assert.equal((await byLabel(root, 'Unrelated rectangle', 'treeitem')).selected, 'true');
+    assert.deepEqual((await get(base, '/api/mcp/selection')).selectedIds, ['independent']);
+    assert.deepEqual((await live(base)).document, edited.document);
+    assert.deepEqual(await readFile(original), originalBytes);
+    assert.equal((await get(base, '/api/mcp/server')).fileBound, true);
+    assert.ok(!network({events: root.events.slice(mark)}).includes('/api/mcp/sync-reset'));
+
+    await fileRow(root, 'Save');
+    await until(async () => needle({document: JSON.parse(await readFile(original, 'utf8'))}).x === needle(edited).x,
+      'the caller can still save its real bound file');
+    return {openerEditedX: needle(edited).x, archiveSha256: archiveSha(bytes), commentsAfterReload: true,
+      libraryDaemonRequests: 0, boundSave: true, malformedRejected: true};
+  }));
+  await withDaemon(join(downloads, copyName), base => withChrome(async copy => {
+    await mount(copy, base);
+    const component = await searchTable(copy, false);
+    assert.notEqual(component.disabled, 'true');
+    await copy.click(point(component));
+    await until(async () => walk((await live(base)).document.pages[0].children)
+      .some(node => node.type === 'ref' && node.ref === 'cat-table' && !walk(archive.pages[0].children).some(n => n.id === node.id)),
+    'ordinary reopened downloaded copy can insert a genuine Ref');
+  }));
+  console.log(JSON.stringify({...result, editableReopen: true}));
+} finally { await rm(scratch, {force: true, recursive: true}); }

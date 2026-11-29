@@ -376,6 +376,14 @@ pub fn translate_dynamic(locale: Locale, key: &str) -> Option<&'static str> {
         (_, "bundledLibrary.copySaved") => {
             return Some("Editable copy saved. Open it from Recent Files.")
         }
+        (Locale::ZhCn, "bundledLibrary.browserCopySaved") => return Some("已下载可编辑副本。"),
+        (_, "bundledLibrary.browserCopySaved") => return Some("Editable copy downloaded."),
+        (Locale::ZhCn, "bundledLibrary.browserChatUnavailable") => {
+            return Some("内置组件库没有独立的聊天服务。")
+        }
+        (_, "bundledLibrary.browserChatUnavailable") => {
+            return Some("Chat is unavailable in the browser library.")
+        }
         _ => {}
     }
     if let Some(copy) = linked_pen_copy(locale, key) {

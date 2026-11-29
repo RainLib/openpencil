@@ -15,7 +15,7 @@ pub(super) struct CkInner {
     pub(super) backend: CanvasKitBackend,
     pub(super) host: crate::widget_host::WidgetHost,
     pub(super) settings_fingerprint: Option<crate::web_settings::Fingerprint>,
-    pub(super) credential_fingerprint: crate::web_settings::CredentialFingerprint,
+    pub(super) credential_fingerprint: Option<crate::web_settings::CredentialFingerprint>,
     pub(super) canvas: web_sys::HtmlCanvasElement,
     pub(super) mac_shortcuts: bool,
     /// Hidden ARIA DOM mirror (#57) — kept in sync after every paint so a
@@ -32,9 +32,15 @@ pub(super) struct CkInner {
     #[cfg(target_arch = "wasm32")]
     pub(super) goodies_video: super::goodies_video::GoodiesVideo,
     pub(super) live_browser: Option<super::live_browser::LiveBrowserOverlay>,
+    pub(super) mode: crate::bundled_library::Mode,
+    pub(super) bundled_comments: Option<crate::bundled_library::comments::Binding>,
 }
 
 impl CkInner {
+    pub(super) fn daemon_bound(&self) -> bool {
+        !self.mode.library()
+    }
+
     pub(super) fn repaint(&mut self) {
         if crate::web_asset_fetch::reconcile_pending_locale(
             &mut self.host.editor_state_mut().editor_ui,
@@ -57,35 +63,27 @@ impl CkInner {
         // fetch it through the daemon proxy (a wasm page cannot reach the CDN
         // directly). Bounded per frame; empty and cheap outside a session. The
         // self-account avatar is NOT handled here — `web_auth_sync` owns it.
-        crate::collab_avatar_fetch::drain_pending();
-        // A template clicked before its document arrived is instantiated here,
-        // the frame after the fetch lands. No-op on every other frame and on
-        // native, where the document was already in the binary.
-        self.host.retry_pending_scene_template();
-        // Generator runs the daemon answered land here (one undo step each),
-        // and runs the editor queued since the last frame are sent.
-        crate::web_generator_runner::pump(&mut self.host);
-        crate::web_chat::reconcile_models(self.host.editor_state_mut());
-        // Detect a credential edit and enqueue the daemon sync BEFORE mirroring
-        // the sync status below: a corrective edit clears the stale error in
-        // the sync state machine here, so the mirror reflects it in the SAME
-        // frame instead of leaving the banner up until the next repaint.
-        if crate::web_settings::save_credentials_if_changed(
-            self.host.editor_state(),
-            &mut self.credential_fingerprint,
-        )
-        .is_some()
-        {
-            if let Some(json) =
-                crate::web_settings::server_credentials_json(self.host.editor_state())
-            {
-                crate::web_credential_sync::credential_changed(json);
-            }
+        if self.daemon_bound() {
+            crate::collab_avatar_fetch::drain_pending();
+            self.host.retry_pending_scene_template();
+            crate::web_generator_runner::pump(&mut self.host);
+            crate::web_chat::reconcile_models(self.host.editor_state_mut());
         }
-        // Mirror the (now up-to-date) credential-sync status into the settings
-        // modal so a rejected server save is visible instead of console-only.
-        let sync_error = crate::web_credential_sync::current_sync_error();
-        {
+        if let Some(credentials) = self.credential_fingerprint.as_mut() {
+            // Enqueue changes before mirroring status into the modal.
+            if crate::web_settings::save_credentials_if_changed(
+                self.host.editor_state(),
+                credentials,
+            )
+            .is_some()
+            {
+                if let Some(json) =
+                    crate::web_settings::server_credentials_json(self.host.editor_state())
+                {
+                    crate::web_credential_sync::credential_changed(json);
+                }
+            }
+            let sync_error = crate::web_credential_sync::current_sync_error();
             let settings = &mut self.host.editor_state_mut().editor_ui.agent_settings;
             if settings.web_credential_sync_error != sync_error {
                 settings.web_credential_sync_error = sync_error;
@@ -175,13 +173,15 @@ impl CkInner {
         // fingerprint is `None` whenever the partition blob is unwritable, and
         // a device preference must not be collateral damage of an account blob
         // this tab refuses to touch. Cheap: a comparison, not a write.
-        let _ = crate::web_settings::theme::save_if_changed(self.host.editor_state());
-        if !crate::web_settings::credential_migration_pending(&self.credential_fingerprint) {
-            if let Some(settings_fingerprint) = self.settings_fingerprint.as_mut() {
-                let _ = crate::web_settings::save_if_changed(
-                    self.host.editor_state(),
-                    settings_fingerprint,
-                );
+        if let Some(credentials) = self.credential_fingerprint.as_ref() {
+            let _ = crate::web_settings::theme::save_if_changed(self.host.editor_state());
+            if !crate::web_settings::credential_migration_pending(credentials) {
+                if let Some(settings_fingerprint) = self.settings_fingerprint.as_mut() {
+                    let _ = crate::web_settings::save_if_changed(
+                        self.host.editor_state(),
+                        settings_fingerprint,
+                    );
+                }
             }
         }
         if self.host.layout_transition_active() || self.host.chrome_motion_pending() {
@@ -266,14 +266,20 @@ impl crate::repaint_ctx::RepaintContext for CkInner {
     fn host_mut(&mut self) -> &mut crate::widget_host::WidgetHost {
         &mut self.host
     }
+    fn daemon_actions_allowed(&self) -> bool {
+        self.daemon_bound() && !self.host.editor_state().is_bundled_library()
+    }
 
     fn reset_persistence_baselines(&mut self, load: &crate::web_settings::CredentialLoad) {
+        if !self.daemon_bound() {
+            return;
+        }
         // Through the SAME constructors mount uses. A bare recompute set
         // `settings_fingerprint` to `None` — which the save gate reads as
         // "never save" — and dropped the credential write-pending retry and
         // the fail-closed `write_disabled` an unsupported snapshot sets.
         self.settings_fingerprint = load.initial_settings_fingerprint(self.host.editor_state());
-        self.credential_fingerprint = load.initial_fingerprint(self.host.editor_state());
+        self.credential_fingerprint = Some(load.initial_fingerprint(self.host.editor_state()));
     }
     fn viewport_size(&self) -> (f32, f32) {
         self.backend.logical_size()
@@ -340,17 +346,19 @@ pub(super) fn dispatch_a11y_dom_event(
         crate::listener::now_ms_perf(),
         crate::listener::now_unix_secs(),
     );
+    let daemon_bound = b.daemon_bound();
     let rail_menu_was_open = b.host.editor_rail_menu_active();
     let handled = b.host.apply_a11y_action(node_id.0, is_focus);
     if handled {
         crate::repaint_coalescer::request();
         #[cfg(target_arch = "wasm32")]
-        if !is_focus {
+        if !is_focus && daemon_bound {
             crate::web_shader_catalog::submit_copy(inner, b.host.editor_state_mut());
         }
     }
     #[cfg(target_arch = "wasm32")]
-    if handled
+    if daemon_bound
+        && handled
         && !is_focus
         && op_editor_ui::accessibility_regions::is_effect_inspector_focus(node_id.0)
     {
@@ -358,7 +366,8 @@ pub(super) fn dispatch_a11y_dom_event(
         crate::web_shader_effect_image::drain(inner);
         return;
     }
-    if handled
+    if daemon_bound
+        && handled
         && !is_focus
         && op_editor_ui::accessibility_regions::composer_context_a11y::owns_id(node_id.0)
     {
@@ -382,7 +391,8 @@ pub(super) fn dispatch_a11y_dom_event(
         crate::web_chat::drain_chat_flags(inner);
         return;
     }
-    if handled
+    if daemon_bound
+        && handled
         && !is_focus
         && node_id.0 == op_editor_ui::accessibility_regions::left_assets_a11y_ids::IMPORT_ID
     {
@@ -390,7 +400,7 @@ pub(super) fn dispatch_a11y_dom_event(
         crate::dom_io::drain_pending_kit_io(inner);
         return;
     }
-    if handled && !is_focus && b.host.has_pending_web_pen_pick() {
+    if daemon_bound && handled && !is_focus && b.host.has_pending_web_pen_pick() {
         drop(b);
         crate::dom_io::drain_pending_web_pen_pick(inner);
         return;

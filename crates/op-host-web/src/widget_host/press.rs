@@ -223,8 +223,9 @@ impl WidgetHost {
         // 0-pre. Commit any in-flight rename + canvas text-edit on
         // first press anywhere. Tracked so the final return reports
         // the visible change.
-        let canvas_prototype =
-            op_editor_ui::widgets::prototype_link::available(&self.editor_state, self.now_ms);
+        let editable = !self.editor_state.is_bundled_library();
+        let canvas_prototype = editable
+            && op_editor_ui::widgets::prototype_link::available(&self.editor_state, self.now_ms);
         let pick_library = op_editor_ui::widgets::left_assets_panel::link_picker_at(
             &self.editor_state,
             self.document_epoch,
@@ -245,7 +246,7 @@ impl WidgetHost {
             return true;
         }
         let mut ctx = PressCtx {
-            canvas_gradient: self.canvas_gradient_press_allowed(),
+            canvas_gradient: editable && self.canvas_gradient_press_allowed(),
             canvas_prototype,
             gradient_point: gradient_point
                 .map_or(Point2D::new(x, y), |(px, py)| Point2D::new(px, py)),

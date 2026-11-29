@@ -10,6 +10,12 @@ impl WidgetHost {
         property_rect: Rect,
         point: Point2D,
     ) -> bool {
+        if self.editor_state.is_bundled_library() {
+            self.editor_state
+                .notify_document_rejection(op_editor_core::CollabGateReason::ReadOnly, self.now_ms);
+            self.mark_dirty();
+            return true;
+        }
         self.commit_property_focus_if_any();
         // The previous property commit may have changed the selected node's
         // resolved Fill/Hug size. Refresh before taking the next input seed.

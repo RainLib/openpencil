@@ -41,6 +41,8 @@ mod mount;
 #[cfg(feature = "canvaskit")]
 mod mount_canvas_motion;
 #[cfg(feature = "canvaskit")]
+mod mount_daemon;
+#[cfg(feature = "canvaskit")]
 mod mount_frame;
 #[cfg(feature = "canvaskit")]
 mod mount_keyboard;

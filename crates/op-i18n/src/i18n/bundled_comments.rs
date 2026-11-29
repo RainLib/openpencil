@@ -5,6 +5,9 @@ pub(super) fn lookup(locale: Locale, key: &str) -> Option<&'static str> {
         "bundledComments.title" => ("Local comments", "本地评论"),
         "bundledComments.threadTitle" => ("Local comment", "本地评论"),
         "bundledComments.profileOnly" => ("Only in this app profile", "仅保存在当前应用配置中"),
+        "bundledComments.browserProfileOnly" => {
+            ("Only in this browser profile", "仅保存在当前浏览器配置中")
+        }
         "bundledComments.refresh" => ("Refresh local comments", "刷新本地评论"),
         "bundledComments.retry" => ("Retry local comments", "重试本地评论"),
         "bundledComments.saving" => ("Saving local comments…", "正在保存本地评论…"),

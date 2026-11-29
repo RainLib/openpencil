@@ -103,6 +103,9 @@ impl WidgetHost {
     /// Arm a possible drag. A canvas click only selects; the first drag
     /// movement past the threshold owns the undo snapshot.
     pub(in crate::widget_host) fn start_node_drag(&mut self, x: f32, y: f32) {
+        if self.editor_state.is_bundled_library() {
+            return;
+        }
         self.option_drag_source_ids.clear();
         self.node_drag = Some(NodeDragState {
             last_screen_x: x,

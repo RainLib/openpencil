@@ -93,21 +93,23 @@ fn running_tab() -> Option<usize> {
 /// (abort the worker so stale deltas can't repopulate the transcript), then
 /// launch a pending send.
 pub(crate) fn drain_chat_flags<C: RepaintContext + 'static>(inner: &Rc<RefCell<C>>) {
-    let (new_chat, stop) = {
+    let (new_chat, stop, daemon_bound) = {
         let Ok(mut b) = inner.try_borrow_mut() else {
             return;
         };
+        let daemon_bound = b.daemon_actions_allowed();
         let chat = &mut b.host_mut().editor_state_mut().chat;
         (
             std::mem::take(&mut chat.pending_new_chat),
             std::mem::take(&mut chat.pending_stop_chat),
+            daemon_bound,
         )
     };
     let stopped_tab = running_tab();
-    if new_chat || stop {
+    if daemon_bound && (new_chat || stop) {
         abort_active_turn();
     }
-    if stop {
+    if daemon_bound && stop {
         // A generating Studio workspace is now Stopped: the idle edge that
         // follows must not flip it to Done or Failed.
         if let Ok(mut b) = inner.try_borrow_mut() {
@@ -143,6 +145,9 @@ pub(crate) fn drain_chat_flags<C: RepaintContext + 'static>(inner: &Rc<RefCell<C
             b.host_mut().force_rotate_chat_owner();
             b.host_mut().mark_editor_state_dirty();
         }
+    }
+    if !daemon_bound {
+        return; // Local tab controls above do not require a transport.
     }
     team::drain_stops(inner);
     let prepared = {

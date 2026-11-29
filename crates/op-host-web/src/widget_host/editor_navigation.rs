@@ -44,6 +44,9 @@ impl WidgetHost {
     }
 
     pub(super) fn deliver_layer_copy_png(&mut self, id: op_editor_core::NodeId) {
+        if self.editor_state.is_bundled_library() {
+            return;
+        }
         #[cfg(feature = "canvaskit")]
         match crate::layer_png_clipboard::write(&self.editor_state, &id) {
             Ok(write) => crate::layer_copy_feedback::watch(

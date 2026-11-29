@@ -113,7 +113,7 @@ export async function withChrome(use) {
     };
     await cdp('Page.enable');
     await cdp('Network.enable');
-    await use({cdp,listen,js,size,shot,stable,move,down,up,click,key,drag,events});
+    return await use({cdp,listen,js,size,shot,stable,move,down,up,click,key,drag,events,debugPort:port});
   } finally {
     socket?.close();
     if (chrome && chrome.exitCode === null && !chrome.signalCode) {

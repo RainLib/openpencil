@@ -78,6 +78,9 @@ impl WidgetHost {
         viewport_w: f32,
         viewport_h: f32,
     ) -> bool {
+        if self.editor_state.is_bundled_library() {
+            return false;
+        }
         let (cx0, cy0, cw, ch) = self.canvas_region(viewport_w, viewport_h);
         let canvas_rect = Rect {
             origin: Point2D::new(cx0, cy0),

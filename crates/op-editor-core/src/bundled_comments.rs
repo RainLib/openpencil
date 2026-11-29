@@ -1,5 +1,5 @@
-//! Desktop bundle feedback in transient editor state. The desktop host owns
-//! the file binding. These threads never enter PenDocument or its history.
+//! Bundle feedback in transient editor state. The host owns profile storage.
+//! These threads never enter PenDocument or its history.
 
 use std::collections::HashSet;
 use std::fmt;

@@ -12,7 +12,7 @@
 # `prompt_center_previews.rs`, `scene_template_previews.rs`, `home_surface_paint_art.rs`,
 # `property_panel_shader_gallery.rs`, `login_modal.rs`,
 # `prompt_center_catalog.rs`, `scene_template_catalog.rs`, `icon_catalog.rs`, `bundled_fonts_web.rs` and
-# `op_i18n::catalog_route`, and `web_style_guides.rs` — those are built into Rust,
+# `op_i18n::catalog_route`, `web_style_guides.rs` and `web_bundled_library.js` — these literals are in the editor,
 # so a mismatch is a silent 404 per asset rather than a build error. The Rust
 # side pins its half with route tests (the font manifest additionally asserts
 # every listed file exists in the source directories staged below); this script
@@ -59,6 +59,8 @@ copy_file() {
 
 mkdir -p "${DEST}"
 copy_dir "${UI_ASSETS}/prompt_center_previews" "prompt_center_previews"
+# The read-only browser tab fetches the same editable archive as desktop.
+copy_file "crates/op-host-desktop/assets/starter-library.op" "starter-library.op"
 # Use the same source as desktop without embedding it in the boot Wasm.
 copy_file "${CORE_ASSETS}/prompt_center.toml" "prompt_center.toml"
 # Serve the exact guide files as one versioned asset. Native keeps its embed.

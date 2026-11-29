@@ -94,15 +94,14 @@ pub struct EditorUiState {
     /// enter this paint-state projection.
     pub collab: crate::collab_ui_state::CollabUiState,
 
-    // --- File chrome ------------------------------------------------
     pub file_menu_open: bool,
+    pub browser_library_menu: super::chrome::BrowserLibraryMenu,
     pub file_menu: jian_widgets::components::menu::MenuState,
     pub file_menu_scroll: f32,
     pub file_menu_return_focus: bool,
     /// Export dropdown shares the file menu's exclusive overlay tier.
     pub export_quick_menu_open: bool,
     pub export_quick_menu_hover: Option<crate::export_quick_menu_state::ExportQuickRow>,
-    /// Pending file-menu action for the host runner to handle.
     pub pending_file_action: Option<FileAction>,
     /// One-shot request for the mobile shell to present its native
     /// account-center screen (set by the touch more-panel's Account tile;

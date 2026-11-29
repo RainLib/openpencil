@@ -37,6 +37,7 @@ mod figma_import;
 mod html_directory_session;
 mod html_zip_session;
 mod import_generation;
+mod library_io;
 mod linked_pen;
 mod project_images;
 #[cfg(any(target_arch = "wasm32", test))]
@@ -508,6 +509,9 @@ pub(crate) fn register_io_listeners<C: RepaintContext + 'static>(
     win_target: &web_sys::EventTarget,
     listeners: &mut Vec<Listener>,
 ) -> Result<(), JsValue> {
+    if !inner.borrow().daemon_actions_allowed() {
+        return library_io::register(inner, win_target, listeners);
+    }
     // Paste on the window — the event fires on whatever element owns
     // focus (usually the hidden IME textarea) and bubbles up.
     {

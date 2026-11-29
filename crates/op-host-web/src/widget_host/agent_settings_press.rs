@@ -47,6 +47,11 @@ impl WidgetHost {
         vw: f32,
         vh: f32,
     ) -> bool {
+        if self.editor_state.is_bundled_library() {
+            self.editor_state.editor_ui.agent_settings_open = false;
+            self.mark_dirty();
+            return true;
+        }
         self.refresh_layout_scene();
         let before_mcp = {
             let mcp = self.editor_state.editor_ui.agent_settings.mcp_server;

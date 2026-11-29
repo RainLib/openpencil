@@ -72,6 +72,7 @@ pub(super) fn register_keyboard_listeners(
                 && !evt.alt_key();
             let is_mod = evt.meta_key() || evt.ctrl_key();
             let shift = evt.shift_key();
+            let daemon_bound = b.daemon_bound();
             let dom_text = b.ime.as_ref().is_some_and(|ime| ime.owns_dom_focus());
             let value = (key.chars().count() == 1).then_some(key.as_str());
             // Play owns the keys before overlay navigation, nudge, and editor commands.
@@ -125,17 +126,19 @@ pub(super) fn register_keyboard_listeners(
             ) {
                 if consumed {
                     #[cfg(target_arch = "wasm32")]
-                    crate::web_shader_catalog::submit_copy(&inner, b.host.editor_state_mut());
+                    if daemon_bound {
+                        crate::web_shader_catalog::submit_copy(&inner, b.host.editor_state_mut());
+                    }
                     if overlay_owned_enter {
                         overlay_enter.set(true);
                     }
                     evt.prevent_default();
                     crate::repaint_coalescer::request();
                 }
-                if b.host.has_pending_web_pen_pick() {
+                if daemon_bound && b.host.has_pending_web_pen_pick() {
                     drop(b);
                     crate::dom_io::drain_pending_web_pen_pick(&inner);
-                } else if context_open {
+                } else if daemon_bound && context_open {
                     drop(b);
                     crate::dom_io::drain_pending_attachment_pick(&inner);
                 } else if consumed
@@ -155,16 +158,16 @@ pub(super) fn register_keyboard_listeners(
                 } else if file_overlay_active || rail_menu_action {
                     drop(b);
                     crate::dom_io::drain_pending_file_action(&inner);
-                } else if b
-                    .host
-                    .editor_state()
-                    .editor_ui
-                    .component_browser_kit_request
-                    .is_some()
+                } else if daemon_bound
+                    && b.host
+                        .editor_state()
+                        .editor_ui
+                        .component_browser_kit_request
+                        .is_some()
                 {
                     drop(b);
                     crate::dom_io::drain_pending_kit_io(&inner);
-                } else if consumed {
+                } else if consumed && daemon_bound {
                     #[cfg(target_arch = "wasm32")]
                     {
                         drop(b);
@@ -341,6 +344,14 @@ pub(super) fn register_keyboard_listeners(
                         || crate::collab_sync::reject_redo(b.host.editor_state_mut())
                         || b.host.apply_redo()
                 }
+                "s" | "S" if is_mod && shift && !daemon_bound => {
+                    evt.prevent_default();
+                    b.host.editor_state_mut().editor_ui.pending_file_action =
+                        Some(op_editor_core::FileAction::SaveAs);
+                    drop(b);
+                    crate::dom_io::drain_pending_file_action(&inner);
+                    return;
+                }
                 "s" | "S" if is_mod && !shift => {
                     // VS Code embed: the workbench cannot observe keystrokes
                     // inside this cross-origin iframe, so Cmd/Ctrl+S must be
@@ -385,11 +396,15 @@ pub(super) fn register_keyboard_listeners(
             // send (apply_send → pending_send) or an image-panel search
             // (apply_image_panel_send → search_epoch); the drains launch them.
             drop(b);
-            crate::studio_web::drain_home_replace_confirm(&inner);
+            if daemon_bound {
+                crate::studio_web::drain_home_replace_confirm(&inner);
+            }
             crate::web_chat::drain_chat_flags(&inner);
-            crate::web_image_panel::drain_image_jobs(&inner);
-            crate::web_builtin_model_discovery::drain_pending_builtin_model_discovery(&inner);
-            crate::studio_web::ensure_workspace_pump(&inner);
+            if daemon_bound {
+                crate::web_image_panel::drain_image_jobs(&inner);
+                crate::web_builtin_model_discovery::drain_pending_builtin_model_discovery(&inner);
+                crate::studio_web::ensure_workspace_pump(&inner);
+            }
         })?;
     }
 

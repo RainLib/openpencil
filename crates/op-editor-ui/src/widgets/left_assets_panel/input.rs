@@ -59,7 +59,7 @@ pub fn host_press(
     let link_picker = item.as_ref().is_some_and(Item::is_bound_picker_target);
     let link_picker = link_picker || panel.missing_library_at(point);
     let component = match item {
-        Some(Item::Origin(origin)) => Some(ComponentPlacement {
+        Some(Item::Origin(origin)) if !browser_library(state) => Some(ComponentPlacement {
             origin,
             document_epoch,
             press_point: point,
@@ -193,6 +193,12 @@ fn visible_item(panel: &Panel, id: u64) -> Option<Item> {
 
 fn activate(host: &mut (impl NavigationHost + ?Sized), item: Item, w: f32, h: f32) {
     if let Item::Origin(component) = item {
+        let (_, _, now) = host.navigation_metrics();
+        if browser_library(host.navigation_state()) {
+            host.navigation_state()
+                .notify_document_rejection(op_editor_core::CollabGateReason::ReadOnly, now);
+            return;
+        }
         let center = host_canvas_geometry::canvas_centre_doc_point(host.navigation_state(), w, h);
         host.navigation_insert_component_ref(&component, center);
         return;
@@ -235,6 +241,11 @@ fn activate(host: &mut (impl NavigationHost + ?Sized), item: Item, w: f32, h: f3
         }
         _ => {}
     }
+}
+
+pub(super) fn browser_library(state: &EditorState) -> bool {
+    use op_editor_core::editor_ui_state::chrome::BrowserLibraryMenu;
+    state.editor_ui.browser_library_menu == BrowserLibraryMenu::DownloadCopy
 }
 
 pub fn host_action(

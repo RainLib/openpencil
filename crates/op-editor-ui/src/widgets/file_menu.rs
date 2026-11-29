@@ -19,6 +19,7 @@ use crate::widgets::export_menu_rows;
 use crate::widgets::WidgetId;
 use crate::{Point2D, Rect};
 pub use jian_widgets::components::menu::MenuHit;
+use op_editor_core::editor_ui_state::chrome::BrowserLibraryMenu;
 use op_editor_core::editor_ui_state::{EditorUiState, FileAction};
 
 /// Resolve a file-menu row label via `op-i18n`. The Rust file menu
@@ -94,7 +95,6 @@ pub enum FileMenuChoice {
     /// Open the Scene Template Center to start from a finished document.
     NewFromTemplate,
     OpenFile,
-    #[cfg(not(target_arch = "wasm32"))]
     OpenBundledLibrary,
     Save,
     SaveAs,
@@ -132,7 +132,6 @@ impl FileMenuChoice {
             Self::Home => FileAction::Home,
             Self::NewFile => FileAction::New,
             Self::OpenFile => FileAction::Open,
-            #[cfg(not(target_arch = "wasm32"))]
             Self::OpenBundledLibrary => FileAction::OpenBundledLibrary,
             Self::LinkProjectAssets => FileAction::LinkProjectAssets,
             Self::Save => FileAction::Save,
@@ -245,7 +244,12 @@ impl<'a> FileMenu<'a> {
         if self.ui.document_tabs.is_some() {
             return 5;
         }
-        4
+        4 + usize::from(
+            self.ui.browser_library_menu == BrowserLibraryMenu::OpenInNewTab
+                && self.ui.embed == op_editor_core::EmbedHost::None
+                && !self.ui.host_owns_chat
+                && !self.ui.collab.read_only_canvas(),
+        )
     }
 
     fn first_export_row(&self) -> usize {
@@ -328,6 +332,9 @@ impl<'a> FileMenu<'a> {
     }
 
     fn items(&self) -> impl Iterator<Item = Item> {
+        if self.ui.browser_library_menu == BrowserLibraryMenu::DownloadCopy {
+            return vec![Item::Action(0)].into_iter();
+        }
         let first_save = self.first_save_row();
         let after_save = self.first_export_row();
         let recent = self.recent_row_start();
@@ -398,6 +405,9 @@ impl<'a> FileMenu<'a> {
     }
 
     pub fn choice_for_row(&self, row: usize) -> Option<FileMenuChoice> {
+        if self.ui.browser_library_menu == BrowserLibraryMenu::DownloadCopy {
+            return (row == 0).then_some(FileMenuChoice::SaveAs);
+        }
         let recent_start = self.recent_row_start();
         let first_save = self.first_save_row();
         let first_export = self.first_export_row();
@@ -406,7 +416,6 @@ impl<'a> FileMenu<'a> {
             1 => Some(FileMenuChoice::NewFile),
             2 => Some(FileMenuChoice::NewFromTemplate),
             3 => Some(FileMenuChoice::OpenFile),
-            #[cfg(not(target_arch = "wasm32"))]
             4 if first_save == 5 => Some(FileMenuChoice::OpenBundledLibrary),
             row if row == first_save => Some(FileMenuChoice::Save),
             row if row == first_save + 1 => Some(FileMenuChoice::SaveAs),

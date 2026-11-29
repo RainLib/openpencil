@@ -13,6 +13,8 @@ use op_editor_core::EditorState;
 /// for byte, so the `[save] …` console lines stay identical.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SavePayloadError {
+    /// The installed catalogue may only be downloaded as an editable copy.
+    ReadOnlyLibrary,
     /// The canonical document (with its `editorMeta` extension) could not be
     /// written.
     WriteDocument(String),
@@ -34,6 +36,7 @@ pub enum SavePayloadError {
 impl std::fmt::Display for SavePayloadError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::ReadOnlyLibrary => write!(f, "the bundled library cannot be saved to the daemon"),
             SavePayloadError::WriteDocument(error) => write!(f, "{error}"),
             SavePayloadError::NotUtf8(error) => write!(f, "{error}"),
             SavePayloadError::SerializeRequest(error) => write!(f, "{error}"),
@@ -105,6 +108,9 @@ pub fn serialize_save_payload(
     target: SavePayloadTarget,
 ) -> Result<String, SavePayloadError> {
     match target {
+        SavePayloadTarget::Daemon { .. } if state.is_bundled_library() => {
+            Err(SavePayloadError::ReadOnlyLibrary)
+        }
         SavePayloadTarget::Daemon { base_version } => serialize_daemon_request(state, base_version),
         SavePayloadTarget::BrowserDownload => serialize_download_document(state),
     }
@@ -119,6 +125,13 @@ pub fn serialize_document(state: &EditorState) -> Result<String, SavePayloadErro
 /// Download file name for Save / Save As — the current display name when one
 /// is set (a previously opened file), else `untitled.op`.
 pub fn save_file_name(state: &EditorState) -> String {
+    if state.is_bundled_library() {
+        return op_i18n::translate(
+            state.editor_ui.effective_locale(),
+            "bundledLibrary.copyName",
+        )
+        .into();
+    }
     match state.editor_ui.file_name_display.as_deref() {
         Some(name) if !name.trim().is_empty() => name.to_string(),
         _ => "untitled.op".to_string(),

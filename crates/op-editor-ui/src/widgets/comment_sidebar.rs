@@ -169,6 +169,11 @@ fn label(state: &EditorState, id: u64) -> &'static str {
             Some(PendingSave) => "bundledComments.saving",
             Some(SaveFailed) => "bundledComments.saveFailed",
             Some(LoadFailed) => "bundledComments.loadFailed",
+            _ if state.editor_ui.browser_library_menu
+                == op_editor_core::editor_ui_state::chrome::BrowserLibraryMenu::DownloadCopy =>
+            {
+                "bundledComments.browserProfileOnly"
+            }
             _ => "bundledComments.profileOnly",
         },
         BASE if local.is_some() => "bundledComments.title",

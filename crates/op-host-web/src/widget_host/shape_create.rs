@@ -52,6 +52,9 @@ fn draw_size_exceeds_threshold(tool: Tool, raw_w: f32, raw_h: f32) -> bool {
 
 impl WidgetHost {
     pub(in crate::widget_host) fn start_create_drag_at(&mut self, doc_point: Point2D) -> bool {
+        if self.editor_state.is_bundled_library() {
+            return false;
+        }
         let tool = self.editor_state.tool;
         if defers_until_drag(tool) {
             self.create_drag = Some(CreateDragState {

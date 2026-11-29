@@ -205,6 +205,9 @@ impl WidgetHost {
     /// the TS web app never shipped an offline echo — chat errored when
     /// `/api/ai/stream` was unreachable.
     pub(in crate::widget_host) fn begin_chat_send(&mut self) -> bool {
+        if self.editor_state.is_bundled_library() {
+            return false; // The browser library has no isolated provider.
+        }
         // Both the codegen (skia) and canvaskit builds compile a real daemon
         // transport (`web_chat`), so queue the send for the DOM drain. Only a
         // transport-less stub build falls back to the honest per-send error.

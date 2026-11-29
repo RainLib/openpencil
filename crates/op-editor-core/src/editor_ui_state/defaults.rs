@@ -45,6 +45,7 @@ impl Default for EditorUiState {
             preferred_agent_team_size: 1,
             collab: Default::default(),
             file_menu_open: false,
+            browser_library_menu: Default::default(),
             file_menu: Default::default(),
             file_menu_scroll: 0.0,
             file_menu_return_focus: false,

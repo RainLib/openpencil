@@ -72,6 +72,9 @@ impl WidgetHost {
         viewport_w: f32,
         viewport_h: f32,
     ) -> bool {
+        if self.editor_state.is_bundled_library() {
+            return false;
+        }
         use op_editor_core::PenNodeExt;
         if nodes.is_empty() {
             return false;

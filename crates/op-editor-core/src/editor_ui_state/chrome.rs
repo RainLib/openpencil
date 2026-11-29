@@ -64,6 +64,15 @@ pub enum WindowControlRequest {
     Zoom,
 }
 
+/// Host-supplied File menu capability, never a value from a document.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum BrowserLibraryMenu {
+    #[default]
+    Unavailable,
+    OpenInNewTab,
+    DownloadCopy,
+}
+
 /// File-menu actions the host runner has to handle (rfd dialogs +
 /// serde live host-side, not here). `ExportImage` opens the picker;
 /// `ExportImageConfirm` commits.
@@ -77,7 +86,6 @@ pub enum FileAction {
     #[cfg(not(target_arch = "wasm32"))]
     CloseDocumentTab(super::document_tabs::DocumentTabId),
     Open,
-    #[cfg(not(target_arch = "wasm32"))]
     OpenBundledLibrary,
     LinkProjectAssets,
     Save,

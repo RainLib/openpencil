@@ -13,6 +13,12 @@ impl WidgetHost {
         choice: op_editor_ui::widgets::file_menu::FileMenuChoice,
     ) {
         use op_editor_ui::widgets::file_menu::FileMenuChoice as Choice;
+        if self.editor_state.is_bundled_library() && choice != Choice::SaveAs {
+            self.editor_state
+                .notify_document_rejection(op_editor_core::CollabGateReason::ReadOnly, self.now_ms);
+            self.mark_dirty();
+            return;
+        }
         let ui = &mut self.editor_state.editor_ui;
         match choice {
             Choice::NewFromTemplate => ui.open_scene_template_center(self.now_ms),

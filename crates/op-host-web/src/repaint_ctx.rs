@@ -16,6 +16,9 @@ use wasm_bindgen::JsValue;
 pub(crate) trait RepaintContext {
     fn host(&self) -> &WidgetHost;
     fn host_mut(&mut self) -> &mut WidgetHost;
+    fn daemon_actions_allowed(&self) -> bool {
+        !self.host().editor_state().is_bundled_library()
+    }
     /// Rebuild the settings/credential change-detection baselines from the
     /// partition that was just loaded.
     ///
