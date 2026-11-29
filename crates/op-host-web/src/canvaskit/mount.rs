@@ -8,7 +8,6 @@ use super::inner::{
     BOOTSTRAP_RESET_RETRIES,
 };
 
-/// See [`super::mount_ck`] — the `#[wasm_bindgen]` export delegates here.
 pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
     use crate::listener::{add_listener, now_ms_perf, now_unix_secs, Listener};
     use std::cell::RefCell;
