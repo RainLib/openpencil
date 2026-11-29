@@ -103,13 +103,13 @@ fn row_values(scene: &LayoutScene) -> Vec<f32> {
         .unwrap()
         .effect_stack
         .iter()
-        .filter_map(|stage| match stage {
-            SceneEffectStage::Shader(shader) => shader
+        .filter_map(SceneEffectStage::shader)
+        .filter_map(|shader| {
+            shader
                 .uniforms
                 .iter()
                 .find(|uniform| uniform.name == "rows")
-                .map(|uniform| uniform.values[0]),
-            _ => None,
+                .map(|uniform| uniform.values[0])
         })
         .collect()
 }

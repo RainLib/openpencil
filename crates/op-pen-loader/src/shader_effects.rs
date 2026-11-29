@@ -88,13 +88,17 @@ pub(crate) fn project(effects: &[PenEffect]) -> Vec<SceneEffectStage> {
         .iter()
         .filter_map(|effect| match effect {
             PenEffect::Shader(shader) if shader.visible != Some(false) => {
-                let payload = if let Some(source) = &shader.pen_shader {
-                    crate::pen_glsl_payload::project(source, shader.uniforms.as_ref(), true)?
+                if let Some(source) = &shader.pen_shader {
+                    let payload =
+                        crate::pen_glsl_payload::project(source, shader.uniforms.as_ref(), true)?;
+                    Some(SceneEffectStage::PenShader(
+                        payload.to_scene(1.0, [0.0, 0.0]),
+                    ))
                 } else {
                     let body = effect_program(shader)?;
-                    crate::style_payload::shader_payload(&PenFill::Shader(body))?
-                };
-                Some(SceneEffectStage::Shader(payload.to_scene(1.0, [0.0, 0.0])))
+                    let payload = crate::style_payload::shader_payload(&PenFill::Shader(body))?;
+                    Some(SceneEffectStage::Shader(payload.to_scene(1.0, [0.0, 0.0])))
+                }
             }
             PenEffect::Blur(body) if body.visible != Some(false) => {
                 crate::effects::blur_effect_from_payload(Some(body.radius))
@@ -144,12 +148,10 @@ pub(crate) fn texture_flags(
     // surface can quantize fractional crop edges differently. Only an
     // actual Backdrop child asks the stage for a lower-scene snapshot.
     let needs_shader_backdrop = effect_stack.iter().any(|stage| {
-        stage.reads_backdrop()
-            || matches!(stage, SceneEffectStage::Shader(shader) if shader_preserves_effect_coverage(shader))
-    })
-        || fill_shaders
-            .flat_map(|shader| &shader.textures)
-            .any(|t| matches!(t.input, ShaderTexture::Backdrop))
+        stage.reads_backdrop() || stage.shader().is_some_and(shader_preserves_effect_coverage)
+    }) || fill_shaders
+        .flat_map(|shader| &shader.textures)
+        .any(|t| matches!(t.input, ShaderTexture::Backdrop))
         || children.iter().any(|c| c.needs_shader_backdrop);
     (uses_shader_textures, needs_shader_backdrop)
 }
@@ -480,6 +482,28 @@ void main() {
             panic!("unavailable stage must leave its neighbors in order")
         };
         assert_eq!(shader.sksl, ASCII);
+    }
+
+    #[test]
+    fn loaded_pen_effect_preserves_binding_cut_provenance_without_reclassifying_sksl() {
+        let effects: Vec<PenEffect> = serde_json::from_value(serde_json::json!([
+            {"type": "shader", "penShader": {
+                "url": "fixture.glsl", "glsl": "void main() { fragColor = vec4(0.0, 0.5, 1.0, 1.0); }"
+            }},
+            {"type": "blur", "radius": 8.0},
+            {"type": "shader", "penShader": {
+                "url": "unavailable.glsl"
+            }},
+            {"type": "shader", "preset": "ascii"},
+        ])).unwrap();
+        let stages = project(&effects);
+        let [SceneEffectStage::PenShader(pen), SceneEffectStage::Ordinary(Effect::Blur(_)), SceneEffectStage::Shader(native)] =
+            stages.as_slice()
+        else {
+            panic!("loaded Pen and native shader kinds stay distinct across projection")
+        };
+        assert!(pen.sksl.contains("half4 main(float2 p)"));
+        assert_eq!(native.sksl, ASCII);
     }
 
     #[test]

@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use jian_ops_schema::style::ShaderTexture;
-use op_editor_ui::layout_scene::{SceneEffectStage, SceneFillLayer, SceneNode, SceneShader};
+use op_editor_ui::layout_scene::{SceneFillLayer, SceneNode, SceneShader};
 use skia_safe::{codec, AlphaType, Codec, ColorType, Data, ImageInfo};
 
 use super::WorkerError;
@@ -36,7 +36,7 @@ pub(super) fn validate(root: &SceneNode) -> Result<(), WorkerError> {
             add_textures(&mut sources, shader);
         }
         for stage in &node.effect_stack {
-            if let SceneEffectStage::Shader(shader) = stage {
+            if let Some(shader) = stage.shader() {
                 add_textures(&mut sources, shader);
             }
         }

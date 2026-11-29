@@ -41,7 +41,7 @@ pub(super) fn paint_node_layers<'a>(
             options.hidden,
         ) {
             for stage in &node.effect_stack {
-                if let SceneEffectStage::Shader(shader) = stage {
+                if let Some(shader) = stage.shader() {
                     prepare_images(cx, shader, bounds);
                 }
             }
@@ -85,7 +85,7 @@ fn apply_stage<'a>(
     // outside the shape. Coverage-preserving shaders already carry a mask.
     let clip = match stage {
         SceneEffectStage::Ordinary(Effect::BackgroundBlur { .. }) => true,
-        SceneEffectStage::Shader(shader) => {
+        SceneEffectStage::Shader(shader) | SceneEffectStage::PenShader(shader) => {
             stage.reads_backdrop() && !op_pen_loader::shader_preserves_effect_coverage(shader)
         }
         _ => false,
@@ -96,7 +96,7 @@ fn apply_stage<'a>(
     }
     let zoom = options.zoom;
     match stage {
-        SceneEffectStage::Shader(shader) => {
+        SceneEffectStage::Shader(shader) | SceneEffectStage::PenShader(shader) => {
             // If a child is absent or compilation fails, leave the prior
             // pixels unchanged, then continue with the next enabled stage.
             paint_shader(cx, shader, bounds, zoom, TextureBlend::Replace);

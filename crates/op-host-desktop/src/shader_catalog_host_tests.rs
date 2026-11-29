@@ -163,7 +163,10 @@ fn r213_desktop_uses_the_pen_loader_and_skia_for_the_three_catalogue_contexts() 
         let painted = &scene.active_page().unwrap().children[0];
         assert!(matches!(
             painted.effect_stack.as_slice(),
-            [SceneEffectStage::Ordinary(_), SceneEffectStage::Shader(_)]
+            [
+                SceneEffectStage::Ordinary(_),
+                SceneEffectStage::PenShader(_)
+            ]
         ));
         assert_eq!(
             inner_shadow::index(&state),

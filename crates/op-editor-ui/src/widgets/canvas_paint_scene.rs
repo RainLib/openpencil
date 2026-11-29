@@ -62,10 +62,11 @@ fn has_animated_shader(node: &SceneNode) -> bool {
             matches!(layer, SceneFillLayer::Shader { shader, .. }
             if crate::shader_clock::declares_time_uniform(&shader.sksl))
         })
-        || node.effect_stack.iter().any(|stage| {
-            matches!(stage, SceneEffectStage::Shader(shader)
-            if crate::shader_clock::declares_time_uniform(&shader.sksl))
-        })
+        || node
+            .effect_stack
+            .iter()
+            .filter_map(SceneEffectStage::shader)
+            .any(|shader| crate::shader_clock::declares_time_uniform(&shader.sksl))
         || node.children.iter().any(has_animated_shader)
 }
 
@@ -92,7 +93,7 @@ fn stamp_subtree(node: &mut SceneNode, time: f32) {
         }
     }
     for stage in &mut node.effect_stack {
-        if let SceneEffectStage::Shader(shader) = stage {
+        if let Some(shader) = stage.shader_mut() {
             stamp_shader(shader, time);
         }
     }

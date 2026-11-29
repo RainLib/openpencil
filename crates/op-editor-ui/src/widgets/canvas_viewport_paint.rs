@@ -46,6 +46,9 @@ use layer_bounds::{
     node_composite_layer_bounds, sibling_mask_layer_bounds, subtree_intersects_cull,
 };
 
+mod pen_effects;
+pub use pen_effects::{PenEffectCut, PenEffectPlan, PenEffectScale};
+
 #[path = "canvas_viewport_paint_video_badge.rs"]
 mod video_badge;
 use video_badge::paint_video_badge;

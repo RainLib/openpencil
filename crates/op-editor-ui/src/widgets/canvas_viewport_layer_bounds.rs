@@ -11,6 +11,9 @@ use super::OverlayTransform;
 use crate::layout_scene::{Effect, NodeKind, SceneEffectStage, SceneNode, SceneStrokeAlign};
 use crate::{Point2D, Rect};
 
+#[path = "canvas_viewport_layer_bounds/pen_effects.rs"]
+pub(super) mod pen_effects;
+
 /// Skia's practical Gaussian support is three sigma on either side. Both
 /// scene blur radii and drop-shadow blur values are converted to sigma by
 /// dividing by two, hence `radius * 1.5` below.
@@ -217,6 +220,14 @@ fn subtree_visual_bounds(
         }
     }
 
+    apply_node_transform(node, visual, apply_root_transform)
+}
+
+fn apply_node_transform(
+    node: &SceneNode,
+    mut visual: Option<Rect>,
+    apply_root_transform: bool,
+) -> BoundsResult {
     let transformed = node.flip_x || node.flip_y || node.rotation.abs() > f32::EPSILON;
     if apply_root_transform && transformed {
         if !node.rotation.is_finite() {

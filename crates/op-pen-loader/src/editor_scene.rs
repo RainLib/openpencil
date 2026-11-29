@@ -6,8 +6,7 @@
 
 use jian_ops_schema::style::ShaderTexture;
 use jian_scene::layout_scene::{
-    stable_image_source_id, LayoutScene, SceneEffectStage, SceneFillLayer, SceneNode, ScenePage,
-    SceneShader,
+    stable_image_source_id, LayoutScene, SceneFillLayer, SceneNode, ScenePage, SceneShader,
 };
 use op_editor_core::canvas_line_box::CanvasLineBoxes;
 use op_editor_core::project_images::ProjectImages;
@@ -340,7 +339,7 @@ fn apply_project_images(scene: &mut LayoutScene, images: &ProjectImages) {
             bind_shader_images(shader, images);
         }
         for stage in &mut node.effect_stack {
-            if let SceneEffectStage::Shader(shader) = stage {
+            if let Some(shader) = stage.shader_mut() {
                 bind_shader_images(shader, images);
             }
         }

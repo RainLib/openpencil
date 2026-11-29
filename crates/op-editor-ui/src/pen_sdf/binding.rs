@@ -64,9 +64,16 @@ impl FragmentDomain {
 
     fn field_at_density(self, density: f32) -> Option<FieldBinding> {
         let tile = FieldTile::new(self.visual, density)?;
+        Some(FieldBinding {
+            tile,
+            virtual_extent: self.virtual_extent(tile.pixels())?,
+        })
+    }
+
+    fn virtual_extent(self, pixels: [u32; 2]) -> Option<[u32; 2]> {
         let mut virtual_extent = [0; 2];
         for (axis, extent) in virtual_extent.iter_mut().enumerate() {
-            let texels = f64::from(tile.pixels()[axis]);
+            let texels = f64::from(pixels[axis]);
             let logical_to_visual = f64::from(self.size[axis]) / f64::from(self.visual.size[axis]);
             let rounded = (texels * logical_to_visual).round();
             // The R229 adapter carries this as a finite, exact float before
@@ -76,10 +83,7 @@ impl FragmentDomain {
             }
             *extent = rounded as u32;
         }
-        Some(FieldBinding {
-            tile,
-            virtual_extent,
-        })
+        Some(virtual_extent)
     }
 }
 
@@ -108,6 +112,22 @@ impl ContentCapture {
 
     pub fn pixels(self) -> [u32; 2] {
         self.pixels
+    }
+
+    /// The pre-effect Object uses the whole crop and its realized tile
+    /// size, not the current device clip or the requesting shader's L.
+    /// This sampling map is separate from the uniform rasterization map.
+    pub fn image_to_fragment(self) -> ScaleTranslate {
+        ScaleTranslate {
+            scale: std::array::from_fn(|axis| {
+                self.domain.visual.size[axis] / self.pixels[axis] as f32
+            }),
+            translate: self.domain.visual.origin,
+        }
+    }
+
+    pub fn virtual_extent(self) -> Option<[u32; 2]> {
+        self.domain.virtual_extent(self.pixels)
     }
 
     /// Translate a fragment's untransformed logical origin in painter
