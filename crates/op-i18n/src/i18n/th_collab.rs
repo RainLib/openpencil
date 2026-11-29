@@ -744,6 +744,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "editorRail.comments" => "โหมดความคิดเห็น",
         "editorRail.motionTimeline" => "ไทม์ไลน์ภาพเคลื่อนไหว",
         "editorRail.presentBrowser" => "นำเสนอเบราว์เซอร์",
+        "editorRail.browserPresentationFailed" => "ไม่สามารถเปิดเลเยอร์เบราว์เซอร์นี้ในโหมดนำเสนอได้",
         "editorRail.zoom50" => "ซูม 50%",
         "editorRail.zoom100" => "ซูม 100%",
         "editorRail.zoom200" => "ซูม 200%",

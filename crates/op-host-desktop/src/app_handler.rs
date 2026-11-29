@@ -345,6 +345,7 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
         // Publish (or clean up) the live MCP discovery file now that the
         // launch-time server state is settled, so `op` can find this canvas.
         self.publish_live_mcp_port();
+        self.initialize_browser_presentation();
 
         if self.try_init_render_context(event_loop) {
             if let (Some(ctx), Some(backend)) = (self.ctx.as_mut(), self.backend.as_mut()) {

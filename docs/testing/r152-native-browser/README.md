@@ -40,12 +40,17 @@ the command remains disabled if the required WebKit rule store or macOS
 10.15 HTTP header API is missing. Download detection added in 11.3 is
 checked for presence before use. No Windows/Linux target links WebKit.
 
-The native worktree exposes `DesktopApp::browser_presentation_available()` and
-`DesktopApp::present_browser(BrowserSource)`. In the integrated branch the
-desktop glue publishes `EditorUiState.browser_presentation.available` after
-the window exists and passes drained `take_presentation_request` values to
-`present_browser`. Shared `can_present_selected` gates the palette entry.
-Until that wiring exists, the native worktree alone has no launch command.
+The integrated desktop enables the shared palette capability after the native
+window exists. Its normal event loop drains the selection-scoped one-shot
+request. The native host also clears a pending request when it installs a
+different imported document. The five adapter/policy tests and an ordinary
+macOS debug build passed with the fixed workspace target.
+
+A scratch window opened the test source without issuing a page request.
+The Browser rectangle selected through the background pointer. The assistant
+could open the palette but could not complete background entry and later
+the scratch window moved to another Space. There is no OS navigation,
+focus-return, or full native workflow receipt yet.
 
 The integration build owner can use the normal fixed target once, with the
 workspace submodules initialized. There is no need for a second Cargo target
@@ -58,13 +63,11 @@ bash scripts/cargo-local-verify.sh build --locked -p op-host-desktop --bin openp
 
 ## Isolated production-window smoke
 
-Use a dedicated macOS test account or VM with an unlocked test GUI, never the
-user's active editor or their normal login session. The debug profile override
-isolates OpenPencil prefs. Use an otherwise empty test account as well because
-desktop startup also probes that account's CLI integration paths. The scratch
-ports are independent of the normal single-instance guard. Use the **debug
-binary from the integration build**. Release binaries ignore the development
-profile and instance-port overrides.
+Use a separate scratch document and profile. The debug profile override
+redirects OpenPencil settings, window geometry, UI kits, theme presets and CLI
+integration paths. The scratch ports are independent of the normal
+single-instance guard. Use the **debug binary from the integration build**.
+Release binaries ignore the development profile and instance-port overrides.
 Make sure nothing is listening on the scratch instance port (47952) before
 launch so the fixture cannot forward to a different debug instance.
 

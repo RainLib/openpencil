@@ -49,6 +49,9 @@ pub struct WindowState {
 /// Resolve `<config>/openpencil/window.json`. `None` when no usable
 /// config base exists — load / save become silent no-ops.
 fn state_path() -> Option<PathBuf> {
+    if let Some(root) = op_config_store::configured_user_root() {
+        return Some(root.join(FILE_NAME));
+    }
     let base = dirs::config_dir()?;
     Some(base.join(APP_DIR).join(FILE_NAME))
 }

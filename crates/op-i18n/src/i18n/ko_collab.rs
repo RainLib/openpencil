@@ -758,6 +758,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "editorRail.comments" => "댓글 모드",
         "editorRail.motionTimeline" => "모션 타임라인",
         "editorRail.presentBrowser" => "브라우저 프레젠테이션",
+        "editorRail.browserPresentationFailed" => "이 브라우저 레이어를 프레젠테이션에서 열 수 없습니다.",
         "editorRail.zoom50" => "50%로 확대/축소",
         "editorRail.zoom100" => "100%로 확대/축소",
         "editorRail.zoom200" => "200%로 확대/축소",

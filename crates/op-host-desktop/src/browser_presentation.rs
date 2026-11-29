@@ -1,6 +1,8 @@
 //! Host-owned Browser presentation. Only explicit, validated requests reach
 //! WebKit, and everything below this boundary is outside the document.
 
+use op_editor_core::browser_layer;
+#[cfg(target_os = "macos")]
 use op_editor_core::browser_layer::BrowserSource;
 use winit::{event::WindowEvent, window::Window};
 
@@ -11,36 +13,28 @@ mod macos;
 #[cfg(target_os = "macos")]
 mod policy;
 
+#[cfg(target_os = "macos")]
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum BrowserPresentationError {
-    #[cfg(not(target_os = "macos"))]
-    #[error("Present Browser is not available on this platform.")]
-    UnsupportedPlatform,
-    #[cfg(target_os = "macos")]
     #[error("Present Browser needs a supported macOS WebKit version.")]
     UnsupportedWebKit,
-    #[cfg(target_os = "macos")]
     #[error("The editor's AppKit window is not ready for Browser presentation.")]
     WindowUnavailable,
-    #[cfg(target_os = "macos")]
     #[error("Exit the current Browser presentation first.")]
     AlreadyPresenting,
-    #[cfg(target_os = "macos")]
     #[error("Select one supported Browser layer on the Design canvas first.")]
     IneligibleSelection,
-    #[cfg(target_os = "macos")]
     #[error("The Browser's private navigation policy could not be prepared.")]
     PolicyUnavailable,
-    #[cfg(target_os = "macos")]
     #[error("The Browser's keyboard controls could not be installed.")]
     KeyboardUnavailable,
-    #[cfg(target_os = "macos")]
     #[error(transparent)]
     Navigation(#[from] policy::NavigationDenial),
 }
 
 #[derive(Default)]
 pub(crate) struct BrowserPresentation {
+    available: bool,
     #[cfg(target_os = "macos")]
     active: Option<(u64, ActiveBrowser)>,
     #[cfg(target_os = "macos")]
@@ -86,6 +80,7 @@ impl BrowserPresentation {
     }
 
     pub(crate) fn shutdown(&mut self) {
+        self.available = false;
         #[cfg(target_os = "macos")]
         self.close(None, false);
     }
@@ -100,73 +95,59 @@ fn take_matching<T>(slot: &mut Option<(u64, T)>, expected: Option<u64>) -> Optio
 }
 
 impl DesktopApp {
-    /// Publish to the shared palette capability after the native window is
-    /// installed. The shared selection predicate is a separate gate.
-    #[allow(dead_code, reason = "R152 shared command palette integration seam")]
-    pub(crate) fn browser_presentation_available(&self) -> bool {
-        self.window
+    /// Look up native capability once per window, not per input event.
+    pub(crate) fn initialize_browser_presentation(&mut self) {
+        self.browser_presentation.available = self
+            .window
             .as_ref()
-            .is_some_and(BrowserPresentation::available)
+            .is_some_and(BrowserPresentation::available);
+        self.maintain_browser_presentation();
     }
 
     /// Consume a single explicit shared request. No selection, viewport,
     /// revision or undo writes belong to mounting the native view.
-    #[allow(
-        dead_code,
-        reason = "R152 shared BrowserSource request integration seam"
-    )]
-    pub(crate) fn present_browser(
-        &mut self,
-        source: BrowserSource,
-    ) -> Result<(), BrowserPresentationError> {
-        #[cfg(target_os = "macos")]
-        {
-            use BrowserPresentationError as Error;
+    #[cfg(target_os = "macos")]
+    fn present_browser(&mut self, source: BrowserSource) -> Result<(), BrowserPresentationError> {
+        use BrowserPresentationError as Error;
 
-            if self.browser_presentation.active() {
-                return Err(Error::AlreadyPresenting);
-            }
-            let window = self.window.as_ref().ok_or(Error::WindowUnavailable)?;
-            let state = self.host.editor_state();
-            let slot = selected_slot(state).ok_or(Error::IneligibleSelection)?;
-            if op_editor_core::browser_layer::source(slot).as_ref() != Some(&source) {
-                return Err(Error::IneligibleSelection);
-            }
-            let selection = state.selection.anchor.clone();
-            let page = self.active_page_paint_identity();
-            let policy = self.browser_navigation_policy();
-            let proxy = self
-                .mcp_wake_proxy
-                .clone()
-                .ok_or(Error::WindowUnavailable)?;
-            let id = self.browser_presentation.next_id;
-            self.browser_presentation.next_id = id.wrapping_add(1);
-            let native = macos::Session::open(window, &source, policy.clone(), move || {
-                let _ = proxy.send_event(crate::DesktopEvent::BrowserPresentationExit(id));
-            })?;
-            // AccessKit replaces the canvas NSView's accessibility children.
-            // Let AppKit expose the real Browser controls while mounted.
-            self.a11y.take();
-            native.focus();
-            self.pending_cursor_move = None;
-            self.browser_presentation.active = Some((
-                id,
-                ActiveBrowser {
-                    native,
-                    page,
-                    selection,
-                    source,
-                    policy,
-                },
-            ));
-            self.sync_native_ime();
-            Ok(())
+        if self.browser_presentation.active() {
+            return Err(Error::AlreadyPresenting);
         }
-        #[cfg(not(target_os = "macos"))]
-        {
-            let _ = source;
-            Err(BrowserPresentationError::UnsupportedPlatform)
+        let window = self.window.as_ref().ok_or(Error::WindowUnavailable)?;
+        let state = self.host.editor_state();
+        let slot = selected_slot(state).ok_or(Error::IneligibleSelection)?;
+        if op_editor_core::browser_layer::source(slot).as_ref() != Some(&source) {
+            return Err(Error::IneligibleSelection);
         }
+        let selection = state.selection.anchor.clone();
+        let page = self.active_page_paint_identity();
+        let policy = self.browser_navigation_policy();
+        let proxy = self
+            .mcp_wake_proxy
+            .clone()
+            .ok_or(Error::WindowUnavailable)?;
+        let id = self.browser_presentation.next_id;
+        self.browser_presentation.next_id = id.wrapping_add(1);
+        let native = macos::Session::open(window, &source, policy.clone(), move || {
+            let _ = proxy.send_event(crate::DesktopEvent::BrowserPresentationExit(id));
+        })?;
+        // AccessKit replaces the canvas NSView's accessibility children.
+        // Let AppKit expose the real Browser controls while mounted.
+        self.a11y.take();
+        native.focus();
+        self.pending_cursor_move = None;
+        self.browser_presentation.active = Some((
+            id,
+            ActiveBrowser {
+                native,
+                page,
+                selection,
+                source,
+                policy,
+            },
+        ));
+        self.sync_native_ime();
+        Ok(())
     }
 
     #[cfg(target_os = "macos")]
@@ -188,18 +169,46 @@ impl DesktopApp {
     /// Close if an independent host event replaced the selection/document
     /// or changed the service boundary while WebKit owned this viewport.
     pub(crate) fn maintain_browser_presentation(&mut self) {
+        let state = self.host.editor_state_mut();
+        state
+            .editor_ui
+            .editor_navigation
+            .browser_presentation
+            .available = self.browser_presentation.available;
+        let source = browser_layer::take_presentation_request(state);
         #[cfg(target_os = "macos")]
+        self.sync_active_browser(source);
+        #[cfg(not(target_os = "macos"))]
+        let _ = source;
+    }
+
+    #[cfg(target_os = "macos")]
+    fn sync_active_browser(&mut self, source: Option<BrowserSource>) {
         if let Some((_, active)) = self.browser_presentation.active.as_ref() {
             let state = self.host.editor_state();
             if state.selection.anchor != active.selection
                 || self.active_page_paint_identity() != active.page
                 || selected_slot(state)
-                    .and_then(op_editor_core::browser_layer::source)
+                    .and_then(browser_layer::source)
                     .as_ref()
                     != Some(&active.source)
                 || self.browser_navigation_policy() != active.policy
             {
                 self.exit_browser_presentation(None);
+            }
+            return;
+        }
+        if let Some(source) = source {
+            if let Err(error) = self.present_browser(source) {
+                tracing::warn!(%error, "could not present the Browser layer");
+                let now = self.host.now_ms();
+                self.host.editor_state_mut().editor_ui.show_toast(
+                    "editorRail.browserPresentationFailed",
+                    Vec::new(),
+                    op_editor_core::editor_toast::EditorToastLevel::Warn,
+                    now,
+                );
+                self.request_redraw(true);
             }
         }
     }
@@ -278,16 +287,11 @@ impl DesktopApp {
 fn selected_slot(
     state: &op_editor_core::EditorState,
 ) -> Option<&jian_ops_schema::node::frame::RectangleNode> {
-    use op_editor_core::{CollabConnectionPhase, EmbedHost, Tool};
-    let ui = &state.editor_ui;
-    if ui.embed != EmbedHost::None
-        || ui.collab.phase != CollabConnectionPhase::Idle
-        || !ui.professional_canvas_visible()
-        || !matches!(state.tool, Tool::Select | Tool::Hand)
-    {
-        return None;
+    if browser_layer::interactive_canvas_available(state) {
+        browser_layer::selected_slot(state)
+    } else {
+        None
     }
-    op_editor_core::browser_layer::selected_slot(state)
 }
 
 #[cfg(all(test, target_os = "macos"))]

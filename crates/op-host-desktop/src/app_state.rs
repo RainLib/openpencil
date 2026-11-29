@@ -244,7 +244,8 @@ impl DesktopApp {
             last_git_refresh: Instant::now(),
             mcp_server: None,
             force_live_mcp_port: None,
-            mcp_integrations_home: None,
+            mcp_integrations_home: op_config_store::configured_user_root()
+                .map(|root| root.join("mcp-integration-home")),
         }
     }
 

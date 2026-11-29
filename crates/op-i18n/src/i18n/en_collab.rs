@@ -782,6 +782,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "editorRail.comments" => "Comment mode",
         "editorRail.motionTimeline" => "Motion timeline",
         "editorRail.presentBrowser" => "Present browser",
+        "editorRail.browserPresentationFailed" => "This Browser layer could not open in presentation mode.",
         "editorRail.zoom50" => "Zoom to 50%",
         "editorRail.zoom100" => "Zoom to 100%",
         "editorRail.zoom200" => "Zoom to 200%",

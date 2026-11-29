@@ -742,6 +742,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "editorRail.comments" => "Mode komentar",
         "editorRail.motionTimeline" => "Linimasa animasi",
         "editorRail.presentBrowser" => "Presentasikan browser",
+        "editorRail.browserPresentationFailed" => "Lapisan browser ini tidak dapat dibuka dalam mode presentasi.",
         "editorRail.zoom50" => "Perbesar ke 50%",
         "editorRail.zoom100" => "Perbesar ke 100%",
         "editorRail.zoom200" => "Perbesar ke 200%",

@@ -409,6 +409,7 @@ impl WidgetHostNative {
         self.drop_preview_runtime();
         state.svg_generation.quiver_available = self.editor_state.svg_generation.quiver_available;
         let mut preserved = self.editor_state.editor_ui.clone();
+        preserved.editor_navigation.browser_presentation.clear_request();
         preserved.figma_import_in_progress = false;
         preserved.file_name_display = state.editor_ui.file_name_display.take();
         preserved.preserve_authored_geometry = state.editor_ui.preserve_authored_geometry;

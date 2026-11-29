@@ -742,6 +742,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "editorRail.comments" => "Modo comentario",
         "editorRail.motionTimeline" => "Cronología de animación",
         "editorRail.presentBrowser" => "Presentar navegador",
+        "editorRail.browserPresentationFailed" => "No se pudo abrir esta capa del navegador en la presentación.",
         "editorRail.zoom50" => "Zoom al 50 %",
         "editorRail.zoom100" => "Zoom al 100 %",
         "editorRail.zoom200" => "Zoom al 200 %",

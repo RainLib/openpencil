@@ -465,7 +465,7 @@ struct DesktopApp {
     /// this to the actually-bound port (it never mutates persisted settings
     /// for a forced launch).
     force_live_mcp_port: Option<u16>,
-    /// Test-only override for the CLI-integration home dir. When set, MCP
+    /// Isolated test or debug profile for the CLI-integration home dir. When set, MCP
     /// CLI detection + config writes target this dir (env-free), so tests
     /// don't have to mutate process-global `CODEX_HOME`/`HOME`. `None` in
     /// production (real home via `dirs::home_dir`).
@@ -703,6 +703,9 @@ fn main() {
     {
         use winit::platform::macos::{ActivationPolicy, EventLoopBuilderExtMacOS};
         event_loop_builder.with_activation_policy(ActivationPolicy::Regular);
+        if op_config_store::configured_user_root().is_some() {
+            event_loop_builder.with_activate_ignoring_other_apps(false);
+        }
     }
     let event_loop = match event_loop_builder.build() {
         Ok(el) => el,

@@ -742,6 +742,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "editorRail.comments" => "Yorum modu",
         "editorRail.motionTimeline" => "Animasyon zaman çizelgesi",
         "editorRail.presentBrowser" => "Tarayıcıyı sun",
+        "editorRail.browserPresentationFailed" => "Bu tarayıcı katmanı sunum modunda açılamadı.",
         "editorRail.zoom50" => "%50 yakınlaştır",
         "editorRail.zoom100" => "%100 yakınlaştır",
         "editorRail.zoom200" => "%200 yakınlaştır",
