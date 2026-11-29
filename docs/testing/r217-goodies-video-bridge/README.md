@@ -54,7 +54,7 @@ cards sharing the same clip played independently, and exit released both.
 node docs/testing/r217-goodies-video-bridge/replay.mjs "$OUT"
 ```
 
-This tests the media adapter, not the complete gallery. Host frame,
-unmount and widget wiring, product size verification, native video and
-real catalogue interaction must still be exercised. No new package has
-replaced the 4336 preview.
+This tests the media adapter, not the complete gallery. R218 integrated it
+into the CanvasKit paint path and replayed the actual staged product with
+both Chrome viewports. Native video is still represented by the poster.
+[Integrated release evidence](../r218-catalog-release/README.md).

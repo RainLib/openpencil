@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use jian_ops_schema::{
     node::PenNode,
-    style::{PenEffect, PenFill, PenShaderSource, ShaderEffectBody},
+    style::{PenEffect, PenShaderSource, ShaderEffectBody},
 };
 use serde_json::json;
 

@@ -25,7 +25,7 @@ const COMPACT: (f32, f32) = (820.0, 760.0);
 
 fn state() -> EditorState {
     let doc = serde_json::from_str(
-        r##"{"version":"1.0","children":[{"id":"shape","type":"rectangle","width":232,"height":200,"fill":"#CC3668"}]}"##,
+        r##"{"version":"1.0","children":[{"id":"shape","type":"rectangle","width":232,"height":200,"fill":[{"type":"solid","color":"#CC3668"}]}]}"##,
     )
     .unwrap();
     let mut state = EditorState::from_document(doc);

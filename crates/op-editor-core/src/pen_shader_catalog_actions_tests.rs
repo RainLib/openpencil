@@ -1,5 +1,6 @@
 use super::*;
 use base64::{engine::general_purpose::STANDARD, Engine as _};
+use jian_ops_schema::style::PenFill;
 use serde_json::Value;
 
 const TILE: usize = 1; // ASCII Echo — Shader only.
@@ -98,7 +99,7 @@ fn finish(state: &mut EditorState, request: SourceRequest, result: Result<Assets
             // The native host test also runs the actual Pen normalizer.
             let mut wrapper: Value = serde_json::from_str(raw).unwrap();
             let mut root = wrapper["children"][0].take();
-            root["clipContent"] = root["clip"].take();
+            root["clipContent"] = root.as_object_mut().unwrap().remove("clip").unwrap();
             root["children"].as_array_mut().unwrap().reverse();
             serde_json::from_value(root).map_err(|err| err.to_string())
         },
@@ -185,7 +186,11 @@ fn empty_selection_uses_json_only_for_example_and_preserves_the_old_root() {
             request,
             assets(example.then(|| fixture_example().to_string()))
         ));
-        assert!(!gallery_open(&state));
+        assert!(
+            !gallery_open(&state),
+            "{action:?} did not commit: {:?}",
+            state.editor_ui.editor_toast
+        );
         assert_eq!(state.active_children().len(), 2);
         assert_eq!(&state.active_children()[0], &old.children[0]);
         let selected = state.selected_node().unwrap();

@@ -1,0 +1,209 @@
+{
+  "commit": "da45167d2",
+  "jian": "0e45dcba0f1edcfed3d81c1103e2daf74c31ef66",
+  "gate": {
+    "baselineGzipBytes": 6290576,
+    "gzipBytes": 6232457,
+    "ceilingBytes": 6291456,
+    "envImports": 0
+  },
+  "nativeTestCounts": [
+    82,
+    5,
+    16,
+    21,
+    4,
+    4
+  ],
+  "bridge": {
+    "packageSha256": "607db1ad9bc5f82d64e73ca5af7dcaa8d1b6d5ba53eb2b22ee4409cf38d70853",
+    "offlineSnapshotBytes": 2120340,
+    "verified": [
+      "managed open",
+      "uncapped push",
+      "offline VS Code backup",
+      "editorMeta round-trip"
+    ],
+    "blocked": []
+  },
+  "components": {
+    "wasm": "607db1ad9bc5f82d64e73ca5af7dcaa8d1b6d5ba53eb2b22ee4409cf38d70853",
+    "daemon": "2d1912aba2ecb0d6dfffa543833c14d13cef7814fd30046a2badd27fcae5f6fa",
+    "lanes": [
+      {
+        "width": 1298,
+        "height": 1029,
+        "aimPixels": 552,
+        "reopened": {
+          "type": "ref",
+          "id": "n1",
+          "name": "Button / Primary",
+          "x": 369,
+          "y": 400,
+          "ref": "primary-cta"
+        },
+        "fileSha": "e107baff78518104d6e2d0d47ebd8baee9e4288c4f57c425df2cc35dd1d8d404",
+        "savedAndReopened": true
+      },
+      {
+        "width": 820,
+        "height": 760,
+        "aimPixels": 1984,
+        "reopened": {
+          "type": "ref",
+          "id": "n1",
+          "name": "Button / Primary",
+          "x": 68,
+          "y": 277,
+          "ref": "primary-cta"
+        },
+        "fileSha": "6ca946747d94c9e79bd359d4a488716edf642a8b9465e1499dfd4acd1e6253e1",
+        "savedAndReopened": true
+      }
+    ]
+  },
+  "startup": {
+    "wasm": "607db1ad9bc5f82d64e73ca5af7dcaa8d1b6d5ba53eb2b22ee4409cf38d70853",
+    "catalog": "6be278d677836808f5740e99d27f9192432fe181de7a0876d7f1b0a6051f59d4",
+    "catalogKeys": 2373,
+    "lanes": [
+      {
+        "lane": "en-US",
+        "override": "en-US",
+        "first": {
+          "labels": [
+            "Components",
+            "Libraries"
+          ],
+          "at": 407.7000000178814,
+          "responseEnd": null
+        },
+        "catalogResponses": 0,
+        "openedComponents": true,
+        "outboundDelivered": 0
+      },
+      {
+        "lane": "zh-CN",
+        "override": "zh-CN",
+        "first": {
+          "labels": [
+            "组件",
+            "组件库"
+          ],
+          "at": 246.5,
+          "responseEnd": 95.2999999821186
+        },
+        "catalogResponses": 1,
+        "openedComponents": true,
+        "outboundDelivered": 0
+      },
+      {
+        "lane": "default",
+        "override": null,
+        "first": {
+          "labels": [
+            "组件",
+            "组件库"
+          ],
+          "at": 254.40000000596046,
+          "responseEnd": 102.40000000596046
+        },
+        "catalogResponses": 1,
+        "openedComponents": true,
+        "outboundDelivered": 0
+      }
+    ]
+  },
+  "preview": {
+    "baseline": {
+      "wasm": "3e175069456da908544c42c3ebca3103ff7661c97575045d1a7a0ffa51cdfda7",
+      "fixture": "9c6b399e83007f94d7e5266db7cc1a2562cc152650a0b39c86b674f05d3cda19",
+      "view": [
+        1298,
+        900,
+        2
+      ],
+      "stages": [
+        {
+          "count": 2,
+          "rect": {
+            "left": 449.55232558139534,
+            "top": 47.61643835616439,
+            "scale": 0.9956395348837209
+          }
+        },
+        {
+          "count": 3,
+          "rect": {
+            "left": 449.55232558139534,
+            "top": 47.61643835616439,
+            "scale": 0.9956395348837209
+          }
+        },
+        {
+          "count": 13,
+          "rect": {
+            "left": 449.55232558139534,
+            "top": 47.61643835616439,
+            "scale": 0.9956395348837209
+          }
+        },
+        {
+          "count": 2,
+          "rect": {
+            "left": 471.87209302325584,
+            "top": 49.25342465753425,
+            "scale": 0.8023255813953488
+          }
+        }
+      ],
+      "afterOffline": [],
+      "authoredUnchanged": true
+    },
+    "candidate": {
+      "wasm": "781fb64c94c6ea11a60eb9edd8be451f04b1dc358264e33310e61da3ea2e9c3e",
+      "fixture": "9c6b399e83007f94d7e5266db7cc1a2562cc152650a0b39c86b674f05d3cda19",
+      "view": [
+        1298,
+        900,
+        2
+      ],
+      "stages": [
+        {
+          "count": 2,
+          "rect": {
+            "left": 449.55232558139534,
+            "top": 47.61643835616439,
+            "scale": 0.9956395348837209
+          }
+        },
+        {
+          "count": 3,
+          "rect": {
+            "left": 449.55232558139534,
+            "top": 47.61643835616439,
+            "scale": 0.9956395348837209
+          }
+        },
+        {
+          "count": 13,
+          "rect": {
+            "left": 449.55232558139534,
+            "top": 47.61643835616439,
+            "scale": 0.9956395348837209
+          }
+        },
+        {
+          "count": 2,
+          "rect": {
+            "left": 479.6918604651163,
+            "top": 49.082191780821915,
+            "scale": 0.7340116279069767
+          }
+        }
+      ],
+      "afterOffline": [],
+      "authoredUnchanged": true
+    }
+  }
+}

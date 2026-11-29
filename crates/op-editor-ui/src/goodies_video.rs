@@ -38,7 +38,7 @@ mod host {
     #[cfg(test)]
     #[test]
     fn painter_is_bound_only_to_its_own_frame() {
-        let current = || with_current(|p| p(0, "", "", Rect::default()));
+        let current = || with_current(|p| p(0, "", "", Rect::xywh(0.0, 0.0, 1.0, 1.0)));
         assert_eq!(current(), None);
         with_painter(Rc::new(|_, _, _, _| true), || {
             assert_eq!(current(), Some(true));

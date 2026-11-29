@@ -32,7 +32,7 @@ const hero = 'Use shader example: ' + first;
 const secondHero = 'Use shader example: Aurō Bevel — Real usage scene';
 const tube = 'Use shader example: Tube — Real usage scene';
 const galleryButton = 'Shader Gallery…';
-const effects = [{type:'shadow', offsetY:4, blur:4, color:'#00000040'}, {type:'shader', visible:true}];
+const effects = [{type:'shadow', offsetX:0, offsetY:4, blur:4, spread:0, color:'#00000040'}, {type:'shader', visible:true}];
 const fixture = join(out, 'catalog-lab.op');
 const doc = {version:'1.0.0', pages:[{id:'lab', name:'Catalog lab', children:[{
   type:'rectangle', id:'witness', name:'Catalog witness', x:10, y:40, width:232, height:200,
@@ -59,7 +59,7 @@ function recordInput() {
   window.r214Trusted = [];
   for (const type of ['pointerdown','pointermove','keydown','wheel']) {
     addEventListener(type, e => {
-      if (e.isTrusted) window.r214Trusted.push({type,key:e.key,delta:e.deltaY});
+      if (e.isTrusted) window.r214Trusted.push({type,key:e.key,delta:e.deltaY,mode:e.deltaMode});
     }, true);
   }
 }
@@ -89,7 +89,11 @@ for (const r of reference.filter(r => !requestedLane || r.lane === requestedLane
       return [...delivered,...blocked];
     };
     const remote = () => allRequests().filter(([,host]) => host === mediaHost).map(([, ,path]) => path);
-    await b.size(...r.view);
+    // A resize must not replace the media emulation settings.
+    const size = (width, height, deviceScaleFactor) => b.cdp('Emulation.setDeviceMetricsOverride', {
+      width,height,deviceScaleFactor,mobile:false,
+    });
+    await size(...r.view);
     // This replay checks the actual poster and static geometry. The motion
     // replay separately enables AV1 and checks its clipping and lifetime.
     await b.cdp('Emulation.setEmulatedMedia',{features:[
@@ -110,7 +114,11 @@ for (const r of reference.filter(r => !requestedLane || r.lane === requestedLane
     };
     const wheel = async (dy, point=[340,300]) => {
       const [x,y] = point;
-      await b.cdp('Input.dispatchMouseEvent', {type:'mouseWheel', x, y, deltaX:0, deltaY:dy});
+      // In Chromium's device-metrics emulator a CDP wheel packet is in
+      // emulated device pixels. Its trusted WheelEvent has CSS delta / DPR.
+      // Native HTML scrollers consume the original packet instead of the JS
+      // event, so drive the logical CSS delta explicitly for our canvas.
+      await b.cdp('Input.dispatchMouseEvent', {type:'mouseWheel', x, y, deltaX:0, deltaY:dy*r.view[2]});
       await b.stable();
     };
     const refs = r.detail.filter(tile => tile.family === 'ASCII Echo');
@@ -138,8 +146,8 @@ for (const r of reference.filter(r => !requestedLane || r.lane === requestedLane
     };
     try {
       await find('Goodies','button');
-      assert.deepEqual(await b.js('[innerWidth,innerHeight,devicePixelRatio,matchMedia("(prefers-color-scheme:dark)").matches]'),
-        [...r.view,true]);
+      assert.deepEqual(await b.js('[innerWidth,innerHeight,devicePixelRatio,matchMedia("(prefers-color-scheme:dark)").matches,matchMedia("(prefers-reduced-motion:reduce)").matches]'),
+        [...r.view,true,true]);
       assert(!allRequests().some(([, ,path]) => path === indexPath));
       assert.equal(remote().length,0);
       await click('Goodies','button');
@@ -181,6 +189,8 @@ for (const r of reference.filter(r => !requestedLane || r.lane === requestedLane
       // to Tube, then to the end without visiting the intervening tiles.
       const offset = r.lane === 'wide' ? 383 : 73;
       for (const amount of [23, offset-23]) await wheel(amount);
+      const cssWheel=(await b.js('r214Trusted')).filter(e=>e.type==='wheel').slice(-2);
+      assert.deepEqual(cssWheel.map(e=>[e.delta,e.mode]),[[23,0],[offset-23,0]]);
       const detail = await find('Use shader example: ASCII Echo — Shader only','button');
       near(detail.box, shifted(refs[1].box,offset), 'incremental wheel translation');
       result.measurements.firstScroll = {offset, detail:detail.box};
@@ -200,15 +210,16 @@ for (const r of reference.filter(r => !requestedLane || r.lane === requestedLane
       assert.deepEqual((await find('Wireframe Measure','group')).box,last);
       result.measurements.end = last;
       if (r.lane === 'wide') {
-        await b.size(820,760,2);
+        await size(820,760,2);
         const compact = await until(async () => {
           const panel = await lookup('Shaders','tabpanel');
           return panel?.box[2] === 786 && await lookup('Wireframe Measure','group');
         }, 'viewport change clamps to compact end');
-        await b.size(...r.view);
+        await size(...r.view);
         await until(async () => (await lookup('Shaders','tabpanel'))?.box[2] === 1264 &&
           !(await lookup('Wireframe Measure','group')), 're-expand does not resurrect wide end offset');
         result.measurements.reclamp = compact.box;
+        assert(await b.js('matchMedia("(prefers-reduced-motion:reduce)").matches'));
       }
       await click('Close Goodies','button');
       await until(async () => !await lookup('Goodies','dialog'), 'ordinary gallery closes');
@@ -233,7 +244,7 @@ for (const r of reference.filter(r => !requestedLane || r.lane === requestedLane
       assert.deepEqual(result.measurements.seeded,result.measurements.initial);
       await b.move([r.dialog[0]+12,r.dialog[1]+16]);
       await b.key('Tab');
-      assert.equal((await find(hero,'button')).focus,true);
+      await until(async () => (await lookup(hero,'button'))?.focus, 'first hero receives actual Tab focus',8000);
       const active = await until(async () => (await actions())[2], 'keyboard-revealed scoped effect');
       assert.equal(active.disabled,false);
       result.scopedAction = active;
@@ -263,6 +274,7 @@ for (const r of reference.filter(r => !requestedLane || r.lane === requestedLane
       await shot('failed');
       throw error;
     } finally {
+      result.trusted = await b.js('r214Trusted');
       result.network = network.result();
       await save();
     }

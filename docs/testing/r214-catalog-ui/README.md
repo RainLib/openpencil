@@ -15,10 +15,9 @@ use 1 × 4. Wheel deltas translate by their fractional CSS-pixel distance,
 up to 32362 / 25596 respectively. A viewport change clamps the stored
 offset before paint, so restoring the old viewport cannot restore an
 out-of-bounds scroll. R216 owns the exact breakpoint and caption data
-changes. Until those land, the hero caption uses only the registry's
-existing label and variant text.
+changes and was present in the integrated release.
 
-## Core handoff
+## Core handoff at the worker revision
 
 - `SceneTemplateHit::ShaderCatalog(ShaderCatalogControl)` is the single
   UI hit. The control carries a zero-based catalogue tile ordinal
@@ -96,3 +95,8 @@ gates. The standalone widget-boundary script still reports the two
 unchanged Web references in `web_shader_effect_source.rs` and
 `mount_canvas_motion.rs`. The duplication check could not run without
 `vendor/jian/crates` in this worker checkout.
+
+R213 and R218 supersede the worker-only action and motion limits above.
+The [integrated release receipt](../r218-catalog-release/README.md) covers
+the actual staged editor, real assets, authoring, and a separate still
+geometry replay with reduced motion fixed throughout each resize.

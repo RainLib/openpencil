@@ -142,8 +142,35 @@ the fixtures. Compare with the R209 baseline.
    without replacing the current document.
 
 No Cargo commands, release gate, or candidate browser replay ran in the
-child. The checked evidence here is the read-only attribution, the
+child. The checked worker evidence above is the read-only attribution, the
 independent scalar parity model, JSON fixture syntax, and Rust formatting.
 The cross-crate duplication check still rejects `over_topmost_panel` in
 native and Web `widget_host/overlay_rects.rs`. Both files are byte-identical
 to `561a7ed2e`. R212 leaves that unrelated baseline failure untouched.
+
+## Integrated size and behavior
+
+OpenPencil `da45167d2` with the locally imported Jian gitlink passed the
+unmodified release gate at **6,232,457 gzip bytes**, saving **58,119 bytes**
+and leaving **58,999 bytes** below the 6 MiB ceiling. The gate found zero
+`env.*` imports. The optimized stage SHA-256 was
+`607db1ad9bc5f82d64e73ca5af7dcaa8d1b6d5ba53eb2b22ee4409cf38d70853`.
+The six targeted native suites above passed 132 tests. A browser backed
+up 2,120,340 bytes through the actual offline VS Code bridge flow, with
+editor metadata preserved, and passed both component/library insertion
+and saved linked-instance reopen at 1298 × 900 and 820 × 760. Default,
+English and Chinese cold startup passed on the same staged Wasm.
+
+The additional offline [Preview replay](replay-preview-slugs.mjs) was run
+against both the existing R209 package and the integrated R218 gallery
+package that includes R212. Both painted `2 → 3 → 13 → 2` from trusted
+switch clicks and Preview exit/re-entry. The fixture stayed byte-identical,
+with no network response after disconnection. This tests the mixed-script
+bindings, not pixel equivalence of the editor stage camera.
+
+```sh
+node docs/testing/r212-wasm-headroom/replay-preview-slugs.mjs "$R209_PKG" "$OUT/baseline"
+node docs/testing/r212-wasm-headroom/replay-preview-slugs.mjs "$OPENPENCIL_WASM_PKG_DIR" "$OUT/candidate"
+```
+
+[Integration receipt](integration.json) · [Final gallery gate and browser results](../r218-catalog-release/README.md).
