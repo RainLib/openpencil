@@ -20,10 +20,11 @@ The [optimized R264/R265 build](../r265-corner-caps/release-receipt.json)
 reproduced it. All six intermediate Backdrop samples matched, but none
 of the four early overlap samples contained the expected two Object cuts.
 
-The missing Web path is the dedicated Fade scene hook. The CanvasKit
-adapter binds Pen painters for settled Canvas content but does not
-override the Fade callback. Native R257 explicitly binds that callback
-per scene. This baseline is about the two OpenPencil hosts with an
+The missing Web path was the dedicated Fade scene hook. The CanvasKit
+adapter bound Pen painters for settled Canvas content only. It now binds
+the existing mounted painter stack for each Fade layer, as native R257
+does. The shared camera, clip and shader samples stay in Preview. This
+baseline is about the two OpenPencil hosts with an
 authored Pen shader, not a claim that Pen exposes this general prototype
 route interaction.
 
@@ -31,9 +32,16 @@ route interaction.
       target/web-package-build target/debug/op-host-web-server \
       target/pen-alignment-workspace/r266-web-fade-observation
 
-Set OPENPENCIL_REQUIRE_WEB_FADE_CUTS=1 for a positive acceptance run.
-The expected remaining work is to bind the Web mounted scene for each
-Fade layer without sharing the outgoing and entering clocks or replacing
-B's Backdrop with Object scratch. Verify both cut colors, B's orange
-Backdrop, the ancestor clip, and return to the editor. Slide, deck, other
-devices and bare-target policies are separate.
+Set `OPENPENCIL_REQUIRE_WEB_FADE_CUTS=1` on the command for a positive
+acceptance run against the fixed package. It requires the mixed Object
+cuts, B's orange Backdrop, the authored ancestor clip and the empty
+Object control, then checks the settled colors and exit to the editor.
+Progress still requires the measured board colors to match, with A's
+bright button surface used to disambiguate nearby progress values.
+
+The deterministic Wasm filter `mounted_play_canvas_binds_pen_per_routed_fade_scene`
+uses the [existing CanvasKit runner](../r256-web-pen-play-canvas.md#gpu-wasm-fixtures-on-the-existing-fixed-target).
+It checks the same A and B shader clocks, the stage and authored clips,
+and the unmounted, deck and framed-device paths. The shared
+`routed_shader_clock_canvas_fade_scope_is_per_layer_and_opt_in` filter
+keeps Slide bare and verifies that Cut uses settled content, not Fade.

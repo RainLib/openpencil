@@ -277,7 +277,7 @@ fn routed_shader_clock_canvas_fade_scope_is_per_layer_and_opt_in() {
         pan_y: 11.0,
         zoom: 0.75,
     };
-    for kind in ["fade", "slideLeft"] {
+    for kind in ["fade", "slideLeft", "none"] {
         let fixture = DOCUMENT.replace(r#""kind": "fade""#, &format!(r#""kind": "{kind}""#));
         let doc = jian_ops_schema::load_str(&fixture).unwrap().value;
         let mut play = enter(&doc);
@@ -285,23 +285,29 @@ fn routed_shader_clock_canvas_fade_scope_is_per_layer_and_opt_in() {
         tap(&mut play, "go-b", 50_720);
         assert!(play.reconcile(50_720).switched);
         play.set_now_ms(50_920);
-        assert!(play.transition_active());
+        assert_eq!(play.transition_active(), kind != "none", "{kind}");
 
         let _frame = begin_frame(50_920);
         let mut scoped = FadeCanvasTarget::default();
         play.paint_editor_canvas_scene(&mut scoped, VIEWPORT, camera, 50_920);
         let mut bare = PlainCanvasTarget::default();
         play.paint_editor_canvas_scene(&mut bare, VIEWPORT, camera, 50_920);
-        assert!(scoped.canvas.settled_zooms.is_empty());
-        assert!(bare.settled_zooms.is_empty(), "no implicit opt-in");
+        let settled: &[f32] = if kind == "none" { &[0.75] } else { &[] };
+        assert_eq!(scoped.canvas.settled_zooms.as_slice(), settled);
+        assert_eq!(bare.settled_zooms.as_slice(), settled, "no implicit opt-in");
         assert_eq!(scoped.canvas.pixels, bare.pixels);
-        if kind == "fade" {
-            assert_eq!(
+        match kind {
+            "fade" => assert_eq!(
                 scoped.layers,
                 [(0.75, vec![0.5], vec![0.75]), (0.75, vec![0.2], vec![0.25])]
-            );
-        } else {
-            assert!(scoped.layers.is_empty(), "Slide remains bare");
+            ),
+            "slideLeft" => assert!(scoped.layers.is_empty(), "Slide remains bare"),
+            "none" => {
+                assert!(scoped.layers.is_empty(), "Cut has no Fade layer");
+                assert!(scoped.canvas.pixels.fades.is_empty());
+                assert_eq!(scoped.canvas.pixels.shaders, [0.2], "only settled B paints");
+            }
+            _ => unreachable!(),
         }
     }
 }

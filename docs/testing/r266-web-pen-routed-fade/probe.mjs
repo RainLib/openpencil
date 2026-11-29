@@ -17,6 +17,7 @@ const report={wasm,width,height,dpr,frames:[]};
 await mkdir(out,{recursive:true});
 const close=(a,b,tol=2)=>a?.every((n,i)=>Math.abs(n-b[i])<=tol);
 const fillA=[16,21,35],fillB=[32,40,64];
+const inkA=[255,0,255],inkB=[0,255,255],lowerB=[255,128,0];
 const raster=s=>screenPng(s);
 function board(z,ink) {
   let l=z.width,t=z.height,r=-1,b=-1,count=0;
@@ -41,14 +42,18 @@ function sample(z,ref) {
 function composed(a,b,stage,p) {
   return a.map((v,i)=>Math.round(v*(1-p)**2+b[i]*p+stage[i]*p*(1-p)));
 }
-function stageProgress(pixels) {
+function stageProgress(pixels,buttonA) {
   let best={p:null,delta:Infinity};
   for(let i=0;i<=100;i++){
-    const p=i/100,basis=composed(fillA,fillB,pixels.stage,p);
-    const delta=Math.max(...basis.map((v,n)=>Math.abs(v-pixels.base[n])));
+    const p=i/100;
+    if(!close(pixels.base,composed(fillA,fillB,pixels.stage,p),4))continue;
+    // At the same pose, B has only board fill where A has the bright button.
+    // Use this larger color difference to disambiguate quantized board samples.
+    const button=composed(buttonA,fillB,pixels.stage,p);
+    const delta=Math.max(...button.map((v,n)=>Math.abs(v-pixels.button[n])));
     if(delta<best.delta)best={p,delta};
   }
-  return best.delta<=4?best.p:null;
+  return best.p;
 }
 async function save(name,encoded){
   await writeFile(join(out,name+'.png'),Buffer.from(encoded,'base64'));
@@ -100,34 +105,44 @@ try {
     const end=await until(()=>capture(fillB),'routed B settled with its board');
     report.b={pose:end.pose,zoom:end.zoom,pixels:end.pixels};
     await save('settled-b',end.png);
-    const nearPair=(a,b,tol)=>a.every((v,i)=>Math.abs(v-b[i])<=tol);
     for(const {encoded,millis} of snapshots){
       // The route recenters onto B. Reuse that settled camera for the
       // frames during Fade rather than sampling from A's old origin.
-      const pixels=sample(raster(encoded),end.pose), p=stageProgress(pixels);
-      const wantCut=p===null?null:composed([255,0,255],[0,255,255],pixels.stage,p);
-      const wantBackdrop=p===null?null:composed(fillA,[255,128,0],pixels.stage,p);
+      const pixels=sample(raster(encoded),end.pose), p=stageProgress(pixels,a.pixels.button);
+      const wantCut=p===null?null:composed(inkA,inkB,pixels.stage,p);
+      const wantBackdrop=p===null?null:composed(fillA,lowerB,pixels.stage,p);
       report.frames.push({millis,p,pixels,wantCut,wantBackdrop});
       if(p!==null&&p>0.15&&p<0.85)await save('fade-'+millis,encoded);
     }
     const mid=report.frames.filter(r=>r.p!==null&&r.p>=0.18&&r.p<=0.80);
     const overlapping=mid.filter(r=>r.p<=0.63);
+    const clipHolds=({pixels})=>close(pixels.clip,pixels.stage,3);
+    const clearHolds=({pixels})=>close(pixels.clear,pixels.base,3);
     report.midCount=mid.length;
     report.midOverlapCount=overlapping.length;
-    report.midWithCuts=overlapping.filter(f=>nearPair(f.pixels.a6,f.wantCut,16)).length;
-    report.midWithBackdrop=mid.filter(f=>nearPair(f.pixels.backdrop,f.wantBackdrop,15)).length;
+    report.midWithCuts=overlapping.filter(f=>close(f.pixels.a6,f.wantCut,16)).length;
+    report.midWithBackdrop=mid.filter(f=>close(f.pixels.backdrop,f.wantBackdrop,15)).length;
+    report.midWithClip=mid.filter(clipHolds).length;
+    report.midWithClear=mid.filter(clearHolds).length;
     assert(mid.length>=2,'must observe the actual transition');
     assert(overlapping.length>=1,'must observe the outgoing and entering cuts overlapping');
-    if(process.env.OPENPENCIL_REQUIRE_WEB_FADE_CUTS==='1'){
-      assert.equal(report.midWithCuts,report.midOverlapCount,'both ordered cuts during routed Fade');
-      assert.equal(report.midWithBackdrop,report.midCount,'B backdrop remains scoped during Fade');
-    }
     assert(end.pixels.a36[1]>170&&end.pixels.backdrop[0]>180,
       'settled B must prove its cut and lower-scene shader independently');
     await b.key('Escape');
     await until(async()=>!(await playing()),'actual exit to editor');
+    report.exitedPlay=true;
     const net=guard.result();
     report.network={admitted:net.delivered.length,blocked:net.blocked.length};
+    if(process.env.OPENPENCIL_REQUIRE_WEB_FADE_CUTS==='1'){
+      assert.equal(report.midWithCuts,report.midOverlapCount,'both ordered cuts during routed Fade');
+      assert.equal(report.midWithBackdrop,report.midCount,'B backdrop remains scoped during Fade');
+      assert.equal(report.midWithClip,report.midCount,'authored ancestor clip holds during Fade');
+      assert.equal(report.midWithClear,report.midCount,'empty Object keeps the composed board');
+      assert(close(a.pixels.a6,inkA,12),'A shows magenta before the route');
+      assert(close(end.pixels.a36,inkB,12)&&close(end.pixels.backdrop,lowerB,12),
+        'settled B shows cyan and its orange backdrop');
+      assert([a,end].every(f=>clipHolds(f)&&clearHolds(f)),'settled clip and empty Object');
+    }
   }),async project=>{
     for(const asset of ['route.pen','prepare.glsl','moving-a.glsl','moving-b.glsl','backdrop-b.glsl'])
       await copyFile(join(src,asset),join(project,asset));
@@ -137,4 +152,5 @@ try {
   await writeFile(join(out,'receipt.json'),JSON.stringify(report,null,2)+'\n');
 }
 console.log(JSON.stringify({wasm,zoom:report.a.zoom,midCount:report.midCount,
-  midWithCuts:report.midWithCuts,midWithBackdrop:report.midWithBackdrop}));
+  midWithCuts:report.midWithCuts,midWithBackdrop:report.midWithBackdrop,
+  midWithClip:report.midWithClip,midWithClear:report.midWithClear,exitedPlay:report.exitedPlay}));

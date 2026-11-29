@@ -18,6 +18,16 @@ impl PlayCanvasSceneTarget for WebPlayCanvasTarget<'_> {
         // ports check this exact mounted target and use its DPR with this zoom.
         paint_editor_canvas_with_pen(self.0, zoom, paint);
     }
+
+    fn paint_fade_scene_content(
+        &mut self,
+        zoom: f32,
+        paint: &mut dyn FnMut(&mut dyn RenderBackend),
+    ) {
+        // The shared transition owns this layer's clip and clock. The Pen
+        // painters rebind as needed for its compatible color captures.
+        paint_editor_canvas_with_pen(self.0, zoom, paint);
+    }
 }
 
 pub(crate) fn paint_mounted_host(

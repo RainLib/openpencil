@@ -4,12 +4,14 @@ use super::WidgetHost;
 use crate::bundled_library::Mode;
 use crate::canvaskit::{init_backend, play_canvas::paint_mounted_host, CanvasKitBackend};
 use js_sys::Uint8Array;
-use op_editor_core::{EditorState, PreviewDeviceKind, ThemeMode, Viewport};
+use op_editor_core::{EditorState, PenDocument, PreviewDeviceKind, ThemeMode, Viewport};
 use op_editor_ui::{Color, Rect, RenderBackend};
 use op_preview_core::presentation_host::PresentationHost;
 use wasm_bindgen::{prelude::*, JsCast};
 use wasm_bindgen_test::wasm_bindgen_test;
 use web_sys::HtmlCanvasElement;
+
+mod routed_fade_tests;
 
 const REFERENCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -26,6 +28,7 @@ const READ_CUT: &str = include_str!(concat!(
 const SURFACE: (u32, u32) = (640, 420);
 const FULL: (f32, f32) = (SURFACE.0 as f32, SURFACE.1 as f32);
 const CLIPPED: (f32, f32) = (610.0, 390.0);
+const MOUNT_MS: u64 = 1_000;
 const MODE: Mode = Mode::Standard {
     offer_library: true,
 };
@@ -61,10 +64,65 @@ extern "C" {
 
 struct FrameClock;
 
+impl FrameClock {
+    fn install() -> Self {
+        js_sys::eval(concat!(
+            include_str!("../../assets/canvaskit/canvaskit.js"),
+            "\nglobalThis.CanvasKitInit = CanvasKitInit;"
+        ))
+        .unwrap();
+        install_frame_clock(include_bytes!("../../assets/canvaskit/canvaskit.wasm"));
+        Self
+    }
+}
+
 impl Drop for FrameClock {
     fn drop(&mut self) {
         restore_frame_clock();
     }
+}
+
+async fn gpu_surface(id: &str, dpr: u32) -> (HtmlCanvasElement, CanvasKitBackend) {
+    let document = web_sys::window().unwrap().document().unwrap();
+    let canvas: HtmlCanvasElement = document
+        .create_element("canvas")
+        .unwrap()
+        .dyn_into()
+        .unwrap();
+    canvas.set_id(id);
+    canvas.set_width(SURFACE.0 * dpr);
+    canvas.set_height(SURFACE.1 * dpr);
+    document.body().unwrap().append_child(&canvas).unwrap();
+    let backend = init_backend(id, dpr as f32, SURFACE.0, SURFACE.1)
+        .await
+        .unwrap();
+    assert!(frame_is_gpu(id), "not a WebGL-backed CanvasKit surface");
+    (canvas, backend)
+}
+
+fn configured_host(
+    document: PenDocument,
+    backend: &CanvasKitBackend,
+    reduced_motion: bool,
+) -> WidgetHost {
+    let mut host = WidgetHost::new();
+    host.editor_state = EditorState::from_document(document);
+    host.editor_state.editor_ui.home.hide();
+    host.editor_state.editor_ui.workspace.visible = false;
+    host.editor_state.editor_ui.sidebar_open = false;
+    host.editor_state.editor_ui.reduced_motion = reduced_motion;
+    host.editor_state.editor_ui.theme_mode = ThemeMode::Dark;
+    host.editor_state.viewport = EDIT_CAMERA;
+    host.set_op_ck(backend.op_ck());
+    host.set_now_ms(MOUNT_MS);
+    host
+}
+
+fn enter_canvas(host: &mut WidgetHost, backend: &CanvasKitBackend) {
+    host.set_preview_device(PreviewDeviceKind::Canvas, FULL.0, FULL.1);
+    assert!(host.enter_preview_from_browser(FULL.0, FULL.1, Some(backend.op_ck())));
+    assert!(host.is_preview_active() && host.is_ordinary_play_canvas());
+    host.editor_state.editor_ui.preview.canvas_camera = Some(PLAY_CAMERA);
 }
 
 fn host(dpr: u32, backend: &CanvasKitBackend) -> WidgetHost {
@@ -82,21 +140,9 @@ fn host(dpr: u32, backend: &CanvasKitBackend) -> WidgetHost {
         "./read-cut.glsl" => Some(READ_CUT.replace(guard, &density_guard)),
         _ => None,
     });
-    let mut host = WidgetHost::new();
-    host.editor_state = EditorState::from_document(document);
-    host.editor_state.editor_ui.home.hide();
-    host.editor_state.editor_ui.workspace.visible = false;
-    host.editor_state.editor_ui.sidebar_open = false;
-    host.editor_state.editor_ui.reduced_motion = true;
-    host.editor_state.editor_ui.theme_mode = ThemeMode::Dark;
-    host.editor_state.viewport = EDIT_CAMERA;
-    host.set_op_ck(backend.op_ck());
-    host.set_now_ms(1000);
-    host.set_preview_device(PreviewDeviceKind::Canvas, FULL.0, FULL.1);
-    assert!(host.enter_preview_from_browser(FULL.0, FULL.1, Some(backend.op_ck())));
-    assert!(host.is_preview_active() && host.is_ordinary_play_canvas());
+    let mut host = configured_host(document, backend, true);
+    enter_canvas(&mut host, backend);
     assert!(!host.play_session().unwrap().is_app_mode());
-    host.editor_state.editor_ui.preview.canvas_camera = Some(PLAY_CAMERA);
     host
 }
 
@@ -157,29 +203,10 @@ fn begin_frame(backend: &mut CanvasKitBackend) {
 
 #[wasm_bindgen_test(async)]
 async fn pen_play_canvas_shader_cuts_on_canvas_kit() {
-    js_sys::eval(concat!(
-        include_str!("../../assets/canvaskit/canvaskit.js"),
-        "\nglobalThis.CanvasKitInit = CanvasKitInit;"
-    ))
-    .unwrap();
-    install_frame_clock(include_bytes!("../../assets/canvaskit/canvaskit.wasm"));
-    let _clock = FrameClock;
-    let document = web_sys::window().unwrap().document().unwrap();
+    let _clock = FrameClock::install();
     for dpr in [1, 2] {
         let id = format!("pen-play-canvas-{dpr}");
-        let canvas: HtmlCanvasElement = document
-            .create_element("canvas")
-            .unwrap()
-            .dyn_into()
-            .unwrap();
-        canvas.set_id(&id);
-        canvas.set_width(SURFACE.0 * dpr);
-        canvas.set_height(SURFACE.1 * dpr);
-        document.body().unwrap().append_child(&canvas).unwrap();
-        let mut backend = init_backend(&id, dpr as f32, SURFACE.0, SURFACE.1)
-            .await
-            .unwrap();
-        assert!(frame_is_gpu(&id), "not a WebGL-backed CanvasKit surface");
+        let (canvas, mut backend) = gpu_surface(&id, dpr).await;
         let mut host = host(dpr, &backend);
 
         begin_frame(&mut backend);
