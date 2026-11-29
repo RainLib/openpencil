@@ -12,7 +12,7 @@ fn seed_profile(host: &mut WidgetHostNative) {
     settings.image_gen_profiles[0].api_key = "sk-image".into();
 }
 
-fn press_image_option(host: &mut WidgetHostNative, key: &str) {
+fn press_image_option(host: &mut WidgetHostNative, key: &'static str) {
     host.editor_state_mut().editor_ui.locale = Locale::EnUs;
     let dock = host.ai_chat_rect(VIEWPORT_W, VIEWPORT_H).unwrap();
     let plus = dock.origin + op_editor_ui::Point2D::new(19.0, dock.size.y - 20.5);
