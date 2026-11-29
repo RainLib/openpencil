@@ -87,3 +87,9 @@ selection, sparse override rejection, and unavailable-stage ordering and
 binding. Ran `rustfmt --check` and `git diff --check` for the changed sources
 in both repositories. No Cargo, host, preview, capture or pixel tests were run
 in this lane.
+
+The coordinator imported the exact local jian gitlink and passed 11 combined
+loader and shared painter tests (`pen_glsl_payload`, `shader_effects`, and
+`texture_paint`). The detached target and native binding primitives have a
+separate [R236 pixel witness](r236-pen-local-capture/README.md). The actual
+editor producer dispatch and authoring gates are still unchanged by R232.
