@@ -41,6 +41,12 @@ actual local component sources. Their click and drag placement passed
 save-and-reopen on this same bundle. Native file-backed libraries are
 separate from this Web preview.
 
+After integrating the native linked-library flow, the rebuilt staging
+Web package passed the same two-width composer and linked-instance
+replays, with 6,285,195 gzip bytes, zero `env.*` imports, and SHA-256
+`4f7f2361cae0eadbfeb5842fb94adf0b02ea47b056a8fe35c52faa2041518bd0`.
+The two already-running previews were left unchanged.
+
 OpenPencil keeps its own translated prompt and model availability. It
 doesn't advertise unimplemented skill shortcuts. The editable canvas
 has its full tools, whereas the reference's short rail came from a
