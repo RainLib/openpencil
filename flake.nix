@@ -324,6 +324,8 @@
               mkdir -p $out
               ${wasmBindgen.package}/bin/wasm-bindgen --target web --out-dir $out target/wasm32-unknown-unknown/release/op_host_web.wasm
               cp -R crates/op-host-web/assets/canvaskit $out/canvaskit
+              # The full editor awaits its startup locale from /pkg/assets/i18n/.
+              ${pkgs.python3}/bin/python3 tools/export-i18n-catalogs.py --output-dir "$out/assets/i18n"
               ${wasmGate "op_host_web_bg.wasm" "op_host_web_bg.opt.wasm"}
               runHook postInstall
             '';

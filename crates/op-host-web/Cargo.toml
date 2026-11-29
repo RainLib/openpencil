@@ -187,13 +187,14 @@ features = [
 default = ["web"]
 web = []
 # Read-only viewers share the renderer without depending on the editor
-# shell or requiring its staged style catalogue.
+# shell or requiring its staged style and startup locale catalogs.
 canvaskit-backend = ["dep:wasm-bindgen-futures"]
 # `canvaskit` renders the Rust web shell through the official CanvasKit skia
 # WASM artifact (no embedded skia-safe, no libc/GL shim). The backend calls
 # CanvasKit via the `op_ck_bridge.js` FFI; all widget/draw logic stays in Rust.
 canvaskit = [
   "canvaskit-backend",
+  "op-i18n/runtime-zh-cn-catalog",
   "op-editor-ui/runtime-style-guides",
   "dep:op-pen-loader",
   "dep:op-motion-export",

@@ -8,6 +8,9 @@ description = "OpenPencil i18n — Locale enum + 15-locale string tables"
 
 [features]
 runtime-locale-catalog = []
+# Only consumers with the full editor's first-paint loader can externalize
+# the default zh-CN table. The CanvasKit backend-only SDK keeps its embed.
+runtime-zh-cn-catalog = ["runtime-locale-catalog"]
 
 [dependencies]
 

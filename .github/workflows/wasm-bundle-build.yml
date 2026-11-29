@@ -167,10 +167,9 @@ jobs:
       # order in `crates/op-host-services/src/web_static.rs`.
       #
       # `pkg/` also carries `assets/` — previews, templates, the icon catalog,
-      # style guides, fonts and the 13 locale catalogs no longer in the wasm.
-      # The browser fetches them from `/pkg/assets/…` after
-      # `tools/stage-web-assets.sh` stages them. The assertion below is what
-      # stops a bundle shipping without them.
+      # style guides, fonts and the 14 locale catalogs no longer in the wasm.
+      # The browser fetches them from `/pkg/assets/…`, including zh-CN at
+      # signed-out startup. The assertion below prevents shipping without them.
       - name: Assemble deployable web-bundle/
         run: |
           set -euo pipefail
@@ -191,15 +190,15 @@ jobs:
           expected_i18n_files="$(
             printf '%s\n' \
               de.json es.json fr.json hi.json id.json ja.json ko.json pt.json ru.json \
-              th.json tr.json vi.json zh-TW.json | LC_ALL=C sort
+              th.json tr.json vi.json zh-CN.json zh-TW.json | LC_ALL=C sort
           )"
           actual_i18n_files="$(
             find web-bundle/assets/i18n -mindepth 1 -maxdepth 1 -exec basename {} \; \
               | LC_ALL=C sort
           )"
           i18n_count="$(find web-bundle/assets/i18n -maxdepth 1 -type f -name '*.json' | wc -l | tr -d ' ')"
-          test "$i18n_count" -eq 13 \
-            || { echo "::error::expected 13 runtime i18n catalogs, found $i18n_count"; exit 1; }
+          test "$i18n_count" -eq 14 \
+            || { echo "::error::expected 14 runtime i18n catalogs, found $i18n_count"; exit 1; }
           test "$actual_i18n_files" = "$expected_i18n_files" \
             || { echo "::error::runtime i18n catalog filenames are not the exact BCP-47 set"; exit 1; }
           echo "web-bundle contents:"

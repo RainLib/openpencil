@@ -14,11 +14,8 @@ from typing import Iterable
 REPO_ROOT = Path(__file__).resolve().parents[1]
 I18N_DIR = REPO_ROOT / "crates" / "op-i18n" / "src" / "i18n"
 LOCALE_FILE = I18N_DIR.parent / "locale.rs"
-# Mirrors the Rust-side assertion in
-# `crates/op-i18n/src/i18n/catalog_integrity_tests.rs` ("update the
-# intentional catalog size"). The two live apart, so adding keys means
-# bumping BOTH — the Studio entry surface bumped the Rust one and left
-# this at 1717, which only the WASM bundle job noticed.
+# Mirrors CANONICAL_KEY_COUNT in `crates/op-i18n/src/i18n/runtime.rs`.
+# The Rust integrity test and the startup zh-CN validator use that count.
 EXPECTED_KEY_COUNT = 2349
 TABLE_SUFFIXES = ("", "_git", "_panel", "_collab")
 
@@ -41,7 +38,7 @@ LOCALE_SPECS = (
     ("vi", "Vi", "vi"),
     ("id", "Id", "id"),
 )
-EMBEDDED_CODES = frozenset(("en-US", "zh-CN"))
+EMBEDDED_CODES = frozenset(("en-US",))
 LAZY_LOCALES = tuple(
     (stem, code) for stem, _variant, code in LOCALE_SPECS if code not in EMBEDDED_CODES
 )
@@ -319,7 +316,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--output-dir",
         type=Path,
         metavar="DIR",
-        help="write the 13 non-embedded runtime catalogs into DIR",
+        help="write the 14 non-embedded runtime catalogs into DIR",
     )
     return parser.parse_args(argv)
 

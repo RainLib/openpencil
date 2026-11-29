@@ -89,8 +89,9 @@ copy_dir "packaging/shared/fonts" "fonts"
 # face), not in the desktop font directory, so it is staged separately.
 copy_file "${NATIVE_ASSETS}/Roboto-Regular.ttf" "fonts/Roboto-Regular.ttf"
 
-# Web wasm embeds en-US + zh-CN only. Validate all 15 canonical Rust tables,
-# then export the other 13 under their Locale::code() BCP-47 filenames.
+# Web wasm embeds only the en-US table. Validate all 15 canonical Rust tables,
+# then stage the other 14 under their Locale::code() BCP-47 filenames, including
+# the zh-CN catalog that the signed-out editor loads before the first paint.
 python3 "${I18N_EXPORTER}" --check
 I18N_DEST="${DEST}/i18n"
 python3 "${I18N_EXPORTER}" --output-dir "${I18N_DEST}"
@@ -98,13 +99,13 @@ python3 "${I18N_EXPORTER}" --output-dir "${I18N_DEST}"
 expected_i18n_files="$(
   printf '%s\n' \
     de.json es.json fr.json hi.json id.json ja.json ko.json pt.json ru.json \
-    th.json tr.json vi.json zh-TW.json | LC_ALL=C sort
+    th.json tr.json vi.json zh-CN.json zh-TW.json | LC_ALL=C sort
 )"
 actual_i18n_files="$(
   find "${I18N_DEST}" -mindepth 1 -maxdepth 1 -exec basename {} \; | LC_ALL=C sort
 )"
 if [ "${actual_i18n_files}" != "${expected_i18n_files}" ]; then
-  printf 'FAIL: expected exactly 13 runtime i18n catalogs, found:\n%s\n' \
+  printf 'FAIL: expected exactly 14 runtime i18n catalogs, found:\n%s\n' \
     "${actual_i18n_files}" >&2
   exit 1
 fi

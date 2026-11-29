@@ -519,6 +519,14 @@ mod tests {
     #[test]
     fn locale_routes_accept_only_exact_staged_bcp47_names() {
         assert_eq!(
+            locale_for_catalog_route("/pkg/assets/i18n/zh-CN.json"),
+            Some(op_i18n::Locale::ZhCn)
+        );
+        assert_eq!(
+            locale_for_catalog_route("/pkg/assets/i18n/zh-cn.json"),
+            None
+        );
+        assert_eq!(
             locale_for_catalog_route("/pkg/assets/i18n/zh-TW.json"),
             Some(op_i18n::Locale::ZhTw)
         );
@@ -531,6 +539,11 @@ mod tests {
             None
         );
         assert_eq!(locale_for_catalog_route("/assets/i18n/ja.json"), None);
+    }
+
+    #[test]
+    fn initial_english_has_no_catalog_request() {
+        assert!(prefetch_initial_catalog(op_i18n::Locale::EnUs).is_none());
     }
 
     #[test]

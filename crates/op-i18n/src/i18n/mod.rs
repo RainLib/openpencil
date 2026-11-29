@@ -256,9 +256,25 @@ mod vi_git;
     test
 ))]
 mod vi_panel;
+#[cfg(any(
+    not(all(target_arch = "wasm32", feature = "runtime-zh-cn-catalog")),
+    test
+))]
 mod zh_cn;
+#[cfg(any(
+    not(all(target_arch = "wasm32", feature = "runtime-zh-cn-catalog")),
+    test
+))]
 mod zh_cn_collab;
+#[cfg(any(
+    not(all(target_arch = "wasm32", feature = "runtime-zh-cn-catalog")),
+    test
+))]
 mod zh_cn_git;
+#[cfg(any(
+    not(all(target_arch = "wasm32", feature = "runtime-zh-cn-catalog")),
+    test
+))]
 mod zh_cn_panel;
 #[cfg(any(
     not(all(target_arch = "wasm32", feature = "runtime-locale-catalog")),
@@ -314,7 +330,13 @@ pub fn translate_dynamic(locale: Locale, key: &str) -> Option<&'static str> {
     }
     let lookup = match locale {
         Locale::EnUs => en::lookup(key),
+        #[cfg(any(
+            not(all(target_arch = "wasm32", feature = "runtime-zh-cn-catalog")),
+            test
+        ))]
         Locale::ZhCn => zh_cn::lookup(key),
+        #[cfg(all(target_arch = "wasm32", feature = "runtime-zh-cn-catalog", not(test)))]
+        Locale::ZhCn => runtime::lookup(locale, key),
         #[cfg(any(
             not(all(target_arch = "wasm32", feature = "runtime-locale-catalog")),
             test

@@ -115,9 +115,15 @@ pub fn lookup(key: &str) -> Option<&'static str> {
     def test_export_writes_exact_lazy_locale_set_deterministically(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             output_dir = Path(temporary) / "i18n"
+            canonical = self.exporter.load_catalogs()
+            expected = {
+                f"{code}.json": canonical[stem]
+                for stem, _, code in self.exporter.LOCALE_SPECS
+                if code != "en-US"
+            }
             self.exporter.export_catalogs(output_dir)
-            expected = {f"{code}.json" for _, code in self.exporter.LAZY_LOCALES}
-            self.assertEqual({path.name for path in output_dir.iterdir()}, expected)
+            self.assertEqual(len(expected), 14)
+            self.assertEqual({path.name for path in output_dir.iterdir()}, set(expected))
 
             first_pass = {path.name: path.read_bytes() for path in output_dir.iterdir()}
             self.exporter.export_catalogs(output_dir)
@@ -128,6 +134,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
                 self.assertTrue(payload.endswith(b"\n"), filename)
                 catalog = json.loads(payload)
                 self.assertEqual(len(catalog), self.exporter.EXPECTED_KEY_COUNT)
+                self.assertEqual(catalog, expected[filename], filename)
                 expected_payload = (
                     json.dumps(
                         catalog,
@@ -138,6 +145,10 @@ pub fn lookup(key: &str) -> Option<&'static str> {
                     + b"\n"
                 )
                 self.assertEqual(payload, expected_payload, filename)
+            self.assertEqual(
+                json.loads(first_pass["zh-CN.json"])["effects.addInnerShadow"],
+                "内阴影",
+            )
 
     def test_export_rejects_unexpected_output_entries(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

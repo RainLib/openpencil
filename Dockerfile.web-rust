@@ -145,8 +145,9 @@ RUN mkdir -p /out/web-bundle && \
     # The browser fetches these from `/pkg/assets/…` at run time (see
     # `op_editor_core::web_assets`); without them previews fall back to
     # placeholders, templates refuse to instantiate, the icon panel stays
-    # empty, and style guides and locale switches fail. Catch it before release
-    # — the `copy` path is the likely offender, fed a pre-split artifact.
+    # empty, and the first frame can fall back to English or locale switches
+    # can fail. Catch it before release, including stale prebuilt artifacts
+    # on the `copy` path.
     for required in assets/prompt_center_previews assets/scene_template_previews \
                     assets/shader_gallery \
                     assets/scene_templates assets/scene-templates-v1.toml assets/iconify-catalog-core.json \
@@ -156,11 +157,11 @@ RUN mkdir -p /out/web-bundle && \
         echo "FAIL: web-bundle is missing $required (stale artifact?)" >&2; exit 1; \
       fi; \
     done && \
-    expected_i18n_files="$(printf '%s\n' de.json es.json fr.json hi.json id.json ja.json ko.json pt.json ru.json th.json tr.json vi.json zh-TW.json | LC_ALL=C sort)" && \
+    expected_i18n_files="$(printf '%s\n' de.json es.json fr.json hi.json id.json ja.json ko.json pt.json ru.json th.json tr.json vi.json zh-CN.json zh-TW.json | LC_ALL=C sort)" && \
     actual_i18n_files="$(find /out/web-bundle/assets/i18n -mindepth 1 -maxdepth 1 -exec basename {} \; | LC_ALL=C sort)" && \
     i18n_count="$(find /out/web-bundle/assets/i18n -maxdepth 1 -type f -name '*.json' | wc -l | tr -d ' ')" && \
-    if [ "$i18n_count" -ne 13 ] || [ "$actual_i18n_files" != "$expected_i18n_files" ]; then \
-      echo "FAIL: web-bundle runtime i18n catalogs differ from the exact 13-file BCP-47 set" >&2; \
+    if [ "$i18n_count" -ne 14 ] || [ "$actual_i18n_files" != "$expected_i18n_files" ]; then \
+      echo "FAIL: web-bundle runtime i18n catalogs differ from the exact 14-file BCP-47 set" >&2; \
       printf '%s\n' "$actual_i18n_files" >&2; exit 1; \
     fi
 
