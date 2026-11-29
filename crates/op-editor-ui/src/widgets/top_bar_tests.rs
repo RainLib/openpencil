@@ -309,7 +309,7 @@ fn agent_chip_hit_area_tracks_measured_text_width() {
 
 #[test]
 fn maximize_button_hit_tests_to_toggle_fullscreen() {
-    let bar = TopBar::new("Untitled");
+    let bar = TopBar::new("Untitled").with_traffic_controls(false);
     let rect = crate::widgets::editor_workspace::top_bar_rect(1000.0);
     let fullscreen = bar.fullscreen_button_rect(rect);
     assert_eq!(
@@ -322,6 +322,32 @@ fn maximize_button_hit_tests_to_toggle_fullscreen() {
         bar.hit_test(rect, play.origin + play.size / 2.0),
         Some(TopBarHit::TogglePreview)
     );
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn macos_window_controls_do_not_duplicate_fullscreen_in_the_command_capsule() {
+    use op_editor_core::TopBarButton as B;
+    let top = Rect::xywh(0.0, 0.0, 1280.0, TOP_BAR_HEIGHT);
+    let mut bar = TopBar::new("release-desk.op").with_traffic_controls(true);
+    bar.browser_available = true;
+    bar.account_button_visible = true;
+    bar.collab.visible = true;
+
+    let bars = bar.workspace_bars(top);
+    assert_eq!(bars.identity, Rect::xywh(8.0, 7.0, 199.0, 38.0));
+    assert_eq!(bars.files, Rect::xywh(215.0, 7.0, 827.0, 38.0));
+    assert_eq!(bars.commands, Rect::xywh(1050.0, 7.0, 222.0, 38.0));
+    assert!(bar.button_rect(top, B::ToggleFullscreen).is_none());
+    assert!(bar.button_rect(top, B::TogglePreview).is_some());
+
+    bar.fullscreen = true;
+    assert!(bar.button_rect(top, B::ToggleFullscreen).is_some());
+    bar.fullscreen = false;
+    let no_window_controls = bar.with_traffic_controls(false);
+    assert!(no_window_controls
+        .button_rect(top, B::ToggleFullscreen)
+        .is_some());
 }
 
 #[test]

@@ -156,10 +156,7 @@ impl TopBar {
         } else {
             ICON_BUTTON
         };
-        within(
-            Self::centered_button(files, inner.origin.x, width),
-            inner,
-        )
+        within(Self::centered_button(files, inner.origin.x, width), inner)
     }
 
     pub fn import_button_rect(&self, top: Rect) -> Rect {
@@ -202,7 +199,13 @@ impl TopBar {
             B::ReplayMotion => self.preview_button_visible() && self.preview_active,
             B::OpenAccount => self.account_button_visible,
             B::OpenCollaboration => self.collab.visible,
-            B::ToggleFullscreen => self.embed == EmbedHost::None,
+            B::ToggleFullscreen => {
+                self.embed == EmbedHost::None
+                    // A windowed macOS editor already has the real green
+                    // window control. Keep an exit target in full screen
+                    // and keep the action on hosts without native controls.
+                    && !(cfg!(target_os = "macos") && self.show_traffic_controls && !self.fullscreen)
+            }
             _ => true,
         })
     }
