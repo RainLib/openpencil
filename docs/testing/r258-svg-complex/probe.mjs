@@ -35,6 +35,21 @@ function bounds(render, color, area) {
   return x1 > x0 ? [x0,y0,x1,y1] : null;
 }
 
+function dashIntervals(render) {
+  const result = [];
+  let start;
+  for (let x=24; x<=290; ++x) {
+    const rgb = render.pixel(x,224);
+    const ink = x<290 && [242,73,25].every((v,i)=>Math.abs(v-rgb[i])<=3);
+    if (ink && start===undefined) start=x;
+    if (!ink && start!==undefined) {
+      result.push([start/2,x/2]);
+      start=undefined;
+    }
+  }
+  return result;
+}
+
 async function observe(b, origin, name) {
   const {data} = await b.cdp('Page.captureScreenshot', {format:'png',
     clip:{x:origin[0],y:origin[1],width:object[0],height:object[1],scale:1}});
@@ -43,7 +58,7 @@ async function observe(b, origin, name) {
   assert.deepEqual([render.width,render.height], object.map(v=>v*2));
   const p = Object.fromEntries(Object.entries(samples).map(([id,[x,y]]) => [id,[...render.pixel(x*2,y*2)]]));
   const m = c => bounds(render,c,[0,282,620,364])?.map(v=>v/2) ?? null;
-  return {pixels:p, smil:m(colors.smil), css:m(colors.css)};
+  return {pixels:p, smil:m(colors.smil), css:m(colors.css), dashAt112:dashIntervals(render)};
 }
 
 function toolbar(name, pattern) {
@@ -72,6 +87,12 @@ try {
           const css=document.getElementById('css-clock').getAnimations()[0]; css.pause(); css.currentTime=${ms}; })()`);
         report.frames.push({ms,...await observe(b,[0,0],`oracle-${ms}`)});
       }
+      const unshifted = html.replace(' stroke-dashoffset="3"', '');
+      assert.notEqual(unshifted,html);
+      await b.cdp('Page.navigate',{url:'data:text/html;base64,'+Buffer.from(unshifted).toString('base64')});
+      await until(()=>b.js('document.getElementById("inherited-dash")?.parentElement.getAttribute("stroke-dashoffset") === null'),
+        'standalone SVG without the authored dash offset');
+      report.withoutDashOffset = (await observe(b,[0,0],'oracle-without-dash-offset')).dashAt112;
       return;
     }
 

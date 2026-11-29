@@ -10,6 +10,9 @@ geometry but no paint in any of the three radial lanes.
 [Pen canvas](pen-canvas.png) · [Pen Radial inspector](pen-radial-inspector.png) ·
 [Standalone source SVG](browser-svg.png) · [Compact reference](reference.json)
 
+[OpenPencil Web canvas](web-canvas-2x.png) · [Real Web stop edit](web-edited-2x.png) ·
+[Optimized package / UI receipts](web-receipt.json)
+
 ## What the fixture distinguishes
 
 | Feature | Standalone SVG | What the Pen import actually did |
@@ -19,7 +22,7 @@ geometry but no paint in any of the three radial lanes.
 | Off-centre `fx` / `fy` | `(130,46)` reads RGB `[246,81,122]`. | Focus collapses to the centre for this source. The same point reads `[95,61,161]`. |
 | CSS class fill | Orange `[221,101,31]` at `(175,115)`. | Same static orange. OpenPencil does not yet read document-local CSS class rules. |
 | Source animation | Both SMIL and CSS markers travel +12.5 px at 750 ms and +25 px at 1,500 ms. | All four samples show both markers at their base positions. Do not infer an SVG animation importer from Pen's own Play animations. |
-| Inherited dash and local `<use>` | A white gap at `(36,112)` and the purple instance at `(245,108)`. | Continuous stroke and no purple instance in this file. These witnesses do not cover general cap/join or all `<use>` forms. |
+| Inherited dash and local `<use>` | Five visible dash bands on row 112 with source phase 3, and the purple instance at `(245,108)`. | Five round-ended dash bands remain. On this sample the painted phase matches zero, not the authored offset. There is no purple instance. This does not cover arbitrary cap/join or all `<use>` forms. |
 
 The guest replay used a disposable Chrome 158 at 1100 × 760 CSS px, 2× DPR.
 The 47 admitted requests were public static GETs, with 15 other requests
@@ -28,6 +31,14 @@ did not open an account, personal project or private endpoint. Coordinates
 come from two opaque control markers and the recordings compare the
 same submitted SVG bytes. Pen describes editable SVG import without
 promising source animation. [Pen import documentation](https://docs.pen.dev/core-concepts/import-and-export#images)
+
+A scan across the whole centerline corrects the conclusion suggested by
+a single pixel at `x=36`. The first two exact-color Pen bands are
+`[18,38)` and `[40,60)` in CSS pixels. Removing only the source dash
+offset in standalone Chromium gives `[18.5,37.5)` and `[40.5,59.5)`.
+All five band boundaries agree to 0.5 CSS px. The current OpenPencil stroke
+is continuous there. Dashed stroke import/paint and the static CSS class
+are still separate work.
 
 ## OpenPencil implementation and explicit limits
 
@@ -50,6 +61,20 @@ matched all eight Pen RGB samples exactly at 2×. Both initial and vector
 round-trip Native Skia samples differed by at most one channel value at
 2×. The native regression also covers 1×, canonical save/reopen, and
 asserts all three SVG paint servers remain vector. [Native and independent SVG receipt](native-and-vector.json)
+
+## Optimized Web result
+
+The 1× and 2× browser lanes passed real chooser import, direct path
+selection, a typed radial stop edit, Undo of the stop and import, Redo,
+Save HTTP 200 and a cold reopen with a new server and browser. The ellipse
+matrix did not move when changing the stop. The eight interior samples
+were at most 5 channel values from Pen at 1× and one at 2×.
+
+The same package passed independent component library review, true editable
+Save/As and the guarded Canvas Play shader checks. Its editor Wasm is
+6,247,988 bytes gzip, 43,468 under the unchanged 6 MiB gate. Both Wasm
+modules had zero `env.*` imports. 4329 and 4336 were not switched.
+The SDK binding and JSON schema were regenerated from the same Rust field.
 
 ## Replay
 

@@ -55,4 +55,6 @@ The new Rust Play regression passed in Chrome 158 on Apple Metal WebGL 2.
 It verified both raw painter densities, the inset stage, clip restoration
 and the bare negative. The guarded file-bound product replay also passed on
 both display DPRs. Slide, routed Web Fade, deck and framed device Play are
-not part of this result.
+not part of this result. The optimized same-package replay measured Play
+at 41.05% and 45.79%, both below the 50% density breakpoint with a 2×
+mounted painter. [Guarded product receipts](r258-svg-complex/web-receipt.json)
