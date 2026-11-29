@@ -62,10 +62,12 @@ padding and gaps, 16:9 media, and 1/64 px grid tracks. The 40.875 px
 hero reserve, 37.125 px after the first variant image row, and 23.125 px
 after the last reproduce the measured family heights across the full
 inventory. Treating the first variant row as 23.125 px of caption space
-plus gap is inferred. The 1120 px content, 640 px family, and 400 px
-tile width switches are fitted, not measured breakpoint boundaries.
-The 18 px minimum side padding and menu row fitting below the measured
-widths are also inferred.
+plus gap is inferred. The initial change fitted the switches between its
+two observed widths. [R216](../r216-goodies-motion/README.md#responsive-layout)
+later measured the actual container edges on both sides of five transitions
+and replaced the fitted constants, including 1,200 px content width and
+the 520/800 px menu column switches. It also checks that the R208 anchors
+still match.
 
 ## Verification
 
