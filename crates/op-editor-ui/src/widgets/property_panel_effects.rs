@@ -574,7 +574,7 @@ fn paint_effect_row(
     );
     draw_icon(
         cx.backend,
-        if inset { Icon::Minus } else { Icon::Close },
+        if full_name { Icon::Minus } else { Icon::Close },
         Point2D::new(
             rects.remove.origin.x + (rects.remove.size.x - 14.0) / 2.0,
             rects.remove.origin.y + (rects.remove.size.y - 14.0) / 2.0,
