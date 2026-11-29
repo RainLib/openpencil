@@ -52,10 +52,41 @@ interactions, not full-size pixel parity or system pointer dragging.
 [macOS interaction receipt](linked-pen-native-interaction.json) ·
 [previous startup receipt](linked-pen-native-receipt.json).
 
-The sources are local and consumer-relative. This works with files that
-already declare links. Creating a new link with Libraries +, relinking
-or locating a missing source, file watching, Save As, Web authoring and
-faithful Preview/export/share of the linked scene remain separate.
+## Connect a saved native Pen file
+
+Libraries + now opens the native file chooser for an eligible saved
+consumer `.pen`. Choose a real `.lib.pen` in the consumer directory
+or a contained subdirectory. An accepted choice mounts the source in
+Libraries and Components without modifying either file. File → Save
+writes the new import declaration and any supported canvas edits
+back to the same consumer. The source is never written. Cancel and
+invalid choices leave the active editor and file intact.
+
+For a first link, the canvas must still match the saved native file.
+Save any edits before linking. A staged link is separate from the
+canvas Undo history, so undoing an instance insertion does not make
+the unsaved link disappear or bypass the save prompt. This distinction
+is checked when switching, closing or refreshing tabs as well as on Save.
+
+The integrated fixed-target tests passed 19 file-format cases, nine
+native file-service cases, five shared asset panel cases, seven native
+asset event cases and 16 desktop tab cases. These include first linkage,
+wrong suffix, stale picker grants, cancel, Undo and ordinary Save.
+Those desktop cases inject only the chosen path at the OS chooser
+seam. The actual system chooser for this new action could not be driven
+in the latest session because the Mac relocked. The earlier full
+click/Save/reopen interaction concerns already-linked files.
+
+The production Web package still exposes the separate Import UI kit
+workflow but does not show the native Add linked Pen library control.
+Chrome replay verified both at 1298 and 820 CSS px widths, together with
+real same-document ref placement, Save and reopen. The package measured
+6,285,479 gzip bytes and zero `env.*` imports. SHA-256
+`520f79cf7f4345b7d7bb9c98f01365714e2e293abd28984db22ad38ea04b9d57`.
+
+Relinking or locating a missing source, file watching, Save As, Web
+file-backed authoring and faithful Preview/export/share of the linked
+scene remain separate.
 
 To try it with a spare copy, copy the entire
 `crates/op-pen-loader/fixtures/linked-pen/` directory and open its

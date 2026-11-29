@@ -187,6 +187,8 @@ for (const [width, height] of [[1298, 1029], [820, 760]]) {
 
       await ui.selectTab(1014);
       assert.equal(await ui.id(origin.id), undefined, 'Components controls must not live beneath Libraries');
+      assert.equal(await ui.named('Add linked Pen library', 'button'), undefined,
+        'Web must not advertise the native file-backed library picker');
       const kit = await ui.byName('Browse kit: OpenPencil Starter');
       await capture('libraries');
       await click(ui.point(kit));
