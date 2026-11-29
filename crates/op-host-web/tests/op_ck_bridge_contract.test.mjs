@@ -34,7 +34,7 @@ globalThis.window = { CanvasKitInit: globalThis.CanvasKitInit };
 entry.setImageCacheFactory(() => ({}));
 after(() => { for (const surface of surfaceForId.values()) surface.delete(); });
 
-// Bind the entry and own methods, including generated Fill and Goodies
+// Bind the entry and own methods, including Pen shader ports and Goodies
 // video. Compare arities as well as names and property ownership.
 const exports = `opCkBuildMeshGradientData:7 opCkCreateRuntimeEffectCache:1 opCkInit:1
   opCkMakeRuntimeShader:4 opCkMakeRuntimeShaderForRect:8 opCkNormalizeFontFamilyName:1
@@ -42,7 +42,7 @@ const exports = `opCkBuildMeshGradientData:7 opCkCreateRuntimeEffectCache:1 opCk
   opCkRuntimeEffectLocalMatrix:7 setAdaptiveContrastMaskFactory:2 setImageCacheFactory:1 setLinearBurnShader:1
   setPenSdfFillFactory:2 setTexturePipelineFactory:2`;
 const methods = `beginTextureLayer:0 finishTextureLayer:0 drawTextureShader:0 penFillTarget:0 drawGeneratedFill:3
-  filterTextureLayer:0 tryFillAdaptiveContrastMask:0
+  penEffectTarget:0 drawPenEffect:4 filterTextureLayer:0 tryFillAdaptiveContrastMask:0
   createExportSurface:2 withExportSurface:2 readExportSurface:3 deleteExportSurface:1 encodeFileSvgPng:1 validateFileSvgPng:1
   beginFrame:0 endFrame:0 setGoodiesVideoRepaint:1 drawGoodiesVideo:4
   clear:4 fillRect:8 strokeRect:9 fillRoundRect:9 fillDropShadow:10 fillRoundRectPerCorner:12
@@ -67,6 +67,9 @@ test('the CanvasKit entry and instance have the declared exports and draw method
   assert.deepEqual(Reflect.ownKeys(ck), Object.keys(ck));
   assert.equal(ck.penFillTarget(), null);
   assert.equal(ck.drawGeneratedFill(null, {}, () => assert.fail('no replay without a target')), false);
+  assert.equal(ck.penEffectTarget(), null);
+  assert.equal(ck.drawPenEffect(null, {}, () => assert.fail('no replay without a target'),
+    () => assert.fail('no backdrop clip without a target')), false);
   for (const [name, method] of Object.entries(ck)) {
     assert.equal(method.name, name);
     assert.deepEqual(Object.getOwnPropertyDescriptor(ck, name), {

@@ -5,13 +5,13 @@ import { webImageCacheFactory } from '/host/op_ck_image_cache.js';
 import { penSdfFillFactory } from '/host/op_ck_pen_sdf.js';
 import { texturePipelineFactory } from '/host/op_ck_texture_pipeline.js';
 
-const check = (condition, message) => { if (!condition) throw new Error(message); };
-const same = (value, expected, message) => check(JSON.stringify(value) === JSON.stringify(expected),
+export const check = (condition, message) => { if (!condition) throw new Error(message); };
+export const same = (value, expected, message) => check(JSON.stringify(value) === JSON.stringify(expected),
   `${message}: ${JSON.stringify(value)} ≠ ${JSON.stringify(expected)}`);
-const near = (value, expected, message, tolerance = 3) => check(value.every((n, i) => Math.abs(n - expected[i]) <= tolerance),
+export const near = (value, expected, message, tolerance = 3) => check(value.every((n, i) => Math.abs(n - expected[i]) <= tolerance),
   `${message}: ${value} vs ${expected} ±${tolerance}`);
 
-async function kernels() {
+export async function kernels() {
   const layout = [
     ['analytic', 8, []], ['seed', 2, ['coverage']], ['jump', 1, ['seeds']],
     ['distance', 2, ['seeds', 'coverage']], ['gaussian', 2, ['distanceLayer']], ['scharr', 0, ['distanceLayer']],
@@ -45,7 +45,7 @@ function passFor(dpr, { bounds, slots, types, analytic, frag, extents = [], opac
   };
 }
 
-function greenBitmap() {
+export function greenBitmap() {
   const pixel = document.createElement('canvas');
   pixel.width = 4;
   pixel.height = 4;
@@ -55,7 +55,7 @@ function greenBitmap() {
   return Uint8Array.from(atob(pixel.toDataURL().split(',')[1]), (char) => char.charCodeAt(0));
 }
 
-function reader(gl, h, dpr) {
+export function reader(gl, h, dpr) {
   // Only the fixture reads the backbuffer. The production port does not.
   return (x, y) => {
     const prior = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);

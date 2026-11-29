@@ -282,10 +282,19 @@ impl WidgetHost {
                             .is_some_and(|g| g.hiding_selection(&self.editor_state)),
                 );
                 canvas.set_node_drag_overlay(self.node_drag_overlay_for_paint());
-                let mut cx = PaintCx {
-                    backend: &mut *backend,
+                let paint = |backend: &mut dyn RenderBackend| {
+                    canvas.paint(&mut PaintCx { backend }, canvas_rect)
                 };
-                canvas.paint(&mut cx, canvas_rect);
+                #[cfg(all(feature = "canvaskit", target_arch = "wasm32"))]
+                {
+                    // Camera tracks can advance inside this paint, or override
+                    // the viewport for the return from presentation.
+                    let zoom =
+                        return_camera.map_or(self.editor_state.viewport.zoom, |camera| camera.zoom);
+                    crate::canvaskit::paint_editor_canvas_with_pen(backend, zoom, paint);
+                }
+                #[cfg(not(all(feature = "canvaskit", target_arch = "wasm32")))]
+                paint(backend);
             }
         }
 

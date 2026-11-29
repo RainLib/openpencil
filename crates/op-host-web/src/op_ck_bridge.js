@@ -248,6 +248,13 @@ export async function opCkInit(canvasId) {
     },
     draw: (p, field) => textures.drawShader(...p.bounds, p.zoom, p.sksl, p.names,
       p.values, p.arities, p.inputs, p.opacity, p.blend, p.textureExtents, field),
+    lowerScene: textures.lowerScene,
+    withScratchTarget: (target, replay) => {
+      const masks = inkMasks.length;
+      try { return textures.withScratchTarget(target, replay); }
+      finally { if (inkMasks.length > masks) inkMasks.length = masks; }
+    },
+    drawEffect: textures.drawPenEffect,
   });
   disposePenFillListener.get(el)?.();
   if (penFills) {
@@ -270,6 +277,10 @@ export async function opCkInit(canvasId) {
     drawTextureShader(...args) { return textures?.drawShader(...args) ?? false; },
     penFillTarget() { return penFills?.target() ?? null; },
     drawGeneratedFill(token, pass, replay) { return penFills?.draw(token, pass, replay) ?? false; },
+    penEffectTarget() { return penFills?.target('effect') ?? null; },
+    drawPenEffect(token, pass, replay, clipBackdrop) {
+      return penFills?.drawEffect(token, pass, replay, clipBackdrop) ?? false;
+    },
     filterTextureLayer(...args) { textures?.filter(...args); },
     tryFillAdaptiveContrastMask(...args) {
       return paintAdaptiveContrastMask?.(canvas, ...args) ?? false;
@@ -348,12 +359,14 @@ export async function opCkInit(canvasId) {
       // over later layers).
       while (canvas.getSaveCount() > 1) canvas.restore();
       inkMasks.length = 0;
+      textures?.resetLegacy();
       canvas.save();
       goodiesMovies?.beginFrame();
     },
     endFrame() {
       while (canvas.getSaveCount() > 1) canvas.restore();
       inkMasks.length = 0;
+      textures?.resetLegacy();
       surface.flush();
       if (goodiesMovies && !goodiesMovies.endFrame()) {
         goodiesMovies.dispose();

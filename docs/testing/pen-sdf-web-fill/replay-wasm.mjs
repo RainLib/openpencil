@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {until, withChrome} from '../../../tools/replay-layer-tree-browser.mjs';
 
 const fixture = new URL(process.argv[2]);
+const testName = process.argv[3] ?? 'pen_generated_fill_editor_painter_on_canvas_kit';
+assert.match(testName, /^pen_[a-z_]+$/);
 assert.equal(fixture.hostname, '127.0.0.1', 'use the local wasm-bindgen test origin');
 assert.equal(fixture.protocol, 'http:');
 assert.ok(fixture.port && !fixture.username && !fixture.password);
@@ -19,7 +21,7 @@ await withChrome(async ({cdp, js}) => {
   } finally {
     console.log(output);
   }
-  assert.match(output, /test .*pen_generated_fill_editor_painter_on_canvas_kit.* ok/);
+  assert.match(output, new RegExp(`test .*${testName}.* ok`));
   assert.match(output, /test result: ok\. 1 passed; 0 failed/);
   const renderer = await js(`(() => {
     const gl = document.createElement('canvas').getContext('webgl2');

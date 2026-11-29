@@ -114,7 +114,7 @@ impl CkInner {
                 self.host.paint_dyn(&mut self.backend, w, h);
             } else {
                 self.backend
-                    .paint_editor_with_pen_fills(|backend| self.host.paint_dyn(backend, w, h));
+                    .paint_mounted_editor(|backend| self.host.paint_dyn(backend, w, h));
             }
         });
         #[cfg(not(target_arch = "wasm32"))]

@@ -142,7 +142,11 @@ async fn pen_generated_fill_editor_painter_on_canvas_kit() {
 
         backend.begin_frame();
         backend.ck.clear(0.0, 0.0, 0.0, 1.0);
-        backend.paint_editor_with_pen_fills(|active| paint_fixture(active, &path, &analytic));
+        backend.paint_mounted_editor(|root| {
+            paint_editor_canvas_with_pen(root, 1.5, |active| {
+                paint_fixture(active, &path, &analytic)
+            })
+        });
         backend.end_frame();
         let active = frame_rgba(&id, width, height).to_vec();
         let mixed = pixel(&active, dpr, 38, 59);

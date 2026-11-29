@@ -319,48 +319,59 @@ export function createPenSdfMaterializer(CK, descriptors) {
   return { materialize, dispose };
 }
 
-// The generated Fill packet extends the ordinary positional texture ABI.
+// The Pen packets extend the ordinary positional texture ABI.
 // CanvasKit cannot reflect child names, so check the translated declarations
 // before constructing any positional child shader. Numeric uniforms are
 // checked again against the reflected effect by the shared shader binder.
-function fillPacket(pass) {
-  if (!pass || typeof pass.sksl !== 'string' || !Number.isFinite(pass.zoom) || pass.zoom <= 0
-      || !Number.isFinite(pass.opacity) || !Number.isInteger(pass.blend) || pass.blend < 0 || pass.blend > 17
-      || !(pass.tile instanceof Uint32Array) || pass.tile.length !== 2
-      || !pass.tile.every((axis) => axis > 0 && axis <= MAX_EDGE)) return false;
-  const bounds = uniformData(pass.bounds, 4);
-  const map = uniformData(pass.fieldToFragment, 4);
-  if (!bounds || bounds[2] <= 0 || bounds[3] <= 0 || !map || map[0] <= 0 || map[1] <= 0) return false;
+function shaderUniforms(pass) {
   if (!Array.isArray(pass.slots) || !Array.isArray(pass.textureExtents)
       || !(pass.inputs instanceof Uint32Array) || pass.inputs.length !== pass.slots.length * 3
-      || pass.textureExtents.length !== pass.slots.length) return false;
+      || pass.textureExtents.length !== pass.slots.length) return null;
   const emitted = pass.sksl.replace(/\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/g, ' ');
   const declared = Array.from(emitted.matchAll(/\buniform\s+shader\s+([A-Za-z_]\w*)\s*;/g), (m) => m[1]);
-  if (declared.length !== pass.slots.length || !declared.every((slot, i) => slot === pass.slots[i])) return false;
+  if (declared.length !== pass.slots.length || !declared.every((slot, i) => slot === pass.slots[i])) return null;
+  for (const [i, slot] of pass.slots.entries()) {
+    const extent = pass.textureExtents[i];
+    if (pass.inputs[3 * i] > 3 || (extent != null && extent !== `${slot}_texelExtent`)) return null;
+  }
   if (!Array.isArray(pass.names) || !(pass.values instanceof Float32Array)
       || !(pass.arities instanceof Uint32Array) || pass.arities.length !== pass.names.length
-      || !pass.values.every(Number.isFinite)) return false;
+      || !pass.values.every(Number.isFinite)) return null;
   const uniforms = new Map();
   let cursor = 0;
   for (const [i, name] of pass.names.entries()) {
     const count = pass.arities[i];
-    if (typeof name !== 'string' || uniforms.has(name) || !count || cursor + count > pass.values.length) return false;
+    if (typeof name !== 'string' || uniforms.has(name) || !count || cursor + count > pass.values.length) return null;
     uniforms.set(name, pass.values.subarray(cursor, cursor + count));
     cursor += count;
   }
-  if (cursor !== pass.values.length) return false;
-  const size = uniforms.get('size');
-  const coverageMap = uniformData(pass.paintToCapture, 4);
-  const near = (a, b) => Math.abs(a - b) <= 1e-5 * Math.max(1, Math.abs(b));
+  return cursor === pass.values.length ? uniforms : null;
+}
+
+const inside = (n, limit) => Number.isFinite(n) && n >= 0 && n <= limit;
+const blendCode = (n) => Number.isInteger(n) && inside(n, 17);
+const tileSize = (v, max) => v instanceof Uint32Array && v.length === 2 && v.every(n => n > 0 && n <= max);
+const near = (a, b) => Math.abs(a - b) <= 1e-5 * Math.max(1, Math.abs(b));
+const positiveMap = (v) => uniformData(v, 4) && v[0] > 0 && v[1] > 0;
+const asMatrix = ([sx, sy, tx, ty]) => [sx, 0, tx, 0, sy, ty, 0, 0, 1];
+function validDraw(pass) {
+  return pass && typeof pass.sksl === 'string' && Number.isFinite(pass.zoom) && pass.zoom > 0
+    && Number.isFinite(pass.opacity) && uniformData(pass.bounds, 4) && pass.bounds[2] > 0 && pass.bounds[3] > 0;
+}
+
+function fillPacket(pass) {
+  if (!validDraw(pass) || !blendCode(pass.blend) || !tileSize(pass.tile, MAX_EDGE)
+      || !positiveMap(pass.fieldToFragment) || !positiveMap(pass.paintToCapture)) return false;
+  const {bounds, fieldToFragment: map, paintToCapture: coverageMap} = pass;
+  const uniforms = shaderUniforms(pass);
+  const size = uniforms?.get('size');
   if (size?.length !== 2 || !size.every((length, axis) => length > 0
       && near(length * pass.zoom, bounds[axis + 2]) && near(map[axis] * pass.tile[axis], length))
-      || !coverageMap || !size.every((length, axis) => coverageMap[axis] > 0
-        && near(coverageMap[axis] * length, pass.tile[axis]))) return false;
+      || !size.every((length, axis) => near(coverageMap[axis] * length, pass.tile[axis]))) return false;
   let generated = false;
   for (const [i, slot] of pass.slots.entries()) {
     const kind = pass.inputs[3 * i];
     const extent = pass.textureExtents[i];
-    if (kind > 3 || (extent != null && extent !== `${slot}_texelExtent`)) return false;
     if (kind === 3) {
       generated = true;
       // A fill's full logical and visual rects coincide. R240 supplies the
@@ -374,11 +385,49 @@ function fillPacket(pass) {
   return generated;
 }
 
+function effectPacket(pass, replay, clip) {
+  if (!validDraw(pass) || !inside(pass.opacity, 1) || typeof pass.receiver !== 'string' || !pass.receiver
+      || !Number.isSafeInteger(pass.cutIndex) || pass.cutIndex < 0 || typeof pass.outer !== 'boolean'
+      || !inside(pass.rootOpacity, 1) || !blendCode(pass.rootBlend)
+      || !Number.isFinite(pass.backdropSigma) || pass.backdropSigma < 0
+      || (!pass.outer && (pass.backdropSigma !== 0 || pass.rootOpacity !== 1 || pass.rootBlend !== 0))
+      || (pass.backdropSigma > 0) !== (typeof clip === 'function')
+      || !uniformData(pass.logicalOrigin, 2) || !tileSize(pass.captureTile, 2048)
+      || !positiveMap(pass.paintToCapture) || !positiveMap(pass.objectToFragment)) return null;
+  const uniforms = shaderUniforms(pass);
+  const size = uniforms?.get('size');
+  if (size?.length !== 2 || !size.every(n => n > 0)) return null;
+  let needsSource = false, needsField = false, needsLower = pass.backdropSigma > 0;
+  for (const [i, extent] of pass.textureExtents.entries()) {
+    const kind = pass.inputs[3 * i];
+    needsSource ||= kind === 0 || kind === 3;
+    needsField ||= kind === 3;
+    needsLower ||= kind === 1;
+    if (extent != null && (kind === 0 || kind === 3)) {
+      // Rust supplies the virtual logical extent, which need not equal the
+      // storage extent (or even round to a nonzero value on a thin axis).
+      const named = uniforms.get(extent);
+      if (named?.length !== 2 || !named.every(n => Number.isInteger(n) && inside(n, 1 << 24))) return null;
+    }
+  }
+  if (needsSource !== (typeof replay === 'function')) return null;
+  if (needsField && (!tileSize(pass.tile, MAX_EDGE) || !positiveMap(pass.fieldToFragment)
+      || !uniformData(pass.distanceUniforms, 2))) return null;
+  return { size, needsSource, needsField, needsLower };
+}
+
+const sameNumbers = (a, b) => a.length === b.length && a.every((n, i) => n === b[i]);
+const sameDomain = (child, parent) => child.zoom === parent.zoom
+  && sameNumbers(child.bounds, parent.bounds) && sameNumbers(child.logicalOrigin, parent.logicalOrigin)
+  && sameNumbers(child.captureTile, parent.captureTile) && sameNumbers(child.paintToCapture, parent.paintToCapture)
+  && sameNumbers(child.objectToFragment, parent.objectToFragment);
+
 // Mounted bridge integration. A token is valid only for the exact live
 // surface/canvas on which it was minted. Replay briefly switches the same
 // bridge so Rust's real vector/text Painter methods address the new target.
 export function createPenSdfFillRenderer(CK, api, descriptors) {
   const targets = new WeakMap();
+  const replays = [];
   let materializer = null;
   let context = null;
   let epoch = 0;
@@ -393,7 +442,7 @@ export function createPenSdfFillRenderer(CK, api, descriptors) {
     api.clearShaders();
   }
 
-  function target() {
+  function target(kind = 'fill') {
     if (disposed || replaying || !api.hasColorTarget()) return null;
     const gl = api.context();
     const active = api.target();
@@ -401,54 +450,60 @@ export function createPenSdfFillRenderer(CK, api, descriptors) {
       if (context) invalidate();
       return null;
     }
-    if (!CK.ColorType.RGBA_F16 || !active.surface?.reportBackendTypeIsGPU()) return null;
+    if ((kind === 'fill' && !CK.ColorType.RGBA_F16) || !active.surface?.reportBackendTypeIsGPU()) return null;
     if (context && context !== gl) invalidate();
     context = gl;
     const token = {};
-    targets.set(token, { ...active, gl, epoch });
+    targets.set(token, { ...active, gl, epoch, kind });
     return token;
+  }
+
+  const contextLive = (saved) => saved.epoch === epoch && saved.gl === context && !saved.gl.isContextLost();
+  function isActive(saved) {
+    const active = api.target();
+    return contextLive(saved) && api.hasColorTarget()
+      && active.surface === saved.surface && active.canvas === saved.canvas;
+  }
+  function withoutCapability(run) {
+    replaying = true;
+    try { return run(); }
+    finally { replaying = false; }
+  }
+  function materialize(surface, request) {
+    materializer ??= createPenSdfMaterializer(CK, descriptors);
+    return materializer.materialize(surface, request);
+  }
+  function makeStage(surface, width, height) {
+    const colorSpace = surface.imageInfo().colorSpace;
+    try {
+      return surfaceFor(surface, CK, {width, height, colorSpace,
+        colorType: CK.ColorType.RGBA_8888, alphaType: CK.AlphaType.Premul}, true);
+    } finally { release(colorSpace); }
   }
 
   function draw(token, pass, replay) {
     const saved = targets.get(token);
-    if (!saved || disposed || replaying) return false;
-    const contextLive = () => saved.epoch === epoch && saved.gl === context && !saved.gl.isContextLost();
-    const live = () => {
-      const active = api.target();
-      return contextLive() && api.hasColorTarget()
-        && active.surface === saved.surface && active.canvas === saved.canvas;
-    };
+    if (saved?.kind !== 'fill' || disposed || replaying) return false;
+    const live = () => isActive(saved);
     let coverage = null;
     let field = null;
     try {
       if (!live() || !fillPacket(pass)) return false;
       const [width, height] = pass.tile;
-      const request = { width, height, isContextLost: () => !contextLive() };
+      const request = { width, height, isContextLost: () => !contextLive(saved) };
       if (pass.analytic != null) {
         request.analytic = pass.analytic;
       } else {
         if (typeof replay !== 'function') return false;
         coverage = capturePenContent(CK, saved.surface, {
           ...request, paintToCapture: pass.paintToCapture,
-        }, (canvas, surface) => {
-          replaying = true;
-          try {
-            api.useTarget({ surface, canvas });
-            return replay();
-          } finally {
-            api.useTarget(saved);
-            replaying = false;
-          }
-        });
+        }, (canvas, surface) => api.withScratchTarget({surface, canvas}, () => withoutCapability(replay)));
         if (!coverage || !live()) return false;
         request.coverage = { image: coverage, distanceUniforms: pass.distanceUniforms };
       }
-      materializer ??= createPenSdfMaterializer(CK, descriptors);
-      field = materializer.materialize(saved.surface, request);
+      field = materialize(saved.surface, request);
       if (!field || !live()) return false;
-      const [sx, sy, tx, ty] = pass.fieldToFragment;
-      const matrix = [sx, 0, tx, 0, sy, ty, 0, 0, 1];
-      return api.draw(pass, { image: field, matrix, live });
+      return api.draw(pass, { image: field, matrix: asMatrix(pass.fieldToFragment), live });
     } catch (_error) {
       return false;
     } finally {
@@ -458,12 +513,72 @@ export function createPenSdfFillRenderer(CK, api, descriptors) {
     }
   }
 
+  function drawEffect(token, pass, replay, clip) {
+    const saved = targets.get(token);
+    if (saved?.kind !== 'effect' || disposed || replaying) return false;
+    const live = () => isActive(saved);
+    const isContextLost = () => !contextLive(saved);
+    let lower = null, ownsLower = false, object = null, field = null;
+    try {
+      if (!live()) return false;
+      const checked = effectPacket(pass, replay, clip);
+      if (!checked) return false;
+      const frame = replays.at(-1);
+      if (!pass.outer) {
+        if (frame?.surface !== saved.surface || frame.canvas !== saved.canvas
+            || frame.pass.receiver !== pass.receiver || frame.pass.cutIndex <= pass.cutIndex
+            || !sameDomain(pass, frame.pass)) return false;
+        lower = frame.lower;
+      } else if (!frame) {
+        lower = api.lowerScene(saved, pass);
+        ownsLower = true;
+      }
+      // An unrelated descendant inside Object has no independent visible
+      // lower scene. It cannot borrow the enclosing receiver's backdrop.
+      if (checked.needsLower && !lower?.getImage()) return false;
+      if (checked.needsSource) {
+        const [width, height] = pass.captureTile;
+        object = capturePenContent(CK, saved.surface, {
+          width, height, paintToCapture: pass.paintToCapture, isContextLost,
+        }, (canvas, surface) => {
+          replays.push({canvas, surface, pass, lower});
+          try {
+            return api.withScratchTarget({canvas, surface}, () => replay() === true);
+          } finally { replays.pop(); }
+        });
+        if (!object || !live()) return false;
+      }
+      if (checked.needsField) {
+        const [width, height] = pass.tile;
+        field = materialize(saved.surface, {width, height, isContextLost,
+          coverage: {image: object, distanceUniforms: pass.distanceUniforms, mipmapped: true},
+        });
+        if (!field || !live()) return false;
+      }
+      return api.drawEffect(pass, {
+        size: checked.size, lower, live,
+        object: object && {image: object, matrix: asMatrix(pass.objectToFragment)},
+        field: field && {image: field, matrix: asMatrix(pass.fieldToFragment)},
+        clipBackdrop: clip && (() => withoutCapability(clip)),
+        clipTarget: api.withScratchTarget,
+        makeStage,
+      });
+    } catch (_error) {
+      return false;
+    } finally {
+      release(field);
+      release(object);
+      if (ownsLower) lower?.dispose();
+      if (saved.epoch === epoch && saved.gl.isContextLost()) invalidate();
+    }
+  }
+
   function dispose() {
     disposed = true;
     invalidate();
   }
 
-  return { target, draw, invalidate, dispose };
+  return { target, draw, drawEffect, invalidate, dispose };
 }
 
 export function penSdfFillFactory() { return createPenSdfFillRenderer; }

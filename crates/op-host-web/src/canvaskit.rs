@@ -48,6 +48,8 @@ mod mount_keyboard;
 mod node_drag_pointer;
 mod ops;
 #[cfg(all(feature = "canvaskit", target_arch = "wasm32"))]
+mod pen_effect;
+#[cfg(all(feature = "canvaskit", target_arch = "wasm32"))]
 mod pen_sdf;
 #[cfg(test)]
 mod tests;
@@ -56,6 +58,8 @@ mod texture;
 pub use backend::{init_backend, CanvasKitBackend};
 pub use bindings::OpCk;
 pub use measure::BrowserMeasure;
+#[cfg(all(feature = "canvaskit", target_arch = "wasm32"))]
+pub(crate) use pen_sdf::paint_editor_canvas_with_pen;
 
 /// Mount the full editor chrome on `canvas_id`, rendered via CanvasKit on the
 /// GPU, with mouse / wheel / keyboard interactivity. Builds the shared
