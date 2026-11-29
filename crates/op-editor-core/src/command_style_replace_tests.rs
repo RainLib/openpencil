@@ -33,6 +33,7 @@ fn styled_state() -> crate::EditorState {
             cap: None,
             dash_pattern: None,
             dash_offset: None,
+            dash_placement: None,
             fill: Some(vec![solid_fill("#222222")]),
         });
         r.container.corner_radius = Some(CornerRadius::Uniform(8.0));

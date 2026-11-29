@@ -1,15 +1,19 @@
 //! Vector stroke geometry for an explicitly side-fitted box.
 //!
-//! Ordinary SVG dashes have a continuous perimeter phase. A caller must
-//! obtain an explicit fitting policy before using this alternative.
+//! Ordinary SVG dashes have a continuous perimeter phase. Only a stroke
+//! with the resolved typed policy can use this alternative.
 
 mod geometry;
+#[cfg(test)]
+mod native_tests;
 #[cfg(test)]
 mod tests;
 
 use self::geometry::DashPath;
 use crate::layout_scene::{NodeKind, SceneNode, SceneStrokeAlign};
-use crate::render_backend::{PathStrokeCap, PathStrokeJoin, PatternedPath, StrokePattern};
+use crate::render_backend::{
+    PathDashPlacement, PathStrokeCap, PathStrokeJoin, PatternedPath, StrokePattern,
+};
 use crate::{Color, Point2D, Rect, RenderBackend};
 
 /// One open subpath per dash, in document units relative to the box origin.
@@ -21,12 +25,14 @@ pub struct FittedRectStroke {
 }
 
 impl FittedRectStroke {
-    /// Prepare an already opted-in rectangle or frame. This checks geometry
-    /// and style eligibility, not the policy. A two-number array and zero
-    /// phase alone are never evidence of an opt-in.
+    /// Prepare an opted-in rectangle or frame when its resolved style and
+    /// geometry are in the supported slice.
     pub fn for_opted_in_box(node: &SceneNode) -> Option<Self> {
         let stroke = node.stroke?;
         let style = node.stroke_pattern.as_ref()?;
+        if !matches!(style.placement(), PathDashPlacement::BoxSideFit) {
+            return None;
+        }
         let &[dash, gap] = style.intervals() else {
             return None;
         };

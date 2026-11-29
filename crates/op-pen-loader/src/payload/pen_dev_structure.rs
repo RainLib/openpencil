@@ -1,6 +1,6 @@
 //! Structural compatibility for native pen.dev documents. Visit the source
-//! tree before page lifting or paint conversion so diagnostics retain the
-//! original locations and unsupported layers cannot abort schema loading.
+//! tree before page lifting so diagnostics retain the original locations and
+//! flat strokes can be interpreted using the original layer kind.
 
 use super::compatibility::drop_json_value_iteratively;
 use super::{PenDevImportDiagnostic, PenDevImportIssue};
@@ -222,6 +222,9 @@ impl LayerRepair<'_> {
 
     fn repair_layer(&mut self, map: &mut Map<String, Value>, path: &str, scope: LayerScope) {
         let kind = map.get("type").and_then(Value::as_str);
+        // Keep the native kind, not a Frame synthesized for an unsupported
+        // layer. Linked overrides arrive here after the component is resolved.
+        let fit_box = matches!(kind, Some("rectangle" | "frame"));
         let issue = match kind {
             Some("script") => Some(PenDevImportIssue::ScriptFrame),
             Some("browser") => Some(PenDevImportIssue::BrowserFrame),
@@ -299,6 +302,7 @@ impl LayerRepair<'_> {
             map.insert("layout".into(), json!("none"));
             self.changed = true;
         }
+        self.changed |= super::pen_dev_compat::convert_stroke(map, fit_box);
     }
 
     fn warn(&mut self, map: &Map<String, Value>, path: &str, issue: PenDevImportIssue) {

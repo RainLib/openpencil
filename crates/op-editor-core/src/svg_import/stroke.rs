@@ -110,6 +110,7 @@ impl SvgStroke {
             cap: Some(self.cap.clone().unwrap_or(StrokeCap::None)),
             dash_pattern,
             dash_offset,
+            dash_placement: None,
             fill: Some(vec![fill]),
         })
     }

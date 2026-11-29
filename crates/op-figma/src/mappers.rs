@@ -314,6 +314,7 @@ pub fn map_figma_stroke(node: &FigValue) -> Option<PenStroke> {
         cap: map_stroke_cap(node.get_str("strokeCap")),
         dash_pattern,
         dash_offset: None,
+        dash_placement: None,
         // `mapFigmaFills` re-applies the visible filter — harmless.
         fill: map_figma_fills(Some(stroke_paints)),
     })

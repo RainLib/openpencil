@@ -28,7 +28,7 @@ pub use jian_widgets::painter::{
     TextureShader,
 };
 pub use jian_widgets::stroke_pattern::{
-    PathStrokeCap, PathStrokeJoin, PatternedPath, StrokePattern,
+    PathDashPlacement, PathStrokeCap, PathStrokeJoin, PatternedPath, StrokePattern,
 };
 
 /// Internal destination blender for the editor's adaptive coverage mask.

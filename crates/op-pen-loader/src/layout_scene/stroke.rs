@@ -8,25 +8,43 @@ use jian_scene::layout_scene::{SceneStroke, SceneStrokeAlign};
 use op_editor_core::scene_vars::VariableTable;
 
 use crate::payload::{NodePayload, StrokePayload};
-use jian_ops_schema::style::{StrokeCap, StrokeJoin};
-use op_editor_core::render_backend::{PathStrokeCap, PathStrokeJoin, StrokePattern};
+use jian_ops_schema::style::{StrokeCap, StrokeDashPlacement, StrokeJoin};
+use op_editor_core::render_backend::{
+    PathDashPlacement, PathStrokeCap, PathStrokeJoin, StrokePattern,
+};
 
 pub(super) fn scene_stroke_pattern(node: &NodePayload) -> Option<StrokePattern> {
     let data = node.stroke.as_ref()?.pattern.as_ref()?;
+    let box_policy = matches!(
+        data.placement.as_ref(),
+        Some(StrokeDashPlacement::BoxSideFit)
+    ) && matches!(node.kind.as_str(), "rect" | "frame");
     let cap = match data.cap {
         Some(StrokeCap::None) => PathStrokeCap::Butt,
         Some(StrokeCap::Square) => PathStrokeCap::Square,
+        None if box_policy => PathStrokeCap::Butt,
         Some(StrokeCap::Round) | None => PathStrokeCap::Round,
     };
     let join = match data.join {
         Some(StrokeJoin::Miter) => PathStrokeJoin::Miter,
         Some(StrokeJoin::Bevel) => PathStrokeJoin::Bevel,
+        None if box_policy => PathStrokeJoin::Miter,
         Some(StrokeJoin::Round) | None => PathStrokeJoin::Round,
     };
     if data.intervals.is_empty() {
         matches!(node.kind.as_str(), "path" | "line").then(|| StrokePattern::solid(cap, join))
     } else {
-        StrokePattern::new(&data.intervals, data.phase, cap, join)
+        let pattern = StrokePattern::new(&data.intervals, data.phase.unwrap_or(0.0), cap, join)?;
+        // A one-entry array can become a pair after normalization. Admit
+        // only the authored positive pair and an absent (not zero) offset.
+        if box_policy
+            && data.phase.is_none()
+            && matches!(data.intervals.as_slice(), [dash, gap] if *dash > 0.0 && *gap > 0.0)
+        {
+            Some(pattern.with_placement(PathDashPlacement::BoxSideFit))
+        } else {
+            Some(pattern)
+        }
     }
 }
 

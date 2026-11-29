@@ -16,8 +16,13 @@ fn box_node(w: f32, h: f32, radius: f32) -> SceneNode {
         0.0,
         PathStrokeCap::Butt,
         PathStrokeJoin::Miter,
-    );
+    )
+    .map(opt_in);
     node
+}
+
+fn opt_in(style: StrokePattern) -> StrokePattern {
+    style.with_placement(PathDashPlacement::BoxSideFit)
 }
 
 fn pair(s: &str) -> [f32; 2] {
@@ -183,7 +188,8 @@ fn svg_and_painter_share_exact_dashes_and_keep_inset_tight_bounds_in_place() {
         0.0,
         PathStrokeCap::Butt,
         PathStrokeJoin::Miter,
-    );
+    )
+    .map(opt_in);
     let fit = FittedRectStroke::for_opted_in_box(&node).unwrap();
     let [l, t, r, b] = fit.path.bounds;
     assert!(l > 0.0 && t > 0.0 && r < 40.0 && b < 40.0);
@@ -251,7 +257,7 @@ fn unsupported_stroke_styles_and_degenerate_geometry_do_not_prepare() {
             PathStrokeJoin::Miter,
         ),
     ] {
-        node.stroke_pattern = StrokePattern::new(intervals, phase, cap, join);
+        node.stroke_pattern = StrokePattern::new(intervals, phase, cap, join).map(opt_in);
         assert!(fit(&node).is_none());
     }
     let mut node = box_node(154.0, 103.0, 13.0);
@@ -279,7 +285,11 @@ fn svg_appearance_import_keeps_the_editable_rect_and_continuous_phase() {
     use jian_ops_schema::node::PenNode;
     use op_editor_core::{EditorState, NodeId, PenNodeExt};
 
-    for (offset, phase) in [("", None), (r#" stroke-dashoffset="3""#, Some(3.0))] {
+    for (offset, phase) in [
+        ("", None),
+        (r#" stroke-dashoffset="0""#, Some(0.0)),
+        (r#" stroke-dashoffset="3""#, Some(3.0)),
+    ] {
         let input = format!(
             r##"<svg width="200" height="200" xmlns="http://www.w3.org/2000/svg">
             <rect width="154" height="103" rx="13" fill="none" stroke="#f24919"
@@ -299,17 +309,21 @@ fn svg_appearance_import_keeps_the_editable_rect_and_continuous_phase() {
             (node.width_px(), node.height_px()),
             (Some(154.0), Some(103.0))
         );
-        assert_eq!(rect.container.stroke.as_ref().unwrap().dash_offset, phase);
+        let stroke = rect.container.stroke.as_ref().unwrap();
+        assert_eq!(stroke.dash_offset, phase);
+        assert!(stroke.dash_placement.is_none());
         let id = NodeId::new(node.id_str());
-        state.set_single_selection(id);
         let scene = op_pen_loader::editor_state_to_active_page_export_layout_scene(&state);
+        let projected = scene.active_page().unwrap().find(id.as_str()).unwrap();
+        assert!(FittedRectStroke::for_opted_in_box(projected).is_none());
+        state.set_single_selection(id);
         let svg =
             serialize_editor_file_svg(&state, scene, |_| panic!("vector stroke was rasterized"))
                 .unwrap();
         assert!(svg.contains("<rect"), "{svg}");
         assert!(svg.contains(r#"width="154" height="103" rx="13""#), "{svg}");
         assert!(svg.contains(r#"stroke-dasharray="17 10""#), "{svg}");
-        if phase.is_some() {
+        if phase.is_some_and(|offset| offset != 0.0) {
             assert!(svg.contains(r#"stroke-dashoffset="3""#), "{svg}");
         } else {
             assert!(!svg.contains("stroke-dashoffset"), "{svg}");

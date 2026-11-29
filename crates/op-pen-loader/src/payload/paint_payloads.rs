@@ -7,7 +7,7 @@
 //! resolving.
 
 use jian_ops_schema::style::{
-    LinearBoxGeometry, RadialBoxGeometry, ShaderTexture, StrokeCap, StrokeJoin,
+    LinearBoxGeometry, RadialBoxGeometry, ShaderTexture, StrokeCap, StrokeDashPlacement, StrokeJoin,
 };
 use serde::{Deserialize, Serialize};
 
@@ -36,7 +36,11 @@ pub struct StrokePayload {
 #[derive(Debug, Serialize, Deserialize)]
 pub struct StrokePatternPayload {
     pub intervals: Vec<f32>,
-    pub phase: f32,
+    /// Authored phase, before normalization. Explicit zero is not absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phase: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placement: Option<StrokeDashPlacement>,
     pub cap: Option<StrokeCap>,
     pub join: Option<StrokeJoin>,
 }

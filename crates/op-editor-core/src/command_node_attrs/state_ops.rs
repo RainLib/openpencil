@@ -189,6 +189,7 @@ impl EditorState {
                         cap: None,
                         dash_pattern: None,
                         dash_offset: None,
+                        dash_placement: None,
                         fill: None,
                     });
                 }
@@ -234,6 +235,7 @@ impl EditorState {
                     cap: None,
                     dash_pattern: None,
                     dash_offset: None,
+                    dash_placement: None,
                     fill: None,
                 });
             }

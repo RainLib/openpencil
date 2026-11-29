@@ -179,6 +179,7 @@ pub(super) fn map_stroke(style: &ComputedStyle, context: &mut MapCtx<'_>) -> Opt
         cap: None,
         dash_pattern,
         dash_offset: None,
+        dash_placement: None,
         fill: Some(vec![solid_fill(color, None)]),
     })
 }

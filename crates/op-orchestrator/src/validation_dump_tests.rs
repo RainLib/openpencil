@@ -350,6 +350,7 @@ fn dump_stroke() {
                 cap: None,
                 dash_pattern: None,
                 dash_offset: None,
+                dash_placement: None,
                 fill: Some(vec![PenFill::Solid(SolidFillBody {
                     color: "#0000FF".to_string(),
                     explain: None,

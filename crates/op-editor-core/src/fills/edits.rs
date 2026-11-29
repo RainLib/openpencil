@@ -315,6 +315,7 @@ pub fn set_primary_stroke_hex(node: &mut PenNode, hex: &str) -> bool {
         cap: None,
         dash_pattern: None,
         dash_offset: None,
+        dash_placement: None,
         fill: None,
     });
     let fills = stroke.fill.get_or_insert_with(Vec::new);

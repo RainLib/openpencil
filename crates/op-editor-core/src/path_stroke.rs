@@ -135,6 +135,7 @@ fn edit_slot(slot: &mut Option<PenStroke>, edit: Edit) -> bool {
                 cap: None,
                 dash_pattern: None,
                 dash_offset: None,
+                dash_placement: None,
                 fill: Some(vec![PenFill::Solid(SolidFillBody {
                     color: "#000000".into(),
                     explain: None,

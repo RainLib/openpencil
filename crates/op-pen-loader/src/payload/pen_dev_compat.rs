@@ -28,6 +28,7 @@
 //! issue reporter verified against pen.dev's own PNG exports.
 
 use super::PenDevImportDiagnostic;
+use jian_ops_schema::style::StrokeDashPlacement;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
@@ -203,7 +204,6 @@ fn convert_node(map: &mut Map<String, Value>) -> bool {
         map.remove("enabled");
         changed = true;
     }
-    changed |= convert_stroke(map);
     changed |= convert_effects(map);
     if let Some(fill) = map.get_mut("fill") {
         changed |= convert_paints(fill);
@@ -211,8 +211,10 @@ fn convert_node(map: &mut Map<String, Value>) -> bool {
     changed
 }
 
-/// Fold pen.dev's flat stroke fields into the `.op` stroke object.
-fn convert_stroke(map: &mut Map<String, Value>) -> bool {
+/// Fold pen.dev's flat stroke fields into the `.op` stroke object. Use the
+/// original layer kind to distinguish the native side-fitting contract from
+/// a canonical stroke or generated frame.
+pub(super) fn convert_stroke(map: &mut Map<String, Value>, fit_box: bool) -> bool {
     let width = map.remove("strokeWidth");
     let align = map.remove("strokeAlignment");
     let cap = map.remove("strokeLinecap");
@@ -256,6 +258,7 @@ fn convert_stroke(map: &mut Map<String, Value>) -> bool {
     }
     if let Some(Value::Array(intervals)) = dash {
         let mut positive = false;
+        let mut cycle = 0.0_f32;
         let valid = intervals.iter().all(|value| {
             let Some(n) = value
                 .as_f64()
@@ -264,10 +267,17 @@ fn convert_stroke(map: &mut Map<String, Value>) -> bool {
                 return false;
             };
             positive |= n > 0.0;
+            cycle += n as f32;
             true
         });
         if valid && positive {
             stroke.insert("dashPattern".to_string(), Value::Array(intervals));
+            if fit_box && cycle.is_finite() && cycle > 0.0 {
+                stroke.insert(
+                    "dashPlacement".into(),
+                    json!(StrokeDashPlacement::BoxSideFit),
+                );
+            }
         }
     }
     map.insert("stroke".to_string(), Value::Object(stroke));

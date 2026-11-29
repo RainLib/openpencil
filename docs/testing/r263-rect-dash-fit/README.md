@@ -1,6 +1,6 @@
 # R263 · Rectangle side-fitted dash geometry
 
-This change supplies the vector geometry, a shared native/CanvasKit painter adapter, and an SVG stroke writer. None is selected implicitly by the editor. Standard SVG Appearance import, authored phase, and the editable rectangle dimensions and radius are unchanged.
+The native Pen file loader now carries side-fit provenance through the shared native/CanvasKit painter and SVG writer. Standard SVG Appearance import, authored phase, and editable box dimensions and radius are unchanged.
 
 ## R262 evidence and implemented model
 
@@ -16,13 +16,13 @@ For a uniform radius `r`, the distance from the midpoint of one corner to the mi
 
 This is a model supported by the measured poses and the centerline runs, not a pixel-exact reproduction of Pen's antialiasing or evidence about all sizes. The measured slice is one positive Dash/Gap pair, a uniform weight and radius, and Center / None / Miter. The reusable adapter accepts a resolved Rectangle or Frame box, but there is no Frame authoring or paint parity claim. Custom arrays, unequal radii, asymmetric weights, other caps/joins and positions are not enabled here.
 
-## Canonical activation route
+## File and render routing
 
-1. Coordinate a `vendor/jian` revision. `jian-ops-schema/src/style.rs::PenStroke` has only `dash_pattern` and `dash_offset` for placement. An omitted phase means legacy or ordinary SVG phase zero as well as a possible native stroke. Neither the number of intervals, explicit Center alignment, document extension, nor editor-only metadata is a durable per-stroke discriminator. Add an optional typed `dashPlacement` enum to `PenStroke` with stroke-continuous behavior for absence and an explicit box-side-fit variant. Update schema bindings and direct stroke constructors. Test save/reopen, edits, copy/undo and ref projection with the field, while retaining dimension/radius authoring and no-field serialization for existing documents.
-2. Stamp the variant only with reliable provenance. The native source hook is `crates/op-pen-loader/src/payload/pen_dev_compat.rs::convert_stroke`, reached after `is_pen_dev_document`. That converter currently maps `strokeDash` to `dashPattern`. The official format defines the explicitly authored flat `strokeDash` on a native rectangle or frame as fitted to each side, so that source field and known node kind can opt in without guessing from a plain canonical pair. `crates/op-editor-core/src/svg_import/stroke.rs::SvgStroke::resolve` must continue writing the default policy with the existing SVG Appearance offset semantics. At projection, require the original positive two-element array and no authored phase for the first opt-in slice, before pattern normalization. [Pen format](https://docs.pen.dev/for-developers/the-pen-format)
-3. Carry the typed policy through `style_payload.rs::stroke_to_payload`, `payload.rs::StrokePatternPayload`, and `layout_scene/stroke.rs::scene_stroke_pattern`. An additive defaulted mode on Jian's `jian-widgets/src/stroke_pattern.rs::StrokePattern` carries it with the resolved `SceneNode::stroke_pattern` to both renderers and all SVG entry points, rather than requiring a node-ID sidecar that selected SVG output cannot see. Keep the nominal continuous pattern intact for fallback if a scene cannot fit.
-4. In `crates/op-editor-ui/src/widgets/canvas_stroke_pattern.rs::paint_rect`, branch on the explicit mode before the existing continuous perimeter. Call `rect_dash_fit::FittedRectStroke::for_opted_in_box(node)` with current scene dimensions and use `paint` with the centerline box origin, zoom and resolved stroke color. The painted geometry is already segmented, so `PatternedPath` uses a solid Butt/Miter pattern and the actual tight bounds of the dash centerlines, not the full box. The native Skia and CanvasKit implementations can stay unchanged. Keep standard placement as the fallback and do not branch in Path or line painting.
-5. In `crates/op-editor-ui/src/svg_export.rs::emit_node`, resolve the same explicit policy for rectangles and frames. For a leaf, emit `emit_rect_fill` followed by `FittedRectStroke::append_svg_stroke` instead of the regular `emit_rect` stroke. For a frame or rectangle with children, keep the existing fill → clipped children → stroke overlay order and replace only the deferred `emit_rect_stroke_overlay` for eligible geometry after the child clip has been closed. The fitted stroke is one vector `<path>` with `fill="none"`, no raster patch, and no dash effect. Continue emitting ordinary `<rect stroke-dasharray …>` and the author's dash offset for everything else.
+The Pen schema specifies side fitting for flat `strokeDash` on Rectangles and Frames. The compatibility loader records `stroke.dashPlacement: "boxSideFit"` only when it normalizes a valid flat array on one of those original native types. Qualified linked overrides use the same normalization after resolving the concrete layer. Synthetic frames made from unsupported source types, unresolved or type-less overrides, and canonical `dashPattern` alone do not acquire the marker. Already explicit canonical placements survive the typed save and migration paths. [The Pen format](https://docs.pen.dev/for-developers/the-pen-format#typescript-schema)
+
+The layout payload retains the optional authored offset, not just the normalized phase. An explicit offset, including zero or a full period, keeps the nominal continuous stroke without removing the authored canonical value. SVG output still omits a redundant zero offset. Only an original positive two-element array with no authored offset can reach the first fitted adapter. Native-box defaults are Butt/Miter when omitted. Unmarked `.op` strokes and ordinary SVG keep their existing defaults and continuous geometry.
+
+The shared canvas rectangle/frame painter and the vector SVG leaf and deferred overlay branches consume the same `FittedRectStroke`. They retain fill and child clip order. A fitted SVG stroke is one vector `<path>` containing joined dash subpaths, with neither a dash effect nor a raster patch. Ineligible styles and geometry use the existing path. The two Jian placement types are supplied by the coordinated vendor revision.
 
 ## Verification
 
@@ -32,17 +32,14 @@ Source-only evidence replay (read only, no browser, Cargo or Wasm build):
 node docs/testing/r263-rect-dash-fit/verify-r262.mjs <integration-r262-evidence-directory>
 ```
 
-Formatting and whitespace passed with `rustfmt --check --edition 2021 --config skip_children=true` on the five touched Rust files and `git diff --cached --check` on the full patch.
+Formatting and whitespace passed with `rustfmt --check --edition 2021 --config skip_children=true` on the touched Rust files and `git diff --cached --check` on the full patch.
 
-The script checks the raw PNG mask digests, reads the scan lines at the recorded crop coordinates and compares the supported model with all four straight edges. Rust tests exercise the measured run endpoints, sharp joins, arc continuity, exact shared painter/SVG geometry and SVG Appearance import/export with and without an authored phase. They are for the designated integration build owner:
+The script checks PNG mask digests and compares all four raw straight-edge scans with the supported model. Rust tests load the schema-shaped fixture `crates/op-pen-loader/fixtures/pen-dev-2.26-side-fit.pen`, with the three measured rectangle poses and a synthetic Frame clipping case. They cover normalized and typed save/reopen, qualified linked overrides, painter requests and matching SVG vectors, preserved child clipping, and nominal fallbacks for offsets, unsupported caps and unequal radii. Run them with the coordinated Jian revision in the integration worktree:
 
 ```sh
-bash scripts/cargo-local-verify.sh test --locked -p op-editor-ui rect_dash_fit::tests
+bash scripts/cargo-local-verify.sh test --locked -p op-pen-loader --test pen_box_dash
+bash scripts/cargo-local-verify.sh test --locked -p op-pen-loader --test linked_pen box_dash::
+bash scripts/cargo-local-verify.sh test --locked -p op-editor-ui rect_dash_fit::
 ```
 
-After policy activation, verify the same three poses on native Skia, CanvasKit, and serialized SVG, and check legacy and SVG-imported rectangles with and without an offset after Save/reopen and resizing. Frame UI behavior needs a separate native Pen capture before claiming parity.
-
-The integration branch passed all six fitter tests and the three raw
-mask comparisons. The typed vendor policy is prepared separately from
-the current schema pin so the existing workspace remains buildable.
-The file-projection and runtime picker are still in progress.
+The fixture and recording painter do not prove native Skia, CanvasKit or browser SVG pixel parity. Verify the same three poses on those surfaces after the integration build. Frame authoring parity needs its own native Pen capture.

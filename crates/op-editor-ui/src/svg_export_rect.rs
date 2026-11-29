@@ -31,6 +31,11 @@ pub(super) fn emit_rect(out: &mut String, node: &SceneNode) {
     {
         return;
     }
+    if let Some((fit, color)) = fitted_stroke(node) {
+        emit_rect_fill(out, node);
+        fit.append_svg_stroke(out, node.bounds.origin, color);
+        return;
+    }
     emit_rect_shape(out, node, Some(&node.id), &fill_stroke_attrs(node));
 }
 
@@ -75,10 +80,19 @@ pub(super) fn emit_rect_stroke_overlay(out: &mut String, node: &SceneNode) {
     if node.stroke.is_none() {
         return;
     }
+    if let Some((fit, color)) = fitted_stroke(node) {
+        fit.append_svg_stroke(out, node.bounds.origin, color);
+        return;
+    }
     let attrs = format!(r#" fill="none"{}"#, node_stroke_attrs(node));
     // The overlay is a paint detail, not a second scene node. Leaving it
     // unlabelled avoids collisions with authored ids such as `foo-stroke`.
     emit_rect_shape(out, node, None, &attrs);
+}
+
+fn fitted_stroke(node: &SceneNode) -> Option<(FittedRectStroke, Color)> {
+    let color = node.stroke?.color;
+    Some((FittedRectStroke::for_opted_in_box(node)?, color))
 }
 
 fn emit_rect_shape(out: &mut String, node: &SceneNode, id: Option<&str>, attrs: &str) {

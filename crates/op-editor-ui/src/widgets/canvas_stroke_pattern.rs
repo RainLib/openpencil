@@ -3,6 +3,7 @@
 use std::fmt::Write as _;
 
 use crate::layout_scene::{SceneNode, SceneStroke};
+use crate::rect_dash_fit::FittedRectStroke;
 use crate::render_backend::PatternedPath;
 use crate::widgets::PaintCx;
 use crate::{Point2D, Rect};
@@ -54,6 +55,11 @@ pub(super) fn paint_rect(
 ) -> bool {
     if !enabled(node, stroke, zoom) || rect.size.min_element() <= 0.0 {
         return false;
+    }
+    if FittedRectStroke::for_opted_in_box(node)
+        .is_some_and(|fit| fit.paint(cx.backend, rect.origin, zoom, stroke.color))
+    {
+        return true;
     }
     let w = rect.size.x / zoom;
     let h = rect.size.y / zoom;
