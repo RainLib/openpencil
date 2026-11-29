@@ -24,14 +24,18 @@ pixel in all 34 reference crops.
 
 CPU Skia also closes the 64-pixel Square Outside gap on the original
 sample. Round and round-join AA can still differ on that CPU raster
-target. This is not evidence that every arbitrary curve, pattern, or
-GPU driver is identical. The document keeps its dash array and all
-its original paint and geometry fields.
+target. Projecting RGB onto the stroke over the local background shows
+1,484 differences above 0.02 in 433,160 samples and none above 0.5.
+The largest estimated coverage difference is 0.305. This is not evidence
+that every arbitrary curve, pattern, or GPU driver is identical. The
+document keeps its dash array and original paint and geometry fields.
 
 ## Replay
 
     OPENPENCIL_PEN_STROKE_CAPTURE="$PWD/target/pen-alignment-workspace/r265-product" \
       bash scripts/cargo-local-verify.sh test --locked -p op-render-export --test pen_stroke_parity -- --nocapture
+    node docs/testing/r265-corner-caps/native-coverage.mjs \
+      target/pen-alignment-workspace/r265-product
     node docs/testing/r265-corner-caps/replay.mjs \
       target/web-package-build target/debug/op-host-web-server \
       target/pen-alignment-workspace/r265-product target/pen-alignment-workspace/r265-web

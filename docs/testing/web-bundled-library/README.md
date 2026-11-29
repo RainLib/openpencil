@@ -36,6 +36,12 @@ same 70 px / 26.5 px inset from the usable canvas band; narrow windows
 fit the first lane. The forms lane starts at `(1120, 984)`. Ordinary
 reopen, manual Fit and resizes do not reapply the special camera.
 
+The product replay clicks the real Comment tool before switching away from
+Chat. It checks that the left transcript and the 280 px right review dock
+remain visible and that the catalogue stays at 40%. When given an output
+directory it saves this empty review state as `library-chat-comments.png`,
+separately from the Components search result and populated comment image.
+
 File → Save as uses the ordinary Blob download with the localized copy
 name (`OpenPencil Starter Copy.op` in English). This is ordinary editable
 `.op` with genuine Ref/variant metadata. It does not make the library

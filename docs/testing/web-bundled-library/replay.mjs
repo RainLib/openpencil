@@ -156,7 +156,7 @@ try {
     await fileRow(root, 'Open bundled library');
     const dest = base + '/?openpencil-library=starter&locale=en-US';
     const library = await openTab(root.debugPort, url => url === dest);
-    let libraryViewport;
+    let libraryViewport, reviewLayout;
     try {
       await library.cdp('Network.setBlockedURLs', {urls: ['https://*']});
       await until(async () => await bootStatus(library) === 'ok', 'mounted bundled library', 22000);
@@ -169,6 +169,22 @@ try {
       if (output) {
         const shot = await library.cdp('Page.captureScreenshot', {format: 'png', captureBeyondViewport: false});
         await writeFile(join(output, 'library-opening.png'), Buffer.from(shot.data, 'base64'));
+      }
+
+      await library.cdp('Page.bringToFront');
+      await library.click(point(await byLabel(library, 'Comment mode')));
+      reviewLayout = {chat: (await byId(library, 7000)).box,
+        comments: (await byLabel(library, 'Local comments', 'group')).box,
+        zoom: (await byId(library, 43510)).label};
+      assert.deepEqual(libraryViewport.size.slice(0, 2), [1280, 1130]);
+      assert.deepEqual(reviewLayout.chat, [8, 99, 386, 1122], 'Chat stays open during review');
+      assert.deepEqual(reviewLayout.comments, [992, 56, 1272, 1122], 'right review dock');
+      assert.equal(reviewLayout.zoom, '40%', 'entering review keeps the library camera');
+      if (output) {
+        await library.cdp('Input.dispatchMouseEvent', {type: 'mouseMoved', x: 895, y: 49});
+        await library.js('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+        const shot = await library.cdp('Page.captureScreenshot', {format: 'png', captureBeyondViewport: false});
+        await writeFile(join(output, 'library-chat-comments.png'), Buffer.from(shot.data, 'base64'));
       }
 
       const component = await searchTable(library, true);
@@ -233,7 +249,7 @@ try {
     await fileRow(root, 'Save');
     await until(async () => needle({document: JSON.parse(await readFile(original, 'utf8'))}).x === needle(edited).x,
       'the caller can still save its real bound file');
-    return {openerEditedX: needle(edited).x, archiveSha256: archiveSha(bytes), editorSha256, libraryViewport, commentsAfterReload: true,
+    return {openerEditedX: needle(edited).x, archiveSha256: archiveSha(bytes), editorSha256, libraryViewport, reviewLayout, commentsAfterReload: true,
       libraryDaemonRequests: 0, boundSave: true, malformedRejected: true};
   }));
   await withDaemon(join(downloads, copyName), base => withChrome(async copy => {
