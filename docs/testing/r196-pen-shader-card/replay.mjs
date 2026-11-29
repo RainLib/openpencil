@@ -6,8 +6,8 @@ import {setTimeout as delay} from 'node:timers/promises';
 
 const [repoArg, outArg, lane='wide', mode='offline', reviewedArg, scope='all', catalogSample] = process.argv.slice(2);
 assert(repoArg && outArg && ['wide','compact'].includes(lane) && ['offline','reviewed-static'].includes(mode)
-  && ['all','gallery-fields','geometry-input','catalog'].includes(scope),
-  'Usage: node replay.mjs REPO OUTPUT wide|compact offline|reviewed-static [REVIEWED_STATIC_JSON] [gallery-fields|geometry-input|catalog SAMPLE]');
+  && ['all','gallery-fields','geometry-input','texture-controls','catalog'].includes(scope),
+  'Usage: node replay.mjs REPO OUTPUT wide|compact offline|reviewed-static [REVIEWED_STATIC_JSON] [gallery-fields|geometry-input|texture-controls|catalog SAMPLE]');
 const repo=resolve(repoArg), out=resolve(outArg);
 const from=p=>import(pathToFileURL(join(repo,p)));
 const {withChrome,until}=await from('tools/replay-layer-tree-browser.mjs');
@@ -27,6 +27,10 @@ for(const {origin:host,path,type} of reviewed) {
 await mkdir(out,{recursive:true});
 const normalized=x=>(x??'').toLowerCase().replaceAll(/\s+/g,' ').trim();
 const exact=(x,label)=>normalized(x.label)===normalized(label);
+const textureProbe=scope==='texture-controls'?await from('docs/testing/r204-pen-shader-textures/inspect-pen.mjs'):null;
+const echoAsset=reviewed.find(a=>a.sample==='ASCII Echo');
+if(textureProbe)assert(mode==='reviewed-static'&&echoAsset?.origin===origin&&echoAsset.path==='/goodies/shader-library/assets/ascii-echo.glsl',
+  'texture controls require the reviewed original ASCII Echo');
 
 function watchInput() {
   const copies=window.r196Copies=[];
@@ -196,7 +200,7 @@ await withChrome(async b=>{
   const record=async(name)=>{
     await settle();
     const shot=await b.shot(), s=await read();
-    await writeFile(join(out,name+'.png'),Buffer.from(shot,'base64'));
+    if(!textureProbe||name==='stopped')await writeFile(join(out,name+'.png'),Buffer.from(shot,'base64'));
     report.steps[name]={rows:rows(s),effect:s.effect,card:s.card,dialogs:s.dialogs,uploads:s.uploads,media:s.media,
       body:s.body,focus:s.focus?.tag==='BODY'?{tag:'BODY'}:s.focus,online:s.online,
       controls:s.buttons.filter(x=>/\b(?:use file|apply shader effect|shader gallery|shader source|link|uniform|color|input|copy|frost|layers|radius|background|object|backdrop|sign in|browse|upload|choose)\b/i.test(x.label)).slice(0,45),
@@ -261,7 +265,7 @@ await withChrome(async b=>{
     return report.clipboard[name];
   };
   try {
-    await until(()=>b.js('location.origin==="https://app.pen.dev"&&location.pathname==="/"&&/Sign In/.test(document.body.innerText)&&/untitled[.]pen/i.test(document.body.innerText)&&!!document.querySelector("canvas")'),'fresh signed-out untitled Pen',23000);
+    await until(()=>b.js('location.origin==="https://app.pen.dev"&&location.pathname==="/"&&!!document.body&&/Sign In/.test(document.body.innerText)&&/untitled[.]pen/i.test(document.body.innerText)&&!!document.querySelector("canvas")'),'fresh signed-out untitled Pen',23000);
     await choose('Command palette');
     const boot=await read();
     assert.deepEqual(boot.view,view);
@@ -409,7 +413,7 @@ await withChrome(async b=>{
     await ensureShader();
     }
     const gallery=await cardButton('Shader Gallery...');
-    if(mode==='reviewed-static')await gate.reviewed(reviewed.filter(a=>a.type==='Image'));
+    if(mode==='reviewed-static'&&!textureProbe)await gate.reviewed(reviewed.filter(a=>a.type==='Image'));
     await press(gallery);
     const goodDialog=s=>s.dialogs.find(d=>/Goodies/.test(d.label)&&(d.box[2]>318||!isShader(s)));
     await find(s=>goodDialog(s),'actual Goodies gallery');
@@ -481,6 +485,11 @@ await withChrome(async b=>{
       if(report.galleryState.closedAfterApply) {
         if(mode==='reviewed-static')await gate.offline();
         report.galleryDelta=diff(empty.shot,galleryApplied.shot);
+        if(textureProbe) {
+          report.textureControls=await textureProbe.inspectTextures({b,out,lane,view,rect:report.rect,read,settle,tryCopy,undo,redo,mod,echoAsset});
+          report.complete=true;
+          return;
+        }
         if(scope==='catalog') {
           const later=await record('catalog-later');
           const fields=(galleryApplied.s.card?.controls??[]).filter(x=>x.inputType==='text');
@@ -553,6 +562,7 @@ await withChrome(async b=>{
     }
     if(mode==='reviewed-static')await gate.offline();
     assert(scope!=='catalog','the reviewed catalog sample was not applied');
+    if(textureProbe)assert.fail(report.galleryState.interactionError??report.galleryError??'ASCII Echo did not reach the loaded card');
     report.complete=true;
   } catch(error) {
     report.error=error.message;
@@ -562,7 +572,8 @@ await withChrome(async b=>{
     report.fileChooserEvents=fileEvents;
     report.network=await gate.result();
     report.browser=(await b.cdp('Browser.getVersion')).product;
-    await writeFile(join(out,'receipt.json'),JSON.stringify(report,null,2)+'\n');
+    const receipt=textureProbe?textureProbe.compactJson(textureProbe.textureReceipt(report)):JSON.stringify(report,null,2);
+    await writeFile(join(out,'receipt.json'),receipt+'\n');
   }
 });
 if(report.error){console.error(report.error);process.exitCode=1;}
