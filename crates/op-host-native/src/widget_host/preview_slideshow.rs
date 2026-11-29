@@ -12,6 +12,9 @@ use op_preview_core::PlayCanvasSceneTarget;
 #[cfg(all(test, target_os = "macos", feature = "gl-host"))]
 #[path = "preview_pen_canvas_tests.rs"]
 mod pen_canvas_tests;
+#[cfg(all(test, target_os = "macos", feature = "gl-host"))]
+#[path = "preview_pen_routed_fade_tests.rs"]
+mod pen_routed_fade_tests;
 
 /// Minimum screen-space travel before a presentation drag becomes a swipe.
 ///
@@ -74,6 +77,17 @@ impl PlayCanvasSceneTarget for NativeFrameBackend<'_> {
     }
 
     fn paint_scene_content(&mut self, zoom: f32, paint: &mut dyn FnMut(&mut dyn RenderBackend)) {
+        self.with_editor_scene_painters(zoom, |frame| paint(frame));
+    }
+
+    #[cfg(target_os = "macos")]
+    fn paint_fade_scene_content(
+        &mut self,
+        zoom: f32,
+        paint: &mut dyn FnMut(&mut dyn RenderBackend),
+    ) {
+        // Each route layer enters independently with its own shader clock
+        // and stage clip. Compatible color captures rebind in the renderer.
         self.with_editor_scene_painters(zoom, |frame| paint(frame));
     }
 }

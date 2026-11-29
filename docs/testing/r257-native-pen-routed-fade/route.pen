@@ -1,0 +1,69 @@
+{
+  "version": "2.26",
+  "children": [
+    {
+      "type": "page", "id": "page-a", "name": "A",
+      "children": [
+        {
+          "type": "frame", "id": "screen-a", "name": "A · outgoing", "screen": "/",
+          "width": 320, "height": 240, "layout": "none", "clip": true,
+          "fill": "#101523",
+          "children": [
+            {
+              "type": "frame", "id": "cut-a", "name": "Earlier Object cut moves left",
+              "x": 12, "y": 70, "width": 64, "height": 44, "layout": "none", "clip": false,
+              "effect": [
+                {"type": "shader", "url": "./prepare.glsl"},
+                {"type": "shader", "url": "./moving-a.glsl"}
+              ],
+              "children": [
+                {"type": "rectangle", "id": "ink-a", "x": -18, "y": 12,
+                 "width": 38, "height": 24, "fill": "#f12119"}
+              ]
+            },
+            {
+              "type": "frame", "id": "go-b", "name": "Go to B", "layout": "none",
+              "x": 180, "y": 171, "width": 112, "height": 32, "cornerRadius": 6,
+              "fill": "#dae4fa", "semantics": {"role": "button"},
+              "events": {"onTap": [{"push": {"path": "'/b'", "transition": {
+                "kind": "fade", "durationMs": 800, "easing": "linear"}}}]},
+              "children": [
+                {"type": "text", "id": "go-b-label", "x": 24, "y": 7,
+                 "content": "Go to B", "fontSize": 14, "fill": "#101523"}
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "page", "id": "page-b", "name": "B",
+      "children": [
+        {
+          "type": "frame", "id": "screen-b", "name": "B · entering", "screen": "/b",
+          "width": 320, "height": 240, "layout": "none", "clip": true,
+          "fill": "#202840",
+          "children": [
+            {
+              "type": "frame", "id": "cut-b", "name": "Earlier Object cut moves right",
+              "x": 12, "y": 70, "width": 64, "height": 44, "layout": "none", "clip": false,
+              "effect": [
+                {"type": "shader", "url": "./prepare.glsl"},
+                {"type": "shader", "url": "./moving-b.glsl"}
+              ],
+              "children": [
+                {"type": "rectangle", "id": "ink-b", "x": -18, "y": 12,
+                 "width": 38, "height": 24, "fill": "#f12119"}
+              ]
+            },
+            {
+              "type": "frame", "id": "backdrop-b", "name": "Only B's own lower scene turns orange",
+              "x": 125, "y": 66, "width": 28, "height": 44, "layout": "none",
+              "effect": [{"type": "shader", "url": "./backdrop-b.glsl"}]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
