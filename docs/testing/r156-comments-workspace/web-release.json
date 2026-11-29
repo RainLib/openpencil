@@ -1,6 +1,6 @@
 {
   "phase": "candidate",
-  "bundleWasm": "b332f2725862c6cf4b80e06f21464ebbfa9a861158205772dcba4d977d0e57b2",
+  "bundleWasm": "4d73df99b30983c203960d2803736eae2f09f561e38a30d1c4bc2aaf0eba14fb",
   "daemon": "d79f17d2ed16fb86303e8579e5dd13175c4da993958b1eecbe7d99d58de3c7bd",
   "lanes": {
     "wide": {
@@ -27,10 +27,10 @@
       ],
       "save": {
         "status": 200,
-        "sha256": "1b5b18a4991981b8d068424ce40a0ef8027bcbaf92e080c2e35a6ead766abb66"
+        "sha256": "182465fa4f7bb0913b6e4fe78872742d0eb9511e0c68c08c1cfecf8625fd8fe7"
       },
       "comment": {
-        "id": "cm_6fb",
+        "id": "cm_728",
         "status": "addressed",
         "anchor": {
           "x": 50,
@@ -43,10 +43,10 @@
               "name": ""
             },
             "text": "Check response",
-            "createdAt": 1787
+            "createdAt": 1832
           }
         ],
-        "updatedAt": 3064
+        "updatedAt": 3063
       },
       "markerPixels": {
         "shown": [
@@ -63,361 +63,355 @@
       "network": [
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/",
           "Document"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/op_host_web.js",
           "Script"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/snippets/op-host-web-56f928f93d02d841/src/figma_temp_worker.js",
           "Script"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/snippets/op-host-web-56f928f93d02d841/src/live_browser_overlay.js",
           "Script"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_adaptive_contrast.js",
           "Script"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_bridge.js",
           "Script"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_image_cache.js",
           "Script"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_texture_pipeline.js",
           "Script"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/snippets/op-host-web-56f928f93d02d841/src/shader_source_authoring.js",
           "Script"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/favicon.ico",
           "Other"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_bridge_geometry.js",
           "Script"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_bridge_raster_text.js",
           "Script"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_bridge_text.js",
           "Script"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_bridge_font_style.js",
           "Script"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/op_host_web_bg.wasm",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/api/mcp/server",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/api/mcp/server",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/canvaskit/canvaskit.js",
           "Script"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/canvaskit/canvaskit.wasm",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/assets/fonts/Roboto-Regular.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/assets/fonts/Inter-VF.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/assets/fonts/NotoSansSC-VF.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/assets/fonts/PlusJakartaSans-VF.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/assets/fonts/Archivo-VF.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/assets/fonts/LibreCaslonText-VF.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/assets/fonts/NotoSerifSC-VF.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/assets/fonts/SpaceGrotesk-VF.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/assets/fonts/Manrope-VF.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/assets/fonts/Outfit-VF.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/assets/fonts/DMSans-VF.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/assets/fonts/DMSerifDisplay-Regular.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/assets/fonts/DMMono-Regular.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/assets/fonts/InstrumentSerif-Regular.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/assets/fonts/JetBrainsMono-VF.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/pkg/assets/fonts/CormorantGaramond-VF.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/assets/iconify-catalog-brands.json",
           "XHR"
         ],
         [
           "POST",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/api/mcp/sync-reset",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/api/mcp/server",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/api/mcp/indicators",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/api/collab/state",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/api/mcp/events",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/api/mcp/version",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/api/mcp/document",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/api/mcp/indicators",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/api/mcp/version",
           "XHR"
         ],
         [
           "POST",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/api/mcp/selection",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/api/mcp/indicators",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/api/mcp/version",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/api/mcp/indicators",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/api/mcp/indicators",
           "XHR"
         ],
         [
           "POST",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/api/mcp/document",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/api/mcp/indicators",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/api/mcp/version",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/api/mcp/indicators",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
-          "/api/mcp/version",
-          "XHR"
-        ],
-        [
-          "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/api/mcp/indicators",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/api/mcp/indicators",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/api/mcp/indicators",
           "XHR"
         ],
         [
           "POST",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/api/mcp/document",
           "XHR"
         ],
         [
           "POST",
-          "http://127.0.0.1:60051",
+          "http://127.0.0.1:63387",
           "/api/file/save",
           "XHR"
         ]
@@ -448,10 +442,10 @@
       ],
       "save": {
         "status": 200,
-        "sha256": "83db47bd1f007e39c52103c0997d985e177d86b79667a62d4304d02c956b1ce7"
+        "sha256": "9049de9c0ae6cecf80178b1abe7099bad32032fd461b64cb348d26ef5ba7a91b"
       },
       "comment": {
-        "id": "cm_6d1",
+        "id": "cm_6fe",
         "status": "addressed",
         "anchor": {
           "x": -336,
@@ -464,10 +458,10 @@
               "name": ""
             },
             "text": "Check response",
-            "createdAt": 1745
+            "createdAt": 1790
           }
         ],
-        "updatedAt": 2664
+        "updatedAt": 2724
       },
       "markerPixels": {
         "shown": [
@@ -484,355 +478,355 @@
       "network": [
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/",
           "Document"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/op_host_web.js",
           "Script"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/snippets/op-host-web-56f928f93d02d841/src/figma_temp_worker.js",
           "Script"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/snippets/op-host-web-56f928f93d02d841/src/live_browser_overlay.js",
           "Script"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_adaptive_contrast.js",
           "Script"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_bridge.js",
           "Script"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_image_cache.js",
           "Script"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_texture_pipeline.js",
           "Script"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/snippets/op-host-web-56f928f93d02d841/src/shader_source_authoring.js",
           "Script"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
-          "/favicon.ico",
-          "Other"
-        ],
-        [
-          "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_bridge_geometry.js",
           "Script"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_bridge_raster_text.js",
           "Script"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_bridge_text.js",
           "Script"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
+          "/favicon.ico",
+          "Other"
+        ],
+        [
+          "GET",
+          "http://127.0.0.1:63633",
           "/pkg/snippets/op-host-web-56f928f93d02d841/src/op_ck_bridge_font_style.js",
           "Script"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/op_host_web_bg.wasm",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/api/mcp/server",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/api/mcp/server",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/canvaskit/canvaskit.js",
           "Script"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/canvaskit/canvaskit.wasm",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/assets/fonts/Roboto-Regular.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/assets/fonts/Inter-VF.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/assets/fonts/NotoSansSC-VF.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/assets/fonts/PlusJakartaSans-VF.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/assets/fonts/Archivo-VF.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/assets/fonts/LibreCaslonText-VF.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/assets/fonts/NotoSerifSC-VF.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/assets/fonts/SpaceGrotesk-VF.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/assets/fonts/Manrope-VF.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/assets/fonts/Outfit-VF.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/assets/fonts/DMSans-VF.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/assets/fonts/DMSerifDisplay-Regular.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/assets/fonts/DMMono-Regular.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/assets/fonts/InstrumentSerif-Regular.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/assets/fonts/JetBrainsMono-VF.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/pkg/assets/fonts/CormorantGaramond-VF.ttf",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/assets/iconify-catalog-brands.json",
           "XHR"
         ],
         [
           "POST",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/api/mcp/sync-reset",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/api/mcp/server",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/api/mcp/indicators",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/api/collab/state",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/api/mcp/events",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/api/mcp/version",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/api/mcp/document",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/api/mcp/indicators",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/api/mcp/version",
           "XHR"
         ],
         [
           "POST",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/api/mcp/selection",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/api/mcp/indicators",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/api/mcp/version",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/api/mcp/indicators",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/api/mcp/indicators",
           "XHR"
         ],
         [
           "POST",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/api/mcp/document",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/api/mcp/indicators",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/api/mcp/version",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/api/mcp/indicators",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/api/mcp/indicators",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/api/mcp/indicators",
           "XHR"
         ],
         [
           "GET",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/api/mcp/indicators",
           "XHR"
         ],
         [
           "POST",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/api/mcp/document",
           "XHR"
         ],
         [
           "POST",
-          "http://127.0.0.1:60286",
+          "http://127.0.0.1:63633",
           "/api/file/save",
           "XHR"
         ]

@@ -34,7 +34,7 @@ complete library-format, cross-document or prototype parity.
 [R156 implemented and verified right workspace](../r156-comments-workspace/README.md).
 
 The R156 sample is open at [local 4326](http://127.0.0.1:4326/). It serves
-the same verified package, with five scoped origins and nine linked
+the same verified package, with five scoped origins and eight linked
 uses. The actual Chrome evidence counted visible component ink and
 exercised the Comments controls without changing the sample. This
 particular preview predates the new top bar and Components/Libraries
