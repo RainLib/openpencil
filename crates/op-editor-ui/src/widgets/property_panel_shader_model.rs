@@ -97,6 +97,7 @@ impl ShaderParameter {
     pub(crate) fn draft(&self) -> String {
         match &self.value {
             Value::Float(value) => value.to_string(),
+            Value::Bool(value) => value.to_string(),
             Value::Vec(values) => values
                 .iter()
                 .map(ToString::to_string)

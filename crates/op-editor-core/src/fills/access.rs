@@ -120,7 +120,7 @@ pub fn node_supports_effects(node: &PenNode) -> bool {
     !matches!(node, PenNode::IconFont(_) | PenNode::Ref(_))
 }
 
-pub(super) fn node_effects_mut(node: &mut PenNode) -> Option<&mut Vec<PenEffect>> {
+pub(crate) fn node_effects_mut(node: &mut PenNode) -> Option<&mut Vec<PenEffect>> {
     match node {
         PenNode::Frame(n) => Some(n.container.effects.get_or_insert_with(Vec::new)),
         PenNode::Group(n) => Some(n.container.effects.get_or_insert_with(Vec::new)),

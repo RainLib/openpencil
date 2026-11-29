@@ -86,12 +86,12 @@ pub fn load_project_images(
     })
 }
 
-fn read_project_file(root: &Path, relative: &Path, limit: usize) -> io::Result<Vec<u8>> {
+pub(super) fn read_project_file(root: &Path, relative: &Path, limit: usize) -> io::Result<Vec<u8>> {
     let file_path = root.join(relative).canonicalize()?;
     if !file_path.starts_with(root) {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
-            "image outside project",
+            "file outside project",
         ));
     }
     let file = open_canonical_file(root, &file_path)?;
@@ -99,7 +99,7 @@ fn read_project_file(root: &Path, relative: &Path, limit: usize) -> io::Result<V
     if !meta.is_file() || meta.len() > limit as u64 {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            "not a bounded image file",
+            "not a bounded regular file",
         ));
     }
     let mut bytes = Vec::new();
@@ -107,7 +107,7 @@ fn read_project_file(root: &Path, relative: &Path, limit: usize) -> io::Result<V
     if bytes.len() > limit {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            "image exceeds budget",
+            "file exceeds budget",
         ));
     }
     Ok(bytes)

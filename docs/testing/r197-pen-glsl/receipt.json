@@ -1,0 +1,128 @@
+{
+  "source": "5a2e1f9de8ffc58e5aff11dd2266ddc9810077f0ac85b6fc8e7bef15534177a8",
+  "typedSource": "2edbb2736dbd0ed6525608f003d9e07e29c291bd30dcb9caf013fc502d658ca3",
+  "fixture": "89e0b7d541b8f8f594362a3af951eb6beead46410afcfe87fa63d38143c9e060",
+  "dpr": 2,
+  "web": {
+    "820": {
+      "viewport": [
+        820,
+        760
+      ],
+      "origin": [
+        772,
+        104
+      ],
+      "top": [
+        204,
+        222,
+        178
+      ],
+      "bottom": [
+        51,
+        58,
+        178
+      ],
+      "unresolved": [
+        157,
+        76,
+        187
+      ],
+      "asciiPaperSamples": 12254,
+      "asciiBottomAltered": 1760,
+      "asciiAnimatedSamples": 5195,
+      "exteriorAnimatedSamples": 0,
+      "image": "b8e73e5ac9734d5b9de037276ddb583da707a66dbd9923f6e73d144ea593f1c4"
+    },
+    "1298": {
+      "viewport": [
+        1298,
+        900
+      ],
+      "origin": [
+        772,
+        104
+      ],
+      "top": [
+        204,
+        222,
+        178
+      ],
+      "bottom": [
+        51,
+        58,
+        178
+      ],
+      "unresolved": [
+        157,
+        76,
+        187
+      ],
+      "asciiPaperSamples": 12156,
+      "asciiBottomAltered": 1760,
+      "asciiAnimatedSamples": 5237,
+      "exteriorAnimatedSamples": 0,
+      "image": "aa0c1d720d6b746336ffc7a647c197be1ff940e8e47cd58405ace5d1daecdb80"
+    },
+    "cold": {
+      "viewport": [
+        820,
+        760
+      ],
+      "origin": [
+        772,
+        104
+      ],
+      "top": [
+        204,
+        222,
+        178
+      ],
+      "bottom": [
+        51,
+        58,
+        178
+      ],
+      "unresolved": [
+        157,
+        76,
+        187
+      ],
+      "asciiPaperSamples": 12175,
+      "asciiBottomAltered": 1760,
+      "asciiAnimatedSamples": 5130,
+      "exteriorAnimatedSamples": 0,
+      "image": "a8eb36c8b078f10233d2f6a14a98306c476adb20a013e08fd28519d433bdd529"
+    }
+  },
+  "wasm": "beb29059c572491b1c4135d41ea8dcd5c5fc2a24a792778d16752ac7a555e4fd",
+  "save": {
+    "status": 200,
+    "sha": "dff0833858bad46345a4a6c99133a08f9a0443471aa0c42256fe14735764141f"
+  },
+  "native": {
+    "origin": [
+      64,
+      64
+    ],
+    "top": [
+      204,
+      222,
+      178
+    ],
+    "bottom": [
+      51,
+      58,
+      178
+    ],
+    "unresolved": [
+      157,
+      76,
+      187
+    ],
+    "asciiPaperSamples": 12220,
+    "asciiBottomAltered": 1760,
+    "image": "62032edd3626ba358179ebec3bfa0fa9fa6bc24dd8c2393b48ad4a47a5afcaad",
+    "desktop": "a14941a17c9533bc69001e614eb782597092b7457b44904cc96b4f8d807d78b9"
+  }
+}

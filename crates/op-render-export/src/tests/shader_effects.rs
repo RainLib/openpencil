@@ -173,12 +173,14 @@ fn bad_or_missing_child_stage_is_pass_through_and_saved_stages_are_not_lost() {
         1..1,
         [
             PenEffect::Shader(ShaderEffectBody {
+                pen_shader: None,
                 visible: None,
                 preset: None,
                 sksl: Some("not a SkSL program".into()),
                 uniforms: None,
             }),
             PenEffect::Shader(ShaderEffectBody {
+                pen_shader: None,
                 visible: None,
                 preset: None,
                 sksl: Some(

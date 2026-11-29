@@ -16,6 +16,48 @@ fn names(nodes: &[PenNode]) -> Vec<&str> {
 const PEN_DEV_DOC: &str = include_str!("../../fixtures/pen-dev-2.21-flat.pen");
 
 #[test]
+fn pen_shader_effect_does_not_disappear_from_the_ordered_document() {
+    let source = r##"{
+        "version":"2.26",
+        "children":[{"type":"rectangle","id":"layer","effect":[
+            {"type":"shadow","shadowType":"outer"},
+            {"type":"shader","enabled":false,"url":"./图形/ascii-echo.glsl",
+              "uniforms":{"on":true,"u_rows":68.08,"u_backdrop":"pencil:object",
+                "shade":"#abcdef","variable":"$ink","point":[0.5,0.2]}},
+            {"type":"background_blur","radius":4},
+            {"type":"shader","url":""}
+        ]}]}"##;
+    let doc = load_canonical(source).unwrap().value;
+    let node = serde_json::to_value(&doc.children[0]).unwrap();
+    let effects = node["effects"].as_array().unwrap();
+    assert_eq!(
+        effects
+            .iter()
+            .map(|v| v["type"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["shadow", "shader", "background_blur", "shader"]
+    );
+    assert_eq!(effects[1]["visible"], false);
+    assert_eq!(
+        effects[1]["penShader"],
+        json!({"url":"./图形/ascii-echo.glsl"})
+    );
+    assert_eq!(
+        effects[1]["uniforms"],
+        json!({"on":true,"u_rows":68.08_f32,"u_backdrop":"pencil:object",
+        "shade":"#abcdef","variable":"$ink","point":[0.5,0.2_f32]})
+    );
+    assert_eq!(effects[3]["penShader"], json!({"url":""}));
+    let roundtrip = load_canonical(&serde_json::to_string(&doc).unwrap())
+        .unwrap()
+        .value;
+    assert_eq!(
+        serde_json::to_value(&roundtrip.children[0]).unwrap()["effects"],
+        node["effects"]
+    );
+}
+
+#[test]
 fn only_native_pen_dev_versions_are_detected() {
     assert!(is_pen_dev_document(&json!({"version": "2.21"})));
     assert!(is_pen_dev_document(&json!({"version": "2.8"})));

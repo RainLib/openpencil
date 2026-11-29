@@ -290,6 +290,28 @@ fn convert_effects(map: &mut Map<String, Value>) -> bool {
                     "type": kind,
                     "radius": entry.get("radius").and_then(Value::as_f64).unwrap_or(0.0),
                 }),
+                "shader" => {
+                    let mut shader = json!({
+                        "type": kind,
+                        "penShader": { "url": entry.get("url").and_then(Value::as_str).unwrap_or("") },
+                    });
+                    if let Some(uniforms) = entry.get("uniforms").and_then(Value::as_object) {
+                        // Do not turn a documented but unbound variable or
+                        // sampler URL into a color or discard boolean inputs.
+                        let values: Map<_, _> = uniforms.iter().filter(|(_, value)| {
+                            match value {
+                                Value::Number(_) | Value::Bool(_) | Value::String(_) => true,
+                                Value::Array(elements) => (2..=4).contains(&elements.len())
+                                    && elements.iter().all(Value::is_number),
+                                _ => false,
+                            }
+                        }).map(|(name, value)| (name.clone(), value.clone())).collect();
+                        if !values.is_empty() {
+                            shader["uniforms"] = Value::Object(values);
+                        }
+                    }
+                    shader
+                }
                 _ => return None,
             };
             if kind == "shadow" {

@@ -53,6 +53,7 @@ mod image_drop_scene_tests;
 #[cfg(feature = "skia-measure")]
 mod measure_cache;
 mod path_bounds;
+mod pen_glsl_payload;
 #[cfg(test)]
 mod property_edit_scene_tests;
 mod scene_cache;

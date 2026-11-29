@@ -1,0 +1,101 @@
+use super::*;
+
+#[test]
+fn reads_pen_controls_and_translates_lexically_without_losing_operators() {
+    let program = compile(
+        r"
+precision highp float;
+/** @resolution */
+uniform vec2 view;
+/** @time */
+uniform float clock;
+/** @label Rows
+ * @default 48
+ * @range 16, 140
+ */
+uniform float count;
+/** @label Tone @color @default #dbabae80 */
+uniform vec4 tone;
+/** @backdrop */
+uniform sampler2D inputFrame;
+uniform bool enabled;
+uniform int iteration;
+uniform vec2 size;
+float extra(float x) {
+    for (int i = 0; i < 1; i++) x += 3.e-2;
+    return x;
+}
+void main(void) {
+    // Unknown syntax in a comment: #version 300 and discard
+    vec2 dims = view + size;
+    vec4 source = texture2D(inputFrame, gl_FragCoord.xy / dims);
+    gl_FragColor = enabled && iteration > 0 ? source : tone * extra(clock);
+}
+",
+    )
+    .unwrap();
+    assert_eq!(
+        program
+            .parameters
+            .iter()
+            .map(|p| p.name.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "count",
+            "tone",
+            "inputFrame",
+            "enabled",
+            "iteration",
+            "size"
+        ]
+    );
+    assert_eq!(program.parameters[0].label.as_deref(), Some("Rows"));
+    assert_eq!(program.parameters[0].range, Some([16.0, 140.0]));
+    assert_eq!(program.parameters[1].kind, ParameterKind::Color(4));
+    assert_eq!(program.parameters[1].default.as_deref(), Some("#dbabae80"));
+    assert_eq!(
+        program.parameters[2].kind,
+        ParameterKind::Texture { backdrop: true }
+    );
+    assert_eq!(program.parameters[3].kind, ParameterKind::Boolean);
+    assert_eq!(program.parameters[4].kind, ParameterKind::Integer);
+    assert_ne!(program.parameters[5].slot, "size");
+    assert!(program.sksl.contains("uniform float time;"));
+    assert!(program.sksl.contains("float4(p.x, size.y - p.y, 0.5, 1.0)"));
+    assert!(program.sksl.contains("+= 3.e-2"));
+    assert!(program.sksl.contains("i ++"));
+    assert!(!program.sksl.contains("texture2D"));
+}
+
+#[test]
+fn refuses_unsupported_shader_structure_explicitly() {
+    for (source, error) in [
+        (
+            "#version 300 es\nvoid main() {}",
+            "only GLSL ES version 100",
+        ),
+        ("#define X 1\nvoid main() {}", "preprocessor"),
+        ("uniform float field[2]; void main() {}", "unique scalar"),
+        ("void main() { discard; }", "not supported"),
+        (
+            "void main() { texture2D(missing, vec2(1.0)); }",
+            "named sampler",
+        ),
+        ("void main() {", "unclosed brace"),
+    ] {
+        assert!(
+            compile(source).unwrap_err().message.contains(error),
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn annotated_clock_is_the_only_automatic_time() {
+    let program =
+        compile("#version 100\nuniform float time; void main() { gl_FragColor = vec4(time); }")
+            .unwrap();
+    assert_eq!(program.parameters[0].name, "time");
+    assert_ne!(program.parameters[0].slot, "time");
+    assert!(!program.sksl.contains("uniform float time;"));
+}

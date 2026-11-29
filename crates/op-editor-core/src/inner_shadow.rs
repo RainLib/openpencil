@@ -81,6 +81,7 @@ impl EffectInspectorKind {
                 visible,
             }),
             Self::Shader => PenEffect::Shader(ShaderEffectBody {
+                pen_shader: None,
                 visible,
                 preset: None,
                 sksl: None,

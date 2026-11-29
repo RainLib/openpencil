@@ -359,7 +359,9 @@ pub(crate) fn shader_payload(fill: &PenFill) -> Option<ShaderPayload> {
                         }
                     }
                 }
-                ShaderUniformValue::Float(_) | ShaderUniformValue::Texture(_) => {}
+                ShaderUniformValue::Float(_)
+                | ShaderUniformValue::Bool(_)
+                | ShaderUniformValue::Texture(_) => {}
             }
         }
     }

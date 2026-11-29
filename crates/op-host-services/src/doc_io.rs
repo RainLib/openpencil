@@ -50,6 +50,7 @@ mod load_report;
 #[cfg(test)]
 mod load_report_tests;
 pub mod project_images;
+mod project_shader_sources;
 #[cfg(test)]
 #[path = "doc_io/work_family_tests.rs"]
 mod work_family_tests;

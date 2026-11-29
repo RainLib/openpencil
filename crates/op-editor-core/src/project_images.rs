@@ -292,6 +292,31 @@ fn visit_shader_effects(effects: &[PenEffect], add: &mut impl FnMut(&str)) {
     for effect in effects {
         if let PenEffect::Shader(body) = effect {
             visit_texture_uniforms(body.uniforms.as_ref(), add);
+            let Some(source) = body
+                .pen_shader
+                .as_ref()
+                .and_then(|source| source.glsl.as_deref())
+            else {
+                continue;
+            };
+            let Some(uniforms) = body.uniforms.as_ref() else {
+                continue;
+            };
+            if let Ok(program) = crate::pen_glsl::compile(source) {
+                for parameter in program.parameters {
+                    if matches!(
+                        parameter.kind,
+                        crate::pen_glsl::ParameterKind::Texture { .. }
+                    ) {
+                        if let Some(ShaderUniformValue::Color(url)) = uniforms.get(&parameter.name)
+                        {
+                            if !url.starts_with(['#', '$']) {
+                                add(url);
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -453,6 +453,7 @@ impl EditorState {
             | "shader_glass"
             | crate::ascii_motion::ADD_KIND => {
                 PenEffect::Shader(jian_ops_schema::style::ShaderEffectBody {
+                    pen_shader: None,
                     preset: Some(kind.trim_start_matches("shader_").to_owned()),
                     visible: None,
                     sksl: None,
