@@ -519,13 +519,13 @@ fn emit_text(out: &mut String, n: &SceneNode) {
 }
 
 fn emit_path(out: &mut String, n: &SceneNode) {
-    let sided = n
+    let expanded_stroke = n
         .stroke
-        .filter(|stroke| crate::closed_path_stroke::is_sided(n, *stroke));
+        .filter(|stroke| crate::closed_path_stroke::uses_svg_outline(n, *stroke));
     let (d, transform) = if let Some(d) = &n.svg_path {
         (d.clone(), svg_path_fit_transform(d, n.bounds))
     } else {
-        let outline = (sided.is_some() && n.path_closed)
+        let outline = (expanded_stroke.is_some() && n.path_closed)
             .then(|| jian_scene::path_geometry::flatten_path_points(n));
         let points = outline
             .as_ref()
@@ -543,7 +543,7 @@ fn emit_path(out: &mut String, n: &SceneNode) {
         }
         (d, String::new())
     };
-    if let Some(stroke) = sided {
+    if let Some(stroke) = expanded_stroke {
         let bounds = if n.svg_path.is_some() {
             Some(normalize_rect(n.bounds))
         } else {

@@ -12,6 +12,8 @@ use skia_safe::{surfaces, Color, Data, EncodedImageFormat};
 const NATIVE_BOXES: &str = include_str!("../../op-pen-loader/fixtures/pen-dev-2.26-side-fit.pen");
 const BOX_REFERENCE: &str =
     include_str!("../../../docs/testing/r262-closed-strokes/reference/rectangle.json");
+const CORNER_REFERENCE: &str =
+    include_str!("../../../docs/testing/r265-corner-caps/reference.json");
 const PATH_REFS: &[(&str, &str, &str, &[u8], usize)] = &[
     (
         "none-center",
@@ -65,7 +67,7 @@ const PATH_REFS: &[(&str, &str, &str, &[u8], usize)] = &[
         include_bytes!(
             "../../../docs/testing/r262-closed-strokes/reference/path/canvas-round-outside.png"
         ),
-        80,
+        64,
     ),
     (
         "square-center",
@@ -74,7 +76,7 @@ const PATH_REFS: &[(&str, &str, &str, &[u8], usize)] = &[
         include_bytes!(
             "../../../docs/testing/r262-closed-strokes/reference/path/canvas-square-center.png"
         ),
-        84,
+        0,
     ),
     (
         "square-inside",
@@ -83,7 +85,7 @@ const PATH_REFS: &[(&str, &str, &str, &[u8], usize)] = &[
         include_bytes!(
             "../../../docs/testing/r262-closed-strokes/reference/path/canvas-square-inside.png"
         ),
-        84,
+        0,
     ),
     (
         "square-outside",
@@ -92,7 +94,7 @@ const PATH_REFS: &[(&str, &str, &str, &[u8], usize)] = &[
         include_bytes!(
             "../../../docs/testing/r262-closed-strokes/reference/path/canvas-square-outside.png"
         ),
-        84,
+        0,
     ),
 ];
 
@@ -154,6 +156,18 @@ fn capture(name: &str, bytes: &[u8]) {
     }
 }
 
+fn coverage_difference(actual: &[u8], reference: &[u8]) -> (usize, usize) {
+    let actual = rgb_mask(actual, [100, 25, 230]);
+    let expected = rgb_mask(reference, [100, 25, 230]);
+    assert_eq!(actual.len(), expected.len());
+    let (mut added, mut missing) = (0, 0);
+    for (got, want) in actual.into_iter().zip(expected) {
+        added += usize::from(got && !want);
+        missing += usize::from(!got && want);
+    }
+    (added, missing)
+}
+
 #[test]
 fn closed_path_keeps_cadence_on_both_sides_on_native_skia() {
     for &(name, cap, align, reference, tolerance) in PATH_REFS {
@@ -177,19 +191,57 @@ fn closed_path_keeps_cadence_on_both_sides_on_native_skia() {
         assert_eq!(vector.contains("<mask "), align == "outside");
         assert_eq!(vector.contains("<clipPath "), align == "inside");
         assert!(vector.contains(r#"stroke-dasharray="13 8""#));
-        let actual = rgb_mask(rendered.as_bytes(), [100, 25, 230]);
-        let expected = rgb_mask(reference, [100, 25, 230]);
-        assert_eq!(actual.len(), expected.len());
-        let (mut added, mut missing) = (0, 0);
-        for (got, want) in actual.into_iter().zip(expected) {
-            added += usize::from(got && !want);
-            missing += usize::from(!got && want);
-        }
+        let (added, missing) = coverage_difference(rendered.as_bytes(), reference);
         eprintln!("{name}: added {added}, missing {missing} exact-colour pixels");
         assert!(
             added + missing <= tolerance,
             "{name}: {added} + {missing} > {tolerance}"
         );
+    }
+}
+
+#[test]
+fn caps_keep_true_join_shape_through_convex_and_concave_turns() {
+    let suite: Value = serde_json::from_str(CORNER_REFERENCE).unwrap();
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/testing/r265-corner-caps/reference");
+    let cases = suite["cases"].as_array().unwrap();
+    assert_eq!(cases.len(), 34);
+    for case in cases {
+        let name = case["id"].as_str().unwrap();
+        let cap = case["cap"].as_str().unwrap();
+        let join = case["join"].as_str().unwrap();
+        let align = case["position"].as_str().unwrap();
+        let d = &suite["shapes"][case["shape"].as_str().unwrap()];
+        let fixture = json!({"version":"1.1", "children":[{
+            "type":"path","id":name,"x":10,"y":10,"width":45,"height":29,"d":d,
+            "stroke":{"thickness":4,"align":align,"cap":cap,"join":join,
+                "dashPattern":case["dash"],"fill":[{"type":"solid","color":"#6419e6"}]}
+        }]});
+        let original = doc(&fixture.to_string());
+        let saved = serde_json::to_string(&original).unwrap();
+        let reopened = doc(&saved);
+        assert_eq!(reopened, original);
+        let scene = scene(&reopened);
+        let rendered = png(&scene, [65, 49]);
+        let vector = svg(scene);
+        capture(&format!("{name}-native.png"), rendered.as_bytes());
+        capture(&format!("{name}.svg"), vector.as_bytes());
+        assert!(!vector.contains("<image"));
+        assert_eq!(vector.contains("<mask "), align == "outside");
+        assert_eq!(vector.contains("<clipPath "), align == "inside");
+        assert!(vector.contains(&format!(r#"stroke-linejoin="{join}""#)));
+        let reference = std::fs::read(path.join(format!("{name}.png"))).unwrap();
+        let (added, missing) = coverage_difference(rendered.as_bytes(), &reference);
+        eprintln!("{name}: added {added}, missing {missing} exact-colour pixels");
+        // CPU Skia and the same WebGL-backed contour agree in pixel positions,
+        // but may have different coverage around antialiased round/bevel edges.
+        let tolerance = match (cap, join) {
+            ("round", _) => 64,
+            ("square", "round") => 12,
+            _ => 0,
+        };
+        assert!(added + missing <= tolerance, "{name}: {added} + {missing}");
     }
 }
 

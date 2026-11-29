@@ -1,0 +1,553 @@
+{
+  "dpr": 2,
+  "crop": [
+    65,
+    49
+  ],
+  "shapeSize": [
+    45,
+    29
+  ],
+  "shapes": {
+    "rectangle": "M0 0H45V29H0Z",
+    "concave": "M0 0V29H27V12H45V0Z"
+  },
+  "acquisition": {
+    "rectangle": {
+      "fixture": "complex-paint.svg",
+      "fixtureSha256": "e624d0b945254b708f64e0b2328a156851061922d7a1df5f24b623c2cbafe25f",
+      "geometry": [
+        574,
+        378,
+        45,
+        29
+      ],
+      "crop": [
+        564,
+        368,
+        65,
+        49
+      ],
+      "viewport": [
+        1100,
+        760
+      ],
+      "chrome": "Chrome/158.0.8127.37",
+      "network": {
+        "admitted": 47,
+        "blocked": 15,
+        "methods": [
+          "GET"
+        ],
+        "afterFreeze": 0
+      }
+    },
+    "concave": {
+      "fixture": "concave.svg",
+      "fixtureSha256": "004a1229d6b18162d106cec42d1d36bb437fd78e24c3f8109249cad8cd92fd18",
+      "geometry": [
+        574,
+        378,
+        45,
+        29
+      ],
+      "crop": [
+        564,
+        368,
+        65,
+        49
+      ],
+      "viewport": [
+        1100,
+        760
+      ],
+      "chrome": "Chrome/158.0.8127.37",
+      "network": {
+        "admitted": 47,
+        "blocked": 15,
+        "methods": [
+          "GET"
+        ],
+        "afterFreeze": 0
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "rectangle-miter-none-13-8",
+      "shape": "rectangle",
+      "cap": "none",
+      "join": "miter",
+      "position": "outside",
+      "dash": [
+        13,
+        8
+      ],
+      "weight": 4,
+      "penPixels": 1664,
+      "sha256": "6fbdeba8a95b7becdf2f47e16b2e2e3a646f105eb001905265f9d914736a0003"
+    },
+    {
+      "id": "rectangle-miter-none-12-11",
+      "shape": "rectangle",
+      "cap": "none",
+      "join": "miter",
+      "position": "outside",
+      "dash": [
+        12,
+        11
+      ],
+      "weight": 4,
+      "penPixels": 1504,
+      "sha256": "db4aaeaa0da7b1b4022ed04d601f61cef358a34e597fe58f157bf80ff5c16db0"
+    },
+    {
+      "id": "rectangle-miter-none-10-11",
+      "shape": "rectangle",
+      "cap": "none",
+      "join": "miter",
+      "position": "outside",
+      "dash": [
+        10,
+        11
+      ],
+      "weight": 4,
+      "penPixels": 1264,
+      "sha256": "c7cba77804e1893b01ed782778f9bf25cf90d13c1438a916e65ff94fabd5636b"
+    },
+    {
+      "id": "rectangle-miter-none-12-9",
+      "shape": "rectangle",
+      "cap": "none",
+      "join": "miter",
+      "position": "outside",
+      "dash": [
+        12,
+        9
+      ],
+      "weight": 4,
+      "penPixels": 1552,
+      "sha256": "10109abb8135e90532a7e707086d3d4f3fe3dab7c7312cbc388323ac60d63239"
+    },
+    {
+      "id": "rectangle-miter-square-13-8",
+      "shape": "rectangle",
+      "cap": "square",
+      "join": "miter",
+      "position": "outside",
+      "dash": [
+        13,
+        8
+      ],
+      "weight": 4,
+      "penPixels": 2176,
+      "sha256": "9ac7ae19575eb574d7b385cb5c8e97a7ee08c74a527a63bc2d17d0df457be801"
+    },
+    {
+      "id": "rectangle-miter-square-12-11",
+      "shape": "rectangle",
+      "cap": "square",
+      "join": "miter",
+      "position": "outside",
+      "dash": [
+        12,
+        11
+      ],
+      "weight": 4,
+      "penPixels": 1952,
+      "sha256": "709c3e75f6d5b32e037fc9083cbb12590e02b9864a1d00444ef6db58fc2705a8"
+    },
+    {
+      "id": "rectangle-miter-square-10-11",
+      "shape": "rectangle",
+      "cap": "square",
+      "join": "miter",
+      "position": "outside",
+      "dash": [
+        10,
+        11
+      ],
+      "weight": 4,
+      "penPixels": 1776,
+      "sha256": "fe4110126554e6065f63a1d44b0ba795f26e3980b94459e3a55032d095c0de20"
+    },
+    {
+      "id": "rectangle-miter-square-12-9",
+      "shape": "rectangle",
+      "cap": "square",
+      "join": "miter",
+      "position": "outside",
+      "dash": [
+        12,
+        9
+      ],
+      "weight": 4,
+      "penPixels": 2000,
+      "sha256": "c118d260a0f51aca0b9be62b5355bd653c2d726c95a7def751eb8186a7be9a55"
+    },
+    {
+      "id": "rectangle-miter-round-13-8",
+      "shape": "rectangle",
+      "cap": "round",
+      "join": "miter",
+      "position": "outside",
+      "dash": [
+        13,
+        8
+      ],
+      "weight": 4,
+      "penPixels": 1989,
+      "sha256": "06f4e99f344f43a21534b557152f00972fba3c4c873c68324c2eb4a400b11fa8"
+    },
+    {
+      "id": "rectangle-miter-round-12-11",
+      "shape": "rectangle",
+      "cap": "round",
+      "join": "miter",
+      "position": "outside",
+      "dash": [
+        12,
+        11
+      ],
+      "weight": 4,
+      "penPixels": 1776,
+      "sha256": "bf29789811d778b051648322b44593f1982546ba4b174182fccb36b6b2a71db6"
+    },
+    {
+      "id": "rectangle-miter-round-10-11",
+      "shape": "rectangle",
+      "cap": "round",
+      "join": "miter",
+      "position": "outside",
+      "dash": [
+        10,
+        11
+      ],
+      "weight": 4,
+      "penPixels": 1589,
+      "sha256": "fd37918beb4c51ce04174d3a65b0311a899a5fdcb3e3bf1dd5d10041ab0e4c61"
+    },
+    {
+      "id": "rectangle-miter-round-12-9",
+      "shape": "rectangle",
+      "cap": "round",
+      "join": "miter",
+      "position": "outside",
+      "dash": [
+        12,
+        9
+      ],
+      "weight": 4,
+      "penPixels": 1869,
+      "sha256": "dc3259f94709e612865b9d4cac29639dcaf61f9ec00e91e0c8994bd7bab602fe"
+    },
+    {
+      "id": "rectangle-bevel-square-13-8",
+      "shape": "rectangle",
+      "cap": "square",
+      "join": "bevel",
+      "position": "outside",
+      "dash": [
+        13,
+        8
+      ],
+      "weight": 4,
+      "penPixels": 2032,
+      "sha256": "038c6c1927c95d48e75064bf1b76d3d8422180c12d10ad1d7bcc82309649adc6"
+    },
+    {
+      "id": "rectangle-bevel-square-12-11",
+      "shape": "rectangle",
+      "cap": "square",
+      "join": "bevel",
+      "position": "outside",
+      "dash": [
+        12,
+        11
+      ],
+      "weight": 4,
+      "penPixels": 1808,
+      "sha256": "4057e3559e40104ba301c56835ba26da639cb222fe7edb9dbb3fe0abd8ef2613"
+    },
+    {
+      "id": "rectangle-round-square-13-8",
+      "shape": "rectangle",
+      "cap": "square",
+      "join": "round",
+      "position": "outside",
+      "dash": [
+        13,
+        8
+      ],
+      "weight": 4,
+      "penPixels": 2100,
+      "sha256": "18876c6647220cf80a4dae7454dcea4af6e6cf1959758f04371346e498dc41c2"
+    },
+    {
+      "id": "rectangle-round-square-12-11",
+      "shape": "rectangle",
+      "cap": "square",
+      "join": "round",
+      "position": "outside",
+      "dash": [
+        12,
+        11
+      ],
+      "weight": 4,
+      "penPixels": 1876,
+      "sha256": "de5bd90904112a7eb32ebf790764b15115cb88b1731a94d7059617934c991384"
+    },
+    {
+      "id": "concave-inside-none-13-8",
+      "shape": "concave",
+      "cap": "none",
+      "join": "miter",
+      "position": "inside",
+      "dash": [
+        13,
+        8
+      ],
+      "weight": 4,
+      "penPixels": 1392,
+      "sha256": "7ee85997b042d958ef3332ec3204aee654559f465986f000503739b7d512093d"
+    },
+    {
+      "id": "concave-inside-none-8-15",
+      "shape": "concave",
+      "cap": "none",
+      "join": "miter",
+      "position": "inside",
+      "dash": [
+        8,
+        15
+      ],
+      "weight": 4,
+      "penPixels": 896,
+      "sha256": "30782f5959be9e6e0be347251bc52a021b02cb18b74f85c164a4802a26b6de5d"
+    },
+    {
+      "id": "concave-inside-round-13-8",
+      "shape": "concave",
+      "cap": "round",
+      "join": "miter",
+      "position": "inside",
+      "dash": [
+        13,
+        8
+      ],
+      "weight": 4,
+      "penPixels": 1670,
+      "sha256": "9424f6786899790839aa721efee1e56c2d4c139d11fceae0dccef6894a9dd548"
+    },
+    {
+      "id": "concave-inside-round-8-15",
+      "shape": "concave",
+      "cap": "round",
+      "join": "miter",
+      "position": "inside",
+      "dash": [
+        8,
+        15
+      ],
+      "weight": 4,
+      "penPixels": 1130,
+      "sha256": "2377cd4cc877379a9e05a7fb536cd004c3a48f5a022dc859703dcbcc217b668c"
+    },
+    {
+      "id": "concave-inside-square-13-8",
+      "shape": "concave",
+      "cap": "square",
+      "join": "miter",
+      "position": "inside",
+      "dash": [
+        13,
+        8
+      ],
+      "weight": 4,
+      "penPixels": 1792,
+      "sha256": "1c60e93bedc636b570cc9c971374938b81cf4ade05157ffe8590054a1433da1b"
+    },
+    {
+      "id": "concave-inside-square-8-15",
+      "shape": "concave",
+      "cap": "square",
+      "join": "miter",
+      "position": "inside",
+      "dash": [
+        8,
+        15
+      ],
+      "weight": 4,
+      "penPixels": 1232,
+      "sha256": "4d95ac498ab2dedb0ee3dc43e7a5433f1acb8534dcd6a51aca96cfa1dcb96daf"
+    },
+    {
+      "id": "concave-outside-none-13-8",
+      "shape": "concave",
+      "cap": "none",
+      "join": "miter",
+      "position": "outside",
+      "dash": [
+        13,
+        8
+      ],
+      "weight": 4,
+      "penPixels": 1616,
+      "sha256": "cdc8b6685fcbf0fc37c57d2175ec082ff4718dc4af512aacb5ffa2da4a3ff968"
+    },
+    {
+      "id": "concave-outside-none-8-15",
+      "shape": "concave",
+      "cap": "none",
+      "join": "miter",
+      "position": "outside",
+      "dash": [
+        8,
+        15
+      ],
+      "weight": 4,
+      "penPixels": 896,
+      "sha256": "40f21b04f2da0394f29759894b28d83aaaebdbfb832b67920b7912a136dd5ffe"
+    },
+    {
+      "id": "concave-outside-round-13-8",
+      "shape": "concave",
+      "cap": "round",
+      "join": "miter",
+      "position": "outside",
+      "dash": [
+        13,
+        8
+      ],
+      "weight": 4,
+      "penPixels": 1927,
+      "sha256": "c55ad1cefe0b5eca3ba3202855b905e02f6aff016e41a2300e035a879eaa3b3d"
+    },
+    {
+      "id": "concave-outside-round-8-15",
+      "shape": "concave",
+      "cap": "round",
+      "join": "miter",
+      "position": "outside",
+      "dash": [
+        8,
+        15
+      ],
+      "weight": 4,
+      "penPixels": 1215,
+      "sha256": "bfe43c8d16ce04e766531c4078ac6674dce7327e3c6936ab44b178abfbe73017"
+    },
+    {
+      "id": "concave-outside-square-13-8",
+      "shape": "concave",
+      "cap": "square",
+      "join": "miter",
+      "position": "outside",
+      "dash": [
+        13,
+        8
+      ],
+      "weight": 4,
+      "penPixels": 2112,
+      "sha256": "66390cfddf689088bfb5c8b417085fcfc96eed4ddf2d145b5389947c16d487f9"
+    },
+    {
+      "id": "concave-outside-square-8-15",
+      "shape": "concave",
+      "cap": "square",
+      "join": "miter",
+      "position": "outside",
+      "dash": [
+        8,
+        15
+      ],
+      "weight": 4,
+      "penPixels": 1440,
+      "sha256": "ab6bc5f0e2a33a5b69aafc1e11bc86802742bd40a733fcd19c0b17f68756ea80"
+    },
+    {
+      "id": "concave-center-none-13-8",
+      "shape": "concave",
+      "cap": "none",
+      "join": "miter",
+      "position": "center",
+      "dash": [
+        13,
+        8
+      ],
+      "weight": 4,
+      "penPixels": 1480,
+      "sha256": "66355ae55f6a9bc48e2a11d15164f421d94647ea87262289c72ade8b1ff36447"
+    },
+    {
+      "id": "concave-center-none-8-15",
+      "shape": "concave",
+      "cap": "none",
+      "join": "miter",
+      "position": "center",
+      "dash": [
+        8,
+        15
+      ],
+      "weight": 4,
+      "penPixels": 896,
+      "sha256": "f5943ba5f7bdcd8a1c585c4c8c40ea2a861f7334d36c431556a75ed4b34caeb6"
+    },
+    {
+      "id": "concave-center-round-13-8",
+      "shape": "concave",
+      "cap": "round",
+      "join": "miter",
+      "position": "center",
+      "dash": [
+        13,
+        8
+      ],
+      "weight": 4,
+      "penPixels": 1781,
+      "sha256": "0d5e3b915e537568a25ed0b132eeb5cce5323749ec10630d7edb53f48ab51d36"
+    },
+    {
+      "id": "concave-center-round-8-15",
+      "shape": "concave",
+      "cap": "round",
+      "join": "miter",
+      "position": "center",
+      "dash": [
+        8,
+        15
+      ],
+      "weight": 4,
+      "penPixels": 1185,
+      "sha256": "8843311a67052520c708d9f961f17b8bf8d2d988ad070555ce9d9f5157370df8"
+    },
+    {
+      "id": "concave-center-square-13-8",
+      "shape": "concave",
+      "cap": "square",
+      "join": "miter",
+      "position": "center",
+      "dash": [
+        13,
+        8
+      ],
+      "weight": 4,
+      "penPixels": 1920,
+      "sha256": "39c570e7285459ead470e162b94e30711ca7a1f8ce9660e2d0ce948b13c58199"
+    },
+    {
+      "id": "concave-center-square-8-15",
+      "shape": "concave",
+      "cap": "square",
+      "join": "miter",
+      "position": "center",
+      "dash": [
+        8,
+        15
+      ],
+      "weight": 4,
+      "penPixels": 1312,
+      "sha256": "9cbcef2905d5386b818d7922bc044e60f06c73a5483818ee7b965879444ed995"
+    }
+  ]
+}

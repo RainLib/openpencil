@@ -4,7 +4,8 @@ use std::fmt::Write as _;
 
 use super::{append_stroke_pattern, color_to_rgb, fill_attrs, svg_id, xml_escape};
 use crate::closed_path_stroke::{paint_padding, AlignedPathStroke};
-use crate::layout_scene::{SceneNode, SceneStroke};
+use crate::layout_scene::{SceneNode, SceneStroke, SceneStrokeAlign};
+use crate::render_backend::StrokePattern;
 use crate::Rect;
 
 pub(super) fn emit(
@@ -15,7 +16,7 @@ pub(super) fn emit(
     fill_transform: &str,
     rect: Rect,
 ) -> bool {
-    let Some(plan) = AlignedPathStroke::new(node, stroke, d, rect.size) else {
+    let Some(plan) = AlignedPathStroke::for_svg(node, stroke, d, rect.size) else {
         return false;
     };
     let Some(fitted) = op_editor_core::svg_fit_path_data(d, rect.size.to_array()) else {
@@ -38,33 +39,51 @@ pub(super) fn emit(
         rect.origin.x,
         rect.origin.y,
     );
-    let attr = if plan.outside {
-        let pad = paint_padding(plan.width, plan.stem.join);
-        let (w, h) = (rect.size.x + 2.0 * pad, rect.size.y + 2.0 * pad);
-        let _ = write!(
-            out,
-            r#"<defs><mask id="stroke-out-{id}" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="{}" y="{}" width="{w}" height="{h}" style="mask-type:luminance"><rect x="{}" y="{}" width="{w}" height="{h}" fill="white"/><path d="{fitted}" fill="black" fill-rule="{rule}"/></mask></defs>"#,
-            -pad, -pad, -pad, -pad,
-        );
-        format!(r#"mask="url(#stroke-out-{id})""#)
-    } else {
-        let _ = write!(
-            out,
-            r#"<defs><clipPath id="stroke-in-{id}" clipPathUnits="userSpaceOnUse"><path d="{fitted}" clip-rule="{rule}"/></clipPath></defs>"#,
-        );
-        format!(r#"clip-path="url(#stroke-in-{id})""#)
+    let attr = match plan.align {
+        SceneStrokeAlign::Outside => {
+            let pad = paint_padding(plan.width, plan.stem.join);
+            let (w, h) = (rect.size.x + 2.0 * pad, rect.size.y + 2.0 * pad);
+            let _ = write!(
+                out,
+                r#"<defs><mask id="stroke-out-{id}" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="{}" y="{}" width="{w}" height="{h}" style="mask-type:luminance"><rect x="{}" y="{}" width="{w}" height="{h}" fill="white"/><path d="{fitted}" fill="black" fill-rule="{rule}"/></mask></defs>"#,
+                -pad, -pad, -pad, -pad,
+            );
+            format!(r#" mask="url(#stroke-out-{id})""#)
+        }
+        SceneStrokeAlign::Inside => {
+            let _ = write!(
+                out,
+                r#"<defs><clipPath id="stroke-in-{id}" clipPathUnits="userSpaceOnUse"><path d="{fitted}" clip-rule="{rule}"/></clipPath></defs>"#,
+            );
+            format!(r#" clip-path="url(#stroke-in-{id})""#)
+        }
+        SceneStrokeAlign::Center => String::new(),
     };
     let opacity = stroke.color.a;
-    let _ = write!(
-        out,
-        r#"<g {attr} opacity="{opacity}"><path d="{fitted}" fill="none" stroke="{color}" stroke-width="{}""#,
-        plan.width * 2.0,
-    );
-    append_stroke_pattern(out, &plan.stem, 1.0);
-    out.push_str("/>");
-    if let Some(caps) = &plan.caps {
+    let _ = write!(out, r#"<g{attr} opacity="{opacity}">"#);
+    let width = plan.stem_width();
+    emit_stem(out, &fitted, &color, width, &plan.stem);
+    if let Some(turns) = &plan.parts.turns {
+        emit_stem(
+            out,
+            &xml_escape(&turns.d),
+            &color,
+            width,
+            &plan.turn_pattern(),
+        );
+    }
+    if let Some(caps) = &plan.parts.glyphs {
         let _ = write!(out, r#"<path d="{}" fill="{color}"/>"#, xml_escape(&caps.d));
     }
     out.push_str("</g></g></g>");
     true
+}
+
+fn emit_stem(out: &mut String, escaped: &str, color: &str, width: f32, pattern: &StrokePattern) {
+    let _ = write!(
+        out,
+        r#"<path d="{escaped}" fill="none" stroke="{color}" stroke-width="{width}""#,
+    );
+    append_stroke_pattern(out, pattern, 1.0);
+    out.push_str("/>");
 }
