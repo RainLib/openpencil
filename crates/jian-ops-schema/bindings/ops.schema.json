@@ -9575,6 +9575,10 @@
           "format": "float"
         },
         {
+          "description": "An authored GLSL bool, retained as a JSON boolean.",
+          "type": "boolean"
+        },
+        {
           "description": "Float vector, matrix or flattened array. The declared SkSL uniform determines the expected arity; mismatches are left at zero.",
           "type": "array",
           "items": {
@@ -10020,10 +10024,40 @@
               "additionalProperties": {
                 "$ref": "#/definitions/ShaderUniformValue"
               }
+            },
+            "penShader": {
+              "description": "A Pen WebGL fragment, with its original source reference retained.",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/PenShaderSource"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           }
         }
       ]
+    },
+    "PenShaderSource": {
+      "type": "object",
+      "required": [
+        "url"
+      ],
+      "properties": {
+        "url": {
+          "description": "The authored Pen URL or project-relative file, not a filesystem grant.",
+          "type": "string"
+        },
+        "glsl": {
+          "description": "Source materialized by an explicit project import. Its absence represents an unresolved reference rather than a default program.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
     },
     "PenPathAnchor": {
       "type": "object",

@@ -202,6 +202,8 @@ pub struct MeshGradientBody {
 pub enum ShaderUniformValue {
     /// `float` uniform.
     Float(f32),
+    /// An authored GLSL bool, retained as a JSON boolean.
+    Bool(bool),
     /// Float vector, matrix or flattened array. The declared SkSL uniform
     /// determines the expected arity; mismatches are left at zero.
     Vec(Vec<f32>),
@@ -446,6 +448,24 @@ pub struct ShaderEffectBody {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "export-ts", ts(optional = nullable))]
     pub uniforms: Option<BTreeMap<String, ShaderUniformValue>>,
+    /// A Pen WebGL fragment, with its original source reference retained.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "export-ts", ts(optional = nullable))]
+    pub pen_shader: Option<PenShaderSource>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[cfg_attr(feature = "export-ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "export-ts", ts(export, export_to = "ops.ts"))]
+#[serde(rename_all = "camelCase")]
+pub struct PenShaderSource {
+    /// The authored Pen URL or project-relative file, not a filesystem grant.
+    pub url: String,
+    /// Source materialized by an explicit project import. Its absence
+    /// represents an unresolved reference rather than a default program.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "export-ts", ts(optional = nullable))]
+    pub glsl: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]

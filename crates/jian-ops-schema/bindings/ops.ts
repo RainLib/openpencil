@@ -723,6 +723,17 @@ export type PenPathHandle = { x: number, y: number, };
 
 export type PenPathPointType = "corner" | "mirrored" | "independent";
 
+export type PenShaderSource = {
+/**
+ * The authored Pen URL or project-relative file, not a filesystem grant.
+ */
+url: string,
+/**
+ * Source materialized by an explicit project import. Its absence
+ * represents an unresolved reference rather than a default program.
+ */
+glsl?: string | null, };
+
 export type PenStroke = { thickness: StrokeThickness, align: StrokeAlign | null, join: StrokeJoin | null, cap: StrokeCap | null, dashPattern: Array<number> | null, dashOffset: number | null, fill: Array<PenFill> | null, };
 
 export type PolygonNode = { polygonCount: number, width: SizingBehavior | null, height: SizingBehavior | null, cornerRadius: number | null, fill: Array<PenFill> | null, stroke: PenStroke | null, effects: Array<PenEffect> | null, state: { [key in string]?: StateEntry } | null, bindings: { [key in string]?: Expression } | null, events: EventHandlers | null, lifecycle: NodeLifecycleHooks | null, semantics: SemanticsMeta | null, gestures: GestureOverrides | null, route: NavigationRoute | null, id: string, name: string | null, role: string | null, explain: string | null, x: number | null, y: number | null, rotation: number | null, constraints: Constraints | null, opacity: NumberOrExpression | null, enabled: BoolOrExpression | null, visible: boolean | null, locked: boolean | null,
@@ -917,7 +928,11 @@ aiAliases: Array<string> | null, };
  * Post-process the rendered node and its descendants. In the ordered plan,
  * an `object` binding reads the output of the previous enabled effect.
  */
-export type ShaderEffectBody = { visible?: boolean | null, preset?: string | null, sksl?: string | null, uniforms?: { [key in string]?: ShaderUniformValue } | null, };
+export type ShaderEffectBody = { visible?: boolean | null, preset?: string | null, sksl?: string | null, uniforms?: { [key in string]?: ShaderUniformValue } | null,
+/**
+ * A Pen WebGL fragment, with its original source reference retained.
+ */
+penShader?: PenShaderSource | null, };
 
 /**
  * Native SkSL shader fill (v1). Authors may provide RAW source in `sksl`
@@ -966,7 +981,7 @@ export type ShaderTexture = { "source": "previousFill" } | { "source": "object" 
  * `color` mapped to a `vec4` (premultiplied RGBA). The named-uniforms
  * map on `ShaderFillBody` is optional; a shader may take none.
  */
-export type ShaderUniformValue = number | Array<number> | string | ShaderTexture;
+export type ShaderUniformValue = number | boolean | Array<number> | string | ShaderTexture;
 
 export type ShadowBody = { inner: boolean | null, visible: boolean | null, blendMode?: BlendMode | null, offsetX: number, offsetY: number, blur: number, spread: number, color: string, };
 
@@ -1199,7 +1214,10 @@ blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transi
 
 export type ThemedValue = { value: VariableScalar, theme: { [key in string]?: string } | null, };
 
-export type Transition = "push" | "fade" | "modal" | "none";
+/**
+ * A node-level transition applied to runtime paint changes.
+ */
+export type Transition = { durationMs: bigint, easing: Easing, properties: Array<string> | null, } & ({ [key in string]?: JsonValue });
 
 /**
  * Vertical anchoring for an absolutely positioned node.
