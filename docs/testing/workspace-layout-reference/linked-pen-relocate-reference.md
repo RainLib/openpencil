@@ -52,6 +52,7 @@ open still resolves the same refs. The five repair cases are part of the
 rail tests also passed on the one fixed Cargo target.
 
 The tests inject the result of operating system file selection. System
-dialog clicks and pixels were not verified. Manifest Undo, removal,
+dialog clicks and pixels were not verified. The isolated macOS launch of
+the rebuilt desktop returned `screen_locked`. Manifest Undo, removal,
 opening available sources in another tab, and Web libraries remain
 separate interactions.

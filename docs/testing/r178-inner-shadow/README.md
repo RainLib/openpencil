@@ -78,10 +78,15 @@ In a direct software CanvasKit probe, the maximum deviation at 2×
 dropped from 8 to 1 channel level. The rebuilt native Skia executable
 also measured at most 1 level of deviation at both 1× and 2×, with
 10,076 and 19,580 exterior pixels respectively checked and unchanged.
-The native check was a real render snapshot, not an editor UI replay.
-The production Web package and authoring interaction are separate gates.
+The same result held on the optimized CanvasKit package at both widths
+and both device scales, and on the latest desktop executable. Every
+lane's eight shared samples were within 1 level of Pen. The GPU and
+native ramps also agreed within 1 level. The unchanged exterior test
+still checked all four channels. The native check was a render snapshot,
+not an editor UI replay.
 [Pen at 1×](pen-after-dpr1.png) · [Pen 1× receipt](reference-dpr1.json) ·
-[Native device-scale receipt](render-device-scale-native.json).
+[1× combined replay](render-scale-aware-1.json) ·
+[2× combined replay](render-scale-aware-2.json).
 
 ```sh
 node docs/testing/r178-inner-shadow/pen.mjs target/pen-alignment-workspace/r178-pen-shadow
