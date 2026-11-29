@@ -81,6 +81,8 @@ pub struct SceneNode {
     /// Resolved stroke (colour + width). `$ref` stroke colours are
     /// resolved at build time. `None` = no stroke.
     pub stroke: Option<SceneStroke>,
+    /// Optional dash geometry or an explicit solid path cap and join.
+    pub stroke_pattern: Option<jian_widgets::stroke_pattern::StrokePattern>,
     /// Text content — `Some` for Text nodes (and the lucide glyph
     /// name for `icon_font`). `None` for non-text kinds. Styled text
     /// is flattened into this string; per-segment styling rides in
@@ -334,6 +336,7 @@ impl SceneNode {
             gradient: None,
             shader: None,
             stroke: None,
+            stroke_pattern: None,
             text: None,
             text_runs: Vec::new(),
             font_family: String::new(),

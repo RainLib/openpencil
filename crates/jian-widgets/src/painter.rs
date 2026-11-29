@@ -143,6 +143,10 @@ pub trait Painter {
         self.stroke_svg_path(d, rect.origin, rect.size.x.max(rect.size.y), color, width);
     }
 
+    fn stroke_patterned_path(&mut self, path: crate::stroke_pattern::PatternedPath<'_>) {
+        self.stroke_svg_path_in_rect(path.d, path.rect, path.color, path.width);
+    }
+
     fn fill_svg_path_in_rect_linear_gradient(
         &mut self,
         d: &str,

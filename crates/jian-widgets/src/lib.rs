@@ -8,6 +8,7 @@
 pub mod components;
 pub mod geometry;
 pub mod painter;
+pub mod stroke_pattern;
 pub mod tokens;
 
 #[cfg(test)]
