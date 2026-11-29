@@ -2,10 +2,14 @@
 //! native Pen libraries. This does not change normal File Open/Save.
 
 mod authoring;
+mod catalogue;
+mod insertion;
 mod projection;
 mod styles;
 
 pub use authoring::{LinkedPenEdit, LinkedPenEditError};
+pub use catalogue::{LinkedPenCatalogue, LinkedPenComponentAsset, LinkedPenLibraryAsset};
+pub use insertion::{LinkedPenReferenceInsertion, LinkedPenRootList};
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -115,7 +119,8 @@ struct PenWire {
 }
 
 /// An authored Pen file and its import manifest. Edit this source with
-/// [`Self::apply_authored_edits`], not by serializing a `PenDocument`.
+/// [`Self::apply_authored_edits`] or [`Self::apply_authored_changes`], not by
+/// serializing a `PenDocument`.
 pub struct LinkedPenDocument<'a> {
     authored: &'a [u8],
     imports: PenImportManifest,
@@ -164,6 +169,32 @@ impl<'a> LinkedPenDocument<'a> {
         active_theme: &BTreeMap<String, String>,
     ) -> Result<LinkedPenProjection, LinkedPenError> {
         let mut diagnostics = Vec::new();
+        let sources = self.bound_sources(source_bytes, &mut diagnostics)?;
+        let consumer_styles = StyleScope::parse(&self.body)?;
+        let mut theme = default_theme(&consumer_styles, &sources);
+        theme.extend(
+            active_theme
+                .iter()
+                .map(|(key, value)| (key.clone(), value.clone())),
+        );
+
+        let mut body = self.body.clone();
+        projection::project(
+            &mut body,
+            &self.imports,
+            &sources,
+            &consumer_styles,
+            &theme,
+            &mut diagnostics,
+        )?;
+        decode_paint_body(body, diagnostics)
+    }
+
+    fn bound_sources<'manifest, 'bytes>(
+        &'manifest self,
+        source_bytes: &BTreeMap<&str, &'bytes [u8]>,
+        diagnostics: &mut Vec<LinkedPenIssue>,
+    ) -> Result<BTreeMap<&'manifest str, Source<'bytes>>, LinkedPenError> {
         let mut sources = BTreeMap::new();
         let mut bound_bytes = 0;
         for (alias, uri) in self.imports.declarations() {
@@ -190,45 +221,39 @@ impl<'a> LinkedPenDocument<'a> {
             }
         }
 
-        let consumer_styles = StyleScope::parse(&self.body)?;
-        let mut theme = Theme::new();
-        consumer_styles.add_defaults(None, &mut theme);
-        for (&alias, source) in &sources {
-            source.styles.add_defaults(Some(alias), &mut theme);
-        }
-        theme.extend(
-            active_theme
-                .iter()
-                .map(|(key, value)| (key.clone(), value.clone())),
-        );
-
-        let mut body = self.body.clone();
-        projection::project(
-            &mut body,
-            &self.imports,
-            &sources,
-            &consumer_styles,
-            &theme,
-            &mut diagnostics,
-        )?;
-        let projected_source = serde_json::to_string(&body).map_err(LinkedPenError::Json)?;
-        let mut pen_dev_diagnostics = Vec::new();
-        // The same canonical compatibility pass as ordinary Open, without its
-        // version logging. Both inputs were native Pen, so conversion happens
-        // once on the final layer ordering, including projected instances.
-        let loaded = super::load_str_with_preprocess(&projected_source, |value| {
-            super::normalize_legacy_value(value, &mut pen_dev_diagnostics);
-            super::patch_unsupported_version(value);
-        })
-        .map_err(LinkedPenError::Schema)?;
-
-        Ok(LinkedPenProjection {
-            document: loaded.value,
-            diagnostics,
-            pen_dev_diagnostics,
-            schema_warnings: loaded.warnings,
-        })
+        Ok(sources)
     }
+}
+
+fn default_theme(consumer_styles: &StyleScope, sources: &BTreeMap<&str, Source<'_>>) -> Theme {
+    let mut theme = Theme::new();
+    consumer_styles.add_defaults(None, &mut theme);
+    for (&alias, source) in sources {
+        source.styles.add_defaults(Some(alias), &mut theme);
+    }
+    theme
+}
+
+fn decode_paint_body(
+    body: Map<String, Value>,
+    diagnostics: Vec<LinkedPenIssue>,
+) -> Result<LinkedPenProjection, LinkedPenError> {
+    let source = serde_json::to_string(&body).map_err(LinkedPenError::Json)?;
+    let mut pen_dev_diagnostics = Vec::new();
+    // The same canonical compatibility pass as ordinary Open, without its
+    // version logging. Conversion happens on the final layer ordering.
+    let loaded = super::load_str_with_preprocess(&source, |value| {
+        super::normalize_legacy_value(value, &mut pen_dev_diagnostics);
+        super::patch_unsupported_version(value);
+    })
+    .map_err(LinkedPenError::Schema)?;
+
+    Ok(LinkedPenProjection {
+        document: loaded.value,
+        diagnostics,
+        pen_dev_diagnostics,
+        schema_warnings: loaded.warnings,
+    })
 }
 
 struct Source<'a> {
@@ -241,6 +266,16 @@ impl<'a> Source<'a> {
         let wire = LinkedPenDocument::parse(bytes)?;
         if !wire.imports.0.is_empty() {
             return Err(LinkedPenError::TransitiveImports);
+        }
+        for key in ["children", "pages"] {
+            if wire.body.get(key).is_some_and(|value| {
+                !value.is_null()
+                    && value
+                        .as_array()
+                        .is_none_or(|rows| rows.iter().any(|row| !row.is_object()))
+            }) {
+                return Err(LinkedPenError::InvalidSourceLayers(key));
+            }
         }
         let styles = StyleScope::parse(&wire.body)?;
         Ok(Self { wire, styles })
@@ -275,6 +310,7 @@ pub enum LinkedPenError {
     NotNativePen,
     SizeLimit(&'static str),
     InvalidTheme,
+    InvalidSourceLayers(&'static str),
     TransitiveImports,
     Schema(OpsSchemaError),
 }
@@ -286,6 +322,9 @@ impl fmt::Display for LinkedPenError {
             Self::NotNativePen => f.write_str("expected a native Pen 2.x document"),
             Self::SizeLimit(scope) => write!(f, "linked Pen size limit exceeded for {scope}"),
             Self::InvalidTheme => f.write_str("expected a Pen layer theme map of axis to string"),
+            Self::InvalidSourceLayers(key) => {
+                write!(f, "expected a Pen library {key} array of layers")
+            }
             Self::TransitiveImports => {
                 f.write_str("transitive Pen library imports are not supported")
             }

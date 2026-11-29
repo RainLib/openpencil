@@ -1,0 +1,227 @@
+//! Invert native Pen's top-level paint ordering without rewriting the lists.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::Serialize;
+use serde_json::value::RawValue;
+use serde_json::Value;
+
+use super::authoring::{array, EditOutput, RawTree};
+use super::catalogue::{component_name, unique_layers};
+use super::{
+    qualified_target, LinkedPenDocument, LinkedPenEditError as Error, LinkedPenLibraryAsset,
+    MAX_DOCUMENT_BYTES,
+};
+
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum LinkedPenRootList {
+    Document,
+    /// Index in canonical page order, after lifting native page nodes.
+    Page(usize),
+}
+
+/// A new standalone allocator ID and its plain reference properties.
+/// Multiple insertions at one gap are ordered front to back, like canonical
+/// editor children. A gap is counted in original rows, not in added rows.
+#[derive(Clone, Copy, Debug)]
+pub struct LinkedPenReferenceInsertion<'a> {
+    pub list: LinkedPenRootList,
+    pub before: usize,
+    pub instance_id: &'a str,
+    pub target: &'a str,
+    pub name: &'a str,
+    pub position: (f64, f64),
+}
+
+pub(super) fn splice_insertions<'a>(
+    document: &LinkedPenDocument<'a>,
+    insertions: &[LinkedPenReferenceInsertion<'_>],
+    catalogue: &[LinkedPenLibraryAsset],
+    output: &mut EditOutput<'a>,
+) -> Result<(), Error> {
+    let mut targets = catalogue
+        .iter()
+        .filter(|library| {
+            library.available
+                && document.imports.source(&library.alias) == Some(library.relative_uri.as_str())
+        })
+        .flat_map(|l| {
+            l.components.iter().filter(move |c| {
+                qualified_target(&c.target).is_some_and(|(alias, _)| alias == l.alias.as_str())
+            })
+        })
+        .map(|component| (component.target.as_str(), component.name.as_str()))
+        .collect::<BTreeMap<_, _>>();
+    if insertions.iter().any(|entry| !entry.target.contains(':')) {
+        // Match the existing document-backed Components picker, never its
+        // transient kit registry or a nonreusable legacy lookup fallback.
+        targets.extend(unique_layers(&document.body).filter_map(|(id, node)| {
+            (node.get("type").and_then(Value::as_str) == Some("frame")
+                && node.get("reusable").and_then(Value::as_bool) == Some(true)
+                && node.get("variant").is_none())
+            .then(|| (id, component_name(id, node)))
+        }));
+    }
+    let mut occupied = occupied_ids(document);
+    let reserved: BTreeSet<_> = occupied
+        .iter()
+        .copied()
+        .filter_map(|id| id.split_once("__").map(|(root, _)| root))
+        .collect();
+    let mut groups: BTreeMap<_, BTreeMap<usize, Vec<_>>> = BTreeMap::new();
+    for insertion in insertions {
+        let id = insertion.instance_id;
+        if !valid_allocator_id(id) {
+            return Err(Error::InvalidLayerId { id: id.into() });
+        }
+        if reserved.contains(id) || !occupied.insert(id) {
+            return Err(Error::InsertIdInUse { id: id.into() });
+        }
+        let name = targets
+            .get(insertion.target)
+            .ok_or_else(|| Error::UnknownInsertTarget {
+                target: insertion.target.into(),
+            })?;
+        if *name != insertion.name {
+            return Err(Error::InvalidInsertName { id: id.into() });
+        }
+        if !insertion.position.0.is_finite() || !insertion.position.1.is_finite() {
+            return Err(Error::InvalidPosition { id: id.into() });
+        }
+        if insertion.name.len() > MAX_DOCUMENT_BYTES {
+            return Err(Error::SizeLimit);
+        }
+        groups
+            .entry(insertion.list)
+            .or_default()
+            .entry(insertion.before)
+            .or_default()
+            .push(insertion);
+    }
+
+    let root: RawTree<'a> = serde_json::from_slice(document.authored)?;
+    let root_rows = array(root.children)?;
+    let explicit_pages = array(root.pages)?;
+    let lifted_pages: Vec<_> = root_rows
+        .iter()
+        .copied()
+        .zip(
+            document
+                .body
+                .get("children")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten(),
+        )
+        .filter_map(|(raw, value)| {
+            (value.get("type").and_then(Value::as_str) == Some("page")).then_some(raw)
+        })
+        .collect();
+    for (list, gaps) in groups {
+        let children = match list {
+            LinkedPenRootList::Document if root.pages.is_none() && lifted_pages.is_empty() => {
+                root.children
+            }
+            LinkedPenRootList::Document => None,
+            LinkedPenRootList::Page(index) => {
+                // A synthetic "Imported Layers" page in a hybrid has no
+                // contiguous native list. Never guess placement among pages.
+                let page = if index < explicit_pages.len() {
+                    explicit_pages.get(index)
+                } else {
+                    lifted_pages.get(index - explicit_pages.len())
+                }
+                .copied()
+                .ok_or(Error::UnsupportedRootList { list })?;
+                serde_json::from_str::<RawTree<'a>>(page.get())?.children
+            }
+        }
+        .filter(|children| children.get().starts_with('['))
+        .ok_or(Error::UnsupportedRootList { list })?;
+        let rows = array(Some(children))?;
+        for (before, group) in gaps {
+            let native_before = rows
+                .len()
+                .checked_sub(before)
+                .ok_or(Error::InvalidInsertionGap { list, before })?;
+            let (offset, prefix_comma, suffix_comma) = match rows.get(native_before).copied() {
+                Some(next) => (output.span(next).start, false, true),
+                None => match rows.last().copied() {
+                    Some(last) => (output.span(last).end, true, false),
+                    None => (output.span(children).start + 1, false, false),
+                },
+            };
+            for (index, insertion) in group.into_iter().rev().enumerate() {
+                let mut token = Vec::new();
+                if prefix_comma || (rows.is_empty() && index != 0) {
+                    token.push(b',');
+                }
+                serde_json::to_writer(
+                    &mut token,
+                    &PlainRef {
+                        kind: "ref",
+                        id: insertion.instance_id,
+                        target: insertion.target,
+                        name: insertion.name,
+                        x: insertion.position.0,
+                        y: insertion.position.1,
+                    },
+                )?;
+                if suffix_comma {
+                    token.push(b',');
+                }
+                output.push(offset..offset, token)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn valid_allocator_id(id: &str) -> bool {
+    id.strip_prefix('n').is_some_and(|number| {
+        // The standalone allocator cannot mint zero, a padded number,
+        // an ID in the virtual/namespace grammar, or the exhausted value.
+        !number.starts_with('0')
+            && number.bytes().all(|byte| byte.is_ascii_digit())
+            && number.parse::<u64>().is_ok_and(|number| number < u64::MAX)
+    })
+}
+
+fn occupied_ids<'a>(document: &'a LinkedPenDocument<'_>) -> BTreeSet<&'a str> {
+    let mut ids = BTreeSet::new();
+    let mut pending: Vec<_> = ["children", "pages"]
+        .into_iter()
+        .flat_map(|key| {
+            document
+                .body
+                .get(key)
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+        })
+        .collect();
+    while let Some(node) = pending.pop() {
+        if let Some(id) = node.get("id").and_then(Value::as_str) {
+            ids.insert(id);
+        }
+        if let Some(children) = node.get("children").and_then(Value::as_array) {
+            pending.extend(children);
+        }
+        if let Some(overrides) = node.get("descendants").and_then(Value::as_object) {
+            pending.extend(overrides.values());
+        }
+    }
+    ids
+}
+
+#[derive(Serialize)]
+struct PlainRef<'a> {
+    #[serde(rename = "type")]
+    kind: &'static str,
+    id: &'a str,
+    #[serde(rename = "ref")]
+    target: &'a str,
+    name: &'a str,
+    x: f64,
+    y: f64,
+}

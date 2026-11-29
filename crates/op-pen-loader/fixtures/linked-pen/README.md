@@ -30,10 +30,21 @@ Start from the current native consumer bytes with `LinkedPenDocument::parse`. `a
 
 R167 wires this into desktop document tabs. Open captures the native bytes, binds only declared downward `.lib.pen` paths within the consumer directory, and reports missing, invalid and unresolved sources. The live canvas receives detached projection roots and keeps its normal geometry policy. Save checks the entire editor document against the open-time baseline after accounting for permitted edits, then compares the actual file bytes against the last Save before the atomic replacement. Tab activation keeps its own source snapshot. Closing and opening again, or a tracked-file reload, reads changed sources.
 
-There is no general `PenDocument`-to-native reconciliation. The desktop only saves original consumer instance position within its existing parent, instance name, and plain local text. Unsupported edits remain dirty and the canvas shows the last saved linked revision while the draft is unsupported. Save As and canonical writes to libraries are blocked. The desktop Pen probe uses the 4 MiB consumer input cap and leaves ordinary `.op` loading unchanged. Relinking, watching, descendant edits, Preview, export, collaboration, and web/CLI editing of linked consumers are not wired by this slice. Local kit merge remains a separate, copying operation.
+There is no general `PenDocument`-to-native reconciliation. The desktop saves original consumer instance position within its existing parent, instance name, plain local text, and the narrow root insertion below. Unsupported edits remain dirty and the canvas shows the last saved linked revision while the draft is unsupported. Save As and canonical writes to libraries are blocked. The desktop Pen probe uses the 4 MiB consumer input cap and leaves ordinary `.op` loading unchanged. Relinking, watching, descendant edits, Preview, export, collaboration, and web/CLI editing of linked consumers are not wired by this slice. Local kit merge remains a separate, copying operation.
 
 Run the desktop router tests with the integration worktree's existing target.
 
 ```sh
 bash scripts/cargo-local-verify.sh test --locked -p op-host-desktop --bin openpencil-desktop document_tabs::linked_pen_tests
+```
+
+## Library catalogue and insertion
+
+R171 exposes `op_host_services::doc_io::linked_pen::LinkedPenSession::library_catalogue`. It returns the opening session's exact alias and relative file spelling plus source availability and reusable component metadata. For this fixture `alt:card` is 124×42 and `v:card` is 112×42. Neither row contains a template. A known alias with an unavailable source remains visible without components. Size keywords and missing extents contribute zero to the placement calculation, not new geometry to the file. Reopen to refresh catalogue and paint together. [Pencil design libraries](https://docs.pen.dev/design-systems/design-libraries)
+
+The editor inserts a plain `RefNode` with a new standalone `n…` ID, the catalogue target and original name, and explicit finite `x` and `y`. `LinkedPenDocument::apply_authored_changes` adds only native `ref` tokens and commas to the opening bytes. It maps first-on-top editor order to last-on-top native order in existing root, explicit page, and lifted page-node child lists. Synthetic loose-layer pages and absent authored arrays fail explicitly. The same path also accepts the fixture's unique document-backed reusable `card`, but not ordinary layers or kit copies. Undo and redo can remove and restore refs minted in the current session across Save. Original rows remain protected, including insertions already present when a file is reopened. Structural edits to original rows and overrides of new refs are not supported. This does not create imports or load undeclared libraries.
+
+```sh
+bash scripts/cargo-local-verify.sh test --locked -p op-pen-loader --no-default-features --test linked_pen
+bash scripts/cargo-local-verify.sh test --locked -p op-host-services --lib doc_io::linked_pen::tests
 ```

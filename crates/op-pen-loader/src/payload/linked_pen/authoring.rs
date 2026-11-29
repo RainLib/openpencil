@@ -10,7 +10,10 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::value::RawValue;
 
-use super::{qualified_target, valid_id, LinkedPenDocument, MAX_DOCUMENT_BYTES};
+use super::{
+    insertion, qualified_target, valid_id, LinkedPenCatalogue, LinkedPenDocument,
+    LinkedPenReferenceInsertion, MAX_DOCUMENT_BYTES,
+};
 
 /// Edits to real consumer layers, addressed by their native, unqualified IDs.
 /// One edit per layer is allowed in a batch.
@@ -64,11 +67,29 @@ impl<'a> LinkedPenDocument<'a> {
         &self,
         edits: &[LinkedPenEdit<'_>],
     ) -> Result<Cow<'a, [u8]>, LinkedPenEditError> {
-        if edits.is_empty() {
+        self.apply_authored_changes(edits, &[], &LinkedPenCatalogue::default())
+    }
+
+    /// Combine field edits with plain root insertions, using the catalogue
+    /// from this consumer's bound sources to admit targets and original names.
+    /// No catalogue data besides the reference address and name is written.
+    pub fn apply_authored_changes(
+        &self,
+        edits: &[LinkedPenEdit<'_>],
+        insertions: &[LinkedPenReferenceInsertion<'_>],
+        catalogue: &LinkedPenCatalogue,
+    ) -> Result<Cow<'a, [u8]>, LinkedPenEditError> {
+        if edits.is_empty() && insertions.is_empty() {
             return Ok(Cow::Borrowed(self.authored));
         }
-
-        let layers = self.find_layers(edits.iter().map(|edit| edit.id()))?;
+        if self.imports.0.is_empty() {
+            return Err(LinkedPenEditError::NotLinkedConsumer);
+        }
+        let layers = if edits.is_empty() {
+            BTreeMap::new()
+        } else {
+            self.find_layers(edits.iter().map(|edit| edit.id()))?
+        };
         let mut output = EditOutput::new(self.authored);
         for &edit in edits {
             let id = edit.id();
@@ -107,6 +128,9 @@ impl<'a> LinkedPenDocument<'a> {
                     output.set_text(id, anchor, "content", layer.content, content)?;
                 }
             }
+        }
+        if !insertions.is_empty() {
+            insertion::splice_insertions(self, insertions, catalogue.libraries(), &mut output)?;
         }
         output.finish()
     }
@@ -186,11 +210,11 @@ impl<'a> LinkedPenDocument<'a> {
 // so the writer does not have to round-trip even unknown JSON number spellings,
 // escapes, key order, or fields inside an unsupported layer.
 #[derive(Deserialize)]
-struct RawTree<'a> {
+pub(super) struct RawTree<'a> {
     #[serde(borrow)]
-    children: Option<&'a RawValue>,
+    pub(super) children: Option<&'a RawValue>,
     #[serde(borrow)]
-    pages: Option<&'a RawValue>,
+    pub(super) pages: Option<&'a RawValue>,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -224,14 +248,14 @@ fn string(raw: Option<&RawValue>) -> Option<String> {
     serde_json::from_str(raw?.get()).ok()
 }
 
-fn array(raw: Option<&RawValue>) -> Result<Vec<&RawValue>, serde_json::Error> {
+pub(super) fn array(raw: Option<&RawValue>) -> Result<Vec<&RawValue>, serde_json::Error> {
     match raw {
         Some(raw) if raw.get().starts_with('[') => serde_json::from_str(raw.get()),
         _ => Ok(Vec::new()),
     }
 }
 
-struct EditOutput<'a> {
+pub(super) struct EditOutput<'a> {
     original: &'a [u8],
     splices: Vec<(Range<usize>, Vec<u8>)>,
     removed: usize,
@@ -290,6 +314,14 @@ impl<'a> EditOutput<'a> {
             after_id..after_id
         };
         serde_json::to_writer(&mut encoded, value)?;
+        self.push(range, encoded)
+    }
+
+    pub(super) fn push(
+        &mut self,
+        range: Range<usize>,
+        encoded: Vec<u8>,
+    ) -> Result<(), LinkedPenEditError> {
         self.inserted += encoded.len();
         if self.inserted > MAX_DOCUMENT_BYTES {
             return Err(LinkedPenEditError::SizeLimit);
@@ -299,7 +331,7 @@ impl<'a> EditOutput<'a> {
         Ok(())
     }
 
-    fn span(&self, raw: &'a RawValue) -> Range<usize> {
+    pub(super) fn span(&self, raw: &'a RawValue) -> Range<usize> {
         // All RawValues come from serde's borrowed deserializer reading
         // original or a subslice of it. No offset is supplied by the caller.
         let literal = raw.get().as_bytes();
@@ -366,6 +398,22 @@ pub enum LinkedPenEditError {
     InvalidPosition {
         id: String,
     },
+    InsertIdInUse {
+        id: String,
+    },
+    UnsupportedRootList {
+        list: super::LinkedPenRootList,
+    },
+    InvalidInsertionGap {
+        list: super::LinkedPenRootList,
+        before: usize,
+    },
+    UnknownInsertTarget {
+        target: String,
+    },
+    InvalidInsertName {
+        id: String,
+    },
     UnsupportedProperty {
         id: String,
         key: &'static str,
@@ -398,6 +446,23 @@ impl fmt::Display for LinkedPenEditError {
             }
             Self::NotLocalText { id } => write!(f, "{id:?} is not a local Pen text layer"),
             Self::InvalidPosition { id } => write!(f, "position of {id:?} must be finite"),
+            Self::InsertIdInUse { id } => {
+                write!(f, "linked Pen insertion id {id:?} is already in use")
+            }
+            Self::UnsupportedRootList { list } => write!(
+                f,
+                "linked Pen insertion cannot address {list:?} in the native file"
+            ),
+            Self::InvalidInsertionGap { list, before } => {
+                write!(f, "linked Pen insertion gap {before} is outside {list:?}")
+            }
+            Self::UnknownInsertTarget { target } => {
+                write!(f, "{target:?} is not an available linked Pen component")
+            }
+            Self::InvalidInsertName { id } => write!(
+                f,
+                "new linked Pen instance {id:?} must use the source component name"
+            ),
             Self::UnsupportedProperty { id, key } => {
                 write!(f, "cannot overwrite the authored {key:?} value on {id:?}")
             }

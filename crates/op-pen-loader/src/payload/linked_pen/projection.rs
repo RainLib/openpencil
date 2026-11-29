@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::io;
 
 use serde_json::{Map, Value};
 
@@ -13,13 +14,29 @@ const MAX_PROJECTION_BYTES: usize = 32 * 1024 * 1024;
 pub(super) struct Budget(usize);
 
 impl Budget {
+    pub(super) fn new() -> Self {
+        Self(MAX_PROJECTION_BYTES)
+    }
+
     pub(super) fn charge(&mut self, bytes: usize) -> Result<(), Problem> {
         self.0 = self.0.checked_sub(bytes).ok_or(Problem::ProjectionBudget)?;
         Ok(())
     }
 }
 
-fn layers(root: &Map<String, Value>) -> impl Iterator<Item = &Value> {
+impl io::Write for Budget {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.charge(bytes.len())
+            .map_err(|_| io::Error::other("linked Pen projection budget"))?;
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+pub(super) fn layers(root: &Map<String, Value>) -> impl Iterator<Item = &Value> {
     let entries = |key| {
         root.get(key)
             .and_then(Value::as_array)
@@ -50,7 +67,7 @@ pub(super) fn project(
         paint_ids: layers(body)
             .filter_map(|node| node.get("id").and_then(Value::as_str).map(str::to_owned))
             .collect(),
-        budget: Budget(MAX_PROJECTION_BYTES),
+        budget: Budget::new(),
         diagnostics,
     };
     if let Some(children) = body.get_mut("children").and_then(Value::as_array_mut) {
@@ -64,6 +81,38 @@ pub(super) fn project(
         }
     }
     Ok(())
+}
+
+/// Probe exactly the subtree the normal projector would materialize for a
+/// default root instance. There is no consumer virtual-ID namespace here.
+pub(super) fn probe_component(
+    component: &Value,
+    alias: &str,
+    name: &str,
+    styles: &ScopedStyles<'_, '_>,
+    theme: &Theme,
+    budget: &mut Budget,
+) -> Result<Value, Problem> {
+    // Enumeration indexed the source once, so charge each attempted subtree
+    // instead of paying for an entire source scan per candidate. Count even
+    // rejected candidates before cloning properties or resolving tokens.
+    serde_json::to_writer(&mut *budget, component).map_err(|_| Problem::ProjectionBudget)?;
+    let reference = Map::from_iter([
+        ("x".into(), Value::from(0.0)),
+        ("y".into(), Value::from(0.0)),
+        ("name".into(), Value::from(name)),
+    ]);
+    Instance {
+        id: "catalogue-probe",
+        alias,
+        overrides: None,
+        styles,
+        budget,
+        paint_ids: &BTreeSet::new(),
+        new_ids: BTreeSet::new(),
+        matched: BTreeSet::new(),
+    }
+    .materialize(component, Some(&reference), theme)
 }
 
 struct Projector<'a, 'bytes> {

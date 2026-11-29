@@ -9,6 +9,8 @@ use serde_json::{json, Value};
 
 #[path = "linked_pen/authoring.rs"]
 mod authoring;
+#[path = "linked_pen/insertion.rs"]
+mod insertion;
 
 const CONSUMER: &[u8] = include_bytes!("../fixtures/linked-pen/consumer.pen");
 const V: &[u8] = include_bytes!("../fixtures/linked-pen/v.lib.pen");

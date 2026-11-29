@@ -4,10 +4,12 @@
 
 mod edits;
 mod files;
+#[cfg(test)]
+mod tests;
 
 use std::borrow::Cow;
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -16,19 +18,21 @@ use std::rc::Rc;
 use jian_ops_schema::PenDocument;
 use op_editor_core::EditorState;
 use op_pen_loader::payload::linked_pen::{
-    LinkedPenDocument, LinkedPenEditError, LinkedPenError, LinkedPenIssue, LinkedPenProjection,
+    LinkedPenCatalogue, LinkedPenDocument, LinkedPenEditError, LinkedPenError, LinkedPenIssue,
+    LinkedPenProjection, LinkedPenReferenceInsertion, LinkedReferenceProblem,
 };
 
 use super::DocIoError;
 
 pub use files::guard_canonical_target;
+pub use op_pen_loader::payload::linked_pen::{LinkedPenComponentAsset, LinkedPenLibraryAsset};
 
 pub struct LinkedPenSession {
     path: PathBuf,
     canvas: Rc<CanvasInputs>,
     /// The mounted canvas can show the last saved revision when the current
     /// draft cannot be projected. Only the synchronous desktop Save updates it.
-    last_written: Rc<RefCell<Rc<[u8]>>>,
+    last_written: Rc<RefCell<SavedRevision>>,
     library_paths: Vec<PathBuf>,
     issues: Vec<LinkedPenIssue>,
 }
@@ -51,6 +55,7 @@ impl LinkedPenSession {
         let src = std::str::from_utf8(authored.authored_bytes())
             .map_err(|error| DocIoError::InvalidUtf8Document(error.to_string()))?;
         let bindings = files::bind_libraries(&path, authored.imports());
+        let catalogue = authored.library_catalogue(&source_slices(&bindings.sources))?;
         let mut projection = project(&authored, &bindings.sources, &BTreeMap::new())?;
         projection.diagnostics.retain(|issue| {
             !matches!(issue, LinkedPenIssue::MissingSource { alias, .. }
@@ -64,13 +69,18 @@ impl LinkedPenSession {
             raw: Rc::clone(&raw),
             baseline: state.doc.clone(),
             sources: bindings.sources,
+            catalogue,
+            admitted_layout: Default::default(),
         });
         Ok(Some((
             state,
             Self {
                 path,
                 canvas,
-                last_written: Rc::new(RefCell::new(raw)),
+                last_written: Rc::new(RefCell::new(SavedRevision {
+                    bytes: raw,
+                    layout: Default::default(),
+                })),
                 library_paths: bindings.paths,
                 issues,
             },
@@ -83,6 +93,12 @@ impl LinkedPenSession {
 
     pub fn issues(&self) -> &[LinkedPenIssue] {
         &self.issues
+    }
+
+    /// Metadata cached for this consumer's bound source bytes. Browsing has
+    /// no disk effects and the caller cannot alter the insertion allowlist.
+    pub fn library_catalogue(&self) -> Vec<LinkedPenLibraryAsset> {
+        self.canvas.catalogue.libraries().to_vec()
     }
 
     pub fn protects_library_target(&self, path: &Path) -> bool {
@@ -107,19 +123,21 @@ impl LinkedPenSession {
         let canvas = Rc::clone(&self.canvas);
         let saved = Rc::clone(&self.last_written);
         move |state| {
-            let project_revision = |bytes: &[u8]| {
-                LinkedPenDocument::parse(bytes).and_then(|authored| {
-                    project(&authored, &canvas.sources, &state.ui.variables.active_theme)
-                })
-            };
+            let theme = &state.ui.variables.active_theme;
             match canvas
-                .authored_revision(&state.doc)
-                .and_then(|bytes| Ok(project_revision(&bytes)?))
-            {
+                .authored_revision(&state.doc, &saved.borrow().layout)
+                .and_then(|revision| {
+                    let projection = canvas.project_revision(&revision, theme)?;
+                    canvas
+                        .admitted_layout
+                        .replace(edits::InsertLayout::record(&revision.insertions));
+                    Ok(projection)
+                }) {
                 Ok(projection) => (Some(projection), false),
                 Err(error) => {
                     eprintln!("[linked Pen] draft not projected: {error}");
-                    let fallback = project_revision(&saved.borrow())
+                    let fallback = LinkedPenDocument::parse(&saved.borrow().bytes)
+                        .and_then(|authored| project(&authored, &canvas.sources, theme))
                         .map_err(|error| eprintln!("[linked Pen] {error}"))
                         .ok();
                     (fallback, true)
@@ -143,33 +161,127 @@ impl LinkedPenSession {
         if target != self.path.as_path() {
             return Err(LinkedPenSessionError::SaveAsUnsupported);
         }
-        let bytes = self.canvas.authored_revision(&state.doc)?;
         let mut last_written = self.last_written.borrow_mut();
-        files::replace_consumer(&self.path, &last_written, &bytes)?;
-        if bytes.as_ref() != last_written.as_ref() {
-            *last_written = bytes.into_owned().into();
+        let revision = self
+            .canvas
+            .authored_revision(&state.doc, &last_written.layout)?;
+        if !revision.insertions.is_empty() {
+            self.canvas
+                .project_revision(&revision, &state.ui.variables.active_theme)?;
         }
+        files::replace_consumer(&self.path, &last_written.bytes, &revision.bytes)?;
+        if revision.bytes.as_ref() != last_written.bytes.as_ref() {
+            last_written.bytes = revision.bytes.into_owned().into();
+        }
+        last_written.layout = edits::InsertLayout::record(&revision.insertions);
+        self.canvas
+            .admitted_layout
+            .replace(edits::InsertLayout::record(&revision.insertions));
         Ok(())
     }
+}
+
+struct SavedRevision {
+    bytes: Rc<[u8]>,
+    layout: edits::InsertLayout,
+}
+
+struct AuthoredRevision<'a, 'doc> {
+    bytes: Cow<'a, [u8]>,
+    insertions: Vec<LinkedPenReferenceInsertion<'doc>>,
 }
 
 struct CanvasInputs {
     raw: Rc<[u8]>,
     baseline: PenDocument,
     sources: BTreeMap<String, Vec<u8>>,
+    catalogue: LinkedPenCatalogue,
+    admitted_layout: RefCell<edits::InsertLayout>,
 }
 
 impl CanvasInputs {
-    fn authored_revision<'a>(
+    fn authored_revision<'a, 'doc>(
         &'a self,
-        doc: &PenDocument,
-    ) -> Result<Cow<'a, [u8]>, LinkedPenSessionError> {
+        doc: &'doc PenDocument,
+        saved_layout: &edits::InsertLayout,
+    ) -> Result<AuthoredRevision<'a, 'doc>, LinkedPenSessionError> {
         if doc == &self.baseline {
-            return Ok(Cow::Borrowed(&self.raw));
+            return Ok(AuthoredRevision {
+                bytes: Cow::Borrowed(&self.raw),
+                insertions: Vec::new(),
+            });
         }
-        let edits = edits::authored_diff(&self.baseline, doc)?;
+        let patch = edits::authored_diff(&self.baseline, doc)?;
+        saved_layout.validate(&patch.insertions)?;
+        self.admitted_layout.borrow().validate(&patch.insertions)?;
         let authored = LinkedPenDocument::parse(&self.raw)?;
-        Ok(authored.apply_authored_edits(&edits)?)
+        let bytes =
+            authored.apply_authored_changes(&patch.fields, &patch.insertions, &self.catalogue)?;
+        if !patch.insertions.is_empty() {
+            // Verify the inverse source order and native page mapping against
+            // the actual canonical importer, not merely the authored splice.
+            let source = std::str::from_utf8(&bytes)
+                .map_err(|error| DocIoError::InvalidUtf8Document(error.to_string()))?;
+            let shadow = op_pen_loader::load_canonical(source).map_err(LinkedPenError::Schema)?;
+            if &shadow.value != doc {
+                return Err(LinkedPenSessionError::UnsupportedEdit);
+            }
+        }
+        Ok(AuthoredRevision {
+            bytes,
+            insertions: patch.insertions,
+        })
+    }
+
+    fn project_revision(
+        &self,
+        revision: &AuthoredRevision<'_, '_>,
+        theme: &BTreeMap<String, String>,
+    ) -> Result<LinkedPenProjection, LinkedPenSessionError> {
+        let mut projection = project(
+            &LinkedPenDocument::parse(&revision.bytes)?,
+            &self.sources,
+            theme,
+        )?;
+        if !revision.insertions.is_empty() {
+            let inserted: HashSet<_> = revision
+                .insertions
+                .iter()
+                .map(|row| row.instance_id)
+                .collect();
+            let blocking = projection.diagnostics.iter().position(|issue| {
+                let LinkedPenIssue::UnresolvedReference {
+                    instance_id,
+                    reason,
+                    ..
+                } = issue
+                else {
+                    return false;
+                };
+                // Adding an instance must not exhaust the shared budget or
+                // introduce a collision that would hide an existing one.
+                inserted.contains(instance_id.as_str())
+                    || matches!(
+                        reason,
+                        LinkedReferenceProblem::ProjectionBudget
+                            | LinkedReferenceProblem::DuplicatePaintId(_)
+                    )
+            });
+            if let Some(index) = blocking {
+                if let LinkedPenIssue::UnresolvedReference {
+                    instance_id,
+                    reason,
+                    ..
+                } = projection.diagnostics.swap_remove(index)
+                {
+                    return Err(LinkedPenSessionError::InsertionProjection {
+                        instance_id,
+                        reason,
+                    });
+                }
+            }
+        }
+        Ok(projection)
     }
 }
 
@@ -178,20 +290,30 @@ fn project(
     sources: &BTreeMap<String, Vec<u8>>,
     theme: &BTreeMap<String, String>,
 ) -> Result<LinkedPenProjection, LinkedPenError> {
-    let bytes = sources
+    authored.project_for_canvas(&source_slices(sources), theme)
+}
+
+fn source_slices(sources: &BTreeMap<String, Vec<u8>>) -> BTreeMap<&str, &[u8]> {
+    sources
         .iter()
         .map(|(alias, bytes)| (alias.as_str(), bytes.as_slice()))
-        .collect();
-    authored.project_for_canvas(&bytes, theme)
+        .collect()
 }
 
 #[derive(Debug)]
 pub enum LinkedPenSessionError {
-    File { path: PathBuf, error: io::Error },
+    File {
+        path: PathBuf,
+        error: io::Error,
+    },
     Document(DocIoError),
     Parse(LinkedPenError),
     Edit(LinkedPenEditError),
     UnsupportedEdit,
+    InsertionProjection {
+        instance_id: String,
+        reason: LinkedReferenceProblem,
+    },
     ExternalChange(PathBuf),
     LibraryTarget(PathBuf),
     SaveAsUnsupported,
@@ -206,8 +328,9 @@ impl fmt::Display for LinkedPenSessionError {
             Self::Parse(error) => error.fmt(f),
             Self::Edit(error) => error.fmt(f),
             Self::UnsupportedEdit => f.write_str(
-                "Linked Pen Save supports moving or renaming linked instances and editing plain local text. Undo unsupported changes before saving.",
+                "Linked Pen Save supports plain component insertion, moving or renaming linked instances and editing plain local text. Undo unsupported changes before saving.",
             ),
+            Self::InsertionProjection { instance_id, reason } => write!(f, "linked Pen insertion cannot preserve the canvas at {instance_id:?} ({reason:?})"),
             Self::ExternalChange(path) => write!(
                 f,
                 "{} changed on disk. Reopen it before saving.",
