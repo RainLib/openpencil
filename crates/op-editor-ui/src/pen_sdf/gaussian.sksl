@@ -1,0 +1,22 @@
+uniform float2 axis;
+uniform shader distanceLayer;
+
+float pair(float2 p, float offset) {
+    float2 d = offset * axis;
+    return float(distanceLayer.eval(p - d).r) + float(distanceLayer.eval(p + d).r);
+}
+
+half4 main(float2 p) {
+    // Normalized exp(-i*i/18), including both halves of the radius-9 kernel.
+    float d = 0.133175996016 * float(distanceLayer.eval(p).r)
+            + 0.125979094462 * pair(p, 1.0)
+            + 0.106639001180 * pair(p, 2.0)
+            + 0.080775324721 * pair(p, 3.0)
+            + 0.054750288763 * pair(p, 4.0)
+            + 0.033207728763 * pair(p, 5.0)
+            + 0.018023411141 * pair(p, 6.0)
+            + 0.008753462265 * pair(p, 7.0)
+            + 0.003804239019 * pair(p, 8.0)
+            + 0.001479451679 * pair(p, 9.0);
+    return half4(d, 0, 0, 1);
+}

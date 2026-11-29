@@ -1,0 +1,27 @@
+uniform float2 fieldSize;
+uniform shader coverage;
+
+float sampleCoverage(float2 p) {
+    // Outside the logical capture is transparent, even for a fully inked
+    // tile. Test coordinates before sampling so the coverage child can
+    // safely use an edge-clamped resampling transform.
+    if (p.x < 0.0 || p.y < 0.0 || p.x >= fieldSize.x || p.y >= fieldSize.y) return 0.0;
+    return float(coverage.eval(p).a);
+}
+
+float2 crossing(float a, float b) {
+    if ((a - 0.5) * (b - 0.5) < 0.0) return float2((0.5 - a) / (b - a), 1);
+    return float2(0);
+}
+
+half4 main(float2 p) {
+    float a = sampleCoverage(p);
+    float2 east  = crossing(a, sampleCoverage(p + float2( 1,  0)));
+    float2 west  = crossing(a, sampleCoverage(p + float2(-1,  0)));
+    float2 south = crossing(a, sampleCoverage(p + float2( 0,  1)));
+    float2 north = crossing(a, sampleCoverage(p + float2( 0, -1)));
+    float count = east.y + west.y + south.y + north.y;
+    if (count == 0.0) return half4(emptySeed());
+    float2 offset = float2(east.x - west.x, south.x - north.x) / count;
+    return half4(packSeed(p + offset));
+}
