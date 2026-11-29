@@ -29,6 +29,8 @@ pub(super) struct CkInner {
     /// DOM-side video playback layer used only while CanvasKit preview is
     /// active. The painted canvas remains the poster source of truth.
     pub(super) video_overlay: crate::video_overlay::VideoOverlayLayer,
+    #[cfg(target_arch = "wasm32")]
+    pub(super) goodies_video: super::goodies_video::GoodiesVideo,
     pub(super) live_browser: Option<super::live_browser::LiveBrowserOverlay>,
 }
 
@@ -106,6 +108,10 @@ impl CkInner {
             })
             .is_some_and(|query| query.matches());
         self.backend.begin_frame();
+        #[cfg(target_arch = "wasm32")]
+        self.goodies_video
+            .paint(|| self.host.paint_dyn(&mut self.backend, w, h));
+        #[cfg(not(target_arch = "wasm32"))]
         self.host.paint_dyn(&mut self.backend, w, h);
         self.backend.end_frame();
         // The web shell paints on events only; an animated shader fill (a

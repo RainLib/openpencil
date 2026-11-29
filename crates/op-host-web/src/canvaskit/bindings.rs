@@ -1,8 +1,6 @@
 //! `op_ck_bridge.js` / `op_ck_image_cache.js` wasm-bindgen FFI declarations.
 //!
-//! Split out of `canvaskit.rs`: this module holds only the `extern "C"`
-//! binding blocks — the `OpCk` bridge object and its flat scalar-arg draw ops,
-//! plus the image-cache factory hook. No logic lives here.
+//! Only `extern "C"` binding blocks, with no rendering logic.
 
 use wasm_bindgen::prelude::*;
 
@@ -783,4 +781,19 @@ extern "C" {
 extern "C" {
     #[wasm_bindgen(js_name = adaptiveContrastMaskFactory)]
     pub(super) fn adaptive_contrast_mask_factory() -> js_sys::Function;
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen(module = "/src/op_ck_bridge_video.js")]
+extern "C" {
+    #[wasm_bindgen(js_name = setGoodiesVideoRepaint)]
+    pub(super) fn set_goodies_video_repaint(ck: &OpCk, invalidate: Option<&js_sys::Function>);
+    #[wasm_bindgen(method, js_name = drawGoodiesVideo)]
+    pub(super) fn draw_goodies_video(
+        this: &OpCk,
+        index: u32,
+        url: &str,
+        mime: &str,
+        rect: &[f32],
+    ) -> bool;
 }

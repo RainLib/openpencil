@@ -27,6 +27,8 @@ mod bindings;
 mod convert;
 #[cfg(all(feature = "canvaskit", target_arch = "wasm32"))]
 pub(crate) mod file_svg;
+#[cfg(all(feature = "canvaskit", target_arch = "wasm32"))]
+mod goodies_video;
 #[cfg(feature = "canvaskit")]
 mod inner;
 #[cfg(feature = "canvaskit")]

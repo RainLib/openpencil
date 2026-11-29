@@ -147,6 +147,8 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
     let video_overlay = crate::video_overlay::VideoOverlayLayer::create(&canvas)
         .ok_or_else(|| JsValue::from_str("mount_ck: document unavailable for video preview"))?;
     let inner = Rc::new(RefCell::new(CkInner {
+        #[cfg(target_arch = "wasm32")]
+        goodies_video: super::goodies_video::GoodiesVideo::new(backend.op_ck()),
         backend,
         host,
         settings_fingerprint,

@@ -12,6 +12,7 @@ import {
 } from './op_ck_bridge_geometry.js';
 import { createRasterText } from './op_ck_bridge_raster_text.js';
 import { createText } from './op_ck_bridge_text.js';
+import { createGoodiesVideoPainter } from './op_ck_bridge_video.js';
 
 export {
   opCkBuildMeshGradientData, opCkCreateRuntimeEffectCache, opCkMakeRuntimeShader,
@@ -72,6 +73,7 @@ export async function opCkInit(canvasId) {
   if (!surface) throw new Error('CanvasKit: MakeWebGLCanvasSurface returned null');
   let canvas = surface.getCanvas();
   const el = document.getElementById(canvasId);
+  let goodiesMovies, invalidateMovies;
   const runtimeEffects = opCkCreateRuntimeEffectCache(CK);
   const makeRectShader = (sksl, names, values, arities, x, y, w, h) =>
     opCkMakeRuntimeShaderForRect(runtimeEffects.get(sksl), names, values, arities, x, y, w, h);
@@ -300,10 +302,28 @@ export async function opCkInit(canvasId) {
       // over later layers).
       while (canvas.getSaveCount() > 1) canvas.restore();
       canvas.save();
+      goodiesMovies?.beginFrame();
     },
     endFrame() {
       while (canvas.getSaveCount() > 1) canvas.restore();
       surface.flush();
+      if (goodiesMovies && !goodiesMovies.endFrame()) {
+        goodiesMovies.dispose();
+        goodiesMovies = undefined;
+      }
+    },
+    setGoodiesVideoRepaint(invalidate) {
+      goodiesMovies?.dispose();
+      goodiesMovies = undefined;
+      invalidateMovies = invalidate;
+    },
+    drawGoodiesVideo(index, url, mime, rect) {
+      if (!invalidateMovies) return false;
+      goodiesMovies ??= createGoodiesVideoPainter({
+        CK, document: el.ownerDocument, surface: () => surface,
+        canvas: getCanvas, invalidate: invalidateMovies,
+      });
+      return goodiesMovies.draw(index, url, mime, rect[0], rect[1], rect[2], rect[3]);
     },
     clear(r, g, b, a) { canvas.clear(col(r, g, b, a)); },
 
@@ -507,6 +527,7 @@ export async function opCkInit(canvasId) {
     rotate(deg, px, py) { canvas.rotate(deg, px, py); },
 
     resize(w, h) {
+      goodiesMovies?.resetTextures();
       el.width = w; el.height = h;
       try { surface.delete(); } catch (e) {}
       surface = CK.MakeWebGLCanvasSurface(canvasId);

@@ -34,7 +34,7 @@ impl SceneTemplatePanel<'_> {
             };
             let recipe = &families[i];
             if layout.clipped(family.title).is_some() {
-                let fs = family.title.size.y.min(32.0);
+                let fs = family.title.size.y;
                 text(
                     cx,
                     &recipe.family,
@@ -54,7 +54,7 @@ impl SceneTemplatePanel<'_> {
                 let tile = &recipe.tiles[j];
                 let entry = i * recipe.tiles.len() + j;
                 if layout.clipped(media).is_some() {
-                    paint_poster(cx, media, tile);
+                    paint_media(cx, media, tile, entry);
                     let tile_focus = Focus::ShaderCatalog(control(entry, None));
                     if center.chrome_focus == tile_focus {
                         cx.backend
@@ -65,21 +65,26 @@ impl SceneTemplatePanel<'_> {
                     }
                 }
                 if layout.clipped(caption).is_some() {
+                    let label = if j == 0 && !recipe.caption.is_empty() {
+                        &recipe.caption
+                    } else {
+                        &tile.label
+                    };
+                    let size = (media.size.x * 0.0085).clamp(11.0, 18.0);
                     self.paint_text(
                         cx,
-                        tile.label.as_str(),
-                        caption.origin + Point2D::new(0.0, 19.0),
-                        11.0,
+                        label,
+                        caption.origin + Point2D::new(0.0, 8.0 + size),
+                        size,
                         self.theme.foreground.with_alpha(0.85),
                     );
-                    // R216 can supply the separate recorded caption/credit.
-                    // Until then this second line uses only the registry name.
-                    if j == 0 && tile.variant != tile.label {
+                    if let Some(credit) = recipe.credit.as_deref().filter(|_| j == 0) {
+                        let credit_size = (media.size.x * 0.0075).clamp(10.0, 16.0);
                         self.paint_text(
                             cx,
-                            tile.variant.as_str(),
-                            caption.origin + Point2D::new(0.0, 36.0),
-                            10.0,
+                            credit,
+                            caption.origin + Point2D::new(0.0, 12.0 + 1.375 * size + credit_size),
+                            credit_size,
                             self.theme.muted_foreground,
                         );
                     }
@@ -112,7 +117,7 @@ impl SceneTemplatePanel<'_> {
         };
         let center = &self.state.editor_ui.scene_template_center;
         cx.backend
-            .fill_round_rect(menu.bounds, TILE_RADIUS, Color::BLACK.with_alpha(0.72));
+            .fill_round_rect(menu.bounds, TILE_RADIUS, Color::BLACK.with_alpha(0.80));
         for (action, rect) in Action::ALL.into_iter().zip(menu.buttons) {
             if layout.clipped(rect).is_none() {
                 continue;
@@ -151,10 +156,7 @@ impl SceneTemplatePanel<'_> {
                 .stroke_round_rect(rect, 4.0, self.theme.ring, 1.0);
         }
         let Some(action) = command.button else { return };
-        let size = (rect.size.y - 2.0).clamp(0.0, 11.0);
-        if size < 6.0 {
-            return;
-        }
+        let size = if rect.size.y >= 20.0 { 11.0 } else { 10.0 };
         let fg = Color::WHITE.with_alpha(if active { 1.0 } else { 0.46 });
         cx.backend.save();
         cx.backend.clip_rect(rect);
@@ -200,7 +202,7 @@ fn paint_catalog_wait(view: &SceneTemplatePanel<'_>, cx: &mut PaintCx<'_>, panel
     );
 }
 
-fn paint_poster(cx: &mut PaintCx<'_>, rect: Rect, tile: &pen_shader_catalog::Tile) {
+fn paint_media(cx: &mut PaintCx<'_>, rect: Rect, tile: &pen_shader_catalog::Tile, entry: usize) {
     cx.backend.fill_round_rect(rect, TILE_RADIUS, Color::BLACK);
     let url = tile.still_url();
     let id = poster_id(&url);
@@ -211,16 +213,15 @@ fn paint_poster(cx: &mut PaintCx<'_>, rect: Rect, tile: &pen_shader_catalog::Til
             note_pending_decode(id, edge);
         }
     }
+    cx.backend.save();
+    cx.backend.clip_round_rect(rect, TILE_RADIUS);
     if cx.backend.image_resident(id) {
-        cx.backend.save();
-        cx.backend.clip_round_rect(rect, TILE_RADIUS);
         cx.backend.draw_image_with_mode(
             rect,
             id,
             bytes.as_deref().unwrap_or(&[]),
             ImageDrawMode::Fill,
         );
-        cx.backend.restore();
     } else if bytes.is_none() {
         // Web fetches directly from the currently-painted iterator instead
         // of placing poster requests in an ordinary document-image queue.
@@ -233,4 +234,6 @@ fn paint_poster(cx: &mut PaintCx<'_>, rect: Rect, tile: &pen_shader_catalog::Til
             crate::widgets::canvas_viewport_image::note_remote_image_miss(id, &url);
         }
     }
+    crate::goodies_video::paint_tile(entry, tile, rect);
+    cx.backend.restore();
 }

@@ -100,9 +100,10 @@ export function createGoodiesVideoPainter({CK, document, surface, canvas, invali
   }
 
   function draw(id, url, mime, x, y, w, h) {
-    if (dead || preference?.matches || !Number.isSafeInteger(id) || id < 0 || !validAsset(url, mime) ||
+    if (dead || !Number.isSafeInteger(id) || id < 0 || !validAsset(url, mime) ||
         w <= 0 || h <= 0 || ![x, y, w, h].every(Number.isFinite)) return false;
     attempted.add(id);
+    if (preference?.matches) return false;
     let entry = players.get(id);
     if (entry && entry.url !== url) {
       release(entry);
@@ -149,6 +150,7 @@ export function createGoodiesVideoPainter({CK, document, surface, canvas, invali
     beginFrame() { attempted.clear(); },
     endFrame() {
       for (const entry of players.values()) if (!attempted.has(entry.id)) release(entry);
+      return attempted.size !== 0;
     },
     resetTextures() {
       for (const entry of players.values()) dropTexture(entry);
@@ -166,4 +168,8 @@ export function createGoodiesVideoPainter({CK, document, surface, canvas, invali
       attempted.clear();
     },
   };
+}
+
+export function setGoodiesVideoRepaint(bridge, invalidate) {
+  bridge.setGoodiesVideoRepaint(invalidate);
 }
