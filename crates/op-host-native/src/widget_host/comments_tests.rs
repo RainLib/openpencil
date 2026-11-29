@@ -138,3 +138,146 @@ fn comment_dock_replaces_the_inspector_and_owns_native_input() {
     assert_eq!(host.editor_state().selection.anchor, selection);
     assert!(inspector(&host.accessibility_tree_update(VW, VH)));
 }
+
+#[test]
+fn bundled_comment_rail_pins_and_threads_share_the_editor_with_real_chat() {
+    use op_editor_core::{comment_ui, BundledLibraryId, PinnedChatControl, Tool};
+    use op_editor_ui::widgets::comment_pins::comment_pins;
+    use op_editor_ui::widgets::host_canvas_geometry::toolbar_rect_for;
+    use op_editor_ui::widgets::{AIChatHit, AIChatPlaceholder, Toolbar, ToolbarAction, ToolbarHit};
+
+    const W: f32 = 1280.0;
+    const H: f32 = 1130.0;
+    let mut host = host();
+    let mut state = host.editor_state().clone().into_bundled_library();
+    state
+        .install_bundled_comments(BundledLibraryId::Starter, Vec::new())
+        .unwrap();
+    state.editor_ui.locale = op_editor_core::Locale::EnUs;
+    state.editor_ui.sidebar_open = true;
+    state.editor_ui.reduced_motion = true;
+    state.editor_ui.enter_chat_tab();
+    state.viewport.zoom = 0.4;
+    state.viewport.pan_x = 500.0;
+    state.viewport.pan_y = 150.0;
+    state.chat.set_input_text("Left Chat draft");
+    assert!(host.exchange_document_tab_state(Box::new(state)).is_ok());
+    let doc = host.editor_state().doc.clone();
+    let revision = host.editor_state().document_revision();
+    let chat = host.ai_chat_rect(W, H).expect("real left Chat");
+    host.apply_set_tool(Tool::Hand);
+
+    let rail = toolbar_rect_for(host.editor_state(), W, H);
+    assert_eq!(rail.size, Point2D::new(36.0, 208.0));
+    let toggle = rail.origin + Point2D::new(18.0, 82.0);
+    assert_eq!(
+        Toolbar::for_editor(host.editor_state()).hit_test(rail, toggle),
+        Some(ToolbarHit::Action(ToolbarAction::ToggleComments))
+    );
+    assert!(host.apply_press(toggle.x, toggle.y, W, H));
+    assert!(host.editor_state().editor_ui.comments.mode);
+    assert_eq!(host.editor_state().tool, Tool::Hand);
+    assert_eq!(host.ai_chat_rect(W, H), Some(chat));
+    let tree = host.accessibility_tree_update(W, H);
+    assert!(tree
+        .nodes
+        .iter()
+        .any(|(_, node)| node.label() == Some("Local comments")));
+    assert!(tree
+        .nodes
+        .iter()
+        .any(|(_, node)| node.label() == Some("Only in this app profile")));
+
+    let chat_sessions = chat.origin + Point2D::new(22.0, 21.5);
+    assert_eq!(
+        AIChatPlaceholder::from_editor(host.editor_state()).hit_test(chat, chat_sessions),
+        Some(AIChatHit::PinnedHeader(PinnedChatControl::Sessions))
+    );
+    assert!(host.apply_press(chat_sessions.x, chat_sessions.y, W, H));
+    assert!(host.editor_state().editor_ui.pinned_chat_header.menu_open);
+    assert!(host.apply_press(chat_sessions.x, chat_sessions.y, W, H));
+    assert!(!host.editor_state().editor_ui.pinned_chat_header.menu_open);
+    assert!(host.editor_state().editor_ui.comments.mode);
+
+    let at = doc_to_screen(host.editor_state(), Point2D::new(60.0, 45.0));
+    assert!(host.apply_press(at.x, at.y, W, H));
+    assert!(host.editor_state().comment_input_owns_keyboard());
+    for c in "Review this".chars() {
+        assert!(host.apply_text(c));
+    }
+    assert!(host.apply_send());
+    assert_eq!(
+        host.editor_state().review_comments()[0]
+            .anchor
+            .node_id
+            .as_deref(),
+        Some("n1")
+    );
+    assert_eq!(host.editor_state().chat.input.text(), "Left Chat draft");
+    assert!(host.editor_state().chat.pending_send.is_none());
+    let thread = host.editor_state().review_comments()[0].id.clone();
+    assert!(host.apply_escape());
+    let pin = {
+        let (state, scene) = host.editor_state_mut_and_layout_scene();
+        comment_pins(state, scene, W, H)[0].rect
+    };
+    let point = pin.origin + Point2D::new(8.0, pin.size.y - 5.0);
+    assert!(host.apply_press(point.x, point.y, W, H));
+    assert_eq!(
+        host.editor_state().editor_ui.comments.open,
+        Some(CommentPopover::Thread { id: thread.clone() })
+    );
+    comment_ui::comment_insert_str(host.editor_state_mut(), "Reply from Comments", 2);
+
+    let input = AIChatPlaceholder::from_editor(host.editor_state()).input_text_rect(chat);
+    let target = input.origin + input.size * 0.5;
+    assert!(host.apply_press(target.x, target.y, W, H));
+    assert!(host.editor_state().chat.focused);
+    assert!(!host.editor_state().comment_input_owns_keyboard());
+    assert!(host.apply_text('!'));
+    assert!(host.editor_state().chat.input.text().contains('!'));
+    assert_eq!(
+        host.editor_state().editor_ui.comments.input.text(),
+        "Reply from Comments"
+    );
+    assert!(!host.apply_send(), "Chat still needs a real eligible model");
+    assert!(host.editor_state().chat.pending_send.is_none());
+
+    assert!(host.apply_press(point.x, point.y, W, H));
+    assert!(host.editor_state().comment_input_owns_keyboard());
+    assert!(host.apply_send());
+    let state = host.editor_state_mut();
+    assert_eq!(
+        state.review_comment(&thread).unwrap().messages[1].text,
+        "Reply from Comments"
+    );
+    assert_eq!(
+        comment_ui::set_open_comment_status(state, CommentStatus::Addressed, 3),
+        Ok(true)
+    );
+    assert!(host.apply_escape());
+    let tree = host.accessibility_tree_update(W, H);
+    let (resolved, _) = tree
+        .nodes
+        .iter()
+        .find(|(_, node)| node.label() == Some("Resolved"))
+        .unwrap();
+    assert!(host.apply_a11y_action(resolved.0, false));
+    let tree = host.accessibility_tree_update(W, H);
+    let (row, _) = tree
+        .nodes
+        .iter()
+        .find(|(_, node)| node.label() == Some("Review this"))
+        .unwrap();
+    assert!(host.apply_a11y_action(row.0, false));
+    let state = host.editor_state();
+    assert_eq!(
+        state.editor_ui.comments.open,
+        Some(CommentPopover::Thread { id: thread })
+    );
+    assert!(state.comments().is_empty());
+    assert!(state.read_only_canvas());
+    assert_eq!(state.tool, Tool::Hand);
+    assert_eq!(state.doc, doc);
+    assert_eq!(state.document_revision(), revision);
+}

@@ -36,7 +36,7 @@ impl WidgetHostNative {
             || op_editor_ui::widgets::left_assets_panel::search_focused(&self.editor_state)
             || self.editor_state.editor_ui.composer_context_focus.open()
             || self.editor_state.editor_ui.save_name_dialog.open
-            || self.editor_state.editor_ui.comments.owns_keyboard()
+            || self.editor_state.comment_input_owns_keyboard()
             || self.editor_state.editor_ui.collab_join_input_active()
             || ui.layer_rename.is_some()
             || ui.text_editing.is_some()

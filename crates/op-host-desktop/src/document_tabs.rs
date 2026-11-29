@@ -12,6 +12,10 @@ use op_host_services::doc_io::{preserve_app_preferences, set_file_name_display, 
 
 use crate::{message_dialog, persistence, DesktopApp};
 
+#[path = "document_tabs/bundled_comment_file.rs"]
+mod bundled_comment_file;
+#[path = "document_tabs/bundled_comments.rs"]
+mod bundled_comments;
 #[path = "bundled_library.rs"]
 mod bundled_library;
 #[path = "document_tabs/linked_library_picker.rs"]
@@ -30,6 +34,7 @@ struct DocumentSlot {
     parked: Option<ParkedDocument>,
     /// Native bytes and library bindings never enter editor state or history.
     linked_pen: Option<LinkedPenSession>,
+    bundled_comments: Option<bundled_comment_file::FileBinding>,
 }
 
 impl DocumentSlot {
@@ -43,6 +48,14 @@ impl DocumentSlot {
             || self.linked_pen.as_ref().is_some_and(|session| {
                 Some(session.path()) == path && session.has_pending_library_links()
             })
+    }
+
+    fn edited_in_tab(&self, live: &EditorState, path: Option<&Path>) -> bool {
+        self.is_dirty(live, path)
+            || self
+                .state(live)
+                .bundled_comment_status()
+                .is_some_and(op_editor_core::BundledCommentStatus::has_unsaved_edits)
     }
 }
 
@@ -77,6 +90,7 @@ impl DesktopDocumentTabs {
             id,
             parked: None,
             linked_pen: None,
+            bundled_comments: None,
         });
         self.active = Some(id);
     }
@@ -144,6 +158,8 @@ fn clear_departed_chrome(state: &mut EditorState) {
     ui.pressed_button = None;
     ui.topbar_button_hover = None;
     ui.dismiss_top_bar_tip();
+    ui.comments.list_menu_open = false;
+    ui.comments.clear_hit_cache();
     state.chat.focused = false;
 }
 
@@ -169,7 +185,7 @@ impl DesktopApp {
                         let data = slot.state(state);
                         view.id == slot.id
                             && view.title == file_title(data, locale)
-                            && view.edited == slot.is_dirty(state, path)
+                            && view.edited == slot.edited_in_tab(state, path)
                     })
             }) {
                 return;
@@ -181,7 +197,7 @@ impl DesktopApp {
                     DocumentTab {
                         id: slot.id,
                         title: file_title(data, locale).to_owned(),
-                        edited: slot.is_dirty(state, path),
+                        edited: slot.edited_in_tab(state, path),
                     }
                 })
                 .collect();
@@ -223,6 +239,7 @@ impl DesktopApp {
             return false;
         }
         self.finish_document_tab_input();
+        self.pump_bundled_comments();
         !self.save_session.is_active() || self.finish_background_saves()
     }
 
@@ -544,6 +561,9 @@ impl DesktopApp {
     }
 
     fn confirm_parked_document_close(&mut self, id: DocumentTabId) -> bool {
+        if !self.confirm_bundled_comments_close(id) {
+            return false;
+        }
         self.confirm_parked_document_close_with(
             id,
             |locale, name| {

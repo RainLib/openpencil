@@ -62,7 +62,11 @@ impl WidgetHostNative {
             return Some(true);
         }
         self.refresh_layout_scene();
-        if core_press::canvas_pans_on_press(&self.editor_state, self.space_pan) {
+        let bundled_comment_mode =
+            self.editor_state.is_bundled_library() && self.editor_state.editor_ui.comments.mode;
+        if core_press::canvas_pans_on_press(&self.editor_state, self.space_pan)
+            && (self.space_pan || !bundled_comment_mode)
+        {
             self.drag = Some(DragState {
                 last_x: x,
                 last_y: y,

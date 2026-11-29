@@ -70,7 +70,7 @@ pub fn paint_comment_popover(
         return;
     }
     let thread = match &open {
-        CommentPopover::Thread { id } => match state.comment(id) {
+        CommentPopover::Thread { id } => match state.review_comment(id) {
             Some(thread) => Some(thread.clone()),
             None => {
                 op_editor_core::comment_ui::close_comment_popover(state);
@@ -144,13 +144,18 @@ pub fn paint_comment_popover(
 
     // Header: title + status, then delete / close icons.
     let header = Rect::xywh(rect.origin.x, rect.origin.y, WIDTH, HEADER_H);
+    let title_key = if state.is_bundled_library() {
+        "bundledComments.threadTitle"
+    } else {
+        "comments.title"
+    };
     let title = match &thread {
         Some(t) => format!(
             "{} · {}",
-            translate(locale, "comments.title"),
+            translate(locale, title_key),
             status_label(locale, t.status)
         ),
-        None => translate(locale, "comments.title").to_owned(),
+        None => translate(locale, title_key).to_owned(),
     };
     draw_label(
         cx,
@@ -419,7 +424,13 @@ fn paint_input(
     replying: bool,
 ) {
     cx.backend.fill_round_rect(rect, 6.0, theme.background);
-    cx.backend.stroke_round_rect(rect, 6.0, theme.ring, 1.0);
+    let focused = state.comment_input_owns_keyboard();
+    cx.backend.stroke_round_rect(
+        rect,
+        6.0,
+        if focused { theme.ring } else { theme.border },
+        1.0,
+    );
     let input = &state.editor_ui.comments.input;
     let baseline = jian_widgets::centered_text_baseline_y(rect, FONT);
     let inner_w = rect.size.x - 16.0;
@@ -467,7 +478,7 @@ fn paint_input(
         );
     }
     // Steady caret: the popover schedules no blink wake-ups.
-    {
+    if focused {
         let caret_x = rect.origin.x
             + 8.0
             + text_metrics::measure_chrome(cx.backend, &before_caret[start..], FONT);

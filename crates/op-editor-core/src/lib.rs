@@ -42,6 +42,7 @@ pub mod table_filter_contract;
 pub mod table_pagination;
 pub mod text_effect_overlay;
 pub use chat_title::{is_default_chat_title, suggest_chat_title};
+mod bundled_comments;
 pub mod canvas_line_box;
 pub mod clipboard;
 pub mod codegen;
@@ -84,7 +85,11 @@ pub mod compositing;
 pub mod conversion;
 pub mod design_md;
 pub mod design_md_button_state;
+pub use bundled_comments::{
+    BundledCommentDataError, BundledCommentStatus, MAX_BUNDLED_COMMENT_FILE_BYTES,
+};
 mod document_authority;
+pub use document_authority::BundledLibraryId;
 pub mod document_install;
 pub mod drag_mutators;
 pub mod edit_transaction;

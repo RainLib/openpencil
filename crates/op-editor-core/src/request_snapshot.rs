@@ -69,9 +69,21 @@ pub fn narrowed_snapshot(state: &mut EditorState) -> EditorState {
     let theme_presets = std::mem::take(&mut state.theme_presets);
     let collab = std::mem::take(&mut state.editor_ui.collab);
     let diagnostics = std::mem::take(&mut state.editor_ui.html_import_diagnostics);
+    // Neither posted local library comments nor an unposted draft are
+    // document context for an agent. Trusted bundle provenance still is.
+    let local_review = state.bundled_comments_slot().and_then(Option::take);
+    let local_comment_ui = state
+        .is_bundled_library()
+        .then(|| std::mem::take(&mut state.editor_ui.comments));
 
     let snapshot = state.clone();
 
+    if let Some(comments) = local_comment_ui {
+        state.editor_ui.comments = comments;
+        *state
+            .bundled_comments_slot()
+            .expect("bundle provenance unchanged") = local_review;
+    }
     state.editor_ui.html_import_diagnostics = diagnostics;
     state.editor_ui.collab = collab;
     state.chat = chat;

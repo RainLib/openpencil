@@ -566,6 +566,7 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
     }
 
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        self.flush_pending_bundled_comments_on_exit();
         self.browser_presentation.shutdown();
         // Queue an authenticated Bye before transport workers are stopped.
         self.collab_runtime.leave(&mut self.host);

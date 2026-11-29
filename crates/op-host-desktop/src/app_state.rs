@@ -581,6 +581,9 @@ impl DesktopApp {
     }
 
     pub(crate) fn confirm_active_document_close(&mut self) -> bool {
+        if !self.confirm_active_bundled_comments_close() {
+            return false;
+        }
         self.finish_document_tab_input();
         // A Save-As may be writing an otherwise-clean document to a new path.
         // Finish it before the process can exit and abandon the worker.

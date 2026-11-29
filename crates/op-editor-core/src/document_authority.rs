@@ -1,28 +1,49 @@
 //! Trusted provenance of the mounted editor document, never file metadata.
 
+use crate::bundled_comments::BundledComments;
 use crate::{
     CollabEditSource, CollabGateAction, CollabGateReason, EditorCommand, EditorState, Tool,
 };
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// Compiled catalogue identity. A file name, document field or imported kit
+/// cannot select this identity or its app-profile review store.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BundledLibraryId {
+    Starter,
+}
+
+#[derive(Clone, Debug, Default)]
 pub(crate) enum DocumentProvenance {
     #[default]
     Editable,
-    BundledLibrary,
+    BundledLibrary {
+        id: BundledLibraryId,
+        comments: Option<BundledComments>,
+    },
 }
 
 impl EditorState {
     /// A host may designate the fresh state of a compiled-in library before
     /// mounting it. Ordinary Open and metadata ingestion never call this.
     pub fn into_bundled_library(mut self) -> Self {
-        self.document_provenance = DocumentProvenance::BundledLibrary;
+        self.document_provenance = DocumentProvenance::BundledLibrary {
+            id: BundledLibraryId::Starter,
+            comments: None,
+        };
         self.editor_ui.comments = Default::default();
         self.reconcile_read_only_canvas_tool();
         self
     }
 
     pub fn is_bundled_library(&self) -> bool {
-        self.document_provenance == DocumentProvenance::BundledLibrary
+        self.bundled_library_id().is_some()
+    }
+
+    pub fn bundled_library_id(&self) -> Option<BundledLibraryId> {
+        match &self.document_provenance {
+            DocumentProvenance::Editable => None,
+            DocumentProvenance::BundledLibrary { id, .. } => Some(*id),
+        }
     }
 
     pub fn read_only_canvas(&self) -> bool {
@@ -33,10 +54,10 @@ impl EditorState {
         matches!(tool, Tool::Select | Tool::Hand) || !self.read_only_canvas()
     }
 
-    /// The regular editor's native threads live in the document being
-    /// edited. A bundled library has no writable thread provider.
+    /// Authoring has document threads; a bundle needs a mounted local
+    /// provider. A provider with a read error can still show its status.
     pub fn document_comments_available(&self) -> bool {
-        !self.is_bundled_library()
+        !self.is_bundled_library() || self.bundled_comment_status().is_some()
     }
 
     pub(crate) fn check_document_provenance(

@@ -170,6 +170,7 @@ impl DesktopApp {
         if (file_action_overlay || tab_action) && self.drain_editor_file_action() {
             self.redraw_dirty = true;
         }
+        self.pump_bundled_comments();
         if crate::chat_attachment::drain_attachment_pick(&mut self.host) {
             self.redraw_dirty = true;
         }

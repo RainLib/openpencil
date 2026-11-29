@@ -6,7 +6,7 @@ use jian_widgets::centered_text_baseline_y;
 use op_editor_core::{
     comment_ui::{self, CommentListFilter as Filter, CommentPopover},
     comments::{CanvasComment, CommentLookup, CommentStatus},
-    EditorState,
+    BundledCommentStatus, EditorState,
 };
 use op_i18n::translate;
 
@@ -30,16 +30,19 @@ const REFRESH: u64 = BASE + 4;
 const MORE: u64 = BASE + 5;
 const CLOSE: u64 = BASE + 6;
 const EMPTY: u64 = BASE + 7;
+const LOCAL_STATUS: u64 = BASE + 8;
 const ROW: u64 = BASE + 16;
 const TOP: f32 = 56.0;
 const INSET: f32 = 8.0;
 const LIST_TOP: f32 = 87.0;
+const LOCAL_STATUS_H: f32 = 24.0;
 const PITCH: f32 = 58.0;
 const RADIUS: f32 = 14.0;
 
 pub(super) fn active(state: &EditorState) -> bool {
     editor_workspace::active(state)
         && state.editor_ui.comments.mode
+        && state.document_comments_available()
         && !state.editor_ui.preview.mode
 }
 
@@ -49,12 +52,16 @@ pub(super) fn width(w: f32) -> f32 {
 
 fn layout(state: &EditorState, (w, h): (f32, f32)) -> Option<Layout> {
     let width = width(w);
-    (active(state) && width >= 145.0 && h >= TOP + LIST_TOP + 24.0)
-        .then(|| Layout(Rect::xywh(w - width - INSET, TOP, width, h - TOP - INSET)))
+    let local = state.is_bundled_library();
+    let layout = Layout(
+        Rect::xywh(w - width - INSET, TOP, width, h - TOP - INSET),
+        local,
+    );
+    (active(state) && width >= 145.0 && h >= TOP + layout.list_top() + 24.0).then_some(layout)
 }
 
 #[derive(Clone, Copy)]
-struct Layout(Rect);
+struct Layout(Rect, bool);
 
 impl Layout {
     fn local(self, x: f32, y: f32, w: f32, h: f32) -> Rect {
@@ -74,12 +81,16 @@ impl Layout {
     }
 
     fn list(self) -> Rect {
-        self.local(
-            14.0,
-            LIST_TOP,
-            self.0.size.x - 28.0,
-            self.0.size.y - LIST_TOP - 8.0,
-        )
+        let top = self.list_top();
+        self.local(14.0, top, self.0.size.x - 28.0, self.0.size.y - top - 8.0)
+    }
+
+    fn list_top(self) -> f32 {
+        LIST_TOP + if self.1 { LOCAL_STATUS_H } else { 0.0 }
+    }
+
+    fn local_status(self) -> Rect {
+        self.local(14.0, 78.0, self.0.size.x - 28.0, 22.0)
     }
 
     fn close(self) -> Rect {
@@ -87,10 +98,11 @@ impl Layout {
     }
 
     fn empty(self) -> (Rect, Rect, Rect) {
+        let offset = self.list_top() - LIST_TOP;
         (
-            self.local((self.0.size.x - 36.0) * 0.5, 112.0, 36.0, 36.0),
-            self.local(14.0, 153.0, self.0.size.x - 28.0, 22.0),
-            self.local(14.0, 176.0, self.0.size.x - 28.0, 22.0),
+            self.local((self.0.size.x - 36.0) * 0.5, 112.0 + offset, 36.0, 36.0),
+            self.local(14.0, 153.0 + offset, self.0.size.x - 28.0, 22.0),
+            self.local(14.0, 176.0 + offset, self.0.size.x - 28.0, 22.0),
         )
     }
 }
@@ -98,7 +110,7 @@ impl Layout {
 fn threads(state: &EditorState) -> impl Iterator<Item = (usize, &CanvasComment)> {
     let filter = state.editor_ui.comments.list_filter;
     state
-        .comments()
+        .review_comments()
         .iter()
         .enumerate()
         .rev()
@@ -136,18 +148,30 @@ fn row_boxes(
 }
 
 fn label(state: &EditorState, id: u64) -> &'static str {
+    use BundledCommentStatus::*;
+    let local = state.bundled_comment_status();
     let key = match id {
         OPEN => "comments.sidebar.open",
         RESOLVED => "comments.sidebar.resolved",
         MARKERS if state.editor_ui.comments.markers_hidden => "comments.sidebar.showMarkers",
         MARKERS => "comments.sidebar.hideMarkers",
+        REFRESH if matches!(local, Some(LoadFailed | SaveFailed)) => "bundledComments.retry",
+        REFRESH if local.is_some() => "bundledComments.refresh",
         REFRESH => "comments.sidebar.refresh",
         MORE => "comments.sidebar.more",
         CLOSE => "git.close",
+        EMPTY if local == Some(LoadFailed) => "bundledComments.unavailable",
         EMPTY if state.editor_ui.comments.list_filter == Filter::Resolved => {
             "comments.sidebar.noResolved"
         }
         EMPTY => "comments.sidebar.noOpen",
+        LOCAL_STATUS => match local {
+            Some(PendingSave) => "bundledComments.saving",
+            Some(SaveFailed) => "bundledComments.saveFailed",
+            Some(LoadFailed) => "bundledComments.loadFailed",
+            _ => "bundledComments.profileOnly",
+        },
+        BASE if local.is_some() => "bundledComments.title",
         _ => "comments.sidebar.title",
     };
     translate(state.editor_ui.effective_locale(), key)
@@ -239,6 +263,17 @@ pub fn paint(backend: &mut dyn RenderBackend, state: &EditorState, view: (f32, f
             }
         }
     }
+    if layout.1 {
+        text(
+            &mut cx,
+            label(state, LOCAL_STATUS),
+            layout.local_status(),
+            c.muted_ink,
+            11.0,
+            500,
+            false,
+        );
+    }
     if threads(state).next().is_none() {
         let (circle, title, hint) = layout.empty();
         cx.backend.fill_oval(circle, c.row_hover);
@@ -251,7 +286,9 @@ pub fn paint(backend: &mut dyn RenderBackend, state: &EditorState, view: (f32, f
             1.3,
         );
         text(&mut cx, label(state, EMPTY), title, c.ink, 12.0, 500, true);
-        if ui.list_filter == Filter::Open {
+        if ui.list_filter == Filter::Open
+            && state.bundled_comment_status() != Some(BundledCommentStatus::LoadFailed)
+        {
             let key = if comment_ui::can_edit_comments(state) {
                 "comments.sidebar.hint"
             } else {
@@ -276,7 +313,12 @@ pub fn paint(backend: &mut dyn RenderBackend, state: &EditorState, view: (f32, f
                         21.0,
                     )
                 };
-                text(&mut cx, &m.author.name, line(4.0), c.ink, 12.0, 600, false);
+                let name = if layout.1 {
+                    translate(state.editor_ui.effective_locale(), "comments.you")
+                } else {
+                    &m.author.name
+                };
+                text(&mut cx, name, line(4.0), c.ink, 12.0, 600, false);
                 text(&mut cx, &m.text, line(24.0), c.muted_ink, 11.0, 400, false);
             }
             let divider = Rect::xywh(rect.origin.x, rect.origin.y + rect.size.y, rect.size.x, 1.0);
@@ -313,9 +355,10 @@ fn activate(host: &mut (impl NavigationHost + ?Sized), id: u64, view: (f32, f32)
             ui.list_menu_open = false;
         }
         REFRESH => {
-            // The list reads the live document, not a cached/network copy.
+            // Only the bundle needs IO. Document threads are already live.
             ui.list_scroll = 0.0;
             ui.list_menu_open = false;
+            state.request_bundled_comment_refresh();
         }
         MORE => ui.list_menu_open = !ui.list_menu_open,
         CLOSE if ui.list_menu_open => {
@@ -453,6 +496,17 @@ pub(crate) fn extend(tree: &mut TreeUpdate, state: &EditorState, view: (f32, f32
             entry.set_expanded(state.editor_ui.comments.list_menu_open);
         }
         add(id, entry, true);
+    }
+    if layout.1 {
+        add(
+            LOCAL_STATUS,
+            node(
+                Role::Label,
+                layout.local_status(),
+                label(state, LOCAL_STATUS),
+            ),
+            false,
+        );
     }
     if threads(state).next().is_none() {
         add(

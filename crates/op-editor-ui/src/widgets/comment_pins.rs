@@ -90,7 +90,7 @@ pub fn comment_pins(
     }
     let canvas = canvas_rect(state, viewport_width, viewport_height);
     state
-        .comments()
+        .review_comments()
         .iter()
         .enumerate()
         .filter_map(|(index, comment)| {
@@ -122,7 +122,7 @@ pub fn open_popover_tip(
     let _ = (viewport_width, viewport_height);
     let doc = match open {
         CommentPopover::Thread { id } => {
-            let comment = state.comment(id)?;
+            let comment = state.review_comment(id)?;
             // An archived thread reopened from history has no pin; anchor
             // its popover where the pin would be.
             thread_doc_point(state, scene, comment)?

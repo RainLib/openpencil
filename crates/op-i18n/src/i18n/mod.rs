@@ -12,6 +12,8 @@
 
 use crate::Locale;
 
+mod bundled_comments;
+
 // For native and full-table builds these are the same match functions the
 // English shards used before the slim Web build started packing the literals.
 #[cfg(any(
@@ -352,6 +354,9 @@ pub fn translate(locale: Locale, key: &'static str) -> &'static str {
 /// the importer's warning codes — use this instead and supply their own
 /// fallback text when it returns `None`.
 pub fn translate_dynamic(locale: Locale, key: &str) -> Option<&'static str> {
+    if let Some(copy) = bundled_comments::lookup(locale, key) {
+        return Some(copy);
+    }
     match (locale, key) {
         (Locale::ZhCn, "bundledLibrary.open") => return Some("打开内置组件库"),
         (_, "bundledLibrary.open") => return Some("Open bundled library"),

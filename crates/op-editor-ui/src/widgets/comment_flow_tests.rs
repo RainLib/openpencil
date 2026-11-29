@@ -142,3 +142,54 @@ fn popover_press_outside_the_card_falls_through() {
     paint(&mut s);
     assert!(!press_popover(&mut s, Point2D::new(1.0, 1.0), 0).consumed);
 }
+
+#[test]
+fn bundled_comment_popover_uses_authored_anchor_and_real_resolve_buttons() {
+    use op_editor_core::BundledLibraryId;
+
+    let mut s = state().into_bundled_library();
+    s.install_bundled_comments(BundledLibraryId::Starter, Vec::new())
+        .unwrap();
+    comment_ui::toggle_comment_mode(&mut s);
+    let mut scene = scene();
+    // A scene-only descendant, like content expanded by an instance.
+    let mut expanded = SceneNode::leaf("card/virtual", NodeKind::Rect);
+    expanded.bounds = Rect::xywh(140.0, 120.0, 40.0, 30.0);
+    scene.pages[0].children[0].children.push(expanded);
+    let point = Point2D::new(150.0, 130.0);
+    let path = scene
+        .node_path_at_doc_point(point, s.viewport.zoom)
+        .unwrap();
+    assert_eq!(path.last().map(String::as_str), Some("card/virtual"));
+    let screen = doc_to_screen(&s, point);
+    assert!(press_canvas(&mut s, &scene, screen, VW, VH).consumed);
+    comment_ui::comment_insert_str(&mut s, "Review the variant", 1);
+    assert_eq!(comment_ui::comment_submit(&mut s, 2), Some(Ok(true)));
+    let anchor = &s.review_comments()[0].anchor;
+    assert_eq!(anchor.node_id.as_deref(), Some("card"));
+    assert_eq!((anchor.x, anchor.y), (Some(50.0), Some(30.0)));
+
+    for status in [CommentStatus::Addressed, CommentStatus::Archived] {
+        let mut backend = CaptureBackend::default();
+        paint_comment_popover(
+            &mut PaintCx {
+                backend: &mut backend,
+            },
+            &mut s,
+            &scene,
+            VW,
+            VH,
+        );
+        let target = s
+            .editor_ui
+            .comments
+            .popover_hits
+            .iter()
+            .find_map(|(hit, rect)| (*hit == CommentPopoverHit::SetStatus(status)).then_some(*rect))
+            .expect("the real status button is painted");
+        assert!(press_popover(&mut s, centre(target), 3).consumed);
+        assert_eq!(s.review_comments()[0].status, status);
+    }
+    assert!(comment_pins(&s, &scene, VW, VH).is_empty());
+    assert!(s.comments().is_empty());
+}
