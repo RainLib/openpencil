@@ -2,6 +2,7 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "effects.shaderNoSource" => "Источник шейдера не настроен",
         "blendMode.linearBurn" => "Линейное затемнение",
         "blendMode.linearDodge" => "Линейное осветление",
         "layerMenu.frameSelection" => "Поместить выбранное во фрейм",

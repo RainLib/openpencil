@@ -2,6 +2,7 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "effects.shaderNoSource" => "셰이더 소스가 설정되지 않았습니다",
         "blendMode.linearBurn" => "선형 번",
         "blendMode.linearDodge" => "선형 닷지",
         "layerMenu.frameSelection" => "선택 영역을 프레임으로 묶기",

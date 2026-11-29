@@ -2,6 +2,7 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "effects.shaderNoSource" => "Chưa thiết lập nguồn shader",
         "blendMode.linearBurn" => "Đốt tuyến tính",
         "blendMode.linearDodge" => "Làm sáng tuyến tính",
         "layerMenu.frameSelection" => "Đặt vùng chọn vào khung",

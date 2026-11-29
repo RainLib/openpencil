@@ -2,6 +2,7 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "effects.shaderNoSource" => "कोई शेडर स्रोत कॉन्फ़िगर नहीं किया गया है",
         "blendMode.linearBurn" => "लीनियर बर्न",
         "blendMode.linearDodge" => "लीनियर डॉज",
         "layerMenu.frameSelection" => "चयन को फ़्रेम में रखें",

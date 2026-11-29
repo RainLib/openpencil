@@ -2,6 +2,7 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "effects.shaderNoSource" => "尚未設定著色器來源",
         "blendMode.linearBurn" => "線性加深",
         "blendMode.linearDodge" => "線性減淡",
         "layerMenu.frameSelection" => "將選取項目放入畫框",

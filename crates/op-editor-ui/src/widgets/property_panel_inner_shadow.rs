@@ -249,11 +249,7 @@ fn shader_has_no_source(state: &EditorState, index: usize) -> bool {
 }
 
 fn empty_shader_label(state: &EditorState) -> &'static str {
-    let key = "effects.shaderNoSource";
-    match tr(state, key) {
-        "" | "effects.shaderNoSource" => "No shader source configured",
-        label => label,
-    }
+    tr(state, "effects.shaderNoSource")
 }
 
 fn center(rect: Rect) -> Point2D {

@@ -2,6 +2,7 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "effects.shaderNoSource" => "ยังไม่ได้ตั้งค่าซอร์สของเชดเดอร์",
         "blendMode.linearBurn" => "เพิ่มความเข้มเชิงเส้น",
         "blendMode.linearDodge" => "เพิ่มความสว่างเชิงเส้น",
         "layerMenu.frameSelection" => "จัดกรอบสิ่งที่เลือก",

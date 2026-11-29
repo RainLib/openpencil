@@ -2,6 +2,7 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "effects.shaderNoSource" => "No se ha configurado el código del shader",
         "blendMode.linearBurn" => "Subexposición lineal",
         "blendMode.linearDodge" => "Sobreexposición lineal",
         "layerMenu.frameSelection" => "Enmarcar selección",

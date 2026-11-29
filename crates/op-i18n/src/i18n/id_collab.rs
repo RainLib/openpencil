@@ -2,6 +2,7 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "effects.shaderNoSource" => "Sumber shader belum dikonfigurasi",
         "blendMode.linearBurn" => "Penggelapan linear",
         "blendMode.linearDodge" => "Pencerahan linear",
         "layerMenu.frameSelection" => "Bingkai pilihan",
