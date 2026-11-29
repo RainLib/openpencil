@@ -20,3 +20,8 @@ pub use image_dimensions::{
     encoded_image_dimensions, encoded_svg_intrinsic_metadata, encoded_svg_view_box_ratio,
     SvgIntrinsicMetadata, MAX_INTRINSIC_IMAGE_EDGE,
 };
+
+/// True when `value` is a nonempty `$variable` reference string.
+pub fn is_variable_ref(value: &str) -> bool {
+    value.starts_with('$') && value.len() > 1
+}

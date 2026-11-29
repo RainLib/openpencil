@@ -148,7 +148,7 @@ impl ScopedStyles<'_, '_> {
         theme: &Theme,
         budget: &mut Budget,
     ) -> Result<Value, Problem> {
-        if let Some(reference) = value.as_str().filter(|s| is_token(s)) {
+        if let Some(reference) = value.as_str().filter(|s| op_util::is_variable_ref(s)) {
             let scalar = self
                 .resolve(reference, owner, theme, 16)
                 .ok_or_else(|| Problem::UnresolvedToken(reference.to_owned()))?;
@@ -218,7 +218,7 @@ impl ScopedStyles<'_, '_> {
             }
         };
         let value = match value {
-            VariableScalar::Str(value) if is_token(value) => {
+            VariableScalar::Str(value) if op_util::is_variable_ref(value) => {
                 self.resolve(value, owner, theme, remaining - 1)?
             }
             _ => value,
@@ -232,13 +232,9 @@ impl ScopedStyles<'_, '_> {
     }
 }
 
-fn is_token(value: &str) -> bool {
-    value.starts_with('$') && value.len() > 1
-}
-
 fn contains_token(value: &Value) -> bool {
     match value {
-        Value::String(value) => is_token(value),
+        Value::String(value) => op_util::is_variable_ref(value),
         Value::Array(values) => values.iter().any(contains_token),
         Value::Object(fields) => fields.values().any(contains_token),
         _ => false,

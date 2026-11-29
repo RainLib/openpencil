@@ -49,10 +49,7 @@ use crate::pen_node_ext::PenNodeExt;
 type Vars = BTreeMap<String, VariableDefinition>;
 type Theme = BTreeMap<String, String>;
 
-/// True when `value` is a `$variable` reference string.
-pub fn is_variable_ref(value: &str) -> bool {
-    value.starts_with('$') && value.len() > 1
-}
+pub use op_util::is_variable_ref;
 
 /// Default theme map: first value per axis (TS `getDefaultTheme`).
 pub fn default_theme(themes: Option<&BTreeMap<String, Vec<String>>>) -> Theme {
