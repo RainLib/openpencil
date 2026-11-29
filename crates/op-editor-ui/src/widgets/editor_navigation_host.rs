@@ -673,6 +673,9 @@ pub trait NavigationHost {
                 Action::Duplicate => self.navigation_duplicate(),
                 Action::Delete => self.navigation_delete(),
                 Action::MotionTimeline => self.navigation_state().toggle_motion_timeline(),
+                Action::PresentBrowser => {
+                    op_editor_core::browser_layer::request_presentation(self.navigation_state());
+                }
                 Action::ZoomPercent(percent) => {
                     nav::zoom_percent(self.navigation_state(), percent, w, h)
                 }

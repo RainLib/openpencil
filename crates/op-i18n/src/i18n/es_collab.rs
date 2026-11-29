@@ -741,6 +741,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "editorRail.designNotes" => "Notas de diseño",
         "editorRail.comments" => "Modo comentario",
         "editorRail.motionTimeline" => "Cronología de animación",
+        "editorRail.presentBrowser" => "Presentar navegador",
         "editorRail.zoom50" => "Zoom al 50 %",
         "editorRail.zoom100" => "Zoom al 100 %",
         "editorRail.zoom200" => "Zoom al 200 %",

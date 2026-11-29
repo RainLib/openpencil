@@ -753,6 +753,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "editorRail.designNotes" => "Ghi chú thiết kế",
         "editorRail.comments" => "Chế độ bình luận",
         "editorRail.motionTimeline" => "Dòng thời gian chuyển động",
+        "editorRail.presentBrowser" => "Trình chiếu trình duyệt",
         "editorRail.zoom50" => "Thu phóng 50%",
         "editorRail.zoom100" => "Thu phóng 100%",
         "editorRail.zoom200" => "Thu phóng 200%",

@@ -29,6 +29,7 @@ pub enum Action {
     Duplicate,
     Delete,
     MotionTimeline,
+    PresentBrowser,
     ZoomPercent(u16),
     ZoomStep(bool),
     ZoomFit,

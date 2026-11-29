@@ -195,6 +195,16 @@ fn command_rows(state: &EditorState, view: View) -> Vec<Row> {
     } else {
         Vec::new()
     };
+    if view == View::Commands && op_editor_core::browser_layer::can_present_selected(state) {
+        rows.push(row(
+            PresentBrowser,
+            "editorRail.presentBrowser",
+            "",
+            None,
+            Icon::Globe,
+            ViewGroup,
+        ));
+    }
     rows.extend([
         row(
             ZoomPercent(100),

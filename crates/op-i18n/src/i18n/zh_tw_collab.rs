@@ -741,6 +741,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "editorRail.designNotes" => "設計筆記",
         "editorRail.comments" => "註解模式",
         "editorRail.motionTimeline" => "動態時間軸",
+        "editorRail.presentBrowser" => "放映網頁",
         "editorRail.zoom50" => "縮放至 50%",
         "editorRail.zoom100" => "縮放至 100%",
         "editorRail.zoom200" => "縮放至 200%",

@@ -1,10 +1,11 @@
 //! A Browser slot is a freeform top-level Rectangle plus an inert, versioned
 //! text child. Legacy .op readers and unsupported hosts paint that ordinary
-//! child. Only the Web host interprets its role and authored source.
+//! child. A capable platform host can interpret its role and authored source.
 
 use crate::viewport::ZoomRange;
 use crate::{
-    DocumentIdAllocator, EditorState, IdAllocator, NodeId, PenNodeExt, Point2D, Rect, Viewport,
+    CollabConnectionPhase, DocumentIdAllocator, EditorState, EmbedHost, IdAllocator, NodeId,
+    PenNodeExt, Point2D, Rect, Tool, Viewport,
 };
 use jian_ops_schema::node::{
     base::{BoolOrExpression, NumberOrExpression},
@@ -115,6 +116,88 @@ pub fn has_source(rect: &RectangleNode) -> bool {
 pub fn source(rect: &RectangleNode) -> Option<BrowserSource> {
     let child = rect.children.as_deref()?.iter().find(|n| marker(n))?;
     BrowserSource::parse(child.base().explain.as_deref()?)
+}
+
+/// Per-host capability and a one-shot presentation intent. Neither is part
+/// of the authored layer, history, or in-page browsing data.
+#[derive(Debug, Clone, Default)]
+pub struct BrowserPresentation {
+    pub available: bool,
+    pending: Option<PresentationTarget>,
+}
+
+#[derive(Debug, Clone)]
+struct PresentationTarget {
+    generation: u64,
+    page: usize,
+    node: String,
+    source: BrowserSource,
+}
+
+impl BrowserPresentation {
+    /// Whole-state installs may reuse generation numbers and node ids.
+    pub fn clear_request(&mut self) {
+        self.pending = None;
+    }
+}
+
+pub fn interactive_canvas_available(state: &EditorState) -> bool {
+    let ui = &state.editor_ui;
+    ui.embed == EmbedHost::None
+        && ui.collab.phase == CollabConnectionPhase::Idle
+        && ui.professional_canvas_visible()
+        && matches!(state.tool, Tool::Select | Tool::Hand)
+}
+
+fn presentation_target(state: &EditorState) -> Option<(&RectangleNode, BrowserSource)> {
+    if !state
+        .editor_ui
+        .editor_navigation
+        .browser_presentation
+        .available
+        || !interactive_canvas_available(state)
+    {
+        return None;
+    }
+    let slot = selected_slot(state)?;
+    Some((slot, source(slot)?))
+}
+
+pub fn can_present_selected(state: &EditorState) -> bool {
+    presentation_target(state).is_some()
+}
+
+pub fn request_presentation(state: &mut EditorState) {
+    let target = presentation_target(state).map(|(slot, source)| PresentationTarget {
+        generation: state.document_generation(),
+        page: state.ui.active_page_index,
+        node: slot.base.id.clone(),
+        source,
+    });
+    state
+        .editor_ui
+        .editor_navigation
+        .browser_presentation
+        .pending = target;
+}
+
+/// Consume the command only for the same eligible document, page, slot and
+/// source. A selection or document replacement cannot retarget the request.
+pub fn take_presentation_request(state: &mut EditorState) -> Option<BrowserSource> {
+    let request = state
+        .editor_ui
+        .editor_navigation
+        .browser_presentation
+        .pending
+        .take()?;
+    if request.generation != state.document_generation()
+        || request.page != state.ui.active_page_index
+        || state.editor_ui.editor_navigation.view.is_some()
+    {
+        return None;
+    }
+    let (slot, source) = presentation_target(state)?;
+    (slot.base.id == request.node && source == request.source).then_some(source)
 }
 
 pub fn selected_slot(state: &EditorState) -> Option<&RectangleNode> {
@@ -298,6 +381,57 @@ mod tests {
         state.selection.anchor = id.clone();
         state.selection.set = vec![id];
         state
+    }
+
+    #[test]
+    fn browser_presentation_is_one_shot_and_leaves_the_selected_design_unchanged() {
+        let mut state = selected_fixture();
+        state.editor_ui.home.visible = false;
+        let address = BrowserSource::parse(SOURCE).unwrap();
+        assert!(state.configure_selected_browser(Some(&address)));
+        assert!(!can_present_selected(&state));
+        state
+            .editor_ui
+            .editor_navigation
+            .browser_presentation
+            .available = true;
+        assert!(can_present_selected(&state));
+        let before = state.doc.clone();
+        let selection = state.selection.clone();
+        let camera = state.viewport;
+        let revision = state.document_revision();
+        state.editor_ui.editor_navigation.close();
+        request_presentation(&mut state);
+        assert_eq!(take_presentation_request(&mut state), Some(address));
+        assert_eq!(take_presentation_request(&mut state), None);
+        assert_eq!(state.doc, before);
+        assert_eq!(state.viewport, camera);
+        assert_eq!(state.selection, selection);
+        assert_eq!(state.document_revision(), revision);
+    }
+
+    #[test]
+    fn browser_presentation_rechecks_source_generation_and_host_scope() {
+        let mut state = selected_fixture();
+        state.editor_ui.home.visible = false;
+        let initial = BrowserSource::parse(SOURCE).unwrap();
+        assert!(state.configure_selected_browser(Some(&initial)));
+        state
+            .editor_ui
+            .editor_navigation
+            .browser_presentation
+            .available = true;
+        request_presentation(&mut state);
+        let other = BrowserSource::parse("https://example.org/other").unwrap();
+        assert!(state.configure_selected_browser(Some(&other)));
+        assert_eq!(take_presentation_request(&mut state), None);
+        request_presentation(&mut state);
+        state.editor_ui.embed = EmbedHost::VsCode;
+        assert_eq!(take_presentation_request(&mut state), None);
+        state.editor_ui.embed = EmbedHost::None;
+        request_presentation(&mut state);
+        state.replace_document(state.doc.clone());
+        assert_eq!(take_presentation_request(&mut state), None);
     }
 
     #[test]

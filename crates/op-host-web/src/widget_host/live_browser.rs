@@ -1,10 +1,10 @@
-//! Design-mode placement and authoring for a Web Browser slot. The DOM
-//! controller owns the input mode and transient iframe, not the document.
+//! Design-mode placement and presentation intents for a Web Browser slot.
+//! The DOM controller owns the input mode and transient iframe.
 
 use super::WidgetHost;
 use op_editor_core::{
     browser_layer::{self, BrowserSource},
-    CollabConnectionPhase, EditorState, EmbedHost, Tool,
+    EditorState,
 };
 use op_editor_ui::widgets::{editor_workspace, host_canvas_geometry as geometry};
 use op_editor_ui::{Point2D, Rect};
@@ -43,14 +43,7 @@ pub(crate) struct LiveBrowserView {
     logical_width: f32,
     logical_height: f32,
     toolbar_top_limit: f32,
-}
-
-fn host_allows_browser(state: &EditorState) -> bool {
-    let ui = &state.editor_ui;
-    ui.embed == EmbedHost::None
-        && ui.collab.phase == CollabConnectionPhase::Idle
-        && editor_workspace::active(state)
-        && matches!(state.tool, Tool::Select | Tool::Hand)
+    presentation_requested: bool,
 }
 
 fn editor_overlay_open(state: &EditorState) -> bool {
@@ -117,7 +110,7 @@ fn browser_clear_area(state: &EditorState, w: f32, h: f32) -> Rect {
 impl WidgetHost {
     pub(crate) fn live_browser_view(&self, w: f32, h: f32) -> Option<LiveBrowserView> {
         let state = self.editor_state();
-        if !host_allows_browser(state) || w <= 0.0 || h <= 0.0 {
+        if !browser_layer::interactive_canvas_available(state) || w <= 0.0 || h <= 0.0 {
             return None;
         }
         let rect = browser_layer::selected_slot(state)?;
@@ -151,7 +144,15 @@ impl WidgetHost {
             rect: projected.into(),
             clip: clip.map(Into::into),
             toolbar_top_limit: area.origin.y,
+            presentation_requested: false,
         })
+    }
+
+    pub(crate) fn take_live_browser_view(&mut self, w: f32, h: f32) -> Option<LiveBrowserView> {
+        let requested = browser_layer::take_presentation_request(self.editor_state_mut()).is_some();
+        let mut view = self.live_browser_view(w, h)?;
+        view.presentation_requested = requested && !editor_overlay_open(self.editor_state());
+        Some(view)
     }
 
     pub(crate) fn apply_live_browser_edit(

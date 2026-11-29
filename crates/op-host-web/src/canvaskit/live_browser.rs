@@ -2,7 +2,10 @@
 
 use std::{cell::RefCell, rc::Rc};
 
-use op_editor_core::browser_layer::BrowserSource;
+use op_editor_core::{
+    browser_layer::{self, BrowserSource},
+    EditorState,
+};
 use wasm_bindgen::prelude::*;
 
 use super::inner::CkInner;
@@ -17,12 +20,17 @@ extern "C" {
     ) -> JsValue;
     #[wasm_bindgen(js_name = syncLiveBrowserOverlay)]
     fn sync(overlay: &JsValue, payload: &str);
+    #[wasm_bindgen(js_name = supportsLiveBrowserPresentation)]
+    fn supports_presentation(overlay: &JsValue) -> bool;
     #[wasm_bindgen(js_name = disposeLiveBrowserOverlay)]
     fn dispose(overlay: &JsValue);
 }
 
 pub(super) struct LiveBrowserOverlay {
     object: JsValue,
+    presentation_supported: bool,
+    editor_origin: url::Origin,
+    daemon_origin: Option<url::Origin>,
     _edit: Closure<dyn FnMut(String, String, String) -> String>,
 }
 
@@ -47,6 +55,8 @@ impl LiveBrowserOverlay {
             .as_ref()
             .map(url::Origin::ascii_serialization)
             .unwrap_or_default();
+        let authored_editor = editor_origin.clone();
+        let authored_daemon = daemon_origin.clone();
         let inner = Rc::downgrade(inner);
         let edit = Closure::new(
             move |key: String, command: String, value: String| -> String {
@@ -60,8 +70,8 @@ impl LiveBrowserOverlay {
                     let Some(source) = BrowserSource::parse(&value) else {
                         return "Use an HTTP(S) source URL without credentials, a query, or a fragment.".into();
                     };
-                    if source.origin() == editor_origin
-                        || daemon_origin.as_ref() == Some(&source.origin())
+                    if source.origin() == authored_editor
+                        || authored_daemon.as_ref() == Some(&source.origin())
                     {
                         return "The editor's own address cannot be embedded.".into();
                     }
@@ -81,13 +91,26 @@ impl LiveBrowserOverlay {
         );
         let object = create(canvas, edit.as_ref().unchecked_ref(), &denied);
         Some(Self {
+            presentation_supported: supports_presentation(&object),
             object,
+            editor_origin,
+            daemon_origin,
             _edit: edit,
         })
     }
 
-    pub(super) fn sync(&self, host: &crate::widget_host::WidgetHost, w: f32, h: f32) {
-        let view = host.live_browser_view(w, h);
+    pub(super) fn presentation_available(&self, state: &EditorState) -> bool {
+        self.presentation_supported
+            && browser_layer::selected_slot(state)
+                .and_then(browser_layer::source)
+                .is_some_and(|source| {
+                    let origin = source.origin();
+                    origin != self.editor_origin && self.daemon_origin.as_ref() != Some(&origin)
+                })
+    }
+
+    pub(super) fn sync(&self, host: &mut crate::widget_host::WidgetHost, w: f32, h: f32) {
+        let view = host.take_live_browser_view(w, h);
         let payload = serde_json::to_string(&view).unwrap_or_else(|_| "null".to_owned());
         sync(&self.object, &payload);
     }

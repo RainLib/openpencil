@@ -62,6 +62,7 @@ pub struct EditorNavigationState {
     /// Pixel scroll for the grouped Command Palette list.
     pub palette_scroll: f32,
     pub zoom_menu: ZoomMenuMotion,
+    pub browser_presentation: crate::browser_layer::BrowserPresentation,
     palette: PalettePhase,
 }
 
@@ -69,7 +70,10 @@ impl EditorNavigationState {
     pub const PALETTE_MOTION_MS: u64 = 100;
 
     pub fn close(&mut self) {
-        *self = Self::default();
+        *self = Self {
+            browser_presentation: std::mem::take(&mut self.browser_presentation),
+            ..Self::default()
+        };
     }
 
     pub fn toggle(&mut self, view: EditorNavigationView) {

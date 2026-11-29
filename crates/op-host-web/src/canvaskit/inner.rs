@@ -90,7 +90,12 @@ impl CkInner {
             }
         }
         let (w, h) = self.backend.logical_size();
+        let browser_presentation_available = self
+            .live_browser
+            .as_ref()
+            .is_some_and(|browser| browser.presentation_available(self.host.editor_state()));
         let ui = &mut self.host.editor_state_mut().editor_ui;
+        ui.editor_navigation.browser_presentation.available = browser_presentation_available;
         ui.editor_chrome_motion.web_mac_shortcuts = self.mac_shortcuts;
         ui.reduced_motion = web_sys::window()
             .and_then(|window| {
@@ -114,7 +119,7 @@ impl CkInner {
         let placements = self.host.preview_video_overlay_placements(w, h);
         self.video_overlay.sync(&self.canvas, w, h, &placements);
         if let Some(browser) = &self.live_browser {
-            browser.sync(&self.host, w, h);
+            browser.sync(&mut self.host, w, h);
         }
         let ui = &self.host.editor_state().editor_ui;
         if ui

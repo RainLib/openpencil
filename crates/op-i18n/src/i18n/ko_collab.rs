@@ -757,6 +757,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "editorRail.designNotes" => "디자인 메모",
         "editorRail.comments" => "댓글 모드",
         "editorRail.motionTimeline" => "모션 타임라인",
+        "editorRail.presentBrowser" => "브라우저 프레젠테이션",
         "editorRail.zoom50" => "50%로 확대/축소",
         "editorRail.zoom100" => "100%로 확대/축소",
         "editorRail.zoom200" => "200%로 확대/축소",

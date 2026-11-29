@@ -745,6 +745,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "editorRail.designNotes" => "डिज़ाइन नोट",
         "editorRail.comments" => "टिप्पणी मोड",
         "editorRail.motionTimeline" => "मोशन टाइमलाइन",
+        "editorRail.presentBrowser" => "ब्राउज़र प्रस्तुत करें",
         "editorRail.zoom50" => "50% पर ज़ूम करें",
         "editorRail.zoom100" => "100% पर ज़ूम करें",
         "editorRail.zoom200" => "200% पर ज़ूम करें",

@@ -741,6 +741,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "editorRail.designNotes" => "Catatan desain",
         "editorRail.comments" => "Mode komentar",
         "editorRail.motionTimeline" => "Linimasa animasi",
+        "editorRail.presentBrowser" => "Presentasikan browser",
         "editorRail.zoom50" => "Perbesar ke 50%",
         "editorRail.zoom100" => "Perbesar ke 100%",
         "editorRail.zoom200" => "Perbesar ke 200%",

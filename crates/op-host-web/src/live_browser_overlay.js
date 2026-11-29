@@ -13,16 +13,47 @@ function position(element, left, top, width, height) {
   });
 }
 
-function sourceUrl(value, editorOrigin, daemonOrigin) {
+export function browserAddress(value, editorOrigin, daemonOrigin, transient = false) {
+  if (typeof value !== "string") return null;
+  const input = value.trim();
+  if (input.length > 2048 || /[\u0000-\u001f\u007f]/u.test(input)) return null;
   try {
-    const url = new URL(value);
+    const url = new URL(input);
     return ["http:", "https:"].includes(url.protocol)
-      && !url.username && !url.password && !url.search && !url.hash
+      && !url.username && !url.password && (transient || (!url.search && !url.hash))
+      && url.href.length <= 2048
       && url.origin !== editorOrigin && url.origin !== daemonOrigin
       ? url.href
       : null;
   } catch {
     return null;
+  }
+}
+
+// The iframe is opaque. Only addresses explicitly submitted through this
+// toolbar belong to its history, never redirects or in-page navigations.
+export class BrowserAddressHistory {
+  constructor(initial) {
+    this.entries = [initial];
+    this.index = 0;
+  }
+
+  get current() { return this.entries[this.index]; }
+  get canBack() { return this.index > 0; }
+  get canForward() { return this.index + 1 < this.entries.length; }
+
+  visit(next) {
+    if (next !== this.current) {
+      this.entries.splice(++this.index, Infinity, next);
+    }
+    return this.current;
+  }
+
+  step(direction) {
+    if (direction === -1 && this.canBack) this.index--;
+    else if (direction === 1 && this.canForward) this.index++;
+    else return null;
+    return this.current;
   }
 }
 
@@ -34,11 +65,20 @@ class LiveBrowserOverlay {
     this.daemonOrigin = daemonOrigin;
     this.view = null;
     this.frame = null;
+    this.addresses = null;
     this.mode = "design";
-    this.root = this.doc.createElement("div");
+    // The same root and iframe serve both modes. Closing and reopening the
+    // dialog does not reparent the iframe or replace its browsing context.
+    this.root = this.doc.createElement("dialog");
     this.root.dataset.opLiveBrowser = "";
+    this.root.setAttribute("open", "");
+    this.root.setAttribute("role", "presentation");
     this.root.hidden = true;
-    this.root.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:20";
+    this.root.style.cssText = [
+      "position:fixed", "inset:0", "display:none", "pointer-events:none", "z-index:20",
+      "width:100%", "height:100%", "max-width:none", "max-height:none",
+      "border:0", "padding:0", "margin:0", "background:transparent", "overflow:hidden",
+    ].join(";");
     this.clip = this.doc.createElement("div");
     this.clip.style.cssText = "position:fixed;overflow:hidden;pointer-events:none";
     this.clip.hidden = true;
@@ -61,6 +101,13 @@ class LiveBrowserOverlay {
     this.root.append(this.clip, this.toolbar);
     this.doc.body.append(this.root);
 
+    this.root.addEventListener("cancel", (event) => {
+      if (this.mode === "present") {
+        event.preventDefault();
+        this.toDesign(true);
+      }
+    });
+
     for (const event of ["keydown", "keyup", "copy", "cut", "paste", "drop", "contextmenu"]) {
       this.root.addEventListener(event, (e) => e.stopPropagation());
     }
@@ -74,6 +121,7 @@ class LiveBrowserOverlay {
 
   dispose() {
     this.doc.removeEventListener("pointerdown", this.outsidePress, true);
+    if (this.mode === "present") this.root.close();
     this.destroyFrame();
     this.root.remove();
   }
@@ -81,6 +129,7 @@ class LiveBrowserOverlay {
   destroyFrame() {
     this.frame?.remove();
     this.frame = null;
+    this.addresses = null;
   }
 
   focusCanvas() {
@@ -89,7 +138,18 @@ class LiveBrowserOverlay {
   }
 
   toDesign(restoreFocus) {
+    const wasPresenting = this.mode === "present";
     this.mode = "design";
+    if (wasPresenting) {
+      this.root.close();
+      this.root.setAttribute("open", "");
+      this.root.setAttribute("role", "presentation");
+      this.root.removeAttribute("aria-label");
+      this.root.style.background = "transparent";
+      this.root.style.pointerEvents = "none";
+      this.toolbar.style.width = "max-content";
+      this.toolbar.style.borderRadius = "7px";
+    }
     this.renderControls();
     this.place();
     if (restoreFocus) this.focusCanvas();
@@ -154,7 +214,12 @@ class LiveBrowserOverlay {
   renderControls() {
     this.toolbar.replaceChildren();
     this.status.textContent = "";
+    this.toolbar.setAttribute("aria-label", "Browser layer controls");
     if (!this.view) return;
+    if (this.mode === "present") {
+      this.renderPresentationControls();
+      return;
+    }
     if (this.mode === "address") {
       this.renderAddressForm();
       return;
@@ -201,45 +266,147 @@ class LiveBrowserOverlay {
     this.toolbar.append(this.status);
   }
 
-  browse() {
+  renderPresentationControls() {
+    this.toolbar.setAttribute("aria-label", "Browser presentation controls");
+    const address = this.doc.createElement("input");
+    address.type = "url";
+    address.required = true;
+    address.maxLength = 2048;
+    address.autocomplete = "off";
+    address.spellcheck = false;
+    address.setAttribute("aria-label", "Presentation address");
+    address.value = this.addresses.current;
+    address.style.cssText = "min-width:56px;flex:1 1 auto;box-sizing:border-box;font:inherit;padding:4px";
+    const go = this.doc.createElement("form");
+    go.style.cssText = "flex:1 1 224px;min-width:0;display:flex;gap:4px;align-items:center";
+    const submit = this.button("Go", () => {});
+    submit.type = "submit";
+    go.append(address, submit);
+
+    const load = (next) => {
+      if (!next) return;
+      address.value = next;
+      this.frame.src = next;
+      back.disabled = !this.addresses.canBack;
+      forward.disabled = !this.addresses.canForward;
+      this.place();
+    };
+    const back = this.button("Back", () => load(this.addresses.step(-1)));
+    const forward = this.button("Forward", () => load(this.addresses.step(1)));
+    const reload = this.button("Reload", () => load(this.addresses.current));
+    back.disabled = !this.addresses.canBack;
+    forward.disabled = !this.addresses.canForward;
+    back.title = "Back through entered addresses";
+    forward.title = "Forward through entered addresses";
+    reload.title = "Reload the address shown here";
+    const exit = this.button("Exit to design", () => this.toDesign(true));
+    exit.title = "Return to the selected layer. Esc works from this toolbar.";
+    exit.autofocus = true;
+    go.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const next = this.resolveAddress(address.value, true);
+      if (!next) {
+        this.status.textContent = "Use an HTTP(S) address outside this editor, without credentials.";
+        this.place();
+        return;
+      }
+      load(this.addresses.visit(next));
+    });
+    const hint = this.doc.createElement("span");
+    hint.textContent = "Address history follows this bar";
+    hint.style.cssText = "color:#aab6c2;white-space:nowrap";
+    this.toolbar.append(back, forward, reload, go, exit, hint, this.status);
+  }
+
+  resolveAddress(value, transient = false) {
+    return browserAddress(value, this.doc.defaultView.location.origin, this.daemonOrigin, transient);
+  }
+
+  isolatedEmbeddingAvailable() {
     const win = this.doc.defaultView;
-    const url = sourceUrl(this.view.url, win.location.origin, this.daemonOrigin);
+    return win.isSecureContext && "credentialless" in win.HTMLIFrameElement.prototype;
+  }
+
+  supportsPresentation() {
+    return this.isolatedEmbeddingAvailable() && typeof this.root.showModal === "function";
+  }
+
+  ensureFrame(url) {
+    if (this.frame) return;
+    // No credentialed fallback. Set the complete policy before creating a
+    // browsing context or assigning its address.
+    const frame = this.doc.createElement("iframe");
+    frame.credentialless = true;
+    frame.setAttribute("sandbox", "allow-scripts allow-forms");
+    frame.setAttribute("allow", DENIED);
+    frame.referrerPolicy = "no-referrer";
+    frame.title = "Browser layer website";
+    frame.style.cssText = [
+      "position:absolute", "display:block", "margin:0", "padding:0",
+      "border:0", "transform-origin:top left", "background:#f8fafc",
+    ].join(";");
+    frame.src = url;
+    this.clip.append(frame);
+    this.frame = frame;
+    this.addresses = new BrowserAddressHistory(url);
+  }
+
+  browse() {
+    const url = this.resolveAddress(this.view.url);
     if (!url) {
       this.status.textContent = "This source address cannot be embedded. The placeholder is unchanged.";
       return;
     }
-    const frame = this.frame ?? this.doc.createElement("iframe");
-    if (!this.frame && (!win.isSecureContext || !("credentialless" in frame))) {
+    if (!this.isolatedEmbeddingAvailable()) {
       this.status.textContent = "This browser lacks isolated embedding. Keep the placeholder or use a compatible browser.";
       return;
     }
     if (!this.canEdit("activate")) return;
-    if (!this.frame) {
-      // No credentialed fallback. Set the complete policy before creating a
-      // browsing context or assigning its address.
-      frame.credentialless = true;
-      frame.setAttribute("sandbox", "allow-scripts allow-forms");
-      frame.setAttribute("allow", DENIED);
-      frame.referrerPolicy = "no-referrer";
-      frame.title = "Browser layer website";
-      frame.style.cssText = [
-        "position:absolute", "display:block", "margin:0", "padding:0",
-        "border:0", "transform-origin:top left", "background:#f8fafc",
-      ].join(";");
-      frame.src = url;
-      this.clip.append(frame);
-      this.frame = frame;
-    }
+    this.ensureFrame(url);
     this.mode = "browse";
     this.renderControls();
     this.place();
     if (!this.clip.hidden) this.frame.focus({ preventScroll: true });
   }
 
+  present() {
+    const url = this.resolveAddress(this.view?.url);
+    if (!url || !this.supportsPresentation()) return false;
+    if (this.mode === "present") return true;
+    this.ensureFrame(url);
+    this.mode = "present";
+    this.root.hidden = false;
+    this.root.style.display = "block";
+    this.root.style.background = "#18181b";
+    this.root.style.pointerEvents = "auto";
+    this.root.removeAttribute("role");
+    this.root.setAttribute("aria-label", "Browser presentation");
+    this.renderControls();
+    if (this.root.open) this.root.close();
+    this.root.showModal();
+    this.place();
+    return true;
+  }
+
+  placePresentation(bounds) {
+    this.toolbar.style.left = px(bounds.left);
+    this.toolbar.style.top = px(bounds.top);
+    this.toolbar.style.width = px(bounds.width);
+    this.toolbar.style.maxWidth = px(bounds.width);
+    this.toolbar.style.borderRadius = "0";
+    const top = this.toolbar.getBoundingClientRect().bottom;
+    const height = Math.max(0, bounds.bottom - top);
+    position(this.clip, bounds.left, top, bounds.width, height);
+    position(this.frame, 0, 0, bounds.width, height);
+    this.frame.style.transform = "none";
+  }
+
   place() {
     const view = this.view;
-    this.root.hidden = !view?.clip;
-    const visible = !this.root.hidden && this.mode === "browse" && !!this.frame;
+    const presenting = this.mode === "present" && !!view && !!this.frame;
+    this.root.hidden = !presenting && !view?.clip;
+    this.root.style.display = this.root.hidden ? "none" : "block";
+    const visible = presenting || (!this.root.hidden && this.mode === "browse" && !!this.frame);
     this.clip.hidden = !visible;
     this.clip.inert = !visible;
     if (this.frame) {
@@ -249,6 +416,10 @@ class LiveBrowserOverlay {
     if (this.root.hidden) return;
 
     const bounds = this.canvas.getBoundingClientRect();
+    if (presenting) {
+      this.placePresentation(bounds);
+      return;
+    }
     const sx = bounds.width / view.logicalWidth;
     const sy = bounds.height / view.logicalHeight;
     const box = view.clip;
@@ -272,10 +443,10 @@ class LiveBrowserOverlay {
       || view?.configured !== previous?.configured) {
       const ownedFocus = this.root.contains(this.doc.activeElement);
       this.destroyFrame();
-      this.mode = "design";
-      this.renderControls();
-      if (ownedFocus) this.focusCanvas();
-    } else if (!view?.clip && this.mode !== "design") {
+      this.toDesign(ownedFocus);
+    }
+    if (view?.presentationRequested && this.present()) return;
+    if (!view?.clip && this.mode !== "design" && this.mode !== "present") {
       // Hiding via modal/window clipping must not leave the hidden document
       // holding focus. Modal inputs already owned by the editor keep focus.
       this.toDesign(this.root.contains(this.doc.activeElement));
@@ -291,6 +462,10 @@ export function createLiveBrowserOverlay(canvas, edit, daemonOrigin) {
 
 export function syncLiveBrowserOverlay(overlay, payload) {
   overlay.sync(JSON.parse(payload));
+}
+
+export function supportsLiveBrowserPresentation(overlay) {
+  return overlay.supportsPresentation();
 }
 
 export function disposeLiveBrowserOverlay(overlay) {
