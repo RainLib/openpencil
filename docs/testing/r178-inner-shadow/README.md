@@ -141,8 +141,8 @@ Normal, Darken, Multiply and Screen, with further rows below the window.
 Escape closed the card in both attempts. This signed-out run went
 offline before drawing and did not select an alternate type or blend.
 
-OpenPencil's verified authoring card has a static type title and no blend
-affordance, so this area is not at parity.
+At the time of this reference, OpenPencil only had a static type title.
+The type picker is verified below. The blend picker is separate.
 [Type menu](pen-type-select.png) · [Blend menu](pen-blend-select.png) ·
 [Pointer reference](reference-header.json).
 
@@ -211,11 +211,20 @@ non-shadow fills, every backdrop alpha, or all shader stacks.
 
 The compatibility and payload tests exercise all 18 stored modes. The host
 tests render actual Skia and CanvasKit pixels, including a partially transparent
-backdrop. The full editor replay is a separate gate, and the mode-selection UI,
-ordered outer shadows with shaders, and blended-shadow structured export are not
-established by these tests.
+backdrop. The release editor opened the same five authored inner-shadow samples
+in CanvasKit at 1280 × 900 and 820 × 760 and in a native Skia snapshot, all at 2×.
+The first swatch is sampled at 11 depths. Web differs by at most one channel
+level from Pen and native Skia by at most two. Each sample left all 19,580
+checked exterior pixels and the center unchanged. This is rendering on open,
+not an editor control acceptance test for mode selection. Ordered outer shadows
+with shaders and blended-shadow structured export still need implementation.
 
-[First Pen swatch](pen-linear-blends.json) · [Second Pen swatch](pen-linear-blends-second.json).
+The Pen reference was repeated with explicit checks on the open card. It stays
+open after one Undo and one Redo for all four non-normal modes above, with the
+same sampled pixels restored each time.
+
+[First Pen swatch](pen-linear-blends.json) · [Second Pen swatch](pen-linear-blends-second.json) ·
+[OpenPencil Linear Dodge](linear-dodge-web.png) · [Release pixel receipt](blend-render-release.json).
 
 ```sh
 OP_PEN_SHADOW_HEX=48C713 OP_PEN_SHADOW_ALPHA=42 node docs/testing/r178-inner-shadow/pen.mjs \
@@ -224,4 +233,37 @@ node docs/testing/r178-inner-shadow/render.mjs \
   target/pen-alignment-workspace/r192-render-release \
   target/web-package-build target/debug/op-host-web-server \
   target/debug/openpencil-desktop blend 2
+```
+
+## Effect type authoring in the release candidate
+
+The integrated build at `d6d0dd4a3` passed 42 document checks per viewport at
+1298 × 900 and 820 × 760, both 2×, with no outbound requests. A real pointer
+opened the 210 × 24 combobox and saw all five options with the current type
+checked. Keyboard input chose Drop Shadow and pointer input chose both blur
+types and Shader. One Undo and one Redo preserved the active card and restored
+the exact types and fields. Escape from the menu closed the card without
+editing. The two blur cards were 262 × 97, and both viewports committed `13.5`
+through the actual radius input. Save returned HTTP 200. A fresh daemon and
+profile reopened the same saved bytes with `13.5` visible in the card again.
+
+The empty Shader choice creates a real effect with no program. Its 262 × 85
+card only shows the localized empty status. It does not match Pen's much larger
+source and preset chooser. These are Web interaction results. The native
+executable built and passed the shared widget tests, but a native window input
+replay for this menu was not part of this check.
+
+The optimized package was 6,256,309 gzip bytes with no `env.*` imports. The
+three startup locale replays also passed with the 2,352-key catalogs. The local
+4332 preview runs a separate copy of this bundle and an editable sample with
+three rendered shadows and the same-document component library. The existing
+4331 preview is unchanged.
+
+[Type menu](type-menu-web-wide.png) · [Compact radius edit](radius-web-compact.png) ·
+[Authoring and cold-open receipt](type-authoring-release.json).
+
+```sh
+node docs/testing/r178-inner-shadow/authoring.mjs \
+  target/pen-alignment-workspace/r191-authoring-release \
+  target/web-package-build target/debug/op-host-web-server --types
 ```

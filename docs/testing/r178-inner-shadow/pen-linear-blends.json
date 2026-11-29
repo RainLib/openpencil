@@ -41,5 +41,15 @@
     "browser": "Chrome/158.0.8127.37",
     "offlineBeforeDrawing": true,
     "publicAssetGets": 47
+  },
+  "historyCard": {
+    "undo-multiply": true,
+    "redo-multiply": true,
+    "undo-screen": true,
+    "redo-screen": true,
+    "undo-linear-burn": true,
+    "redo-linear-burn": true,
+    "undo-linear-dodge": true,
+    "redo-linear-dodge": true
   }
 }

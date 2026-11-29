@@ -11,6 +11,7 @@ import {screenPng} from '../../../tools/replay-editor-pixels.mjs';
 import {until, withChrome} from '../../../tools/replay-layer-tree-browser.mjs';
 import {withDaemon} from '../r60-slides-rail/harness.mjs';
 import {guardNetwork, localBoot} from '../r118-model-picker/network.mjs';
+import {effectCard, exerciseTypes, LAYER} from './authoring-types.mjs';
 
 const DPR = 2;
 const PAGE_ID = 'r183-blank';
@@ -405,8 +406,14 @@ async function author(ui, reference, blankSha) {
   await check('remove', []);
   await until(async () => !await lookup(c.row), 'removed effect row disappears');
   await b.key('z', 'KeyZ', 2);
-  const saved = await check('one Undo restores removed effect', [visible]);
+  let saved = await check('one Undo restores removed effect', [visible]);
   await c.goToEffects(c.row, 'restored effect row');
+
+  let savedFields = values;
+  if (run.exerciseTypes) {
+    saved = await exerciseTypes(ui,{c,check,authored:visible,values});
+    savedFields = [String(saved.effects[0].radius)];
+  }
 
   annotate(run, 'normal-save');
   assert.equal(sha(await readFile(file)), blankSha, 'editor mutations do not write until Save');
@@ -418,7 +425,7 @@ async function author(ui, reference, blankSha) {
   assert.deepEqual(projection(JSON.parse(bytes)), [saved], 'daemon Save wrote the authored effect to disk');
   assert.notEqual(sha(bytes), blankSha);
   await writeFile(join(dir, 'saved.op'), bytes);
-  run.save = {method: 'POST', path: SAVE, status: 200, sha256: sha(bytes), fields: values};
+  run.save = {method: 'POST', path: SAVE, status: 200, sha256: sha(bytes), fields: savedFields};
   return saved;
 }
 
@@ -435,16 +442,25 @@ async function cold(ui, saved, reference) {
   await click(await find(layer, 'authored rectangle from disk in Layers'));
   await find(e => layer(e) && e.selected === 'true', 'reloaded rectangle selected by actual pointer');
   await c.sidebar(false);
-  const reloaded = await c.reopen(run.save.fields);
-  run.cold = {sha256: same, effects: saved.effects,
-    card: fieldGeometry(reloaded, await id('2000', 'reloaded Inspector'), viewport, reference)};
+  let card;
+  if (run.exerciseTypes) {
+    await click(await c.goToEffects(e=>e.role==='button' && e.label===LAYER && e.expanded==='false','saved Layer blur row'));
+    const reloaded = await effectCard(ui,LAYER,run.save.fields);
+    card = {title:LAYER,box:xywh(reloaded.dialog.box),fields:reloaded.fields.map(f=>({value:f.value,box:xywh(f.box)}))};
+  } else {
+    const reloaded = await c.reopen(run.save.fields);
+    card = fieldGeometry(reloaded, await id('2000', 'reloaded Inspector'), viewport, reference);
+  }
+  run.cold = {sha256: same, effects: saved.effects, card};
   await png(dir, 'cold-reload', await b.shot());
 }
 
 async function main() {
-  const [output, bundleArg, daemonArg, expected, ...extra] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const exerciseTypes = args.includes('--types');
+  const [output, bundleArg, daemonArg, expected, ...extra] = args.filter(a=>a!=='--types');
   assert(output && bundleArg && daemonArg && (!expected || /^[a-f0-9]{64}$/i.test(expected)) && !extra.length,
-    'Usage: node authoring.mjs OUTPUT WEB_PACKAGE DAEMON [EXPECTED_WASM_SHA256]');
+    'Usage: node authoring.mjs OUTPUT WEB_PACKAGE DAEMON [EXPECTED_WASM_SHA256] [--types]');
   const [bundle, daemon] = await Promise.all([realpath(bundleArg), realpath(daemonArg)]);
   const wasm = sha(await readFile(join(bundle, WASM)));
   if (expected) assert.equal(wasm, expected.toLowerCase(), 'supplied package matches the expected cohort SHA');
@@ -468,7 +484,7 @@ async function main() {
     const failures = [];
     for (const viewport of [reference.view, [820, 760, DPR]]) {
       const dir = join(out, String(viewport[0]));
-      const run = {viewport, stage: 'setup', status: 'running', browsers: {}, steps: []};
+      const run = {viewport, exerciseTypes, stage: 'setup', status: 'running', browsers: {}, steps: []};
       report.lanes.push(run);
       try {
         await mkdir(dir);
