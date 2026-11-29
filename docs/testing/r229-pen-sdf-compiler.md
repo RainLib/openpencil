@@ -51,3 +51,19 @@ discovery. Only source-format and diff checks were run in this worktree.
 The coordinator owns Rust builds, corpus compilation and later pixel
 verification. This commit does not modify the schema, host renderers or
 preview state.
+
+## Integrated corpus result
+
+Reused the same captured 102 original GLSL programs, 75 example files and
+375 cards from the R223 audit. All 102 now compile in native Skia and in
+the vendored CanvasKit runtime, up from 57. The previous 57 produce
+byte-identical translated SkSL. The 45 new programs use generated
+distance fields, including Wireframe Measure, Chrome Studio and Liquid Ramp.
+The identical 1,125 catalogue authoring attempts still permit **178/375**
+Fill or Effect cards and **150/375** editable examples because generated
+texture projection remains gated. Compile success is not render support.
+[Corpus receipt](r229-sdf-corpus.json).
+
+The integration also passed 25 targeted Rust tests across lowering, source
+safety, catalogue actions, image discovery and loader projection, and five
+existing Node tests across texture and runtime-effect binding.
