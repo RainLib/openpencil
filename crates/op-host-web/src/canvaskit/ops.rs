@@ -11,6 +11,12 @@ use op_editor_ui::{Color, Point2D, Rect};
 use wasm_bindgen::JsValue;
 
 use super::bindings::OpCk;
+
+pub(super) fn clip_fitted_svg(ck: &OpCk, d: &str, rect: Rect, even_odd: bool, difference: bool) {
+    let [x, y] = rect.origin.to_array();
+    let [w, h] = rect.size.to_array();
+    ck.clip_svg_path_in_rect(d, x, y, w, h, u8::from(even_odd) | (u8::from(difference) << 1));
+}
 use super::convert::{flatten_gradient_colors, flatten_gradient_stops};
 
 pub(super) fn flatten_shader_uniforms(uniforms: &[(&str, &[f32])]) -> (Array, Vec<f32>, Vec<u32>) {

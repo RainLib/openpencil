@@ -709,15 +709,15 @@ impl RenderBackend for CanvasKitBackend {
         }
         self.ck.clip_polygon(&flat);
     }
-    fn clip_svg_path_in_rect(&mut self, d: &str, rect: Rect, even_odd: bool) {
-        self.ck.clip_svg_path_in_rect(
-            d,
-            rect.origin.x,
-            rect.origin.y,
-            rect.size.x,
-            rect.size.y,
-            even_odd,
-        );
+    fn try_clip_svg_path_in_rect(
+        &mut self,
+        d: &str,
+        rect: Rect,
+        even_odd: bool,
+        difference: bool,
+    ) -> bool {
+        ops::clip_fitted_svg(&self.ck, d, rect, even_odd, difference);
+        true
     }
     fn save(&mut self) {
         self.ck.save();

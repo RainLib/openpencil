@@ -697,15 +697,15 @@ export function createGeometry(CK, getCanvas, paints, makeRectShader) {
   };
   return {
     draw,
-    clipSvgPathInRect(d, x, y, w, h, evenOdd) {
+    clipSvgPathInRect(d, x, y, w, h, flags) {
       const path = cachedSvgPath(d);
       if (!path) {
         getCanvas().clipRect(CK.LTRBRect(0, 0, 0, 0), CK.ClipOp.Intersect, true);
         return;
       }
-      if (evenOdd) path.setFillType(CK.FillType.EvenOdd);
+      if (flags & 1) path.setFillType(CK.FillType.EvenOdd);
       fitPathToRect(path, x, y, w, h);
-      getCanvas().clipPath(path, CK.ClipOp.Intersect, true);
+      getCanvas().clipPath(path, flags & 2 ? CK.ClipOp.Difference : CK.ClipOp.Intersect, true);
       path.delete();
     },
   };

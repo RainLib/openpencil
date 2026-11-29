@@ -618,7 +618,7 @@ extern "C" {
         y: f32,
         w: f32,
         h: f32,
-        even_odd: bool,
+        flags: u8,
     );
 }
 

@@ -369,22 +369,29 @@ impl NativeBackend {
         self.fill_svg_path_in_rect_impl(canvas, d, rect, color, Some(even_odd));
     }
 
-    pub fn clip_svg_path_in_rect(
+    pub fn clip_fitted_svg(
         &mut self,
         canvas: &skia_safe::Canvas,
         d: &str,
         rect: Rect,
         even_odd: bool,
-    ) {
+        difference: bool,
+    ) -> bool {
         let Some((_, path, _)) = self.cached_svg_path(d) else {
             canvas.clip_rect(to_sk_rect(Rect::ZERO), skia_safe::ClipOp::Intersect, true);
-            return;
+            return true;
         };
         let mut path = fit_path_to_rect(&path, rect);
         if even_odd {
             path.set_fill_type(skia_safe::PathFillType::EvenOdd);
         }
-        canvas.clip_path(&path, skia_safe::ClipOp::Intersect, true);
+        let op = if difference {
+            skia_safe::ClipOp::Difference
+        } else {
+            skia_safe::ClipOp::Intersect
+        };
+        canvas.clip_path(&path, op, true);
+        true
     }
 
     fn fill_svg_path_in_rect_impl(

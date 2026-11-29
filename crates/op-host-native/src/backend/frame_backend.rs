@@ -58,31 +58,31 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
     fn clip_rect(&mut self, rect: Rect) {
         self.be.rw().clip_rect(self.canvas, rect);
     }
-
     fn clip_round_rect(&mut self, rect: Rect, radius: f32) {
         self.be.rw().clip_round_rect(self.canvas, rect, radius);
     }
-
     fn clip_round_rect_per_corner(&mut self, rect: Rect, radii: [f32; 4]) {
         self.be
             .rw()
             .clip_round_rect_per_corner(self.canvas, rect, radii);
     }
-
     fn clip_oval(&mut self, bounds: Rect) {
         self.be.rw().clip_oval(self.canvas, bounds);
     }
-
     fn clip_polygon(&mut self, points: &[Point2D]) {
         self.be.rw().clip_polygon(self.canvas, points);
     }
-
-    fn clip_svg_path_in_rect(&mut self, d: &str, rect: Rect, even_odd: bool) {
+    fn try_clip_svg_path_in_rect(
+        &mut self,
+        d: &str,
+        rect: Rect,
+        even_odd: bool,
+        difference: bool,
+    ) -> bool {
         self.be
             .rw()
-            .clip_svg_path_in_rect(self.canvas, d, rect, even_odd);
+            .clip_fitted_svg(self.canvas, d, rect, even_odd, difference)
     }
-
     fn save(&mut self) {
         let _ = self.be.rw().save(self.canvas);
     }
