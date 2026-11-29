@@ -185,7 +185,7 @@ pub(super) fn path_to_payload(n: &PathNode) -> NodePayload {
     p.w = sizing_to_f32(&n.width);
     p.h = sizing_to_f32(&n.height);
     assign_first_fill(&mut p, n.fill.as_deref());
-    p.stroke = stroke_to_payload(n.stroke.as_ref());
+    p.stroke = crate::style_payload::path_stroke_to_payload(n);
     p.svg_path = n.d.clone();
     if let Some(anchors) = &n.anchors {
         // `points` is the path's anchor polyline — kept 1:1 with the

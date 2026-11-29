@@ -40,7 +40,7 @@ fn full_scene(state: &op_editor_core::EditorState, paged: bool, full_content: bo
     }
     if op_editor_core::variables_resolve::document_has_tokens(&prepared) {
         prepared = std::borrow::Cow::Owned(
-            op_editor_core::variables_resolve::resolve_document_for_canvas(
+            op_editor_core::variables_resolve::resolve_document_for_scene(
                 &prepared,
                 &state.ui.variables.active_theme,
             ),
@@ -238,7 +238,7 @@ fn active_scene(
     }
     if op_editor_core::variables_resolve::roots_have_tokens(prepared.as_ref()) {
         let mut owned = prepared.into_owned();
-        op_editor_core::variables_resolve::resolve_roots_for_canvas(
+        op_editor_core::variables_resolve::resolve_roots_for_scene(
             &mut owned,
             &state.doc,
             &state.ui.variables.active_theme,

@@ -251,3 +251,167 @@ fn inline_path_stroke_menu_escape_releases_selection_without_a_document_edit() {
     assert_eq!(state.selection.anchor, path);
     assert_eq!(edges::current_focus(&state), Some((Edge::Cap, None)));
 }
+
+#[test]
+fn stroke_plus_exposes_real_independent_paint_rows_above_one_geometry_block() {
+    use crate::widgets::property_panel_dispatch::{
+        apply_property_action, PropertyActionContext, PropertyActionOutcome,
+    };
+    use op_editor_core::host_keyboard_transitions::property_input_text;
+
+    let mut state = fixture();
+    let depth = state.history.past.len();
+    let current = panel(&state);
+    let before = Layout::for_panel(&current, RAIL).unwrap();
+    let dispatch = |state: &mut EditorState, action: A| {
+        assert_eq!(
+            apply_property_action(
+                state,
+                &action,
+                PropertyActionContext {
+                    now_ms: 100,
+                    resolved_sizing_fallback: None,
+                    resolved_text_box: (None, None),
+                    image_adjustment_drag: &mut None,
+                    effect_radius_drag: &mut None,
+                }
+            ),
+            PropertyActionOutcome::Handled
+        );
+    };
+    let action = current
+        .hit_test_action(RAIL, middle(before.button(Button::Add)))
+        .unwrap();
+    assert_eq!(action, A::PathStroke(Button::Add));
+    assert_eq!(
+        item(&accessibility_tree(&state, &current), 2049).label(),
+        Some("Add stroke paint")
+    );
+    dispatch(&mut state, action);
+    assert_eq!(state.history.past.len(), depth + 1);
+    let current = panel(&state);
+    let layout = Layout::for_panel(&current, RAIL).unwrap();
+    let fields = layout.inputs(false, false).collect::<Vec<_>>();
+    assert_eq!(
+        fields
+            .iter()
+            .filter(|(key, _)| *key == F::StrokeWidth)
+            .count(),
+        1
+    );
+    assert_eq!(
+        layout.triggers()[0].1.origin.y - before.triggers()[0].1.origin.y,
+        PAINT_PITCH
+    );
+    assert_eq!(layout.bottom() - before.bottom(), PAINT_PITCH);
+    let tree = accessibility_tree(&state, &current);
+    for (index, hex, opacity) in [(0, "000000", "20"), (1, "F24919", "100")] {
+        let hex_key = F::StrokePaintHex(index);
+        let opacity_key = F::StrokePaintOpacity(index);
+        let field_rect = |key| fields.iter().find(|(field, _)| *field == key).unwrap().1;
+        assert_eq!(
+            current.hit_test(RAIL, middle(field_rect(hex_key))),
+            Some(hex_key)
+        );
+        assert_eq!(
+            current.hit_test(RAIL, middle(field_rect(opacity_key))),
+            Some(opacity_key)
+        );
+        assert_eq!(commit::property_focus_initial(hex_key, &current), hex);
+        assert_eq!(
+            commit::property_focus_initial(opacity_key, &current),
+            opacity
+        );
+        let label = format!("Stroke color {}", index + 1);
+        let (id, color) = tree
+            .nodes
+            .iter()
+            .find(|(_, node)| node.label() == Some(label.as_str()))
+            .unwrap();
+        assert!(accessibility::text_focus(id.0));
+        assert_eq!(color.value(), Some(hex));
+        assert!(color.supports_action(Action::Focus));
+        assert_eq!(
+            current.hit_test_action(RAIL, middle(layout.swatch(index, false, false))),
+            Some(A::OpenColorPicker(ColorTarget::StrokePaint(index)))
+        );
+    }
+
+    let scene = op_pen_loader::editor_state_to_active_page_layout_scene(&state);
+    let top_opacity = Stop::Input(F::StrokePaintOpacity(0));
+    assert_eq!(
+        commit::step_workspace_stop(&mut state, &scene, RAIL, top_opacity, false, 100),
+        Some(Stop::Input(F::StrokePaintHex(1)))
+    );
+    for ch in "6419E6".chars() {
+        assert_eq!(property_input_text(&mut state, ch, 101), Some(true));
+    }
+    assert!(commit::commit_property_focus(&mut state, |_| Ok(())));
+    let current = panel(&state);
+    assert_eq!(
+        commit::property_focus_initial(F::StrokePaintHex(0), &current),
+        "000000"
+    );
+    assert_eq!(
+        commit::property_focus_initial(F::StrokePaintHex(1), &current),
+        "6419E6"
+    );
+    assert_eq!(state.history.past.len(), depth + 2);
+    assert_eq!(
+        commit::step_workspace_stop(
+            &mut state,
+            &scene,
+            RAIL,
+            Stop::Input(F::StrokePaintHex(1)),
+            true,
+            102
+        ),
+        Some(top_opacity)
+    );
+    for ch in "35.5".chars() {
+        assert_eq!(property_input_text(&mut state, ch, 103), Some(true));
+    }
+    assert!(commit::commit_property_focus(&mut state, |_| Ok(())));
+    let current = panel(&state);
+    assert_eq!(
+        commit::property_focus_initial(F::StrokePaintOpacity(0), &current),
+        "35.5"
+    );
+    assert_eq!(
+        commit::property_focus_initial(F::StrokePaintOpacity(1), &current),
+        "100"
+    );
+
+    let layout = Layout::for_panel(&current, RAIL).unwrap();
+    let remove = Button::RemovePaint(0);
+    let action = current
+        .hit_test_action(RAIL, middle(layout.button(remove)))
+        .unwrap();
+    assert_eq!(action, A::PathStroke(remove));
+    dispatch(&mut state, action);
+    assert_eq!(state.history.past.len(), depth + 4);
+    assert_eq!(
+        commit::property_focus_initial(F::StrokeHex, &panel(&state)),
+        "6419E6"
+    );
+    assert!(state.undo());
+    assert_eq!(
+        commit::property_focus_initial(F::StrokePaintOpacity(0), &panel(&state)),
+        "35.5"
+    );
+    assert!(state.undo());
+    assert_eq!(
+        commit::property_focus_initial(F::StrokePaintOpacity(0), &panel(&state)),
+        "20"
+    );
+    assert!(state.undo());
+    assert_eq!(
+        commit::property_focus_initial(F::StrokePaintHex(1), &panel(&state)),
+        "F24919"
+    );
+    assert!(state.undo());
+    assert_eq!(
+        commit::property_focus_initial(F::StrokeHex, &panel(&state)),
+        "F24919"
+    );
+}

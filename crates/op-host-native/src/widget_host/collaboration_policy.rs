@@ -86,7 +86,9 @@ impl WidgetHostNative {
         } else {
             match picker.target {
                 ColorTarget::Fill => CollabDocumentMutation::NodeProperty(Field::Fill),
-                ColorTarget::Stroke => CollabDocumentMutation::NodeProperty(Field::Stroke),
+                ColorTarget::Stroke | ColorTarget::StrokePaint(_) => {
+                    CollabDocumentMutation::NodeProperty(Field::Stroke)
+                }
                 ColorTarget::GradientStop(_) => {
                     CollabDocumentMutation::Unsupported(Unsupported::UnsupportedNodeProperty)
                 }

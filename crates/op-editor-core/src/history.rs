@@ -255,6 +255,7 @@ impl EditorState {
             return false;
         }
         crate::inner_shadow::finish_picker(self);
+        self.finish_path_stroke_picker();
         let Some(previous) = self.history.past.pop_back() else {
             return false;
         };
@@ -269,6 +270,7 @@ impl EditorState {
             return false;
         }
         crate::inner_shadow::finish_picker(self);
+        self.finish_path_stroke_picker();
         let Some(next) = self.history.future.pop_back() else {
             return false;
         };

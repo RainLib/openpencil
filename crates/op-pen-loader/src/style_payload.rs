@@ -2,10 +2,11 @@
 
 use jian_ops_schema::node::base::PenNodeBase;
 use jian_ops_schema::node::container::CornerRadius;
-use jian_ops_schema::node::{ImageFitMode, ImageNode};
+use jian_ops_schema::node::{ImageFitMode, ImageNode, PathNode};
 use jian_ops_schema::style::{
     ImageFillMode, PenFill, PenStroke, ShaderUniformValue, StrokeAlign, StrokeThickness,
 };
+use op_editor_core::path_stroke;
 
 use crate::payload::{
     GradientPayload, GradientStopPayload, ImageAdjustmentPayload, NodePayload, ShaderPayload,
@@ -504,7 +505,14 @@ fn first_fill_type(fills: Option<&[PenFill]>) -> String {
 }
 
 pub(crate) fn stroke_to_payload(s: Option<&PenStroke>) -> Option<StrokePayload> {
-    let s = s?;
+    stroke_payload(s?, None)
+}
+
+pub(crate) fn path_stroke_to_payload(path: &PathNode) -> Option<StrokePayload> {
+    stroke_payload(path.stroke.as_ref()?, Some(path))
+}
+
+fn stroke_payload(s: &PenStroke, path: Option<&PathNode>) -> Option<StrokePayload> {
     let (width, sides) = match &s.thickness {
         StrokeThickness::Uniform(n) => (*n, None),
         StrokeThickness::PerSide(sides) => {
@@ -531,7 +539,12 @@ pub(crate) fn stroke_to_payload(s: Option<&PenStroke>) -> Option<StrokePayload> 
     // "the author wrote black". Fabricating opaque black at this seam painted
     // black switch tracks / select borders for every control whose author
     // omitted `stroke.fill`.
-    let color = first_solid_color(s.fill.as_deref());
+    let fills = s.fill.as_deref();
+    let color = path
+        .and_then(|path| {
+            compose_stroke_paints(fills?).filter(|_| path_stroke::supports_stroke(path))
+        })
+        .or_else(|| first_solid_color(fills));
     let align = match s.align {
         Some(StrokeAlign::Inside) => -1,
         Some(StrokeAlign::Outside) => 1,
@@ -553,6 +566,30 @@ pub(crate) fn stroke_to_payload(s: Option<&PenStroke>) -> Option<StrokePayload> 
             join: s.join.clone(),
         }),
     })
+}
+
+/// Source-over in document RGB, back to front (index 0 is on top). The
+/// existing painter then applies antialiasing to this one shared mask.
+fn compose_stroke_paints(fills: &[PenFill]) -> Option<[f32; 4]> {
+    if fills.len() < 2 {
+        return None;
+    }
+    let mut out = [0.0; 4];
+    for fill in fills.iter().rev() {
+        let (paint, rgba) = path_stroke::literal_normal_paint(fill)?;
+        let [r, g, b, alpha] = apply_alpha(op_util::hex_color::rgba8_to_f32(rgba), paint.opacity);
+        let keep = 1.0 - alpha;
+        for (dst, src) in out.iter_mut().zip([r * alpha, g * alpha, b * alpha, alpha]) {
+            *dst = src + *dst * keep;
+        }
+    }
+    let alpha = out[3];
+    if alpha > 0.0 {
+        for channel in &mut out[..3] {
+            *channel /= alpha;
+        }
+    }
+    Some(out)
 }
 
 pub(crate) fn apply_alpha(rgba: [f32; 4], opacity: Option<f32>) -> [f32; 4] {

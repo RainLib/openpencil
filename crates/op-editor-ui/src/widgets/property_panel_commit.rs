@@ -241,7 +241,12 @@ pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> St
                 hex
             }
         }
-        F::StrokeOpacity | F::StrokeDash | F::StrokeGap | F::StrokePattern => panel
+        F::StrokeOpacity
+        | F::StrokePaintHex(_)
+        | F::StrokePaintOpacity(_)
+        | F::StrokeDash
+        | F::StrokeGap
+        | F::StrokePattern => panel
             .path_stroke
             .as_ref()
             .and_then(|stroke| stroke.initial(focus))

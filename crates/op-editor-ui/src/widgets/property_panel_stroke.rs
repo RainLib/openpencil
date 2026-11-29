@@ -305,7 +305,7 @@ fn paint_stroke_fields(
         stroke_variable_ref,
         stroke_color,
         hex_rect,
-        false,
+        None,
     );
     if let Some(variable) = fields.variable {
         paint_color_variable_button(cx, theme, variable, stroke_variable_ref.is_some());
@@ -336,8 +336,10 @@ pub(super) fn paint_stroke_hex_text(
     stroke_variable_ref: Option<&str>,
     stroke_color: crate::Color,
     hex_rect: Rect,
-    bare_hex: bool,
+    path_focus: Option<PropertyFocus>,
 ) {
+    let bare_hex = path_focus.is_some();
+    let focus = path_focus.unwrap_or(PropertyFocus::StrokeHex);
     let hex_owned = format_color_hex(stroke_color);
     let variable_text = stroke_variable_ref.map(|name| format!("${name}"));
     let display = if bare_hex {
@@ -347,7 +349,7 @@ pub(super) fn paint_stroke_hex_text(
     };
     let hex_text = variable_text
         .as_deref()
-        .unwrap_or_else(|| edit.value_for(PropertyFocus::StrokeHex, display));
+        .unwrap_or_else(|| edit.value_for(focus, display));
     let inset = if bare_hex {
         PATH_STROKE_HEX_INSET
     } else {
@@ -359,7 +361,7 @@ pub(super) fn paint_stroke_hex_text(
         && edit.paint_input_view_at(
             cx,
             theme,
-            PropertyFocus::StrokeHex,
+            focus,
             Rect {
                 origin: Point2D::new(hex_x, hex_rect.origin.y),
                 size: Point2D::new(
@@ -385,7 +387,7 @@ pub(super) fn paint_stroke_hex_text(
         edit.paint_selection_at(
             cx,
             theme,
-            PropertyFocus::StrokeHex,
+            focus,
             hex_text,
             hex_x,
             baseline,
@@ -396,7 +398,7 @@ pub(super) fn paint_stroke_hex_text(
     cx.backend
         .draw_text(&hex_layout, Point2D::new(hex_x, baseline));
     if stroke_variable_ref.is_none() {
-        if let Some(pos) = edit.caret_at(PropertyFocus::StrokeHex) {
+        if let Some(pos) = edit.caret_at(focus) {
             let w = text_metrics::measure_chrome(
                 cx.backend,
                 &hex_text[..pos.min(hex_text.len())],

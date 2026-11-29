@@ -390,6 +390,8 @@ impl EditorState {
             | PropertyFocus::FillHex(_)
             | PropertyFocus::StrokeHex
             | PropertyFocus::StrokeOpacity
+            | PropertyFocus::StrokePaintHex(_)
+            | PropertyFocus::StrokePaintOpacity(_)
             | PropertyFocus::StrokeDash
             | PropertyFocus::StrokeGap
             | PropertyFocus::StrokePattern

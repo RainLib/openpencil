@@ -114,6 +114,9 @@ pub enum PropertyFocus {
     StrokeHex,
     /// Opacity of the existing solid stroke paint, distinct from layer opacity.
     StrokeOpacity,
+    /// Rows in the literal Path stroke stack, indexed from the top paint.
+    StrokePaintHex(usize),
+    StrokePaintOpacity(usize),
     StrokeWidth,
     StrokeDash,
     StrokeGap,
@@ -181,6 +184,7 @@ impl PropertyFocus {
                 Some(9)
             }
             PropertyFocus::StrokeHex
+            | PropertyFocus::StrokePaintHex(_)
             | PropertyFocus::InnerShadowColor(crate::inner_shadow::ColorField::Hex)
             | PropertyFocus::GradientStopHex(_)
             | PropertyFocus::LinearGradient(crate::primary_gradient::GradientField::Hex(_)) => {
@@ -250,6 +254,7 @@ impl PropertyFocus {
                     | PropertyFocus::InnerShadowColor(crate::inner_shadow::ColorField::Opacity)
                     | PropertyFocus::FillOpacity(_)
                     | PropertyFocus::StrokeOpacity
+                    | PropertyFocus::StrokePaintOpacity(_)
                     | PropertyFocus::ImageTileScale
                     | PropertyFocus::LayoutGap
                     | PropertyFocus::PaddingTop
@@ -295,6 +300,7 @@ pub struct ShaderFillNotice {
 pub enum ColorTarget {
     Fill,
     Stroke,
+    StrokePaint(usize),
     /// One stop on the primary gradient body — indexed against
     /// `stops`. Out-of-range writes are silently dropped at commit.
     GradientStop(usize),

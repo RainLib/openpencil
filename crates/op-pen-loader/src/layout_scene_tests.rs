@@ -17,6 +17,8 @@ mod flex_pages;
 mod masks_blend;
 #[path = "layout_scene_tests/opacity.rs"]
 mod opacity;
+#[path = "layout_scene_tests/path_stroke_paints.rs"]
+mod path_stroke_paints;
 #[path = "layout_scene_tests/shader_preset.rs"]
 mod shader_preset;
 #[path = "layout_scene_tests/text.rs"]

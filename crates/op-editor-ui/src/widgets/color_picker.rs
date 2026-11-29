@@ -214,7 +214,7 @@ pub(crate) fn color_handle(
 pub fn target_label(t: ColorTarget) -> &'static str {
     match t {
         ColorTarget::Fill => "Fill",
-        ColorTarget::Stroke => "Stroke",
+        ColorTarget::Stroke | ColorTarget::StrokePaint(_) => "Stroke",
         ColorTarget::GradientStop(_) => "Gradient Stop",
         ColorTarget::EffectColor(_) => "Effect Color",
     }

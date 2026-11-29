@@ -58,12 +58,12 @@ pub fn workspace_text_inspector_ime_rect(
         return None;
     }
     let inset = frame_flex.map(|(_, inset)| inset).unwrap_or(match focus {
-        F::StrokeOpacity => 7.0,
+        F::StrokeOpacity | F::StrokePaintOpacity(_) => 7.0,
         F::StrokePattern => 7.0,
         F::Scale(op_editor_core::selection_scale::ScaleField::Factor) => 20.0,
         F::NodeContext => 8.0,
         F::AsciiMotion(_) => (row.size.x - 32.0).max(0.0),
-        F::StrokeHex if visible.path_stroke.is_some() => {
+        F::StrokePaintHex(_) | F::StrokeHex if visible.path_stroke.is_some() => {
             crate::widgets::property_panel_stroke::PATH_STROKE_HEX_INSET
         }
         F::StrokeHex if open_stroke => 30.0,

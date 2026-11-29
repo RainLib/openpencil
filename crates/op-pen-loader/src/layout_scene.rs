@@ -90,7 +90,7 @@ pub fn pen_document_to_layout_scene_with_geometry_mode(
     }
     if op_editor_core::variables_resolve::document_has_tokens(&prepared) {
         prepared = std::borrow::Cow::Owned(
-            op_editor_core::variables_resolve::resolve_document_for_canvas(&prepared, active_theme),
+            op_editor_core::variables_resolve::resolve_document_for_scene(&prepared, active_theme),
         );
     }
     let payload: DocPayload = if preserve_authored_geometry {

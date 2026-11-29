@@ -144,7 +144,7 @@ fn resolve_assets(document: &PenDocument, theme: &BTreeMap<String, String>) -> P
         document.clone()
     };
     if op_editor_core::variables_resolve::document_has_tokens(&document) {
-        document = op_editor_core::variables_resolve::resolve_document_for_canvas(&document, theme);
+        document = op_editor_core::variables_resolve::resolve_document_for_scene(&document, theme);
     }
     document
 }

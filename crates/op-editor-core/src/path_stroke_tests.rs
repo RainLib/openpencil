@@ -137,14 +137,141 @@ fn path_stroke_aligns_closed_but_rejects_mixed_multi_and_locked_targets() {
     assert!(!state.edit_selected_path_stroke(Edit::Weight(1.0)));
     state.toggle_selection(open.clone());
     assert!(!state.edit_selected_path_stroke(Edit::Remove));
+    assert!(!state.edit_selected_path_stroke(Edit::Add));
     state.set_single_selection(open.clone());
     find_node_mut(state.active_children_mut(), &open)
         .unwrap()
         .base_mut()
         .locked = Some(true);
     assert!(!state.edit_selected_path_stroke(Edit::Cap(StrokeCap::Square)));
+    assert!(!state.edit_selected_path_stroke(Edit::Add));
     for bad in ["", "0, 0", "-1, 3", "inf, 5", "4px, 2"] {
         assert!(parse_pattern(bad).is_none(), "{bad}");
     }
     assert!(parse_pattern(&"1 ".repeat(65)).is_none());
+}
+
+#[test]
+fn stroke_plus_and_independent_paint_changes_are_one_undo_each() {
+    let (mut state, id) = imported();
+    let Some(PenNode::Path(path)) = find_node_mut(state.active_children_mut(), &id) else {
+        panic!("expected Path");
+    };
+    let authored = path.stroke.as_mut().unwrap();
+    authored.dash_placement = Some(jian_ops_schema::style::StrokeDashPlacement::Continuous);
+    let original = authored.clone();
+    let path_before = state.selected_node().unwrap().clone();
+    let depth = state.history.past.len();
+    assert!(state.edit_selected_path_stroke(Edit::Add));
+    let mut plus = original.clone();
+    plus.fill
+        .as_mut()
+        .unwrap()
+        .insert(0, black_paint(Some(0.2)));
+    assert_eq!(stroke(&state), &plus);
+    assert_eq!(
+        indexed_paint_hex(state.selected_node().unwrap(), 0),
+        Some("#000000")
+    );
+    assert_eq!(state.history.past.len(), depth + 1);
+
+    assert!(state.edit_selected_path_stroke(Edit::Paint(0, PaintEdit::Color("2FE39C".into()))));
+    assert_eq!(
+        indexed_paint_hex(state.selected_node().unwrap(), 0),
+        Some("#2fe39c")
+    );
+    assert_eq!(
+        stroke(&state).fill.as_ref().unwrap()[1],
+        original.fill.as_ref().unwrap()[0]
+    );
+    let green = stroke(&state).clone();
+    assert_eq!(state.history.past.len(), depth + 2);
+    assert!(!state.edit_selected_path_stroke(Edit::Paint(0, PaintEdit::Color("#2FE39C".into()))));
+    assert!(state.undo());
+    assert_eq!(stroke(&state), &plus);
+    assert!(state.undo());
+    assert_eq!(state.selected_node(), Some(&path_before));
+    assert!(state.redo());
+    assert!(state.redo());
+    assert_eq!(stroke(&state), &green);
+
+    assert!(state.edit_selected_path_stroke(Edit::Paint(1, PaintEdit::Opacity(0.4))));
+    assert!(state.edit_selected_path_stroke(Edit::Paint(1, PaintEdit::ToggleVisibility)));
+    assert!(state.edit_selected_path_stroke(Edit::Paint(1, PaintEdit::Color("#6419E6".into()))));
+    assert_eq!(
+        indexed_paint_hex(state.selected_node().unwrap(), 1),
+        Some("#6419e600")
+    );
+    assert_eq!(
+        stroke(&state).fill.as_ref().unwrap()[0],
+        green.fill.as_ref().unwrap()[0]
+    );
+    assert!(state.edit_selected_path_stroke(Edit::Paint(1, PaintEdit::ToggleVisibility)));
+    let visible = stroke(&state).clone();
+    assert_eq!(
+        indexed_paint_hex(state.selected_node().unwrap(), 1),
+        Some("#6419e6")
+    );
+    assert_eq!(state.history.past.len(), depth + 6);
+    assert!(state.edit_selected_path_stroke(Edit::Paint(0, PaintEdit::Remove)));
+    let mut remaining = original.clone();
+    let paint = solid_paint_mut(&mut remaining).unwrap();
+    paint.color = "#6419e6".into();
+    paint.opacity = Some(0.4);
+    assert_eq!(stroke(&state), &remaining);
+    assert_eq!(state.history.past.len(), depth + 7);
+    assert!(state.undo());
+    assert_eq!(stroke(&state), &visible);
+}
+
+#[test]
+fn stroke_picker_targets_the_clicked_row_with_one_history_step_for_live_edits() {
+    use crate::ColorTarget;
+
+    let (mut state, _) = imported();
+    assert!(state.edit_selected_path_stroke(Edit::Add));
+    let plus = stroke(&state).clone();
+    let depth = state.history.past.len();
+    assert!(state.open_color_picker(ColorTarget::StrokePaint(1), 10.0));
+    assert!(state.color_picker_set_hsv(120.0, 1.0, 1.0));
+    assert!(state.color_picker_set_hsv(240.0, 1.0, 1.0));
+    assert_eq!(
+        indexed_paint_hex(state.selected_node().unwrap(), 1),
+        Some("#0000ff")
+    );
+    assert_eq!(
+        stroke(&state).fill.as_ref().unwrap()[0],
+        plus.fill.as_ref().unwrap()[0]
+    );
+    assert_eq!(state.history.past.len(), depth);
+    assert!(state.close_color_picker());
+    assert_eq!(state.history.past.len(), depth + 1);
+    assert!(state.undo());
+    assert_eq!(stroke(&state), &plus);
+
+    assert!(state.open_color_picker(ColorTarget::StrokePaint(0), 10.0));
+    assert!(state.color_picker_set_hsv(120.0, 1.0, 1.0));
+    assert!(state.undo());
+    assert_eq!(stroke(&state), &plus);
+    assert!(state.undo());
+    assert!(!state.open_color_picker(ColorTarget::StrokePaint(0), 10.0));
+}
+
+#[test]
+fn stroke_plus_rejects_non_normal_or_reference_stroke_paints_without_history() {
+    let (mut state, id) = imported();
+    for (color, blend_mode) in [("#ff8800", Some(BlendMode::Multiply)), ("$brand", None)] {
+        let Some(PenNode::Path(path)) = find_node_mut(state.active_children_mut(), &id) else {
+            panic!("expected Path");
+        };
+        let PenFill::Solid(paint) = &mut path.stroke.as_mut().unwrap().fill.as_mut().unwrap()[0]
+        else {
+            panic!("expected solid");
+        };
+        paint.color = color.into();
+        paint.blend_mode = blend_mode;
+        let depth = state.history.past.len();
+        assert!(!state.edit_selected_path_stroke(Edit::Add));
+        assert_eq!(state.history.past.len(), depth);
+    }
 }

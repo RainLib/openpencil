@@ -207,16 +207,7 @@ pub fn color_variable_name_at(state: &EditorState, index: usize) -> Option<Strin
 /// Translate the panel's `ColorTarget` into the `ui_draft` one the
 /// colour-picker state machine uses.
 pub fn color_target(t: op_editor_core::ColorTarget) -> op_editor_core::ui_draft::ColorTarget {
-    match t {
-        op_editor_core::ColorTarget::Fill => op_editor_core::ui_draft::ColorTarget::Fill,
-        op_editor_core::ColorTarget::Stroke => op_editor_core::ui_draft::ColorTarget::Stroke,
-        op_editor_core::ColorTarget::GradientStop(i) => {
-            op_editor_core::ui_draft::ColorTarget::GradientStop(i)
-        }
-        op_editor_core::ColorTarget::EffectColor(i) => {
-            op_editor_core::ui_draft::ColorTarget::EffectColor(i)
-        }
-    }
+    t
 }
 
 /// Does this action write the document through a lightweight core
