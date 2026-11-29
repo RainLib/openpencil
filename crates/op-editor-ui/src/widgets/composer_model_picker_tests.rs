@@ -1,4 +1,5 @@
 use super::*;
+use crate::widgets::editor_composer_card::model_trigger;
 use crate::widgets::editor_workspace::canvas_composer_rect;
 use op_editor_core::{BuiltinAgentKind, NodeId as DesignId};
 
