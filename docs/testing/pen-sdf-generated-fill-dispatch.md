@@ -85,3 +85,11 @@ Only Rustfmt and Git diff checks were run for the new Rust code. The Rust
 fixtures, actual Native/CanvasKit adapters and editor pixels still need the
 coordinator's build verification. Default hosts decline. No Cargo, preview,
 generated package, or user document was touched in this slice.
+
+The coordinator integrated R240 as `0430a4bb3`. In the existing target,
+`canvas_viewport_fill_layers` passed nine tests and
+`canvas_viewport_text::tests` passed twenty. The desktop binary compiled.
+This did not switch on either host's generated draw capability.
+[R241](r241-native-pen-fill.md) verifies the real Skia field producer on its
+own, still apart from the authored draw. The concrete Web and native
+ports remain separate R245 and R246 lanes.

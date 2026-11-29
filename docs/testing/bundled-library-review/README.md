@@ -101,3 +101,10 @@ with no document writes. Save As to a disposable path, edit and save the
 copy, cold open it, then explicitly reopen the pristine bundled source.
 The missing provider-backed Comment slot and this native runtime replay
 are the remaining user-visible limits. No claim of full Pen parity.
+
+The coordinator imported R238 as `fc9760749`. Targeted fixed-target suites
+passed four editor-core, four native host, five service and eight desktop
+tests. A current desktop build also succeeded. The 1280 × 1130 native
+header [measurement](../r242-native-workspace-header.md) used the editable
+comparison fixture, not the bundled route. Real bundled menu interaction,
+provider traffic and independent Comments remain separate verification.

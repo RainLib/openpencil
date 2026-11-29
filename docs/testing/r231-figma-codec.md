@@ -164,3 +164,19 @@ status()
 6. Record first paint and pan/drag timings against the same original-profile
    baseline. Run the existing R220 and R221 Chrome replays on the same
    candidate. Those checks are independent of the codec and size gate.
+
+## Exact-pair browser verification and local preview
+
+R239 passed all eight replay lanes after correcting the harness to click
+the actual File menu labels. The replays exercised the picker, Save As
+and cold open, offline drop, both fallbacks, ordered paste with one Undo,
+stale-result discard, and ordinary Open with preparation blocked. These
+lanes used only synthetic sources and the exact Wasm and daemon in the
+build receipt. No daemon conversion or document upload was observed.
+
+The whole matched package then replaced the local 4336 preview under its
+existing path. Fresh Chrome mounted the editor and prepared the exact
+companion. The Tube file hash and mounted page/node identities were
+unchanged. The former package was exchanged into the existing staging
+path, not copied into another numbered build directory.
+[Browser and local preview receipt](r231-figma-codec/candidate-replay.json).
