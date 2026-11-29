@@ -8,72 +8,213 @@
   <script defer src="/review/client.js"></script>
 </head>
 <body>
-  <header class="masthead">
-    <div><a href="/review" class="brand">OpenPencil</a><span class="divider">/</span> Snapshot review</div>
-    <span class="identity" id="identity">Verifying account…</span>
-  </header>
-  <main>
-    <section class="publisher panel" id="publisher" hidden>
-      <p class="eyebrow">PRIVATE · LOCAL DAEMON</p>
-      <h1>Publish a review snapshot</h1>
-      <p>Freeze the current canvas for one verified account. Draft edits do not reach that account until you update this snapshot.</p>
-      <form id="publish-form">
-        <label for="viewer">Viewer account ID</label>
-        <input id="viewer" name="viewer" required maxlength="256" autocomplete="off" spellcheck="false">
-        <label class="check"><input type="checkbox" name="comments" checked> Allow viewer comments</label>
+  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <symbol id="i-pencil" viewBox="0 0 20 20"><path d="m4 14-.8 3.2 3.2-.8L16 6.8l-2.8-2.9L4 14Zm7.7-8.6 2.9 2.9M4 14l2.4 2.4"/></symbol>
+      <symbol id="i-sidebar" viewBox="0 0 20 20"><rect x="3.5" y="4" width="13" height="12" rx="2"/><path d="M8 4v12"/></symbol>
+      <symbol id="i-file" viewBox="0 0 20 20"><path d="M5 3.5h6l4 4v9H5zM11 3.5v4h4"/></symbol>
+      <symbol id="i-page" viewBox="0 0 20 20"><rect x="4" y="4" width="12" height="12" rx="2"/><path d="M4 8h12M8 8v8"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 20 20"><rect x="5" y="9" width="10" height="7.5" rx="2"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9m-3 3v1.5"/></symbol>
+      <symbol id="i-move" viewBox="0 0 20 20"><path d="m4.1 3.4 4.1 13.1 2.7-5.9 5.6-2.9L4.1 3.4Z"/></symbol>
+      <symbol id="i-hand" viewBox="0 0 20 20"><path d="M6 10V5.6a1 1 0 0 1 2 0V9m0-3.4V4.3a1 1 0 0 1 2 0V9m0-4.2a1 1 0 1 1 2 0V9m0-2.6a1 1 0 0 1 2 0v4.2l.7-1a1.2 1.2 0 0 1 2 1.2L15 14c-1 1.9-2.4 2.9-4.5 2.9h-.7c-1.5 0-2.7-.6-3.5-1.8l-2.7-4a1.2 1.2 0 0 1 1.8-1.5L6.8 11"/></symbol>
+      <symbol id="i-comment" viewBox="0 0 20 20"><path d="M16.8 9.5a6.7 6.7 0 0 1-6.8 6.6c-.9 0-1.9-.2-2.6-.5l-3.8.9 1-3.3A6.3 6.3 0 0 1 3.3 9.5 6.7 6.7 0 0 1 10 3a6.7 6.7 0 0 1 6.8 6.5Z"/></symbol>
+      <symbol id="i-variables" viewBox="0 0 20 20"><path d="m10 2.8 7.2 7.2-7.2 7.2L2.8 10 10 2.8Zm-3.6 3.6 7.2 7.2m0-7.2-7.2 7.2"/></symbol>
+      <symbol id="i-find" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.4"/><path d="m13 13 3.6 3.6"/></symbol>
+      <symbol id="i-more" viewBox="0 0 20 20"><circle cx="4.7" cy="10" r="1.15"/><circle cx="10" cy="10" r="1.15"/><circle cx="15.3" cy="10" r="1.15"/></symbol>
+      <symbol id="i-eye" viewBox="0 0 20 20"><path d="M2.5 10s2.5-5 7.5-5 7.5 5 7.5 5-2.5 5-7.5 5-7.5-5-7.5-5Z"/><circle cx="10" cy="10" r="2"/></symbol>
+      <symbol id="i-eye-off" viewBox="0 0 20 20"><path d="m3 3 14 14M7 5.5a8.1 8.1 0 0 1 3-.5c5 0 7.5 5 7.5 5a11.6 11.6 0 0 1-2 2.5M5 7a11.7 11.7 0 0 0-2.5 3s2.5 5 7.5 5c1.1 0 2.1-.2 2.9-.6"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 20 20"><path d="M16.7 4.3v4.1h-4M3.3 15.7v-4.1h4M4.2 8.4a6 6 0 0 1 10.4-2.9l2.1 2.9M3.3 11.6l2.1 2.9a6 6 0 0 0 10.4-2.9"/></symbol>
+      <symbol id="i-download" viewBox="0 0 20 20"><path d="M10 3v9m-3-3 3 3 3-3m-9 3v4h12v-4"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 5v10M5 10h10"/></symbol>
+      <symbol id="i-minus" viewBox="0 0 20 20"><path d="M5 10h10"/></symbol>
+      <symbol id="i-back" viewBox="0 0 20 20"><path d="m9 5-5 5 5 5M4 10h12"/></symbol>
+      <symbol id="i-close" viewBox="0 0 20 20"><path d="m5 5 10 10m0-10L5 15"/></symbol>
+    </defs>
+  </svg>
+
+  <div id="publish-home" hidden>
+    <header class="masthead">
+      <div><a href="/review" class="brand">OpenPencil</a><span class="divider">/</span> Snapshot review</div>
+      <span class="identity" id="identity">Verifying account…</span>
+    </header>
+    <main class="publisher-main">
+      <section class="publisher">
+        <p class="eyebrow">PRIVATE · LOCAL DAEMON</p>
+        <h1>Publish a review snapshot</h1>
+        <p>Freeze the current canvas for one verified account. Draft edits do not reach that account until you update this snapshot.</p>
+        <form id="publish-form">
+          <label for="viewer">Viewer account ID</label>
+          <input id="viewer" name="viewer" required maxlength="256" autocomplete="off" spellcheck="false">
+          <label class="check"><input type="checkbox" name="comments" checked> Allow viewer comments</label>
+          <label class="check"><input type="checkbox" name="download"> Allow viewer to download the .op</label>
+          <p class="fine">A source download includes all pages and hidden layers.</p>
+          <button type="submit">Publish snapshot</button>
+        </form>
+        <div class="result" id="published" hidden>
+          <p id="published-version"></p>
+          <a id="published-link">Open review link</a>
+        </div>
+        <p class="fine">Links expire when this daemon stops. The preview shows only the active page. The optional .op download includes all pages and hidden layers. Images and timed media are not packaged in local reviews. No notification is sent.</p>
+      </section>
+    </main>
+  </div>
+
+  <main id="review" class="review" hidden>
+    <div id="viewport" class="viewport" data-tool="move" tabindex="0" role="region" aria-label="Snapshot canvas">
+      <div id="raster" class="raster">
+        <img id="preview" alt="Frozen design preview" draggable="false" hidden>
+      </div>
+      <div id="layer-highlight" class="layer-highlight" hidden></div>
+      <div id="pins" class="pins"></div>
+      <span id="draft-pin" class="pin draft-pin" aria-hidden="true" hidden>+</span>
+      <p id="preview-state" class="preview-state" role="status">Loading canvas…</p>
+    </div>
+
+    <header class="review-header">
+      <div class="review-cap brand-cap">
+        <button type="button" class="icon-button" id="toggle-context" aria-label="Snapshot details" title="Snapshot details" aria-controls="context" aria-expanded="true"><svg class="icon" aria-hidden="true"><use href="#i-sidebar"/></svg></button>
+        <a href="/review" class="review-brand"><svg class="icon brand-mark" aria-hidden="true"><use href="#i-pencil"/></svg><span>OpenPencil</span></a>
+      </div>
+      <div class="review-cap file-cap">
+        <div class="file-tab"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg><h1 id="review-title">Review snapshot</h1></div>
+        <span class="read-only"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><span>Read only</span></span>
+      </div>
+      <div class="review-cap action-cap">
+        <span id="review-avatar" class="avatar" aria-hidden="true"></span>
+        <button type="button" class="icon-button" id="toggle-comments" aria-label="Comments" title="Comments" aria-controls="comments-dock" aria-expanded="true"><svg class="icon" aria-hidden="true"><use href="#i-comment"/></svg></button>
+        <a id="download" class="icon-button" aria-label="Download .op" title="Download .op" hidden><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></a>
+        <button type="button" class="manage-button" id="manage" aria-haspopup="dialog" hidden>Manage<span class="wide-label"> snapshot</span></button>
+      </div>
+    </header>
+
+    <aside class="context" id="context" aria-label="Snapshot details">
+      <section class="review-card context-main">
+        <header class="context-header"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg><h2>Snapshot</h2></header>
+        <div class="context-body">
+          <h3>Published page</h3>
+          <div class="page-row"><svg class="icon" aria-hidden="true"><use href="#i-page"/></svg><span id="page-label"></span></div>
+          <dl class="snapshot-details">
+            <div><dt>Snapshot</dt><dd id="version"></dd></div>
+            <div><dt>Canvas revision</dt><dd id="revision"></dd></div>
+          </dl>
+          <div class="context-selection" id="context-selection" hidden>
+            <h3>Highlighted layer</h3>
+            <div class="page-row"><span id="selected-layer"></span><button type="button" class="icon-button" id="clear-layer" aria-label="Clear layer highlight" title="Clear layer highlight"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+          </div>
+          <div class="context-guide">
+            <h3>Explore the snapshot</h3>
+            <p>Drag to pan and scroll to zoom. Use Find to jump to a visible layer.</p>
+            <p>The canvas stays as published until the owner updates this link.</p>
+          </div>
+        </div>
+      </section>
+      <section class="review-card context-account" aria-label="Your access">
+        <div class="account-line"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><strong id="role"></strong></div>
+        <p id="review-identity"></p>
+        <p id="download-denied" hidden>Source download is off for reviewers.</p>
+      </section>
+    </aside>
+
+    <div class="tool-rail" id="tool-rail">
+      <div class="tool-group review-card" role="group" aria-label="Read-only canvas tools">
+        <button type="button" class="icon-button" data-tool="move" aria-label="Move" aria-pressed="true" aria-keyshortcuts="V" title="Move (V)"><svg class="icon" aria-hidden="true"><use href="#i-move"/></svg></button>
+        <button type="button" class="icon-button" data-tool="hand" aria-label="Hand" aria-pressed="false" aria-keyshortcuts="H" title="Hand (H)"><svg class="icon" aria-hidden="true"><use href="#i-hand"/></svg></button>
+        <button type="button" class="icon-button" data-tool="comment" aria-label="Comment" aria-pressed="false" aria-keyshortcuts="C" title="Comment (C)"><svg class="icon" aria-hidden="true"><use href="#i-comment"/></svg></button>
+        <button type="button" class="icon-button" id="variables-button" aria-label="Variables" aria-controls="variables-panel" aria-expanded="false" aria-keyshortcuts="Shift+V" title="Variables (Shift+V)"><svg class="icon" aria-hidden="true"><use href="#i-variables"/></svg></button>
+        <button type="button" class="icon-button" id="find-button" aria-label="Find" aria-controls="find-panel" aria-expanded="false" aria-keyshortcuts="F Control+F Meta+F" title="Find (F)"><svg class="icon" aria-hidden="true"><use href="#i-find"/></svg></button>
+      </div>
+      <button type="button" id="more-button" class="icon-button review-card more-button" aria-label="More" aria-controls="more-panel" aria-expanded="false" title="More"><svg class="icon dots" aria-hidden="true"><use href="#i-more"/></svg></button>
+
+      <section id="variables-panel" class="tool-popover review-card" aria-labelledby="variables-heading" hidden tabindex="-1">
+        <h2 id="variables-heading">Variables</h2>
+        <p class="subtle">Paint values captured with this snapshot.</p>
+        <dl id="variables-list" class="variables-list"></dl>
+        <p id="no-variables" class="subtle" hidden>No paint variables were captured.</p>
+      </section>
+      <section id="find-panel" class="tool-popover review-card" aria-labelledby="find-heading" hidden>
+        <h2 id="find-heading">Find</h2>
+        <input id="layer-query" type="search" aria-label="Find visible layers" placeholder="Search visible layers…" autocomplete="off" spellcheck="false">
+        <ul id="layer-results" class="layer-results" aria-label="Matching layers"></ul>
+        <p id="find-empty" class="subtle" role="status" hidden></p>
+      </section>
+      <div id="more-panel" class="tool-popover review-card floating-menu more-menu" role="group" aria-label="More canvas actions" hidden>
+        <button type="button" id="fit-menu">Fit canvas <kbd>0</kbd></button>
+        <button type="button" id="actual-size">Actual size <kbd>1</kbd></button>
+        <button type="button" id="context-menu"></button>
+        <button type="button" id="comments-menu"></button>
+        <button type="button" id="more-refresh">Refresh snapshot</button>
+      </div>
+    </div>
+
+    <aside class="review-card comments-dock" id="comments-dock" aria-labelledby="comments-heading">
+      <div class="dock-header">
+        <h2 id="comments-heading">Comments</h2>
+        <div class="dock-actions">
+          <button type="button" class="icon-button" id="toggle-markers" aria-label="Hide markers on canvas" title="Hide markers on canvas"><svg class="icon" aria-hidden="true"><use id="markers-icon" href="#i-eye"/></svg></button>
+          <button type="button" class="icon-button" id="refresh" aria-label="Refresh comments" title="Refresh comments"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+          <button type="button" class="icon-button" id="comment-options-button" aria-label="Comment options" aria-controls="comment-options" aria-expanded="false" title="Comment options"><svg class="icon dots" aria-hidden="true"><use href="#i-more"/></svg></button>
+        </div>
+      </div>
+      <div id="comment-options" class="review-card floating-menu comment-options" role="group" aria-label="Comment options" hidden>
+        <button type="button" id="hide-comments">Hide Comments</button>
+      </div>
+      <div class="comment-tabs" id="comment-tabs" role="tablist" aria-label="Comment state">
+        <button type="button" role="tab" id="comments-open" aria-controls="comment-content" aria-selected="true">Open</button>
+        <button type="button" role="tab" id="comments-resolved" aria-controls="comment-content" aria-selected="false" tabindex="-1">Resolved</button>
+      </div>
+      <div class="dock-body" id="comment-content" role="tabpanel" aria-labelledby="comments-open">
+        <ul class="comments" id="comments" aria-label="Snapshot comments"></ul>
+        <div class="comments-empty" id="comments-empty" hidden>
+          <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-comment"/></svg></span>
+          <p id="comments-empty-title"></p>
+          <p class="subtle" id="comments-empty-tip"></p>
+        </div>
+        <section class="thread" id="thread" aria-label="Comment thread" hidden>
+          <button type="button" class="back-button" id="thread-back"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg> All comments</button>
+          <div class="thread-root" id="thread-root"></div>
+          <ul id="replies" class="replies" aria-label="Replies"></ul>
+          <button type="button" class="quiet-button" id="resolve" hidden>Resolve</button>
+        </section>
+      </div>
+      <div class="dock-footer">
+        <button type="button" class="general-button" id="general-comment" hidden><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> General feedback</button>
+        <p class="subtle access-note" id="comments-denied" hidden>Posting comments is off for reviewers.</p>
+        <form class="review-form" id="comment-form" hidden>
+          <label for="comment" id="draft-label">New comment</label>
+          <textarea id="comment" name="text" rows="3" maxlength="1000" placeholder="Leave feedback…" required></textarea>
+          <div class="form-actions"><button type="button" class="quiet-button" id="cancel-comment">Cancel</button><button type="submit" class="primary-button">Post comment</button></div>
+        </form>
+        <form class="review-form" id="reply-form" hidden>
+          <label for="reply">Reply</label>
+          <textarea id="reply" name="text" rows="2" maxlength="1000" placeholder="Write a reply…" required></textarea>
+          <div class="form-actions"><button type="submit" class="primary-button">Send reply</button></div>
+        </form>
+      </div>
+    </aside>
+
+    <div class="zoom-controls review-cap" id="zoom-controls" role="group" aria-label="Canvas zoom">
+      <button type="button" id="zoom-out" class="icon-button" aria-label="Zoom out" title="Zoom out (−)"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg></button>
+      <button type="button" id="zoom-value" aria-label="Fit canvas" aria-keyshortcuts="0" title="Fit canvas (0)">—</button>
+      <button type="button" id="zoom-in" class="icon-button" aria-label="Zoom in" title="Zoom in (+)"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+    </div>
+
+    <dialog class="review-card owner-dialog" id="owner-tools" aria-labelledby="manage-title" hidden>
+      <header><h2 id="manage-title">Manage snapshot</h2><button type="button" class="icon-button" id="close-manage" aria-label="Close snapshot management" title="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+      <p id="review-membership" class="subtle"></p>
+      <form class="review-form" id="update-form">
+        <label class="check"><input type="checkbox" name="comments"> Allow viewer comments</label>
         <label class="check"><input type="checkbox" name="download"> Allow viewer to download the .op</label>
-        <p class="fine">A source download includes all pages and hidden layers.</p>
-        <button type="submit">Publish snapshot</button>
+        <p class="subtle">A source download includes all pages and hidden layers.</p>
+        <button type="submit" class="primary-button">Update from current canvas</button>
       </form>
-      <div class="result" id="published" hidden>
-        <p id="published-version"></p>
-        <a id="published-link">Open review link</a>
-      </div>
-      <p class="fine">Links expire when this daemon stops. The preview shows only the active page. The optional .op download includes all pages and hidden layers. Images and timed media are not packaged in local reviews. No notification is sent.</p>
-    </section>
-    <section id="review" hidden>
-      <p class="eyebrow">PRIVATE SNAPSHOT</p>
-      <h1 id="review-title">Review snapshot</h1>
-      <div class="tags"><span id="version" class="badge"></span><span id="role" class="badge"></span><span id="revision" class="fine"></span></div>
-      <div class="workspace">
-        <figure class="panel preview">
-          <figcaption id="page-label"></figcaption>
-          <div class="image-well"><img id="preview" alt="Frozen design preview" hidden></div>
-          <p class="fine">Read-only preview. Use Refresh to check for a new version.</p>
-        </figure>
-        <aside class="panel controls">
-          <section id="owner-tools" hidden>
-            <h2>Manage snapshot</h2>
-            <p id="review-membership" class="fine"></p>
-            <form id="update-form">
-              <label class="check"><input type="checkbox" name="comments"> Allow viewer comments</label>
-              <label class="check"><input type="checkbox" name="download"> Allow viewer to download the .op</label>
-              <button type="submit">Update from current canvas</button>
-            </form>
-            <p class="fine">A source download includes all pages and hidden layers.</p>
-            <button type="button" class="danger" id="revoke">Revoke link</button>
-            <p class="fine">Revoking prevents further access. Previously downloaded copies cannot be recalled.</p>
-          </section>
-          <section>
-            <h2>Source file</h2>
-            <a id="download" class="button secondary" hidden>Download .op</a>
-            <p id="download-denied" class="fine" hidden>Source download is off for reviewers.</p>
-          </section>
-          <section>
-            <div class="section-title"><h2>Feedback</h2><button id="refresh" class="secondary" type="button">Refresh</button></div>
-            <p class="fine">Feedback belongs to this link and is labeled with the version reviewed.</p>
-            <ul class="comments" id="comments" aria-label="Snapshot comments"></ul>
-            <form id="comment-form" hidden>
-              <label for="comment">Your feedback</label>
-              <textarea id="comment" name="text" rows="3" maxlength="1000" required></textarea>
-              <button type="submit">Post comment</button>
-            </form>
-            <p id="comments-denied" class="fine" hidden>Posting comments is off for reviewers.</p>
-          </section>
-        </aside>
-      </div>
-    </section>
-    <p id="status" class="notice" role="status" aria-live="polite" hidden></p>
+      <section class="revoke-section">
+        <button type="button" class="quiet-button danger-button" id="revoke">Revoke link</button>
+        <p class="subtle">Revoking prevents further access. Previously downloaded copies cannot be recalled.</p>
+      </section>
+      <p id="manage-status" class="dialog-status" role="status" hidden></p>
+    </dialog>
   </main>
+
+  <p id="status" class="notice" role="status" aria-live="polite" hidden></p>
 </body>
 </html>
