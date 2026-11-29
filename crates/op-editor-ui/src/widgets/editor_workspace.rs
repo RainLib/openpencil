@@ -198,8 +198,14 @@ impl EditorWorkspaceLayout {
         };
         // Clamp the painted edge, not the user's width. If a full Inspector
         // is present its existing reserve still limits the working band.
-        let sidebar_right =
+        let mut sidebar_right =
             (INSET + ui.editor_sidebar_width.max(0.0)).min((right - MIN_CANVAS_WIDTH).max(0.0));
+        if chat_expanded(state) {
+            // Widen the actual dock and leave a canvas band on its right.
+            // Stage geometry and the user's ordinary sidebar width stay fixed.
+            let available = (right - INSET * 2.0 - sidebar_right).max(0.0);
+            sidebar_right += (available * 0.75).floor();
+        }
         (sidebar_right, inspector_w, right)
     }
 
@@ -326,6 +332,10 @@ impl EditorWorkspaceLayout {
             composer,
         }
     }
+}
+
+pub fn chat_expanded(state: &EditorState) -> bool {
+    active(state) && state.editor_ui.chat_pinned() && state.editor_ui.pinned_chat_header.expanded
 }
 
 #[cfg(test)]

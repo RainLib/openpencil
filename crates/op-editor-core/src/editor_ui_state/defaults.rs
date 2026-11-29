@@ -134,6 +134,7 @@ impl Default for EditorUiState {
             chat_design_block_hover: None,
             chat_example_hover: None,
             chat_header_hover: None,
+            pinned_chat_header: Default::default(),
             chat_footer_hover: None,
             chat_tab_hover: None,
             chat_style_chip_hover_since_ms: None,

@@ -222,7 +222,7 @@ impl WidgetHostNative {
     }
 
     /// Platform tail for the shared chat-panel click dispatch.
-    fn dispatch_chat_click(&mut self, hit: op_editor_ui::widgets::AIChatHit) -> bool {
+    pub(super) fn dispatch_chat_click(&mut self, hit: op_editor_ui::widgets::AIChatHit) -> bool {
         match chat_click_flow::apply_chat_hit(&mut self.editor_state, hit, self.now_ms) {
             // Drag handle / resize handles are press-drag only; the
             // press path claimed them before reaching apply_click.

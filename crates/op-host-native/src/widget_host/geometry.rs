@@ -48,7 +48,9 @@ impl WidgetHostNative {
                 && y <= rect.origin.y + rect.size.y
                 && (x - edge).abs() <= PANEL_RESIZE_GUTTER
         };
-        if ui.sidebar_open {
+        if ui.sidebar_open
+            && !op_editor_ui::widgets::editor_workspace::chat_expanded(&self.editor_state)
+        {
             let rail = canvas_geometry::layer_panel_rect_at(&self.editor_state, viewport_w, height);
             if near_edge(rail, rail.origin.x + rail.size.x) {
                 return Some(PanelResizeKind::LayerRight);

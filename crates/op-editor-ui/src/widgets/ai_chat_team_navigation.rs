@@ -5,7 +5,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use accesskit::{Action, Node, NodeId, Role, TreeUpdate};
 use op_editor_core::{EditorState, Locale};
 
-use super::ai_chat_panel::{AIChatPlaceholder, HEADER_HEIGHT, PAD};
+use super::ai_chat_panel::{AIChatPlaceholder, PAD};
 use super::ai_chat_panel_controls::draw_label;
 use super::ai_chat_panel_footer::fit_footer_label;
 use super::ai_chat_team_records::MemberRow;
@@ -38,7 +38,7 @@ impl AIChatPlaceholder<'_> {
     }
 
     pub(crate) fn transcript_rects(&self, rect: Rect) -> (Rect, Option<Rect>) {
-        let top = rect.origin.y + HEADER_HEIGHT + 14.0;
+        let top = rect.origin.y + self.header_height() + 14.0;
         let bottom = self.composer_start_y(rect) - PAD - 8.0;
         let mut body = Rect::xywh(
             rect.origin.x + PAD,
@@ -47,7 +47,7 @@ impl AIChatPlaceholder<'_> {
             (bottom - top).max(0.0),
         );
         if self.composer_only
-            || self.state.is_minimized()
+            || self.is_minimized_panel()
             || body.size.x < 120.0
             || body.size.y < SHORTCUT_INSET + 64.0
             || !self

@@ -43,12 +43,7 @@ fn paint_header_uses_auto_generated_chat_title() {
 
     panel.paint(&mut cx, rect);
 
-    // old→new (MT.2 tab row): tab title font is now TAB_FONT_SIZE = 12px
-    // (was 13px in the single active pill from #27 restyle). The tab row
-    // always renders the active tab title — possibly ellipsized when the
-    // title is longer than the tab width. We check that a text run whose
-    // content starts with the title prefix appears at TAB_FONT_SIZE.
-    let tab_font = crate::widgets::ai_chat_panel_header::TAB_FONT_SIZE;
+    let tab_font = crate::widgets::ai_chat_workspace_header::TITLE_FONT;
     assert!(
         backend
             .texts
@@ -124,9 +119,8 @@ fn paint_quick_action_card_pressed_uses_shared_feedback() {
 #[test]
 fn paint_new_chat_tooltip_after_transcript_bubbles() {
     let mut s = EditorState::new();
-    // The expanded panel only exists where the conversation lives:
-    // the rail's Agent tab. Elsewhere the chat is composer-only.
-    s.editor_ui.enter_chat_tab();
+    // The original tooltip still belongs to the touch sheet's plus.
+    s.editor_ui.touch = true;
     s.editor_ui.chat_header_hover = Some(op_editor_core::ChatHeaderButton::NewChat);
     s.chat
         .messages
@@ -505,46 +499,72 @@ fn footer_toolbar_labels_align_and_model_label_leaves_chevron_room() {
 }
 
 #[test]
-fn paint_expanded_header_active_tab_pill_is_painted() {
-    // old→new (MT.2 tab row): ToggleCollapse hover no longer paints a wash across
-    // the whole title area — hovering the chevron only changes the chevron icon
-    // color. Instead the tab row always paints the active tab with a filled pill.
-    // This test verifies: with one tab (default), the active tab pill is painted
-    // inside the tab zone (x >= tab_row_left, y in header range).
+fn pinned_header_paints_plain_title_and_outline_in_the_reference_rects() {
+    use crate::widgets::host_canvas_geometry::{pinned_chat, PinnedChat};
+    use op_editor_core::PinnedChatControl;
     let mut s = EditorState::new();
-    // The expanded panel only exists where the conversation lives:
-    // the rail's Agent tab. Elsewhere the chat is composer-only.
     s.editor_ui.enter_chat_tab();
+    s.editor_ui.locale = op_i18n::Locale::EnUs;
     let panel = AIChatPlaceholder::from_editor(&s);
-    let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
+    let Some(PinnedChat::At(rect)) = pinned_chat(&s, 1280.0, 1130.0) else {
+        panic!("the wide professional workspace should pin Chat");
+    };
     let mut backend = PanelPaintBackend::default();
     let mut cx = PaintCx {
         backend: &mut backend,
     };
 
     panel.paint(&mut cx, rect);
-
-    let tab_left = crate::widgets::ai_chat_panel_header::tab_row_left(rect);
-    let tab_h = 26.0; // PILL_H
-    let tab_radius = 8.0; // PILL_RADIUS
-                          // Active tab pill: a round-rect with PILL_RADIUS inside the tab zone,
-                          // filled with theme.secondary. Verify at least one such rect is painted.
+    let button = Rect::xywh(346.0, 106.5, 28.0, 28.0);
+    let outline = Rect::xywh(346.5, 107.0, 27.0, 27.0);
+    assert!(backend
+        .round_strokes
+        .iter()
+        .any(|r| rect_close(*r, outline)));
+    assert!(has_fill_rect(
+        &backend.fills,
+        Rect::xywh(8.0, 146.0, 378.0, 1.0)
+    ));
+    assert!(backend.texts.iter().any(|(text, size, _, origin)| {
+        text == "New chat"
+            && *size == 13.0
+            && origin.x == 24.0
+            && (123.0..127.0).contains(&origin.y)
+    }));
     assert!(
-        backend.round_rects.iter().any(|(r, radius, color)| {
-            r.origin.x >= tab_left - 0.01
-                && r.origin.x < tab_left + 200.0     // within the tab zone
-                && (r.size.y - tab_h).abs() < 0.01   // exact pill height
-                && (*radius - tab_radius).abs() < 0.01
-                && color_close(*color, panel.theme.secondary)
-        }),
-        "active tab pill must be painted inside the tab zone with PILL_H={tab_h} and theme.secondary fill"
+        !backend
+            .round_rects
+            .iter()
+            .any(|(r, _, _)| (101.0..146.0).contains(&r.origin.y)),
+        "resting title and button must have no filled pill or circle"
     );
+    let expand = Some(AIChatHit::PinnedHeader(PinnedChatControl::Expand));
+    assert_eq!(panel.hit_test(rect, button.origin), expand);
+    assert_eq!(
+        panel.hit_test(rect, button.origin + Point2D::splat(27.9)),
+        expand
+    );
+    assert_ne!(panel.hit_test(rect, Point2D::new(374.0, 120.5)), expand);
+    assert_ne!(panel.hit_test(rect, Point2D::new(360.0, 134.5)), expand);
+    s.editor_ui.pinned_chat_header.focus = Some(PinnedChatControl::Expand);
+    let mut backend = PanelPaintBackend::default();
+    AIChatPlaceholder::from_editor(&s).paint(
+        &mut PaintCx {
+            backend: &mut backend,
+        },
+        rect,
+    );
+    assert!(backend
+        .round_strokes
+        .iter()
+        .any(|r| rect_close(*r, Rect::xywh(346.75, 107.25, 26.5, 26.5))));
 }
 
 #[derive(Default)]
 struct PanelPaintBackend {
     fills: Vec<(Rect, crate::Color)>,
     round_rects: Vec<(Rect, f32, crate::Color)>,
+    round_strokes: Vec<Rect>,
     texts: Vec<(String, f32, jian_core::scene::Color, Point2D)>,
     svg_strokes: Vec<(Point2D, f32, crate::Color, f32)>,
     svg_paths: Vec<String>,
@@ -589,7 +609,9 @@ impl crate::RenderBackend for PanelPaintBackend {
             color,
         });
     }
-    fn stroke_round_rect(&mut self, _: Rect, _: f32, _: crate::Color, _: f32) {}
+    fn stroke_round_rect(&mut self, rect: Rect, _: f32, _: crate::Color, _: f32) {
+        self.round_strokes.push(rect);
+    }
     fn stroke_svg_path(
         &mut self,
         d: &str,
@@ -666,9 +688,8 @@ fn paint_draws_header_divider_and_message_body_background() {
 
     panel.paint(&mut cx, rect);
 
-    // Pinned into the rail the panel keeps ONE rule, the one above the
-    // composer: the rail already bounds it, so the header hairline and
-    // the transcript wash would be a second border inside one surface.
+    // Only the new thread divider is painted, not the legacy inset rule
+    // or the old attached composer's divider.
     assert!(
         !has_fill_rect(
             &backend.fills,

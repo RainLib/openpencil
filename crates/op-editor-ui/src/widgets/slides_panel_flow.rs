@@ -740,6 +740,7 @@ pub fn select_tab(state: &mut EditorState, tab: LeftPanelTab) -> bool {
     if panel.tab == tab {
         return false;
     }
+    state.editor_ui.pinned_chat_header = Default::default();
     panel.tab = tab;
     panel.clear_pointer();
     state.editor_ui.left_assets.blur();

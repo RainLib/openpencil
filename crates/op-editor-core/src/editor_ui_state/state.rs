@@ -336,9 +336,9 @@ pub struct EditorUiState {
     pub chat_design_block_hover: Option<(usize, usize)>,
     /// Index of the empty-state quick action card under the cursor.
     pub chat_example_hover: Option<usize>,
-    /// Which bare chat header button (chevron / maximize / new-chat)
-    /// the cursor is over — drives their `theme.button_hover` wash.
+    /// Chat header hover feedback and the professional dock's transient controls.
     pub chat_header_hover: Option<crate::chat_button_state::ChatHeaderButton>,
+    pub pinned_chat_header: crate::chat_button_state::PinnedChatHeader,
     /// Which bottom-toolbar chat control the cursor is over.
     pub chat_footer_hover: Option<crate::chat_button_state::ChatFooterButton>,
     /// Index of the tab-row tab the cursor is over — drives the × close glyph

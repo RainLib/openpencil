@@ -270,8 +270,8 @@ pub fn git_button_hover(
 }
 
 /// Map a widget-layer `AIChatHit` onto the canonical
-/// `op_editor_core::ChatHeaderButton` — `Some` only for the three bare
-/// header buttons that need a hover wash, `None` for every other chat
+/// `op_editor_core::ChatHeaderButton` — `Some` for the header controls
+/// that need a hover wash, `None` for every other chat
 /// hit (input, send, chips, rows, drag handle, resize). Stored on
 /// `EditorUiState.chat_header_hover`.
 pub fn chat_header_hover(
@@ -282,6 +282,7 @@ pub fn chat_header_hover(
     match hit {
         W::ToggleCollapse => Some(O::ToggleCollapse),
         W::ToggleMaximize => Some(O::ToggleMaximize),
+        W::PinnedHeader(control) => Some(O::Pinned(control)),
         W::NewChat => Some(O::NewChat),
         _ => None,
     }

@@ -33,6 +33,8 @@ pub enum AIChatHit {
     ToggleCollapse,
     /// Click on the maximize / restore affordance in the header.
     ToggleMaximize,
+    /// The professional editor's pinned conversation header (not the floating window).
+    PinnedHeader(op_editor_core::PinnedChatControl),
     /// Click on the plus affordance in the header.
     NewChat,
     /// Click on the model chip (bottom-left of the input toolbar) —

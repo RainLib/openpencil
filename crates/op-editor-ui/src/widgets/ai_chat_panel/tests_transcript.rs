@@ -173,9 +173,7 @@ fn paint_draws_header_divider_and_message_body_background() {
 
     panel.paint(&mut cx, rect);
 
-    // Pinned into the rail the panel keeps ONE rule, the one above the
-    // composer: the rail already bounds it, so the header hairline and
-    // the transcript wash would be a second border inside one surface.
+    // The inset rule from floating chat is not the dock's full-width divider.
     assert!(
         !has_fill_rect(
             &backend.fills,

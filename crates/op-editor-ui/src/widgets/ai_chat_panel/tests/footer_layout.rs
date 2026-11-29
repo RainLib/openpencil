@@ -229,13 +229,10 @@ fn clicking_speed_chip_opens_parallel_agents_picker() {
 // ── Task 5.3 header restyle tests ────────────────────────────────────────────
 
 #[test]
-fn header_new_chat_circle_at_right_resolves_new_chat() {
-    // The "+" new-chat button is a 28px circle at the far right of the header.
-    // old: was a plain icon-button at right_edge-22; new: circle at right_edge-28.
+fn touch_header_new_chat_circle_at_right_resolves_new_chat() {
+    // The touch sheet keeps its separate New Chat button.
     let mut s = EditorState::new();
-    // The expanded panel only exists where the conversation lives:
-    // the rail's Agent tab. Elsewhere the chat is composer-only.
-    s.editor_ui.enter_chat_tab();
+    s.editor_ui.touch = true;
     let panel = AIChatPlaceholder::from_editor(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     // Center of the new-chat circle: right_edge - 14 (half of 28px diameter).

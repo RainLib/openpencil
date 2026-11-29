@@ -18,6 +18,37 @@ pub enum ChatHeaderButton {
     ToggleMaximize,
     /// Plus glyph in the header — starts a new chat.
     NewChat,
+    /// Control in the professional editor's pinned conversation header.
+    Pinned(PinnedChatControl),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PinnedChatControl {
+    Sessions,
+    Expand,
+    New,
+    Switch(usize),
+    Close(usize),
+    Previous,
+    Next,
+}
+
+/// Transient chrome for the professional editor's pinned conversation.
+/// Neither expansion nor menu focus belongs to an individual chat session.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct PinnedChatHeader {
+    pub expanded: bool,
+    pub menu_open: bool,
+    pub menu_page: usize,
+    pub focus: Option<PinnedChatControl>,
+}
+
+impl PinnedChatHeader {
+    pub fn dismiss(&mut self) -> bool {
+        let open = std::mem::take(&mut self.menu_open);
+        let focused = self.focus.take().is_some();
+        open || focused
+    }
 }
 
 /// Which footer control of the AI chat panel the cursor is over.

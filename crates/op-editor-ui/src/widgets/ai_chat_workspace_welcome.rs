@@ -38,8 +38,8 @@ impl Welcome {
             return None;
         }
         let mut area = panel.empty_state_region(rect);
-        area.origin.y += 14.0;
-        area.size.y = (area.size.y - 14.0).max(0.0);
+        area.origin.y += 4.0;
+        area.size.y = (area.size.y - 4.0).max(0.0);
         let full = area.size.y >= FULL + 16.0;
         let inset = if full {
             (area.size.y - FULL) * 0.5
@@ -87,16 +87,6 @@ pub(super) fn prompt(panel: &AIChatPlaceholder<'_>, index: usize) -> Option<Stri
 
 pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, welcome: &Welcome) {
     let c = SidebarColors::new(&panel.theme);
-    // Keep the title row separate from the vertically centered welcome content.
-    cx.backend.fill_rect(
-        Rect::xywh(
-            welcome.area.origin.x,
-            welcome.area.origin.y,
-            welcome.area.size.x,
-            1.0,
-        ),
-        c.divider,
-    );
     let header = welcome.row(0.0, 22.0);
     if welcome.fits(header) {
         draw(
@@ -105,7 +95,7 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, welcome
             header,
             c.ink,
             13.0,
-            550,
+            450,
         );
     }
     for i in 0..COUNT {
@@ -153,7 +143,7 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, welcome
             heading,
             c.ink,
             13.0,
-            550,
+            450,
         );
         let font = WrapFont {
             font_size: 12.0,

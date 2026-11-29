@@ -211,6 +211,9 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
             state.editor_ui.close_chat_model_picker();
             ChatClickStep::Dirty
         }
+        AIChatHit::PinnedHeader(control) => {
+            super::ai_chat_workspace_header::activate(state, control, now_ms)
+        }
         AIChatHit::NewChat => {
             // "+" opens a fresh, PRESERVED tab — the old tab keeps its
             // transcript intact (MT.1-review regression fix: `new_chat()`

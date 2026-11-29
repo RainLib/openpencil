@@ -477,7 +477,9 @@ impl SlidesPanelTabs {
                 TAB_FONT,
                 (rect.size.x - TAB_PAD_X * 2.0 - TAB_ICON_SIZE - TAB_ICON_GAP).max(0.0),
             );
-            let label_w = text_metrics::measure_chrome_weighted(cx.backend, &label, TAB_FONT, 600);
+            let weight = if self.workspace_strip { 450 } else { 600 };
+            let label_w =
+                text_metrics::measure_chrome_weighted(cx.backend, &label, TAB_FONT, weight);
             let content_w = TAB_ICON_SIZE + TAB_ICON_GAP + label_w;
             let icon_x = rect.origin.x + (rect.size.x - content_w) / 2.0;
             draw_icon(
@@ -486,7 +488,7 @@ impl SlidesPanelTabs {
                 Point2D::new(icon_x, icon_y),
                 TAB_ICON_SIZE,
                 color,
-                1.6,
+                if self.workspace_strip { 1.3 } else { 1.6 },
             );
             if !label.is_empty() {
                 cx.backend.draw_text(
@@ -497,7 +499,7 @@ impl SlidesPanelTabs {
                         color.to_jian(),
                         Point2D::ZERO,
                     )
-                    .with_font_weight(600),
+                    .with_font_weight(weight),
                     Point2D::new(icon_x + TAB_ICON_SIZE + TAB_ICON_GAP, baseline),
                 );
             }

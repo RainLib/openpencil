@@ -131,6 +131,17 @@ pub(super) fn register_keyboard_listeners(
                 if context_open {
                     drop(b);
                     crate::dom_io::drain_pending_attachment_pick(&inner);
+                } else if consumed
+                    && (b
+                        .host
+                        .editor_state()
+                        .editor_ui
+                        .pending_close_chat_tab
+                        .is_some()
+                        || b.host.editor_state().chat.pending_new_chat)
+                {
+                    drop(b);
+                    crate::web_chat::drain_chat_flags(&inner);
                 } else if file_overlay_active || rail_menu_action {
                     drop(b);
                     crate::dom_io::drain_pending_file_action(&inner);

@@ -46,6 +46,9 @@ macro_rules! impl_professional_editor_host {
             fn navigation_invalidate(&mut self) {
                 self.mark_dirty();
             }
+            fn navigation_chat_hit(&mut self, hit: $crate::widgets::AIChatHit) -> bool {
+                self.dispatch_chat_click(hit)
+            }
             fn navigation_tool(&mut self, tool: op_editor_core::Tool) {
                 self.apply_set_tool(tool);
             }

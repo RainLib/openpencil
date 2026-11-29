@@ -1,4 +1,4 @@
-//! Floating AI-chat panel: header actions, transcript text selection,
+//! AI-chat panel: header actions, transcript text selection,
 //! resize edges, and the streaming-disabled input guards.
 //!
 //! Split out of `input_tests.rs` to keep every file under the repo's
@@ -35,41 +35,96 @@ fn scan_footer_for_hit(
     None
 }
 
-/// RETIRED BEHAVIOUR (maximize): the floating panel's maximize glyph
-/// grew the panel to fill the canvas. The pinned panel has no window
-/// to maximize — the glyph is neither painted nor clickable, and even
-/// a stale `chat.maximized` flag cannot move the column.
 #[test]
-fn the_pinned_panel_has_no_maximize_button_left_to_click() {
+fn pinned_chat_expands_by_pointer_and_restores_by_keyboard_without_changing_the_scene() {
+    use op_editor_ui::accessibility_regions::PINNED_CHAT_EXPAND_ID;
+    use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
     let mut host = WidgetHostNative::new();
-    // The expanded chat panel lives in the rail's Agent tab; anywhere
-    // else the chat is composer-only, so put the rail on its home.
-    host.editor_state_mut().editor_ui.enter_chat_tab();
-    let before = host
-        .ai_chat_rect(1200.0, 800.0)
-        .expect("chat panel visible");
-    // Where the glyph used to sit: just left of the far-right
-    // new-chat circle, in the header's icon band.
-    let x = before.origin.x + before.size.x - 16.0 - 50.0 + 9.0;
-    let y = before.origin.y + 17.0;
-    let panel = op_editor_ui::widgets::AIChatPlaceholder::from_editor(host.editor_state());
-    assert_ne!(
-        panel.hit_test(before, op_editor_ui::Point2D::new(x, y)),
-        Some(op_editor_ui::widgets::AIChatHit::ToggleMaximize)
+    let doc = jian_ops_schema::load_str(r#"{"version":"1.0.0","children":[{"type":"frame","id":"art","x":550,"y":180,"width":200,"height":120,"children":[]}]}"#).unwrap().value;
+    let state = host.editor_state_mut();
+    *state = op_editor_core::EditorState::from_document(doc);
+    state.editor_ui.enter_chat_tab();
+    state.editor_ui.comments.mode = true;
+    state
+        .chat
+        .messages
+        .push(op_editor_core::ChatMessage::assistant_streaming());
+    state.chat.set_input_text("unfinished draft");
+    state.chat.set_input_caret(4, 0);
+    state
+        .chat
+        .add_attachment(op_editor_core::chat::ChatAttachment {
+            name: "brief.txt".into(),
+            media_type: "text/plain".into(),
+            data: b"local test brief".to_vec(),
+        });
+    state.viewport.pan(39.0, -64.0);
+    state.viewport.zoom = 0.4;
+    let instance = state.chat.instance_id();
+    let camera = state.viewport;
+    let revision = state.document_revision();
+    let normal = state.editor_ui.editor_sidebar_width;
+    let (w, h) = (1280.0, 1130.0);
+    let before = host.ai_chat_rect(w, h).unwrap();
+    let tree = host.accessibility_tree_update(w, h);
+    let bounds = tree
+        .nodes
+        .iter()
+        .find(|(id, _)| id.0 == PINNED_CHAT_EXPAND_ID)
+        .unwrap()
+        .1
+        .bounds()
+        .unwrap();
+    assert_eq!(
+        [bounds.x0, bounds.y0, bounds.x1, bounds.y1],
+        [346.0, 106.5, 374.0, 134.5]
     );
-
-    let _ = host.apply_click(x, y, 1200.0, 800.0);
-    assert!(!host.editor_state().chat.maximized);
-    assert_eq!(host.ai_chat_rect(1200.0, 800.0), Some(before));
-
-    // The flag itself is inert geometry on the pinned panel: even set
-    // by a path bypass it cannot resize the rail's column.
-    host.editor_state_mut().chat.maximized = true;
-    assert_eq!(host.ai_chat_rect(1200.0, 800.0), Some(before));
+    assert!(host.apply_press(360.0, 120.5, w, h));
+    host.apply_release_with_viewport(w, h);
+    let expanded = host.ai_chat_rect(w, h).unwrap();
+    assert_eq!(expanded.origin, before.origin);
+    assert_eq!(expanded.size.x, 820.0);
+    assert!(host.over_canvas(930.0, 300.0, w, h));
+    assert!(!host.over_canvas(700.0, 300.0, w, h));
+    let tree = host.accessibility_tree_update(w, h);
+    assert_eq!(tree.focus.0, PINNED_CHAT_EXPAND_ID);
+    let bounds = tree
+        .nodes
+        .iter()
+        .find(|(id, _)| id.0 == PINNED_CHAT_EXPAND_ID)
+        .unwrap()
+        .1
+        .bounds()
+        .unwrap();
+    assert_eq!(
+        bounds.x0,
+        f64::from(expanded.origin.x + expanded.size.x - 40.0)
+    );
+    assert_eq!(
+        host.apply_editor_navigation_key(" ", "Space", Some(" "), (false, false, false), false),
+        Some(true)
+    );
+    assert_eq!(host.ai_chat_rect(w, h), Some(before));
+    let state = host.editor_state();
+    assert_eq!(state.viewport, camera);
+    assert_eq!(state.document_revision(), revision);
+    assert_eq!(state.editor_ui.editor_sidebar_width, normal);
+    assert!(host
+        .layout_scene
+        .active_page()
+        .unwrap()
+        .find("art")
+        .is_some());
+    assert_eq!(state.chat.instance_id(), instance);
+    assert!(state.chat.messages[0].streaming);
+    assert_eq!(state.chat.input.text(), "unfinished draft");
+    assert_eq!(state.chat.input_caret(), 4);
+    assert_eq!(state.chat.pending_attachments[0].name, "brief.txt");
+    assert!(!state.chat.pending_new_chat);
 }
 
 #[test]
-fn ai_chat_new_chat_click_clears_transcript_and_queues_abort() {
+fn pinned_sessions_new_chat_click_keeps_old_draft_and_queues_existing_abort() {
     let mut host = WidgetHostNative::new();
     // The expanded chat panel lives in the rail's Agent tab; anywhere
     // else the chat is composer-only, so put the rail on its home.
@@ -82,14 +137,18 @@ fn ai_chat_new_chat_click_clears_transcript_and_queues_abort() {
     let rect = host
         .ai_chat_rect(1200.0, 800.0)
         .expect("chat panel visible");
-    let x = rect.origin.x + rect.size.x - 16.0 - 22.0 + 9.0;
-    let y = rect.origin.y + 17.0;
-
-    assert!(host.apply_click(x, y, 1200.0, 800.0));
+    assert!(host.apply_press(rect.origin.x + 20.0, rect.origin.y + 21.5, 1200.0, 800.0));
+    host.apply_release_with_viewport(1200.0, 800.0);
+    assert!(host.apply_press(rect.origin.x + 36.0, rect.origin.y + 72.0, 1200.0, 800.0));
 
     assert!(host.editor_state().chat.messages.is_empty());
     assert!(host.editor_state().chat.input.text().is_empty());
     assert!(host.editor_state().chat.pending_new_chat);
+    assert_eq!(host.editor_state().chat.tabs()[0].input.text(), "draft");
+    assert_eq!(
+        host.editor_state().chat.tabs()[0].messages[0].content,
+        "old"
+    );
 }
 
 #[test]

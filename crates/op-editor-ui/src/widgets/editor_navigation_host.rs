@@ -4,6 +4,7 @@
 
 use super::ai_chat_model_picker::composer as model_picker;
 use super::ai_chat_run_settings as run_settings;
+use super::ai_chat_workspace_header as pinned_chat;
 use super::composer_context_menu as add_context;
 use super::editor_navigation::{self as nav, Action, Outcome};
 use super::file_menu::{self, FileMenu, FileMenuChoice, FileMenuKey, MenuHit};
@@ -34,6 +35,7 @@ pub trait NavigationHost {
     fn navigation_input_active(&self) -> bool;
     fn navigation_blur(&mut self);
     fn navigation_invalidate(&mut self);
+    fn navigation_chat_hit(&mut self, hit: super::AIChatHit) -> bool;
     fn navigation_tool(&mut self, tool: Tool);
     fn navigation_toolbar(&mut self, action: ToolbarAction);
     fn navigation_duplicate(&mut self);
@@ -260,7 +262,9 @@ pub trait NavigationHost {
             }
             return true;
         }
-        if let Some(composer) = self.navigation_composer(w, h) {
+        let composer = self.navigation_composer(w, h);
+        pinned_chat::dismiss_on_press(self, composer, point);
+        if let Some(composer) = composer {
             if add_context::press(self.navigation_state(), composer, point, now) {
                 self.navigation_invalidate();
                 return true;
@@ -611,6 +615,9 @@ pub trait NavigationHost {
                 if handled {
                     self.navigation_invalidate();
                 }
+                return Some(handled);
+            }
+            if let Some(handled) = pinned_chat::key(self, composer, key, modifiers, now) {
                 return Some(handled);
             }
         }

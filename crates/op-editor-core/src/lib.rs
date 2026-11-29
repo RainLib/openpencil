@@ -360,7 +360,9 @@ pub use chat::{
     LaunchRoute, ModelEntry,
 };
 pub use chat_activity::{ChatActivity, ChatActivityStatus, ChatCompletion, PendingSubtaskRetry};
-pub use chat_button_state::{ChatFooterButton, ChatHeaderButton};
+pub use chat_button_state::{
+    ChatFooterButton, ChatHeaderButton, PinnedChatControl, PinnedChatHeader,
+};
 pub use chat_sessions::{adjust_running_tab_after_close, ChatSessions};
 pub use collab_admission_ui::{
     CollabAdmissionRequestKey, PendingCollabAdmissionUi, MAX_COLLAB_ADMISSION_REQUEST_KEY_BYTES,

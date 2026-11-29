@@ -117,10 +117,7 @@ pub struct AIChatPlaceholder<'a> {
     /// Which bare header button the cursor is over (chevron / maximize
     /// / new chat) — drives their `theme.button_hover` wash.
     pub header_hover: Option<op_editor_core::ChatHeaderButton>,
-    /// Whether the chat is pinned into a left column (the Agent tab or
-    /// the generation workspace's dock) rather than floating. Pinned, it
-    /// has no window to drag or maximize, so the header spends that room
-    /// on the session selector instead.
+    /// A docked conversation has no floating drag or resize handles.
     pub column_pinned: bool,
     /// Touch chrome hosts the chat as a sheet, which still collapses to
     /// its header — so the chevron lives on there, and only there.
@@ -131,6 +128,7 @@ pub struct AIChatPlaceholder<'a> {
     /// launcher that takes you there, not a second place to read it.
     pub composer_only: bool,
     pub(super) editor_column: bool,
+    pub(super) pinned_header: op_editor_core::PinnedChatHeader,
     pub(super) workbench: bool,
     pub(super) floating_workbench: bool,
     /// Which bottom-toolbar chat control the cursor is over.
@@ -269,6 +267,7 @@ impl<'a> AIChatPlaceholder<'a> {
             touch_sheet: ui.touch_chrome(),
             composer_only: ui.chat_composer_only() || moving,
             editor_column: workbench && ui.chat_pinned() && !moving,
+            pinned_header: ui.pinned_chat_header,
             workbench,
             floating_workbench: workbench && fraction <= 0.0,
             header_hover: ui.chat_header_hover,
@@ -430,7 +429,7 @@ impl<'a> AIChatPlaceholder<'a> {
     /// An open model picker suppresses it for the same reason the footer's
     /// hover does — that dropdown is painted over this row.
     pub fn style_chip_hover_at(&self, rect: Rect, point: Point2D) -> bool {
-        if self.state.is_minimized() || self.model_picker.open || self.style_receipt.is_none() {
+        if self.is_minimized_panel() || self.model_picker.open || self.style_receipt.is_none() {
             return false;
         }
         self.chip_row(self.input_rows_rect(rect))
@@ -528,6 +527,18 @@ impl<'a> AIChatPlaceholder<'a> {
         self.state.messages.iter().any(|message| message.streaming)
     }
 
+    pub(super) fn header_height(&self) -> f32 {
+        if self.editor_column {
+            super::ai_chat_workspace_header::HEIGHT
+        } else {
+            HEADER_HEIGHT
+        }
+    }
+
+    pub(super) fn is_minimized_panel(&self) -> bool {
+        self.state.is_minimized() && !self.editor_column
+    }
+
     /// Region available to the empty-state suggestion stack: everything
     /// between the header divider and the bottom-anchored composer block.
     /// Compact touch sheets shrink with the software keyboard, so this is
@@ -535,7 +546,7 @@ impl<'a> AIChatPlaceholder<'a> {
     /// the composer — paint clips to it and pills that do not fully fit
     /// are dropped (see `paint_examples`).
     pub fn empty_state_region(&self, rect: Rect) -> Rect {
-        let top = rect.origin.y + HEADER_HEIGHT + 1.0;
+        let top = rect.origin.y + self.header_height() + f32::from(!self.editor_column);
         let bottom = self.composer_start_y(rect);
         Rect {
             origin: Point2D::new(rect.origin.x, top),
@@ -629,7 +640,7 @@ impl<'a> AIChatPlaceholder<'a> {
     }
 
     pub fn model_picker_bounds(&self, rect: Rect) -> Option<Rect> {
-        if (self.state.is_minimized() && !self.composer_only) || !self.model_picker.open {
+        if (self.is_minimized_panel() && !self.composer_only) || !self.model_picker.open {
             return None;
         }
         let input_rect = self.input_rect(rect);

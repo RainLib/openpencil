@@ -33,7 +33,7 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
         // Composer-only outranks it: that card IS the chat's resting
         // state on desktop now, so a stale `minimized` flag from an
         // earlier session must not swap it for the old bar.
-        if self.state.is_minimized() && !self.composer_only {
+        if self.is_minimized_panel() && !self.composer_only {
             crate::widgets::ai_chat_panel_minimized::paint_minimized_bar(
                 cx,
                 &self.theme,
@@ -82,10 +82,8 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
         // the divider above the composer. A composer-only card has none
         // of those above it — painting them drew a rule across an empty
         // card.
-        // Pinned, the rail already bounds the panel, so the header's own
-        // hairline is a second rule inside one surface — Pencil separates
-        // its session row from the body with space alone. The composer
-        // card has no body above it at all.
+        // The professional dock paints its own header divider and a
+        // detached composer. The composer-only card has no transcript.
         if !self.composer_only && !self.column_pinned {
             paint_panel_body_chrome(cx, &self.theme, rect, sep_y);
         } else if self.column_pinned && !self.editor_column {
@@ -116,6 +114,8 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
                     self.header_pressed,
                 );
             }
+        } else if self.editor_column {
+            super::super::ai_chat_workspace_header::paint(self, cx, rect);
         } else {
             // Expanded header (MT.2 tab-row restyle):
             //   [session selector] … [maximize (floating only)] [new-chat ⊕]
@@ -224,7 +224,8 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
                 self.now_ms,
                 self.column_pinned,
             );
-
+        }
+        if !self.composer_only {
             if self.state.messages.is_empty() {
                 // The empty-state stack is laid out from the top while the
                 // composer block is bottom-anchored; on a keyboard-shrunk
@@ -369,6 +370,9 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
         paint_bottom_toolbar(cx, self, &footer, toolbar_center_y, streaming, send_active);
 
         // Model-picker dropdown paints above other panel content.
+        if self.editor_column {
+            super::super::ai_chat_workspace_header::paint_overlay(self, cx, rect);
+        }
         self.paint_model_picker_overlay(cx, rect);
 
         let team_tooltip = match self.footer_hover {
@@ -398,6 +402,7 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
         // cannot be covered by message bubbles below the header. The
         // composer-only card has no such button to describe.
         if !self.composer_only
+            && !self.editor_column
             && self.header_hover == Some(op_editor_core::ChatHeaderButton::NewChat)
         {
             paint_new_chat_tooltip(cx, &self.theme, rect);

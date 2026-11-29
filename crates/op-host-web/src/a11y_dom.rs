@@ -30,12 +30,13 @@ use web_sys::{Document, Element, HtmlElement};
 use crate::ime_input::{SEARCH_COMPOSITION_ATTR, SEARCH_VALUE_ATTR};
 use op_editor_ui::accessibility_regions::{
     composer_context_a11y as context, composer_model_a11y as model, is_ascii_motion_focus,
-    is_ascii_motion_text_focus, is_file_menu_id, is_gradient_picker_control, is_rail_menu_root,
-    is_team_roster_control, is_zoom_menu_id, left_assets_a11y_ids as assets,
-    scale_a11y_ids as scale, slides_a11y_ids as slides, DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID,
-    EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID, FILE_MENU_ID, FILE_MENU_TRIGGER_ID,
-    GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID, MOVE_TOOLS_TRIGGER_ID, RUN_SETTINGS_DIALOG_ID,
-    RUN_SETTINGS_SEARCH_ID, ZOOM_MENU_ID, ZOOM_TRIGGER_ID,
+    is_ascii_motion_text_focus, is_file_menu_id, is_gradient_picker_control,
+    is_pinned_chat_header_control, is_rail_menu_root, is_team_roster_control, is_zoom_menu_id,
+    left_assets_a11y_ids as assets, scale_a11y_ids as scale, slides_a11y_ids as slides,
+    DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID, EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID,
+    FILE_MENU_ID, FILE_MENU_TRIGGER_ID, GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID,
+    MOVE_TOOLS_TRIGGER_ID, RUN_SETTINGS_DIALOG_ID, RUN_SETTINGS_SEARCH_ID, ZOOM_MENU_ID,
+    ZOOM_TRIGGER_ID,
 };
 
 /// `data-*` attribute holding the stable `accesskit::NodeId` of a mirror
@@ -271,6 +272,8 @@ impl A11yDomMirror {
             || assets::owns_focus(tree.focus.0)
             || is_team_roster_control(tree.focus.0)
             || focused_id.is_some_and(|id| is_team_roster_control(id.0))
+            || is_pinned_chat_header_control(tree.focus.0)
+            || focused_id.is_some_and(|id| is_pinned_chat_header_control(id.0))
         {
             self.elements.get(&tree.focus)
         } else if was_search || was_zoom || was_file {

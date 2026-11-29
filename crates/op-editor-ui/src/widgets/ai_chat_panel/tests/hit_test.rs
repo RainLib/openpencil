@@ -412,8 +412,6 @@ fn hit_test_resolves_attachment_chip_at_painted_position() {
 
 #[test]
 fn hit_test_resolves_first_example_when_empty() {
-    // old→new (#33): first pill is full-width at HEADER_HEIGHT + hint + gap.
-    // Use the pill center computed from example_card_rects.
     let mut s = EditorState::new();
     // The expanded panel only exists where the conversation lives:
     // the rail's Agent tab. Elsewhere the chat is composer-only.
@@ -421,11 +419,10 @@ fn hit_test_resolves_first_example_when_empty() {
     seed_available_model(&mut s);
     let panel = AIChatPlaceholder::from_editor(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
-    let pills = crate::widgets::ai_chat_panel_paint::example_card_rects(rect);
-    let p = Point2D::new(
-        pills[0].origin.x + pills[0].size.x / 2.0,
-        pills[0].origin.y + pills[0].size.y / 2.0,
-    );
+    let first = crate::widgets::ai_chat_workspace_welcome::Welcome::for_panel(&panel, rect)
+        .unwrap()
+        .card(0);
+    let p = first.origin + first.size / 2.0;
     match panel.hit_test(rect, p) {
         Some(AIChatHit::Example { index, prompt }) => {
             assert_eq!(index, 0);
@@ -437,8 +434,6 @@ fn hit_test_resolves_first_example_when_empty() {
 
 #[test]
 fn hit_test_pill_resolves_anywhere_inside_pill_bounds() {
-    // old→new (#33): was testing the "taller TS card height" (72px 2×2 grid).
-    // old→new (#37): pill is now 40px tall (compact); any click inside resolves the example.
     let mut s = EditorState::new();
     // The expanded panel only exists where the conversation lives:
     // the rail's Agent tab. Elsewhere the chat is composer-only.
@@ -446,11 +441,13 @@ fn hit_test_pill_resolves_anywhere_inside_pill_bounds() {
     seed_available_model(&mut s);
     let panel = AIChatPlaceholder::from_editor(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
-    let pills = crate::widgets::ai_chat_panel_paint::example_card_rects(rect);
+    let first = crate::widgets::ai_chat_workspace_welcome::Welcome::for_panel(&panel, rect)
+        .unwrap()
+        .card(0);
     // Click near the bottom of the first pill (verifies full height is live).
     let p = Point2D::new(
-        pills[0].origin.x + pills[0].size.x / 2.0,
-        pills[0].origin.y + pills[0].size.y - 4.0,
+        first.origin.x + first.size.x / 2.0,
+        first.origin.y + first.size.y - 4.0,
     );
 
     match panel.hit_test(rect, p) {
@@ -483,28 +480,30 @@ fn the_pinned_panel_header_is_not_a_drag_handle() {
 }
 
 #[test]
-fn hit_test_header_tab_body_returns_switch_tab() {
-    // old→new (MT.2 tab row): clicking inside the tab row now returns
-    // SwitchTab(0) for the single default tab, not ToggleCollapse.
-    // ToggleCollapse is now scoped to the chevron icon only.
+fn pinned_thread_title_opens_the_session_disclosure() {
     let mut s = EditorState::new();
     // The expanded panel only exists where the conversation lives:
     // the rail's Agent tab. Elsewhere the chat is composer-only.
     s.editor_ui.enter_chat_tab();
     let panel = AIChatPlaceholder::from_editor(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
-    // Click at x=PAD+64 (well inside the tab zone, past the chevron).
-    let p = Point2D::new(PAD + 64.0, 18.0);
-    assert_eq!(panel.hit_test(rect, p), Some(AIChatHit::SwitchTab(0)));
+    let p = Point2D::new(24.0, 21.5);
+    assert_eq!(
+        panel.hit_test(rect, p),
+        Some(AIChatHit::PinnedHeader(
+            op_editor_core::PinnedChatControl::Sessions
+        ))
+    );
 }
 
 #[test]
 fn resize_edge_at_resolves_all_ts_handles_when_not_maximized() {
     let mut s = EditorState::new();
-    // The expanded panel only exists where the conversation lives:
-    // the rail's Agent tab. Elsewhere the chat is composer-only.
     s.editor_ui.enter_chat_tab();
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let mut panel = AIChatPlaceholder::from_editor(&s);
+    // Exercise the existing floating widget geometry, not the fixed dock.
+    panel.editor_column = false;
+    panel.column_pinned = false;
     let rect = Rect::xywh(100.0, 80.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let mid_x = rect.origin.x + rect.size.x / 2.0;
     let mid_y = rect.origin.y + rect.size.y / 2.0;
@@ -538,17 +537,14 @@ fn resize_edge_at_resolves_all_ts_handles_when_not_maximized() {
 }
 
 #[test]
-fn the_pinned_panel_has_no_maximize_button_left_to_hit() {
-    // The expanded panel only exists in the rail's Agent tab now, and a
-    // rail has no window to maximize — the glyph is neither painted nor
-    // clickable there, and the room it held went to the session
-    // selector.
+fn the_pinned_panel_has_no_floating_maximize_or_resize() {
     let mut s = EditorState::new();
     s.editor_ui.enter_chat_tab();
     let panel = AIChatPlaceholder::from_editor(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let p = Point2D::new(AI_CHAT_WIDTH - PAD - 50.0 + 9.0, 17.0);
-    assert_ne!(panel.hit_test(rect, p), Some(AIChatHit::ToggleMaximize));
+    assert_eq!(panel.hit_test(rect, p), Some(AIChatHit::Inside));
+    assert_eq!(panel.resize_edge_at(rect, rect.origin), None);
 }
 
 #[test]
@@ -580,9 +576,7 @@ fn maximized_header_empty_space_is_not_a_drag_handle() {
 #[test]
 fn hit_test_resolves_header_new_chat_button() {
     let mut s = EditorState::new();
-    // The expanded panel only exists where the conversation lives:
-    // the rail's Agent tab. Elsewhere the chat is composer-only.
-    s.editor_ui.enter_chat_tab();
+    s.editor_ui.touch = true;
     let panel = AIChatPlaceholder::from_editor(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let p = Point2D::new(AI_CHAT_WIDTH - PAD - 22.0 + 9.0, 17.0);

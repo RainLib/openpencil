@@ -82,7 +82,7 @@ impl<'a> AIChatPlaceholder<'a> {
         // carries no interactive sub-controls and cannot be dragged — a
         // single unambiguous target beats splitting a 64 px-tall strip
         // between drag intent, model switching and expand intent.
-        if self.state.is_minimized() && !self.composer_only {
+        if self.is_minimized_panel() && !self.composer_only {
             return Some(AIChatHit::ToggleCollapse);
         }
         let can_use_model = !self.state.available_models.is_empty();
@@ -99,6 +99,10 @@ impl<'a> AIChatPlaceholder<'a> {
                 if header.contains(point) {
                     return Some(AIChatHit::ToggleMaximize);
                 }
+            }
+        } else if self.editor_column {
+            if let Some(hit) = super::ai_chat_workspace_header::hit(self, rect, point) {
+                return Some(hit);
             }
         } else {
             // Expanded: chevron + "New Chat" title group toggles collapse.
@@ -377,6 +381,9 @@ impl<'a> AIChatPlaceholder<'a> {
                 return Some(AIChatHit::Example { index, prompt });
             }
         }
+        if self.editor_column {
+            return Some(AIChatHit::Inside);
+        }
         if self.state.maximized {
             return Some(AIChatHit::FocusInput);
         }
@@ -384,7 +391,7 @@ impl<'a> AIChatPlaceholder<'a> {
     }
 
     pub fn resize_edge_at(&self, rect: Rect, point: Point2D) -> Option<ChatResizeEdge> {
-        if self.state.is_minimized() || self.state.maximized {
+        if self.editor_column || self.state.is_minimized() || self.state.maximized {
             return None;
         }
         let left = rect.origin.x;
@@ -495,7 +502,9 @@ impl<'a> AIChatPlaceholder<'a> {
     /// `design_block_hover` to the design-hover update. Value-hashing stays the
     /// correctness anchor — there are no pointer / length shortcuts.
     pub fn cursor_probe(&self, rect: Rect, point: Point2D) -> ChatCursorProbe {
-        if self.state.messages.is_empty() {
+        if self.state.messages.is_empty()
+            || super::ai_chat_workspace_header::hit(self, rect, point).is_some()
+        {
             // No transcript to resolve — the hit-test still handles the header,
             // input and overlays, and there is no design block to hover.
             return ChatCursorProbe {
@@ -570,7 +579,7 @@ impl<'a> AIChatPlaceholder<'a> {
         {
             return Some(op_editor_core::ChatFooterButton::ModelPicker);
         }
-        if self.state.is_minimized() || self.model_picker.open {
+        if self.is_minimized_panel() || self.model_picker.open {
             return None;
         }
         if self.docks_as_card(rect) {
@@ -640,7 +649,7 @@ impl<'a> AIChatPlaceholder<'a> {
     pub fn example_hover_at(&self, rect: Rect, point: Point2D) -> Option<usize> {
         // Examples are hoverable/clickable regardless of model connection (#43);
         // gate only on messages-empty / not-streaming / not-collapsed.
-        if !self.state.messages.is_empty() || self.is_streaming() || self.state.is_minimized() {
+        if !self.state.messages.is_empty() || self.is_streaming() || self.is_minimized_panel() {
             return None;
         }
         if let Some(welcome) = super::ai_chat_workspace_welcome::Welcome::for_panel(self, rect) {
@@ -660,7 +669,7 @@ impl<'a> AIChatPlaceholder<'a> {
     /// store in `EditorUiState.chat_tab_hover`). Returns `None` when the
     /// panel is collapsed or the cursor is not in the tab row zone.
     pub fn tab_hover_at(&self, rect: Rect, point: Point2D) -> Option<usize> {
-        if self.state.is_minimized() {
+        if self.editor_column || self.state.is_minimized() {
             return None;
         }
         let tab_count = self.tabs_snapshot.len();
