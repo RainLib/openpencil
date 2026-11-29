@@ -9208,6 +9208,17 @@
               ],
               "format": "float"
             },
+            "boxGeometry": {
+              "description": "When present, supersedes the legacy centre and circular radius.",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/RadialBoxGeometry"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "stops": {
               "type": "array",
               "items": {
@@ -9529,6 +9540,39 @@
         },
         "color": {
           "type": "string"
+        }
+      }
+    },
+    "RadialBoxGeometry": {
+      "description": "A unit circle mapped into the node's normalized box by two radius vectors and a centre. The axes need not be orthogonal or kept in bounds.",
+      "type": "object",
+      "required": [
+        "axes",
+        "center"
+      ],
+      "properties": {
+        "center": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "double"
+          },
+          "maxItems": 2,
+          "minItems": 2
+        },
+        "axes": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            },
+            "maxItems": 2,
+            "minItems": 2
+          },
+          "maxItems": 2,
+          "minItems": 2
         }
       }
     },
