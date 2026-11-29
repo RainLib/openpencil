@@ -34,10 +34,10 @@ mod stage;
 #[derive(Default)]
 pub(super) struct EffectTarget {
     scale: Cell<Option<PenEffectScale>>,
-    // Scratch has its own device scale, but vector Fill still requests
-    // the camera DPR for the geometry field, as on the receiving canvas.
+    // Scratch has its own device scale. Vector Fill keeps the receiving
+    // camera DPR or the explicit raster density for its geometry field.
     painter_dpi: Option<f32>,
-    pub(super) fill_dpr: Option<f32>,
+    pub(super) fill_dpr: Cell<Option<f32>>,
     replay_lower: Option<Rc<LowerScene>>,
     mask_layers: RefCell<Vec<usize>>,
 }
@@ -47,7 +47,7 @@ impl EffectTarget {
         Self {
             scale: Cell::new(self.scale.get().filter(|_| !self.is_mask())),
             painter_dpi: self.painter_dpi,
-            fill_dpr: self.fill_dpr,
+            fill_dpr: Cell::new(self.fill_dpr.get()),
             replay_lower: self.replay_lower.clone(),
             ..Self::default()
         }
@@ -62,7 +62,7 @@ impl EffectTarget {
         Self {
             scale: Cell::new(Some(scale)),
             painter_dpi: Some(painter_dpi),
-            fill_dpr: Some(fill_dpr),
+            fill_dpr: Cell::new(Some(fill_dpr)),
             replay_lower: Some(lower),
             mask_layers: RefCell::new(Vec::new()),
         }
@@ -80,9 +80,9 @@ impl EffectTarget {
     }
 }
 
-struct RestoreScale<'a>(&'a Cell<Option<PenEffectScale>>, Option<PenEffectScale>);
+struct RestoreValue<'a, T: Copy>(&'a Cell<T>, T);
 
-impl Drop for RestoreScale<'_> {
+impl<T: Copy> Drop for RestoreValue<'_, T> {
     fn drop(&mut self) {
         self.0.set(self.1);
     }
@@ -104,6 +104,26 @@ impl NativeFrameBackend<'_> {
         )
     }
 
+    /// Opt in on an owned raster output whose canvas already carries the
+    /// given scale. The shared painter still runs at zoom 1. Set Fill's
+    /// field density independently so ordinary primitives keep their
+    /// existing painter DPI and do not apply the export scale twice.
+    pub fn with_raster_scene_painters<R>(
+        &mut self,
+        scale: f32,
+        paint: impl FnOnce(&mut Self) -> R,
+    ) -> R {
+        let Some(target) = self.generated_fill.as_ref().cloned() else {
+            return paint(self);
+        };
+        if !scale.is_finite() || scale <= 0.0 {
+            return paint(self);
+        }
+        let dpr = &target.effect.fill_dpr;
+        let _restore = RestoreValue(dpr, dpr.replace(Some(scale)));
+        self.with_scene_painters(Some(PenEffectScale::Raster(scale)), paint)
+    }
+
     fn with_scene_painters<R>(
         &mut self,
         scale: Option<PenEffectScale>,
@@ -116,7 +136,7 @@ impl NativeFrameBackend<'_> {
             if !target.painting.get() || target.effect.is_mask() {
                 return paint(frame);
             }
-            let _restore = RestoreScale(
+            let _restore = RestoreValue(
                 &target.effect.scale,
                 target.effect.scale.replace(Some(scale)),
             );
@@ -348,6 +368,7 @@ impl FillTarget {
         let fill_dpr = self
             .effect
             .fill_dpr
+            .get()
             .unwrap_or_else(|| self.resources.backend.borrow().dpi_scale());
         surface
             .canvas()

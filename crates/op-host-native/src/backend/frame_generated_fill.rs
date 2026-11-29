@@ -63,7 +63,7 @@ impl FillTarget {
 
 impl<'a> NativeFrameBackend<'a> {
     /// Build a frame on the surface its context actually owns. The bare
-    /// Canvas constructor remains unbound (exports, detached AA, etc.).
+    /// Canvas constructor remains unbound (vector exports, detached AA, etc.).
     pub fn from_surface(resources: &'a Rc<NativeFrameResources>, surface: &'a mut Surface) -> Self {
         let generated_fill = (surface.image_info().color_type() != ColorType::Unknown)
             .then(|| FillTarget::bind(surface, None, resources, EffectTarget::default()));
@@ -99,13 +99,17 @@ impl<'a> NativeFrameBackend<'a> {
         }
     }
 
-    /// Expose the port only during the live scene paint. A compatible
+    /// Expose the port only during scene paint. A compatible
     /// capture rebinds to its own surface; it never uses the root port.
     pub fn with_generated_fills<R>(&mut self, paint: impl FnOnce(&mut Self) -> R) -> R {
         let Some(target) = self.generated_fill.as_ref().map(Rc::clone) else {
             return paint(self);
         };
-        let dpr = target.effect.fill_dpr.unwrap_or_else(|| self.dpi_scale());
+        let dpr = target
+            .effect
+            .fill_dpr
+            .get()
+            .unwrap_or_else(|| self.dpi_scale());
         if !dpr.is_finite() || dpr <= 0.0 {
             return paint(self);
         }
