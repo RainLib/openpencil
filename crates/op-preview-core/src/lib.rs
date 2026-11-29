@@ -68,6 +68,7 @@ mod auto_wire;
 mod auto_wire_stub;
 mod binding_overlay;
 mod binding_sites;
+mod canvas_stage;
 mod debug_trace;
 pub mod device_frame;
 #[cfg(all(test, not(target_os = "windows")))]
@@ -101,6 +102,7 @@ mod tests_routed_binding_reflow;
 mod transition;
 mod ui_actions;
 
+pub use canvas_stage::PlayCanvasSceneTarget;
 /// R3 effect queue — the bounded FIFO between the engine's effect sink
 /// and the host.
 pub use effect_delivery::{PreviewPlatformRequest, EDITOR_PREVIEW_CAPABILITIES, PREVIEW_TOAST_KEY};

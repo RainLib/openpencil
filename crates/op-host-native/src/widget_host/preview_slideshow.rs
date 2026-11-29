@@ -3,8 +3,15 @@
 
 use super::input::NODE_DRAG_THRESHOLD_PX;
 use super::*;
+use crate::backend::NativeFrameBackend;
 use op_editor_core::preview_slideshow::SlideshowToolbarButton as Button;
+use op_editor_ui::RenderBackend;
 use op_preview_core::presentation_host::PresentationHost;
+use op_preview_core::PlayCanvasSceneTarget;
+
+#[cfg(all(test, target_os = "macos", feature = "gl-host"))]
+#[path = "preview_pen_canvas_tests.rs"]
+mod pen_canvas_tests;
 
 /// Minimum screen-space travel before a presentation drag becomes a swipe.
 ///
@@ -61,6 +68,16 @@ impl PresentationHost for WidgetHostNative {
     }
 }
 
+impl PlayCanvasSceneTarget for NativeFrameBackend<'_> {
+    fn backend_mut(&mut self) -> &mut dyn RenderBackend {
+        self
+    }
+
+    fn paint_scene_content(&mut self, zoom: f32, paint: &mut dyn FnMut(&mut dyn RenderBackend)) {
+        self.with_editor_scene_painters(zoom, |frame| paint(frame));
+    }
+}
+
 impl WidgetHostNative {
     /// Whether preview is currently presenting a deck.
     ///
@@ -102,7 +119,7 @@ impl WidgetHostNative {
 
     pub(in crate::widget_host) fn paint_play_surface(
         &mut self,
-        backend: &mut dyn op_editor_ui::RenderBackend,
+        backend: &mut NativeFrameBackend<'_>,
         w: f32,
         h: f32,
     ) {
@@ -129,7 +146,7 @@ impl WidgetHostNative {
             if self.device_mode_active() {
                 self.paint_device_frame(backend, shell.stage);
             } else {
-                self.paint_editor_play_stage(backend, shell.stage, self.preview_canvas_camera());
+                self.paint_native_play_canvas(backend, shell.stage);
             }
             self.paint_preview_switcher(backend, shell.stage);
             self.paint_screen_switcher(backend, shell.stage);
@@ -142,6 +159,17 @@ impl WidgetHostNative {
             fullscreen,
             ui.theme_mode == op_editor_core::ThemeMode::Dark,
         );
+    }
+
+    fn paint_native_play_canvas(&self, frame: &mut NativeFrameBackend<'_>, stage: Rect) {
+        if let Some(session) = self.play_session() {
+            session.paint_editor_canvas_scene(
+                frame,
+                stage,
+                self.preview_canvas_camera(),
+                self.now_ms,
+            );
+        }
     }
 
     /// Jump to the first (`last = false`) or last board — Home / End.

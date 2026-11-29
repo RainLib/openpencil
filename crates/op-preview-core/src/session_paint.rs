@@ -1,15 +1,15 @@
 //! Preview scene overlay + paint impls for [`PreviewSession`].
 //!
 //! Split out of `preview/mod.rs` (the crate spine) so no file exceeds the
-//! repo's 800-line-per-file cap. Owns `paint_scene` — the design-scene
+//! repo's 800-line-per-file cap. Owns the design-scene
 //! paint pass with live runtime widget values overlaid and a focus caret on
 //! top — plus the overlay walkers (`overlay_runtime_state` /
 //! `overlay_node`), the caret paint, and the
 //! contrast-derived caret color helper. Typed binding/scroll application
 //! lives in `binding_overlay.rs`.
 //!
-//! `paint_scene` is the public entry; `overlay_runtime_state` and
-//! `paint_focus_caret` are `pub(crate)` so the sibling `present` /
+//! The stage entry points are in `canvas_stage`. `overlay_runtime_state`
+//! and `paint_focus_caret` are `pub(crate)` so the sibling `present` /
 //! `transition` / `app_mode` modules reuse the exact same overlay for
 //! framed / animated rendering, and the render tests can walk it.
 
@@ -30,9 +30,9 @@ use op_editor_ui::widgets::canvas_viewport_paint::paint_scene_nodes_with_stroke_
 use op_editor_ui::widgets::{paint_scene_page_without_video_badge, PaintCx};
 use op_editor_ui::{Color, Point2D, Rect, RenderBackend};
 
-use crate::scene_helpers::apply_widget_state;
 use crate::session::PreviewSession;
 use crate::transition::TransitionViewport;
+use crate::{scene_helpers::apply_widget_state, PlayCanvasSceneTarget};
 
 /// A video poster that a web preview host should mount as a DOM media
 /// element. The scene remains the source of truth for geometry; this DTO
@@ -92,27 +92,9 @@ impl PreviewSession {
             .is_some_and(|ancestor| subtree_contains(ancestor, node_id))
     }
 
-    /// Paint the live preview by rendering the session's own design
-    /// `LayoutScene` (built from the promoted document) with the current
-    /// widget runtime state overlaid, then a focus caret on top.
-    /// `canvas_region` is the screen-space canvas rect (clip + transform
-    /// origin); `pan` / `zoom` come from the editor viewport. The scene
-    /// paints through the SAME painter the design canvas uses, so preview
-    /// is pixel-identical plus live.
-    pub fn paint_scene(
+    pub(crate) fn paint_scene_on_target(
         &self,
-        backend: &mut dyn RenderBackend,
-        canvas_region: Rect,
-        pan: (f32, f32),
-        zoom: f32,
-        now_ms: u64,
-    ) {
-        self.paint_scene_for_output(backend, canvas_region, pan, zoom, now_ms, false);
-    }
-
-    pub(crate) fn paint_scene_for_output(
-        &self,
-        backend: &mut dyn RenderBackend,
+        target: &mut dyn PlayCanvasSceneTarget,
         canvas_region: Rect,
         pan: (f32, f32),
         zoom: f32,
@@ -155,8 +137,10 @@ impl PreviewSession {
             ),
         };
         if let Some(transition) = self.active_screen_transition() {
+            // Transition snapshots own their clips and possibly different
+            // cameras. The ordinary Canvas content scope does not cover them.
             self.paint_screen_transition(
-                backend,
+                target.backend_mut(),
                 transition,
                 page,
                 None,
@@ -170,12 +154,11 @@ impl PreviewSession {
             return;
         }
         let _sample = self.begin_shader_sample();
+        let backend = target.backend_mut();
         backend.save();
         backend.clip_rect(canvas_region);
-        {
-            let mut cx = PaintCx {
-                backend: &mut *backend,
-            };
+        target.paint_scene_content(zoom, &mut |backend| {
+            let mut cx = PaintCx { backend };
             // Only a static editor stage uses the authored projection. The
             // promoted/routed or animated runtime can apply its own styles.
             if editor_play && std::ptr::eq(scene, &self.scene) && !self.is_app_mode() {
@@ -198,7 +181,8 @@ impl PreviewSession {
             } else {
                 paint_scene_page_without_video_badge(&mut cx, page, viewport_origin, zoom, cull);
             }
-        }
+        });
+        let backend = target.backend_mut();
         self.paint_focus_caret(
             backend,
             scene,
