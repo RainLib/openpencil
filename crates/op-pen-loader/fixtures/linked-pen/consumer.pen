@@ -1,6 +1,7 @@
 {
   "version": "2.26",
   "imports": {"v": "./v.lib.pen", "alt": "kits/alt.lib.pen"},
+  "futureDocument": {"precision": 0.123456789012345678901, "label": "\u00e9"},
   "themes": {"Theme": ["Day", "Night"]},
   "variables": {
     "surface": {"type": "color", "value": "#FDF1CA"},
@@ -12,12 +13,15 @@
         "theme": {"v:Theme": "Night", "Theme": "Night"},
         "children": [
           {"type": "ref", "id": "v-night", "ref": "v:card", "x": 12, "y": 10, "width": 136,
-            "descendants": {"v:caption": {"content": "Keep my note", "fill": "$ink"}}},
+            "descendants": {"v:caption": {"content": "Keep my note", "fill": "$ink"}},
+            "futureInstance": {"mode": "passthrough", "flags": [false, null]}},
           {"type": "ref", "id": "alt-card", "ref": "alt:card", "x": 168, "y": 10},
           {"type": "ref", "id": "v-day", "ref": "v:card", "y": 70, "theme": {"v:Theme": "Day"}},
           {"type": "frame", "id": "card", "reusable": true, "x": 168, "y": 70,
             "width": 90, "height": 40, "fill": "$surface"},
-          {"type": "ref", "id": "local-card", "ref": "card", "x": 278, "y": 70}
+          {"type": "ref", "id": "local-card", "ref": "card", "x": 278, "y": 70},
+          {"type": "text", "id": "local-note", "x": 12, "y": 142, "fontSize": 12,
+            "content": "Draft \u006eote", "fill": "$ink", "futureText": {"tracks": [3, 2, 1]}}
         ]}
     ]}
   ]

@@ -1,0 +1,423 @@
+//! Write a narrow set of authored changes to native Pen bytes. The typed
+//! canvas projection and its imported state never enter this path.
+
+use std::borrow::Cow;
+use std::collections::BTreeMap;
+use std::fmt;
+use std::ops::Range;
+
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::value::RawValue;
+
+use super::{qualified_target, valid_id, LinkedPenDocument, MAX_DOCUMENT_BYTES};
+
+/// Edits to real consumer layers, addressed by their native, unqualified IDs.
+/// One edit per layer is allowed in a batch.
+#[derive(Clone, Copy, Debug)]
+pub enum LinkedPenEdit<'a> {
+    /// Move and/or rename an authored linked instance itself, not a descendant.
+    /// Position writes native parent-local `x` and `y` without changing layout.
+    /// The exact qualified target guards against a stale alias or component ID.
+    UpdateReference {
+        instance_id: &'a str,
+        expected_target: &'a str,
+        position: Option<(f64, f64)>,
+        name: Option<&'a str>,
+    },
+    /// Replace a consumer-owned text layer's plain content, not rich text or
+    /// content supplied through an instance.
+    SetLocalText { node_id: &'a str, content: &'a str },
+}
+
+impl<'a> LinkedPenEdit<'a> {
+    fn id(self) -> &'a str {
+        match self {
+            Self::UpdateReference { instance_id, .. } => instance_id,
+            Self::SetLocalText { node_id, .. } => node_id,
+        }
+    }
+}
+
+impl<'a> LinkedPenDocument<'a> {
+    /// Read a unique authored instance's exact qualified target. This validates
+    /// the declared alias, not the availability or contents of its library.
+    pub fn authored_reference_target(
+        &self,
+        instance_id: &str,
+    ) -> Result<String, LinkedPenEditError> {
+        let layers = self.find_layers([instance_id])?;
+        self.reference_target(instance_id, layers[instance_id])
+    }
+
+    /// Validate and serialize a batch against the original native consumer.
+    /// All unedited bytes are copied verbatim. Empty and no-op batches borrow
+    /// the input. On error there is no partial result and the input is unchanged.
+    ///
+    /// A host must start each batch from its current authored bytes, translate
+    /// supported commands using authored IDs and parent-local coordinates, and
+    /// use the result as its next authored revision. Reparse that revision to
+    /// rebuild paint separately. There is deliberately no conversion from a
+    /// canonical editor snapshot or a paint projection: both can lose native
+    /// properties and the manifest. No source bindings are needed here.
+    pub fn apply_authored_edits(
+        &self,
+        edits: &[LinkedPenEdit<'_>],
+    ) -> Result<Cow<'a, [u8]>, LinkedPenEditError> {
+        if edits.is_empty() {
+            return Ok(Cow::Borrowed(self.authored));
+        }
+
+        let layers = self.find_layers(edits.iter().map(|edit| edit.id()))?;
+        let mut output = EditOutput::new(self.authored);
+        for &edit in edits {
+            let id = edit.id();
+            let layer = layers[id];
+            let anchor = layer.id.expect("matched layer has an authored id");
+            match edit {
+                LinkedPenEdit::UpdateReference {
+                    expected_target,
+                    position,
+                    name,
+                    ..
+                } => {
+                    let target = self.reference_target(id, layer)?;
+                    if target != expected_target {
+                        return Err(LinkedPenEditError::TargetChanged {
+                            id: id.into(),
+                            expected: expected_target.into(),
+                            actual: target,
+                        });
+                    }
+                    if let Some((x, y)) = position {
+                        if !x.is_finite() || !y.is_finite() {
+                            return Err(LinkedPenEditError::InvalidPosition { id: id.into() });
+                        }
+                        output.set::<f64, _>(id, anchor, "x", layer.x, &x)?;
+                        output.set::<f64, _>(id, anchor, "y", layer.y, &y)?;
+                    }
+                    if let Some(name) = name {
+                        output.set_text(id, anchor, "name", layer.name, name)?;
+                    }
+                }
+                LinkedPenEdit::SetLocalText { content, .. } => {
+                    if string(layer.kind).as_deref() != Some("text") {
+                        return Err(LinkedPenEditError::NotLocalText { id: id.into() });
+                    }
+                    output.set_text(id, anchor, "content", layer.content, content)?;
+                }
+            }
+        }
+        output.finish()
+    }
+
+    fn reference_target(
+        &self,
+        id: &str,
+        layer: RawLayer<'_>,
+    ) -> Result<String, LinkedPenEditError> {
+        let target = string(layer.target).unwrap_or_default();
+        let (alias, _) = qualified_target(&target)
+            .filter(|_| string(layer.kind).as_deref() == Some("ref"))
+            .ok_or_else(|| LinkedPenEditError::NotLinkedReference { id: id.into() })?;
+        if self.imports.source(alias).is_none() {
+            return Err(LinkedPenEditError::UndeclaredAlias {
+                id: id.into(),
+                alias: alias.into(),
+            });
+        }
+        Ok(target)
+    }
+
+    fn find_layers<'id>(
+        &self,
+        ids: impl IntoIterator<Item = &'id str>,
+    ) -> Result<BTreeMap<&'id str, RawLayer<'a>>, LinkedPenEditError> {
+        if self.imports.0.is_empty() {
+            return Err(LinkedPenEditError::NotLinkedConsumer);
+        }
+        let mut matches = BTreeMap::new();
+        for id in ids {
+            if !valid_id(id) {
+                return Err(LinkedPenEditError::InvalidLayerId { id: id.into() });
+            }
+            if matches.insert(id, None).is_some() {
+                return Err(LinkedPenEditError::DuplicateEdit { id: id.into() });
+            }
+        }
+
+        let tree: RawTree<'a> = serde_json::from_slice(self.authored)?;
+        let mut pending = array(tree.children)?;
+        for page in array(tree.pages)? {
+            if page.get().starts_with('{') {
+                let page: RawTree<'a> = serde_json::from_str(page.get())?;
+                pending.extend(array(page.children)?);
+            }
+        }
+        while let Some(raw) = pending.pop() {
+            if !raw.get().starts_with('{') {
+                continue;
+            }
+            let layer: RawLayer<'a> = serde_json::from_str(raw.get())?;
+            if let Some(id) = string(layer.id) {
+                if let Some(found) = matches.get_mut(id.as_str()) {
+                    if found.replace(layer).is_some() {
+                        return Err(LinkedPenEditError::AmbiguousLayer { id });
+                    }
+                }
+            }
+            // Neither inline ref children nor descendants are authoring targets.
+            if string(layer.kind).is_some_and(|kind| kind != "ref") {
+                pending.extend(array(layer.children)?);
+            }
+        }
+        matches
+            .into_iter()
+            .map(|(id, layer)| {
+                layer
+                    .map(|layer| (id, layer))
+                    .ok_or_else(|| LinkedPenEditError::LayerNotFound { id: id.into() })
+            })
+            .collect()
+    }
+}
+
+// Read only structural and editable fields. Keep values as borrowed slices
+// so the writer does not have to round-trip even unknown JSON number spellings,
+// escapes, key order, or fields inside an unsupported layer.
+#[derive(Deserialize)]
+struct RawTree<'a> {
+    #[serde(borrow)]
+    children: Option<&'a RawValue>,
+    #[serde(borrow)]
+    pages: Option<&'a RawValue>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+struct RawLayer<'a> {
+    #[serde(borrow)]
+    id: Option<&'a RawValue>,
+    #[serde(borrow, rename = "type")]
+    kind: Option<&'a RawValue>,
+    #[serde(borrow, rename = "ref")]
+    target: Option<&'a RawValue>,
+    #[serde(borrow)]
+    children: Option<&'a RawValue>,
+    #[serde(borrow, default, deserialize_with = "present")]
+    x: Option<&'a RawValue>,
+    #[serde(borrow, default, deserialize_with = "present")]
+    y: Option<&'a RawValue>,
+    #[serde(borrow, default, deserialize_with = "present")]
+    name: Option<&'a RawValue>,
+    #[serde(borrow, default, deserialize_with = "present")]
+    content: Option<&'a RawValue>,
+}
+
+fn present<'de: 'a, 'a, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<&'a RawValue>, D::Error> {
+    // An explicit null still has a field to replace, not an insertion point.
+    <&RawValue>::deserialize(deserializer).map(Some)
+}
+
+fn string(raw: Option<&RawValue>) -> Option<String> {
+    serde_json::from_str(raw?.get()).ok()
+}
+
+fn array(raw: Option<&RawValue>) -> Result<Vec<&RawValue>, serde_json::Error> {
+    match raw {
+        Some(raw) if raw.get().starts_with('[') => serde_json::from_str(raw.get()),
+        _ => Ok(Vec::new()),
+    }
+}
+
+struct EditOutput<'a> {
+    original: &'a [u8],
+    splices: Vec<(Range<usize>, Vec<u8>)>,
+    removed: usize,
+    inserted: usize,
+}
+
+impl<'a> EditOutput<'a> {
+    fn new(original: &'a [u8]) -> Self {
+        Self {
+            original,
+            splices: Vec::new(),
+            removed: 0,
+            inserted: 0,
+        }
+    }
+
+    fn set_text(
+        &mut self,
+        id: &str,
+        anchor: &'a RawValue,
+        key: &'static str,
+        current: Option<&'a RawValue>,
+        value: &str,
+    ) -> Result<(), LinkedPenEditError> {
+        if value.len() > MAX_DOCUMENT_BYTES {
+            return Err(LinkedPenEditError::SizeLimit);
+        }
+        self.set::<String, _>(id, anchor, key, current, value)
+    }
+
+    fn set<T, U>(
+        &mut self,
+        id: &str,
+        anchor: &'a RawValue,
+        key: &'static str,
+        current: Option<&'a RawValue>,
+        value: &U,
+    ) -> Result<(), LinkedPenEditError>
+    where
+        T: DeserializeOwned + PartialEq<U>,
+        U: ?Sized + Serialize,
+    {
+        let mut encoded = Vec::new();
+        let range = if let Some(raw) = current {
+            let before: Option<T> = serde_json::from_str(raw.get())
+                .map_err(|_| LinkedPenEditError::UnsupportedProperty { id: id.into(), key })?;
+            if before.as_ref().is_some_and(|old| old == value) {
+                return Ok(());
+            }
+            self.span(raw)
+        } else {
+            // Insert after the existing id value. There is already an object
+            // member to precede the comma, even if id was the last member.
+            let after_id = self.span(anchor).end;
+            encoded = format!(",\"{key}\":").into_bytes();
+            after_id..after_id
+        };
+        serde_json::to_writer(&mut encoded, value)?;
+        self.inserted += encoded.len();
+        if self.inserted > MAX_DOCUMENT_BYTES {
+            return Err(LinkedPenEditError::SizeLimit);
+        }
+        self.removed += range.len();
+        self.splices.push((range, encoded));
+        Ok(())
+    }
+
+    fn span(&self, raw: &'a RawValue) -> Range<usize> {
+        // All RawValues come from serde's borrowed deserializer reading
+        // original or a subslice of it. No offset is supplied by the caller.
+        let literal = raw.get().as_bytes();
+        let start = literal.as_ptr().addr() - self.original.as_ptr().addr();
+        let end = start + literal.len();
+        debug_assert_eq!(self.original.get(start..end), Some(literal));
+        start..end
+    }
+
+    fn finish(mut self) -> Result<Cow<'a, [u8]>, LinkedPenEditError> {
+        if self.splices.is_empty() {
+            return Ok(Cow::Borrowed(self.original));
+        }
+        let size = self.original.len() - self.removed + self.inserted;
+        if size > MAX_DOCUMENT_BYTES {
+            return Err(LinkedPenEditError::SizeLimit);
+        }
+
+        // Stable ordering retains the order of several absent fields inserted
+        // at one anchor. Existing values in different fields do not overlap.
+        self.splices.sort_by_key(|(range, _)| range.start);
+        let mut bytes = Vec::with_capacity(size);
+        let mut cursor = 0;
+        for (range, encoded) in self.splices {
+            bytes.extend_from_slice(&self.original[cursor..range.start]);
+            bytes.extend_from_slice(&encoded);
+            cursor = range.end;
+        }
+        bytes.extend_from_slice(&self.original[cursor..]);
+        Ok(Cow::Owned(bytes))
+    }
+}
+
+#[derive(Debug)]
+pub enum LinkedPenEditError {
+    NotLinkedConsumer,
+    InvalidLayerId {
+        id: String,
+    },
+    DuplicateEdit {
+        id: String,
+    },
+    LayerNotFound {
+        id: String,
+    },
+    AmbiguousLayer {
+        id: String,
+    },
+    NotLinkedReference {
+        id: String,
+    },
+    UndeclaredAlias {
+        id: String,
+        alias: String,
+    },
+    TargetChanged {
+        id: String,
+        expected: String,
+        actual: String,
+    },
+    NotLocalText {
+        id: String,
+    },
+    InvalidPosition {
+        id: String,
+    },
+    UnsupportedProperty {
+        id: String,
+        key: &'static str,
+    },
+    SizeLimit,
+    Json(serde_json::Error),
+}
+
+impl fmt::Display for LinkedPenEditError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotLinkedConsumer => f.write_str("expected an authored Pen import manifest"),
+            Self::InvalidLayerId { id } => write!(f, "invalid authored layer id {id:?}"),
+            Self::DuplicateEdit { id } => write!(f, "more than one edit for Pen layer {id:?}"),
+            Self::LayerNotFound { id } => write!(f, "no authored Pen layer {id:?}"),
+            Self::AmbiguousLayer { id } => write!(f, "ambiguous authored Pen layer {id:?}"),
+            Self::NotLinkedReference { id } => write!(f, "{id:?} is not a qualified Pen reference"),
+            Self::UndeclaredAlias { id, alias } => {
+                write!(f, "Pen reference {id:?} uses undeclared alias {alias:?}")
+            }
+            Self::TargetChanged {
+                id,
+                expected,
+                actual,
+            } => {
+                write!(
+                    f,
+                    "Pen reference {id:?} targets {actual:?}, not {expected:?}"
+                )
+            }
+            Self::NotLocalText { id } => write!(f, "{id:?} is not a local Pen text layer"),
+            Self::InvalidPosition { id } => write!(f, "position of {id:?} must be finite"),
+            Self::UnsupportedProperty { id, key } => {
+                write!(f, "cannot overwrite the authored {key:?} value on {id:?}")
+            }
+            Self::SizeLimit => f.write_str("edited Pen document exceeds the byte limit"),
+            Self::Json(err) => write!(f, "cannot edit the authored Pen JSON: {err}"),
+        }
+    }
+}
+
+impl std::error::Error for LinkedPenEditError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Json(err) => Some(err),
+            _ => None,
+        }
+    }
+}
+
+impl From<serde_json::Error> for LinkedPenEditError {
+    fn from(error: serde_json::Error) -> Self {
+        Self::Json(error)
+    }
+}

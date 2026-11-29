@@ -4,6 +4,8 @@ These are original, asset-free test files. They use the same separation as the o
 
 The two libraries both define `card`, `caption`, `Theme`, `surface` and `ink`. The consumer has its own `card`, `Theme`, `surface` and `ink`. The integration tests exercise the standard scene adapter with the linked projection and verify distinct fills, qualified theme inheritance, and a retained text and paint override. Editing only the in-memory bytes for `v.lib.pen` changes the inherited fill and font size after reopening the byte-identical consumer. No source page, component definition, or variable is added to the consumer.
 
+R163 also moves and renames the authored `v-night` instance and edits the consumer's own `local-note` text. The `future*` fields are opaque preservation sentinels. The saved fixture differs only in the requested value spans and the inserted name. Both aliases and the descendant overrides persist, and reopening with a changed `v` source updates just that library's inheritance.
+
 ## Reuse and verification
 
 Run in the integration worktree with its existing `CARGO_TARGET_DIR`.
@@ -18,8 +20,10 @@ URI handling is lexical only. Plain downward relative paths and an optional lead
 
 This slice projects one library edge with static reusable source subtrees, direct instance props and partial overrides on qualified descendant IDs. Nested source refs, transitive imports, variants, slot/children replacements, links in local refs' descendant override payloads, source-relative assets and scripts are outside this slice. Unavailable refs in the projected child tree are omitted from paint and reported by instance and target. They are unchanged in the authored bytes. Stale or wrong-alias override keys are reported rather than applied to a same-ID child from another source.
 
-## Remaining host seam
+## Authored editing and the remaining host seam
 
 Existing File Open continues through `load_canonical_with_compatibility`. It diagnoses known external refs as `ExternalComponentNotLoaded`, keeps their typed targets and override keys, and the ordinary renderer has no source lookup. The underlying `PenDocument` does not store `imports`, and its `RefNode` cannot retain native direct props such as `width`. The integration test documents both bypasses. This change does not alter typed Save, attach a watcher, or change the desktop/web host paths.
 
-Keep the raw consumer or a lossless authored model separate from the paint document. `authored_bytes()` is only an exact **no-edit** round trip, not a writer for edited links. Future host wiring needs session-scoped sources, invalidation on explicit reload, stable mapping from virtual child IDs to authored override keys, and a save path that retains the consumer's native fields. Never put the paint projection into editor state, undo snapshots, or a saved file. Local kit merge remains a separate, copying operation.
+Start from the current native consumer bytes with `LinkedPenDocument::parse`. `authored_reference_target(id)` looks up a real instance and validates its declared alias without opening the source. Translate the supported actions to `LinkedPenEdit::UpdateReference` (parent-local `x`/`y` and/or name, guarded by the exact target) and `LinkedPenEdit::SetLocalText` (plain text). `apply_authored_edits` validates an entire batch of at most one edit per layer and returns bytes for the next authored revision. It borrows the original for an empty or unchanged batch. It does not traverse a ref's inline children or override payloads for editable targets. Save the resulting authored bytes and reparse them to rebuild the separate paint projection with session-scoped sources.
+
+There is no general `PenDocument`-to-native reconciliation. The tests show that ordinary typed Save drops `imports` and `RefNode` direct `width`, and that neither canonical Open nor the paint snapshot is an authored base. A future host must route supported edits, save, and undo/redo through the authored revision rather than a canonical snapshot. Source access, reload UI, virtual-descendant editing and host File Open/Save wiring remain out of scope. Local kit merge remains a separate, copying operation.

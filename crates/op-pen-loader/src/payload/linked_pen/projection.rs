@@ -4,8 +4,8 @@ use serde_json::{Map, Value};
 
 use super::styles::{layer_theme, ScopedStyles, StyleScope, Theme};
 use super::{
-    valid_id, LinkedPenError, LinkedPenIssue, LinkedReferenceProblem as Problem, PenImportManifest,
-    Source,
+    qualified_target, valid_id, LinkedPenError, LinkedPenIssue, LinkedReferenceProblem as Problem,
+    PenImportManifest, Source,
 };
 
 const MAX_PROJECTION_BYTES: usize = 32 * 1024 * 1024;
@@ -120,10 +120,7 @@ impl Projector<'_, '_> {
         target: &str,
         theme: &Theme,
     ) -> Result<Value, Problem> {
-        let (alias, component_id) = target.split_once(':').ok_or(Problem::InvalidTarget)?;
-        if !valid_id(alias) || !valid_id(component_id) {
-            return Err(Problem::InvalidTarget);
-        }
+        let (alias, component_id) = qualified_target(target).ok_or(Problem::InvalidTarget)?;
         if !valid_id(id) {
             return Err(Problem::InvalidLayerId);
         }

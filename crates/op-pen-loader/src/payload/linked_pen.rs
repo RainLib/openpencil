@@ -1,8 +1,11 @@
-//! In-memory projection of linked native Pen libraries. This is separate from
-//! the local design-kit merge and does not change normal File Open/Save.
+//! Authored edits and a separate in-memory canvas projection for linked
+//! native Pen libraries. This does not change normal File Open/Save.
 
+mod authoring;
 mod projection;
 mod styles;
+
+pub use authoring::{LinkedPenEdit, LinkedPenEditError};
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -84,6 +87,12 @@ fn valid_id(id: &str) -> bool {
         && !id.chars().any(|ch| ch.is_whitespace() || ch.is_control())
 }
 
+fn qualified_target(target: &str) -> Option<(&str, &str)> {
+    target
+        .split_once(':')
+        .filter(|(alias, component)| valid_id(alias) && valid_id(component))
+}
+
 fn portable_uri(uri: &str) -> bool {
     // Accept a literal downward relative path with optional `./`. Do not
     // guess at URI decoding, Windows paths, or parent-directory grants.
@@ -103,8 +112,8 @@ struct PenWire {
     body: Map<String, Value>,
 }
 
-/// An authored Pen file and its import manifest. No canonical typed save
-/// path is implied: the current `PenDocument` has no `imports` field.
+/// An authored Pen file and its import manifest. Edit this source with
+/// [`Self::apply_authored_edits`], not by serializing a `PenDocument`.
 pub struct LinkedPenDocument<'a> {
     authored: &'a [u8],
     imports: PenImportManifest,

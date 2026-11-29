@@ -7,12 +7,23 @@ use op_pen_loader::payload::linked_pen::{
 use op_pen_loader::PenDevImportIssue;
 use serde_json::{json, Value};
 
+#[path = "linked_pen/authoring.rs"]
+mod authoring;
+
 const CONSUMER: &[u8] = include_bytes!("../fixtures/linked-pen/consumer.pen");
 const V: &[u8] = include_bytes!("../fixtures/linked-pen/v.lib.pen");
 const ALT: &[u8] = include_bytes!("../fixtures/linked-pen/kits/alt.lib.pen");
 
 fn both(v: &[u8]) -> BTreeMap<&'static str, &[u8]> {
     BTreeMap::from([("v", v), ("alt", ALT)])
+}
+
+fn updated_v() -> Vec<u8> {
+    let mut source: Value = serde_json::from_slice(V).unwrap();
+    source["variables"]["surface"]["value"][2]["value"] = json!("#294A6B");
+    source["variables"]["label-size"]["value"] = json!(19);
+    source["children"][0]["children"][0]["children"][0]["content"] = json!("New source caption");
+    serde_json::to_vec(&source).unwrap()
 }
 
 fn scene(projection: &LinkedPenProjection) -> LayoutScene {
@@ -121,13 +132,6 @@ fn reopen_reuses_links_and_updated_source_inheritance_without_moving_overrides()
         );
     }
 
-    let mut edited_source: Value = serde_json::from_slice(V).unwrap();
-    edited_source["variables"]["surface"]["value"][2]["value"] = json!("#294A6B");
-    edited_source["variables"]["label-size"]["value"] = json!(19);
-    edited_source["children"][0]["children"][0]["children"][0]["content"] =
-        json!("New source caption");
-    let edited_source = serde_json::to_vec(&edited_source).unwrap();
-
     let saved = consumer.authored_bytes();
     assert_eq!(saved, CONSUMER, "exact no-edit round trip");
     let saved_json: Value = serde_json::from_slice(saved).unwrap();
@@ -143,7 +147,7 @@ fn reopen_reuses_links_and_updated_source_inheritance_without_moving_overrides()
 
     let reopened = LinkedPenDocument::parse(saved).expect("reopen unchanged consumer");
     let after = reopened
-        .project_for_canvas(&both(&edited_source), &BTreeMap::new())
+        .project_for_canvas(&both(&updated_v()), &BTreeMap::new())
         .expect("updated projection");
     assert!(after.diagnostics.is_empty(), "{:?}", after.diagnostics);
     let after = scene(&after);
