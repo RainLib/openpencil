@@ -104,3 +104,25 @@ and inserts a real Ref in a clean reopen of the downloaded copy. The full
 mounted CanvasKit replay and mounted embed/text/normal boot regressions
 still require the coordinator's candidate build. Nothing ran on the
 stable preview or staging directory.
+
+## Integrated product candidate
+
+`c06c8dad0` was verified in the optimization candidate that also contains
+`3cd4fa7a4`. Six Web Rust library tests, six native bundled regressions,
+the Web model reconciliation case and seven Save payload cases passed in
+the fixed Cargo target. The CanvasKit Wasm passes the original 6 MiB gate
+at 6,236,758 gzip bytes. Both Wasm modules had zero `env.*` imports.
+
+Real Chrome opened the catalogue at **1280 × 1130 CSS px, DPR 1, 40%**.
+The original bound tab held its selected layer and an unsaved nudge at
+x=26 while the new view opened and reloaded. The library made zero daemon
+API requests. Its comment commit was observed in IndexedDB before a
+new document loader restored the note. Save As downloaded an editable
+copy without the note. A second daemon and browser mounted that copy,
+searched the actual component origin and inserted a real Ref. The
+previously open original separately saved its nudge to the same file.
+An invalid asset produced the load-error view without a fallback editor.
+
+[Opening capture](library-opening.png) ·
+[Components and local comment capture](components-comments.png) ·
+[Exact candidate and interaction receipt](product-receipt.json).

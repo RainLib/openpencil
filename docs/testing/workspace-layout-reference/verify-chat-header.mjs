@@ -151,9 +151,9 @@ async function replay(b, base, file, width, height) {
     await isOpen(sessions, true);
     await find(newChat);
     assert.deepEqual((await find('Comments', 'group')).box, dock);
-    await click('Resolved', 'button');
+    await click('Resolved', 'tab');
     assert.equal((await find(historyTab)).pressed, 'true', 'right-dock input does not dismiss history');
-    await click('Open', 'button');
+    await click('Open', 'tab');
     await shot('history-comments');
     await b.key('Escape');
     await isOpen(sessions, false);

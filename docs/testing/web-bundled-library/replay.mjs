@@ -3,16 +3,17 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {copyFile, mkdir, mkdtemp, readFile, realpath, readdir, rm} from 'node:fs/promises';
+import {copyFile, mkdir, mkdtemp, readFile, realpath, readdir, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {join, resolve} from 'node:path';
 import {createInterface} from 'node:readline';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
 import {until, withChrome} from '../../../tools/replay-layer-tree-browser.mjs';
 import {bootStatus, byId, byLabel, nodes, openTab, point} from './browser.mjs';
 
-assert.ok(process.argv.length === 4, 'node replay.mjs /path/to/op-host-web-server /path/to/staged/pkg');
+assert.ok(process.argv.length === 4 || process.argv.length === 5,
+  'node replay.mjs /path/to/op-host-web-server /path/to/staged/pkg [OUTPUT]');
 const daemon = await realpath(process.argv[2]);
 const pkg = await realpath(process.argv[3]);
 const repo = fileURLToPath(new URL('../../..', import.meta.url));
@@ -26,6 +27,7 @@ const original = join(scratch, 'original.op');
 const downloads = join(scratch, 'downloads');
 const note = 'Local browser review fixture, not file content';
 const copyName = 'OpenPencil Starter Copy.op';
+const output = process.argv[4] && resolve(process.argv[4]);
 
 async function withDaemon(file, use) {
   const config = await mkdtemp(join(scratch, 'config-'));
@@ -34,7 +36,7 @@ async function withDaemon(file, use) {
       OPENPENCIL_WEB_BUNDLE_DIR: pkg,
       OPENPENCIL_CANVASKIT_DIR: join(repo, 'crates/op-host-web/assets/canvaskit'),
       OPENPENCIL_PERSIST_WEB_CREDENTIALS_SERVER: '0',
-    }, stdio: ['ignore', 'pipe', 'inherit']});
+    }, stdio: ['pipe', 'pipe', 'inherit']});
   try {
     const {port} = await new Promise((resolve, reject) => {
       createInterface({input: child.stdout}).once('line', line => {
@@ -47,8 +49,15 @@ async function withDaemon(file, use) {
     return await use(`http://127.0.0.1:${port}`);
   } finally {
     if (child.exitCode === null && !child.signalCode && child.pid) {
-      child.kill();
-      await Promise.race([new Promise(done => child.once('exit', done)), delay(1000)]);
+      // Managed daemons stop on stdin EOF. Keep the pipe open for the whole
+      // session, including while Chrome attaches to the openerless tab.
+      const exit = new Promise(done => child.once('exit', done));
+      child.stdin.end();
+      await Promise.race([exit, delay(500)]);
+      if (child.exitCode === null && !child.signalCode) {
+        child.kill();
+        await Promise.race([exit, delay(1000)]);
+      }
     }
   }
 }
@@ -69,12 +78,33 @@ async function assertNoDaemon(tab) {
   return resources;
 }
 
+async function waitForLocalNote(tab, text) {
+  await until(() => tab.js(`(async () => {
+    const module = performance.getEntriesByType('resource')
+      .find(entry => new URL(entry.name).pathname.endsWith('/web_bundled_comments.js'));
+    return !!module && ((await (await import(module.name)).readBundledComments()) || '')
+      .includes(${JSON.stringify(text)});
+  })()`), 'confirmed IndexedDB comment commit', 10000);
+}
+
+async function reloadReady(tab) {
+  const loader = async () => (await tab.cdp('Page.getFrameTree')).frameTree.frame.loaderId;
+  const before = await loader();
+  await tab.cdp('Page.reload');
+  await until(async () => (await loader()) !== before, 'new document loader', 12000);
+  await until(async () => await bootStatus(tab).catch(() => null) === 'ok', 'cold library reload', 22000);
+}
+
 async function mount(tab, base) {
   await tab.cdp('Network.setBlockedURLs', {urls: ['https://*']});
   // Chrome opens the next tab in this same disposable window. Arm its
   // initial CSS area before File activation, not after the catalog camera.
   const {windowId} = await tab.cdp('Browser.getWindowForTarget');
   await tab.cdp('Browser.setWindowBounds', {windowId, bounds: {width: 1280, height: 1130}});
+  const chromeHeight = await tab.js('Math.max(0, outerHeight - innerHeight)');
+  if (chromeHeight > 0 && chromeHeight < 180) {
+    await tab.cdp('Browser.setWindowBounds', {windowId, bounds: {width: 1280, height: 1130 + chromeHeight}});
+  }
   await tab.size(1280, 1130, 1);
   await tab.cdp('Page.navigate', {url: base + '/?locale=en-US'});
   await until(async () => await bootStatus(tab) === 'ok', 'mounted CanvasKit editor', 22000);
@@ -87,8 +117,10 @@ async function fileRow(tab, label) {
 }
 
 async function searchTable(tab, readOnly) {
+  await tab.cdp('Page.bringToFront');
   await tab.click(point(await byId(tab, 1013))); // Real Components tab
   await tab.click(point(await byLabel(tab, 'Search components')));
+  await until(() => tab.js("document.activeElement.id === 'op-ime-input'"), 'component search IME focus');
   await tab.cdp('Input.insertText', {text: 'Records table'});
   return byLabel(tab, (readOnly ? '' : 'Insert instance: ') + 'Tables / Records table', 'button');
 }
@@ -99,10 +131,14 @@ function walk(nodes) {
 
 try {
   await mkdir(downloads);
+  if (output) await mkdir(output, {recursive: true});
   await copyFile(join(repo, 'docs/testing/fixtures/editor-left-assets.op'), original);
   const originalBytes = await readFile(original);
   const result = await withDaemon(original, base => withChrome(async root => {
     await mount(root, base);
+    const servedWasm = Buffer.from(await (await fetch(base + '/pkg/op_host_web_bg.wasm')).arrayBuffer());
+    const editorSha256 = archiveSha(servedWasm);
+    assert.equal(editorSha256, archiveSha(await readFile(join(pkg, 'op_host_web_bg.wasm'))));
     const row = await byLabel(root, 'Unrelated rectangle', 'treeitem');
     const before = await live(base);
     await root.click(point(row));
@@ -118,6 +154,7 @@ try {
     await fileRow(root, 'Open bundled library');
     const dest = base + '/?openpencil-library=starter&locale=en-US';
     const library = await openTab(root.debugPort, url => url === dest);
+    let libraryViewport;
     try {
       await library.cdp('Network.setBlockedURLs', {urls: ['https://*']});
       await until(async () => await bootStatus(library) === 'ok', 'mounted bundled library', 22000);
@@ -125,6 +162,12 @@ try {
       assert.match(await library.js('document.title'), /Starter \(read-only\)/);
       const resources = await assertNoDaemon(library);
       assert.ok(resources.includes(archivePath), 'the archive was fetched, not embedded');
+      libraryViewport = {size: await library.js('[innerWidth, innerHeight, devicePixelRatio]'),
+        zoom: (await byId(library, 43510)).label};
+      if (output) {
+        const shot = await library.cdp('Page.captureScreenshot', {format: 'png', captureBeyondViewport: false});
+        await writeFile(join(output, 'library-opening.png'), Buffer.from(shot.data, 'base64'));
+      }
 
       const component = await searchTable(library, true);
       assert.equal(component.disabled, 'true');
@@ -139,6 +182,11 @@ try {
       await library.key('Enter');
       await byLabel(library, note, 'button');
       await byLabel(library, 'Only in this browser profile');
+      await waitForLocalNote(library, note);
+      if (output) {
+        const shot = await library.cdp('Page.captureScreenshot', {format: 'png', captureBeyondViewport: false});
+        await writeFile(join(output, 'library-components-comments.png'), Buffer.from(shot.data, 'base64'));
+      }
 
       await library.cdp('Page.setDownloadBehavior', {behavior: 'allow', downloadPath: downloads});
       await fileRow(library, 'Save as');
@@ -151,9 +199,11 @@ try {
       assert.deepEqual(geometry(copy), geometry(archive), 'read-only denial preserves catalogue nodes');
       assert.ok(walk(copy.pages[0].children).some(node => node.id === 'cat-action-demo' && node.type === 'ref'));
 
-      await library.cdp('Page.reload');
-      await until(async () => await bootStatus(library) === 'ok', 'cold library reload', 22000);
-      await library.key('c', 'KeyC');
+      await reloadReady(library);
+      await library.cdp('Page.bringToFront');
+      const commentTool = await byLabel(library, 'Comment mode');
+      if (commentTool.pressed !== 'true') await library.click(point(commentTool));
+      await byLabel(library, 'Local comments', 'group');
       await byLabel(library, note, 'button');
       await assertNoDaemon(library);
 
@@ -181,7 +231,7 @@ try {
     await fileRow(root, 'Save');
     await until(async () => needle({document: JSON.parse(await readFile(original, 'utf8'))}).x === needle(edited).x,
       'the caller can still save its real bound file');
-    return {openerEditedX: needle(edited).x, archiveSha256: archiveSha(bytes), commentsAfterReload: true,
+    return {openerEditedX: needle(edited).x, archiveSha256: archiveSha(bytes), editorSha256, libraryViewport, commentsAfterReload: true,
       libraryDaemonRequests: 0, boundSave: true, malformedRejected: true};
   }));
   await withDaemon(join(downloads, copyName), base => withChrome(async copy => {
@@ -193,5 +243,7 @@ try {
       .some(node => node.type === 'ref' && node.ref === 'cat-table' && !walk(archive.pages[0].children).some(n => n.id === node.id)),
     'ordinary reopened downloaded copy can insert a genuine Ref');
   }));
-  console.log(JSON.stringify({...result, editableReopen: true}));
+  const receipt = JSON.stringify({...result, editableReopen: true});
+  if (output) await writeFile(join(output, 'replay.json'), receipt + '\n');
+  console.log(receipt);
 } finally { await rm(scratch, {force: true, recursive: true}); }

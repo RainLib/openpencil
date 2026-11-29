@@ -34,3 +34,18 @@ OPENPENCIL_DEV_PROFILE_DIR="$r254_play_root/profile" OPENPENCIL_DEV_INSTANCE_POR
 Capture the opened editor, enter Play and select **Canvas** if a device is inferred. Pan or zoom so both colored landmarks and the padded ink are visible. In both captures the padded and inside probes should be pink (`255/50/191` within rounding in sRGB), the two empty probes should show the board (`16/21/35`), and the area outside the board in Play should show the stage background. The authored landmarks can be used to recover each window camera, as in [the existing measurement helper](pen-effect-web/authored-cut/measure.mjs). Then exit Play and verify the editor restores its camera.
 
 Rustfmt, Git whitespace and file-length checks passed. The fixture coordinates, density and expected sRGB samples were checked against the authored files and existing receipt. The worker did not build or run the new tests or open a macOS window.
+
+## Integrated macOS evidence
+
+After integrating `e2afd859f`, both `native_pen_play_canvas` cases passed
+through Cargo in the fixed target and the actual desktop binary built.
+A disposable 1280 × 1130, DPR-2 macOS window opened the original `.pen`
+and its neighboring GLSL files. The real Preview action first inferred
+Phone. Selecting **Canvas** switched to the ordinary stage. At matching
+design coordinates, the editor and Canvas Play had identical sRGB
+probes. Padded and inside were 255/50/191. Both empty points were 16/21/35.
+After clicking Exit preview, the first authored landmark centroid was
+unchanged at (1285.5, 941.5) device pixels. The file hash was unchanged.
+This raster does not verify a framed device or an active route transition.
+[Canvas stage capture](native-pen-play-canvas/native-canvas.png) ·
+[Both decoded receipts](native-pen-play-canvas/pixels.json).
