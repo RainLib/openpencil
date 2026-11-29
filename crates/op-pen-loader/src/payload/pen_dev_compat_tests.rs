@@ -72,6 +72,67 @@ fn pen_dev_document_loads_with_op_paint_order() {
 }
 
 #[test]
+fn pen_dev_shadow_blend_modes_round_trip_without_changing_siblings() {
+    let raw_modes = [
+        ("normal", "normal"),
+        ("darken", "darken"),
+        ("multiply", "multiply"),
+        ("linearBurn", "linear_burn"),
+        ("colorBurn", "color_burn"),
+        ("light", "lighten"),
+        ("screen", "screen"),
+        ("linearDodge", "linear_dodge"),
+        ("colorDodge", "color_dodge"),
+        ("overlay", "overlay"),
+        ("softLight", "soft_light"),
+        ("hardLight", "hard_light"),
+        ("difference", "difference"),
+        ("exclusion", "exclusion"),
+        ("hue", "hue"),
+        ("saturation", "saturation"),
+        ("color", "color"),
+        ("luminosity", "luminosity"),
+    ];
+    let effects: Vec<_> = raw_modes
+        .iter()
+        .enumerate()
+        .map(|(i, (mode, _))| {
+            json!({
+                "type":"shadow", "shadowType": if i % 2 == 0 { "inner" } else { "outer" },
+                "offset":{"x":6,"y":13}, "blur":8, "color":"#E23F74A6", "blendMode":mode,
+            })
+        })
+        .chain([
+            json!({"type":"blur","radius":4}),
+            json!({"type":"shadow","blendMode":"unrecognized"}),
+        ])
+        .collect();
+    let raw = json!({"version":"2.21","children":[{
+        "id":"r","type":"rectangle","width":232,"height":200,"fill":"#CCCCCC","effect":effects,
+    }]})
+    .to_string();
+    let loaded = load_canonical(&raw).expect("Pen shadow modes").value;
+    let saved = serde_json::to_string(&loaded).unwrap();
+    let wire: Value = serde_json::from_str(&saved).unwrap();
+    let effects = wire["children"][0]["effects"].as_array().unwrap();
+    assert_eq!(effects.len(), raw_modes.len() + 2);
+    for (i, (_, mode)) in raw_modes.into_iter().enumerate() {
+        assert_eq!(effects[i]["blendMode"], mode);
+        assert_eq!(effects[i]["inner"], i % 2 == 0);
+        assert_eq!(effects[i]["offsetY"], 13.0);
+        assert_eq!(effects[i]["color"], "#E23F74A6");
+    }
+    assert_eq!(effects[18]["type"], "blur");
+    assert!(effects[19].get("blendMode").is_none());
+    assert_eq!(
+        load_canonical(&saved)
+            .expect("reopened canonical .op")
+            .value,
+        loaded
+    );
+}
+
+#[test]
 fn pen_dev_linear_gradient_rotation_maps_to_op_angle() {
     let mut fill = json!([{ "type": "gradient", "gradientType": "linear", "rotation": 90 }]);
     assert!(convert_paints(&mut fill));

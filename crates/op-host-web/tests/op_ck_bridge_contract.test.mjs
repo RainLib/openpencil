@@ -39,7 +39,7 @@ after(() => { for (const surface of surfaceForId.values()) surface.delete(); });
 const exports = `opCkBuildMeshGradientData:7 opCkCreateRuntimeEffectCache:1 opCkInit:1
   opCkMakeRuntimeShader:4 opCkMakeRuntimeShaderForRect:8 opCkNormalizeFontFamilyName:1
   opCkParseFontFamilyStack:1 opCkQuantizeTextRasterScale:1 opCkResolveRegisteredTypeface:4
-  opCkRuntimeEffectLocalMatrix:7 setAdaptiveContrastMaskFactory:2 setImageCacheFactory:1 setTexturePipelineFactory:1`;
+  opCkRuntimeEffectLocalMatrix:7 setAdaptiveContrastMaskFactory:2 setImageCacheFactory:1 setLinearBurnShader:1 setTexturePipelineFactory:1`;
 const methods = `beginTextureLayer:0 finishTextureLayer:0 drawTextureShader:0 filterTextureLayer:0 tryFillAdaptiveContrastMask:0
   createExportSurface:2 withExportSurface:2 readExportSurface:3 deleteExportSurface:1 encodeFileSvgPng:1 validateFileSvgPng:1
   beginFrame:0 endFrame:0 clear:4 fillRect:8 strokeRect:9 fillRoundRect:9 fillDropShadow:10 fillRoundRectPerCorner:12
@@ -56,7 +56,7 @@ const methods = `beginTextureLayer:0 finishTextureLayer:0 drawTextureShader:0 fi
   restore:0 translate:2 scale:2 rotate:3 resize:2 setDpr:1`;
 const shape = object => Object.entries(object).map(([name, method]) => `${name}:${method.length}`);
 
-test('the CanvasKit instance extends the R112 contract only with the explicit gradient primitive', async () => {
+test('the CanvasKit entry and instance have the declared exports and draw methods', async () => {
   assert.deepEqual(shape(entry), exports.split(/\s+/));
   const ck = await entry.opCkInit('contract');
   assert.equal(Object.getPrototypeOf(ck), Object.prototype);

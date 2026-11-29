@@ -3,9 +3,11 @@
 //! that file under the 800-line cap.
 
 use jian_ops_schema::node::PenNode;
-use jian_ops_schema::style::PenEffect;
+use jian_ops_schema::style::{BlendMode, PenEffect};
 use jian_scene::layout_scene::{DropShadow, Effect};
 use serde::{Deserialize, Serialize};
+
+use crate::blend_modes::{blend_mode_from_scene, blend_mode_to_scene};
 
 /// Serializable mirror of `document::DropShadow`.
 #[derive(Debug, Serialize, Deserialize)]
@@ -19,6 +21,8 @@ pub struct ShadowPayload {
     /// outer drop shadows.
     #[serde(default)]
     pub inner: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blend_mode: Option<BlendMode>,
 }
 
 /// Serialize a node's drop-shadow `effects` into payload form. Blur
@@ -33,6 +37,7 @@ pub fn effects_to_payload(effects: &[Effect]) -> Vec<ShadowPayload> {
                 blur: s.blur,
                 color: [s.color.r, s.color.g, s.color.b, s.color.a],
                 inner: s.inner,
+                blend_mode: blend_mode_from_scene(s.blend_mode),
             }),
             // Layer blur and backdrop blur are both carried separately
             // (`layer_blur_from_effects` / not yet round-tripped here) —
@@ -107,6 +112,7 @@ fn shadow_payload_to_effect(s: &ShadowPayload) -> Effect {
             a: s.color[3],
         },
         inner: s.inner,
+        blend_mode: blend_mode_to_scene(s.blend_mode.as_ref()),
     })
 }
 
@@ -140,8 +146,7 @@ pub(crate) fn canonical_node_effects(node: &PenNode) -> Option<&[PenEffect]> {
 }
 
 /// Convert a canonical node's `PenEffect` list into desktop payload
-/// `ShadowPayload`s. Only `PenEffect::Shadow` maps — blur variants
-/// are dropped (no renderer path yet).
+/// `ShadowPayload`s. Blur variants are projected separately.
 pub fn shadows_from_canonical(node: &PenNode) -> Vec<ShadowPayload> {
     let Some(effects) = canonical_node_effects(node) else {
         return Vec::new();
@@ -162,6 +167,7 @@ pub fn shadows_from_canonical(node: &PenNode) -> Vec<ShadowPayload> {
                     blur: s.blur,
                     color,
                     inner: s.inner.unwrap_or(false),
+                    blend_mode: s.blend_mode.clone(),
                 })
             }
             PenEffect::Shadow(_) => None,
@@ -182,7 +188,7 @@ fn parse_css_color(s: &str) -> Option<[f32; 4]> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use op_editor_core::render_backend::Color;
+    use op_editor_core::render_backend::{Color, ImageBlendMode};
 
     #[test]
     fn parse_css_color_handles_rgba_and_hex() {
@@ -213,6 +219,7 @@ mod tests {
                     a: 0.5,
                 },
                 inner: false,
+                blend_mode: ImageBlendMode::Normal,
             }),
             Effect::DropShadow(DropShadow {
                 offset_x: -2.0,
@@ -225,6 +232,7 @@ mod tests {
                     a: 1.0,
                 },
                 inner: true,
+                blend_mode: ImageBlendMode::LinearBurn,
             }),
         ];
         // Through the actual serde JSON path the `.op` file uses.
@@ -321,6 +329,7 @@ mod tests {
                     a: 1.0,
                 },
                 inner: false,
+                blend_mode: ImageBlendMode::Normal,
             }),
             Effect::Blur(BlurEffect { radius: 10.0 }),
         ];

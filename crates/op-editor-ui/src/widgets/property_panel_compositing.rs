@@ -92,6 +92,8 @@ fn blend_key(mode: Option<&BlendMode>) -> &'static str {
         Some(BlendMode::ColorBurn) => "blendMode.colorBurn",
         Some(BlendMode::HardLight) => "blendMode.hardLight",
         Some(BlendMode::Exclusion) => "blendMode.exclusion",
+        Some(BlendMode::LinearBurn) => "blendMode.linearBurn",
+        Some(BlendMode::LinearDodge) => "blendMode.linearDodge",
     }
 }
 

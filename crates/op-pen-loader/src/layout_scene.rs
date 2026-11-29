@@ -32,6 +32,7 @@ use op_editor_core::render_backend::{Color, ImageBlendMode};
 use op_editor_core::scene_vars::VariableTable;
 use std::sync::Arc;
 
+use crate::blend_mode_to_scene;
 use crate::payload::{DocPayload, GradientPayload, GradientStopPayload, NodePayload};
 use crate::shader_effects::{payload_shader_to_scene, texture_flags};
 
@@ -601,28 +602,6 @@ fn fill_blend_mode_to_scene(fill: &jian_ops_schema::style::PenFill) -> ImageBlen
         PenFill::Image(body) => body.blend_mode.as_ref(),
     };
     blend_mode_to_scene(blend)
-}
-
-fn blend_mode_to_scene(value: Option<&jian_ops_schema::style::BlendMode>) -> ImageBlendMode {
-    use jian_ops_schema::style::BlendMode;
-    match value {
-        Some(BlendMode::Darken) => ImageBlendMode::Darken,
-        Some(BlendMode::Multiply) => ImageBlendMode::Multiply,
-        Some(BlendMode::Screen) => ImageBlendMode::Screen,
-        Some(BlendMode::Overlay) => ImageBlendMode::Overlay,
-        Some(BlendMode::Lighten) => ImageBlendMode::Lighten,
-        Some(BlendMode::Difference) => ImageBlendMode::Difference,
-        Some(BlendMode::Hue) => ImageBlendMode::Hue,
-        Some(BlendMode::Saturation) => ImageBlendMode::Saturation,
-        Some(BlendMode::Color) => ImageBlendMode::Color,
-        Some(BlendMode::Luminosity) => ImageBlendMode::Luminosity,
-        Some(BlendMode::SoftLight) => ImageBlendMode::SoftLight,
-        Some(BlendMode::ColorDodge) => ImageBlendMode::ColorDodge,
-        Some(BlendMode::ColorBurn) => ImageBlendMode::ColorBurn,
-        Some(BlendMode::HardLight) => ImageBlendMode::HardLight,
-        Some(BlendMode::Exclusion) => ImageBlendMode::Exclusion,
-        Some(BlendMode::Normal) | None => ImageBlendMode::Normal,
-    }
 }
 
 fn image_adjustments_to_scene(

@@ -16,6 +16,8 @@ extern "C" {
     pub(super) fn set_image_cache_factory(factory: &js_sys::Function);
     #[wasm_bindgen(js_name = setTexturePipelineFactory)]
     pub(super) fn set_texture_pipeline_factory(factory: &js_sys::Function);
+    #[wasm_bindgen(js_name = setLinearBurnShader)]
+    pub(super) fn set_linear_burn_shader(sksl: &str);
     #[wasm_bindgen(js_name = setAdaptiveContrastMaskFactory)]
     pub(super) fn set_adaptive_contrast_mask_factory(
         factory: &js_sys::Function,

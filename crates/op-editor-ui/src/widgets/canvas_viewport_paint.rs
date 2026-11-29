@@ -70,6 +70,7 @@ mod rect_join;
 mod reveal;
 #[path = "canvas_viewport_paint/segment_cap.rs"]
 mod segment_cap;
+mod shadow_blend;
 #[path = "canvas_viewport_paint/shapes.rs"]
 mod shapes;
 #[path = "canvas_viewport_paint/vector_mask.rs"]

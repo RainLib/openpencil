@@ -395,12 +395,12 @@ fn effects_split_across_shadow_blur_and_backdrop_channels() {
                 a: 0.25,
             },
             inner: false,
+            blend_mode: Default::default(),
         }),
         Effect::Blur(op_editor_ui::layout_scene::BlurEffect { radius: 8.0 }),
     ];
 
     let body = body_of(board(vec![node]));
-
     assert!(
         body.contains("box-shadow:0px 4px 12px rgba(0,0,0,0.25)"),
         "{body}"

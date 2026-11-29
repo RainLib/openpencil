@@ -663,6 +663,7 @@ fn state_effects(
                     blur: body.blur,
                     color: with_scene_opacity(color, opacity),
                     inner: body.inner.unwrap_or(false),
+                    blend_mode: op_pen_loader::blend_mode_to_scene(body.blend_mode.as_ref()),
                 }))
             }
             _ => None,

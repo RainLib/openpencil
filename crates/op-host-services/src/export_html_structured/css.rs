@@ -270,10 +270,9 @@ pub fn effects(list: &[Effect]) -> EffectCss {
 }
 
 /// CSS `mix-blend-mode` keyword for a scene blend mode, or `None` for
-/// `Normal` (which needs no declaration).
+/// `Normal` or Linear Burn, which has no exact CSS keyword.
 ///
-/// Every scene mode has a CSS keyword, so nothing here forces a raster.
-/// The drift is one of SCOPE, not of maths: Skia blends against the
+/// For modes with a keyword, the drift is one of scope: Skia blends against the
 /// accumulated canvas, while CSS blends against the nearest stacking
 /// context's backdrop. Slides pin position with `transform` on rotated
 /// nodes and `opacity` on composited ones, both of which open a
@@ -281,7 +280,7 @@ pub fn effects(list: &[Effect]) -> EffectCss {
 /// against its container rather than the whole slide.
 pub fn blend_mode(mode: ImageBlendMode) -> Option<&'static str> {
     Some(match mode {
-        ImageBlendMode::Normal => return None,
+        ImageBlendMode::Normal | ImageBlendMode::LinearBurn => return None,
         ImageBlendMode::Darken => "darken",
         ImageBlendMode::Multiply => "multiply",
         ImageBlendMode::Screen => "screen",
@@ -297,6 +296,7 @@ pub fn blend_mode(mode: ImageBlendMode) -> Option<&'static str> {
         ImageBlendMode::ColorBurn => "color-burn",
         ImageBlendMode::HardLight => "hard-light",
         ImageBlendMode::Exclusion => "exclusion",
+        ImageBlendMode::LinearDodge => "plus-lighter",
     })
 }
 

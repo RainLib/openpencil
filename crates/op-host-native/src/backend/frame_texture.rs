@@ -2,7 +2,7 @@
 //! pixels back: GPU canvases allocate compatible GPU surfaces and snapshots.
 
 use super::{
-    skia::{to_sk_rect, to_skia_blend_mode},
+    skia::{set_color_blend, to_sk_rect},
     NativeFrameBackend,
 };
 use op_editor_ui::render_backend::{
@@ -113,9 +113,8 @@ impl NativeFrameBackend<'_> {
             let mut paint = Paint::default();
             match layer.composite {
                 TextureComposite::Color { opacity, mode } => {
-                    paint
-                        .set_alpha_f(opacity.clamp(0.0, 1.0))
-                        .set_blend_mode(to_skia_blend_mode(mode));
+                    paint.set_alpha_f(opacity.clamp(0.0, 1.0));
+                    set_color_blend(&mut paint, mode);
                 }
                 TextureComposite::Mask { luminance } => {
                     paint.set_blend_mode(BlendMode::DstIn);
@@ -260,10 +259,12 @@ impl NativeFrameBackend<'_> {
             .set_shader(shader)
             .set_alpha_f(pass.opacity.clamp(0.0, 1.0))
             .set_anti_alias(true);
-        paint.set_blend_mode(match pass.blend {
-            TextureBlend::Replace => BlendMode::Src,
-            TextureBlend::Color(mode) => to_skia_blend_mode(mode),
-        });
+        match pass.blend {
+            TextureBlend::Replace => {
+                paint.set_blend_mode(BlendMode::Src);
+            }
+            TextureBlend::Color(mode) => set_color_blend(&mut paint, mode),
+        }
         self.canvas.draw_rect(to_sk_rect(pass.bounds), &paint);
         #[cfg(feature = "raster-trace")]
         if let Some(trace_id) = target.trace {

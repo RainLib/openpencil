@@ -88,6 +88,8 @@ pub(super) fn image_blend_mode_code(mode: ImageBlendMode) -> u8 {
         ImageBlendMode::ColorBurn => 13,
         ImageBlendMode::HardLight => 14,
         ImageBlendMode::Exclusion => 15,
+        ImageBlendMode::LinearBurn => 16,
+        ImageBlendMode::LinearDodge => 17,
     }
 }
 

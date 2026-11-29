@@ -349,6 +349,7 @@ fn push_shadow(node: &mut PenNode, inner: bool) -> bool {
     effects.push(PenEffect::Shadow(ShadowBody {
         inner: inner.then_some(true),
         visible: None,
+        blend_mode: None,
         offset_x: 0.0,
         offset_y: 4.0,
         blur: if inner { 4.0 } else { 8.0 },

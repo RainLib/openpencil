@@ -430,6 +430,7 @@ impl EditorState {
             "shadow" => PenEffect::Shadow(ShadowBody {
                 inner: None,
                 visible: None,
+                blend_mode: None,
                 offset_x: 4.0,
                 offset_y: 4.0,
                 blur: 8.0,

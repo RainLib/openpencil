@@ -2,6 +2,8 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "blendMode.linearBurn" => "Linear nachbelichten",
+        "blendMode.linearDodge" => "Linear abwedeln",
         "layerMenu.frameSelection" => "Auswahl in Rahmen fassen",
         "layerMenu.addFlexLayout" => "Flex-Layout hinzufügen",
         "layerMenu.tools" => "Ebenenaktionen",

@@ -524,6 +524,7 @@ fn map_shadow(
     Some(ShadowBody {
         inner: inner.then_some(true),
         visible: None,
+        blend_mode: None,
         offset_x: lengths[0],
         offset_y: lengths[1],
         blur: lengths.get(2).copied().unwrap_or(0.0).max(0.0),

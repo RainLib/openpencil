@@ -51,8 +51,20 @@ pub(super) fn paint_drop_shadows(
             ),
             size: world_rect.size,
         };
-        cx.backend
-            .fill_drop_shadow(shadow_rect, radius, s.blur * zoom, s.color);
+        let blur = s.blur * zoom;
+        // saveLayer bounds include the full mask fringe. Outer masks use
+        // device-space sigma, so also cover sub-1x export scales.
+        let pad = (blur.max(0.0) * 1.5 + 2.0) / dpi_scale.clamp(0.01, 1.0);
+        let bounds = Rect::xywh(
+            shadow_rect.origin.x - pad,
+            shadow_rect.origin.y - pad,
+            shadow_rect.size.x + 2.0 * pad,
+            shadow_rect.size.y + 2.0 * pad,
+        );
+        super::shadow_blend::paint(cx, bounds, s.blend_mode, |cx| {
+            cx.backend
+                .fill_drop_shadow(shadow_rect, radius, blur, s.color);
+        });
     }
 }
 

@@ -152,6 +152,7 @@ fn inset() -> Effect {
         blur: 6.0,
         color: Color::BLACK.with_alpha(0.5),
         inner: true,
+        blend_mode: Default::default(),
     })
 }
 
@@ -336,6 +337,7 @@ fn ordinary_outer_shadow_and_legacy_svg_fill_rule_and_order_are_unchanged() {
         blur: 8.0,
         color: Color::BLACK,
         inner: false,
+        blend_mode: Default::default(),
     }));
     let backend = trace(&node, 1.0);
     assert_eq!(backend.ops, ["outer", "fill rect", "inset", "stroke rect"]);

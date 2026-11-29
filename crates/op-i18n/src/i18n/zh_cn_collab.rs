@@ -2,6 +2,8 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "blendMode.linearBurn" => "线性加深",
+        "blendMode.linearDodge" => "线性减淡",
         "layerMenu.frameSelection" => "将选区放入画框",
         "layerMenu.addFlexLayout" => "添加弹性布局",
         "layerMenu.tools" => "图层操作",

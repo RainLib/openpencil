@@ -46,9 +46,13 @@ function inspect() {
       && getComputedStyle(e).visibility === 'visible' && getComputedStyle(e).pointerEvents !== 'none';
   };
   const all = (selector, root=document) => [...root.querySelectorAll(selector)].filter(visible);
-  const map = e => ({label: e.ariaLabel || e.title || e.innerText?.trim() || '', box: box(e),
-    tag: e.tagName, role: e.getAttribute('role'), icon: e.querySelector('svg')?.getAttribute('class'),
-    value: e instanceof HTMLInputElement ? e.value : undefined});
+  const map = e => {
+    const [x,y,w,h] = box(e);
+    return {label: e.ariaLabel || e.title || e.innerText?.trim() || '', box: [x,y,w,h],
+      tag: e.tagName, role: e.getAttribute('role'), icon: e.querySelector('svg')?.getAttribute('class'),
+      hit: e.contains(document.elementFromPoint(x+w/2,y+h/2)),
+      value: e instanceof HTMLInputElement ? e.value : undefined};
+  };
   const effects = all('span,label,div').find(e => e.childElementCount === 0 &&
     e.innerText?.trim() === 'Effects' && box(e)[0] > innerWidth - 250 && !e.closest('[role=dialog]'));
   let owner = effects;
@@ -91,7 +95,13 @@ await withChrome(async b => {
     await writeFile(join(out,name+'.png'), Buffer.from(png,'base64'));
     return png;
   };
-  await until(() => b.js('!!document.body&&/Sign In/.test(document.body.innerText)&&/untitled[.]pen/i.test(document.body.innerText)&&!!document.querySelector("canvas")'), 'fresh anonymous pen.dev',26000);
+  try {
+    await until(() => b.js('!!document.body&&/Sign In/.test(document.body.innerText)&&/untitled[.]pen/i.test(document.body.innerText)&&!!document.querySelector("canvas")'), 'fresh anonymous pen.dev',26000);
+  } catch (error) {
+    const page = await b.js('({url:location.href, title:document.title, body:document.body?.innerText.slice(0,500), canvas:document.querySelectorAll("canvas").length})');
+    await writeFile(join(out,'boot-failure.json'),JSON.stringify({page, network:gate.result()},null,2)+'\n');
+    throw error;
+  }
   await find('toolbar ready', /^Command palette$/);
   await gate.freeze();
   const tool = await find('actual Rectangle tool', /^Rectangle$/);

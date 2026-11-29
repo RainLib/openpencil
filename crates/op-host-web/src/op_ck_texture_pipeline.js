@@ -84,7 +84,7 @@ export function createTexturePipeline(CK, api) {
         }
       } else {
         paint.setAlphaf(alpha(opacity));
-        paint.setBlendMode(api.blendMode(blend));
+        api.setColorBlend(paint, blend);
       }
       inDeviceSpace(parent.canvas, () => parent.canvas.drawImage(image, x, y, paint));
     } finally {
@@ -134,7 +134,8 @@ export function createTexturePipeline(CK, api) {
       paint.setShader(shader);
       paint.setAlphaf(alpha(opacity));
       paint.setAntiAlias(true);
-      paint.setBlendMode(blend < 0 ? CK.BlendMode.Src : api.blendMode(blend));
+      if (blend < 0) paint.setBlendMode(CK.BlendMode.Src);
+      else api.setColorBlend(paint, blend);
       canvas.drawRect(rect(x, y, w, h), paint);
       return true;
     } catch (_error) {

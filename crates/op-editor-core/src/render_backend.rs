@@ -31,3 +31,6 @@ pub use jian_widgets::painter::{
 /// Internal destination blender for the editor's adaptive coverage mask.
 /// Native Skia and CanvasKit consume the same source on sRGB targets.
 pub const ADAPTIVE_CONTRAST_BLENDER_SKSL: &str = include_str!("adaptive_contrast.sksl");
+
+/// Premultiplied Linear Burn for non-shadow paint modes on both Skia hosts.
+pub const LINEAR_BURN_SKSL: &str = include_str!("linear_burn.sksl");

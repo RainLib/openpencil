@@ -2,6 +2,8 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "blendMode.linearBurn" => "Đốt tuyến tính",
+        "blendMode.linearDodge" => "Làm sáng tuyến tính",
         "layerMenu.frameSelection" => "Đặt vùng chọn vào khung",
         "layerMenu.addFlexLayout" => "Thêm bố cục linh hoạt",
         "layerMenu.tools" => "Thao tác lớp",

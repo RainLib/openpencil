@@ -100,15 +100,17 @@ impl<'a> Silhouette<'a> {
     fn paint(&self, cx: &mut PaintCx<'_>, shadow: &DropShadow, zoom: f32) {
         // The backend clips to this same silhouette and applies DstOut only
         // to a fresh shadow layer. Neither operation modifies the backdrop.
-        cx.backend.fill_inner_shadow_svg_path_with_fill_rule(
-            &self.path,
-            self.bounds,
-            shadow.offset_x * zoom,
-            shadow.offset_y * zoom,
-            shadow.blur * zoom,
-            shadow.color,
-            self.even_odd,
-        );
+        super::shadow_blend::paint(cx, self.bounds, shadow.blend_mode, |cx| {
+            cx.backend.fill_inner_shadow_svg_path_with_fill_rule(
+                &self.path,
+                self.bounds,
+                shadow.offset_x * zoom,
+                shadow.offset_y * zoom,
+                shadow.blur * zoom,
+                shadow.color,
+                self.even_odd,
+            );
+        });
     }
 }
 

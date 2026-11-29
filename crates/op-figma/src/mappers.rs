@@ -201,6 +201,8 @@ pub(crate) fn map_blend_mode(value: Option<&str>) -> Option<BlendMode> {
         "COLOR_BURN" => Some(BlendMode::ColorBurn),
         "HARD_LIGHT" => Some(BlendMode::HardLight),
         "EXCLUSION" => Some(BlendMode::Exclusion),
+        "LINEAR_BURN" => Some(BlendMode::LinearBurn),
+        "LINEAR_DODGE" => Some(BlendMode::LinearDodge),
         _ => None,
     }
 }
@@ -372,6 +374,7 @@ fn map_single_effect(effect: &FigValue) -> Option<PenEffect> {
             Some(PenEffect::Shadow(ShadowBody {
                 inner: Some(ty == "INNER_SHADOW"),
                 visible: None,
+                blend_mode: map_blend_mode(effect.get_str("blendMode")),
                 offset_x: offset.and_then(|o| o.get_f64("x")).unwrap_or(0.0) as f32,
                 offset_y: offset.and_then(|o| o.get_f64("y")).unwrap_or(0.0) as f32,
                 blur: radius,

@@ -186,3 +186,42 @@ on shadows and `shader` as its own effect type. [Pen format](https://docs.pen.de
 node docs/testing/r178-inner-shadow/pen.mjs \
   target/pen-alignment-workspace/r189-pen-effect-actions 2 --exercise-header
 ```
+
+## Linear blend modes on actual shadows
+
+The Pen format lists 18 modes for shadows, including `linearBurn`, `linearDodge`
+and `light`. Both swatches were authored through the real signed-out editor with
+the network frozen. Switching modes did not change the editable parameters.
+The values below are RGB at the same point 3 CSS px inside the top edge.
+[Pen format](https://docs.pen.dev/for-developers/the-pen-format).
+
+| Shadow color and opacity | Normal | Multiply | Linear Burn | Screen | Linear Dodge |
+| --- | --- | --- | --- | --- | --- |
+| `#E23F74` at 65% | 218, 113, 147 | 189, 105, 132 | 189, 105, 132 | 233, 212, 219 | 255, 245, 255 |
+| `#48C713` at 42% | 149, 202, 127 | 143, 185, 125 | 143, 185, 125 | 210, 221, 206 | 234, 255, 212 |
+
+All 16 recorded locations agreed between Multiply and Linear Burn on both
+swatches. Linear Dodge matched adding the premultiplied shadow to the existing
+fill with channel clamping, not Screen or interpolating toward an already
+clamped overlap. The two mode names remain distinct in the imported `.op`,
+including after save and reopen. In the shared shadow paint path Linear Burn
+uses Multiply as observed, while Linear Dodge uses native Skia's and CanvasKit's
+additive compositor. These measurements do not establish Pen's behavior for
+non-shadow fills, every backdrop alpha, or all shader stacks.
+
+The compatibility and payload tests exercise all 18 stored modes. The host
+tests render actual Skia and CanvasKit pixels, including a partially transparent
+backdrop. The full editor replay is a separate gate, and the mode-selection UI,
+ordered outer shadows with shaders, and blended-shadow structured export are not
+established by these tests.
+
+[First Pen swatch](pen-linear-blends.json) · [Second Pen swatch](pen-linear-blends-second.json).
+
+```sh
+OP_PEN_SHADOW_HEX=48C713 OP_PEN_SHADOW_ALPHA=42 node docs/testing/r178-inner-shadow/pen.mjs \
+  target/pen-alignment-workspace/r192-pen-second-swatch 2 --exercise-header
+node docs/testing/r178-inner-shadow/render.mjs \
+  target/pen-alignment-workspace/r192-render-release \
+  target/web-package-build target/debug/op-host-web-server \
+  target/debug/openpencil-desktop blend 2
+```

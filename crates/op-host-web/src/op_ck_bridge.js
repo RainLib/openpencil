@@ -40,6 +40,11 @@ function copyBytes(u8) {
 let createWebImageCaches = null;
 let createTexturePipeline = null;
 let createAdaptiveContrastMask = null;
+let linearBurnShader = null;
+
+export function setLinearBurnShader(sksl) {
+  linearBurnShader = sksl;
+}
 
 export function setTexturePipelineFactory(factory) {
   createTexturePipeline = factory;
@@ -154,7 +159,7 @@ export async function opCkInit(canvasId) {
     );
   };
 
-  const blendModeForCode = (blendMode) => [
+  const blendModes = [
     CK.BlendMode.SrcOver,
     CK.BlendMode.Darken,
     CK.BlendMode.Multiply,
@@ -171,7 +176,27 @@ export async function opCkInit(canvasId) {
     CK.BlendMode.ColorBurn,
     CK.BlendMode.HardLight,
     CK.BlendMode.Exclusion,
-  ][blendMode] || CK.BlendMode.SrcOver;
+    null, // Linear Burn uses the shared runtime blender.
+    CK.BlendMode.Plus,
+  ];
+  let linearBurn;
+  const setColorBlend = (paint, mode) => {
+    if (mode === 16) {
+      if (linearBurn === undefined) {
+        const effect = linearBurnShader && CK.RuntimeEffect.MakeForBlender(linearBurnShader);
+        try {
+          linearBurn = effect ? effect.makeBlender(new Float32Array()) : null;
+        } finally {
+          if (effect) effect.delete();
+        }
+      }
+      if (linearBurn) {
+        paint.setBlender(linearBurn);
+        return;
+      }
+    }
+    paint.setBlendMode(blendModes[mode] || CK.BlendMode.SrcOver);
+  };
 
   const drawImageRectLinear = (image, src, dst, paint) => {
     if (canvas.drawImageRectOptions) {
@@ -184,7 +209,7 @@ export async function opCkInit(canvasId) {
   const textures = createTexturePipeline?.(CK, {
     target: () => ({surface, canvas}),
     useTarget: (target) => { surface = target.surface; canvas = target.canvas; },
-    blendMode: blendModeForCode,
+    setColorBlend,
     image: (lo, hi) => imageCaches.fullImage(lo, hi),
     shader: (source, names, values, arities, matrix, children) =>
       opCkMakeRuntimeShader(runtimeEffects.get(source), names, values, arities, matrix, children),
@@ -303,7 +328,7 @@ export async function opCkInit(canvasId) {
       const paint = new CK.Paint();
       paint.setAntiAlias(true);
       paint.setAlphaf(Math.max(0, Math.min(1, opacity)));
-      paint.setBlendMode(blendModeForCode(blendMode));
+      setColorBlend(paint, blendMode);
       const matrix = imageAdjustmentMatrix(adjustments);
       const colorFilter = matrix && CK.ColorFilter && CK.ColorFilter.MakeMatrix
         ? CK.ColorFilter.MakeMatrix(matrix)
@@ -430,7 +455,7 @@ export async function opCkInit(canvasId) {
     pushCompositeLayer(x, y, w, h, opacity, blendMode) {
       const paint = new CK.Paint();
       paint.setAlphaf(Math.max(0, Math.min(1, opacity)));
-      paint.setBlendMode(blendModeForCode(blendMode));
+      setColorBlend(paint, blendMode);
       canvas.saveLayer(paint, CK.LTRBRect(x, y, x + w, y + h));
       textures?.legacyLayer();
       paint.delete();
@@ -453,7 +478,7 @@ export async function opCkInit(canvasId) {
         return;
       }
       const paint = new CK.Paint();
-      paint.setBlendMode(blendModeForCode(blendMode));
+      setColorBlend(paint, blendMode);
       canvas.saveLayer(paint);
       textures?.legacyLayer();
       paint.delete();

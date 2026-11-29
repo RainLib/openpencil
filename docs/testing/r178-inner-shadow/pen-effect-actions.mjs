@@ -8,7 +8,9 @@ import {center, sha} from '../r124-gradient-inspector/browser.mjs';
 
 const INNER = 'Inner Shadow';
 const TYPES = [INNER, 'Drop Shadow', 'Layer Blur', 'Background Blur', 'Shader'];
-const SWATCH = ['E23F74','65','6','13','8'];
+const SWATCH = [process.env.OP_PEN_SHADOW_HEX ?? 'E23F74', process.env.OP_PEN_SHADOW_ALPHA ?? '65', '6', '13', '8'];
+assert.match(SWATCH[0], /^[0-9A-F]{6}$/);
+assert.match(SWATCH[1], /^(?:[1-9][0-9]?|100)$/);
 const cardOf = s => s.popup ?? s.effectCard;
 const combo = (card, match) => card?.controls.find(c => c.role==='combobox' && match(c.label));
 const typeOf = card => combo(card, s => TYPES.includes(s))?.label;
@@ -30,12 +32,26 @@ export async function exerciseEffectHeader({b,state,shot,mod,start,end,dpr,width
   const choose = async (trigger,value) => {
     assert(trigger, `${value} has a real combobox trigger`);
     await press(trigger);
-    await press(await expect(s => s.buttons.find(e => e.role==='option' && e.label===value), `${value} option`));
-    await b.stable();
+    for (let i=0;i<5;i++) {
+      await b.stable();
+      const options = await expect(s => s.buttons.filter(e => e.role==='option' && e.hit).length
+        && s.buttons.filter(e => e.role==='option'), `${value} menu has hittable options`);
+      const item = options.find(e=>e.label===value && e.hit);
+      if (item) {
+        await press(item);
+        await b.stable();
+        return;
+      }
+      const visible = options.filter(e=>e.hit);
+      const [x,y] = center(visible[Math.floor(visible.length/2)].box);
+      await b.cdp('Input.dispatchMouseEvent',{type:'mouseWheel',x,y,deltaX:0,deltaY:142});
+    }
+    assert.fail(`No hittable ${value} option after scrolling`);
   };
   const blend = async value => {
     await choose(combo(await open(INNER), s => !TYPES.includes(s)), value);
-    await expect(s => combo(cardOf(s), v => v.toLowerCase()===value.toLowerCase()), `${value} selected`);
+    const identifier = label => label.toLowerCase().replaceAll(' ','');
+    await expect(s => combo(cardOf(s), v => identifier(v)===identifier(value)), `${value} selected`);
   };
   const getRows = s => s.effectSection?.split('\n').filter(s=>TYPES.includes(s)) ?? [];
   const undo = () => b.key('z','KeyZ',mod);
@@ -75,20 +91,22 @@ export async function exerciseEffectHeader({b,state,shot,mod,start,end,dpr,width
     await redo();
     await expect(s => cardOf(s)?.inputs[4]?.value==='8','redo restores authored blur');
 
-    for (const mode of ['Multiply','Screen']) {
+    const modes = ['Multiply','Screen','Linear Burn','Linear Dodge'];
+    for (const mode of modes) {
+      const name = mode.toLowerCase().replaceAll(' ','-');
       await blend(mode);
-      const changed = await record('set-'+mode.toLowerCase());
+      const changed = await record('set-'+name);
       assert.deepEqual(changed.rows,[INNER]);
       assert.deepEqual(changed.card?.values,SWATCH);
       assert.notDeepEqual(changed.ramp,original.ramp,`${mode} changes the actual edge`);
       await undo();
       await open(INNER);
-      const undone = await record('undo-'+mode.toLowerCase());
+      const undone = await record('undo-'+name);
       assert.deepEqual(undone.card?.comboboxes,original.card.comboboxes);
       assert.deepEqual(undone.ramp,original.ramp,`one Undo restores the normal pixels`);
       await redo();
       await open(INNER);
-      const redone = await record('redo-'+mode.toLowerCase());
+      const redone = await record('redo-'+name);
       assert.deepEqual(redone.ramp,changed.ramp);
       await undo();
       await open(INNER);

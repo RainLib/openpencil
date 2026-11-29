@@ -2,6 +2,8 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "blendMode.linearBurn" => "Densité linéaire +",
+        "blendMode.linearDodge" => "Densité linéaire −",
         "layerMenu.frameSelection" => "Encadrer la sélection",
         "layerMenu.addFlexLayout" => "Ajouter une disposition flexible",
         "layerMenu.tools" => "Actions du calque",

@@ -29,6 +29,7 @@ globalThis.CanvasKitInit = async () => Object.assign(Object.create(CK), {
 });
 globalThis.window = { CanvasKitInit: globalThis.CanvasKitInit };
 bridge.setImageCacheFactory(() => ({}));
+bridge.setLinearBurnShader(await readFile(new URL('../../op-editor-core/src/linear_burn.sksl', import.meta.url), 'utf8'));
 const ck = await bridge.opCkInit('effects');
 
 const transparent = [0, 0, 0, 0];
@@ -69,6 +70,22 @@ function checkerboard() {
     }
   }
 }
+
+test('Linear Burn uses overlap and Linear Dodge adds premultiplied colors', () => {
+  for (const [mode, overlap] of [[16, [137, 120, 54, 204]], [17, [186, 172, 89, 255]]]) {
+    const at = render(() => {
+      ck.fillRect(4, 4, 8, 12, 0.80, 0.45, 0.10, 0.50);
+      ck.pushCompositeLayer(4, 4, 16, 12, 1, mode);
+      ck.fillRect(4, 4, 16, 12, 0.55, 0.75, 0.50, 0.60);
+      ck.restore();
+    });
+    for (const [x, expected] of [[8, overlap], [15, [140, 191, 128, 153]], [23, [0, 0, 0, 0]]]) {
+      const rgba = at(x, 9);
+      assert(rgba.every((byte, i) => Math.abs(byte - expected[i]) <= 3),
+        `mode ${mode} x=${x}: ${rgba} vs ${expected}`);
+    }
+  }
+});
 
 function effectsOnCheckerboard(sigma) {
   return render(() => {

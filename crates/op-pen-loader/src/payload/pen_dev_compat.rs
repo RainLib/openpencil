@@ -28,6 +28,7 @@
 //! issue reporter verified against pen.dev's own PNG exports.
 
 use super::PenDevImportDiagnostic;
+use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
 /// A native pen.dev document: the legacy `2.x` product version as its only
@@ -291,6 +292,14 @@ fn convert_effects(map: &mut Map<String, Value>) -> bool {
                 }),
                 _ => return None,
             };
+            if kind == "shadow" {
+                if let Some(mode) = entry
+                    .get("blendMode")
+                    .and_then(|value| jian_ops_schema::style::BlendMode::deserialize(value).ok())
+                {
+                    out["blendMode"] = json!(mode);
+                }
+            }
             if visible == Some(false) {
                 out["visible"] = json!(false);
             }

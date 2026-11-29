@@ -2,6 +2,8 @@
 
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
+        "blendMode.linearBurn" => "Линейное затемнение",
+        "blendMode.linearDodge" => "Линейное осветление",
         "layerMenu.frameSelection" => "Поместить выбранное во фрейм",
         "layerMenu.addFlexLayout" => "Добавить гибкую компоновку",
         "layerMenu.tools" => "Действия со слоем",

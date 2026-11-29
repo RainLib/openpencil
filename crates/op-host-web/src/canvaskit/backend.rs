@@ -22,7 +22,7 @@ use super::convert::{
 };
 use super::ops;
 use op_editor_ui::render_backend::{
-    TextureFilter, TextureLayer, TextureShader, ADAPTIVE_CONTRAST_BLENDER_SKSL,
+    TextureFilter, TextureLayer, TextureShader, ADAPTIVE_CONTRAST_BLENDER_SKSL, LINEAR_BURN_SKSL,
 };
 
 /// `RenderBackend` over CanvasKit. Paints in logical (CSS) pixels; `begin_frame`
@@ -774,6 +774,7 @@ pub async fn init_backend(
 ) -> Result<CanvasKitBackend, JsValue> {
     let image_cache_factory = web_image_cache_factory();
     set_image_cache_factory(&image_cache_factory);
+    super::bindings::set_linear_burn_shader(LINEAR_BURN_SKSL);
     super::texture::install_factory();
     set_adaptive_contrast_mask_factory(
         &adaptive_contrast_mask_factory(),

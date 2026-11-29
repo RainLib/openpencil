@@ -118,6 +118,7 @@ pub(crate) fn project(effects: &[PenEffect]) -> Vec<SceneEffectStage> {
                             a: color[3],
                         },
                         inner: body.inner.unwrap_or(false),
+                        blend_mode: crate::blend_mode_to_scene(body.blend_mode.as_ref()),
                     },
                 )))
             }
@@ -354,8 +355,11 @@ mod tests {
         let stages = project(&[object, image]);
         assert!(!stages.iter().any(SceneEffectStage::reads_backdrop));
         for stage in &stages {
-            assert_eq!(texture_flags(std::slice::from_ref(stage), &[], &[]), (true, true),
-                "switching sources keeps the same sampleable ancestor surfaces");
+            assert_eq!(
+                texture_flags(std::slice::from_ref(stage), &[], &[]),
+                (true, true),
+                "switching sources keeps the same sampleable ancestor surfaces"
+            );
         }
         let [SceneEffectStage::Shader(object), SceneEffectStage::Shader(image)] = &stages[..]
         else {
