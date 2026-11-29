@@ -117,6 +117,10 @@ node docs/testing/figma-companion-boot.mjs "$EXISTING_PKG" "$WEB_SERVER" "$EXIST
 
 ## Disposable browser checks
 
+For repeatable tests of the real picker, drop, offline Worker and
+fallback, ordered paste, stale result, ordinary Open, and Save as/cold
+open, see the [trusted Chromium replay](r231-figma-codec/README.md).
+
 Use a new loopback instance/profile and only the fixture or a disposable
 copy. In Network, note the editor and two versioned companion responses.
 To read the adapter's diagnostics without loading another module instance,

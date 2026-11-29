@@ -15,12 +15,19 @@ export const get = async (base,path) => {
   assert(r.ok,path+' '+r.status);
   return r.json();
 };
-export async function withDaemon(bundlePath, longer, run, source = fixture, stageAssets) {
+export async function withDaemon(bundlePath, longer, run, source = fixture, stageAssets, {quiet = false} = {}) {
   const bundle = await realpath(bundlePath);
   const daemon = resolve(process.env.OPENPENCIL_REPLAY_DAEMON ?? 'target/debug/op-host-web-server');
   const scratch = await mkdtemp(join(tmpdir(),'op-r60-deck-'));
   const file = join(scratch,'east.op');
   let child;
+  const disconnect = async () => {
+    if (child && child.exitCode===null && !child.signalCode) {
+      child.kill();
+      await Promise.race([new Promise(done=>child.once('exit',done)),delay(1300)]);
+    }
+    return !child || child.exitCode!==null || child.signalCode!==null;
+  };
   try {
     await copyFile(source,file);
     await stageAssets?.(scratch);
@@ -34,7 +41,7 @@ export async function withDaemon(bundlePath, longer, run, source = fixture, stag
     }
     child = spawn(daemon,['--serve-web','--managed','--port','0','--file',file,'--config-root',join(scratch,'config')],{
       cwd:repo,env:{...process.env,OPENPENCIL_WEB_BUNDLE_DIR:bundle,
-        OPENPENCIL_CANVASKIT_DIR:join(repo,'crates/op-host-web/assets/canvaskit')},stdio:['pipe','pipe','inherit'],
+        OPENPENCIL_CANVASKIT_DIR:join(repo,'crates/op-host-web/assets/canvaskit')},stdio:['pipe','pipe',quiet?'ignore':'inherit'],
     });
     const {port} = await new Promise((ready,fail)=>{
       createInterface({input:child.stdout}).once('line',line=>{ try { ready(JSON.parse(line)); } catch(e) { fail(e); } });
@@ -42,12 +49,9 @@ export async function withDaemon(bundlePath, longer, run, source = fixture, stag
       child.once('exit',code=>fail(Error('daemon exited '+code)));
     });
     assert(port);
-    await run('http://127.0.0.1:'+port,file,scratch);
+    await run('http://127.0.0.1:'+port,file,scratch,disconnect);
   } finally {
-    if (child && child.exitCode===null && !child.signalCode) {
-      child.kill();
-      await Promise.race([new Promise(done=>child.once('exit',done)),delay(1300)]);
-    }
+    await disconnect();
     await rm(scratch,{recursive:true,force:true});
   }
 }
