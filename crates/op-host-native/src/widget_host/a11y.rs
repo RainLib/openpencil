@@ -223,6 +223,20 @@ mod tests {
     }
 
     #[test]
+    fn comment_rail_action_keeps_the_open_chat_sidebar() {
+        let mut h = host();
+        h.accessibility_tree_update(1280.0, 1130.0);
+        assert!(h.apply_a11y_action(1010, false)); // Workspace Chat tab.
+        assert!(h.editor_state().editor_ui.sidebar_open);
+        h.accessibility_tree_update(1280.0, 1130.0);
+
+        assert!(h.apply_a11y_action(71_009, false)); // Comment rail action.
+        let ui = &h.editor_state().editor_ui;
+        assert!(ui.comments.mode);
+        assert!(ui.sidebar_open, "opening Comments must not close Chat");
+    }
+
+    #[test]
     fn collapsed_sidebar_drops_layer_panel_region() {
         let mut h = host();
         h.editor_state_mut().editor_ui.sidebar_open = false;

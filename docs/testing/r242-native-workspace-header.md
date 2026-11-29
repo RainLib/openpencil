@@ -28,6 +28,9 @@ The raster and accessibility tree showed the right pane at
 `(992, 56, 280, 1066)` and the left Chat body closed, with the composer
 still present. The OS brought the test window forward during that action.
 This is an observed layout transition, not a source-level diagnosis of the
-left panel state change. The test window was closed. Do not count this as
+left panel state change. A native host regression exercised the exact
+Chat tab and Comment action IDs with the same viewport and retained the
+open sidebar. It did not reproduce the OS delivery sequence. The test
+window was closed. Do not count this as
 the combined bundled-library Chat/Comments verification. R238 currently
 has no independent bundled Comments authority, and R244 addresses it.
