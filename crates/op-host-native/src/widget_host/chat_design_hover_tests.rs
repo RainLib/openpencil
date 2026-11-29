@@ -141,8 +141,10 @@ fn cursor_move_tracks_hovered_design_json_card_for_copy_reveal() {
     // Stamp with the host's real owner, mirroring production: `design_block_hover_at`
     // resolves the transcript cache, which debug-asserts against the UNOWNED sentinel.
     let panel = AIChatPlaceholder::from_editor(host.editor_state()).owned_by(host.chat_panel_owner);
-    let point = Point2D::new(chat_rect.origin.x + 24.0, chat_rect.origin.y + 52.0);
-    assert_eq!(panel.design_block_hover_at(chat_rect, point), Some((0, 0)));
+    let point = (0..(chat_rect.size.y / 2.0) as u32)
+        .map(|y| chat_rect.origin + Point2D::new(24.0, y as f32 + 0.5))
+        .find(|point| panel.design_block_hover_at(chat_rect, *point) == Some((0, 0)))
+        .expect("the first design card has a hover target below the pinned header");
 
     assert!(host.apply_cursor_move(point.x, point.y));
 
