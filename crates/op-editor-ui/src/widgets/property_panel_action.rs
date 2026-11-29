@@ -288,6 +288,8 @@ pub enum PropertyPanelAction {
     SetAsciiMotionSource(jian_ops_schema::style::ShaderTexture),
     /// User picked an effect kind in the add-menu.
     AddEffect(crate::widgets::property_panel_snapshot::EffectKind),
+    /// Open the floating effect settings. The historic action name is kept
+    /// because both widget hosts already route it through the same dispatcher.
     OpenInnerShadow(usize),
     MoveEffect {
         from: usize,

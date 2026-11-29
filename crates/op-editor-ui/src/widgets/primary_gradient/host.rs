@@ -470,6 +470,14 @@ macro_rules! impl_primary_gradient_host {
                 w: f32,
                 h: f32,
             ) -> bool {
+                if $crate::widgets::property_panel_inner_shadow::type_menu_covers(
+                    &self.editor_state,
+                    (w, h),
+                    $crate::Point2D::new(x, y),
+                    self.now_ms,
+                ) {
+                    return true;
+                }
                 if self.editor_state.ui.gradient_inspector.is_none() {
                     return false;
                 }

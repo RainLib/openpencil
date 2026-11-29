@@ -1,7 +1,9 @@
 //! Floating, selection-owned Inspector card. The same physical layout drives
 //! paint, pointer input and accessibility on both widget hosts.
 
-use op_editor_core::inner_shadow::{self as model, ColorField};
+use op_editor_core::inner_shadow::{
+    self as model, ColorField, EffectInspectorKind as Kind, EffectTypePicker as Picker,
+};
 use op_editor_core::{EditorState, EffectField, PropertyFocus};
 
 use super::editor_navigation_host::NavigationHost;
@@ -11,12 +13,18 @@ use crate::{Color, Point2D, Rect, TextLayout, Theme};
 
 #[path = "property_panel_inner_shadow_accessibility.rs"]
 pub(crate) mod accessibility;
+#[path = "property_panel_inner_shadow_type_picker.rs"]
+pub(crate) mod type_picker;
 
 const WIDTH: f32 = 262.0;
-const HEIGHT: f32 = 157.0;
+const SHADOW_HEIGHT: f32 = 157.0;
+const BLUR_HEIGHT: f32 = 97.0;
+const HEADER_HEIGHT: f32 = 49.0;
+const EMPTY_SHADER_HEIGHT: f32 = 85.0;
 const GAP: f32 = 5.0;
 const EDGE: f32 = 8.0;
 const PAD: f32 = 12.0;
+const FIELD_HEIGHT: f32 = 24.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Field {
@@ -29,21 +37,33 @@ const OPACITY: Field = Field::Color(ColorField::Opacity);
 const X: Field = Field::Scalar(EffectField::OffsetX);
 const Y: Field = Field::Scalar(EffectField::OffsetY);
 const BLUR: Field = Field::Scalar(EffectField::Blur);
+const RADIUS: Field = Field::Scalar(EffectField::Radius);
 const FIELDS: [Field; 5] = [HEX, OPACITY, X, Y, BLUR];
+
+fn has_shadow_fields(kind: Kind) -> bool {
+    matches!(kind, Kind::InnerShadow | Kind::DropShadow)
+}
+
+fn fields(kind: Kind) -> &'static [Field] {
+    match kind {
+        Kind::InnerShadow | Kind::DropShadow => &FIELDS,
+        Kind::LayerBlur | Kind::BackgroundBlur => &[RADIUS],
+        Kind::Shader => &[],
+    }
+}
 
 impl Field {
     fn text_inset(self) -> f32 {
         match self {
-            X | Y | BLUR => 24.0,
+            X | Y | BLUR | RADIUS => 24.0,
             _ => 6.0,
         }
     }
 
     fn value(self, state: &EditorState) -> Option<String> {
-        let shadow = model::shadow(state)?;
         Some(match self {
-            Self::Color(field) => model::color_value(field, shadow),
-            Self::Scalar(field) => model::scalar(shadow, field)?.to_string(),
+            Self::Color(field) => model::color_value(field, model::shadow(state)?),
+            Self::Scalar(field) => model::param(state, field)?.to_string(),
         })
     }
 
@@ -65,7 +85,7 @@ impl Field {
         Some(A::FocusEffectParam {
             effect: model::index(state)?,
             field,
-            value: model::scalar(model::shadow(state)?, field)?,
+            value: model::param(state, field)?,
         })
     }
 
@@ -73,6 +93,7 @@ impl Field {
         let Some(value) = self.value(state) else {
             return false;
         };
+        type_picker::set(state, Picker::Idle);
         match self {
             Self::Color(field) => {
                 super::property_panel_commit::seed_workspace_input(
@@ -105,10 +126,20 @@ impl Field {
 #[derive(Clone, Copy)]
 struct Layout {
     bounds: Rect,
+    kind: Kind,
+    bottom: f32,
+    empty_shader: bool,
 }
 
 impl Layout {
-    fn new(rail: Rect, row: Rect, (w, h): (f32, f32), composer: Option<Rect>) -> Option<Self> {
+    fn new(
+        rail: Rect,
+        row: Rect,
+        (w, h): (f32, f32),
+        composer: Option<Rect>,
+        kind: Kind,
+        empty_shader: bool,
+    ) -> Option<Self> {
         let top = super::TOP_BAR_HEIGHT + EDGE;
         let width = WIDTH.min(w - EDGE * 2.0);
         if width < 192.0 {
@@ -118,13 +149,22 @@ impl Layout {
         let bottom = composer
             .filter(|dock| x + width > dock.origin.x && x < dock.origin.x + dock.size.x)
             .map_or(h - EDGE, |dock| (h - EDGE).min(dock.origin.y - GAP));
-        if bottom < top + HEIGHT {
+        let height = match kind {
+            Kind::DropShadow | Kind::InnerShadow => SHADOW_HEIGHT,
+            Kind::LayerBlur | Kind::BackgroundBlur => BLUR_HEIGHT,
+            Kind::Shader if empty_shader => EMPTY_SHADER_HEIGHT,
+            Kind::Shader => HEADER_HEIGHT,
+        };
+        if bottom < top + height {
             return None;
         }
         // Keep every field outside the pinned composer's separate pointer tier.
-        let y = (row.origin.y + (row.size.y - HEIGHT) * 0.5).clamp(top, bottom - HEIGHT);
+        let y = (row.origin.y + (row.size.y - height) * 0.5).clamp(top, bottom - height);
         Some(Self {
-            bounds: Rect::xywh(x, y, width, HEIGHT),
+            bounds: Rect::xywh(x, y, width, height),
+            kind,
+            bottom,
+            empty_shader,
         })
     }
 
@@ -135,6 +175,7 @@ impl Layout {
         size: (f32, f32),
     ) -> Option<Self> {
         let index = model::index(state)?;
+        let kind = model::kind(state)?;
         let row = row_rect(panel, rail, index)?;
         let clip = body_clip(panel, rail);
         if !clip.contains(center(row)) {
@@ -145,6 +186,24 @@ impl Layout {
             row,
             size,
             super::editor_workspace::canvas_composer_rect(state, size.0, size.1),
+            kind,
+            kind == Kind::Shader && shader_has_no_source(state, index),
+        )
+    }
+
+    fn trigger(self) -> Rect {
+        // Leave the shadow-only slot available for a real blend control,
+        // but do not paint a fake control before blend editing exists.
+        let trailing = if has_shadow_fields(self.kind) {
+            28.0
+        } else {
+            0.0
+        };
+        Rect::xywh(
+            self.bounds.origin.x + PAD,
+            self.bounds.origin.y + PAD,
+            self.bounds.size.x - 2.0 * PAD - trailing,
+            FIELD_HEIGHT,
         )
     }
 
@@ -155,18 +214,45 @@ impl Layout {
         let alpha = (right - x) * 56.0 / 178.0;
         let half = (right - x - 6.0) * 0.5;
         match field {
-            HEX => Rect::xywh(x + 22.0, y, right - alpha - x - 23.0, 24.0),
-            OPACITY => Rect::xywh(right - alpha, y, alpha, 24.0),
-            X => Rect::xywh(x, y + 30.0, half, 24.0),
-            Y => Rect::xywh(x + half + 6.0, y + 30.0, half, 24.0),
-            BLUR => Rect::xywh(x, y + 60.0, right - x, 24.0),
-            _ => unreachable!("only the authored inner-shadow fields are laid out"),
+            HEX => Rect::xywh(x + 22.0, y, right - alpha - x - 23.0, FIELD_HEIGHT),
+            OPACITY => Rect::xywh(right - alpha, y, alpha, FIELD_HEIGHT),
+            X => Rect::xywh(x, y + 30.0, half, FIELD_HEIGHT),
+            Y => Rect::xywh(x + half + 6.0, y + 30.0, half, FIELD_HEIGHT),
+            BLUR => Rect::xywh(x, y + 60.0, right - x, FIELD_HEIGHT),
+            RADIUS => Rect::xywh(x, y, right - x, FIELD_HEIGHT),
+            _ => unreachable!("only the authored effect fields are laid out"),
         }
     }
 
     fn swatch(self) -> Rect {
         let r = self.field(HEX);
         Rect::xywh(r.origin.x - 22.0, r.origin.y, 22.0, r.size.y)
+    }
+
+    fn shader_status(self) -> Rect {
+        Rect::xywh(
+            self.bounds.origin.x + PAD,
+            self.bounds.origin.y + 56.0,
+            self.bounds.size.x - 2.0 * PAD,
+            17.0,
+        )
+    }
+}
+
+fn shader_has_no_source(state: &EditorState, index: usize) -> bool {
+    use jian_ops_schema::style::PenEffect;
+    let Some(node) = state.selected_node() else {
+        return false;
+    };
+    matches!(op_editor_core::fills::node_effects(node).get(index), Some(PenEffect::Shader(body))
+        if body.preset.is_none() && body.sksl.as_deref().is_none_or(|source| source.trim().is_empty()))
+}
+
+fn empty_shader_label(state: &EditorState) -> &'static str {
+    let key = "effects.shaderNoSource";
+    match tr(state, key) {
+        "" | "effects.shaderNoSource" => "No shader source configured",
+        label => label,
     }
 }
 
@@ -187,6 +273,22 @@ fn row_rect(panel: &PropertyPanel, rail: Rect, index: usize) -> Option<Rect> {
         .find_map(|(action, rect)| {
             (action == A::OpenInnerShadow(index)).then(|| panel.physical_rect(logical, rect))
         })
+}
+
+fn layout_at(state: &EditorState, size: (f32, f32)) -> Option<Layout> {
+    model::index(state)?;
+    let panel = PropertyPanel::for_selection(state)?;
+    Layout::for_panel(
+        state,
+        &panel,
+        property_panel_rect(state, size.0, size.1),
+        size,
+    )
+}
+
+/// Shared host wheel tier must not scroll the canvas through the list.
+pub fn type_menu_covers(state: &EditorState, size: (f32, f32), point: Point2D, now: u64) -> bool {
+    type_picker::covers(state, size, point, now)
 }
 
 pub fn requests_add(action: &A) -> bool {
@@ -246,6 +348,9 @@ pub(crate) fn paint(
     rail: Rect,
     size: (f32, f32),
 ) {
+    if super::editor_menus::higher_surface(state, panel.now_ms) {
+        return;
+    }
     let Some(layout) = Layout::for_panel(state, panel, rail, size) else {
         return;
     };
@@ -254,43 +359,52 @@ pub(crate) fn paint(
     let (x, y) = (bounds.origin.x, bounds.origin.y);
     cx.backend.fill_round_rect(bounds, 8.0, theme.popover);
     cx.backend.stroke_round_rect(bounds, 8.0, theme.border, 1.0);
-    draw_icon(
-        cx.backend,
-        Icon::SquareRoundCorner,
-        Point2D::new(x + PAD, y + 17.0),
-        14.0,
-        theme.muted_foreground,
-        1.3,
-    );
-    label(
-        cx,
-        tr(state, "effects.addInnerShadow"),
-        x + 32.0,
-        y + 27.0,
-        theme.foreground,
-    );
-    cx.backend.stroke_line(
-        Point2D::new(x + 1.0, y + 48.0),
-        Point2D::new(x + bounds.size.x - 1.0, y + 48.0),
-        theme.border,
-        1.0,
-    );
-    for (field, title) in [
-        (HEX, "effects.color"),
-        (X, "effects.offset"),
-        (BLUR, "effects.blur"),
-    ] {
+    type_picker::paint(cx, state, theme, layout);
+    if bounds.size.y > HEADER_HEIGHT {
+        cx.backend.stroke_line(
+            Point2D::new(x + 1.0, y + 48.0),
+            Point2D::new(x + bounds.size.x - 1.0, y + 48.0),
+            theme.border,
+            1.0,
+        );
+    }
+    for &field in fields(layout.kind) {
+        let title = match field {
+            HEX => Some("effects.color"),
+            X => Some("effects.offset"),
+            BLUR | RADIUS => Some("effects.blur"),
+            _ => None,
+        };
+        if let Some(title) = title {
+            label(
+                cx,
+                tr(state, title),
+                x + PAD,
+                layout.field(field).origin.y + 15.0,
+                theme.muted_foreground,
+            );
+        }
+        paint_field(cx, state, theme, layout, field, panel.now_ms);
+    }
+    if has_shadow_fields(layout.kind) {
+        paint_swatch(cx, state, theme, layout);
+    }
+    if layout.empty_shader {
+        let r = layout.shader_status();
+        let text =
+            super::text_metrics::fit_chrome(cx.backend, empty_shader_label(state), r.size.x, 11.0);
         label(
             cx,
-            tr(state, title),
-            x + PAD,
-            layout.field(field).origin.y + 15.0,
+            &text,
+            r.origin.x,
+            jian_widgets::centered_text_baseline_y(r, 11.0),
             theme.muted_foreground,
         );
     }
-    for field in FIELDS {
-        paint_field(cx, state, theme, layout, field, panel.now_ms);
-    }
+    type_picker::paint_menu(cx, state, theme, layout);
+}
+
+fn paint_swatch(cx: &mut PaintCx<'_>, state: &EditorState, theme: &Theme, layout: Layout) {
     let swatch = layout.swatch();
     let ink = model::shadow(state)
         .and_then(|s| crate::util::parse_hex_color(&s.color))
@@ -330,7 +444,7 @@ fn paint_field(
     } {
         label(cx, prefix, r.origin.x + 8.0, y, theme.muted_foreground);
     }
-    if field == BLUR {
+    if matches!(field, BLUR | RADIUS) {
         draw_icon(
             cx.backend,
             Icon::Focus,
@@ -382,6 +496,7 @@ fn open_swatch(state: &mut EditorState, layout: Layout) -> bool {
     }
     state.ui.color_picker.as_mut().unwrap().anchor_x =
         Some(layout.bounds.origin.x - PICKER_WIDTH - 12.0);
+    type_picker::set(state, Picker::Idle);
     true
 }
 
@@ -408,13 +523,19 @@ pub fn press(
     };
     host.navigation_blur();
     let state = host.navigation_state();
+    if let Some(press) = type_picker::press(state, layout, size, point) {
+        host.navigation_invalidate();
+        return Some(press);
+    }
     if layout.bounds.contains(point) {
-        if layout.swatch().contains(point) {
+        if has_shadow_fields(layout.kind) && layout.swatch().contains(point) {
             open_swatch(state, layout);
-        } else if let Some(field) = FIELDS
-            .into_iter()
+        } else if let Some(field) = fields(layout.kind)
+            .iter()
+            .copied()
             .find(|field| layout.field(*field).contains(point))
         {
+            type_picker::set(state, Picker::Idle);
             if let Some(action) = field.action(state) {
                 return Some(PropertyOverlayPress::Action(action));
             }
@@ -439,41 +560,88 @@ pub fn press(
     Some(PropertyOverlayPress::Dismissed)
 }
 
-pub fn tab(host: &mut impl NavigationHost, backward: bool) -> bool {
+pub fn tab(host: &mut (impl NavigationHost + ?Sized), backward: bool) -> bool {
     let (w, h, now) = host.navigation_metrics();
     let state = host.navigation_state();
-    if model::index(state).is_none()
-        || state.ui.color_picker.is_some()
-        || super::editor_menus::higher_surface(state, now)
-    {
+    let Some(layout) = keyboard_layout(state, (w, h), now) else {
         return false;
-    }
-    let rail = property_panel_rect(state, w, h);
-    if !PropertyPanel::for_selection(state)
-        .is_some_and(|panel| Layout::for_panel(state, &panel, rail, (w, h)).is_some())
-    {
-        return false;
-    }
-    let current = FIELDS
-        .iter()
-        .position(|field| field.focused(host.navigation_state()));
+    };
+    let fields = fields(layout.kind);
+    let count = fields.len() + 1;
+    let current = match type_picker::mode(state) {
+        Picker::Trigger | Picker::Menu(_) => Some(0),
+        Picker::Idle => fields
+            .iter()
+            .position(|field| field.focused(state))
+            .map(|i| i + 1),
+    };
     let next = match (current, backward) {
-        (Some(i), false) => (i + 1) % FIELDS.len(),
-        (Some(i), true) => (i + FIELDS.len() - 1) % FIELDS.len(),
+        (Some(i), false) => (i + 1) % count,
+        (Some(i), true) => (i + count - 1) % count,
         (None, false) => 0,
-        (None, true) => FIELDS.len() - 1,
+        (None, true) => count - 1,
     };
     host.navigation_blur();
-    FIELDS[next].focus(host.navigation_state(), now);
+    let state = host.navigation_state();
+    if next == 0 {
+        type_picker::take_header_focus(state, Picker::Trigger);
+    } else {
+        fields[next - 1].focus(state, now);
+    }
     host.navigation_invalidate();
     true
 }
 
+fn keyboard_layout(state: &EditorState, size: (f32, f32), now: u64) -> Option<Layout> {
+    if state.ui.color_picker.is_some()
+        || state.chat.focused
+        || super::editor_menus::higher_surface(state, now)
+    {
+        return None;
+    }
+    layout_at(state, size)
+}
+
+pub(crate) fn key(
+    host: &mut (impl NavigationHost + ?Sized),
+    key: &str,
+    (modified, backward, alt): (bool, bool, bool),
+) -> Option<bool> {
+    if key == "Tab" && !modified && !alt {
+        return tab(host, backward).then_some(true);
+    }
+    let (w, h, now) = host.navigation_metrics();
+    let state = host.navigation_state();
+    let mode = type_picker::mode(state);
+    if mode == Picker::Idle || modified && matches!(key, "z" | "Z" | "y" | "Y") {
+        return None;
+    }
+    let layout = keyboard_layout(state, (w, h), now)?;
+    match mode {
+        Picker::Menu(active) => {
+            if key == "Escape" || !modified && !alt {
+                type_picker::menu_key(state, key, active, (w, h));
+            }
+        }
+        Picker::Trigger
+            if !modified
+                && !alt
+                && matches!(key, "Enter" | " " | "Space" | "ArrowUp" | "ArrowDown") =>
+        {
+            type_picker::trigger(state, layout);
+        }
+        _ => return None,
+    }
+    host.navigation_invalidate();
+    Some(true)
+}
+
 pub(crate) fn ime_rect(state: &EditorState, w: f32, h: f32) -> Option<Rect> {
-    let field = FIELDS.into_iter().find(|field| field.focused(state))?;
-    let panel = PropertyPanel::for_selection(state)?;
-    let rail = property_panel_rect(state, w, h);
-    let rect = Layout::for_panel(state, &panel, rail, (w, h))?.field(field);
+    let field = fields(model::kind(state)?)
+        .iter()
+        .copied()
+        .find(|field| field.focused(state))?;
+    let rect = layout_at(state, (w, h))?.field(field);
     Some(Rect::xywh(
         rect.origin.x + field.text_inset(),
         rect.origin.y,
@@ -489,9 +657,13 @@ pub fn step(state: &mut EditorState, delta: f32, now: u64) -> bool {
     if model::discard_if_stale(state) {
         return true;
     }
-    let Some(field) = [OPACITY, X, Y, BLUR]
-        .into_iter()
-        .find(|field| field.focused(state))
+    let Some(kind) = model::kind(state) else {
+        return false;
+    };
+    let Some(field) = fields(kind)
+        .iter()
+        .copied()
+        .find(|&field| field != HEX && field.focused(state))
     else {
         return false;
     };

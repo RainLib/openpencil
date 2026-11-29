@@ -10,6 +10,7 @@ use crate::widgets::property_panel_sections::{EditContext, PropertyLabels};
 use crate::widgets::text_metrics;
 use crate::widgets::PaintCx;
 use crate::{Point2D, Rect, TextLayout};
+use op_editor_core::inner_shadow::EffectInspectorKind as Kind;
 use op_editor_core::PropertyFocus;
 
 pub const EFFECT_ROW_HEIGHT: f32 = 36.0;
@@ -82,6 +83,49 @@ pub(crate) fn effect_name_rect(row: EffectRowRects) -> Rect {
         (row.eye.origin.x - row.row.origin.x - 2.0).max(0.0),
         row.row.size.y,
     )
+}
+
+pub(crate) fn inspector_kind(kind: EffectKind) -> Option<Kind> {
+    Some(match kind {
+        EffectKind::Shadow => Kind::DropShadow,
+        EffectKind::InnerShadow => Kind::InnerShadow,
+        EffectKind::LayerBlur => Kind::LayerBlur,
+        EffectKind::BackgroundBlur => Kind::BackgroundBlur,
+        EffectKind::ShaderCustom => Kind::Shader,
+        // Presets keep their existing inline / ASCII-specific editors.
+        _ => return None,
+    })
+}
+
+pub(crate) fn effect_uses_full_name(effect: &EffectSummary, touch_controls: bool) -> bool {
+    !touch_controls
+        && !effect.kind.is_shader()
+        && (effect.kind == EffectKind::InnerShadow || effect.focused_from_canvas)
+}
+
+pub(crate) fn effect_inspector_trigger(
+    row: EffectRowRects,
+    effect: &EffectSummary,
+    touch_controls: bool,
+) -> Option<Rect> {
+    if touch_controls || inspector_kind(effect.kind).is_none() {
+        return None;
+    }
+    if effect_uses_full_name(effect, touch_controls) {
+        return Some(effect_name_rect(row));
+    }
+    let right = if effect.kind.is_shader() {
+        effect_order_rects(row)[0].origin.x
+    } else {
+        row.slider.origin.x
+    };
+    let width = right - row.row.origin.x - 2.0;
+    (width > 0.0).then_some(Rect::xywh(
+        row.row.origin.x,
+        row.row.origin.y,
+        width,
+        row.row.size.y,
+    ))
 }
 
 /// The ASCII inspector shows the last-applied filter first. This is
@@ -345,12 +389,10 @@ pub(crate) fn effect_label(labels: &PropertyLabels, kind: EffectKind) -> &'stati
 }
 
 fn effect_icon(kind: EffectKind) -> Icon {
-    match kind {
-        EffectKind::Shadow | EffectKind::InnerShadow => Icon::Square,
-        EffectKind::LayerBlur => Icon::Focus,
-        EffectKind::BackgroundBlur => Icon::SquareRoundCorner,
-        _ => Icon::Sparkles,
-    }
+    inspector_kind(kind).map_or(
+        Icon::Sparkles,
+        crate::widgets::property_panel_inner_shadow::type_picker::icon,
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -368,10 +410,10 @@ fn paint_effect_row(
     width: f32,
 ) {
     let rects = effect_row_rects(x, y, width, touch_controls);
-    let inset = effect.kind == EffectKind::InnerShadow && !touch_controls;
+    let full_name = effect_uses_full_name(effect, touch_controls);
     cx.backend.fill_round_rect(rects.row, 8.0, theme.muted);
     cx.backend.stroke_round_rect(
-        if inset {
+        if full_name {
             effect_name_rect(rects)
         } else {
             rects.row
@@ -397,9 +439,13 @@ fn paint_effect_row(
         foreground,
         1.3,
     );
-    let label = effect_label(labels, effect.kind);
+    let label = match effect.kind {
+        EffectKind::Shadow => labels.effects_drop_shadow,
+        EffectKind::ShaderCustom => labels.effects_shader_kind,
+        _ => effect_label(labels, effect.kind),
+    };
     let [up, down] = effect_order_rects(rects);
-    let label_right = if inset {
+    let label_right = if full_name {
         rects.eye.origin.x
     } else if effect.kind.is_shader() {
         up.origin.x
@@ -407,11 +453,12 @@ fn paint_effect_row(
         rects.slider.origin.x
     };
     let max_label_w = (label_right - (rects.row.origin.x + 27.0) - 4.0).max(1.0);
-    let font = if inset { 11.0 } else { 10.0 };
+    let font = if full_name { 11.0 } else { 10.0 };
     let measured = text_metrics::measure_chrome(cx.backend, label, font).max(1.0);
     let label_size = (font * max_label_w / measured).clamp(8.0, font);
+    let fitted = text_metrics::fit_chrome(cx.backend, label, max_label_w, label_size);
     let label_layout = TextLayout::single_run(
-        label,
+        &fitted,
         "system-ui",
         label_size,
         foreground.to_jian(),
@@ -443,7 +490,7 @@ fn paint_effect_row(
                 1.3,
             );
         }
-    } else if !inset {
+    } else if !full_name {
         let value = effect.blur.clamp(0.0, 100.0);
         let track = Rect::xywh(
             rects.slider.origin.x,

@@ -1,7 +1,6 @@
 //! Common routing for the two professional-editor hosts. The trait methods
 //! at the end of the pipeline keep platform focus, clipboard, and history
 //! ownership with the hosts.
-
 use super::ai_chat_model_picker::composer as model_picker;
 use super::ai_chat_pinned_composer as pinned_composer;
 use super::ai_chat_run_settings as run_settings;
@@ -61,8 +60,7 @@ pub trait NavigationHost {
     fn navigation_file_anchor(&self, w: f32) -> Rect;
     fn navigation_file_choice(&mut self, choice: FileMenuChoice);
 
-    /// The Inspector with automatic text needs the actual layout snapshot,
-    /// not the state-only property dispatcher used for fixed boxes.
+    /// With automatic text, the Inspector needs the layout snapshot.
     fn apply_live_inspector_alignment(&mut self, action: &super::PropertyPanelAction) -> bool {
         use super::property_panel::shape::ShapeAction;
         let super::PropertyPanelAction::Shape(ShapeAction::Align(align)) = action else {
@@ -419,7 +417,9 @@ pub trait NavigationHost {
 
     fn hover_editor_navigation(&mut self, point: Point2D) -> Option<bool> {
         let (w, h, now) = self.navigation_metrics();
-        if let Some(changed) = super::dashboard::hover(self.navigation_state(), point, w, h, now) {
+        if let Some(changed) = super::dashboard::hover(self.navigation_state(), point, w, h, now)
+            .or_else(|| super::property_panel_inner_shadow::type_picker::hover(self, point))
+        {
             return Some(changed);
         }
         if let Some(composer) = self.navigation_composer(w, h) {
@@ -682,7 +682,9 @@ pub trait NavigationHost {
         {
             return Some(result);
         }
-        if let Some(result) = path_inspector::key(self, key, modifiers) {
+        if let Some(result) = super::property_panel_inner_shadow::key(self, key, modifiers)
+            .or_else(|| path_inspector::key(self, key, modifiers))
+        {
             return Some(result);
         }
         if let Some(result) =

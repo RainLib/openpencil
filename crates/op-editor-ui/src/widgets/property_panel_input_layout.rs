@@ -439,8 +439,10 @@ pub fn editable_input_rects_with_interactions(
                 visible.touch_controls,
             );
             if !effect.kind.is_shader()
-                && (effect.kind != super::property_panel::EffectKind::InnerShadow
-                    || visible.touch_controls)
+                && !super::property_panel_effects::effect_uses_full_name(
+                    effect,
+                    visible.touch_controls,
+                )
             {
                 rects.push((PropertyFocus::EffectRadius(index), row.value));
             }

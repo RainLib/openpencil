@@ -615,6 +615,13 @@ pub fn action_button_rects_with_fill_picker(
                 PropertyPanelAction::SetEffectVisible(ei, !eff.visible),
                 rects.eye,
             ));
+            if let Some(name) = super::property_panel_effects::effect_inspector_trigger(
+                rects,
+                eff,
+                visible.touch_controls,
+            ) {
+                out.push((PropertyPanelAction::OpenInnerShadow(ei), name));
+            }
             if eff.kind.is_shader() {
                 let [up, down] = crate::widgets::property_panel_effects::effect_order_rects(rects);
                 if eff.visible && eff.kind == super::property_panel::EffectKind::ShaderAsciiMotion {
@@ -639,12 +646,7 @@ pub fn action_button_rects_with_fill_picker(
                     + super::property_panel_shader_body::effect_body_height(eff);
                 continue;
             }
-            if eff.kind == super::property_panel::EffectKind::InnerShadow && !visible.touch_controls
-            {
-                out.push((
-                    PropertyPanelAction::OpenInnerShadow(ei),
-                    super::property_panel_effects::effect_name_rect(rects),
-                ));
+            if super::property_panel_effects::effect_uses_full_name(eff, visible.touch_controls) {
                 y += EFFECT_ROW_HEIGHT + EFFECT_ROW_GAP;
                 continue;
             }
