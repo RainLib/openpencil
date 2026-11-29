@@ -8,6 +8,10 @@ use serde_json::Value;
 use skia_safe::image::CachingHint;
 use skia_safe::{surfaces, ClipOp, Color, Color4f, ColorSpace, PictureRecorder, Rect};
 
+#[cfg(all(target_os = "macos", feature = "gl-host"))]
+#[path = "frame_pen_sdf_gl_mac_tests.rs"]
+mod mac_gl;
+
 const CROP: LocalRect = LocalRect {
     origin: [0.0, 0.0],
     size: [64.0, 48.0],

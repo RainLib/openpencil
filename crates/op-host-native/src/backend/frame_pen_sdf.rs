@@ -282,9 +282,10 @@ impl FieldTargets {
         if let Some(context) = self.context.as_mut() {
             return image.is_texture_backed() && image.is_valid(Some(context.as_recorder()));
         }
-        // In particular, never ask a raster RuntimeEffect to sample a GPU
-        // image. Skia might otherwise try to obtain raster pixels for it.
-        !image.is_texture_backed() && image.is_valid(None)
+        // Skia 0.97 requires a CPU recorder for Raster::isValid; null is
+        // not a raster probe. Peek checks resident pixels without reading
+        // back or decoding an image. Never probe a GPU image this way.
+        !image.is_texture_backed() && image.peek_pixels().is_some()
     }
 
     fn draw(

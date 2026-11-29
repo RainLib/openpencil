@@ -86,3 +86,30 @@ errors. Skia can defer driver execution past `draw_paint` and snapshot
 creation. Only the active GL pixel witness establishes that those commands
 produced the right signed data. Scene integration and GL execution remain
 outside this child commit.
+
+## Integrated raster and Ganesh checks
+
+The locked Skia raster image implementation rejects `isValid` with a null
+recorder, even for a ready raster snapshot. The native compatibility check
+now verifies resident pixels with `peek_pixels()` only after excluding lazy
+and texture-backed inputs. This borrows a pixmap descriptor and does not
+read the field or decode a texture. The Ganesh branch still validates its
+texture-backed input against the active recorder.
+
+All six locked native raster tests passed. The separate offscreen Ganesh
+test ran on **Apple M5 Pro** using an accelerated CGL context with no window
+or raster fallback. At both 1× and 2× the analytic R222 sample points were
+exact. The alpha points were inside the documented 1× and 2× tolerances.
+The field, coverage and consumer targets were texture-backed. A separate
+consumer using a linear-sRGB tagged output returned signed negative values
+and the exact zero crossing from a raw child. A raster-only input to the
+active Ganesh canvas was rejected. This still does not route `@sdf` from an
+authored editor node or exercise a restored renderer context.
+
+```sh
+bash scripts/cargo-local-verify.sh test --locked -p op-host-native \
+  --features gl-host --lib frame_pen_sdf
+bash scripts/cargo-local-verify.sh test --locked -p op-host-native \
+  --features gl-host --lib r222_analytic_and_coverage_in_offscreen_ganesh_gl \
+  -- --ignored --nocapture
+```
