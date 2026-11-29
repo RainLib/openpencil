@@ -40,6 +40,8 @@ mod project_images;
 #[cfg(any(target_arch = "wasm32", test))]
 mod unified_mp4;
 
+#[cfg(target_arch = "wasm32")]
+pub(crate) use browser_files::try_open_file_picker;
 use browser_files::{html_project_file_path, open_html_project_picker};
 pub(crate) use browser_files::{js_bytes, open_file_picker, read_file, ReadMode};
 pub(crate) use document_io::drain_pending_file_action;

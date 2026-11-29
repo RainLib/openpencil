@@ -39,6 +39,18 @@ pub fn shader_texture_mode(state: &EditorState, index: usize) -> Option<ShaderTe
     })
 }
 
+/// The real sampler reference, not the name shown for an embedded import.
+pub fn shader_image_reference(state: &EditorState, index: usize) -> Option<&str> {
+    if shader_texture_mode(state, index) != Some(ShaderTextureMode::Image) {
+        return None;
+    }
+    Some(match authored(state, parameter(state, index)?) {
+        Some(Value::Color(path)) if !path.starts_with("pencil:") => path,
+        Some(Value::Texture(ShaderTexture::Image { url })) => url.as_str(),
+        _ => "",
+    })
+}
+
 pub fn set_shader_texture_mode(
     state: &mut EditorState,
     index: usize,
@@ -65,11 +77,8 @@ pub fn shader_parameter_draft(state: &EditorState, index: usize) -> Option<Strin
     let param = parameter(state, index)?;
     let value = authored(state, param);
     if matches!(param.kind, Kind::Texture { .. }) {
-        return Some(match value {
-            Some(Value::Color(path)) if !path.starts_with("pencil:") => path.clone(),
-            Some(Value::Texture(ShaderTexture::Image { url })) => url.as_str().into(),
-            _ => String::new(),
-        });
+        let reference = shader_image_reference(state, index).unwrap_or_default();
+        return Some(super::image::display_path(reference).unwrap_or_else(|| reference.into()));
     }
     let value = value.cloned().unwrap_or_else(|| default_value(param));
     Some(match value {
@@ -90,6 +99,15 @@ pub fn set_shader_parameter(state: &mut EditorState, row: usize, draft: &str) ->
         return false;
     };
     let draft = draft.trim();
+    if matches!(param.kind, Kind::Texture { .. }) {
+        let Some(reference) = shader_image_reference(state, row) else {
+            return false;
+        };
+        if reference == draft || super::image::display_path(reference).as_deref() == Some(draft) {
+            return false;
+        }
+        return write(state, param.name.clone(), Some(Value::Color(draft.into())));
+    }
     let value = if param.kind == Kind::Float || param.kind == Kind::Integer {
         let Some(number) = finite(draft) else {
             return false;
@@ -171,7 +189,7 @@ fn finite(text: &str) -> Option<f32> {
     text.parse::<f32>().ok().filter(|n| n.is_finite())
 }
 
-fn write(state: &mut EditorState, key: String, value: Option<Value>) -> bool {
+pub(super) fn write(state: &mut EditorState, key: String, value: Option<Value>) -> bool {
     let Some(mut next) = body(state).cloned() else {
         return false;
     };

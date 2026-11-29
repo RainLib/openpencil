@@ -31,6 +31,8 @@ pub(super) fn install(inner: &Rc<RefCell<CkInner>>) {
                 crate::web_svg_generation::drain(&inner_for_paint);
                 #[cfg(target_arch = "wasm32")]
                 crate::web_shader_effect_source::drain(&inner_for_paint);
+                #[cfg(target_arch = "wasm32")]
+                crate::web_shader_effect_image::drain(&inner_for_paint);
                 crate::web_fonts::drain_font_requests(&inner_for_paint);
                 crate::bundled_fonts_web::drain_pending_apply(&inner_for_paint);
                 crate::web_fonts::drain_missing_fonts_detection(&inner_for_paint);

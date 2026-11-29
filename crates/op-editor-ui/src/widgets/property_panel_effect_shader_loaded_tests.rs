@@ -5,6 +5,8 @@ use accesskit::Toggled;
 use op_editor_core::inner_shadow::ShaderTextureMode as Mode;
 use shader_geometry::Part;
 
+#[path = "property_panel_effect_shader_image_tests.rs"]
+mod image;
 #[path = "property_panel_effect_shader_range_tests.rs"]
 mod range;
 
@@ -232,7 +234,7 @@ fn loaded_shader_texture_and_boolean_use_guarded_real_edits() {
         &mut host,
         Element::Parameter(SAMPLER, Part::Mode(Mode::Image)),
     );
-    let (path, _) = Host::node(&host.tree(), Role::TextInput, "Image reference");
+    let (path, _) = Host::node(&host.tree(), Role::TextInput, "Image path or URL");
     assert_eq!(
         accessibility::host_action(&mut host, path.0, true),
         Some(true)

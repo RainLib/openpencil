@@ -113,6 +113,9 @@ impl DesktopApp {
         host.editor_state_mut()
             .editor_ui
             .style_import_file_picker_supported = true;
+        host.editor_state_mut()
+            .editor_ui
+            .shader_image_file_picker_supported = true;
         // Imported style guides live in ~/.openpencil/styles; the runtime
         // catalogue they merge into is memory-only, so it has to be refilled
         // from disk at every launch.
@@ -181,6 +184,7 @@ impl DesktopApp {
             rotate_cursor: None,
             current_path: None,
             shader_source_job: None,
+            shader_image_job: None,
             document_tabs,
             save_session: save_session::SaveSession::new(),
             collab_fork_saves: Vec::new(),

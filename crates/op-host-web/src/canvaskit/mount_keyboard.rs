@@ -159,6 +159,12 @@ pub(super) fn register_keyboard_listeners(
                 {
                     drop(b);
                     crate::dom_io::drain_pending_kit_io(&inner);
+                } else if consumed {
+                    #[cfg(target_arch = "wasm32")]
+                    {
+                        drop(b);
+                        crate::web_shader_effect_image::drain(&inner);
+                    }
                 }
                 return;
             }

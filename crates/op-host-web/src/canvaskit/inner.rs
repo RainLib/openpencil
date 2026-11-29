@@ -333,6 +333,15 @@ pub(super) fn dispatch_a11y_dom_event(
     if handled {
         crate::repaint_coalescer::request();
     }
+    #[cfg(target_arch = "wasm32")]
+    if handled
+        && !is_focus
+        && op_editor_ui::accessibility_regions::is_effect_inspector_focus(node_id.0)
+    {
+        drop(b);
+        crate::web_shader_effect_image::drain(inner);
+        return;
+    }
     if handled
         && !is_focus
         && op_editor_ui::accessibility_regions::composer_context_a11y::owns_id(node_id.0)

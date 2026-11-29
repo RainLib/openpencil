@@ -193,6 +193,7 @@ impl Default for EditorUiState {
             imported_font_families: std::sync::Arc::new(Vec::new()),
             font_import_supported: false,
             link_project_assets_supported: false,
+            shader_image_file_picker_supported: false,
             batch_frame_export_supported: false,
             deck_html_export_supported: false,
             slide_thumbnails_supported: false,

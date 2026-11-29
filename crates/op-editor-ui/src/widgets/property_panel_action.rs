@@ -351,6 +351,11 @@ pub enum PropertyPanelAction {
         parameter: usize,
         mode: op_editor_core::inner_shadow::ShaderTextureMode,
     },
+    /// Open the local image chooser for one still-live Image-mode sampler.
+    ImportShaderEffectImage {
+        target: ShaderEffectTarget,
+        parameter: usize,
+    },
     /// Commit a typed path or URL. The host owns resolution and applies
     /// the result to this exact row, or ignores a stale target.
     SetShaderEffectSource {

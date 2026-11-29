@@ -126,7 +126,7 @@ fn is_image_data_url(source: &str) -> bool {
     })
 }
 
-fn image_mime(bytes: &[u8]) -> Option<&'static str> {
+pub(crate) fn image_mime(bytes: &[u8]) -> Option<&'static str> {
     if op_util::encoded_svg_intrinsic_metadata(bytes).is_some() {
         return Some("image/svg+xml");
     }

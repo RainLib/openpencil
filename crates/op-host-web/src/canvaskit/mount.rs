@@ -201,6 +201,10 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
             .editor_state_mut()
             .editor_ui
             .link_project_assets_supported = true;
+        b.host
+            .editor_state_mut()
+            .editor_ui
+            .shader_image_file_picker_supported = cfg!(target_arch = "wasm32");
         // Same for the Styles tab's DESIGN.md import: a hidden `<input
         // type=file>` is a file dialog for this purpose, so the box paints its
         // "choose file" button alongside the paste area rather than offering
@@ -504,6 +508,8 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                 crate::web_style_import::drain_pending_style_import(&inner);
                 #[cfg(target_arch = "wasm32")]
                 crate::web_shader_effect_source::drain(&inner);
+                #[cfg(target_arch = "wasm32")]
+                crate::web_shader_effect_image::drain(&inner);
                 crate::dom_io::drain_pending_file_action(&inner);
                 crate::dom_io::drain_pending_attachment_pick(&inner);
                 crate::dom_io::drain_pending_kit_io(&inner);

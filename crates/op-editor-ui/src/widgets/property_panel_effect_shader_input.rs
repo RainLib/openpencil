@@ -123,6 +123,9 @@ pub(crate) fn apply(state: &mut EditorState, action: &A, now: u64) -> PropertyAc
         A::FocusShaderEffectParameter { target, parameter } => {
             focus_parameter(state, target, *parameter, now);
         }
+        A::ImportShaderEffectImage { target, parameter } => {
+            super::shader_image::request(state, target, *parameter);
+        }
         A::SetShaderEffectTextureMode {
             target,
             parameter,

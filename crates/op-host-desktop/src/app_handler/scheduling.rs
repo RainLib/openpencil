@@ -105,6 +105,7 @@ impl DesktopApp {
             || self.brand_jobs.is_pending()
             || self.site_imports.is_pending()
             || self.shader_source_job.is_some()
+            || self.shader_image_job.is_some()
             // Remote-image fetches in flight, or fresh misses the last
             // paint recorded (the next pump picks them up).
             || self.remote_images.is_pending()
@@ -189,6 +190,7 @@ impl DesktopApp {
             || self.brand_jobs.is_pending()
             || self.site_imports.is_pending()
             || self.shader_source_job.is_some()
+            || self.shader_image_job.is_some()
             || self.collab_avatars.is_pending()
             || op_editor_ui::collab_avatar_runtime::has_pending_collab_avatar_requests()
             || self.image_decodes.is_pending()

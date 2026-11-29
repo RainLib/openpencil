@@ -428,6 +428,7 @@ fn extend_card(
                         Role::TextInput
                     }
                     ShaderElement::SourceStatus => Role::Status,
+                    ShaderElement::Parameter(_, ShaderPart::ImageLocate) => Role::Button,
                     ShaderElement::Tip if shader_card::notice(state).is_some() => Role::Status,
                     _ if element.interactive() => Role::Button,
                     _ => Role::Label,
@@ -441,6 +442,11 @@ fn extend_card(
                     }
                 } else if matches!(element, ShaderElement::Suggestion(_)) {
                     control.set_description(shader_card::unavailable(state));
+                } else if matches!(
+                    element,
+                    ShaderElement::Parameter(_, ShaderPart::ImageLocate)
+                ) {
+                    control.set_disabled();
                 }
                 if element == ShaderElement::Source {
                     control.set_value(shader_card::source_value(state));

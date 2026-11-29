@@ -673,6 +673,7 @@ pub fn apply_property_action(
         }
         A::FocusShaderEffectSource(_)
         | A::FocusShaderEffectParameter { .. }
+        | A::ImportShaderEffectImage { .. }
         | A::SetShaderEffectTextureMode { .. } => shader_input::apply(state, action, ctx.now_ms),
         A::SetShaderEffectSource { .. }
         | A::ImportShaderEffectFile(_)

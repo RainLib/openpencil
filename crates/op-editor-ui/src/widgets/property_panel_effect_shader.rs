@@ -86,6 +86,8 @@ impl Element {
             Self::SourceStatus => 10,
             Self::SourceCaption => 11,
             Self::SourceReference => 12,
+            Self::Parameter(i, Part::ImageChooseFile) => (1usize << (usize::BITS - 2)) | (i * 2),
+            Self::Parameter(i, Part::ImageLocate) => (1usize << (usize::BITS - 2)) | (i * 2 + 1),
             Self::Parameter(i, part) => 16 + i * 8 + part.slot(),
         }
     }
@@ -95,7 +97,10 @@ impl Element {
             Self::Suggestion(slot) => SAMPLES[usize::from(slot)].id.is_some(),
             Self::Tip | Self::SourceStatus | Self::SourceCaption | Self::SourceReference => false,
             Self::Parameter(_, part) => {
-                matches!(part, Part::Value | Part::Mode(_) | Part::ImageReference)
+                matches!(
+                    part,
+                    Part::Value | Part::Mode(_) | Part::ImageReference | Part::ImageChooseFile
+                )
             }
             _ => true,
         }
@@ -122,8 +127,11 @@ impl Element {
                 path.rsplit(['/', '\\']).find(|segment| !segment.is_empty()).unwrap_or(path)
             }
             Self::Parameter(_, Part::Mode(mode)) => loaded::mode_label(state, mode),
+            Self::Parameter(i, Part::Preview) if view.mode(i) == Some(model::ShaderTextureMode::Image) => super::shader_image::preview_label(state, i),
             Self::Parameter(i, Part::Preview) => view.mode(i).map_or("", |mode| loaded::description(state, mode)),
             Self::Parameter(_, Part::ImageReference) => loaded::image_reference_label(state),
+            Self::Parameter(_, Part::ImageChooseFile) => super::shader_image::choose_label(state),
+            Self::Parameter(_, Part::ImageLocate) => super::shader_image::locate_label(state),
             Self::Parameter(i, _) => loaded::name(view.parameter(i)),
         }
     }
@@ -146,6 +154,9 @@ impl Element {
                 parameter,
                 mode,
             },
+            Self::Parameter(parameter, Part::ImageChooseFile) => {
+                A::ImportShaderEffectImage { target, parameter }
+            }
             _ => return None,
         })
     }

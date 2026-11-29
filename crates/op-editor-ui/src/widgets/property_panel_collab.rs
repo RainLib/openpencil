@@ -78,6 +78,7 @@ pub fn collab_gate_action(action: &PropertyPanelAction) -> op_editor_core::Colla
         | A::AdjustEffectParam { .. } => G::Document(D::Unsupported(U::Effects)),
         A::SetImageFillMode(_)
         | A::PickFillImage
+        | A::ImportShaderEffectImage { .. }
         | A::SetImageAdjustment { .. }
         | A::ResetImageAdjustments
         | A::MatchImageAspectRatio

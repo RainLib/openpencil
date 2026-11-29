@@ -6,6 +6,7 @@ use op_editor_core::pen_glsl::{Parameter, ParameterKind as Kind};
 
 use super::shader_card::{self, copy};
 use super::shader_geometry::{self as geometry, Body, Element, Part};
+use super::shader_image::{self as image, Controls as ImageControls};
 use super::shader_range::Range;
 use super::{label, model, EditorState, Layout, PaintCx, PropertyFocus};
 use crate::widgets::{property_panel_text_input, text_metrics};
@@ -71,6 +72,7 @@ struct Row {
     parameter: Parameter,
     top: f32,
     mode: Option<Mode>,
+    image: Option<ImageControls>,
 }
 
 pub(super) struct View {
@@ -120,6 +122,7 @@ impl View {
             .enumerate()
             .map(|(i, parameter)| {
                 let mode = model::shader_texture_mode(state, i);
+                let image = (mode == Some(Mode::Image)).then(|| ImageControls::new(state, i));
                 let top = row_top;
                 row_top += pitch(parameter.kind);
                 let mut add = |part| elements.push(Element::Parameter(i, part));
@@ -130,8 +133,8 @@ impl View {
                             add(Part::Mode(mode));
                         }
                         add(Part::Preview);
-                        if mode == Some(Mode::Image) {
-                            add(Part::ImageReference);
+                        if let Some(image) = image {
+                            image.add_elements(&mut add);
                         }
                     }
                     Kind::Texture { .. } => {}
@@ -145,6 +148,7 @@ impl View {
                     parameter,
                     top,
                     mode,
+                    image,
                 }
             })
             .collect();
@@ -206,6 +210,9 @@ impl View {
 
     fn parameter_rect(&self, row: &Row, part: Part) -> Rect {
         let y = row.top;
+        if let Some(rect) = row.image.and_then(|image| image.rect(self.body, y, part)) {
+            return rect;
+        }
         let row_at = |dy, height| self.body.row(y + dy, height);
         match part {
             Part::Label => row_at(0.0, 18.0),
@@ -229,7 +236,9 @@ impl View {
                 Rect::xywh(start, outside.origin.y, width, outside.size.y)
             }
             Part::Preview => inset_x(row_at(52.0, 120.0), 4.0),
-            Part::ImageReference => inset_x(row_at(137.0, ROW_H), 12.0),
+            Part::ImageReference | Part::ImageChooseFile | Part::ImageLocate => {
+                unreachable!("only an Image sampler lays out these controls")
+            }
         }
     }
 }
@@ -256,11 +265,7 @@ pub(super) fn mode_label(state: &EditorState, mode: Mode) -> &str {
 
 pub(super) fn description(state: &EditorState, mode: Mode) -> &str {
     match mode {
-        Mode::Image => copy(
-            state,
-            "effects.shaderTextureImageHint",
-            "Enter an image reference from this project.",
-        ),
+        Mode::Image => "",
         Mode::Background => copy(
             state,
             "effects.shaderTextureBackgroundHint",
@@ -275,11 +280,7 @@ pub(super) fn description(state: &EditorState, mode: Mode) -> &str {
 }
 
 pub(super) fn image_reference_label(state: &EditorState) -> &str {
-    copy(
-        state,
-        "effects.shaderTextureImageReference",
-        "Image reference",
-    )
+    copy(state, "effects.shaderTextureImagePath", "Image path or URL")
 }
 
 pub(super) fn value(state: &EditorState, i: usize) -> String {
@@ -460,6 +461,12 @@ pub(super) fn paint(
                 },
             );
         }
+        Part::Preview if view.mode(i) == Some(Mode::Image) => {
+            image::paint_preview(cx, state, theme, r, i)
+        }
+        Part::ImageChooseFile | Part::ImageLocate => {
+            image::paint_icon(cx, state, theme, r, element)
+        }
         Part::Preview => {
             cx.backend.stroke_round_rect(
                 r,
@@ -468,16 +475,10 @@ pub(super) fn paint(
                 1.0,
             );
             if let Some(mode) = view.mode(i) {
-                let text_y = if mode == Mode::Image { 26.0 } else { 38.0 };
                 shader_card::wrap(
                     cx,
                     description(state, mode),
-                    Rect::xywh(
-                        r.origin.x + 13.0,
-                        r.origin.y + text_y,
-                        r.size.x - 26.0,
-                        52.0,
-                    ),
+                    Rect::xywh(r.origin.x + 13.0, r.origin.y + 38.0, r.size.x - 26.0, 52.0),
                     theme.muted_foreground,
                 );
             }

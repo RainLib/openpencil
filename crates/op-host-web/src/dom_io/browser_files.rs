@@ -119,60 +119,71 @@ pub(super) fn html_project_file_path(file: &web_sys::File) -> String {
 /// chosen file. Modern browsers dispatch `cancel`, which runs the same cleanup
 /// path even when no file was selected.
 pub(crate) fn open_file_picker(accept: &str, on_file: Box<dyn FnOnce(web_sys::File)>) {
-    let result = (|| -> Result<(), JsValue> {
-        let window = web_sys::window()
-            .ok_or_else(|| JsValue::from_str("file picker: window unavailable"))?;
-        let document = window
-            .document()
-            .ok_or_else(|| JsValue::from_str("file picker: document unavailable"))?;
-        let input = document
-            .create_element("input")?
-            .dyn_into::<web_sys::HtmlInputElement>()
-            .map_err(|_| JsValue::from_str("file picker: <input> cast failed"))?;
-        input.set_type("file");
-        input.set_accept(accept);
-        input.set_attribute("style", "display:none")?;
-        input.set_attribute("aria-hidden", "true")?;
-        let body = document
-            .body()
-            .ok_or_else(|| JsValue::from_str("file picker: document.body unavailable"))?;
-        body.append_child(&input)?;
-
-        let slot: OnceSlot = Rc::new(RefCell::new(None));
-        let slot2 = slot.clone();
-        let input_cb = input.clone();
-        let mut once = Some(on_file);
-        *slot.borrow_mut() = Some(Closure::new(move || {
-            let file = input_cb.files().and_then(|files| files.get(0));
-            input_cb.remove();
-            if let (Some(cb), Some(file)) = (once.take(), file) {
-                cb(file);
+    let result = try_open_file_picker(
+        accept,
+        Box::new(move |file| {
+            if let Some(file) = file {
+                on_file(file);
             }
-            let _ = slot2.borrow_mut().take();
-        }));
-        let listener_result = {
-            let slot_ref = slot.borrow();
-            let closure = slot_ref.as_ref().expect("closure just installed");
-            input
-                .add_event_listener_with_callback("change", closure.as_ref().unchecked_ref())
-                .and_then(|()| {
-                    input.add_event_listener_with_callback(
-                        "cancel",
-                        closure.as_ref().unchecked_ref(),
-                    )
-                })
-        };
-        if let Err(error) = listener_result {
-            input.remove();
-            let _ = slot.borrow_mut().take();
-            return Err(error);
-        }
-        input.click();
-        Ok(())
-    })();
+        }),
+    );
     if let Err(error) = result {
         web_sys::console::error_1(&error);
     }
+}
+
+/// Like the legacy picker, but also reports cancellation and failure to set up
+/// the hidden input so a scoped caller can retire its ticket.
+pub(crate) fn try_open_file_picker(
+    accept: &str,
+    on_done: Box<dyn FnOnce(Option<web_sys::File>)>,
+) -> Result<(), JsValue> {
+    let window =
+        web_sys::window().ok_or_else(|| JsValue::from_str("file picker: window unavailable"))?;
+    let document = window
+        .document()
+        .ok_or_else(|| JsValue::from_str("file picker: document unavailable"))?;
+    let input = document
+        .create_element("input")?
+        .dyn_into::<web_sys::HtmlInputElement>()
+        .map_err(|_| JsValue::from_str("file picker: <input> cast failed"))?;
+    input.set_type("file");
+    input.set_accept(accept);
+    input.set_attribute("style", "display:none")?;
+    input.set_attribute("aria-hidden", "true")?;
+    let body = document
+        .body()
+        .ok_or_else(|| JsValue::from_str("file picker: document.body unavailable"))?;
+    body.append_child(&input)?;
+
+    let slot: OnceSlot = Rc::new(RefCell::new(None));
+    let slot2 = slot.clone();
+    let input_cb = input.clone();
+    let mut once = Some(on_done);
+    *slot.borrow_mut() = Some(Closure::new(move || {
+        let file = input_cb.files().and_then(|files| files.get(0));
+        input_cb.remove();
+        if let Some(cb) = once.take() {
+            cb(file);
+        }
+        let _ = slot2.borrow_mut().take();
+    }));
+    let listener_result = {
+        let slot_ref = slot.borrow();
+        let closure = slot_ref.as_ref().expect("closure just installed");
+        input
+            .add_event_listener_with_callback("change", closure.as_ref().unchecked_ref())
+            .and_then(|()| {
+                input.add_event_listener_with_callback("cancel", closure.as_ref().unchecked_ref())
+            })
+    };
+    if let Err(error) = listener_result {
+        input.remove();
+        let _ = slot.borrow_mut().take();
+        return Err(error);
+    }
+    input.click();
+    Ok(())
 }
 
 /// How to read a `File` — maps onto the three `FileReader` modes the

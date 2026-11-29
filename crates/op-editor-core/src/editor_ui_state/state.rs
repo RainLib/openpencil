@@ -508,12 +508,8 @@ pub struct EditorUiState {
     /// App-shipped font families that the active renderer actually
     /// registered. Hosts without bundled font blobs leave this empty.
     pub bundled_font_families: std::sync::Arc<Vec<String>>,
-    /// User-imported font families (from the host `FontStore` /
-    /// `jian-skia` registry). Threaded in by the host exactly like
-    /// `system_font_families`; the picker paints these first, above
-    /// the bundled + system groups. The host refreshes this whenever
-    /// the imported-font generation changes (import / remove), so no
-    /// separate "loaded" flag is needed.
+    /// User-imported font families, refreshed from the host registry when
+    /// its generation changes and shown above bundled and system groups.
     pub imported_font_families: std::sync::Arc<Vec<String>>,
     /// Whether this host can import / remove user fonts. Desktop and the
     /// CanvasKit web host drain these requests; unsupported hosts leave it
@@ -521,6 +517,8 @@ pub struct EditorUiState {
     pub font_import_supported: bool,
     /// The host can let the user authorize a directory for relative images.
     pub link_project_assets_supported: bool,
+    /// The host can choose and decode a local raster for a Shader Effect sampler.
+    pub shader_image_file_picker_supported: bool,
     /// Whether this host can export a whole frame set in one action —
     /// it needs a directory picker plus the offscreen raster exporter.
     /// Desktop sets it; hosts that leave it `false` omit the File-menu

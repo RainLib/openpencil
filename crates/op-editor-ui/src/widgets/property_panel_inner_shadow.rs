@@ -22,6 +22,8 @@ mod keyboard;
 pub(crate) mod shader_card;
 #[path = "property_panel_effect_shader_geometry.rs"]
 mod shader_geometry;
+#[path = "property_panel_effect_shader_image.rs"]
+mod shader_image;
 #[path = "property_panel_effect_shader_input.rs"]
 pub(crate) mod shader_input;
 #[path = "property_panel_effect_shader_loaded.rs"]

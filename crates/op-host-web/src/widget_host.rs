@@ -682,6 +682,10 @@ impl WidgetHost {
         state.svg_generation.quiver_available = self.editor_state.svg_generation.quiver_available;
         state.editor_ui.motion_export.mp4_available =
             self.editor_state.editor_ui.motion_export.mp4_available;
+        state.editor_ui.shader_image_file_picker_supported = self
+            .editor_state
+            .editor_ui
+            .shader_image_file_picker_supported;
         state.editor_ui.editor_menus.layer_png_copy_available = self
             .editor_state
             .editor_ui

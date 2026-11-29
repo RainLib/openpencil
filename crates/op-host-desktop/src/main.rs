@@ -105,6 +105,7 @@ mod save_session;
 mod scene_template_generate;
 mod scene_template_open;
 mod settings_io;
+mod shader_effect_image_host;
 mod shader_effect_source_host;
 mod single_instance;
 mod site_import_host;
@@ -244,6 +245,7 @@ struct DesktopApp {
     /// Path of the currently-open .pen/.op document; None when unsaved.
     current_path: Option<PathBuf>,
     shader_source_job: Option<shader_effect_source_host::Job>,
+    shader_image_job: Option<shader_effect_image_host::Job>,
     document_tabs: document_tabs::DesktopDocumentTabs,
     /// At most one background document serialization / atomic write. Keeping
     /// saves serialized prevents an older snapshot from committing after a

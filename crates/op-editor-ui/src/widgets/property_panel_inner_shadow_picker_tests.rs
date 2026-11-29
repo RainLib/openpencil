@@ -153,7 +153,9 @@ impl NavigationHost for Host {
                 assert_eq!(self.dispatch(&action), PropertyActionOutcome::Handled);
                 self.shader_actions.push(action);
             }
-            A::FocusShaderEffectParameter { .. } | A::SetShaderEffectTextureMode { .. } => {
+            A::FocusShaderEffectParameter { .. }
+            | A::SetShaderEffectTextureMode { .. }
+            | A::ImportShaderEffectImage { .. } => {
                 assert_eq!(self.dispatch(&action), PropertyActionOutcome::Handled);
                 self.shader_actions.push(action);
             }

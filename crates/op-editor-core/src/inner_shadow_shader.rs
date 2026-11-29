@@ -23,6 +23,9 @@ pub use parameters::*;
 #[path = "inner_shadow_shader_range.rs"]
 mod range;
 pub use range::*;
+#[path = "inner_shadow_shader_image.rs"]
+mod image;
+pub use image::*;
 
 /// A core card owns its reflection and asynchronous requests. Returning to
 /// the same layer after dismissing the card is a new ownership session.
@@ -36,6 +39,7 @@ pub struct ShaderPicker {
     identity: Option<Arc<()>>,
     ticket: Option<Arc<()>>,
     pending: Option<ShaderSourceRequest>,
+    image: image::ImagePicker,
 }
 
 impl ShaderPicker {

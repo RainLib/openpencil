@@ -382,6 +382,10 @@ impl WidgetHostNative {
         self.linked_pen_projection = None;
         state.editor_ui.left_assets.clear_linked();
         state.svg_generation.quiver_available = self.editor_state.svg_generation.quiver_available;
+        state.editor_ui.shader_image_file_picker_supported = self
+            .editor_state
+            .editor_ui
+            .shader_image_file_picker_supported;
         state.editor_ui.editor_menus.layer_png_copy_available = self
             .editor_state
             .editor_ui

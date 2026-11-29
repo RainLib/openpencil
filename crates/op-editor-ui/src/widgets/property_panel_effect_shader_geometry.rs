@@ -61,6 +61,8 @@ pub(super) enum Part {
     Mode(ShaderTextureMode),
     Preview,
     ImageReference,
+    ImageChooseFile,
+    ImageLocate,
 }
 
 impl Part {
@@ -73,6 +75,9 @@ impl Part {
             Self::Mode(ShaderTextureMode::Object) => 4,
             Self::Preview => 5,
             Self::ImageReference => 6,
+            Self::ImageChooseFile | Self::ImageLocate => {
+                unreachable!("image actions have their own key range")
+            }
         }
     }
 }

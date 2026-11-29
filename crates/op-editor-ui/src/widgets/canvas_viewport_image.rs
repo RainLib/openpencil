@@ -18,6 +18,7 @@ use test_support::{
     lock_statics,
 };
 
+pub(crate) use decode_registry::decode_failed;
 #[cfg(test)]
 pub(crate) use decode_registry::lock_decode_registry_for_tests;
 pub use decode_registry::{
