@@ -46,6 +46,11 @@ pub fn find_node_mut<'a>(children: &'a mut [PenNode], id: &NodeId) -> Option<&'a
         if child.id_str() == id.as_str() {
             return Some(child);
         }
+        // A search grants access to an existing node. It must not create a
+        // children field on unrelated containers that the search passes.
+        if child.children().is_none() {
+            continue;
+        }
         if let Some(grand) = child.children_mut() {
             if let Some(hit) = find_node_mut(grand, id) {
                 return Some(hit);
@@ -569,4 +574,26 @@ pub fn find_duplicate(children: &[PenNode], seen: &mut HashSet<String>) -> Optio
         }
     }
     None
+}
+
+#[cfg(test)]
+mod lookup_tests {
+    use super::*;
+
+    #[test]
+    fn mutable_lookup_does_not_author_missing_child_lists() {
+        let mut doc = jian_ops_schema::load_str(
+            r#"{"version":"1.0","children":[{"type":"rectangle","id":"leaf","width":16,"height":16},
+              {"type":"ref","id":"instance","ref":"library:card"},
+              {"type":"frame","id":"box","children":[{"type":"text","id":"note","content":"Draft"}]}]}"#,
+        )
+        .unwrap()
+        .value;
+        let before = doc.clone();
+        assert!(find_node_mut(&mut doc.children, &NodeId::new("note")).is_some());
+        assert!(find_node_mut(&mut doc.children, &NodeId::new("missing")).is_none());
+        assert_eq!(doc, before);
+        assert!(doc.children[0].children().is_none());
+        assert!(doc.children[1].children().is_none());
+    }
 }

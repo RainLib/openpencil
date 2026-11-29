@@ -269,6 +269,11 @@ fn linked_save_refuses_unsupported_drafts_external_changes_and_library_targets()
     ));
     let external = [CONSUMER, b"\n"].concat();
     fs::write(&path, &external).unwrap();
+    let bound = app.current_path.clone().unwrap();
+    assert!(matches!(
+        app.save_active_linked_pen_at(&bound),
+        Some(Err(LinkedPenSessionError::ExternalChange(target))) if target == bound
+    ));
     assert!(!app.request_background_save());
     assert!(app.host.editor_state().is_dirty());
     assert_eq!(fs::read(&path).unwrap(), external);

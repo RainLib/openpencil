@@ -23,7 +23,6 @@ use crate::pen_node_ext::PenNodeExt;
 use crate::state::EditorState;
 use crate::test_support::{flex_frame, flow_rect, frame, group, rect, state_with};
 use crate::walkers::{self, find_node_mut};
-use jian_ops_schema::node::PenNode;
 use jian_ops_schema::page::PenPage;
 
 /// Byte-for-byte port of `translate_selected`'s pre-Task-10 body — three
@@ -59,48 +58,12 @@ fn reference_translate_selected(state: &mut EditorState, dx: f64, dy: f64) -> bo
     moved
 }
 
-/// Force every container-capable node's `children` field to `Some(_)`
-/// up front (recursively). This exists ONLY to neutralize an
-/// orthogonal, pre-existing quirk of the SHARED `find_node_mut` walker
-/// (used by the old reference body): its search calls
-/// `PenNodeExt::children_mut()` on every non-matching node it visits
-/// while looking for a target, and `children_mut()` eagerly upgrades
-/// a container-capable node's `children: None` to `Some(vec![])`
-/// (`Option::get_or_insert_with`) as a side effect — even for nodes
-/// that turn out to be unrelated to the search. That upgrade depends
-/// on find_node_mut's data-dependent visitation order (which siblings
-/// it happens to scan before finding a match), not on the actual
-/// translate/skip/dedup semantics this test exists to pin down. The
-/// single-pass rewrite deliberately visits every node once during its
-/// own descent (see `translate_editable_subtree`), so without this
-/// normalization the two implementations would disagree on which
-/// untouched leaves flip from `None` to `Some(vec![])` — a distinction
-/// that carries no geometric meaning (an absent vs. empty children
-/// list behaves identically everywhere else) but would still trip
-/// `PenDocument`'s derived `PartialEq`. Normalizing BOTH clones to the
-/// same starting shape keeps the comparison scoped to what actually
-/// matters: node positions and the `moved` verdict.
-fn normalize_children(nodes: &mut [PenNode]) {
-    for node in nodes.iter_mut() {
-        if let Some(children) = node.children_mut() {
-            normalize_children(children);
-        }
-    }
-}
-
 /// Runs both implementations from identical clones of `state` with an
 /// identical selection + delta, then asserts they land on the same
 /// document AND the same `moved` verdict.
 fn assert_equivalent(mut state: EditorState, selected: &[&str], dx: f64, dy: f64) {
     state.selection.set = selected.iter().map(|id| NodeId::new(*id)).collect();
     state.selection.anchor = state.selection.set.last().cloned().unwrap_or(NodeId::NONE);
-    normalize_children(&mut state.doc.children);
-    if let Some(pages) = state.doc.pages.as_mut() {
-        for page in pages.iter_mut() {
-            normalize_children(&mut page.children);
-        }
-    }
-
     let mut reference = state.clone();
     let mut actual = state;
 
