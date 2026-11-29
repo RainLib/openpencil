@@ -228,7 +228,7 @@ fn paint_current_pen_target<R>(
     let effect = WebEffect::current(ck, dpr);
     let paint_with_effect = |active: &mut dyn RenderBackend| {
         if let Some(port) = effect {
-            with_pen_effect_painter(active, scale, Rc::new(port), paint)
+            with_pen_effect_painter(active, scale, Rc::new(port), |active| paint(active))
         } else {
             paint(active)
         }
