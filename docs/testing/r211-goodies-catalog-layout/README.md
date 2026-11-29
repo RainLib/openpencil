@@ -69,15 +69,16 @@ widths are also inferred.
 
 ## Verification
 
-Sources in the integration worktree are
-`target/pen-alignment-workspace/r208-pen-{wide,compact}/receipt.json`
-plus the corresponding `catalog-order.json`, and
+Sources are the checked-in [R208 rectangles](../r208-goodies-gallery/geometry.jsonl),
+[R208 live order](../r208-goodies-gallery/catalog-order.json), and
 `docs/testing/r144-goodies-effect-reference/reference.json`.
 Independent arithmetic checked 78 recorded rectangle observations
 against the model within 0.001 CSS px, including offscreen Tube
 positions, both hero menus, the scrolled wide case, and the two R144
 detail menus. It also checked the two R208 total scroll extents.
 
-After registration, run the `goodies_pen_catalog_layout` test filter
-in `op-editor-ui` using the integration target. Rust tests and product
-replay were not run in the worker worktree.
+The integration checkout runs the layout only in tests for now. All eight
+tests in the `goodies_pen_catalog_layout` filter passed using the fixed
+workspace target. The picker still uses the old visible catalogue. The
+model does not establish product paint or pointer parity until it replaces
+that wiring and the result is replayed in both viewports.

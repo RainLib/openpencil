@@ -28,6 +28,9 @@ pub const SCENE_TEMPLATE_GALLERY_INSET: f32 = 16.0;
 pub(crate) mod goodies_accessibility;
 #[path = "goodies_keyboard.rs"]
 pub(crate) mod goodies_keyboard;
+#[cfg(test)]
+#[path = "goodies_pen_catalog_layout.rs"]
+mod goodies_pen_catalog_layout;
 #[path = "goodies_shader_effect.rs"]
 pub(super) mod goodies_shader_effect;
 #[path = "goodies_shaders.rs"]
