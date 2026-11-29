@@ -92,7 +92,8 @@ pub fn extend(tree: &mut TreeUpdate, state: &EditorState, rail: Rect, now: u64) 
             Item::Kit(_) => t(state, "leftAssets.browseKit").replace("{{name}}", &row.title),
             _ => row.title.clone(),
         };
-        let blocked = super::input::browser_library(state) && matches!(row.item, Item::Origin(_));
+        let blocked = matches!(row.item, Item::Create(false))
+            || super::input::browser_library(state) && matches!(row.item, Item::Origin(_));
         let mut control = node(Role::Button, bounds, &label, !blocked);
         if blocked {
             control.set_disabled();

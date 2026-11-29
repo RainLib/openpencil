@@ -1,9 +1,13 @@
 //! Transient input for Components and Libraries. Never saved with the document.
 
 use jian_core::{scroll::ScrollState, text_input::TextInputState};
+use jian_ops_schema::node::PenNode;
+use std::collections::HashSet;
 
 use super::slides_panel_state::SlidesReorderScope;
-use crate::{render_backend::Point2D, NodeId};
+use crate::component_backing::find_node_in_document;
+use crate::component_variants::ComponentVariantSet;
+use crate::{render_backend::Point2D, EditorState, NodeId, PenNodeExt};
 
 #[derive(Debug, Clone)]
 pub struct LeftAssetPress {
@@ -19,19 +23,81 @@ pub struct LeftAssetPress {
 #[derive(Debug, Clone)]
 pub enum ComponentOrigin {
     Document(NodeId),
+    VariantSet(NodeId),
     Linked(String),
 }
 
 impl ComponentOrigin {
-    pub fn is_available(&self, state: &crate::EditorState) -> bool {
+    pub fn is_available(&self, state: &EditorState) -> bool {
         match self {
             Self::Document(id) => state.components.is_document_backed(id),
+            Self::VariantSet(id) => Self::variant_target(state, id).is_some(),
             Self::Linked(target) => state
                 .editor_ui
                 .left_assets
                 .linked_component(state.document_generation(), target)
                 .is_some(),
         }
+    }
+
+    /// A set owns a single card, but its preview and instances use a real member.
+    pub fn document_catalog(state: &EditorState) -> Vec<(Self, &PenNode, &str)> {
+        fn visit<'a>(
+            nodes: &'a [PenNode],
+            catalog: &mut Vec<(ComponentOrigin, &'a PenNode, &'a str)>,
+            members: &mut HashSet<String>,
+        ) {
+            for node in nodes {
+                if let Some(set) = ComponentVariantSet::from_group(node) {
+                    if let (Some(id), Some(member)) =
+                        (NodeId::new_opt(node.id_str()), set.default_member())
+                    {
+                        if let Some(preview) = node.children().and_then(|children| {
+                            children.iter().find(|n| n.id_str() == member.component_id)
+                        }) {
+                            catalog.push((ComponentOrigin::VariantSet(id), node, preview.id_str()));
+                            members.insert(node.id_str().to_owned());
+                            members.extend(set.members.into_iter().map(|m| m.component_id));
+                        }
+                    }
+                }
+                if let Some(children) = node.children() {
+                    visit(children, catalog, members);
+                }
+            }
+        }
+
+        let mut catalog = Vec::new();
+        let mut members = HashSet::new();
+        for page in state.doc.pages.iter().flatten() {
+            visit(&page.children, &mut catalog, &mut members);
+        }
+        visit(&state.doc.children, &mut catalog, &mut members);
+        catalog.extend(
+            state
+                .components
+                .document_origins(&state.doc)
+                .filter(|(id, _)| !members.contains(id.as_str()))
+                .map(|(id, node)| (Self::Document(id.clone()), node, node.id_str())),
+        );
+        catalog
+    }
+
+    pub fn local_id(&self) -> Option<&NodeId> {
+        match self {
+            Self::Document(id) | Self::VariantSet(id) => Some(id),
+            Self::Linked(_) => None,
+        }
+    }
+
+    pub fn variant_target(state: &EditorState, group_id: &NodeId) -> Option<NodeId> {
+        if !group_id.is_real() {
+            return None;
+        }
+        let group = find_node_in_document(&state.doc, group_id.as_str())?;
+        let set = ComponentVariantSet::from_group(group)?;
+        let id = NodeId::new_opt(&set.default_member()?.component_id)?;
+        state.components.is_document_backed(&id).then_some(id)
     }
 }
 

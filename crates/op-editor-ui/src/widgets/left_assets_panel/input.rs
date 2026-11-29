@@ -199,8 +199,13 @@ fn activate(host: &mut (impl NavigationHost + ?Sized), item: Item, w: f32, h: f3
                 .notify_document_rejection(op_editor_core::CollabGateReason::ReadOnly, now);
             return;
         }
-        let center = host_canvas_geometry::canvas_centre_doc_point(host.navigation_state(), w, h);
-        host.navigation_insert_component_ref(&component, center);
+        placement::tap(host, &component, w, h);
+        return;
+    }
+    if let Item::Create(enabled) = item {
+        if enabled {
+            host.navigation_property_action(super::super::PropertyPanelAction::CreateComponent);
+        }
         return;
     }
     let epoch = host.navigation_document_epoch();
@@ -414,6 +419,9 @@ fn move_focus(
     let panel = Panel::resolve(state, w, h)?;
     let mut targets: Vec<_> = panel.search.into_iter().map(|_| SEARCH_ID).collect();
     targets.extend(panel.rows.iter().filter_map(|row| {
+        if matches!(row.item, Item::Create(false)) {
+            return None;
+        }
         row.target_rect(Rect::xywh(0.0, 0.0, panel.list.size.x, row.height))?;
         row.item.id()
     }));

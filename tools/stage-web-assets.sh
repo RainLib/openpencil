@@ -58,6 +58,8 @@ copy_file() {
 }
 
 mkdir -p "${DEST}"
+# Fixed relative ES module imported by the CanvasKit editor's Wasm glue.
+python3 tools/export-web-editor-text.py "${DEST}/editor-text-assets.js"
 copy_dir "${UI_ASSETS}/prompt_center_previews" "prompt_center_previews"
 # The read-only browser tab fetches the same editable archive as desktop.
 copy_file "crates/op-host-desktop/assets/starter-library.op" "starter-library.op"

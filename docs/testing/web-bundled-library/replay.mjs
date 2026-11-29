@@ -123,6 +123,9 @@ async function fileRow(tab, label) {
 async function searchTable(tab, readOnly) {
   await tab.cdp('Page.bringToFront');
   await tab.click(point(await byId(tab, 1013))); // Real Components tab
+  // The editable copy's CanvasKit shell can boot before its bound document.
+  // Wait for an actual catalogue source, then focus the live search field.
+  if (!readOnly) await byLabel(tab, 'Insert instance: Action button', 'button');
   await tab.click(point(await byLabel(tab, 'Search components')));
   await until(() => tab.js("document.activeElement.id === 'op-ime-input'"), 'component search IME focus');
   await tab.cdp('Input.insertText', {text: 'Records table'});

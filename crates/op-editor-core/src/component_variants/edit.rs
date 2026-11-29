@@ -61,18 +61,33 @@ impl EditorState {
         let mut taken = self.collect_node_ids();
         let mut allocator = SequentialIdAllocator::for_document(&self.doc, 1).ok()?;
         let group_id = allocator.allocate(&mut taken).ok()?;
-        let mut names = vec!["Default".to_owned()];
-        for n in 2..=origins.len().max(2) {
-            names.push(if n == 2 {
-                "Alternate".to_owned()
+        let single = origins.len() == 1;
+        let names = if single {
+            let first = label.trim();
+            let second = format!("{first}-2");
+            if is_label(first) && is_label(&second) {
+                vec![first.to_owned(), second]
             } else {
-                format!("Variant {n}")
-            });
-        }
+                vec!["Default".into(), "Alternate".into()]
+            }
+        } else {
+            (0..origins.len())
+                .map(|n| match n {
+                    0 => "Default".into(),
+                    1 => "Alternate".into(),
+                    _ => format!("Variant {}", n + 1),
+                })
+                .collect()
+        };
+        let name = if single {
+            "Variants".into()
+        } else {
+            format!("{label} variants")
+        };
         let mut set = ComponentVariantSet {
             version: VERSION,
             axes: vec![VariantAxis {
-                name: "Variant".into(),
+                name: if single { "variant" } else { "Variant" }.into(),
                 values: names,
             }],
             members: origins
@@ -109,26 +124,25 @@ impl EditorState {
                 walkers::translate_subtree(origin, -x, -y);
             }
         }
-        if origins.len() == 1 {
+        let mut focus = group_id.clone();
+        if single {
             let (member, clone) = clone_origin(
                 &origins[0],
                 &mut set.members[0],
                 vec![1],
-                "Alternate".into(),
+                set.axes[0].values[1].clone(),
                 !flow,
-                right_edge(&origins),
+                extent(&origins[0]) + 20.0,
                 &mut allocator,
                 &mut taken,
             )?;
+            focus = NodeId::new(&member.component_id);
             set.members.push(member);
             origins.push(clone);
         }
         let marker = set.marker()?;
-        let PenNode::Group(mut group) = make_group(
-            group_id.as_str().to_owned(),
-            &format!("{label} variants"),
-            origins,
-        ) else {
+        let PenNode::Group(mut group) = make_group(group_id.as_str().to_owned(), &name, origins)
+        else {
             unreachable!("make_group returns Group")
         };
         group.base.explain = Some(marker);
@@ -138,7 +152,9 @@ impl EditorState {
             LayoutMode::None
         });
         if flow {
-            group.container.gap = Some(jian_ops_schema::node::NumberOrExpression::Number(GAP));
+            group.container.gap = Some(jian_ops_schema::node::NumberOrExpression::Number(
+                if single { 20.0 } else { GAP },
+            ));
         } else {
             group.base.x = Some(x);
             group.base.y = Some(y);
@@ -150,7 +166,7 @@ impl EditorState {
         }
         siblings.insert(first_index, PenNode::Group(group));
         self.register_variant_origins(&set);
-        self.set_single_selection(group_id.clone());
+        self.set_single_selection(focus);
         self.history_push_past(before);
         Some(group_id)
     }
@@ -260,8 +276,7 @@ impl EditorState {
             return None;
         }
         let (group, member_id) = if let Some(set) = ComponentVariantSet::from_group(selected) {
-            let default = vec![0; set.axes.len()];
-            let member = set.matching(&default).or_else(|| set.members.first())?;
+            let member = set.default_member()?;
             (selected, member.component_id.clone())
         } else {
             let (group, _) = set_for_component(&self.doc, selected.id_str())?;

@@ -31,6 +31,7 @@ impl WidgetHost {
         let assets_own_rail = op_editor_ui::widgets::left_assets_panel::paint(
             backend,
             &self.editor_state,
+            &self.layout_scene,
             self.slides_panel_rect(viewport_width, viewport_height),
             &self.theme,
             self.now_ms,

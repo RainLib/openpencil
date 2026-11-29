@@ -48,6 +48,7 @@ impl WidgetHostNative {
             && op_editor_ui::widgets::left_assets_panel::paint(
                 frame,
                 &self.editor_state,
+                &self.layout_scene,
                 self.slides_panel_rect(viewport_width, viewport_height),
                 &self.theme,
                 self.now_ms,

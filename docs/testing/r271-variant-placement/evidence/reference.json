@@ -1,0 +1,378 @@
+{
+  "viewport": [
+    1298,
+    1029,
+    2
+  ],
+  "source": "https://app.pen.dev/",
+  "afterCreate": [
+    {
+      "name": "Detach Component",
+      "label": null,
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "Frame 1-2",
+      "label": "variant",
+      "role": "combobox",
+      "title": null
+    },
+    {
+      "name": "Context",
+      "label": null,
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "",
+      "label": "Align left",
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "",
+      "label": "Align center",
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "",
+      "label": "Align right",
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "",
+      "label": "Align top",
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "",
+      "label": "Align middle",
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "",
+      "label": "Align bottom",
+      "role": null,
+      "title": null
+    }
+  ],
+  "beforeComponents": [
+    {
+      "name": "Variants",
+      "selected": "false",
+      "level": "1",
+      "icon": "lucide lucide-chevron-right"
+    },
+    {
+      "name": "Frame 1",
+      "selected": "false",
+      "level": "2",
+      "icon": "pen-icon w-3.5"
+    },
+    {
+      "name": "Frame 1",
+      "selected": "true",
+      "level": "2",
+      "icon": "pen-icon w-3.5"
+    }
+  ],
+  "cards": [
+    "Variants"
+  ],
+  "cardBounds": [
+    20,
+    243,
+    173,
+    173
+  ],
+  "surface": {
+    "search": {
+      "box": [
+        20,
+        159,
+        354,
+        32
+      ],
+      "background": "oklab(0.370321 0.00325234 -0.0114229 / 0.3)",
+      "color": "rgb(190, 190, 190)",
+      "radius": "8px",
+      "disabled": false
+    },
+    "create": {
+      "box": [
+        20,
+        199,
+        354,
+        32
+      ],
+      "background": "rgb(250, 250, 250)",
+      "color": "rgb(24, 24, 27)",
+      "radius": "8px",
+      "disabled": true
+    }
+  },
+  "afterClick": [
+    {
+      "name": "Detach Component",
+      "label": null,
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "Frame 1-2",
+      "label": "variant",
+      "role": "combobox",
+      "title": null
+    },
+    {
+      "name": "Context",
+      "label": null,
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "",
+      "label": "Align left",
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "",
+      "label": "Align center",
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "",
+      "label": "Align right",
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "",
+      "label": "Align top",
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "",
+      "label": "Align middle",
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "",
+      "label": "Align bottom",
+      "role": null,
+      "title": null
+    }
+  ],
+  "clickedLayers": [
+    {
+      "name": "Frame 1",
+      "selected": "false",
+      "level": "1",
+      "icon": "lucide lucide-diamond"
+    },
+    {
+      "name": "Variants",
+      "selected": "false",
+      "level": "1",
+      "icon": "lucide lucide-chevron-right"
+    },
+    {
+      "name": "Frame 1",
+      "selected": "false",
+      "level": "2",
+      "icon": "pen-icon w-3.5"
+    },
+    {
+      "name": "Frame 1",
+      "selected": "true",
+      "level": "2",
+      "icon": "pen-icon w-3.5"
+    }
+  ],
+  "instanceInspector": [
+    {
+      "name": "",
+      "label": "Go to component",
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "",
+      "label": "Detach Instance",
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "Create Component",
+      "label": null,
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "Frame 1",
+      "label": "variant",
+      "role": "combobox",
+      "title": null
+    },
+    {
+      "name": "Context",
+      "label": null,
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "",
+      "label": "Align left",
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "",
+      "label": "Align center",
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "",
+      "label": "Align right",
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "",
+      "label": "Align top",
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "",
+      "label": "Align middle",
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "",
+      "label": "Align bottom",
+      "role": null,
+      "title": null
+    }
+  ],
+  "instanceLayers": [
+    {
+      "name": "Frame 1",
+      "selected": "true",
+      "level": "1",
+      "icon": "lucide lucide-diamond"
+    },
+    {
+      "name": "Variants",
+      "selected": "false",
+      "level": "1",
+      "icon": "lucide lucide-chevron-right"
+    },
+    {
+      "name": "Frame 1",
+      "selected": "false",
+      "level": "2",
+      "icon": "pen-icon w-3.5"
+    },
+    {
+      "name": "Frame 1",
+      "selected": "false",
+      "level": "2",
+      "icon": "pen-icon w-3.5"
+    }
+  ],
+  "afterDrop": [
+    {
+      "name": "",
+      "label": "Go to component",
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "",
+      "label": "Detach Instance",
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "Create Component",
+      "label": null,
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "Frame 1",
+      "label": "variant",
+      "role": "combobox",
+      "title": null
+    },
+    {
+      "name": "Context",
+      "label": null,
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "",
+      "label": "Align left",
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "",
+      "label": "Align center",
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "",
+      "label": "Align right",
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "",
+      "label": "Align top",
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "",
+      "label": "Align middle",
+      "role": null,
+      "title": null
+    },
+    {
+      "name": "",
+      "label": "Align bottom",
+      "role": null,
+      "title": null
+    }
+  ],
+  "layers": [
+    {
+      "name": "Frame 1",
+      "selected": "true",
+      "level": "1",
+      "icon": "lucide lucide-diamond"
+    },
+    {
+      "name": "Variants",
+      "selected": "false",
+      "level": "1",
+      "icon": "lucide lucide-chevron-right"
+    }
+  ],
+  "additionalRootsAfterDrag": 0
+}

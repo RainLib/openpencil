@@ -33,6 +33,13 @@ serde_json = { workspace = true }
 tracing = { workspace = true }
 url = "2"
 
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = { version = "=0.2.117", optional = true }
+
+[features]
+# The editor package ships the same catalogue as a synchronous JS string.
+browser-text-assets = ["dep:wasm-bindgen"]
+
 # Test-only: the Home task wrappers must keep steering the orchestrator's
 # design-type detection. op-orchestrator depends on this crate, so this
 # can only ever be a dev-dependency (a legal cycle in Cargo).

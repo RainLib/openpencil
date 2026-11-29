@@ -152,6 +152,7 @@ RUN mkdir -p /out/web-bundle && \
                     assets/shader_gallery \
                     assets/scene_templates assets/scene-templates-v1.toml assets/iconify-catalog-core.json \
                     assets/style-guides-v1.json assets/provider-logos-v1.txt \
+                    assets/editor-text-assets.js \
                     assets/i18n; do \
       if [ ! -e "/out/web-bundle/$required" ]; then \
         echo "FAIL: web-bundle is missing $required (stale artifact?)" >&2; exit 1; \

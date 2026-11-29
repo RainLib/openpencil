@@ -11,6 +11,7 @@ use op_editor_core::{EditorState, LeftPanelTab, PenNodeExt};
 
 use super::{draw_icon, Icon, PaintCx};
 use super::{host_canvas_geometry, sidebar_navigation_chrome as chrome, slides_panel_flow};
+use crate::layout_scene::{LayoutScene, ScenePage};
 use crate::{Color, Point2D, Rect, RenderBackend, TextLayout, Theme};
 
 mod input;
@@ -32,10 +33,13 @@ pub const SEARCH_ID: u64 = HIT_PREFIX;
 pub const IMPORT_ID: u64 = HIT_PREFIX + 1;
 const BROWSE_ID: u64 = HIT_PREFIX + 2;
 pub const LIST_ID: u64 = HIT_PREFIX + 3;
+const CREATE_ID: u64 = HIT_PREFIX + 4;
 
 const PAD: f32 = 12.0;
-const SEARCH_HEIGHT: f32 = 30.0;
+const SEARCH_HEIGHT: f32 = 32.0;
 const ROW_HEIGHT: f32 = 32.0;
+const CARD_GAP: f32 = 8.0;
+const CARD_LABEL: f32 = 20.0;
 const HEADING_HEIGHT: f32 = 27.0;
 const LINK_BUTTON_SIZE: f32 = 24.0;
 const FONT: f32 = 12.0;
@@ -76,6 +80,7 @@ enum Item {
     Heading,
     LinkedHeading(LinkedLibraryPickScope),
     Caption,
+    Create(bool),
     Origin(ComponentOrigin),
     LinkedLibrary(String),
     MissingLibrary {
@@ -95,8 +100,9 @@ impl Item {
             Self::LinkedHeading(scope) => linked::picker_id(*scope),
             Self::Browse => BROWSE_ID,
             Self::Import => IMPORT_ID,
-            Self::Origin(ComponentOrigin::Document(id)) => row_id(false, id.as_str()),
+            Self::Create(_) => CREATE_ID,
             Self::Origin(ComponentOrigin::Linked(target)) => linked::row_id(false, target),
+            Self::Origin(origin) => row_id(false, origin.local_id()?.as_str()),
             Self::LinkedLibrary(_) => return None,
             Self::MissingLibrary { target, .. } => linked::missing_row_id(target.as_ref()?),
             Self::Kit(id) => row_id(true, id),
@@ -110,7 +116,7 @@ impl Item {
             Self::Browse | Self::Kit(_) => Icon::Library,
             Self::LinkedLibrary(_) | Self::MissingLibrary { .. } => Icon::Library,
             Self::Import => Icon::Upload,
-            Self::Origin(_) => Icon::Component,
+            Self::Create(_) | Self::Origin(_) => Icon::Component,
         })
     }
 
@@ -148,6 +154,7 @@ struct Row {
     detail: Option<String>,
     offset: f32,
     height: f32,
+    card: Option<(String, usize)>,
 }
 
 impl Row {
@@ -162,6 +169,10 @@ impl Row {
                 )
             })
         } else {
+            let mut rect = rect;
+            if self.card.is_some() {
+                rect.size.y -= CARD_GAP;
+            }
             Some(rect)
         }
     }
@@ -199,7 +210,7 @@ impl Panel {
         );
         let components = state.editor_ui.slides_panel.tab == LeftPanelTab::Components;
         let bottom = body.origin.y + body.size.y;
-        let mut y = title.origin.y + title.size.y + 8.0;
+        let mut y = title.origin.y + title.size.y + if components { 12.0 } else { 8.0 };
         let x = body.origin.x + PAD.min(body.size.x / 8.0);
         let width = (body.origin.x + body.size.x - x) - (x - body.origin.x);
         let search = (components && bottom - y >= SEARCH_HEIGHT)
@@ -252,7 +263,16 @@ impl Panel {
             detail,
             offset: self.rows_height(),
             height,
+            card: None,
         });
+    }
+
+    fn card_width(&self) -> f32 {
+        if self.list.size.x >= 140.0 {
+            (self.list.size.x - CARD_GAP) * 0.5
+        } else {
+            self.list.size.x
+        }
     }
 
     fn components(&mut self, state: &EditorState) {
@@ -263,10 +283,9 @@ impl Panel {
             ""
         };
         let terms = query.to_lowercase();
-        let mut origins: Vec<_> = state
-            .components
-            .document_origins(&state.doc)
-            .filter_map(|(id, node)| {
+        let mut origins: Vec<_> = ComponentOrigin::document_catalog(state)
+            .into_iter()
+            .filter_map(|(origin, node, preview)| {
                 let label = node
                     .base()
                     .name
@@ -277,30 +296,42 @@ impl Panel {
                 terms
                     .split_whitespace()
                     .all(|term| folded.contains(term))
-                    .then_some((id, label, folded))
+                    .then_some((origin, label, folded, preview))
             })
             .collect();
         origins.sort_unstable_by(|left, right| {
-            left.2
-                .cmp(&right.2)
-                .then_with(|| left.0.as_str().cmp(right.0.as_str()))
+            left.2.cmp(&right.2).then_with(|| {
+                left.0
+                    .local_id()
+                    .map(|id| id.as_str())
+                    .cmp(&right.0.local_id().map(|id| id.as_str()))
+            })
         });
-        let start = self.rows.len();
-        if query.is_empty() || !origins.is_empty() {
-            self.push(Item::Heading, t(state, "leftAssets.document"), None);
-            if origins.is_empty() {
-                self.push(Item::Caption, t(state, "leftAssets.noOrigins"), None);
-            }
+        let enabled = state.can_create_selected_component() && !input::browser_library(state);
+        self.push(
+            Item::Create(enabled),
+            t(state, "property.createComponent"),
+            None,
+        );
+        if query.is_empty() && origins.is_empty() {
+            self.push(Item::Caption, t(state, "leftAssets.noOrigins"), None);
         }
-        for (id, label, _) in origins {
-            self.push(
-                Item::Origin(ComponentOrigin::Document(id.clone())),
-                label,
-                None,
-            );
+        let start = self.rows.len();
+        let top = self.rows_height() + 12.0;
+        let height = self.card_width() + CARD_LABEL + CARD_GAP;
+        let cols = if self.list.size.x >= 140.0 { 2 } else { 1 };
+        for (index, (origin, label, _, preview)) in origins.into_iter().enumerate() {
+            self.rows.push(Row {
+                item: Item::Origin(origin),
+                title: label.to_owned(),
+                detail: None,
+                offset: top + (index / cols) as f32 * height,
+                height,
+                card: Some((preview.to_owned(), index % cols)),
+            });
         }
         self.linked_components(state, &terms);
-        if self.rows.len() == start {
+        if self.rows.len() == start && !query.is_empty() {
             self.push(Item::Caption, t(state, "leftAssets.noMatches"), None);
         }
     }
@@ -329,7 +360,13 @@ impl Panel {
     fn visible_rows(&self) -> impl Iterator<Item = (&Row, Rect)> {
         self.rows.iter().filter_map(|row| {
             let y = self.list.origin.y + row.offset - self.offset;
-            let rect = Rect::xywh(self.list.origin.x, y, self.list.size.x, row.height);
+            let (x, width) = if let Some((_, col)) = row.card.as_ref() {
+                let width = self.card_width();
+                (self.list.origin.x + *col as f32 * (width + CARD_GAP), width)
+            } else {
+                (self.list.origin.x, self.list.size.x)
+            };
+            let rect = Rect::xywh(x, y, width, row.height);
             (self.list.size.y > 0.0
                 && y + row.height > self.list.origin.y
                 && y < self.list.origin.y + self.list.size.y)
@@ -370,6 +407,7 @@ fn contains(rect: Rect, point: Point2D) -> bool {
 pub fn paint(
     backend: &mut dyn RenderBackend,
     state: &EditorState,
+    scene: &LayoutScene,
     rail: Rect,
     theme: &Theme,
     now: u64,
@@ -393,10 +431,11 @@ pub fn paint(
     chrome::paint_title(cx, panel.title, labels.label(tab), theme, true);
     if let Some(search) = panel.search {
         let focused = search_focused(state);
-        cx.backend.fill_round_rect(search, 6.0, theme.muted);
+        cx.backend
+            .fill_round_rect(search, 8.0, colors.tab_wash.with_alpha(0.3));
         cx.backend.stroke_round_rect(
             search,
-            6.0,
+            8.0,
             if focused { theme.primary } else { colors.edge },
             1.0,
         );
@@ -437,6 +476,49 @@ pub fn paint(
     cx.backend.save();
     cx.backend.clip_rect(panel.list);
     for (row, rect) in panel.visible_rows() {
+        if row.card.is_some() {
+            paint_card(
+                cx,
+                theme,
+                scene.active_page(),
+                row,
+                rect,
+                in_scope.then_some(ui),
+            );
+            continue;
+        }
+        if let Item::Create(enabled) = row.item {
+            let ui = in_scope.then_some(ui);
+            let alpha = if !enabled {
+                0.5
+            } else if ui.is_some_and(|ui| ui.hover == Some(CREATE_ID)) {
+                0.9
+            } else {
+                1.0
+            };
+            cx.backend
+                .fill_round_rect(rect, 8.0, theme.foreground.with_alpha(alpha));
+            let ink = theme.canvas_surface;
+            let text =
+                TextLayout::single_run(&row.title, "system-ui", FONT, ink.to_jian(), Point2D::ZERO)
+                    .with_font_weight(600);
+            let width = cx.backend.measure_text_weighted(&row.title, FONT, 600);
+            let x = rect.origin.x + ((rect.size.x - width - 17.0) * 0.5).max(5.0);
+            draw_icon(
+                cx.backend,
+                Icon::Component,
+                Point2D::new(x, rect.origin.y + 9.0),
+                14.0,
+                ink,
+                1.5,
+            );
+            let y = jian_widgets::centered_text_baseline_y(rect, FONT);
+            cx.backend.draw_text(&text, Point2D::new(x + 17.0, y));
+            if ui.is_some_and(|ui| ui.focus == Some(CREATE_ID) && ui.keyboard_focus) {
+                crate::workspace_accessibility::paint_focus(cx.backend, rect, 8.0, theme);
+            }
+            continue;
+        }
         let mut trailing = 0.0;
         if let (Some(id), Some(target)) = (row.item.id(), row.target_rect(rect)) {
             if in_scope && ui.hover == Some(id) {
@@ -512,6 +594,73 @@ pub fn paint(
     }
     cx.backend.restore();
     true
+}
+
+fn paint_card(
+    cx: &mut PaintCx<'_>,
+    theme: &Theme,
+    page: Option<&ScenePage>,
+    row: &Row,
+    rect: Rect,
+    ui: Option<&LeftAssetsState>,
+) {
+    let thumb = Rect::xywh(rect.origin.x, rect.origin.y, rect.size.x, rect.size.x);
+    let id = row.item.id();
+    let hover = ui.is_some_and(|ui| ui.hover == id);
+    let colors = chrome::SidebarColors::new(theme);
+    cx.backend.fill_round_rect(
+        thumb,
+        6.0,
+        if hover {
+            colors.tab_wash
+        } else {
+            theme.canvas_surface
+        },
+    );
+    if let Some(node) = row
+        .card
+        .as_ref()
+        .and_then(|(preview, _)| page?.find(preview))
+    {
+        let bounds = node.visual_bounds();
+        let size = (thumb.size.x - 16.0).max(1.0);
+        let zoom = size / bounds.size.x.max(bounds.size.y);
+        if zoom.is_finite() && zoom > 0.0 {
+            let origin =
+                thumb.origin + (thumb.size - bounds.size * zoom) * 0.5 - bounds.origin * zoom;
+            cx.backend.save();
+            cx.backend.clip_round_rect(thumb, 6.0);
+            super::canvas_viewport_paint::paint_node(cx, node, origin, zoom, thumb);
+            cx.backend.restore();
+        }
+    } else {
+        draw_icon(
+            cx.backend,
+            Icon::Component,
+            thumb.origin + thumb.size * 0.5 - Point2D::splat(9.0),
+            18.0,
+            colors.muted_ink,
+            1.5,
+        );
+    }
+    if ui.is_some_and(|ui| ui.focus == id && ui.keyboard_focus) {
+        crate::workspace_accessibility::paint_focus(cx.backend, thumb, 6.0, theme);
+    }
+    let title = super::file_menu::truncate_to_width(cx, &row.title, FONT, rect.size.x);
+    let label = Rect::xywh(
+        thumb.origin.x,
+        thumb.origin.y + thumb.size.y,
+        thumb.size.x,
+        CARD_LABEL,
+    );
+    draw_label(
+        cx,
+        &title,
+        label.origin.x,
+        jian_widgets::centered_text_baseline_y(label, FONT),
+        colors.ink,
+        400,
+    );
 }
 
 fn draw_label(cx: &mut PaintCx<'_>, label: &str, x: f32, y: f32, ink: Color, weight: u16) {

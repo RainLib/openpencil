@@ -18,8 +18,15 @@ mod actions;
 #[path = "html_prototype/expression.rs"]
 mod expression;
 
-const EXPRESSIONS: &str = include_str!("html_prototype/expression.js");
-const RUNTIME: &str = include_str!("codegen_html_prototype.js");
+#[cfg(all(target_arch = "wasm32", feature = "browser-text-assets"))]
+use wasm_bindgen::prelude::wasm_bindgen;
+
+#[cfg(all(target_arch = "wasm32", feature = "browser-text-assets"))]
+#[wasm_bindgen(raw_module = "./assets/editor-text-assets.js")]
+extern "C" {
+    #[wasm_bindgen(js_name = htmlPrototypeRuntime)]
+    fn html_prototype_runtime() -> String;
+}
 const TRANSITION_STEPS: u32 = 120;
 
 struct NodeProgram {
@@ -194,8 +201,13 @@ impl HtmlPrototype {
             "<script type=\"application/json\" id=\"op-prototype\">{json}</script>\n"
         ));
         out.push_str("<script>\n(() => {\n");
-        out.push_str(EXPRESSIONS);
-        out.push_str(RUNTIME);
+        #[cfg(all(target_arch = "wasm32", feature = "browser-text-assets"))]
+        out.push_str(&html_prototype_runtime());
+        #[cfg(not(all(target_arch = "wasm32", feature = "browser-text-assets")))]
+        {
+            out.push_str(include_str!("html_prototype/expression.js"));
+            out.push_str(include_str!("codegen_html_prototype.js"));
+        }
         out.push_str("})();\n</script>\n");
     }
 

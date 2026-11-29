@@ -222,6 +222,43 @@ fn linked_libraries_are_distinct_from_kits_and_support_search_tap_and_drag() {
 }
 
 #[test]
+fn a_variant_grid_card_inserts_the_default_link_and_keeps_the_new_origin_selected() {
+    use jian_ops_schema::node::PenNode;
+    let mut host = host();
+    let state = host.editor_state_mut();
+    assert!(state.set_active_page(1));
+    state.set_single_selection(NodeId::new("primary-cta"));
+    let group = state.create_component_variant_set().unwrap();
+    let focus = state.selection.anchor.clone();
+    let before = state.doc.clone();
+    let update = host.accessibility_tree_update(W, H);
+    assert!(!update.nodes.is_empty());
+    assert!(host.apply_a11y_action(COMPONENTS_TAB_ID, false));
+    let (card, point) = target(&mut host, "Insert instance: Variants");
+    assert!(!host
+        .accessibility_tree_update(W, H)
+        .nodes
+        .iter()
+        .any(|(_, node)| node
+            .label()
+            .is_some_and(|label| label.starts_with("Insert instance: Button / Primary"))));
+    click(&mut host, point);
+    let state = host.editor_state();
+    assert_eq!(state.selection.anchor, focus);
+    assert!(matches!(&state.active_children()[0], PenNode::Ref(r) if r.target == "primary-cta"));
+    assert!(state
+        .active_children()
+        .iter()
+        .any(|node| node.id_str() == group.as_str()));
+    assert!(host.apply_undo());
+    assert_eq!(host.editor_state().doc, before);
+    assert!(host.apply_a11y_action(card, false));
+    assert!(
+        matches!(&host.editor_state().active_children()[0], PenNode::Ref(r) if r.target == "primary-cta")
+    );
+}
+
+#[test]
 fn asset_pointer_and_keyboard_routes_insert_only_the_explicit_linked_origin() {
     let mut host = host();
     host.accessibility_tree_update(W, H);

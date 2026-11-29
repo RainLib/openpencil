@@ -30,6 +30,9 @@ op-ai = { path = "../op-ai", optional = true }
 serde = { workspace = true, features = ["derive"], optional = true }
 base64 = { version = "0.22", optional = true }
 
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = { version = "=0.2.117", optional = true }
+
 [dev-dependencies]
 # Round-trip validation for the hand-rolled STORED zip encoder
 # (test-only; never reaches the wasm build). STORED entries need no
@@ -40,3 +43,5 @@ zip = { version = "9", default-features = false }
 [features]
 # Gates the AI code-generation pipeline (src/ai/). Off by default.
 ai = ["dep:op-ai", "dep:serde", "dep:base64"]
+# Used only by the staged browser editor, not standalone SDK builds.
+browser-text-assets = ["dep:wasm-bindgen"]

@@ -17,6 +17,44 @@ fn point(rect: Rect) -> Point2D {
 }
 
 #[test]
+fn an_authored_variant_set_has_one_default_preview_and_one_grid_target() {
+    let mut state = state();
+    assert!(state.set_active_page(1));
+    state.set_single_selection(NodeId::new("primary-cta"));
+    let wrapper = state.create_component_variant_set().unwrap();
+    let rail = Rect::xywh(8.0, 52.0, 378.0, 760.0);
+    let panel = Panel::new(&state, rail).unwrap();
+    let visible: Vec<_> = panel
+        .visible_rows()
+        .filter(|(row, _)| row.card.is_some())
+        .collect();
+    assert_eq!(
+        visible.len(),
+        2,
+        "two variants replace one ordinary origin, not three cards"
+    );
+    let (group, rect) = visible[1];
+    let (other, other_rect) = visible[0];
+    assert_eq!(group.title, "Variants");
+    assert_eq!(group.card.as_ref().unwrap().0, "primary-cta");
+    assert_eq!(group.item.id(), Some(row_id(false, wrapper.as_str())));
+    assert_eq!(panel.hit(point(rect)), group.item.id());
+    assert_eq!(panel.hit(point(other_rect)), other.item.id());
+    assert_eq!(
+        rect.origin.x - other_rect.origin.x - other_rect.size.x,
+        CARD_GAP
+    );
+    assert_eq!(rect.origin.y, other_rect.origin.y);
+    assert_eq!(
+        panel.hit(Point2D::new(
+            rect.origin.x - CARD_GAP * 0.5,
+            rect.origin.y + 4.0
+        )),
+        None
+    );
+}
+
+#[test]
 fn asset_header_targets_remain_distinct_when_narrow_and_slide_is_absent() {
     let mut state = state();
     for width in [378.0, 240.0, 128.0, 78.0] {
@@ -157,7 +195,14 @@ fn linked_library_picker_uses_the_heading_trailing_target_at_both_widths() {
         state.editor_ui.left_assets.hover = Some(id);
         let mut paint_ops = super::super::test_capture_backend::CaptureBackend::default();
         let theme = Theme::dark();
-        assert!(paint(&mut paint_ops, &state, rail, &theme, 0));
+        assert!(paint(
+            &mut paint_ops,
+            &state,
+            &LayoutScene::default(),
+            rail,
+            &theme,
+            0
+        ));
         assert!(paint_ops
             .round_fills
             .iter()

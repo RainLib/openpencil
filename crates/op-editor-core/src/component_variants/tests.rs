@@ -204,12 +204,18 @@ fn one_origin_adds_a_second_and_matrix_expansion_inserts_a_real_editable_ref() {
     let mut state = buttons();
     state.set_single_selection(NodeId::new("small-default"));
     let group = state.create_component_variant_set().unwrap();
-    let set = ComponentVariantSet::from_group(state.selected_node().unwrap()).unwrap();
+    let wrapper = walkers::find_node(state.active_children(), &group).unwrap();
+    let set = ComponentVariantSet::from_group(wrapper).unwrap();
     assert_eq!(set.members.len(), 2);
+    assert_eq!(
+        state.selected_node().unwrap().id_str(),
+        set.members[1].component_id
+    );
     assert_ne!(
         set.members[0].links["sd-label"],
         set.members[1].links["sd-label"]
     );
+    state.set_single_selection(group.clone());
     assert!(state.configure_component_variant_axes(AXES));
     let set = ComponentVariantSet::from_group(state.selected_node().unwrap()).unwrap();
     let large_disabled = set.for_choices(&[1, 1]).unwrap();

@@ -80,6 +80,32 @@ fn drop_center(
     Some(center)
 }
 
+/// A tap on an on-page set places its default member just to the right of
+/// the authored variants. Cross-page and off-screen insertions stay on screen.
+pub(super) fn tap(
+    host: &mut (impl NavigationHost + ?Sized),
+    origin: &ComponentOrigin,
+    w: f32,
+    h: f32,
+) {
+    let (state, scene) = host.navigation_cached_scene();
+    let next_to_set = || {
+        let ComponentOrigin::VariantSet(id) = origin else {
+            return None;
+        };
+        let page = scene.active_page()?;
+        let group = page.find(id.as_str())?.visual_bounds();
+        let target = ComponentOrigin::variant_target(state, id)?;
+        let size = page.find(target.as_str())?.bounds.size;
+        let point = group.origin + Point2D::new(group.size.x + 60.0, -20.0) + size * 0.5;
+        let screen = super::super::comment_pins::doc_to_screen(state, point);
+        host_canvas_geometry::over_canvas(state, screen.x, screen.y, w, h).then_some(point)
+    };
+    let center =
+        next_to_set().unwrap_or_else(|| host_canvas_geometry::canvas_centre_doc_point(state, w, h));
+    host.navigation_insert_component_ref(origin, center);
+}
+
 /// The only write is the existing linked insertion, whether a tap or a drop.
 pub(super) fn finish_component_placement(
     host: &mut (impl NavigationHost + ?Sized),
@@ -100,8 +126,7 @@ pub(super) fn finish_component_placement(
         let state = host.navigation_state();
         if Panel::resolve(state, w, h).is_some_and(|panel| panel.hit(drag.point) == Some(press.row))
         {
-            let center = host_canvas_geometry::canvas_centre_doc_point(state, w, h);
-            host.navigation_insert_component_ref(&drag.origin, center);
+            tap(host, &drag.origin, w, h);
             return true;
         }
     }

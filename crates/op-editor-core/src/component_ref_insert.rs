@@ -14,6 +14,10 @@ impl EditorState {
     ) -> Option<NodeId> {
         match origin {
             ComponentOrigin::Document(id) => self.insert_component_ref_at(id, center),
+            ComponentOrigin::VariantSet(id) => {
+                let member = ComponentOrigin::variant_target(self, id)?;
+                self.insert_document_component_at(&member, center, false)
+            }
             ComponentOrigin::Linked(target) => {
                 let asset = self
                     .editor_ui
@@ -21,7 +25,7 @@ impl EditorState {
                     .linked_component(self.document_generation(), target)?;
                 let x = f64::from(center.x) - asset.width * 0.5;
                 let y = f64::from(center.y) - asset.height * 0.5;
-                self.place_component_ref(target, asset.name.clone(), x, y)
+                self.place_component_ref(target, asset.name.clone(), x, y, true)
             }
         }
     }
@@ -34,6 +38,15 @@ impl EditorState {
         &mut self,
         component_id: &NodeId,
         center: Point2D,
+    ) -> Option<NodeId> {
+        self.insert_document_component_at(component_id, center, true)
+    }
+
+    fn insert_document_component_at(
+        &mut self,
+        component_id: &NodeId,
+        center: Point2D,
+        select: bool,
     ) -> Option<NodeId> {
         if !component_id.is_real()
             || !center.x.is_finite()
@@ -53,7 +66,7 @@ impl EditorState {
         let size = |extent: Option<f64>| extent.filter(|v| v.is_finite()).unwrap_or(0.0);
         let x = f64::from(center.x) - size(source.width_px()) * 0.5;
         let y = f64::from(center.y) - size(source.height_px()) * 0.5;
-        self.place_component_ref(component_id.as_str(), name, x, y)
+        self.place_component_ref(component_id.as_str(), name, x, y, select)
     }
 
     fn place_component_ref(
@@ -62,6 +75,7 @@ impl EditorState {
         name: String,
         x: f64,
         y: f64,
+        select: bool,
     ) -> Option<NodeId> {
         if self.is_bundled_library() || !x.is_finite() || !y.is_finite() {
             return None;
@@ -92,7 +106,9 @@ impl EditorState {
         // differs from generic insertion's append-behind fallback.
         let index = self.selection_root_index().unwrap_or(0);
         self.active_children_mut().insert(index, node);
-        self.set_single_selection(id.clone());
+        if select {
+            self.set_single_selection(id.clone());
+        }
         self.history_push_past(before);
         Some(id)
     }
@@ -149,6 +165,75 @@ mod tests {
         assert!(!state.undo());
         assert!(state.redo());
         assert_eq!(state.active_children(), reopened.active_children());
+    }
+
+    #[test]
+    fn variant_card_places_a_cross_page_ref_without_moving_focus_or_the_origins() {
+        let doc = jian_ops_schema::load_str(
+            r#"{
+            "version":"1.0","pages":[{"id":"art","name":"Art","children":[]},
+              {"id":"origins","name":"Origins","children":[{"type":"frame","id":"master",
+              "name":"Button","reusable":true,"width":90,"height":32}]}],"children":[]
+        }"#,
+        )
+        .unwrap()
+        .value;
+        let mut state = EditorState::from_document(doc);
+        assert!(state.set_active_page(1));
+        state.set_single_selection(NodeId::new("master"));
+        let group = state.create_component_variant_set().unwrap();
+        let second = state.selection.anchor.clone();
+        let catalog = ComponentOrigin::document_catalog(&state);
+        assert_eq!(catalog.len(), 1);
+        assert!(matches!(&catalog[0].0, ComponentOrigin::VariantSet(id) if *id == group));
+        assert_eq!(catalog[0].2, "master");
+        let origin = catalog[0].0.clone();
+        assert!(state.set_active_page(0));
+        let before = state.doc.clone();
+        let placed = state
+            .insert_component_origin_at(&origin, Point2D::new(210.0, 170.0))
+            .unwrap();
+        assert!(state.selection.is_empty());
+        let PenNode::Ref(reference) = &state.active_children()[0] else {
+            panic!("the placed card must be a link to the default member")
+        };
+        assert_eq!(
+            (reference.target.as_str(), reference.base.name.as_deref()),
+            ("master", Some("Button"))
+        );
+        assert_eq!(
+            (reference.base.x, reference.base.y),
+            (Some(165.0), Some(154.0))
+        );
+        assert_eq!(
+            state.doc.pages.as_ref().unwrap()[1],
+            before.pages.as_ref().unwrap()[1]
+        );
+        let origin_id = match &origin {
+            ComponentOrigin::VariantSet(id) => id,
+            _ => unreachable!(),
+        };
+        assert!(state.undo());
+        assert_eq!(state.doc, before);
+        assert!(state.redo());
+        let written = serde_json::to_string(&state.doc).unwrap();
+        let mut cold =
+            EditorState::from_document(jian_ops_schema::load_str(&written).unwrap().value);
+        cold.set_single_selection(placed);
+        assert!(cold.set_instance_variant_axis(0, 1));
+        assert!(
+            matches!(cold.selected_node(), Some(PenNode::Ref(r)) if r.target == second.as_str())
+        );
+        assert!(ComponentOrigin::variant_target(&cold, origin_id).is_some());
+        assert!(cold.set_active_page(1));
+        cold.set_single_selection(origin_id.clone());
+        assert!(cold.delete_selected());
+        assert!(!origin.is_available(&cold));
+        let revision = cold.document_revision();
+        assert!(cold
+            .insert_component_origin_at(&origin, Point2D::new(200.0, 200.0))
+            .is_none());
+        assert_eq!(cold.document_revision(), revision);
     }
 
     #[test]

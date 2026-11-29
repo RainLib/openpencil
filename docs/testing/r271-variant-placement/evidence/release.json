@@ -1,0 +1,158 @@
+{
+  "editorSha256": "ea811033e3d0c9123ca6efbdb59e1ccab15f545a0b59e522f3846250ab534042",
+  "gzipBytes": 6283536,
+  "gzipLimit": 6291456,
+  "remaining": 7920,
+  "envImports": {
+    "editor": 0,
+    "figma": 0
+  },
+  "initialRejectedGzip": 6296412,
+  "stagedText": {
+    "kitSha256": "fe94a8c326451da4b848fe51d9d1e5baa4f00c0ab458acd6c72fc539f8a80141",
+    "runtimeSha256": "21ff5d6db7faa966c71969da98f4e77a4e7bd65573cdaf30a1226ff2d1fd5b4b",
+    "exact": true
+  },
+  "checks": {
+    "variantCore": 6,
+    "componentLibraryAndPlacement": 20,
+    "referenceInsertionCore": 5,
+    "gridWidget": 6,
+    "desktopHost": 8,
+    "webLibraryHost": 6,
+    "nativeHtml": 29,
+    "nativeUiKits": 21,
+    "wasmStubCheck": true
+  },
+  "sameBundle": {
+    "product": "product.json",
+    "library": {
+      "openerEditedX": 26,
+      "archiveSha256": "8952c20404ea680680b3c3e09118e0612ec0d67d82dcbf85a01f042f589a02e6",
+      "editorSha256": "ea811033e3d0c9123ca6efbdb59e1ccab15f545a0b59e522f3846250ab534042",
+      "libraryViewport": {
+        "size": [
+          1280,
+          1130,
+          1
+        ],
+        "zoom": "40%"
+      },
+      "reviewLayout": {
+        "chat": [
+          8,
+          99,
+          386,
+          1122
+        ],
+        "comments": [
+          992,
+          56,
+          1272,
+          1122
+        ],
+        "zoom": "40%",
+        "empty": {
+          "dpr": 2,
+          "circle": {
+            "bounds": [
+              1114,
+              168.5,
+              1150,
+              204.5
+            ],
+            "solidPixels": 3699,
+            "color": [
+              45,
+              45,
+              48
+            ]
+          },
+          "reference": [
+            1114,
+            168.5,
+            1150,
+            204.5
+          ],
+          "dock": [
+            992,
+            56,
+            1272,
+            1122
+          ],
+          "title": [
+            1006,
+            210,
+            1258,
+            232
+          ],
+          "scope": [
+            1006,
+            134,
+            1258,
+            156
+          ]
+        },
+        "compactEmpty": {
+          "dpr": 2,
+          "circle": {
+            "bounds": [
+              654,
+              168.5,
+              690,
+              204.5
+            ],
+            "solidPixels": 3699,
+            "color": [
+              45,
+              45,
+              48
+            ]
+          },
+          "reference": [
+            654,
+            168.5,
+            690,
+            204.5
+          ],
+          "dock": [
+            532,
+            56,
+            812,
+            752
+          ],
+          "title": [
+            546,
+            210,
+            798,
+            232
+          ],
+          "scope": [
+            546,
+            134,
+            798,
+            156
+          ]
+        }
+      },
+      "commentsAfterReload": true,
+      "libraryDaemonRequests": 0,
+      "boundSave": true,
+      "malformedRejected": true,
+      "editableReopen": true
+    },
+    "variantPropertyRegression": true,
+    "runtime": "runtime.json"
+  },
+  "unchangedPreviews": {
+    "4329": "dcebf4f0014d0cd867198021b71202874a391bbb86f10782aa9c93f3d46d80a5",
+    "4336": "254c383f47343ac9083e62d0c2a84a88ba4921a98f195931ddaaefdcb273c1e0"
+  },
+  "buildPaths": {
+    "cargo": "target",
+    "wasmPackage": "target/web-package-build"
+  },
+  "rawEditorSha256AfterTestModuleMove": "e100805532124ef7f6bbf7010a0706732715e28559386e44d3bcc45b411dfdc4",
+  "testModuleMoveLeftRawEditorIdentical": true,
+  "worktreeCount": 27
+}

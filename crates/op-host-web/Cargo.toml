@@ -192,6 +192,7 @@ canvaskit = [
   "canvaskit-backend",
   "op-i18n/runtime-zh-cn-catalog",
   "op-editor-ui/runtime-style-guides",
+  "op-editor-core/browser-text-assets",
   "dep:op-pen-loader",
   "dep:op-motion-export",
   "dep:jian-ops-schema",
@@ -202,7 +203,7 @@ canvaskit = [
   "dep:serde_json",
   # Codegen pipeline (codegen_web/codegen_bundle) — pure AI/code-generation
   # logic crates, no skia.
-  "dep:op-codegen",
+  "op-codegen/browser-text-assets",
   "dep:op-ai",
   "dep:op-editor-host-core",
   "op-editor-host-core/chat",

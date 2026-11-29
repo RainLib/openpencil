@@ -4260,6 +4260,7 @@ dependencies = [
  "op-util",
  "serde",
  "serde_json",
+ "wasm-bindgen",
  "zip",
 ]
 
@@ -4517,6 +4518,7 @@ dependencies = [
  "serde_json",
  "tracing",
  "url",
+ "wasm-bindgen",
 ]
 
 [[package]]

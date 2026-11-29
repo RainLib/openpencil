@@ -87,6 +87,12 @@ impl ComponentVariantSet {
         self.members.iter().find(|member| member.choices == choices)
     }
 
+    pub fn default_member(&self) -> Option<&ComponentVariant> {
+        let defaults = [0; MAX_VARIANT_AXES];
+        self.matching(defaults.get(..self.axes.len())?)
+            .or_else(|| self.members.first())
+    }
+
     /// Resolve a concrete selection against a sparse set. More specific
     /// rules win, with authored member order breaking equal-specificity ties.
     pub fn matching(&self, choices: &[usize]) -> Option<&ComponentVariant> {

@@ -1,0 +1,92 @@
+{
+  "editorSha256": "ea811033e3d0c9123ca6efbdb59e1ccab15f545a0b59e522f3846250ab534042",
+  "viewports": [
+    {
+      "w": 1298,
+      "h": 1029,
+      "dark": true,
+      "scale": 1,
+      "dpr": 2
+    },
+    {
+      "w": 820,
+      "h": 760,
+      "dark": true,
+      "scale": 1,
+      "dpr": 2
+    }
+  ],
+  "gridCardBounds": {
+    "Insert instance: Large / Default": [
+      20,
+      243,
+      173,
+      193
+    ],
+    "Insert instance: Large / Disabled": [
+      201,
+      243,
+      173,
+      193
+    ],
+    "Insert instance: Variants": [
+      20,
+      444,
+      173,
+      193
+    ]
+  },
+  "searchBounds": [
+    20,
+    159,
+    354,
+    32
+  ],
+  "createBounds": [
+    20,
+    199,
+    354,
+    32
+  ],
+  "initialFocus": "n2",
+  "setId": "n1",
+  "members": [
+    {
+      "componentId": "small-default",
+      "choices": [
+        0
+      ],
+      "links": {
+        "sd-dot": "sd-dot",
+        "sd-label": "sd-label"
+      }
+    },
+    {
+      "componentId": "n2",
+      "choices": [
+        1
+      ],
+      "links": {
+        "sd-dot": "n3",
+        "sd-label": "n4"
+      }
+    }
+  ],
+  "pickedId": "n5",
+  "dropId": "n6",
+  "droppedVariant": "n2",
+  "previewPainted": true,
+  "noEditsBeforeDrop": true,
+  "dropAt": [
+    790,
+    560
+  ],
+  "worldBounds": [
+    341.0,
+    488.0,
+    126,
+    40
+  ],
+  "savedStatus": 200,
+  "insertedAfterColdReopen": "n7"
+}
