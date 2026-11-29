@@ -71,7 +71,6 @@ fn floating_maximize_flag_cannot_change_pinned_chat_geometry() {
 #[test]
 fn pinned_chat_has_identical_bounds_and_focus_for_keyboard_and_accesskit() {
     use op_editor_ui::accessibility_regions::{PINNED_CHAT_EXPAND_ID, PINNED_CHAT_SESSIONS_ID};
-    use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
     let mut host = WidgetHost::new();
     let state = &mut host.editor_state;
     state.editor_ui.enter_chat_tab();

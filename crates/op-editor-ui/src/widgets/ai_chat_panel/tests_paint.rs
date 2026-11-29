@@ -5,6 +5,7 @@
 
 use super::tests::{seed_available_model, toolbar_center_y};
 use super::*;
+use crate::widgets::AIChatHit;
 
 pub(in super::super) fn assert_close(actual: f32, expected: f32) {
     assert!(

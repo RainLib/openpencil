@@ -282,7 +282,7 @@ pub fn chat_header_hover(
     match hit {
         W::ToggleCollapse => Some(O::ToggleCollapse),
         W::ToggleMaximize => Some(O::ToggleMaximize),
-        W::PinnedHeader(control) => Some(O::Pinned(control)),
+        W::PinnedHeader(control) => Some(O::Pinned(*control)),
         W::NewChat => Some(O::NewChat),
         _ => None,
     }
