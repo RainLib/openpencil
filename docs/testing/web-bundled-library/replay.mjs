@@ -111,6 +111,8 @@ async function mount(tab, base) {
 }
 
 async function fileRow(tab, label) {
+  // The independent library tab may still own Chrome's foreground input.
+  await tab.cdp('Page.bringToFront');
   await tab.click(point(await byId(tab, 43540)));
   const row = await byLabel(tab, label, 'menuitem');
   await tab.click(point(row));

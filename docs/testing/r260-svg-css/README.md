@@ -53,6 +53,8 @@ existing import tests using its existing Cargo target:
 bash scripts/cargo-local-verify.sh test --locked -p op-editor-core svg_import
 ```
 
-The source checks passed in the CSS worker, including a fixture hash
-matching R258's reference. Native and Web build and runtime verification
-are owned by the integration worktree.
+The integration passed 39 import tests and 49 SVG exporter tests as well
+as vector reopen and the optimized Web picker at DPR 1 and 2. The app's
+real Inspector edited the imported class fill, kept the purple stroke,
+and restored the original colour with one Undo. Both paints were still
+present after Save and a cold reopen. [Runtime and pixels](../r259-svg-stroke/README.md#optimized-web-editor)

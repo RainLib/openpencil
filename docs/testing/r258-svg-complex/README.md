@@ -76,6 +76,10 @@ Save/As and the guarded Canvas Play shader checks. Its editor Wasm is
 modules had zero `env.*` imports. 4329 and 4336 were not switched.
 The SDK binding and JSON schema were regenerated from the same Rust field.
 
+The dashed stroke and class fill limitations described here are from the
+R258 baseline. [R259–R260](../r259-svg-stroke/README.md) verifies the two
+same-fixture additions, including native vector output and reopening.
+
 ## Replay
 
 ```sh
