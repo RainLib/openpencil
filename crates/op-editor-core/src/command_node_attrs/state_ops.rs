@@ -18,6 +18,7 @@ use super::widget_props::{node_bindings_slot, write_widget_number, write_widget_
 use super::{WidgetNumberField, WidgetTextField};
 use crate::command::{EffectField, NodeFlag, StrokeSide};
 use crate::fills::{set_primary_fill_hex, set_primary_stroke_hex};
+use crate::inner_shadow::{self, EffectInspectorKind};
 use crate::node_id::NodeId;
 use crate::pen_node_ext::PenNodeExt;
 use crate::state::EditorState;
@@ -511,6 +512,35 @@ impl EditorState {
         }
         let effect = effects.remove(from);
         effects.insert(to, effect);
+        true
+    }
+
+    pub(crate) fn cmd_set_effect_kind(
+        &mut self,
+        node_id: &NodeId,
+        index: u32,
+        kind: EffectInspectorKind,
+    ) -> bool {
+        if !node_id.is_real()
+            || !self.is_editable(node_id)
+            || !inner_shadow::effect_edits_allowed(self)
+        {
+            return false;
+        }
+        let Some(node) = find_node_mut(self.active_children_mut(), node_id) else {
+            return false;
+        };
+        let index = index as usize;
+        let Some(next) = kind.replacement(node, index) else {
+            return false;
+        };
+        let Some(effect) = node_effects_slot(node)
+            .and_then(Option::as_mut)
+            .and_then(|effects| effects.get_mut(index))
+        else {
+            return false;
+        };
+        *effect = next;
         true
     }
 

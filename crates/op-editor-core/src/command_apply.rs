@@ -409,6 +409,11 @@ impl EditorState {
                 self.cmd_remove_node_effect(&node_id, index)
             }
             MoveNodeEffect { node_id, from, to } => self.cmd_move_node_effect(&node_id, from, to),
+            EditorCommand::SetEffectKind {
+                node_id,
+                index,
+                kind,
+            } => self.cmd_set_effect_kind(&node_id, index, kind),
             EditorCommand::SetEffectParam {
                 node_id,
                 index,
@@ -550,23 +555,7 @@ impl EditorState {
                 true
             }
             EditorCommand::SetSelectionSet { node_ids } => {
-                // Resolve every id against the active page; unknown /
-                // off-page ids are dropped silently.
-                let resolved: Vec<NodeId> = node_ids
-                    .into_iter()
-                    .filter(|id| id.is_real() && find_node(self.active_children(), id).is_some())
-                    .collect();
-                if resolved.is_empty() {
-                    self.clear_selection();
-                } else {
-                    let anchor = resolved.last().cloned().unwrap();
-                    if self.selection.anchor != anchor || self.selection.set != resolved {
-                        self.editor_ui.image_panel.close_popovers();
-                    }
-                    self.selection.anchor = anchor;
-                    self.selection.set = resolved;
-                }
-                true
+                helpers::apply_selection_set(self, node_ids)
             }
             EditorCommand::ToggleNodeSelection { node_id } => {
                 if !node_id.is_real() || find_node(self.active_children(), &node_id).is_none() {

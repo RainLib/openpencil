@@ -5,6 +5,25 @@
 use super::*;
 use jian_ops_schema::node::PenNode;
 
+pub(super) fn apply_selection_set(state: &mut EditorState, node_ids: Vec<NodeId>) -> bool {
+    // Resolve against the active page, dropping unknown and off-page ids.
+    let resolved: Vec<NodeId> = node_ids
+        .into_iter()
+        .filter(|id| id.is_real() && find_node(state.active_children(), id).is_some())
+        .collect();
+    if let Some(anchor) = resolved.last().cloned() {
+        if state.selection.anchor != anchor || state.selection.set != resolved {
+            state.editor_ui.image_panel.close_popovers();
+            crate::inner_shadow::close(state);
+        }
+        state.selection.anchor = anchor;
+        state.selection.set = resolved;
+    } else {
+        state.clear_selection();
+    }
+    true
+}
+
 /// Resolve an `align` action string into an [`AlignAction`].
 pub(super) fn parse_align_action(s: &str) -> Option<AlignAction> {
     match s {

@@ -115,6 +115,7 @@ fn batchable(cmd: &EditorCommand) -> bool {
         | C::AddNodeEffect { .. }
         | C::RemoveNodeEffect { .. }
         | C::MoveNodeEffect { .. }
+        | C::SetEffectKind { .. }
         | C::SetEffectParam { .. }
         | C::SetEffectColor { .. }
         | C::DuplicateSelected { .. }

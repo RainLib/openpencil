@@ -452,6 +452,12 @@ pub enum EditorCommand {
     RemoveNodeEffect { node_id: NodeId, index: u32 },
     /// Move an effect to a final index in the authored execution order.
     MoveNodeEffect { node_id: NodeId, from: u32, to: u32 },
+    /// Convert exactly one authored effect, retaining its position and visibility.
+    SetEffectKind {
+        node_id: NodeId,
+        index: u32,
+        kind: crate::inner_shadow::EffectInspectorKind,
+    },
     /// Set one scalar parameter of the effect at `index` on a node.
     SetEffectParam {
         node_id: NodeId,

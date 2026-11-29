@@ -184,6 +184,11 @@ impl EditorState {
         if !sel.is_real() || !self.is_editable(&sel) {
             return false;
         }
+        if crate::inner_shadow::owns_picker(self, target)
+            && crate::inner_shadow::discard_if_stale(self)
+        {
+            return false;
+        }
         // A Ref root or virtual child seeds from its effective display
         // node so the picker opens on the override-effective colour.
         let display_node;
@@ -214,8 +219,11 @@ impl EditorState {
             ColorTarget::Stroke => first_solid_stroke_hex(node).map(str::to_string),
             ColorTarget::GradientStop(i) => gradient_stop_hex(node, i),
             ColorTarget::EffectColor(i) => effect_color_hex(node, i),
+        };
+        if matches!(target, ColorTarget::EffectColor(_)) && current_hex.is_none() {
+            return false;
         }
-        .unwrap_or_else(|| "#000000".to_string());
+        let current_hex = current_hex.unwrap_or_else(|| "#000000".to_string());
         let (h, s, v) = rgb_to_hsv(parse_hex_rgb(&current_hex).unwrap_or((0.0, 0.0, 0.0)));
         // Preserve authored colour alpha across picker edits. Solid fills
         // normally carry transparency in the separate body-opacity field,

@@ -77,6 +77,8 @@ pub struct EditorSnapshot {
     /// latch, so undo / redo must restore it alongside the document snapshot.
     pub preserve_authored_geometry: bool,
     pub(crate) workspace_directions: Option<WorkspaceDirectionsSnapshot>,
+    /// Present only on an inspected kind-conversion edge, not on general snapshots.
+    pub(crate) effect_kind_change: Option<crate::inner_shadow::EffectKindChange>,
     /// Document revision at snapshot time. Restoring it lets undo back
     /// to a saved snapshot clear the dirty marker naturally.
     pub revision: u64,
@@ -162,6 +164,7 @@ impl EditorState {
             stroke_refs: self.ui.variables.stroke_refs.clone(),
             preserve_authored_geometry: self.editor_ui.preserve_authored_geometry,
             workspace_directions: self.capture_workspace_directions(anchor),
+            effect_kind_change: None,
             revision: self.revision,
         }
     }
@@ -251,9 +254,8 @@ impl EditorState {
         let Some(previous) = self.history.past.pop_back() else {
             return false;
         };
-        let current = self.snapshot_for_history_with_anchor(Some(&previous));
+        let current = self.restore_history_step(previous);
         self.history.future.push_back(current);
-        self.restore(previous);
         true
     }
 
@@ -263,10 +265,22 @@ impl EditorState {
         let Some(next) = self.history.future.pop_back() else {
             return false;
         };
-        let current = self.snapshot_for_history_with_anchor(Some(&next));
+        let current = self.restore_history_step(next);
         self.history.past.push_back(current);
-        self.restore(next);
         true
+    }
+
+    fn restore_history_step(&mut self, destination: EditorSnapshot) -> EditorSnapshot {
+        let inspector = crate::inner_shadow::history_index(self, &destination);
+        let mut current = self.snapshot_for_history_with_anchor(Some(&destination));
+        current
+            .effect_kind_change
+            .clone_from(&destination.effect_kind_change);
+        self.restore(destination);
+        if let Some(index) = inspector {
+            crate::inner_shadow::bind(self, index);
+        }
+        current
     }
 }
 

@@ -519,6 +519,7 @@ impl EditorCommand {
             C::AddNodeEffect { .. }
             | C::RemoveNodeEffect { .. }
             | C::MoveNodeEffect { .. }
+            | C::SetEffectKind { .. }
             | C::SetEffectParam { .. }
             | C::SetEffectColor { .. } => A::Document(D::Unsupported(U::Effects)),
 
