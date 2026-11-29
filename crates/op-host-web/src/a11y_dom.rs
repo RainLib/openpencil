@@ -1,17 +1,6 @@
-//! Hidden ARIA DOM mirror for the CanvasKit web shell (#57).
-//!
-//! The editor renders to an opaque `<canvas>`, so a screen reader sees
-//! nothing. This module builds a parallel, visually-hidden DOM tree —
-//! one focusable element per accessibility node — from the same
-//! `accesskit::TreeUpdate` the platform-free assembler
-//! (`op_editor_ui::accessibility`) produces. Each mirror element carries
-//! an ARIA `role`, an `aria-label`, and a `tabindex` so VoiceOver /
-//! Narrator / Orca can read + tab through the editor's regions.
-//!
-//! The mirror is NOT `display:none` (which removes it from the
-//! accessibility tree); it uses the standard `.sr-only` clip technique so
-//! it stays screen-reader-visible while being invisible + zero-area on
-//! screen.
+//! A screen-reader-visible DOM mirror of the opaque CanvasKit canvas.
+//! A clipped (not hidden) node carries the shared AccessKit role, label,
+//! and keyboard order for its corresponding editor control.
 //!
 //! ## Why this module is platform-only (no `WidgetHost`)
 //!
@@ -42,11 +31,11 @@ use crate::ime_input::{SEARCH_COMPOSITION_ATTR, SEARCH_VALUE_ATTR};
 use op_editor_ui::accessibility_regions::{
     composer_context_a11y as context, composer_model_a11y as model, is_ascii_motion_focus,
     is_ascii_motion_text_focus, is_file_menu_id, is_gradient_picker_control, is_rail_menu_root,
-    is_team_roster_control, is_zoom_menu_id, scale_a11y_ids as scale, slides_a11y_ids as slides,
-    DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID, EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID,
-    FILE_MENU_ID, FILE_MENU_TRIGGER_ID, GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID,
-    MOVE_TOOLS_TRIGGER_ID, RUN_SETTINGS_DIALOG_ID, RUN_SETTINGS_SEARCH_ID, ZOOM_MENU_ID,
-    ZOOM_TRIGGER_ID,
+    is_team_roster_control, is_zoom_menu_id, left_assets_a11y_ids as assets,
+    scale_a11y_ids as scale, slides_a11y_ids as slides, DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID,
+    EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID, FILE_MENU_ID, FILE_MENU_TRIGGER_ID,
+    GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID, MOVE_TOOLS_TRIGGER_ID, RUN_SETTINGS_DIALOG_ID,
+    RUN_SETTINGS_SEARCH_ID, ZOOM_MENU_ID, ZOOM_TRIGGER_ID,
 };
 
 /// `data-*` attribute holding the stable `accesskit::NodeId` of a mirror
@@ -250,6 +239,7 @@ impl A11yDomMirror {
             return;
         }
         if (run_settings && tree.focus.0 == RUN_SETTINGS_SEARCH_ID
+            || tree.focus.0 == assets::SEARCH_ID
             || op_editor_ui::accessibility_regions::is_path_context_text_focus(tree.focus.0)
             || op_editor_ui::accessibility_regions::is_path_appearance_text_focus(tree.focus.0)
             || is_ascii_motion_text_focus(tree.focus.0)
@@ -278,6 +268,7 @@ impl A11yDomMirror {
             || focused_id.is_some_and(|id| inspector_focus(id.0))
             || slides::is_control(tree.focus.0)
             || focused_id.is_some_and(|id| slides::is_control(id.0))
+            || assets::owns_focus(tree.focus.0)
             || is_team_roster_control(tree.focus.0)
             || focused_id.is_some_and(|id| is_team_roster_control(id.0))
         {
@@ -434,6 +425,8 @@ impl A11yDomMirror {
                 }
             }
         }
+        let asset_id = Self::node_id_for_target(el.as_ref()).map(|id| id.0);
+        let asset_search = asset_id == Some(assets::SEARCH_ID);
         let property_input = node.role() == Role::MultilineTextInput
             || Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
                 op_editor_ui::accessibility_regions::is_path_appearance_text_focus(id.0)
@@ -441,6 +434,7 @@ impl A11yDomMirror {
                     || scale::text_focus(id.0)
             });
         let can_focus = !node.is_disabled()
+            && asset_id != Some(assets::LIST_ID)
             && !(node.role() == Role::Label || property_input && node.is_read_only());
         let _ = el.set_attribute("tabindex", if can_focus { "0" } else { "-1" });
         if matches!(
@@ -518,7 +512,7 @@ impl A11yDomMirror {
             && Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
                 op_editor_ui::accessibility_regions::is_mixed_stroke_edge_focus(id.0)
             });
-        if stroke_edge || property_input {
+        if stroke_edge || property_input || asset_search {
             let _ = el.set_attribute("aria-description", node.value().unwrap_or(""));
         }
         if Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
@@ -530,7 +524,7 @@ impl A11yDomMirror {
                 let _ = el.remove_attribute("aria-description");
             }
         }
-        let label = if editor_search || stroke_edge || property_input {
+        let label = if editor_search || stroke_edge || property_input || asset_search {
             node.label()
         } else {
             node.value().or_else(|| node.label())

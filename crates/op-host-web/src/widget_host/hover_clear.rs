@@ -13,7 +13,7 @@ impl WidgetHost {
     /// repaint). Mirrors the native host.
     pub fn update_layer_hover(&mut self, x: f32, y: f32, viewport_w: f32, viewport_h: f32) -> bool {
         use op_editor_ui::widgets::LayerPanelHit;
-        let sidebar_open = self.editor_state.editor_ui.sidebar_open;
+        let sidebar_open = self.layer_tree_active();
         let blocked_by_overlay = self
             .chat_model_picker_rect(viewport_w, viewport_h)
             .is_some()

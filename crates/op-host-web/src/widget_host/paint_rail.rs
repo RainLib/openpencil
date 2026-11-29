@@ -28,6 +28,13 @@ impl WidgetHost {
         if let Some(slides) = &slides_panel {
             self.paint_slides_panel(&mut *backend, slides);
         }
+        let assets_own_rail = op_editor_ui::widgets::left_assets_panel::paint(
+            backend,
+            &self.editor_state,
+            self.slides_panel_rect(viewport_width, viewport_height),
+            &self.theme,
+            self.now_ms,
+        );
         // 3a-1. Chat tab — the pinned chat owns the rail's BODY (it
         //        paints in the ordinary chat pass below); the rail keeps
         //        its card behind the panel and its tab row on top, and a
@@ -47,7 +54,7 @@ impl WidgetHost {
                 self.paint_slides_tab_row(&mut *backend, &tabs);
             }
         }
-        if slides_panel.is_none() && !chat_owns_rail {
+        if slides_panel.is_none() && !chat_owns_rail && !assets_own_rail {
             let layer_panel_rect = self.layer_panel_rect(viewport_width, viewport_height);
             let active_drag = self.layer_drag.clone().filter(|d| {
                 d.active

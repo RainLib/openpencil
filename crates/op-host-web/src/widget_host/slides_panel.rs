@@ -16,6 +16,10 @@ use op_preview_core::presentation_host::PresentationHost;
 pub(in crate::widget_host) use a11y::SlidesFrame;
 
 impl WidgetHost {
+    pub(in crate::widget_host) fn layer_tree_active(&self) -> bool {
+        self.editor_state.editor_ui.sidebar_open && flow::layers_tab_active(&self.editor_state)
+    }
+
     pub(in crate::widget_host) fn slides_panel_rect(
         &self,
         viewport_w: f32,
@@ -220,6 +224,19 @@ impl WidgetHost {
         press: bool,
     ) -> (bool, bool) {
         use flow::SidebarPointerSurface::*;
+        let assets = if press {
+            let hit = op_editor_ui::widgets::left_assets_panel::host_press(
+                self, point, viewport_w, viewport_h,
+            );
+            (hit, hit)
+        } else {
+            op_editor_ui::widgets::left_assets_panel::host_hover(
+                self, point, viewport_w, viewport_h,
+            )
+        };
+        if assets.0 {
+            return assets;
+        }
         let frame = self.slides_panel_frame(viewport_w, viewport_h);
         let tabs = match frame {
             Some(_) => None,
@@ -239,7 +256,7 @@ impl WidgetHost {
         if dirty {
             self.mark_dirty();
         }
-        (owns, dirty)
+        (owns, dirty || assets.1)
     }
 
     /// Cursor-move tier returning ownership and repaint as separate signals.
@@ -269,7 +286,9 @@ impl WidgetHost {
 
     /// Mouseup may arrive before a final move (including outside the canvas).
     pub(crate) fn update_slides_release_point(&mut self, x: f32, y: f32, w: f32, h: f32) {
-        if self.editor_state.editor_ui.slides_panel.drag.is_some() {
+        if self.editor_state.editor_ui.slides_panel.drag.is_some()
+            || self.editor_state.editor_ui.left_assets.pressed.is_some()
+        {
             self.dispatch_rail_pointer(Point2D::new(x, y), w, h, false);
         }
     }
@@ -280,6 +299,9 @@ impl WidgetHost {
         viewport_w: f32,
         viewport_h: f32,
     ) -> bool {
+        if op_editor_ui::widgets::left_assets_panel::host_release(self, viewport_w, viewport_h) {
+            return true;
+        }
         let panel = self.editor_state.editor_ui.slides_panel;
         if panel.pressed.is_none() && panel.scrollbar_grab.is_none() {
             return false;
@@ -381,8 +403,26 @@ impl WidgetHost {
         viewport_w: f32,
         viewport_h: f32,
     ) -> Option<bool> {
+        if let Some(changed) = op_editor_ui::widgets::left_assets_panel::scroll(
+            &mut self.editor_state,
+            point,
+            delta_y,
+            viewport_w,
+            viewport_h,
+            self.now_ms,
+        ) {
+            return Some(changed);
+        }
         let slides = self.slides_panel_frame(viewport_w, viewport_h)?;
         flow::scroll(&mut self.editor_state, Some(&slides.layout), point, delta_y)
+    }
+
+    pub(in crate::widget_host) fn insert_left_component_ref(
+        &mut self,
+        id: &op_editor_core::NodeId,
+        center: Point2D,
+    ) {
+        self.editor_state.insert_component_ref_at(id, center);
     }
 }
 

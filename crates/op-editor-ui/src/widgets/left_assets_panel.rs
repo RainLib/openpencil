@@ -1,0 +1,426 @@
+//! The desktop rail's document origins and UI kit library. Paint, pointer,
+//! keyboard and assistive actions are all projections of this layout.
+
+use std::hash::{DefaultHasher, Hash, Hasher};
+
+use op_editor_core::{EditorState, LeftPanelTab, NodeId, PenNodeExt};
+
+use super::{draw_icon, Icon, PaintCx};
+use super::{host_canvas_geometry, sidebar_navigation_chrome as chrome, slides_panel_flow};
+use crate::{Color, Point2D, Rect, RenderBackend, TextLayout, Theme};
+
+mod input;
+pub use input::{
+    blur_pointer, host_action, host_hover, host_key, host_press, host_release, scroll, text,
+};
+mod semantic;
+pub use semantic::{extend, is_asset_control};
+
+const HIT_PREFIX: u64 = 0x0007_0000_0000_0000;
+pub const SEARCH_ID: u64 = HIT_PREFIX;
+pub const IMPORT_ID: u64 = HIT_PREFIX + 1;
+const BROWSE_ID: u64 = HIT_PREFIX + 2;
+pub const LIST_ID: u64 = HIT_PREFIX + 3;
+
+const PAD: f32 = 12.0;
+const SEARCH_HEIGHT: f32 = 30.0;
+const ROW_HEIGHT: f32 = 32.0;
+const HEADING_HEIGHT: f32 = 27.0;
+const FONT: f32 = 12.0;
+
+pub fn tab_active(state: &EditorState) -> bool {
+    super::editor_workspace::active(state) && state.editor_ui.slides_panel.tab.is_assets()
+}
+
+pub fn owns_point(state: &EditorState, point: Point2D, w: f32, h: f32) -> bool {
+    tab_active(state)
+        && state.editor_ui.sidebar_open
+        && contains(
+            host_canvas_geometry::layer_panel_rect_at(state, w, h),
+            point,
+        )
+}
+
+fn available(state: &EditorState, now: u64) -> bool {
+    tab_active(state)
+        && state.editor_ui.sidebar_open
+        && !state.editor_ui.component_browser_open
+        && !super::editor_menus::higher_surface(state, now)
+}
+
+pub fn search_focused(state: &EditorState) -> bool {
+    available(state, state.editor_ui.editor_chrome_motion.sampled_at())
+        && state.editor_ui.slides_panel.tab == LeftPanelTab::Components
+        && state.editor_ui.left_assets.focus == Some(SEARCH_ID)
+        && state.editor_ui.left_assets.scope == Some(state.document_generation())
+}
+
+fn t(state: &EditorState, key: &'static str) -> &'static str {
+    super::editor_state_ext::translate(&state.editor_ui, key)
+}
+
+#[derive(Clone)]
+enum Item {
+    Heading,
+    Caption,
+    Origin(NodeId),
+    Kit(String),
+    Browse,
+    Import,
+}
+
+impl Item {
+    fn id(&self) -> Option<u64> {
+        Some(match self {
+            Self::Heading | Self::Caption => return None,
+            Self::Browse => BROWSE_ID,
+            Self::Import => IMPORT_ID,
+            Self::Origin(id) => row_id(false, id.as_str()),
+            Self::Kit(id) => row_id(true, id),
+        })
+    }
+
+    fn icon(&self) -> Option<Icon> {
+        Some(match self {
+            Self::Heading | Self::Caption => return None,
+            Self::Browse | Self::Kit(_) => Icon::Library,
+            Self::Import => Icon::Upload,
+            Self::Origin(_) => Icon::Component,
+        })
+    }
+}
+
+fn row_id(kit: bool, key: &str) -> u64 {
+    let mut hash = DefaultHasher::new();
+    key.hash(&mut hash);
+    HIT_PREFIX | (1 << 47) | ((hash.finish() & ((1 << 46) - 1)) << 1) | u64::from(kit)
+}
+
+struct Row {
+    item: Item,
+    title: String,
+    detail: Option<String>,
+    offset: f32,
+    height: f32,
+}
+
+struct Panel {
+    body: Rect,
+    title: Rect,
+    search: Option<Rect>,
+    list: Rect,
+    rows: Vec<Row>,
+    max_scroll: f32,
+    offset: f32,
+}
+
+impl Panel {
+    fn resolve(state: &EditorState, w: f32, h: f32) -> Option<Self> {
+        let rail = host_canvas_geometry::layer_panel_rect_at(state, w, h);
+        Self::new(state, rail)
+    }
+
+    fn new(state: &EditorState, rail: Rect) -> Option<Self> {
+        if !tab_active(state) || rail.size.x <= 0.0 || rail.size.y <= 0.0 {
+            return None;
+        }
+        let body = slides_panel_flow::layers_content_rect(state, rail);
+        if body.size.x < 20.0 || body.size.y < 1.0 {
+            return None;
+        }
+        let title = Rect::xywh(
+            body.origin.x,
+            body.origin.y,
+            body.size.x,
+            chrome::TITLE_HEIGHT.min(body.size.y),
+        );
+        let components = state.editor_ui.slides_panel.tab == LeftPanelTab::Components;
+        let bottom = body.origin.y + body.size.y;
+        let mut y = title.origin.y + title.size.y + 8.0;
+        let x = body.origin.x + PAD.min(body.size.x / 8.0);
+        let width = (body.origin.x + body.size.x - x) - (x - body.origin.x);
+        let search = (components && bottom - y >= SEARCH_HEIGHT)
+            .then(|| Rect::xywh(x, y, width, SEARCH_HEIGHT));
+        if search.is_some() {
+            y += SEARCH_HEIGHT + 8.0;
+        }
+        let list = Rect::xywh(x, y, width, (bottom - y - 6.0).max(0.0));
+        let mut panel = Self {
+            body,
+            title,
+            search,
+            list,
+            rows: Vec::new(),
+            max_scroll: 0.0,
+            offset: 0.0,
+        };
+        if components {
+            panel.components(state);
+        } else {
+            panel.libraries(state);
+        }
+        panel.max_scroll = (panel.rows_height() - list.size.y).max(0.0);
+        if state.editor_ui.left_assets.scope == Some(state.document_generation()) {
+            panel.offset = if components {
+                state.editor_ui.left_assets.component_scroll.offset
+            } else {
+                state.editor_ui.left_assets.library_scroll.offset
+            }
+            .clamp(0.0, panel.max_scroll);
+        }
+        Some(panel)
+    }
+
+    fn rows_height(&self) -> f32 {
+        self.rows
+            .last()
+            .map_or(0.0, |last| last.offset + last.height)
+    }
+
+    fn push(&mut self, item: Item, title: impl Into<String>, detail: Option<String>) {
+        let height = if matches!(item, Item::Heading) {
+            HEADING_HEIGHT
+        } else {
+            ROW_HEIGHT
+        };
+        self.rows.push(Row {
+            item,
+            title: title.into(),
+            detail,
+            offset: self.rows_height(),
+            height,
+        });
+    }
+
+    fn components(&mut self, state: &EditorState) {
+        let ui = &state.editor_ui.left_assets;
+        let query = if ui.scope == Some(state.document_generation()) {
+            ui.search.text().trim()
+        } else {
+            ""
+        };
+        let terms = query.to_lowercase();
+        let mut origins: Vec<_> = state
+            .components
+            .document_origins(&state.doc)
+            .filter_map(|(id, node)| {
+                let label = node
+                    .base()
+                    .name
+                    .as_deref()
+                    .filter(|name| !name.trim().is_empty())
+                    .unwrap_or(node.id_str());
+                let folded = label.to_lowercase();
+                terms
+                    .split_whitespace()
+                    .all(|term| folded.contains(term))
+                    .then_some((id, label, folded))
+            })
+            .collect();
+        origins.sort_unstable_by(|left, right| {
+            left.2
+                .cmp(&right.2)
+                .then_with(|| left.0.as_str().cmp(right.0.as_str()))
+        });
+        self.push(Item::Heading, t(state, "leftAssets.document"), None);
+        if origins.is_empty() {
+            let key = if query.is_empty() {
+                "leftAssets.noOrigins"
+            } else {
+                "leftAssets.noMatches"
+            };
+            self.push(Item::Caption, t(state, key), None);
+        }
+        for (id, label, _) in origins {
+            self.push(Item::Origin(id.clone()), label, None);
+        }
+    }
+
+    fn libraries(&mut self, state: &EditorState) {
+        self.push(Item::Import, t(state, "leftAssets.import"), None);
+        self.push(Item::Browse, t(state, "leftAssets.browse"), None);
+        self.push(Item::Caption, t(state, "leftAssets.kitsAreCopies"), None);
+        for (built_in, label) in [(true, "leftAssets.builtIn"), (false, "leftAssets.imported")] {
+            self.push(Item::Heading, t(state, label), None);
+            let start = self.rows.len();
+            for kit in state.ui_kits.iter().filter(|kit| kit.built_in == built_in) {
+                self.push(
+                    Item::Kit(kit.id.clone()),
+                    &kit.name,
+                    Some(kit.components.len().to_string()),
+                );
+            }
+            if !built_in && self.rows.len() == start {
+                self.push(Item::Caption, t(state, "leftAssets.noImported"), None);
+            }
+        }
+    }
+
+    fn visible_rows(&self) -> impl Iterator<Item = (&Row, Rect)> {
+        self.rows.iter().filter_map(|row| {
+            let y = self.list.origin.y + row.offset - self.offset;
+            let rect = Rect::xywh(self.list.origin.x, y, self.list.size.x, row.height);
+            (self.list.size.y > 0.0
+                && y + row.height > self.list.origin.y
+                && y < self.list.origin.y + self.list.size.y)
+                .then_some((row, rect))
+        })
+    }
+
+    fn hit(&self, point: Point2D) -> Option<u64> {
+        if self.search.is_some_and(|r| contains(r, point)) {
+            return Some(SEARCH_ID);
+        }
+        if !contains(self.list, point) {
+            return None;
+        }
+        self.visible_rows()
+            .find(|(_, rect)| contains(*rect, point))
+            .and_then(|(row, _)| row.item.id())
+    }
+}
+
+fn contains(rect: Rect, point: Point2D) -> bool {
+    point.x >= rect.origin.x
+        && point.x < rect.origin.x + rect.size.x
+        && point.y >= rect.origin.y
+        && point.y < rect.origin.y + rect.size.y
+}
+
+/// Draw the active asset body under the shared tab row and card clip.
+pub fn paint(
+    backend: &mut dyn RenderBackend,
+    state: &EditorState,
+    rail: Rect,
+    theme: &Theme,
+    now: u64,
+) -> bool {
+    if !tab_active(state) {
+        return false;
+    }
+    let tab = state.editor_ui.slides_panel.tab;
+    let ui = &state.editor_ui.left_assets;
+    let in_scope = ui.scope == Some(state.document_generation());
+    let colors = chrome::SidebarColors::new(theme);
+    let cx = &mut PaintCx { backend };
+    let labels = slides_panel_flow::tab_row_desc(state);
+    if let Some(tabs) = slides_panel_flow::tab_row(state, rail) {
+        tabs.paint(cx, theme, state.editor_ui.slides_panel.hover, &labels);
+    }
+    let Some(panel) = Panel::new(state, rail) else {
+        return true;
+    };
+    cx.backend.fill_rect(panel.body, colors.surface);
+    chrome::paint_title(cx, panel.title, labels.label(tab), theme, true);
+    if let Some(search) = panel.search {
+        let focused = search_focused(state);
+        cx.backend.fill_round_rect(search, 6.0, theme.muted);
+        cx.backend.stroke_round_rect(
+            search,
+            6.0,
+            if focused { theme.primary } else { colors.edge },
+            1.0,
+        );
+        let icon = 14.0_f32.min(search.size.x / 4.0);
+        draw_icon(
+            cx.backend,
+            Icon::Search,
+            search.origin + Point2D::new(8.0, (SEARCH_HEIGHT - icon) * 0.5),
+            icon,
+            colors.muted_ink,
+            1.5,
+        );
+        let empty = Default::default();
+        let input = if in_scope { &ui.search } else { &empty };
+        let x = search.origin.x + 26.0;
+        let field = Rect::xywh(
+            x,
+            search.origin.y,
+            (search.size.x - 30.0).max(0.0),
+            search.size.y,
+        );
+        super::property_panel_text_input::paint_text_input_view(
+            cx,
+            theme,
+            input,
+            field,
+            FONT,
+            2.0,
+            jian_widgets::centered_text_baseline_y(field, FONT),
+            now,
+            t(state, "leftAssets.search"),
+            focused,
+        );
+    }
+    if panel.list.size.y <= 0.0 {
+        return true;
+    }
+    cx.backend.save();
+    cx.backend.clip_rect(panel.list);
+    for (row, rect) in panel.visible_rows() {
+        let id = row.item.id();
+        if id.is_some_and(|id| in_scope && ui.hover == Some(id)) {
+            cx.backend.fill_round_rect(rect, 6.0, colors.row_hover);
+        }
+        if id.is_some_and(|id| in_scope && ui.focus == Some(id) && ui.keyboard_focus) {
+            crate::workspace_accessibility::paint_focus(cx.backend, rect, 6.0, theme);
+        }
+        let (inset, ink, weight) = if let Some(icon) = row.item.icon() {
+            let size = 15.0_f32.min(rect.size.x * 0.25);
+            draw_icon(
+                cx.backend,
+                icon,
+                rect.origin + Point2D::new(7.0, (rect.size.y - size) * 0.5),
+                size,
+                colors.muted_ink,
+                1.5,
+            );
+            (30.0, colors.ink, 400)
+        } else {
+            (
+                5.0,
+                colors.muted_ink,
+                if matches!(row.item, Item::Heading) {
+                    600
+                } else {
+                    400
+                },
+            )
+        };
+        let detail_width = row
+            .detail
+            .as_ref()
+            .map_or(0.0, |count| count.len() as f32 * 7.0 + 8.0);
+        let title = super::file_menu::truncate_to_width(
+            cx,
+            &row.title,
+            FONT,
+            (rect.size.x - inset - detail_width - 8.0).max(0.0),
+        );
+        let y = jian_widgets::centered_text_baseline_y(rect, FONT);
+        draw_label(cx, &title, rect.origin.x + inset, y, ink, weight);
+        if let Some(detail) = row.detail.as_ref().filter(|_| rect.size.x > 64.0) {
+            draw_label(
+                cx,
+                detail,
+                rect.origin.x + rect.size.x - detail_width,
+                y,
+                colors.muted_ink,
+                400,
+            );
+        }
+    }
+    cx.backend.restore();
+    true
+}
+
+fn draw_label(cx: &mut PaintCx<'_>, label: &str, x: f32, y: f32, ink: Color, weight: u16) {
+    cx.backend.draw_text(
+        &TextLayout::single_run(label, "system-ui", FONT, ink.to_jian(), Point2D::ZERO)
+            .with_font_weight(weight),
+        Point2D::new(x, y),
+    );
+}
+
+#[cfg(test)]
+mod tests;

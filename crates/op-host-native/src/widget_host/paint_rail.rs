@@ -44,6 +44,14 @@ impl WidgetHostNative {
         if let Some(slides) = &slides_panel {
             self.paint_slides_panel(frame, slides);
         }
+        let assets_own_rail = rail_open
+            && op_editor_ui::widgets::left_assets_panel::paint(
+                frame,
+                &self.editor_state,
+                self.slides_panel_rect(viewport_width, viewport_height),
+                &self.theme,
+                self.now_ms,
+            );
         // The Chat tab owns the rail's BODY — there is no layer tree to
         // paint under the pinned chat, but the rail still paints its
         // card (the chat panel draws over it at the ordinary chat pass)
@@ -66,7 +74,7 @@ impl WidgetHostNative {
                 self.paint_slides_tab_row(frame, &tabs);
             }
         }
-        if rail_open && slides_panel.is_none() && !chat_owns_rail {
+        if rail_open && slides_panel.is_none() && !chat_owns_rail && !assets_own_rail {
             // Compute the active drop target so the panel can paint
             // the drop-indicator line during a drag-to-reorder.
             // The rail is the tab row's leftovers when a tab row shows,

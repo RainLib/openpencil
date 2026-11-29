@@ -61,6 +61,14 @@ macro_rules! impl_professional_editor_host {
                 self.apply_delete();
             }
 
+            fn navigation_insert_component_ref(
+                &mut self,
+                id: &op_editor_core::NodeId,
+                center: $crate::Point2D,
+            ) {
+                self.insert_left_component_ref(id, center);
+            }
+
             fn navigation_play(&mut self) -> bool {
                 self.activate_top_bar_play()
             }
@@ -179,6 +187,7 @@ macro_rules! impl_professional_editor_host {
             }
 
             fn navigation_blur(&mut self) {
+                self.editor_state.editor_ui.left_assets.blur();
                 self.editor_state.editor_ui.mixed_stroke_edge = None;
                 self.editor_state.editor_ui.inspector_alignment_focus = None;
                 self.editor_state.editor_ui.path_context_focus = None;

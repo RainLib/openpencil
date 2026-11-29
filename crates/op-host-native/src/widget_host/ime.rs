@@ -198,6 +198,7 @@ impl WidgetHostNative {
             self.mark_dirty();
         }
         if op_editor_ui::widgets::ai_chat_model_picker::composer::owns_keyboard(&self.editor_state)
+            || op_editor_ui::widgets::left_assets_panel::search_focused(&self.editor_state)
         {
             return self.insert_editor_navigation_text(text);
         }

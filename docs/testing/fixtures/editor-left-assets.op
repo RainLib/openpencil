@@ -1,0 +1,17 @@
+{
+  "version": "1.0.0",
+  "name": "Left workspace assets fixture",
+  "pages": [
+    {"id":"art","name":"Artwork","children":[
+      {"type":"frame","id":"board","name":"Canvas board","x":0,"y":0,"width":560,"height":360,"fill":[{"type":"solid","color":"#fef3c7"}],"children":[]},
+      {"type":"rectangle","id":"independent","name":"Unrelated rectangle","x":25,"y":30,"width":60,"height":28,"fill":[{"type":"solid","color":"#2563eb"}]}
+    ]},
+    {"id":"origins","name":"Origins","children":[
+      {"type":"frame","id":"primary-cta","name":"Button / Primary","reusable":true,"x":48,"y":22,"width":126,"height":42,"fill":[{"type":"solid","color":"#7c3aed"}],"children":[
+        {"type":"text","id":"primary-label","name":"Button label","content":"Continue","x":12,"y":10,"fontSize":14}
+      ]},
+      {"type":"frame","id":"secondary-cta","name":"Button / Secondary","reusable":true,"x":48,"y":100,"width":126,"height":42,"fill":[{"type":"solid","color":"#14b8a6"}],"children":[]}
+    ]}
+  ],
+  "children": []
+}

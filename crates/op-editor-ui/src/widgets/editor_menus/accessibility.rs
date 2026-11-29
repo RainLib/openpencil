@@ -164,10 +164,7 @@ fn node(role: Role, label: impl Into<String>, bounds: Rect, enabled: bool) -> No
 
 fn layer_area(state: &EditorState, w: f32, h: f32) -> Option<Rect> {
     let ui = &state.editor_ui;
-    (ui.sidebar_open
-        && !slides_panel_flow::chat_tab_active(state)
-        && !slides_panel_flow::slides_tab_active(state))
-    .then(|| {
+    (ui.sidebar_open && slides_panel_flow::layers_tab_active(state)).then(|| {
         slides_panel_flow::layers_content_rect(state, canvas::layer_panel_rect_at(state, w, h))
     })
 }

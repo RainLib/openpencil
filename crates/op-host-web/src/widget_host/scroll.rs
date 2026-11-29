@@ -292,6 +292,9 @@ impl WidgetHost {
             }
             return true;
         }
+        if !self.layer_tree_active() {
+            return false;
+        }
         let rect = self.layer_panel_rect(viewport_width, viewport_height);
         let panel = self.layer_panel();
         let Some(dirty) = scroll_flow::scroll_layer_panel(

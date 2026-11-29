@@ -346,6 +346,14 @@ pub(super) fn dispatch_a11y_dom_event(
         crate::web_chat::drain_chat_flags(inner);
         return;
     }
+    if handled
+        && !is_focus
+        && node_id.0 == op_editor_ui::accessibility_regions::left_assets_a11y_ids::IMPORT_ID
+    {
+        drop(b);
+        crate::dom_io::drain_pending_kit_io(inner);
+        return;
+    }
     let rail_import = handled
         && rail_menu_was_open
         && matches!(

@@ -23,6 +23,8 @@ pub(crate) struct ChromeButton {
 }
 
 pub const TOP_BAR_PLAY_ID: u64 = 1_021;
+pub const COMPONENTS_TAB_ID: u64 = 1_013;
+pub const LIBRARIES_TAB_ID: u64 = 1_014;
 
 impl ChromeButton {
     pub fn controls(state: &EditorState, w: f32, h: f32, rail: Rect, toolbar: Rect) -> Vec<Self> {
@@ -31,7 +33,7 @@ impl ChromeButton {
         }
         let ui = &state.editor_ui;
         let t = |key| crate::widgets::editor_state_ext::translate(ui, key);
-        let mut buttons = Vec::with_capacity(6);
+        let mut buttons = Vec::with_capacity(8);
         if super::widgets::editor_navigation::available(state)
             && !ui.file_menu_open
             && !ui.scene_template_center.open
@@ -65,17 +67,14 @@ impl ChromeButton {
         }
         if ui.sidebar_open {
             if let Some(tabs) = slides_panel_flow::tab_row(state, rail) {
-                let labels = slides_panel_flow::tab_labels(state);
-                for (tab, rect, label) in [
-                    (LeftPanelTab::Chat, tabs.chat, labels.0),
-                    (LeftPanelTab::Layers, tabs.layers, labels.1),
-                    (LeftPanelTab::Slides, tabs.slides, labels.2),
-                ] {
+                let labels = slides_panel_flow::tab_row_desc(state);
+                for tab in LeftPanelTab::ORDER {
+                    let rect = tabs.rect_of(tab);
                     if rect.size.x > 0.0 && rect.size.y > 0.0 {
                         buttons.push(Self {
                             control: ChromeControl::WorkspaceTab(tab),
                             rect,
-                            label,
+                            label: labels.label(tab),
                             expanded: tabs.active == tab,
                             shortcut: None,
                         });
@@ -104,6 +103,8 @@ pub fn control_for_id(target: u64) -> Option<ChromeControl> {
         1010 => ChromeControl::WorkspaceTab(LeftPanelTab::Chat),
         1011 => ChromeControl::WorkspaceTab(LeftPanelTab::Layers),
         1012 => ChromeControl::WorkspaceTab(LeftPanelTab::Slides),
+        COMPONENTS_TAB_ID => ChromeControl::WorkspaceTab(LeftPanelTab::Components),
+        LIBRARIES_TAB_ID => ChromeControl::WorkspaceTab(LeftPanelTab::Libraries),
         _ => return None,
     })
 }
@@ -116,6 +117,8 @@ fn control_id(control: ChromeControl) -> WidgetId {
         ChromeControl::WorkspaceTab(LeftPanelTab::Chat) => 1010,
         ChromeControl::WorkspaceTab(LeftPanelTab::Layers) => 1011,
         ChromeControl::WorkspaceTab(LeftPanelTab::Slides) => 1012,
+        ChromeControl::WorkspaceTab(LeftPanelTab::Components) => COMPONENTS_TAB_ID,
+        ChromeControl::WorkspaceTab(LeftPanelTab::Libraries) => LIBRARIES_TAB_ID,
     })
 }
 
@@ -186,11 +189,7 @@ pub fn paint_tab_focus(
         return;
     };
     if let Some(tabs) = slides_panel_flow::tab_row(state, rail) {
-        let rect = match tab {
-            LeftPanelTab::Chat => tabs.chat,
-            LeftPanelTab::Layers => tabs.layers,
-            LeftPanelTab::Slides => tabs.slides,
-        };
+        let rect = tabs.rect_of(tab);
         if rect.size.x <= 0.0 {
             return;
         }

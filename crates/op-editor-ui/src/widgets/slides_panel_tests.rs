@@ -22,6 +22,8 @@ const EN_ROW: SlidesTabRow<'static> = SlidesTabRow {
     chat_label: "Chat",
     layers_label: "Layers",
     slides_label: "Slides",
+    components_label: "Components",
+    libraries_label: "Libraries",
     chat_available: true,
     slides_available: true,
 };
@@ -29,6 +31,8 @@ const VI_ROW: SlidesTabRow<'static> = SlidesTabRow {
     chat_label: "Trò chuyện",
     layers_label: "Lớp",
     slides_label: "Trang chiếu",
+    components_label: "Components",
+    libraries_label: "Libraries",
     chat_available: true,
     slides_available: true,
 };

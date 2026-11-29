@@ -656,6 +656,7 @@ pub fn toggle_editor_sidebar(state: &mut EditorState) {
         state.chat.focused = false;
         state.editor_ui.close_chat_model_picker();
         state.editor_ui.slides_panel.clear_pointer();
+        state.editor_ui.left_assets.blur();
     }
 }
 

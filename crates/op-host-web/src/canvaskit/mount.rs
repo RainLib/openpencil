@@ -615,10 +615,21 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
             if was_middle {
                 b.host.set_space_pan(false);
             }
-            if slides_pdf {
+            let kit_io = b
+                .host
+                .editor_state()
+                .editor_ui
+                .component_browser_kit_request
+                .is_some();
+            if slides_pdf || kit_io {
                 // The rail queues PDF on release, after the press drain.
                 drop(b);
-                crate::dom_io::drain_pending_file_action(&inner);
+                if slides_pdf {
+                    crate::dom_io::drain_pending_file_action(&inner);
+                }
+                if kit_io {
+                    crate::dom_io::drain_pending_kit_io(&inner);
+                }
             }
         })?;
     }

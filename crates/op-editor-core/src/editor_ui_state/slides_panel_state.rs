@@ -1,8 +1,8 @@
 //! Left-rail tab selection + the slides tab's pointer bookkeeping.
 //!
-//! The left rail is a three-tab surface: the Agent conversation
-//! (`Chat`), the ordinary Pages + Layers tree, and a page navigator
-//! that lists one thumbnail per top-level board. Which tab is showing,
+//! The left rail hosts the Agent conversation (`Chat`), Pages + Layers,
+//! the slide navigator, and the desktop Components and Libraries panels.
+//! Which tab is showing,
 //! which row the cursor is on, and the reorder gesture in flight are
 //! all transient UI state and live here. The Chat tab is desktop-only
 //! (touch chrome hosts the conversation as its own bottom sheet), and
@@ -40,6 +40,32 @@ pub enum LeftPanelTab {
     /// The Agent conversation, pinned into the rail's body.
     Chat,
     Slides,
+    Components,
+    Libraries,
+}
+
+impl LeftPanelTab {
+    pub const ORDER: [Self; 5] = [
+        Self::Chat,
+        Self::Layers,
+        Self::Slides,
+        Self::Components,
+        Self::Libraries,
+    ];
+
+    pub const fn target(self) -> SlidesPanelTarget {
+        match self {
+            Self::Chat => SlidesPanelTarget::ChatTab,
+            Self::Layers => SlidesPanelTarget::LayersTab,
+            Self::Slides => SlidesPanelTarget::SlidesTab,
+            Self::Components => SlidesPanelTarget::ComponentsTab,
+            Self::Libraries => SlidesPanelTarget::LibrariesTab,
+        }
+    }
+
+    pub const fn is_assets(self) -> bool {
+        matches!(self, Self::Components | Self::Libraries)
+    }
 }
 
 /// A slides-list reorder gesture in flight.
@@ -92,6 +118,8 @@ pub enum SlidesPanelTarget {
     LayersTab,
     /// The "Slides" / "Cards" tab in the tab row.
     SlidesTab,
+    ComponentsTab,
+    LibrariesTab,
     /// A slide row, by index in page order.
     Slide(usize),
     /// The action bar's present button.
@@ -104,6 +132,19 @@ pub enum SlidesPanelTarget {
     /// produced while that row is ENABLED, so a disabled row can neither
     /// be hovered nor activated.
     ExportSelectedSlides,
+}
+
+impl SlidesPanelTarget {
+    pub const fn tab(self) -> Option<LeftPanelTab> {
+        match self {
+            Self::ChatTab => Some(LeftPanelTab::Chat),
+            Self::LayersTab => Some(LeftPanelTab::Layers),
+            Self::SlidesTab => Some(LeftPanelTab::Slides),
+            Self::ComponentsTab => Some(LeftPanelTab::Components),
+            Self::LibrariesTab => Some(LeftPanelTab::Libraries),
+            _ => None,
+        }
+    }
 }
 
 /// Left-rail tab selection + the slides tab's transient pointer state.
@@ -226,6 +267,7 @@ impl EditorUiState {
         if self.slides_panel.tab != LeftPanelTab::Chat {
             self.slides_panel.tab = LeftPanelTab::Chat;
             self.slides_panel.clear_pointer();
+            self.left_assets.blur();
             changed = true;
         }
         if !self.chat_tab_width_bumped {

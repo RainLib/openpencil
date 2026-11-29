@@ -33,6 +33,7 @@ impl WidgetHostNative {
         }
         let ui = &self.editor_state.ui;
         op_editor_ui::widgets::editor_navigation::owns_text(&self.editor_state)
+            || op_editor_ui::widgets::left_assets_panel::search_focused(&self.editor_state)
             || self.editor_state.editor_ui.composer_context_focus.open()
             || self.editor_state.editor_ui.save_name_dialog.open
             || self.editor_state.editor_ui.comments.owns_keyboard()

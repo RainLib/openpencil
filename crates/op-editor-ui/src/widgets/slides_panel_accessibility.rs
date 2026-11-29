@@ -388,10 +388,15 @@ pub(crate) fn extend(
 
     if let Some((_, root)) = tree.nodes.iter_mut().find(|(id, _)| id.0 == 0) {
         let mut children = root.children().to_vec();
-        // Immediately after the Slides tab; before the Inspector and canvas.
+        // After the complete tab strip, before the Inspector and canvas.
         let position = children
             .iter()
-            .position(|id| id.0 == 1012)
+            .rposition(|id| {
+                matches!(
+                    id.0,
+                    1012 | crate::workspace_accessibility::LIBRARIES_TAB_ID
+                )
+            })
             .map_or(1, |i| i + 1);
         children.splice(position..position, root_children);
         root.set_children(children);

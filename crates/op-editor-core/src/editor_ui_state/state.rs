@@ -1,7 +1,6 @@
 //! [`EditorUiState`] — the editor-UI overlay + panel state struct itself.
 //!
-//! Split out of the `editor_ui_state` spine (800-line file ceiling); the
-//! spine re-exports the struct, so every import path is unchanged.
+//! Split out of and re-exported by the `editor_ui_state` spine.
 
 use super::exports::*;
 use crate::node_id::NodeId;
@@ -252,6 +251,7 @@ pub struct EditorUiState {
     /// drag bookkeeping. The tab row itself only appears for scenario
     /// documents that have a page navigator to offer.
     pub slides_panel: SlidesPanelState,
+    pub left_assets: super::left_assets::LeftAssetsState,
     /// Transient editor-only fit for a completed Slides row click.
     pub slide_camera: Option<super::slide_camera::SlideCamera>,
     /// Floating `Cmd+,` agent-settings modal open.

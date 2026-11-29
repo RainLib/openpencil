@@ -1,17 +1,5 @@
-//! Shared tab / press / hover / release flow for the left rail's slides
-//! tab.
-//!
-//! Both hosts hit-test the same rects and run the same state machine, so
-//! all of it lives here and each host keeps only its platform tail (frame
-//! the board, apply the reorder, start the presentation, repaint). The
-//! native↔web `widget_host` pair has drifted apart every time a flow was
-//! written twice; this one is written once.
-//!
-//! The gesture: press marks a row pressed, movement past the drag
-//! threshold turns the press into a reorder, release either selects and
-//! frames the row's board (a plain click) or moves the board in the child
-//! order (a drag). Deciding on release is what lets a click with a shaky hand
-//! still navigate.
+//! Shared left-rail tab routing and Slides gestures. A slide press is a
+//! click until movement crosses the reorder threshold; commit on release.
 
 use op_editor_core::editor_ui_state::{SlidesLanding, SlidesReorderScope};
 use op_editor_core::scene_template_catalog::TemplateScene;
@@ -138,6 +126,8 @@ pub fn tab_row_desc(state: &EditorState) -> SlidesTabRow<'static> {
         chat_label: translate(ui, "leftPanel.tab.chat"),
         layers_label: translate(ui, "layers.title"),
         slides_label: translate(ui, slides_tab_label_key(state)),
+        components_label: translate(ui, "leftPanel.tab.components"),
+        libraries_label: translate(ui, "leftPanel.tab.libraries"),
         chat_available: ui.chat_tab_available(),
         slides_available: slides_tab_available(state),
     }
@@ -149,7 +139,8 @@ pub fn tab_row_desc(state: &EditorState) -> SlidesTabRow<'static> {
 /// The single place either host or the layout reads them from: the tab
 /// row's rects are sized from the labels, so a caller resolving its own
 /// copy could paint a pill that does not match the one it hit-tests.
-pub fn tab_labels(state: &EditorState) -> (&'static str, &'static str, &'static str) {
+#[cfg(test)]
+fn tab_labels(state: &EditorState) -> (&'static str, &'static str, &'static str) {
     let desc = tab_row_desc(state);
     (desc.chat_label, desc.layers_label, desc.slides_label)
 }
@@ -165,6 +156,7 @@ fn tabs_for_state(state: &EditorState, panel: Rect) -> SlidesPanelTabs {
     let active = match state.editor_ui.slides_panel.tab {
         LeftPanelTab::Chat if !desc.chat_available => LeftPanelTab::Layers,
         LeftPanelTab::Slides if !desc.slides_available => LeftPanelTab::Layers,
+        tab if tab.is_assets() && !super::editor_workspace::active(state) => LeftPanelTab::Layers,
         tab => tab,
     };
     if state.editor_ui.touch_chrome() {
@@ -197,6 +189,12 @@ pub fn layers_content_rect(state: &EditorState, panel: Rect) -> Rect {
 /// always available on the chrome that can select it.)
 pub fn slides_tab_active(state: &EditorState) -> bool {
     slides_tab_available(state) && state.editor_ui.slides_panel.tab == LeftPanelTab::Slides
+}
+
+pub fn layers_tab_active(state: &EditorState) -> bool {
+    !chat_tab_active(state)
+        && !slides_tab_active(state)
+        && !super::left_assets_panel::tab_active(state)
 }
 
 /// The slides listed in the panel, in page order.
@@ -528,8 +526,7 @@ impl SidebarPointerSurface<'_> {
                 if target.is_none() && !tabs.owns_workbench_chrome(point) {
                     return false;
                 }
-                // The professional strip is opaque chrome. Its gaps and
-                // intentionally empty destinations never reach the canvas.
+                // Even blank space in the strip owns the press.
                 let panel = &mut state.editor_ui.slides_panel;
                 panel.pressed = target;
                 panel.hover = target;
@@ -635,6 +632,9 @@ fn activate_with_framing(
     framing: SlideFraming,
 ) -> SlidesRelease {
     use SlidesPanelTarget::*;
+    if let Some(tab) = target.tab() {
+        return SlidesRelease::SelectTab(tab);
+    }
     let panel = &mut state.editor_ui.slides_panel;
     if matches!(
         target,
@@ -644,9 +644,6 @@ fn activate_with_framing(
         panel.focus_visible = keyboard;
     }
     match target {
-        SlidesPanelTarget::ChatTab => SlidesRelease::SelectTab(LeftPanelTab::Chat),
-        SlidesPanelTarget::LayersTab => SlidesRelease::SelectTab(LeftPanelTab::Layers),
-        SlidesPanelTarget::SlidesTab => SlidesRelease::SelectTab(LeftPanelTab::Slides),
         SlidesPanelTarget::Slide(index) => SlidesRelease::Activate { index, framing },
         SlidesPanelTarget::Present => SlidesRelease::Present,
         SlidesPanelTarget::ExportMenu => {
@@ -671,6 +668,7 @@ fn activate_with_framing(
             queue_selected_slides_pdf_export(state);
             SlidesRelease::ExportSelectedSlides
         }
+        _ => SlidesRelease::Cancelled,
     }
 }
 
@@ -719,14 +717,9 @@ pub fn tab_release(state: &mut EditorState) -> SlidesRelease {
     if hover != Some(pressed) {
         return SlidesRelease::Cancelled;
     }
-    match pressed {
-        SlidesPanelTarget::ChatTab => SlidesRelease::SelectTab(LeftPanelTab::Chat),
-        SlidesPanelTarget::LayersTab => SlidesRelease::SelectTab(LeftPanelTab::Layers),
-        SlidesPanelTarget::SlidesTab => SlidesRelease::SelectTab(LeftPanelTab::Slides),
-        // Nothing else on the panel exists while the Layers tab owns the
-        // rail — the action bar is the slides tab's, and so is its menu.
-        _ => SlidesRelease::Cancelled,
-    }
+    pressed
+        .tab()
+        .map_or(SlidesRelease::Cancelled, SlidesRelease::SelectTab)
 }
 
 /// Switch tabs. Returns whether the rail changed what it shows.
@@ -740,18 +733,29 @@ pub fn select_tab(state: &mut EditorState, tab: LeftPanelTab) -> bool {
     if tab == LeftPanelTab::Chat {
         return state.editor_ui.enter_chat_tab();
     }
+    if tab.is_assets() && !super::editor_workspace::active(state) {
+        return false;
+    }
     let panel = &mut state.editor_ui.slides_panel;
     if panel.tab == tab {
         return false;
     }
     panel.tab = tab;
     panel.clear_pointer();
+    state.editor_ui.left_assets.blur();
     true
 }
 
 pub fn select_tab_at(state: &mut EditorState, tab: LeftPanelTab, now_ms: u64) -> bool {
     let changed = select_tab(state, tab);
     if super::editor_workspace::active(state) {
+        if tab.is_assets() {
+            state.editor_ui.editor_chrome_motion.keyboard_focus = Some(
+                op_editor_core::editor_ui_state::editor_chrome_motion::ChromeControl::WorkspaceTab(
+                    tab,
+                ),
+            );
+        }
         if tab == LeftPanelTab::Chat && state.editor_ui.chat_tab_available() {
             state.chat.focus_input_at_end(now_ms);
             return true;

@@ -1,0 +1,131 @@
+//! Insert an authored link to a canonical component origin, not a cloned kit.
+
+use jian_ops_schema::node::{PenNode, PenNodeBase, RefNode};
+
+use crate::render_backend::Point2D;
+use crate::{EditorState, IdAllocator, NodeId, PenNodeExt, SequentialIdAllocator};
+
+impl EditorState {
+    /// Place a linked instance at a document-space centre on the active page.
+    /// The root is free-positioned, even when the current selection is nested
+    /// in the source or in an auto-layout frame. One insertion, one snapshot.
+    pub fn insert_component_ref_at(
+        &mut self,
+        component_id: &NodeId,
+        center: Point2D,
+    ) -> Option<NodeId> {
+        if !component_id.is_real()
+            || !center.x.is_finite()
+            || !center.y.is_finite()
+            || !self.components.is_document_backed(component_id)
+        {
+            return None;
+        }
+        let source = self.components.resolved_root(&self.doc, component_id)?;
+        let name = source
+            .base()
+            .name
+            .as_deref()
+            .filter(|name| !name.trim().is_empty())
+            .unwrap_or(source.id_str())
+            .to_owned();
+        let size = |extent: Option<f64>| extent.filter(|v| v.is_finite()).unwrap_or(0.0);
+        let x = f64::from(center.x) - size(source.width_px()) * 0.5;
+        let y = f64::from(center.y) - size(source.height_px()) * 0.5;
+        let mut allocator = SequentialIdAllocator::for_document(&self.doc, 1).ok()?;
+        let id = allocator.allocate(&mut self.collect_node_ids()).ok()?;
+        let node = PenNode::Ref(RefNode {
+            base: PenNodeBase {
+                id: id.as_str().into(),
+                name: Some(name),
+                x: Some(x),
+                y: Some(y),
+                ..Default::default()
+            },
+            target: component_id.as_str().into(),
+            descendants: None,
+            children: None,
+            state: None,
+            bindings: None,
+            events: None,
+            lifecycle: None,
+            semantics: None,
+            gestures: None,
+            route: None,
+        });
+        let before = self.snapshot_for_history();
+        self.insert_node_above_selection(node);
+        self.set_single_selection(id.clone());
+        self.history_push_past(before);
+        Some(id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{components::Component, walkers};
+
+    #[test]
+    fn linked_insert_preserves_origin_round_trips_and_takes_one_undo() {
+        let mut state = EditorState::from_document(
+            jian_ops_schema::load_str(
+                r#"{
+          "version":"1.0","pages":[{"id":"art","name":"Art","children":[]},
+            {"id":"origins","name":"Origins","children":[{"type":"frame","id":"master",
+              "name":"Button / Primary","reusable":true,"x":12,"y":15,"width":90,"height":32,
+              "children":[{"type":"rectangle","id":"badge","width":8,"height":8}]}]}],"children":[]
+        }"#,
+            )
+            .unwrap()
+            .value,
+        );
+        let master = NodeId::new("master");
+        let before = state.doc.clone();
+        let ref_id = state
+            .insert_component_ref_at(&master, Point2D::new(200.0, 150.0))
+            .expect("insert cross-page ref");
+        let PenNode::Ref(reference) = &state.active_children()[0] else {
+            panic!("must not clone the component")
+        };
+        assert_eq!(reference.target, "master");
+        assert_eq!(reference.base.name.as_deref(), Some("Button / Primary"));
+        assert_eq!(
+            (reference.base.x, reference.base.y),
+            (Some(155.0), Some(134.0))
+        );
+        assert_eq!(state.selection.anchor, ref_id);
+        assert_eq!(
+            state.doc.pages.as_ref().unwrap()[1],
+            before.pages.as_ref().unwrap()[1]
+        );
+        let written = serde_json::to_string(&state.doc).unwrap();
+        let reopened =
+            EditorState::from_document(jian_ops_schema::load_str(&written).unwrap().value);
+        assert_eq!(reopened.active_children(), state.active_children());
+        let expanded = crate::ref_resolve::resolve_refs_for_canvas(&reopened.doc);
+        let roots = &expanded.pages.as_ref().unwrap()[0].children;
+        let rendered_child = NodeId::new(format!("{}__badge", ref_id.as_str()));
+        assert!(walkers::find_node(roots, &rendered_child).is_some());
+        assert!(state.undo());
+        assert_eq!(state.doc, before);
+        assert!(!state.undo());
+        assert!(state.redo());
+        assert_eq!(state.active_children(), reopened.active_children());
+    }
+
+    #[test]
+    fn refuses_unbacked_templates_without_history_or_selection_changes() {
+        let mut state = EditorState::new();
+        let id = NodeId::new("kit-only");
+        let root = serde_json::from_str(r#"{"type":"frame","id":"kit-only"}"#).unwrap();
+        state.components.insert(Component {
+            id: id.clone(),
+            name: "Kit".into(),
+            root,
+        });
+        assert!(state.insert_component_ref_at(&id, Point2D::ZERO).is_none());
+        assert!(state.active_children().is_empty());
+        assert!(!state.undo());
+    }
+}

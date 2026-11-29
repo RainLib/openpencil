@@ -104,6 +104,21 @@ impl ComponentLibrary {
         self.document_backing.contains_key(id)
     }
 
+    /// Live persisted source nodes for the document's picker. Runtime-only
+    /// templates cannot back a Ref that survives reopening the document.
+    pub fn document_origins<'a>(
+        &'a self,
+        doc: &'a PenDocument,
+    ) -> impl Iterator<Item = (&'a NodeId, &'a PenNode)> {
+        self.components.iter().filter_map(|component| {
+            let id = &component.id;
+            let location = self.document_backing.get(id)?;
+            let root = resolve_document_location(doc, location, id.as_str())
+                .or_else(|| find_node_in_document(doc, id.as_str()))?;
+            Some((id, root))
+        })
+    }
+
     /// Resolve a component's complete prototype without cloning it.
     ///
     /// Document-backed entries use their compact path first and fall back to
@@ -360,6 +375,9 @@ fn is_component_root(node: &PenNode) -> bool {
         PenNode::Frame(_) | PenNode::Group(_) | PenNode::Rectangle(_)
     )
 }
+
+#[path = "component_ref_insert.rs"]
+mod component_ref_insert;
 
 fn set_reusable(node: &mut PenNode, reusable: bool) {
     if let PenNode::Frame(frame) = node {

@@ -44,11 +44,19 @@ impl WidgetHost {
         if self.model_picker_overlay_contains(x, y, viewport_w, viewport_h) {
             return true;
         }
+        if op_editor_ui::widgets::left_assets_panel::owns_point(
+            &self.editor_state,
+            Point2D::new(x, y),
+            viewport_w,
+            viewport_h,
+        ) {
+            return true;
+        }
         if self.try_open_path_anchor_menu(x, y, viewport_w, viewport_h) {
             return true;
         }
         let point = Point2D::new(x, y);
-        let hit = if self.editor_state.editor_ui.sidebar_open {
+        let hit = if self.layer_tree_active() {
             let rect = self.layer_panel_rect(viewport_w, viewport_h);
             self.layer_panel().hit_test(rect, point)
         } else {

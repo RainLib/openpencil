@@ -24,6 +24,7 @@ pub mod home;
 pub mod home_example_draft;
 pub mod inspector_presentation;
 pub mod layer_copy_feedback;
+pub mod left_assets;
 mod methods;
 pub mod mixed_stroke_edges;
 mod motion_inspector;

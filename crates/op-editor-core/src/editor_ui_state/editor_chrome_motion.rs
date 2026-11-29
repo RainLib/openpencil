@@ -3,7 +3,7 @@
 
 use super::top_bar_tip_motion::TopBarTipMotion;
 use super::EditorUiState;
-use crate::{LeftPanelTab, SlidesPanelTarget};
+use crate::LeftPanelTab;
 use crate::{StatusBarButton, ToolbarAction, ToolbarHover, TopBarButton};
 
 const HOVER_MS: u64 = 150;
@@ -111,7 +111,7 @@ pub(super) fn bezier(x: f32, x1: f32, y1: f32, x2: f32, y2: f32) -> f32 {
 pub struct EditorChromeMotion {
     hover: [Ramp; 4],
     sidebar: Option<Ramp>,
-    tabs: Option<[Ramp; 3]>,
+    tabs: Option<[Ramp; LeftPanelTab::ORDER.len()]>,
     now: u64,
     pub keyboard_focus: Option<ChromeControl>,
     pub top_bar_tip: TopBarTipMotion,
@@ -142,7 +142,7 @@ impl EditorChromeMotion {
             .map_or(f32::from(target), |ramp| ramp.at(self.now))
     }
 
-    pub fn tabs(self) -> Option<[f32; 3]> {
+    pub fn tabs(self) -> Option<[f32; LeftPanelTab::ORDER.len()]> {
         self.tabs.map(|ramps| ramps.map(|ramp| ramp.at(self.now)))
     }
 }
@@ -180,12 +180,8 @@ impl EditorUiState {
             // Selection is a settled fill. Only the temporary pointer
             // feedback belongs to this clock, so changing tabs cannot
             // leave a second tab looking selected while its ramp retires.
-            let targets = [
-                SlidesPanelTarget::ChatTab,
-                SlidesPanelTarget::LayersTab,
-                SlidesPanelTarget::SlidesTab,
-            ]
-            .map(|hit| self.slides_panel.hover == Some(hit));
+            let targets =
+                LeftPanelTab::ORDER.map(|tab| self.slides_panel.hover == Some(tab.target()));
             let tabs = chrome.tabs.get_or_insert_with(|| {
                 targets.map(|target| Ramp::settled(target, now, Curve::Tab))
             });
@@ -202,6 +198,7 @@ impl EditorUiState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::SlidesPanelTarget;
 
     #[test]
     fn sampled_hover_eases_in_reverses_and_retires_the_frame_clock() {
@@ -236,19 +233,22 @@ mod tests {
         let mut ui = EditorUiState::default();
         ui.slides_panel.tab = LeftPanelTab::Layers;
         ui.sample_editor_chrome(200);
-        assert_eq!(ui.editor_chrome_motion.tabs(), Some([0.0; 3]));
+        assert_eq!(ui.editor_chrome_motion.tabs(), Some([0.0; 5]));
 
         ui.slides_panel.hover = Some(SlidesPanelTarget::SlidesTab);
         ui.sample_editor_chrome(201);
         ui.sample_editor_chrome(351);
-        assert_eq!(ui.editor_chrome_motion.tabs(), Some([0.0, 0.0, 1.0]));
+        assert_eq!(
+            ui.editor_chrome_motion.tabs(),
+            Some([0.0, 0.0, 1.0, 0.0, 0.0])
+        );
         assert_eq!(ui.slides_panel.tab, LeftPanelTab::Layers);
 
         ui.slides_panel.tab = LeftPanelTab::Slides;
         ui.slides_panel.hover = None;
         ui.sample_editor_chrome(352);
         ui.sample_editor_chrome(502);
-        assert_eq!(ui.editor_chrome_motion.tabs(), Some([0.0; 3]));
+        assert_eq!(ui.editor_chrome_motion.tabs(), Some([0.0; 5]));
         assert_eq!(ui.slides_panel.tab, LeftPanelTab::Slides);
     }
 }

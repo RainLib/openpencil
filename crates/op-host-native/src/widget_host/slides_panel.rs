@@ -315,6 +315,14 @@ impl WidgetHostNative {
         viewport_h: f32,
     ) -> bool {
         use flow::SidebarPointerSurface::*;
+        if op_editor_ui::widgets::left_assets_panel::host_press(
+            self,
+            Point2D::new(x, y),
+            viewport_w,
+            viewport_h,
+        ) {
+            return true;
+        }
         let slides = self.slides_panel_frame(viewport_w, viewport_h);
         let tabs = slides
             .is_none()
@@ -344,6 +352,12 @@ impl WidgetHostNative {
     ) -> (bool, bool) {
         use flow::SidebarPointerSurface::*;
         let point = Point2D::new(x, y);
+        let assets = op_editor_ui::widgets::left_assets_panel::host_hover(
+            self, point, viewport_w, viewport_h,
+        );
+        if assets.0 {
+            return assets;
+        }
         let (owns, changed) = if let Some(slides) = self.slides_panel_frame(viewport_w, viewport_h)
         {
             Slides(&slides.layout).hover(&mut self.editor_state, point)
@@ -355,7 +369,7 @@ impl WidgetHostNative {
         if changed {
             self.mark_dirty();
         }
-        (owns, changed)
+        (owns, changed || assets.1)
     }
 
     /// Close a slides-panel gesture. Returns whether one was in flight.
@@ -364,6 +378,9 @@ impl WidgetHostNative {
         viewport_w: f32,
         viewport_h: f32,
     ) -> bool {
+        if op_editor_ui::widgets::left_assets_panel::host_release(self, viewport_w, viewport_h) {
+            return true;
+        }
         let panel = self.editor_state.editor_ui.slides_panel;
         if panel.pressed.is_none() && panel.scrollbar_grab.is_none() {
             return false;
@@ -477,8 +494,32 @@ impl WidgetHostNative {
         viewport_w: f32,
         viewport_h: f32,
     ) -> Option<bool> {
+        if let Some(changed) = op_editor_ui::widgets::left_assets_panel::scroll(
+            &mut self.editor_state,
+            point,
+            delta_y,
+            viewport_w,
+            viewport_h,
+            self.now_ms,
+        ) {
+            return Some(changed);
+        }
         let slides = self.slides_panel_frame(viewport_w, viewport_h)?;
         flow::scroll(&mut self.editor_state, Some(&slides.layout), point, delta_y)
+    }
+
+    pub(in crate::widget_host) fn insert_left_component_ref(
+        &mut self,
+        id: &op_editor_core::NodeId,
+        center: Point2D,
+    ) {
+        if self.collab_allows_document_mutation(
+            op_editor_core::CollabDocumentMutation::Unsupported(
+                op_editor_core::CollabUnsupportedFeature::Components,
+            ),
+        ) {
+            self.editor_state.insert_component_ref_at(id, center);
+        }
     }
 }
 
@@ -493,3 +534,7 @@ impl a11y::Host for WidgetHostNative {
 #[cfg(test)]
 #[path = "slides_panel_tests.rs"]
 mod slides_panel_tests;
+
+#[cfg(all(test, not(target_os = "windows")))]
+#[path = "left_assets_tests.rs"]
+mod left_assets_tests;

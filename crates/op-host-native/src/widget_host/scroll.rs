@@ -320,9 +320,6 @@ impl WidgetHostNative {
         viewport_width: f32,
         viewport_height: f32,
     ) -> bool {
-        if !self.layers_panel_visible() {
-            return false;
-        }
         // The slides tab owns the rail's wheel while it is on show; the
         // layer tree only sees the event when the tree is what the rail
         // is showing.
@@ -336,6 +333,9 @@ impl WidgetHostNative {
                 self.mark_dirty();
             }
             return true;
+        }
+        if !self.layers_panel_visible() {
+            return false;
         }
         let rect = self.layers_content_rect(viewport_width, viewport_height);
         let panel = self.layer_panel();

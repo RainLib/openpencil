@@ -1,0 +1,78 @@
+//! Stable names and bounds for the same controls painted on the rail.
+
+use accesskit::{Action, Node, NodeId, Role, TreeUpdate};
+
+use super::*;
+
+pub fn is_asset_control(id: u64) -> bool {
+    super::input::is_control(id)
+}
+
+fn node(role: Role, rect: Rect, label: &str, interactive: bool) -> Node {
+    let mut node = Node::new(role);
+    node.set_bounds(accesskit::Rect::new(
+        f64::from(rect.origin.x),
+        f64::from(rect.origin.y),
+        f64::from(rect.origin.x + rect.size.x),
+        f64::from(rect.origin.y + rect.size.y),
+    ));
+    node.set_label(label);
+    if interactive {
+        node.add_action(Action::Focus);
+        node.add_action(Action::Click);
+    }
+    node
+}
+
+pub fn extend(tree: &mut TreeUpdate, state: &EditorState, rail: Rect, now: u64) {
+    if !available(state, now) {
+        return;
+    }
+    let Some(panel) = Panel::new(state, rail) else {
+        return;
+    };
+    let mut controls = Vec::new();
+    let ui = &state.editor_ui.left_assets;
+    let in_scope = ui.scope == Some(state.document_generation());
+    if let Some(rect) = panel.search {
+        let mut search = node(Role::TextInput, rect, t(state, "leftAssets.search"), true);
+        search.set_value(if in_scope { ui.search.text() } else { "" });
+        controls.push((NodeId(SEARCH_ID), search));
+    }
+    for (row, rect) in panel.visible_rows() {
+        let Some(id) = row.item.id() else {
+            continue;
+        };
+        let label = match row.item {
+            Item::Origin(_) => {
+                t(state, "leftAssets.insertInstance").replace("{{name}}", &row.title)
+            }
+            Item::Kit(_) => t(state, "leftAssets.browseKit").replace("{{name}}", &row.title),
+            _ => row.title.clone(),
+        };
+        let top = rect.origin.y.max(panel.list.origin.y);
+        let bottom = (rect.origin.y + rect.size.y).min(panel.list.origin.y + panel.list.size.y);
+        let bounds = Rect::xywh(rect.origin.x, top, rect.size.x, bottom - top);
+        controls.push((NodeId(id), node(Role::Button, bounds, &label, true)));
+    }
+    let tab = state.editor_ui.slides_panel.tab;
+    let labels = slides_panel_flow::tab_row_desc(state);
+    let mut group = node(Role::Group, panel.body, labels.label(tab), false);
+    group.set_children(controls.iter().map(|(id, _)| *id).collect::<Vec<_>>());
+    if in_scope && !state.chat.focused && state.ui.property_focus.is_none() {
+        if let Some((id, _)) = controls.iter().find(|(id, _)| ui.focus == Some(id.0)) {
+            tree.focus = *id;
+        }
+    }
+    if let Some((_, root)) = tree.nodes.iter_mut().find(|(id, _)| id.0 == 0) {
+        let mut children = root.children().to_vec();
+        let after_tabs = children
+            .iter()
+            .position(|id| id.0 == crate::workspace_accessibility::LIBRARIES_TAB_ID)
+            .map_or(1, |index| index + 1);
+        children.insert(after_tabs, NodeId(LIST_ID));
+        root.set_children(children);
+    }
+    tree.nodes.push((NodeId(LIST_ID), group));
+    tree.nodes.extend(controls);
+}

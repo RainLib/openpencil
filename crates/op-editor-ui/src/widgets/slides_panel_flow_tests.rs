@@ -348,6 +348,8 @@ fn test_row() -> SlidesTabRow<'static> {
         chat_label: chat,
         layers_label: layers,
         slides_label: slides,
+        components_label: "Components",
+        libraries_label: "Libraries",
         chat_available: true,
         slides_available: true,
     }

@@ -96,6 +96,7 @@ impl Default for EditorUiState {
             motion_timeline: super::MotionTimelineState::default(),
             motion_expanded: None,
             slides_panel: super::SlidesPanelState::default(),
+            left_assets: super::left_assets::LeftAssetsState::default(),
             slide_camera: None,
             agent_settings_open: false,
             agent_settings: crate::agent_settings::AgentSettings::default(),

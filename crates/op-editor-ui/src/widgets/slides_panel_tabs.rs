@@ -1,5 +1,5 @@
 //! The left rail's tab row — the header that switches the rail between
-//! the Agent conversation, the Layers tree and the slides navigator.
+//! the Agent conversation, Layers, Slides, Components and Libraries.
 //!
 //! Split out of `slides_panel.rs` at the 800-line ceiling.
 //! `SlidesPanelTabs` is re-exported from the parent, so every import
@@ -37,6 +37,8 @@ pub struct SlidesTabRow<'a> {
     pub chat_label: &'a str,
     pub layers_label: &'a str,
     pub slides_label: &'a str,
+    pub components_label: &'a str,
+    pub libraries_label: &'a str,
     /// The Chat tab is desktop-only: touch chrome hosts the
     /// conversation as its own bottom sheet, so the sheet's row keeps
     /// the two tabs it has always had.
@@ -46,7 +48,7 @@ pub struct SlidesTabRow<'a> {
     pub slides_available: bool,
 }
 
-impl SlidesTabRow<'_> {
+impl<'a> SlidesTabRow<'a> {
     /// The tabs on show, in row order: 对话 · 图层 · 幻灯片 (Pencil
     /// puts Agent first).
     fn tabs(&self) -> Vec<LeftPanelTab> {
@@ -61,11 +63,13 @@ impl SlidesTabRow<'_> {
         tabs
     }
 
-    fn label(&self, tab: LeftPanelTab) -> &str {
+    pub fn label(&self, tab: LeftPanelTab) -> &'a str {
         match tab {
             LeftPanelTab::Chat => self.chat_label,
             LeftPanelTab::Layers => self.layers_label,
             LeftPanelTab::Slides => self.slides_label,
+            LeftPanelTab::Components => self.components_label,
+            LeftPanelTab::Libraries => self.libraries_label,
         }
     }
 }
@@ -81,6 +85,8 @@ pub struct SlidesPanelTabs {
     pub chat: Rect,
     pub layers: Rect,
     pub slides: Rect,
+    pub components: Rect,
+    pub libraries: Rect,
     /// True when the labels did not fit and the row fell back to
     /// icons. The ACTIVE tab keeps its label either way.
     pub compact: bool,
@@ -89,7 +95,7 @@ pub struct SlidesPanelTabs {
     /// the rects themselves depend on it.
     pub active: LeftPanelTab,
     pub(super) workspace_strip: bool,
-    hover_motion: Option<[f32; 3]>,
+    hover_motion: Option<[f32; LeftPanelTab::ORDER.len()]>,
 }
 
 impl SlidesPanelTabs {
@@ -130,30 +136,39 @@ impl SlidesPanelTabs {
             panel.size.x,
             WORKBENCH_TAB_HEIGHT,
         );
-        let control = WORKBENCH_TAB_TARGET.min(panel.size.x * 0.25);
-        let inset = 12.0_f32.min(panel.size.x * 0.08);
+        let width = panel.size.x.max(0.0);
+        let inset = 12.0_f32.min(width * 0.08);
+        let gap = WORKBENCH_TAB_GAP.min(width * 0.01);
+        let slots = if tabs.chat_available { 5.0 } else { 4.0 };
+        let control = WORKBENCH_TAB_TARGET.min(((width - 2.0 * inset) / slots - gap).max(0.0));
         let y = row.origin.y + 12.0;
-        // Pen leaves two trailing control slots beyond Slides. Match the
-        // common controls' anchor without painting or hit-testing those
-        // destinations. Give the space back gradually on constrained docks.
-        let accessory = (row.size.x - 260.0).clamp(0.0, 60.0);
-        let trailing = row.origin.x + row.size.x - inset - accessory;
-        let layers_x = trailing - control * 2.0 - WORKBENCH_TAB_GAP.min(control);
+        let trailing = row.origin.x + width - inset;
+        let layers_x = trailing - control * 4.0 - gap * 3.0;
+        let slot = |index: u8| {
+            Rect::xywh(
+                layers_x + (control + gap) * f32::from(index),
+                y,
+                control,
+                WORKBENCH_TAB_TARGET,
+            )
+        };
         let chat_w = if tabs.chat_available {
             (estimated_text_width(tabs.chat_label, TAB_FONT) + 40.0)
-                .min((layers_x - row.origin.x - 2.0 * inset).max(0.0))
+                .min((layers_x - row.origin.x - inset - gap).max(0.0))
         } else {
             0.0
         };
         Self {
             row,
-            chat: Rect::xywh(row.origin.x + inset, y, chat_w, control),
-            layers: Rect::xywh(layers_x, y, control, control),
+            chat: Rect::xywh(row.origin.x + inset, y, chat_w, WORKBENCH_TAB_TARGET),
+            layers: slot(0),
             slides: if tabs.slides_available {
-                Rect::xywh(trailing - control, y, control, control)
+                slot(1)
             } else {
-                Rect::xywh(0.0, 0.0, 0.0, 0.0)
+                Rect::ZERO
             },
+            components: slot(2),
+            libraries: slot(3),
             compact: true,
             active,
             workspace_strip: true,
@@ -192,6 +207,8 @@ impl SlidesPanelTabs {
             chat: rect_for(&rects, LeftPanelTab::Chat),
             layers: rect_for(&rects, LeftPanelTab::Layers),
             slides: rect_for(&rects, LeftPanelTab::Slides),
+            components: Rect::ZERO,
+            libraries: Rect::ZERO,
             compact: !text_mode,
             active,
             workspace_strip: false,
@@ -293,15 +310,20 @@ impl SlidesPanelTabs {
         rects
     }
 
-    fn rect_of(&self, tab: LeftPanelTab) -> Rect {
+    pub fn rect_of(&self, tab: LeftPanelTab) -> Rect {
         match tab {
             LeftPanelTab::Chat => self.chat,
             LeftPanelTab::Layers => self.layers,
             LeftPanelTab::Slides => self.slides,
+            LeftPanelTab::Components => self.components,
+            LeftPanelTab::Libraries => self.libraries,
         }
     }
 
-    pub(in crate::widgets) fn with_hover_motion(mut self, motion: Option<[f32; 3]>) -> Self {
+    pub(in crate::widgets) fn with_hover_motion(
+        mut self,
+        motion: Option<[f32; LeftPanelTab::ORDER.len()]>,
+    ) -> Self {
         self.hover_motion = motion;
         self
     }
@@ -316,11 +338,7 @@ impl SlidesPanelTabs {
         if !contains(self.row, point) {
             return None;
         }
-        for tab in [
-            LeftPanelTab::Chat,
-            LeftPanelTab::Layers,
-            LeftPanelTab::Slides,
-        ] {
+        for tab in LeftPanelTab::ORDER {
             let rect = self.rect_of(tab);
             // The workbench targets are half-open, including when the
             // browser delivers an integer offset on the 1px separator.
@@ -329,11 +347,7 @@ impl SlidesPanelTabs {
                     || (point.x < rect.origin.x + rect.size.x
                         && point.y < rect.origin.y + rect.size.y))
             {
-                return Some(match tab {
-                    LeftPanelTab::Chat => SlidesPanelTarget::ChatTab,
-                    LeftPanelTab::Layers => SlidesPanelTarget::LayersTab,
-                    LeftPanelTab::Slides => SlidesPanelTarget::SlidesTab,
-                });
+                return Some(tab.target());
             }
         }
         None
@@ -371,24 +385,23 @@ impl SlidesPanelTabs {
         // own ground, and a filled track around them is precisely what
         // made the tabs read as a control sitting on top of the panel
         // rather than the panel's own top edge.
-        for (index, (tab, icon)) in [
-            (LeftPanelTab::Chat, Icon::MessageCircle),
-            (LeftPanelTab::Layers, Icon::LayersStack),
-            (LeftPanelTab::Slides, Icon::PresentationScreen),
-        ]
-        .into_iter()
-        .enumerate()
+        for (index, (tab, icon)) in LeftPanelTab::ORDER
+            .into_iter()
+            .zip([
+                Icon::MessageCircle,
+                Icon::LayersStack,
+                Icon::PresentationScreen,
+                Icon::Component,
+                Icon::Library,
+            ])
+            .enumerate()
         {
             let rect = self.rect_of(tab);
             if rect.size.x <= 0.0 {
                 continue;
             }
             let label = tabs.label(tab);
-            let target = match tab {
-                LeftPanelTab::Chat => SlidesPanelTarget::ChatTab,
-                LeftPanelTab::Layers => SlidesPanelTarget::LayersTab,
-                LeftPanelTab::Slides => SlidesPanelTarget::SlidesTab,
-            };
+            let target = tab.target();
             let selected = self.active == tab;
             let color = if let Some(colors) = &sidebar {
                 let amount = if selected {
@@ -416,7 +429,8 @@ impl SlidesPanelTabs {
                 theme.muted_foreground
             };
             let baseline = rect.origin.y + rect.size.y / 2.0 + TAB_FONT / 2.0 - 1.5;
-            let icon_y = rect.origin.y + (rect.size.y - TAB_ICON_SIZE) / 2.0;
+            let icon_size = TAB_ICON_SIZE.min(rect.size.x);
+            let icon_y = rect.origin.y + (rect.size.y - icon_size) / 2.0;
 
             if !self.compact {
                 let width = text_metrics::measure_chrome_weighted(
@@ -440,7 +454,7 @@ impl SlidesPanelTabs {
             }
 
             if if self.workspace_strip {
-                tab != LeftPanelTab::Chat
+                tab != LeftPanelTab::Chat || rect.size.x < TAB_ICON_SIZE + TAB_PAD_X * 2.0 + 12.0
             } else {
                 !selected
             } {
@@ -448,8 +462,8 @@ impl SlidesPanelTabs {
                 draw_icon(
                     cx.backend,
                     icon,
-                    Point2D::new(rect.origin.x + (rect.size.x - TAB_ICON_SIZE) / 2.0, icon_y),
-                    TAB_ICON_SIZE,
+                    Point2D::new(rect.origin.x + (rect.size.x - icon_size) / 2.0, icon_y),
+                    icon_size,
                     color,
                     if self.workspace_strip { 1.3 } else { 1.6 },
                 );

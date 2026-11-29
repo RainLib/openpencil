@@ -140,6 +140,14 @@ impl WidgetHostNative {
         if self.model_picker_overlay_contains(x, y, viewport_w, viewport_h) {
             return true;
         }
+        if op_editor_ui::widgets::left_assets_panel::owns_point(
+            &self.editor_state,
+            Point2D::new(x, y),
+            viewport_w,
+            viewport_h,
+        ) {
+            return true;
+        }
         // Select-tool right-click on a path anchor / handle opens the
         // point-type menu (`pen_press.rs`).
         if self.try_open_path_anchor_menu(x, y, viewport_w, viewport_h) {

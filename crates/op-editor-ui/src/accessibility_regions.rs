@@ -38,6 +38,17 @@ pub use crate::widgets::primary_gradient::is_picker_control as is_gradient_picke
 pub mod slides_a11y_ids {
     pub use crate::widgets::slides_panel_accessibility::{is_control, is_row, EXPORT, TREE};
 }
+pub mod left_assets_a11y_ids {
+    pub use crate::widgets::left_assets_panel::{IMPORT_ID, LIST_ID, SEARCH_ID};
+    pub fn owns_focus(id: u64) -> bool {
+        crate::widgets::left_assets_panel::is_asset_control(id)
+            || matches!(
+                id,
+                crate::workspace_accessibility::COMPONENTS_TAB_ID
+                    | crate::workspace_accessibility::LIBRARIES_TAB_ID
+            )
+    }
+}
 pub mod scale_a11y_ids {
     pub use crate::widgets::property_panel::scale_accessibility::{owns_focus, text_focus};
 }
@@ -182,8 +193,7 @@ pub fn editor_tree_update(
     if ui.sidebar_open
         && !ui.preview.mode
         && (!editor_workspace::active(state) || rail.size.x > 0.0)
-        && !slides_panel_flow::chat_tab_active(state)
-        && !slides_panel_flow::slides_tab_active(state)
+        && slides_panel_flow::layers_tab_active(state)
     {
         placed.push(PlacedWidget::new(layer_panel, layer_panel_rect));
     }
@@ -217,6 +227,7 @@ pub fn editor_tree_update(
         focus
     };
     let mut tree = assemble_tree_update(window_bounds, &placed, focus);
+    crate::widgets::left_assets_panel::extend(&mut tree, state, rail, now_ms);
     crate::widgets::comment_sidebar::extend(&mut tree, state, (viewport_width, viewport_height));
     if let Some(rail) = slides_rail {
         crate::widgets::slides_panel_accessibility::extend(
@@ -481,6 +492,7 @@ pub fn editor_control_action<H: crate::widgets::slides_panel_accessibility::Host
         .or_else(|| host.editor_navigation_a11y_action(id, focus))
         .or_else(|| host.apply_editor_menu_a11y(id, focus))
         .or_else(|| slides::host_access_action(host, id, focus))
+        .or_else(|| crate::widgets::left_assets_panel::host_action(host, id, focus))
         .or_else(|| {
             workspace_accessibility::control_for_id(id)
                 .map(|_| host.workspace_control_action(id, focus))

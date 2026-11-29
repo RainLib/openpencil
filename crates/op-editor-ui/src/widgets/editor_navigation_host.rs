@@ -38,6 +38,7 @@ pub trait NavigationHost {
     fn navigation_toolbar(&mut self, action: ToolbarAction);
     fn navigation_duplicate(&mut self);
     fn navigation_delete(&mut self);
+    fn navigation_insert_component_ref(&mut self, id: &op_editor_core::NodeId, center: Point2D);
     fn navigation_play(&mut self) -> bool;
     fn navigation_menu_effect(&mut self, effect: super::editor_menus::Effect) -> bool;
     fn apply_editor_menu_a11y(&mut self, _: u64, _: bool) -> Option<bool> {
@@ -212,6 +213,9 @@ pub trait NavigationHost {
     }
 
     fn press_editor_navigation(&mut self, point: Point2D, w: f32, h: f32) -> bool {
+        if super::left_assets_panel::blur_pointer(self.navigation_state()) {
+            self.navigation_invalidate();
+        }
         let focus = &mut self.navigation_state().editor_ui.composer_model_focus;
         if *focus == Some(op_editor_core::editor_ui_state::pickers::ComposerModelFocus::Trigger) {
             *focus = None;
@@ -337,6 +341,7 @@ pub trait NavigationHost {
         if !model_picker::text(self.navigation_state(), text, now)
             && !run_settings::text(self.navigation_state(), text, now)
             && !nav::text(self.navigation_state(), text, now)
+            && !super::left_assets_panel::text(self.navigation_state(), text, now)
         {
             return false;
         }
@@ -605,6 +610,11 @@ pub trait NavigationHost {
             return Some(result);
         }
         if let Some(result) = path_inspector::key(self, key, modifiers) {
+            return Some(result);
+        }
+        if let Some(result) =
+            super::left_assets_panel::host_key(self, key, value, modifiers, dom_text)
+        {
             return Some(result);
         }
         if key == "Escape"

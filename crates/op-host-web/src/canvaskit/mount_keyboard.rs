@@ -134,6 +134,15 @@ pub(super) fn register_keyboard_listeners(
                 } else if file_overlay_active || rail_menu_action {
                     drop(b);
                     crate::dom_io::drain_pending_file_action(&inner);
+                } else if b
+                    .host
+                    .editor_state()
+                    .editor_ui
+                    .component_browser_kit_request
+                    .is_some()
+                {
+                    drop(b);
+                    crate::dom_io::drain_pending_kit_io(&inner);
                 }
                 return;
             }

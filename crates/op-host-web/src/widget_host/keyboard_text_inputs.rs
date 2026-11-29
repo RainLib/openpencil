@@ -12,6 +12,7 @@ impl WidgetHost {
         self.editor_state.editor_ui.home.visible
             || self.editor_state.editor_ui.composer_context_focus.open()
             || op_editor_ui::widgets::editor_navigation::owns_text(&self.editor_state)
+            || op_editor_ui::widgets::left_assets_panel::search_focused(&self.editor_state)
             || self.editor_state.editor_ui.comments.owns_keyboard()
             || self.editor_state.editor_ui.collab_join_input_active()
             || ui.layer_rename.is_some()
@@ -63,6 +64,7 @@ impl WidgetHost {
         let editor_ui = &self.editor_state.editor_ui;
         if editor_ui.collab_join_input_active()
             || op_editor_ui::widgets::editor_navigation::owns_text(&self.editor_state)
+            || op_editor_ui::widgets::left_assets_panel::search_focused(&self.editor_state)
             || editor_ui.comments.owns_keyboard()
             || editor_ui.font_picker.open
             || editor_ui.image_panel.search_open
