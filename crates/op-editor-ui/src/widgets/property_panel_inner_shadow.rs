@@ -108,16 +108,23 @@ struct Layout {
 }
 
 impl Layout {
-    fn new(rail: Rect, row: Rect, (w, h): (f32, f32)) -> Option<Self> {
+    fn new(rail: Rect, row: Rect, (w, h): (f32, f32), composer: Option<Rect>) -> Option<Self> {
         let top = super::TOP_BAR_HEIGHT + EDGE;
         let width = WIDTH.min(w - EDGE * 2.0);
-        if width < 192.0 || h < top + HEIGHT + EDGE {
+        if width < 192.0 {
             return None;
         }
-        let x = (rail.origin.x - GAP - width).max(EDGE);
-        let y = (row.origin.y + (row.size.y - HEIGHT) * 0.5).clamp(top, h - HEIGHT - EDGE);
+        let x = (rail.origin.x - GAP - width).clamp(EDGE, w - width - EDGE);
+        let bottom = composer
+            .filter(|dock| x + width > dock.origin.x && x < dock.origin.x + dock.size.x)
+            .map_or(h - EDGE, |dock| (h - EDGE).min(dock.origin.y - GAP));
+        if bottom < top + HEIGHT {
+            return None;
+        }
+        // Keep every field outside the pinned composer's separate pointer tier.
+        let y = (row.origin.y + (row.size.y - HEIGHT) * 0.5).clamp(top, bottom - HEIGHT);
         Some(Self {
-            bounds: Rect::xywh(x.min(w - width - EDGE), y, width, HEIGHT),
+            bounds: Rect::xywh(x, y, width, HEIGHT),
         })
     }
 
@@ -133,7 +140,12 @@ impl Layout {
         if !clip.contains(center(row)) {
             return None;
         }
-        Self::new(rail, row, size)
+        Self::new(
+            rail,
+            row,
+            size,
+            super::editor_workspace::canvas_composer_rect(state, size.0, size.1),
+        )
     }
 
     fn field(self, field: Field) -> Rect {

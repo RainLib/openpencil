@@ -7,7 +7,7 @@ const FIXTURE: &str =
 fn reference_popup_has_exact_bounds_and_field_offsets() {
     let rail = Rect::xywh(1069.0, 52.0, 221.0, 840.0);
     let row = Rect::xywh(1084.0, 685.0, 140.0, 28.0);
-    let layout = Layout::new(rail, row, (1298.0, 900.0)).unwrap();
+    let layout = Layout::new(rail, row, (1298.0, 900.0), None).unwrap();
     assert_eq!(layout.bounds, Rect::xywh(802.0, 620.5, 262.0, 157.0));
     assert_eq!(layout.swatch(), Rect::xywh(874.0, 681.5, 22.0, 24.0));
     assert_eq!(layout.field(OPACITY), Rect::xywh(996.0, 681.5, 56.0, 24.0));
@@ -18,9 +18,25 @@ fn reference_popup_has_exact_bounds_and_field_offsets() {
         Rect::xywh(560.0, 56.0, 252.0, 696.0),
         Rect::xywh(576.0, 722.0, 120.0, 28.0),
         (820.0, 760.0),
+        None,
     )
     .unwrap();
     assert_eq!(compact.bounds, Rect::xywh(293.0, 595.0, 262.0, 157.0));
+}
+
+#[test]
+fn narrow_card_keeps_blur_above_the_pinned_composer() {
+    let composer = Rect::xywh(90.0, 704.0, 640.0, 44.0);
+    let layout = Layout::new(
+        Rect::xywh(591.0, 52.0, 221.0, 700.0),
+        Rect::xywh(606.0, 686.0, 140.0, 36.0),
+        (820.0, 760.0),
+        Some(composer),
+    )
+    .unwrap();
+    assert_eq!(layout.bounds, Rect::xywh(324.0, 542.0, 262.0, 157.0));
+    assert!(layout.bounds.origin.y + layout.bounds.size.y + GAP <= composer.origin.y);
+    assert!(!composer.contains(center(layout.field(BLUR))));
 }
 
 #[test]
