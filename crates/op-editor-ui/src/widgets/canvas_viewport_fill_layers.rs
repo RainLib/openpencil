@@ -446,6 +446,7 @@ pub(super) fn fill_layer_fallback_color(layer: &SceneFillLayer) -> Option<crate:
         SceneFillLayer::Gradient { gradient, .. } => match gradient {
             SceneGradient::Linear { opacity, stops, .. }
             | SceneGradient::BoxLinear { opacity, stops, .. }
+            | SceneGradient::BoxRadial { opacity, stops, .. }
             | SceneGradient::Radial { opacity, stops, .. } => {
                 stops.first().map(|stop| fold_opacity(stop.color, *opacity))
             }
@@ -510,7 +511,7 @@ pub(super) fn paint_svg_path_gradient(
     mesh_fallback: Option<crate::Color>,
 ) {
     match gradient {
-        SceneGradient::BoxLinear { .. } => {
+        SceneGradient::BoxLinear { .. } | SceneGradient::BoxRadial { .. } => {
             cx.backend.save();
             cx.backend
                 .clip_svg_path_in_rect(d, world_rect, node.even_odd_fill);

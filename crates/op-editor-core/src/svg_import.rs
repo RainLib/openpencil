@@ -18,6 +18,8 @@ mod xml;
 
 #[cfg(test)]
 mod placement_tests;
+#[cfg(test)]
+mod radial_tests;
 
 use lexer::*;
 use nodes::*;
@@ -91,13 +93,13 @@ const SKIP_TAGS: &[&str] = &[
     "clippath",
     "mask",
     "filter",
-    "radialgradient",
     "symbol",
     "marker",
     "pattern",
     "script",
     "foreignobject",
     "animate",
+    "animatetransform",
     "animatemotion",
     "set",
 ];

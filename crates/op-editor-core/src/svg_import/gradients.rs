@@ -1,7 +1,9 @@
-//! Local SVG linear paint servers as placed, editable gradient fills.
+//! Local SVG paint servers as placed, editable gradient fills.
 
 use glam::{DAffine2, DVec2};
-use jian_ops_schema::style::{GradientStop, LinearBoxGeometry, LinearGradientBody};
+use jian_ops_schema::style::{
+    GradientStop, LinearBoxGeometry, LinearGradientBody, RadialBoxGeometry, RadialGradientBody,
+};
 use op_util::hex_color::{parse_hex_rgba8, HexOptions};
 use std::collections::HashMap;
 
@@ -29,7 +31,7 @@ impl<'a> Gradients<'a> {
 
     fn collect(&mut self, tree: &'a [SvgTree]) {
         for el in tree {
-            if el.tag == "lineargradient" {
+            if matches!(el.tag.as_str(), "lineargradient" | "radialgradient") {
                 if let Some(id) = el.attr("id") {
                     self.by_id.entry(id).or_insert(el);
                 }
@@ -49,6 +51,7 @@ impl<'a> Gradients<'a> {
         opacity: Option<f32>,
     ) -> Option<PenFill> {
         let mut el = *self.by_id.get(local_reference(raw)?.0)?;
+        let radial = el.tag == "radialgradient";
         let mut chain = vec![el];
         while let Some(next) = el
             .attr("href")
@@ -87,6 +90,43 @@ impl<'a> Gradients<'a> {
         let user_space = attr("gradientunits") == Some("userSpaceOnUse");
         let size = if user_space { user_size } else { DVec2::ONE };
         let coordinate = |key, fallback, base| length(attr(key).unwrap_or(fallback), base);
+        let space = if user_space {
+            DAffine2::IDENTITY
+        } else {
+            DAffine2::from_scale_angle_translation(
+                DVec2::new(bounds.w, bounds.h),
+                0.0,
+                DVec2::new(bounds.x, bounds.y),
+            )
+        };
+        let map = world * space * transform(attr("gradienttransform"));
+        if radial {
+            let radius_base = size.x.hypot(size.y) / std::f64::consts::SQRT_2;
+            let radius = coordinate("r", "50%", radius_base)?;
+            if radius < 0.0 {
+                return None;
+            }
+            if radius == 0.0 {
+                return Some(solid());
+            }
+            let center = DVec2::new(
+                coordinate("cx", "50%", size.x)?,
+                coordinate("cy", "50%", size.y)?,
+            );
+            // Pen's editable import collapses focal circles to the outer
+            // circle's centre. Keep the authored ellipse transform exact.
+            let box_geometry = placed_radial(map, center, radius, painted)?;
+            return Some(PenFill::RadialGradient(RadialGradientBody {
+                cx: None,
+                cy: None,
+                radius: None,
+                box_geometry: Some(box_geometry),
+                stops: gradient_stops(stops),
+                explain: None,
+                opacity,
+                blend_mode: None,
+            }));
+        }
         let a = DVec2::new(
             coordinate("x1", "0%", size.x)?,
             coordinate("y1", "0%", size.y)?,
@@ -99,32 +139,41 @@ impl<'a> Gradients<'a> {
         if v.length_squared() == 0.0 {
             return Some(solid());
         }
-        let space = if user_space {
-            DAffine2::IDENTITY
-        } else {
-            DAffine2::from_scale_angle_translation(
-                DVec2::new(bounds.w, bounds.h),
-                0.0,
-                DVec2::new(bounds.x, bounds.y),
-            )
-        };
-        let map = world * space * transform(attr("gradienttransform"));
         let (angle, box_geometry) = placed_geometry(map, a, v, painted, self.placement)?;
         Some(PenFill::LinearGradient(LinearGradientBody {
             angle: Some(angle),
             box_geometry: Some(box_geometry),
-            stops: stops
-                .into_iter()
-                .map(|(offset, color)| GradientStop {
-                    offset: offset as f32,
-                    color: hex(color),
-                })
-                .collect(),
+            stops: gradient_stops(stops),
             explain: None,
             opacity,
             blend_mode: None,
         }))
     }
+}
+
+fn placed_radial(
+    map: DAffine2,
+    center: DVec2,
+    radius: f64,
+    painted: DocRect,
+) -> Option<RadialBoxGeometry> {
+    let dims = DVec2::new(painted.w, painted.h);
+    if !dims.is_finite() || dims.min_element() <= 0.0 {
+        return None;
+    }
+    let center = (map.transform_point2(center) - DVec2::new(painted.x, painted.y)) / dims;
+    let x = (map.matrix2.x_axis * radius) / dims;
+    let y = (map.matrix2.y_axis * radius) / dims;
+    let determinant = x.perp_dot(y);
+    (center.is_finite()
+        && x.is_finite()
+        && y.is_finite()
+        && determinant.is_finite()
+        && determinant != 0.0)
+        .then_some(RadialBoxGeometry {
+            center: center.to_array(),
+            axes: [x.to_array(), y.to_array()],
+        })
 }
 
 fn placed_geometry(
@@ -184,6 +233,16 @@ pub(super) fn local_reference(raw: &str) -> Option<(&str, &str)> {
 
 type Stops = Vec<(f64, [u8; 4])>;
 
+fn gradient_stops(stops: Stops) -> Vec<GradientStop> {
+    stops
+        .into_iter()
+        .map(|(offset, color)| GradientStop {
+            offset: offset as f32,
+            color: hex(color),
+        })
+        .collect()
+}
+
 fn read_stops(children: &[SvgTree]) -> Stops {
     let mut previous: f64 = 0.0;
     children
@@ -198,7 +257,7 @@ fn read_stops(children: &[SvgTree]) -> Stops {
             previous = stop;
             let color = extract_style_or_attr(&el.attrs, "stop-color");
             let mut rgba = match color.as_deref() {
-                Some("transparent") => [0, 0, 0, 0],
+                Some(value) if value.eq_ignore_ascii_case("transparent") => [0, 0, 0, 0],
                 Some(value) => {
                     parse_svg_color(value).and_then(|v| parse_hex_rgba8(&v, HexOptions::LENIENT))?
                 }

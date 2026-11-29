@@ -325,6 +325,7 @@ impl Builder<'_> {
                         SceneGradient::Linear { opacity, .. }
                         | SceneGradient::BoxLinear { opacity, .. }
                         | SceneGradient::Radial { opacity, .. }
+                        | SceneGradient::BoxRadial { opacity, .. }
                         | SceneGradient::Mesh { opacity, .. } => *opacity *= node.opacity,
                     }
                     paint.gradient = Some(gradient);

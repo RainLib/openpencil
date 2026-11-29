@@ -1,5 +1,5 @@
 //! SVG presentation attributes: style-context inheritance, fill /
-//! stroke resolution and the named-colour table.
+//! stroke resolution and authored colour parsing.
 
 use super::*;
 
@@ -115,32 +115,15 @@ pub(super) fn clear_node_fill(node: &mut PenNode) {
 /// Parse an SVG colour into a canonical hex string. `none` /
 /// `transparent` and unparseable values return `None` (no fill).
 pub(super) fn parse_svg_color(raw: &str) -> Option<String> {
-    let v = raw.trim().to_ascii_lowercase();
-    if v.is_empty() || v == "none" || v == "transparent" {
+    let v = raw.trim();
+    if v.is_empty() || v.eq_ignore_ascii_case("none") || v.eq_ignore_ascii_case("transparent") {
         return None;
     }
     if v.starts_with('#') {
-        return op_util::hex_color::parse_hex_rgba8(&v, op_util::hex_color::HexOptions::LENIENT)
+        return op_util::hex_color::parse_hex_rgba8(v, op_util::hex_color::HexOptions::LENIENT)
             .map(super::gradients::hex);
     }
-    // Minimal named-colour table — the common SVG presentation names.
-    let named = match v.as_str() {
-        "black" => "#000000",
-        "white" => "#ffffff",
-        "red" => "#ff0000",
-        "green" => "#008000",
-        "lime" => "#00ff00",
-        "blue" => "#0000ff",
-        "yellow" => "#ffff00",
-        "cyan" | "aqua" => "#00ffff",
-        "magenta" | "fuchsia" => "#ff00ff",
-        "gray" | "grey" => "#808080",
-        "silver" => "#c0c0c0",
-        "orange" => "#ffa500",
-        "purple" => "#800080",
-        "navy" => "#000080",
-        "teal" => "#008080",
-        _ => return None,
-    };
-    Some(named.to_string())
+    // The vector exporter emits rgb(...), not just hex. Use the shared
+    // color parser for CSS functions and names without evaluating styles.
+    op_util::css_color::parse_css_color_rgba8(v, 255).map(super::gradients::hex)
 }

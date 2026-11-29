@@ -542,7 +542,17 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
             .rw()
             .fill_linear_gradient_rect(self.canvas, rect, line, stops, opacity);
     }
-
+    fn fill_affine_radial_gradient_rect(
+        &mut self,
+        rect: Rect,
+        matrix: [f32; 6],
+        stops: &[(f32, Color)],
+        opacity: f32,
+    ) {
+        self.be
+            .rw()
+            .fill_affine_radial_gradient_rect(self.canvas, rect, matrix, stops, opacity);
+    }
     fn fill_round_rect_linear_gradient(
         &mut self,
         rect: Rect,
@@ -742,31 +752,24 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
     }
 
     fn resize(&mut self, _width: u32, _height: u32) {}
-
     fn dpi_scale(&self) -> f32 {
         self.painter_dpi()
     }
-
     fn measure_text(&mut self, text: &str, font_size: f32) -> f32 {
         self.be.rw().measure_text(text, font_size)
     }
-
     fn measure_text_weighted(&mut self, text: &str, font_size: f32, weight: u16) -> f32 {
         self.be.rw().measure_text_weighted(text, font_size, weight)
     }
-
     fn text_ascent(&mut self, font_size: f32, weight: u16) -> f32 {
         self.be.rw().text_ascent(font_size, weight)
     }
-
     fn text_ascent_family(&mut self, font_size: f32, family: &str, weight: u16) -> f32 {
         self.be.rw().text_ascent_family(font_size, family, weight)
     }
-
     fn text_first_baseline(&mut self, request: &TextBaselineRequest<'_>) -> f32 {
         self.be.rw().text_first_baseline(request)
     }
-
     fn measure_text_styled(
         &mut self,
         text: &str,
@@ -782,7 +785,6 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
     fn measure_text_family(&mut self, text: &str, font_size: f32, family: &str) -> f32 {
         self.be.rw().measure_text_family(text, font_size, family)
     }
-
     fn measure_text_family_styled(
         &mut self,
         text: &str,

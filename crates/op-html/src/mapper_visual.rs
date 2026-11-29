@@ -377,6 +377,7 @@ fn map_gradient(value: &str, style: &ComputedStyle, context: &mut MapCtx<'_>) ->
             cx: center.0,
             cy: center.1,
             radius,
+            box_geometry: None,
             stops: stops
                 .into_iter()
                 .map(|stop| GradientStop {

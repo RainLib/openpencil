@@ -82,11 +82,21 @@ impl RenderBackend for CanvasKitBackend {
     fn fill_linear_gradient_rect(
         &mut self,
         rect: Rect,
-        line: [Point2D; 2],
+        [a, b]: [Point2D; 2],
         stops: &[(f32, Color)],
         opacity: f32,
     ) {
-        ops::fill_linear_gradient_rect(&self.ck, rect, line, stops, opacity);
+        let line = [a.x, a.y, b.x, b.y];
+        ops::fill_placed_gradient_rect(&self.ck, rect, &line, false, stops, opacity);
+    }
+    fn fill_affine_radial_gradient_rect(
+        &mut self,
+        rect: Rect,
+        matrix: [f32; 6],
+        stops: &[(f32, Color)],
+        opacity: f32,
+    ) {
+        ops::fill_placed_gradient_rect(&self.ck, rect, &matrix, true, stops, opacity);
     }
 
     fn fill_round_rect_linear_gradient(

@@ -49,6 +49,39 @@ impl NativeBackend {
         canvas.draw_rect(to_sk_rect(rect), &paint);
     }
 
+    pub fn fill_affine_radial_gradient_rect(
+        &self,
+        canvas: &skia_safe::Canvas,
+        rect: Rect,
+        [a, b, c, d, e, f]: [f32; 6],
+        stops: &[(f32, Color)],
+        opacity: f32,
+    ) {
+        let Some(&(_, first)) = stops.first() else {
+            return;
+        };
+        let matrix = skia_safe::Matrix::new_all(a, c, e, b, d, f, 0.0, 0.0, 1.0);
+        let (colors, offsets) = gradient_color_arrays(stops, opacity);
+        let colors = skia_safe::gradient::Colors::new(
+            &colors,
+            Some(&offsets),
+            skia_safe::TileMode::Clamp,
+            None,
+        );
+        let gradient = skia_safe::gradient::Gradient::new(colors, premul_interpolation());
+        let circle = (skia_safe::Point::new(0.0, 0.0), 1.0);
+        if let Some(shader) =
+            skia_safe::gradient::shaders::radial_gradient(circle, &gradient, &matrix)
+        {
+            let mut paint = skia_safe::Paint::default();
+            paint.set_anti_alias(true);
+            paint.set_shader(shader);
+            canvas.draw_rect(to_sk_rect(rect), &paint);
+        } else {
+            self.fill_round_rect(canvas, rect, 0.0, fold_opacity(first, opacity));
+        }
+    }
+
     /// Fill a (round-)rectangle with a linear gradient. `stops`
     /// carries `(offset, color)` pairs ordered by ascending offset;
     /// `angle_deg` is the canonical `.op` angle (0° = bottom→top,

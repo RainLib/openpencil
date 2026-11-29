@@ -318,6 +318,18 @@ export function createGeometry(CK, getCanvas, paints, makeRectShader) {
       return null;
     }
   };
+  const makeAffineRadialGradient = ([a, b, c, d, e, f], stops, opacity) => {
+    const gradient = gradientStops(stops, opacity);
+    if (!gradient.colors.length) return null;
+    try {
+      return CK.Shader.MakeRadialGradient(
+        [0, 0], 1, gradient.colors, gradient.offsets, CK.TileMode.Clamp,
+        [a, c, e, b, d, f, 0, 0, 1], 1,
+      );
+    } catch (_error) {
+      return null;
+    }
+  };
   const drawMeshGradientRRect = (rrect, x, y, w, h, rows, cols, colors, opacity) => {
     const alpha = opCkClampUnit(opacity);
     const fallback = colors.length >= 4
@@ -455,6 +467,17 @@ export function createGeometry(CK, getCanvas, paints, makeRectShader) {
         makeLinearGradient(points, stops, opacity),
         firstStopColor(stops, opacity),
       );
+    },
+    fillPlacedGradientRect(x, y, w, h, geometry, radial, stops, opacity) {
+      if (!radial) {
+        this.fillLinearGradientRect(x, y, w, h, geometry, stops, opacity);
+      } else if (stops.length >= 5) {
+        drawGradientRRect(
+          uniformRRect(x, y, w, h, 0),
+          makeAffineRadialGradient(geometry, stops, opacity),
+          firstStopColor(stops, opacity),
+        );
+      }
     },
     fillRoundRectLinearGradient(x, y, w, h, radius, stops, angleDeg, opacity) {
       if (stops.length < 5) return;

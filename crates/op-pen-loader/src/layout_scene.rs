@@ -445,6 +445,7 @@ fn scale_gradient_opacity(mut g: SceneGradient, k: f32) -> SceneGradient {
         SceneGradient::Linear { opacity, .. }
         | SceneGradient::BoxLinear { opacity, .. }
         | SceneGradient::Radial { opacity, .. }
+        | SceneGradient::BoxRadial { opacity, .. }
         | SceneGradient::Mesh { opacity, .. } => opacity,
     };
     *opacity = (*opacity * k).clamp(0.0, 1.0);
@@ -699,6 +700,15 @@ fn payload_gradient_to_scene(g: &GradientPayload) -> SceneGradient {
             cx: *cx,
             cy: *cy,
             radius: *radius,
+            opacity: *opacity,
+            stops: stops.iter().map(stop_to_scene).collect(),
+        },
+        GradientPayload::BoxRadial {
+            geometry,
+            opacity,
+            stops,
+        } => SceneGradient::BoxRadial {
+            ramp: jian_scene::radial_box_gradient::RadialBoxGradient(*geometry),
             opacity: *opacity,
             stops: stops.iter().map(stop_to_scene).collect(),
         },

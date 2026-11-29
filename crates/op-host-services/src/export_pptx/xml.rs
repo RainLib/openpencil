@@ -174,7 +174,9 @@ pub fn grad_fill(gradient: &SceneGradient, alpha: f32) -> Option<String> {
             )
         }
         // Keep the exact placed ramp or lattice through the raster path.
-        SceneGradient::BoxLinear { .. } | SceneGradient::Mesh { .. } => return None,
+        SceneGradient::BoxLinear { .. }
+        | SceneGradient::BoxRadial { .. }
+        | SceneGradient::Mesh { .. } => return None,
     };
     if stops.len() < 2 {
         return None;

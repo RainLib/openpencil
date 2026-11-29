@@ -394,6 +394,9 @@ fn unexpressible(n: &SceneNode, is_board: bool) -> Option<&'static str> {
             if matches!(n.gradient, Some(SceneGradient::BoxLinear { .. })) {
                 return Some("explicit linear gradient placement");
             }
+            if matches!(n.gradient, Some(SceneGradient::BoxRadial { .. })) {
+                return Some("explicit radial gradient placement");
+            }
         }
         SceneFillType::Solid | SceneFillType::Image => {}
     }

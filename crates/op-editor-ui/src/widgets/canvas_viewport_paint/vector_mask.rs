@@ -138,6 +138,7 @@ fn visible_gradient(gradient: &SceneGradient) -> bool {
     match gradient {
         SceneGradient::Linear { opacity, stops, .. }
         | SceneGradient::BoxLinear { opacity, stops, .. }
+        | SceneGradient::BoxRadial { opacity, stops, .. }
         | SceneGradient::Radial { opacity, stops, .. } => {
             *opacity > 0.0 && stops.iter().any(|stop| stop.color.a > 0.0)
         }

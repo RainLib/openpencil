@@ -110,6 +110,7 @@ fn map_single_fill(paint: &FigValue) -> Option<PenFill> {
                 cx: Some(0.5),
                 cy: Some(0.5),
                 radius: Some(0.5),
+                box_geometry: None,
                 stops: gradient_stops(paint),
                 explain: None,
                 opacity,

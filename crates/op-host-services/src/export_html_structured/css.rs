@@ -139,10 +139,9 @@ pub fn gradient(g: &SceneGradient, bounds: Rect) -> Option<String> {
                 stop_list(stops, *opacity)
             ))
         }
-        // A Gouraud lattice has no CSS spelling. Returning `None` sends
-        // the node down the raster path rather than flattening a mesh
-        // to its first stop and calling it a gradient.
-        SceneGradient::Mesh { .. } => None,
+        // An affine radial field or Gouraud lattice has no single CSS
+        // gradient spelling. Preserve the field through the raster path.
+        SceneGradient::BoxRadial { .. } | SceneGradient::Mesh { .. } => None,
     }
 }
 

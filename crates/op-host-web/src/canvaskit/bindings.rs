@@ -1,5 +1,4 @@
 //! `op_ck_bridge.js` / `op_ck_image_cache.js` wasm-bindgen FFI declarations.
-//!
 //! Only `extern "C"` binding blocks, with no rendering logic.
 
 use wasm_bindgen::prelude::*;
@@ -303,14 +302,15 @@ extern "C" {
         b: f32,
         a: f32,
     );
-    #[wasm_bindgen(method, js_name = fillLinearGradientRect)]
-    pub(super) fn fill_linear_gradient_rect(
+    #[wasm_bindgen(method, js_name = fillPlacedGradientRect)]
+    pub(super) fn fill_placed_gradient_rect(
         this: &OpCk,
         x: f32,
         y: f32,
         w: f32,
         h: f32,
-        line: &[f32],
+        geometry: &[f32],
+        radial: bool,
         stops: &[f32],
         opacity: f32,
     );

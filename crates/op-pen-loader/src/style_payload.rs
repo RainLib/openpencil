@@ -277,11 +277,19 @@ pub(crate) fn gradient_payload(fill: &PenFill) -> Option<GradientPayload> {
         }
         PenFill::RadialGradient(body) => {
             let stops = gradient_stops(&body.stops)?;
+            let opacity = body.opacity.unwrap_or(1.0).clamp(0.0, 1.0);
+            if let Some(geometry) = body.box_geometry {
+                return Some(GradientPayload::BoxRadial {
+                    geometry,
+                    opacity,
+                    stops,
+                });
+            }
             Some(GradientPayload::Radial {
                 cx: body.cx.unwrap_or(0.5).clamp(0.0, 1.0),
                 cy: body.cy.unwrap_or(0.5).clamp(0.0, 1.0),
                 radius: body.radius.unwrap_or(0.5).clamp(0.0, 1.0),
-                opacity: body.opacity.unwrap_or(1.0).clamp(0.0, 1.0),
+                opacity,
                 stops,
             })
         }

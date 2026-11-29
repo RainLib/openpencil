@@ -6,7 +6,7 @@
 //! re-exports every name so `crate::payload::StrokePayload` and friends keep
 //! resolving.
 
-use jian_ops_schema::style::{LinearBoxGeometry, ShaderTexture};
+use jian_ops_schema::style::{LinearBoxGeometry, RadialBoxGeometry, ShaderTexture};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -115,6 +115,11 @@ pub enum GradientPayload {
         /// matches the TS renderer, so the same `.op` file paints at
         /// the same radial size on native + web + export.
         radius: f32,
+        opacity: f32,
+        stops: Vec<GradientStopPayload>,
+    },
+    BoxRadial {
+        geometry: RadialBoxGeometry,
         opacity: f32,
         stops: Vec<GradientStopPayload>,
     },
