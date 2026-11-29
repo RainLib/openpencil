@@ -299,6 +299,32 @@ impl DesktopApp {
         self.open_document_tab_impl(path, false)
     }
 
+    /// Apply the startup path after window setup. A linked file needs a real
+    /// tab binding here, too. Do not leave behind the unedited boot placeholder.
+    pub(crate) fn apply_initial_file(&mut self) -> bool {
+        let Some(path) = self.initial_file.take() else {
+            return false;
+        };
+        if op_host_services::doc_io::is_supported_figma_import(&path) {
+            return self.begin_figma_import(path);
+        }
+        if op_host_services::doc_io::is_supported_html_import(&path) {
+            return self.begin_html_import(path);
+        }
+        let placeholder = self.document_tabs.active.filter(|_| {
+            self.document_tabs.slots.len() == 1
+                && self.current_path.is_none()
+                && !self.host.editor_state().is_dirty()
+        });
+        let opened = self.open_document_tab(path);
+        if let Some(id) = placeholder.filter(|&id| opened && self.document_tabs.active != Some(id))
+        {
+            self.document_tabs.slots.retain(|slot| slot.id != id);
+            self.sync_document_tab_view();
+        }
+        opened
+    }
+
     fn open_document_tab_impl(&mut self, path: PathBuf, prune_recent: bool) -> bool {
         if self.path_is_active(&path) {
             self.close_document_home();

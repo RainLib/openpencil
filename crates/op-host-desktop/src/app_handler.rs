@@ -12,7 +12,7 @@ mod scheduling;
 mod window_events;
 
 use crate::{
-    chat_session, cursor_icon, frame, menu, persistence, window_state, DesktopApp, DesktopEvent,
+    chat_session, cursor_icon, frame, menu, window_state, DesktopApp, DesktopEvent,
     INITIAL_VIEWPORT_H, INITIAL_VIEWPORT_W,
 };
 use std::time::{Duration, Instant};
@@ -308,25 +308,9 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
             }
         }
 
-        // File-association launch path: open the document handed in
-        // via argv now that the host + window are ready. Routes `.op`
-        // / `.pen` through `open_path`; `.fig` goes through the
-        // background Figma import worker so the launch doesn't freeze
-        // on a multi-second parse.
-        if let Some(path) = self.initial_file.take() {
-            if op_host_services::doc_io::is_supported_figma_import(&path) {
-                let _ = self.begin_figma_import(path);
-            } else if op_host_services::doc_io::is_supported_html_import(&path) {
-                let _ = self.begin_html_import(path);
-            } else if persistence::open_path(
-                &mut self.host,
-                path,
-                &mut self.current_path,
-                self.window.as_ref(),
-            ) {
-                self.mark_document_saved();
-            }
-        }
+        // File associations and command-line launches use the same tab
+        // binding as File → Open, including native Pen library sources.
+        self.apply_initial_file();
         // macOS Finder-launch path: a double-clicked document arrives
         // through the open-documents Apple event (captured by the
         // `casement` winit fork), not argv — drain it before the

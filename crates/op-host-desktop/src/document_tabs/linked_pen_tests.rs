@@ -72,6 +72,23 @@ fn change_library(root: &Path, fill: &str, font_size: i32) {
 }
 
 #[test]
+fn command_line_file_binds_the_linked_document_in_the_first_tab() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = fixture(tmp.path());
+    crate::test_config_root::guard_user_config();
+    let mut app = DesktopApp::new(Some(path.clone()));
+
+    assert!(app.apply_initial_file());
+    assert!(!app.apply_initial_file());
+    assert_eq!(app.document_tabs.slots.len(), 1);
+    assert!(app.active_linked_pen().unwrap().issues().is_empty());
+    assert_eq!(rgb(&mut app, "v-night"), [0x11, 0x22, 0x33]);
+    assert_eq!(rgb(&mut app, "alt-card"), [0xAA, 0x44, 0x00]);
+    route(&mut app, FileAction::Save);
+    assert_eq!(fs::read(&path).unwrap(), CONSUMER);
+}
+
+#[test]
 fn desktop_open_save_reopen_uses_native_consumer_and_live_libraries() {
     let tmp = tempfile::tempdir().unwrap();
     let path = fixture(tmp.path());
