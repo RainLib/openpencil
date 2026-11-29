@@ -8,6 +8,7 @@
 #   2. cargo build → wasm-bindgen → converged wasm-opt -Oz produces the
 #      editor and its matched browser-local Figma companion in one package.
 #      `wasm-opt` uses the core WebAssembly features emitted by current rustc.
+#      The editor's generated import keys are compacted as a matched JS/Wasm pair.
 #   3. Post-bindgen bridge snippets match the declared source module graph.
 #   4. Post-bindgen bundle has 0 env.* imports
 #      (i.e. all imports come from `./op_host_web_bg.js`,
@@ -32,6 +33,8 @@ CRATE_DIR="crates/op-host-web"
 PKG_DIR="${OPENPENCIL_WASM_PKG_DIR:-${CRATE_DIR}/pkg}"
 WASM_RAW="${PKG_DIR}/op_host_web_bg.wasm"
 WASM_OPT="${PKG_DIR}/op_host_web_bg.opt.wasm"
+EDITOR_JS="${PKG_DIR}/op_host_web.js"
+EDITOR_OPT_JS="${PKG_DIR}/op_host_web.opt.js"
 FIGMA_JS="${PKG_DIR}/op_web_figma_codec.js"
 FIGMA_RAW="${PKG_DIR}/op_web_figma_codec_bg.wasm"
 FIGMA_OPT="${PKG_DIR}/op_web_figma_codec_bg.opt.wasm"
@@ -85,7 +88,8 @@ need gzip
 
 step 2 7 "Verify CanvasKit bridge scale bucketing and Figma preparation"
 node --test crates/op-host-web/tests/op_ck_bridge_scale.test.mjs \
-  crates/op-host-web/tests/figma_codec_package.test.mjs
+  crates/op-host-web/tests/figma_codec_package.test.mjs \
+  crates/op-host-web/tests/compact_wasm_imports.test.mjs
 
 # `canvaskit` is the production browser feature set: the editor renders through
 # CanvasKit on the GPU and bundles the full app logic absorbed from the retired
@@ -146,11 +150,12 @@ for flag in "${WASM_OPT_CANDIDATE_FEATURES[@]}"; do
 done
 # Run the size passes to a fixed point while keeping the Rust release
 # optimization profile and the existing gzip limit unchanged.
-trap 'rm -f -- "$WASM_OPT" "$FIGMA_OPT"' EXIT
+trap 'rm -f -- "$WASM_OPT" "$EDITOR_OPT_JS" "$FIGMA_OPT"' EXIT
 wasm-opt ${WASM_OPT_FEATURES[@]+"${WASM_OPT_FEATURES[@]}"} -Oz --converge "${FIGMA_RAW}" -o "${FIGMA_OPT}" >/dev/null
 mv -f "${FIGMA_OPT}" "${FIGMA_RAW}"
 node tools/figma-codec-package.mjs stamp "${PKG_DIR}"
 wasm-opt ${WASM_OPT_FEATURES[@]+"${WASM_OPT_FEATURES[@]}"} -Oz --converge "${WASM_RAW}" -o "${WASM_OPT}" >/dev/null
+node tools/compact-web-wasm-imports.mjs "${WASM_OPT}" "${EDITOR_JS}" "${EDITOR_OPT_JS}"
 gz_bytes="$(gzip -c "${WASM_OPT}" | wc -c | tr -d ' ')"
 figma_wasm_gz="$(gzip -c "${FIGMA_RAW}" | wc -c | tr -d ' ')"
 figma_glue_gz="$(gzip -c "${FIGMA_JS}" | wc -c | tr -d ' ')"
@@ -159,7 +164,8 @@ printf '  editor Wasm gzip: %d bytes; Figma prepare adds %d Wasm + %d JS gzip by
 if [ "${gz_bytes}" -gt "${LIMIT}" ]; then
   fail "shell-web wasm gzip size ${gz_bytes} bytes > ceiling ${LIMIT} bytes"
 fi
-# Promote the staged result after the gate without leaving a second Wasm in pkg/.
+# Promote the matched JS and Wasm after the gate without leaving extra files.
+mv -f "${EDITOR_OPT_JS}" "${EDITOR_JS}"
 mv -f "${WASM_OPT}" "${WASM_RAW}"
 trap - EXIT
 pct=$(( (gz_bytes * 100) / LIMIT ))

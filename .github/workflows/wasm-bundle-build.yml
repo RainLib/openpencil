@@ -21,7 +21,8 @@ name: WASM bundle build (#56 — real canvaskit deployable)
 #   1. build op-host-web with canvaskit plus op-web-figma-codec for wasm32
 #   2. bind both into the same pkg and pin the prepared codec pair
 #   3. assert 0 env.* imports (LinkError guard)
-#   4. wasm-opt -Oz --converge with the rustc-emitted WebAssembly feature flags, then
+#   4. wasm-opt -Oz --converge with the rustc-emitted WebAssembly feature flags,
+#      compact the editor's private import keys in both generated files, then
 #      gzip size <= ceiling (default 6291456 bytes = 6 MiB, overridable via
 #      STEP1B_SHELL_WASM_GZIP_LIMIT_BYTES)
 # The job calls the script directly rather than duplicating that logic — the
@@ -36,6 +37,7 @@ on:
       - 'crates/**'
       - 'deny.toml'
       - 'tools/check-wasm-bundle.sh'
+      - 'tools/compact-web-wasm-imports.mjs'
       - 'tools/figma-codec-package.mjs'
       - 'tools/stage-web-assets.sh'
       - 'tools/export-style-guides.py'
@@ -49,6 +51,7 @@ on:
       - 'Cargo.lock'
       - 'crates/**'
       - 'tools/check-wasm-bundle.sh'
+      - 'tools/compact-web-wasm-imports.mjs'
       - 'tools/figma-codec-package.mjs'
       - 'tools/stage-web-assets.sh'
       - 'tools/export-style-guides.py'
