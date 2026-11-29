@@ -156,8 +156,18 @@ fn native_pen_routed_fade_composites_moving_cuts_at_start_mid_and_end() {
         "before: A at mount",
     );
     host.set_now_ms(START);
-    let (x, y, w, h) = host.play_session().unwrap().node_rect("go-b").unwrap();
-    let press = point(stage, ENTRY_CAMERA, x + 0.75 * w, y + 0.5 * h);
+    let board = host
+        .play_session()
+        .unwrap()
+        .current_screen_scene_rect()
+        .unwrap();
+    // Inside the authored button, clear of its nested label.
+    let press = point(
+        stage,
+        ENTRY_CAMERA,
+        board.origin.x + 264.0,
+        board.origin.y + 187.0,
+    );
     assert!(host.apply_press_at(press.x, press.y, WINDOW.0, WINDOW.1, START));
     assert!(host.apply_release_with_viewport_at(WINDOW.0, WINDOW.1, START));
 
