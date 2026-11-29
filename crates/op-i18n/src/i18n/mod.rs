@@ -12,6 +12,20 @@
 
 use crate::Locale;
 
+// For native and full-table builds these are the same match functions the
+// English shards used before the slim Web build started packing the literals.
+#[cfg(any(
+    not(all(target_arch = "wasm32", feature = "runtime-locale-catalog")),
+    test
+))]
+macro_rules! english_shard {
+    (match $query:ident { $($key:literal => $value:tt $(,)?)* _ => return $fallback:expr, }) => {
+        pub(super) fn lookup($query: &str) -> Option<&'static str> {
+            Some(match $query { $($key => $value,)* _ => return $fallback })
+        }
+    };
+}
+
 #[cfg(any(
     not(all(target_arch = "wasm32", feature = "runtime-locale-catalog")),
     test
@@ -32,9 +46,30 @@ mod de_git;
     test
 ))]
 mod de_panel;
+#[cfg(any(
+    not(all(target_arch = "wasm32", feature = "runtime-locale-catalog")),
+    test
+))]
 mod en;
+#[cfg(all(target_arch = "wasm32", feature = "runtime-locale-catalog", not(test)))]
+#[path = "en_packed.rs"]
+mod en;
+#[cfg(any(
+    not(all(target_arch = "wasm32", feature = "runtime-locale-catalog")),
+    test
+))]
 mod en_collab;
+#[cfg(any(
+    not(all(target_arch = "wasm32", feature = "runtime-locale-catalog")),
+    test
+))]
 mod en_git;
+#[cfg(all(feature = "runtime-locale-catalog", test))]
+mod en_packed;
+#[cfg(any(
+    not(all(target_arch = "wasm32", feature = "runtime-locale-catalog")),
+    test
+))]
 mod en_panel;
 #[cfg(any(
     not(all(target_arch = "wasm32", feature = "runtime-locale-catalog")),

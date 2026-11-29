@@ -4,8 +4,8 @@
 //! falls through here for the `imagePanel.*` popover keys and the
 //! `providerProbe.*` keys the Antigravity / Grok Build CLI probes emit.
 
-pub fn lookup(key: &str) -> Option<&'static str> {
-    Some(match key {
+english_shard! {
+    match key {
         "effects.addInnerShadow" => "Inner Shadow",
         "effects.offset" => "Offset",
         "settings.system.snapToPixelGrid" => "Snap to pixel grid",
@@ -785,5 +785,5 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.styleCard.imported" => "Imported DESIGN.md",
         "ai.styleCard.documentDesignMd" => "Document design.md",
         _ => return super::en_collab::lookup(key),
-    })
+    }
 }

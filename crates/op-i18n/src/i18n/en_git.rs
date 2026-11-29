@@ -4,8 +4,8 @@
 //! repo's 800-line file cap. The main table falls through
 //! here for any `git.*` key.
 
-pub fn lookup(key: &str) -> Option<&'static str> {
-    Some(match key {
+english_shard! {
+    match key {
         "git.openPanel" => "Open Git panel",
         "git.closePanel" => "Close Git panel",
         "git.title" => "Git · {{fileName}}",
@@ -348,5 +348,5 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "effects.shaderSourceUnresolved" => "Shader source not loaded",
         "effects.shaderLegacySource" => "Embedded shader source",
         _ => return super::en_panel::lookup(key),
-    })
+    }
 }

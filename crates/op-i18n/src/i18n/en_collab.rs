@@ -1,7 +1,7 @@
 //! Collaboration UI strings.
 
-pub fn lookup(key: &str) -> Option<&'static str> {
-    Some(match key {
+english_shard! {
+    match key {
         "effects.shaderNoSource" => "No shader source configured",
         "blendMode.linearBurn" => "Linear Burn",
         "blendMode.linearDodge" => "Linear Dodge",
@@ -789,5 +789,5 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "ai.context.skill" => "Pick a skill",
         "ai.context.unavailable" => "Not available in OpenPencil",
         _ => return None,
-    })
+    }
 }
