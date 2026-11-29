@@ -301,9 +301,7 @@ impl WidgetHostNative {
             self.mark_dirty();
             return true;
         }
-        if op_editor_core::inner_shadow::escape(&mut self.editor_state)
-            || self.editor_state.editor_ui.escape_effect_add_picker()
-        {
+        if escape::escape_effect_overlays(&mut self.editor_state) {
             self.mark_dirty();
             return true;
         }

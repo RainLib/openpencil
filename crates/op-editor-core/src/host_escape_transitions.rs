@@ -14,6 +14,11 @@
 use crate::editor_ui_state::EditorUiState;
 use crate::state::EditorState;
 
+/// Dismiss the deepest effect overlay before its parent or the add menu.
+pub fn escape_effect_overlays(state: &mut EditorState) -> bool {
+    crate::inner_shadow::escape(state) || state.editor_ui.escape_effect_add_picker()
+}
+
 impl EditorUiState {
     /// Dismiss the top font-picker layer, then its parent modal. Keep the
     /// diagnostic data so normal mode can still offer its non-modal notice.

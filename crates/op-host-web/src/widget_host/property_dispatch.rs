@@ -53,11 +53,9 @@ impl WidgetHost {
         use dispatch::{
             InstanceLifecycleOutcome, PropertyActionFollowUp as F, PropertyActionOutcome as O,
         };
+        use op_editor_ui::widgets::property_panel_inner_shadow as inner_shadow;
         use PropertyPanelAction as A;
-        let reveal_shadow = matches!(
-            action,
-            A::AddEffect(op_editor_ui::widgets::property_panel::EffectKind::InnerShadow)
-        );
+        let reveal_shadow = inner_shadow::requests_add(&action);
         if self.apply_numeric_scale_action(&action) {
             return;
         }
@@ -145,10 +143,7 @@ impl WidgetHost {
             }
         }
         if reveal_shadow {
-            op_editor_ui::widgets::property_panel_inner_shadow::reveal(
-                &mut self.editor_state,
-                (self.last_viewport_w, self.last_viewport_h),
-            );
+            inner_shadow::reveal_added(self);
         }
         self.mark_dirty();
     }

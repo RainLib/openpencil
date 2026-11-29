@@ -140,7 +140,7 @@ impl Layout {
         let x = self.bounds.origin.x + 72.0;
         let y = self.bounds.origin.y + 61.0;
         let right = self.bounds.origin.x + self.bounds.size.x - PAD;
-        let alpha = (right - x) * (56.0 / 178.0);
+        let alpha = (right - x) * 56.0 / 178.0;
         let half = (right - x - 6.0) * 0.5;
         match field {
             HEX => Rect::xywh(x + 22.0, y, right - alpha - x - 23.0, 24.0),
@@ -177,9 +177,21 @@ fn row_rect(panel: &PropertyPanel, rail: Rect, index: usize) -> Option<Rect> {
         })
 }
 
+pub fn requests_add(action: &A) -> bool {
+    matches!(
+        action,
+        A::AddEffect(super::property_panel::EffectKind::InnerShadow)
+    )
+}
+
 /// Adding a first shadow grows the inspector. Reveal only the minimum
 /// amount needed if the new row is below (or above) its scroll clip.
-pub fn reveal(state: &mut EditorState, size: (f32, f32)) {
+pub fn reveal_added(host: &mut impl NavigationHost) {
+    let (w, h, _) = host.navigation_metrics();
+    reveal(host.navigation_state(), (w, h));
+}
+
+fn reveal(state: &mut EditorState, size: (f32, f32)) {
     let Some(index) = model::index(state) else {
         return;
     };

@@ -22,11 +22,9 @@ impl WidgetHostNative {
         use dispatch::{
             InstanceLifecycleOutcome, PropertyActionFollowUp as F, PropertyActionOutcome as O,
         };
+        use op_editor_ui::widgets::property_panel_inner_shadow as inner_shadow;
         use PropertyPanelAction as A;
-        let reveal_shadow = matches!(
-            action,
-            A::AddEffect(op_editor_ui::widgets::property_panel::EffectKind::InnerShadow)
-        );
+        let reveal_shadow = inner_shadow::requests_add(&action);
         if !self.collab_allows_user_action(dispatch::collab_gate_action(&action))
             || self.apply_numeric_scale_action(&action)
         {
@@ -134,10 +132,7 @@ impl WidgetHostNative {
         // idempotent for ordinary actions and complements body-row focus,
         // which is seeded directly by the press tier.
         if reveal_shadow {
-            op_editor_ui::widgets::property_panel_inner_shadow::reveal(
-                &mut self.editor_state,
-                (self.last_viewport_w, self.last_viewport_h),
-            );
+            inner_shadow::reveal_added(self);
         }
         self.reveal_property_keyboard_owner();
         self.mark_dirty();
