@@ -489,7 +489,7 @@ impl DesktopApp {
             self.redraw_dirty = true;
         }
         if let Some(backend) = self.backend.as_mut() {
-            if self.image_decodes.pump(backend) {
+            if self.image_decodes.pump(&mut backend.backend_mut()) {
                 self.redraw_dirty = true;
             }
         }

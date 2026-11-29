@@ -175,7 +175,8 @@ impl NativeFrameBackend<'_> {
             tile.pixels(),
             plan.coverage_to_pixels(),
             |canvas| {
-                let mut coverage = NativeFrameBackend::new(self.inner, canvas);
+                let mut renderer = self.be.rw();
+                let mut coverage = NativeFrameBackend::new(&mut renderer, canvas);
                 plan.paint_coverage(&mut coverage);
             },
         )?;

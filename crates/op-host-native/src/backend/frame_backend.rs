@@ -1,22 +1,21 @@
 //! Frame-scoped `RenderBackend` adapter over `NativeBackend` +
 //! `&Canvas`. Lifetime-bound to the `SharedSkiaContext::with_frame`
 //! closure body so widget code never sees the canvas borrow directly.
-//!
-//! Pulled out of `widget_host.rs` so the spine file stays under the
-//! 800-line ceiling.
 
-use crate::backend::NativeBackend;
+use super::{
+    frame_generated_fill::FillTarget, frame_resources::FrameRenderer, frame_texture::TextureTarget,
+};
 use op_editor_ui::{
     Color, ImageAdjustments, ImageBlendMode, ImageDrawMode, Point2D, Rect, RenderBackend,
     TextBaselineRequest, TextLayout,
 };
+use std::rc::Rc;
 
 pub struct NativeFrameBackend<'a> {
-    // `pub(super)` so the offscreen-layer helpers in the sibling
-    // `frame_offscreen.rs` can reach the canvas + backend they wrap.
-    pub(super) inner: &'a mut NativeBackend,
+    pub(super) be: FrameRenderer<'a>,
     pub(super) canvas: &'a skia_safe::Canvas,
-    pub(super) texture: Option<super::frame_texture::TextureTarget>,
+    pub(super) texture: Option<Rc<TextureTarget>>,
+    pub(super) generated_fill: Option<Rc<FillTarget>>,
 }
 
 impl<'a> RenderBackend for NativeFrameBackend<'a> {
@@ -47,54 +46,57 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
     }
 
     fn fill_rect(&mut self, rect: Rect, color: Color) {
-        self.inner.fill_rect(self.canvas, rect, color);
+        self.be.rw().fill_rect(self.canvas, rect, color);
     }
 
     fn stroke_rect(&mut self, rect: Rect, color: Color, width: f32) {
-        self.inner.stroke_rect(self.canvas, rect, color, width);
+        self.be.rw().stroke_rect(self.canvas, rect, color, width);
     }
 
     fn draw_text(&mut self, layout: &TextLayout, origin: Point2D) {
-        self.inner.draw_text(self.canvas, layout, origin);
+        self.be.rw().draw_text(self.canvas, layout, origin);
     }
 
     fn clip_rect(&mut self, rect: Rect) {
-        self.inner.clip_rect(self.canvas, rect);
+        self.be.rw().clip_rect(self.canvas, rect);
     }
 
     fn clip_round_rect(&mut self, rect: Rect, radius: f32) {
-        self.inner.clip_round_rect(self.canvas, rect, radius);
+        self.be.rw().clip_round_rect(self.canvas, rect, radius);
     }
 
     fn clip_round_rect_per_corner(&mut self, rect: Rect, radii: [f32; 4]) {
-        self.inner
+        self.be
+            .rw()
             .clip_round_rect_per_corner(self.canvas, rect, radii);
     }
 
     fn clip_oval(&mut self, bounds: Rect) {
-        self.inner.clip_oval(self.canvas, bounds);
+        self.be.rw().clip_oval(self.canvas, bounds);
     }
 
     fn clip_polygon(&mut self, points: &[Point2D]) {
-        self.inner.clip_polygon(self.canvas, points);
+        self.be.rw().clip_polygon(self.canvas, points);
     }
 
     fn clip_svg_path_in_rect(&mut self, d: &str, rect: Rect, even_odd: bool) {
-        self.inner
+        self.be
+            .rw()
             .clip_svg_path_in_rect(self.canvas, d, rect, even_odd);
     }
 
     fn save(&mut self) {
-        let _ = self.inner.save(self.canvas);
+        let _ = self.be.rw().save(self.canvas);
     }
 
     fn push_blur_layer(&mut self, sigma: f32) {
-        self.inner.push_blur_layer(self.canvas, sigma);
+        self.be.rw().push_blur_layer(self.canvas, sigma);
         self.note_non_sampleable_layer();
     }
 
     fn push_composite_layer(&mut self, bounds: Rect, opacity: f32, mode: ImageBlendMode) {
-        self.inner
+        self.be
+            .rw()
             .push_composite_layer(self.canvas, bounds, opacity, mode);
         self.note_non_sampleable_layer();
     }
@@ -104,57 +106,64 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
     }
 
     fn push_mask_source_layer(&mut self, luminance: bool) {
-        self.inner.push_mask_source_layer(self.canvas, luminance);
+        self.be.rw().push_mask_source_layer(self.canvas, luminance);
         self.note_non_sampleable_layer();
     }
 
     fn push_blend_layer(&mut self, mode: ImageBlendMode) {
-        self.inner.push_blend_layer(self.canvas, mode);
+        self.be.rw().push_blend_layer(self.canvas, mode);
         self.note_non_sampleable_layer();
     }
 
     fn push_backdrop_blur_layer(&mut self, sigma: f32) {
-        self.inner.push_backdrop_blur_layer(self.canvas, sigma);
+        self.be.rw().push_backdrop_blur_layer(self.canvas, sigma);
         self.note_non_sampleable_layer();
     }
 
     fn restore(&mut self) {
         self.note_texture_restore();
-        self.inner.restore(self.canvas);
+        self.be.rw().restore(self.canvas);
     }
 
     fn translate(&mut self, offset: Point2D) {
-        self.inner.translate(self.canvas, offset);
+        self.be.rw().translate(self.canvas, offset);
     }
 
     fn scale(&mut self, scale: Point2D, pivot: Point2D) {
-        self.inner.scale(self.canvas, scale, pivot);
+        self.be.rw().scale(self.canvas, scale, pivot);
     }
 
     fn rotate(&mut self, radians: f32, pivot: Point2D) {
-        self.inner.rotate(self.canvas, radians, pivot);
+        self.be.rw().rotate(self.canvas, radians, pivot);
     }
 
     fn stroke_line(&mut self, from: Point2D, to: Point2D, color: Color, width: f32) {
-        self.inner.stroke_line(self.canvas, from, to, color, width);
+        self.be
+            .rw()
+            .stroke_line(self.canvas, from, to, color, width);
     }
 
     fn fill_round_rect(&mut self, rect: Rect, radius: f32, color: Color) {
-        self.inner.fill_round_rect(self.canvas, rect, radius, color);
+        self.be
+            .rw()
+            .fill_round_rect(self.canvas, rect, radius, color);
     }
 
     fn fill_round_rect_per_corner(&mut self, rect: Rect, radii: [f32; 4], color: Color) {
-        self.inner
+        self.be
+            .rw()
             .fill_round_rect_per_corner(self.canvas, rect, radii, color);
     }
 
     fn fill_drop_shadow(&mut self, rect: Rect, radius: f32, blur: f32, color: Color) {
-        self.inner
+        self.be
+            .rw()
             .fill_drop_shadow(self.canvas, rect, radius, blur, color);
     }
 
     fn stroke_round_rect(&mut self, rect: Rect, radius: f32, color: Color, width: f32) {
-        self.inner
+        self.be
+            .rw()
             .stroke_round_rect(self.canvas, rect, radius, color, width);
     }
 
@@ -165,17 +174,20 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
         color: Color,
         width: f32,
     ) {
-        self.inner
+        self.be
+            .rw()
             .stroke_round_rect_per_corner(self.canvas, rect, radii, color, width);
     }
 
     fn stroke_svg_path(&mut self, d: &str, top_left: Point2D, size: f32, color: Color, width: f32) {
-        self.inner
+        self.be
+            .rw()
             .stroke_svg_path(self.canvas, d, top_left, size, color, width);
     }
 
     fn fill_svg_path(&mut self, d: &str, top_left: Point2D, size: f32, viewbox: f32, color: Color) {
-        self.inner
+        self.be
+            .rw()
             .fill_svg_path(self.canvas, d, top_left, size, viewbox, color);
     }
 
@@ -188,7 +200,7 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
         color: Color,
         even_odd: bool,
     ) {
-        self.inner.fill_svg_path_with_fill_rule(
+        self.be.rw().fill_svg_path_with_fill_rule(
             self.canvas,
             d,
             top_left,
@@ -200,7 +212,8 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
     }
 
     fn fill_svg_path_in_rect(&mut self, d: &str, rect: Rect, color: Color) {
-        self.inner
+        self.be
+            .rw()
             .fill_svg_path_in_rect(self.canvas, d, rect, color);
     }
 
@@ -211,12 +224,14 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
         color: Color,
         even_odd: bool,
     ) {
-        self.inner
+        self.be
+            .rw()
             .fill_svg_path_in_rect_with_fill_rule(self.canvas, d, rect, color, even_odd);
     }
 
     fn stroke_svg_path_in_rect(&mut self, d: &str, rect: Rect, color: Color, width: f32) {
-        self.inner
+        self.be
+            .rw()
             .stroke_svg_path_in_rect(self.canvas, d, rect, color, width);
     }
 
@@ -228,7 +243,7 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
         angle_deg: f32,
         opacity: f32,
     ) {
-        self.inner.fill_svg_path_in_rect_linear_gradient(
+        self.be.rw().fill_svg_path_in_rect_linear_gradient(
             self.canvas,
             d,
             rect,
@@ -247,7 +262,8 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
         opacity: f32,
         even_odd: bool,
     ) {
-        self.inner
+        self.be
+            .rw()
             .fill_svg_path_in_rect_linear_gradient_with_fill_rule(
                 self.canvas,
                 d,
@@ -270,7 +286,7 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
         radius_frac: f32,
         opacity: f32,
     ) {
-        self.inner.fill_svg_path_in_rect_radial_gradient(
+        self.be.rw().fill_svg_path_in_rect_radial_gradient(
             self.canvas,
             d,
             rect,
@@ -294,7 +310,8 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
         opacity: f32,
         even_odd: bool,
     ) {
-        self.inner
+        self.be
+            .rw()
             .fill_svg_path_in_rect_radial_gradient_with_fill_rule(
                 self.canvas,
                 d,
@@ -318,7 +335,7 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
         blur: f32,
         color: Color,
     ) {
-        self.inner.fill_inner_shadow_svg_path(
+        self.be.rw().fill_inner_shadow_svg_path(
             self.canvas,
             d,
             rect,
@@ -340,7 +357,7 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
         color: Color,
         even_odd: bool,
     ) {
-        self.inner.fill_inner_shadow_svg_path_with_fill_rule(
+        self.be.rw().fill_inner_shadow_svg_path_with_fill_rule(
             self.canvas,
             d,
             rect,
@@ -353,40 +370,45 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
     }
 
     fn fill_oval(&mut self, bounds: Rect, color: Color) {
-        self.inner.fill_oval(self.canvas, bounds, color);
+        self.be.rw().fill_oval(self.canvas, bounds, color);
     }
 
     fn stroke_oval(&mut self, bounds: Rect, color: Color, width: f32) {
-        self.inner.stroke_oval(self.canvas, bounds, color, width);
+        self.be.rw().stroke_oval(self.canvas, bounds, color, width);
     }
 
     fn fill_polygon(&mut self, points: &[Point2D], color: Color) {
-        self.inner.fill_polygon(self.canvas, points, color);
+        self.be.rw().fill_polygon(self.canvas, points, color);
     }
 
     fn stroke_polygon(&mut self, points: &[Point2D], color: Color, width: f32) {
-        self.inner.stroke_polygon(self.canvas, points, color, width);
+        self.be
+            .rw()
+            .stroke_polygon(self.canvas, points, color, width);
     }
 
     fn fill_dots(&mut self, centers: &[Point2D], radius: f32, color: Color) {
-        self.inner.fill_dots(self.canvas, centers, radius, color);
+        self.be.rw().fill_dots(self.canvas, centers, radius, color);
     }
 
     fn image_decoded(&mut self, image_id: u64, encoded: &[u8], max_edge_px: u32) -> bool {
-        self.inner.image_decoded(image_id, encoded, max_edge_px)
+        self.be.rw().image_decoded(image_id, encoded, max_edge_px)
     }
 
     fn image_resident(&mut self, image_id: u64) -> bool {
-        self.inner.image_resident(image_id)
+        self.be.rw().image_resident(image_id)
     }
 
     fn draw_image_thumb(&mut self, rect: Rect, image_id: u64, jpeg: &[u8]) {
-        self.inner
+        self.be
+            .rw()
             .draw_image_thumb(self.canvas, rect, image_id, jpeg);
     }
 
     fn draw_image(&mut self, rect: Rect, image_id: u64, encoded: &[u8]) {
-        self.inner.draw_image(self.canvas, rect, image_id, encoded);
+        self.be
+            .rw()
+            .draw_image(self.canvas, rect, image_id, encoded);
     }
 
     fn draw_image_with_mode(
@@ -396,7 +418,8 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
         encoded: &[u8],
         mode: ImageDrawMode,
     ) {
-        self.inner
+        self.be
+            .rw()
             .draw_image_with_mode(self.canvas, rect, image_id, encoded, mode);
     }
 
@@ -411,7 +434,7 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
         opacity: f32,
         corner_radius: f32,
     ) {
-        self.inner.draw_image_with_options(
+        self.be.rw().draw_image_with_options(
             self.canvas,
             rect,
             image_id,
@@ -435,7 +458,7 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
         corner_radius: f32,
         transform: Option<[f32; 6]>,
     ) {
-        self.inner.draw_image_with_options_and_transform(
+        self.be.rw().draw_image_with_options_and_transform(
             self.canvas,
             rect,
             image_id,
@@ -461,7 +484,7 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
         transform: Option<[f32; 6]>,
         blend_mode: ImageBlendMode,
     ) {
-        self.inner.draw_image_with_options_transform_and_blend(
+        self.be.rw().draw_image_with_options_transform_and_blend(
             self.canvas,
             rect,
             image_id,
@@ -490,7 +513,8 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
         original_size: Option<[f32; 2]>,
         tile_scale: f32,
     ) {
-        self.inner
+        self.be
+            .rw()
             .draw_image_with_options_transform_blend_and_tile_scale(
                 self.canvas,
                 rect,
@@ -514,7 +538,8 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
         stops: &[(f32, Color)],
         opacity: f32,
     ) {
-        self.inner
+        self.be
+            .rw()
             .fill_linear_gradient_rect(self.canvas, rect, line, stops, opacity);
     }
 
@@ -526,7 +551,7 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
         angle_deg: f32,
         opacity: f32,
     ) {
-        self.inner.fill_round_rect_linear_gradient(
+        self.be.rw().fill_round_rect_linear_gradient(
             self.canvas,
             rect,
             radius,
@@ -544,10 +569,11 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
         angle_deg: f32,
         opacity: f32,
     ) {
-        let _ = self.inner.save(self.canvas);
-        self.inner
+        let _ = self.be.rw().save(self.canvas);
+        self.be
+            .rw()
             .clip_round_rect_per_corner(self.canvas, rect, radii);
-        self.inner.fill_round_rect_linear_gradient(
+        self.be.rw().fill_round_rect_linear_gradient(
             self.canvas,
             rect,
             0.0,
@@ -555,7 +581,7 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
             angle_deg,
             opacity,
         );
-        self.inner.restore(self.canvas);
+        self.be.rw().restore(self.canvas);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -569,7 +595,7 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
         radius_frac: f32,
         opacity: f32,
     ) {
-        self.inner.fill_round_rect_radial_gradient(
+        self.be.rw().fill_round_rect_radial_gradient(
             self.canvas,
             rect,
             radius,
@@ -592,10 +618,11 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
         radius_frac: f32,
         opacity: f32,
     ) {
-        let _ = self.inner.save(self.canvas);
-        self.inner
+        let _ = self.be.rw().save(self.canvas);
+        self.be
+            .rw()
             .clip_round_rect_per_corner(self.canvas, rect, radii);
-        self.inner.fill_round_rect_radial_gradient(
+        self.be.rw().fill_round_rect_radial_gradient(
             self.canvas,
             rect,
             0.0,
@@ -605,7 +632,7 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
             radius_frac,
             opacity,
         );
-        self.inner.restore(self.canvas);
+        self.be.rw().restore(self.canvas);
     }
 
     fn fill_round_rect_mesh_gradient(
@@ -617,7 +644,7 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
         colors: &[Color],
         opacity: f32,
     ) {
-        self.inner.fill_round_rect_mesh_gradient(
+        self.be.rw().fill_round_rect_mesh_gradient(
             self.canvas,
             rect,
             radius,
@@ -637,10 +664,11 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
         colors: &[Color],
         opacity: f32,
     ) {
-        let _ = self.inner.save(self.canvas);
-        self.inner
+        let _ = self.be.rw().save(self.canvas);
+        self.be
+            .rw()
             .clip_round_rect_per_corner(self.canvas, rect, radii);
-        self.inner.fill_round_rect_mesh_gradient(
+        self.be.rw().fill_round_rect_mesh_gradient(
             self.canvas,
             rect,
             0.0,
@@ -649,7 +677,7 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
             colors,
             opacity,
         );
-        self.inner.restore(self.canvas);
+        self.be.rw().restore(self.canvas);
     }
 
     fn try_fill_adaptive_contrast_mask(
@@ -659,8 +687,13 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
         uniforms: &[(&str, &[f32])],
         opacity: f32,
     ) -> bool {
-        self.inner
-            .try_fill_adaptive_contrast_mask(self.canvas, rect, mask_sksl, uniforms, opacity)
+        self.be.rw().try_fill_adaptive_contrast_mask(
+            self.canvas,
+            rect,
+            mask_sksl,
+            uniforms,
+            opacity,
+        )
     }
 
     fn fill_round_rect_shader(
@@ -672,7 +705,7 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
         opacity: f32,
         fallback: Color,
     ) {
-        self.inner.fill_round_rect_shader(
+        self.be.rw().fill_round_rect_shader(
             self.canvas,
             rect,
             radius,
@@ -692,10 +725,11 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
         opacity: f32,
         fallback: Color,
     ) {
-        let _ = self.inner.save(self.canvas);
-        self.inner
+        let _ = self.be.rw().save(self.canvas);
+        self.be
+            .rw()
             .clip_round_rect_per_corner(self.canvas, rect, radii);
-        self.inner.fill_round_rect_shader(
+        self.be.rw().fill_round_rect_shader(
             self.canvas,
             rect,
             0.0,
@@ -704,33 +738,33 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
             opacity,
             fallback,
         );
-        self.inner.restore(self.canvas);
+        self.be.rw().restore(self.canvas);
     }
 
     fn resize(&mut self, _width: u32, _height: u32) {}
 
     fn dpi_scale(&self) -> f32 {
-        self.inner.dpi_scale()
+        self.be.read(super::NativeBackend::dpi_scale)
     }
 
     fn measure_text(&mut self, text: &str, font_size: f32) -> f32 {
-        self.inner.measure_text(text, font_size)
+        self.be.rw().measure_text(text, font_size)
     }
 
     fn measure_text_weighted(&mut self, text: &str, font_size: f32, weight: u16) -> f32 {
-        self.inner.measure_text_weighted(text, font_size, weight)
+        self.be.rw().measure_text_weighted(text, font_size, weight)
     }
 
     fn text_ascent(&mut self, font_size: f32, weight: u16) -> f32 {
-        self.inner.text_ascent(font_size, weight)
+        self.be.rw().text_ascent(font_size, weight)
     }
 
     fn text_ascent_family(&mut self, font_size: f32, family: &str, weight: u16) -> f32 {
-        self.inner.text_ascent_family(font_size, family, weight)
+        self.be.rw().text_ascent_family(font_size, family, weight)
     }
 
     fn text_first_baseline(&mut self, request: &TextBaselineRequest<'_>) -> f32 {
-        self.inner.text_first_baseline(request)
+        self.be.rw().text_first_baseline(request)
     }
 
     fn measure_text_styled(
@@ -740,12 +774,13 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
         weight: u16,
         italic: bool,
     ) -> f32 {
-        self.inner
+        self.be
+            .rw()
             .measure_text_styled(text, font_size, weight, italic)
     }
 
     fn measure_text_family(&mut self, text: &str, font_size: f32, family: &str) -> f32 {
-        self.inner.measure_text_family(text, font_size, family)
+        self.be.rw().measure_text_family(text, font_size, family)
     }
 
     fn measure_text_family_styled(
@@ -756,7 +791,8 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
         weight: u16,
         italic: bool,
     ) -> f32 {
-        self.inner
+        self.be
+            .rw()
             .measure_text_family_styled(text, font_size, family, weight, italic)
     }
 }

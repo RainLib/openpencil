@@ -247,3 +247,47 @@ fn pen_fill_plan_coverage_is_texture_backed_in_offscreen_ganesh_gl() {
     assert_eq!(canvas.local_to_device_as_3x3(), matrix);
     assert_eq!(canvas.device_clip_bounds(), clip);
 }
+
+#[test]
+#[ignore = "requires accelerated macOS OpenGL for the actual generated Fill draw"]
+fn native_generated_fill_port_paints_the_editor_ring_in_offscreen_ganesh_gl() {
+    use crate::backend::{
+        frame_generated_fill::tests::{
+            assert_ring_pixels, paint_ring_scene, ring_points, FRAME_SIZE,
+        },
+        NativeFrameResources,
+    };
+    let _cgl = CurrentCgl::new();
+    let interface = gpu::gl::Interface::new_native().expect("native GL interface");
+    let mut ctx = gpu::direct_contexts::make_gl(interface, None).expect("Ganesh GL context");
+    let info = ImageInfo::new(FRAME_SIZE, ColorType::RGBA8888, AlphaType::Premul, None);
+    let mut surface = gpu::surfaces::render_target(
+        &mut ctx,
+        gpu::Budgeted::Yes,
+        &info,
+        0,
+        gpu::SurfaceOrigin::TopLeft,
+        None,
+        false,
+        false,
+    )
+    .expect("active texture-backed surface");
+    let resources = NativeFrameResources::new(NativeBackend::with_dpi(2.0));
+    paint_ring_scene(&mut surface, &resources, true);
+    let result = surface.image_snapshot();
+    assert!(result.is_texture_backed());
+    let stride = FRAME_SIZE.0 as usize * 4;
+    let mut rgba = vec![0_u8; stride * FRAME_SIZE.1 as usize];
+    assert!(result.read_pixels_with_context(
+        &mut ctx,
+        &info,
+        &mut rgba,
+        stride,
+        (0, 0),
+        CachingHint::Disallow,
+    ));
+    assert_ring_pixels(ring_points().map(|(x, y)| {
+        let i = y as usize * stride + x as usize * 4;
+        Color::from_argb(rgba[i + 3], rgba[i], rgba[i + 1], rgba[i + 2])
+    }));
+}

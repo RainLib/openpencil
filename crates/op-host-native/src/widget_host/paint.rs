@@ -206,104 +206,108 @@ impl WidgetHostNative {
             self.now_ms,
         );
         if canvas_w > 0.0 && canvas_h > 0.0 {
-            if return_camera.is_none() && self.serve_canvas_from_pan_cache(frame, canvas_rect) {
-                self.degraded_canvas_on_screen = self.pan_cache.as_ref().is_none_or(|c| !c.sharp);
-            } else {
-                self.degraded_canvas_on_screen = self.fast_interaction_active();
-                // PAINT path — the canvas reads editor state + the
-                // layout-resolved render scene (`refresh_layout_scene`).
-                // During a live pan gesture the frame is rendered once
-                // into an offscreen layer (grown by the pan-cache
-                // margin) so following pure-pan frames blit it above.
-                // Zoom ticks never build: the next tick's zoom change
-                // would invalidate the freshly built layer anyway.
-                let build_pan_cache = return_camera.is_none()
-                    && self.pan_cache_usable()
-                    && !self.last_gesture_was_zoom;
-                let cached_layer = {
-                    // Mid layout transition and/or at the timeline playhead.
-                    let draft = op_editor_ui::widgets::selection_move::canvas_selection_preview(
-                        &self.editor_state,
-                        &self.scene_cache,
-                        self.scale_gesture.as_ref(),
-                        self.move_selection.as_ref(),
-                    );
-                    let base_scene = draft
-                        .as_ref()
-                        .map_or(&self.layout_scene, |(scene, _)| scene);
-                    let transition_scene =
-                        op_editor_ui::widgets::canvas_paint_scene::canvas_paint_scene(
+            frame.with_generated_fills(|frame| {
+                if return_camera.is_none() && self.serve_canvas_from_pan_cache(frame, canvas_rect) {
+                    self.degraded_canvas_on_screen =
+                        self.pan_cache.as_ref().is_none_or(|c| !c.sharp);
+                } else {
+                    self.degraded_canvas_on_screen = self.fast_interaction_active();
+                    // PAINT path — the canvas reads editor state + the
+                    // layout-resolved render scene (`refresh_layout_scene`).
+                    // During a live pan gesture the frame is rendered once
+                    // into an offscreen layer (grown by the pan-cache
+                    // margin) so following pure-pan frames blit it above.
+                    // Zoom ticks never build: the next tick's zoom change
+                    // would invalidate the freshly built layer anyway.
+                    let build_pan_cache = return_camera.is_none()
+                        && self.pan_cache_usable()
+                        && !self.last_gesture_was_zoom;
+                    let cached_layer = {
+                        // Mid layout transition and/or at the timeline playhead.
+                        let draft = op_editor_ui::widgets::selection_move::canvas_selection_preview(
                             &self.editor_state,
-                            base_scene,
-                            self.layout_transition.as_ref().filter(|_| draft.is_none()),
-                            self.now_ms,
+                            &self.scene_cache,
+                            self.scale_gesture.as_ref(),
+                            self.move_selection.as_ref(),
                         );
-                    let canvas_scene = transition_scene.as_ref().unwrap_or(base_scene);
-                    let mut canvas = CanvasViewport::from_editor(&self.editor_state, canvas_scene);
-                    canvas.set_move_layout_stable(self.move_layout_is_stable());
-                    if let Some(camera) = return_camera {
-                        canvas.set_presentation_return_camera(camera);
-                    }
-                    canvas.set_professional_paint_details(
-                        draft.as_ref().map_or(&self.scene_cache, |(_, cache)| cache),
-                    );
-                    canvas.now_ms = self.now_ms;
-                    canvas.fast_interaction = self.canvas_fast_interaction_active();
-                    canvas.set_node_drag_active(
-                        self.node_drag.as_ref().is_some_and(|drag| drag.moved)
-                            || self
-                                .move_selection
-                                .as_ref()
-                                .is_some_and(|g| g.hiding_selection(&self.editor_state)),
-                    );
-                    canvas.set_node_drag_overlay(self.node_drag_overlay_for_paint());
-                    let mut rendered_layer = None;
-                    if build_pan_cache {
-                        use super::canvas_pan_cache::PAN_CACHE_MARGIN as M;
-                        let expanded = Rect {
-                            origin: Point2D::new(
-                                canvas_rect.origin.x - M,
-                                canvas_rect.origin.y - M,
-                            ),
-                            size: Point2D::new(
-                                canvas_rect.size.x + M * 2.0,
-                                canvas_rect.size.y + M * 2.0,
-                            ),
-                        };
-                        // The +M pan offset cancels the -M rect shift so
-                        // the doc↔logical mapping matches an on-window
-                        // paint exactly.
-                        canvas.offset_paint_origin(M, M);
-                        rendered_layer = frame.render_offscreen_layer(canvas_rect, M, |off| {
-                            let mut cx = PaintCx { backend: off };
-                            canvas.paint(&mut cx, expanded);
-                        });
-                        if rendered_layer.is_none() {
-                            // Offscreen allocation failed — restore the
-                            // mapping and paint directly.
-                            canvas.offset_paint_origin(-M, -M);
+                        let base_scene = draft
+                            .as_ref()
+                            .map_or(&self.layout_scene, |(scene, _)| scene);
+                        let transition_scene =
+                            op_editor_ui::widgets::canvas_paint_scene::canvas_paint_scene(
+                                &self.editor_state,
+                                base_scene,
+                                self.layout_transition.as_ref().filter(|_| draft.is_none()),
+                                self.now_ms,
+                            );
+                        let canvas_scene = transition_scene.as_ref().unwrap_or(base_scene);
+                        let mut canvas =
+                            CanvasViewport::from_editor(&self.editor_state, canvas_scene);
+                        canvas.set_move_layout_stable(self.move_layout_is_stable());
+                        if let Some(camera) = return_camera {
+                            canvas.set_presentation_return_camera(camera);
                         }
+                        canvas.set_professional_paint_details(
+                            draft.as_ref().map_or(&self.scene_cache, |(_, cache)| cache),
+                        );
+                        canvas.now_ms = self.now_ms;
+                        canvas.fast_interaction = self.canvas_fast_interaction_active();
+                        canvas.set_node_drag_active(
+                            self.node_drag.as_ref().is_some_and(|drag| drag.moved)
+                                || self
+                                    .move_selection
+                                    .as_ref()
+                                    .is_some_and(|g| g.hiding_selection(&self.editor_state)),
+                        );
+                        canvas.set_node_drag_overlay(self.node_drag_overlay_for_paint());
+                        let mut rendered_layer = None;
+                        if build_pan_cache {
+                            use super::canvas_pan_cache::PAN_CACHE_MARGIN as M;
+                            let expanded = Rect {
+                                origin: Point2D::new(
+                                    canvas_rect.origin.x - M,
+                                    canvas_rect.origin.y - M,
+                                ),
+                                size: Point2D::new(
+                                    canvas_rect.size.x + M * 2.0,
+                                    canvas_rect.size.y + M * 2.0,
+                                ),
+                            };
+                            // The +M pan offset cancels the -M rect shift so
+                            // the doc↔logical mapping matches an on-window
+                            // paint exactly.
+                            canvas.offset_paint_origin(M, M);
+                            rendered_layer = frame.render_offscreen_layer(canvas_rect, M, |off| {
+                                let mut cx = PaintCx { backend: off };
+                                canvas.paint(&mut cx, expanded);
+                            });
+                            if rendered_layer.is_none() {
+                                // Offscreen allocation failed — restore the
+                                // mapping and paint directly.
+                                canvas.offset_paint_origin(-M, -M);
+                            }
+                        }
+                        if rendered_layer.is_none() {
+                            let mut cx = PaintCx {
+                                backend: &mut *frame,
+                            };
+                            canvas.paint(&mut cx, canvas_rect);
+                        }
+                        rendered_layer
+                    };
+                    if let Some(mut surface) = cached_layer {
+                        use super::canvas_pan_cache::PAN_CACHE_MARGIN;
+                        frame.draw_offscreen_layer(
+                            &surface.image_snapshot(),
+                            canvas_rect,
+                            PAN_CACHE_MARGIN,
+                            Point2D::new(0.0, 0.0),
+                        );
+                        let raster_generation = frame.raster_generation();
+                        self.store_pan_cache(surface, canvas_rect, dpi, raster_generation);
                     }
-                    if rendered_layer.is_none() {
-                        let mut cx = PaintCx {
-                            backend: &mut *frame,
-                        };
-                        canvas.paint(&mut cx, canvas_rect);
-                    }
-                    rendered_layer
-                };
-                if let Some(mut surface) = cached_layer {
-                    use super::canvas_pan_cache::PAN_CACHE_MARGIN;
-                    frame.draw_offscreen_layer(
-                        &surface.image_snapshot(),
-                        canvas_rect,
-                        PAN_CACHE_MARGIN,
-                        Point2D::new(0.0, 0.0),
-                    );
-                    let raster_generation = frame.raster_generation();
-                    self.store_pan_cache(surface, canvas_rect, dpi, raster_generation);
                 }
-            }
+            });
         }
 
         self.paint_prototype_links(frame, (viewport_width, viewport_height));

@@ -13,6 +13,7 @@ use skia_safe::{
     image_filters, BlendMode, Color, Color4f, ColorFilter, FilterMode, IPoint, IRect, Image,
     ImageInfo, Matrix, MipmapMode, Paint, RoundOut, SamplingOptions, Surface, TileMode,
 };
+use std::{cell::RefCell, rc::Rc};
 
 #[path = "frame_texture_shadow.rs"]
 mod shadow;
@@ -20,10 +21,10 @@ mod shadow;
 pub(super) struct TextureTarget {
     // Skia's ref-counted handle to the surface that owns this frame's canvas.
     // Keep the handle and the canvas together in the synchronous callback.
-    surface: Surface,
+    surface: RefCell<Surface>,
     parent_pixels: Option<Image>,
     origin_in_parent: IPoint,
-    legacy_layers: Vec<usize>,
+    legacy_layers: RefCell<Vec<usize>>,
     #[cfg(feature = "raster-trace")]
     trace: Option<crate::raster_trace::Layer>,
 }
@@ -59,7 +60,7 @@ impl NativeFrameBackend<'_> {
             return false;
         };
         let parent_pixels = if layer.backdrop {
-            self.texture.as_mut().and_then(TextureTarget::snapshot)
+            self.texture.as_deref().and_then(TextureTarget::snapshot)
         } else {
             None
         };
@@ -74,16 +75,16 @@ impl NativeFrameBackend<'_> {
         let parent_matrix = ctm;
         ctm.post_translate((-(origin.x as f32), -(origin.y as f32)));
         let target = TextureTarget {
-            surface: offscreen.clone(),
+            surface: RefCell::new(offscreen.clone()),
             parent_pixels,
             origin_in_parent: origin,
-            legacy_layers: Vec::new(),
+            legacy_layers: RefCell::new(Vec::new()),
             #[cfg(feature = "raster-trace")]
             trace: None,
         };
         #[cfg(feature = "raster-trace")]
         let trace_id;
-        {
+        let target = {
             let canvas = offscreen.canvas();
             canvas.clear(Color::TRANSPARENT);
             canvas.set_matrix(&ctm.into());
@@ -101,15 +102,22 @@ impl NativeFrameBackend<'_> {
                     ..target
                 }
             };
-            let mut capture = NativeFrameBackend {
-                inner: self.inner,
-                canvas,
-                texture: Some(target),
-            };
-            paint(&mut capture);
+            Rc::new(target)
+        };
+        {
+            // Actual color captures get their own scope. The mask's
+            // independent source is never an editor Fill target.
+            let color = matches!(layer.composite, TextureComposite::Color { .. });
+            let mut capture = self.on_compatible_surface(&mut offscreen, Some(target), color);
+            capture.with_generated_fills(|frame| paint(frame));
             #[cfg(feature = "raster-trace")]
             if let Some(trace_id) = trace_id {
-                crate::raster_trace::canvas("layer-end", trace_id, canvas, serde_json::Value::Null);
+                crate::raster_trace::canvas(
+                    "layer-end",
+                    trace_id,
+                    capture.canvas,
+                    serde_json::Value::Null,
+                );
             }
         }
         if let Some(image) = offscreen.image_snapshot_with_bounds(IRect::from_size(region.size())) {
@@ -154,24 +162,28 @@ impl NativeFrameBackend<'_> {
     }
 
     pub(super) fn note_non_sampleable_layer(&mut self) {
-        if let Some(target) = self.texture.as_mut() {
-            target.legacy_layers.push(self.canvas.save_count());
+        if let Some(target) = self.texture.as_deref() {
+            target
+                .legacy_layers
+                .borrow_mut()
+                .push(self.canvas.save_count());
         }
     }
 
     pub(super) fn note_texture_restore(&mut self) {
-        if let Some(target) = self.texture.as_mut() {
-            if target.legacy_layers.last() == Some(&self.canvas.save_count()) {
-                target.legacy_layers.pop();
+        if let Some(target) = self.texture.as_deref() {
+            let mut layers = target.legacy_layers.borrow_mut();
+            if layers.last() == Some(&self.canvas.save_count()) {
+                layers.pop();
             }
         }
     }
 
     pub(super) fn draw_captured_shader(&mut self, pass: &TextureShader<'_>) -> bool {
-        let Some(target) = self.texture.as_mut() else {
+        let Some(target) = self.texture.as_deref() else {
             return false;
         };
-        if !target.legacy_layers.is_empty() {
+        if !target.legacy_layers.borrow().is_empty() {
             return false;
         }
         let local = Matrix::scale_translate(
@@ -209,7 +221,7 @@ impl NativeFrameBackend<'_> {
                     (target.parent_pixels.clone(), parent.invert())
                 }
                 TextureInput::Image(id) => {
-                    let Some(image) = self.inner.raster_image(id) else {
+                    let Some(image) = self.be.rw().raster_image(id) else {
                         return false;
                     };
                     let matrix = Matrix::scale((
@@ -289,7 +301,8 @@ impl NativeFrameBackend<'_> {
             &bound
         };
         let Some(shader) = self
-            .inner
+            .be
+            .rw()
             .build_texture_shader(pass.sksl, uniforms, children, &local)
         else {
             return false;
@@ -320,7 +333,7 @@ impl NativeFrameBackend<'_> {
     }
 
     pub(super) fn filter_texture_layer(&mut self, bounds: Rect, filter: TextureFilter) {
-        let Some(target) = self.texture.as_mut() else {
+        let Some(target) = self.texture.as_deref() else {
             return;
         };
         let ctm = self.canvas.local_to_device_as_3x3();
@@ -348,7 +361,7 @@ impl NativeFrameBackend<'_> {
                 if blend_mode != ImageBlendMode::Normal
                     && source.as_ref().is_some_and(|source| {
                         shadow::blend(
-                            self.inner,
+                            &mut self.be.rw(),
                             self.canvas,
                             bounds,
                             target,
@@ -396,13 +409,21 @@ impl NativeFrameBackend<'_> {
 }
 
 impl TextureTarget {
-    fn snapshot(&mut self) -> Option<Image> {
+    pub(super) fn snapshot(&self) -> Option<Image> {
         // A Surface snapshot cannot read an outstanding SkCanvas saveLayer.
         // Only sample explicit, owned surfaces, never a lower pending layer.
-        if !self.legacy_layers.is_empty() {
+        if !self.legacy_layers.borrow().is_empty() {
             return None;
         }
-        self.surface
-            .image_snapshot_with_bounds(IRect::from_wh(self.surface.width(), self.surface.height()))
+        let mut surface = self.surface.try_borrow_mut().ok()?;
+        let dimensions = IRect::from_wh(surface.width(), surface.height());
+        surface.image_snapshot_with_bounds(dimensions)
+    }
+
+    pub(super) fn backdrop(&self) -> Option<(Image, IPoint)> {
+        if !self.legacy_layers.borrow().is_empty() {
+            return None;
+        }
+        Some((self.parent_pixels.as_ref()?.clone(), self.origin_in_parent))
     }
 }

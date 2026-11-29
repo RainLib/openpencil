@@ -198,9 +198,14 @@ impl SharedSkiaContext {
         F: FnOnce(&skia_safe::Canvas, &glow::Context),
     {
         tracing::trace!("with_frame");
+        self.with_surface_frame(|surface, glow| f(surface.canvas(), glow));
+    }
+
+    /// Give the synchronous editor frame access to the actual Skia
+    /// surface. The context remains its owner through present/resize.
+    pub fn with_surface_frame(&mut self, f: impl FnOnce(&mut skia_safe::Surface, &glow::Context)) {
         if let (Some(surface), Some(glow)) = (self.surface.as_mut(), self.glow_handle.as_ref()) {
-            let canvas = surface.canvas();
-            f(canvas, glow.as_ref());
+            f(surface, glow.as_ref());
         }
     }
 

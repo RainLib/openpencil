@@ -61,11 +61,7 @@ fn paint(
     canvas.clear(skia_safe::Color::TRANSPARENT);
     canvas.scale((dpi, dpi));
     let mut backend = NativeBackend::with_dpi(dpi);
-    let mut frame = NativeFrameBackend {
-        inner: &mut backend,
-        canvas,
-        texture: None,
-    };
+    let mut frame = NativeFrameBackend::new(&mut backend, canvas);
     texture(&mut frame, None, false, |be| {
         be.fill_rect(
             Rect::xywh(23.0, 25.0, 26.0, 42.0),

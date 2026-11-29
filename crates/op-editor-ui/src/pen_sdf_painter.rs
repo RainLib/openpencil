@@ -93,12 +93,30 @@ pub fn with_generated_fill_painter<R>(
     painter: Rc<dyn GeneratedFillPainter>,
     paint: impl FnOnce(&mut dyn RenderBackend) -> R,
 ) -> R {
-    let scope = (camera_dpr.is_finite() && camera_dpr > 0.0).then_some(Scope {
+    with_scope(make_scope(active, camera_dpr, painter), || paint(active))
+}
+
+/// As above, preserving the host's concrete painter type for its own
+/// paint callback. The capability still binds to that exact painter.
+pub fn with_typed_generated_fill_painter<T: RenderBackend, R>(
+    active: &mut T,
+    camera_dpr: f32,
+    painter: Rc<dyn GeneratedFillPainter>,
+    paint: impl FnOnce(&mut T) -> R,
+) -> R {
+    with_scope(make_scope(active, camera_dpr, painter), || paint(active))
+}
+
+fn make_scope(
+    active: &dyn RenderBackend,
+    camera_dpr: f32,
+    painter: Rc<dyn GeneratedFillPainter>,
+) -> Option<Scope> {
+    (camera_dpr.is_finite() && camera_dpr > 0.0).then_some(Scope {
         target: target_id(active),
         camera_dpr,
         painter,
-    });
-    with_scope(scope, || paint(active))
+    })
 }
 
 /// Do not accidentally use a parent's host handles during a nested capture.

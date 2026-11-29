@@ -69,6 +69,7 @@ pub(super) fn jian_color_to_color4f(c: Color) -> skia_safe::Color4f {
 // methods are added to `NativeBackend` via a sibling `impl` block.
 mod adaptive_contrast;
 mod caches;
+mod generated_fill;
 mod gradient;
 mod image;
 mod image_diagnostics;

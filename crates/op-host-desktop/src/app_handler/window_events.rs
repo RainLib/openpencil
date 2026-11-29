@@ -175,7 +175,7 @@ impl DesktopApp {
     pub(super) fn on_scale_factor_changed(&mut self, scale_factor: f64) {
         self.dpi = scale_factor as f32;
         if let Some(backend) = self.backend.as_mut() {
-            backend.set_dpi(scale_factor as f32);
+            backend.backend_mut().set_dpi(scale_factor as f32);
         }
         // Logical = physical / dpi; refresh to keep input + paint coords in sync after a DPI flip.
         if let Some(window) = self.window.as_ref() {

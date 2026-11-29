@@ -128,10 +128,10 @@ mod window_resize;
 mod window_state;
 mod workspace_phase;
 
-use op_host_native::{NativeBackend, SharedSkiaContext, SharedSkiaError, WidgetHostNative};
+use op_host_native::{NativeFrameResources, SharedSkiaContext, SharedSkiaError, WidgetHostNative};
 use std::ffi::OsStr;
 use std::path::PathBuf;
-use std::time::Instant;
+use std::{rc::Rc, time::Instant};
 use winit::event_loop::{ControlFlow, EventLoop, EventLoopProxy};
 use winit::window::Window;
 
@@ -189,7 +189,7 @@ struct DesktopApp {
     /// incoming action requests. `None` until the window is created.
     a11y: Option<a11y::DesktopA11y>,
     ctx: Option<SharedSkiaContext>,
-    backend: Option<NativeBackend>,
+    backend: Option<Rc<NativeFrameResources>>,
     host: WidgetHostNative,
     /// Cached LOGICAL viewport size (refreshed on Resumed + Resized).
     viewport_width: f32,

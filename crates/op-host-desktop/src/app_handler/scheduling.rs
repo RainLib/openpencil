@@ -3,7 +3,9 @@
 //! 800-line cap; pure code motion, no behavior change.
 
 use crate::{figma_import_session, git_jobs, DesktopApp, INITIAL_VIEWPORT_H, INITIAL_VIEWPORT_W};
-use op_host_native::{NativeBackend, ProviderError, SharedSkiaContext, SharedSkiaError};
+use op_host_native::{
+    NativeBackend, NativeFrameResources, ProviderError, SharedSkiaContext, SharedSkiaError,
+};
 use std::time::{Duration, Instant};
 use winit::event::StartCause;
 use winit::event_loop::{ActiveEventLoop, ControlFlow};
@@ -241,7 +243,7 @@ impl DesktopApp {
             Ok(ctx) => {
                 self.dpi = dpi;
                 self.ctx = Some(ctx);
-                self.backend = Some(NativeBackend::with_dpi(dpi));
+                self.backend = Some(NativeFrameResources::new(NativeBackend::with_dpi(dpi)));
                 true
             }
             Err(err) if render_surface_not_ready(&err) => {

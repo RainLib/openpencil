@@ -6,15 +6,17 @@
 //! 800-line cap.
 
 use super::frame_backend::*;
+use super::frame_resources::FrameRenderer;
 use super::NativeBackend;
 use op_editor_ui::{Point2D, Rect};
 
 impl<'a> NativeFrameBackend<'a> {
     pub fn new(inner: &'a mut NativeBackend, canvas: &'a skia_safe::Canvas) -> Self {
         Self {
-            inner,
+            be: FrameRenderer::Borrowed(inner),
             canvas,
             texture: None,
+            generated_fill: None,
         }
     }
 
@@ -23,7 +25,7 @@ impl<'a> NativeFrameBackend<'a> {
     /// (blur-up placeholder → full-resolution image) is not served
     /// stale forever.
     pub fn raster_generation(&self) -> u64 {
-        self.inner.raster_generation()
+        self.be.read(NativeBackend::raster_generation)
     }
 
     /// Render `f` into an offscreen surface covering `rect` grown by
@@ -38,7 +40,7 @@ impl<'a> NativeFrameBackend<'a> {
         margin: f32,
         f: impl FnOnce(&mut NativeFrameBackend<'_>),
     ) -> Option<skia_safe::Surface> {
-        let dpi = self.inner.dpi_scale();
+        let dpi = self.be.read(NativeBackend::dpi_scale);
         let w = ((rect.size.x + margin * 2.0) * dpi).ceil() as i32;
         let h = ((rect.size.y + margin * 2.0) * dpi).ceil() as i32;
         if w <= 0 || h <= 0 {
@@ -63,7 +65,7 @@ impl<'a> NativeFrameBackend<'a> {
         clip: Option<Rect>,
         f: impl FnOnce(&mut NativeFrameBackend<'_>),
     ) {
-        let dpi = self.inner.dpi_scale();
+        let dpi = self.be.read(NativeBackend::dpi_scale);
         let offscreen = surface.canvas();
         let save = offscreen.save();
         offscreen.reset_matrix();
@@ -76,11 +78,11 @@ impl<'a> NativeFrameBackend<'a> {
                 Some(true),
             );
         }
-        {
-            let mut sub = NativeFrameBackend::new(self.inner, offscreen);
-            f(&mut sub);
-        }
-        offscreen.restore_to_count(save);
+        // Only editor pan captures run while the parent scene port is
+        // entered. Thumbnail and other bare-canvas callers stay unbound.
+        let mut sub = self.on_compatible_surface(surface, None, true);
+        sub.with_generated_fills(f);
+        sub.canvas.restore_to_count(save);
     }
 
     /// Blit an offscreen layer produced by

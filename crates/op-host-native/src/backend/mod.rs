@@ -9,12 +9,15 @@
 //! the OP `RenderBackend` trait gets a real impl.
 
 mod frame_backend;
+mod frame_generated_fill;
 mod frame_offscreen;
 pub mod frame_pen_sdf;
+mod frame_resources;
 mod frame_texture;
 pub mod skia;
 
 pub use frame_backend::NativeFrameBackend;
+pub use frame_resources::NativeFrameResources;
 pub use skia::{
     begin_image_paint_diagnostics, decode_raster, decode_raster_capped,
     end_image_paint_diagnostics, enumerate_system_font_families, image_paint_diagnostics_snapshot,

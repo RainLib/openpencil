@@ -2,24 +2,28 @@
 //! `main.rs` to keep that file under the 800-line cap.
 
 use op_editor_ui::{Color, Point2D, Rect, RenderBackend};
-use op_host_native::{NativeBackend, NativeFrameBackend, SharedSkiaContext, WidgetHostNative};
+use op_host_native::{
+    NativeFrameBackend, NativeFrameResources, SharedSkiaContext, WidgetHostNative,
+};
+use std::rc::Rc;
 
 /// Paint pass — clear, scale by DPI, dispatch to the widget host,
 /// present the GL surface.
 pub fn paint(
     ctx: &mut SharedSkiaContext,
-    backend: &mut NativeBackend,
+    backend: &Rc<NativeFrameResources>,
     host: &mut WidgetHostNative,
     viewport_width: f32,
     viewport_height: f32,
     dpi: f32,
 ) {
     ctx.begin_frame();
-    ctx.with_frame(|canvas, _glow| {
+    ctx.with_surface_frame(|surface, _glow| {
+        let canvas = surface.canvas();
         canvas.clear(skia_safe::Color::BLACK);
         canvas.reset_matrix();
         canvas.scale((dpi, dpi));
-        let mut frame = NativeFrameBackend::new(backend, canvas);
+        let mut frame = NativeFrameBackend::from_surface(backend, surface);
         frame.fill_rect(
             Rect {
                 origin: Point2D::new(0.0, 0.0),
