@@ -28,6 +28,20 @@ impl WidgetHostNative {
     }
 
     pub fn cursor_hint(&self, x: f32, y: f32, viewport_w: f32, viewport_h: f32) -> CursorHint {
+        if self.linked_library_locate_owns_input() {
+            return if op_editor_ui::widgets::left_assets_panel::locate_dialog::pointer_on_button(
+                &self.editor_state,
+                self.document_epoch(),
+                self.now_ms,
+                viewport_w,
+                viewport_h,
+                Point2D::new(x, y),
+            ) {
+                CursorHint::Pointer
+            } else {
+                CursorHint::Default
+            };
+        }
         if self.preview_active() {
             return if self
                 .presentation_shell(viewport_w, viewport_h)

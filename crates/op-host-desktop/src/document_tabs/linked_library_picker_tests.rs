@@ -7,6 +7,9 @@ use op_editor_ui::workspace_accessibility::{COMPONENTS_TAB_ID, LIBRARIES_TAB_ID}
 
 use super::*;
 
+#[path = "linked_library_locate_tests.rs"]
+mod locate;
+
 const W: f32 = 1280.0;
 const H: f32 = 1130.0;
 const CONSUMER: &[u8] = br#"{

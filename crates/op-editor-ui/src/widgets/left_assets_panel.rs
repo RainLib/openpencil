@@ -5,7 +5,9 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 
 use op_editor_core::editor_ui_state::left_assets::ComponentOrigin;
 #[cfg(not(target_arch = "wasm32"))]
-use op_editor_core::editor_ui_state::left_assets::{LeftAssetsState, LinkedLibraryPickScope};
+use op_editor_core::editor_ui_state::left_assets::{
+    LeftAssetsState, LinkedLibraryPickScope, MissingLinkedLibrary,
+};
 use op_editor_core::{EditorState, LeftPanelTab, PenNodeExt};
 
 use super::{draw_icon, Icon, PaintCx};
@@ -19,7 +21,11 @@ pub use input::{
 #[cfg(not(target_arch = "wasm32"))]
 mod linked;
 #[cfg(not(target_arch = "wasm32"))]
-pub use linked::link_picker_at;
+pub use linked::{
+    file_name as linked_library_file_name, link_picker_at, linked_picker_surface_available,
+};
+#[cfg(not(target_arch = "wasm32"))]
+pub mod locate_dialog;
 mod placement;
 pub use placement::{paint_drop_target, track_component_placement};
 mod semantic;
@@ -78,6 +84,12 @@ enum Item {
     Origin(ComponentOrigin),
     #[cfg(not(target_arch = "wasm32"))]
     LinkedLibrary(String),
+    #[cfg(not(target_arch = "wasm32"))]
+    MissingLibrary {
+        alias: String,
+        relative_uri: String,
+        target: Option<MissingLinkedLibrary>,
+    },
     Kit(String),
     Browse,
     Import,
@@ -96,6 +108,8 @@ impl Item {
             Self::Origin(ComponentOrigin::Linked(target)) => linked::row_id(false, target),
             #[cfg(not(target_arch = "wasm32"))]
             Self::LinkedLibrary(_) => return None,
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::MissingLibrary { target, .. } => linked::missing_row_id(target.as_ref()?),
             Self::Kit(id) => row_id(true, id),
         })
     }
@@ -107,7 +121,7 @@ impl Item {
             Self::LinkedHeading(_) => return None,
             Self::Browse | Self::Kit(_) => Icon::Library,
             #[cfg(not(target_arch = "wasm32"))]
-            Self::LinkedLibrary(_) => Icon::Library,
+            Self::LinkedLibrary(_) | Self::MissingLibrary { .. } => Icon::Library,
             Self::Import => Icon::Upload,
             Self::Origin(_) => Icon::Component,
         })
@@ -126,6 +140,20 @@ impl Item {
 
     fn is_heading(&self) -> bool {
         matches!(self, Self::Heading) || self.is_link_picker()
+    }
+
+    fn is_native_picker_target(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        if matches!(
+            self,
+            Self::MissingLibrary {
+                target: Some(_),
+                ..
+            }
+        ) {
+            return true;
+        }
+        self.is_link_picker()
     }
 }
 
@@ -451,6 +479,19 @@ pub fn paint(
             if in_scope && ui.focus == Some(id) && ui.keyboard_focus {
                 crate::workspace_accessibility::paint_focus(cx.backend, target, 6.0, theme);
             }
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if matches!(row.item, Item::MissingLibrary { .. }) {
+            let size = 12.0_f32.min(rect.size.x * 0.2);
+            draw_icon(
+                cx.backend,
+                Icon::AlertTriangle,
+                rect.origin + Point2D::new(rect.size.x - size - 6.0, (rect.size.y - size) * 0.5),
+                size,
+                theme.destructive,
+                1.4,
+            );
+            trailing = size + 12.0;
         }
         let (inset, ink, weight) = if let Some(icon) = row.item.icon() {
             let size = 15.0_f32.min(rect.size.x * 0.25);

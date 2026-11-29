@@ -18,6 +18,26 @@ pub(super) fn picker_id(scope: LinkedLibraryPickScope) -> u64 {
     HIT_PREFIX | bit | (scope.ticket & (bit - 1))
 }
 
+pub(super) fn missing_row_id(target: &MissingLinkedLibrary) -> u64 {
+    let mut hash = DefaultHasher::new();
+    target.hash(&mut hash);
+    let bit = LeftAssetsState::LOCATE_LIBRARY_ROW_BIT;
+    HIT_PREFIX | bit | (hash.finish() & (bit - 1))
+}
+
+pub fn file_name(relative_uri: &str) -> &str {
+    relative_uri
+        .rsplit(['/', '\\'])
+        .find(|part| !part.is_empty())
+        .unwrap_or(relative_uri)
+}
+
+pub fn linked_picker_surface_available(state: &EditorState, now: u64) -> bool {
+    available(state, now)
+        && state.editor_ui.slides_panel.tab == LeftPanelTab::Libraries
+        && linked_library_pick_allowed(state)
+}
+
 /// Skip blur-committing drafts for this target without changing the order
 /// in which higher overlays receive the native press.
 pub fn link_picker_at(
@@ -28,21 +48,23 @@ pub fn link_picker_at(
     h: f32,
     now: u64,
 ) -> bool {
-    if state.editor_ui.slides_panel.tab != LeftPanelTab::Libraries
-        || !available(state, now)
+    if !available(state, now)
+        || state.editor_ui.slides_panel.tab != LeftPanelTab::Libraries
         || !owns_point(state, point, w, h)
     {
         return false;
     }
-    let Some(scope) = state
-        .editor_ui
-        .left_assets
-        .link_picker(state.document_generation())
-    else {
-        return false;
-    };
-    scope.document_epoch == epoch
-        && Panel::resolve(state, w, h).and_then(|panel| panel.hit(point)) == Some(picker_id(scope))
+    Panel::resolve(state, w, h).is_some_and(|panel| {
+        if panel.missing_library_at(point) {
+            return true;
+        }
+        panel.hit(point).is_some_and(|id| {
+            panel.rows.iter().any(|row| {
+                matches!(row.item, Item::LinkedHeading(scope) if scope.document_epoch == epoch)
+                    && row.item.id() == Some(id)
+            })
+        })
+    })
 }
 
 fn libraries(state: &EditorState) -> &[LinkedAssetLibrary] {
@@ -57,6 +79,13 @@ fn label(library: &LinkedAssetLibrary) -> String {
 }
 
 impl Panel {
+    pub(super) fn missing_library_at(&self, point: Point2D) -> bool {
+        contains(self.list, point)
+            && self.visible_rows().any(|(row, rect)| {
+                matches!(row.item, Item::MissingLibrary { .. }) && contains(rect, point)
+            })
+    }
+
     pub(super) fn linked_components(&mut self, state: &EditorState, terms: &str) {
         for library in libraries(state).iter().filter(|library| library.available) {
             let label = label(library);
@@ -105,16 +134,27 @@ impl Panel {
             None,
         );
         for library in libraries {
-            let detail = if library.available {
-                library.components.len().to_string()
+            if library.available {
+                self.push(
+                    Item::LinkedLibrary(library.alias.clone()),
+                    label(library),
+                    Some(library.components.len().to_string()),
+                );
             } else {
-                t(state, "leftAssets.unavailableLibrary").to_owned()
-            };
-            self.push(
-                Item::LinkedLibrary(library.alias.clone()),
-                label(library),
-                Some(detail),
-            );
+                self.push(
+                    Item::MissingLibrary {
+                        alias: library.alias.clone(),
+                        relative_uri: library.relative_uri.clone(),
+                        target: picker.map(|scope| MissingLinkedLibrary {
+                            scope,
+                            alias: library.alias.clone(),
+                            relative_uri: library.relative_uri.clone(),
+                        }),
+                    },
+                    file_name(&library.relative_uri),
+                    None,
+                );
+            }
         }
     }
 }

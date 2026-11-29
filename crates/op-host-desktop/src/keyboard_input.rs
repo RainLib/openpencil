@@ -15,6 +15,33 @@ impl DesktopApp {
     /// `KeyboardInput` event in `app_handler.rs`.
     pub(crate) fn handle_key_pressed(&mut self, logical_key: &Key, text: Option<&str>) {
         use op_editor_core::ReorderDirection;
+        let navigation_key = match logical_key {
+            Key::Character(value) => value.as_str(),
+            Key::Named(NamedKey::ArrowUp) => "ArrowUp",
+            Key::Named(NamedKey::ArrowDown) => "ArrowDown",
+            Key::Named(NamedKey::ArrowLeft) => "ArrowLeft",
+            Key::Named(NamedKey::ArrowRight) => "ArrowRight",
+            Key::Named(NamedKey::Enter) => "Enter",
+            Key::Named(NamedKey::Tab) => "Tab",
+            Key::Named(NamedKey::Escape) => "Escape",
+            Key::Named(NamedKey::Home) => "Home",
+            Key::Named(NamedKey::End) => "End",
+            Key::Named(NamedKey::Backspace) => "Backspace",
+            Key::Named(NamedKey::Delete) => "Delete",
+            Key::Named(NamedKey::Space) => " ",
+            _ => "",
+        };
+        if self.host.linked_library_locate_owns_input() {
+            self.host.apply_editor_navigation_key(
+                navigation_key,
+                "",
+                text,
+                (self.zoom_modifier, self.shift_modifier, self.alt_modifier),
+                false,
+            );
+            self.request_redraw(true);
+            return;
+        }
         // A presentation claims its keys before the editor table below —
         // several of them (Backspace, Enter, Home, End, Space) have an
         // earlier arm there that would otherwise win. See
@@ -32,22 +59,6 @@ impl DesktopApp {
             self.request_redraw(true);
             return;
         }
-        let navigation_key = match logical_key {
-            Key::Character(value) => value.as_str(),
-            Key::Named(NamedKey::ArrowUp) => "ArrowUp",
-            Key::Named(NamedKey::ArrowDown) => "ArrowDown",
-            Key::Named(NamedKey::ArrowLeft) => "ArrowLeft",
-            Key::Named(NamedKey::ArrowRight) => "ArrowRight",
-            Key::Named(NamedKey::Enter) => "Enter",
-            Key::Named(NamedKey::Tab) => "Tab",
-            Key::Named(NamedKey::Escape) => "Escape",
-            Key::Named(NamedKey::Home) => "Home",
-            Key::Named(NamedKey::End) => "End",
-            Key::Named(NamedKey::Backspace) => "Backspace",
-            Key::Named(NamedKey::Delete) => "Delete",
-            Key::Named(NamedKey::Space) => " ",
-            _ => "",
-        };
         let pinned_footer_activation = matches!(navigation_key, "Enter" | " ")
             && self
                 .host

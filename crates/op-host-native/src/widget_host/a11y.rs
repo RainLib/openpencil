@@ -10,6 +10,7 @@
 
 use super::WidgetHostNative;
 use op_editor_ui::accessibility_regions::{self as a11y_regions, RegionPlacement};
+use op_editor_ui::widgets::left_assets_panel::locate_dialog;
 use op_editor_ui::widgets::presentation_shell::accessibility as play_a11y;
 use op_preview_core::presentation_host::PresentationHost;
 
@@ -29,6 +30,25 @@ impl WidgetHostNative {
         viewport_height: f32,
     ) -> accesskit::TreeUpdate {
         self.publish_viewport_geometry(viewport_width, viewport_height);
+        let epoch = self.document_epoch();
+        let generation = self.editor_state.document_generation();
+        let assets = &mut self.editor_state.editor_ui.left_assets;
+        if assets
+            .link_picker(generation)
+            .is_some_and(|scope| scope.document_epoch != epoch)
+        {
+            assets.set_link_picker(None);
+        }
+        locate_dialog::dismiss_stale(&mut self.editor_state, epoch, self.now_ms);
+        if let Some(tree) = locate_dialog::accessibility_tree(
+            &self.editor_state,
+            epoch,
+            self.now_ms,
+            viewport_width,
+            viewport_height,
+        ) {
+            return tree;
+        }
         // Keep the canvas scene in sync with editor state (cheap no-op
         // when not dirty) so the CanvasViewport widget is consistent
         // with what paint draws.
@@ -80,6 +100,24 @@ impl WidgetHostNative {
     /// `is_focus` distinguishes a `Focus` request from a `Click` /
     /// `Default` activation.
     pub fn apply_a11y_action(&mut self, target: u64, is_focus: bool) -> bool {
+        let epoch = self.document_epoch();
+        if let Some(changed) = locate_dialog::accessibility_action(
+            &mut self.editor_state,
+            epoch,
+            self.now_ms,
+            self.last_viewport_w,
+            self.last_viewport_h,
+            target,
+            is_focus,
+        ) {
+            if changed {
+                self.mark_dirty();
+            }
+            return changed;
+        }
+        if self.linked_library_locate_owns_input() || locate_dialog::is_id(target) {
+            return false;
+        }
         if self.preview_active() {
             let shell = self.presentation_shell(self.last_viewport_w, self.last_viewport_h);
             let Some(button) = play_a11y::target(

@@ -535,6 +535,9 @@ impl WidgetHostNative {
     }
 
     fn apply_cursor_move_inner(&mut self, x: f32, y: f32) -> bool {
+        if let Some(changed) = self.locate_dialog_hover(Point2D::new(x, y)) {
+            return changed;
+        }
         self.with_canvas_gradient_hover(|host| host.route_cursor_move(x, y))
     }
 

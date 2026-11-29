@@ -15,7 +15,7 @@ impl WidgetHostNative {
     /// Typed-char router: settings → rename → text-edit → variable
     /// row → property → chat.
     pub fn apply_text(&mut self, c: char) -> bool {
-        if self.insert_editor_navigation_char(c) {
+        if self.linked_library_locate_owns_input() || self.insert_editor_navigation_char(c) {
             return true;
         }
         if self.editor_state.editor_ui.home.visible

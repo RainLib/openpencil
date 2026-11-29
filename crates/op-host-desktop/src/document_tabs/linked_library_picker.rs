@@ -5,10 +5,13 @@ use std::fs::File;
 use std::io::Read;
 
 use op_editor_core::editor_ui_state::left_assets::{
-    linked_library_pick_allowed, LinkedLibraryPickScope,
+    linked_library_pick_allowed, LinkedLibraryPickRequest, LinkedLibraryPickScope,
 };
 use op_editor_core::LeftPanelTab;
-use op_host_services::doc_io::linked_pen::stage_library_link;
+use op_editor_ui::widgets::left_assets_panel::{
+    linked_library_file_name, linked_picker_surface_available, locate_dialog,
+};
+use op_host_services::doc_io::linked_pen::{stage_library_link, stage_library_relocation};
 use op_pen_loader::payload::linked_pen::{LinkedPenDocument, MAX_DOCUMENT_BYTES};
 
 use super::*;
@@ -96,13 +99,11 @@ impl DesktopApp {
             self.document_tabs.link_picker.probe = None;
             None
         };
-        if self
-            .host
-            .editor_state_mut()
-            .editor_ui
-            .left_assets
-            .set_link_picker(scope)
-        {
+        let epoch = self.host.document_epoch();
+        let state = self.host.editor_state_mut();
+        let changed = state.editor_ui.left_assets.set_link_picker(scope);
+        let now = state.editor_ui.editor_chrome_motion.sampled_at();
+        if locate_dialog::dismiss_stale(state, epoch, now) || changed {
             self.host.mark_editor_state_dirty();
             self.redraw_dirty = true;
         }
@@ -125,10 +126,47 @@ impl DesktopApp {
         .then_some(consumer)
     }
 
-    pub(crate) fn drain_linked_library_pick(&mut self) -> bool {
-        self.drain_linked_library_pick_with(|dir, locale| {
+    fn current_library_pick(&self, request: &LinkedLibraryPickRequest) -> Option<&Path> {
+        let consumer = self.current_link_picker(request.scope())?;
+        if let LinkedLibraryPickRequest::Locate(library) = request {
+            let state = self.host.editor_state();
+            if !linked_picker_surface_available(
+                state,
+                state.editor_ui.editor_chrome_motion.sampled_at(),
+            ) || !state.editor_ui.left_assets.is_missing_library(library)
+                || !self
+                    .active_linked_pen()?
+                    .library_catalogue()
+                    .iter()
+                    .any(|asset| {
+                        !asset.available
+                            && asset.alias == library.alias
+                            && asset.relative_uri == library.relative_uri
+                    })
+            {
+                return None;
+            }
+        }
+        Some(consumer)
+    }
+
+    pub(crate) fn drain_linked_library_pick(&mut self, repainted: bool) -> bool {
+        // Present the frame without the confirmation before entering the
+        // blocking native chooser. Add has no confirmation to repaint.
+        if !repainted
+            && self
+                .host
+                .editor_state()
+                .editor_ui
+                .left_assets
+                .locate_pick_pending()
+        {
+            self.request_redraw(true);
+            return false;
+        }
+        self.drain_linked_library_pick_with(|dir, title| {
             rfd::FileDialog::new()
-                .set_title(op_i18n::translate(locale, "leftAssets.importLinkedPen"))
+                .set_title(title)
                 .set_directory(dir)
                 // Native filters match the final extension. The staging
                 // service requires the compound .lib.pen suffix and wire.
@@ -151,9 +189,9 @@ impl DesktopApp {
 
     fn drain_linked_library_pick_with(
         &mut self,
-        pick: impl FnOnce(&Path, op_i18n::Locale) -> Option<PathBuf>,
+        pick: impl FnOnce(&Path, &str) -> Option<PathBuf>,
     ) -> Result<bool, (PathBuf, LinkedPenSessionError)> {
-        let Some(scope) = self
+        let Some(request) = self
             .host
             .editor_state_mut()
             .editor_ui
@@ -162,24 +200,39 @@ impl DesktopApp {
         else {
             return Ok(false);
         };
-        let Some(consumer) = self.current_link_picker(scope) else {
+        let Some(consumer) = self.current_library_pick(&request) else {
             return Ok(false);
         };
-        let Some(source) = pick(
-            parent_dir(consumer),
-            self.host.editor_state().editor_ui.locale,
-        ) else {
+        let title = match &request {
+            LinkedLibraryPickRequest::Add(_) => op_i18n::translate(
+                self.host.editor_state().editor_ui.locale,
+                "leftAssets.importLinkedPen",
+            )
+            .to_owned(),
+            LinkedLibraryPickRequest::Locate(library) => {
+                format!("Locate {}", linked_library_file_name(&library.relative_uri))
+            }
+        };
+        let Some(source) = pick(parent_dir(consumer), &title) else {
             return Ok(false);
         };
-        let Some(consumer) = self.current_link_picker(scope) else {
+        let Some(consumer) = self.current_library_pick(&request) else {
             return Ok(false);
         };
-        let staged = stage_library_link(
-            consumer,
-            &source,
-            self.host.editor_state(),
-            self.active_linked_pen(),
-        )
+        let editor = self.host.editor_state();
+        let current = self.active_linked_pen();
+        let relocating = matches!(&request, LinkedLibraryPickRequest::Locate(_));
+        let staged = match request {
+            LinkedLibraryPickRequest::Add(_) => {
+                stage_library_link(consumer, &source, editor, current)
+            }
+            LinkedLibraryPickRequest::Locate(library) => {
+                let Some(current) = current else {
+                    return Ok(false);
+                };
+                stage_library_relocation(consumer, &library.alias, &source, editor, current)
+            }
+        }
         .map_err(|error| (source, error))?;
         if self.current_path.as_deref() != Some(staged.path()) {
             self.current_path = Some(staged.path().to_owned());
@@ -187,6 +240,9 @@ impl DesktopApp {
         }
         self.set_active_linked_pen(Some(staged));
         self.sync_document_tab_view();
+        if relocating {
+            self.report_linked_open_issues();
+        }
         Ok(true)
     }
 }

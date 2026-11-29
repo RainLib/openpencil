@@ -36,6 +36,9 @@ impl WidgetHostNative {
     }
 
     fn apply_release_with_viewport_inner(&mut self, viewport_w: f32, viewport_h: f32) -> bool {
+        if self.locate_dialog_release() {
+            return true;
+        }
         if self.release_selection_edit_gesture() {
             return true;
         }
@@ -229,6 +232,9 @@ impl WidgetHostNative {
     /// the tool branch; the shared cursor-move / release paths drive
     /// and end it like any pan drag.
     pub fn apply_pan_press(&mut self, x: f32, y: f32) -> bool {
+        if self.linked_library_locate_owns_input() {
+            return true;
+        }
         if self.preview_active() {
             return false;
         }
@@ -254,6 +260,9 @@ impl WidgetHostNative {
     }
 
     pub fn apply_release(&mut self) -> bool {
+        if self.locate_dialog_release() {
+            return true;
+        }
         if self.release_selection_edit_gesture() {
             return true;
         }

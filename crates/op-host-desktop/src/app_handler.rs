@@ -438,6 +438,7 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
                 ))
             }
         };
+        let repainted = matches!(&event, WindowEvent::RedrawRequested);
         match event {
             WindowEvent::CloseRequested => self.on_close_requested(event_loop),
             WindowEvent::Destroyed => self.browser_presentation.shutdown(),
@@ -557,7 +558,7 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
         }
         // Component-Browser kit Import / Export + uikits.json flush.
         self.drain_kit_io();
-        if self.drain_linked_library_pick() {
+        if self.drain_linked_library_pick(repainted) {
             self.request_redraw(true);
         }
         crate::prompt_center_store::flush_user_prompts_if_dirty(&mut self.host);

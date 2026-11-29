@@ -131,7 +131,9 @@ impl DesktopApp {
             let actions = a11y.drain_actions();
             for action in actions {
                 let ui = &self.host.editor_state().editor_ui;
-                let file_action_target = !action.is_focus
+                let locate_owned = self.host.linked_library_locate_owns_input();
+                let file_action_target = !locate_owned
+                    && !action.is_focus
                     && (op_editor_ui::accessibility_regions::is_file_menu_id(action.target)
                         || op_editor_ui::workspace_accessibility::is_document_tab_action_id(
                             action.target,
@@ -141,7 +143,8 @@ impl DesktopApp {
                 if self.host.apply_a11y_action(action.target, action.is_focus) {
                     self.redraw_dirty = true;
                     file_action_overlay |= file_action_target;
-                    pinned_chat_action |= !action.is_focus
+                    pinned_chat_action |= !locate_owned
+                        && !action.is_focus
                         && action.target
                             == op_editor_ui::accessibility_regions::PINNED_COMPOSER_ACTION_ID;
                 }

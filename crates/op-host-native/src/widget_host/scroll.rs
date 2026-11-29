@@ -457,6 +457,9 @@ impl WidgetHostNative {
         viewport_width: f32,
         viewport_height: f32,
     ) -> bool {
+        if self.linked_library_locate_owns_input() {
+            return true;
+        }
         let cancelled = self.cancel_native_touch_gestures();
         let handled = self.apply_wheel_inner(x, y, delta_y, viewport_width, viewport_height, false);
         handled || cancelled
@@ -471,6 +474,9 @@ impl WidgetHostNative {
         viewport_width: f32,
         viewport_height: f32,
     ) -> bool {
+        if self.linked_library_locate_owns_input() {
+            return true;
+        }
         let cancelled = self.cancel_native_touch_gestures();
         let handled = self.apply_wheel_inner(x, y, delta_y, viewport_width, viewport_height, true);
         handled || cancelled

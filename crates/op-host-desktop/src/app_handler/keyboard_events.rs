@@ -19,6 +19,9 @@ impl DesktopApp {
     }
 
     pub(super) fn on_ime_commit(&mut self, text: &str) {
+        if self.host.linked_library_locate_owns_input() {
+            return;
+        }
         let transaction = self.collab_runtime.begin_local_edit(&mut self.host);
         let changed = self.host.apply_ime_commit(text);
         if transaction {
@@ -59,6 +62,13 @@ impl DesktopApp {
     }
 
     pub(super) fn on_key_pressed(&mut self, logical_key: &Key, text: Option<&str>, repeat: bool) {
+        if self.host.linked_library_locate_owns_input() {
+            if !repeat {
+                self.handle_key_pressed(logical_key, text);
+            }
+            self.sync_native_ime();
+            return;
+        }
         // After a composer menu choice, a held Enter must not send the
         // draft that just regained focus. A fresh press still acts normally.
         if repeat

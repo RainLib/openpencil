@@ -18,6 +18,9 @@ impl WidgetHostNative {
         viewport_width: f32,
         viewport_height: f32,
     ) -> bool {
+        if self.linked_library_locate_owns_input() {
+            return true;
+        }
         if self.preview_active() {
             if !self.preview_slideshow_active()
                 && !self.preview_dispatch_wheel(x, y, dx, dy, viewport_width, viewport_height)

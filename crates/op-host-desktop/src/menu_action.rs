@@ -71,6 +71,9 @@ impl DesktopApp {
         event_loop: &ActiveEventLoop,
     ) {
         use menu::MenuAction as A;
+        if self.host.linked_library_locate_owns_input() {
+            return;
+        }
         // Native text and WebKit responders own editing in the Browser.
         // Ignore canvas menu fallbacks without changing Window/Quit behavior.
         if self.browser_presentation.active() && !matches!(action, A::ToggleFullscreen | A::Quit) {

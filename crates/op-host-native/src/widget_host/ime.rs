@@ -58,7 +58,9 @@ impl WidgetHostNative {
     /// desktop Home composer accepts typing without a prior click; touch
     /// Home follows its field's explicit focus.
     pub fn text_input_focus_active(&self) -> bool {
-        if self.editor_state.editor_ui.composer_context_focus.open() {
+        if self.linked_library_locate_owns_input()
+            || self.editor_state.editor_ui.composer_context_focus.open()
+        {
             return false;
         }
         use op_editor_ui::widgets::ai_chat_model_picker::composer;
@@ -107,6 +109,9 @@ impl WidgetHostNative {
     /// `Ime::Preedit` — canvas text edit and chat paint inline composition;
     /// other inputs keep the legacy no-floating-overlay behavior.
     pub fn apply_ime_preedit(&mut self, text: &str, cursor: Option<(usize, usize)>) -> bool {
+        if self.linked_library_locate_owns_input() {
+            return true;
+        }
         let had = self.editor_state.editor_ui.ime_preedit.take().is_some();
         if self.editor_state.editor_ui.home_composer_owns_keyboard() {
             return self.home_ime_preedit(text, cursor) || had;
@@ -194,6 +199,9 @@ impl WidgetHostNative {
     /// `Ime::Commit` — clear the preedit and land the candidate
     /// string into whichever input owns the keyboard.
     pub fn apply_ime_commit(&mut self, text: &str) -> bool {
+        if self.linked_library_locate_owns_input() {
+            return true;
+        }
         if self.editor_state.editor_ui.ime_preedit.take().is_some() {
             self.mark_dirty();
         }

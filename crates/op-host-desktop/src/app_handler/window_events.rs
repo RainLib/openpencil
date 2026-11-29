@@ -82,6 +82,9 @@ impl DesktopApp {
     }
 
     pub(super) fn on_hovered_file(&mut self, path: &std::path::Path) {
+        if self.host.linked_library_locate_owns_input() {
+            return;
+        }
         // A file is being dragged over the window — show the
         // full-canvas drop overlay so the target is obvious.
         if !self.host.editor_state().editor_ui.file_drop_active {
@@ -114,6 +117,9 @@ impl DesktopApp {
     }
 
     pub(super) fn on_dropped_file(&mut self, path: PathBuf) {
+        if self.host.linked_library_locate_owns_input() {
+            return;
+        }
         // Resolve the release position BEFORE tearing down the hover
         // state — it is what decides fill-a-node vs insert-a-node.
         let drop_point = self

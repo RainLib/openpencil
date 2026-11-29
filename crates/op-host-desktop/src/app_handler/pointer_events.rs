@@ -117,6 +117,19 @@ impl DesktopApp {
     }
 
     pub(super) fn on_left_press(&mut self, event_loop: &ActiveEventLoop) -> bool {
+        if self.host.linked_library_locate_owns_input() {
+            // The dialog owns even presses over native window chrome.
+            self.pending_cursor_move = None;
+            let handled = self.host.apply_press(
+                self.cursor_x,
+                self.cursor_y,
+                self.viewport_width,
+                self.viewport_height,
+            );
+            self.sync_native_ime();
+            self.request_redraw(handled);
+            return true;
+        }
         // Drain queued cursor move so hover state is current before press lands.
         if self.drain_pending_cursor_move() {
             self.redraw_dirty = true;
@@ -414,7 +427,11 @@ impl DesktopApp {
     }
 
     pub(super) fn on_middle_release(&mut self) {
-        if self.host.gradient_endpoint_drag_captured() || self.host.component_placement_captured() {
+        if self.host.linked_library_locate_owns_input()
+            || self.host.linked_library_locate_captured()
+            || self.host.gradient_endpoint_drag_captured()
+            || self.host.component_placement_captured()
+        {
             return;
         }
         if self.drain_pending_cursor_move() {
@@ -487,6 +504,8 @@ impl DesktopApp {
     }
 
     pub(super) fn on_left_release(&mut self, event_loop: &ActiveEventLoop) {
+        let locate_owned = self.host.linked_library_locate_owns_input()
+            || self.host.linked_library_locate_captured();
         // Drain pending cursor moves before release so drag-end commits final position.
         if self.drain_pending_cursor_move() {
             self.redraw_dirty = true;
@@ -496,6 +515,11 @@ impl DesktopApp {
         let consumed = self
             .host
             .apply_release_with_viewport(self.viewport_width, self.viewport_height);
+        if locate_owned {
+            self.sync_native_ime();
+            self.request_redraw(consumed);
+            return;
+        }
         if let Some(window) = self.window.as_ref().filter(|_| clear_move_cursor) {
             window.set_cursor(winit::window::CursorIcon::Default);
         }

@@ -54,6 +54,28 @@ pub fn extend(tree: &mut TreeUpdate, state: &EditorState, rail: Rect, now: u64) 
             ));
             continue;
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Item::MissingLibrary {
+            alias,
+            relative_uri,
+            target: None,
+        } = &row.item
+        {
+            let text = format!(
+                "{relative_uri} ({alias}) · {}",
+                t(state, "leftAssets.unavailableLibrary")
+            );
+            controls.push((
+                NodeId(linked::row_id(true, alias)),
+                node(
+                    Role::Label,
+                    panel.clip_to_list(rect).expect("visible row"),
+                    &text,
+                    false,
+                ),
+            ));
+            continue;
+        }
         let Some(id) = row.item.id() else {
             continue;
         };
@@ -77,6 +99,14 @@ pub fn extend(tree: &mut TreeUpdate, state: &EditorState, rail: Rect, now: u64) 
         #[cfg(not(target_arch = "wasm32"))]
         if let Item::Origin(ComponentOrigin::Linked(target)) = &row.item {
             control.set_description(target.as_str());
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Item::MissingLibrary { relative_uri, .. } = &row.item {
+            control.set_description(format!(
+                "{} · {relative_uri}",
+                t(state, "leftAssets.unavailableLibrary")
+            ));
+            control.set_has_popup(accesskit::HasPopup::Dialog);
         }
         controls.push((NodeId(id), control));
     }

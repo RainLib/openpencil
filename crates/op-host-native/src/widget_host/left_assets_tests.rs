@@ -44,7 +44,9 @@ fn click(host: &mut WidgetHostNative, point: Point2D) {
 
 #[test]
 fn linked_library_picker_routes_click_tab_space_and_ax_without_committing_a_draft() {
-    use op_editor_core::editor_ui_state::left_assets::LinkedLibraryPickScope;
+    use op_editor_core::editor_ui_state::left_assets::{
+        LinkedLibraryPickRequest::Add, LinkedLibraryPickScope,
+    };
 
     let mut host = host();
     host.accessibility_tree_update(W, H);
@@ -74,7 +76,7 @@ fn linked_library_picker_routes_click_tab_space_and_ax_without_committing_a_draf
     assert_eq!(host.accessibility_tree_update(W, H).focus.0, button);
     assert_eq!(take(&mut host), None);
     assert_eq!(key(&mut host, " "), Some(true));
-    assert_eq!(take(&mut host), Some(scope));
+    assert_eq!(take(&mut host), Some(Add(scope)));
 
     let state = host.editor_state_mut();
     assert!(state.start_rename_layer(NodeId::new("board")));
@@ -87,7 +89,7 @@ fn linked_library_picker_routes_click_tab_space_and_ax_without_committing_a_draf
         .set_text("Uncommitted rename");
     let revision = state.document_revision();
     click(&mut host, point);
-    assert_eq!(take(&mut host), Some(scope));
+    assert_eq!(take(&mut host), Some(Add(scope)));
     assert_eq!(host.editor_state().document_revision(), revision);
     assert_eq!(
         host.editor_state()
@@ -102,7 +104,7 @@ fn linked_library_picker_routes_click_tab_space_and_ax_without_committing_a_draf
     assert!(host.apply_a11y_action(button, true));
     assert_eq!(take(&mut host), None);
     assert!(host.apply_a11y_action(button, false));
-    assert_eq!(take(&mut host), Some(scope));
+    assert_eq!(take(&mut host), Some(Add(scope)));
     assert_eq!(host.editor_state().document_revision(), revision);
     assert!(host
         .editor_state()

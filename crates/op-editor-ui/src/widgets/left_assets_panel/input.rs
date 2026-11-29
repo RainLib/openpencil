@@ -56,7 +56,9 @@ pub fn host_press(
     };
     let target = panel.hit(point);
     let item = target.and_then(|id| visible_item(&panel, id));
-    let link_picker = item.as_ref().is_some_and(Item::is_link_picker);
+    let link_picker = item.as_ref().is_some_and(Item::is_native_picker_target);
+    #[cfg(not(target_arch = "wasm32"))]
+    let link_picker = link_picker || panel.missing_library_at(point);
     let component = match item {
         Some(Item::Origin(origin)) => Some(ComponentPlacement {
             origin,
@@ -198,6 +200,20 @@ fn activate(host: &mut (impl NavigationHost + ?Sized), item: Item, w: f32, h: f3
     }
     #[cfg(not(target_arch = "wasm32"))]
     let epoch = host.navigation_document_epoch();
+    #[cfg(not(target_arch = "wasm32"))]
+    let now = host.navigation_metrics().2;
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Item::MissingLibrary {
+        target: Some(target),
+        ..
+    } = item
+    {
+        let state = host.navigation_state();
+        if target.scope.document_epoch == epoch && linked_picker_surface_available(state, now) {
+            state.editor_ui.left_assets.open_locate_library(target);
+        }
+        return;
+    }
     let ui = &mut host.navigation_state().editor_ui;
     match item {
         #[cfg(not(target_arch = "wasm32"))]
@@ -232,6 +248,8 @@ pub fn host_action(
     focus_only: bool,
 ) -> Option<bool> {
     let (w, h, now) = host.navigation_metrics();
+    #[cfg(not(target_arch = "wasm32"))]
+    let epoch = host.navigation_document_epoch();
     if !is_control(id) {
         if focus_only && host.navigation_state().editor_ui.left_assets.blur() {
             host.navigation_invalidate();
@@ -246,6 +264,11 @@ pub fn host_action(
         return Some(false);
     };
     let item = visible_item(&panel, id);
+    #[cfg(not(target_arch = "wasm32"))]
+    if matches!(&item, Some(Item::MissingLibrary { target: Some(target), .. }) if target.scope.document_epoch != epoch)
+    {
+        return Some(false);
+    }
     if item.is_none() && !(id == SEARCH_ID && panel.search.is_some()) {
         return Some(false);
     }
@@ -254,7 +277,7 @@ pub fn host_action(
         || state.ui.property_focus.is_some()
         || state.chat.focused
     {
-        if !item.as_ref().is_some_and(Item::is_link_picker) {
+        if !item.as_ref().is_some_and(Item::is_native_picker_target) {
             host.navigation_blur();
         }
         focus(host.navigation_state(), id, true, now);

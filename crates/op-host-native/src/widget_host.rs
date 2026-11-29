@@ -168,6 +168,7 @@ mod keyboard_clipboard;
 mod keyboard_delete;
 mod keyboard_escape;
 mod keyboard_send;
+mod linked_library_locate;
 mod missing_fonts_dispatch;
 #[cfg(test)]
 mod mobile_touch_tests;
@@ -308,8 +309,7 @@ mod works_reader;
 mod workspace;
 mod workspace_paint;
 mod workspace_share;
-/// Cursor affordance the host suggests for a given screen point — re-exported
-/// from `jian-core` so widgets (via `cursor_at`) and hosts share one vocabulary.
+/// Cursor affordance from `jian-core` shared by widgets and hosts.
 /// The runner maps each variant to its native cursor (`CursorIcon` on desktop,
 /// CSS `cursor:` string on web). Domain/canvas cursor decisions (active tool,
 /// selection handles, resize gutters) stay host-side — see `cursor_for_handle`

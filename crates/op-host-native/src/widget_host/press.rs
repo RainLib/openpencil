@@ -115,7 +115,7 @@ impl WidgetHostNative {
     /// Right-click handler — opens the LayerPanel context menu on
     /// a layer row OR page row.
     pub fn apply_right_press(&mut self, x: f32, y: f32, viewport_w: f32, viewport_h: f32) -> bool {
-        if self.preview_active() {
+        if self.linked_library_locate_owns_input() || self.preview_active() {
             return true;
         }
         if self.dismiss_editor_navigation() {
@@ -236,6 +236,9 @@ impl WidgetHostNative {
     ) -> bool {
         self.last_viewport_w = viewport_width;
         self.last_viewport_h = viewport_height;
+        if self.locate_dialog_press(Point2D::new(x, y)) {
+            return true;
+        }
         self.editor_state.sync_inspector_viewport(viewport_width);
         self.blur_numeric_scale_button();
         if self.preview_active() {

@@ -132,6 +132,7 @@ fn clear_departed_chrome(state: &mut EditorState) {
     ui.document_tabs = None;
     ui.home.hide();
     ui.left_assets.cancel_component_placement();
+    ui.left_assets.set_link_picker(None);
     ui.slides_panel.clear_pointer();
     ui.editor_navigation.browser_presentation.clear_request();
     ui.home.dashboard = Default::default();
