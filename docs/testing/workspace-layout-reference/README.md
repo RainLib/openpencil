@@ -167,3 +167,10 @@ does not claim a multi-device or remote sign-in replay.
 title/session switch, the new Expand/Restore target and the right
 Comments dock. The native replay used the real macOS accessibility
 actions. Local component sources still appear in their own workspace tab.
+
+## R167 local Pen library links
+
+[Desktop external components](linked-pen-desktop.md) uses a paint-only
+projection of two libraries and a separate authored consumer. The linked
+`.pen` Open, supported edits, Save and Reopen are an additional workflow,
+separate from both the Web gallery and the preview's same-document refs.
