@@ -12,6 +12,7 @@ import {until, withChrome} from '../../../tools/replay-layer-tree-browser.mjs';
 import {withDaemon} from '../r60-slides-rail/harness.mjs';
 import {guardNetwork, localBoot} from '../r118-model-picker/network.mjs';
 import {effectCard, exerciseTypes, LAYER} from './authoring-types.mjs';
+import {blendCard, exerciseBlend} from './authoring-blend.mjs';
 
 const DPR = 2;
 const PAGE_ID = 'r183-blank';
@@ -413,6 +414,8 @@ async function author(ui, reference, blankSha) {
   if (run.exerciseTypes) {
     saved = await exerciseTypes(ui,{c,check,authored:visible,values});
     savedFields = [String(saved.effects[0].radius)];
+  } else if (run.exerciseBlend) {
+    saved = await exerciseBlend(ui,{c,check,authored:visible,values});
   }
 
   annotate(run, 'normal-save');
@@ -450,6 +453,10 @@ async function cold(ui, saved, reference) {
   } else {
     const reloaded = await c.reopen(run.save.fields);
     card = fieldGeometry(reloaded, await id('2000', 'reloaded Inspector'), viewport, reference);
+    if (run.exerciseBlend) {
+      const {blend} = await blendCard(ui,'Linear Dodge',run.save.fields);
+      card.blend = {label:blend.label,box:xywh(blend.box)};
+    }
   }
   run.cold = {sha256: same, effects: saved.effects, card};
   await png(dir, 'cold-reload', await b.shot());
@@ -458,9 +465,11 @@ async function cold(ui, saved, reference) {
 async function main() {
   const args = process.argv.slice(2);
   const exerciseTypes = args.includes('--types');
-  const [output, bundleArg, daemonArg, expected, ...extra] = args.filter(a=>a!=='--types');
-  assert(output && bundleArg && daemonArg && (!expected || /^[a-f0-9]{64}$/i.test(expected)) && !extra.length,
-    'Usage: node authoring.mjs OUTPUT WEB_PACKAGE DAEMON [EXPECTED_WASM_SHA256] [--types]');
+  const exerciseBlend = args.includes('--blend');
+  const [output, bundleArg, daemonArg, expected, ...extra] = args.filter(a=>a!=='--types' && a!=='--blend');
+  assert(output && bundleArg && daemonArg && (!expected || /^[a-f0-9]{64}$/i.test(expected))
+    && !extra.length && !(exerciseTypes && exerciseBlend),
+    'Usage: node authoring.mjs OUTPUT WEB_PACKAGE DAEMON [EXPECTED_WASM_SHA256] [--types|--blend]');
   const [bundle, daemon] = await Promise.all([realpath(bundleArg), realpath(daemonArg)]);
   const wasm = sha(await readFile(join(bundle, WASM)));
   if (expected) assert.equal(wasm, expected.toLowerCase(), 'supplied package matches the expected cohort SHA');
@@ -484,7 +493,7 @@ async function main() {
     const failures = [];
     for (const viewport of [reference.view, [820, 760, DPR]]) {
       const dir = join(out, String(viewport[0]));
-      const run = {viewport, exerciseTypes, stage: 'setup', status: 'running', browsers: {}, steps: []};
+      const run = {viewport, exerciseTypes, exerciseBlend, stage: 'setup', status: 'running', browsers: {}, steps: []};
       report.lanes.push(run);
       try {
         await mkdir(dir);

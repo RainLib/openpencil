@@ -267,3 +267,42 @@ node docs/testing/r178-inner-shadow/authoring.mjs \
   target/pen-alignment-workspace/r191-authoring-release \
   target/web-package-build target/debug/op-host-web-server --types
 ```
+
+## Shadow blend selection in the release candidate
+
+R193 and R194 integrate the document command and the floating 24 × 24 blend
+picker. The menu follows the recorded Pen grouping and 112.1 × 26.6 CSS px
+option bounds. At 1298 × 900 and 820 × 760, both at 2×, the actual Chrome
+editor passed 45 document checks per lane. The current Normal option was
+checked, all 18 modes were reachable by wheel, and the viewport-clamped list
+scrolled without moving the underlying Inspector. An unused Escape closed only
+the blend picker and did not change the document.
+
+Multiply, Linear Burn, Linear Dodge, and Luminosity were selected with real
+pointer input. Screen was selected with the keyboard. The change affected the
+expected pixels, preserved the five edited parameters, and was reversible with
+one Undo and one Redo without dismissing the card. An HTTP 200 save and a new
+daemon and browser profile reopened the exact saved bytes with Linear Dodge
+and all five values visible again. The sessions delivered no external network
+requests.
+
+The packaged Web build used for these checks weighs 6,264,763 bytes after gzip,
+with no `env.*` imports. The 4332 local preview serves this same package for the
+editable shadow and same-document component demo. The bundle swap did not
+restart the server or overwrite that document. Port 4331 retained its bundle.
+
+An isolated native macOS window also opened the Inner Shadow card through
+background accessibility on the actual rectangle. The five fields and the
+Normal control were present. Background opening of the native popup was not
+delivered, and semantic setting did not change the visible value. This is
+native card discovery, not acceptance of the native blend menu or Undo.
+
+[Wide menu](blend-menu-web-wide.png) · [Compact menu scrolled to the last options](blend-menu-web-compact.png) ·
+[Browser replay receipt](blend-authoring-release.json) · [Native card readback](native-blend-ax.json) ·
+[Ordered shader and outer-shadow rendering](../r195-ordered-shadow/README.md).
+
+```sh
+node docs/testing/r178-inner-shadow/authoring.mjs \
+  target/pen-alignment-workspace/r194-blend-authoring-release \
+  target/web-package-build target/debug/op-host-web-server --blend
+```
