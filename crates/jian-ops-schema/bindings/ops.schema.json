@@ -9829,6 +9829,16 @@
           ],
           "format": "float"
         },
+        "dashPlacement": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/StrokeDashPlacement"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "fill": {
           "type": [
             "array",
@@ -9915,6 +9925,14 @@
         "none",
         "round",
         "square"
+      ]
+    },
+    "StrokeDashPlacement": {
+      "description": "An explicit dash layout policy. An absent policy leaves the authored pattern continuous around the contour, including its phase.",
+      "type": "string",
+      "enum": [
+        "continuous",
+        "boxSideFit"
       ]
     },
     "PenEffect": {

@@ -438,6 +438,7 @@ pub struct PenStroke {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dash_offset: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "export-ts", ts(optional = nullable))]
     pub dash_placement: Option<StrokeDashPlacement>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fill: Option<Vec<PenFill>>,
