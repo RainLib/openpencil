@@ -96,6 +96,34 @@ and `scale-aware 2` as the last two arguments. It requires both Web
 widths and native Skia to match the chosen device scale and stay within
 two levels of that scale's recorded Pen ramp.
 
+## Real browser authoring
+
+The optimized CanvasKit package from `25428d9e3` passed 22 document
+checks per lane at 1298 × 900 and 820 × 760, both at 2×. Trusted pointer
+and input events drew one rectangle and chose Inner Shadow from the
+Effects add menu. They changed all five fields, discarded an Escape
+draft, undid and redid each change, toggled visibility, removed and
+restored the effect, and saved it with a 200 response. A fresh daemon
+and browser profile opened the same saved bytes and showed the values
+again. The opacity change also changed the rendered edge before Save.
+
+The card was 262 × 157 CSS px in both lanes. At 1298 the origin was
+`(802, 625.5)`, with the same horizontal placement as Pen and a 5 px
+vertical difference. At 820, a pre-fix run hit the parallel-agent
+menu instead of the visually overlapping Blur field. The released-size
+candidate moved the card from `y595` to `y542`, above the pinned
+composer. All five fields were subsequently reachable by pointer.
+This is an English Web replay, not a claim about the system editor's
+native focus or the still-missing header menus.
+[Wide editor](authoring-wide.png) · [Compact editor](authoring-compact.png) ·
+[Authoring receipt](authoring-release.json).
+
+```sh
+node docs/testing/r178-inner-shadow/authoring.mjs \
+  target/pen-alignment-workspace/r186-authoring-release \
+  target/web-package-build target/debug/op-host-web-server
+```
+
 ## Header controls still to match
 
 The real Pen card has two comboboxes in its 24 CSS px header row.

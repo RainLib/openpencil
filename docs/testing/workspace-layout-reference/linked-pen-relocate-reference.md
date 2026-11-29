@@ -40,6 +40,18 @@ component. The file service neither writes the moved source nor silently
 refreshes the other linked sources. The fixed target ran 21 loader tests
 and 13 linked file-service tests, all passing.
 
-This test does not establish the R182 confirmation and operating system
-file chooser, manifest Undo, removal, opening available sources in another
-tab, or Web libraries. Those are separate interactions.
+## Desktop confirmation and chooser routing
+
+`9c86bff87` adds the missing row, centered confirmation, and guarded
+native file chooser routing. The missing row supports both pointer and
+accessibility activation. Cancelling the confirmation or chooser leaves
+the source and pending drafts unchanged. Selecting the moved source
+remounts the original alias, and desktop Save writes the new URI; a cold
+open still resolves the same refs. The five repair cases are part of the
+21 passing desktop tab tests. Seven native asset-input and five shared
+rail tests also passed on the one fixed Cargo target.
+
+The tests inject the result of operating system file selection. System
+dialog clicks and pixels were not verified. Manifest Undo, removal,
+opening available sources in another tab, and Web libraries remain
+separate interactions.
