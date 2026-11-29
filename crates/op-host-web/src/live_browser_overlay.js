@@ -66,6 +66,7 @@ class LiveBrowserOverlay {
     this.view = null;
     this.frame = null;
     this.addresses = null;
+    this.cancelFragmentRestore = null;
     this.mode = "design";
     // The same root and iframe serve both modes. Closing and reopening the
     // dialog does not reparent the iframe or replace its browsing context.
@@ -127,6 +128,8 @@ class LiveBrowserOverlay {
   }
 
   destroyFrame() {
+    this.cancelFragmentRestore?.();
+    this.cancelFragmentRestore = null;
     this.frame?.remove();
     this.frame = null;
     this.addresses = null;
@@ -283,17 +286,17 @@ class LiveBrowserOverlay {
     submit.type = "submit";
     go.append(address, submit);
 
-    const load = (next) => {
+    const load = (next, reload = false) => {
       if (!next) return;
       address.value = next;
-      this.frame.src = next;
+      this.loadAddress(next, reload);
       back.disabled = !this.addresses.canBack;
       forward.disabled = !this.addresses.canForward;
       this.place();
     };
     const back = this.button("Back", () => load(this.addresses.step(-1)));
     const forward = this.button("Forward", () => load(this.addresses.step(1)));
-    const reload = this.button("Reload", () => load(this.addresses.current));
+    const reload = this.button("Reload", () => load(this.addresses.current, true));
     back.disabled = !this.addresses.canBack;
     forward.disabled = !this.addresses.canForward;
     back.title = "Back through entered addresses";
@@ -316,6 +319,25 @@ class LiveBrowserOverlay {
     hint.textContent = "Address history follows this bar";
     hint.style.cssText = "color:#aab6c2;white-space:nowrap";
     this.toolbar.append(back, forward, reload, go, exit, hint, this.status);
+  }
+
+  loadAddress(address, reload) {
+    const frame = this.frame;
+    this.cancelFragmentRestore?.();
+    this.cancelFragmentRestore = null;
+    const url = new URL(address);
+    if (reload && url.hash) {
+      // Assigning the same fragment can be a same-document navigation. Load
+      // the document first and only then restore the explicit toolbar anchor.
+      const restore = () => {
+        this.cancelFragmentRestore = null;
+        if (this.frame === frame) frame.src = address;
+      };
+      frame.addEventListener("load", restore, { once: true });
+      this.cancelFragmentRestore = () => frame.removeEventListener("load", restore);
+      url.hash = "";
+    }
+    frame.src = url.href;
   }
 
   resolveAddress(value, transient = false) {

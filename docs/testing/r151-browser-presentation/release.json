@@ -1,0 +1,240 @@
+{
+  "mode": "candidate",
+  "wasm": "bfd55f67c1ab8ee9e43718785fedf6051f52752b8f60172ea02658101f446f13",
+  "daemon": "d79f17d2ed16fb86303e8579e5dd13175c4da993958b1eecbe7d99d58de3c7bd",
+  "fileSha": "0dc7f646e4a3ac80d01a74bf6d3dff568277bcf2a9eb76ddd9f3ddec17ffbac9",
+  "lanes": {
+    "wide": {
+      "view": [
+        1298,
+        900,
+        2
+      ],
+      "overlaySha256": "96ada847ab74ca3a24bc665a948529a3c4b46ca4b021b35044b1e600e390d650",
+      "presented": {
+        "visible": true,
+        "inert": false,
+        "modal": true,
+        "rootHidden": false,
+        "rect": {
+          "x": 0,
+          "y": 37,
+          "width": 1298,
+          "height": 863,
+          "top": 37,
+          "right": 1298,
+          "bottom": 900,
+          "left": 0
+        },
+        "clip": {
+          "x": 0,
+          "y": 37,
+          "width": 1298,
+          "height": 863,
+          "top": 37,
+          "right": 1298,
+          "bottom": 900,
+          "left": 0
+        },
+        "stage": {
+          "x": 0,
+          "y": 0,
+          "width": 1298,
+          "height": 900,
+          "top": 0,
+          "right": 1298,
+          "bottom": 900,
+          "left": 0
+        },
+        "width": 1298,
+        "height": 863,
+        "same": true,
+        "opaque": true,
+        "isolated": true,
+        "source": "http://127.0.0.1:63452/index.html",
+        "focus": "",
+        "frameHasFocus": false,
+        "toolbar": "Browser presentation controls",
+        "png": "63f5af46dadb40f87e004bb2a11ce5494c645516fb9807105409a842ccca7ebf"
+      },
+      "actualSiteReceipt": {
+        "path": "/receipt.html",
+        "query": "?label=R151-inline&taps=1",
+        "cookie": false,
+        "referrer": false
+      },
+      "receiptPng": "ff15821dbbdfe3451bcec18c131d0b1d58d66c2b02540ebed4d86662eaa04486",
+      "toolbarHistory": {
+        "siteRequests": [
+          {
+            "path": "/index.html",
+            "query": "",
+            "cookie": false,
+            "referrer": false
+          },
+          {
+            "path": "/receipt.html",
+            "query": "?label=R151-inline&taps=1",
+            "cookie": false,
+            "referrer": false
+          },
+          {
+            "path": "/edition.html",
+            "query": "?from=toolbar",
+            "cookie": false,
+            "referrer": false
+          },
+          {
+            "path": "/index.html",
+            "query": "",
+            "cookie": false,
+            "referrer": false
+          },
+          {
+            "path": "/edition.html",
+            "query": "?from=toolbar",
+            "cookie": false,
+            "referrer": false
+          },
+          {
+            "path": "/edition.html",
+            "query": "?from=toolbar",
+            "cookie": false,
+            "referrer": false
+          }
+        ],
+        "sameIframe": true
+      },
+      "exit": {
+        "zoom": "100%",
+        "selection": "browser-slot",
+        "sameIframe": true,
+        "focus": "op",
+        "toolbarUnchanged": true
+      },
+      "returnPng": "dcd9cf2c8712a674a8fd57549f16dd17adbc92729771a6d645b8922ec70d80b9",
+      "offscreen": {
+        "zoom": "13%",
+        "pointerExit": true,
+        "selection": "browser-slot"
+      },
+      "fileUnchanged": true
+    },
+    "narrow": {
+      "view": [
+        760,
+        760,
+        2
+      ],
+      "overlaySha256": "96ada847ab74ca3a24bc665a948529a3c4b46ca4b021b35044b1e600e390d650",
+      "presented": {
+        "visible": true,
+        "inert": false,
+        "modal": true,
+        "rootHidden": false,
+        "rect": {
+          "x": 0,
+          "y": 37,
+          "width": 760,
+          "height": 723,
+          "top": 37,
+          "right": 760,
+          "bottom": 760,
+          "left": 0
+        },
+        "clip": {
+          "x": 0,
+          "y": 37,
+          "width": 760,
+          "height": 723,
+          "top": 37,
+          "right": 760,
+          "bottom": 760,
+          "left": 0
+        },
+        "stage": {
+          "x": 0,
+          "y": 0,
+          "width": 760,
+          "height": 760,
+          "top": 0,
+          "right": 760,
+          "bottom": 760,
+          "left": 0
+        },
+        "width": 760,
+        "height": 723,
+        "same": true,
+        "opaque": true,
+        "isolated": true,
+        "source": "http://127.0.0.1:63452/index.html",
+        "focus": "",
+        "frameHasFocus": false,
+        "toolbar": "Browser presentation controls",
+        "png": "9d92fabb427e50b729c0b4836eedd81aa7b8192ba13ad71134dd9296991eb3fa"
+      },
+      "actualSiteReceipt": {
+        "path": "/receipt.html",
+        "query": "?label=R151-inline&taps=1",
+        "cookie": false,
+        "referrer": false
+      },
+      "receiptPng": "f724ce1892b98c71358d3471b62f4c2f321043947407b1859a0eebbc18152e96",
+      "toolbarHistory": {
+        "siteRequests": [
+          {
+            "path": "/index.html",
+            "query": "",
+            "cookie": false,
+            "referrer": false
+          },
+          {
+            "path": "/receipt.html",
+            "query": "?label=R151-inline&taps=1",
+            "cookie": false,
+            "referrer": false
+          },
+          {
+            "path": "/edition.html",
+            "query": "?from=toolbar",
+            "cookie": false,
+            "referrer": false
+          },
+          {
+            "path": "/index.html",
+            "query": "",
+            "cookie": false,
+            "referrer": false
+          },
+          {
+            "path": "/edition.html",
+            "query": "?from=toolbar",
+            "cookie": false,
+            "referrer": false
+          },
+          {
+            "path": "/edition.html",
+            "query": "?from=toolbar",
+            "cookie": false,
+            "referrer": false
+          }
+        ],
+        "sameIframe": true
+      },
+      "exit": {
+        "zoom": "71%",
+        "selection": "browser-slot",
+        "sameIframe": true,
+        "focus": "op",
+        "toolbarUnchanged": true
+      },
+      "returnPng": "3127e48708b14cfbe5fff171c225d490a3dc0b35f23a22f57281438de903dedc",
+      "offscreen": {
+        "zoom": "13%",
+        "pointerExit": true,
+        "selection": "browser-slot"
+      },
+      "fileUnchanged": true
+    }
+  }
+}
