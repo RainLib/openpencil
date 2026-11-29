@@ -171,5 +171,8 @@ node docs/testing/pen-effect-web/authored-cut/replay.mjs \
   target/pen-alignment-workspace/authored-cut
 ```
 
-This fixture does not enable SDF in normal saved files, expose its authoring
-or Gallery flow, or verify Play, export, other platforms or arbitrary GLSL.
+The same file was also verified through the [native still PNG
+route](../r250-native-pen-raster-export.md#integration-and-saved-file-replay).
+Neither replay enables SDF in normal saved files, exposes its authoring or
+Gallery flow, or verifies Play, motion export, other platforms or arbitrary
+GLSL.

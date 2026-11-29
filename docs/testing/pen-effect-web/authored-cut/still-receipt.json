@@ -1,0 +1,118 @@
+[
+  {
+    "name": "page-1x.png",
+    "scale": 1,
+    "bounds": [
+      420,
+      280
+    ],
+    "samples": {
+      "padded": [
+        255,
+        51,
+        191,
+        255
+      ],
+      "inside": [
+        255,
+        51,
+        191,
+        255
+      ],
+      "empty": [
+        16,
+        21,
+        35,
+        255
+      ]
+    },
+    "sha256": "fc8d6e129d7837f8d5ebbbe79de897e595cc7fdbe3d0e1d172d2e3090678c5c5"
+  },
+  {
+    "name": "receiver-1x.png",
+    "scale": 1,
+    "bounds": [
+      82,
+      44
+    ],
+    "samples": {
+      "padded": [
+        255,
+        51,
+        191,
+        255
+      ],
+      "inside": [
+        255,
+        51,
+        191,
+        255
+      ],
+      "empty": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "sha256": "a4b6296c27019d38cb586fbd3ae6ce8d9c29c35e90bcb1aeb90e071b52a65691"
+  },
+  {
+    "name": "page-2x.png",
+    "scale": 2,
+    "bounds": [
+      840,
+      560
+    ],
+    "samples": {
+      "padded": [
+        255,
+        51,
+        191,
+        255
+      ],
+      "inside": [
+        255,
+        51,
+        191,
+        255
+      ],
+      "empty": [
+        16,
+        21,
+        35,
+        255
+      ]
+    },
+    "sha256": "39dea39b11db4bf60c03ab7795537df6755a7adb8271a02a7b08c72ad223d663"
+  },
+  {
+    "name": "receiver-2x.png",
+    "scale": 2,
+    "bounds": [
+      164,
+      88
+    ],
+    "samples": {
+      "padded": [
+        255,
+        51,
+        191,
+        255
+      ],
+      "inside": [
+        255,
+        51,
+        191,
+        255
+      ],
+      "empty": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "sha256": "4953c0059549fb50ee62be4de72515785855c87a349dd69895f8c2b260a19030"
+  }
+]
