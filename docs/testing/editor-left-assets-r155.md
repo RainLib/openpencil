@@ -8,10 +8,11 @@ The two destinations share the existing desktop left dock. At narrow widths the 
 
 ## Verification
 
-- `component_ref_insert` core tests cover unchanged origin, fresh exact Ref, one Undo and a serialize/load/render-resolve cycle.
+- `component_ref_insert` core tests cover unchanged origin, fresh exact Ref, one Undo and a serialize/load/render-resolve cycle. Editing a source on another page propagates to one instance while a second instance keeps its own fill override after reload. That propagation was exercised through the shared Inspector write path, not by a Web pointer.
 - `left_assets_panel` widget tests cover fixed/non-overlapping header targets, live source-name search and kit separation.
 - `left_assets_tests` native `gl-host` tests cover pointer cancellation, IME, semantic focus/activation, one Undo, filtered kit opening and real Preview isolation.
 - With an existing CanvasKit build and daemon, run `OPENPENCIL_REPLAY_DAEMON=/path/to/op-host-web-server node tools/replay-left-assets.mjs /tmp/op-r155-evidence /path/to/web-bundle`. It uses the synthetic fixture and disposable local browsers/files at 1298×1029 and 820×760. The replay captures layouts and verifies the saved Ref again from a new daemon and browser.
+- The exact [workspace preview build](workspace-layout-reference/README.md#integrated-layout-and-reusable-assets) passed both replays. [Bound save and cold-reopen receipt](workspace-layout-reference/left-assets-receipt.json).
 
 ## Scope
 

@@ -1,0 +1,88 @@
+{
+  "wasm": "3412a6952e5ca79601ea883231e68bbc43c76d3ffabbe2621e7360612e5d7980",
+  "file": "0d16a4ddf42c2dbb282244c37ed7cc5460558ada118364471cddc319829a54b3",
+  "origins": [
+    "sample-button",
+    "sample-input",
+    "sample-card",
+    "sample-toggle",
+    "sample-alert"
+  ],
+  "refs": [
+    {
+      "id": "sample-card-button",
+      "target": "sample-button"
+    },
+    {
+      "id": "sample-alert-button",
+      "target": "sample-button"
+    },
+    {
+      "id": "button-save",
+      "target": "sample-button"
+    },
+    {
+      "id": "button-next",
+      "target": "sample-button"
+    },
+    {
+      "id": "search-instance",
+      "target": "sample-input"
+    },
+    {
+      "id": "card-instance",
+      "target": "sample-card"
+    },
+    {
+      "id": "toggle-instance",
+      "target": "sample-toggle"
+    },
+    {
+      "id": "alert-instance",
+      "target": "sample-alert"
+    }
+  ],
+  "views": {
+    "wide": {
+      "size": [
+        1280,
+        1130,
+        2
+      ],
+      "homeAndGoodiesPreservedZoom": "81%",
+      "comments": [
+        992,
+        56,
+        280,
+        1066
+      ],
+      "blueCanvasSamples": 25830,
+      "sixPromptTops": [
+        358.5,
+        396.5,
+        434.5,
+        472.5,
+        510.5,
+        548.5
+      ],
+      "composerChangedSamples": 1512
+    },
+    "compact": {
+      "size": [
+        820,
+        760,
+        2
+      ],
+      "homeAndGoodiesPreservedZoom": "32%",
+      "comments": [
+        532,
+        56,
+        280,
+        696
+      ],
+      "blueCanvasSamples": 1169
+    }
+  },
+  "newOnIsolatedCopy": true,
+  "previewFixtureUntouched": true
+}

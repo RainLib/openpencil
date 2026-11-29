@@ -10,6 +10,8 @@ import {join, resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {fileURLToPath} from 'node:url';
 import {until, withChrome} from './replay-layer-tree-browser.mjs';
+import {guardNetwork, localBoot} from '../docs/testing/r118-model-picker/network.mjs';
+import {hashFile, sha} from '../docs/testing/r137-linear-box/model.mjs';
 
 const [,, outputArg, bundleArg] = process.argv;
 assert.ok(outputArg && bundleArg, 'Usage: node tools/replay-left-assets.mjs OUTPUT STAGED_BUNDLE');
@@ -22,11 +24,12 @@ await mkdir(output, {recursive: true});
 
 async function withDaemon(file, use) {
   const config = await mkdtemp(join(tmpdir(), 'op-r155-config-'));
-  const child = spawn(daemon, ['--serve-web', '--managed', '--port', '0', '--file', file,
+  const child = spawn(daemon, ['--serve-web', '--managed', '--host', '127.0.0.1', '--port', '0', '--file', file,
     '--config-root', config], {cwd: repo, env: {...process.env,
     OPENPENCIL_WEB_BUNDLE_DIR: bundle,
+    OPENPENCIL_PERSIST_WEB_CREDENTIALS_SERVER: '0',
     OPENPENCIL_CANVASKIT_DIR: join(repo, 'crates/op-host-web/assets/canvaskit')},
-    stdio: ['ignore', 'pipe', 'inherit']});
+    stdio: ['pipe', 'pipe', 'inherit']});
   try {
     const {port} = await new Promise((done, reject) => {
       createInterface({input: child.stdout}).once('line', line => {
@@ -74,6 +77,24 @@ function refs(doc) {
 }
 
 const receipts = [];
+const packageHash = await hashFile(join(bundle, 'op_host_web_bg.wasm'));
+const daemonHash = await hashFile(daemon);
+async function mount(browser, base, view) {
+  const local = localBoot(base);
+  await guardNetwork(browser, (u, m) => local(u, m)
+    || u.origin === base && m === 'POST'
+      && ['/api/mcp/document', '/api/file/save'].includes(u.pathname));
+  await browser.size(...view, 2);
+  await browser.cdp('Emulation.setFocusEmulationEnabled', {enabled: true});
+  await browser.cdp('Page.navigate', {url: base + '/?locale=en-US&theme=dark'});
+  const wasm = base + '/pkg/op_host_web_bg.wasm';
+  await until(() => browser.events.some(e => e.method === 'Network.responseReceived'
+    && e.params.response.url === wasm && e.params.response.status === 200), 'actual release package', 16000);
+  assert.equal(sha(Buffer.from(await (await fetch(wasm)).arrayBuffer())), packageHash);
+  await until(() => browser.events.some(e => e.method === 'Network.responseReceived'
+    && e.params.response.url === base + '/api/mcp/document' && e.params.response.status === 200),
+  'real document pull', 16000);
+}
 for (const [width, height] of [[1298, 1029], [820, 760]]) {
   const scratch = await mkdtemp(join(tmpdir(), 'op-r155-document-'));
   const file = join(scratch, 'assets.op');
@@ -87,9 +108,10 @@ for (const [width, height] of [[1298, 1029], [820, 760]]) {
         await stable();
         await writeFile(join(output, `${width}-${name}.png`), Buffer.from(await shot(), 'base64'));
       }
-      await browser.size(width, height);
-      await cdp('Page.navigate', {url: base + '/?locale=en-US&theme=dark'});
+      await mount(browser, base, [width, height]);
+      await ui.byName('Canvas board', 'treeitem');
       await ui.byId(1013);
+      const mod = await browser.js('navigator.platform.includes("Mac") ? 4 : 2');
       const before = await ui.document();
       assert.equal(refs(before).length, 0);
       await ui.selectTab(1013);
@@ -108,7 +130,7 @@ for (const [width, height] of [[1298, 1029], [820, 760]]) {
       assert.equal(inserted.ref, 'primary-cta');
       assert.equal(inserted.name, 'Button / Primary');
       assert.equal(inserted.children, undefined);
-      await key('z', 'KeyZ', 2);
+      await key('z', 'KeyZ', mod);
       await until(async () => refs(await ui.document()).length === 0, 'one Undo removes the instance');
       assert.deepEqual((await ui.document()).pages, before.pages);
 
@@ -136,7 +158,7 @@ for (const [width, height] of [[1298, 1029], [820, 760]]) {
       await ui.byName('Browse kit: Left workspace assets fixture');
       assert.equal(refs(await ui.document()).length, 1, 'importing a UI kit did not insert artwork');
 
-      await key('Enter', 'Enter', 4);
+      await key('Enter', 'Enter', mod);
       await until(async () => !await ui.id(1013) && !await ui.id(1014), 'real preview hides both asset tabs');
       await click(ui.point(origin));
       assert.deepEqual(refs(await ui.document()), [savedRef]);
@@ -145,7 +167,7 @@ for (const [width, height] of [[1298, 1029], [820, 760]]) {
 
       const saveStart = events.length;
       await click(ui.point(await ui.byId(43540)));
-      await click(ui.point(await ui.byId(43564)));
+      await click(ui.point(await ui.byName('Save', 'menuitem')));
       const response = await until(() => events.slice(saveStart).find(e => e.method === 'Network.responseReceived'
         && new URL(e.params.response.url).pathname === '/api/file/save'), 'actual Save response');
       assert.equal(response.params.response.status, 200);
@@ -155,17 +177,17 @@ for (const [width, height] of [[1298, 1029], [820, 760]]) {
 
     await withDaemon(file, base => withChrome(async browser => {
       const ui = editor(browser, base);
-      await browser.size(width, height);
-      await browser.cdp('Page.navigate', {url: base + '/?locale=en-US&theme=dark'});
+      await mount(browser, base, [width, height]);
+      await ui.byName('Canvas board', 'treeitem');
       await ui.byId(1013);
       await ui.selectTab(1013);
       await ui.byName('Insert instance: Button / Primary');
       assert.deepEqual(refs(await ui.document()), [savedRef]);
-      receipts.push({width, height, reopened: savedRef, savedAndReopened: true});
+      receipts.push({width, height, reopened: savedRef, fileSha: await hashFile(file), savedAndReopened: true});
     }));
   } finally {
     await rm(scratch, {recursive: true, force: true});
   }
 }
-await writeFile(join(output, 'receipts.json'), JSON.stringify(receipts, null, 2));
+await writeFile(join(output, 'receipts.json'), JSON.stringify({wasm: packageHash, daemon: daemonHash, lanes: receipts}, null, 2));
 console.log(`Verified linked ref insertion and kit discovery at ${receipts.length} viewport sizes`);

@@ -128,4 +128,41 @@ mod tests {
         assert!(state.active_children().is_empty());
         assert!(!state.undo());
     }
+
+    #[test]
+    fn inserted_refs_follow_cross_page_source_edits_except_their_own_overrides() {
+        let fixture = include_str!("../../../docs/testing/fixtures/editor-left-assets.op");
+        let mut state = EditorState::from_document(jian_ops_schema::load_str(fixture).unwrap().value);
+        let master = NodeId::new("primary-cta");
+        let plain = state
+            .insert_component_ref_at(&master, Point2D::new(200.0, 100.0))
+            .unwrap();
+        let variant = state
+            .insert_component_ref_at(&master, Point2D::new(200.0, 180.0))
+            .unwrap();
+        assert_eq!(
+            crate::instance_override::apply_instance_override(&mut state, &variant, |s| {
+                s.set_selected_color(true, "#f43f5e")
+            }),
+            Some(true)
+        );
+        assert!(state.set_active_page(1));
+        state.set_single_selection(master.clone());
+        assert!(state.set_selected_color(true, "#38bdf8"));
+
+        let saved = serde_json::to_string(&state.doc).unwrap();
+        let opened = jian_ops_schema::load_str(&saved).unwrap().value;
+        let pages = opened.pages.as_ref().unwrap();
+        for id in [&plain, &variant] {
+            let Some(PenNode::Ref(reference)) = walkers::find_node(&pages[0].children, id) else {
+                panic!("saved instance must still be a link");
+            };
+            assert_eq!(reference.target, master.as_str());
+        }
+        let rendered = crate::ref_resolve::resolve_refs_for_canvas(&opened);
+        let art = &rendered.pages.as_ref().unwrap()[0].children;
+        let color = |id| crate::fills::first_solid_fill_hex(walkers::find_node(art, id).unwrap());
+        assert_eq!(color(&plain), Some("#38bdf8"));
+        assert_eq!(color(&variant), Some("#f43f5e"));
+    }
 }

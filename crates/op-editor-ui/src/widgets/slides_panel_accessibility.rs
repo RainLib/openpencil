@@ -15,7 +15,7 @@ use super::{
     host_canvas_geometry as geometry, slides_panel_flow as flow, slides_panel_framing,
     SlidesPanelLayout,
 };
-use crate::{layout_scene::LayoutScene, Rect};
+use crate::{layout_scene::LayoutScene, Point2D, Rect};
 
 // Reserved high namespaces, still below JavaScript's safe integer limit.
 // In particular ordinary five-digit widget IDs can fall in Run Settings'
@@ -53,6 +53,18 @@ pub struct HostRoutes<H> {
 
 pub trait Host: super::editor_navigation_host::NavigationHost + Sized {
     const ROUTES: HostRoutes<Self>;
+}
+
+/// Route the visible left body before the general canvas wheel.
+pub fn host_scroll<H: Host>(host: &mut H, point: Point2D, dy: f32, w: f32, h: f32) -> Option<bool> {
+    let (_, _, now) = host.navigation_metrics();
+    if let Some(changed) =
+        super::left_assets_panel::scroll(host.navigation_state(), point, dy, w, h, now)
+    {
+        return Some(changed);
+    }
+    let slides = (H::ROUTES.panel)(host, w, h)?;
+    flow::scroll(host.navigation_state(), Some(&slides.layout), point, dy)
 }
 
 fn finish_host_action<H: Host>(

@@ -101,13 +101,11 @@ impl TopBar {
             );
         }
         let x = mark.origin.x + mark.size.x + 3.0;
-        let name = text_metrics::fit_chrome(
-            cx.backend,
-            crate::PRODUCT_NAME,
-            (rect.origin.x + rect.size.x - x - 2.0).max(0.0),
-            11.5,
-        );
-        paint_label(cx, rect, &name, x, 11.5, self.theme.foreground);
+        let width = (rect.origin.x + rect.size.x - x - 2.0).max(0.0);
+        let natural = text_metrics::measure_chrome(cx.backend, crate::PRODUCT_NAME, 11.5);
+        let size = (11.5 * (width - 0.5) / natural.max(1.0)).clamp(9.5, 11.5);
+        let name = text_metrics::fit_chrome(cx.backend, crate::PRODUCT_NAME, width, size);
+        paint_label(cx, rect, &name, x, size, self.theme.foreground);
         cx.backend.restore();
     }
 
@@ -429,9 +427,9 @@ fn paint_collaboration_chip(
         for avatar in &model.avatars {
             let chip = Rect::xywh(
                 x,
-                center_y - COLLAB_avatar_CHIP / 2.0,
-                COLLAB_avatar_CHIP,
-                COLLAB_avatar_CHIP,
+                center_y - COLLAB_AVATAR_CHIP / 2.0,
+                COLLAB_AVATAR_CHIP,
+                COLLAB_AVATAR_CHIP,
             );
             crate::widgets::collab_avatar_paint::paint_collab_avatar(
                 cx,
@@ -441,10 +439,10 @@ fn paint_collaboration_chip(
                 chip.origin.y + 12.0,
             );
             cx.backend
-                .stroke_round_rect(chip, COLLAB_avatar_CHIP / 2.0, theme.card, 1.0);
-            x += COLLAB_avatar_CHIP - COLLAB_avatar_OVERLAP;
+                .stroke_round_rect(chip, COLLAB_AVATAR_CHIP / 2.0, theme.card, 1.0);
+            x += COLLAB_AVATAR_CHIP - COLLAB_AVATAR_OVERLAP;
         }
-        x += COLLAB_avatar_OVERLAP;
+        x += COLLAB_AVATAR_OVERLAP;
         if model.participant_overflow > 0 {
             let overflow = format!("+{}", model.participant_overflow);
             let overflow_layout = TextLayout::single_run(

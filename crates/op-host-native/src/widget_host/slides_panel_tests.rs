@@ -11,6 +11,7 @@ use op_editor_core::preview_slideshow::active_page_boards;
 use op_editor_core::scene_template_catalog::TemplateScene;
 use op_editor_core::size_class::{EditorSizeClass, MobileSheetKind};
 use op_editor_core::{EditorState, LeftPanelTab, SlidesPanelTarget};
+use op_editor_ui::widgets::slides_panel_accessibility;
 use op_editor_ui::Point2D;
 use std::sync::{LazyLock, Mutex, MutexGuard};
 
@@ -434,7 +435,13 @@ fn touch_layers_sheet_uses_one_visible_rect_for_tabs_layout_and_input() {
         assert!(!body.contains(hidden_point));
         assert!(!host.slides_panel_press(hidden_point.x, hidden_point.y, viewport_w, viewport_h,));
         assert_eq!(
-            host.slides_panel_scroll(hidden_point, -80.0, viewport_w, viewport_h),
+            slides_panel_accessibility::host_scroll(
+                &mut host,
+                hidden_point,
+                -80.0,
+                viewport_w,
+                viewport_h,
+            ),
             None,
             "the old invisible rail geometry does not own scrolling"
         );

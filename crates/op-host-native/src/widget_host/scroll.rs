@@ -8,7 +8,9 @@ use op_editor_ui::util::scroll_by_max;
 use op_editor_ui::widgets::press_flow;
 use op_editor_ui::widgets::scroll_flow;
 use op_editor_ui::widgets::GitPanel;
-use op_editor_ui::widgets::{editor_navigation_host::NavigationHost, motion_timeline_flow};
+use op_editor_ui::widgets::{
+    editor_navigation_host::NavigationHost, motion_timeline_flow, slides_panel_accessibility,
+};
 use op_editor_ui::Point2D;
 use op_preview_core::presentation_host::PresentationHost;
 impl WidgetHostNative {
@@ -320,13 +322,13 @@ impl WidgetHostNative {
         viewport_width: f32,
         viewport_height: f32,
     ) -> bool {
-        // The slides tab owns the rail's wheel while it is on show; the
-        // layer tree only sees the event when the tree is what the rail
-        // is showing.
-        if let Some(dirty) = self.slides_panel_scroll(
+        // The current navigation surface owns the wheel before Layers.
+        let panel_width = self.last_viewport_w;
+        if let Some(dirty) = slides_panel_accessibility::host_scroll(
+            self,
             Point2D::new(x, y),
             delta_y,
-            self.last_viewport_w,
+            panel_width,
             viewport_height,
         ) {
             if dirty {

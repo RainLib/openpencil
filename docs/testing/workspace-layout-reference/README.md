@@ -10,7 +10,7 @@ The image and its personal file names are not stored in this workspace.
 | --- | --- | --- |
 | Header | Separate identity/control, document tabs, and app actions. About 8 pt exterior margins and 8 pt gaps, on top of the art. | The current flat workspace strip lacks the same segmented treatment and full file-tab workflow on every host. |
 | Left workspace | Approximately x 8–386, from y 56 to 1023, with an independent input card around y 1031–1122. Header includes Chat, Layers, Slides, Components and Libraries. | The baseline has the separate composer and a comparable column width, but not a first-class Components or Libraries destination in that header. |
-| Canvas tools | Width about 36 pt. In this capture Move, Hand, Comment, the diamond action and Find appear on a short floating rail, with More below. | Drawing mode uses a taller rail and a separately positioned fold affordance. The exact Pen state/conditions for the short set still need direct comparison. |
+| Canvas tools | Width about 36 pt. In this capture Move, Hand, Comment, Variables and Find appear on a short floating rail, with More below. | Pen 1.2.27 filters drawing tools when the scene graph is read-only. The editable OpenPencil sample keeps the full drawing rail. A matching review surface needs a real read-only state. [Reference evidence](pen-toolbar-mode.md). |
 | Right workspace | Comments x 992–1272, y 56–1122, replacing the Inspector, with an Open / Resolved row and marker controls. The panel swatch is #27272a. | Prior release had only the comment popover. R156 verifies the replacement panel at this width and at 760 CSS px. |
 | Document | The central area is an authored design system example at a displayed 40% zoom, not editor chrome. | A workspace screenshot alone cannot prove component reuse. The comparison document below uses editable local sources and linked refs. |
 
@@ -39,3 +39,35 @@ uses. The actual Chrome evidence counted visible component ink and
 exercised the Comments controls without changing the sample. This
 particular preview predates the new top bar and Components/Libraries
 tabs. [Screenshot](comments-preview.png) · [Receipt](comments-preview.json).
+
+## Integrated layout and reusable assets
+
+[Preview on 4327](http://127.0.0.1:4327/) runs the chained R154–R157
+changes. It uses a separate editable gallery file. The four-diamond tab
+opens Components. The adjacent books tab opens Libraries. The toolbar's
+Comment tool opens the right dock. This is not the user's original art.
+
+The exact served CanvasKit build was SHA-256
+`3412a6952e5ca79601ea883231e68bbc43c76d3ffabbe2621e7360612e5d7980`,
+6,286,741 gzip bytes and zero `env.*` imports. Chrome at 1280 × 1130
+and 820 × 760 (2×) exercised the new sidebar toggle, Home, Goodies,
+Components and Libraries over the real gallery. A separate bound copy
+verified New did not overwrite the old document. Wide Comments was
+280 × 1066 at (992, 56). The six Chat pitches on the wide view were 38 px
+apart. A real click on the last card filled the composer without sending.
+R156's full comment and cold-open replay also passed on this exact build.
+
+At 1298 × 1029 and 820 × 760, the assets replay exercised linked insert
+by keyboard and pointer, one Undo, a physical kit import, Preview
+isolation, Save HTTP 200 and cold reopen. The sample displays both
+`Save` and `Next` overrides linked to the same authored button.
+[Workspace receipt](workspace-receipt.json) ·
+[Layout screenshot](wide-chat-comments.png) ·
+[Components screenshot](wide-components.png) ·
+[Reopened refs](left-assets-receipt.json) ·
+[Components behavior](../editor-left-assets-r155.md).
+
+Open differences include simultaneous document tabs, linked `.lib.pen`
+libraries, drag placement and a grouped variant-axis picker. The Web
+host intentionally has no simulated window controls. The newest Web
+layout does not establish native window and OS-gesture parity.

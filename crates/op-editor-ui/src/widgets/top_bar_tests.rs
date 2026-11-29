@@ -1,6 +1,5 @@
 use super::top_bar::*;
 use super::top_bar_title::elide_filename_to_width;
-use crate::theme::Theme;
 use crate::widgets::icons::Icon;
 use crate::widgets::{PaintCx, Widget};
 use crate::{Color, Point2D, Rect};

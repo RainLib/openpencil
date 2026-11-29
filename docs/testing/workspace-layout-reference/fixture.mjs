@@ -9,10 +9,12 @@ const fill=color=>[{type:'solid',color}];
 const ink='#23262f',muted='#595e71',accent='#2384ff';
 const title=(id,content,x,y,size=14,style={})=>({
   type:'text',id,name:content,content,x,y,fontFamily:'Inter',fontSize:size,
+  textGrowth:'fixed-width-height',width:Math.max(110,Math.ceil(content.length*size*0.7)),
+  height:Math.ceil(size*1.5),
   fill:fill(ink),...style,
 });
 function panel(id,name,x,y,w,h,base,items,radius=10,style={}) {
-  return {type:'frame',id,name,x,y,width:w,height:h,cornerRadius:radius,
+  return {type:'frame',id,name,x,y,width:w,height:h,cornerRadius:radius,layout:'none',
     fill:fill(base),children:items,...style};
 }
 const box=(id,x,y,w,h,color,radius=5)=>({

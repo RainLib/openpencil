@@ -3,7 +3,7 @@
 //! Mirrors the native host's `widget_host/scroll.rs`.
 
 use op_editor_ui::util::scroll_by_max;
-use op_editor_ui::widgets::scroll_flow;
+use op_editor_ui::widgets::{scroll_flow, slides_panel_accessibility};
 use op_editor_ui::widgets::PropertyPanel;
 use op_editor_ui::Point2D;
 
@@ -281,12 +281,14 @@ impl WidgetHost {
         viewport_width: f32,
         viewport_height: f32,
     ) -> bool {
-        // The slides tab owns the rail's wheel while it is on show; the
-        // layer tree only sees the event when the tree is what the rail
-        // is showing.
-        if let Some(dirty) =
-            self.slides_panel_scroll(Point2D::new(x, y), delta_y, viewport_width, viewport_height)
-        {
+        // The current navigation surface owns the wheel before Layers.
+        if let Some(dirty) = slides_panel_accessibility::host_scroll(
+            self,
+            Point2D::new(x, y),
+            delta_y,
+            viewport_width,
+            viewport_height,
+        ) {
             if dirty {
                 self.mark_dirty();
             }

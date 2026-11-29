@@ -74,7 +74,7 @@ fn workspace_browser_button_uses_the_same_one_shot_request_as_the_palette() {
     use op_editor_core::{browser_layer, EditorState, NodeId};
 
     let doc = jian_ops_schema::load_str(
-        r#"{"version":"1.0.0","children":[{"type":"rectangle","id":"slot","width":80,"height":40}]}"#,
+        r#"{"version":"1.0.0","children":[{"type":"rectangle","id":"slot","width":280,"height":180}]}"#,
     )
     .unwrap()
     .value;

@@ -11,6 +11,7 @@ use super::press_ctx::PressCtx;
 use super::WidgetHostNative;
 use op_editor_core::host_press_transitions as core_press;
 use op_editor_core::size_class::MobileSheetKind;
+use op_editor_ui::widgets::slides_panel_accessibility;
 use op_editor_ui::{Point2D, Rect};
 
 const TOUCH_SCROLL_SLOP: f32 = 8.0;
@@ -473,7 +474,8 @@ impl WidgetHostNative {
             }
             TouchPanelTarget::Slides => {
                 self.editor_state.editor_ui.slides_panel.clear_pointer();
-                let dirty = self.slides_panel_scroll(
+                let dirty = slides_panel_accessibility::host_scroll(
+                    self,
                     gesture.start,
                     scroll_dy,
                     gesture.viewport_w,

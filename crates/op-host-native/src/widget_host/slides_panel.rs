@@ -486,28 +486,6 @@ impl WidgetHostNative {
         flow::commit_reorder(&mut self.editor_state, board_id, to, self.now_ms);
     }
 
-    /// Wheel / trackpad scroll over the slide list.
-    pub(in crate::widget_host) fn slides_panel_scroll(
-        &mut self,
-        point: Point2D,
-        delta_y: f32,
-        viewport_w: f32,
-        viewport_h: f32,
-    ) -> Option<bool> {
-        if let Some(changed) = op_editor_ui::widgets::left_assets_panel::scroll(
-            &mut self.editor_state,
-            point,
-            delta_y,
-            viewport_w,
-            viewport_h,
-            self.now_ms,
-        ) {
-            return Some(changed);
-        }
-        let slides = self.slides_panel_frame(viewport_w, viewport_h)?;
-        flow::scroll(&mut self.editor_state, Some(&slides.layout), point, delta_y)
-    }
-
     pub(in crate::widget_host) fn insert_left_component_ref(
         &mut self,
         id: &op_editor_core::NodeId,
