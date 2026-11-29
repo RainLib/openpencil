@@ -1,6 +1,7 @@
 //! Painting of a node and its descendants before compositing its effects.
 
 use super::*;
+use inner_shadow::{ShadowPass, Silhouette};
 
 pub(super) fn paint_contents<'a>(
     cx: &mut PaintCx<'_>,
@@ -15,36 +16,24 @@ pub(super) fn paint_contents<'a>(
     let zoom = options.zoom;
     let edit_caret = &options.edit_caret;
     let world_rect = node_world_rect(node, viewport_origin, zoom);
+    let inset = (!ordered
+        && !options.fast_interaction
+        && !node.effects.is_empty()
+        && matches!(
+            node.kind,
+            NodeKind::Frame
+                | NodeKind::Rect
+                | NodeKind::Ellipse
+                | NodeKind::Polygon
+                | NodeKind::Path
+        ))
+    .then(|| ShadowPass::visible(&node.effects, zoom, cx.backend.dpi_scale()))
+    .flatten();
+    let inset = inset.as_ref();
     match &node.kind {
         NodeKind::Frame => {
             let has_children = !node.children.is_empty();
-            // Image-fill Frames paint the bitmap behind their
-            // children; gradient + solid fall back to the shared
-            // fill/stroke painter. Without this branch a Frame whose
-            // primary fill is `PenFill::Image { url }` only shows the
-            // grey placeholder + its children, never the image.
-            if has_children {
-                if paint_fill_layers(cx, node, world_rect, zoom) {
-                    // Container stroke is deferred until after its children.
-                } else if let Some(src) = node.image_src.as_deref() {
-                    paint_image_node_without_stroke(
-                        cx,
-                        node,
-                        world_rect,
-                        zoom,
-                        src,
-                        !options.mask_source,
-                    );
-                } else {
-                    paint_node_fill(cx, node, world_rect, zoom, node.fill);
-                }
-            } else if paint_fill_layers_then_stroke(cx, node, world_rect, zoom) {
-                // painted
-            } else if let Some(src) = node.image_src.as_deref() {
-                paint_image_node(cx, node, world_rect, zoom, src, !options.mask_source);
-            } else {
-                paint_fill_then_stroke(cx, node, world_rect, zoom, node.fill);
-            }
+            paint_box(cx, node, world_rect, options, inset);
             // `tabs` degrades to a `frame`; retain its tab bar while only
             // the authored/live active panel participates in paint + hits.
             paint_widget_visual(cx, node, world_rect, zoom);
@@ -123,35 +112,7 @@ pub(super) fn paint_contents<'a>(
             // design surface instead of the bare rect.
             let widget_painted = paint_widget_visual(cx, node, world_rect, zoom);
             if !widget_painted {
-                if has_children {
-                    if paint_fill_layers(cx, node, world_rect, zoom) {
-                        // Container stroke is deferred until after its children.
-                    } else if let Some(src) = node.image_src.as_deref() {
-                        paint_image_node_without_stroke(
-                            cx,
-                            node,
-                            world_rect,
-                            zoom,
-                            src,
-                            !options.mask_source,
-                        );
-                    } else {
-                        paint_node_fill(cx, node, world_rect, zoom, node.fill);
-                    }
-                } else if super::rect_join::paint(cx, node, world_rect, options)
-                    || paint_fill_layers_then_stroke(cx, node, world_rect, zoom)
-                {
-                    // painted
-                } else if let Some(src) = node.image_src.as_deref() {
-                    // Image nodes land as `kind="rect"` (the loader rewrites
-                    // their variant so non-image paths keep working). When a
-                    // `src` is carried, paint the bitmap; the grey `fill`
-                    // remains as the placeholder visible while the decoder
-                    // is missing the bytes (corrupt URL / unsupported codec).
-                    paint_image_node(cx, node, world_rect, zoom, src, !options.mask_source);
-                } else {
-                    paint_fill_then_stroke(cx, node, world_rect, zoom, node.fill);
-                }
+                paint_box(cx, node, world_rect, options, inset);
             }
             if options.show_video_badge && !options.clean_scene && node.video.is_some() {
                 paint_video_badge(cx, node.bounds, world_rect, zoom);
@@ -179,19 +140,21 @@ pub(super) fn paint_contents<'a>(
         }
         NodeKind::Ellipse => {
             if !node.fill_layers.is_empty() {
-                paint_ellipse(cx, node, world_rect, zoom);
+                paint_ellipse(cx, node, world_rect, zoom, inset);
             } else if let Some(src) = node.image_src.as_deref() {
-                // Image-fill ellipse: paint the bitmap clipped to the
-                // ellipse silhouette via skia's `clip_oval`-style
-                // approximation (no native clip_oval on the trait, so
-                // fall back to the rect-clip path the painter has).
-                paint_image_node(cx, node, world_rect, zoom, src, !options.mask_source);
+                // Preserve the single-bitmap fallback and its outlines.
+                // Only its inset follows the ellipse silhouette. The fill
+                // stack above already clips modern image fills to the shape.
+                let inset = inset.filter(|_| shapes::is_full_oval(node));
+                paint_legacy_bitmap(cx, node, world_rect, options, src, inset, || {
+                    Silhouette::oval(world_rect)
+                });
                 if let Some(stroke) = node.stroke {
                     cx.backend
                         .stroke_oval(world_rect, stroke.color, stroke.width * zoom);
                 }
             } else {
-                paint_ellipse(cx, node, world_rect, zoom);
+                paint_ellipse(cx, node, world_rect, zoom, inset);
             }
         }
         NodeKind::Polygon => {
@@ -211,15 +174,18 @@ pub(super) fn paint_contents<'a>(
                 },
             );
             if !layered {
-                // Image fills paint the bitmap in the AABB underneath the
-                // polygon outline; the polygon silhouette is then drawn
-                // by the stroke. A perfect clip-to-polygon path lands when
-                // `RenderBackend` grows a polygon-clip primitive.
+                // Keep the older single-bitmap fallback in the AABB.
+                // Layered image fills already use the polygon clip above.
                 if let Some(src) = node.image_src.as_deref() {
-                    paint_image_node(cx, node, world_rect, zoom, src, !options.mask_source);
+                    paint_legacy_bitmap(cx, node, world_rect, options, src, inset, || {
+                        Silhouette::polygon(&pts)
+                    });
                 } else if let Some(fill) = node.fill {
                     cx.backend.fill_polygon(&pts, fill);
                 }
+            }
+            if let Some(inset) = inset.filter(|_| layered || node.image_src.is_none()) {
+                inset.paint(cx, Silhouette::polygon(&pts));
             }
             if let Some(stroke) = node.stroke {
                 cx.backend
@@ -286,6 +252,9 @@ pub(super) fn paint_contents<'a>(
                 cx.backend
                     .fill_polygon(world.as_ref().unwrap().as_slice(), node.fill.unwrap());
             }
+            if let (Some(inset), Some(world)) = (inset, &world) {
+                inset.paint(cx, Silhouette::polygon(world.as_slice()));
+            }
             // Stroke: an explicit stroke always paints; with no
             // stroke, only an UNfilled path strokes (so it stays
             // visible) — a filled path must not draw an implicit
@@ -349,6 +318,89 @@ pub(super) fn paint_contents<'a>(
                 cx.backend.restore();
             }
         }
+    }
+}
+
+/// Keep the own fill and inset behind children, with the container stroke
+/// still painted exactly once after its child clip has been popped.
+fn paint_box(
+    cx: &mut PaintCx<'_>,
+    node: &SceneNode,
+    rect: Rect,
+    options: &PaintNodeOptions<'_, '_>,
+    inset: Option<&ShadowPass<'_>>,
+) {
+    let has_children = !node.children.is_empty();
+    let zoom = options.zoom;
+    if !has_children
+        && node.kind == NodeKind::Rect
+        && super::rect_join::paint(cx, node, rect, options, inset)
+    {
+        return;
+    }
+    let layered = if !has_children && inset.is_none() {
+        if paint_fill_layers_then_stroke(cx, node, rect, zoom) {
+            return;
+        }
+        false
+    } else {
+        paint_fill_layers(cx, node, rect, zoom)
+    };
+    if !layered {
+        if let Some(src) = node.image_src.as_deref() {
+            if !has_children {
+                paint_legacy_bitmap(cx, node, rect, options, src, inset, || {
+                    Silhouette::box_shape(node, rect, zoom)
+                });
+                return;
+            }
+            paint_image_node_without_stroke(cx, node, rect, zoom, src, !options.mask_source);
+        } else {
+            paint_node_fill(cx, node, rect, zoom, node.fill);
+        }
+    }
+    if let Some(inset) = inset {
+        inset.paint(cx, Silhouette::box_shape(node, rect, zoom));
+    }
+    if !has_children {
+        paint_node_stroke(cx, node, rect, zoom);
+    }
+}
+
+// The legacy single-bitmap painter includes its own centered outline. When
+// inserting a visual inset, keep exactly that outline above it. A missing
+// bitmap in a mask pass must not gain coverage from a placeholder or inset.
+fn paint_legacy_bitmap<'a>(
+    cx: &mut PaintCx<'_>,
+    node: &SceneNode,
+    rect: Rect,
+    options: &PaintNodeOptions<'_, '_>,
+    source: &str,
+    inset: Option<&ShadowPass<'_>>,
+    shape: impl FnOnce() -> Option<Silhouette<'a>>,
+) {
+    let zoom = options.zoom;
+    if let Some((inset, shape)) = inset
+        .filter(|_| !options.mask_source)
+        .and_then(|inset| shape().map(|shape| (inset, shape)))
+    {
+        paint_image_node_without_stroke(cx, node, rect, zoom, source, true);
+        inset.paint(cx, Some(shape));
+        if let Some(stroke) = node.stroke {
+            let width = stroke.width * zoom;
+            let radius = node.corner_radius * zoom;
+            if let Some(radii) = scaled_non_uniform_corner_radii(node, zoom) {
+                cx.backend
+                    .stroke_round_rect_per_corner(rect, radii, stroke.color, width);
+            } else if radius > 0.5 {
+                cx.backend
+                    .stroke_round_rect(rect, radius, stroke.color, width);
+            } else {
+                cx.backend.stroke_rect(rect, stroke.color, width);
+            }
+        }
+    } else {
+        paint_image_node(cx, node, rect, zoom, source, !options.mask_source);
     }
 }
 

@@ -27,7 +27,7 @@ use crate::widgets::canvas_viewport_fill_layers::{
 };
 use crate::widgets::canvas_viewport_image::{paint_image_node, paint_image_node_without_stroke};
 use crate::widgets::canvas_viewport_overlay::{
-    paint_fill_then_stroke, paint_node_fill, paint_node_stroke, scaled_non_uniform_corner_radii,
+    paint_node_fill, paint_node_stroke, scaled_non_uniform_corner_radii,
 };
 use crate::widgets::canvas_viewport_text::paint_text_node_with_line_box;
 use crate::widgets::canvas_viewport_widget::paint_widget_visual;
@@ -56,6 +56,8 @@ mod content;
 mod entry;
 #[path = "canvas_viewport_paint/hits.rs"]
 mod hits;
+#[path = "canvas_viewport_paint/inner_shadow.rs"]
+mod inner_shadow;
 #[path = "canvas_viewport_paint/legacy_layers.rs"]
 mod legacy_layers;
 #[path = "canvas_viewport_paint/node_layers.rs"]

@@ -1,8 +1,9 @@
 //! Shape painters carved out of `canvas_viewport_paint.rs` to keep that
 //! spine under the repository's 800-line cap: drop shadows, ellipse /
 //! arc / donut tessellation, `clipContent` child clips and SVG-path
-//! nodes. Pure code motion — behaviour is unchanged.
+//! nodes.
 
+use super::inner_shadow::{ShadowPass, Silhouette};
 use super::{OverlayTransform, MIN_VISIBLE_EFFECT_DEVICE_PX};
 use crate::layout_scene::{Effect, NodeKind, SceneNode, SceneStroke};
 use crate::widgets::canvas_viewport_fill_layers::{
@@ -94,8 +95,20 @@ pub(crate) fn arc_polygon(rect: Rect, start_deg: f32, sweep_deg: f32, inner: f32
 
 /// Paint an Ellipse node — a full oval when no arc geometry is
 /// authored, otherwise a tessellated pie / arc / donut sector.
-pub(super) fn paint_ellipse(cx: &mut PaintCx<'_>, node: &SceneNode, world_rect: Rect, zoom: f32) {
-    paint_ellipse_shape(cx, node, world_rect, zoom, None);
+pub(super) fn paint_ellipse(
+    cx: &mut PaintCx<'_>,
+    node: &SceneNode,
+    world_rect: Rect,
+    zoom: f32,
+    inset: Option<&ShadowPass<'_>>,
+) {
+    paint_ellipse_shape(cx, node, world_rect, zoom, None, inset);
+}
+
+pub(super) fn is_full_oval(node: &SceneNode) -> bool {
+    let inner = node.arc_inner_radius.unwrap_or(0.0).clamp(0.0, 1.0);
+    let has_arc = node.arc_start_angle.is_some() || node.arc_sweep_angle.is_some() || inner > 0.001;
+    !has_arc || (node.arc_sweep_angle.unwrap_or(360.0).abs() >= 359.9 && inner <= 0.001)
 }
 
 /// The coverage pass supplies flat opaque paints instead of evaluating the
@@ -106,12 +119,12 @@ pub(super) fn paint_ellipse_shape(
     world_rect: Rect,
     zoom: f32,
     coverage: Option<(Option<Color>, Option<SceneStroke>)>,
+    inset: Option<&ShadowPass<'_>>,
 ) {
     let (fill, stroke) = coverage.unwrap_or((node.fill, node.stroke));
     let inner = node.arc_inner_radius.unwrap_or(0.0).clamp(0.0, 1.0);
-    let has_arc = node.arc_start_angle.is_some() || node.arc_sweep_angle.is_some() || inner > 0.001;
     let sweep = node.arc_sweep_angle.unwrap_or(360.0);
-    let plain_oval = !has_arc || (sweep.abs() >= 359.9 && inner <= 0.001);
+    let plain_oval = is_full_oval(node);
     let arc = (!plain_oval).then(|| {
         arc_polygon(
             world_rect,
@@ -151,6 +164,9 @@ pub(super) fn paint_ellipse_shape(
             if let Some(fill) = fill {
                 cx.backend.fill_oval(world_rect, fill);
             }
+        }
+        if let Some(inset) = inset.filter(|_| coverage.is_none()) {
+            inset.paint(cx, Silhouette::oval(world_rect));
         }
         if let Some(stroke) = stroke {
             let w = stroke.width * zoom;
@@ -299,21 +315,9 @@ pub(super) fn paint_svg_path(
     // Inset shadows paint over the fill, clipped to the path
     // silhouette. Outer shadows on paths stay deferred (no shape-mask
     // drop-shadow path for arbitrary vectors yet).
-    for effect in node.effects.iter().filter(|_| legacy_effects) {
-        let Effect::DropShadow(s) = effect else {
-            continue;
-        };
-        if s.inner {
-            cx.backend.fill_inner_shadow_svg_path_with_fill_rule(
-                d,
-                world_rect,
-                s.offset_x * zoom,
-                s.offset_y * zoom,
-                s.blur * zoom,
-                s.color,
-                node.even_odd_fill,
-            );
-        }
+    if legacy_effects {
+        ShadowPass::authored_svg(&node.effects, zoom)
+            .paint(cx, Some(Silhouette::svg(d, world_rect, node.even_odd_fill)));
     }
     if let Some(stroke) = node.stroke {
         cx.backend

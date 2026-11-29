@@ -1,9 +1,12 @@
 //! Shared ordered execution and all subtree capture decisions.
 
+use std::cell::OnceCell;
+
 use super::*;
 use crate::layout_scene::SceneEffectStage;
 use crate::render_backend::{TextureBlend, TextureComposite, TextureFilter, TextureLayer};
 use crate::widgets::texture_paint::{paint_shader, prepare_images, with_layer};
+use inner_shadow::Silhouette;
 
 pub(super) fn node_composite(
     node: &SceneNode,
@@ -53,8 +56,12 @@ pub(super) fn paint_node_layers<'a>(
             };
             if with_layer(cx, layer, |cx| {
                 content::paint_contents(cx, node, options, transforms, is_hovered, hits, true);
+                // Unlike the ordinary fill/inset/stroke path, ordered
+                // stages receive the complete node output. Keep the inset
+                // at its authored position relative to shader stages.
+                let inset = OnceCell::new();
                 for stage in &node.effect_stack {
-                    apply_stage(cx, node, stage, bounds, options);
+                    apply_stage(cx, node, stage, bounds, options, &inset);
                 }
             })
             .is_some()
@@ -66,12 +73,13 @@ pub(super) fn paint_node_layers<'a>(
     legacy_layers::paint_legacy_layers(cx, node, options, transforms, is_hovered, hits);
 }
 
-fn apply_stage(
+fn apply_stage<'a>(
     cx: &mut PaintCx<'_>,
-    node: &SceneNode,
+    node: &'a SceneNode,
     stage: &SceneEffectStage,
     bounds: Rect,
     options: &PaintNodeOptions<'_, '_>,
+    inset: &OnceCell<Option<Silhouette<'a>>>,
 ) {
     // Coverage-preserving stages only read the backdrop for colour. A new
     // clip would double-antialias the silhouette and skip authored overflow.
@@ -117,19 +125,7 @@ fn apply_stage(
             );
         }
         SceneEffectStage::Ordinary(Effect::DropShadow(shadow)) => {
-            // Preserve the existing geometry-based inner shadow on SVG paths.
-            if let Some(path) = node.svg_path.as_deref() {
-                let rect = node_world_rect(node, options.viewport_origin, zoom);
-                cx.backend.fill_inner_shadow_svg_path_with_fill_rule(
-                    path,
-                    rect,
-                    shadow.offset_x * zoom,
-                    shadow.offset_y * zoom,
-                    shadow.blur * zoom,
-                    shadow.color,
-                    node.even_odd_fill,
-                );
-            }
+            inner_shadow::paint_ordered(cx, node, options, shadow, inset);
         }
     }
     if clip {

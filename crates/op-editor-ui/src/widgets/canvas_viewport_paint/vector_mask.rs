@@ -42,7 +42,7 @@ pub(super) fn paint_coverage(
             }
         }
         NodeKind::Ellipse => {
-            shapes::paint_ellipse_shape(cx, node, rect, zoom, Some((fill, stroke)))
+            shapes::paint_ellipse_shape(cx, node, rect, zoom, Some((fill, stroke)), None)
         }
         NodeKind::Polygon => {
             let points = regular_polygon_points(rect, node.polygon_sides);

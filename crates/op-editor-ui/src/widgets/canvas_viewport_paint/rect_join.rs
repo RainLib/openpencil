@@ -1,5 +1,6 @@
 //! Paint a measured sharp rectangle outline with the existing AA path fill.
 
+use super::inner_shadow::{ShadowPass, Silhouette};
 use super::{paint_fill_layers, paint_node_fill, PaintCx, PaintNodeOptions, Rect, SceneNode};
 
 pub(super) fn paint(
@@ -7,6 +8,7 @@ pub(super) fn paint(
     node: &SceneNode,
     rect: Rect,
     options: &PaintNodeOptions<'_, '_>,
+    inset: Option<&ShadowPass<'_>>,
 ) -> bool {
     if options.mask_source {
         return false;
@@ -23,6 +25,9 @@ pub(super) fn paint(
     };
     if !paint_fill_layers(cx, node, rect, options.zoom) {
         paint_node_fill(cx, node, rect, options.zoom, node.fill);
+    }
+    if let Some(inset) = inset {
+        inset.paint(cx, Silhouette::box_shape(node, rect, options.zoom));
     }
     cx.backend
         .fill_svg_path_in_rect_with_fill_rule(&path, outer, stroke.color, true);
