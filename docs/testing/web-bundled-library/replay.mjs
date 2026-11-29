@@ -133,6 +133,30 @@ function walk(nodes) {
   return nodes.flatMap(node => [node, ...walk(node.children ?? [])]);
 }
 
+async function confirmEmptyReview(library, shot, dock, reference, width) {
+  const dpr = await library.js('devicePixelRatio');
+  assert.equal(dpr, 2);
+  const circle = emptyReviewCircle(shot.data, dock, dpr, reference.circleFillRgb);
+  const expected = reference.circleBoundsCss.map((n, i) => i % 2 === 0 ? n + width - reference.viewport[0] : n);
+  const shift = width - 1280;
+  const measure = {dpr, circle, reference: expected, dock,
+    title: (await byLabel(library, 'No comments yet')).box,
+    scope: (await byLabel(library, 'Only in this browser profile')).box};
+  assert(circle.solidPixels > 600 * dpr * dpr, JSON.stringify(measure));
+  assert(circle.bounds.every((n, i) => Math.abs(n - expected[i]) <= 0.5), JSON.stringify(measure));
+  assert.deepEqual(measure.title, [1006 + shift, 210, 1258 + shift, 232]);
+  assert.deepEqual(measure.scope, [1006 + shift, 134, 1258 + shift, 156]);
+  return measure;
+}
+
+async function resizeReview(library, width, height) {
+  await library.cdp('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 2, mobile: false});
+  return until(async () => {
+    const panel = (await nodes(library)).find(item => item.label === 'Local comments' && item.role === 'group');
+    return panel?.box[0] === width - 288 && panel?.box[3] === height - 8 && panel.box;
+  }, 'review layout after actual viewport resize');
+}
+
 try {
   await mkdir(downloads);
   if (output) await mkdir(output, {recursive: true});
@@ -195,16 +219,12 @@ try {
         if (output) await writeFile(join(output, 'library-chat-comments.png'), Buffer.from(shot.data, 'base64'));
         if (verifyEmptyReview) {
           const reference = JSON.parse(await readFile(join(repo, 'docs/testing/web-bundled-library/review-layout-gap.json'), 'utf8')).pen;
-          const dpr = await library.js('devicePixelRatio');
-          const circle = emptyReviewCircle(shot.data, reviewLayout.comments, dpr, reference.circleFillRgb);
-          reviewLayout.empty = {dpr, circle, reference: reference.circleBoundsCss,
-            title: (await byLabel(library, 'No comments yet')).box,
-            scope: (await byLabel(library, 'Only in this browser profile')).box};
-          assert(circle.solidPixels > 600 * dpr * dpr, JSON.stringify(reviewLayout.empty));
-          assert(circle.bounds.every((n, i) => Math.abs(n - reference.circleBoundsCss[i]) <= 0.5),
-            JSON.stringify(reviewLayout.empty));
-          assert.deepEqual(reviewLayout.empty.title, [1006, 210, 1258, 232]);
-          assert.deepEqual(reviewLayout.empty.scope, [1006, 134, 1258, 156]);
+          reviewLayout.empty = await confirmEmptyReview(library, shot, reviewLayout.comments, reference, 1280);
+          const compact = await resizeReview(library, 820, 760);
+          const compactShot = await library.cdp('Page.captureScreenshot', {format: 'png', captureBeyondViewport: false});
+          reviewLayout.compactEmpty = await confirmEmptyReview(library, compactShot, compact, reference, 820);
+          if (output) await writeFile(join(output, 'library-chat-comments-compact.png'), Buffer.from(compactShot.data, 'base64'));
+          assert.deepEqual(await resizeReview(library, 1280, 1130), reviewLayout.comments);
         }
       }
 

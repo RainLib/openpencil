@@ -42,9 +42,13 @@ remain visible and that the catalogue stays at 40%. When given an output
 directory it saves this empty review state as `library-chat-comments.png`,
 separately from the Components search result and populated comment image.
 The [reference comparison](review-layout-gap.json) records one remaining
-alignment error. At the same logical viewport, the local-only scope row
-pushes the empty-state circle 23.5 CSS px below the supplied Pen screenshot.
-The two side panels and 40% framing remain in the measured positions.
+alignment error in the previous package. At the same logical viewport, the
+local-only scope row pushed the empty-state circle 23.5 CSS px below the
+supplied Pen screenshot. The corrected layout reserves that row for the
+populated list, not for the empty state. Set
+`OPENPENCIL_REQUIRE_R267_EMPTY_STATE=1` to verify the circle and notice at
+1280 × 1130 and after resizing to 820 × 760, both DPR 2, before exercising
+local write, reload and the unchanged 40% review framing.
 
 File → Save as uses the ordinary Blob download with the localized copy
 name (`OpenPencil Starter Copy.op` in English). This is ordinary editable
