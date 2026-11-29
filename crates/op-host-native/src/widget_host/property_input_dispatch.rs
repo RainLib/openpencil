@@ -238,17 +238,6 @@ impl WidgetHostNative {
                 return;
             }
         }
-        if matches!(
-            self.editor_state.ui.property_focus,
-            Some(PropertyFocus::ShaderEffectSource(_))
-        ) {
-            use op_editor_ui::widgets::property_panel_inner_shadow as shader;
-            if let Some(action) = shader::take_shader_effect_source_action(&mut self.editor_state) {
-                shader::apply_shader_source_action(&mut self.editor_state, &action, self.now_ms);
-            }
-            self.mark_dirty();
-            return;
-        }
         if commit::commit_property_focus(&mut self.editor_state, validate_shader_source) {
             self.mark_dirty();
         }

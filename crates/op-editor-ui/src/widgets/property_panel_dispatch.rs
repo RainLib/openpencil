@@ -11,7 +11,8 @@ use op_editor_core::{EditorState, NodeId};
 use crate::widgets::property_panel_action::CompositingTarget;
 use crate::widgets::PropertyPanelAction;
 use crate::widgets::{
-    property_panel_inner_shadow::shader_input, property_panel_layout_ops as layout_ops,
+    property_panel_inner_shadow::{apply_shader_source_action, shader_input},
+    property_panel_layout_ops as layout_ops,
 };
 
 // The Code-panel action half, the effect-param focus seed and the
@@ -673,13 +674,11 @@ pub fn apply_property_action(
         A::FocusShaderEffectSource(_)
         | A::FocusShaderEffectParameter { .. }
         | A::SetShaderEffectTextureMode { .. } => shader_input::apply(state, action, ctx.now_ms),
-        A::SetShaderEffectSource { target, .. }
-        | A::ImportShaderEffectFile(target)
-        | A::SelectShaderEffectSample { target, .. }
-        | A::OpenShaderEffectGallery(target) => {
-            if target.is_current(state) {
-                return HostOwned;
-            }
+        A::SetShaderEffectSource { .. }
+        | A::ImportShaderEffectFile(_)
+        | A::SelectShaderEffectSample { .. }
+        | A::OpenShaderEffectGallery(_) => {
+            apply_shader_source_action(state, action, ctx.now_ms);
             Handled
         }
         A::OpenInnerShadow(index) => {

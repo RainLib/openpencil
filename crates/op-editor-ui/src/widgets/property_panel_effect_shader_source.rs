@@ -3,8 +3,8 @@
 use super::{model, shader_card, EditorState, PropertyFocus, A};
 use crate::widgets::property_panel_action::ShaderEffectTarget;
 
-/// Host blur/Enter must consume this before the ordinary property commit.
-/// It only emits an intent, and consumes a stale draft without redirecting it.
+/// Read the intent before generic property commit clears the focused draft.
+/// A stale draft is consumed without redirecting it to another row.
 pub fn take_shader_effect_source_action(state: &mut EditorState) -> Option<A> {
     let Some(PropertyFocus::ShaderEffectSource(index)) = state.ui.property_focus else {
         return None;
@@ -22,6 +22,16 @@ pub fn take_shader_effect_source_action(state: &mut EditorState) -> Option<A> {
         target: target?,
         source,
     })
+}
+
+pub(crate) fn commit_shader_effect_source(state: &mut EditorState) {
+    if let Some(A::SetShaderEffectSource { target, source }) =
+        take_shader_effect_source_action(state)
+    {
+        if target.is_current(state) {
+            model::request_shader_source(state, model::ShaderSourceKind::Reference(source));
+        }
+    }
 }
 
 /// Shared Goodies navigation for the host's targeted gallery mode. `scope`

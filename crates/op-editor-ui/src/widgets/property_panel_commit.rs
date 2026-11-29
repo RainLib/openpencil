@@ -490,7 +490,8 @@ pub fn commit_property_focus(
         state.ui.property_focus,
         Some(PropertyFocus::ShaderEffectSource(_))
     ) {
-        return false; // Hosts dispatch the scoped intent instead.
+        super::property_panel_inner_shadow::commit_shader_effect_source(state);
+        return true;
     }
     let Some(focus) = state.ui.property_focus.take() else {
         return false;

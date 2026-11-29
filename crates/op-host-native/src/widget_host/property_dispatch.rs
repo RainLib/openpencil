@@ -143,15 +143,6 @@ impl WidgetHostNative {
     /// the effect-param focus seed (needs the host-owned draft commits
     /// first), and the Code panel's platform IO.
     fn apply_host_property_action(&mut self, action: PropertyPanelAction) {
-        if op_editor_ui::widgets::property_panel_inner_shadow::apply_shader_source_action(
-            &mut self.editor_state,
-            &action,
-            self.now_ms,
-        )
-        .is_some()
-        {
-            return;
-        }
         use PropertyPanelAction as A;
         match action {
             A::MatchImageAspectRatio => self.match_selected_image_aspect_ratio(),

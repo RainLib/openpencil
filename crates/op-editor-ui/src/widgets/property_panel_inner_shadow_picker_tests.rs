@@ -122,13 +122,10 @@ impl NavigationHost for Host {
         self.state.active_text_input().is_some()
     }
     fn navigation_blur(&mut self) {
-        if let Some(action) = take_shader_effect_source_action(&mut self.state) {
-            self.navigation_property_action(action);
-        }
         commit_effect_param_focus(&mut self.state);
         if matches!(
             self.state.ui.property_focus,
-            Some(PropertyFocus::ShaderEffectParameter(..))
+            Some(PropertyFocus::ShaderEffectSource(_) | PropertyFocus::ShaderEffectParameter(..))
         ) {
             assert!(
                 crate::widgets::property_panel_commit::commit_property_focus(
@@ -159,7 +156,7 @@ impl NavigationHost for Host {
             | A::ImportShaderEffectFile(_)
             | A::SelectShaderEffectSample { .. }
             | A::OpenShaderEffectGallery(_) => {
-                assert_eq!(self.dispatch(&action), PropertyActionOutcome::HostOwned);
+                assert_eq!(self.dispatch(&action), PropertyActionOutcome::Handled);
                 self.shader_actions.push(action);
             }
             A::OpenInnerShadow(index) => assert!(model::open(&mut self.state, index)),

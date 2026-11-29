@@ -383,9 +383,7 @@ pub(super) fn key(
             Some(true)
         }
         (Element::Source, "Enter") => {
-            if let Some(action) = super::take_shader_effect_source_action(state) {
-                host.navigation_property_action(action);
-            }
+            host.navigation_blur();
             host.navigation_invalidate();
             Some(true)
         }

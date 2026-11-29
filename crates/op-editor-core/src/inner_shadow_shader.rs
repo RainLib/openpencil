@@ -179,7 +179,14 @@ impl ShaderGalleryScope {
     }
 
     pub fn is_current(&self, state: &EditorState) -> bool {
-        Self::capture(state).as_ref() == Some(self)
+        live_owner(state).is_some_and(|owner| {
+            owner.revision == self.revision
+                && owner
+                    .shader_picker
+                    .identity
+                    .as_ref()
+                    .is_some_and(|identity| Arc::ptr_eq(identity, &self.identity))
+        })
     }
 }
 

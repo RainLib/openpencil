@@ -1,8 +1,8 @@
 //! The shared surfaces emit scoped intents, not a simulated source resolver.
 
 use super::*;
-use crate::widgets::property_panel_action::ShaderEffectTarget;
 use crate::widgets::property_panel::EffectKind;
+use crate::widgets::property_panel_action::ShaderEffectTarget;
 use crate::widgets::test_capture_backend::CaptureBackend;
 use shader_geometry::Element;
 
@@ -132,6 +132,12 @@ fn effect_shader_pointer_keyboard_ax_share_scoped_intents() {
             id: "ascii_echo_alternate"
         })
     );
+    assert!(matches!(
+        model::take_shader_source_request(&mut host.state)
+            .unwrap()
+            .kind,
+        model::ShaderSourceKind::Sample(model::ShaderSample::AsciiEchoAlternate)
+    ));
     host.key("Tab", false);
     host.key("Enter", false);
     assert_eq!(
@@ -147,6 +153,14 @@ fn effect_shader_pointer_keyboard_ax_share_scoped_intents() {
         host.shader_actions.pop(),
         Some(A::OpenShaderEffectGallery(target.clone()))
     );
+    assert!(host
+        .state
+        .editor_ui
+        .scene_template_center
+        .shader_effect_scope
+        .as_ref()
+        .is_some_and(|scope| scope.is_current(&host.state)));
+    host.state.editor_ui.close_scene_template_center();
 
     let (id, _) = Host::node(&host.tree(), Role::Button, "Choose shader file");
     assert_eq!(
@@ -160,6 +174,12 @@ fn effect_shader_pointer_keyboard_ax_share_scoped_intents() {
         host.shader_actions.pop(),
         Some(A::ImportShaderEffectFile(target.clone()))
     );
+    assert!(matches!(
+        model::take_shader_source_request(&mut host.state)
+            .unwrap()
+            .kind,
+        model::ShaderSourceKind::File
+    ));
     assert_eq!(host.state.doc, before);
 }
 
@@ -191,12 +211,10 @@ fn effect_shader_source_uses_real_draft_and_retired_target_does_not_dispatch() {
     );
     assert!(host.shader_actions.is_empty());
     host.key("Enter", false);
-    assert_eq!(
-        host.shader_actions.pop(),
-        Some(A::SetShaderEffectSource {
-            target: target.clone(),
-            source: "shaders/example.glsl".to_owned()
-        })
+    assert!(host.shader_actions.is_empty());
+    assert!(
+        matches!(model::take_shader_source_request(&mut host.state).unwrap().kind,
+        model::ShaderSourceKind::Reference(path) if path == "shaders/example.glsl")
     );
     assert!(host.state.ui.property_focus.is_none());
 
@@ -206,6 +224,7 @@ fn effect_shader_source_uses_real_draft_and_retired_target_does_not_dispatch() {
     host.key("Escape", false);
     assert!(host.state.ui.property_focus.is_none());
     assert!(host.shader_actions.is_empty());
+    assert!(model::take_shader_source_request(&mut host.state).is_none());
     assert_eq!(host.state.doc, before);
     assert_eq!(model::index(&host.state), Some(1));
 
