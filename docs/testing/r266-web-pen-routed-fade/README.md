@@ -45,3 +45,18 @@ It checks the same A and B shader clocks, the stage and authored clips,
 and the unmounted, deck and framed-device paths. The shared
 `routed_shader_clock_canvas_fade_scope_is_per_layer_and_opt_in` filter
 keeps Slide bare and verifies that Cut uses settled content, not Fade.
+
+## Optimized product verification
+
+The [release receipt](release-receipt.json) records a real A→B press on
+the fixed production package. All four overlap samples contain the two
+ordered Object cuts. All six measured Fade frames contain B's Backdrop,
+respect the ancestor clip, and keep the empty control unchanged. In the
+sample nearest midpoint, the cut is RGB 82/122/198 against 83/121/199.
+Escape restores the editor. The same package passes settled Canvas Play
+at DPR 1/2 and the closed-stroke editor and SVG regressions.
+
+The native R257 raster replay, the 24 shared clock and transition tests,
+and both mounted Chrome WebGL fixtures passed. This closes the measured
+mounted Canvas Fade lane. It does not add Pen shader binding to Slide, Cut
+as a transition layer, bare targets, deck or framed-device Play.

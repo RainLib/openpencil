@@ -49,6 +49,13 @@ populated list, not for the empty state. Set
 `OPENPENCIL_REQUIRE_R267_EMPTY_STATE=1` to verify the circle and notice at
 1280 × 1130 and after resizing to 820 × 760, both DPR 2, before exercising
 local write, reload and the unchanged 40% review framing.
+The [optimized result](review-layout-result.json) matches the reference
+icon bounds and solid dark fill exactly at the reference aperture. Both
+sizes retain the notice and nonempty list position. The visible Web title
+and hint bounds differ by at most half a CSS pixel from the supplied
+reference. Native Skia's raster has the same circle center and fill, with
+up to one antialiased device pixel at an edge. This result is not a native
+OS window capture or an online comment provider replay.
 
 File → Save as uses the ordinary Blob download with the localized copy
 name (`OpenPencil Starter Copy.op` in English). This is ordinary editable
