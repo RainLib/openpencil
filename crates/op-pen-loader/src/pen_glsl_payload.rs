@@ -4,53 +4,99 @@
 use std::collections::BTreeMap;
 
 use jian_ops_schema::style::{PenShaderSource, ShaderTexture, ShaderUniformValue as Value};
-use op_editor_core::pen_glsl::{self, Parameter, ParameterKind as Kind};
+use op_editor_core::pen_glsl::{self, ChildKind, Parameter, ParameterKind as Kind, Program};
 
-use crate::payload::{ShaderPayload, ShaderUniformPayload};
+use crate::payload::{
+    GeneratedShaderChildPayload, ShaderChildPayload, ShaderPayload, ShaderUniformPayload,
+};
 use crate::style_payload::parse_color;
 
 // One clear RGBA pixel. This is a paint-only child, never an authored URL.
 const EMPTY_PEN_TEXTURE: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=";
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PenShaderStage {
+    Fill,
+    Effect,
+}
+
+// The default document loader stays gated until the shared painter can
+// produce both geometry and subtree fields.
 pub(super) fn project(
     source: &PenShaderSource,
     values: Option<&BTreeMap<String, Value>>,
     effect: bool,
 ) -> Option<ShaderPayload> {
     let program = pen_glsl::compile(source.glsl.as_deref()?).ok()?;
-    program
-        .validate_runtime_inputs(
-            values
-                .into_iter()
-                .flat_map(BTreeMap::keys)
-                .map(String::as_str),
-        )
-        .ok()?;
-    let mut uniforms = Vec::new();
-    let mut textures = Vec::new();
-    // With generated slots gated out, editable texture order still matches
-    // the emitted child declarations exactly.
-    for parameter in program.parameters {
-        let value = values.and_then(|values| values.get(&parameter.name));
-        match parameter.kind {
-            Kind::Texture { default } => {
-                let input = if default.uses_empty_texture(value) {
+    program.validate_runtime_inputs(input_keys(values)).ok()?;
+    let stage = if effect {
+        PenShaderStage::Effect
+    } else {
+        PenShaderStage::Fill
+    };
+    bind(program, values, stage)
+}
+
+impl ShaderPayload {
+    /// Project Pen GLSL for a paint caller that can supply all its automatic
+    /// children for this stage. This does not enable document or gallery use.
+    pub fn from_pen_shader(
+        source: &PenShaderSource,
+        values: Option<&BTreeMap<String, Value>>,
+        stage: PenShaderStage,
+    ) -> Option<Self> {
+        let program = pen_glsl::compile(source.glsl.as_deref()?).ok()?;
+        program
+            .reject_generated_overrides(input_keys(values))
+            .ok()?;
+        bind(program, values, stage)
+    }
+}
+
+fn input_keys(values: Option<&BTreeMap<String, Value>>) -> impl Iterator<Item = &str> {
+    values
+        .into_iter()
+        .flat_map(BTreeMap::keys)
+        .map(String::as_str)
+}
+
+fn bind(
+    program: Program,
+    values: Option<&BTreeMap<String, Value>>,
+    stage: PenShaderStage,
+) -> Option<ShaderPayload> {
+    let mut textures = Vec::with_capacity(program.child_slots().len());
+    for child in program.child_slots() {
+        let input = match child.kind {
+            ChildKind::Texture { default } => {
+                let value = values.and_then(|values| values.get(&child.name));
+                let texture = if default.uses_empty_texture(value) {
                     ShaderTexture::Image {
                         url: EMPTY_PEN_TEXTURE.into(),
                     }
                 } else {
-                    default.resolve(value, effect)?
+                    default.resolve(value, stage == PenShaderStage::Effect)?
                 };
-                textures.push((parameter.slot, input));
+                ShaderChildPayload::Authored(texture)
             }
-            _ => {
-                let values = numbers(&parameter, value);
-                uniforms.push(ShaderUniformPayload {
-                    name: parameter.slot,
-                    values,
-                });
-            }
+            ChildKind::GeneratedSdf => ShaderChildPayload::Generated(match stage {
+                PenShaderStage::Fill => GeneratedShaderChildPayload::GeometrySdf,
+                PenShaderStage::Effect => GeneratedShaderChildPayload::SubtreeSdf,
+            }),
+        };
+        textures.push((child.slot.clone(), input));
+    }
+    let mut uniforms = Vec::new();
+    for parameter in program.parameters {
+        if matches!(parameter.kind, Kind::Texture { .. }) {
+            continue;
         }
+        let value = values.and_then(|values| values.get(&parameter.name));
+        let values = numbers(&parameter, value);
+        uniforms.push(ShaderUniformPayload {
+            name: parameter.slot,
+            values,
+        });
     }
     Some(ShaderPayload {
         sksl: program.sksl,
@@ -107,6 +153,7 @@ fn finite_number(text: &str) -> Option<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ShaderChildPayload::Authored;
 
     #[test]
     fn generated_sdf_never_projects_as_a_regular_or_clear_texture() {
@@ -134,6 +181,33 @@ mod tests {
     }
 
     #[test]
+    fn paint_projection_rejects_every_sparse_generated_override() {
+        let src = PenShaderSource {
+            url: "distance.glsl".into(),
+            glsl: Some(
+                "/** @sdf */ uniform sampler2D field;\n\
+                 void main() { gl_FragColor = texture2D(field, vec2(textureSize(field, 0))); }"
+                    .into(),
+            ),
+        };
+        let program = pen_glsl::compile(src.glsl.as_deref().unwrap()).unwrap();
+        let slot = program.generated_slots().next().unwrap();
+        for stage in [PenShaderStage::Fill, PenShaderStage::Effect] {
+            assert!(ShaderPayload::from_pen_shader(&src, None, stage).is_some());
+            for key in [
+                &slot.name,
+                &slot.slot,
+                slot.extent_uniform.as_ref().unwrap(),
+            ] {
+                for value in [Value::Color(String::new()), Value::Float(1.0)] {
+                    let authored = BTreeMap::from([(key.clone(), value)]);
+                    assert!(ShaderPayload::from_pen_shader(&src, Some(&authored), stage).is_none());
+                }
+            }
+        }
+    }
+
+    #[test]
     fn sparse_pen_content_projects_to_the_right_canvas_stage() {
         let src = PenShaderSource {
             url: "content.glsl".into(),
@@ -144,14 +218,14 @@ mod tests {
         };
         let fill = project(&src, None, false).unwrap();
         let effect = project(&src, None, true).unwrap();
-        assert_eq!(fill.textures[0].1, ShaderTexture::PreviousFill);
-        assert_eq!(effect.textures[0].1, ShaderTexture::Object);
+        assert_eq!(fill.textures[0].1, Authored(ShaderTexture::PreviousFill));
+        assert_eq!(effect.textures[0].1, Authored(ShaderTexture::Object));
         assert_eq!(fill.textures[0].0, effect.textures[0].0);
         let explicit =
             BTreeMap::from([("content".into(), Value::Color("pencil:background".into()))]);
         assert_eq!(
             project(&src, Some(&explicit), true).unwrap().textures[0].1,
-            ShaderTexture::Backdrop,
+            Authored(ShaderTexture::Backdrop),
         );
     }
 
@@ -163,16 +237,16 @@ mod tests {
         };
         assert_eq!(
             project(&src, None, true).unwrap().textures[0].1,
-            ShaderTexture::Image {
+            Authored(ShaderTexture::Image {
                 url: EMPTY_PEN_TEXTURE.into()
-            }
+            })
         );
         let path = BTreeMap::from([("optionalImage".into(), Value::Color("./owned.png".into()))]);
         assert_eq!(
             project(&src, Some(&path), true).unwrap().textures[0].1,
-            ShaderTexture::Image {
+            Authored(ShaderTexture::Image {
                 url: "./owned.png".into()
-            }
+            })
         );
     }
 }

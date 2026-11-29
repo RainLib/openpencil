@@ -6,7 +6,7 @@
 //! re-exports every name so `crate::payload::StrokePayload` and friends keep
 //! resolving.
 
-use jian_ops_schema::style::LinearBoxGeometry;
+use jian_ops_schema::style::{LinearBoxGeometry, ShaderTexture};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -141,6 +141,22 @@ pub struct ShaderUniformPayload {
     pub values: Vec<f32>,
 }
 
+/// In the resolved payload only. Each ordinary input keeps its existing
+/// `ShaderTexture` wire shape; generated inputs have no `source` or `url`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ShaderChildPayload {
+    Authored(ShaderTexture),
+    Generated(GeneratedShaderChildPayload),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GeneratedShaderChildPayload {
+    GeometrySdf,
+    SubtreeSdf,
+}
+
 /// Layout-resolved native SkSL shader body for `NodePayload.shader`.
 /// `sksl` is the RAW (untrusted) source; uniforms are pre-resolved.
 /// `fallback` is the `[r,g,b,a]` solid colour painted when a host can't
@@ -152,8 +168,9 @@ pub struct ShaderPayload {
     pub sksl: String,
     #[serde(default)]
     pub uniforms: Vec<ShaderUniformPayload>,
+    /// Child bindings in SkSL declaration order, not authored uniform-map order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub textures: Vec<(String, jian_ops_schema::style::ShaderTexture)>,
+    pub textures: Vec<(String, ShaderChildPayload)>,
     pub opacity: f32,
     pub fallback: [f32; 4],
 }

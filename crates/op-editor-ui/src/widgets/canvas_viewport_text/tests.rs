@@ -192,6 +192,7 @@ fn text_shader_masks_the_fill_stack_once_and_keeps_run_overrides() {
                 sksl: "half4 main(float2 p) { return half4(1, 0, 0, 1); }".into(),
                 uniforms: Vec::new(),
                 textures: Vec::new(),
+                generated_textures: Vec::new(),
                 opacity: 1.0,
                 fallback: Color::BLACK,
             },

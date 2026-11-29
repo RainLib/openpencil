@@ -26,9 +26,11 @@ mod video_alias;
 
 // Re-exported so every `crate::payload::…` import path stays stable across
 // the split.
+pub use crate::pen_glsl_payload::PenShaderStage;
 pub use paint_payloads::{
-    AnchorPayload, GradientPayload, GradientStopPayload, ImageAdjustmentPayload, ShaderPayload,
-    ShaderUniformPayload, StrokePayload, TextRunPayload,
+    AnchorPayload, GeneratedShaderChildPayload, GradientPayload, GradientStopPayload,
+    ImageAdjustmentPayload, ShaderChildPayload, ShaderPayload, ShaderUniformPayload, StrokePayload,
+    TextRunPayload,
 };
 pub use pen_dev_diagnostics::{PenDevImportDiagnostic, PenDevImportIssue};
 pub use video_alias::normalize_video_alias;

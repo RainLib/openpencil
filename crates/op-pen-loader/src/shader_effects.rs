@@ -1,13 +1,13 @@
 //! Projection for authored effect chains and named SkSL child samplers.
 
 use crate::layout_scene::array_to_color;
-use crate::payload::ShaderPayload;
+use crate::payload::{GeneratedShaderChildPayload, ShaderChildPayload, ShaderPayload};
 use jian_ops_schema::style::{
     PenEffect, PenFill, ShaderEffectBody, ShaderFillBody, ShaderTexture, ShaderUniformValue,
 };
 use jian_scene::layout_scene::{
-    stable_image_source_id, Effect, SceneEffectStage, SceneFillLayer, SceneNode, SceneShader,
-    SceneShaderTexture, SceneShaderUniform,
+    stable_image_source_id, Effect, GeneratedShaderInput, SceneEffectStage, SceneFillLayer,
+    SceneGeneratedShaderTexture, SceneNode, SceneShader, SceneShaderTexture, SceneShaderUniform,
 };
 use op_editor_core::ascii_motion::{self, Field};
 use std::collections::BTreeMap;
@@ -26,7 +26,7 @@ pub fn shader_preserves_effect_coverage(shader: &SceneShader) -> bool {
 pub(crate) fn texture_bindings(
     source: &str,
     bindings: Option<&BTreeMap<String, ShaderUniformValue>>,
-) -> Vec<(String, ShaderTexture)> {
+) -> Vec<(String, ShaderChildPayload)> {
     let Some(bindings) = bindings else {
         return Vec::new();
     };
@@ -55,7 +55,7 @@ pub(crate) fn texture_bindings(
         let Some(ShaderUniformValue::Texture(input)) = bindings.get(name) else {
             return Vec::new();
         };
-        result.push((name.to_owned(), input.clone()));
+        result.push((name.to_owned(), ShaderChildPayload::Authored(input.clone())));
         source = declaration;
     }
     result
@@ -94,11 +94,7 @@ pub(crate) fn project(effects: &[PenEffect]) -> Vec<SceneEffectStage> {
                     let body = effect_program(shader)?;
                     crate::style_payload::shader_payload(&PenFill::Shader(body))?
                 };
-                Some(SceneEffectStage::Shader(payload_shader_to_scene(
-                    &payload,
-                    1.0,
-                    [0.0, 0.0],
-                )))
+                Some(SceneEffectStage::Shader(payload.to_scene(1.0, [0.0, 0.0])))
             }
             PenEffect::Blur(body) if body.visible != Some(false) => {
                 crate::effects::blur_effect_from_payload(Some(body.radius))
@@ -136,15 +132,12 @@ pub(crate) fn texture_flags(
     fill_layers: &[SceneFillLayer],
     children: &[SceneNode],
 ) -> (bool, bool) {
-    let fill_textures = fill_layers
-        .iter()
-        .filter_map(|layer| match layer {
-            SceneFillLayer::Shader { shader, .. } => Some(shader.textures.as_slice()),
-            _ => None,
-        })
-        .flatten();
+    let fill_shaders = fill_layers.iter().filter_map(|layer| match layer {
+        SceneFillLayer::Shader { shader, .. } => Some(shader),
+        _ => None,
+    });
     let uses_shader_textures = !effect_stack.is_empty()
-        || fill_textures.clone().next().is_some()
+        || fill_shaders.clone().any(SceneShader::has_children)
         || children.iter().any(|c| c.uses_shader_textures);
     // Keep the sampleable ancestor surfaces stable across ASCII Motion
     // source changes. Switching between a saveLayer and a compatible
@@ -154,11 +147,20 @@ pub(crate) fn texture_flags(
         stage.reads_backdrop()
             || matches!(stage, SceneEffectStage::Shader(shader) if shader_preserves_effect_coverage(shader))
     })
-        || fill_textures
-            .clone()
-            .any(|t| matches!(t.input, jian_ops_schema::style::ShaderTexture::Backdrop))
+        || fill_shaders
+            .flat_map(|shader| &shader.textures)
+            .any(|t| matches!(t.input, ShaderTexture::Backdrop))
         || children.iter().any(|c| c.needs_shader_backdrop);
     (uses_shader_textures, needs_shader_backdrop)
+}
+
+impl ShaderPayload {
+    /// Bind this resolved payload to a paint scene. A caller projecting an
+    /// automatic child must supply its producer before attempting to draw.
+    /// `k` is the paint opacity multiplier; `size` is the logical node size.
+    pub fn to_scene(&self, k: f32, size: [f32; 2]) -> SceneShader {
+        payload_shader_to_scene(self, k, size)
+    }
 }
 
 /// Convert a [`ShaderPayload`] into the paint-only [`SceneShader`].
@@ -184,24 +186,38 @@ pub(crate) fn payload_shader_to_scene(s: &ShaderPayload, k: f32, size: [f32; 2])
             values: size.to_vec(),
         });
     }
+    let mut textures = Vec::new();
+    let mut generated_textures = Vec::new();
+    for (position, (name, input)) in s.textures.iter().enumerate() {
+        match input {
+            ShaderChildPayload::Authored(input) => textures.push(SceneShaderTexture {
+                name: name.clone(),
+                image_id: match input {
+                    ShaderTexture::Image { url } => stable_image_source_id(url.as_ref()),
+                    _ => 0,
+                },
+                input: input.clone(),
+            }),
+            ShaderChildPayload::Generated(kind) => {
+                generated_textures.push(SceneGeneratedShaderTexture {
+                    position,
+                    name: name.clone(),
+                    input: match kind {
+                        GeneratedShaderChildPayload::GeometrySdf => {
+                            GeneratedShaderInput::GeometrySdf
+                        }
+                        GeneratedShaderChildPayload::SubtreeSdf => GeneratedShaderInput::SubtreeSdf,
+                    },
+                })
+            }
+        }
+    }
     SceneShader {
         sample_time: None,
         sksl: s.sksl.clone(),
         uniforms,
-        textures: s
-            .textures
-            .iter()
-            .map(|(name, input)| SceneShaderTexture {
-                name: name.clone(),
-                image_id: match input {
-                    jian_ops_schema::style::ShaderTexture::Image { url } => {
-                        stable_image_source_id(url.as_ref())
-                    }
-                    _ => 0,
-                },
-                input: input.clone(),
-            })
-            .collect(),
+        textures,
+        generated_textures,
         opacity: (s.opacity * k).clamp(0.0, 1.0),
         fallback: array_to_color(s.fallback),
     }
@@ -300,6 +316,171 @@ const GLASS: &str = r"
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::payload::PenShaderStage;
+    use jian_ops_schema::style::PenShaderSource;
+    use jian_scene::layout_scene::SceneShaderChild;
+    use op_editor_core::pen_glsl;
+    use op_editor_core::render_backend::ImageBlendMode;
+
+    const MIXED_SDF: &str = r"
+/** @content */ uniform sampler2D zObject;
+/** @sdf */ uniform sampler2D distanceField;
+/** @default 0.25 */ uniform float strength;
+/** @backdrop */ uniform sampler2D aBackdrop;
+uniform sampler2D bitmap;
+void main() {
+    ivec2 extent = textureSize(distanceField, 0) + textureSize(bitmap, 0);
+    vec2 uv = gl_FragCoord.xy / vec2(extent);
+    gl_FragColor = texture2D(zObject, uv) + texture2D(distanceField, uv) * strength
+        + texture2D(aBackdrop, uv) + texture2D(bitmap, uv);
+}
+";
+
+    #[test]
+    fn mixed_effect_reaches_the_scene_in_declaration_order_without_changing_authored_data() {
+        let authored = PenEffect::Shader(ShaderEffectBody {
+            visible: None,
+            preset: None,
+            sksl: None,
+            uniforms: Some(BTreeMap::from([(
+                "bitmap".into(),
+                ShaderUniformValue::Texture(ShaderTexture::Image {
+                    url: "ink.png".into(),
+                }),
+            )])),
+            pen_shader: Some(PenShaderSource {
+                url: "shaders/mixed.glsl".into(),
+                glsl: Some(MIXED_SDF.into()),
+            }),
+        });
+        let saved = serde_json::to_value(&authored).unwrap();
+        let PenEffect::Shader(body) = &authored else {
+            unreachable!()
+        };
+        let mut payload = ShaderPayload::from_pen_shader(
+            body.pen_shader.as_ref().unwrap(),
+            body.uniforms.as_ref(),
+            PenShaderStage::Effect,
+        )
+        .unwrap();
+        payload.opacity = 0.75;
+        let program = pen_glsl::compile(MIXED_SDF).unwrap();
+        let slots: Vec<_> = program
+            .child_slots()
+            .iter()
+            .map(|child| child.slot.as_str())
+            .collect();
+
+        let paint_wire = serde_json::to_value(&payload).unwrap();
+        assert_eq!(
+            paint_wire["textures"],
+            serde_json::json!([
+                [slots[0], {"source": "object"}],
+                [slots[1], "subtree_sdf"],
+                [slots[2], {"source": "backdrop"}],
+                [slots[3], {"source": "image", "url": "ink.png"}],
+            ])
+        );
+        let round_trip: ShaderPayload = serde_json::from_value(paint_wire).unwrap();
+        let scene = round_trip.to_scene(0.5, [64.0, 48.0]);
+        assert_eq!(scene.sksl, program.sksl);
+        assert_eq!(scene.opacity, 0.375);
+        assert_eq!(
+            scene.textures.len(),
+            3,
+            "only authored sources enter asset discovery"
+        );
+        let children: Vec<_> = scene.child_slots().collect();
+        let [SceneShaderChild::Authored(object), SceneShaderChild::Generated(field), SceneShaderChild::Authored(backdrop), SceneShaderChild::Authored(bitmap)] =
+            children.as_slice()
+        else {
+            panic!("expected Object, SDF, Backdrop, bitmap")
+        };
+        assert_eq!(
+            [
+                object.name.as_str(),
+                field.name.as_str(),
+                backdrop.name.as_str(),
+                bitmap.name.as_str()
+            ],
+            slots.as_slice(),
+        );
+        assert_eq!(object.input, ShaderTexture::Object);
+        assert_eq!(field.input, GeneratedShaderInput::SubtreeSdf);
+        assert_eq!(field.position, 1);
+        assert_eq!(backdrop.input, ShaderTexture::Backdrop);
+        assert_eq!(bitmap.image_id, stable_image_source_id("ink.png"));
+        assert!(SceneEffectStage::Shader(scene.clone()).reads_backdrop());
+        for name in [&field.name, &bitmap.name] {
+            let extent = pen_glsl::texture_extent_uniform(&scene.sksl, name).unwrap();
+            assert!(scene.uniforms.iter().all(|u| u.name != extent));
+        }
+        assert_eq!(
+            scene
+                .uniforms
+                .iter()
+                .find(|u| u.name == "strength")
+                .unwrap()
+                .values,
+            [0.25]
+        );
+        assert_eq!(
+            scene
+                .uniforms
+                .iter()
+                .find(|u| u.name == "size")
+                .unwrap()
+                .values,
+            [64.0, 48.0]
+        );
+        assert_eq!(serde_json::to_value(authored).unwrap(), saved);
+        assert_eq!(saved["penShader"]["url"], "shaders/mixed.glsl");
+        assert_eq!(
+            saved["uniforms"],
+            serde_json::json!({"bitmap": {"source": "image", "url": "ink.png"}})
+        );
+    }
+
+    #[test]
+    fn fill_with_only_sdf_requests_geometry_not_previous_ink_or_backdrop() {
+        let source = PenShaderSource {
+            url: "distance.glsl".into(),
+            glsl: Some("/** @sdf */ uniform sampler2D field; void main() { gl_FragColor = texture2D(field, vec2(0.5)); }".into()),
+        };
+        assert!(crate::pen_glsl_payload::project(&source, None, false).is_none());
+        let payload = ShaderPayload::from_pen_shader(&source, None, PenShaderStage::Fill).unwrap();
+        let scene = payload.to_scene(1.0, [64.0, 48.0]);
+        assert!(scene.textures.is_empty());
+        let children: Vec<_> = scene.child_slots().collect();
+        let [SceneShaderChild::Generated(field)] = children.as_slice() else {
+            panic!("expected a geometry input even with no previous ink")
+        };
+        assert_eq!(field.input, GeneratedShaderInput::GeometrySdf);
+        assert_eq!(field.position, 0);
+        let layer = SceneFillLayer::Shader {
+            shader: scene,
+            blend_mode: ImageBlendMode::Normal,
+        };
+        assert_eq!(texture_flags(&[], &[layer], &[]), (true, false));
+    }
+
+    #[test]
+    fn unavailable_generated_stage_leaves_the_neighboring_effects_in_order() {
+        let effects: Vec<PenEffect> = serde_json::from_value(serde_json::json!([
+            {"type": "blur", "radius": 8.0},
+            {"type": "shader", "penShader": {"url": "mixed.glsl", "glsl": MIXED_SDF}},
+            {"type": "shader", "preset": "ascii"},
+            {"type": "background_blur", "radius": 12.0},
+        ]))
+        .unwrap();
+        let stages = project(&effects);
+        let [SceneEffectStage::Ordinary(Effect::Blur(_)), SceneEffectStage::Shader(shader), SceneEffectStage::Ordinary(Effect::BackgroundBlur { .. })] =
+            stages.as_slice()
+        else {
+            panic!("unavailable stage must leave its neighbors in order")
+        };
+        assert_eq!(shader.sksl, ASCII);
+    }
 
     #[test]
     fn ascii_motion_projects_separate_coverage_and_reference_while_fixed_ascii_stays_unchanged() {
