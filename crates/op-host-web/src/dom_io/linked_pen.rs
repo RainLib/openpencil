@@ -30,11 +30,18 @@ struct Choices {
     files: Vec<String>,
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct StageReply {
     version: u64,
     pen_file: WebPenSnapshot,
+}
+
+impl StageReply {
+    fn decode(body: &str) -> Option<Self> {
+        let mut reply: serde_json::Value = serde_json::from_str(body).ok()?;
+        let version = reply.get("version")?.as_u64()?;
+        let pen_file = WebPenSnapshot::decode(reply.get_mut("penFile")?.take())?;
+        Some(Self { version, pen_file })
+    }
 }
 
 pub(crate) fn drain_pending_web_pen_pick<C: RepaintContext + 'static>(inner: &InnerRc<C>) {
@@ -178,9 +185,7 @@ fn stage<C: RepaintContext + 'static>(
     let response_inner = inner.clone();
     let response_pick = pick.clone();
     let received = Rc::new(move |status, body: String| {
-        let reply = (status == 200)
-            .then(|| serde_json::from_str::<StageReply>(&body).ok())
-            .flatten();
+        let reply = (status == 200).then(|| StageReply::decode(&body)).flatten();
         if let Some(reply) = reply {
             let mut b = response_inner.borrow_mut();
             // The server already accepted the stage. Preserve newer local

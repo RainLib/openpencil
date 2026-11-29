@@ -75,3 +75,27 @@ writes its PNGs and receipt outside the repo when `$OUT` is external.
 In the child worktree the replay was syntax-checked, not executed. The
 Cargo tests and package/browser verification belong to the integration
 owner and have no pass claim in this receipt.
+
+## Integrated candidate checks
+
+The managed chooser shows directly selectable, scrollable file rows.
+Confirm remains disabled until an actual selection. It still returns a
+granted index and never reads a browser-selected path. The web accessibility
+mirror carries the linked component's qualified reference. The replay
+checks that ID before a real click and then checks the authored ref on disk.
+
+The two Rust suites passed (three server route and two Web host tests).
+The disposable Chrome replay passed on candidate Wasm
+`1b3c866eaf3b83d2d58b41214252db6be7783d509ea53bbcc2bebe850dcb7d0b`
+at 1298 × 900 and 820 × 760, DPR 2. It clicked the qualified component,
+received Save 200, confirmed the native source and exact decimal and
+escape tokens were unchanged, and found the sibling component's actual
+CanvasKit fill again in a fresh browser. The wide path also clicked Add,
+tested cancel before staging, selected the actual file, saved, moved the
+disposable source, cancelled Locate once, then repaired and saved using
+the same alias. The relocated cold-open painted 11,468 sampled fill pixels.
+
+These checks used the release Rust output before the final Binaryen
+optimization. This candidate did not meet the existing 6 MiB package
+limit, was not promoted to the stable preview, and does not establish
+public static Web or cloud library support. [Actual replay](candidate.json).

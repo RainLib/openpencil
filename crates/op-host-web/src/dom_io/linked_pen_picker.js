@@ -13,15 +13,18 @@ export function pickPenLibrary(title, fileLabels, action) {
     help.textContent = "Choose a .lib.pen file in the consumer’s folder. Save the consumer to keep the link.";
     const form = document.createElement("form");
     form.style.cssText = "display:grid;gap:14px;";
-    const select = document.createElement("select");
-    select.required = true;
-    select.setAttribute("aria-label", "Pen library file");
-    select.style.cssText = "width:100%;";
-    const empty = new Option("Select a library", "", true, true);
-    empty.disabled = true;
-    select.append(empty);
+    const list = document.createElement("fieldset");
+    list.setAttribute("aria-label", "Pen library file");
+    list.style.cssText = "display:grid;gap:2px;max-block-size:240px;overflow:auto;min-inline-size:0;margin:0;padding:4px;border:1px solid GrayText;border-radius:8px;";
     for (const [index, label] of JSON.parse(fileLabels).entries()) {
-      select.append(new Option(label, String(index)));
+      const row = document.createElement("label");
+      row.style.cssText = "display:flex;align-items:center;gap:8px;padding:6px;min-block-size:22px;overflow-wrap:anywhere;cursor:pointer;";
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = "library";
+      input.value = String(index);
+      row.append(input, label);
+      list.append(row);
     }
     const buttons = document.createElement("div");
     buttons.style.cssText = "display:flex;justify-content:space-between;gap:10px;";
@@ -32,9 +35,14 @@ export function pickPenLibrary(title, fileLabels, action) {
     const submit = document.createElement("button");
     submit.type = "submit";
     submit.textContent = action;
+    submit.disabled = true;
+    list.addEventListener("change", () => {
+      submit.disabled = list.querySelector("input:checked") === null;
+    });
     form.addEventListener("submit", (event) => {
       event.preventDefault();
-      if (select.value !== "") dialog.close(select.value);
+      const selected = list.querySelector("input:checked");
+      if (selected) dialog.close(selected.value);
     });
     for (const type of ["keydown", "keyup", "paste", "drop"]) {
       dialog.addEventListener(type, (event) => event.stopPropagation());
@@ -44,7 +52,7 @@ export function pickPenLibrary(title, fileLabels, action) {
       dialog.remove();
     }, { once: true });
     buttons.append(cancel, submit);
-    form.append(select, buttons);
+    form.append(list, buttons);
     dialog.append(heading, help, form);
     document.body.append(dialog);
     try {

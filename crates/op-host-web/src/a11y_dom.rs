@@ -546,7 +546,10 @@ impl A11yDomMirror {
             let _ = el.set_attribute("aria-description", node.value().unwrap_or(""));
         }
         if Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
-            is_team_roster_control(id.0) || model::owns_id(id.0) || context::owns_id(id.0)
+            is_team_roster_control(id.0)
+                || model::owns_id(id.0)
+                || context::owns_id(id.0)
+                || assets::owns_focus(id.0) && !asset_search
         }) || effect_inspector && !property_input
         {
             if let Some(description) = node.description() {
@@ -714,6 +717,7 @@ fn tree_signature(tree: &TreeUpdate) -> u64 {
             || is_team_roster_control(id.0)
             || model::owns_id(id.0)
             || is_effect_inspector_focus(id.0)
+            || assets::owns_focus(id.0)
         {
             node.description().unwrap_or("").hash(&mut h);
             node.active_descendant().hash(&mut h);

@@ -115,13 +115,7 @@ impl Item {
     }
 
     fn is_link_picker(&self) -> bool {
-        {
-            matches!(self, Self::LinkedHeading(_))
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            false
-        }
+        matches!(self, Self::LinkedHeading(_))
     }
 
     fn is_heading(&self) -> bool {

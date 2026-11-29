@@ -23,6 +23,15 @@ pub(crate) struct WebPenSnapshot {
     canvas: Option<LinkedPenCanvasSnapshot>,
 }
 
+impl WebPenSnapshot {
+    // Both the initial pull and picker reply use the same owned JSON decoder.
+    // Keep the linked catalogue's typed visitor out of the HTTP callbacks.
+    #[inline(never)]
+    pub(crate) fn decode(value: serde_json::Value) -> Option<Self> {
+        serde_json::from_value(value).ok()
+    }
+}
+
 pub(super) struct WebPenBinding {
     scope: LinkedLibraryPickScope,
     binding_id: String,

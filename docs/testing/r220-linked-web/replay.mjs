@@ -81,7 +81,8 @@ async function withDaemon(file, project, use) {
 }
 
 async function lane(project, file, size, run) {
-  return withDaemon(file, project, base => withChrome(async b => {
+  let result;
+  await withDaemon(file, project, base => withChrome(async b => {
     const local = localBoot(base);
     const network = await guardNetwork(b, (u,m,t) => local(u,m,t) || u.origin===base && m==='POST' && [
       '/api/mcp/document','/api/file/save','/api/file/pen-libraries/options','/api/file/pen-libraries/stage',
@@ -124,15 +125,17 @@ async function lane(project, file, size, run) {
       await ack('/api/file/save',after);
       return readFile(file);
     }
+    const picker = 'dialog[open][aria-labelledby="op-pen-library-picker-title"]';
+    const chooserRoot = `document.querySelector(${JSON.stringify(picker)})`;
+    const chooserFiles = `${chooserRoot}?.querySelector('fieldset[aria-label="Pen library file"]')`;
     const chooser = () => until(()=>b.js(`(() => {
-      const dialog=document.querySelector('dialog[open]');
-      const select=dialog?.querySelector('select[aria-label="Pen library file"]');
-      return select && [...select.options].slice(1).map(o=>o.text);
+      const files=${chooserFiles};
+      return files && [...files.querySelectorAll('label')].map(row=>row.textContent);
     })()`), 'actual bound library chooser');
-    const chooserClose = () => until(()=>b.js("!document.querySelector('dialog[open]')"), 'chooser closed');
+    const chooserClose = () => until(()=>b.js(`!${chooserRoot}`), 'chooser closed');
     async function chooserButton(label) {
       const rect = await b.js(`(() => {
-        const button=[...document.querySelectorAll('dialog[open] button')]
+        const button=[...${chooserRoot}.querySelectorAll('button')]
           .find(button=>button.textContent===${JSON.stringify(label)});
         if(!button) return null;
         const r=button.getBoundingClientRect();
@@ -143,11 +146,16 @@ async function lane(project, file, size, run) {
     }
     async function choose(expected, action) {
       assert.deepEqual(await chooser(), [expected]);
-      await b.js("document.querySelector('dialog[open] select').focus()");
-      if (await b.js("document.querySelector('dialog[open] select').value")==='') {
-        await b.key('ArrowDown');
-      }
-      assert.equal(await b.js("document.querySelector('dialog[open] select').selectedOptions[0].text"), expected);
+      assert(await b.js(`${chooserRoot}.querySelector('button[type=submit]').disabled`));
+      const row = await b.js(`(() => {
+        const row=[...${chooserFiles}.querySelectorAll('label')]
+          .find(row=>row.textContent===${JSON.stringify(expected)});
+        const box=row.getBoundingClientRect();
+        return [box.left,box.top,box.right,box.bottom];
+      })()`);
+      await b.click(mid(row));
+      assert.equal(await b.js(`${chooserFiles}.querySelector('input:checked')?.closest('label').textContent`), expected);
+      assert.equal(await b.js(`${chooserRoot}.querySelector('button[type=submit]').disabled`), false);
       const after = b.events.length;
       await chooserButton(action);
       await ack('/api/file/pen-libraries/stage',after);
@@ -180,10 +188,10 @@ async function lane(project, file, size, run) {
     }
     await find('R220 paper','treeitem');
     assert.equal((await document()).projectFileName,'consumer.pen');
-    const result = await run({b,read,document,find,click,tab,save,chooser,chooserButton,chooserClose,choose,insert,paint,responses});
+    result = await run({b,read,document,find,click,tab,save,chooser,chooserButton,chooserClose,choose,insert,paint,responses});
     assert(network.result().delivered.every(([,origin])=>origin===base));
-    return result;
   }));
+  return result;
 }
 
 function verifyWrite(opened, written, ref, imports) {

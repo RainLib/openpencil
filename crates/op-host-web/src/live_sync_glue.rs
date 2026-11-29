@@ -334,9 +334,9 @@ fn apply_document_response<C: RepaintContext + 'static>(
                     let scenario = next
                         .scenario
                         .resolve(host.editor_state().editor_ui.scenario);
-                    let pen = next.pen_file.and_then(|value| {
-                        serde_json::from_value::<crate::widget_host::WebPenSnapshot>(value).ok()
-                    });
+                    let pen = next
+                        .pen_file
+                        .and_then(crate::widget_host::WebPenSnapshot::decode);
                     let old_binding = host.web_pen_binding_id();
                     let new_binding = pen.as_ref().map(|file| file.binding_id.as_str());
                     let binding_changed = old_binding != new_binding;
