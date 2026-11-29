@@ -11,5 +11,6 @@ pub mod layout_scene_hit;
 pub mod layout_scene_motion;
 pub mod linear_box_gradient;
 pub mod path_geometry;
+pub mod radial_box_gradient;
 mod scene_geometry;
 pub use layout_scene::{SceneTextAlign, SceneTextVerticalAlign};

@@ -491,6 +491,20 @@ pub trait Painter {
         }
     }
 
+    /// Shade a rectangle using the affine image of a unit circle. The
+    /// matrix is in SVG order `[a, b, c, d, e, f]` in paint coordinates.
+    fn fill_affine_radial_gradient_rect(
+        &mut self,
+        rect: Rect,
+        _matrix: [f32; 6],
+        stops: &[(f32, Color)],
+        opacity: f32,
+    ) {
+        if let Some((_, color)) = stops.first() {
+            self.fill_rect(rect, fold_alpha(*color, opacity));
+        }
+    }
+
     fn fill_round_rect_linear_gradient(
         &mut self,
         rect: Rect,

@@ -147,6 +147,10 @@ pub struct RadialGradientBody {
     pub cy: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub radius: Option<f32>,
+    /// When present, supersedes the legacy centre and circular radius.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "export-ts", ts(optional = nullable))]
+    pub box_geometry: Option<RadialBoxGeometry>,
     pub stops: Vec<GradientStop>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub explain: Option<String>,
@@ -154,6 +158,17 @@ pub struct RadialGradientBody {
     pub opacity: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blend_mode: Option<BlendMode>,
+}
+
+/// A unit circle mapped into the node's normalized box by two radius
+/// vectors and a centre. The axes need not be orthogonal or kept in bounds.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[cfg_attr(feature = "export-ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "export-ts", ts(export, export_to = "ops.ts"))]
+#[serde(rename_all = "camelCase")]
+pub struct RadialBoxGeometry {
+    pub center: [f64; 2],
+    pub axes: [[f64; 2]; 2],
 }
 
 /// A single vertex of a `MeshGradient` grid. `row`/`col` are 0-based

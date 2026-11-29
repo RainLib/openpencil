@@ -29,6 +29,7 @@
 
 pub use crate::layout_scene_fill::SceneFillLayer;
 pub use crate::linear_box_gradient::LinearBoxGradient;
+pub use crate::radial_box_gradient::RadialBoxGradient;
 use crate::scene_geometry::rect_has_extent;
 pub use crate::scene_geometry::{regular_polygon_points, stable_image_source_id};
 pub use jian_ops_schema::node::MaskType;
@@ -152,6 +153,13 @@ pub enum SceneGradient {
         /// `pen-renderer/src/node-renderer.ts::node_renderer` so `.op`
         /// files import / export at the same radial size as the TS app.
         radius: f32,
+        opacity: f32,
+        stops: Vec<SceneGradientStop>,
+    },
+    /// A placed radial field. Unlike the legacy Radial variant this
+    /// can have independent, rotated or skewed radius vectors.
+    BoxRadial {
+        ramp: RadialBoxGradient,
         opacity: f32,
         stops: Vec<SceneGradientStop>,
     },

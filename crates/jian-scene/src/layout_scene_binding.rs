@@ -280,6 +280,7 @@ fn rescale_leaf_paint(node: &mut SceneNode, k: f32) {
             SceneGradient::Linear { opacity, .. }
             | SceneGradient::BoxLinear { opacity, .. }
             | SceneGradient::Radial { opacity, .. }
+            | SceneGradient::BoxRadial { opacity, .. }
             | SceneGradient::Mesh { opacity, .. } => *opacity = scale(*opacity),
         }
     }
