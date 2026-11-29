@@ -74,6 +74,7 @@ mod command_root_replace;
 pub mod command_style_replace;
 pub mod comment_ui;
 pub mod comments;
+pub mod compact_pen_json;
 mod component_backing;
 pub mod component_browser_state;
 pub mod component_recognition;

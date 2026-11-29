@@ -19,6 +19,7 @@ use jian_ops_schema::node::PenNode;
 use op_codegen::ai::assets::extract_codegen_assets;
 use op_codegen::ai::bundle::{build_structure_bundle, BundleScope};
 use op_codegen::ai::stored_zip::build_stored_zip;
+use op_editor_core::compact_pen_json;
 use op_editor_core::walkers::find_node;
 use op_editor_core::EditorState;
 
@@ -42,7 +43,7 @@ pub fn build_live_bundle_zip(state: &EditorState) -> Option<Vec<u8>> {
     if roots.is_empty() {
         return None;
     }
-    let raw = serde_json::to_string(&roots).ok()?;
+    let raw = compact_pen_json::node_refs(&roots).ok()?;
     let (sanitized, assets) = extract_codegen_assets(&raw);
     let bundle = build_structure_bundle(&raw, &sanitized, &assets, scope);
     Some(build_stored_zip(&bundle.files))
@@ -88,6 +89,30 @@ mod tests {
         let hay = String::from_utf8_lossy(&bytes);
         assert!(hay.contains(r#""id":"n1""#));
         assert!(hay.contains(r#""id":"n2""#), "page scope bundles all roots");
+    }
+
+    #[test]
+    fn selected_image_bundle_matches_the_original_compact_wire_bytes() {
+        let doc = jian_ops_schema::load_str(
+            r#"{"version":"1.0.0","children":[
+                {"type":"image","id":"image","name":"café \"画板\"","width":30,"height":30,
+                 "src":"data:image/png;base64,iVBORw0KGgo="},
+                {"type":"rectangle","id":"outside","width":10,"height":10}
+            ]}"#,
+        )
+        .expect("canonical fixture")
+        .value;
+        let mut state = EditorState::from_document(doc);
+        state.set_single_selection(NodeId::new("image"));
+        let raw = serde_json::to_string(&[&state.active_children()[0]]).unwrap();
+        let (sanitized, assets) = extract_codegen_assets(&raw);
+        assert_eq!(assets.len(), 1);
+        assert_eq!(assets[0].zip_path, "assets/image-1.png");
+        let expected = build_structure_bundle(&raw, &sanitized, &assets, BundleScope::Selection);
+        assert_eq!(
+            build_live_bundle_zip(&state).expect("selected-image ZIP"),
+            build_stored_zip(&expected.files)
+        );
     }
 
     #[test]

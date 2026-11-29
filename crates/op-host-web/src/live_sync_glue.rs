@@ -42,9 +42,9 @@
 //! document authority, rather than by browser-side capture.
 
 use std::cell::{Cell, RefCell};
-use std::io::{self, Write};
 use std::rc::{Rc, Weak};
 
+use op_editor_core::compact_pen_json::{self, CompactPenJsonError};
 use op_editor_core::sync_gate::SyncGate;
 use op_editor_core::web_sync::{self, ScenarioUpdate, WebSyncClient};
 
@@ -59,60 +59,13 @@ const PUSH_INTERVAL_MS: i32 = 2000;
 /// are not pushed (warned once), mirroring the renderer's oversize guard.
 const SYNC_MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
 
-enum SyncDocumentJson {
-    Ready(String),
-    Oversize,
-    Failed,
-}
-
-struct CappedJsonWriter {
-    bytes: Vec<u8>,
-    exceeded: bool,
-}
-
-impl CappedJsonWriter {
-    fn new() -> Self {
-        Self {
-            bytes: Vec::new(),
-            exceeded: false,
-        }
-    }
-}
-
-impl Write for CappedJsonWriter {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        if self.bytes.len().saturating_add(bytes.len()) > SYNC_MAX_BODY_BYTES {
-            self.exceeded = true;
-            return Err(io::Error::new(
-                io::ErrorKind::FileTooLarge,
-                "sync document exceeds limit",
-            ));
-        }
-        self.bytes.extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-
 /// Serialize directly into a capped buffer. A giant Figma document therefore
 /// never creates a giant temporary `String` merely to discover that live sync
 /// cannot send it.
-fn serialize_sync_document(doc: &op_editor_core::PenDocument) -> SyncDocumentJson {
-    let mut writer = CappedJsonWriter::new();
-    if serde_json::to_writer(&mut writer, doc).is_err() {
-        return if writer.exceeded {
-            SyncDocumentJson::Oversize
-        } else {
-            SyncDocumentJson::Failed
-        };
-    }
-    match String::from_utf8(writer.bytes) {
-        Ok(json) => SyncDocumentJson::Ready(json),
-        Err(_) => SyncDocumentJson::Failed,
-    }
+fn serialize_sync_document(
+    doc: &op_editor_core::PenDocument,
+) -> Result<String, CompactPenJsonError> {
+    compact_pen_json::document(doc, Some(SYNC_MAX_BODY_BYTES))
 }
 
 /// Shared sync state: the gate deciding pull/push eligibility, the wire-level
@@ -443,7 +396,7 @@ fn apply_document_response<C: RepaintContext + 'static>(
             s.client
                 .note_applied_editor_meta(active_page_index, preserve_authored_geometry);
             s.client.note_synced_scenario(state.editor_ui.scenario);
-            if let SyncDocumentJson::Ready(json) = serialized {
+            if let Ok(json) = serialized {
                 s.client.note_applied_snapshot_with_editor_meta(
                     &json,
                     active_page_index,
@@ -517,8 +470,8 @@ fn push_document_if_changed<C: RepaintContext + 'static>(
             return;
         }
         let json = match serialize_sync_document(&b.host().editor_state().doc) {
-            SyncDocumentJson::Ready(json) => json,
-            SyncDocumentJson::Oversize => {
+            Ok(json) => json,
+            Err(CompactPenJsonError::LimitExceeded) => {
                 sync.borrow_mut().oversize_identity = Some(oversize_identity);
                 if !oversize_warned.replace(true) {
                     web_sys::console::warn_1(
@@ -531,7 +484,7 @@ fn push_document_if_changed<C: RepaintContext + 'static>(
                 }
                 return;
             }
-            SyncDocumentJson::Failed => return,
+            Err(CompactPenJsonError::SerializationFailed) => return,
         };
         (
             pair,
@@ -704,11 +657,7 @@ mod tests {
         let doc = minimal_document();
         let expected = serde_json::to_string(&doc).expect("regular serialization should succeed");
 
-        match serialize_sync_document(&doc) {
-            SyncDocumentJson::Ready(actual) => assert_eq!(actual, expected),
-            SyncDocumentJson::Oversize => panic!("small document should fit under the cap"),
-            SyncDocumentJson::Failed => panic!("small document should serialize"),
-        }
+        assert_eq!(serialize_sync_document(&doc).unwrap(), expected);
     }
 
     #[test]
@@ -716,24 +665,10 @@ mod tests {
         let mut doc = minimal_document();
         doc.name = Some("x".repeat(SYNC_MAX_BODY_BYTES));
 
-        assert!(matches!(
+        assert_eq!(
             serialize_sync_document(&doc),
-            SyncDocumentJson::Oversize
-        ));
-    }
-
-    #[test]
-    fn capped_writer_accepts_exact_limit_then_rejects_another_byte() {
-        let mut writer = CappedJsonWriter::new();
-        let exact_limit = vec![b'x'; SYNC_MAX_BODY_BYTES];
-        writer
-            .write_all(&exact_limit)
-            .expect("the exact cap should be accepted");
-        assert_eq!(writer.bytes.len(), SYNC_MAX_BODY_BYTES);
-
-        assert!(writer.write_all(b"x").is_err());
-        assert!(writer.exceeded);
-        assert_eq!(writer.bytes.len(), SYNC_MAX_BODY_BYTES);
+            Err(CompactPenJsonError::LimitExceeded)
+        );
     }
 
     #[test]

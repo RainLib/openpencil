@@ -8,6 +8,7 @@
 
 use std::rc::Rc;
 
+use op_editor_core::compact_pen_json;
 use op_editor_core::web_sync::{ScenarioUpdate, WebSyncClient};
 use op_editor_core::EditorState;
 use op_pen_loader::EditorMeta;
@@ -23,7 +24,9 @@ impl BridgeDocumentSnapshot {
     pub(super) fn capture(state: &EditorState) -> Option<Self> {
         Some(Self {
             pair: (state.document_generation(), state.document_revision()),
-            document_json: serde_json::to_string(&state.doc).ok()?.into(),
+            // Explicit save/backup/open stays uncapped, even when the
+            // periodic background push would skip the same document.
+            document_json: compact_pen_json::document(&state.doc, None).ok()?.into(),
             editor_meta: EditorMeta::from_state(state),
         })
     }
