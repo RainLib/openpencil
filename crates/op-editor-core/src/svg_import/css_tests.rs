@@ -86,7 +86,7 @@ fn root_and_group_css_inherit_through_the_existing_paint_and_gradient_paths() {
         svg { fill: #167257; }
         g.layer {
           fill: #ff9a13 !important; fill-rule: evenodd; fill-opacity: 37.5%; opacity: 75%;
-          stroke: #1290eb; stroke-width: 3;
+          stroke: #1290eb; stroke-width: 3%; stroke-opacity: 42%;
         }
         .gradient { fill: url("#ink") #111; }
         stop.base { stop-color: rgb(98, 64, 11); stop-opacity: 50%; }
@@ -121,10 +121,9 @@ fn root_and_group_css_inherit_through_the_existing_paint_and_gradient_paths() {
     assert_eq!(path.fill_rule, Some(PathFillRule::Evenodd));
     assert_eq!(fill(from_group).color, "#ff9a13");
     assert_eq!(fill(from_group).opacity, Some(0.375));
-    assert_eq!(
-        solid(node_stroke_fills(from_group).unwrap()).color,
-        "#1290eb"
-    );
+    let stroke = solid(node_stroke_fills(from_group).unwrap());
+    assert_eq!(stroke.color, "#1290eb");
+    assert_eq!(stroke.opacity, Some(0.42));
     assert_eq!(node_stroke_width(from_group), Some(3.0));
     assert!(from_group.base().opacity.is_none());
     assert_eq!(fill(named(root, "override")).color, "#050607");
@@ -204,10 +203,12 @@ fn unsupported_css_and_external_sources_do_not_apply_or_disturb_the_next_rule() 
 fn stroke_pattern_declarations_share_the_effective_attribute_seam() {
     let mut stylesheet = stylesheet::Stylesheet::default();
     let mut tree = parse_svg_tree(
-        r#"<g class="brush" stroke-linecap="butt" style="stroke-dashoffset: 3"/>
+        r#"<g class="brush" stroke-linecap="butt"
+              style="stroke-dashoffset: 3; stroke-linecap: unknown !important"/>
            <style>.brush {
                stroke-linecap: round; stroke-linejoin: bevel;
-               stroke-dasharray: 12 10; stroke-dashoffset: 4;
+               stroke-dasharray: 12 10; stroke-dasharray: 12 -10 !important;
+               stroke-dashoffset: 4;
            }</style>"#,
         64,
         &mut stylesheet,

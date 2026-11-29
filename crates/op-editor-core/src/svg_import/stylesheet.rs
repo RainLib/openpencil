@@ -4,19 +4,20 @@
 use std::borrow::Cow;
 use std::collections::HashSet;
 
-use super::{affine, gradients, parse_svg_color, parse_svg_fill_rule, SvgTree};
+use super::{affine, gradients, parse_svg_color, parse_svg_fill_rule, stroke, SvgTree};
 
 const MAX_SHEET_BYTES: usize = 64 * 1024;
 const MAX_SELECTORS: usize = 512;
 const MAX_SELECTOR_BYTES: usize = 128;
 const MAX_VALUE_BYTES: usize = 4096;
 
-const PROPERTIES: [&str; 14] = [
+const PROPERTIES: [&str; 15] = [
     "fill",
     "fill-rule",
     "fill-opacity",
     "stroke",
     "stroke-width",
+    "stroke-opacity",
     "stroke-linecap",
     "stroke-linejoin",
     "stroke-dasharray",
@@ -325,16 +326,13 @@ fn paint_value(key: &str, value: &str) -> Option<String> {
             }
         }
         "fill-rule" => parse_svg_fill_rule(value).map(|_| value.to_owned()),
-        "stroke-width" if !value.ends_with('%') => affine::length(&value.to_ascii_lowercase(), 1.0)
-            .filter(|v| *v >= 0.0)
-            .map(|v| v.to_string()),
-        "stroke-width" => None,
-        "opacity" | "fill-opacity" | "stop-opacity" => {
+        "opacity" | "fill-opacity" | "stroke-opacity" | "stop-opacity" => {
             affine::length(value, 1.0).map(|_| value.to_owned())
         }
         "stop-color" if value.eq_ignore_ascii_case("transparent") => Some("#00000000".to_owned()),
         "stop-color" => parse_svg_color(value),
-        // Stroke pattern fields are consumed by the importer, not by CSS.
+        "stroke-width" | "stroke-linecap" | "stroke-linejoin" | "stroke-dasharray"
+        | "stroke-dashoffset" => stroke::css_value(key, value),
         _ => Some(value.to_owned()),
     }
 }

@@ -148,3 +148,18 @@ fn parse_intervals(raw: &str) -> Option<Vec<Measure>> {
     }
     Some(entries)
 }
+
+/// Validate before CSS cascade ranking so an invalid declaration leaves the
+/// previous winner intact. Keep units until the effective viewport is known.
+pub(super) fn css_value(key: &str, raw: &str) -> Option<String> {
+    let value = raw.to_ascii_lowercase();
+    let valid = match key {
+        "stroke-width" => Measure::parse(&value).is_some_and(|m| m.value >= 0.0),
+        "stroke-linecap" => parse_cap(&value).is_some(),
+        "stroke-linejoin" => parse_join(&value).is_some(),
+        "stroke-dasharray" => parse_intervals(&value).is_some(),
+        "stroke-dashoffset" => Measure::parse(&value).is_some(),
+        _ => false,
+    };
+    valid.then_some(value)
+}

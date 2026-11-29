@@ -18,9 +18,11 @@ positions and fills of the SMIL and CSS markers.
   and ID names are case-sensitive. Type names use the importer's
   case-insensitive tag normalization. Unsupported list members are skipped.
 - The paint keys are fill, fill-rule, fill-opacity, solid stroke,
-  stroke-width (unitless or px), opacity, stop-color and stop-opacity.
-  CSS stroke cap, join, dash array and dash offset also reach the same
-  effective attributes, but this change does not add their stroke rendering.
+  stroke-width (unitless, px or normalized viewport percent), stroke-opacity,
+  opacity, stop-color and stop-opacity. CSS stroke cap, join, dash array and
+  dash offset use the same editable stroke fields as presentation attributes.
+  Invalid stroke declarations do not override earlier valid CSS. The Pen
+  picker keeps the measured zero-phase policy; ordinary SVG import does not.
 - This is not general CSS. It does not evaluate combinators, attribute
   selectors, pseudo-selectors, CSS escapes, variables, CSS-wide keywords,
   conditional stylesheets, at-rules or non-paint rules. Inline display and

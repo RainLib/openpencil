@@ -322,8 +322,8 @@ fn pen_dev_linear_stroke_uses_the_same_raw_paint_conversion() {
 #[test]
 fn pen_dev_flat_dash_and_butt_cap_keep_editable_stroke_fields() {
     for (dash, effective) in [
-        (json!([12, 10]), json!([12, 10])),
-        (json!([0, 8, 6]), json!([0, 8, 6])),
+        (json!([12, 10]), json!([12.0, 10.0])),
+        (json!([0, 8, 6]), json!([0.0, 8.0, 6.0])),
         (json!([0, 0]), Value::Null),
         (json!([12, -1]), Value::Null),
         (json!(["12", 10]), Value::Null),
@@ -338,7 +338,7 @@ fn pen_dev_flat_dash_and_butt_cap_keep_editable_stroke_fields() {
         let doc = load_canonical(&pen_page(path).to_string()).unwrap().value;
         let value = serde_json::to_value(&doc).unwrap();
         let actual = &value["pages"][0]["children"][0]["stroke"];
-        assert_eq!(actual["thickness"], 8);
+        assert_eq!(actual["thickness"].as_f64(), Some(8.0));
         assert_eq!(actual["cap"], "none");
         assert_eq!(actual["join"], "bevel");
         assert_eq!(actual["align"], "center");
