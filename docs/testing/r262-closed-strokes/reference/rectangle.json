@@ -1,0 +1,752 @@
+{
+  "drawing": [
+    [
+      370,
+      250
+    ],
+    [
+      507,
+      341
+    ]
+  ],
+  "first": {
+    "bounds": [
+      370,
+      250,
+      507,
+      341
+    ],
+    "fill": [
+      204,
+      204,
+      204
+    ],
+    "layout": {
+      "X": -206,
+      "Y": -130,
+      "W": 137,
+      "H": 91
+    }
+  },
+  "second": {
+    "X": -206,
+    "Y": -130,
+    "W": 154,
+    "H": 103
+  },
+  "network": {
+    "admitted": 47,
+    "blocked": 15,
+    "methods": [
+      "GET"
+    ],
+    "afterFreeze": 0
+  },
+  "state": {
+    "weight": 6,
+    "join": "Miter",
+    "position": "Center",
+    "style": "Dashed",
+    "dash": 17,
+    "gap": 10,
+    "cap": "None"
+  },
+  "styleChoices": [
+    "Solid",
+    "Dashed",
+    "Custom"
+  ],
+  "capChoices": [
+    "None",
+    "Round",
+    "Square"
+  ],
+  "strokeLabels": [
+    "Stroke",
+    "%",
+    "Position",
+    "Center",
+    "Weight",
+    "W",
+    "Join",
+    "Cap",
+    "Style",
+    "Dashed",
+    "Dash",
+    "D",
+    "Gap",
+    "G"
+  ],
+  "extraControl": {
+    "tooltip": [],
+    "box": [
+      1054,
+      347,
+      24,
+      24
+    ],
+    "tooltipReadVisually": "Edit sides individually",
+    "tooltipScreenshot": "rect/rectangle-extra-stroke-hover.png",
+    "labels": [
+      "Stroke",
+      "%",
+      "Position",
+      "Center",
+      "Weight",
+      "W",
+      "Join",
+      "Cap",
+      "Style",
+      "Dashed",
+      "Dash",
+      "D",
+      "Gap",
+      "G"
+    ],
+    "popup": [],
+    "revealedSideValues": [
+      "6",
+      "6",
+      "6",
+      "6"
+    ]
+  },
+  "poses": {
+    "137x91": {
+      "geometry": [
+        370,
+        250,
+        137,
+        91
+      ],
+      "radius": 0,
+      "top": {
+        "nominalLength": 137,
+        "fullEdgeRuns": [
+          [
+            367,
+            378.5
+          ],
+          [
+            389,
+            406
+          ],
+          [
+            416.5,
+            433
+          ],
+          [
+            444,
+            460.5
+          ],
+          [
+            471,
+            488
+          ],
+          [
+            498.5,
+            510
+          ]
+        ],
+        "straightDashCenters": [
+          397.5,
+          424.75,
+          452.25,
+          479.5
+        ],
+        "measuredMeanPitch": 27.33,
+        "cornerToCornerIntervals": 5,
+        "sideLengthDividedByIntervals": 27.4
+      },
+      "right": {
+        "nominalLength": 91,
+        "fullEdgeRuns": [
+          [
+            247,
+            259.5
+          ],
+          [
+            271,
+            289.5
+          ],
+          [
+            301.5,
+            320
+          ],
+          [
+            331.5,
+            344
+          ]
+        ],
+        "straightDashCenters": [
+          280.25,
+          310.75
+        ],
+        "measuredMeanPitch": 30.5,
+        "cornerToCornerIntervals": 3,
+        "sideLengthDividedByIntervals": 30.33
+      },
+      "oppositeSidesExactlySame": {
+        "horizontal": true,
+        "vertical": true
+      },
+      "fixedFit": {
+        "samples": 800,
+        "nominalContinuous": {
+          "mismatched": 341,
+          "shift": 22.25,
+          "direction": 1
+        },
+        "observedPerSidePitchCornerCentered": {
+          "mismatched": 12
+        }
+      },
+      "cornerTopRight": [
+        [
+          245,
+          []
+        ],
+        [
+          246,
+          []
+        ],
+        [
+          247,
+          [
+            [
+              498.5,
+              510
+            ]
+          ]
+        ],
+        [
+          248,
+          [
+            [
+              498.5,
+              510
+            ]
+          ]
+        ],
+        [
+          249,
+          [
+            [
+              498.5,
+              510
+            ]
+          ]
+        ],
+        [
+          250,
+          [
+            [
+              498.5,
+              510
+            ]
+          ]
+        ],
+        [
+          251,
+          [
+            [
+              498.5,
+              510
+            ]
+          ]
+        ],
+        [
+          252,
+          [
+            [
+              498.5,
+              510
+            ]
+          ]
+        ],
+        [
+          253,
+          [
+            [
+              504,
+              510
+            ]
+          ]
+        ],
+        [
+          254,
+          [
+            [
+              504,
+              510
+            ]
+          ]
+        ],
+        [
+          255,
+          [
+            [
+              504,
+              510
+            ]
+          ]
+        ],
+        [
+          256,
+          [
+            [
+              504,
+              510
+            ]
+          ]
+        ],
+        [
+          257,
+          [
+            [
+              504,
+              510
+            ]
+          ]
+        ],
+        [
+          258,
+          [
+            [
+              504,
+              510
+            ]
+          ]
+        ],
+        [
+          259,
+          [
+            [
+              504,
+              510
+            ]
+          ]
+        ]
+      ]
+    },
+    "154x103": {
+      "geometry": [
+        370,
+        250,
+        154,
+        103
+      ],
+      "radius": 0,
+      "top": {
+        "nominalLength": 154,
+        "fullEdgeRuns": [
+          [
+            367,
+            378
+          ],
+          [
+            388,
+            403.5
+          ],
+          [
+            413.5,
+            429
+          ],
+          [
+            439,
+            455
+          ],
+          [
+            465,
+            480.5
+          ],
+          [
+            490.5,
+            506
+          ],
+          [
+            516,
+            527
+          ]
+        ],
+        "straightDashCenters": [
+          395.75,
+          421.25,
+          447,
+          472.75,
+          498.25
+        ],
+        "measuredMeanPitch": 25.63,
+        "cornerToCornerIntervals": 6,
+        "sideLengthDividedByIntervals": 25.67
+      },
+      "right": {
+        "nominalLength": 103,
+        "fullEdgeRuns": [
+          [
+            247,
+            258
+          ],
+          [
+            268,
+            283.5
+          ],
+          [
+            293.5,
+            309.5
+          ],
+          [
+            319.5,
+            335
+          ],
+          [
+            345,
+            356
+          ]
+        ],
+        "straightDashCenters": [
+          275.75,
+          301.5,
+          327.25
+        ],
+        "measuredMeanPitch": 25.75,
+        "cornerToCornerIntervals": 4,
+        "sideLengthDividedByIntervals": 25.75
+      },
+      "oppositeSidesExactlySame": {
+        "horizontal": true,
+        "vertical": true
+      },
+      "fixedFit": {
+        "samples": 916,
+        "nominalContinuous": {
+          "mismatched": 430,
+          "shift": 18.25,
+          "direction": 1
+        },
+        "observedPerSidePitchCornerCentered": {
+          "mismatched": 16
+        }
+      },
+      "cornerTopRight": [
+        [
+          245,
+          []
+        ],
+        [
+          246,
+          []
+        ],
+        [
+          247,
+          [
+            [
+              516,
+              527
+            ]
+          ]
+        ],
+        [
+          248,
+          [
+            [
+              516,
+              527
+            ]
+          ]
+        ],
+        [
+          249,
+          [
+            [
+              516,
+              527
+            ]
+          ]
+        ],
+        [
+          250,
+          [
+            [
+              516,
+              527
+            ]
+          ]
+        ],
+        [
+          251,
+          [
+            [
+              516,
+              527
+            ]
+          ]
+        ],
+        [
+          252,
+          [
+            [
+              516,
+              527
+            ]
+          ]
+        ],
+        [
+          253,
+          [
+            [
+              521,
+              527
+            ]
+          ]
+        ],
+        [
+          254,
+          [
+            [
+              521,
+              527
+            ]
+          ]
+        ],
+        [
+          255,
+          [
+            [
+              521,
+              527
+            ]
+          ]
+        ],
+        [
+          256,
+          [
+            [
+              521,
+              527
+            ]
+          ]
+        ],
+        [
+          257,
+          [
+            [
+              521,
+              527
+            ]
+          ]
+        ],
+        [
+          258,
+          []
+        ],
+        [
+          259,
+          []
+        ]
+      ]
+    },
+    "rounded-154x103": {
+      "geometry": [
+        370,
+        250,
+        154,
+        103
+      ],
+      "radius": 13,
+      "top": {
+        "nominalLength": 154,
+        "fullEdgeRuns": [
+          [
+            373.5,
+            382
+          ],
+          [
+            393.5,
+            411.5
+          ],
+          [
+            423,
+            441.5
+          ],
+          [
+            452.5,
+            471
+          ],
+          [
+            482.5,
+            500.5
+          ],
+          [
+            512,
+            520.5
+          ]
+        ],
+        "straightDashCenters": [
+          402.5,
+          432.25,
+          461.75,
+          491.5
+        ],
+        "measuredMeanPitch": 29.67
+      },
+      "right": {
+        "nominalLength": 103,
+        "fullEdgeRuns": [
+          [
+            254.5,
+            260
+          ],
+          [
+            269.5,
+            284.5
+          ],
+          [
+            294,
+            309
+          ],
+          [
+            318.5,
+            333.5
+          ],
+          [
+            343,
+            348.5
+          ]
+        ],
+        "straightDashCenters": [
+          277,
+          301.5,
+          326
+        ],
+        "measuredMeanPitch": 24.5
+      },
+      "oppositeSidesExactlySame": {
+        "horizontal": false,
+        "vertical": false
+      },
+      "cornerTopRight": [
+        [
+          245,
+          []
+        ],
+        [
+          246,
+          []
+        ],
+        [
+          247,
+          []
+        ],
+        [
+          248,
+          [
+            [
+              514,
+              516.5
+            ]
+          ]
+        ],
+        [
+          249,
+          [
+            [
+              514,
+              518.5
+            ]
+          ]
+        ],
+        [
+          250,
+          [
+            [
+              514,
+              520.5
+            ]
+          ]
+        ],
+        [
+          251,
+          [
+            [
+              514,
+              521.5
+            ]
+          ]
+        ],
+        [
+          252,
+          [
+            [
+              514,
+              522.5
+            ]
+          ]
+        ],
+        [
+          253,
+          [
+            [
+              514,
+              523.5
+            ]
+          ]
+        ],
+        [
+          254,
+          [
+            [
+              516,
+              524
+            ]
+          ]
+        ],
+        [
+          255,
+          [
+            [
+              517.5,
+              525
+            ]
+          ]
+        ],
+        [
+          256,
+          [
+            [
+              518.5,
+              525.5
+            ]
+          ]
+        ],
+        [
+          257,
+          [
+            [
+              519.5,
+              526
+            ]
+          ]
+        ],
+        [
+          258,
+          [
+            [
+              520,
+              526
+            ]
+          ]
+        ],
+        [
+          259,
+          [
+            [
+              520.5,
+              526.5
+            ]
+          ]
+        ]
+      ]
+    }
+  }
+}
