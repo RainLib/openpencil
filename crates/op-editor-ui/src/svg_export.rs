@@ -455,7 +455,11 @@ fn emit_line(out: &mut String, n: &SceneNode) {
         xml_escape(&n.id),
         r.origin.x,
         r.origin.y,
-        stroke_attrs(color, width),
+        if n.stroke.is_some() {
+            node_stroke_attrs(n)
+        } else {
+            stroke_attrs(color, width)
+        },
     );
 }
 
@@ -653,10 +657,56 @@ fn xml_escape(text: &str) -> String {
 
 fn fill_stroke_attrs(n: &SceneNode) -> String {
     let mut s = fill_attrs(n);
-    if let Some(stroke) = n.stroke {
-        s.push_str(&stroke_attrs(stroke.color, stroke.width));
-    }
+    s.push_str(&node_stroke_attrs(n));
     s
+}
+
+fn node_stroke_attrs(n: &SceneNode) -> String {
+    let Some(stroke) = n.stroke else {
+        return String::new();
+    };
+    let mut attrs = stroke_attrs(stroke.color, stroke.width);
+    if let Some(pattern) = n.stroke_pattern.as_ref().filter(|_| {
+        stroke
+            .sides
+            .is_none_or(|sides| sides.iter().all(|w| *w == stroke.width))
+    }) {
+        append_stroke_pattern(&mut attrs, pattern, 1.0);
+    }
+    attrs
+}
+
+fn append_stroke_pattern(
+    s: &mut String,
+    pattern: &crate::render_backend::StrokePattern,
+    scale: f32,
+) {
+    use crate::render_backend::{PathStrokeCap, PathStrokeJoin};
+    let cap = match pattern.cap {
+        PathStrokeCap::Butt => "butt",
+        PathStrokeCap::Round => "round",
+        PathStrokeCap::Square => "square",
+    };
+    let join = match pattern.join {
+        PathStrokeJoin::Miter => "miter",
+        PathStrokeJoin::Round => "round",
+        PathStrokeJoin::Bevel => "bevel",
+    };
+    let _ = write!(s, r#" stroke-linecap="{cap}" stroke-linejoin="{join}""#);
+    if pattern.intervals().is_empty() {
+        return;
+    }
+    s.push_str(r#" stroke-dasharray=""#);
+    for (index, interval) in pattern.intervals().iter().enumerate() {
+        if index > 0 {
+            s.push(' ');
+        }
+        let _ = write!(s, "{}", interval * scale);
+    }
+    s.push('"');
+    if pattern.phase() != 0.0 {
+        let _ = write!(s, r#" stroke-dashoffset="{}""#, pattern.phase() * scale);
+    }
 }
 
 fn fill_attrs(n: &SceneNode) -> String {

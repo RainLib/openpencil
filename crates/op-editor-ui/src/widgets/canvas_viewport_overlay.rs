@@ -216,6 +216,10 @@ pub(super) fn paint_rect_stroke(
     } else {
         let w = stroke.width * zoom;
         let (rect, r) = align_stroke_rect(world_rect, r, w, stroke.align);
+        let corners = per_corner.map_or([r; 4], |radii| align_corner_radii(radii, w, stroke.align));
+        if super::canvas_stroke_pattern::paint_rect(cx, node, rect, corners, zoom, stroke) {
+            return;
+        }
         if use_round {
             if let Some(radii) = per_corner {
                 cx.backend.stroke_round_rect_per_corner(

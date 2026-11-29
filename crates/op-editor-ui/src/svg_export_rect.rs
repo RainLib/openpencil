@@ -1,7 +1,7 @@
 //! Rectangle emission helpers for the SVG serializer.
 
 use super::{
-    color_to_rgb, fill_attrs, fill_stroke_attrs, normalize_rect, stroke_attrs, xml_escape,
+    color_to_rgb, fill_attrs, fill_stroke_attrs, node_stroke_attrs, normalize_rect, xml_escape,
     CanvasStrokeGeometry,
 };
 use crate::layout_scene::{NodeKind, SceneNode};
@@ -56,13 +56,10 @@ pub(super) fn emit_widget_frame_background(out: &mut String, node: &SceneNode, d
 }
 
 pub(super) fn emit_rect_stroke_overlay(out: &mut String, node: &SceneNode) {
-    let Some(stroke) = node.stroke else {
+    if node.stroke.is_none() {
         return;
-    };
-    let attrs = format!(
-        r#" fill="none"{}"#,
-        stroke_attrs(stroke.color, stroke.width)
-    );
+    }
+    let attrs = format!(r#" fill="none"{}"#, node_stroke_attrs(node));
     // The overlay is a paint detail, not a second scene node. Leaving it
     // unlabelled avoids collisions with authored ids such as `foo-stroke`.
     emit_rect_shape(out, node, None, &attrs);

@@ -320,6 +320,34 @@ fn pen_dev_linear_stroke_uses_the_same_raw_paint_conversion() {
 }
 
 #[test]
+fn pen_dev_flat_dash_and_butt_cap_keep_editable_stroke_fields() {
+    for (dash, effective) in [
+        (json!([12, 10]), json!([12, 10])),
+        (json!([0, 8, 6]), json!([0, 8, 6])),
+        (json!([0, 0]), Value::Null),
+        (json!([12, -1]), Value::Null),
+        (json!(["12", 10]), Value::Null),
+    ] {
+        let mut path = pen_path(json!("none"));
+        path["stroke"] = json!("#f24919");
+        path["strokeWidth"] = json!(8);
+        path["strokeLinecap"] = json!("butt");
+        path["strokeLinejoin"] = json!("bevel");
+        path["strokeAlignment"] = json!("center");
+        path["strokeDash"] = dash;
+        let doc = load_canonical(&pen_page(path).to_string()).unwrap().value;
+        let value = serde_json::to_value(&doc).unwrap();
+        let actual = &value["pages"][0]["children"][0]["stroke"];
+        assert_eq!(actual["thickness"], 8);
+        assert_eq!(actual["cap"], "none");
+        assert_eq!(actual["join"], "bevel");
+        assert_eq!(actual["align"], "center");
+        assert_eq!(actual["dashPattern"], effective);
+        assert!(actual["dashOffset"].is_null());
+    }
+}
+
+#[test]
 fn pen_dev_linear_defaults_ignore_width_and_preserve_small_literal_angles() {
     // No gradientType, no center or height. Width is ignored even if bound.
     let paint = normalized_pen_paint(json!({"type": "gradient", "size": {"width": "$ignored"}}));

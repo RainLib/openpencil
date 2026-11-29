@@ -195,7 +195,9 @@ pub(super) fn paint_ellipse_shape(
         if let Some(stroke) = stroke {
             let w = stroke.width * zoom;
             let (rect, _) = align_stroke_rect(world_rect, 0.0, w, stroke.align);
-            cx.backend.stroke_oval(rect, stroke.color, w);
+            if !super::super::canvas_stroke_pattern::paint_oval(cx, node, rect, zoom, stroke) {
+                cx.backend.stroke_oval(rect, stroke.color, w);
+            }
         }
         return;
     }
@@ -210,7 +212,10 @@ pub(super) fn paint_ellipse_shape(
         if sweep.abs() >= 359.9 && inner > 0.001 {
             // Full ring — stroke the two concentric ovals so the
             // polygon's radial seam isn't drawn.
-            cx.backend.stroke_oval(world_rect, stroke.color, w);
+            if !super::super::canvas_stroke_pattern::paint_oval(cx, node, world_rect, zoom, stroke)
+            {
+                cx.backend.stroke_oval(world_rect, stroke.color, w);
+            }
             let iw = world_rect.size.x * inner;
             let ih = world_rect.size.y * inner;
             let inner_rect = Rect {
@@ -220,8 +225,13 @@ pub(super) fn paint_ellipse_shape(
                 ),
                 size: Point2D::new(iw, ih),
             };
-            cx.backend.stroke_oval(inner_rect, stroke.color, w);
-        } else {
+            if !super::super::canvas_stroke_pattern::paint_oval(cx, node, inner_rect, zoom, stroke)
+            {
+                cx.backend.stroke_oval(inner_rect, stroke.color, w);
+            }
+        } else if !super::super::canvas_stroke_pattern::paint_polyline(
+            cx, node, poly, true, zoom, stroke,
+        ) {
             cx.backend.stroke_polygon(poly, stroke.color, w);
         }
     }
@@ -345,7 +355,9 @@ pub(super) fn paint_svg_path(
             .paint(cx, Some(Silhouette::svg(d, world_rect, node.even_odd_fill)));
     }
     if let Some(stroke) = node.stroke {
-        cx.backend
-            .stroke_svg_path_in_rect(d, world_rect, stroke.color, stroke.width * zoom);
+        if !super::super::canvas_stroke_pattern::paint_path(cx, node, d, world_rect, zoom, stroke) {
+            cx.backend
+                .stroke_svg_path_in_rect(d, world_rect, stroke.color, stroke.width * zoom);
+        }
     }
 }

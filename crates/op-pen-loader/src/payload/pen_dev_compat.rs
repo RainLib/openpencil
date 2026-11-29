@@ -11,7 +11,7 @@
 //!   the only ones that overlap siblings.
 //! - `layoutPosition: "absolute"` → the child keeps `x`/`y` and gains
 //!   `constraints`, which is how `.op` marks an out-of-flow child.
-//! - `stroke` + `strokeWidth` + `strokeAlignment` + caps / joins → one
+//! - `stroke` + `strokeWidth` + `strokeAlignment` + caps, joins and dashes → one
 //!   `stroke` object; `effect` → `effects`; `clip` → `clipContent`;
 //!   `enabled: false` → `visible: false`; `fit_content(N)` → `fit_content`;
 //!   text without `content` → empty content.
@@ -217,7 +217,9 @@ fn convert_stroke(map: &mut Map<String, Value>) -> bool {
     let align = map.remove("strokeAlignment");
     let cap = map.remove("strokeLinecap");
     let join = map.remove("strokeLinejoin");
-    let touched = width.is_some() || align.is_some() || cap.is_some() || join.is_some();
+    let dash = map.remove("strokeDash");
+    let touched =
+        width.is_some() || align.is_some() || cap.is_some() || join.is_some() || dash.is_some();
     let Some(paint) = map.get("stroke").cloned() else {
         return touched;
     };
@@ -242,11 +244,31 @@ fn convert_stroke(map: &mut Map<String, Value>) -> bool {
         };
         stroke.insert("align".to_string(), json!(align));
     }
-    if let Some(cap) = cap {
-        stroke.insert("cap".to_string(), cap);
+    if let Some(cap) = cap.as_ref().and_then(Value::as_str) {
+        let cap = match cap {
+            "butt" => "none",
+            known => known,
+        };
+        stroke.insert("cap".to_string(), json!(cap));
     }
     if let Some(join) = join {
         stroke.insert("join".to_string(), join);
+    }
+    if let Some(Value::Array(intervals)) = dash {
+        let mut positive = false;
+        let valid = intervals.iter().all(|value| {
+            let Some(n) = value
+                .as_f64()
+                .filter(|n| *n >= 0.0 && (*n as f32).is_finite())
+            else {
+                return false;
+            };
+            positive |= n > 0.0;
+            true
+        });
+        if valid && positive {
+            stroke.insert("dashPattern".to_string(), Value::Array(intervals));
+        }
     }
     map.insert("stroke".to_string(), Value::Object(stroke));
     true

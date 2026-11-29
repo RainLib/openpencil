@@ -328,7 +328,7 @@ fn make_static_frame(map: &mut Map<String, Value>, variant_set: bool) {
             // canonical reusable component marker.
             "layout" | "gap" | "padding" | "justifyContent" | "alignItems" | "cornerRadius"
             | "fill" | "stroke" | "strokeWidth" | "strokeAlignment" | "strokeLinecap"
-            | "strokeLinejoin" | "effect" | "effects" => variant_set,
+            | "strokeLinejoin" | "strokeDash" | "effect" | "effects" => variant_set,
             _ => false,
         };
         if keep {

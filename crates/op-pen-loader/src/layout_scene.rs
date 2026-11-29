@@ -306,6 +306,7 @@ pub(crate) fn node_payload_to_scene(
                 st
             })
         },
+        stroke_pattern: stroke::scene_stroke_pattern(node),
         text: node.text.clone(),
         text_runs: text_runs_to_scene(&node.text_runs, paint_opacity),
         font_family: node.font_family.clone(),

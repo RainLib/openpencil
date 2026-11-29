@@ -590,8 +590,32 @@ export function createGeometry(CK, getCanvas, paints, makeRectShader) {
       fitPathToRect(path, x, y, w, h);
       const p = fillPaint(r, g, b, a); getCanvas().drawPath(path, p); path.delete();
     },
-    strokeSvgPathInRect(d, x, y, w, h, r, g, b, a, sw) {
+    strokeSvgPathInRect(d, x, y, w, h, r, g, b, a, sw, pattern = []) {
       const path = cachedSvgPath(d); if (!path) return;
+      if (pattern.length >= 3) {
+        fitPathToRect(path, x, y, Math.max(w, 0.0001), Math.max(h, 0.0001));
+        const paint = new CK.Paint();
+        let effect;
+        try {
+          // Do not attach an effect to the shared, cached solid-stroke paint.
+          paint.setColor(CK.Color4f(r, g, b, a));
+          paint.setAntiAlias(true);
+          paint.setStyle(CK.PaintStyle.Stroke);
+          paint.setStrokeWidth(sw);
+          paint.setStrokeCap([CK.StrokeCap.Butt, CK.StrokeCap.Round, CK.StrokeCap.Square][pattern[1]]);
+          paint.setStrokeJoin([CK.StrokeJoin.Miter, CK.StrokeJoin.Round, CK.StrokeJoin.Bevel][pattern[2]]);
+          if (pattern.length >= 5) {
+            effect = CK.PathEffect.MakeDash(pattern.subarray(3), pattern[0]);
+            if (effect) paint.setPathEffect(effect);
+          }
+          getCanvas().drawPath(path, paint);
+        } finally {
+          paint.delete();
+          effect?.delete();
+          path.delete();
+        }
+        return;
+      }
       fitPathToRect(path, x, y, w, h);
       const p = strokePaint(r, g, b, a, sw); getCanvas().drawPath(path, p); path.delete();
     },

@@ -1,4 +1,5 @@
 use super::{jian_color_to_color4f, to_sk_rect, NativeBackend};
+use op_editor_ui::render_backend::{PathStrokeCap, PathStrokeJoin, PatternedPath};
 use op_editor_ui::{Color, Point2D, Rect};
 use std::hash::{Hash, Hasher};
 
@@ -236,6 +237,37 @@ impl NativeBackend {
         paint.set_anti_alias(true);
         paint.set_stroke_cap(skia_safe::PaintCap::Round);
         paint.set_stroke_join(skia_safe::PaintJoin::Round);
+        canvas.draw_path(&path, &paint);
+    }
+
+    pub fn stroke_patterned_path(&mut self, canvas: &skia_safe::Canvas, req: PatternedPath<'_>) {
+        let Some((_, path, _)) = self.cached_svg_path(req.d) else {
+            return;
+        };
+        let mut rect = req.rect;
+        // A horizontal or vertical line still fits and zooms on its long axis.
+        rect.size = rect.size.max(Point2D::splat(0.0001));
+        let path = fit_path_to_rect(&path, rect);
+        let mut paint = skia_safe::Paint::new(jian_color_to_color4f(req.color), None);
+        paint.set_stroke(true);
+        paint.set_stroke_width(req.width);
+        paint.set_anti_alias(true);
+        paint.set_stroke_cap(match req.pattern.cap {
+            PathStrokeCap::Butt => skia_safe::PaintCap::Butt,
+            PathStrokeCap::Round => skia_safe::PaintCap::Round,
+            PathStrokeCap::Square => skia_safe::PaintCap::Square,
+        });
+        paint.set_stroke_join(match req.pattern.join {
+            PathStrokeJoin::Miter => skia_safe::PaintJoin::Miter,
+            PathStrokeJoin::Round => skia_safe::PaintJoin::Round,
+            PathStrokeJoin::Bevel => skia_safe::PaintJoin::Bevel,
+        });
+        if !req.pattern.intervals().is_empty() {
+            paint.set_path_effect(skia_safe::PathEffect::dash(
+                &req.pattern.scaled_intervals(req.scale),
+                req.pattern.phase() * req.scale,
+            ));
+        }
         canvas.draw_path(&path, &paint);
     }
 

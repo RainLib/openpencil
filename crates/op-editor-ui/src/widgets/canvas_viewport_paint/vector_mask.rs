@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::layout_scene::{SceneFillLayer, SceneGradient, SceneStroke};
+use crate::widgets::canvas_stroke_pattern as pattern;
 use crate::widgets::canvas_viewport_overlay::paint_rect_stroke;
 use crate::Color;
 
@@ -49,7 +50,9 @@ pub(super) fn paint_coverage(
             if let Some(fill) = fill {
                 cx.backend.fill_polygon(&points, fill);
             }
-            if let Some(stroke) = stroke {
+            if let Some(stroke) =
+                stroke.filter(|s| !pattern::paint_polyline(cx, node, &points, true, zoom, *s))
+            {
                 cx.backend
                     .stroke_polygon(&points, stroke.color, stroke.width * zoom);
             }
@@ -64,7 +67,9 @@ pub(super) fn paint_coverage(
                         node.even_odd_fill,
                     );
                 }
-                if let Some(stroke) = stroke {
+                if let Some(stroke) =
+                    stroke.filter(|s| !pattern::paint_path(cx, node, path, rect, zoom, *s))
+                {
                     cx.backend.stroke_svg_path_in_rect(
                         path,
                         rect,
@@ -78,7 +83,9 @@ pub(super) fn paint_coverage(
                 if let Some(fill) = fill.filter(|_| node.path_closed) {
                     cx.backend.fill_polygon(world.as_slice(), fill);
                 }
-                if let Some(stroke) = stroke {
+                if let Some(stroke) = stroke.filter(|s| {
+                    !pattern::paint_polyline(cx, node, world.as_slice(), node.path_closed, zoom, *s)
+                }) {
                     for pair in world.as_slice().windows(2) {
                         cx.backend
                             .stroke_line(pair[0], pair[1], stroke.color, stroke.width * zoom);
@@ -87,7 +94,10 @@ pub(super) fn paint_coverage(
             }
         }
         NodeKind::Line => {
-            if let Some(stroke) = stroke {
+            let endpoints = [rect.origin, rect.origin + rect.size];
+            if let Some(stroke) =
+                stroke.filter(|s| !pattern::paint_polyline(cx, node, &endpoints, false, zoom, *s))
+            {
                 cx.backend.stroke_line(
                     rect.origin,
                     rect.origin + rect.size,

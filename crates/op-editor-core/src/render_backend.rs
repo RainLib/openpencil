@@ -27,6 +27,9 @@ pub use jian_widgets::painter::{
     TextLayout, TextureBlend, TextureComposite, TextureFilter, TextureInput, TextureLayer,
     TextureShader,
 };
+pub use jian_widgets::stroke_pattern::{
+    PathStrokeCap, PathStrokeJoin, PatternedPath, StrokePattern,
+};
 
 /// Internal destination blender for the editor's adaptive coverage mask.
 /// Native Skia and CanvasKit consume the same source on sRGB targets.

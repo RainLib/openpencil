@@ -244,6 +244,7 @@ mod canvas_viewport_grid;
 // `pub` for the remote-image miss-queue API (`take_remote_image_requests`
 // / `store_remote_image_bytes` / …) the desktop host drains per frame;
 // the paint entry point itself stays `pub(super)`.
+mod canvas_stroke_pattern;
 pub mod canvas_viewport_image;
 pub mod canvas_viewport_overlay;
 pub mod canvas_viewport_paint;

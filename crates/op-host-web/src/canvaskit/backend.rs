@@ -1,10 +1,6 @@
 //! `CanvasKitBackend` — the `RenderBackend` implementation over the CanvasKit
 //! JS bridge, plus the async `init_backend` constructor. Inherent state and
-//! resource methods live in `backend_state` to keep this trait impl under cap.
-//!
-//! Split out of `canvaskit.rs`. A trait impl must be one block, so the flat
-//! `OpCk` call bodies for the shape / gradient / SVG-path ops live in `ops`
-//! and the trait methods here forward to them.
+//! resource methods live in `backend_state`, and the draw calls live in `ops`.
 
 use op_editor_ui::{
     Color, ImageAdjustments, ImageBlendMode, ImageDrawMode, Point2D, Rect, RenderBackend,
@@ -281,7 +277,10 @@ impl RenderBackend for CanvasKitBackend {
         ops::fill_svg_path_in_rect_with_fill_rule(&self.ck, d, rect, color, even_odd);
     }
     fn stroke_svg_path_in_rect(&mut self, d: &str, rect: Rect, color: Color, width: f32) {
-        ops::stroke_svg_path_in_rect(&self.ck, d, rect, color, width);
+        ops::stroke_svg_path_in_rect(&self.ck, d, rect, color, width, &[]);
+    }
+    fn stroke_patterned_path(&mut self, path: op_editor_ui::render_backend::PatternedPath<'_>) {
+        ops::stroke_patterned_path(&self.ck, path);
     }
     fn fill_svg_path_in_rect_linear_gradient(
         &mut self,

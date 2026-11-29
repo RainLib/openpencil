@@ -542,6 +542,15 @@ pub(crate) fn stroke_to_payload(s: Option<&PenStroke>) -> Option<StrokePayload> 
         width,
         sides,
         align,
+        pattern: (s.cap.is_some()
+            || s.join.is_some()
+            || s.dash_pattern.as_ref().is_some_and(|v| !v.is_empty()))
+        .then(|| crate::payload::StrokePatternPayload {
+            intervals: s.dash_pattern.clone().unwrap_or_default(),
+            phase: s.dash_offset.unwrap_or(0.0),
+            cap: s.cap.clone(),
+            join: s.join.clone(),
+        }),
     })
 }
 

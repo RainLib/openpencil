@@ -29,8 +29,8 @@ mod video_alias;
 pub use crate::pen_glsl_payload::PenShaderStage;
 pub use paint_payloads::{
     AnchorPayload, GeneratedShaderChildPayload, GradientPayload, GradientStopPayload,
-    ImageAdjustmentPayload, ShaderChildPayload, ShaderPayload, ShaderUniformPayload, StrokePayload,
-    TextRunPayload,
+    ImageAdjustmentPayload, ShaderChildPayload, ShaderPayload, ShaderUniformPayload,
+    StrokePatternPayload, StrokePayload, TextRunPayload,
 };
 pub use pen_dev_diagnostics::{PenDevImportDiagnostic, PenDevImportIssue};
 pub use video_alias::normalize_video_alias;

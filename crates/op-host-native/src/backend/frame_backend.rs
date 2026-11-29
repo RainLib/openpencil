@@ -1,7 +1,6 @@
 //! Frame-scoped `RenderBackend` adapter over `NativeBackend` +
 //! `&Canvas`. Lifetime-bound to the `SharedSkiaContext::with_frame`
-//! closure body so widget code never sees the canvas borrow directly.
-
+//! closure body.
 use super::{
     frame_generated_fill::FillTarget, frame_resources::FrameRenderer, frame_texture::TextureTarget,
 };
@@ -10,7 +9,6 @@ use op_editor_ui::{
     TextBaselineRequest, TextLayout,
 };
 use std::rc::Rc;
-
 pub struct NativeFrameBackend<'a> {
     pub(super) be: FrameRenderer<'a>,
     pub(super) canvas: &'a skia_safe::Canvas,
@@ -234,7 +232,9 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
             .rw()
             .stroke_svg_path_in_rect(self.canvas, d, rect, color, width);
     }
-
+    fn stroke_patterned_path(&mut self, path: op_editor_ui::render_backend::PatternedPath<'_>) {
+        self.be.rw().stroke_patterned_path(self.canvas, path);
+    }
     fn fill_svg_path_in_rect_linear_gradient(
         &mut self,
         d: &str,

@@ -11,6 +11,7 @@ use super::*;
 pub(super) struct Builder<'a> {
     pub user_size: DVec2,
     pub file_layout: bool,
+    pub placement: SvgLinearPlacement,
     pub gradients: super::gradients::Gradients<'a>,
     pub allocator: &'a mut dyn IdAllocator,
     pub taken: &'a mut std::collections::HashSet<NodeId>,
@@ -101,9 +102,11 @@ impl Builder<'_> {
             } else {
                 clear_node_fill(&mut node);
             }
-            if let Some(stroke) =
-                resolve_svg_stroke(&el.attrs, style, world.matrix2.determinant().abs().sqrt())
-            {
+            if let Some(stroke) = style.stroke.resolve(
+                self.user_size.length() / std::f64::consts::SQRT_2,
+                world.matrix2.determinant().abs().sqrt(),
+                self.placement,
+            ) {
                 set_node_stroke(&mut node, stroke);
             }
             node

@@ -6,6 +6,7 @@
 //! methods in `backend.rs` forward to them verbatim.
 
 use js_sys::Array;
+use op_editor_ui::render_backend::{PathStrokeCap, PathStrokeJoin, PatternedPath};
 use op_editor_ui::{Color, Point2D, Rect};
 use wasm_bindgen::JsValue;
 
@@ -513,7 +514,14 @@ pub(super) fn fill_svg_path_in_rect_with_fill_rule(
     );
 }
 
-pub(super) fn stroke_svg_path_in_rect(ck: &OpCk, d: &str, rect: Rect, color: Color, width: f32) {
+pub(super) fn stroke_svg_path_in_rect(
+    ck: &OpCk,
+    d: &str,
+    rect: Rect,
+    color: Color,
+    width: f32,
+    pattern: &[f32],
+) {
     ck.stroke_svg_path_in_rect(
         d,
         rect.origin.x,
@@ -525,7 +533,31 @@ pub(super) fn stroke_svg_path_in_rect(ck: &OpCk, d: &str, rect: Rect, color: Col
         color.b,
         color.a,
         width,
+        pattern,
     );
+}
+
+pub(super) fn stroke_patterned_path(ck: &OpCk, req: PatternedPath<'_>) {
+    let pattern = req.pattern;
+    let cap = match pattern.cap {
+        PathStrokeCap::Butt => 0.0,
+        PathStrokeCap::Round => 1.0,
+        PathStrokeCap::Square => 2.0,
+    };
+    let join = match pattern.join {
+        PathStrokeJoin::Miter => 0.0,
+        PathStrokeJoin::Round => 1.0,
+        PathStrokeJoin::Bevel => 2.0,
+    };
+    let mut wire = Vec::with_capacity(3 + pattern.intervals().len());
+    wire.extend_from_slice(&[pattern.phase() * req.scale, cap, join]);
+    wire.extend(
+        pattern
+            .intervals()
+            .iter()
+            .map(|interval| interval * req.scale),
+    );
+    stroke_svg_path_in_rect(ck, req.d, req.rect, req.color, req.width, &wire);
 }
 
 #[allow(clippy::too_many_arguments)]

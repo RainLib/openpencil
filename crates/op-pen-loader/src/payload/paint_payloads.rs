@@ -6,7 +6,9 @@
 //! re-exports every name so `crate::payload::StrokePayload` and friends keep
 //! resolving.
 
-use jian_ops_schema::style::{LinearBoxGeometry, RadialBoxGeometry, ShaderTexture};
+use jian_ops_schema::style::{
+    LinearBoxGeometry, RadialBoxGeometry, ShaderTexture, StrokeCap, StrokeJoin,
+};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -27,6 +29,16 @@ pub struct StrokePayload {
     /// Stroke placement: -1 inside, 0 center (default), +1 outside.
     #[serde(default, skip_serializing_if = "is_zero_i8")]
     pub align: i8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pattern: Option<StrokePatternPayload>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct StrokePatternPayload {
+    pub intervals: Vec<f32>,
+    pub phase: f32,
+    pub cap: Option<StrokeCap>,
+    pub join: Option<StrokeJoin>,
 }
 
 fn is_zero_i8(v: &i8) -> bool {

@@ -1,6 +1,7 @@
 //! Painting of a node and its descendants before compositing its effects.
 
 use super::*;
+use crate::widgets::canvas_stroke_pattern as pattern;
 use inner_shadow::{ShadowPass, Silhouette};
 
 pub(super) fn paint_contents<'a>(
@@ -163,8 +164,10 @@ pub(super) fn paint_contents_with_effects<'a>(
                     Silhouette::oval(world_rect)
                 });
                 if let Some(stroke) = node.stroke {
-                    cx.backend
-                        .stroke_oval(world_rect, stroke.color, stroke.width * zoom);
+                    if !pattern::paint_oval(cx, node, world_rect, zoom, stroke) {
+                        cx.backend
+                            .stroke_oval(world_rect, stroke.color, stroke.width * zoom);
+                    }
                 }
             } else {
                 paint_ellipse(cx, node, world_rect, zoom, inset);
@@ -202,8 +205,10 @@ pub(super) fn paint_contents_with_effects<'a>(
                 inset.paint(cx, Silhouette::polygon(&pts));
             }
             if let Some(stroke) = node.stroke {
-                cx.backend
-                    .stroke_polygon(&pts, stroke.color, stroke.width * zoom);
+                if !pattern::paint_polyline(cx, node, &pts, true, zoom, stroke) {
+                    cx.backend
+                        .stroke_polygon(&pts, stroke.color, stroke.width * zoom);
+                }
             }
         }
         NodeKind::Line | NodeKind::Path
@@ -223,7 +228,11 @@ pub(super) fn paint_contents_with_effects<'a>(
                     (1.5_f32).max(zoom),
                 ),
             };
-            cx.backend.stroke_line(from, to, color, width);
+            if !node.stroke.is_some_and(|stroke| {
+                pattern::paint_polyline(cx, node, &[from, to], false, zoom, stroke)
+            }) {
+                cx.backend.stroke_line(from, to, color, width);
+            }
         }
         NodeKind::Path => {
             if let Some(d) = node.svg_path.as_deref() {
@@ -278,7 +287,19 @@ pub(super) fn paint_contents_with_effects<'a>(
                 )),
                 None => None,
             };
-            if let Some((color, width)) = stroke {
+            let patterned = node.stroke_pattern.is_some()
+                && node.stroke.is_some_and(|stroke| {
+                    let world = world_path_points(points, viewport_origin, zoom);
+                    pattern::paint_polyline(
+                        cx,
+                        node,
+                        world.as_slice(),
+                        node.path_closed,
+                        zoom,
+                        stroke,
+                    )
+                });
+            if let Some((color, width)) = stroke.filter(|_| !patterned) {
                 for pair in points.windows(2) {
                     cx.backend.stroke_line(
                         doc_to_world_point(pair[0], viewport_origin, zoom),

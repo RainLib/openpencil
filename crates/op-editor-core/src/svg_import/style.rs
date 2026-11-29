@@ -3,16 +3,11 @@
 
 use super::*;
 
-/// Merge `parent` with the element's own `fill` / `stroke` /
-/// `stroke-width` (inline `style="..."` takes precedence over the
-/// matching attribute, matching `extractStyleOrAttr` in TS).
+/// Merge inherited SVG paint with the element's own presentation.
 pub(super) fn merge_style_ctx(parent: &StyleCtx, attrs: &[(String, String)]) -> StyleCtx {
     StyleCtx {
         fill: extract_style_or_attr(attrs, "fill").or_else(|| parent.fill.clone()),
-        stroke: extract_style_or_attr(attrs, "stroke").or_else(|| parent.stroke.clone()),
-        stroke_width: extract_style_or_attr(attrs, "stroke-width")
-            .and_then(|s| s.trim().parse::<f64>().ok())
-            .unwrap_or(parent.stroke_width),
+        stroke: parent.stroke.merge(attrs),
         fill_rule: extract_style_or_attr(attrs, "fill-rule")
             .as_deref()
             .and_then(parse_svg_fill_rule)
@@ -60,32 +55,6 @@ pub(super) fn resolve_svg_fill_hex(ctx: &StyleCtx) -> Option<String> {
             .and_then(|(_, fallback)| parse_svg_color(fallback)),
         Some(v) => parse_svg_color(v),
     }
-}
-
-pub(super) fn resolve_svg_stroke(
-    attrs: &[(String, String)],
-    ctx: &StyleCtx,
-    scale: f64,
-) -> Option<PenStroke> {
-    let raw = extract_style_or_attr(attrs, "stroke").or_else(|| ctx.stroke.clone())?;
-    let raw = raw.trim();
-    if raw.eq_ignore_ascii_case("none") || raw.to_ascii_lowercase().starts_with("url(") {
-        return None;
-    }
-    let hex = parse_svg_color(raw).unwrap_or_else(|| "#000000".to_string());
-    let width = (ctx.stroke_width * scale).max(0.0) as f32;
-    if width <= 0.0 {
-        return None;
-    }
-    Some(PenStroke {
-        thickness: StrokeThickness::Uniform(width),
-        align: None,
-        join: None,
-        cap: None,
-        dash_pattern: None,
-        dash_offset: None,
-        fill: Some(vec![solid_fill(&hex)]),
-    })
 }
 
 pub(super) fn solid_fill(hex: &str) -> PenFill {

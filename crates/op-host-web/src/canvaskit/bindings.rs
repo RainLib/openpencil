@@ -1,5 +1,4 @@
 //! `op_ck_bridge.js` / `op_ck_image_cache.js` wasm-bindgen FFI declarations.
-//! Only `extern "C"` binding blocks, with no rendering logic.
 
 use wasm_bindgen::prelude::*;
 
@@ -564,6 +563,7 @@ extern "C" {
         b: f32,
         a: f32,
         sw: f32,
+        pattern: &[f32],
     );
     #[wasm_bindgen(method, js_name = fillSvgPathInRectLinearGradient)]
     pub(super) fn fill_svg_path_in_rect_linear_gradient(

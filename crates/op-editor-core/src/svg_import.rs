@@ -13,6 +13,7 @@ mod gradients;
 mod lexer;
 mod nodes;
 mod shapes;
+mod stroke;
 mod style;
 mod xml;
 
@@ -20,6 +21,8 @@ mod xml;
 mod placement_tests;
 #[cfg(test)]
 mod radial_tests;
+#[cfg(test)]
+mod stroke_tests;
 
 use lexer::*;
 use nodes::*;
@@ -42,29 +45,13 @@ struct SvgElement {
     attrs: Vec<(String, String)>,
 }
 
-/// Inherited style context — propagates `fill` / `stroke` /
-/// `stroke-width` from `<g>` parents to children, mirroring the TS
-/// `StyleCtx` (`packages/pen-engine/src/core/svg-parser.ts`). `None`
-/// means "no inherited value, use the renderer default".
-#[derive(Debug, Clone)]
+/// SVG paint inherited from a parent viewport or group.
+#[derive(Debug, Clone, Default)]
 struct StyleCtx {
     fill: Option<String>,
-    stroke: Option<String>,
-    stroke_width: f64,
+    stroke: stroke::SvgStroke,
     fill_rule: Option<PathFillRule>,
     fill_opacity: Option<f32>,
-}
-
-impl Default for StyleCtx {
-    fn default() -> Self {
-        Self {
-            fill: None,
-            stroke: None,
-            stroke_width: 1.0,
-            fill_rule: None,
-            fill_opacity: None,
-        }
-    }
 }
 
 /// Tree element with parsed attrs + child elements (the recursive
@@ -112,7 +99,8 @@ const SVG_MAX_DIM: f64 = 400.0;
 pub enum SvgLinearPlacement {
     /// Match the SVG color field after the transforms have been baked.
     SvgAppearance,
-    /// Match the editor import whose handles follow the transformed endpoints.
+    /// Match Pen's file picker, whose handles follow the transformed
+    /// endpoints and whose imported dash pattern starts at phase zero.
     PenEndpoints,
 }
 
@@ -219,6 +207,7 @@ impl EditorState {
         let mut builder = Builder {
             user_size: view.user_size,
             file_layout,
+            placement,
             gradients: gradients::Gradients::from_tree(&tree, placement),
             allocator,
             taken: &mut taken,

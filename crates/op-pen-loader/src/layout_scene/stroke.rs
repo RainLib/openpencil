@@ -8,6 +8,27 @@ use jian_scene::layout_scene::{SceneStroke, SceneStrokeAlign};
 use op_editor_core::scene_vars::VariableTable;
 
 use crate::payload::{NodePayload, StrokePayload};
+use jian_ops_schema::style::{StrokeCap, StrokeJoin};
+use op_editor_core::render_backend::{PathStrokeCap, PathStrokeJoin, StrokePattern};
+
+pub(super) fn scene_stroke_pattern(node: &NodePayload) -> Option<StrokePattern> {
+    let data = node.stroke.as_ref()?.pattern.as_ref()?;
+    let cap = match data.cap {
+        Some(StrokeCap::None) => PathStrokeCap::Butt,
+        Some(StrokeCap::Square) => PathStrokeCap::Square,
+        Some(StrokeCap::Round) | None => PathStrokeCap::Round,
+    };
+    let join = match data.join {
+        Some(StrokeJoin::Miter) => PathStrokeJoin::Miter,
+        Some(StrokeJoin::Bevel) => PathStrokeJoin::Bevel,
+        Some(StrokeJoin::Round) | None => PathStrokeJoin::Round,
+    };
+    if data.intervals.is_empty() {
+        matches!(node.kind.as_str(), "path" | "line").then(|| StrokePattern::solid(cap, join))
+    } else {
+        StrokePattern::new(&data.intervals, data.phase, cap, join)
+    }
+}
 
 /// Resolve a payload stroke into a scene stroke. The `$ref` stroke
 /// resolution parallels the fill path.
