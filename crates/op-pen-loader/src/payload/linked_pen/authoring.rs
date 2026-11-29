@@ -2,7 +2,7 @@
 //! canvas projection and its imported state never enter this path.
 
 use std::borrow::Cow;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::ops::Range;
 
@@ -11,9 +11,16 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::value::RawValue;
 
 use super::{
-    insertion, qualified_target, valid_id, LinkedPenCatalogue, LinkedPenDocument,
-    LinkedPenReferenceInsertion, MAX_DOCUMENT_BYTES,
+    insertion, portable_uri, projection, qualified_target, valid_id, LinkedPenCatalogue,
+    LinkedPenDocument, LinkedPenReferenceInsertion, MAX_DOCUMENT_BYTES, MAX_IMPORTS,
 };
+
+/// A staged declaration and the original native bytes with only that
+/// declaration inserted. No source file is opened or written here.
+pub struct LinkedPenImportAddition {
+    pub alias: String,
+    pub bytes: Vec<u8>,
+}
 
 /// Edits to real consumer layers, addressed by their native, unqualified IDs.
 /// One edit per layer is allowed in a batch.
@@ -43,6 +50,79 @@ impl<'a> LinkedPenEdit<'a> {
 }
 
 impl<'a> LinkedPenDocument<'a> {
+    /// Add one consumer-relative URI using the first free `lib`, `lib-2`,
+    /// etc. Existing import spellings, unrelated fields and trivia are left
+    /// intact. The host must separately authorize and bind the selected file.
+    pub fn add_library_import(
+        &self,
+        relative_uri: &str,
+    ) -> Result<LinkedPenImportAddition, LinkedPenEditError> {
+        if relative_uri.len() > MAX_DOCUMENT_BYTES {
+            return Err(LinkedPenEditError::SizeLimit);
+        }
+        if !portable_uri(relative_uri) {
+            return Err(LinkedPenEditError::InvalidImportUri);
+        }
+        let downward = relative_uri.strip_prefix("./").unwrap_or(relative_uri);
+        if self
+            .imports
+            .declarations()
+            .any(|(_, previous)| previous.strip_prefix("./").unwrap_or(previous) == downward)
+        {
+            return Err(LinkedPenEditError::DuplicateImportUri(relative_uri.into()));
+        }
+        if self.imports.0.len() >= MAX_IMPORTS {
+            return Err(LinkedPenEditError::ImportLimit);
+        }
+        // Do not accidentally give a previously unbound ref a target when
+        // a user adds an unrelated library.
+        let used: BTreeSet<_> = self
+            .imports
+            .declarations()
+            .map(|(alias, _)| alias)
+            .chain(projection::layers(&self.body).filter_map(|node| {
+                if node.get("type").and_then(serde_json::Value::as_str) != Some("ref") {
+                    return None;
+                }
+                let target = node.get("ref")?.as_str()?;
+                qualified_target(target).map(|(alias, _)| alias)
+            }))
+            .collect();
+        let alias = if !used.contains("lib") {
+            "lib".to_owned()
+        } else {
+            (2..)
+                .map(|number| format!("lib-{number}"))
+                .find(|candidate| !used.contains(candidate.as_str()))
+                .expect("a bounded document cannot use every alias")
+        };
+
+        let mut output = EditOutput::new(self.authored);
+        let RawImports { imports } = serde_json::from_slice(self.authored)?;
+        let mut token = Vec::new();
+        let offset = if let Some(imports) = imports {
+            output.span(imports).start + 1
+        } else {
+            let root: &RawValue = serde_json::from_slice(self.authored)?;
+            token.extend_from_slice(b"\"imports\":{");
+            output.span(root).start + 1
+        };
+        serde_json::to_writer(&mut token, &alias)?;
+        token.push(b':');
+        serde_json::to_writer(&mut token, relative_uri)?;
+        if imports.is_none() {
+            // A native root always has the version member to follow this.
+            token.extend_from_slice(b"},");
+        } else if !self.imports.0.is_empty() {
+            token.push(b',');
+        }
+        output.push(offset..offset, token)?;
+        Ok(LinkedPenImportAddition {
+            alias,
+            bytes: output.finish()?.into_owned(),
+        })
+    }
+
     /// Read a unique authored instance's exact qualified target. This validates
     /// the declared alias, not the availability or contents of its library.
     pub fn authored_reference_target(
@@ -217,6 +297,12 @@ pub(super) struct RawTree<'a> {
     pub(super) pages: Option<&'a RawValue>,
 }
 
+#[derive(Deserialize)]
+struct RawImports<'a> {
+    #[serde(borrow)]
+    imports: Option<&'a RawValue>,
+}
+
 #[derive(Clone, Copy, Deserialize)]
 struct RawLayer<'a> {
     #[serde(borrow)]
@@ -368,6 +454,9 @@ impl<'a> EditOutput<'a> {
 #[derive(Debug)]
 pub enum LinkedPenEditError {
     NotLinkedConsumer,
+    InvalidImportUri,
+    DuplicateImportUri(String),
+    ImportLimit,
     InvalidLayerId {
         id: String,
     },
@@ -426,6 +515,9 @@ impl fmt::Display for LinkedPenEditError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NotLinkedConsumer => f.write_str("expected an authored Pen import manifest"),
+            Self::InvalidImportUri => f.write_str("expected a downward relative Pen library path"),
+            Self::DuplicateImportUri(uri) => write!(f, "Pen library {uri:?} is already declared"),
+            Self::ImportLimit => f.write_str("linked Pen library declaration limit exceeded"),
             Self::InvalidLayerId { id } => write!(f, "invalid authored layer id {id:?}"),
             Self::DuplicateEdit { id } => write!(f, "more than one edit for Pen layer {id:?}"),
             Self::LayerNotFound { id } => write!(f, "no authored Pen layer {id:?}"),

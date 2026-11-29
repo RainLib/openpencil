@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use op_pen_loader::payload::linked_pen::{
     LinkedPenDocument, LinkedPenError, LinkedPenIssue, PenImportManifest, MAX_BOUND_BYTES,
@@ -12,7 +13,7 @@ use super::super::atomic_file::{create_sibling_temp, replace_file};
 use super::super::project_images::open_canonical_file;
 use super::LinkedPenSessionError as Error;
 
-fn pen_extension(path: &Path) -> bool {
+pub(super) fn pen_extension(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
         .is_some_and(|extension| extension.eq_ignore_ascii_case("pen"))
@@ -119,12 +120,34 @@ fn read_regular_file(file: File, limit: usize) -> io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-#[derive(Default)]
+pub(super) type Sources = BTreeMap<String, Rc<[u8]>>;
+
+#[derive(Clone, Default)]
 pub(super) struct Bindings {
-    pub(super) sources: BTreeMap<String, Vec<u8>>,
+    pub(super) sources: Sources,
     pub(super) paths: Vec<PathBuf>,
     pub(super) issues: Vec<LinkedPenIssue>,
     pub(super) invalid_aliases: BTreeSet<String>,
+}
+
+impl Bindings {
+    pub(super) fn bind_selected(
+        &mut self,
+        consumer: &Path,
+        alias: String,
+        source: &Path,
+    ) -> Result<(), Error> {
+        let used: usize = self.sources.values().map(|bytes| bytes.len()).sum();
+        let available = MAX_BOUND_BYTES.saturating_sub(used).min(MAX_DOCUMENT_BYTES);
+        if available == 0 {
+            return Err(LinkedPenError::SizeLimit("total bound library bytes").into());
+        }
+        let bytes = read_bounded(directory(consumer), source, available)
+            .map_err(|error| file_error(source, error))?;
+        self.paths.push(source.to_owned());
+        self.sources.insert(alias, bytes.into());
+        Ok(())
+    }
 }
 
 pub(super) fn bind_libraries(consumer: &Path, imports: &PenImportManifest) -> Bindings {
@@ -151,7 +174,7 @@ pub(super) fn bind_libraries(consumer: &Path, imports: &PenImportManifest) -> Bi
         match source {
             Ok(bytes) => {
                 available -= bytes.len();
-                bindings.sources.insert(alias.into(), bytes);
+                bindings.sources.insert(alias.into(), bytes.into());
             }
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
                 // The projection emits MissingSource for this declared alias.
@@ -169,11 +192,63 @@ pub(super) fn bind_libraries(consumer: &Path, imports: &PenImportManifest) -> Bi
     bindings
 }
 
+/// Convert the chosen file to an explicitly downward URI, using the same
+/// canonical containment check as reopening declared libraries.
+pub(super) fn select_library(
+    consumer: &Path,
+    source: &Path,
+    imports: &PenImportManifest,
+    bound_paths: &[PathBuf],
+) -> Result<(PathBuf, String), Error> {
+    let root = directory(consumer);
+    let canonical =
+        library_path(root, consumer, source).map_err(|error| file_error(source, error))?;
+    if !is_library_name(&canonical) {
+        return Err(file_error(
+            source,
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "selected source must resolve to a .lib.pen file",
+            ),
+        ));
+    }
+    let same_source = |path: &Path| {
+        path == canonical.as_path()
+            || path
+                .canonicalize()
+                .is_ok_and(|resolved| resolved == canonical)
+    };
+    if bound_paths.iter().any(|path| same_source(path))
+        || imports
+            .declarations()
+            .any(|(_, uri)| same_source(&root.join(uri)))
+    {
+        return Err(Error::LibraryAlreadyLinked(canonical));
+    }
+    let relative_uri = canonical
+        .strip_prefix(root)
+        .expect("checked by library_path")
+        .iter()
+        .map(|part| part.to_str())
+        .collect::<Option<Vec<_>>>()
+        .ok_or_else(|| {
+            file_error(
+                source,
+                io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "Pen library paths must be UTF-8",
+                ),
+            )
+        })?
+        .join("/");
+    Ok((canonical, relative_uri))
+}
+
 fn library_path(root: &Path, consumer: &Path, declared: &Path) -> io::Result<PathBuf> {
     if !is_library_name(declared) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "expected a declared .lib.pen source",
+            "expected a .lib.pen source",
         ));
     }
     let canonical = declared.canonicalize()?;

@@ -7,7 +7,7 @@ mod insertion;
 mod projection;
 mod styles;
 
-pub use authoring::{LinkedPenEdit, LinkedPenEditError};
+pub use authoring::{LinkedPenEdit, LinkedPenEditError, LinkedPenImportAddition};
 pub use catalogue::{LinkedPenCatalogue, LinkedPenComponentAsset, LinkedPenLibraryAsset};
 pub use insertion::{LinkedPenReferenceInsertion, LinkedPenRootList};
 
@@ -335,7 +335,7 @@ impl fmt::Display for LinkedPenError {
 
 impl std::error::Error for LinkedPenError {}
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LinkedPenIssue {
     MissingSource {
         alias: String,
@@ -358,7 +358,7 @@ pub enum LinkedPenIssue {
     },
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LinkedReferenceProblem {
     InvalidTarget,
     UndeclaredAlias,

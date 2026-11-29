@@ -214,7 +214,7 @@ fn reconcile_layer<'a>(
 /// Order/location of previously accepted inserts, separate from original
 /// rows that must never disappear. Undo can remove any subset of the new
 /// rows, but rows retained across revisions cannot change parent or order.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct InsertLayout {
     rows: HashMap<String, (LinkedPenRootList, usize, usize, String)>,
 }

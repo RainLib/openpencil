@@ -8,6 +8,9 @@ use serde_json::{json, Value};
 
 use super::*;
 
+#[path = "stage_tests.rs"]
+mod stage;
+
 const CONSUMER: &[u8] =
     include_bytes!("../../../../op-pen-loader/fixtures/linked-pen/consumer.pen");
 const V: &[u8] = include_bytes!("../../../../op-pen-loader/fixtures/linked-pen/v.lib.pen");
