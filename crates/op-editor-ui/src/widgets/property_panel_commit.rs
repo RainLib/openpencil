@@ -64,12 +64,15 @@ pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> St
                 .map(format_panel_number)
                 .unwrap_or_else(|| "0".to_string())
         }
+        F::ShaderEffectSource(_) => String::new(), // seeded from the guarded effect in shared dispatch
         F::ShaderEffectTexture(index, row) => panel
             .snapshot
             .effects
             .get(index)
             .and_then(|effect| effect.shader_inputs.get(row))
             .map_or_else(String::new, |parameter| parameter.draft()),
+        // The scoped Shader card seeds this draft from its live reflection.
+        F::ShaderEffectParameter(..) => String::new(),
         F::EffectRadius(index) => panel
             .snapshot
             .effects
@@ -483,6 +486,12 @@ pub fn commit_property_focus(
     state: &mut EditorState,
     validate_shader: impl FnOnce(&str) -> Result<(), ShaderEditError>,
 ) -> bool {
+    if matches!(
+        state.ui.property_focus,
+        Some(PropertyFocus::ShaderEffectSource(_))
+    ) {
+        return false; // Hosts dispatch the scoped intent instead.
+    }
     let Some(focus) = state.ui.property_focus.take() else {
         return false;
     };
@@ -495,6 +504,12 @@ pub fn commit_property_focus(
     clear_property_draft(state);
     if let PropertyFocus::InnerShadowColor(field) = focus {
         op_editor_core::inner_shadow::commit_color(state, field, &draft);
+        return true;
+    }
+    if let PropertyFocus::ShaderEffectParameter(effect, row) = focus {
+        if op_editor_core::inner_shadow::index(state) == Some(effect) {
+            op_editor_core::inner_shadow::set_shader_parameter(state, row, &draft);
+        }
         return true;
     }
     if let PropertyFocus::LinearGradient(field) = focus {

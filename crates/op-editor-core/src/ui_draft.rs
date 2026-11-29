@@ -71,6 +71,10 @@ pub enum PropertyFocus {
     ShaderUniform(usize, usize),
     /// The texture binding of one authored shader effect in the stack.
     ShaderEffectTexture(usize, usize),
+    /// Source path or URL on the inspected Shader Effect row.
+    ShaderEffectSource(usize),
+    /// One annotated input on the inspected Shader Effect row.
+    ShaderEffectParameter(usize, usize),
     /// Number draft in the selection-bound ASCII Motion pane.
     AsciiMotion(crate::ascii_motion::Field),
     /// Primary image fill's Figma TILE scale.
@@ -210,6 +214,8 @@ impl PropertyFocus {
                 | PropertyFocus::ShaderSource(_)
                 | PropertyFocus::ShaderUniform(..)
                 | PropertyFocus::ShaderEffectTexture(..)
+                | PropertyFocus::ShaderEffectSource(..)
+                | PropertyFocus::ShaderEffectParameter(..)
                 | PropertyFocus::AsciiMotion(_)
                 | PropertyFocus::InteractionParam(..)
                 | PropertyFocus::MotionField(_, crate::motion_summary::MotionField::Id)

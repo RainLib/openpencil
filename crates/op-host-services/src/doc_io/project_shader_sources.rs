@@ -8,9 +8,22 @@ use op_editor_core::pen_glsl::{materialize_project_sources, MAX_SOURCE_BYTES};
 use op_editor_core::project_images::resolve_relative_path;
 
 pub(super) fn import(document: &mut PenDocument, path: &Path) {
+    let Some((root, name)) = document_scope(path) else {
+        return;
+    };
+    materialize_project_sources(document, |url| read_relative(&root, name, url));
+}
+
+/// Reuse the local document open grant for a path typed into its own card.
+pub fn read_project_shader_source(path: &Path, source: &str) -> Option<String> {
+    let (root, name) = document_scope(path)?;
+    read_relative(&root, name, source)
+}
+
+fn document_scope(path: &Path) -> Option<(PathBuf, &str)> {
     let (Some(parent), Some(name)) = (path.parent(), path.file_name().and_then(|n| n.to_str()))
     else {
-        return;
+        return None;
     };
     let parent = if parent.as_os_str().is_empty() {
         Path::new(".")
@@ -18,28 +31,30 @@ pub(super) fn import(document: &mut PenDocument, path: &Path) {
         parent
     };
     let Ok(root) = parent.canonicalize() else {
-        return;
+        return None;
     };
     if !root
         .join(name)
         .canonicalize()
         .is_ok_and(|path| path.starts_with(&root))
     {
-        return;
+        return None;
     }
-    materialize_project_sources(document, |url| {
-        let relative: PathBuf = resolve_relative_path(&[name], url)?.iter().collect();
-        let extension = relative.extension()?.to_str()?;
-        if !["glsl", "frag", "fs", "vert"]
-            .iter()
-            .any(|kind| extension.eq_ignore_ascii_case(kind))
-        {
-            return None;
-        }
-        let contents =
-            super::project_images::read_project_file(&root, &relative, MAX_SOURCE_BYTES).ok()?;
-        String::from_utf8(contents).ok()
-    });
+    Some((root, name))
+}
+
+fn read_relative(root: &Path, name: &str, url: &str) -> Option<String> {
+    let relative: PathBuf = resolve_relative_path(&[name], url)?.iter().collect();
+    let extension = relative.extension()?.to_str()?;
+    if !["glsl", "frag", "fs", "vert"]
+        .iter()
+        .any(|kind| extension.eq_ignore_ascii_case(kind))
+    {
+        return None;
+    }
+    let contents =
+        super::project_images::read_project_file(root, &relative, MAX_SOURCE_BYTES).ok()?;
+    String::from_utf8(contents).ok()
 }
 
 #[cfg(test)]

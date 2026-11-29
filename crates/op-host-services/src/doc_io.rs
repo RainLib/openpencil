@@ -51,6 +51,7 @@ mod load_report;
 mod load_report_tests;
 pub mod project_images;
 mod project_shader_sources;
+pub use project_shader_sources::read_project_shader_source;
 #[cfg(test)]
 #[path = "doc_io/work_family_tests.rs"]
 mod work_family_tests;

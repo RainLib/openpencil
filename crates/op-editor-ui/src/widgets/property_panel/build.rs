@@ -438,8 +438,9 @@ impl PropertyPanel {
             ascii_motion: (ui.effective_property_tab() == op_editor_core::PropertyTab::Design)
                 .then(|| super::ascii_motion::Values::for_editor(state))
                 .flatten(),
-            can_edit_ascii_motion: state.can_edit_ascii_motion(),
             can_add_inner_shadow: state.can_add_inner_shadow_to_selected(),
+            can_add_effect_shader:
+                crate::widgets::property_panel_inner_shadow::shader_card::can_add(state),
             move_alignment,
             move_alignment_focus: if move_alignment {
                 super::alignment_input::focused(state)

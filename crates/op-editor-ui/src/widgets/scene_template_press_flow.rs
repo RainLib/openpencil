@@ -64,6 +64,23 @@ pub(super) fn apply_scene_template_hit(
     viewport: (f32, f32),
     now_ms: u64,
 ) -> bool {
+    if state
+        .editor_ui
+        .scene_template_center
+        .shader_effect_scope
+        .is_some()
+    {
+        match hit {
+            SceneTemplateHit::ApplyAsciiEffect => {
+                return op_editor_core::inner_shadow::apply_shader_gallery_sample(state);
+            }
+            SceneTemplateHit::Close
+            | SceneTemplateHit::FocusAsciiPreview
+            | SceneTemplateHit::SelectShaderCategory(_)
+            | SceneTemplateHit::SelectTab(op_editor_core::AssetCenterTab::Shaders) => {}
+            _ => return false,
+        }
+    }
     match hit {
         SceneTemplateHit::Close => {
             state.editor_ui.scene_template_center.chrome_focus = AssetCenterFocus::Close;

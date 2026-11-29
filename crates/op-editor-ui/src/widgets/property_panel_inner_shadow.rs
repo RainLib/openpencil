@@ -18,6 +18,13 @@ pub(crate) mod accessibility;
 pub(crate) mod blend_picker;
 #[path = "property_panel_inner_shadow_keyboard.rs"]
 mod keyboard;
+#[path = "property_panel_effect_shader.rs"]
+pub(crate) mod shader_card;
+#[path = "property_panel_effect_shader_geometry.rs"]
+mod shader_geometry;
+#[path = "property_panel_effect_shader_source.rs"]
+mod shader_source;
+pub use shader_source::*;
 #[path = "property_panel_inner_shadow_type_picker.rs"]
 pub(crate) mod type_picker;
 
@@ -28,7 +35,6 @@ const WIDTH: f32 = 262.0;
 const SHADOW_HEIGHT: f32 = 157.0;
 const BLUR_HEIGHT: f32 = 97.0;
 const HEADER_HEIGHT: f32 = 49.0;
-const EMPTY_SHADER_HEIGHT: f32 = 85.0;
 const GAP: f32 = 5.0;
 const EDGE: f32 = 8.0;
 const PAD: f32 = 12.0;
@@ -159,17 +165,28 @@ impl Layout {
         empty_shader: bool,
     ) -> Option<Self> {
         let top = super::TOP_BAR_HEIGHT + EDGE;
-        let width = WIDTH.min(w - EDGE * 2.0);
+        let shader = kind == Kind::Shader;
+        let (width, gap) = if shader {
+            (shader_geometry::WIDTH, shader_geometry::RAIL_GAP)
+        } else {
+            (WIDTH, GAP)
+        };
+        let width = width.min(w - EDGE * 2.0);
         if width < 192.0 {
             return None;
         }
-        let x = (rail.origin.x - GAP - width).clamp(EDGE, w - width - EDGE);
-        let bottom = bottom_above_composer(h, composer, x, width);
+        let x = (rail.origin.x - gap - width).clamp(EDGE, w - width - EDGE);
+        let mut bottom = bottom_above_composer(h, composer, x, width);
+        if shader {
+            bottom = bottom.min(h - shader_geometry::BOTTOM_MARGIN);
+        }
         let height = match kind {
             Kind::DropShadow | Kind::InnerShadow => SHADOW_HEIGHT,
             Kind::LayerBlur | Kind::BackgroundBlur => BLUR_HEIGHT,
-            Kind::Shader if empty_shader => EMPTY_SHADER_HEIGHT,
-            Kind::Shader => HEADER_HEIGHT,
+            Kind::Shader if bottom - top >= shader_geometry::MIN_HEIGHT => {
+                shader_card::content_height(empty_shader).min(bottom - top)
+            }
+            Kind::Shader => return None,
         };
         if bottom < top + height {
             return None;
@@ -205,21 +222,26 @@ impl Layout {
             size,
             super::editor_workspace::canvas_composer_rect(state, size.0, size.1),
             kind,
-            kind == Kind::Shader && shader_has_no_source(state, index),
+            kind == Kind::Shader && shader_card::empty(state),
         )
     }
 
     fn trigger(self) -> Rect {
         // A four-pixel gap separates the type and 24-pixel blend controls.
+        let inset = if self.kind == Kind::Shader {
+            shader_geometry::INSET
+        } else {
+            PAD
+        };
         let trailing = if has_shadow_fields(self.kind) {
             28.0
         } else {
             0.0
         };
         Rect::xywh(
-            self.bounds.origin.x + PAD,
-            self.bounds.origin.y + PAD,
-            self.bounds.size.x - 2.0 * PAD - trailing,
+            self.bounds.origin.x + inset,
+            self.bounds.origin.y + inset,
+            self.bounds.size.x - 2.0 * inset - trailing,
             FIELD_HEIGHT,
         )
     }
@@ -254,28 +276,6 @@ impl Layout {
         let r = self.field(HEX);
         Rect::xywh(r.origin.x - 22.0, r.origin.y, 22.0, r.size.y)
     }
-
-    fn shader_status(self) -> Rect {
-        Rect::xywh(
-            self.bounds.origin.x + PAD,
-            self.bounds.origin.y + 56.0,
-            self.bounds.size.x - 2.0 * PAD,
-            17.0,
-        )
-    }
-}
-
-fn shader_has_no_source(state: &EditorState, index: usize) -> bool {
-    use jian_ops_schema::style::PenEffect;
-    let Some(node) = state.selected_node() else {
-        return false;
-    };
-    matches!(op_editor_core::fills::node_effects(node).get(index), Some(PenEffect::Shader(body))
-        if body.preset.is_none() && body.sksl.as_deref().is_none_or(|source| source.trim().is_empty()))
-}
-
-fn empty_shader_label(state: &EditorState) -> &'static str {
-    tr(state, "effects.shaderNoSource")
 }
 
 fn center(rect: Rect) -> Point2D {
@@ -314,6 +314,7 @@ fn clear_header_focus(state: &mut EditorState) {
 }
 
 fn take_header_focus(state: &mut EditorState) {
+    shader_card::clear_focus(state);
     let ui = &mut state.editor_ui;
     ui.editor_chrome_motion.keyboard_focus = None;
     ui.editor_menus.returned_focus = None;
@@ -325,7 +326,48 @@ fn take_header_focus(state: &mut EditorState) {
 }
 
 pub(crate) fn hover(host: &mut (impl NavigationHost + ?Sized), point: Point2D) -> Option<bool> {
-    blend_picker::hover(host, point).or_else(|| type_picker::hover(host, point))
+    if let Some(changed) =
+        blend_picker::hover(host, point).or_else(|| type_picker::hover(host, point))
+    {
+        return Some(changed);
+    }
+    let (w, h, now) = host.navigation_metrics();
+    let state = host.navigation_state();
+    let layout = shader_layout_at(state, (w, h), now)?;
+    let changed = shader_card::hover(state, layout, point);
+    if layout.bounds.contains(point) {
+        Some(changed)
+    } else {
+        if changed {
+            host.navigation_invalidate();
+        }
+        None
+    }
+}
+
+fn shader_layout_at(state: &EditorState, size: (f32, f32), now: u64) -> Option<Layout> {
+    if model::kind(state) != Some(Kind::Shader) || super::editor_menus::higher_surface(state, now) {
+        return None;
+    }
+    layout_at(state, size)
+}
+
+pub(crate) fn scroll_shader(
+    state: &mut EditorState,
+    point: Point2D,
+    delta: f32,
+    size: (f32, f32),
+    now: u64,
+) -> Option<bool> {
+    let layout = shader_layout_at(state, size, now)?;
+    if !layout.bounds.contains(point) {
+        return None;
+    }
+    Some(
+        delta.is_finite()
+            && type_picker::open_menu(state, layout).is_none()
+            && shader_card::scroll(state, layout, delta),
+    )
 }
 
 /// Shared host wheel tier must not scroll the canvas through the list.
@@ -336,7 +378,10 @@ pub fn type_menu_covers(state: &EditorState, size: (f32, f32), point: Point2D, n
 pub fn requests_add(action: &A) -> bool {
     matches!(
         action,
-        A::AddEffect(super::property_panel::EffectKind::InnerShadow)
+        A::AddEffect(
+            super::property_panel::EffectKind::InnerShadow
+                | super::property_panel::EffectKind::ShaderCustom
+        )
     )
 }
 
@@ -397,7 +442,13 @@ pub(crate) fn paint(
         return;
     };
     let bounds = layout.bounds;
-    let theme = &panel.theme;
+    let shader_theme;
+    let theme = if layout.kind == Kind::Shader {
+        shader_theme = shader_card::palette(&panel.theme);
+        &shader_theme
+    } else {
+        &panel.theme
+    };
     let (x, y) = (bounds.origin.x, bounds.origin.y);
     cx.backend.fill_round_rect(bounds, 8.0, theme.popover);
     cx.backend.stroke_round_rect(bounds, 8.0, theme.border, 1.0);
@@ -432,17 +483,8 @@ pub(crate) fn paint(
     if has_shadow_fields(layout.kind) {
         paint_swatch(cx, state, theme, layout);
     }
-    if layout.empty_shader {
-        let r = layout.shader_status();
-        let text =
-            super::text_metrics::fit_chrome(cx.backend, empty_shader_label(state), r.size.x, 11.0);
-        label(
-            cx,
-            &text,
-            r.origin.x,
-            jian_widgets::centered_text_baseline_y(r, 11.0),
-            theme.muted_foreground,
-        );
+    if layout.kind == Kind::Shader {
+        shader_card::paint(cx, state, theme, layout, panel.now_ms);
     }
     type_picker::paint_menu(cx, state, theme, layout);
     blend_picker::paint_menu(cx, state, theme, layout);
@@ -565,6 +607,13 @@ pub fn press(
         host.navigation_invalidate();
         return None;
     };
+    if layout.kind == Kind::Shader
+        && type_picker::open_menu(state, layout).is_none()
+        && shader_card::press_focused(state, layout, point, now)
+    {
+        host.navigation_invalidate();
+        return Some(PropertyOverlayPress::Swallow);
+    }
     host.navigation_blur();
     let state = host.navigation_state();
     let picker_press = if blend_picker::open_menu(state, layout).is_some() {
@@ -578,6 +627,11 @@ pub fn press(
         return Some(press);
     }
     if layout.bounds.contains(point) {
+        if layout.kind == Kind::Shader {
+            shader_card::press(host, layout, point, now);
+            host.navigation_invalidate();
+            return Some(PropertyOverlayPress::Swallow);
+        }
         if has_shadow_fields(layout.kind) && layout.swatch().contains(point) {
             open_swatch(state, layout);
         } else if let Some(field) = fields(layout.kind)
@@ -611,11 +665,16 @@ pub fn press(
 }
 
 pub(crate) fn ime_rect(state: &EditorState, w: f32, h: f32) -> Option<Rect> {
-    let field = fields(model::kind(state)?)
+    let kind = model::kind(state)?;
+    let layout = layout_at(state, (w, h))?;
+    if kind == Kind::Shader {
+        return shader_card::ime_rect(state, layout);
+    }
+    let field = fields(kind)
         .iter()
         .copied()
         .find(|field| field.focused(state))?;
-    let rect = layout_at(state, (w, h))?.field(field);
+    let rect = layout.field(field);
     Some(Rect::xywh(
         rect.origin.x + field.text_inset(),
         rect.origin.y,

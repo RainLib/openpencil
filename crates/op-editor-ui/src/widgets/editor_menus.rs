@@ -309,6 +309,9 @@ pub fn scroll(
     }
     if let Some(changed) =
         super::property_panel_inner_shadow::blend_picker::scroll(state, point, delta, size, now)
+            .or_else(|| {
+                super::property_panel_inner_shadow::scroll_shader(state, point, delta, size, now)
+            })
     {
         return Some(changed);
     }

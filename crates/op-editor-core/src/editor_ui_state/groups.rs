@@ -413,6 +413,9 @@ impl AssetShaderCategory {
 /// There is no template authoring form in this state.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SceneTemplateCenterState {
+    /// A shader opened this session to apply to one still-owned effect.
+    /// The normal insert and fill actions are never valid in that mode.
+    pub shader_effect_scope: Option<crate::inner_shadow::ShaderGalleryScope>,
     /// Whether this host can persist the open document into the user's local
     /// template library. Unsupported hosts omit the File-menu action.
     pub save_current_supported: bool,
@@ -504,6 +507,7 @@ pub struct StyleImportState {
 impl Default for SceneTemplateCenterState {
     fn default() -> Self {
         Self {
+            shader_effect_scope: None,
             save_current_supported: false,
             pending_save_current: false,
             open: false,
@@ -543,6 +547,7 @@ impl SceneTemplateCenterState {
     /// Open the panel with no stale hover/scroll.
     pub fn open(&mut self, now_ms: u64, focus_search: bool) {
         self.open = true;
+        self.shader_effect_scope = None;
         self.entrance_started_ms = None;
         self.chrome_focus = AssetCenterFocus::Editor;
         self.hover = None;
@@ -577,6 +582,7 @@ impl SceneTemplateCenterState {
     /// Close only this panel layer.
     pub fn close(&mut self) {
         self.open = false;
+        self.shader_effect_scope = None;
         self.entrance_started_ms = None;
         if self.chrome_focus != AssetCenterFocus::Trigger {
             self.chrome_focus = AssetCenterFocus::Editor;

@@ -180,6 +180,7 @@ impl DesktopApp {
             clock_start: Instant::now(),
             rotate_cursor: None,
             current_path: None,
+            shader_source_job: None,
             document_tabs,
             save_session: save_session::SaveSession::new(),
             collab_fork_saves: Vec::new(),

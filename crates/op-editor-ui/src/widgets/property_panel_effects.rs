@@ -213,7 +213,7 @@ pub fn paint_effects_section(
     row_y + SECTION_GAP
 }
 
-pub(crate) const EFFECT_ADD_MENU_ROWS: [(PropertyPanelAction, EffectKind); 8] = [
+pub(crate) const EFFECT_ADD_MENU_ROWS: [(PropertyPanelAction, EffectKind); 5] = [
     (
         PropertyPanelAction::AddEffect(EffectKind::Shadow),
         EffectKind::Shadow,
@@ -231,20 +231,8 @@ pub(crate) const EFFECT_ADD_MENU_ROWS: [(PropertyPanelAction, EffectKind); 8] = 
         EffectKind::BackgroundBlur,
     ),
     (
-        PropertyPanelAction::AddEffect(EffectKind::ShaderAscii),
-        EffectKind::ShaderAscii,
-    ),
-    (
-        PropertyPanelAction::AddEffect(EffectKind::ShaderAsciiMotion),
-        EffectKind::ShaderAsciiMotion,
-    ),
-    (
-        PropertyPanelAction::AddEffect(EffectKind::ShaderDispersion),
-        EffectKind::ShaderDispersion,
-    ),
-    (
-        PropertyPanelAction::AddEffect(EffectKind::ShaderGlass),
-        EffectKind::ShaderGlass,
+        PropertyPanelAction::AddEffect(EffectKind::ShaderCustom),
+        EffectKind::ShaderCustom,
     ),
 ];
 
@@ -252,7 +240,9 @@ pub(crate) const EFFECT_ADD_MENU_ROW_H: f32 = 30.0;
 pub(crate) const EFFECT_ADD_MENU_W: f32 = 160.0;
 
 pub(super) fn add_effect(state: &mut op_editor_core::EditorState, kind: EffectKind) {
-    op_editor_core::inner_shadow::close(state);
+    if kind != EffectKind::ShaderCustom {
+        op_editor_core::inner_shadow::close(state);
+    }
     match kind {
         EffectKind::Shadow => {
             state.add_drop_shadow_to_selected();
@@ -282,15 +272,18 @@ pub(super) fn add_effect(state: &mut op_editor_core::EditorState, kind: EffectKi
         EffectKind::ShaderGlass => {
             state.add_selected_shader_effect("shader_glass");
         }
-        EffectKind::ShaderCustom => {}
+        EffectKind::ShaderCustom => {
+            // The guarded core operation appends and opens one empty effect.
+            op_editor_core::inner_shadow::add_shader(state);
+        }
     }
     state.editor_ui.close_effect_add_picker();
 }
 
 #[derive(Clone, Copy)]
 pub(crate) struct EffectAddOptions {
-    pub motion: bool,
     pub inner_shadow: bool,
+    pub shader: bool,
 }
 
 pub(crate) fn effect_add_menu_rect(add_rect: Rect, options: EffectAddOptions) -> Rect {
@@ -311,8 +304,8 @@ fn effect_add_choices(
     EFFECT_ADD_MENU_ROWS
         .iter()
         .filter(move |(_, kind)| match kind {
-            EffectKind::ShaderAsciiMotion => options.motion,
             EffectKind::InnerShadow => options.inner_shadow,
+            EffectKind::ShaderCustom => options.shader,
             _ => true,
         })
 }
@@ -384,7 +377,7 @@ pub(crate) fn effect_label(labels: &PropertyLabels, kind: EffectKind) -> &'stati
         EffectKind::ShaderAsciiMotion => kind.label(),
         EffectKind::ShaderDispersion => labels.effects_add_dispersion,
         EffectKind::ShaderGlass => labels.effects_add_glass,
-        EffectKind::ShaderCustom => labels.effects_shader,
+        EffectKind::ShaderCustom => labels.effects_shader_kind,
     }
 }
 

@@ -223,6 +223,7 @@ impl DesktopApp {
         // of adding or removing a guide the panel has already put in (or taken
         // out of) the runtime catalogue.
         should_paint |= crate::style_import_host::drain_pending_style_import(self);
+        should_paint |= crate::shader_effect_source_host::drain(self);
         // Home's 加链接: start a queued brand extraction, land finished ones.
         should_paint |= self.brand_jobs.drain(&mut self.host);
         // Home's link-only draft: start a queued website import, land it.

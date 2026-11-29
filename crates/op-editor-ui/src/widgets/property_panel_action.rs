@@ -3,6 +3,45 @@
 //! keep that file under the 800-line ceiling; re-exported from
 //! `property_panel` so `widgets::PropertyPanelAction` is unchanged.
 
+use op_editor_core::{inner_shadow, EditorState, NodeId};
+
+pub const SHADER_EFFECT_FILE_ACCEPT: &str = ".glsl,.frag,.fs,.vert,text/plain";
+pub const SHADER_EFFECT_FILE_EXTENSIONS: &[&str] = &["glsl", "frag", "fs", "vert"];
+
+/// Snapshot of the still-open Shader row. A resolver must revalidate this
+/// scope before applying success or an error after a chooser or fetch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShaderEffectTarget {
+    node: NodeId,
+    page: usize,
+    generation: u64,
+    revision: u64,
+    effect: usize,
+}
+
+impl ShaderEffectTarget {
+    pub fn capture(state: &EditorState) -> Option<Self> {
+        if inner_shadow::kind(state) != Some(inner_shadow::EffectInspectorKind::Shader) {
+            return None;
+        }
+        Some(Self {
+            node: state.selection.anchor.clone(),
+            page: state.ui.active_page_index,
+            generation: state.document_generation(),
+            revision: state.document_revision(),
+            effect: inner_shadow::index(state)?,
+        })
+    }
+
+    pub fn is_current(&self, state: &EditorState) -> bool {
+        Self::capture(state).as_ref() == Some(self)
+    }
+
+    pub fn effect(&self) -> usize {
+        self.effect
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TextAlignValue {
     Left,
@@ -280,14 +319,31 @@ pub enum PropertyPanelAction {
     /// `FileAction::ExportImageConfirm` so the document exports at
     /// the chosen scale + format (pops the native Save dialog).
     ExportImageNow,
-    /// User clicked the Effects section's "+" — host toggles the
-    /// three-kind add-menu.
+    /// User clicked the Effects section's "+".
     ToggleEffectAddPicker,
     OpenAsciiMotionPane(usize),
     CloseAsciiMotionPane,
     SetAsciiMotionSource(jian_ops_schema::style::ShaderTexture),
     /// User picked an effect kind in the add-menu.
     AddEffect(crate::widgets::property_panel_snapshot::EffectKind),
+    /// Focus the shared text draft for this still-open Shader row.
+    FocusShaderEffectSource(ShaderEffectTarget),
+    /// Commit a typed path or URL. The host owns resolution and applies
+    /// the result to this exact row, or ignores a stale target.
+    SetShaderEffectSource {
+        target: ShaderEffectTarget,
+        source: String,
+    },
+    /// Open a real source file chooser, retaining its captured target.
+    ImportShaderEffectFile(ShaderEffectTarget),
+    /// Resolve an available catalogue entry and replace this exact row's source.
+    SelectShaderEffectSample {
+        target: ShaderEffectTarget,
+        id: &'static str,
+    },
+    /// Open Goodies on Shaders with a captured effect target. The ordinary
+    /// gallery's fill/append actions are not valid for this entry route.
+    OpenShaderEffectGallery(ShaderEffectTarget),
     /// Open the floating effect settings. The historic action name is kept
     /// because both widget hosts already route it through the same dispatcher.
     OpenInnerShadow(usize),

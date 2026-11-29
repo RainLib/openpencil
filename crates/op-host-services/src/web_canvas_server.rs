@@ -607,7 +607,7 @@ pub fn handle_web_canvas_request(
         // Both file routes touch the daemon host's filesystem, which in a
         // shared process means every account reading and writing through the
         // service account's paths. Refused before the handler, not inside it.
-        ("POST", "/api/file/save" | "/api/file/open-recent")
+        ("POST", "/api/file/save" | "/api/file/open-recent" | "/api/file/shader-source")
             if !state.mode.allows_local_file_routes() =>
         {
             online_policy::refusal_reply(online_policy::OnlineRouteRefusal::LocalFileAccess)
@@ -633,6 +633,7 @@ pub fn handle_web_canvas_request(
             },
         },
         ("POST", "/api/file/open-recent") => open_recent_file(body, state),
+        ("POST", "/api/file/shader-source") => doc_routes::read_shader_source(body, state),
         ("POST", "/api/file/unbind") => unbind_current_file(state),
         ("POST", "/api/export/pdf") => export_pdf_download(body, state),
         ("POST", "/api/export/raster") => export_raster_download(body, state),

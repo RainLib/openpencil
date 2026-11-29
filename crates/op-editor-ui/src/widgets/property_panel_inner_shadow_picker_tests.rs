@@ -7,10 +7,13 @@ use accesskit::{Action, Node, NodeId, Role, TreeId, TreeUpdate};
 
 #[path = "property_panel_inner_shadow_blend_tests.rs"]
 mod blend;
+#[path = "property_panel_effect_shader_tests.rs"]
+mod shader;
 
 struct Host {
     state: EditorState,
     size: (f32, f32),
+    shader_actions: Vec<A>,
 }
 
 impl Host {
@@ -18,6 +21,7 @@ impl Host {
         Self {
             state: selected(size),
             size,
+            shader_actions: Vec::new(),
         }
     }
 
@@ -73,6 +77,26 @@ impl Host {
             "{key}"
         );
     }
+
+    fn dispatch(
+        &mut self,
+        action: &A,
+    ) -> crate::widgets::property_panel_dispatch::PropertyActionOutcome {
+        use crate::widgets::property_panel_dispatch::{
+            apply_property_action, PropertyActionContext,
+        };
+        apply_property_action(
+            &mut self.state,
+            action,
+            PropertyActionContext {
+                now_ms: 40,
+                resolved_sizing_fallback: None,
+                resolved_text_box: (None, None),
+                image_adjustment_drag: &mut None,
+                effect_radius_drag: &mut None,
+            },
+        )
+    }
 }
 
 impl NavigationHost for Host {
@@ -98,12 +122,31 @@ impl NavigationHost for Host {
         self.state.active_text_input().is_some()
     }
     fn navigation_blur(&mut self) {
+        if let Some(action) = take_shader_effect_source_action(&mut self.state) {
+            self.navigation_property_action(action);
+        }
         commit_effect_param_focus(&mut self.state);
         op_editor_core::host_escape_transitions::escape_property_focus(&mut self.state);
     }
     fn navigation_invalidate(&mut self) {}
     fn navigation_property_action(&mut self, action: A) {
+        use crate::widgets::property_panel_dispatch::PropertyActionOutcome;
         match action {
+            A::AddEffect(_) => {
+                assert_eq!(self.dispatch(&action), PropertyActionOutcome::Handled);
+                reveal(&mut self.state, self.size);
+            }
+            A::FocusShaderEffectSource(_) => {
+                assert_eq!(self.dispatch(&action), PropertyActionOutcome::Handled);
+                self.shader_actions.push(action);
+            }
+            A::SetShaderEffectSource { .. }
+            | A::ImportShaderEffectFile(_)
+            | A::SelectShaderEffectSample { .. }
+            | A::OpenShaderEffectGallery(_) => {
+                assert_eq!(self.dispatch(&action), PropertyActionOutcome::HostOwned);
+                self.shader_actions.push(action);
+            }
             A::OpenInnerShadow(index) => assert!(model::open(&mut self.state, index)),
             A::FocusEffectParam {
                 effect,
@@ -222,7 +265,7 @@ fn effect_type_pointer_replaces_reopens_and_undoes_the_same_row_at_both_widths()
             let height = if has_shadow_fields(kind) {
                 157.0
             } else if kind == Kind::Shader {
-                85.0
+                shader_geometry::EMPTY_HEIGHT
             } else {
                 97.0
             };
@@ -236,11 +279,11 @@ fn effect_type_pointer_replaces_reopens_and_undoes_the_same_row_at_both_widths()
                 }
             );
             if kind == Kind::Shader {
-                assert!(shader_has_no_source(&host.state, 0));
+                assert!(shader_card::empty(&host.state));
                 let tree = host.tree();
-                let (_, status) = Host::node(&tree, Role::Status, "No shader source configured");
-                assert!(!status.supports_action(Action::Click));
-                assert!(!status.supports_action(Action::Focus));
+                let (_, input) = Host::node(&tree, Role::TextInput, "Shader path or URL");
+                assert_eq!(input.value(), Some(""));
+                assert!(input.supports_action(Action::Focus));
             }
 
             host.click(center(layout.trigger()));

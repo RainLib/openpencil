@@ -18,6 +18,9 @@ pub fn tab(host: &mut (impl NavigationHost + ?Sized), backward: bool) -> bool {
     let Some(layout) = keyboard_layout(state, (w, h), now) else {
         return false;
     };
+    if layout.kind == Kind::Shader {
+        return shader_card::tab(host, layout, backward);
+    }
     let blend = layout.blend_trigger().is_some() && blend_picker::can_open(state, layout);
     let field_offset = if blend { 2 } else { 1 };
     let fields = fields(layout.kind);
@@ -67,10 +70,15 @@ pub(crate) fn key(
     let state = host.navigation_state();
     let kind_mode = type_picker::mode(state);
     let blend_mode = blend_picker::mode(state);
-    if (kind_mode == Picker::Idle && blend_mode == BlendPicker::Idle)
-        || modified && matches!(key, "z" | "Z" | "y" | "Y")
-    {
+    if modified && matches!(key, "z" | "Z" | "y" | "Y") {
         return None;
+    }
+    if kind_mode == Picker::Idle && blend_mode == BlendPicker::Idle {
+        if model::kind(state) != Some(Kind::Shader) {
+            return None;
+        }
+        let layout = keyboard_layout(state, (w, h), now)?;
+        return shader_card::key(host, layout, key, modified || alt);
     }
     let layout = keyboard_layout(state, (w, h), now)?;
     let open_key =

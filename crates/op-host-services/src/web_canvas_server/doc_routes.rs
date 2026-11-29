@@ -7,6 +7,26 @@
 use super::*;
 use op_editor_core::SelectionState;
 
+/// Read only a relative shader within the current local document's grant.
+/// This is never a generic filesystem or URL proxy.
+pub(super) fn read_shader_source(body: &str, state: &WebCanvasState) -> WebReply {
+    let glsl = (|| {
+        let path = state.current_path.as_deref()?;
+        let request: serde_json::Value = serde_json::from_str(body).ok()?;
+        crate::doc_io::read_project_shader_source(path, request.get("source")?.as_str()?)
+    })();
+    match glsl {
+        Some(glsl) => WebReply {
+            status: "200 OK",
+            body: serde_json::json!({"glsl":glsl}).to_string(),
+        },
+        None => WebReply {
+            status: "404 Not Found",
+            body: crate::mcp_serve::rest_error_body("Shader file not found in the document folder"),
+        },
+    }
+}
+
 impl WebCanvasState {
     /// Capture the current MCP mirror under the document lock. Do not infer
     /// selection from the incoming file or ask the browser to reassert it

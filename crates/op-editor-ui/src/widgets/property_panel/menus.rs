@@ -14,8 +14,8 @@ impl PropertyPanel {
         &self,
     ) -> crate::widgets::property_panel_effects::EffectAddOptions {
         crate::widgets::property_panel_effects::EffectAddOptions {
-            motion: self.can_edit_ascii_motion,
             inner_shadow: self.can_add_inner_shadow,
+            shader: self.can_add_effect_shader && self.density_scale <= 1.0,
         }
     }
 

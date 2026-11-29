@@ -67,6 +67,9 @@ pub fn collab_gate_action(action: &PropertyPanelAction) -> op_editor_core::Colla
             G::Document(D::Unsupported(U::VariablesThemes))
         }
         A::AddEffect(_)
+        | A::SetShaderEffectSource { .. }
+        | A::ImportShaderEffectFile(_)
+        | A::SelectShaderEffectSample { .. }
         | A::SetAsciiMotionSource(_)
         | A::SetEffectVisible(_, _)
         | A::RemoveEffect(_)
@@ -115,6 +118,8 @@ pub fn collab_gate_action(action: &PropertyPanelAction) -> op_editor_core::Colla
         | A::ExportImageNow
         | A::ToggleEffectAddPicker
         | A::OpenInnerShadow(_)
+        | A::FocusShaderEffectSource(_)
+        | A::OpenShaderEffectGallery(_)
         | A::OpenAsciiMotionPane(_)
         | A::CloseAsciiMotionPane
         | A::FocusEffectParam { .. }

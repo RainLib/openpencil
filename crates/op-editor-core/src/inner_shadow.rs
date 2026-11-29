@@ -13,8 +13,11 @@ use crate::{
 
 #[path = "inner_shadow_history.rs"]
 mod history;
+#[path = "inner_shadow_shader.rs"]
+mod shader;
 use history::EffectInspectorEdit;
 pub(crate) use history::{history_index, EffectInspectorChange};
+pub use shader::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ColorField {
@@ -121,6 +124,7 @@ pub struct InnerShadowInspector {
     revision: u64,
     pub type_picker: EffectTypePicker,
     pub blend_picker: EffectBlendPicker,
+    pub shader_picker: ShaderPicker,
 }
 
 /// The original inner-shadow authoring gate (also used by the legacy add menu).
@@ -225,6 +229,7 @@ pub fn open(state: &mut EditorState, index: usize) -> bool {
 
 /// Rebind only the transient state. History restoration must not commit a draft.
 pub(crate) fn bind(state: &mut EditorState, index: usize) {
+    let shader_picker = ShaderPicker::for_effect(effect_at(state, index));
     state.ui.inner_shadow_inspector = Some(InnerShadowInspector {
         target: InspectorTarget {
             node: state.selection.anchor.clone(),
@@ -235,6 +240,7 @@ pub(crate) fn bind(state: &mut EditorState, index: usize) {
         revision: state.document_revision(),
         type_picker: EffectTypePicker::Idle,
         blend_picker: EffectBlendPicker::Idle,
+        shader_picker,
     });
     state.chat.focused = false;
 }
@@ -304,7 +310,10 @@ fn clear_card_drafts(state: &mut EditorState, index: usize) {
         Some(PropertyFocus::InnerShadowColor(_))
     ) || matches!(
         state.ui.property_focus,
-        Some(PropertyFocus::EffectRadius(row) | PropertyFocus::ShaderEffectTexture(row, _))
+        Some(PropertyFocus::EffectRadius(row)
+            | PropertyFocus::ShaderEffectTexture(row, _)
+            | PropertyFocus::ShaderEffectSource(row)
+            | PropertyFocus::ShaderEffectParameter(row, _))
             if row == index
     ) {
         crate::host_escape_transitions::escape_property_focus(state);
@@ -500,6 +509,17 @@ fn write_inspected_change(
     {
         state.dismiss_ascii_effect_inspector();
     }
+    remember_change(state, owner, before, edit, index);
+    true
+}
+
+fn remember_change(
+    state: &mut EditorState,
+    owner: InnerShadowInspector,
+    before: crate::history::EditorSnapshot,
+    edit: EffectInspectorEdit,
+    index: usize,
+) {
     state.history_push_past(before);
     let edge = EffectInspectorChange::new(owner, edit, state.document_revision());
     state
@@ -509,7 +529,6 @@ fn write_inspected_change(
         .unwrap()
         .effect_inspector_change = Some(edge);
     bind(state, index);
-    true
 }
 
 fn write(state: &mut EditorState, command: EditorCommand) -> bool {

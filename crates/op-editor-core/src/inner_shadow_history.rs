@@ -25,6 +25,7 @@ pub(super) enum EffectInspectorEdit {
         from: Option<BlendMode>,
         to: Option<BlendMode>,
     },
+    Shader,
 }
 
 impl EffectInspectorEdit {
@@ -46,6 +47,9 @@ impl EffectInspectorEdit {
                 expected.blend_mode.clone_from(to);
                 &expected == after
             }
+            Self::Shader => matches!((before, after),
+                (PenEffect::Shader(before), PenEffect::Shader(after))
+                    if before.visible == after.visible && before != after),
         }
     }
 }

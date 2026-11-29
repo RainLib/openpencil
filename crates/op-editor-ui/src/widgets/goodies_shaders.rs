@@ -61,6 +61,14 @@ impl ShaderAction {
 }
 
 pub(crate) fn action_for(state: &EditorState) -> Option<ShaderAction> {
+    if state
+        .editor_ui
+        .scene_template_center
+        .shader_effect_scope
+        .is_some()
+    {
+        return None;
+    }
     if state.selection_count() == 0 {
         can_insert_example(state).then_some(ShaderAction::UseExample)
     } else {

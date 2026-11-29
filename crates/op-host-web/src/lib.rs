@@ -139,6 +139,8 @@ mod web_image_panel;
 mod web_model_catalog;
 #[cfg(feature = "canvaskit")]
 mod web_settings;
+#[cfg(all(feature = "canvaskit", target_arch = "wasm32"))]
+mod web_shader_effect_source;
 #[cfg(feature = "canvaskit")]
 mod web_svg_generation;
 // The Styles tab's DESIGN.md file pick — the browser half of the import the

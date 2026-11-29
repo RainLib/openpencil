@@ -20,6 +20,10 @@ use op_editor_ui::widgets::property_panel_dispatch as dispatch;
 use op_editor_ui::widgets::PropertyPanelAction;
 
 impl WidgetHost {
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn mark_shader_source_changed(&mut self) {
+        self.mark_dirty();
+    }
     /// Swap a synced document into the live editor state via the shared, tested
     /// `EditorState::replace_document`, then `mark_dirty()` so the next paint
     /// re-derives the layout scene from the NEW document. Without the
@@ -153,6 +157,15 @@ impl WidgetHost {
     /// the effect-param focus seed (needs the host-owned draft commits
     /// first), and the Code panel's browser IO.
     fn apply_host_property_action(&mut self, action: PropertyPanelAction) {
+        if op_editor_ui::widgets::property_panel_inner_shadow::apply_shader_source_action(
+            &mut self.editor_state,
+            &action,
+            self.now_ms,
+        )
+        .is_some()
+        {
+            return;
+        }
         use PropertyPanelAction as A;
         match action {
             A::MatchImageAspectRatio => self.match_selected_image_aspect_ratio(),

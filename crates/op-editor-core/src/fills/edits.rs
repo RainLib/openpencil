@@ -4,6 +4,27 @@
 use super::*;
 
 impl crate::EditorState {
+    /// Set the selected Path's winding rule and record one undo step.
+    pub fn set_selected_fill_rule(
+        &mut self,
+        fill_rule: jian_ops_schema::node::path::PathFillRule,
+    ) -> bool {
+        let sel = self.selection.anchor.clone();
+        if !sel.is_real() || !self.is_editable(&sel) {
+            return false;
+        }
+        let before = self.snapshot_for_history();
+        let instance_scope = self.begin_instance_write_for_anchor();
+        let wrote = self.cmd_set_path_fill_rule(&sel, fill_rule);
+        if let Some(scope) = instance_scope {
+            self.finish_instance_write(scope);
+        }
+        if wrote && self.snapshot_for_history() != before {
+            self.history_push_past(before);
+        }
+        wrote
+    }
+
     /// Change just one typed value of a real, local ASCII Motion effect.
     /// Only a changed value gets an Undo step. No clipboard, texture,
     /// source, selection, or effect-list change is implicit in this edit.

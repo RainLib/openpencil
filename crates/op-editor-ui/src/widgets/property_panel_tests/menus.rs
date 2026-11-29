@@ -16,9 +16,11 @@ use jian_ops_schema::variable::{VariableKind, VariableScalar};
 use op_editor_core::{EditorState, NodeId};
 
 #[test]
-fn effects_add_menu_hits_ordinary_effects_and_shader_presets() {
+fn effects_add_menu_hits_ordinary_effects_and_generic_shader() {
     use crate::widgets::EffectAddMenuHit;
     let mut state = EditorState::sample();
+    state.editor_ui.home.hide();
+    state.editor_ui.workspace.enter_professional();
     state.set_single_selection(NodeId::new("n10"));
     // Open the add-menu, then rebuild the panel so it reflects the flag.
     state.editor_ui.toggle_effect_add_picker();
@@ -39,13 +41,22 @@ fn effects_add_menu_hits_ordinary_effects_and_shader_presets() {
     let rows = panel.effect_add_menu_rows(menu);
     assert_eq!(
         rows.len(),
-        8,
-        "the editable Frame offers four ordinary effects and four shader presets"
+        5,
+        "the editable Frame offers four ordinary effects and one general Shader action"
     );
     use crate::widgets::property_panel::EffectKind;
     assert!(rows
         .iter()
         .any(|(action, _)| { *action == PropertyPanelAction::AddEffect(EffectKind::InnerShadow) }));
+    assert_eq!(
+        rows.iter()
+            .filter_map(|(action, _)| match action {
+                PropertyPanelAction::AddEffect(kind) if kind.is_shader() => Some(*kind),
+                _ => None,
+            })
+            .collect::<Vec<_>>(),
+        vec![EffectKind::ShaderCustom]
+    );
     // Hit-testing each row centre resolves to the matching add action.
     for (expected, row) in rows {
         let center = Point2D::new(

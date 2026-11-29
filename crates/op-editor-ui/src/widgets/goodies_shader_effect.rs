@@ -43,6 +43,9 @@ fn writable(state: &EditorState) -> bool {
 }
 
 pub(super) fn can_apply(state: &EditorState) -> bool {
+    if let Some(scope) = &state.editor_ui.scene_template_center.shader_effect_scope {
+        return scope.is_current(state);
+    }
     let anchor = &state.selection.anchor;
     writable(state)
         && state.selection_count() == 1
@@ -55,6 +58,14 @@ pub(super) fn can_apply(state: &EditorState) -> bool {
 }
 
 pub(crate) fn apply(state: &mut EditorState) -> bool {
+    if state
+        .editor_ui
+        .scene_template_center
+        .shader_effect_scope
+        .is_some()
+    {
+        return op_editor_core::inner_shadow::apply_shader_gallery_sample(state);
+    }
     can_apply(state) && state.add_selected_shader_effect("shader_ascii")
 }
 
@@ -149,7 +160,15 @@ pub(crate) struct Menu {
 impl Menu {
     pub(crate) fn new(state: &EditorState, preview: Rect, panel_width: f32) -> Self {
         let row_h = if panel_width <= 728.0 { 16.0 } else { 20.0 };
-        let enabled = [writable(state), can_apply(state)];
+        let enabled = [
+            state
+                .editor_ui
+                .scene_template_center
+                .shader_effect_scope
+                .is_none()
+                && writable(state),
+            can_apply(state),
+        ];
         let count = enabled.iter().filter(|&&on| on).count() as f32;
         let height = if count > 0.0 {
             INSET * 2.0 + row_h * count + GAP * (count - 1.0)

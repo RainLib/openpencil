@@ -77,7 +77,7 @@ pub struct EditorSnapshot {
     /// latch, so undo / redo must restore it alongside the document snapshot.
     pub preserve_authored_geometry: bool,
     pub(crate) workspace_directions: Option<WorkspaceDirectionsSnapshot>,
-    /// Present only on an inspected kind or blend edge, not on general snapshots.
+    /// Present only on explicitly scoped effect edits, not on general snapshots.
     pub(crate) effect_inspector_change: Option<crate::inner_shadow::EffectInspectorChange>,
     /// Document revision at snapshot time. Restoring it lets undo back
     /// to a saved snapshot clear the dirty marker naturally.

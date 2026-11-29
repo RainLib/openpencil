@@ -448,13 +448,15 @@ impl EditorState {
                 radius: 10.0,
                 visible: None,
             }),
-            "shader_ascii"
+            "shader"
+            | "shader_ascii"
             | "shader_dispersion"
             | "shader_glass"
             | crate::ascii_motion::ADD_KIND => {
                 PenEffect::Shader(jian_ops_schema::style::ShaderEffectBody {
                     pen_shader: None,
-                    preset: Some(kind.trim_start_matches("shader_").to_owned()),
+                    preset: (kind != "shader")
+                        .then(|| kind.trim_start_matches("shader_").to_owned()),
                     visible: None,
                     sksl: None,
                     uniforms: None,

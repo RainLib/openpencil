@@ -668,6 +668,21 @@ pub fn apply_property_action(
             super::property_panel_effects::add_effect(state, *kind);
             Handled
         }
+        A::FocusShaderEffectSource(target) => {
+            super::property_panel_inner_shadow::shader_card::focus_source(
+                state, target, ctx.now_ms,
+            );
+            Handled
+        }
+        A::SetShaderEffectSource { target, .. }
+        | A::ImportShaderEffectFile(target)
+        | A::SelectShaderEffectSample { target, .. }
+        | A::OpenShaderEffectGallery(target) => {
+            if target.is_current(state) {
+                return HostOwned;
+            }
+            Handled
+        }
         A::OpenInnerShadow(index) => {
             op_editor_core::inner_shadow::open(state, *index);
             Handled
