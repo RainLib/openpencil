@@ -26,9 +26,11 @@ precision highp float;
 uniform sampler2D u_backdrop;
 void main() { gl_FragColor = texture2D(u_backdrop, vec2(0.5, 0.5)); }
 `;
-const rect = (id, x, y, width, height, fill, extra={}) => ({type:'rectangle', id, name:id, x, y, width, height, fill, ...extra});
+const rect = (id, x, y, width, height, color, extra={}) => ({type:'rectangle', id, name:id, x, y, width, height,
+  fill:[{type:'solid',color}], ...extra});
 const doc = {version:'1.0.0',pages:[{id:'shader-lab',name:'Shader lab',children:[
-  {type:'frame',id:'artboard',name:'Shader lab',x:0,y:0,width:380,height:245,layout:'none',fill:'#E3E5E9',children:[
+  {type:'frame',id:'artboard',name:'Shader lab',x:0,y:0,width:380,height:245,layout:'none',
+    fill:[{type:'solid',color:'#E3E5E9'}],children:[
     rect('reference-marker',24,12,12,12,'#FF02CA'),
     rect(label,57,50,151,142,original,{effects:[{type:'shader',penShader:{url:'fixture.frag',glsl:fragment}}]}),
     rect('Other layer',258,96,53,42,'#0E6B39'),
@@ -95,8 +97,19 @@ async function lane(view, cold=false) {
       ['/api/mcp/document','/api/file/save'].includes(u.pathname));
     await b.cdp('Page.navigate',{url:base+'/?theme=dark&locale=en-US'});
     const mod=await b.js('navigator.platform.includes("Mac") ? 4 : 2');
-    const lookup=async pred=>(await b.js(`(${elements})()`)).find(pred);
-    const find=(pred,name)=>until(()=>lookup(pred),name,13000);
+    const list=()=>b.js(`(${elements})()`);
+    const lookup=async pred=>{
+      const snapshot=await list();
+      return snapshot.find(e=>pred(e,snapshot));
+    };
+    const find=async(pred,name)=>{
+      try {return await until(()=>lookup(pred),name,13000);}
+      catch(error){
+        await writeFile(join(out,`${width}-failed-ax.json`),JSON.stringify({name,controls:await list()},null,2)+'\n');
+        await writeFile(join(out,`${width}-failed.png`),Buffer.from(await b.shot(),'base64'));
+        throw error;
+      }
+    };
     const click=e=>b.click(center(e.box));
     const chooserEvents=offset=>b.events.slice(offset).filter(e=>e.method==='Page.fileChooserOpened');
     const restore=async()=>{
@@ -113,8 +126,8 @@ async function lane(view, cold=false) {
       return find(dialog,'loaded Shader dialog');
     };
     const controls=async(name,role)=>{
-      const card=await find(dialog,'loaded Shader dialog');
-      return find(e=>e.parent===card.id&&e.label===name&&(!role||e.role===role),name);
+      return find((e,snapshot)=>e.parent===snapshot.find(dialog)?.id
+        &&e.label===name&&(!role||e.role===role),name);
     };
     const screenshot=async tag=>{
       await b.stable();

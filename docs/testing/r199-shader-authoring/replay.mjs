@@ -11,9 +11,10 @@ import {guardNetwork,localBoot} from '../r118-model-picker/network.mjs';
 import {hashFile,sha} from '../r137-linear-box/model.mjs';
 
 const [outArg,bundleArg,serverArg,feature,desktopArg,...flags] = process.argv.slice(2);
-assert(outArg&&bundleArg&&serverArg,'OUTPUT BUNDLE SERVER [--parameters [DESKTOP] [--anchors] [--ranges]]');
+assert(outArg&&bundleArg&&serverArg,'OUTPUT BUNDLE SERVER [--parameters [DESKTOP] [--anchors] [--ranges] [--colors]]');
 const anchors=flags.includes('--anchors');
 const rangeProbe=flags.includes('--ranges')?await import('../r203-shader-range/product-range.mjs'):null;
+const colorProbe=flags.includes('--colors')?await import('../r207-shader-color/product-color.mjs'):null;
 const out=resolve(outArg), [bundle,server]=await Promise.all([bundleArg,serverArg].map(p=>realpath(p)));
 const nativeProbe = [204,54,104], marker=[255,2,202], dpr=2;
 const samplePath='/goodies/shader-library/assets/ascii-echo.glsl';
@@ -305,6 +306,7 @@ async function lane(viewport, cold=false) {
     if(anchors) assert.deepEqual(result.loaded,referenceAnchors[viewport[0]].loaded);
     await artifact('gallery-applied');
     if(rangeProbe) result.range=await rangeProbe.probeProductRange({b,find,effects,check,mode,mod,artifact});
+    if(colorProbe) result.color=await colorProbe.probeProductColor({b,find,lookup,effects,check,mode,mod,artifact,viewport});
     if(feature==='--parameters') {
       const rows=named('textbox','Rows');
       const exposed=await find(rows,'real reflected Rows control');

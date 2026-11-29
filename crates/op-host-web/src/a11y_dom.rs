@@ -429,6 +429,19 @@ impl A11yDomMirror {
         } else {
             let _ = el.remove_attribute("aria-level");
         }
+        if node.role() == Role::Slider {
+            for (name, value) in [
+                ("aria-valuemin", node.min_numeric_value()),
+                ("aria-valuemax", node.max_numeric_value()),
+                ("aria-valuenow", node.numeric_value()),
+            ] {
+                if let Some(value) = value.filter(|v| v.is_finite()) {
+                    let _ = el.set_attribute(name, &value.to_string());
+                } else {
+                    let _ = el.remove_attribute(name);
+                }
+            }
+        }
         if Self::node_id_for_target(el.as_ref()).is_some_and(|id| slides::is_row(id.0)) {
             for (attr, value) in [
                 ("aria-posinset", node.position_in_set()),
@@ -638,6 +651,7 @@ fn aria_role_for(role: Role) -> &'static str {
         Role::Tab => "tab",
         Role::TabPanel => "tabpanel",
         Role::Button => "button",
+        Role::Slider => "slider",
         Role::Switch => "switch",
         Role::ListBox => "listbox",
         Role::ListBoxOption => "option",
@@ -678,6 +692,15 @@ fn tree_signature(tree: &TreeUpdate) -> u64 {
         node.label().unwrap_or("").hash(&mut h);
         node.value().unwrap_or("").hash(&mut h);
         node.is_selected().hash(&mut h);
+        if node.role() == Role::Slider {
+            [
+                node.min_numeric_value(),
+                node.max_numeric_value(),
+                node.numeric_value(),
+            ]
+            .map(|value| value.map(f64::to_bits))
+            .hash(&mut h);
+        }
         node.is_read_only().hash(&mut h);
         if id.0 == slides::TREE {
             node.active_descendant().hash(&mut h);

@@ -80,6 +80,7 @@ fn known_roles_map_to_expected_aria_tokens() {
     assert_eq!(aria_role_for(Role::GenericContainer), "group");
     assert_eq!(aria_role_for(Role::Dialog), "dialog");
     assert_eq!(aria_role_for(Role::Button), "button");
+    assert_eq!(aria_role_for(Role::Slider), "slider");
     assert_eq!(aria_role_for(Role::Switch), "switch");
     assert_eq!(aria_role_for(Role::Tab), "tab");
     assert_eq!(aria_role_for(Role::ListBox), "listbox");
@@ -89,5 +90,5 @@ fn known_roles_map_to_expected_aria_tokens() {
 #[test]
 fn unmapped_role_falls_back_to_group() {
     // A role outside the v1 region set must still yield a valid token.
-    assert_eq!(aria_role_for(Role::Slider), "group");
+    assert_eq!(aria_role_for(Role::Paragraph), "group");
 }

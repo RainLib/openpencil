@@ -2,7 +2,7 @@
 
 use accesskit::{Action, HasPopup, NodeId, Role, TreeUpdate};
 
-use super::{field_focused, focus, for_card, set_format, toggle_format, Focus, Format, Popup};
+use super::{field_focused, focus, for_card, set_format, toggle_format, Focus, Format};
 use crate::widgets::property_panel_inner_shadow::accessibility::{node, scoped_hash};
 use crate::widgets::property_panel_inner_shadow::{
     model, shader_card, shader_loaded, EditorState, Layout, NavigationHost,

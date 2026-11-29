@@ -29,8 +29,8 @@ fn editor() -> EditorState {
     let source =
         serde_json::json!({"type":"shader", "penShader":{"url":"fixture.frag", "glsl":PROGRAM}});
     let doc = serde_json::json!({"version":"1.0", "children":[
-        {"type":"rectangle","id":"rect","width":140,"height":90,"fill":"#FF0000",
-            "effects":[source.clone(),source]},
+        {"type":"rectangle","id":"rect","width":140,"height":90,
+            "fill":[{"type":"solid","color":"#FF0000"}],"effects":[source.clone(),source]},
         {"type":"rectangle","id":"other","width":100,"height":100}
     ]});
     open_state(jian_ops_schema::load_str(&doc.to_string()).unwrap().value)
