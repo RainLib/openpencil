@@ -397,7 +397,7 @@ impl DesktopApp {
     /// Whether the document carries edits since the last save / open
     /// / new.
     pub(crate) fn document_is_dirty(&self) -> bool {
-        self.host.editor_state().is_dirty()
+        self.host.editor_state().is_dirty() || self.has_pending_active_library_links()
     }
 
     /// Confirm the adjacent `.op` destination before disturbing any active

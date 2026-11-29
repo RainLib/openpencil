@@ -12,6 +12,8 @@ use op_host_services::doc_io::{preserve_app_preferences, set_file_name_display, 
 
 use crate::{message_dialog, persistence, DesktopApp};
 
+#[path = "document_tabs/linked_library_picker.rs"]
+mod linked_library_picker;
 #[path = "document_tabs/linked_pen.rs"]
 mod linked_pen;
 
@@ -32,12 +34,21 @@ impl DocumentSlot {
     fn state<'a>(&'a self, live: &'a EditorState) -> &'a EditorState {
         self.parked.as_ref().map_or(live, |tab| tab.state.as_ref())
     }
+
+    fn is_dirty(&self, live: &EditorState, path: Option<&Path>) -> bool {
+        let path = self.parked.as_ref().map_or(path, |tab| tab.path.as_deref());
+        self.state(live).is_dirty()
+            || self.linked_pen.as_ref().is_some_and(|session| {
+                Some(session.path()) == path && session.has_pending_library_links()
+            })
+    }
 }
 
 pub(crate) struct DesktopDocumentTabs {
     slots: Vec<DocumentSlot>,
     active: Option<DocumentTabId>,
     next_id: u32,
+    link_picker: linked_library_picker::LinkPicker,
 }
 
 impl DesktopDocumentTabs {
@@ -46,6 +57,7 @@ impl DesktopDocumentTabs {
             slots: Vec::new(),
             active: None,
             next_id: 1,
+            link_picker: Default::default(),
         };
         if has_document {
             tabs.add_active();
@@ -139,9 +151,11 @@ impl DesktopApp {
         if self.document_tabs.active.is_none() && !self.host.home_visible() {
             self.document_tabs.add_active();
         }
+        self.sync_linked_library_picker();
         let state = self.host.editor_state();
         let active = self.document_tabs.active;
         let slots = &self.document_tabs.slots;
+        let path = self.current_path.as_deref();
         let locale = state.editor_ui.locale;
         let old = &state.editor_ui.document_tabs;
         if let Some(active) = active {
@@ -152,7 +166,7 @@ impl DesktopApp {
                         let data = slot.state(state);
                         view.id == slot.id
                             && view.title == file_title(data, locale)
-                            && view.edited == data.is_dirty()
+                            && view.edited == slot.is_dirty(state, path)
                     })
             }) {
                 return;
@@ -164,7 +178,7 @@ impl DesktopApp {
                     DocumentTab {
                         id: slot.id,
                         title: file_title(data, locale).to_owned(),
-                        edited: data.is_dirty(),
+                        edited: slot.is_dirty(state, path),
                     }
                 })
                 .collect();
@@ -546,16 +560,13 @@ impl DesktopApp {
         ask: impl FnOnce(op_i18n::Locale, &str) -> Option<message_dialog::Choice>,
         pick: impl FnOnce(&EditorState) -> Option<PathBuf>,
     ) -> bool {
-        let Some(tab) = self
-            .document_tabs
-            .slots
-            .iter()
-            .find(|slot| slot.id == id)
-            .and_then(|slot| slot.parked.as_ref())
-        else {
+        let Some(slot) = self.document_tabs.slots.iter().find(|slot| slot.id == id) else {
             return true;
         };
-        if !tab.state.is_dirty() {
+        let Some(tab) = &slot.parked else {
+            return true;
+        };
+        if !slot.is_dirty(&tab.state, None) {
             return true;
         }
         let locale = self.host.editor_state().editor_ui.locale;

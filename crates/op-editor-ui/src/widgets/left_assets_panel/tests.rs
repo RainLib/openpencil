@@ -107,3 +107,120 @@ fn libraries_browse_real_built_in_and_imported_kits_without_origin_rows() {
         .iter()
         .any(|row| matches!(row.item, Item::Origin(_))));
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn linked_library_picker_uses_the_heading_trailing_target_at_both_widths() {
+    use accesskit::{Action, NodeId, Role, TreeId, TreeUpdate};
+
+    let mut state = state();
+    state.editor_ui.slides_panel.tab = LeftPanelTab::Libraries;
+    let generation = state.document_generation();
+    let scope = LinkedLibraryPickScope {
+        document_epoch: 1,
+        generation,
+        ticket: 9,
+    };
+    state.editor_ui.left_assets.activate_scope(generation);
+    state.editor_ui.left_assets.set_link_picker(Some(scope));
+    let id = linked::picker_id(scope);
+    for (w, h) in [(1280.0, 1130.0), (820.0, 760.0)] {
+        let rail = host_canvas_geometry::layer_panel_rect_at(&state, w, h);
+        let panel = Panel::new(&state, rail).unwrap();
+        let (row, heading) = panel.visible_rows().next().unwrap();
+        assert_eq!(row.title, "Linked Pen libraries");
+        assert_eq!(heading.size.y, HEADING_HEIGHT);
+        let hit = row.target_rect(heading).unwrap();
+        assert_eq!(hit.size, Point2D::new(24.0, 24.0));
+        assert_eq!(
+            hit.origin.x + hit.size.x,
+            panel.list.origin.x + panel.list.size.x
+        );
+        assert_eq!(panel.hit(point(hit)), Some(id));
+        assert_eq!(
+            panel.hit(Point2D::new(heading.origin.x + 5.0, point(heading).y)),
+            None
+        );
+        assert_eq!(
+            panel.hit(Point2D::new(hit.origin.x - 1.0, point(hit).y)),
+            None
+        );
+
+        let mut tree = TreeUpdate {
+            nodes: Vec::new(),
+            tree: None,
+            tree_id: TreeId::ROOT,
+            focus: NodeId(0),
+        };
+        state.editor_ui.left_assets.focus = Some(id);
+        state.editor_ui.left_assets.keyboard_focus = true;
+        state.editor_ui.left_assets.hover = Some(id);
+        let mut paint_ops = super::super::test_capture_backend::CaptureBackend::default();
+        let theme = Theme::dark();
+        assert!(paint(&mut paint_ops, &state, rail, &theme, 0));
+        assert!(paint_ops
+            .round_fills
+            .iter()
+            .any(|(rect, _, _)| *rect == hit));
+        assert!(Icon::Plus.paths().iter().all(|path| {
+            paint_ops.svg_strokes.iter().any(|(d, origin, size, _, _)| {
+                d.as_str() == *path && *origin + Point2D::new(*size, *size) * 0.5 == point(hit)
+            })
+        }));
+        extend(&mut tree, &state, rail, 0);
+        let control = &tree.nodes.iter().find(|(node, _)| node.0 == id).unwrap().1;
+        assert_eq!(control.role(), Role::Button);
+        assert_eq!(control.label(), Some("Add linked Pen library"));
+        assert_eq!(tree.focus, NodeId(id));
+        assert!(control.supports_action(Action::Click));
+        assert!(control.supports_action(Action::Focus));
+        let bounds = control.bounds().unwrap();
+        assert_eq!(
+            [bounds.x0, bounds.y0, bounds.x1, bounds.y1],
+            [
+                f64::from(hit.origin.x),
+                f64::from(hit.origin.y),
+                f64::from(hit.origin.x + hit.size.x),
+                f64::from(hit.origin.y + hit.size.y),
+            ]
+        );
+        assert!(tree.nodes.iter().any(|(node, _)| node.0 == IMPORT_ID));
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn linked_library_picker_is_absent_without_a_current_native_grant() {
+    let mut state = state();
+    state.editor_ui.slides_panel.tab = LeftPanelTab::Libraries;
+    let generation = state.document_generation();
+    let rail = Rect::xywh(8.0, 52.0, 240.0, 450.0);
+    let any_picker = |state: &EditorState| {
+        Panel::new(state, rail)
+            .unwrap()
+            .rows
+            .iter()
+            .any(|row| row.item.is_link_picker())
+    };
+    assert!(!any_picker(&state));
+    state
+        .editor_ui
+        .left_assets
+        .set_link_picker(Some(LinkedLibraryPickScope {
+            document_epoch: 1,
+            generation: generation + 1,
+            ticket: 1,
+        }));
+    assert!(!any_picker(&state));
+    state
+        .editor_ui
+        .left_assets
+        .set_link_picker(Some(LinkedLibraryPickScope {
+            document_epoch: 1,
+            generation,
+            ticket: 2,
+        }));
+    assert!(any_picker(&state));
+    state.editor_ui.collab.phase = op_editor_core::CollabConnectionPhase::Joining;
+    assert!(!any_picker(&state));
+}

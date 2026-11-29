@@ -40,22 +40,32 @@ pub fn extend(tree: &mut TreeUpdate, state: &EditorState, rail: Rect, now: u64) 
         controls.push((NodeId(SEARCH_ID), search));
     }
     for (row, rect) in panel.visible_rows() {
-        let top = rect.origin.y.max(panel.list.origin.y);
-        let bottom = (rect.origin.y + rect.size.y).min(panel.list.origin.y + panel.list.size.y);
-        let bounds = Rect::xywh(rect.origin.x, top, rect.size.x, bottom - top);
         #[cfg(not(target_arch = "wasm32"))]
         if let Item::LinkedLibrary(alias) = &row.item {
             let text = format!("{} · {}", row.title, row.detail.as_deref().unwrap_or(""));
             controls.push((
                 NodeId(linked::row_id(true, alias)),
-                node(Role::Label, bounds, &text, false),
+                node(
+                    Role::Label,
+                    panel.clip_to_list(rect).expect("visible row"),
+                    &text,
+                    false,
+                ),
             ));
             continue;
         }
         let Some(id) = row.item.id() else {
             continue;
         };
+        let Some(bounds) = row
+            .target_rect(rect)
+            .and_then(|rect| panel.clip_to_list(rect))
+        else {
+            continue;
+        };
         let label = match row.item {
+            #[cfg(not(target_arch = "wasm32"))]
+            Item::LinkedHeading(_) => t(state, "leftAssets.importLinkedPen").to_owned(),
             Item::Origin(_) => {
                 t(state, "leftAssets.insertInstance").replace("{{name}}", &row.title)
             }

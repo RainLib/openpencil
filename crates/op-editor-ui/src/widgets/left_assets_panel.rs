@@ -4,6 +4,8 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use op_editor_core::editor_ui_state::left_assets::ComponentOrigin;
+#[cfg(not(target_arch = "wasm32"))]
+use op_editor_core::editor_ui_state::left_assets::{LeftAssetsState, LinkedLibraryPickScope};
 use op_editor_core::{EditorState, LeftPanelTab, PenNodeExt};
 
 use super::{draw_icon, Icon, PaintCx};
@@ -16,6 +18,8 @@ pub use input::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 mod linked;
+#[cfg(not(target_arch = "wasm32"))]
+pub use linked::link_picker_at;
 mod placement;
 pub use placement::{paint_drop_target, track_component_placement};
 mod semantic;
@@ -31,6 +35,7 @@ const PAD: f32 = 12.0;
 const SEARCH_HEIGHT: f32 = 30.0;
 const ROW_HEIGHT: f32 = 32.0;
 const HEADING_HEIGHT: f32 = 27.0;
+const LINK_BUTTON_SIZE: f32 = 24.0;
 const FONT: f32 = 12.0;
 
 pub fn tab_active(state: &EditorState) -> bool {
@@ -67,6 +72,8 @@ fn t(state: &EditorState, key: &'static str) -> &'static str {
 #[derive(Clone)]
 enum Item {
     Heading,
+    #[cfg(not(target_arch = "wasm32"))]
+    LinkedHeading(LinkedLibraryPickScope),
     Caption,
     Origin(ComponentOrigin),
     #[cfg(not(target_arch = "wasm32"))]
@@ -80,6 +87,8 @@ impl Item {
     fn id(&self) -> Option<u64> {
         Some(match self {
             Self::Heading | Self::Caption => return None,
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::LinkedHeading(scope) => linked::picker_id(*scope),
             Self::Browse => BROWSE_ID,
             Self::Import => IMPORT_ID,
             Self::Origin(ComponentOrigin::Document(id)) => row_id(false, id.as_str()),
@@ -94,12 +103,29 @@ impl Item {
     fn icon(&self) -> Option<Icon> {
         Some(match self {
             Self::Heading | Self::Caption => return None,
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::LinkedHeading(_) => return None,
             Self::Browse | Self::Kit(_) => Icon::Library,
             #[cfg(not(target_arch = "wasm32"))]
             Self::LinkedLibrary(_) => Icon::Library,
             Self::Import => Icon::Upload,
             Self::Origin(_) => Icon::Component,
         })
+    }
+
+    fn is_link_picker(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            matches!(self, Self::LinkedHeading(_))
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            false
+        }
+    }
+
+    fn is_heading(&self) -> bool {
+        matches!(self, Self::Heading) || self.is_link_picker()
     }
 }
 
@@ -115,6 +141,23 @@ struct Row {
     detail: Option<String>,
     offset: f32,
     height: f32,
+}
+
+impl Row {
+    fn target_rect(&self, rect: Rect) -> Option<Rect> {
+        if self.item.is_link_picker() {
+            (rect.size.x >= LINK_BUTTON_SIZE).then(|| {
+                Rect::xywh(
+                    rect.origin.x + rect.size.x - LINK_BUTTON_SIZE,
+                    rect.origin.y + (rect.size.y - LINK_BUTTON_SIZE) * 0.5,
+                    LINK_BUTTON_SIZE,
+                    LINK_BUTTON_SIZE,
+                )
+            })
+        } else {
+            Some(rect)
+        }
+    }
 }
 
 struct Panel {
@@ -191,7 +234,7 @@ impl Panel {
     }
 
     fn push(&mut self, item: Item, title: impl Into<String>, detail: Option<String>) {
-        let height = if matches!(item, Item::Heading) {
+        let height = if item.is_heading() {
             HEADING_HEIGHT
         } else {
             ROW_HEIGHT
@@ -289,6 +332,12 @@ impl Panel {
         })
     }
 
+    fn clip_to_list(&self, rect: Rect) -> Option<Rect> {
+        let top = rect.origin.y.max(self.list.origin.y);
+        let bottom = (rect.origin.y + rect.size.y).min(self.list.origin.y + self.list.size.y);
+        (bottom > top).then(|| Rect::xywh(rect.origin.x, top, rect.size.x, bottom - top))
+    }
+
     fn hit(&self, point: Point2D) -> Option<u64> {
         if self.search.is_some_and(|r| contains(r, point)) {
             return Some(SEARCH_ID);
@@ -297,7 +346,10 @@ impl Panel {
             return None;
         }
         self.visible_rows()
-            .find(|(_, rect)| contains(*rect, point))
+            .find(|(row, rect)| {
+                row.target_rect(*rect)
+                    .is_some_and(|rect| contains(rect, point))
+            })
             .and_then(|(row, _)| row.item.id())
     }
 }
@@ -380,12 +432,25 @@ pub fn paint(
     cx.backend.save();
     cx.backend.clip_rect(panel.list);
     for (row, rect) in panel.visible_rows() {
-        let id = row.item.id();
-        if id.is_some_and(|id| in_scope && ui.hover == Some(id)) {
-            cx.backend.fill_round_rect(rect, 6.0, colors.row_hover);
-        }
-        if id.is_some_and(|id| in_scope && ui.focus == Some(id) && ui.keyboard_focus) {
-            crate::workspace_accessibility::paint_focus(cx.backend, rect, 6.0, theme);
+        let mut trailing = 0.0;
+        if let (Some(id), Some(target)) = (row.item.id(), row.target_rect(rect)) {
+            if in_scope && ui.hover == Some(id) {
+                cx.backend.fill_round_rect(target, 6.0, colors.row_hover);
+            }
+            if row.item.is_link_picker() {
+                draw_icon(
+                    cx.backend,
+                    Icon::Plus,
+                    target.origin + Point2D::new(5.0, 5.0),
+                    14.0,
+                    colors.muted_ink,
+                    1.5,
+                );
+                trailing = target.size.x;
+            }
+            if in_scope && ui.focus == Some(id) && ui.keyboard_focus {
+                crate::workspace_accessibility::paint_focus(cx.backend, target, 6.0, theme);
+            }
         }
         let (inset, ink, weight) = if let Some(icon) = row.item.icon() {
             let size = 15.0_f32.min(rect.size.x * 0.25);
@@ -402,11 +467,7 @@ pub fn paint(
             (
                 5.0,
                 colors.muted_ink,
-                if matches!(row.item, Item::Heading) {
-                    600
-                } else {
-                    400
-                },
+                if row.item.is_heading() { 600 } else { 400 },
             )
         };
         let detail_width = row
@@ -417,7 +478,7 @@ pub fn paint(
             cx,
             &row.title,
             FONT,
-            (rect.size.x - inset - detail_width - 8.0).max(0.0),
+            (rect.size.x - inset - detail_width - trailing - 8.0).max(0.0),
         );
         let y = jian_widgets::centered_text_baseline_y(rect, FONT);
         draw_label(cx, &title, rect.origin.x + inset, y, ink, weight);

@@ -55,8 +55,10 @@ pub fn host_press(
         return false;
     };
     let target = panel.hit(point);
-    let component = target.and_then(|id| match visible_item(&panel, id)? {
-        Item::Origin(origin) => Some(ComponentPlacement {
+    let item = target.and_then(|id| visible_item(&panel, id));
+    let link_picker = item.as_ref().is_some_and(Item::is_link_picker);
+    let component = match item {
+        Some(Item::Origin(origin)) => Some(ComponentPlacement {
             origin,
             document_epoch,
             press_point: point,
@@ -64,8 +66,10 @@ pub fn host_press(
             dragging: false,
         }),
         _ => None,
-    });
-    host.navigation_blur();
+    };
+    if !link_picker {
+        host.navigation_blur();
+    }
     let state = host.navigation_state();
     reset_scope(state);
     state.editor_ui.slides_panel.hover = None;
@@ -74,6 +78,9 @@ pub fn host_press(
         if target == SEARCH_ID {
             focus(state, target, false, now);
         } else {
+            if link_picker {
+                focus(state, target, false, now);
+            }
             state.editor_ui.left_assets.pressed = Some(LeftAssetPress {
                 row: target,
                 scope: SlidesReorderScope::current(state),
@@ -177,9 +184,10 @@ fn panel_scroll(state: &mut EditorState) -> &mut jian_core::scroll::ScrollState 
 }
 
 fn visible_item(panel: &Panel, id: u64) -> Option<Item> {
-    panel
-        .visible_rows()
-        .find_map(|(row, _)| (row.item.id() == Some(id)).then(|| row.item.clone()))
+    panel.visible_rows().find_map(|(row, rect)| {
+        (row.item.id() == Some(id) && panel.clip_to_list(row.target_rect(rect)?).is_some())
+            .then(|| row.item.clone())
+    })
 }
 
 fn activate(host: &mut (impl NavigationHost + ?Sized), item: Item, w: f32, h: f32) {
@@ -188,8 +196,14 @@ fn activate(host: &mut (impl NavigationHost + ?Sized), item: Item, w: f32, h: f3
         host.navigation_insert_component_ref(&component, center);
         return;
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    let epoch = host.navigation_document_epoch();
     let ui = &mut host.navigation_state().editor_ui;
     match item {
+        #[cfg(not(target_arch = "wasm32"))]
+        Item::LinkedHeading(scope) if scope.document_epoch == epoch => {
+            ui.left_assets.request_link_pick(scope)
+        }
         Item::Browse | Item::Kit(_) => {
             ui.component_browser_kit_id = if let Item::Kit(id) = item {
                 Some(id)
@@ -236,10 +250,13 @@ pub fn host_action(
         return Some(false);
     }
     if state.editor_ui.left_assets.focus != Some(id)
+        || focus_only && !state.editor_ui.left_assets.keyboard_focus
         || state.ui.property_focus.is_some()
         || state.chat.focused
     {
-        host.navigation_blur();
+        if !item.as_ref().is_some_and(Item::is_link_picker) {
+            host.navigation_blur();
+        }
         focus(host.navigation_state(), id, true, now);
     }
     if !focus_only {
@@ -369,7 +386,10 @@ fn move_focus(
     let state = host.navigation_state();
     let panel = Panel::resolve(state, w, h)?;
     let mut targets: Vec<_> = panel.search.into_iter().map(|_| SEARCH_ID).collect();
-    targets.extend(panel.rows.iter().filter_map(|row| row.item.id()));
+    targets.extend(panel.rows.iter().filter_map(|row| {
+        row.target_rect(Rect::xywh(0.0, 0.0, panel.list.size.x, row.height))?;
+        row.item.id()
+    }));
     let index = current.and_then(|current| targets.iter().position(|id| *id == current));
     let next = match key {
         "Tab" if shift => index.and_then(|i| i.checked_sub(1)),

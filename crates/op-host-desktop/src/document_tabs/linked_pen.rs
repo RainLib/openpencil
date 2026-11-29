@@ -58,6 +58,11 @@ impl DesktopApp {
         self.active_linked_pen().is_some() || self.host.has_linked_pen_projection()
     }
 
+    pub(crate) fn has_pending_active_library_links(&self) -> bool {
+        self.active_linked_pen()
+            .is_some_and(LinkedPenSession::has_pending_library_links)
+    }
+
     pub(crate) fn guard_linked_library_target(
         &self,
         target: &Path,

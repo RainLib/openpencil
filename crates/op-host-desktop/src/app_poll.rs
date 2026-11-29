@@ -81,7 +81,8 @@ impl DesktopApp {
                             ) != base
                         })
                         .unwrap_or(false);
-                    if !edited_during_pull || self.confirm_document_reload() {
+                    let unsaved_link = self.has_pending_active_library_links();
+                    if (!edited_during_pull && !unsaved_link) || self.confirm_document_reload() {
                         self.reload_tracked_document();
                     }
                 }

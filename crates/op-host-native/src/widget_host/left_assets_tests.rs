@@ -43,6 +43,85 @@ fn click(host: &mut WidgetHostNative, point: Point2D) {
 }
 
 #[test]
+fn linked_library_picker_routes_click_tab_space_and_ax_without_committing_a_draft() {
+    use op_editor_core::editor_ui_state::left_assets::LinkedLibraryPickScope;
+
+    let mut host = host();
+    host.accessibility_tree_update(W, H);
+    assert!(host.apply_a11y_action(LIBRARIES_TAB_ID, false));
+    let scope = LinkedLibraryPickScope {
+        document_epoch: host.document_epoch(),
+        generation: host.editor_state().document_generation(),
+        ticket: 7,
+    };
+    host.editor_state_mut()
+        .editor_ui
+        .left_assets
+        .set_link_picker(Some(scope));
+    let (button, point) = target(&mut host, "Add linked Pen library");
+    assert_ne!(button, target(&mut host, "Import UI kit").0);
+    let take = |host: &mut WidgetHostNative| {
+        host.editor_state_mut()
+            .editor_ui
+            .left_assets
+            .take_link_pick_request()
+    };
+    assert!(host.apply_a11y_action(LIBRARIES_TAB_ID, true));
+    let key = |host: &mut WidgetHostNative, key| {
+        host.apply_editor_navigation_key(key, "", None, (false, false, false), false)
+    };
+    assert_eq!(key(&mut host, "Tab"), Some(true));
+    assert_eq!(host.accessibility_tree_update(W, H).focus.0, button);
+    assert_eq!(take(&mut host), None);
+    assert_eq!(key(&mut host, " "), Some(true));
+    assert_eq!(take(&mut host), Some(scope));
+
+    let state = host.editor_state_mut();
+    assert!(state.start_rename_layer(NodeId::new("board")));
+    state
+        .ui
+        .layer_rename
+        .as_mut()
+        .unwrap()
+        .input
+        .set_text("Uncommitted rename");
+    let revision = state.document_revision();
+    click(&mut host, point);
+    assert_eq!(take(&mut host), Some(scope));
+    assert_eq!(host.editor_state().document_revision(), revision);
+    assert_eq!(
+        host.editor_state()
+            .ui
+            .layer_rename
+            .as_ref()
+            .unwrap()
+            .input
+            .text(),
+        "Uncommitted rename"
+    );
+    assert!(host.apply_a11y_action(button, true));
+    assert_eq!(take(&mut host), None);
+    assert!(host.apply_a11y_action(button, false));
+    assert_eq!(take(&mut host), Some(scope));
+    assert_eq!(host.editor_state().document_revision(), revision);
+    assert!(host
+        .editor_state()
+        .editor_ui
+        .component_browser_kit_request
+        .is_none());
+
+    host.editor_state_mut()
+        .editor_ui
+        .left_assets
+        .set_link_picker(Some(LinkedLibraryPickScope { ticket: 8, ..scope }));
+    assert!(
+        !host.apply_a11y_action(button, false),
+        "a stale AX ID cannot reopen the picker"
+    );
+    assert_eq!(take(&mut host), None);
+}
+
+#[test]
 fn linked_libraries_are_distinct_from_kits_and_support_search_tap_and_drag() {
     use jian_ops_schema::node::PenNode;
     use op_editor_core::editor_ui_state::left_assets::{LinkedAssetComponent, LinkedAssetLibrary};

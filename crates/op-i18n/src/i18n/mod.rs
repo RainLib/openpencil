@@ -407,6 +407,11 @@ fn linked_pen_copy(locale: Locale, key: &str) -> Option<&'static str> {
             "連結的 Pen 元件庫",
         ),
         "leftAssets.unavailableLibrary" => ("Unavailable", "不可用", "無法使用"),
+        "leftAssets.importLinkedPen" => (
+            "Add linked Pen library",
+            "添加链接的 Pen 组件库",
+            "新增連結的 Pen 元件庫",
+        ),
         _ => return None,
     };
     Some(match locale {

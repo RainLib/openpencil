@@ -293,25 +293,35 @@ impl WidgetHostNative {
         {
             return true;
         }
+        // A cancelled native library chooser must not commit any draft.
+        let pick_link = op_editor_ui::widgets::left_assets_panel::link_picker_at(
+            &self.editor_state,
+            self.document_epoch(),
+            Point2D::new(x, y),
+            viewport_width,
+            viewport_height,
+            self.now_ms,
+        );
         // Blur-commit rename + text-edit; track to repaint on click.
-        let rename_mutation =
-            self.editor_state
-                .ui
-                .layer_rename
-                .as_ref()
-                .map(|rename| match &rename.target {
-                    op_editor_core::ui_draft::LayerContextTarget::Layer(_)
-                    | op_editor_core::ui_draft::LayerContextTarget::Canvas => {
-                        op_editor_core::CollabDocumentMutation::NodeProperty(
-                            op_editor_core::CollabNodeField::Name,
-                        )
-                    }
-                    op_editor_core::ui_draft::LayerContextTarget::Page(_) => {
-                        op_editor_core::CollabDocumentMutation::Unsupported(
-                            op_editor_core::CollabUnsupportedFeature::PageStructure,
-                        )
-                    }
-                });
+        let rename_mutation = self
+            .editor_state
+            .ui
+            .layer_rename
+            .as_ref()
+            .filter(|_| !pick_link)
+            .map(|rename| match &rename.target {
+                op_editor_core::ui_draft::LayerContextTarget::Layer(_)
+                | op_editor_core::ui_draft::LayerContextTarget::Canvas => {
+                    op_editor_core::CollabDocumentMutation::NodeProperty(
+                        op_editor_core::CollabNodeField::Name,
+                    )
+                }
+                op_editor_core::ui_draft::LayerContextTarget::Page(_) => {
+                    op_editor_core::CollabDocumentMutation::Unsupported(
+                        op_editor_core::CollabUnsupportedFeature::PageStructure,
+                    )
+                }
+            });
         let rename_committed = match rename_mutation {
             Some(mutation) if !self.collab_allows_document_mutation(mutation) => {
                 self.editor_state.rename_cancel()
@@ -319,17 +329,20 @@ impl WidgetHostNative {
             Some(_) => self.editor_state.rename_commit(),
             None => false,
         };
-        let text_edit_was_active = self.editor_state.ui.text_editing.is_some();
+        let text_edit_was_active = !pick_link && self.editor_state.ui.text_editing.is_some();
         // EXCEPTION to commit-on-press: a press INSIDE the edited
         // text node places the caret instead of committing (TS
         // textarea parity — a click inside the overlay moves the
         // caret; only an outside click blurs + commits). The probe
         // returns `None` whenever any overlay / modal owns the point,
         // so those presses still commit + route normally.
-        let text_edit_caret_press =
-            self.text_edit_press_offset(x, y, viewport_width, viewport_height);
+        let text_edit_caret_press = if pick_link {
+            None
+        } else {
+            self.text_edit_press_offset(x, y, viewport_width, viewport_height)
+        };
         let text_edit_committed =
-            text_edit_caret_press.is_none() && self.editor_state.text_edit_commit();
+            !pick_link && text_edit_caret_press.is_none() && self.editor_state.text_edit_commit();
         if rename_committed || text_edit_committed {
             self.mark_dirty();
         }
@@ -362,15 +375,17 @@ impl WidgetHostNative {
         }
         // 0aa. Commit-on-blur for property-panel inputs +
         // variable-row inline editor.
-        self.commit_variable_row_focus_if_any();
-        if self.editor_state.ui.property_focus.is_some() {
-            let property_left = if self.editor_state.property_panel_visible() {
-                self.property_rect(viewport_width, viewport_height).origin.x
-            } else {
-                viewport_width
-            };
-            if x < property_left {
-                self.commit_property_focus_if_any();
+        if !pick_link {
+            self.commit_variable_row_focus_if_any();
+            if self.editor_state.ui.property_focus.is_some() {
+                let property_left = if self.editor_state.property_panel_visible() {
+                    self.property_rect(viewport_width, viewport_height).origin.x
+                } else {
+                    viewport_width
+                };
+                if x < property_left {
+                    self.commit_property_focus_if_any();
+                }
             }
         }
 

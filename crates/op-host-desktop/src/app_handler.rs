@@ -557,6 +557,9 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
         }
         // Component-Browser kit Import / Export + uikits.json flush.
         self.drain_kit_io();
+        if self.drain_linked_library_pick() {
+            self.request_redraw(true);
+        }
         crate::prompt_center_store::flush_user_prompts_if_dirty(&mut self.host);
         self.maintain_browser_presentation();
     }
