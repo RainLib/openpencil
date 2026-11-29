@@ -48,11 +48,21 @@ A → B → A, and requires the real File → Save response to be 200. The
 bytes and verifies unchanged artwork and the exact authored actions. A fresh
 daemon and profile check the visible saved connection and replay A → B → A.
 
-The script instruments only CanvasKit text paint for Inspector discovery,
+The script instruments only CanvasKit text paint to find drawn controls,
 records the supplied Wasm hash and trusted inputs, and default-denies other
-network traffic. It never submits a document mutation itself. Each viewport
-directory holds screenshots, the saved bytes, and authoring and cold-open
-receipts. No candidate browser replay or Cargo test was run in the child
-worktree. The matching build owner can run the `prototype_link` Rust tests in
+network traffic. It never submits a document mutation itself. It measures
+the hotspot inside its independently painted Frame so the identical fill
+swatch in the Inspector cannot count as artwork. It lets each actual page
+click reach the daemon before selecting a layer, then verifies both the
+browser selection and the daemon mirror after invalid releases. On the
+narrow viewport it toggles the real sidebar and waits for it to settle
+before locating the painted Pages rows.
+The neutral tray image is taken in a separate, canceled drag because a
+headless screenshot can interrupt pointer capture before the next move. Each
+viewport directory holds screenshots, source geometry, the saved bytes,
+and authoring and cold-open receipts.
+
+The child worktree does not build the candidate. The matching build owner
+can run the `prototype_link` Rust tests in
 `op-editor-core`, `op-editor-ui`, and `op-host-native` (`--features gl-host`),
 and the `prototype_pointer_samples` test in `op-host-web` (`--features canvaskit`).
