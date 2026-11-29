@@ -1,4 +1,5 @@
 import { createPenSdfMaterializer } from './op_ck_pen_sdf.js';
+import { proveOffsetCapture } from './offset-capture.mjs';
 
 function check(condition, message) {
   if (!condition) throw new Error(message);
@@ -269,6 +270,9 @@ export async function verify(dpr) {
     same(evidence.consumer, [
       [-6 + 0.5 / dpr, 1 / dpr, 0, 1], [0, 1 / dpr, 0, 1], [0, -1 / dpr, 0, 1],
     ], 'a real image child clamps outside and linearly crosses zero at both edges');
+
+    evidence.offsetCapture = proveOffsetCapture(CK, active, descriptors, dpr, isContextLost);
+    same(destinationPixel(), unchanged, 'detached capture does not touch its clipped parent');
 
     // Lose actual WebGL after the seed pass has returned its first snapshot.
     const extension = gl.getExtension('WEBGL_lose_context');

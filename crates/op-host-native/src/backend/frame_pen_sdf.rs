@@ -4,11 +4,11 @@
 //! caching by geometry or capture generation. This module never reads the
 //! parent pixels, substitutes another mask, or draws to the active canvas.
 
-use op_editor_ui::pen_sdf::{self, FieldTile, Geometry, Kernel};
+use op_editor_ui::pen_sdf::{self, ContentCapture, FieldBinding, FieldTile, Geometry, Kernel};
 use skia_safe::runtime_effect::{uniform::Type, ChildPtr, ChildType};
 use skia_safe::{
-    AlphaType, BlendMode, Canvas, ColorType, Data, FilterMode, IRect, Image, ImageInfo, Matrix,
-    MipmapMode, Paint, RuntimeEffect, SamplingOptions, Shader, Surface, TileMode,
+    AlphaType, BlendMode, Canvas, Color, ColorType, Data, FilterMode, IRect, Image, ImageInfo,
+    Matrix, MipmapMode, Paint, RuntimeEffect, SamplingOptions, Shader, Surface, TileMode,
 };
 use std::mem::{size_of, size_of_val};
 
@@ -35,6 +35,8 @@ pub enum PenSdfError {
     IncompatibleCoverage,
     #[error("the active Skia renderer cannot allocate a compatible RGBA_F16 tile")]
     IncompatibleSurface,
+    #[error("the active Skia renderer cannot capture the full local Pen effect input")]
+    ContentCapture,
     #[error("Pen SDF SkSL compilation failed at {stage}: {message}")]
     Compile {
         stage: &'static str,
@@ -85,6 +87,60 @@ impl PenSdfField {
         )
         .ok_or(PenSdfError::Shader("field child"))
     }
+
+    /// Use the compiled fill/effect's logical fragment basis, not the
+    /// current canvas clip or the size of its compositing target.
+    pub fn to_fragment_shader(&self, binding: FieldBinding) -> Result<Shader, PenSdfError> {
+        if binding.tile() != self.tile {
+            return Err(PenSdfError::Bindings("field child tile"));
+        }
+        let placement = binding.image_to_fragment();
+        self.to_shader(Some(&Matrix::scale_translate(
+            (placement.scale[0], placement.scale[1]),
+            (placement.translate[0], placement.translate[1]),
+        )))
+    }
+}
+
+/// Capture real pre-effect paint on a detached, compatible target. The
+/// caller replays the intended subtree up to its shader cut, through this
+/// canvas rather than the outer compositing canvas. No root opacity,
+/// inherited scissor, world matrix, or parent pixels are copied here.
+pub fn capture_content(
+    active: &Canvas,
+    plan: ContentCapture,
+    logical_origin: [f32; 2],
+    zoom: f32,
+    paint: impl FnOnce(&Canvas),
+) -> Result<Image, PenSdfError> {
+    let map = plan
+        .painter_to_capture(logical_origin, zoom)
+        .ok_or(PenSdfError::ContentCapture)?;
+    let [w, h] = plan.pixels().map(|n| n as i32);
+    let info = ImageInfo::new(
+        (w, h),
+        ColorType::RGBA8888,
+        AlphaType::Premul,
+        active.image_info().color_space(),
+    );
+    let mut target = active
+        .new_surface(&info, None)
+        .filter(|surface| surface.image_info() == info)
+        .ok_or(PenSdfError::ContentCapture)?;
+    let capture = target.canvas();
+    capture.clear(Color::TRANSPARENT);
+    capture.set_matrix(
+        &Matrix::scale_translate(
+            (map.scale[0], map.scale[1]),
+            (map.translate[0], map.translate[1]),
+        )
+        .into(),
+    );
+    paint(capture);
+    target
+        .image_snapshot_with_bounds(IRect::from_size(info.dimensions()))
+        .filter(|image| image.image_info() == &info)
+        .ok_or(PenSdfError::ContentCapture)
 }
 
 #[derive(Clone, Copy)]
@@ -392,3 +448,7 @@ fn alpha_field(
 #[cfg(test)]
 #[path = "frame_pen_sdf_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "frame_pen_sdf_binding_tests.rs"]
+mod binding_tests;

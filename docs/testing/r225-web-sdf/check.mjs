@@ -15,6 +15,7 @@ assert.ok(Array.isArray(extraArgs) && extraArgs.every((arg) => typeof arg === 's
 const repo = new URL('../../../', import.meta.url);
 const routes = new Map([
   ['/fixture.mjs', new URL('fixture.mjs', import.meta.url)],
+  ['/offset-capture.mjs', new URL('offset-capture.mjs', import.meta.url)],
   ['/op_ck_pen_sdf.js', new URL('crates/op-host-web/src/op_ck_pen_sdf.js', repo)],
   ['/witness.json', new URL('../r224-sdf-kernels/witness.json', import.meta.url)],
   ...['canvaskit.js', 'canvaskit.wasm'].map((name) =>

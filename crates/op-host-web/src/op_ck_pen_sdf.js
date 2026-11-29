@@ -53,6 +53,51 @@ function surfaceFor(active, CK, info, gpu) {
   }
 }
 
+/** Capture a full, node-local source before the consuming shader runs.
+ * The four transform floats come from ContentCapture::painter_to_capture
+ * as [sx, sy, tx, ty]. Retain the allocated colour-space tag. The replay
+ * paints only the subtree/geometry into this canvas, without inheriting
+ * the active canvas matrix, viewport clip, backdrop or root opacity.
+ * Success transfers an owned compatible RGBA8888 image to the caller.
+ */
+export function capturePenContent(CK, active, request, replay) {
+  const { width, height, paintToCapture, isContextLost } = request;
+  if (![width, height].every((side) => Number.isSafeInteger(side) && side > 0 && side <= 2048)
+      || typeof replay !== 'function') return null;
+  const map = uniformData(paintToCapture, 4);
+  if (!map || map[0] <= 0 || map[1] <= 0) return null;
+  let target = null;
+  let image = null;
+  let colorSpace = null;
+  try {
+    const gpu = active.reportBackendTypeIsGPU();
+    if ((gpu && typeof isContextLost !== 'function') || isContextLost?.()) return null;
+    colorSpace = active.imageInfo().colorSpace;
+    const info = { width, height, colorSpace, colorType: CK.ColorType.RGBA_8888,
+      alphaType: CK.AlphaType.Premul };
+    target = surfaceFor(active, CK, info, gpu);
+    if (!target) return null;
+    const [sx, sy, tx, ty] = map;
+    const canvas = target.getCanvas();
+    canvas.clear(CK.TRANSPARENT);
+    canvas.concat([sx, 0, tx, 0, sy, ty, 0, 0, 1]);
+    if (replay(canvas, target) === false || isContextLost?.()) return null;
+    image = target.makeImageSnapshot();
+    if (!image || !matchesImageInfo(CK, {
+      ...image.getImageInfo(), colorSpace: image.getColorSpace(),
+    }, info) || isContextLost?.()) return null;
+    const result = image;
+    image = null;
+    return result;
+  } catch (_error) {
+    return null;
+  } finally {
+    release(image);
+    release(target);
+    release(colorSpace);
+  }
+}
+
 function normalizeCoverage(CK, surface, image, sourceWidth, sourceHeight, width, height, live) {
   let paint = null;
   try {

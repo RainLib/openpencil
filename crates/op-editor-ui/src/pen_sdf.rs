@@ -15,6 +15,9 @@
 #[path = "pen_sdf/cpu.rs"]
 mod cpu;
 pub use cpu::alpha_field;
+#[path = "pen_sdf/binding.rs"]
+mod binding;
+pub use binding::{ContentCapture, FieldBinding, FragmentDomain, ScaleTranslate};
 
 /// The longest side of the generated field, not of the incoming content capture.
 pub const MAX_FIELD_EDGE: u32 = 1024;
