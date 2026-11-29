@@ -146,7 +146,11 @@ class CatalogReplay(Replay):
         shutil.copyfile(file, copy)
         cold = self.launch("r271-cold", copy)
         assert references(cold) == switched and property_set(cold)[0] == group
+        # CDP navigation can return before replacing the current document.
+        # Do not send the Components click into the pre-reload canvas.
+        assert self.js("(window.r271BeforeLocaleReload = true)")
         self.switch_locale()
+        until(lambda: self.js("!window.r271BeforeLocaleReload"), bool, "cold locale document committed")
         self.left_click("Components")
         self.query("Variants")
         self.resize(NARROW)

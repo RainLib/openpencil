@@ -723,7 +723,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "leftPanel.tab.libraries" => "लाइब्रेरी",
         "leftAssets.search" => "कंपोनेंट खोजें",
         "leftAssets.document" => "इस दस्तावेज़ में",
-        "leftAssets.noOrigins" => "एक लेयर चुनें और इंस्पेक्टर में कंपोनेंट बनाएँ चुनें।",
+        "leftAssets.noOrigins" => "कंपोनेंट बनाने के लिए कोई एलिमेंट चुनें।",
         "leftAssets.noMatches" => "कोई मिलता हुआ कंपोनेंट नहीं",
         "leftAssets.builtIn" => "अंतर्निहित UI किट",
         "leftAssets.imported" => "आयातित UI किट",

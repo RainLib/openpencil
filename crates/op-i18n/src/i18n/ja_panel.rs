@@ -551,7 +551,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "leftPanel.tab.libraries" => "ライブラリ",
         "leftAssets.search" => "コンポーネントを検索",
         "leftAssets.document" => "このドキュメント内",
-        "leftAssets.noOrigins" => "レイヤーを選択し、インスペクターの「コンポーネントを作成」を選びます。",
+        "leftAssets.noOrigins" => "コンポーネントを作成するには要素を選択します。",
         "leftAssets.noMatches" => "一致するコンポーネントがありません",
         "leftAssets.builtIn" => "組み込み UI キット",
         "leftAssets.imported" => "インポート済み UI キット",

@@ -133,6 +133,24 @@ impl ComponentLibrary {
             .or_else(|| find_node_in_document(doc, id.as_str()))
     }
 
+    /// Find the outermost layout root for a component. A nested component's
+    /// dimensions and position can depend on that root's auto layout.
+    pub fn document_layout_root<'a>(&self, doc: &'a PenDocument, id: &str) -> Option<&'a PenNode> {
+        let location = self.document_backing.get(&NodeId::new_opt(id)?)?;
+        let relocated;
+        let location = if resolve_document_location(doc, location, id).is_some() {
+            location
+        } else {
+            relocated = find_node_and_location(doc, id)?.1;
+            &relocated
+        };
+        let roots = match location.page_index {
+            Some(index) => &doc.pages.as_ref()?.get(index)?.children,
+            None => &doc.children,
+        };
+        roots.get(*location.child_path.first()?)
+    }
+
     /// Fast path used by active-page Ref expansion. Unlike
     /// [`resolved_root`](Self::resolved_root), this does not scan the complete
     /// document on a stale path; the resolver owns one shared lazy fallback

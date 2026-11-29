@@ -707,7 +707,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "leftPanel.tab.libraries" => "ไลบรารี",
         "leftAssets.search" => "ค้นหาคอมโพเนนต์",
         "leftAssets.document" => "ในเอกสารนี้",
-        "leftAssets.noOrigins" => "เลือกเลเยอร์แล้วเลือกสร้างคอมโพเนนต์ในแผงคุณสมบัติ",
+        "leftAssets.noOrigins" => "เลือกองค์ประกอบเพื่อสร้างคอมโพเนนต์",
         "leftAssets.noMatches" => "ไม่พบคอมโพเนนต์ที่ตรงกัน",
         "leftAssets.builtIn" => "ชุด UI ที่มาพร้อมแอป",
         "leftAssets.imported" => "ชุด UI ที่นำเข้า",

@@ -711,7 +711,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "leftPanel.tab.libraries" => "Bibliothèques",
         "leftAssets.search" => "Rechercher des composants",
         "leftAssets.document" => "Dans ce document",
-        "leftAssets.noOrigins" => "Sélectionnez un calque et choisissez Créer un composant dans l’inspecteur.",
+        "leftAssets.noOrigins" => "Sélectionnez un élément pour créer un composant.",
         "leftAssets.noMatches" => "Aucun composant correspondant",
         "leftAssets.builtIn" => "Kits UI intégrés",
         "leftAssets.imported" => "Kits UI importés",

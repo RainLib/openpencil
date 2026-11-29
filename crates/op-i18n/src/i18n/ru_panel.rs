@@ -727,7 +727,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "leftPanel.tab.libraries" => "Библиотеки",
         "leftAssets.search" => "Поиск компонентов",
         "leftAssets.document" => "В этом документе",
-        "leftAssets.noOrigins" => "Выберите слой, затем нажмите «Создать компонент» в инспекторе.",
+        "leftAssets.noOrigins" => "Выберите элемент, чтобы создать компонент.",
         "leftAssets.noMatches" => "Подходящих компонентов нет",
         "leftAssets.builtIn" => "Встроенные UI-наборы",
         "leftAssets.imported" => "Импортированные UI-наборы",

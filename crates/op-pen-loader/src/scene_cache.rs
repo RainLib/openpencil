@@ -23,6 +23,9 @@ use std::rc::Rc;
 use crate::payload::linked_pen::LinkedPenProjection;
 use crate::{CanvasStrokeGeometry, CanvasTextMeasure};
 
+mod component_previews;
+pub use component_previews::ComponentPreviews;
+
 /// The inputs of the last layout-scene build, retained so an unchanged refresh
 /// can skip the (taffy + reshape) rebuild.
 #[derive(Default)]
@@ -31,6 +34,7 @@ pub struct SceneBuildCache {
     canvas_text_measure: Option<Rc<CanvasTextMeasure>>,
     canvas_line_boxes: CanvasLineBoxes,
     canvas_stroke_geometry: CanvasStrokeGeometry,
+    component_previews: ComponentPreviews,
 }
 
 /// Every value `editor_state_to_active_page_layout_scene` reads off the
@@ -116,6 +120,11 @@ impl SceneBuildCache {
         let var_table = crate::editor_state_var_table(state);
         let font_generation = crate::current_font_generation();
         let shader_draft = op_editor_core::inner_shadow::shader_control_preview(state);
+        if !state.editor_ui.sidebar_open
+            || state.editor_ui.slides_panel.tab != op_editor_core::LeftPanelTab::Components
+        {
+            self.component_previews.clear();
+        }
         if let Some(last) = &self.last {
             if last.document_generation == document_generation
                 && last.document_revision == document_revision
@@ -132,6 +141,7 @@ impl SceneBuildCache {
                 return None;
             }
         }
+        self.component_previews.clear();
         self.canvas_line_boxes.clear();
         let projection = project();
         let paint_roots = projection.as_ref().map(|projection| {
@@ -224,6 +234,7 @@ impl SceneBuildCache {
     /// document it replaced even though its contents differ.
     pub fn invalidate(&mut self) {
         self.last = None;
+        self.component_previews.clear();
     }
 }
 

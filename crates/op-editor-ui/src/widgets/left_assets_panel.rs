@@ -11,7 +11,7 @@ use op_editor_core::{EditorState, LeftPanelTab, PenNodeExt};
 
 use super::{draw_icon, Icon, PaintCx};
 use super::{host_canvas_geometry, sidebar_navigation_chrome as chrome, slides_panel_flow};
-use crate::layout_scene::{LayoutScene, ScenePage};
+use crate::layout_scene::{LayoutScene, SceneNode};
 use crate::{Color, Point2D, Rect, RenderBackend, TextLayout, Theme};
 
 mod input;
@@ -34,10 +34,13 @@ pub const IMPORT_ID: u64 = HIT_PREFIX + 1;
 const BROWSE_ID: u64 = HIT_PREFIX + 2;
 pub const LIST_ID: u64 = HIT_PREFIX + 3;
 const CREATE_ID: u64 = HIT_PREFIX + 4;
+const CREATE_HINT_ID: u64 = HIT_PREFIX + 5;
 
 const PAD: f32 = 12.0;
 const SEARCH_HEIGHT: f32 = 32.0;
 const ROW_HEIGHT: f32 = 32.0;
+const CREATE_HINT_HEIGHT: f32 = 27.5;
+const CREATE_HINT_FONT: f32 = 13.0;
 const CARD_GAP: f32 = 8.0;
 const CARD_LABEL: f32 = 20.0;
 const HEADING_HEIGHT: f32 = 27.0;
@@ -80,6 +83,7 @@ enum Item {
     Heading,
     LinkedHeading(LinkedLibraryPickScope),
     Caption,
+    CreateHint,
     Create(bool),
     Origin(ComponentOrigin),
     LinkedLibrary(String),
@@ -96,7 +100,7 @@ enum Item {
 impl Item {
     fn id(&self) -> Option<u64> {
         Some(match self {
-            Self::Heading | Self::Caption => return None,
+            Self::Heading | Self::Caption | Self::CreateHint => return None,
             Self::LinkedHeading(scope) => linked::picker_id(*scope),
             Self::Browse => BROWSE_ID,
             Self::Import => IMPORT_ID,
@@ -111,7 +115,7 @@ impl Item {
 
     fn icon(&self) -> Option<Icon> {
         Some(match self {
-            Self::Heading | Self::Caption => return None,
+            Self::Heading | Self::Caption | Self::CreateHint => return None,
             Self::LinkedHeading(_) => return None,
             Self::Browse | Self::Kit(_) => Icon::Library,
             Self::LinkedLibrary(_) | Self::MissingLibrary { .. } => Icon::Library,
@@ -158,6 +162,15 @@ struct Row {
 }
 
 impl Row {
+    fn hint_rect(rect: Rect) -> Rect {
+        Rect::xywh(
+            rect.origin.x + 2.0,
+            rect.origin.y + 8.0,
+            (rect.size.x - 4.0).max(0.0),
+            rect.size.y - 8.0,
+        )
+    }
+
     fn target_rect(&self, rect: Rect) -> Option<Rect> {
         if self.item.is_link_picker() {
             (rect.size.x >= LINK_BUTTON_SIZE).then(|| {
@@ -252,7 +265,9 @@ impl Panel {
     }
 
     fn push(&mut self, item: Item, title: impl Into<String>, detail: Option<String>) {
-        let height = if item.is_heading() {
+        let height = if matches!(item, Item::CreateHint) {
+            CREATE_HINT_HEIGHT
+        } else if item.is_heading() {
             HEADING_HEIGHT
         } else {
             ROW_HEIGHT
@@ -313,8 +328,8 @@ impl Panel {
             t(state, "property.createComponent"),
             None,
         );
-        if query.is_empty() && origins.is_empty() {
-            self.push(Item::Caption, t(state, "leftAssets.noOrigins"), None);
+        if state.selection.is_empty() && !input::browser_library(state) {
+            self.push(Item::CreateHint, t(state, "leftAssets.noOrigins"), None);
         }
         let start = self.rows.len();
         let top = self.rows_height() + 12.0;
@@ -408,6 +423,7 @@ pub fn paint(
     backend: &mut dyn RenderBackend,
     state: &EditorState,
     scene: &LayoutScene,
+    scene_cache: &mut op_pen_loader::SceneBuildCache,
     rail: Rect,
     theme: &Theme,
     now: u64,
@@ -473,17 +489,35 @@ pub fn paint(
     if panel.list.size.y <= 0.0 {
         return true;
     }
+    let active = scene.active_page();
+    let wanted = panel.visible_rows().filter_map(|(row, rect)| {
+        (rect.origin.y + rect.size.x > panel.list.origin.y)
+            .then(|| row.card.as_ref().map(|(id, _)| id.as_str()))
+            .flatten()
+    });
+    let previews = scene_cache.component_previews(state, scene, wanted);
     cx.backend.save();
     cx.backend.clip_rect(panel.list);
     for (row, rect) in panel.visible_rows() {
-        if row.card.is_some() {
-            paint_card(
+        if let Some((id, _)) = row.card.as_ref() {
+            let node = active
+                .and_then(|page| page.find(id))
+                .or_else(|| previews.find(id));
+            paint_card(cx, theme, node, row, rect, in_scope.then_some(ui));
+            continue;
+        }
+        if matches!(row.item, Item::CreateHint) {
+            let hint = Row::hint_rect(rect);
+            let title =
+                super::file_menu::truncate_to_width(cx, &row.title, CREATE_HINT_FONT, hint.size.x);
+            draw_label(
                 cx,
-                theme,
-                scene.active_page(),
-                row,
-                rect,
-                in_scope.then_some(ui),
+                &title,
+                hint.origin.x,
+                jian_widgets::centered_text_baseline_y(hint, CREATE_HINT_FONT),
+                CREATE_HINT_FONT,
+                colors.muted_ink,
+                400,
             );
             continue;
         }
@@ -580,13 +614,14 @@ pub fn paint(
             (rect.size.x - inset - detail_width - trailing - 8.0).max(0.0),
         );
         let y = jian_widgets::centered_text_baseline_y(rect, FONT);
-        draw_label(cx, &title, rect.origin.x + inset, y, ink, weight);
+        draw_label(cx, &title, rect.origin.x + inset, y, FONT, ink, weight);
         if let Some(detail) = row.detail.as_ref().filter(|_| rect.size.x > 64.0) {
             draw_label(
                 cx,
                 detail,
                 rect.origin.x + rect.size.x - detail_width,
                 y,
+                FONT,
                 colors.muted_ink,
                 400,
             );
@@ -599,7 +634,7 @@ pub fn paint(
 fn paint_card(
     cx: &mut PaintCx<'_>,
     theme: &Theme,
-    page: Option<&ScenePage>,
+    node: Option<&SceneNode>,
     row: &Row,
     rect: Rect,
     ui: Option<&LeftAssetsState>,
@@ -617,11 +652,7 @@ fn paint_card(
             theme.canvas_surface
         },
     );
-    if let Some(node) = row
-        .card
-        .as_ref()
-        .and_then(|(preview, _)| page?.find(preview))
-    {
+    if let Some(node) = node {
         let bounds = node.visual_bounds();
         let size = (thumb.size.x - 16.0).max(1.0);
         let zoom = size / bounds.size.x.max(bounds.size.y);
@@ -658,14 +689,23 @@ fn paint_card(
         &title,
         label.origin.x,
         jian_widgets::centered_text_baseline_y(label, FONT),
+        FONT,
         colors.ink,
         400,
     );
 }
 
-fn draw_label(cx: &mut PaintCx<'_>, label: &str, x: f32, y: f32, ink: Color, weight: u16) {
+fn draw_label(
+    cx: &mut PaintCx<'_>,
+    label: &str,
+    x: f32,
+    y: f32,
+    size: f32,
+    ink: Color,
+    weight: u16,
+) {
     cx.backend.draw_text(
-        &TextLayout::single_run(label, "system-ui", FONT, ink.to_jian(), Point2D::ZERO)
+        &TextLayout::single_run(label, "system-ui", size, ink.to_jian(), Point2D::ZERO)
             .with_font_weight(weight),
         Point2D::new(x, y),
     );

@@ -40,6 +40,15 @@ pub fn extend(tree: &mut TreeUpdate, state: &EditorState, rail: Rect, now: u64) 
         controls.push((NodeId(SEARCH_ID), search));
     }
     for (row, rect) in panel.visible_rows() {
+        if matches!(row.item, Item::CreateHint) {
+            if let Some(hint) = panel.clip_to_list(Row::hint_rect(rect)) {
+                controls.push((
+                    NodeId(CREATE_HINT_ID),
+                    node(Role::Label, hint, &row.title, false),
+                ));
+            }
+            continue;
+        }
         if let Item::LinkedLibrary(alias) = &row.item {
             let text = format!("{} · {}", row.title, row.detail.as_deref().unwrap_or(""));
             controls.push((

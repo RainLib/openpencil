@@ -689,7 +689,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "leftPanel.tab.libraries" => "Pustaka",
         "leftAssets.search" => "Cari komponen",
         "leftAssets.document" => "Dalam dokumen ini",
-        "leftAssets.noOrigins" => "Pilih layer, lalu pilih Buat Komponen di inspektur.",
+        "leftAssets.noOrigins" => "Pilih elemen untuk membuat komponen.",
         "leftAssets.noMatches" => "Tidak ada komponen yang cocok",
         "leftAssets.builtIn" => "Kit UI bawaan",
         "leftAssets.imported" => "Kit UI yang diimpor",

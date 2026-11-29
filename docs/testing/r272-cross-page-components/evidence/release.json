@@ -1,0 +1,237 @@
+{
+  "editorSha256": "763c35df88ad8903a8d16b3083cb03d82639579f9077e8521d1062ba310e79f7",
+  "figmaPreparedFingerprint": "e0b08455f29dba23a6b89259fe9b3679f4b583a81ef67f18c32c695df9f14010",
+  "gzipBytes": 6287006,
+  "gzipLimit": 6291456,
+  "remaining": 4450,
+  "envImports": {
+    "editor": 0,
+    "figma": 0
+  },
+  "checks": {
+    "sceneCache": 12,
+    "componentsPanel": 7,
+    "nativeHost": 9,
+    "locales": 32,
+    "wasmStub": true
+  },
+  "sameBundle": {
+    "product": "product.json",
+    "variantCardRegression": {
+      "editorSha256": "763c35df88ad8903a8d16b3083cb03d82639579f9077e8521d1062ba310e79f7",
+      "viewports": [
+        {
+          "w": 1298,
+          "h": 1029,
+          "dark": true,
+          "scale": 1,
+          "dpr": 2
+        },
+        {
+          "w": 820,
+          "h": 760,
+          "dark": true,
+          "scale": 1,
+          "dpr": 2
+        }
+      ],
+      "gridCardBounds": {
+        "Insert instance: Large / Default": [
+          20,
+          243,
+          173,
+          193
+        ],
+        "Insert instance: Large / Disabled": [
+          201,
+          243,
+          173,
+          193
+        ],
+        "Insert instance: Variants": [
+          20,
+          444,
+          173,
+          193
+        ]
+      },
+      "searchBounds": [
+        20,
+        159,
+        354,
+        32
+      ],
+      "createBounds": [
+        20,
+        199,
+        354,
+        32
+      ],
+      "initialFocus": "n2",
+      "setId": "n1",
+      "members": [
+        {
+          "componentId": "small-default",
+          "choices": [
+            0
+          ],
+          "links": {
+            "sd-dot": "sd-dot",
+            "sd-label": "sd-label"
+          }
+        },
+        {
+          "componentId": "n2",
+          "choices": [
+            1
+          ],
+          "links": {
+            "sd-dot": "n3",
+            "sd-label": "n4"
+          }
+        }
+      ],
+      "pickedId": "n5",
+      "dropId": "n6",
+      "droppedVariant": "n2",
+      "previewPainted": true,
+      "noEditsBeforeDrop": true,
+      "dropAt": [
+        790,
+        560
+      ],
+      "worldBounds": [
+        341.0,
+        488.0,
+        126,
+        40
+      ],
+      "savedStatus": 200,
+      "insertedAfterColdReopen": "n7"
+    },
+    "library": {
+      "openerEditedX": 26,
+      "archiveSha256": "8952c20404ea680680b3c3e09118e0612ec0d67d82dcbf85a01f042f589a02e6",
+      "editorSha256": "763c35df88ad8903a8d16b3083cb03d82639579f9077e8521d1062ba310e79f7",
+      "libraryViewport": {
+        "size": [
+          1280,
+          1130,
+          1
+        ],
+        "zoom": "40%"
+      },
+      "reviewLayout": {
+        "chat": [
+          8,
+          99,
+          386,
+          1122
+        ],
+        "comments": [
+          992,
+          56,
+          1272,
+          1122
+        ],
+        "zoom": "40%",
+        "empty": {
+          "dpr": 2,
+          "circle": {
+            "bounds": [
+              1114,
+              168.5,
+              1150,
+              204.5
+            ],
+            "solidPixels": 3699,
+            "color": [
+              45,
+              45,
+              48
+            ]
+          },
+          "reference": [
+            1114,
+            168.5,
+            1150,
+            204.5
+          ],
+          "dock": [
+            992,
+            56,
+            1272,
+            1122
+          ],
+          "title": [
+            1006,
+            210,
+            1258,
+            232
+          ],
+          "scope": [
+            1006,
+            134,
+            1258,
+            156
+          ]
+        },
+        "compactEmpty": {
+          "dpr": 2,
+          "circle": {
+            "bounds": [
+              654,
+              168.5,
+              690,
+              204.5
+            ],
+            "solidPixels": 3699,
+            "color": [
+              45,
+              45,
+              48
+            ]
+          },
+          "reference": [
+            654,
+            168.5,
+            690,
+            204.5
+          ],
+          "dock": [
+            532,
+            56,
+            812,
+            752
+          ],
+          "title": [
+            546,
+            210,
+            798,
+            232
+          ],
+          "scope": [
+            546,
+            134,
+            798,
+            156
+          ]
+        }
+      },
+      "commentsAfterReload": true,
+      "libraryDaemonRequests": 0,
+      "boundSave": true,
+      "malformedRejected": true,
+      "editableReopen": true
+    }
+  },
+  "unchangedPreviews": {
+    "4329": "dcebf4f0014d0cd867198021b71202874a391bbb86f10782aa9c93f3d46d80a5",
+    "4336": "254c383f47343ac9083e62d0c2a84a88ba4921a98f195931ddaaefdcb273c1e0"
+  },
+  "buildPaths": {
+    "cargo": "target",
+    "wasmPackage": "target/web-package-build"
+  },
+  "worktreeCount": 27
+}

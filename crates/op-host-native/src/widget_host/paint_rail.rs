@@ -44,12 +44,14 @@ impl WidgetHostNative {
         if let Some(slides) = &slides_panel {
             self.paint_slides_panel(frame, slides);
         }
+        let assets_rail = self.slides_panel_rect(viewport_width, viewport_height);
         let assets_own_rail = rail_open
             && op_editor_ui::widgets::left_assets_panel::paint(
                 frame,
                 &self.editor_state,
                 &self.layout_scene,
-                self.slides_panel_rect(viewport_width, viewport_height),
+                &mut self.scene_cache,
+                assets_rail,
                 &self.theme,
                 self.now_ms,
             );

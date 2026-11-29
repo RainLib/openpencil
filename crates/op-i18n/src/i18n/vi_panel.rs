@@ -711,7 +711,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "leftPanel.tab.libraries" => "Thư viện",
         "leftAssets.search" => "Tìm thành phần",
         "leftAssets.document" => "Trong tài liệu này",
-        "leftAssets.noOrigins" => "Chọn một lớp rồi chọn Tạo thành phần trong bảng thuộc tính.",
+        "leftAssets.noOrigins" => "Chọn một phần tử để tạo thành phần.",
         "leftAssets.noMatches" => "Không có thành phần phù hợp",
         "leftAssets.builtIn" => "Bộ UI tích hợp",
         "leftAssets.imported" => "Bộ UI đã nhập",

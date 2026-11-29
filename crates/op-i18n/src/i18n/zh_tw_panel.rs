@@ -645,7 +645,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "leftPanel.tab.libraries" => "元件庫",
         "leftAssets.search" => "搜尋元件",
         "leftAssets.document" => "目前文件",
-        "leftAssets.noOrigins" => "選取圖層，再在檢查器中點選「建立元件」。",
+        "leftAssets.noOrigins" => "選取一個元素以建立元件。",
         "leftAssets.noMatches" => "沒有符合的元件",
         "leftAssets.builtIn" => "內建 UI 套件",
         "leftAssets.imported" => "已匯入的 UI 套件",

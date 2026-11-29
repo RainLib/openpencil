@@ -724,7 +724,7 @@ english_shard! {
         "leftPanel.tab.libraries" => "Libraries",
         "leftAssets.search" => "Search components",
         "leftAssets.document" => "In this document",
-        "leftAssets.noOrigins" => "Select a layer and choose Create Component in the Inspector.",
+        "leftAssets.noOrigins" => "Select an element to create a component.",
         "leftAssets.noMatches" => "No matching components",
         "leftAssets.builtIn" => "Built-in UI kits",
         "leftAssets.imported" => "Imported UI kits",

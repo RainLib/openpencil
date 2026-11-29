@@ -573,7 +573,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "leftPanel.tab.libraries" => "라이브러리",
         "leftAssets.search" => "컴포넌트 검색",
         "leftAssets.document" => "이 문서에서",
-        "leftAssets.noOrigins" => "레이어를 선택하고 속성 패널에서 컴포넌트 만들기를 선택하세요.",
+        "leftAssets.noOrigins" => "컴포넌트를 만들려면 요소를 선택하세요.",
         "leftAssets.noMatches" => "일치하는 컴포넌트가 없습니다",
         "leftAssets.builtIn" => "기본 제공 UI 키트",
         "leftAssets.imported" => "가져온 UI 키트",

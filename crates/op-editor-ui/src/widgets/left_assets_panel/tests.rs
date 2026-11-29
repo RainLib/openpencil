@@ -17,6 +17,37 @@ fn point(rect: Rect) -> Point2D {
 }
 
 #[test]
+fn create_hint_appears_only_with_empty_selection_and_offsets_visible_cards() {
+    let mut state = state();
+    let rail = Rect::xywh(8.0, 52.0, 378.0, 760.0);
+    let y = |state: &EditorState| {
+        let panel = Panel::new(state, rail).unwrap();
+        let first = panel
+            .visible_rows()
+            .find(|(row, _)| row.card.is_some())
+            .unwrap()
+            .1
+            .origin
+            .y;
+        first
+    };
+    let empty = y(&state);
+    let panel = Panel::new(&state, rail).unwrap();
+    let (row, rect) = panel
+        .visible_rows()
+        .find(|(row, _)| matches!(row.item, Item::CreateHint))
+        .unwrap();
+    assert_eq!(row.title, "Select an element to create a component.");
+    assert_eq!(Row::hint_rect(rect).size.y, 19.5);
+    assert!(
+        panel.hit(point(rect)).is_none(),
+        "the hint is not a focus or placement target"
+    );
+    state.set_single_selection(NodeId::new("board"));
+    assert_eq!(empty - y(&state), 27.5);
+}
+
+#[test]
 fn an_authored_variant_set_has_one_default_preview_and_one_grid_target() {
     let mut state = state();
     assert!(state.set_active_page(1));
@@ -199,6 +230,7 @@ fn linked_library_picker_uses_the_heading_trailing_target_at_both_widths() {
             &mut paint_ops,
             &state,
             &LayoutScene::default(),
+            &mut op_pen_loader::SceneBuildCache::new(),
             rail,
             &theme,
             0

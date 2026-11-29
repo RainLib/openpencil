@@ -691,7 +691,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "leftPanel.tab.libraries" => "Kitaplıklar",
         "leftAssets.search" => "Bileşen ara",
         "leftAssets.document" => "Bu belgede",
-        "leftAssets.noOrigins" => "Bir katman seç ve özellik panelinde Bileşen Oluştur’u seç.",
+        "leftAssets.noOrigins" => "Bileşen oluşturmak için bir öğe seç.",
         "leftAssets.noMatches" => "Eşleşen bileşen yok",
         "leftAssets.builtIn" => "Yerleşik UI kitleri",
         "leftAssets.imported" => "İçe aktarılan UI kitleri",

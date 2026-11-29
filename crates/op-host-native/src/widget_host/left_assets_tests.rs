@@ -43,6 +43,97 @@ fn click(host: &mut WidgetHostNative, point: Point2D) {
 }
 
 #[test]
+fn native_components_paint_the_same_variant_before_and_after_visiting_the_source() {
+    use crate::backend::{
+        decode_raster_capped, NativeBackend, NativeFrameBackend, NativeFrameResources,
+    };
+    use op_editor_ui::widgets::canvas_viewport_image::{
+        cached_bytes_for, mark_decode_done, take_pending_decodes,
+    };
+
+    let doc = jian_ops_schema::load_str(include_str!(
+        "../../../../docs/testing/r272-cross-page-components/cross-page.op"
+    ))
+    .unwrap()
+    .value;
+    let mut host = WidgetHostNative::new();
+    assert!(host.install_imported_state(EditorState::from_document(doc)));
+    let ui = &mut host.editor_state_mut().editor_ui;
+    ui.home.hide();
+    ui.locale = Locale::EnUs;
+    ui.sidebar_open = true;
+    ui.reduced_motion = true;
+    host.accessibility_tree_update(W, H);
+    assert!(host.apply_a11y_action(COMPONENTS_TAB_ID, false));
+    assert_eq!(
+        host.editor_state().editor_ui.slides_panel.tab,
+        op_editor_core::LeftPanelTab::Components
+    );
+    assert!(!host.editor_state().editor_ui.missing_fonts_modal_open);
+    let (_, search) = target(&mut host, "Search components");
+    click(&mut host, search);
+    assert!(host.apply_ime_commit("Variants"));
+    let resources = NativeFrameResources::new(NativeBackend::with_dpi(1.0));
+    let crop = |host: &mut WidgetHostNative| {
+        let (_, middle) = target(host, "Insert instance: Variants");
+        let mut surface = skia_safe::surfaces::raster_n32_premul((W as i32, H as i32)).unwrap();
+        host.paint(
+            &mut NativeFrameBackend::from_surface(&resources, &mut surface),
+            W,
+            H,
+        );
+        let pixels = surface.peek_pixels().unwrap();
+        let mut colors = Vec::new();
+        for dy in -50..28 {
+            for dx in -70..71 {
+                let c = pixels.get_color((middle.x as i32 + dx, middle.y as i32 + dy));
+                colors.push([c.r(), c.g(), c.b()]);
+            }
+        }
+        colors
+    };
+    assert!(host.editor_state().active_children().is_empty());
+    // Consume the same decode requests the desktop event loop services,
+    // without allowing a visit to the source page to warm the image cache.
+    let before_decode = crop(&mut host);
+    let jobs = take_pending_decodes(16);
+    assert!(
+        !jobs.is_empty(),
+        "the off-page paint requested its source image"
+    );
+    for job in jobs {
+        if let Some((image, edge)) =
+            cached_bytes_for(job.id).and_then(|bytes| decode_raster_capped(&bytes, job.max_edge_px))
+        {
+            resources
+                .backend_mut()
+                .install_raster_image(job.id, image, edge);
+        }
+        mark_decode_done(job.id);
+    }
+    let off_page = crop(&mut host);
+    assert!(off_page != before_decode);
+    assert!(host.editor_state_mut().set_active_page(1));
+    let active = crop(&mut host);
+    assert!(
+        active == off_page,
+        "the native preview must be pixel-identical on both pages"
+    );
+    assert!(off_page.contains(&[22, 95, 206]));
+    let closest = off_page.iter().min_by_key(|c| {
+        c[0].abs_diff(255) as u16 + c[1].abs_diff(132) as u16 + c[2].abs_diff(42) as u16
+    });
+    assert!(
+        off_page.contains(&[255, 132, 42]),
+        "the image is not a generic fallback icon, closest {closest:?}"
+    );
+    assert!(
+        off_page.contains(&[52, 213, 141]),
+        "the referenced badge is painted"
+    );
+}
+
+#[test]
 fn linked_library_picker_routes_click_tab_space_and_ax_without_committing_a_draft() {
     use op_editor_core::editor_ui_state::left_assets::{
         LinkedLibraryPickRequest::Add, LinkedLibraryPickScope,
