@@ -1,5 +1,7 @@
 use super::*;
-use crate::widgets::editor_workspace::canvas_composer_rect;
+use crate::widgets::{
+    editor_composer_card::context_trigger, editor_workspace::canvas_composer_rect,
+};
 
 const FIXTURE: &str = include_str!("../../../../docs/testing/r82-scale-tool/fixture.op");
 
@@ -132,7 +134,8 @@ fn composer_context_menu_exposes_anchored_ax_order_and_disabled_choices() {
         tree_id: accesskit::TreeId::ROOT,
         focus: root,
     };
-    extend(&mut tree, &AIChatPlaceholder::from_editor(&state), dock);
+    let panel = AIChatPlaceholder::from_editor(&state);
+    extend(&mut tree, &panel, dock);
     let node = |id| &tree.nodes.iter().find(|(n, _)| n.0 == id).unwrap().1;
     assert_eq!(
         node(root.0).children(),
@@ -148,12 +151,12 @@ fn composer_context_menu_exposes_anchored_ax_order_and_disabled_choices() {
     assert_eq!(menu.label(), Some("Add to context"));
     assert_eq!(tree.focus, NodeId(FIRST));
     assert_eq!(menu.children().len(), 4);
-    for (index, (&id, item)) in menu.children().iter().zip(ITEMS).enumerate() {
+    for (index, (&id, &item)) in menu.children().iter().zip(items(&panel)).enumerate() {
         assert_eq!(id.0, FIRST + index as u64);
         let row = node(id.0);
         assert_eq!(row.role(), Role::MenuItem);
-        assert_eq!(row.label(), Some(item.label(Locale::EnUs)));
-        assert_eq!(row.is_disabled(), !ENABLED.contains(&index));
+        assert_eq!(row.label(), Some(item.label(&panel)));
+        assert_eq!(row.is_disabled(), !item.enabled(&panel));
         assert_eq!(
             row.description(),
             row.is_disabled().then_some(unavailable(Locale::EnUs))

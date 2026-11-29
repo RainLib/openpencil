@@ -3,6 +3,7 @@
 //! ownership with the hosts.
 
 use super::ai_chat_model_picker::composer as model_picker;
+use super::ai_chat_pinned_composer as pinned_composer;
 use super::ai_chat_run_settings as run_settings;
 use super::ai_chat_workspace_header as pinned_chat;
 use super::composer_context_menu as add_context;
@@ -264,6 +265,14 @@ pub trait NavigationHost {
         }
         let composer = self.navigation_composer(w, h);
         pinned_chat::dismiss_on_press(self, composer, point);
+        if std::mem::take(
+            &mut self
+                .navigation_state()
+                .editor_ui
+                .pinned_composer_action_focused,
+        ) {
+            self.navigation_invalidate();
+        }
         if let Some(composer) = composer {
             if add_context::press(self.navigation_state(), composer, point, now) {
                 self.navigation_invalidate();
@@ -492,6 +501,7 @@ pub trait NavigationHost {
         if id == run_settings::accessibility::TRIGGER_ID
             && !is_focus
             && !run_settings::visible(self.navigation_state())
+            && super::run_settings_layout::trigger(self.navigation_state(), rect).is_some()
         {
             self.commit_inputs_for_run_settings();
         }
@@ -522,7 +532,14 @@ pub trait NavigationHost {
     }
 
     fn commit_inputs_for_run_settings(&mut self) {
-        let composer_focused = self.navigation_state().chat.focused;
+        let input_active = self.navigation_input_active();
+        let state = self.navigation_state();
+        let composer_focused = state.chat.focused;
+        // Unlike a blank press, opening this popover must not collapse the
+        // pinned draft's selection or clear its active composition.
+        if (composer_focused || !input_active) && pinned_composer::pinned(state) {
+            return;
+        }
         self.navigation_blur();
         self.navigation_state().chat.focused = composer_focused;
     }
@@ -617,7 +634,9 @@ pub trait NavigationHost {
                 }
                 return Some(handled);
             }
-            if let Some(handled) = pinned_chat::key(self, composer, key, modifiers, now) {
+            if let Some(handled) = pinned_composer::input::key(self, composer, key, modifiers, now)
+                .or_else(|| pinned_chat::key(self, composer, key, modifiers, now))
+            {
                 return Some(handled);
             }
         }

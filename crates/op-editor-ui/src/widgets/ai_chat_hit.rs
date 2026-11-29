@@ -4,6 +4,8 @@ pub enum AIChatHit {
     /// Click landed inside disabled/non-actionable chat chrome. Host
     /// should consume it so the canvas underneath is not affected.
     Inside,
+    /// A visibly disabled pinned composer target consumes the press without blurring the draft.
+    InactiveComposerControl,
     /// Click landed on the input area — host should focus chat.
     FocusInput,
     /// Unpin the style guide named by the receipt row above the input.

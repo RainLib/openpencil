@@ -3,7 +3,7 @@
 //! emitted draw ops. Sibling of `tests.rs`, split to keep both files
 //! under the 800-line cap.
 
-use super::tests::{seed_available_model, toolbar_center_y};
+use super::tests::{legacy_footer_panel, seed_available_model, toolbar_center_y};
 use super::*;
 use crate::widgets::AIChatHit;
 
@@ -197,7 +197,7 @@ fn paint_send_button_hover_adds_visible_feedback() {
         if hovered {
             s.editor_ui.chat_footer_hover = Some(op_editor_core::ChatFooterButton::Send);
         }
-        let panel = AIChatPlaceholder::from_editor(&s);
+        let panel = legacy_footer_panel(&s);
         let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
         let mut backend = PanelPaintBackend::default();
         let mut cx = PaintCx {
@@ -273,7 +273,7 @@ fn paint_footer_neutral_hovers_use_visible_feedback() {
         s.editor_ui.enter_chat_tab();
         seed_available_model(&mut s);
         s.editor_ui.chat_footer_hover = Some(hover);
-        let panel = AIChatPlaceholder::from_editor(&s);
+        let panel = legacy_footer_panel(&s);
         let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
         let input = panel.input_rect(rect);
         let toolbar_top = input.origin.y + INPUT_AREA_HEIGHT;
@@ -317,7 +317,7 @@ fn paint_model_picker_hover_stays_inside_model_chip() {
     s.editor_ui.enter_chat_tab();
     seed_available_model(&mut s);
     s.editor_ui.chat_footer_hover = Some(op_editor_core::ChatFooterButton::ModelPicker);
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let input = panel.input_rect(rect);
     let toolbar_top = input.origin.y + INPUT_AREA_HEIGHT;
@@ -360,7 +360,7 @@ fn run_settings_paints_the_count_after_the_rocket() {
     seed_available_model(&mut s);
     // Set a non-default value to confirm it's the agent_team_size being painted.
     s.chat.agent_team_size = 3;
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let input = panel.input_rect(rect);
     let toolbar_top = input.origin.y + INPUT_AREA_HEIGHT;
@@ -399,7 +399,7 @@ fn footer_agent_team_chip_is_zero_width_in_27_layout() {
     s.editor_ui.enter_chat_tab();
     seed_available_model(&mut s);
     s.chat.agent_team_size = 2;
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let input = panel.input_rect(rect);
     let toolbar_top = input.origin.y + INPUT_AREA_HEIGHT;
@@ -426,7 +426,7 @@ fn footer_model_dropdown_keeps_short_model_name_readable() {
         ));
     s.selection.set = vec![op_editor_core::NodeId::new("n1")];
     s.selection.anchor = op_editor_core::NodeId::new("n1");
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let input = panel.input_rect(rect);
     let toolbar_top = input.origin.y + INPUT_AREA_HEIGHT;
@@ -463,7 +463,7 @@ fn footer_toolbar_labels_align_and_model_label_leaves_chevron_room() {
         ));
     s.selection.set = vec![op_editor_core::NodeId::new("n1")];
     s.selection.anchor = op_editor_core::NodeId::new("n1");
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let input = panel.input_rect(rect);
     let toolbar_top = input.origin.y + INPUT_AREA_HEIGHT;
@@ -645,7 +645,7 @@ fn paint_model_chip_uses_key_glyph_for_builtin_model() {
             "builtin:builtin-minimax:MiniMax-M2.7",
             "MiniMax-M2.7",
         ));
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let mut backend = PanelPaintBackend::default();
     let mut cx = PaintCx {

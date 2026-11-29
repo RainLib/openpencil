@@ -2,7 +2,7 @@
 //! checklist geometry, tool-card / design-block toggles, and paint
 //! assertions. Split out of `tests.rs` at the 800-line cap.
 
-use super::tests::{has_fill_rect, toolbar_center_y, PanelPaintBackend};
+use super::tests::{has_fill_rect, legacy_footer_panel, toolbar_center_y, PanelPaintBackend};
 use super::*;
 use crate::widgets::ai_chat_hit::AIChatHit;
 
@@ -125,7 +125,7 @@ fn paint_model_chip_uses_key_glyph_for_builtin_model() {
             "builtin:builtin-minimax:MiniMax-M2.7",
             "MiniMax-M2.7",
         ));
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let mut backend = PanelPaintBackend::default();
     let mut cx = PaintCx {

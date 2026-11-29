@@ -67,6 +67,10 @@ impl RunLayout {
 }
 
 pub(super) fn trigger(state: &EditorState, composer: Rect) -> Option<Rect> {
+    trigger_bounds(state, composer).and_then(|(rect, enabled)| enabled.then_some(rect))
+}
+
+pub(super) fn trigger_bounds(state: &EditorState, composer: Rect) -> Option<(Rect, bool)> {
     let ui = &state.editor_ui;
     if ui.home.visible
         || ui.preview.mode
@@ -82,11 +86,18 @@ pub(super) fn trigger(state: &EditorState, composer: Rect) -> Option<Rect> {
         return None;
     }
     let chat = AIChatPlaceholder::from_editor(state);
-    if chat.is_streaming() || (chat.state.is_minimized() && !chat.composer_only) {
+    if chat.editor_column {
+        return super::ai_chat_pinned_composer::footer(&chat, composer)
+            .map(|row| (row.run, !chat.is_streaming()));
+    }
+    if chat.is_streaming() || (chat.is_minimized_panel() && !chat.composer_only) {
         return None;
     }
     if chat.docks_as_card(composer) {
-        return Some(super::editor_composer_card::run_trigger(&chat, composer));
+        return Some((
+            super::editor_composer_card::run_trigger(&chat, composer),
+            true,
+        ));
     }
     let input = chat.input_rect(composer);
     let toolbar_y = input.origin.y
@@ -94,7 +105,7 @@ pub(super) fn trigger(state: &EditorState, composer: Rect) -> Option<Rect> {
         + chat.chip_row_h()
         + chat.input_area_height_for_rect(composer)
         + chat.attachment_row_h();
-    Some(chat.footer_layout(composer, input, toolbar_y).speed)
+    Some((chat.footer_layout(composer, input, toolbar_y).speed, true))
 }
 
 fn clamp_pos(value: f32, size: f32, extent: f32) -> f32 {

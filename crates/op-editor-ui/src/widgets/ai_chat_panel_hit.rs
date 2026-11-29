@@ -21,7 +21,7 @@ impl<'a> AIChatPlaceholder<'a> {
     /// interactive and wins over controls painted underneath it.
     fn open_model_picker_hit(&self, rect: Rect, point: Point2D) -> Option<AIChatHit> {
         let picker = self.model_picker_bounds(rect)?;
-        if self.floating_draft() {
+        if self.uses_composer_picker() {
             return super::ai_chat_model_picker::composer::hit(self, picker, point);
         }
         if crate::widgets::ai_chat_model_picker::search_clear_hit(
@@ -165,7 +165,12 @@ impl<'a> AIChatPlaceholder<'a> {
         if self.model_picker.open {
             return Some(AIChatHit::ToggleModelPicker);
         }
-        if (input_rect).contains(point) {
+        if self.editor_column {
+            if let Some(hit) = super::ai_chat_pinned_composer::hit(self, rect, point) {
+                return Some(hit);
+            }
+        }
+        if self.composer_text_rect(input_rect).contains(point) {
             // Pre-flight MCP notice — the actual topmost band when it shows,
             // and a button: clicking it opens Settings on the MCP tab. Every
             // row below is measured from `rows_rect`, the input block with
@@ -208,10 +213,7 @@ impl<'a> AIChatPlaceholder<'a> {
                 if self.is_streaming() {
                     return Some(AIChatHit::Inside);
                 }
-                let text_area = Rect {
-                    origin: Point2D::new(input_rect.origin.x, text_top),
-                    size: Point2D::new(input_rect.size.x, input_area_h),
-                };
+                let text_area = self.input_text_rect(rect);
                 if self.state.has_inline_layer_context() {
                     use super::composer_inline_draft as inline;
                     return Some(inline::hit(self, inline::sidebar_input(text_area), point));
@@ -235,16 +237,19 @@ impl<'a> AIChatPlaceholder<'a> {
                     origin: Point2D::new(input_rect.origin.x, attach_top),
                     size: Point2D::new(input_rect.size.x, attach_h),
                 };
-                if let Some(hit) =
-                    attachment_row_hit(row, point, self.state.pending_attachments.len())
-                {
+                if let Some(hit) = attachment_row_hit(
+                    row,
+                    point,
+                    self.state.pending_attachments.len(),
+                    self.editor_column,
+                ) {
                     return Some(hit);
                 }
                 return Some(AIChatHit::FocusInput);
             }
             // Bottom toolbar strip (#27 layout):
             //   model pill | library | ⚡ speed | 📎 attach | ◻ stop / ↑ send
-            if point.y >= toolbar_top {
+            if point.y >= toolbar_top && !self.editor_column {
                 let footer = self.footer_layout(rect, input_rect, toolbar_top);
                 let streaming = self.is_streaming();
                 if (footer.model).contains(point) {
@@ -567,6 +572,11 @@ impl<'a> AIChatPlaceholder<'a> {
         rect: Rect,
         point: Point2D,
     ) -> Option<op_editor_core::ChatFooterButton> {
+        if self.editor_column {
+            return (!self.model_picker.open)
+                .then(|| super::ai_chat_pinned_composer::hover(self, rect, point))
+                .flatten();
+        }
         if self.floating_draft()
             && !self.model_picker.open
             && super::editor_composer_card::context_trigger(rect).contains(point)

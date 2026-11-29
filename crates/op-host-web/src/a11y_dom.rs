@@ -32,9 +32,9 @@ use op_editor_ui::accessibility_regions::{
     composer_context_a11y as context, composer_model_a11y as model, is_ascii_motion_focus,
     is_ascii_motion_text_focus, is_file_menu_id, is_gradient_picker_control,
     is_pinned_chat_header_control, is_rail_menu_root, is_team_roster_control, is_zoom_menu_id,
-    left_assets_a11y_ids as assets, scale_a11y_ids as scale, slides_a11y_ids as slides,
-    DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID, EDITOR_NAV_INPUT_ID, EDITOR_NAV_PANEL_ID,
-    FILE_MENU_ID, FILE_MENU_TRIGGER_ID, GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID,
+    left_assets_a11y_ids as assets, pinned_composer_footer_focus, scale_a11y_ids as scale,
+    slides_a11y_ids as slides, DASHBOARD_DIALOG_ID, DASHBOARD_TRIGGER_ID, EDITOR_NAV_INPUT_ID,
+    EDITOR_NAV_PANEL_ID, FILE_MENU_ID, FILE_MENU_TRIGGER_ID, GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID,
     MOVE_TOOLS_TRIGGER_ID, RUN_SETTINGS_DIALOG_ID, RUN_SETTINGS_SEARCH_ID, ZOOM_MENU_ID,
     ZOOM_TRIGGER_ID,
 };
@@ -260,6 +260,7 @@ impl A11yDomMirror {
             || is_search
             || model::owns_id(tree.focus.0)
             || context::owns_id(tree.focus.0)
+            || pinned_composer_footer_focus(tree)
             || is_rail_menu
             || focus_file
             || focus_zoom

@@ -341,11 +341,18 @@ pub(super) fn dispatch_a11y_dom_event(
         crate::dom_io::drain_pending_attachment_pick(inner);
         return;
     }
-    use op_editor_ui::accessibility_regions::{is_pinned_chat_header_control, is_team_roster_stop};
+    use op_editor_ui::accessibility_regions::{
+        is_pinned_chat_header_control, is_team_roster_stop, PINNED_COMPOSER_ACTION_ID,
+    };
     let state = b.host.editor_state();
     let pending_chat_tab = is_pinned_chat_header_control(node_id.0)
         && (state.chat.pending_new_chat || state.editor_ui.pending_close_chat_tab.is_some());
-    if handled && !is_focus && (is_team_roster_stop(node_id.0) || pending_chat_tab) {
+    if handled
+        && !is_focus
+        && (is_team_roster_stop(node_id.0)
+            || pending_chat_tab
+            || node_id.0 == PINNED_COMPOSER_ACTION_ID)
+    {
         drop(b);
         crate::web_chat::drain_chat_flags(inner);
         return;

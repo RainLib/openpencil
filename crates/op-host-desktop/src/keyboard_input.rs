@@ -48,6 +48,12 @@ impl DesktopApp {
             Key::Named(NamedKey::Space) => " ",
             _ => "",
         };
+        let pinned_footer_activation = matches!(navigation_key, "Enter" | " ")
+            && self
+                .host
+                .editor_state()
+                .editor_ui
+                .pinned_composer_action_focused;
         if self.host.apply_editor_navigation_key(
             navigation_key,
             "",
@@ -56,6 +62,9 @@ impl DesktopApp {
             false,
         ) == Some(true)
         {
+            if pinned_footer_activation && self.host.editor_state().chat.pending_send.is_some() {
+                self.launch_chat_if_pending();
+            }
             self.request_redraw(true);
             return;
         }

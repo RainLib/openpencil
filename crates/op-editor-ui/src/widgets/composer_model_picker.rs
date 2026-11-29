@@ -6,7 +6,6 @@ use op_editor_core::{host_ui_transitions, EditorState};
 
 use super::{hit_in_layout, walk_rows, PickerLayout, Row, SelectHit};
 use crate::widgets::chat_click_flow::apply_chat_hit;
-use crate::widgets::editor_composer_card::model_trigger;
 use crate::widgets::editor_navigation_host::NavigationHost;
 use crate::widgets::{AIChatHit, AIChatPlaceholder, PaintCx, Widget, TOP_BAR_HEIGHT};
 use crate::{Point2D, Rect};
@@ -44,7 +43,9 @@ pub(crate) fn popup_rect(dock: Rect, panel: &AIChatPlaceholder<'_>) -> Rect {
         &panel.state.available_models,
         panel.model_picker_input.text(),
     );
-    let trigger = model_trigger(dock);
+    let Some(trigger) = panel.composer_model_trigger(dock) else {
+        return Rect::ZERO;
+    };
     let width = dock.size.x.min(WIDTH);
     let right = trigger.origin.x + trigger.size.x;
     let bottom = trigger.origin.y - GAP;
@@ -52,8 +53,7 @@ pub(crate) fn popup_rect(dock: Rect, panel: &AIChatPlaceholder<'_>) -> Rect {
     Rect::xywh((right - width).max(dock.origin.x), bottom - h, width, h)
 }
 
-/// Only the compact editor entry has this focus domain. Home and the Agent
-/// sidebar keep their existing picker and don't acquire the composer caret.
+/// The professional editor's composer owns this focus domain, not Studio Home.
 pub fn owns_keyboard(state: &EditorState) -> bool {
     state.editor_ui.chat_model_picker.open && state.editor_ui.composer_model_focus.is_some()
 }
@@ -86,7 +86,7 @@ pub(crate) fn focus_search(state: &mut EditorState, now: u64) {
 }
 
 pub(crate) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, picker: Rect) {
-    if !panel.floating_draft() {
+    if !panel.uses_composer_picker() {
         super::paint_model_picker(
             cx,
             &panel.theme,
@@ -130,7 +130,7 @@ pub(crate) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, picker:
 impl AIChatPlaceholder<'_> {
     pub fn paint_with_model_child(&self, cx: &mut PaintCx<'_>, dock: Rect, width: f32) {
         self.paint(cx, dock);
-        if self.floating_draft() {
+        if self.uses_composer_picker() {
             if let Some(card) = self.model_picker_bounds(dock) {
                 let bands = Bands::new(card);
                 groups::paint_child(self, cx, bands, width);
@@ -155,7 +155,7 @@ pub(crate) fn child_contains(state: &EditorState, dock: Rect, width: f32, point:
         return false;
     }
     let panel = AIChatPlaceholder::from_editor(state);
-    panel.floating_draft()
+    panel.uses_composer_picker()
         && panel
             .model_picker_bounds(dock)
             .and_then(|card| {
@@ -201,7 +201,7 @@ pub(crate) fn hover(state: &mut EditorState, dock: Rect, width: f32, point: Poin
         return false;
     }
     let panel = AIChatPlaceholder::from_editor(state);
-    if !panel.floating_draft() {
+    if !panel.uses_composer_picker() {
         return false;
     }
     let Some(card) = panel.model_picker_bounds(dock) else {
@@ -255,7 +255,7 @@ pub(crate) fn press_child_or_dismiss(
         return false;
     }
     let panel = AIChatPlaceholder::from_editor(state);
-    if !panel.floating_draft() {
+    if !panel.uses_composer_picker() {
         return false;
     }
     let Some(card) = panel.model_picker_bounds(dock) else {
@@ -284,7 +284,7 @@ pub(crate) fn scroll(
         return None;
     }
     let panel = AIChatPlaceholder::from_editor(state);
-    if !panel.floating_draft() {
+    if !panel.uses_composer_picker() {
         return None;
     }
     let bands = Bands::new(panel.model_picker_bounds(dock)?);
@@ -357,7 +357,7 @@ pub(crate) fn key(
 ) -> Option<bool> {
     let focus = state.editor_ui.composer_model_focus?;
     let panel = AIChatPlaceholder::from_editor(state);
-    if !panel.floating_draft() {
+    if !panel.uses_composer_picker() {
         return None;
     }
     if !owns_keyboard(state) {
@@ -515,9 +515,12 @@ pub(crate) fn extend(
     dock: Rect,
     width: f32,
 ) {
-    if !panel.floating_draft() {
+    let Some(anchor) = panel
+        .composer_model_trigger(dock)
+        .filter(|_| panel.uses_composer_picker())
+    else {
         return;
-    }
+    };
     let Some(root_id) = tree.tree.as_ref().map(|tree| tree.root) else {
         return;
     };
@@ -537,13 +540,15 @@ pub(crate) fn extend(
     }
     root.set_children(children);
     let tr = |key| op_i18n::translate(panel.locale, key);
-    let mut trigger = node(Role::Button, tr("ai.chooseModel"), model_trigger(dock));
+    let mut trigger = node(Role::Button, tr("ai.chooseModel"), anchor);
     trigger.set_has_popup(HasPopup::Dialog);
     trigger.set_expanded(picker.is_some());
     trigger.add_action(Action::Click);
     trigger.add_action(Action::Focus);
     if let Some(model) = state.chat.selected_model_entry() {
         trigger.set_description(model.display_name.clone());
+    } else if panel.editor_column {
+        trigger.set_description(panel.label_no_models.as_str());
     }
     if picker.is_some() {
         trigger.push_controlled(NodeId(DIALOG));
@@ -634,7 +639,7 @@ pub(crate) fn host_action<H: NavigationHost>(
     };
     let state = host.navigation_state();
     let panel = AIChatPlaceholder::from_editor(state);
-    if !panel.floating_draft() {
+    if !panel.uses_composer_picker() || panel.composer_model_trigger(dock).is_none() {
         return Some(false);
     }
     let picker = panel.model_picker_bounds(dock).map(Bands::new);

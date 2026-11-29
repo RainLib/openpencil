@@ -1,3 +1,4 @@
+use super::ai_chat_pinned_composer as pinned;
 use crate::theme::Theme;
 use crate::widgets::ai_chat_chip_row::ChipRowLayout;
 pub(crate) use crate::widgets::ai_chat_panel_controls::chat_neutral_feedback_color;
@@ -133,6 +134,7 @@ pub struct AIChatPlaceholder<'a> {
     pub(super) floating_workbench: bool,
     /// Which bottom-toolbar chat control the cursor is over.
     pub footer_hover: Option<op_editor_core::ChatFooterButton>,
+    pub(super) action_focused: bool,
     /// Whether an image-generation profile is usable at all (the 🖼
     /// toggle paints disabled and routes to Settings when not).
     pub(crate) image_gen_available: bool,
@@ -272,6 +274,7 @@ impl<'a> AIChatPlaceholder<'a> {
             floating_workbench: workbench && fraction <= 0.0,
             header_hover: ui.chat_header_hover,
             footer_hover: ui.chat_footer_hover,
+            action_focused: ui.pinned_composer_action_focused,
             image_gen_available: ui.agent_settings.image_gen_available(),
             image_gen_enabled: ui.agent_settings.image_gen_enabled,
             header_pressed: match ui.pressed_button {
@@ -496,10 +499,16 @@ impl<'a> AIChatPlaceholder<'a> {
             )
         };
         crate::widgets::ai_chat_input_text::input_area_height(lines)
+            - f32::from(self.editor_column) * pinned::TEXT_TRIM
     }
 
     pub(crate) fn input_area_height_for_width(&self, panel_w: f32, panel_h: f32) -> f32 {
-        let input_w = (panel_w - PAD * 2.0).max(0.0);
+        let input_pad = if self.editor_column {
+            pinned::TEXT_INSET
+        } else {
+            PAD
+        };
+        let input_w = (panel_w - input_pad * 2.0).max(0.0);
         self.input_area_height_for_input_width(input_w, panel_h)
     }
 
@@ -589,7 +598,7 @@ impl<'a> AIChatPlaceholder<'a> {
     }
 
     pub(crate) fn model_picker_rect(&self, rect: Rect, input_rect: Rect) -> Rect {
-        if self.floating_draft() {
+        if self.uses_composer_picker() {
             return super::ai_chat_model_picker::composer::popup_rect(rect, self);
         }
         let height = crate::widgets::ai_chat_model_picker::picker_view_height(
@@ -643,19 +652,8 @@ impl<'a> AIChatPlaceholder<'a> {
         if (self.is_minimized_panel() && !self.composer_only) || !self.model_picker.open {
             return None;
         }
-        let input_rect = self.input_rect(rect);
-        Some(self.model_picker_rect(rect, input_rect))
-    }
-
-    /// Bounding rect of the footer's image-generation toggle, or `None`
-    /// when the row was too narrow to lay it out. Public so widget hosts
-    /// (and their press tests) can target the control without re-deriving
-    /// the footer geometry.
-    pub fn footer_image_gen_rect(&self, rect: Rect) -> Option<Rect> {
-        let input_rect = self.input_rect(rect);
-        let toolbar_top = input_rect.origin.y + INPUT_AREA_HEIGHT;
-        let footer = self.footer_layout(rect, input_rect, toolbar_top);
-        (footer.image_gen.size.x > 0.0).then_some(footer.image_gen)
+        let bounds = self.model_picker_rect(rect, self.input_rect(rect));
+        (!self.editor_column || (bounds.size.x > 0.0 && bounds.size.y > 0.0)).then_some(bounds)
     }
 
     /// Full composer height, including the focus-only header.
@@ -683,13 +681,17 @@ impl<'a> AIChatPlaceholder<'a> {
 
     pub fn input_rect(&self, rect: Rect) -> Rect {
         let input_h = self.input_height_for_rect(rect);
-        Rect {
-            origin: Point2D::new(
-                rect.origin.x + PAD,
-                rect.origin.y + rect.size.y - input_h + 1.0,
-            ),
-            size: Point2D::new(rect.size.x - PAD * 2.0, input_h),
-        }
+        let pad = if self.editor_column {
+            pinned::INPUT_INSET
+        } else {
+            PAD
+        };
+        Rect::xywh(
+            rect.origin.x + pad,
+            rect.origin.y + rect.size.y - input_h + 1.0,
+            rect.size.x - pad * 2.0,
+            input_h,
+        )
     }
 
     pub fn input_text_rect(&self, rect: Rect) -> Rect {
@@ -700,13 +702,13 @@ impl<'a> AIChatPlaceholder<'a> {
             return super::editor_composer_card::resting_inline_input(rect);
         }
         let input_block = self.input_rows_rect(rect);
-        Rect {
+        self.composer_text_rect(Rect {
             origin: Point2D::new(
                 input_block.origin.x,
                 input_block.origin.y + self.chip_row_h(),
             ),
             size: Point2D::new(input_block.size.x, self.input_area_height_for_rect(rect)),
-        }
+        })
     }
 }
 

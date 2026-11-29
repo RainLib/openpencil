@@ -174,22 +174,17 @@ fn cursor_move_tracks_chat_footer_buttons() {
     host.last_viewport_w = viewport_w;
     host.last_viewport_h = viewport_h;
     let chat_rect = host.ai_chat_rect(viewport_w, viewport_h).unwrap();
-    // Footer right cluster, laid out right-to-left from the panel edge:
-    // ⚡ speed | 📎 attach | ↑ send (the inert palette slot is gone). With
-    // PAD=16, a 28px send circle, 4px gaps and 24px icon buttons, the attach
-    // icon centres at `size.x - 60` (send centre ≈ -30). The input text must
-    // stay single-line at the panel's real inner width — a wrapped line adds
-    // 20px to the input area and shifts the whole footer band up.
-    let attach = Point2D::new(
-        chat_rect.origin.x + chat_rect.size.x - 60.0,
-        chat_rect.origin.y + chat_rect.size.y - 19.0,
+    // Plus stands alone on the left. Send is in the bottom-right circle.
+    let add = Point2D::new(
+        chat_rect.origin.x + 19.0,
+        chat_rect.origin.y + chat_rect.size.y - 20.5,
     );
     let send = Point2D::new(
-        chat_rect.origin.x + chat_rect.size.x - 28.0,
-        chat_rect.origin.y + chat_rect.size.y - 19.0,
+        chat_rect.origin.x + chat_rect.size.x - 21.0,
+        chat_rect.origin.y + chat_rect.size.y - 20.5,
     );
 
-    assert!(host.apply_cursor_move(attach.x, attach.y));
+    assert!(host.apply_cursor_move(add.x, add.y));
     assert_eq!(
         host.editor_state().editor_ui.chat_footer_hover,
         Some(op_editor_core::ChatFooterButton::AddAttachment)

@@ -25,6 +25,13 @@ pub(in crate::widgets) fn seed_available_model(s: &mut EditorState) {
         ));
 }
 
+/// Exercise the legacy toolbar still used outside the professional dock.
+pub(in crate::widgets) fn legacy_footer_panel(state: &EditorState) -> AIChatPlaceholder<'_> {
+    let mut panel = AIChatPlaceholder::from_editor(state);
+    panel.editor_column = false;
+    panel
+}
+
 // Shared paint-assertion infrastructure — also used by the
 // sibling `tests_transcript` module (split at the 800-line cap).
 #[derive(Default)]

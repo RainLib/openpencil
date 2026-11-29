@@ -108,6 +108,8 @@ pub(super) fn register_keyboard_listeners(
             let rail_menu_action = b.host.editor_rail_menu_active();
             let ui = &b.host.editor_state().editor_ui;
             let file_overlay_active = ui.home.dashboard.interactive() || ui.file_menu_open;
+            let pinned_footer_activation =
+                ui.pinned_composer_action_focused && matches!(key.as_str(), "Enter" | " ");
             use op_editor_ui::accessibility_regions::{
                 composer_context_a11y as context, composer_model_a11y as model,
             };
@@ -138,7 +140,10 @@ pub(super) fn register_keyboard_listeners(
                         .editor_ui
                         .pending_close_chat_tab
                         .is_some()
-                        || b.host.editor_state().chat.pending_new_chat)
+                        || b.host.editor_state().chat.pending_new_chat
+                        || pinned_footer_activation
+                            && (b.host.editor_state().chat.pending_send.is_some()
+                                || b.host.editor_state().chat.pending_stop_chat))
                 {
                     drop(b);
                     crate::web_chat::drain_chat_flags(&inner);

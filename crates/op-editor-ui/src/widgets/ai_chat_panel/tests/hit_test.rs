@@ -27,7 +27,7 @@ fn no_model_disables_send_hit() {
     // the rail's Agent tab. Elsewhere the chat is composer-only.
     s.editor_ui.enter_chat_tab();
     s.chat.set_input_text("design a login page");
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     // old→new: send circle is now 28px wide (FOOTER_CIRCLE_D) at right_edge-28; center is right_edge-14.
     let send_x = AI_CHAT_WIDTH - PAD - 15.0;
@@ -116,7 +116,7 @@ fn no_model_disables_model_picker_toggle() {
     // The expanded panel only exists where the conversation lives:
     // the rail's Agent tab. Elsewhere the chat is composer-only.
     s.editor_ui.enter_chat_tab();
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let p = Point2D::new(PAD + 8.0, toolbar_center_y());
 
@@ -131,7 +131,7 @@ fn hit_test_resolves_send_at_right() {
     s.editor_ui.enter_chat_tab();
     seed_available_model(&mut s);
     s.chat.set_input_text("design a login page");
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     // old→new: send circle center is at right_edge - 14 (28px diameter = FOOTER_CIRCLE_D).
     let send_x = AI_CHAT_WIDTH - PAD - 15.0;
@@ -148,7 +148,7 @@ fn hit_test_resolves_stop_at_right_while_streaming() {
     s.chat
         .messages
         .push(op_editor_core::ChatMessage::assistant_streaming());
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     // #42: stop shares the send slot — the circle toggles send↑ ↔ stop◻ in
     // place (center at right_edge - 15, same as `hit_test_resolves_send_at_right`).
@@ -188,7 +188,7 @@ fn streaming_attachment_button_is_consumed_without_opening_picker_like_ts() {
     s.chat
         .messages
         .push(op_editor_core::ChatMessage::assistant_streaming());
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let input = panel.input_rect(rect);
     let toolbar_top = input.origin.y + INPUT_AREA_HEIGHT;
@@ -211,7 +211,7 @@ fn hit_test_resolves_bottom_toolbar_actions() {
     s.editor_ui.enter_chat_tab();
     seed_available_model(&mut s);
     s.chat.set_input_text("design a login page");
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let y = toolbar_center_y();
     let input = panel.input_rect(rect);
@@ -254,7 +254,7 @@ fn footer_hover_maps_bottom_toolbar_actions() {
     s.editor_ui.enter_chat_tab();
     seed_available_model(&mut s);
     s.chat.set_input_text("design a login page");
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let y = toolbar_center_y();
     let input = panel.input_rect(rect);
@@ -314,7 +314,7 @@ fn footer_speed_chip_is_clickable_and_opens_parallel_agents_picker() {
     // the rail's Agent tab. Elsewhere the chat is composer-only.
     s.editor_ui.enter_chat_tab();
     seed_available_model(&mut s);
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let input = panel.input_rect(rect);
     let toolbar_top = input.origin.y + INPUT_AREA_HEIGHT;

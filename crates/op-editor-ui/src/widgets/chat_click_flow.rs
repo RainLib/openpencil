@@ -92,6 +92,7 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
         // Panel chrome that hit no control — blank press: blur every
         // input (the chat's own textarea included, DOM parity).
         AIChatHit::Inside => ChatClickStep::BlankPress,
+        AIChatHit::InactiveComposerControl => ChatClickStep::Clean,
         // Same shared entry point the Asset Center card uses.
         AIChatHit::ClearPinnedStyle => {
             if state.editor_ui.clear_pinned_style_guide() {
@@ -232,7 +233,7 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
         }
         AIChatHit::ToggleModelPicker => {
             use super::ai_chat_model_picker::composer;
-            let floating = super::AIChatPlaceholder::from_editor(state).floating_draft();
+            let compact = super::AIChatPlaceholder::from_editor(state).uses_composer_picker();
             let opening = state.editor_ui.toggle_chat_model_picker();
             if opening {
                 // The chat picker is a read-only view of models already saved
@@ -242,13 +243,13 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
                 // Close the parallel-agents picker when model picker opens.
                 state.editor_ui.close_parallel_agents_picker();
                 state.editor_ui.chat_model_picker_input.touch(now_ms);
-                if floating {
+                if compact {
                     // The search now owns input, but the draft keeps its
                     // caret and selection for Escape or choosing a model.
                     state.chat.focused = true;
                     composer::focus_search(state, now_ms);
                 }
-            } else if floating {
+            } else if compact {
                 state.chat.input.touch(now_ms);
             }
             ChatClickStep::ModelPickerToggled { opening }

@@ -78,6 +78,9 @@ pub const TOOLBAR_WIDGET_ID: u64 = 3000;
 pub const GOODIES_TRIGGER_ID: u64 = 42_100;
 pub const GOODIES_DIALOG_ID: u64 = 42_101;
 pub use crate::widgets::ai_chat_model_picker::composer as composer_model_a11y;
+pub use crate::widgets::ai_chat_pinned_composer::input::{
+    pinned_composer_footer_focus, ACTION_ID as PINNED_COMPOSER_ACTION_ID,
+};
 pub use crate::widgets::ai_chat_run_settings::accessibility::{
     ROOT_ID as RUN_SETTINGS_DIALOG_ID, SEARCH_ID as RUN_SETTINGS_SEARCH_ID,
     TRIGGER_ID as RUN_SETTINGS_TRIGGER_ID,
@@ -335,6 +338,7 @@ pub fn editor_tree_update(
                 );
                 composer_model_a11y::extend(&mut tree, &chat, state, rect, viewport_width);
                 composer_context_a11y::extend(&mut tree, &chat, rect);
+                crate::widgets::ai_chat_pinned_composer::input::extend(&mut tree, &chat, rect);
                 chat.append_inline_layers_to_access_tree(&mut tree, rect);
                 crate::widgets::ai_chat_workspace_header::extend(&mut tree, &chat, state, rect);
             }
@@ -493,7 +497,8 @@ pub fn editor_control_action<H: crate::widgets::slides_panel_accessibility::Host
         ai_chat_team_navigation as team, ai_chat_workspace_header as header,
         slides_panel_accessibility as slides,
     };
-    header::host_action(host, id, focus)
+    crate::widgets::ai_chat_pinned_composer::input::host_action(host, id, focus)
+        .or_else(|| header::host_action(host, id, focus))
         .or_else(|| composer_context_a11y::host_action(host, id, focus))
         .or_else(|| composer_model_a11y::host_action(host, id, focus))
         .or_else(|| team::host_action(host, chat_owner, id, focus))

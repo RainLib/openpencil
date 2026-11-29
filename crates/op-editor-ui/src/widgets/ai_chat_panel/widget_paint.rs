@@ -5,6 +5,7 @@
 //! cap; layout + geometry stay on the spine.
 
 use super::*;
+use crate::Color;
 
 impl<'a> Widget for AIChatPlaceholder<'a> {
     fn id(&self) -> WidgetId {
@@ -68,8 +69,23 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
             // The rail already owns the body's outer clip and stroke.
             // Only the detached composer needs its own outline here.
             cx.backend.fill_round_rect(body, radius, fill);
-            cx.backend.fill_round_rect(footer, radius, fill);
-            cx.backend.stroke_round_rect(footer, radius, stroke, 1.0);
+            let footer_fill = if self.theme.background.r < 0.5 {
+                Color::rgb_u8(39, 39, 42)
+            } else {
+                fill
+            };
+            cx.backend.fill_round_rect(footer, radius, footer_fill);
+            cx.backend.stroke_round_rect(
+                Rect::xywh(
+                    footer.origin.x + 0.5,
+                    footer.origin.y + 0.5,
+                    (footer.size.x - 1.0).max(0.0),
+                    (footer.size.y - 1.0).max(0.0),
+                ),
+                radius - 0.5,
+                stroke,
+                1.0,
+            );
         } else if self.column_pinned {
             cx.backend.fill_rect(rect, self.theme.card);
         } else {
@@ -317,14 +333,7 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
         // Above everything else in the input block: the chips describe the
         // next turn and what it is aimed at, not the turn's content.
         crate::widgets::ai_chat_chip_row::paint_chip_row(cx, &self.theme, self, rows_rect);
-        let chip_row_h = self.chip_row_h();
-        let input_rect = Rect {
-            origin: Point2D::new(rect.origin.x + PAD, sep_y + 1.0 + notice_h + chip_row_h),
-            size: Point2D::new(
-                rect.size.x - PAD * 2.0,
-                self.input_area_height_for_rect(rect),
-            ),
-        };
+        let input_rect = self.input_text_rect(rect);
         let input_area_h = input_rect.size.y;
 
         if self.state.has_inline_layer_context() {
@@ -333,7 +342,7 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
                 self,
                 cx,
                 inline::sidebar_input(input_rect),
-                self.state.focused,
+                self.state.focused && !(self.editor_column && self.model_picker.open),
             );
         } else {
             crate::widgets::ai_chat_input_text::paint_input_text_area(
@@ -342,9 +351,17 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
                 self.state,
                 input_rect,
                 input_area_h,
-                self.state.focused.then_some(self.now_ms),
-                &self.label_input_placeholder,
+                (self.state.focused && !(self.editor_column && self.model_picker.open))
+                    .then_some(self.now_ms),
+                if self.editor_column {
+                    ""
+                } else {
+                    &self.label_input_placeholder
+                },
             );
+            if self.editor_column {
+                pinned::paint_placeholder(self, cx, input_rect);
+            }
         }
 
         // Staged-attachment strip — between the textarea and the
@@ -352,10 +369,13 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
         let attach_h = self.attachment_row_h();
         if attach_h > 0.0 {
             let attach_rect = Rect {
-                origin: Point2D::new(input_rect.origin.x, input_rect.origin.y + input_area_h),
-                size: Point2D::new(input_rect.size.x, attach_h),
+                origin: Point2D::new(
+                    input_block_rect.origin.x,
+                    input_rect.origin.y + input_area_h,
+                ),
+                size: Point2D::new(input_block_rect.size.x, attach_h),
             };
-            paint_attachment_row(cx, &self.theme, attach_rect, self.state);
+            paint_attachment_row(cx, &self.theme, attach_rect, self.state, self.editor_column);
         }
 
         // Bottom toolbar (#27) — single row:
@@ -367,11 +387,17 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
         let send_active = can_use_model
             && (!self.state.input.effective_text().trim().is_empty()
                 || !self.state.pending_attachments.is_empty());
-        paint_bottom_toolbar(cx, self, &footer, toolbar_center_y, streaming, send_active);
+        let pinned_footer = pinned::footer(self, rect);
+        if let Some(row) = pinned_footer {
+            pinned::paint(self, cx, row);
+        } else if !self.editor_column {
+            paint_bottom_toolbar(cx, self, &footer, toolbar_center_y, streaming, send_active);
+        }
 
         // Model-picker dropdown paints above other panel content.
         if self.editor_column {
             super::super::ai_chat_workspace_header::paint_overlay(self, cx, rect);
+            super::super::composer_context_menu::paint(self, cx, rect);
         }
         self.paint_model_picker_overlay(cx, rect);
 
@@ -379,11 +405,15 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
             Some(op_editor_core::ChatFooterButton::SpeedChip)
                 if !self.parallel_agents_picker_open =>
             {
-                Some((footer.speed, "ai.team.runSettings"))
+                Some((
+                    pinned_footer.map_or(footer.speed, |row| row.run),
+                    "ai.team.runSettings",
+                ))
             }
-            Some(op_editor_core::ChatFooterButton::Stop) if streaming => {
-                Some((footer.stop, "ai.team.stopAll"))
-            }
+            Some(op_editor_core::ChatFooterButton::Stop) if streaming => Some((
+                pinned_footer.map_or(footer.stop, |row| row.action),
+                "ai.team.stopAll",
+            )),
             _ => None,
         };
         if let Some((anchor, label)) = team_tooltip {
@@ -413,7 +443,8 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
         // set to right now" is actually answered. Painted last, above the
         // input block it hangs over, and clamped to the panel so a narrow
         // panel doesn't push the label off its own edge.
-        if self.footer_hover == Some(op_editor_core::ChatFooterButton::ThinkingMode)
+        if !self.editor_column
+            && self.footer_hover == Some(op_editor_core::ChatFooterButton::ThinkingMode)
             && footer.thinking.size.x > 0.0
         {
             let label = op_i18n::translate(
@@ -436,7 +467,8 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
         // Image-gen toggle tooltip — same contract as the thinking toggle's:
         // a bare glyph whose meaning the tooltip spells out. Unconfigured
         // points at setup; configured names the control.
-        if self.footer_hover == Some(op_editor_core::ChatFooterButton::ImageGen)
+        if !self.editor_column
+            && self.footer_hover == Some(op_editor_core::ChatFooterButton::ImageGen)
             && footer.image_gen.size.x > 0.0
         {
             let key = if self.image_gen_available {

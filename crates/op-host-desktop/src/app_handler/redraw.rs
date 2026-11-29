@@ -126,6 +126,7 @@ impl DesktopApp {
         // screen reader back into host state before painting, so a
         // Focus / activation reflects in this frame.
         let mut file_action_overlay = false;
+        let mut pinned_chat_action = false;
         if let Some(a11y) = self.a11y.as_mut() {
             let actions = a11y.drain_actions();
             for action in actions {
@@ -140,6 +141,9 @@ impl DesktopApp {
                 if self.host.apply_a11y_action(action.target, action.is_focus) {
                     self.redraw_dirty = true;
                     file_action_overlay |= file_action_target;
+                    pinned_chat_action |= !action.is_focus
+                        && action.target
+                            == op_editor_ui::accessibility_regions::PINNED_COMPOSER_ACTION_ID;
                 }
             }
         }
@@ -168,6 +172,12 @@ impl DesktopApp {
             self.redraw_dirty = true;
         }
         if self.drain_stop_team_members() {
+            self.redraw_dirty = true;
+        }
+        if pinned_chat_action
+            && self.host.editor_state().chat.pending_send.is_some()
+            && self.launch_chat_if_pending()
+        {
             self.redraw_dirty = true;
         }
         // Pump in-flight AI chat deltas into this frame. The deltas

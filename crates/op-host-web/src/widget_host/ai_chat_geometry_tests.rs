@@ -69,6 +69,121 @@ fn floating_maximize_flag_cannot_change_pinned_chat_geometry() {
 }
 
 #[test]
+fn pinned_footer_context_and_model_reuse_the_real_draft_at_820() {
+    use op_editor_core::{chat::ChatAttachment, Locale};
+    use op_editor_ui::accessibility_regions::{
+        composer_context_a11y as context, composer_model_a11y as model, PINNED_CHAT_EXPAND_ID,
+        PINNED_COMPOSER_ACTION_ID,
+    };
+    use op_editor_ui::widgets::{editor_navigation_host::NavigationHost, AIChatPlaceholder};
+    let (w, h) = (820.0, 900.0);
+    let mut host = WidgetHost::new();
+    let state = &mut host.editor_state;
+    state.editor_ui.enter_chat_tab();
+    state.editor_ui.locale = Locale::EnUs;
+    state.chat.set_input_text("BeforeAfter");
+    state.chat.focus_input_at_end(0);
+    state.chat.move_draft_caret_to(6, false, 0);
+    assert!(state.chat.add_attachment(ChatAttachment {
+        name: "local-ref.txt".into(),
+        media_type: "text/plain".into(),
+        data: vec![1],
+    }));
+    let instance = state.chat.instance_id();
+    let dock = host.ai_chat_rect(w, h).unwrap();
+    let tree = host.accessibility_tree_update(w, h);
+    let plus = tree
+        .nodes
+        .iter()
+        .find(|(id, _)| id.0 == context::TRIGGER)
+        .unwrap()
+        .1
+        .bounds()
+        .unwrap();
+    assert_eq!(
+        [plus.x0, plus.y0, plus.x1, plus.y1],
+        [15.0, 859.5, 39.0, 883.5]
+    );
+    assert!(host.apply_press(27.0, 871.5, w, h));
+    assert!(context::open(&host.editor_state));
+    assert!(!host.editor_state.chat.pending_attachment_pick);
+    let tree = host.accessibility_tree_update(w, h);
+    for (label, disabled) in [("Choose a style", false), ("Pick a skill", true)] {
+        let node = tree
+            .nodes
+            .iter()
+            .find(|(_, node)| node.label() == Some(label))
+            .unwrap();
+        assert_eq!(node.1.is_disabled(), disabled);
+    }
+    let attachment = tree
+        .nodes
+        .iter()
+        .find(|(_, n)| n.label() == Some("Add image or file"))
+        .unwrap()
+        .0;
+    assert!(host.apply_a11y_action(attachment.0, false));
+    assert!(std::mem::take(
+        &mut host.editor_state.chat.pending_attachment_pick
+    ));
+    assert_eq!(host.editor_state.chat.input.caret(), 6);
+
+    assert!(host.apply_a11y_action(PINNED_CHAT_EXPAND_ID, false));
+    let expanded = host.ai_chat_rect(w, h).unwrap();
+    assert!(expanded.size.x > dock.size.x);
+    let tree = host.accessibility_tree_update(w, h);
+    assert_eq!(
+        tree.nodes
+            .iter()
+            .find(|(id, _)| id.0 == context::TRIGGER)
+            .unwrap()
+            .1
+            .bounds(),
+        Some(plus)
+    );
+    assert!(tree
+        .nodes
+        .iter()
+        .find(|(id, _)| id.0 == PINNED_COMPOSER_ACTION_ID)
+        .unwrap()
+        .1
+        .is_disabled());
+    assert!(!host.apply_a11y_action(PINNED_COMPOSER_ACTION_ID, false));
+    assert!(host.apply_a11y_action(model::TRIGGER, false));
+    let tree = host.accessibility_tree_update(w, h);
+    assert_eq!(tree.focus.0, model::SEARCH);
+    assert_eq!(
+        tree.nodes
+            .iter()
+            .find(|(id, _)| id.0 == model::TRIGGER)
+            .unwrap()
+            .1
+            .description(),
+        Some("No models connected")
+    );
+    assert!(host.apply_paste_text("does not belong in the draft"));
+    assert_eq!(host.editor_state.chat.input.text(), "BeforeAfter");
+    assert_eq!(
+        host.apply_editor_navigation_key("Escape", "Escape", None, (false, false, false), true),
+        Some(true)
+    );
+    // Browser IME commits use the same paste route.
+    assert!(host.apply_paste_text("雪"));
+    assert_eq!(host.editor_state.chat.input.text(), "Before雪After");
+    let text = AIChatPlaceholder::from_editor(&host.editor_state).input_text_rect(expanded);
+    assert!(host.apply_press(
+        expanded.origin.x + 28.0,
+        text.origin.y + text.size.y + 12.0,
+        w,
+        h
+    ));
+    assert!(host.editor_state.chat.pending_attachments.is_empty());
+    assert_eq!(host.editor_state.chat.instance_id(), instance);
+    assert!(host.editor_state.chat.pending_send.is_none());
+    assert!(host.editor_state.chat.messages.is_empty());
+}
+
+#[test]
 fn pinned_chat_has_identical_bounds_and_focus_for_keyboard_and_accesskit() {
     use op_editor_ui::accessibility_regions::{PINNED_CHAT_EXPAND_ID, PINNED_CHAT_SESSIONS_ID};
     let mut host = WidgetHost::new();

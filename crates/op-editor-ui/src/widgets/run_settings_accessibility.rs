@@ -183,7 +183,7 @@ pub(crate) fn extend(
     viewport: (f32, f32),
     now: u64,
 ) {
-    let Some(trigger) = layout::trigger(state, composer) else {
+    let Some((trigger, enabled)) = layout::trigger_bounds(state, composer) else {
         return;
     };
     let Some(window) = tree.tree.as_ref().map(|tree| tree.root) else {
@@ -206,12 +206,12 @@ pub(crate) fn extend(
     let row = Row {
         control: Control::Trigger,
         rect: trigger,
-        enabled: true,
+        enabled,
     };
     tree.nodes
         .push((NodeId(TRIGGER_ID), control(state, row, trigger, None)));
     let Some(layout) = layout else {
-        if state.editor_ui.run_settings.focus == Some(Control::Trigger) {
+        if enabled && state.editor_ui.run_settings.focus == Some(Control::Trigger) {
             tree.focus = NodeId(TRIGGER_ID);
         }
         return;
@@ -294,6 +294,9 @@ pub fn action(
         if !is_focus {
             activate(state, control, now);
         } else if !super::visible(state) {
+            if super::super::ai_chat_pinned_composer::pinned(state) {
+                state.chat.focused = false;
+            }
             set_focus(state, control, now);
         }
         state.editor_ui.run_settings.keyboard_focus = true;

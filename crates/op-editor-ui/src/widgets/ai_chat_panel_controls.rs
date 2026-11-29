@@ -22,6 +22,19 @@ use crate::widgets::PaintCx;
 use crate::{Color, Point2D, Rect, TextLayout};
 use op_editor_core::chat::ChatState;
 
+impl super::AIChatPlaceholder<'_> {
+    /// The legacy direct image toggle has no target in the pinned footer.
+    pub fn footer_image_gen_rect(&self, rect: Rect) -> Option<Rect> {
+        if self.editor_column {
+            return None;
+        }
+        let input = self.input_rect(rect);
+        let toolbar_y = input.origin.y + super::ai_chat_panel::INPUT_AREA_HEIGHT;
+        let target = self.footer_layout(rect, input, toolbar_y).image_gen;
+        (target.size.x > 0.0).then_some(target)
+    }
+}
+
 /// Height of the staged-attachment strip — shown only when at least
 /// one attachment is staged.
 pub const ATTACHMENT_ROW_HEIGHT: f32 = 28.0;
@@ -35,20 +48,26 @@ const ATTACH_CHIP_W: f32 = 80.0;
 /// Rects for each staged-attachment chip within the attachment row.
 /// A chip that would overflow the row is not laid out — but the row
 /// is sized so the per-turn cap of four always fits.
-pub(crate) fn attachment_chip_rects(row_rect: Rect, count: usize) -> Vec<Rect> {
+pub(crate) fn attachment_chip_rects(row_rect: Rect, count: usize, fit_all: bool) -> Vec<Rect> {
     let y = row_rect.origin.y + (ATTACHMENT_ROW_HEIGHT - CHIP_H) / 2.0;
     let right_edge = row_rect.origin.x + row_rect.size.x;
     let mut rects = Vec::with_capacity(count);
     let mut x = row_rect.origin.x;
+    let width = if fit_all && count > 0 {
+        ((row_rect.size.x - GAP * count.saturating_sub(1) as f32) / count as f32)
+            .clamp(0.0, ATTACH_CHIP_W)
+    } else {
+        ATTACH_CHIP_W
+    };
     for _ in 0..count {
-        if x + ATTACH_CHIP_W > right_edge {
+        if width <= 0.0 || !fit_all && x + width > right_edge {
             break;
         }
         rects.push(Rect {
             origin: Point2D::new(x, y),
-            size: Point2D::new(ATTACH_CHIP_W, CHIP_H),
+            size: Point2D::new(width, CHIP_H),
         });
-        x += ATTACH_CHIP_W + GAP;
+        x += width + GAP;
     }
     rects
 }
@@ -59,8 +78,9 @@ pub fn attachment_row_hit(
     row_rect: Rect,
     point: Point2D,
     attachment_count: usize,
+    fit_all: bool,
 ) -> Option<AIChatHit> {
-    for (i, chip) in attachment_chip_rects(row_rect, attachment_count)
+    for (i, chip) in attachment_chip_rects(row_rect, attachment_count, fit_all)
         .iter()
         .enumerate()
     {
@@ -91,14 +111,25 @@ pub fn paint_attachment_row(
     theme: &Theme,
     row_rect: Rect,
     state: &ChatState,
+    fit_all: bool,
 ) {
-    let rects = attachment_chip_rects(row_rect, state.pending_attachments.len());
+    let rects = attachment_chip_rects(row_rect, state.pending_attachments.len(), fit_all);
     for (chip, att) in rects.iter().zip(state.pending_attachments.iter()) {
         cx.backend.fill_round_rect(*chip, 6.0, theme.muted);
         cx.backend.stroke_round_rect(*chip, 6.0, theme.border, 1.0);
         let cy = chip.origin.y + chip.size.y / 2.0;
+        let name = if fit_all {
+            super::ai_chat_panel_footer::fit_footer_label(
+                cx.backend,
+                &att.name,
+                11.0,
+                (chip.size.x - 26.0).max(0.0),
+            )
+        } else {
+            truncate_name(&att.name)
+        };
         let name = TextLayout::single_run(
-            &truncate_name(&att.name),
+            &name,
             "system-ui",
             11.0,
             (theme.foreground).to_jian(),
@@ -169,7 +200,7 @@ mod tests {
         // The per-turn cap is four; every chip must lie within the
         // ~348 px strip so none is hidden / un-removable.
         let r = strip(ATTACHMENT_ROW_HEIGHT);
-        let rects = attachment_chip_rects(r, 4);
+        let rects = attachment_chip_rects(r, 4, false);
         assert_eq!(rects.len(), 4);
         for chip in &rects {
             assert!(chip.origin.x + chip.size.x <= r.origin.x + r.size.x);
@@ -179,12 +210,12 @@ mod tests {
     #[test]
     fn attachment_row_hit_resolves_chip_index() {
         let r = strip(ATTACHMENT_ROW_HEIGHT);
-        let rects = attachment_chip_rects(r, 4);
+        let rects = attachment_chip_rects(r, 4, false);
         // Click the third chip.
         let third = rects[2];
         let p = Point2D::new(third.origin.x + 10.0, third.origin.y + third.size.y / 2.0);
         assert_eq!(
-            attachment_row_hit(r, p, 4),
+            attachment_row_hit(r, p, 4, false),
             Some(AIChatHit::RemoveAttachment(2))
         );
     }

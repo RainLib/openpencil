@@ -130,6 +130,7 @@ impl Default for EditorUiState {
             chat_model_picker: jian_widgets::components::select::SelectState::default(),
             composer_context_focus: Default::default(),
             composer_model_focus: None,
+            pinned_composer_action_focused: false,
             chat_model_picker_input: jian_core::text_input::TextInputState::default(),
             chat_design_block_hover: None,
             chat_example_hover: None,

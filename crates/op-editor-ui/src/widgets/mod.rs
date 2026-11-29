@@ -398,6 +398,7 @@ pub(crate) mod ai_chat_transcript_text;
 pub(crate) mod ai_chat_transcript_tools;
 mod ai_chat_workspace_copy;
 pub(crate) mod ai_chat_workspace_header;
+pub(crate) mod ai_chat_pinned_composer;
 mod ai_chat_workspace_welcome;
 pub mod align_toolbar;
 pub mod color_picker;

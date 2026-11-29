@@ -193,12 +193,22 @@ pub(super) fn paint_trigger(
 ) {
     use super::icons::{draw_icon, Icon};
     let theme = &chat.theme;
-    if hot {
+    let disabled = chat.editor_column && chat.is_streaming();
+    let ink = if disabled {
+        theme.muted_foreground.with_alpha(0.45)
+    } else {
+        theme.muted_foreground
+    };
+    if hot && !disabled {
         cx.backend.fill_round_rect(
             rect,
             8.0,
             theme.button_hover.with_alpha(theme.button_hover.a * 1.5),
         );
+    }
+    if !disabled && chat.editor_column && chat.run_trigger_hot && !chat.parallel_agents_picker_open
+    {
+        cx.backend.stroke_round_rect(rect, 8.0, theme.ring, 1.0);
     }
     let count = chat.state.agent_team_size;
     let x = rect.origin.x + if count <= 1 { 6.0 } else { 3.0 };
@@ -208,7 +218,7 @@ pub(super) fn paint_trigger(
         Icon::Rocket,
         Point2D::new(x, mid - 7.0),
         14.0,
-        theme.muted_foreground,
+        ink,
         1.3,
     );
     if count > 1 {
@@ -216,7 +226,7 @@ pub(super) fn paint_trigger(
             cx,
             &count.to_string(),
             10.0,
-            theme.muted_foreground,
+            ink,
             rect.origin.x + 19.0,
             mid + 3.5,
         );

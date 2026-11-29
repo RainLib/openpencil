@@ -15,7 +15,7 @@ fn bottom_toolbar_layout_send_is_rightmost_circle() {
     // The expanded panel only exists where the conversation lives:
     // the rail's Agent tab. Elsewhere the chat is composer-only.
     s.editor_ui.enter_chat_tab();
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let input = panel.input_rect(rect);
     let toolbar_top = input.origin.y + INPUT_AREA_HEIGHT;
@@ -46,7 +46,7 @@ fn bottom_toolbar_layout_model_pill_is_leftmost() {
     // The expanded panel only exists where the conversation lives:
     // the rail's Agent tab. Elsewhere the chat is composer-only.
     s.editor_ui.enter_chat_tab();
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let input = panel.input_rect(rect);
     let toolbar_top = input.origin.y + INPUT_AREA_HEIGHT;
@@ -84,7 +84,7 @@ fn bottom_toolbar_layout_order_is_model_prompt_speed_attach_send() {
     // The expanded panel only exists where the conversation lives:
     // the rail's Agent tab. Elsewhere the chat is composer-only.
     s.editor_ui.enter_chat_tab();
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let input = panel.input_rect(rect);
     let toolbar_top = input.origin.y + INPUT_AREA_HEIGHT;
@@ -126,7 +126,7 @@ fn bottom_toolbar_min_width_rects_do_not_overlap() {
     // The expanded panel only exists where the conversation lives:
     // the rail's Agent tab. Elsewhere the chat is composer-only.
     s.editor_ui.enter_chat_tab();
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_MIN_WIDTH, AI_CHAT_HEIGHT);
     let input = panel.input_rect(rect);
     let footer = panel.footer_layout(rect, input, input.origin.y + INPUT_AREA_HEIGHT);
@@ -158,7 +158,7 @@ fn hit_test_stop_circle_only_active_while_streaming() {
     s.chat
         .messages
         .push(op_editor_core::ChatMessage::assistant_streaming());
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let input = panel.input_rect(rect);
     let toolbar_top = input.origin.y + INPUT_AREA_HEIGHT;
@@ -174,7 +174,7 @@ fn hit_test_stop_circle_only_active_while_streaming() {
     let mut s2 = EditorState::new();
     seed_available_model(&mut s2);
     s2.chat.set_input_text("design");
-    let panel2 = AIChatPlaceholder::from_editor(&s2);
+    let panel2 = legacy_footer_panel(&s2);
     // #42: the stop slot is the Send button while idle (stop shares it), so the
     // same point resolves to Send — never Stop.
     assert_ne!(
@@ -211,7 +211,7 @@ fn clicking_speed_chip_opens_parallel_agents_picker() {
     // the rail's Agent tab. Elsewhere the chat is composer-only.
     s.editor_ui.enter_chat_tab();
     seed_available_model(&mut s);
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let input = panel.input_rect(rect);
     let toolbar_top = input.origin.y + INPUT_AREA_HEIGHT;
@@ -274,7 +274,7 @@ fn header_collapse_chevron_area_resolves_toggle_collapse() {
 
 /// The footer as laid out for a default-size panel.
 fn default_footer(s: &EditorState) -> (AIChatPlaceholder<'_>, Rect, FooterLayout) {
-    let panel = AIChatPlaceholder::from_editor(s);
+    let panel = legacy_footer_panel(s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
     let input = panel.input_rect(rect);
     let toolbar_top = input.origin.y + INPUT_AREA_HEIGHT;
@@ -322,7 +322,7 @@ fn thinking_toggle_is_dropped_before_the_model_pill_becomes_unreadable() {
     // The expanded panel only exists where the conversation lives:
     // the rail's Agent tab. Elsewhere the chat is composer-only.
     s.editor_ui.enter_chat_tab();
-    let panel = AIChatPlaceholder::from_editor(&s);
+    let panel = legacy_footer_panel(&s);
     let footer_at = |w: f32| {
         let rect = Rect::xywh(0.0, 0.0, w, AI_CHAT_HEIGHT);
         let input = panel.input_rect(rect);
@@ -466,7 +466,7 @@ fn hovering_the_thinking_toggle_names_the_mode_it_is_in() {
         s.editor_ui.locale = op_editor_core::Locale::EnUs;
         s.chat.thinking_mode = mode;
         s.editor_ui.chat_footer_hover = Some(op_editor_core::ChatFooterButton::ThinkingMode);
-        let panel = AIChatPlaceholder::from_editor(&s);
+        let panel = legacy_footer_panel(&s);
         let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
         let mut backend = PanelPaintBackend::default();
         let mut cx = PaintCx {

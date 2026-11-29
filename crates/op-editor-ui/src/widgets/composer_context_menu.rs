@@ -1,13 +1,12 @@
-//! Anchored Add to context menu for the professional editor's floating draft.
+//! Anchored Add to context menu for the professional editor's drafts.
 //! Shared geometry, actions and AX nodes keep the canvas and both hosts aligned.
 
-use accesskit::{Action, HasPopup, Node, NodeId, Role, TreeUpdate};
+use accesskit::{Action, HasPopup, Node, NodeId, Role, Toggled, TreeUpdate};
 use op_editor_core::editor_ui_state::{pickers::ComposerContextFocus as Focus, AssetCenterFocus};
 use op_editor_core::{AssetCenterTab, ChatFooterButton, EditorState, Locale};
 use op_i18n::translate;
 
 use super::chat_click_flow::apply_chat_hit;
-use super::editor_composer_card::context_trigger;
 use super::editor_navigation_host::NavigationHost;
 use super::icons::{draw_icon, Icon};
 use super::{AIChatHit, AIChatPlaceholder, PaintCx};
@@ -18,7 +17,6 @@ const INSET: f32 = 5.0; // 1 px border and 4 px content padding.
 const GAP: f32 = 4.0;
 const HEADING_H: f32 = 27.0;
 const ROW_H: f32 = 28.0;
-const HEIGHT: f32 = 2.0 * INSET + HEADING_H + 4.0 * ROW_H;
 
 // Independent AX namespace within JavaScript's exact integer range.
 const ID: u64 = 0x000D_0000_0000_0000;
@@ -32,22 +30,55 @@ enum Item {
     Workspace,
     Style,
     Skill,
+    Prompts,
+    Thinking,
+    Images,
 }
-const ITEMS: [Item; 4] = [Item::Attachment, Item::Workspace, Item::Style, Item::Skill];
-const ENABLED: [usize; 2] = [0, 2];
+const ITEMS: [Item; 7] = [
+    Item::Attachment,
+    Item::Workspace,
+    Item::Style,
+    Item::Skill,
+    Item::Prompts,
+    Item::Thinking,
+    Item::Images,
+];
 
 impl Item {
-    fn label(self, locale: Locale) -> &'static str {
+    fn label(self, panel: &AIChatPlaceholder<'_>) -> &'static str {
         translate(
-            locale,
+            panel.locale,
             match self {
                 Self::Attachment => "ai.context.attachment",
                 Self::Workspace => "ai.context.workspace",
                 Self::Style => "ai.context.style",
                 Self::Skill => "ai.context.skill",
+                Self::Prompts => "promptCenter.title",
+                Self::Thinking => {
+                    super::ai_chat_thinking_toggle::thinking_tooltip_key(panel.state.thinking_mode)
+                }
+                Self::Images if panel.image_gen_available => "collab.chat.imageGenName",
+                Self::Images => "collab.chat.imageGenConfigure",
             },
         )
     }
+
+    fn enabled(self, panel: &AIChatPlaceholder<'_>) -> bool {
+        match self {
+            Self::Workspace | Self::Skill => false,
+            Self::Attachment => !panel.editor_column || !panel.is_streaming(),
+            _ => true,
+        }
+    }
+
+    fn toggled(self, panel: &AIChatPlaceholder<'_>) -> Option<bool> {
+        (matches!(self, Self::Images) && panel.image_gen_available)
+            .then_some(panel.image_gen_enabled)
+    }
+}
+
+fn items(panel: &AIChatPlaceholder<'_>) -> &'static [Item] {
+    &ITEMS[..if panel.editor_column { ITEMS.len() } else { 4 }]
 }
 
 fn title(locale: Locale) -> &'static str {
@@ -66,14 +97,19 @@ pub fn open(state: &EditorState) -> bool {
     state.editor_ui.composer_context_focus.open()
 }
 
-fn popup(dock: Rect) -> Rect {
-    let anchor = context_trigger(dock);
+fn popup_at(dock: Rect, anchor: Rect, len: usize) -> Rect {
+    let height = 2.0 * INSET + HEADING_H + len as f32 * ROW_H;
     Rect::xywh(
         anchor.origin.x,
-        (anchor.origin.y - GAP - HEIGHT).max(0.0),
+        (anchor.origin.y - GAP - height).max(0.0),
         WIDTH.min(dock.size.x - 2.0 * (anchor.origin.x - dock.origin.x)),
-        HEIGHT,
+        height,
     )
+}
+
+#[cfg(test)]
+fn popup(dock: Rect) -> Rect {
+    popup_at(dock, super::editor_composer_card::context_trigger(dock), 4)
 }
 
 fn row(menu: Rect, index: usize) -> Rect {
@@ -85,8 +121,8 @@ fn row(menu: Rect, index: usize) -> Rect {
     )
 }
 
-fn item_at(menu: Rect, point: Point2D) -> Option<usize> {
-    (0..ITEMS.len()).find(|&i| row(menu, i).contains(point))
+fn item_at(menu: Rect, point: Point2D, len: usize) -> Option<usize> {
+    (0..len).find(|&i| row(menu, i).contains(point))
 }
 
 fn dismiss(state: &mut EditorState, now: u64) {
@@ -105,11 +141,16 @@ pub(super) fn toggle(state: &mut EditorState, keyboard: bool, now: u64) {
     state.editor_ui.close_chat_model_picker();
     state.editor_ui.close_parallel_agents_picker();
     state.chat.focused = false;
-    state.editor_ui.composer_context_focus = Focus::Menu(keyboard.then_some(ENABLED[0]));
+    let panel = AIChatPlaceholder::from_editor(state);
+    let first = keyboard
+        .then(|| items(&panel).iter().position(|item| item.enabled(&panel)))
+        .flatten();
+    state.editor_ui.composer_context_focus = Focus::Menu(first);
 }
 
 fn activate(state: &mut EditorState, index: usize, now: u64) {
-    match ITEMS.get(index) {
+    let panel = AIChatPlaceholder::from_editor(state);
+    match items(&panel).get(index).filter(|item| item.enabled(&panel)) {
         Some(Item::Attachment) => {
             dismiss(state, now);
             apply_chat_hit(state, AIChatHit::AddAttachment, now);
@@ -124,25 +165,44 @@ fn activate(state: &mut EditorState, index: usize, now: u64) {
             goodies.chrome_focus = AssetCenterFocus::Tab(AssetCenterTab::Styles);
             crate::web_style_guides::request_on_use();
         }
+        Some(Item::Prompts) => {
+            state.editor_ui.composer_context_focus = Focus::Closed;
+            apply_chat_hit(state, AIChatHit::OpenPromptCenter, now);
+        }
+        Some(Item::Thinking | Item::Images) => {
+            let hit = if matches!(ITEMS[index], Item::Thinking) {
+                AIChatHit::CycleThinking
+            } else {
+                AIChatHit::ToggleImageGen
+            };
+            dismiss(state, now);
+            apply_chat_hit(state, hit, now);
+        }
         Some(Item::Workspace | Item::Skill) | None => {}
     }
 }
 
 pub(super) fn press(state: &mut EditorState, dock: Rect, point: Point2D, now: u64) -> bool {
-    let on_trigger = context_trigger(dock).contains(point);
-    if !on_trigger && !open(state) {
+    if !open(state) && !dock.contains(point) {
         state.editor_ui.composer_context_focus = Focus::Closed;
         return false;
     }
-    if !AIChatPlaceholder::from_editor(state).floating_draft() {
+    let panel = AIChatPlaceholder::from_editor(state);
+    let Some(anchor) = panel.composer_context_trigger(dock) else {
+        return false;
+    };
+    let len = items(&panel).len();
+    let on_trigger = anchor.contains(point);
+    if !on_trigger && !open(state) {
+        state.editor_ui.composer_context_focus = Focus::Closed;
         return false;
     }
     if on_trigger {
         toggle(state, false, now);
         return true;
     }
-    let menu = popup(dock);
-    if let Some(index) = item_at(menu, point) {
+    let menu = popup_at(dock, anchor, len);
+    if let Some(index) = item_at(menu, point, len) {
         activate(state, index, now);
     } else if !menu.contains(point) {
         dismiss(state, now);
@@ -154,9 +214,13 @@ pub(super) fn hover(state: &mut EditorState, dock: Rect, point: Point2D) -> Opti
     if !open(state) {
         return None;
     }
-    let next = item_at(popup(dock), point).filter(|i| ENABLED.contains(i));
+    let panel = AIChatPlaceholder::from_editor(state);
+    let anchor = panel.composer_context_trigger(dock)?;
+    let items = items(&panel);
+    let next = item_at(popup_at(dock, anchor, items.len()), point, items.len())
+        .filter(|&i| items[i].enabled(&panel));
     let next = Focus::Menu(next);
-    let trigger_hover = context_trigger(dock)
+    let trigger_hover = anchor
         .contains(point)
         .then_some(ChatFooterButton::AddAttachment);
     let ui = &mut state.editor_ui;
@@ -195,15 +259,21 @@ pub(super) fn key(
                         }
                     }
                     "ArrowDown" | "ArrowUp" | "Home" | "End" => {
-                        let last = ENABLED.len() - 1;
-                        let pos = current.and_then(|i| ENABLED.iter().position(|&n| n == i));
+                        let panel = AIChatPlaceholder::from_editor(state);
+                        let enabled: Vec<_> = items(&panel)
+                            .iter()
+                            .enumerate()
+                            .filter_map(|(i, item)| item.enabled(&panel).then_some(i))
+                            .collect();
+                        let last = enabled.len() - 1;
+                        let pos = current.and_then(|i| enabled.iter().position(|&n| n == i));
                         let next = match key {
-                            "ArrowDown" => pos.map_or(0, |i| (i + 1) % ENABLED.len()),
+                            "ArrowDown" => pos.map_or(0, |i| (i + 1) % enabled.len()),
                             "ArrowUp" => pos.map_or(last, |i| if i == 0 { last } else { i - 1 }),
                             "Home" => 0,
                             _ => last,
                         };
-                        state.editor_ui.composer_context_focus = Focus::Menu(Some(ENABLED[next]));
+                        state.editor_ui.composer_context_focus = Focus::Menu(Some(enabled[next]));
                     }
                     _ => {}
                 }
@@ -259,6 +329,9 @@ fn item_icon(cx: &mut PaintCx<'_>, item: Item, point: Point2D, ink: Color) {
     match item {
         Item::Attachment => draw_icon(cx.backend, Icon::Paperclip, point, 16.0, ink, 1.3333),
         Item::Style => draw_icon(cx.backend, Icon::Palette, point, 16.0, ink, 1.3333),
+        Item::Prompts => draw_icon(cx.backend, Icon::Library, point, 16.0, ink, 1.3333),
+        Item::Thinking => draw_icon(cx.backend, Icon::Brain, point, 16.0, ink, 1.3333),
+        Item::Images => draw_icon(cx.backend, Icon::Image, point, 16.0, ink, 1.3333),
         Item::Workspace | Item::Skill => cx.backend.stroke_svg_path(
             if matches!(item, Item::Workspace) {
                 BUILDING
@@ -277,7 +350,11 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, dock: R
     let Focus::Menu(active) = panel.composer_context_focus else {
         return;
     };
-    let menu = popup(dock);
+    let Some(anchor) = panel.composer_context_trigger(dock) else {
+        return;
+    };
+    let items = items(panel);
+    let menu = popup_at(dock, anchor, items.len());
     let dark = panel.theme.background.r < 0.5;
     let (base, border, ink, header, highlight) = if dark {
         (
@@ -340,17 +417,28 @@ pub(super) fn paint(panel: &AIChatPlaceholder<'_>, cx: &mut PaintCx<'_>, dock: R
         500,
         color(header),
     );
-    for (index, item) in ITEMS.into_iter().enumerate() {
+    for (index, &item) in items.iter().enumerate() {
         let row = row(menu, index);
-        let enabled = ENABLED.contains(&index);
+        let enabled = item.enabled(panel);
         if active == Some(index) && enabled {
             cx.backend.fill_round_rect(row, 6.0, color(highlight));
         }
         let dim = |(r, g, b)| Color::rgba_u8(r, g, b, if enabled { 1.0 } else { 115.0 / 255.0 });
         item_icon(cx, item, row.origin + Point2D::new(8.0, 6.0), dim(ink));
+        let toggled = item.toggled(panel);
+        if toggled == Some(true) {
+            draw_icon(
+                cx.backend,
+                Icon::Check,
+                row.origin + Point2D::new(row.size.x - 20.0, 7.0),
+                14.0,
+                dim(ink),
+                1.4,
+            );
+        }
         let name = super::file_menu::truncate_to_width_measured(
-            item.label(panel.locale),
-            (row.size.x - 40.0).max(0.0),
+            item.label(panel),
+            (row.size.x - if toggled.is_some() { 56.0 } else { 40.0 }).max(0.0),
             |text| cx.backend.measure_text_family(text, 12.0, "system-ui"),
         );
         label(
@@ -381,9 +469,9 @@ fn node(role: Role, name: &str, rect: Rect) -> Node {
 }
 
 pub(crate) fn extend(tree: &mut TreeUpdate, panel: &AIChatPlaceholder<'_>, dock: Rect) {
-    if !panel.floating_draft() {
+    let Some(anchor) = panel.composer_context_trigger(dock) else {
         return;
-    }
+    };
     let Some(root) = tree.tree.as_ref().map(|t| t.root) else {
         return;
     };
@@ -394,14 +482,14 @@ pub(crate) fn extend(tree: &mut TreeUpdate, panel: &AIChatPlaceholder<'_>, dock:
     let place = children
         .iter()
         .position(|n| n.0 == crate::accessibility_regions::AI_CHAT_WIDGET_ID)
-        .unwrap_or(children.len());
+        .map_or(children.len(), |i| i + usize::from(panel.editor_column));
     children.insert(place, NodeId(TRIGGER));
     let is_open = panel.composer_context_focus.open();
     if is_open {
         children.push(NodeId(MENU));
     }
     window.set_children(children);
-    let mut trigger = node(Role::Button, title(panel.locale), context_trigger(dock));
+    let mut trigger = node(Role::Button, title(panel.locale), anchor);
     trigger.add_action(Action::Click);
     trigger.add_action(Action::Focus);
     trigger.set_has_popup(HasPopup::Menu);
@@ -416,16 +504,30 @@ pub(crate) fn extend(tree: &mut TreeUpdate, panel: &AIChatPlaceholder<'_>, dock:
     let Focus::Menu(active) = panel.composer_context_focus else {
         return;
     };
-    let menu = popup(dock);
+    let items = items(panel);
+    let menu = popup_at(dock, anchor, items.len());
     let mut root = node(Role::Menu, title(panel.locale), menu);
     root.set_children(
-        (0..ITEMS.len())
+        (0..items.len())
             .map(|i| NodeId(FIRST + i as u64))
             .collect::<Vec<_>>(),
     );
-    for (index, item) in ITEMS.into_iter().enumerate() {
-        let mut control = node(Role::MenuItem, item.label(panel.locale), row(menu, index));
-        if ENABLED.contains(&index) {
+    for (index, &item) in items.iter().enumerate() {
+        let toggled = item.toggled(panel);
+        let role = if toggled.is_some() {
+            Role::MenuItemCheckBox
+        } else {
+            Role::MenuItem
+        };
+        let mut control = node(role, item.label(panel), row(menu, index));
+        if let Some(toggled) = toggled {
+            control.set_toggled(if toggled {
+                Toggled::True
+            } else {
+                Toggled::False
+            });
+        }
+        if item.enabled(panel) {
             control.add_action(Action::Click);
             control.add_action(Action::Focus);
         } else {
@@ -447,11 +549,12 @@ pub(crate) fn host_action<H: NavigationHost>(host: &mut H, id: u64, focus: bool)
         return None;
     }
     let (w, h, now) = host.navigation_metrics();
-    if host.navigation_composer(w, h).is_none() {
+    let Some(dock) = host.navigation_composer(w, h) else {
         return Some(false);
-    }
+    };
     let state = host.navigation_state();
-    if !AIChatPlaceholder::from_editor(state).floating_draft() {
+    let panel = AIChatPlaceholder::from_editor(state);
+    if panel.composer_context_trigger(dock).is_none() {
         return Some(false);
     }
     if id == TRIGGER {
@@ -466,7 +569,12 @@ pub(crate) fn host_action<H: NavigationHost>(host: &mut H, id: u64, focus: bool)
         } else if !focus {
             toggle(state, true, now);
         }
-    } else if open(state) && id >= FIRST && ENABLED.contains(&((id - FIRST) as usize)) {
+    } else if open(state)
+        && id >= FIRST
+        && items(&panel)
+            .get((id - FIRST) as usize)
+            .is_some_and(|item| item.enabled(&panel))
+    {
         let index = (id - FIRST) as usize;
         if focus {
             if state.editor_ui.composer_context_focus == Focus::Menu(Some(index)) {

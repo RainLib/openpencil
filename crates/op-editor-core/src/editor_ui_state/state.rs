@@ -331,8 +331,8 @@ pub struct EditorUiState {
     /// model-picker search box.
     pub chat_model_picker_input: jian_core::text_input::TextInputState,
     pub composer_model_focus: Option<super::pickers::ComposerModelFocus>,
-    /// Hovered chat design JSON card `(message_index, block_index)`;
-    /// drives the TS-style hover reveal of the card's copy affordance.
+    pub pinned_composer_action_focused: bool,
+    /// Hovered chat design card `(message_index, block_index)`.
     pub chat_design_block_hover: Option<(usize, usize)>,
     /// Index of the empty-state quick action card under the cursor.
     pub chat_example_hover: Option<usize>,
