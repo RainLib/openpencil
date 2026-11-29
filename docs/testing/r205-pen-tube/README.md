@@ -29,8 +29,9 @@ canvas clock. The original fragment is not checked into this repository.
 
 [Independent local preview](http://127.0.0.1:4336/?locale=zh-CN) opens a
 throwaway file with the verified effect applied to `Tube witness`.
-The [R203 production package](../r203-shader-range/README.md#integrated-product-verification)
-also passed the complete Tube replay and is the one served there.
+The initial package passed the complete Tube replay. The same fixture is
+now served on the [verified R209 release package](../r209-web-wasm-headroom/README.md#integrated-release-result),
+which adds the image and color inspectors without changing the saved sample.
 
 ## Verified results
 

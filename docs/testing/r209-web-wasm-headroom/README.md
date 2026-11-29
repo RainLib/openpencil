@@ -112,3 +112,22 @@ The four focused Rust suites passed 13 tests. A real managed browser opened
 the >2 MiB file, pushed it to the daemon, then returned a 2,120,340-byte
 uncapped VS Code backup with the network disconnected. The document text
 and editor metadata round-tripped. [Browser receipt](release-receipt.json).
+
+The same candidate passed the 1280 × 1130 and 820 × 760 workspace replay
+with the editable components fixture. At the screenshot's wide viewport
+Comments remained 280 × 1066 at (992, 56), and all six prompt buttons were
+38 px apart. The last example populated the separate composer without
+sending. Components and Libraries both opened from the rail. A separate
+1298 × 1029 and 820 × 760 replay dragged a real linked Button instance onto
+the canvas and reopened that same instance and its reference after saving.
+
+[Workspace receipt](workspace-receipt.json) · [Wide Chat and Comments](workspace-wide.png) ·
+[Linked drop and reopen](components-receipt.json) · [Compact Components](components-compact.png).
+These are the scratch fixture and the editable Web shell, not the original
+native document or the authenticated review rail.
+
+The verified artifact was atomically swapped into the existing [4336 local
+preview](http://127.0.0.1:4336/?locale=zh-CN) without restarting the server
+or changing its Tube scratch file. The served hash matches the above.
+Fresh dark-theme Chrome mounted CanvasKit and showed both Chinese asset
+tabs at 1298 × 900. [Served fingerprint](local-preview.json).

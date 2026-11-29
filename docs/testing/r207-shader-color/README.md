@@ -84,3 +84,26 @@ readback without opening a browser, run
 ```sh
 node docs/testing/r207-shader-color/verify-reference.mjs docs/testing/r204-pen-shader-textures
 ```
+
+## Integrated release result
+
+At both reference sizes, the real CanvasKit editor matched the Ink, dialog,
+plane and hue bounds above. It exposed the hue interval as a semantic
+slider. The color format list contained RGBA, HEX, CSS and HSL in that
+order. Typing 30 then pressing Enter displayed 31 / 248 / 255, and a
+separate Escape case left the previous value. Real held plane and hue
+gestures left the authored document unchanged until release. Each commit
+was independently undoable. Paper remained independent of Ink. The
+existing numeric range, source and loaded-card checks also ran in both
+lanes.
+
+The exact same bundle passed Save 200 and a fresh compact cold open of the
+saved embedded shader, without a source request. The cold CanvasKit and
+offline Skia render both measured the restored Paper at RGB `[0,74,37]`.
+That is a same-file render comparison, not native color-picker interaction.
+Screen pipette, physical touch and equivalent RGB readback for every
+format remain outside the observed behavior.
+
+[Wide color picker](wide-color.png) · [Compact color edit](compact-color.png) ·
+[Release receipt](release-receipt.json). The candidate and local preview
+package are documented in [R209](../r209-web-wasm-headroom/README.md#integrated-release-result).
