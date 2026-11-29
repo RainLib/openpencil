@@ -121,3 +121,24 @@ with the printed loopback URL. The helper opens an isolated Chrome,
 requires a one-test browser pass and prints the WebGL renderer. Stop the
 test server afterward. Other drivers and a restored loss-and-restart are
 not covered by these results.
+
+## Optimized package, same-candidate checks
+
+The production gate ran with the existing `target/` and
+`target/web-package-build`. It retained the 6,291,456-byte gzip limit and
+zero `env.*` imports in both modules. The optimized editor measured
+6,213,647 gzip bytes (77,809 bytes of headroom). Figma preparation adds
+382,625 Wasm plus 5,147 JS gzip bytes.
+
+- Editor SHA-256 `20d535e894f482926519deeed0ac95ed0432e64a0fb9b11171e7342ce723e7ce`
+- Figma companion SHA-256 `fc3576cf184cdc6ee66a11f7fda5fc8c8e19ff186b870d54c28ba048470b345f`
+
+The packaged editor mounted before the held Figma companion was released.
+The same bytes passed actual browser component placement, overrides,
+save and cold open at 1280 × 1130, DPR 2 and 40% zoom. They also passed
+the two-width linked-library and prototype replays including A → B → A
+after a cold reopen. The trusted release replays exercise ordinary
+editor behavior. The explicit generated shader fixture above is still
+the only new Fill product-painter witness. No regular shader authoring,
+Play, or export gate was opened. Both served Wasm hashes and the Tube
+file on stable port 4336 were also checked and remain unchanged.
