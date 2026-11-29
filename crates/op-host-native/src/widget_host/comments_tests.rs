@@ -29,6 +29,49 @@ fn host() -> WidgetHostNative {
     host
 }
 
+fn assert_empty_review_pixels(host: &mut WidgetHostNative, (w, h): (f32, f32)) {
+    const DPR: f32 = 2.0;
+    let mut surface =
+        skia_safe::surfaces::raster_n32_premul(((w * DPR) as i32, (h * DPR) as i32)).unwrap();
+    let mut backend = crate::backend::NativeBackend::with_dpi(DPR);
+    {
+        let canvas = surface.canvas();
+        canvas.scale((DPR, DPR));
+        let mut frame = crate::backend::NativeFrameBackend::new(&mut backend, canvas);
+        host.paint(&mut frame, w, h);
+    }
+    let view = surface.peek_pixels().unwrap();
+    let ink = skia_safe::Color::from_rgb(45, 45, 48);
+    let mut bounds = [i32::MAX, i32::MAX, 0, 0];
+    let mut exact = 0;
+    for y in 312..418 {
+        for x in 2222..2306 {
+            if view.get_color((x, y)) == ink {
+                bounds[0] = bounds[0].min(x);
+                bounds[1] = bounds[1].min(y);
+                bounds[2] = bounds[2].max(x + 1);
+                bounds[3] = bounds[3].max(y + 1);
+                exact += 1;
+            }
+        }
+    }
+    assert!(exact > 2400, "full empty-state circle, got {exact} pixels");
+    // The solid-color raster may lose one antialiased device pixel at an
+    // edge, but the center and the authored radius must not move.
+    assert_eq!([bounds[0] + bounds[2], bounds[1] + bounds[3]], [4528, 746]);
+    assert!(bounds
+        .into_iter()
+        .zip([2228, 337, 2300, 409])
+        .all(|(actual, reference)| (actual - reference).abs() <= 1));
+    if let Some(output) = std::env::var_os("OPENPENCIL_EMPTY_REVIEW_NATIVE_PNG") {
+        let png = surface
+            .image_snapshot()
+            .encode(None, skia_safe::EncodedImageFormat::PNG, 100)
+            .unwrap();
+        std::fs::write(output, png.as_bytes()).unwrap();
+    }
+}
+
 #[test]
 fn comment_mode_press_type_enter_posts_a_thread_on_the_node() {
     let mut host = host();
@@ -154,6 +197,7 @@ fn bundled_comment_rail_pins_and_threads_share_the_editor_with_real_chat() {
         .install_bundled_comments(BundledLibraryId::Starter, Vec::new())
         .unwrap();
     state.editor_ui.locale = op_editor_core::Locale::EnUs;
+    state.editor_ui.theme_mode = op_editor_core::ThemeMode::Dark;
     state.editor_ui.sidebar_open = true;
     state.editor_ui.reduced_motion = true;
     state.editor_ui.enter_chat_tab();
@@ -187,6 +231,7 @@ fn bundled_comment_rail_pins_and_threads_share_the_editor_with_real_chat() {
         .nodes
         .iter()
         .any(|(_, node)| node.label() == Some("Only in this app profile")));
+    assert_empty_review_pixels(&mut host, (W, H));
 
     let chat_sessions = chat.origin + Point2D::new(22.0, 21.5);
     assert_eq!(
@@ -264,11 +309,12 @@ fn bundled_comment_rail_pins_and_threads_share_the_editor_with_real_chat() {
         .unwrap();
     assert!(host.apply_a11y_action(resolved.0, false));
     let tree = host.accessibility_tree_update(W, H);
-    let (row, _) = tree
+    let (row, row_entry) = tree
         .nodes
         .iter()
         .find(|(_, node)| node.label() == Some("Review this"))
         .unwrap();
+    assert_eq!(row_entry.bounds().unwrap().y0, 167.0);
     assert!(host.apply_a11y_action(row.0, false));
     let state = host.editor_state();
     assert_eq!(

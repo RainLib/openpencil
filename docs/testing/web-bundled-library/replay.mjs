@@ -11,6 +11,7 @@ import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
 import {until, withChrome} from '../../../tools/replay-layer-tree-browser.mjs';
 import {bootStatus, byId, byLabel, nodes, openTab, point} from './browser.mjs';
+import {emptyReviewCircle} from './empty-review.mjs';
 
 assert.ok(process.argv.length === 4 || process.argv.length === 5,
   'node replay.mjs /path/to/op-host-web-server /path/to/staged/pkg [OUTPUT]');
@@ -28,6 +29,7 @@ const downloads = join(scratch, 'downloads');
 const note = 'Local browser review fixture, not file content';
 const copyName = 'OpenPencil Starter Copy.op';
 const output = process.argv[4] && resolve(process.argv[4]);
+const verifyEmptyReview = process.env.OPENPENCIL_REQUIRE_R267_EMPTY_STATE === '1';
 
 async function withDaemon(file, use) {
   const config = await mkdtemp(join(scratch, 'config-'));
@@ -172,6 +174,12 @@ try {
       }
 
       await library.cdp('Page.bringToFront');
+      if (verifyEmptyReview) {
+        await library.cdp('Emulation.setDeviceMetricsOverride', {
+          width: 1280, height: 1130, deviceScaleFactor: 2, mobile: false,
+        });
+        await until(() => library.js('devicePixelRatio === 2'), 'reference device scale');
+      }
       await library.click(point(await byLabel(library, 'Comment mode')));
       reviewLayout = {chat: (await byId(library, 7000)).box,
         comments: (await byLabel(library, 'Local comments', 'group')).box,
@@ -180,11 +188,24 @@ try {
       assert.deepEqual(reviewLayout.chat, [8, 99, 386, 1122], 'Chat stays open during review');
       assert.deepEqual(reviewLayout.comments, [992, 56, 1272, 1122], 'right review dock');
       assert.equal(reviewLayout.zoom, '40%', 'entering review keeps the library camera');
-      if (output) {
+      if (output || verifyEmptyReview) {
         await library.cdp('Input.dispatchMouseEvent', {type: 'mouseMoved', x: 895, y: 49});
         await library.js('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
         const shot = await library.cdp('Page.captureScreenshot', {format: 'png', captureBeyondViewport: false});
-        await writeFile(join(output, 'library-chat-comments.png'), Buffer.from(shot.data, 'base64'));
+        if (output) await writeFile(join(output, 'library-chat-comments.png'), Buffer.from(shot.data, 'base64'));
+        if (verifyEmptyReview) {
+          const reference = JSON.parse(await readFile(join(repo, 'docs/testing/web-bundled-library/review-layout-gap.json'), 'utf8')).pen;
+          const dpr = await library.js('devicePixelRatio');
+          const circle = emptyReviewCircle(shot.data, reviewLayout.comments, dpr, reference.circleFillRgb);
+          reviewLayout.empty = {dpr, circle, reference: reference.circleBoundsCss,
+            title: (await byLabel(library, 'No comments yet')).box,
+            scope: (await byLabel(library, 'Only in this browser profile')).box};
+          assert(circle.solidPixels > 600 * dpr * dpr, JSON.stringify(reviewLayout.empty));
+          assert(circle.bounds.every((n, i) => Math.abs(n - reference.circleBoundsCss[i]) <= 0.5),
+            JSON.stringify(reviewLayout.empty));
+          assert.deepEqual(reviewLayout.empty.title, [1006, 210, 1258, 232]);
+          assert.deepEqual(reviewLayout.empty.scope, [1006, 134, 1258, 156]);
+        }
       }
 
       const component = await searchTable(library, true);
@@ -198,7 +219,8 @@ try {
       await until(() => library.js("document.activeElement.id === 'op-ime-input'"), 'real local comment input');
       await library.cdp('Input.insertText', {text: note});
       await library.key('Enter');
-      await byLabel(library, note, 'button');
+      const thread = await byLabel(library, note, 'button');
+      assert.equal(thread.box[1], 167, 'nonempty list keeps room for the local scope');
       await byLabel(library, 'Only in this browser profile');
       await waitForLocalNote(library, note);
       if (output) {

@@ -98,11 +98,12 @@ impl Layout {
     }
 
     fn empty(self) -> (Rect, Rect, Rect) {
-        let offset = self.list_top() - LIST_TOP;
+        // The scope notice fits above the shared empty state. Its space is
+        // reserved for the thread list, not added to the empty-state spacing.
         (
-            self.local((self.0.size.x - 36.0) * 0.5, 112.0 + offset, 36.0, 36.0),
-            self.local(14.0, 153.0 + offset, self.0.size.x - 28.0, 22.0),
-            self.local(14.0, 176.0 + offset, self.0.size.x - 28.0, 22.0),
+            self.local((self.0.size.x - 36.0) * 0.5, 112.5, 36.0, 36.0),
+            self.local(14.0, 154.0, self.0.size.x - 28.0, 22.0),
+            self.local(14.0, 177.0, self.0.size.x - 28.0, 22.0),
         )
     }
 }
@@ -215,6 +216,7 @@ pub fn paint(backend: &mut dyn RenderBackend, state: &EditorState, view: (f32, f
     let ui = &state.editor_ui.comments;
     let theme = theme_for(&state.editor_ui);
     let c = SidebarColors::new(&theme);
+    let dark = theme.background.r < 0.5;
     let mut cx = PaintCx { backend };
     cx.backend.fill_round_rect(layout.0, RADIUS, c.surface);
     cx.backend.stroke_round_rect(layout.0, RADIUS, c.edge, 1.0);
@@ -232,7 +234,7 @@ pub fn paint(backend: &mut dyn RenderBackend, state: &EditorState, view: (f32, f
             OPEN | RESOLVED => {
                 let selected = (id == OPEN) == (ui.list_filter == Filter::Open);
                 if selected {
-                    let wash = if theme.background.r < 0.5 {
+                    let wash = if dark {
                         Color::rgb_u8(63, 63, 70)
                     } else {
                         c.tab_wash
@@ -281,7 +283,12 @@ pub fn paint(backend: &mut dyn RenderBackend, state: &EditorState, view: (f32, f
     }
     if threads(state).next().is_none() {
         let (circle, title, hint) = layout.empty();
-        cx.backend.fill_oval(circle, c.row_hover);
+        let circle_fill = if dark {
+            Color::rgb_u8(45, 45, 48)
+        } else {
+            c.row_hover
+        };
+        cx.backend.fill_oval(circle, circle_fill);
         draw_icon(
             cx.backend,
             Icon::MessageCircle,
@@ -575,4 +582,23 @@ fn node(role: Role, r: Rect, label: &str) -> Node {
         y1: f64::from(r.origin.y + r.size.y),
     });
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn empty_review_uses_the_same_anchor_without_moving_the_local_notice_or_rows() {
+        let panel = Rect::xywh(992.0, 56.0, 280.0, 1066.0);
+        let local = Layout(panel, true);
+        let (circle, title, hint) = local.empty();
+        assert_eq!((circle, title, hint), Layout(panel, false).empty());
+        assert_eq!(circle, Rect::xywh(1114.0, 168.5, 36.0, 36.0));
+        assert_eq!(title.origin.y, 210.0);
+        assert_eq!(hint.origin.y, 233.0);
+        assert_eq!(local.local_status(), Rect::xywh(1006.0, 134.0, 252.0, 22.0));
+        assert_eq!(local.list().origin.y, 167.0);
+        assert_eq!(Layout(panel, false).list().origin.y, 143.0);
+    }
 }
