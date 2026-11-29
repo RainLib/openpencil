@@ -6,6 +6,9 @@ use crate::{selection::SelectionState, EditorState, NodeId};
 pub enum StrokeEdge {
     Join,
     Cap,
+    Position,
+    Style,
+    EffectsAdd,
 }
 
 #[derive(Clone, Debug)]

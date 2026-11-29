@@ -395,7 +395,14 @@ pub fn editable_input_rects_with_interactions(
         // Fields were already emitted by ShapeLayout::input_rects.
         y = typography.bottom();
     }
-    if visible.stroke && visible.shape.is_some_and(|profile| !profile.has_stroke) {
+    if let Some(profile) = visible.path_stroke {
+        let layout = super::property_panel::path_stroke::Layout::new(panel_rect, y, profile);
+        rects.extend(layout.inputs(
+            visible.color_variable_count > 0 || visible.stroke_variable_bound,
+            visible.stroke_variable_bound,
+        ));
+        y = layout.bottom();
+    } else if visible.stroke && visible.shape.is_some_and(|profile| !profile.has_stroke) {
         y += super::property_panel::shape::COLLAPSED;
     } else if visible.stroke {
         if shape_layout.is_some() {

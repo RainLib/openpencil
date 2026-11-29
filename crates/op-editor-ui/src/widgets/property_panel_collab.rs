@@ -38,7 +38,7 @@ pub fn collab_gate_action(action: &PropertyPanelAction) -> op_editor_core::Colla
         A::SetLayoutJustify(_) => G::Document(D::NodeProperty(F::JustifyContent)),
         A::SetLayoutAlignment { .. } => G::Document(D::NodePropertyBatch),
         A::SetPaddingMode(_) => G::Document(D::NodeProperty(F::Padding)),
-        A::SetStrokeMode(_) => G::Document(D::NodeProperty(F::Stroke)),
+        A::SetStrokeMode(_) | A::PathStroke(_) => G::Document(D::NodeProperty(F::Stroke)),
 
         A::ComponentVariant(super::property_panel_variants::VariantAction::CyclePreviewTheme(
             _,

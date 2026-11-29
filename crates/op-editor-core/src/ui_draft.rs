@@ -115,6 +115,9 @@ pub enum PropertyFocus {
     /// Opacity of the existing solid stroke paint, distinct from layer opacity.
     StrokeOpacity,
     StrokeWidth,
+    StrokeDash,
+    StrokeGap,
+    StrokePattern,
     StrokeTopWidth,
     StrokeRightWidth,
     StrokeBottomWidth,
@@ -220,6 +223,7 @@ impl PropertyFocus {
                 | PropertyFocus::ShaderEffectParameter(..)
                 | PropertyFocus::ShaderEffectColor(..)
                 | PropertyFocus::AsciiMotion(_)
+                | PropertyFocus::StrokePattern
                 | PropertyFocus::InteractionParam(..)
                 | PropertyFocus::MotionField(_, crate::motion_summary::MotionField::Id)
                 | PropertyFocus::MotionKeyframeValue(_)
@@ -253,6 +257,8 @@ impl PropertyFocus {
                     | PropertyFocus::PaddingBottom
                     | PropertyFocus::PaddingLeft
                     | PropertyFocus::StrokeWidth
+                    | PropertyFocus::StrokeDash
+                    | PropertyFocus::StrokeGap
                     | PropertyFocus::StrokeTopWidth
                     | PropertyFocus::StrokeRightWidth
                     | PropertyFocus::StrokeBottomWidth

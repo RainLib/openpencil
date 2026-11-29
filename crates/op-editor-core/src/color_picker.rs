@@ -70,6 +70,8 @@ impl EditorState {
             if is_fill {
                 set_primary_fill_hex(node, hex)
             } else {
+                let retained = crate::path_stroke::retained_rgb_alpha(node, hex);
+                let hex = retained.as_deref().unwrap_or(hex);
                 set_primary_stroke_hex(node, hex)
             }
         } else {

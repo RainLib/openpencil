@@ -319,7 +319,7 @@ fn paint_stroke_fields(
     }
 }
 
-fn paint_stroke_hex_text(
+pub(super) fn paint_stroke_hex_text(
     cx: &mut PaintCx<'_>,
     theme: &Theme,
     edit: &EditContext<'_>,

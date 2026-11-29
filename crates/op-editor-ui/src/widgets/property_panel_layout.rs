@@ -538,7 +538,15 @@ pub fn action_button_rects_with_fill_picker(
             y += super::property_panel::shape::COLLAPSED;
         }
     }
-    if visible.stroke && visible.shape.is_none_or(|profile| profile.has_stroke) {
+    if let Some(profile) = visible.path_stroke {
+        let layout = super::property_panel::path_stroke::Layout::new(panel_rect, y, profile);
+        out.extend(layout.actions(
+            visible.color_variable_count > 0 || visible.stroke_variable_bound,
+            visible.stroke_variable_bound,
+            visible.touch_controls,
+        ));
+        y = layout.bottom();
+    } else if visible.stroke && visible.shape.is_none_or(|profile| profile.has_stroke) {
         // Mirrors paint_stroke_section: header + hex/width row + side grid.
         let section_y = y;
         push_stroke_action_rects(

@@ -387,7 +387,9 @@ impl Widget for PropertyPanel {
             }
         }
         let stroke_section_y = y;
-        if caps.stroke && self.shape.is_none_or(|profile| profile.has_stroke) {
+        if let Some(profile) = &self.path_stroke {
+            y = super::path_stroke::paint_section(cx, self, profile, rect, y, &edit_ctx);
+        } else if caps.stroke && self.shape.is_none_or(|profile| profile.has_stroke) {
             let open_cap = self.open_stroke_cap.is_some();
             let (bottom, cap_row) = crate::widgets::property_panel_stroke::paint_stroke_section(
                 cx,
@@ -423,6 +425,7 @@ impl Widget for PropertyPanel {
             if shape_layout.is_some() {
                 y += shape_style::STYLE_TOP_INSET;
             }
+            super::path_stroke::paint_effect_focus(cx, self, rect, y);
             y = sections::paint_effects_section(
                 cx,
                 &self.theme,

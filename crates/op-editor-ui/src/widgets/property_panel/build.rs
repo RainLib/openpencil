@@ -275,7 +275,10 @@ impl PropertyPanel {
                 state, snapshot, fill_type, now_ms, false, fill_ref, stroke_ref,
             );
             if let Some(node) = authored_node {
-                super::open_stroke_cap::attach(&mut panel, state, node, scene);
+                super::path_stroke::attach(&mut panel, state, node);
+                if panel.path_stroke.is_none() {
+                    super::open_stroke_cap::attach(&mut panel, state, node, scene);
+                }
             }
             panel.shape = authored_node
                 .and_then(|node| super::shape::ShapeProfile::for_node(state, node, &panel));
@@ -452,6 +455,7 @@ impl PropertyPanel {
             path_context: path_alignment.map(|_| super::path_context::for_state(state)),
             mixed: None,
             open_stroke_cap: None,
+            path_stroke: None,
             stroke_edge_focus: None,
             stroke_edges_enabled: false,
             shape_context: String::new(),

@@ -474,7 +474,11 @@ impl PropertyPanel {
             &self.snapshot.effects,
             &self.snapshot.interactions,
         ) {
-            if (rect).contains(point) {
+            if rect.contains(point)
+                && !self.path_stroke.as_ref().is_some_and(|profile| {
+                    !profile.layout.editable && super::path_stroke::owns_field(focus)
+                })
+            {
                 return Some(focus);
             }
         }

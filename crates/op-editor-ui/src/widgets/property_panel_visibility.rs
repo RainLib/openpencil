@@ -275,6 +275,7 @@ pub struct VisibleSections {
     pub fill: bool,
     pub stroke: bool,
     pub(crate) open_stroke_cap: bool,
+    pub(crate) path_stroke: Option<crate::widgets::property_panel::path_stroke::Visibility>,
     /// Resolved stroke-width edit mode (UI pin or derived from values).
     pub stroke_edit_mode: op_editor_core::PaddingEditMode,
     /// Whether the stroke-mode gear popover is open.
@@ -333,6 +334,7 @@ impl VisibleSections {
         fill: true,
         stroke: true,
         open_stroke_cap: false,
+        path_stroke: None,
         stroke_edit_mode: op_editor_core::PaddingEditMode::Individual,
         stroke_mode_popover_open: false,
         color_variable_count: 0,

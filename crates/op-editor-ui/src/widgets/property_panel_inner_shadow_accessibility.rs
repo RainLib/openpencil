@@ -271,7 +271,14 @@ pub(crate) fn extend(
         control.add_action(Action::Click);
         match entry.target {
             Control::Action(A::ToggleEffectAddPicker) => {
-                control.set_expanded(state.editor_ui.effect_add_picker_open)
+                use crate::widgets::property_panel::mixed_stroke_edges as edges;
+                control.set_expanded(state.editor_ui.effect_add_picker_open);
+                if panel.path_stroke.is_some() {
+                    control.add_action(Action::Focus);
+                    if edges::current_focus(state) == Some((edges::Edge::EffectsAdd, None)) {
+                        tree.focus = entry.id;
+                    }
+                }
             }
             Control::Action(A::OpenInnerShadow(i)) => {
                 control.set_expanded(model::index(state) == Some(i))
@@ -592,6 +599,19 @@ pub(crate) fn host_action(
     let Some(entry) = target else {
         return Some(false);
     };
+    if focus_only
+        && panel.path_stroke.is_some()
+        && matches!(entry.target, Control::Action(A::ToggleEffectAddPicker))
+    {
+        use crate::widgets::property_panel::mixed_stroke_edges as edges;
+        if edges::current_focus(state) == Some((edges::Edge::EffectsAdd, None)) {
+            return Some(false);
+        }
+        host.navigation_blur();
+        edges::focus(host.navigation_state(), edges::Edge::EffectsAdd, None);
+        host.navigation_invalidate();
+        return Some(true);
+    }
     let shader_action =
         matches!(entry.target, Control::Shader(_, element) if element.interactive());
     if matches!(entry.target, Control::Shader(..)) && !shader_action

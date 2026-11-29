@@ -165,6 +165,7 @@ impl A11yDomMirror {
             op_editor_ui::accessibility_regions::is_inspector_alignment_focus(id)
                 || op_editor_ui::accessibility_regions::is_path_context_focus(id)
                 || op_editor_ui::accessibility_regions::is_path_appearance_focus(id)
+                || op_editor_ui::accessibility_regions::is_path_stroke_focus(id)
                 || is_ascii_motion_focus(id)
                 || scale::owns_focus(id)
                 || is_effect_inspector_focus(id)
@@ -246,6 +247,7 @@ impl A11yDomMirror {
             || tree.focus.0 == assets::SEARCH_ID
             || op_editor_ui::accessibility_regions::is_path_context_text_focus(tree.focus.0)
             || op_editor_ui::accessibility_regions::is_path_appearance_text_focus(tree.focus.0)
+            || op_editor_ui::accessibility_regions::is_path_stroke_text_focus(tree.focus.0)
             || is_ascii_motion_text_focus(tree.focus.0)
             || scale::text_focus(tree.focus.0)
             || is_effect_inspector_focus(tree.focus.0)
@@ -460,6 +462,7 @@ impl A11yDomMirror {
             || effect_inspector && node.role() == Role::TextInput
             || Self::node_id_for_target(el.as_ref()).is_some_and(|id| {
                 op_editor_ui::accessibility_regions::is_path_appearance_text_focus(id.0)
+                    || op_editor_ui::accessibility_regions::is_path_stroke_text_focus(id.0)
                     || is_ascii_motion_text_focus(id.0)
                     || scale::text_focus(id.0)
             });

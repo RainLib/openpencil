@@ -29,6 +29,13 @@ use crate::Color;
 pub use super::property_panel::workspace_ime::workspace_text_inspector_ime_rect;
 pub use super::property_panel::workspace_text_fields::step_workspace_line_height;
 
+#[path = "property_panel_tab_stops.rs"]
+mod tab_stops;
+pub(crate) use tab_stops::step_workspace_stop;
+pub use tab_stops::{
+    seed_workspace_input, step_workspace_input, workspace_tab_anchor, InspectorTabStop,
+};
+
 /// Seed the property-input draft from the panel snapshot for the
 /// freshly-focused `PropertyFocus` row.
 pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> String {
@@ -227,14 +234,21 @@ pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> St
         // when set, else the slate placeholder) so clicking the hex input
         // doesn't flip it to #000000.
         F::StrokeHex => color_to_hex(panel.snapshot.stroke_swatch_color()),
-        // The mixed profile seeds this field before reaching the single-node path.
-        F::StrokeOpacity => String::new(),
+        F::StrokeOpacity | F::StrokeDash | F::StrokeGap | F::StrokePattern => panel
+            .path_stroke
+            .as_ref()
+            .and_then(|stroke| stroke.initial(focus))
+            .unwrap_or_default(),
         // Seed the SAME width the inline input paints (0 when unset, and
         // un-rounded) so clicking in never changes the displayed value —
         // mirrors the `stroke_swatch_color` seed-matches-paint invariant.
-        F::StrokeWidth => {
-            format_panel_number(panel.snapshot.stroke.map(|s| s.width).unwrap_or(0.0))
-        }
+        F::StrokeWidth => panel
+            .path_stroke
+            .as_ref()
+            .and_then(|stroke| stroke.initial(focus))
+            .unwrap_or_else(|| {
+                format_panel_number(panel.snapshot.stroke.map(|s| s.width).unwrap_or(0.0))
+            }),
         F::StrokeTopWidth | F::StrokeRightWidth | F::StrokeBottomWidth | F::StrokeLeftWidth => {
             panel
                 .snapshot
@@ -266,152 +280,6 @@ pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> St
             .unwrap_or_else(|| "0".to_string()),
         F::LinearGradient(_) | F::InnerShadowColor(_) => String::new(), // Seeded by the popover.
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum InspectorTabStop {
-    Input(PropertyFocus),
-    StrokeEdge(op_editor_core::editor_ui_state::mixed_stroke_edges::StrokeEdge),
-}
-
-/// A focused field uses the ordered workspace traversal only for panels
-/// that actually expose its sequence of inputs and combo boxes.
-pub fn workspace_tab_anchor(
-    state: &EditorState,
-    scene: &crate::layout_scene::LayoutScene,
-) -> Option<PropertyFocus> {
-    state.ui.property_focus.filter(|_| {
-        PropertyPanel::for_selection_with_scene(state, scene)
-            .is_some_and(|panel| panel.has_ordered_tab_stops())
-    })
-}
-
-/// The host commits the current draft with its own compiler before calling.
-pub fn step_workspace_input(
-    state: &mut EditorState,
-    scene: &crate::layout_scene::LayoutScene,
-    panel_rect: crate::Rect,
-    previous: PropertyFocus,
-    backward: bool,
-    now_ms: u64,
-) -> Option<InspectorTabStop> {
-    step_workspace_stop(
-        state,
-        scene,
-        panel_rect,
-        InspectorTabStop::Input(previous),
-        backward,
-        now_ms,
-    )
-}
-
-/// Traverse real input and combobox rows in their shared painted order.
-pub(crate) fn step_workspace_stop(
-    state: &mut EditorState,
-    scene: &crate::layout_scene::LayoutScene,
-    panel_rect: crate::Rect,
-    previous: InspectorTabStop,
-    backward: bool,
-    now_ms: u64,
-) -> Option<InspectorTabStop> {
-    use super::property_panel::mixed_stroke_edges as edges;
-    use super::property_panel_sections::editable_input_rects_with_interactions;
-    use InspectorTabStop::{Input, StrokeEdge};
-    let panel = PropertyPanel::for_selection_with_scene(state, scene)?;
-    if !panel.has_ordered_tab_stops() {
-        return None;
-    }
-    if let Some(outcome) = super::property_panel::ascii_motion::step_tab(
-        &panel, state, panel_rect, previous, backward, now_ms,
-    ) {
-        return outcome;
-    }
-    let mut fields: Vec<_> = if let Some(scale) = panel.scale_layout(panel_rect) {
-        let mut fields: Vec<_> = scale
-            .fields()
-            .map(|(field, rect)| (Input(PropertyFocus::Scale(field)), rect))
-            .collect();
-        if let Some(shape) = scale.shape.filter(|s| s.profile.context_open) {
-            fields.push((Input(PropertyFocus::NodeContext), shape.context_input()));
-        }
-        fields
-    } else {
-        editable_input_rects_with_interactions(
-            panel_rect,
-            panel.visible_sections(),
-            &panel.snapshot.fills,
-            &panel.snapshot.effects,
-            &panel.snapshot.interactions,
-        )
-        .into_iter()
-        .map(|(field, rect)| (Input(field), rect))
-        .collect()
-    };
-    if edges::tab_enabled(&panel, state) {
-        fields.extend(
-            edges::rects(&panel, panel_rect, false).map(|(edge, rect)| (StrokeEdge(edge), rect)),
-        );
-    }
-    if panel.content_sized() && !panel.is_multi {
-        fields.push((
-            Input(PropertyFocus::NodeName),
-            super::property_panel::shape::name_rect(panel_rect),
-        ));
-    }
-    fields.sort_by(|(_, a), (_, b)| {
-        a.origin
-            .y
-            .total_cmp(&b.origin.y)
-            .then(a.origin.x.total_cmp(&b.origin.x))
-    });
-    let index = fields.iter().position(|(focus, _)| *focus == previous)?;
-    let index = if backward {
-        index.checked_sub(1)?
-    } else {
-        index + 1
-    };
-    let &(focus, rect) = fields.get(index)?;
-    match focus {
-        Input(field) => {
-            seed_workspace_input(state, field, property_focus_initial(field, &panel), now_ms)
-        }
-        StrokeEdge(edge) => edges::focus(state, edge, None),
-    }
-    if focus != Input(PropertyFocus::NodeName) {
-        let top = panel_rect.origin.y + panel.pinned_height() + 4.0;
-        let bottom = panel_rect.origin.y + panel_rect.size.y - 4.0;
-        let min = rect.origin.y + rect.size.y - bottom;
-        let max = rect.origin.y - top;
-        let offset = panel.scroll.max(min).min(max);
-        state.editor_ui.property_panel_scroll.offset = offset.clamp(
-            0.0,
-            (panel.content_height(panel_rect) - panel_rect.size.y).max(0.0),
-        );
-    }
-    Some(focus)
-}
-
-pub fn seed_workspace_input(
-    state: &mut EditorState,
-    focus: PropertyFocus,
-    initial: String,
-    now_ms: u64,
-) {
-    state.editor_ui.mixed_stroke_edge = None;
-    state.ui.property_focus = Some(focus);
-    let motion = matches!(focus, PropertyFocus::AsciiMotion(_));
-    state.ui.property_geometry_initial =
-        (focus.is_canvas_geometry() || motion).then(|| (focus, initial.clone()));
-    state.ui.property_caret_pos = initial.len();
-    state.ui.property_input.set_text(initial.clone());
-    state.ui.property_input.touch(now_ms);
-    state.ui.property_input_draft = initial;
-    state.ui.property_caret_anchor_ms = now_ms;
-    if motion {
-        state.ui.property_input.select_all();
-    }
-    state.ui.property_draft_select_all = motion;
-    state.chat.focused = false;
 }
 
 /// Read one text field off the selected widget's snapshot, defaulting to
@@ -515,6 +383,9 @@ pub fn commit_property_focus(
         return true;
     }
     if unchanged_geometry {
+        return true;
+    }
+    if super::property_panel::path_stroke::commit_draft(state, focus, &draft) {
         return true;
     }
     if let PropertyFocus::AsciiMotion(field) = focus {

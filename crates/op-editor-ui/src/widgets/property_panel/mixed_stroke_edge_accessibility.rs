@@ -7,7 +7,6 @@ use crate::Rect;
 use accesskit::{Action, Node, NodeId, Role, TreeUpdate};
 use op_editor_core::EditorState;
 
-const FIRST: u64 = 2020;
 const GROUP: u64 = 5;
 
 #[derive(Clone, Copy)]
@@ -19,16 +18,20 @@ pub(super) enum Target {
 }
 
 fn base(edge: Edge) -> u64 {
-    FIRST + GROUP * u64::from(edge == Edge::Cap)
+    match edge {
+        Edge::Join => 2020,
+        Edge::Cap => 2025,
+        Edge::Position => 2050,
+        Edge::Style => 2055,
+        Edge::EffectsAdd => unreachable!("Effects is not a combobox"),
+    }
 }
 
 pub(super) fn target(id: u64) -> Option<Target> {
-    let n = id.checked_sub(FIRST)?;
-    if n >= GROUP * EDGES.len() as u64 {
-        return None;
-    }
-    let edge = *EDGES.get((n / GROUP) as usize)?;
-    Some(match n % GROUP {
+    let edge = EDGES
+        .into_iter()
+        .find(|&edge| (base(edge)..base(edge) + GROUP).contains(&id))?;
+    Some(match id - base(edge) {
         0 => Target::Trigger(edge),
         1 => Target::List,
         i => Target::Option(edge, (i - 2) as usize),
@@ -74,6 +77,7 @@ pub(crate) fn extend(
         let list_id = NodeId(trigger_id.0 + 1);
         let open = popup.is_some_and(|m| m.edge == edge);
         let mut combo = node(Role::ComboBox, label(panel, edge), project(trigger));
+        combo.set_has_popup(accesskit::HasPopup::Listbox);
         let Some(current) = value(panel, edge) else {
             continue;
         };

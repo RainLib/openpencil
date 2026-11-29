@@ -61,6 +61,7 @@ fn visible_for(panel: &PropertyPanel) -> sections::VisibleSections {
         primary_linear_editor: false,
         stroke: caps.stroke,
         open_stroke_cap: false,
+        path_stroke: None,
         stroke_edit_mode: panel.stroke_edit_mode,
         stroke_mode_popover_open: panel.stroke_mode_popover_open,
         color_variable_count: panel.color_variable_count,

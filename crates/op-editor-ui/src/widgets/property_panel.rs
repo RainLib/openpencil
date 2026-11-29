@@ -57,6 +57,7 @@ pub(crate) mod path_alignment;
 pub(crate) mod path_appearance;
 pub(crate) mod path_context;
 pub(crate) mod path_inspector;
+pub(crate) mod path_stroke;
 pub mod scale;
 pub mod scale_accessibility;
 mod scale_host;
@@ -68,6 +69,7 @@ pub(crate) mod workspace_text;
 pub(crate) mod workspace_text_fields;
 
 pub use build::ColorVariableOption;
+pub use path_stroke::Button as PathStrokeButton;
 pub use shape::ShapeAction;
 
 pub const PROPERTY_PANEL_WIDTH: f32 = 280.0;
@@ -117,6 +119,7 @@ pub struct PropertyPanel {
     path_context: Option<path_context::PathContext>,
     pub(crate) mixed: Option<mixed::MixedFields>,
     open_stroke_cap: Option<mixed_stroke_edges::CurrentValue>,
+    pub(crate) path_stroke: Option<path_stroke::Profile>,
     stroke_edge_focus: Option<(
         op_editor_core::editor_ui_state::mixed_stroke_edges::StrokeEdge,
         Option<usize>,
@@ -383,6 +386,7 @@ impl PropertyPanel {
             || self.path_context.is_some_and(|p| p.expanded && p.editable)
             || self.path_appearance.is_some_and(|p| p.opacity_editable)
             || (self.open_stroke_cap.is_some() && self.stroke_edges_enabled)
+            || self.path_stroke.as_ref().is_some_and(|p| p.layout.editable)
     }
 
     /// Total height (px) of the panel's section content — drives the
@@ -391,7 +395,7 @@ impl PropertyPanel {
         self.physical_length(self.logical_content_height(self.logical_rect(panel_rect)))
     }
 
-    fn logical_content_height(&self, panel_rect: Rect) -> f32 {
+    pub(crate) fn logical_content_height(&self, panel_rect: Rect) -> f32 {
         if let Some(values) = &self.ascii_motion {
             return values.height();
         }
@@ -471,6 +475,7 @@ impl PropertyPanel {
             fill: caps.fill,
             stroke: caps.stroke,
             open_stroke_cap: self.open_stroke_cap.is_some(),
+            path_stroke: self.path_stroke.as_ref().map(|p| p.layout),
             stroke_edit_mode: self.stroke_edit_mode,
             stroke_mode_popover_open: self.stroke_mode_popover_open,
             color_variable_count: self.color_variable_count,

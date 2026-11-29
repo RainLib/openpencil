@@ -125,6 +125,7 @@ impl MixedStroke {
                 .value()?
                 .as_ref()
                 .map(super::mixed_stroke_edges::cap_index),
+            _ => None,
         }
     }
 
@@ -133,6 +134,7 @@ impl MixedStroke {
             && match edge {
                 Edge::Join => self.join.value().is_some_and(Option::is_none),
                 Edge::Cap => self.cap.value().is_some_and(Option::is_none),
+                _ => false,
             }
     }
 

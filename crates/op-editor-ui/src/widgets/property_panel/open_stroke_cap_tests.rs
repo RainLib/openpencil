@@ -8,7 +8,7 @@ fn fixture() -> EditorState {
     let mut state =
         EditorState::from_document(op_pen_loader::load_canonical(source).unwrap().value);
     state.editor_ui.home.hide();
-    state.set_single_selection(NodeId::new("r56-path"));
+    state.set_single_selection(NodeId::new("r56-line"));
     state
 }
 
@@ -45,11 +45,12 @@ fn open_stroke_fields_use_measured_anchors_without_affecting_the_legacy_shape() 
             .1
     };
     let width = |panel: &PropertyPanel| fields(panel, PropertyFocus::StrokeWidth);
-    assert_eq!(width(&bare), Rect::xywh(1214.0, 615.0, 60.0, 30.0));
-    assert_eq!(width(&full), Rect::xywh(1169.5, 661.0, 78.5, 24.0));
+    let top = width(&bare).origin.y;
+    assert_eq!(width(&bare), Rect::xywh(1214.0, top, 60.0, 30.0));
+    assert_eq!(width(&full), Rect::xywh(1169.5, top + 46.0, 78.5, 24.0));
     assert_eq!(
         fields(&full, PropertyFocus::StrokeHex),
-        Rect::xywh(1085.0, 615.0, 163.0, 24.0)
+        Rect::xywh(1085.0, top, 163.0, 24.0)
     );
     let (edge, cap) = edges::rects(&full, RAIL, false).next().unwrap();
     assert_eq!(edge, edges::Edge::Cap);
@@ -105,12 +106,12 @@ fn the_layout_fact_cannot_survive_a_selection_or_document_change() {
     sync_layout(&mut state, &scene, false);
     assert!(!visible(&state));
 
-    state.set_single_selection(NodeId::new("r56-path"));
+    state.set_single_selection(NodeId::new("r56-line"));
     sync_layout(&mut state, &scene, false);
     assert!(visible(&state));
     assert!(state.apply(EditorCommand::Batch {
         commands: vec![EditorCommand::PatchNodeData {
-            node_id: NodeId::new("r56-path"),
+            node_id: NodeId::new("r56-line"),
             patch_json: r#"{"effects":[{"type":"blur","radius":4}]}"#.to_owned(),
             page_id: None,
         }],

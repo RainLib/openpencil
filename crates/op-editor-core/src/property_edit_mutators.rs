@@ -140,7 +140,10 @@ impl EditorState {
                 );
             }
             PropertyFocus::StrokeWidth => return self.cmd_set_node_stroke_width(&sel, value),
-            PropertyFocus::StrokeOpacity => return false, // Mixed paint is committed by the Inspector.
+            PropertyFocus::StrokeOpacity
+            | PropertyFocus::StrokeDash
+            | PropertyFocus::StrokeGap
+            | PropertyFocus::StrokePattern => return false, // Shape-gated Inspector edits.
             PropertyFocus::StrokeTopWidth
             | PropertyFocus::StrokeRightWidth
             | PropertyFocus::StrokeBottomWidth
@@ -387,6 +390,9 @@ impl EditorState {
             | PropertyFocus::FillHex(_)
             | PropertyFocus::StrokeHex
             | PropertyFocus::StrokeOpacity
+            | PropertyFocus::StrokeDash
+            | PropertyFocus::StrokeGap
+            | PropertyFocus::StrokePattern
             | PropertyFocus::WidgetPlaceholder
             | PropertyFocus::WidgetValue
             | PropertyFocus::WidgetLabel

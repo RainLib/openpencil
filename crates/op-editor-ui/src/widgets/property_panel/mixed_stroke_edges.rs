@@ -1,6 +1,8 @@
 //! Stroke comboboxes for mixed selection and supported single open segments.
 //! Paint, pointer, keyboard and accessibility use the same rows.
-use super::{open_stroke_cap as open, shape::ShapeLayout, shape_paint as paint, PropertyPanel};
+use super::{
+    open_stroke_cap as open, path_stroke, shape::ShapeLayout, shape_paint as paint, PropertyPanel,
+};
 use crate::widgets::{
     editor_menus, editor_navigation,
     icons::{draw_icon, Icon},
@@ -9,12 +11,13 @@ use crate::widgets::{
 use crate::{Point2D, Rect};
 use jian_ops_schema::{
     node::PenNode,
-    style::{StrokeCap, StrokeJoin},
+    style::{StrokeAlign, StrokeCap, StrokeJoin},
 };
 pub(crate) use op_editor_core::editor_ui_state::mixed_stroke_edges::StrokeEdge as Edge;
 use op_editor_core::{
-    editor_ui_state::mixed_stroke_edges::StrokeEdgeFocus, CollabEditSource, CollabGateAction,
-    EditorState, PropertyFocus, PropertyTab,
+    editor_ui_state::mixed_stroke_edges::StrokeEdgeFocus,
+    path_stroke::{Edit, Style},
+    CollabEditSource, CollabGateAction, EditorState, PropertyFocus, PropertyTab,
 };
 
 #[path = "mixed_stroke_edge_input.rs"]
@@ -23,7 +26,7 @@ pub(crate) use input::{access_action, key, press};
 #[path = "mixed_stroke_edge_accessibility.rs"]
 pub(crate) mod accessibility;
 
-const EDGES: [Edge; 2] = [Edge::Join, Edge::Cap];
+const EDGES: [Edge; 4] = [Edge::Join, Edge::Cap, Edge::Position, Edge::Style];
 const CHOICES: usize = 3;
 const MENU_WIDTH: f32 = 126.0;
 const MENU_PAD: f32 = 4.0;
@@ -53,7 +56,7 @@ pub(super) fn cap_index(value: &StrokeCap) -> usize {
     }
 }
 
-fn available(state: &EditorState) -> bool {
+pub(super) fn available(state: &EditorState) -> bool {
     let ui = &state.editor_ui;
     editor_navigation::search_available(state)
         && ui.editor_navigation.view.is_none()
@@ -75,15 +78,18 @@ pub(super) fn allowed(state: &EditorState) -> bool {
         .is_ok()
 }
 
-pub(super) fn current_focus(state: &EditorState) -> Option<(Edge, Option<usize>)> {
+pub(crate) fn current_focus(state: &EditorState) -> Option<(Edge, Option<usize>)> {
     let focus = state.editor_ui.mixed_stroke_edge.as_ref()?;
     (focus.owns(state) && available(state)).then_some((focus.edge, focus.option))
 }
 
 pub(super) fn label(panel: &PropertyPanel, edge: Edge) -> &'static str {
     match edge {
+        Edge::Position => local(panel, "Position", "位置"),
         Edge::Join => local(panel, "Join", "连接"),
         Edge::Cap => local(panel, "Cap", "端点"),
+        Edge::Style => local(panel, "Style", "样式"),
+        Edge::EffectsAdd => panel.labels.effects,
     }
 }
 
@@ -93,17 +99,26 @@ fn local(panel: &PropertyPanel, en: &'static str, zh: &'static str) -> &'static 
 
 fn choice(panel: &PropertyPanel, edge: Edge, index: usize) -> &'static str {
     match (edge, index) {
+        (Edge::Position, 0) => local(panel, "Center", "居中"),
+        (Edge::Position, 1) => local(panel, "Inside", "内部"),
+        (Edge::Position, 2) => local(panel, "Outside", "外部"),
         (Edge::Join, 0) => local(panel, "Miter", "斜接"),
         (Edge::Join, 1) => local(panel, "Round", "圆角"),
         (Edge::Join, 2) => local(panel, "Bevel", "倒角"),
         (Edge::Cap, 0) => local(panel, "None", "无"),
         (Edge::Cap, 1) => local(panel, "Round", "圆形"),
         (Edge::Cap, 2) => local(panel, "Square", "方形"),
+        (Edge::Style, 0) => local(panel, "Solid", "实线"),
+        (Edge::Style, 1) => local(panel, "Dashed", "虚线"),
+        (Edge::Style, 2) => local(panel, "Custom", "自定义"),
         _ => unreachable!("three options per edge"),
     }
 }
 
 fn value(panel: &PropertyPanel, edge: Edge) -> Option<CurrentValue> {
+    if let Some(path) = &panel.path_stroke {
+        return path.selection(edge).map(CurrentValue::Explicit);
+    }
     if let Some(mixed) = &panel.mixed {
         return Some(if let Some(index) = mixed.stroke.edge_value(edge) {
             CurrentValue::Explicit(index)
@@ -139,12 +154,33 @@ fn edge_icon(cx: &mut PaintCx<'_>, edge: Edge, index: usize, origin: Point2D, co
     cx.backend.stroke_svg_path(path, origin, 14.0, color, 1.15);
 }
 
+fn single_icon(
+    cx: &mut PaintCx<'_>,
+    edge: Edge,
+    index: usize,
+    origin: Point2D,
+    color: crate::Color,
+) {
+    if edge == Edge::Cap {
+        open::paint_icon(cx, index, origin, color);
+        return;
+    }
+    let path = match index {
+        0 => "M5 20V5H20 M9 20V9H20 M6 7L13 14 M6 12L11 17",
+        1 => "M5 20V12Q5 5 12 5H20 M9 20V13Q9 9 13 9H20 M7 9L13 15 M6 13L10 17",
+        2 => "M5 20V13L13 5H20 M9 20V15L15 9H20 M9 10L14 15 M6 13L11 18",
+        _ => return,
+    };
+    cx.backend
+        .stroke_svg_path(path, origin, open::ICON_SIZE, color, 1.0);
+}
+
 pub(super) fn paint_trigger(cx: &mut PaintCx<'_>, panel: &PropertyPanel, edge: Edge, rect: Rect) {
     let Some(current) = value(panel, edge) else {
         return;
     };
     let theme = &panel.theme;
-    let single = panel.open_stroke_cap.is_some();
+    let single = panel.open_stroke_cap.is_some() || panel.path_stroke.is_some();
     if single {
         // The generic Inspector rail is almost the same colour as
         // `muted`. Use its input token so the new control reads as a row.
@@ -159,10 +195,19 @@ pub(super) fn paint_trigger(cx: &mut PaintCx<'_>, panel: &PropertyPanel, edge: E
     let color = theme
         .foreground
         .with_alpha(if enabled { 1.0 } else { 0.55 });
-    if let Some(index) = current.selected() {
+    if let Some(index) = current
+        .selected()
+        .filter(|_| matches!(edge, Edge::Join | Edge::Cap))
+    {
         if single {
             let left = (rect.size.x - 18.0 - open::ICON_SIZE) / 2.0;
-            open::paint_icon(cx, index, rect.origin + Point2D::new(left, 0.0), color);
+            single_icon(
+                cx,
+                edge,
+                index,
+                rect.origin + Point2D::new(left, 0.0),
+                color,
+            );
         } else {
             edge_icon(cx, edge, index, rect.origin + Point2D::new(7.0, 5.0), color);
         }
@@ -203,7 +248,7 @@ impl Menu {
     }
 }
 
-fn contains_rect(outer: Rect, inner: Rect) -> bool {
+pub(super) fn contains_rect(outer: Rect, inner: Rect) -> bool {
     inner.origin.x >= outer.origin.x
         && inner.origin.y >= outer.origin.y
         && inner.origin.x + inner.size.x <= outer.origin.x + outer.size.x
@@ -242,7 +287,12 @@ pub(crate) fn rects(
             })
         })
     });
-    mixed.into_iter().flatten().chain(single)
+    let path = path_stroke::Layout::for_panel(panel, content).map(|layout| layout.triggers());
+    mixed
+        .into_iter()
+        .flatten()
+        .chain(single)
+        .chain(path.into_iter().flatten())
 }
 
 fn current_menu(panel: &PropertyPanel, logical: Rect) -> Option<Menu> {
@@ -253,19 +303,23 @@ fn current_menu(panel: &PropertyPanel, logical: Rect) -> Option<Menu> {
     let viewport = panel.scrolling_viewport(logical);
     let (_, trigger) = rects(panel, logical, true).find(|(e, _)| *e == edge)?;
     let height = 2.0 * MENU_PAD + CHOICES as f32 * MENU_ROW;
-    if !contains_rect(viewport, trigger) || viewport.size.y < height || viewport.size.x < MENU_WIDTH
-    {
+    let width = if edge == Edge::Style {
+        161.0
+    } else {
+        MENU_WIDTH
+    };
+    if !contains_rect(viewport, trigger) || viewport.size.y < height || viewport.size.x < width {
         return None;
     }
     let x = (trigger.origin.x - if selected.is_some() { MENU_PAD } else { 0.0 }).clamp(
         viewport.origin.x,
-        viewport.origin.x + viewport.size.x - MENU_WIDTH,
+        viewport.origin.x + viewport.size.x - width,
     );
     let y = selected
         .map_or(trigger.origin.y, |index| {
             // In the measured single-Cap menu the selected 28-point
             // option starts 3 points above its 24-point trigger.
-            let inset = if panel.open_stroke_cap.is_some() {
+            let inset = if panel.open_stroke_cap.is_some() || panel.path_stroke.is_some() {
                 1.0
             } else {
                 0.0
@@ -281,7 +335,7 @@ fn current_menu(panel: &PropertyPanel, logical: Rect) -> Option<Menu> {
         );
     Some(Menu {
         edge,
-        rect: Rect::xywh(x, y, MENU_WIDTH, height),
+        rect: Rect::xywh(x, y, width, height),
     })
 }
 
@@ -294,7 +348,7 @@ pub(super) fn paint_popup(panel: &PropertyPanel, cx: &mut PaintCx<'_>, logical: 
     };
     let theme = &panel.theme;
     let selected = value(panel, menu.edge).and_then(CurrentValue::selected);
-    let single = panel.open_stroke_cap.is_some();
+    let single = panel.open_stroke_cap.is_some() || panel.path_stroke.is_some();
     let (surface, border) = if single {
         theme.editor_panel_colors()
     } else {
@@ -309,8 +363,16 @@ pub(super) fn paint_popup(panel: &PropertyPanel, cx: &mut PaintCx<'_>, logical: 
             cx.backend.fill_round_rect(row, 5.0, highlight);
         }
         let color = theme.popover_foreground;
-        let left = if single {
-            open::paint_icon(cx, index, row.origin + Point2D::new(10.0, 2.0), color);
+        let left = if !matches!(menu.edge, Edge::Join | Edge::Cap) {
+            8.0
+        } else if single {
+            single_icon(
+                cx,
+                menu.edge,
+                index,
+                row.origin + Point2D::new(10.0, 2.0),
+                color,
+            );
             40.0
         } else {
             edge_icon(
@@ -337,6 +399,25 @@ pub(super) fn paint_popup(panel: &PropertyPanel, cx: &mut PaintCx<'_>, logical: 
 }
 
 fn commit(state: &mut EditorState, panel: &PropertyPanel, edge: Edge, index: usize) {
+    if panel.path_stroke.is_some() {
+        let edit = match (edge, index) {
+            (Edge::Position, 0) => Edit::Position(StrokeAlign::Center),
+            (Edge::Position, 1) => Edit::Position(StrokeAlign::Inside),
+            (Edge::Position, 2) => Edit::Position(StrokeAlign::Outside),
+            (Edge::Join, 0) => Edit::Join(StrokeJoin::Miter),
+            (Edge::Join, 1) => Edit::Join(StrokeJoin::Round),
+            (Edge::Join, 2) => Edit::Join(StrokeJoin::Bevel),
+            (Edge::Cap, 0) => Edit::Cap(StrokeCap::None),
+            (Edge::Cap, 1) => Edit::Cap(StrokeCap::Round),
+            (Edge::Cap, 2) => Edit::Cap(StrokeCap::Square),
+            (Edge::Style, 0) => Edit::Style(Style::Solid),
+            (Edge::Style, 1) => Edit::Style(Style::Dashed),
+            (Edge::Style, 2) => Edit::Style(Style::Custom),
+            _ => return,
+        };
+        state.edit_selected_path_stroke(edit);
+        return;
+    }
     if panel.open_stroke_cap.is_some() {
         if edge == Edge::Cap {
             commit_open_cap(state, index);

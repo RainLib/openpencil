@@ -70,6 +70,9 @@ pub use crate::widgets::property_panel::path_appearance::input::{
 pub use crate::widgets::property_panel::path_context::input::{
     owns_focus as is_path_context_focus, text_focus as is_path_context_text_focus,
 };
+pub use crate::widgets::property_panel::path_stroke::accessibility::{
+    owns_focus as is_path_stroke_focus, text_focus as is_path_stroke_text_focus,
+};
 pub use crate::widgets::property_panel_inner_shadow::accessibility::owns_focus as is_effect_inspector_focus;
 /// Canvas region id.
 pub const CANVAS_WIDGET_ID: u64 = 4000;
@@ -298,6 +301,12 @@ pub fn editor_tree_update(
             property_rect,
         );
         crate::widgets::property_panel::mixed_stroke_edges::accessibility::extend(
+            &mut tree,
+            state,
+            panel,
+            property_rect,
+        );
+        crate::widgets::property_panel::path_stroke::accessibility::extend(
             &mut tree,
             state,
             panel,

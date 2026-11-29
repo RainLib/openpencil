@@ -231,6 +231,9 @@ impl PropertyFocus {
             P::StrokeHex
             | P::StrokeOpacity
             | P::StrokeWidth
+            | P::StrokeDash
+            | P::StrokeGap
+            | P::StrokePattern
             | P::StrokeTopWidth
             | P::StrokeRightWidth
             | P::StrokeBottomWidth

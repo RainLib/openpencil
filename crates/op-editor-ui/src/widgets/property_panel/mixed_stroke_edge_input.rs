@@ -174,7 +174,7 @@ pub(crate) fn key(
                 return None;
             }
         }
-        (Some(index), "Enter" | " ") => apply_choice(host, edge, index),
+        (Some(index), "Enter" | " " | "Space") => apply_choice(host, edge, index),
         (Some(_), "Escape") => focus(host.navigation_state(), edge, None),
         (Some(current), "ArrowDown" | "ArrowUp" | "Home" | "End") => {
             let index = match key {
@@ -186,7 +186,15 @@ pub(crate) fn key(
             focus(host.navigation_state(), edge, Some(index));
         }
         (Some(_), _) => return Some(true),
-        (None, "Enter" | " " | "ArrowDown" | "ArrowUp") if can_open(&panel, physical, edge) => {
+        (None, "Enter" | " " | "Space") if edge == Edge::EffectsAdd => {
+            host.navigation_state().editor_ui.mixed_stroke_edge = None;
+            host.navigation_property_action(
+                crate::widgets::PropertyPanelAction::ToggleEffectAddPicker,
+            );
+        }
+        (None, "Enter" | " " | "Space" | "ArrowDown" | "ArrowUp")
+            if can_open(&panel, physical, edge) =>
+        {
             focus(host.navigation_state(), edge, opening_option(&panel, edge));
         }
         (None, "Escape") => {
@@ -205,6 +213,11 @@ pub(crate) fn access_action(
     id: u64,
     focus_only: bool,
 ) -> Option<bool> {
+    if let Some(changed) =
+        super::super::path_stroke::accessibility::access_action(host, id, focus_only)
+    {
+        return Some(changed);
+    }
     let target = accessibility::target(id)?;
     let (w, h, _) = host.navigation_metrics();
     let Some((panel, physical)) = panel_at(host, w, h) else {

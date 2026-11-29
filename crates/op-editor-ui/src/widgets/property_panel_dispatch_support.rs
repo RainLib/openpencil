@@ -7,7 +7,7 @@
 use op_editor_core::EditorState;
 
 use crate::widgets::property_panel_action::CodegenAction;
-use crate::widgets::PropertyPanel;
+use crate::widgets::{PropertyPanel, PropertyPanelAction};
 
 /// Seed the effect-parameter draft after the host committed any pending
 /// property / variable-row edit. Re-reads the live value off the panel
@@ -217,4 +217,24 @@ pub fn color_target(t: op_editor_core::ColorTarget) -> op_editor_core::ui_draft:
             op_editor_core::ui_draft::ColorTarget::EffectColor(i)
         }
     }
+}
+
+/// Does this action write the document through a lightweight core
+/// mutator that doesn't capture history itself? Those need the host's
+/// snapshot-and-compare choke point so an instance redirect finishes
+/// before equality is tested and a same-value selection never creates
+/// an empty undo entry.
+pub fn updates_document(action: &PropertyPanelAction) -> bool {
+    matches!(
+        action,
+        PropertyPanelAction::SetNodeBlendMode(_)
+            | PropertyPanelAction::SetNodeMaskType(_)
+            | PropertyPanelAction::SetFillBlendMode { .. }
+            | PropertyPanelAction::SetFillType { .. }
+            | PropertyPanelAction::SetShaderSource { .. }
+            | PropertyPanelAction::AddFill
+            | PropertyPanelAction::SetImageFillMode(_)
+            | PropertyPanelAction::SetTextGrowth(_)
+            | PropertyPanelAction::ClearPageBackground
+    )
 }

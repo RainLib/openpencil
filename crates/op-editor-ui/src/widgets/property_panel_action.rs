@@ -512,6 +512,7 @@ pub enum PropertyPanelAction {
     /// User picked a stroke edit mode in the gear popover — host pins
     /// `editor_ui.stroke_edit_mode` + reshapes side widths.
     SetStrokeMode(op_editor_core::PaddingEditMode),
+    PathStroke(super::property_panel::PathStrokeButton),
     /// User clicked the Widget section's `checked` toggle on a Switch
     /// / Checkbox node — host flips the literal `checked` bool to
     /// `new_value`.

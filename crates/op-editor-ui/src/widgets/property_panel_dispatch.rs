@@ -21,7 +21,8 @@ use crate::widgets::{
 // entry point.
 use crate::widgets::property_panel_dispatch_support::font_picker_family_at;
 pub use crate::widgets::property_panel_dispatch_support::{
-    apply_codegen_action, color_target, color_variable_name_at, focus_effect_param, CodegenFollowUp,
+    apply_codegen_action, color_target, color_variable_name_at, focus_effect_param,
+    updates_document, CodegenFollowUp,
 };
 
 /// Platform work the shared dispatcher cannot do itself.
@@ -80,26 +81,6 @@ pub struct PropertyActionContext<'a> {
     pub resolved_text_box: (Option<f64>, Option<f64>),
     pub image_adjustment_drag: &'a mut Option<op_editor_core::ImageAdjustmentField>,
     pub effect_radius_drag: &'a mut Option<usize>,
-}
-
-/// Does this action write the document through a lightweight core
-/// mutator that doesn't capture history itself? Those need the host's
-/// snapshot-and-compare choke point so an instance redirect finishes
-/// before equality is tested and a same-value selection never creates
-/// an empty undo entry.
-pub fn updates_document(action: &PropertyPanelAction) -> bool {
-    matches!(
-        action,
-        PropertyPanelAction::SetNodeBlendMode(_)
-            | PropertyPanelAction::SetNodeMaskType(_)
-            | PropertyPanelAction::SetFillBlendMode { .. }
-            | PropertyPanelAction::SetFillType { .. }
-            | PropertyPanelAction::SetShaderSource { .. }
-            | PropertyPanelAction::AddFill
-            | PropertyPanelAction::SetImageFillMode(_)
-            | PropertyPanelAction::SetTextGrowth(_)
-            | PropertyPanelAction::ClearPageBackground
-    )
 }
 
 pub use crate::widgets::property_panel_collab::collab_gate_action;
@@ -547,6 +528,10 @@ pub fn apply_property_action(
             state.editor_ui.padding_mode_popover_hover = None;
             state.commit_history();
             let _ = state.set_selected_padding_mode_shape(*mode);
+            Handled
+        }
+        A::PathStroke(button) => {
+            super::property_panel::path_stroke::apply(state, *button);
             Handled
         }
         A::ToggleStrokeModePopover => {

@@ -172,6 +172,7 @@ pub mod node_id;
 pub mod page_mutators;
 pub mod path_bounds;
 pub mod path_edit;
+pub mod path_stroke;
 pub mod pen;
 pub mod pen_node_ext;
 pub mod pen_shader_catalog;
