@@ -139,3 +139,31 @@ at both wide and compact sizes. It is separate from the editable Web
 preview and does not turn the editable Comment tool into a viewer role.
 [Review screenshot](snapshot-review-wide.png) ·
 [Thread screenshot](snapshot-review-narrow-thread.png).
+
+## R166 live viewer rail
+
+The editor derives the short rail from the authenticated collaboration
+session and its existing document-write gate. An editable document stays
+on the full rail when its Comments dock opens. An authenticated viewer
+instead gets a 36 × 164 group with Move, Hand, Comment, Variables and Find,
+plus More 8 px below. Paint, pointer targets and accessibility use the
+same slot geometry. Shape shortcuts cannot re-arm an editing tool under
+that role.
+
+The shared paint and accessibility tests checked both workspace sizes.
+The native host test panned by (30, 40), then opened a real existing
+document comment by its canvas pin. Comment mode wins over the previously
+selected Hand tool, but Space still temporarily pans. The source
+document was unchanged. The live collaboration protocol does not grant
+new comment-writing authority here. Authorized snapshot comments use the
+separate R164–R165 review route.
+
+The native test enters the authenticated Viewer projection directly. It
+does not claim a multi-device or remote sign-in replay.
+
+## R162 pinned Chat and compact workspace
+
+[The Chat header and compact layout](chat-header.md) separate the actual
+title/session switch, the new Expand/Restore target and the right
+Comments dock. The native replay used the real macOS accessibility
+actions. Local component sources still appear in their own workspace tab.

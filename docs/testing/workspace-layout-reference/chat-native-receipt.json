@@ -1,0 +1,18 @@
+{
+  "actions": {
+    "comments": "AXPress",
+    "expand": "AXPress",
+    "restore": "AXPress",
+    "sessions": "AXPress",
+    "dismissSessions": "AXPress",
+    "components": "AXPress"
+  },
+  "platform": "macOS",
+  "delivery": "background",
+  "windowPoints": [
+    133,
+    149
+  ],
+  "fixtureSha256": "0d16a4ddf42c2dbb282244c37ed7cc5460558ada118364471cddc319829a54b3",
+  "onDiskDocumentUnchanged": true
+}

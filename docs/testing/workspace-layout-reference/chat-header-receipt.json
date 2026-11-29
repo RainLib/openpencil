@@ -1,0 +1,87 @@
+{
+  "wasm": "5c23eb1e3d49d3c29ebb78197cee0bc264da80a0720bc9228296eeb003394821",
+  "daemon": "709e302cdc2887522d99fe3eea678be1c93c278ee9ed97c8a51110834be05e0c",
+  "views": [
+    {
+      "viewport": [
+        1280,
+        1130
+      ],
+      "dpr": 2,
+      "expand": [
+        346,
+        106.5,
+        28,
+        28
+      ],
+      "dividerY": 146,
+      "normal": [
+        8,
+        99,
+        378,
+        1023
+      ],
+      "expanded": [
+        8,
+        99,
+        820,
+        1023
+      ],
+      "dock": [
+        992,
+        56,
+        280,
+        1066
+      ],
+      "zoom": "81%",
+      "draftedPixels": 640,
+      "newDraftPixels": 617,
+      "restoredPixels": 0,
+      "documentUnchangedByChat": true,
+      "templateCheck": {
+        "entries": 96,
+        "first": "screenshot-tutorial",
+        "templateBoards": 5,
+        "metadataFetchedOnlyAfterOpen": true,
+        "preservedExistingDesign": true
+      }
+    },
+    {
+      "viewport": [
+        820,
+        760
+      ],
+      "dpr": 2,
+      "expand": [
+        268,
+        106.5,
+        28,
+        28
+      ],
+      "dividerY": 146,
+      "normal": [
+        8,
+        99,
+        300,
+        653
+      ],
+      "expanded": [
+        8,
+        99,
+        363,
+        653
+      ],
+      "dock": [
+        532,
+        56,
+        280,
+        696
+      ],
+      "zoom": "32%",
+      "draftedPixels": 640,
+      "newDraftPixels": 617,
+      "restoredPixels": 0,
+      "documentUnchangedByChat": true
+    }
+  ]
+}

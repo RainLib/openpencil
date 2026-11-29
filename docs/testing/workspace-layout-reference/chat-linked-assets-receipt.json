@@ -1,0 +1,36 @@
+{
+  "wasm": "5c23eb1e3d49d3c29ebb78197cee0bc264da80a0720bc9228296eeb003394821",
+  "daemon": "709e302cdc2887522d99fe3eea678be1c93c278ee9ed97c8a51110834be05e0c",
+  "lanes": [
+    {
+      "width": 1298,
+      "height": 1029,
+      "aimPixels": 552,
+      "reopened": {
+        "type": "ref",
+        "id": "n1",
+        "name": "Button / Primary",
+        "x": 369,
+        "y": 400,
+        "ref": "primary-cta"
+      },
+      "fileSha": "e107baff78518104d6e2d0d47ebd8baee9e4288c4f57c425df2cc35dd1d8d404",
+      "savedAndReopened": true
+    },
+    {
+      "width": 820,
+      "height": 760,
+      "aimPixels": 1984,
+      "reopened": {
+        "type": "ref",
+        "id": "n1",
+        "name": "Button / Primary",
+        "x": 68,
+        "y": 277,
+        "ref": "primary-cta"
+      },
+      "fileSha": "6ca946747d94c9e79bd359d4a488716edf642a8b9465e1499dfd4acd1e6253e1",
+      "savedAndReopened": true
+    }
+  ]
+}
