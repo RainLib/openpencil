@@ -167,6 +167,7 @@ pub mod path_bounds;
 pub mod path_edit;
 pub mod pen;
 pub mod pen_node_ext;
+pub mod pen_shader_catalog;
 pub mod preview_slideshow;
 pub mod primary_gradient;
 pub mod project_images;

@@ -61,12 +61,17 @@ pub(crate) fn drain(app: &mut DesktopApp) -> bool {
             }
         }
         ShaderSourceKind::Sample(sample) => {
-            let url = sample.source_url();
+            let url = sample.source_url().to_owned();
             start_download(app, request, url);
+        }
+        ShaderSourceKind::Catalog(index) => {
+            if let Some((_, tile)) = op_editor_core::pen_shader_catalog::tile(*index) {
+                start_download(app, request, tile.source_url());
+            }
         }
         ShaderSourceKind::Reference(source) => {
             if let Some(url) = ShaderSample::verified_source_url(source) {
-                start_download(app, request, url);
+                start_download(app, request, url.into());
                 return true;
             }
             let result = app
@@ -84,10 +89,10 @@ pub(crate) fn drain(app: &mut DesktopApp) -> bool {
     true
 }
 
-fn start_download(app: &mut DesktopApp, request: ShaderSourceRequest, url: &'static str) {
+fn start_download(app: &mut DesktopApp, request: ShaderSourceRequest, url: String) {
     let (send, receive) = mpsc::channel();
     std::thread::spawn(move || {
-        let _ = send.send(download(url));
+        let _ = send.send(download(&url));
     });
     app.shader_source_job = Some(Job { request, receive });
 }

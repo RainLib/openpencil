@@ -72,6 +72,7 @@ for shader in iridescent_glass spark_burst candlesticks_3d turbulence; do
   copy_file "${UI_ASSETS}/shader_gallery/${shader}.png" "shader_gallery/${shader}.png"
 done
 copy_file "${UI_ASSETS}/shader_gallery/tube_real_usage.jpg" "shader_gallery/tube_real_usage.jpg"
+copy_file "${CORE_ASSETS}/pen-shader-catalog-v1.json" "pen-shader-catalog-v1.json"
 # Scene-template `.op` documents — fetched when a template is instantiated.
 copy_dir "${CORE_ASSETS}/scene_templates" "scene_templates"
 # Keep exactly the desktop's catalogue order and bytes in one lazy request.

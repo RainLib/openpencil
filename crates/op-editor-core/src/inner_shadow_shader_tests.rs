@@ -162,6 +162,53 @@ fn scoped_tube_keeps_the_owner_and_commits_the_reference_and_typed_inputs_togeth
 }
 
 #[test]
+fn scoped_catalog_recipe_keeps_exact_defaults_and_rejects_incomplete_bitmap_entries() {
+    use crate::pen_shader_catalog;
+    let families = pen_shader_catalog::families().unwrap();
+    let primary = families
+        .iter()
+        .position(|group| group.family == "Tube")
+        .unwrap()
+        * 5;
+    let bitmap_entry = families
+        .iter()
+        .flat_map(|group| &group.tiles)
+        .position(|tile| tile.has_bitmaps)
+        .unwrap();
+    let mut state = editor();
+    assert!(add_shader(&mut state));
+    assert!(!request_shader_source(
+        &mut state,
+        ShaderSourceKind::Catalog(primary)
+    ));
+    assert!(!apply_shader_catalog_entry(&mut state, primary));
+    state.editor_ui.scene_template_center.shader_effect_scope = ShaderGalleryScope::capture(&state);
+    let before = state.doc.clone();
+    assert!(!apply_shader_catalog_entry(&mut state, bitmap_entry));
+    assert!(!apply_shader_catalog_entry(&mut state, usize::MAX));
+    assert!(apply_shader_catalog_entry(&mut state, primary));
+    let request = take_shader_source_request(&mut state).unwrap();
+    assert!(matches!(request.kind, ShaderSourceKind::Catalog(index) if index == primary));
+    assert!(finish_shader_source(
+        &mut state,
+        request,
+        Ok(file()),
+        |_| Ok(())
+    ));
+    let effect = body(&state).unwrap();
+    assert_eq!(effect.pen_shader.as_ref().unwrap().url, "shaders/tube.glsl");
+    let values = effect.uniforms.as_ref().unwrap();
+    assert_eq!(values["u_loopDur"], Value::Float(7.32));
+    assert_eq!(values["u_thickness"], Value::Float(0.452));
+    assert!(
+        !values.contains_key("u_bloomAmt"),
+        "keep the declared shader default sparse"
+    );
+    assert!(state.undo());
+    assert_eq!(state.doc, before);
+}
+
+#[test]
 fn expired_results_finishing_after_another_pick_or_card_reopen_cannot_write() {
     let mut state = editor();
     assert!(add_shader(&mut state));

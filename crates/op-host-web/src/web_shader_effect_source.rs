@@ -75,6 +75,12 @@ pub(crate) fn drain<C: RepaintContext + 'static>(inner: &Inner<C>) {
         _ => {
             let url = match &request.kind {
                 ShaderSourceKind::Sample(sample) => sample.source_url().into(),
+                ShaderSourceKind::Catalog(index) => {
+                    let Some((_, tile)) = op_editor_core::pen_shader_catalog::tile(*index) else {
+                        return;
+                    };
+                    tile.source_url()
+                }
                 ShaderSourceKind::Reference(url) => url.clone(),
                 ShaderSourceKind::File => unreachable!(),
             };

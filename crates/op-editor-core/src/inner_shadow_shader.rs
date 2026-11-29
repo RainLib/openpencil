@@ -209,6 +209,7 @@ pub enum ShaderSourceKind {
     File,
     Reference(String),
     Sample(ShaderSample),
+    Catalog(usize),
 }
 
 #[derive(Debug, Clone)]
@@ -258,6 +259,19 @@ impl ShaderGalleryScope {
 }
 
 pub fn apply_shader_gallery_sample(state: &mut EditorState, sample: ShaderSample) -> bool {
+    apply_scoped_shader_source(state, ShaderSourceKind::Sample(sample))
+}
+
+/// Resolve the exact published recipe only from a live Shader Gallery.
+/// Recipes that need companion bitmaps are not installed with missing inputs.
+pub fn apply_shader_catalog_entry(state: &mut EditorState, entry: usize) -> bool {
+    if !crate::pen_shader_catalog::tile(entry).is_some_and(|(_, tile)| !tile.has_bitmaps) {
+        return false;
+    }
+    apply_scoped_shader_source(state, ShaderSourceKind::Catalog(entry))
+}
+
+fn apply_scoped_shader_source(state: &mut EditorState, kind: ShaderSourceKind) -> bool {
     if !state
         .editor_ui
         .scene_template_center
@@ -267,7 +281,7 @@ pub fn apply_shader_gallery_sample(state: &mut EditorState, sample: ShaderSample
     {
         return false;
     }
-    start_shader_source(state, ShaderSourceKind::Sample(sample), true)
+    start_shader_source(state, kind, true)
 }
 
 /// Record a source action only when the current card still owns the shader.
@@ -277,6 +291,9 @@ pub fn request_shader_source(state: &mut EditorState, kind: ShaderSourceKind) ->
 }
 
 fn start_shader_source(state: &mut EditorState, kind: ShaderSourceKind, gallery: bool) -> bool {
+    if !gallery && matches!(kind, ShaderSourceKind::Catalog(_)) {
+        return false;
+    }
     let Some(old) = body(state) else {
         return false;
     };
@@ -370,6 +387,12 @@ pub fn finish_shader_source(
                 ShaderSourceKind::File => (file.name, None),
                 ShaderSourceKind::Sample(sample) => {
                     (sample.document_reference().into(), Some(sample.uniforms()))
+                }
+                ShaderSourceKind::Catalog(entry) => {
+                    let Some((_, tile)) = crate::pen_shader_catalog::tile(entry) else {
+                        return false;
+                    };
+                    (tile.document_reference(), Some(tile.uniforms.clone()))
                 }
             };
             // A re-picked identical file should not erase parameter edits.
