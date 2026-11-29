@@ -47,6 +47,29 @@ fn ids(state: &WebCanvasState) -> Vec<&str> {
 }
 
 #[test]
+fn one_renderer_push_switches_page_before_mirroring_its_selection() {
+    let mut state = bound(std::path::Path::new("synthetic.op"));
+    let reply = apply_selection_sync(
+        r#"{"activePageId":"right","selectedIds":["c"]}"#,
+        &mut state,
+    );
+    assert_eq!(reply.status, "200 OK");
+    assert_eq!(active_page_id(&state.editor), Some("right"));
+    assert_eq!(ids(&state), ["c"]);
+    assert_eq!(state.editor.selection.anchor.as_str(), "c");
+
+    let reply = apply_selection_sync(
+        r#"{"activePageId":"left","selectedIds":["b","a"]}"#,
+        &mut state,
+    );
+    assert_eq!(reply.status, "200 OK");
+    assert_eq!(active_page_id(&state.editor), Some("left"));
+    assert_eq!(ids(&state), ["b", "a"]);
+    assert_eq!(state.editor.selection.anchor.as_str(), "a");
+    assert_eq!(state.version, 0, "mirroring is not a document edit");
+}
+
+#[test]
 fn same_file_update_keeps_live_ids_and_anchor_in_the_current_page() {
     let mut state = bound(std::path::Path::new("synthetic.op"));
     let mut doc = deck();

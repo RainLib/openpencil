@@ -66,3 +66,23 @@ The child worktree does not build the candidate. The matching build owner
 can run the `prototype_link` Rust tests in
 `op-editor-core`, `op-editor-ui`, and `op-host-native` (`--features gl-host`),
 and the `prototype_pointer_samples` test in `op-host-web` (`--features canvaskit`).
+
+## Integrated candidate evidence
+
+Both widths passed the full replay on the exact same candidate used to
+verify [the linked library flow](../r220-linked-web/candidate.json). The
+painted distance from the hotspot edge to the grip center was 21.5 CSS px
+at 1100 px and 21 CSS px at 760 px. Both saves returned 200, produced the
+same `.op` bytes, and a cold profile replayed A → B → A again.
+[Receipt](candidate.json).
+
+Diagnosis also found a separate daemon selection mirror issue. One request
+can carry a page change and its newly selected layer. Writing the IDs
+first lost them when the page mutator reset the old selection. The server
+now applies that reset first and then mirrors the new selection and anchor
+without incrementing the document version. A new regression failed before
+this fix and passed along with the four existing selection/save tests.
+
+The browser evidence is for the original candidate daemon, before that
+isolated server fix, not for a newly promoted release. The existing release
+size gate and stable 4336 preview are unchanged.

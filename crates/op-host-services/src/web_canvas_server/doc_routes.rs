@@ -368,11 +368,6 @@ pub(super) fn apply_selection_sync(body: &str, state: &mut WebCanvasState) -> We
         .map(op_editor_core::NodeId::new)
         .collect();
     let editor = &mut state.editor;
-    editor.selection.anchor = node_ids
-        .last()
-        .cloned()
-        .unwrap_or(op_editor_core::NodeId::NONE);
-    editor.selection.set = node_ids;
     if let Some(page_id) = parsed
         .as_ref()
         .and_then(|v| v.get("activePageId"))
@@ -387,6 +382,13 @@ pub(super) fn apply_selection_sync(body: &str, state: &mut WebCanvasState) -> We
             let _ = editor.set_active_page(index);
         }
     }
+    // Switching the page clears selection. A coalesced renderer update
+    // carries the new page's selection and must apply it after that reset.
+    editor.selection.anchor = node_ids
+        .last()
+        .cloned()
+        .unwrap_or(op_editor_core::NodeId::NONE);
+    editor.selection.set = node_ids;
     WebReply {
         status: "200 OK",
         body: r#"{"ok":true}"#.to_string(),

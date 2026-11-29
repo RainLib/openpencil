@@ -1,0 +1,168 @@
+{
+  "wasm": "1b3c866eaf3b83d2d58b41214252db6be7783d509ea53bbcc2bebe850dcb7d0b",
+  "seed": "0d09953e8dbdac6422771a1f327be953009466a9357c6281b18425ee5a1504d9",
+  "views": [
+    {
+      "viewport": [
+        1100,
+        760,
+        2
+      ],
+      "sourceGeometry": {
+        "gripBounds": [
+          736.5,
+          372,
+          752.5,
+          388
+        ],
+        "frame": [
+          539,
+          226,
+          818,
+          435
+        ],
+        "gold": [
+          585,
+          359,
+          723,
+          401
+        ],
+        "distance": 21.5
+      },
+      "selectionChecks": {
+        "empty-drop": {
+          "activePageId": "r141-page-a",
+          "selectedIds": [
+            "r141-go-b"
+          ],
+          "selectedRows": [
+            "Go to B"
+          ]
+        },
+        "escape-drop": {
+          "activePageId": "r141-page-a",
+          "selectedIds": [
+            "r141-go-b"
+          ],
+          "selectedRows": [
+            "Go to B"
+          ]
+        },
+        "wrong-drop": {
+          "activePageId": "r141-page-a",
+          "selectedIds": [
+            "r141-go-b"
+          ],
+          "selectedRows": [
+            "Go to B"
+          ]
+        },
+        "neutral-capture-cancel": {
+          "activePageId": "r141-page-a",
+          "selectedIds": [
+            "r141-go-b"
+          ],
+          "selectedRows": [
+            "Go to B"
+          ]
+        }
+      },
+      "inputEvents": 168,
+      "play": [
+        "A",
+        "B",
+        "A"
+      ],
+      "save": {
+        "status": 200,
+        "sha256": "9ee42c9a91ba6156176bdfc71b764b9603b965df4cfdeceb89bce644d8c5227c"
+      },
+      "coldPlay": [
+        "A",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "viewport": [
+        760,
+        760,
+        2
+      ],
+      "sourceGeometry": {
+        "gripBounds": [
+          681,
+          372,
+          697,
+          388
+        ],
+        "frame": [
+          483,
+          226,
+          747,
+          435
+        ],
+        "gold": [
+          530,
+          359,
+          668,
+          401
+        ],
+        "distance": 21
+      },
+      "selectionChecks": {
+        "empty-drop": {
+          "activePageId": "r141-page-a",
+          "selectedIds": [
+            "r141-go-b"
+          ],
+          "selectedRows": [
+            "Go to B"
+          ]
+        },
+        "escape-drop": {
+          "activePageId": "r141-page-a",
+          "selectedIds": [
+            "r141-go-b"
+          ],
+          "selectedRows": [
+            "Go to B"
+          ]
+        },
+        "wrong-drop": {
+          "activePageId": "r141-page-a",
+          "selectedIds": [
+            "r141-go-b"
+          ],
+          "selectedRows": [
+            "Go to B"
+          ]
+        },
+        "neutral-capture-cancel": {
+          "activePageId": "r141-page-a",
+          "selectedIds": [
+            "r141-go-b"
+          ],
+          "selectedRows": [
+            "Go to B"
+          ]
+        }
+      },
+      "inputEvents": 200,
+      "play": [
+        "A",
+        "B",
+        "A"
+      ],
+      "save": {
+        "status": 200,
+        "sha256": "9ee42c9a91ba6156176bdfc71b764b9603b965df4cfdeceb89bce644d8c5227c"
+      },
+      "coldPlay": [
+        "A",
+        "B",
+        "A"
+      ]
+    }
+  ]
+}
