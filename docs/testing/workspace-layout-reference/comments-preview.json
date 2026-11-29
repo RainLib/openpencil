@@ -1,0 +1,29 @@
+{
+  "wasm": "4d73df99b30983c203960d2803736eae2f09f561e38a30d1c4bc2aaf0eba14fb",
+  "file": "b912250ae7e5db81ca1e192d0ab874bf76b9e2b5464a61ecafff8d45e07e3a55",
+  "origins": [
+    "sample-button",
+    "sample-input",
+    "sample-card",
+    "sample-toggle",
+    "sample-alert"
+  ],
+  "refs": [
+    "sample-button",
+    "sample-button",
+    "sample-button",
+    "sample-button",
+    "sample-input",
+    "sample-card",
+    "sample-toggle",
+    "sample-alert"
+  ],
+  "dock": [
+    992,
+    56,
+    1272,
+    1122
+  ],
+  "blueCanvasSamples": 2779,
+  "untouched": true
+}

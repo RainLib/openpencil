@@ -1,0 +1,31 @@
+{
+  "phase": "baseline",
+  "bundleWasm": "0b5612e665b6ca4526603a46492d86c8e1d1f4b4cba5174b0cd3c8019a381f7d",
+  "daemon": "d79f17d2ed16fb86303e8579e5dd13175c4da993958b1eecbe7d99d58de3c7bd",
+  "lanes": {
+    "wide": {
+      "view": [
+        1280,
+        1130,
+        2
+      ],
+      "photos": {
+        "00-before": "75452b5ef90851ea738b1d1b3914d9929f193a710b8a5f6c7244207e1fd38dc6",
+        "01-no-dock": "9d6493e70791de03b7c6275cfbc0ff4ccfe5315aa6b39dc3f87b1d9de8808467"
+      },
+      "legacyModeEntered": true
+    },
+    "narrow": {
+      "view": [
+        760,
+        780,
+        2
+      ],
+      "photos": {
+        "00-before": "c5a9a7160f3224380f39898985e9dd2795248ed70b2a2a3466a16d09efee0296",
+        "01-no-dock": "29c2f0464ad1547dd13045a5c26ecaafc6662375a9c72eaa7c31bcc3d7a4bf10"
+      },
+      "legacyModeEntered": true
+    }
+  }
+}

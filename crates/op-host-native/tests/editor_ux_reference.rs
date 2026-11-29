@@ -143,7 +143,7 @@ fn editor_sample_preserves_selection_and_document_across_chrome_and_presentation
     shot(&mut host, "selected");
 
     let toggle_center = |host: &WidgetHostNative| {
-        let rect = editor_panel_chrome::inspector_button(host.editor_state(), W).unwrap();
+        let rect = editor_panel_chrome::inspector_button_at(host.editor_state(), W, H).unwrap();
         rect.origin + rect.size / 2.0
     };
     let close = toggle_center(&host);
@@ -303,13 +303,13 @@ fn workspace_inspector_replays_native_focus_scroll_and_history() {
 
     let camera = host.editor_state().viewport;
     let zoom = geometry::status_bar_rect(host.editor_state(), W, H).unwrap();
-    let close = editor_panel_chrome::inspector_button(host.editor_state(), W).unwrap();
+    let close = editor_panel_chrome::inspector_button_at(host.editor_state(), W, H).unwrap();
     click(&mut host, close.origin + close.size * 0.5);
     assert!(!host.editor_state().property_panel_visible());
     let closed = geometry::status_bar_rect(host.editor_state(), W, H).unwrap();
     assert_eq!(closed.origin.x - zoom.origin.x, 229.0);
     shot(&mut host, "r5-hidden-1298");
-    let open = editor_panel_chrome::inspector_button(host.editor_state(), W).unwrap();
+    let open = editor_panel_chrome::inspector_button_at(host.editor_state(), W, H).unwrap();
     click(&mut host, open.origin + open.size * 0.5);
     assert_eq!(host.editor_state().selection.anchor, child);
     assert_eq!(host.editor_state().viewport, camera);

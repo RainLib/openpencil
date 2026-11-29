@@ -79,7 +79,11 @@ pub fn paint_comment_popover(
     };
     let theme = theme_for(&state.editor_ui);
     let locale = state.editor_ui.effective_locale();
-    let canvas = canvas_rect(state, viewport_width, viewport_height);
+    let canvas = if super::comment_sidebar::active(state) {
+        super::host_canvas_geometry::usable_canvas_rect(state, viewport_width, viewport_height)
+    } else {
+        canvas_rect(state, viewport_width, viewport_height)
+    };
 
     let text_w = WIDTH - PAD * 2.0;
     let messages: Vec<PaintedMessage> = thread

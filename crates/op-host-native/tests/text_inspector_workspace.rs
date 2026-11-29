@@ -103,7 +103,8 @@ fn text_and_batch_use_painted_siblings_focus_scroll_and_one_undo_per_edit() {
         let open_zoom = geometry::status_bar_rect(host.editor_state(), size.0, size.1).unwrap();
         for now in [1900, 2350] {
             let button =
-                editor_panel_chrome::inspector_button(host.editor_state(), size.0).unwrap();
+                editor_panel_chrome::inspector_button_at(host.editor_state(), size.0, size.1)
+                    .unwrap();
             click(&mut host, size, now, button.origin + button.size * 0.5);
             assert_eq!(host.editor_state().selection.anchor.as_str(), "studio-text");
             assert_eq!(host.editor_state().viewport, camera);

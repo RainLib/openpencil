@@ -400,6 +400,7 @@ mod ai_chat_workspace_copy;
 pub mod align_toolbar;
 pub mod color_picker;
 pub mod comment_flow;
+pub mod comment_sidebar;
 pub mod comment_pins;
 pub mod comment_popover;
 mod component_browser_kits;

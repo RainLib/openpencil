@@ -39,11 +39,22 @@ pub enum CommentPopoverHit {
     Body,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum CommentListFilter {
+    #[default]
+    Open,
+    Resolved,
+}
+
 /// Comment UI state on `EditorUiState`. Transient: never serialized.
 #[derive(Debug, Clone, Default)]
 pub struct CommentUiState {
     /// Comment mode is armed (toolbar toggle): canvas presses place pins.
     pub mode: bool,
+    pub list_filter: CommentListFilter,
+    pub list_scroll: f32,
+    pub markers_hidden: bool,
+    pub list_menu_open: bool,
     /// The open popover, if any.
     pub open: Option<CommentPopover>,
     /// The popover's text input (new comment or reply).
@@ -92,11 +103,14 @@ impl CommentUiState {
 
 /// Toggle comment mode. Leaving it drops an unposted draft.
 pub fn toggle_comment_mode(state: &mut EditorState) {
+    let before = state.inspector_presentation();
     let ui = &mut state.editor_ui.comments;
     ui.mode = !ui.mode;
+    ui.list_menu_open = false;
     if !ui.mode && matches!(ui.open, Some(CommentPopover::Draft { .. })) {
         ui.close();
     }
+    state.reconcile_inspector_presentation(before);
 }
 
 /// Open a draft at `anchor`, replacing whatever the popover showed.
@@ -125,11 +139,14 @@ pub fn close_comment_popover(state: &mut EditorState) -> bool {
 
 /// Escape: close the popover first, then leave comment mode.
 pub fn comment_escape(state: &mut EditorState) -> bool {
+    if std::mem::take(&mut state.editor_ui.comments.list_menu_open) {
+        return true;
+    }
     if close_comment_popover(state) {
         return true;
     }
     if state.editor_ui.comments.mode {
-        state.editor_ui.comments.mode = false;
+        toggle_comment_mode(state);
         return true;
     }
     false

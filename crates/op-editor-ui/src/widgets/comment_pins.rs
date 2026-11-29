@@ -47,6 +47,15 @@ pub fn comment_doc_point(
     if comment.status == CommentStatus::Archived {
         return None;
     }
+    thread_doc_point(state, scene, comment)
+}
+
+/// The original anchor of either an open or a resolved thread.
+pub(super) fn thread_doc_point(
+    state: &EditorState,
+    scene: &LayoutScene,
+    comment: &CanvasComment,
+) -> Option<Point2D> {
     if state.comment_page_index(comment)? != state.ui.active_page_index {
         return None;
     }
@@ -76,7 +85,7 @@ pub fn comment_pins(
     viewport_width: f32,
     viewport_height: f32,
 ) -> Vec<CommentPin> {
-    if state.editor_ui.preview.mode {
+    if state.editor_ui.preview.mode || state.editor_ui.comments.markers_hidden {
         return Vec::new();
     }
     let canvas = canvas_rect(state, viewport_width, viewport_height);
@@ -116,9 +125,7 @@ pub fn open_popover_tip(
             let comment = state.comment(id)?;
             // An archived thread reopened from history has no pin; anchor
             // its popover where the pin would be.
-            let mut live = comment.clone();
-            live.status = CommentStatus::Pending;
-            comment_doc_point(state, scene, &live)?
+            thread_doc_point(state, scene, comment)?
         }
         CommentPopover::Draft { anchor } => {
             let probe = CanvasComment {

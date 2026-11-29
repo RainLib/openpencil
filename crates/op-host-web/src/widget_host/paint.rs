@@ -316,6 +316,14 @@ impl WidgetHost {
             panel.paint(&mut cx, property_rect);
         }
 
+        if !workspace_visible {
+            op_editor_ui::widgets::comment_sidebar::paint(
+                backend,
+                &self.editor_state,
+                (viewport_width, viewport_height),
+            );
+        }
+
         op_editor_ui::widgets::editor_panel_chrome::paint_inspector_button(
             backend,
             &self.editor_state,

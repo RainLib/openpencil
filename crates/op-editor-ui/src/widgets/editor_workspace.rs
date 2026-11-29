@@ -161,7 +161,9 @@ impl EditorWorkspaceLayout {
             + DEFAULT_INSPECTOR_WIDTH)
             .max(176.0)
             .min(width_limit);
-        let right = if state.inspector_presentation_at(w) == InspectorPresentation::Full {
+        let right = if super::comment_sidebar::active(state) {
+            (w - super::comment_sidebar::width(w) - INSET).max(0.0)
+        } else if state.inspector_presentation_at(w) == InspectorPresentation::Full {
             (w - inspector_w - INSET).max(0.0)
         } else {
             w
@@ -176,7 +178,8 @@ impl EditorWorkspaceLayout {
     /// Move's Inspector reserves a right column. The short Scale card
     /// floats over the top of that column without reserving the floor.
     pub(super) fn bottom_right(state: &EditorState, w: f32) -> f32 {
-        if state.tool == op_editor_core::Tool::Scale
+        if !super::comment_sidebar::active(state)
+            && state.tool == op_editor_core::Tool::Scale
             && state.ui.scale_inspector.source(state).is_some()
         {
             w.max(0.0)

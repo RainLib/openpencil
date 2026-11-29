@@ -217,6 +217,7 @@ pub fn editor_tree_update(
         focus
     };
     let mut tree = assemble_tree_update(window_bounds, &placed, focus);
+    crate::widgets::comment_sidebar::extend(&mut tree, state, (viewport_width, viewport_height));
     if let Some(rail) = slides_rail {
         crate::widgets::slides_panel_accessibility::extend(
             &mut tree,
@@ -409,6 +410,11 @@ pub fn apply_region_action(
         return crate::widgets::ascii_effect_badge::action(host);
     }
     let (w, h, now_ms) = host.navigation_metrics();
+    if let Some(changed) =
+        crate::widgets::comment_sidebar::access_action(host, target, is_focus, (w, h))
+    {
+        return changed;
+    }
     let state = host.navigation_state();
     if let Some(changed) =
         crate::widgets::dashboard::accessibility_action(state, target, is_focus, now_ms)

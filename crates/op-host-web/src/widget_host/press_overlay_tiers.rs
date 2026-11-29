@@ -151,6 +151,13 @@ impl WidgetHost {
             }
             return Some(true);
         }
+        if op_editor_ui::widgets::comment_sidebar::press(
+            self,
+            Point2D::new(x, y),
+            (viewport_width, viewport_height),
+        ) {
+            return Some(true);
+        }
         None
     }
 

@@ -637,6 +637,14 @@ impl WidgetHostNative {
             }
         }
         // Route inspector scroll before the canvas.
+        if op_editor_ui::widgets::comment_sidebar::host_scroll(
+            self,
+            Point2D::new(x, y),
+            -delta_y,
+            (viewport_width, viewport_height),
+        ) {
+            return true;
+        }
         if self.try_scroll_property_panel(x, y, delta_y, viewport_width, viewport_height) {
             return true;
         }

@@ -368,6 +368,13 @@ impl WidgetHostNative {
                 panel.paint(&mut cx, property_rect);
             }
         }
+        if !workspace_visible {
+            op_editor_ui::widgets::comment_sidebar::paint(
+                frame,
+                &self.editor_state,
+                (viewport_width, viewport_height),
+            );
+        }
         self.paint_inspector_disclosure(frame, viewport_width);
 
         // 5b. VariablesPanel — mirrors TS' `{}` toolbar toggle as a

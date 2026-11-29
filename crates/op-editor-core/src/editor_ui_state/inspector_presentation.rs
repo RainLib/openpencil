@@ -64,7 +64,8 @@ impl EditorUiState {
         let compact = self.compact_inspector_workspace(width);
         let auto_folded = self.professional_canvas_visible()
             && self.inspector_workspace.auto_folded.unwrap_or(compact);
-        if self.editor_navigation.view == Some(EditorNavigationView::Layers)
+        if (self.professional_canvas_visible() && self.comments.mode)
+            || self.editor_navigation.view == Some(EditorNavigationView::Layers)
             || (compact && self.sidebar_open)
         {
             Hidden

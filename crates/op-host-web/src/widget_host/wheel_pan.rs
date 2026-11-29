@@ -373,6 +373,14 @@ impl WidgetHost {
         }
         // Side rails scroll their panels instead of zooming the
         // canvas (`widget_host/scroll.rs`).
+        if op_editor_ui::widgets::comment_sidebar::host_scroll(
+            self,
+            Point2D::new(x, y),
+            -delta_y,
+            (viewport_width, viewport_height),
+        ) {
+            return true;
+        }
         if self.try_scroll_property_panel(x, y, delta_y, viewport_width, viewport_height) {
             return true;
         }
@@ -520,6 +528,14 @@ impl WidgetHost {
             return true;
         }
         if self.try_scroll_chat_transcript(x, y, dy, viewport_width, viewport_height) {
+            return true;
+        }
+        if op_editor_ui::widgets::comment_sidebar::host_scroll(
+            self,
+            Point2D::new(x, y),
+            -dy,
+            (viewport_width, viewport_height),
+        ) {
             return true;
         }
         if self.try_scroll_property_panel_2d(x, y, dx, dy, viewport_width, viewport_height) {
