@@ -227,6 +227,8 @@ pub fn editor_tree_update(
         focus
     };
     let mut tree = assemble_tree_update(window_bounds, &placed, focus);
+    #[cfg(not(target_arch = "wasm32"))]
+    workspace_accessibility::group_document_tabs(&mut tree, &chrome, ui);
     crate::widgets::left_assets_panel::extend(&mut tree, state, rail, now_ms);
     crate::widgets::comment_sidebar::extend(&mut tree, state, (viewport_width, viewport_height));
     if let Some(rail) = slides_rail {

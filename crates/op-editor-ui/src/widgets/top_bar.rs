@@ -7,6 +7,8 @@ use crate::widgets::collab_ui::CollabTopBarModel;
 use crate::widgets::editor_state_ext::{theme_for, translate};
 use crate::widgets::{LayoutBox, LayoutCx, PaintCx, Widget, WidgetId};
 use crate::{Color, Point2D, Rect};
+#[cfg(not(target_arch = "wasm32"))]
+use op_editor_core::editor_ui_state::document_tabs::{DocumentTabId, DocumentTabStrip};
 use op_editor_core::{editor_ui_state::EditorUiState, EditorState, TopBarButton};
 
 pub const TOP_BAR_HEIGHT: f32 = 52.0;
@@ -64,6 +66,25 @@ pub(super) const TRAFFIC_CLUSTER_W: f32 = if cfg!(target_os = "macos") {
     TRAFFIC_STEP * 2.0 + TRAFFIC_DOT + 16.0
 };
 
+/// Overflow normally pages inactive tabs without switching documents. In a
+/// one-tab viewport the same control advances to the next document instead.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DocumentTabOverflow {
+    PageFrom(DocumentTabId),
+    Activate(DocumentTabId),
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl DocumentTabOverflow {
+    pub(crate) fn label_key(self) -> &'static str {
+        match self {
+            Self::PageFrom(_) => "topbar.moreDocumentTabs",
+            Self::Activate(_) => "topbar.nextDocumentTab",
+        }
+    }
+}
+
 /// What a click in the top bar resolved to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TopBarHit {
@@ -77,6 +98,12 @@ pub enum TopBarHit {
     Home,
     /// Hoverable, non-switching title of the single live document.
     FileTitle,
+    #[cfg(not(target_arch = "wasm32"))]
+    ActivateDocumentTab(DocumentTabId),
+    #[cfg(not(target_arch = "wasm32"))]
+    CloseDocumentTab(DocumentTabId),
+    #[cfg(not(target_arch = "wasm32"))]
+    MoreDocumentTabs(DocumentTabOverflow),
     /// Run the host's New File action.
     NewFile,
     /// Sun icon — flip theme dark↔light.
@@ -115,6 +142,10 @@ pub struct TopBar {
     pub file_name: String,
     /// Whether to paint the unsaved-edit label next to the file name.
     pub edited: bool,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) document_tabs: Option<DocumentTabStrip>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) document_tab_page_start: Option<DocumentTabId>,
     pub agent_count: u32,
     /// Per-provider connect state, indexed by `AgentProvider::ALL`.
     /// The active chip paints one brand icon per connected provider.
@@ -189,6 +220,10 @@ impl TopBar {
             id: WidgetId::new(5000),
             file_name: file_name.into(),
             edited: false,
+            #[cfg(not(target_arch = "wasm32"))]
+            document_tabs: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            document_tab_page_start: None,
             agent_count: 1,
             connected: [false; 8],
             mcp_count: 0,
@@ -248,6 +283,14 @@ impl TopBar {
             id: WidgetId::new(5000),
             file_name,
             edited: ui.document_dirty,
+            #[cfg(not(target_arch = "wasm32"))]
+            document_tabs: if ui.touch_chrome() || ui.embed != op_editor_core::EmbedHost::None {
+                None
+            } else {
+                ui.document_tabs.clone()
+            },
+            #[cfg(not(target_arch = "wasm32"))]
+            document_tab_page_start: ui.document_tab_page_start,
             agent_count,
             connected,
             mcp_count,
@@ -377,8 +420,8 @@ impl TopBar {
             .unwrap_or_else(|| self.label_agents_and_mcp.to_string())
     }
 
-    /// Hit-test actual title-bar controls. The file title participates only
-    /// to anchor its tooltip; it never switches to an invented document.
+    /// Hit-test actual title-bar controls, including only the visible tabs.
+    /// A standalone title on a single-file host only anchors its tooltip.
     pub fn hit_test(&self, rect: Rect, point: Point2D) -> Option<TopBarHit> {
         self.hit_test_with_measure(rect, point, estimated_text_width)
     }
@@ -397,13 +440,23 @@ impl TopBar {
         let candidates: &[B] = if panels.identity.contains(point) {
             &[B::ToggleSidebar, B::ToggleFileMenu]
         } else if panels.files.size.x > 0.0 && panels.files.contains(point) {
-            &[
+            let buttons: &[B] = &[
                 B::Home,
                 B::OpenImportMenu,
                 B::NewFile,
                 B::ToggleGitPanel,
                 B::FileTitle,
-            ]
+            ];
+            #[cfg(not(target_arch = "wasm32"))]
+            let buttons: &[B] = if let Some(tabs) = self.document_tabs_layout(rect) {
+                if let Some(hit) = tabs.hit_test(point) {
+                    return Some(hit);
+                }
+                &[B::Home, B::OpenImportMenu]
+            } else {
+                buttons
+            };
+            buttons
         } else if panels.commands.contains(point) {
             &super::top_bar_geometry::COMMAND_BUTTONS
         } else {
@@ -423,6 +476,10 @@ impl TopBar {
                     B::OpenImportMenu => TopBarHit::OpenImportMenu,
                     B::Home => TopBarHit::Home,
                     B::FileTitle => TopBarHit::FileTitle,
+                    #[cfg(not(target_arch = "wasm32"))]
+                    B::ActivateDocumentTab(_) | B::CloseDocumentTab(_) | B::MoreDocumentTabs => {
+                        unreachable!("document tabs are hit-tested by their strip layout")
+                    }
                     B::NewFile => TopBarHit::NewFile,
                     B::ToggleGitPanel => TopBarHit::ToggleGitPanel,
                     B::TogglePreview => TopBarHit::TogglePreview,

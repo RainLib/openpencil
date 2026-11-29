@@ -54,26 +54,32 @@ impl TopBar {
         }
     }
 
-    pub(super) fn title_layout(
-        &self,
-        top: Rect,
-        mut measure: impl FnMut(&str, f32) -> f32,
-    ) -> TopBarTitleLayout {
+    pub(super) fn file_title_slot(&self, top: Rect, gap: f32) -> Rect {
         let files = self.workspace_bars(top).files;
         let divider = self.title_divider_rect(top);
-        let slot_left = divider.origin.x + divider.size.x + TITLE_SIDE_GAP;
+        let slot_left = divider.origin.x + divider.size.x + gap;
         let slot_right = self
             .import_button_rect(top)
             .origin
             .x
             .min(files.origin.x + files.size.x)
-            - TITLE_SIDE_GAP;
+            - gap;
         let slot_width = if self.file_controls_visible() {
             (slot_right - slot_left).max(0.0)
         } else {
             0.0
         };
-        let slot = Rect::xywh(slot_left, files.origin.y, slot_width, files.size.y);
+        Rect::xywh(slot_left, files.origin.y, slot_width, files.size.y)
+    }
+
+    pub(super) fn title_layout(
+        &self,
+        top: Rect,
+        mut measure: impl FnMut(&str, f32) -> f32,
+    ) -> TopBarTitleLayout {
+        let slot = self.file_title_slot(top, TITLE_SIDE_GAP);
+        let slot_left = slot.origin.x;
+        let slot_width = slot.size.x;
 
         let show_new = self.new_file_visible() && slot_width >= ICON_BUTTON + BUTTON_GAP;
         let new_span = if show_new {
@@ -109,7 +115,7 @@ impl TopBar {
             .clamp(64.0, TITLE_MAX)
             .min(slot_width - new_span - reserved_git);
         let file_rect =
-            (file_w >= 2.0 * TITLE_PAD).then(|| Self::centered_button(files, slot_left, file_w));
+            (file_w >= 2.0 * TITLE_PAD).then(|| Self::centered_button(slot, slot_left, file_w));
         let file_x = slot_left + TITLE_PAD;
         let text_w = file_rect.map_or(0.0, |r| r.size.x - 2.0 * TITLE_PAD);
         let edited_width = if self.edited {
@@ -139,7 +145,7 @@ impl TopBar {
 
         let mut x = file_rect.map_or(slot_left, |r| r.origin.x + r.size.x + BUTTON_GAP);
         let new_file_rect = show_new.then(|| {
-            let button = Self::centered_button(files, x, ICON_BUTTON);
+            let button = Self::centered_button(slot, x, ICON_BUTTON);
             x += new_span;
             button
         });
@@ -147,7 +153,7 @@ impl TopBar {
             let branch = self.git_branch.as_deref().map_or(0.0, |branch| {
                 (6.0 + measure(branch, 11.0)).min(branch_extra)
             });
-            Self::centered_button(files, x, ICON_BUTTON + branch)
+            Self::centered_button(slot, x, ICON_BUTTON + branch)
         });
 
         TopBarTitleLayout {

@@ -83,6 +83,15 @@ impl TopBar {
                 })
                 .sum::<f32>();
         let compact = COMMANDS_WIDTH.max(needed);
+        // Preserve room for an active tab and overflow at the desktop minimum
+        // width. Only the product wordmark contracts, not either left action.
+        #[cfg(not(target_arch = "wasm32"))]
+        let identity_w = if self.document_tabs.is_some() {
+            let min = (82.0 + self.left_inset()).min(identity_w);
+            identity_w.min((available - compact - 220.0).max(min))
+        } else {
+            identity_w
+        };
         // When there is plenty of unused file-strip room, let real status
         // chips grow from icons back to their full labels and avatars.
         let free = (available - identity_w - compact - FILE_SPACE_BEFORE_DETAIL).max(0.0);
@@ -135,7 +144,14 @@ impl TopBar {
         inner.size.x = (inner.size.x - 2.0 * STRIP_PAD).max(0.0);
         // Keep the file extension, dirty state and New reachable in narrow
         // windows. Home stays a real icon target when its label must yield.
-        let width = if inner.size.x >= 250.0 {
+        let label_threshold = 250.0;
+        #[cfg(not(target_arch = "wasm32"))]
+        let label_threshold = if self.document_tabs.is_some() {
+            360.0
+        } else {
+            label_threshold
+        };
+        let width = if inner.size.x >= label_threshold {
             HOME_BUTTON_WIDTH
         } else {
             ICON_BUTTON
@@ -315,7 +331,8 @@ impl TopBar {
     }
 
     pub(super) fn git_icon_left(git_button: Rect) -> f32 {
-        git_button.origin.x + GIT_BUTTON_PAD_X
+        let pad = ((git_button.size.x - ICON_SIZE) / 2.0).clamp(0.0, GIT_BUTTON_PAD_X);
+        git_button.origin.x + pad
     }
 
     /// Center of the painted Git button, used for the popup caret.
@@ -328,7 +345,7 @@ impl TopBar {
         top: Rect,
         measure: impl FnMut(&str, f32) -> f32,
     ) -> Option<f32> {
-        let r = self.title_layout(top, measure).git_rect?;
+        let r = self.button_rect_with_measure(top, B::ToggleGitPanel, measure)?;
         Some(r.origin.x + r.size.x / 2.0)
     }
 
@@ -343,6 +360,20 @@ impl TopBar {
         button: B,
         mut measure: impl FnMut(&str, f32) -> f32,
     ) -> Option<Rect> {
+        #[cfg(not(target_arch = "wasm32"))]
+        if matches!(
+            button,
+            B::ActivateDocumentTab(_)
+                | B::CloseDocumentTab(_)
+                | B::MoreDocumentTabs
+                | B::FileTitle
+                | B::NewFile
+                | B::ToggleGitPanel
+        ) {
+            if let Some(tabs) = self.document_tabs_layout(top) {
+                return tabs.button_rect(button);
+            }
+        }
         let rect = match button {
             B::ToggleSidebar => self.sidebar_button_rect(top),
             B::ToggleFileMenu if self.file_controls_visible() => self.file_menu_rect_for(top),
@@ -358,6 +389,10 @@ impl TopBar {
                 }
             }
             B::ToggleGitPanel => self.title_layout(top, &mut measure).git_rect?,
+            #[cfg(not(target_arch = "wasm32"))]
+            B::ActivateDocumentTab(_) | B::CloseDocumentTab(_) | B::MoreDocumentTabs => {
+                return None;
+            }
             B::OpenAgentSettings => {
                 let text_w = self
                     .chip_text_w

@@ -712,6 +712,12 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "editorRail.zoomFit" => "Zoom to fit",
         "editorRail.zoomSelection" => "Zoom to selection",
         "topbar.home" => "Home",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.documentTabs" => "Document tabs",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.moreDocumentTabs" => "Show more document tabs",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.nextDocumentTab" => "Switch to next document",
         "leftPanel.tab.chat" => "Chat",
         "leftPanel.tab.components" => "Components",
         "leftPanel.tab.libraries" => "Libraries",

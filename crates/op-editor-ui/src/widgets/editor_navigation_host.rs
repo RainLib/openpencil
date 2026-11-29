@@ -169,6 +169,22 @@ pub trait NavigationHost {
                         B::ToggleSidebar => TopBarHit::ToggleSidebar,
                         B::NewFile => TopBarHit::NewFile,
                         B::PresentBrowser => TopBarHit::PresentBrowser,
+                        #[cfg(not(target_arch = "wasm32"))]
+                        B::ActivateDocumentTab(id) => TopBarHit::ActivateDocumentTab(id),
+                        #[cfg(not(target_arch = "wasm32"))]
+                        B::CloseDocumentTab(id) => TopBarHit::CloseDocumentTab(id),
+                        #[cfg(not(target_arch = "wasm32"))]
+                        B::MoreDocumentTabs => {
+                            let bar = super::TopBar::for_editor(state);
+                            let top = super::editor_workspace::top_bar_rect(w);
+                            let Some((_, action)) = bar
+                                .document_tabs_layout(top)
+                                .and_then(|layout| layout.overflow)
+                            else {
+                                return false;
+                            };
+                            TopBarHit::MoreDocumentTabs(action)
+                        }
                         _ => return false,
                     };
                     super::press_flow::apply_shared_top_bar_hit(state, hit, now);

@@ -485,6 +485,10 @@ pub mod slides_panel_framing;
 pub mod status_bar;
 pub mod tooltip;
 pub mod top_bar;
+#[cfg(not(target_arch = "wasm32"))]
+mod top_bar_document_tabs;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod top_bar_document_tabs_tests;
 mod top_bar_geometry;
 #[cfg(test)]
 #[path = "top_bar_home_tests.rs"]

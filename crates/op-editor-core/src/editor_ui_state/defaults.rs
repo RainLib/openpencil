@@ -59,6 +59,10 @@ impl Default for EditorUiState {
             recent_files: Vec::new(),
             file_name_display: None,
             document_dirty: false,
+            #[cfg(not(target_arch = "wasm32"))]
+            document_tabs: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            document_tab_page_start: None,
             reduced_motion: false,
             export_scale: 2.0,
             motion_export: Default::default(),

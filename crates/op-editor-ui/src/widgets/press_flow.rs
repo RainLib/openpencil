@@ -1,11 +1,4 @@
 //! Press-dispatch flow shared by the native and web widget hosts.
-//!
-//! The two `widget_host/press.rs` twins used to carry these blocks as
-//! copy-pasted inline code. They now map their hit-test result through
-//! the functions here and run only the platform tail each step asks for
-//! (`mark_dirty`, `blur_text_inputs_on_blank_press`, viewport fits,
-//! toolbar actions, …). Everything below is pure `EditorState` mutation
-//! plus widget-layer types, so it stays wasm32-clean.
 
 use op_editor_core::host_press_transitions as core_press;
 use op_editor_core::svg_import::SvgLinearPlacement;
@@ -457,6 +450,13 @@ pub fn apply_shared_top_bar_hit(
             TopBarPress::Handled
         }
         TopBarHit::FileTitle => TopBarPress::Handled,
+        #[cfg(not(target_arch = "wasm32"))]
+        TopBarHit::ActivateDocumentTab(_)
+        | TopBarHit::CloseDocumentTab(_)
+        | TopBarHit::MoreDocumentTabs(_) => {
+            super::top_bar_document_tabs::apply_hit(&mut state.editor_ui, hit);
+            TopBarPress::Handled
+        }
         TopBarHit::NewFile => {
             state.editor_ui.pending_file_action = Some(op_editor_core::FileAction::New);
             TopBarPress::Handled

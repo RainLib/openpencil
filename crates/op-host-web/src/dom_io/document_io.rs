@@ -55,6 +55,9 @@ pub(crate) fn drain_pending_file_action<C: RepaintContext + 'static>(inner: &Inn
             let _ = b.repaint();
         }
         FileAction::New => new_document(inner),
+        // Native test builds type-check the browser IO without desktop sessions.
+        #[cfg(not(target_arch = "wasm32"))]
+        FileAction::ActivateDocumentTab(_) | FileAction::CloseDocumentTab(_) => {}
         FileAction::Open => open_document(inner),
         FileAction::LinkProjectAssets => super::project_images::link_project_assets(inner),
         FileAction::Save => save_document(inner, true),

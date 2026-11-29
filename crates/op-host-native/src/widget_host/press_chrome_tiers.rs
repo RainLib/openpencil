@@ -163,6 +163,17 @@ impl WidgetHostNative {
             }
         }
         if let Some(hit) = self.topbar_hit_test(&top_bar, top_bar_rect, Point2D::new(x, y)) {
+            #[cfg(not(target_arch = "wasm32"))]
+            if matches!(
+                hit,
+                TopBarHit::ActivateDocumentTab(_)
+                    | TopBarHit::CloseDocumentTab(_)
+                    | TopBarHit::MoreDocumentTabs(
+                        op_editor_ui::widgets::top_bar::DocumentTabOverflow::Activate(_)
+                    )
+            ) {
+                self.blur_text_inputs_on_blank_press();
+            }
             if hit == TopBarHit::OpenAgentSettings {
                 // The modal paints above the inspector. Release its complete
                 // input family before the shared flow makes Settings visible.

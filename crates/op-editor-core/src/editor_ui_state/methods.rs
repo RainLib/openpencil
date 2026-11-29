@@ -621,6 +621,10 @@ impl EditorUiState {
     /// agent/MCP config are PRESERVED — they are not document-derived.
     pub fn clear_document_derived(&mut self) {
         self.left_assets.cancel_component_placement();
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.document_tab_page_start = None;
+        }
         self.hovered_layer_id = None;
         self.hovered_page_index = None;
         self.layer_context_menu = None;

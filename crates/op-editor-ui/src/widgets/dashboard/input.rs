@@ -115,6 +115,17 @@ pub(crate) fn press(
     if !ui.home.dashboard.interactive() {
         return Some(false);
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    if point.y < crate::widgets::TOP_BAR_HEIGHT && ui.document_tabs.is_some() {
+        use crate::widgets::{editor_workspace, press_flow, TopBarHit};
+        let bar = TopBar::for_editor_ui(ui);
+        if let Some(hit @ TopBarHit::ActivateDocumentTab(_)) =
+            bar.hit_test(editor_workspace::top_bar_rect(w), point)
+        {
+            press_flow::apply_shared_top_bar_hit(state, hit, now_ms);
+            return Some(true);
+        }
+    }
     let layout = DashboardLayout::new(state, w, h);
     let point = local(&layout, point, motion.scale);
     if !layout.panel.contains(point) {

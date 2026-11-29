@@ -72,6 +72,10 @@ pub enum FileAction {
     /// Show the drafting-table Home surface over the current document.
     Home,
     New,
+    #[cfg(not(target_arch = "wasm32"))]
+    ActivateDocumentTab(super::document_tabs::DocumentTabId),
+    #[cfg(not(target_arch = "wasm32"))]
+    CloseDocumentTab(super::document_tabs::DocumentTabId),
     Open,
     LinkProjectAssets,
     Save,

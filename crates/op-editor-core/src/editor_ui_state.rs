@@ -15,6 +15,8 @@
 pub mod chrome;
 pub mod dashboard;
 mod defaults;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod document_tabs;
 pub mod editor_chrome_motion;
 pub mod editor_menus;
 mod exports;

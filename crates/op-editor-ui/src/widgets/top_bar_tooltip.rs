@@ -68,6 +68,12 @@ pub fn tooltip_for(ui: &EditorUiState, button: TopBarButton) -> TopBarTooltip {
         TopBarButton::OpenImportMenu => (translate(ui, "tooltip.topbar.import"), None),
         TopBarButton::Home => (translate(ui, "topbar.home"), None),
         TopBarButton::FileTitle => (translate(ui, "common.untitled"), None),
+        #[cfg(not(target_arch = "wasm32"))]
+        TopBarButton::ActivateDocumentTab(_) => (translate(ui, "topbar.documentTabs"), None),
+        #[cfg(not(target_arch = "wasm32"))]
+        TopBarButton::CloseDocumentTab(_) => (translate(ui, "common.close"), None),
+        #[cfg(not(target_arch = "wasm32"))]
+        TopBarButton::MoreDocumentTabs => (translate(ui, "topbar.moreDocumentTabs"), None),
         TopBarButton::NewFile => (translate(ui, "fileMenu.newFile"), None),
         TopBarButton::ToggleTheme => (
             // The glyph shows the destination, so the label must too: a
@@ -143,6 +149,10 @@ pub fn suppressed(ui: &EditorUiState, button: TopBarButton) -> bool {
         TopBarButton::OpenCollaboration => ui.collab.panel.open,
         TopBarButton::ToggleGitPanel => ui.git_panel.open,
         TopBarButton::OpenAccount => ui.account_menu_open,
+        #[cfg(not(target_arch = "wasm32"))]
+        TopBarButton::ActivateDocumentTab(_)
+        | TopBarButton::CloseDocumentTab(_)
+        | TopBarButton::MoreDocumentTabs => ui.home.dashboard.interactive(),
         // Sidebar / theme / fullscreen / preview act immediately — they
         // open no surface that could cover or repeat the tooltip.
         TopBarButton::ToggleSidebar
@@ -251,6 +261,20 @@ fn paint_button(
     let TopBarTooltip { label, shortcut } = tooltip_for(ui, button);
     let label = match button {
         TopBarButton::FileTitle => top_bar.file_name.as_str(),
+        #[cfg(not(target_arch = "wasm32"))]
+        TopBarButton::ActivateDocumentTab(id) => top_bar
+            .document_tabs
+            .as_ref()?
+            .tabs
+            .iter()
+            .find(|tab| tab.id == id)?
+            .title
+            .as_str(),
+        #[cfg(not(target_arch = "wasm32"))]
+        TopBarButton::MoreDocumentTabs => {
+            let (_, action) = top_bar.document_tabs_layout(top_bar_rect)?.overflow?;
+            translate(ui, action.label_key())
+        }
         _ => label,
     };
     if label.is_empty() {
@@ -267,7 +291,7 @@ fn paint_button(
     )
 }
 
-/// Every button the bar can hover, for exhaustive coverage checks.
+/// Static buttons for coverage checks. Document targets depend on live tabs.
 pub const ALL_TOP_BAR_BUTTONS: [TopBarButton; 18] = [
     TopBarButton::ToggleSidebar,
     TopBarButton::ToggleFileMenu,

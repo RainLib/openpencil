@@ -632,6 +632,12 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "assetCenter.style.importNotText" => "這個檔案不是 Markdown 文字。",
         "assetCenter.style.importTooLarge" => "這個檔案超過 512 KB。",
         "topbar.home" => "首頁",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.documentTabs" => "文件分頁",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.moreDocumentTabs" => "顯示更多文件分頁",
+        #[cfg(not(target_arch = "wasm32"))]
+        "topbar.nextDocumentTab" => "切換至下一份文件",
         "leftPanel.tab.chat" => "對話",
         "leftPanel.tab.components" => "元件",
         "leftPanel.tab.libraries" => "元件庫",

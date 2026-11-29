@@ -14,12 +14,19 @@ use crate::widgets::{
 };
 use crate::{Rect, RenderBackend, Theme};
 
+#[cfg(not(target_arch = "wasm32"))]
+type ChromeLabel = std::borrow::Cow<'static, str>;
+#[cfg(target_arch = "wasm32")]
+type ChromeLabel = &'static str;
+
 pub(crate) struct ChromeButton {
     pub control: ChromeControl,
     pub rect: Rect,
-    label: &'static str,
+    label: ChromeLabel,
     expanded: bool,
     shortcut: Option<&'static str>,
+    #[cfg(not(target_arch = "wasm32"))]
+    description: Option<&'static str>,
 }
 
 pub const TOP_BAR_PLAY_ID: u64 = 1_021;
@@ -30,6 +37,18 @@ pub const TOP_BAR_NEW_FILE_ID: u64 = 1_023;
 pub const TOP_BAR_BROWSER_ID: u64 = 1_024;
 
 impl ChromeButton {
+    fn new(control: ChromeControl, rect: Rect, label: impl Into<ChromeLabel>) -> Self {
+        Self {
+            control,
+            rect,
+            label: label.into(),
+            expanded: false,
+            shortcut: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            description: None,
+        }
+    }
+
     pub fn controls(state: &EditorState, w: f32, h: f32, rail: Rect, toolbar: Rect) -> Vec<Self> {
         if !editor_workspace::active(state) || state.editor_ui.editor_navigation.view.is_some() {
             return Vec::new();
@@ -49,43 +68,44 @@ impl ChromeButton {
                 TopBarButton::NewFile,
                 TopBarButton::PresentBrowser,
             ] {
+                #[cfg(not(target_arch = "wasm32"))]
+                if button == TopBarButton::NewFile {
+                    document_tabs::append_controls(&mut buttons, &bar, top, ui);
+                }
                 if button == TopBarButton::PresentBrowser
                     && !op_editor_core::browser_layer::can_present_selected(state)
                 {
                     continue;
                 }
                 if let Some(rect) = bar.button_rect(top, button) {
-                    buttons.push(Self {
-                        control: ChromeControl::TopBar(button),
+                    let mut control = Self::new(
+                        ChromeControl::TopBar(button),
                         rect,
-                        label: top_bar_tooltip::tooltip_for(ui, button).label,
-                        expanded: button == TopBarButton::ToggleSidebar && ui.sidebar_open,
-                        shortcut: None,
-                    });
+                        top_bar_tooltip::tooltip_for(ui, button).label,
+                    );
+                    control.expanded = button == TopBarButton::ToggleSidebar && ui.sidebar_open;
+                    buttons.push(control);
                 }
             }
             if let Some(rect) = bar.button_rect(top, TopBarButton::TogglePreview) {
-                buttons.push(Self {
-                    control: ChromeControl::Play,
-                    rect,
-                    label: top_bar_tooltip::play_label(ui),
-                    expanded: false,
-                    shortcut: Some(if top_bar_tooltip::play_uses_command_key(ui) {
-                        "Meta+Enter"
-                    } else {
-                        "Control+Enter"
-                    }),
+                let mut play =
+                    Self::new(ChromeControl::Play, rect, top_bar_tooltip::play_label(ui));
+                play.shortcut = Some(if top_bar_tooltip::play_uses_command_key(ui) {
+                    "Meta+Enter"
+                } else {
+                    "Control+Enter"
                 });
+                buttons.push(play);
             }
         }
         if toolbar.size.y > 0.0 {
-            buttons.push(Self {
-                control: ChromeControl::Sidebar,
-                rect: Toolbar::for_editor(state).sidebar_button_rect(toolbar),
-                label: t("editorRail.sidebar"),
-                expanded: ui.sidebar_open,
-                shortcut: None,
-            });
+            let mut sidebar = Self::new(
+                ChromeControl::Sidebar,
+                Toolbar::for_editor(state).sidebar_button_rect(toolbar),
+                t("editorRail.sidebar"),
+            );
+            sidebar.expanded = ui.sidebar_open;
+            buttons.push(sidebar);
         }
         if ui.sidebar_open {
             if let Some(tabs) = slides_panel_flow::tab_row(state, rail) {
@@ -93,31 +113,28 @@ impl ChromeButton {
                 for tab in LeftPanelTab::ORDER {
                     let rect = tabs.rect_of(tab);
                     if rect.size.x > 0.0 && rect.size.y > 0.0 {
-                        buttons.push(Self {
-                            control: ChromeControl::WorkspaceTab(tab),
-                            rect,
-                            label: labels.label(tab),
-                            expanded: tabs.active == tab,
-                            shortcut: None,
-                        });
+                        let mut button =
+                            Self::new(ChromeControl::WorkspaceTab(tab), rect, labels.label(tab));
+                        button.expanded = tabs.active == tab;
+                        buttons.push(button);
                     }
                 }
             }
         }
         if let Some(rect) = editor_panel_chrome::inspector_button_at(state, w, h) {
-            buttons.push(Self {
-                control: ChromeControl::Inspector,
-                rect,
-                label: t("rightPanel.design"),
-                expanded: state.inspector_presentation_at(w) == InspectorPresentation::Full,
-                shortcut: None,
-            });
+            let mut inspector = Self::new(ChromeControl::Inspector, rect, t("rightPanel.design"));
+            inspector.expanded = state.inspector_presentation_at(w) == InspectorPresentation::Full;
+            buttons.push(inspector);
         }
         buttons
     }
 }
 
 pub fn control_for_id(target: u64) -> Option<ChromeControl> {
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(button) = document_tabs::button_for_id(target) {
+        return Some(ChromeControl::TopBar(button));
+    }
     Some(match target {
         TOP_BAR_PLAY_ID => ChromeControl::Play,
         TOP_BAR_SIDEBAR_ID => ChromeControl::TopBar(TopBarButton::ToggleSidebar),
@@ -140,6 +157,8 @@ fn control_id(control: ChromeControl) -> WidgetId {
         ChromeControl::TopBar(TopBarButton::ToggleSidebar) => TOP_BAR_SIDEBAR_ID,
         ChromeControl::TopBar(TopBarButton::NewFile) => TOP_BAR_NEW_FILE_ID,
         ChromeControl::TopBar(TopBarButton::PresentBrowser) => TOP_BAR_BROWSER_ID,
+        #[cfg(not(target_arch = "wasm32"))]
+        ChromeControl::TopBar(button) if document_tabs::owns(button) => document_tabs::id(button),
         ChromeControl::TopBar(_) => unreachable!("unregistered top-bar semantic control"),
         ChromeControl::Sidebar => 3010,
         ChromeControl::Inspector => 2010,
@@ -160,8 +179,15 @@ impl Widget for ChromeButton {
     }
     fn paint(&self, _: &mut PaintCx<'_>, _: Rect) {}
     fn access_node(&self) -> Node {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let ChromeControl::TopBar(button) = self.control {
+            if document_tabs::owns(button) {
+                return document_tabs::access_node(self, button);
+            }
+        }
         let mut node = Node::new(Role::Button);
-        node.set_label(self.label);
+        let label: &str = self.label.as_ref();
+        node.set_label(label);
         node.add_action(Action::Click);
         node.add_action(Action::Focus);
         if let Some(shortcut) = self.shortcut {
@@ -180,6 +206,19 @@ impl Widget for ChromeButton {
         }
         node
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "workspace_document_tab_accessibility.rs"]
+mod document_tabs;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use document_tabs::group as group_document_tabs;
+
+/// Top-bar document clicks that can queue a host-side file action. Desktop
+/// uses this alongside the file menu when draining AX activation events.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn is_document_tab_action_id(id: u64) -> bool {
+    id == TOP_BAR_NEW_FILE_ID || document_tabs::button_for_id(id).is_some()
 }
 
 pub fn clear_top_bar_focus(state: &mut EditorState, target: u64, is_focus: bool) -> bool {

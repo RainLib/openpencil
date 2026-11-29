@@ -94,19 +94,13 @@ pub struct EditorUiState {
     /// enter this paint-state projection.
     pub collab: crate::collab_ui_state::CollabUiState,
 
-    // --- File menu --------------------------------------------------
-    /// File-menu dropdown open (anchored under folder + chevron).
+    // --- File chrome ------------------------------------------------
     pub file_menu_open: bool,
-    /// Shared file-menu interaction state; `hover = None` means no
-    /// actionable row hovered.
     pub file_menu: jian_widgets::components::menu::MenuState,
     pub file_menu_scroll: f32,
     pub file_menu_return_focus: bool,
-    /// TopBar export quick-menu dropdown open (anchored under the
-    /// download button in the right cluster). Shares the file menu's
-    /// overlay tier — only one chrome dropdown is reachable at a time.
+    /// Export dropdown shares the file menu's exclusive overlay tier.
     pub export_quick_menu_open: bool,
-    /// Which export quick-menu row the cursor is over.
     pub export_quick_menu_hover: Option<crate::export_quick_menu_state::ExportQuickRow>,
     /// Pending file-menu action for the host runner to handle.
     pub pending_file_action: Option<FileAction>,
@@ -135,6 +129,12 @@ pub struct EditorUiState {
     /// Derived from `EditorState::revision != saved_revision`; painted
     /// by the TopBar only, never serialized.
     pub document_dirty: bool,
+    /// Session views supplied by the desktop host, never serialized.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub document_tabs: Option<super::document_tabs::DocumentTabStrip>,
+    /// First inactive tab on the chrome's overflow page, reset independently on replacement.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub document_tab_page_start: Option<super::document_tabs::DocumentTabId>,
     /// The platform asks for reduced motion (macOS Reduce Motion, the
     /// browser's `prefers-reduced-motion`, or `OPENPENCIL_REDUCED_MOTION=1`).
     /// Hosts refresh it; chrome animations read it through `motion_stamp`.

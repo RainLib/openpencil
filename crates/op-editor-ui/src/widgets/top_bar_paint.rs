@@ -101,6 +101,12 @@ impl TopBar {
     }
 
     fn paint_file_strip(&self, cx: &mut PaintCx<'_>, rect: Rect, tab: Color) {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(documents) = self.document_tabs_layout(rect) {
+            self.paint_document_tabs(cx, &documents, tab);
+            self.paint_file_actions(cx, documents.new_file, documents.git);
+            return;
+        }
         let title = self.title_layout(rect, |text, size| {
             cx.backend.measure_text_family(text, size, "system-ui")
         });
@@ -138,10 +144,14 @@ impl TopBar {
             }
             cx.backend.restore();
         }
-        if let Some(new_file) = title.new_file_rect {
+        self.paint_file_actions(cx, title.new_file_rect, title.git_rect);
+    }
+
+    fn paint_file_actions(&self, cx: &mut PaintCx<'_>, new_file: Option<Rect>, git: Option<Rect>) {
+        if let Some(new_file) = new_file {
             self.paint_action(cx, new_file, B::NewFile, Icon::Plus);
         }
-        if let Some(git) = title.git_rect {
+        if let Some(git) = git {
             let ink = self.button_ink(cx, git, B::ToggleGitPanel);
             let icon_x = Self::git_icon_left(git);
             let center_y = git.origin.y + git.size.y / 2.0;
@@ -162,6 +172,75 @@ impl TopBar {
                 );
                 paint_label(cx, git, &text, icon_x + ICON_SIZE + 6.0, 11.0, ink);
             }
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn paint_document_tabs(
+        &self,
+        cx: &mut PaintCx<'_>,
+        layout: &super::top_bar_document_tabs::DocumentTabsLayout<'_>,
+        active_fill: Color,
+    ) {
+        use super::top_bar_document_tabs::{caption, TITLE_PAD};
+        for tab in &layout.tabs {
+            let body = B::ActivateDocumentTab(tab.document.id);
+            let close = B::CloseDocumentTab(tab.document.id);
+            if tab.active {
+                cx.backend.fill_round_rect(tab.bounds, 7.0, active_fill);
+            }
+            let hovered = self.is_hovered(body) || self.is_pressed(body);
+            if hovered {
+                self.button_ink(cx, tab.activate, body);
+            }
+            let label = caption(&tab.document.title, tab.title.size.x, |text| {
+                text_metrics::measure_chrome(cx.backend, text, FILE_LABEL_SIZE)
+            });
+            cx.backend.save();
+            cx.backend.clip_rect(tab.title);
+            paint_label(
+                cx,
+                tab.title,
+                &label,
+                tab.title.origin.x,
+                FILE_LABEL_SIZE,
+                if tab.active || hovered {
+                    self.file_title_ink()
+                } else {
+                    self.file_status_ink()
+                },
+            );
+            cx.backend.restore();
+            if tab.document.edited {
+                let center_y = tab.bounds.origin.y + tab.bounds.size.y / 2.0;
+                cx.backend.fill_round_rect(
+                    Rect::xywh(tab.bounds.origin.x + TITLE_PAD, center_y - 2.0, 4.0, 4.0),
+                    2.0,
+                    self.theme.primary,
+                );
+            }
+            let ink = self.button_ink(cx, tab.close, close);
+            draw_icon(
+                cx.backend,
+                Icon::Close,
+                icon_origin(tab.close, 12.0),
+                12.0,
+                ink,
+                1.4,
+            );
+            for (button, bounds) in [(body, tab.activate), (close, tab.close)] {
+                if self.chrome_motion.keyboard_focus == Some(ChromeControl::TopBar(button)) {
+                    crate::workspace_accessibility::paint_focus(
+                        cx.backend,
+                        bounds,
+                        6.0,
+                        &self.theme,
+                    );
+                }
+            }
+        }
+        if let Some((bounds, _)) = layout.overflow {
+            self.paint_action(cx, bounds, B::MoreDocumentTabs, Icon::ChevronRight);
         }
     }
 

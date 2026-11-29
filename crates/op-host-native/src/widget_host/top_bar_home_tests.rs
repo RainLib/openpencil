@@ -129,3 +129,7 @@ fn file_menu_studio_still_queues_file_action_home() {
         Some(FileAction::Home)
     );
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "top_bar_document_tab_tests.rs"]
+mod document_tabs;
