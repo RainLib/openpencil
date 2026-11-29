@@ -11,6 +11,7 @@ use super::{
     SceneNode, MIN_VISIBLE_EFFECT_DEVICE_PX,
 };
 use crate::layout_scene::DropShadow;
+use crate::util::rect_has_finite_area;
 
 const BOX: &str = "M0 0H1V1H0Z";
 const OVAL: &str = "M0 .5 A.5 .5 0 1 0 1 .5 A.5 .5 0 1 0 0 .5 Z";
@@ -31,11 +32,11 @@ impl<'a> Silhouette<'a> {
     }
 
     pub(super) fn oval(bounds: Rect) -> Option<Self> {
-        finite_area(bounds).then(|| Self::svg(OVAL, bounds, false))
+        rect_has_finite_area(bounds).then(|| Self::svg(OVAL, bounds, false))
     }
 
     pub(super) fn box_shape(node: &SceneNode, bounds: Rect, zoom: f32) -> Option<Self> {
-        if !finite_area(bounds) {
+        if !rect_has_finite_area(bounds) {
             return None;
         }
         let radius = node.corner_radius * zoom;
@@ -78,7 +79,7 @@ impl<'a> Silhouette<'a> {
             origin: min,
             size: max - min,
         };
-        if !finite_area(bounds) {
+        if !rect_has_finite_area(bounds) {
             return None;
         }
         let mut path = String::new();
@@ -134,15 +135,6 @@ fn rounded_box_path(size: Point2D, radii: [f32; 4]) -> Cow<'static, str> {
          V{tl_y} A{tl_x} {tl_y} 0 0 1 {tl_x} 0 Z"
     )
     .into()
-}
-
-fn finite_area(rect: Rect) -> bool {
-    rect.origin.x.is_finite()
-        && rect.origin.y.is_finite()
-        && rect.size.x.is_finite()
-        && rect.size.y.is_finite()
-        && rect.size.x > 0.0
-        && rect.size.y > 0.0
 }
 
 fn visible(shadow: &DropShadow, zoom: f32, device_zoom: f32) -> bool {

@@ -444,15 +444,19 @@ fn ordered_shader_stages_see_the_inset_at_its_authored_stack_position() {
     ]}"##).unwrap().value;
     let scene = op_pen_loader::pen_document_to_layout_scene(&doc, &BTreeMap::new(), 0);
     let backend = trace(&scene.active_page().unwrap().children[0], 1.0);
+    // The page owns a capture for backdrop inputs. The node's nested
+    // capture owns its ordered effects and is composited before the page.
     assert_eq!(
         backend.ops,
         [
+            "capture",
             "capture",
             "fill rect",
             "stroke rect",
             "inset",
             "shader",
             "inset",
+            "composite",
             "composite"
         ],
     );

@@ -13,6 +13,17 @@ use crate::widgets::SelectionHandle;
 use crate::{Color, Rect};
 use jian_core::scroll::ScrollState;
 
+/// Bounds accepted by drawing and DOM overlays: finite on both axes with
+/// positive extents.
+pub fn rect_has_finite_area(rect: Rect) -> bool {
+    rect.origin.x.is_finite()
+        && rect.origin.y.is_finite()
+        && rect.size.x.is_finite()
+        && rect.size.y.is_finite()
+        && rect.size.x > 0.0
+        && rect.size.y > 0.0
+}
+
 /// Parse a `#RRGGBB` / `#RRGGBBAA` / `#RGB` / bare-hex string into a `Color`.
 ///
 /// Forgiving on purpose: 1–8 hex digits parse. CSS 3-char shorthand expands

@@ -129,7 +129,9 @@ impl VideoOverlayLayer {
         let canvas_bounds = canvas.get_bounding_client_rect();
         let mut seen = HashSet::new();
         for placement in placements {
-            if placement.video.video.src.trim().is_empty() || !valid_rect(placement.screen_rect) {
+            if placement.video.video.src.trim().is_empty()
+                || !op_editor_ui::util::rect_has_finite_area(placement.screen_rect)
+            {
                 continue;
             }
             let node_id = placement.node_id.as_str();
@@ -268,15 +270,6 @@ fn set_presence_attribute(element: &HtmlVideoElement, name: &str, present: bool)
     } else {
         let _ = element.remove_attribute(name);
     }
-}
-
-fn valid_rect(rect: Rect) -> bool {
-    rect.origin.x.is_finite()
-        && rect.origin.y.is_finite()
-        && rect.size.x.is_finite()
-        && rect.size.y.is_finite()
-        && rect.size.x > 0.0
-        && rect.size.y > 0.0
 }
 
 #[cfg(test)]
