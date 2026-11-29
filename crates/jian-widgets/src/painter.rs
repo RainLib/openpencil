@@ -79,8 +79,22 @@ pub trait Painter {
     /// Rich backends honor `even_odd`; the compatibility fallback stays
     /// bounded to the destination rectangle.
     fn clip_svg_path_in_rect(&mut self, d: &str, rect: Rect, even_odd: bool) {
-        let _ = (d, even_odd);
-        self.clip_rect(rect);
+        if !self.try_clip_svg_path_in_rect(d, rect, even_odd, false) {
+            self.clip_rect(rect);
+        }
+    }
+
+    /// Apply an exact fitted path clip, or report that it is not supported.
+    /// When `difference` is true, keep the existing clip outside the path,
+    /// including the holes selected by its fill rule.
+    fn try_clip_svg_path_in_rect(
+        &mut self,
+        _d: &str,
+        _rect: Rect,
+        _even_odd: bool,
+        _difference: bool,
+    ) -> bool {
+        false
     }
 
     fn stroke_line(&mut self, from: Point2D, to: Point2D, color: Color, width: f32);
