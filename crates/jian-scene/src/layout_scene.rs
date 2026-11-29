@@ -105,6 +105,8 @@ pub struct DropShadow {
     pub offset_y: f32,
     pub blur: f32,
     pub color: Color,
+    /// Blend the shadow alone with the pixels beneath it, not the node fill.
+    pub blend_mode: ImageBlendMode,
     /// `true` = inset (inner) shadow; `false` = outer drop shadow.
     pub inner: bool,
 }

@@ -13,17 +13,26 @@ pub enum BlendMode {
     Multiply,
     Screen,
     Overlay,
+    #[serde(alias = "light")]
     Lighten,
     Difference,
     Hue,
     Saturation,
     Color,
     Luminosity,
+    #[serde(alias = "softLight")]
     SoftLight,
+    #[serde(alias = "colorDodge")]
     ColorDodge,
+    #[serde(alias = "colorBurn")]
     ColorBurn,
+    #[serde(alias = "hardLight")]
     HardLight,
     Exclusion,
+    #[serde(alias = "linearBurn")]
+    LinearBurn,
+    #[serde(alias = "linearDodge")]
+    LinearDodge,
 }
 
 // --- Fills ---
@@ -457,6 +466,9 @@ pub struct ShadowBody {
     pub inner: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub visible: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "export-ts", ts(optional = nullable))]
+    pub blend_mode: Option<BlendMode>,
     pub offset_x: f32,
     pub offset_y: f32,
     pub blur: f32,

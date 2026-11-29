@@ -39,8 +39,8 @@ pub enum ImageDrawMode {
 /// Compositing mode applied to an isolated paint layer or raster image.
 ///
 /// `Normal` preserves the historical source-over behaviour. The remaining
-/// variants mirror the blend modes supported by the canonical `.op` schema
-/// and map directly onto Skia / CanvasKit paint modes in host backends.
+/// variants mirror the blend modes supported by the canonical `.op` schema.
+/// Linear Burn may require a custom host blender.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ImageBlendMode {
     #[default]
@@ -60,6 +60,8 @@ pub enum ImageBlendMode {
     ColorBurn,
     HardLight,
     Exclusion,
+    LinearBurn,
+    LinearDodge,
 }
 
 /// Per-image adjustment values in the UI slider range `[-100, 100]`.

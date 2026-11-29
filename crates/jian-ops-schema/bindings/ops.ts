@@ -55,9 +55,15 @@ disabledEvents: Array<string> | null,
  */
 interactionOrder: Array<string> | null, } & ({ [key in string]?: JsonValue });
 
+export type AudioTrack = { id: string, name: string,
+/**
+ * Embedded audio data URI. No dependency on the importing machine's path.
+ */
+source: string, durationMs: bigint, startMs: bigint, trimStartMs: bigint, volume: number, muted: boolean, trigger: MotionTrigger, clipId: string | null, narration: Narration | null, };
+
 export type AxisLock = "auto" | "horizontal" | "vertical";
 
-export type BlendMode = "normal" | "darken" | "multiply" | "screen" | "overlay" | "lighten" | "difference" | "hue" | "saturation" | "color" | "luminosity" | "soft_light" | "color_dodge" | "color_burn" | "hard_light" | "exclusion";
+export type BlendMode = "normal" | "darken" | "multiply" | "screen" | "overlay" | "lighten" | "difference" | "hue" | "saturation" | "color" | "luminosity" | "soft_light" | "color_dodge" | "color_burn" | "hard_light" | "exclusion" | "linear_burn" | "linear_dodge";
 
 export type BlurBody = { radius: number, visible: boolean | null, };
 
@@ -296,7 +302,11 @@ maskType?: MaskType | null,
  * Composite this node's complete rendered subtree with the backdrop.
  * Absence is the source-over default; pass-through groups also stay absent.
  */
-blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null, width: SizingBehavior | null, height: SizingBehavior | null, layout: LayoutMode | null, gap: NumberOrExpression | null, padding: Padding | null, justifyContent: JustifyContent | null, alignItems: AlignItems | null, clipContent: boolean | null,
+blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null,
+/**
+ * Embedded soundtracks on this container's motion timeline.
+ */
+audioTracks: Array<AudioTrack> | null, width: SizingBehavior | null, height: SizingBehavior | null, layout: LayoutMode | null, gap: NumberOrExpression | null, padding: Padding | null, justifyContent: JustifyContent | null, alignItems: AlignItems | null, clipContent: boolean | null,
 /**
  * Direct child ids that remain pinned while this container scrolls.
  */
@@ -375,7 +385,11 @@ maskType?: MaskType | null,
  * Composite this node's complete rendered subtree with the backdrop.
  * Absence is the source-over default; pass-through groups also stay absent.
  */
-blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null, width: SizingBehavior | null, height: SizingBehavior | null, layout: LayoutMode | null, gap: NumberOrExpression | null, padding: Padding | null, justifyContent: JustifyContent | null, alignItems: AlignItems | null, clipContent: boolean | null,
+blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null,
+/**
+ * Embedded soundtracks on this container's motion timeline.
+ */
+audioTracks: Array<AudioTrack> | null, width: SizingBehavior | null, height: SizingBehavior | null, layout: LayoutMode | null, gap: NumberOrExpression | null, padding: Padding | null, justifyContent: JustifyContent | null, alignItems: AlignItems | null, clipContent: boolean | null,
 /**
  * Direct child ids that remain pinned while this container scrolls.
  */
@@ -520,6 +534,8 @@ export type MotionPreference = "full" | "reduced";
  * view, or an interaction (`play_motion`) naming the animation's `id`.
  */
 export type MotionTrigger = "mount" | "inView" | "manual";
+
+export type Narration = { text: string, provider: string | null, voice: string | null, rate: number, };
 
 /**
  * Declarative per-node navigation: clicking the node pushes/replaces/pops a route.
@@ -684,7 +700,7 @@ motion: MotionPreference | null,
  */
 comments: Array<CanvasComment> | null, };
 
-export type PenEffect = { "type": "blur" } & BlurBody | { "type": "background_blur" } & BlurBody | { "type": "shadow" } & ShadowBody;
+export type PenEffect = { "type": "blur" } & BlurBody | { "type": "background_blur" } & BlurBody | { "type": "shadow" } & ShadowBody | { "type": "shader" } & ShaderEffectBody;
 
 export type PenFill = { "type": "solid" } & SolidFillBody | { "type": "linear_gradient" } & LinearGradientBody | { "type": "radial_gradient" } & RadialGradientBody | { "type": "mesh_gradient" } & MeshGradientBody | { "type": "shader" } & ShaderFillBody | { "type": "image" } & ImageFillBody;
 
@@ -790,7 +806,11 @@ maskType?: MaskType | null,
  * Composite this node's complete rendered subtree with the backdrop.
  * Absence is the source-over default; pass-through groups also stay absent.
  */
-blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null, width: SizingBehavior | null, height: SizingBehavior | null, layout: LayoutMode | null, gap: NumberOrExpression | null, padding: Padding | null, justifyContent: JustifyContent | null, alignItems: AlignItems | null, clipContent: boolean | null,
+blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null,
+/**
+ * Embedded soundtracks on this container's motion timeline.
+ */
+audioTracks: Array<AudioTrack> | null, width: SizingBehavior | null, height: SizingBehavior | null, layout: LayoutMode | null, gap: NumberOrExpression | null, padding: Padding | null, justifyContent: JustifyContent | null, alignItems: AlignItems | null, clipContent: boolean | null,
 /**
  * Direct child ids that remain pinned while this container scrolls.
  */
@@ -894,9 +914,15 @@ aiHidden: boolean | null,
 aiAliases: Array<string> | null, };
 
 /**
+ * Post-process the rendered node and its descendants. In the ordered plan,
+ * an `object` binding reads the output of the previous enabled effect.
+ */
+export type ShaderEffectBody = { visible?: boolean | null, preset?: string | null, sksl?: string | null, uniforms?: { [key in string]?: ShaderUniformValue } | null, };
+
+/**
  * Native SkSL shader fill (v1). Authors may provide RAW source in `sksl`
  * or ask the loader to expand a built-in source through `preset`. The
- * loader currently recognizes only `"turbulence"`; a recognized preset
+ * loader recognizes noise and motion-graphics presets; a recognized preset
  * wins when both fields are present, so the authored `sksl` is ignored at
  * render time. Unknown preset strings remain on the wire for forward
  * compatibility and are treated by the loader as if no preset were set.
@@ -912,10 +938,10 @@ aiAliases: Array<string> | null, };
  */
 export type ShaderFillBody = {
 /**
- * Loader-expanded source selector. Only `"turbulence"` is recognized
- * in v1; expansion is runtime-only and is never serialized into `sksl`.
+ * Loader-expanded source selector. Expansion is runtime-only and is
+ * never serialized into `sksl`.
  */
-preset?: "turbulence" | null,
+preset?: "turbulence" | "candlesticks_3d" | "spark_burst" | "iridescent_glass" | null,
 /**
  * Optional RAW SkSL source. Entrypoint: `half4 main(float2 fragCoord)`.
  */
@@ -927,6 +953,12 @@ sksl?: string | null,
 uniforms: { [key in string]?: ShaderUniformValue } | null, explain: string | null, opacity: number | null, blendMode: BlendMode | null, };
 
 /**
+ * Logical source of a runtime shader's child texture. These are not GPU
+ * handles and do not change when a document is moved between hosts.
+ */
+export type ShaderTexture = { "source": "previousFill" } | { "source": "object" } | { "source": "backdrop" } | { "source": "image", url: string, };
+
+/**
  * One named uniform value bound into an SkSL shader fill via
  * `RuntimeShaderBuilder` at paint time. `untagged` so the wire form is
  * the bare JSON scalar/array the author wrote — a number is a `float`,
@@ -934,9 +966,9 @@ uniforms: { [key in string]?: ShaderUniformValue } | null, explain: string | nul
  * `color` mapped to a `vec4` (premultiplied RGBA). The named-uniforms
  * map on `ShaderFillBody` is optional; a shader may take none.
  */
-export type ShaderUniformValue = number | Array<number> | string;
+export type ShaderUniformValue = number | Array<number> | string | ShaderTexture;
 
-export type ShadowBody = { inner: boolean | null, visible: boolean | null, offsetX: number, offsetY: number, blur: number, spread: number, color: string, };
+export type ShadowBody = { inner: boolean | null, visible: boolean | null, blendMode?: BlendMode | null, offsetX: number, offsetY: number, blur: number, spread: number, color: string, };
 
 export type SidedThickness = { top: number | null, right: number | null, bottom: number | null, left: number | null, };
 
@@ -1167,10 +1199,7 @@ blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transi
 
 export type ThemedValue = { value: VariableScalar, theme: { [key in string]?: string } | null, };
 
-/**
- * A node-level transition applied to runtime paint changes.
- */
-export type Transition = { durationMs: bigint, easing: Easing, properties: Array<string> | null, } & ({ [key in string]?: JsonValue });
+export type Transition = "push" | "fade" | "modal" | "none";
 
 /**
  * Vertical anchoring for an absolutely positioned node.
