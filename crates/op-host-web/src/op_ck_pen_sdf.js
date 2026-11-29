@@ -1,0 +1,275 @@
+// R224's Rust descriptors own the SkSL. This helper only materializes tiles
+// on the active CanvasKit context, with no document or fragment coordinates.
+
+const MAX_EDGE = 1024;
+const PASS_LAYOUT = {
+  analytic: [8, []],
+  seed: [2, ['coverage']],
+  jump: [1, ['seeds']],
+  distance: [2, ['seeds', 'coverage']],
+  gaussian: [2, ['distanceLayer']],
+  scharr: [0, ['distanceLayer']],
+};
+
+function release(resource) {
+  // A context failure must not prevent the remaining owned objects releasing.
+  try { resource?.delete(); } catch (_error) {}
+}
+
+function uniformData(values, count) {
+  if (values?.length !== count) return null;
+  const data = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    if (!Number.isFinite(values[i])) return null;
+    data[i] = values[i];
+    if (!Number.isFinite(data[i])) return null;
+  }
+  return data;
+}
+
+function matchesImageInfo(CK, actual, expected) {
+  const actualSpace = actual.colorSpace;
+  try {
+    const matchedSpace = actualSpace === expected.colorSpace
+      || (actualSpace && expected.colorSpace && CK.ColorSpace.Equals(actualSpace, expected.colorSpace));
+    return matchedSpace && actual.width === expected.width && actual.height === expected.height
+      && actual.colorType === expected.colorType && actual.alphaType === expected.alphaType;
+  } finally {
+    // CanvasKit 0.40 ImageInfo returns an owned color-space reference.
+    if (actualSpace !== expected.colorSpace) release(actualSpace);
+  }
+}
+
+function surfaceFor(active, CK, info, gpu) {
+  let surface = active.makeSurface(info);
+  if (!surface) return null;
+  try {
+    if (surface.reportBackendTypeIsGPU() !== gpu || !matchesImageInfo(CK, surface.imageInfo(), info)) return null;
+    const result = surface;
+    surface = null;
+    return result;
+  } finally {
+    release(surface);
+  }
+}
+
+function normalizeCoverage(CK, surface, image, sourceWidth, sourceHeight, width, height, live) {
+  let paint = null;
+  try {
+    if (!live()) return null;
+    paint = new CK.Paint();
+    paint.setAlphaf(1);
+    paint.setBlendMode(CK.BlendMode.Src);
+    // Implicit RuntimeEffect mip sampling shifted the R224 witness on GL.
+    // Resolve minification once via Skia's normal image draw so the two
+    // coverage-sampling stages read the same texel-aligned alpha.
+    surface.getCanvas().drawImageRectOptions(image, [0, 0, sourceWidth, sourceHeight],
+      [0, 0, width, height], CK.FilterMode.Linear, CK.MipmapMode.Linear, paint);
+    return live() ? surface.makeImageSnapshot() : null;
+  } finally {
+    release(paint);
+  }
+}
+
+/**
+ * Create a session-local cache. Each R224 kernel descriptor supplies
+ * { source, uniformFloats, children }. Snapshot these descriptors once.
+ *
+ * materialize(activeSurface, { width, height, analytic, isContextLost })
+ * materialize(activeSurface, { width, height, coverage, isContextLost })
+ *
+ * analytic is the eight prepared f32s from AnalyticField::uniforms.
+ * coverage is { image, distanceUniforms, mipmapped? }. The image is
+ * borrowed, covers the whole requested local crop and belongs to the
+ * active backend. distanceUniforms is FieldTile::distance_uniforms.
+ * With mipmapped=true, a minified input gets one on-context resample.
+ *
+ * Supply the active GL context's isContextLost predicate on the GPU path.
+ * A matching raster active surface is also supported for raster output.
+ * Success transfers an owned RGBA_F16 snapshot to the caller. Failure
+ * returns null and never paints the active target or consumes its input.
+ * dispose() closes the session and releases compiled effects, not images
+ * already returned. Create a new session after context restoration.
+ */
+export function createPenSdfMaterializer(CK, descriptors) {
+  const specs = new Map();
+  for (const [name, [uniformFloats, children]] of Object.entries(PASS_LAYOUT)) {
+    const desc = descriptors?.[name];
+    if (typeof desc?.source === 'string' && desc.source.length > 0
+        && desc.uniformFloats === uniformFloats && Array.isArray(desc.children)
+        && desc.children.length === children.length
+        && children.every((child, i) => child === desc.children[i])) {
+      specs.set(name, desc.source);
+    }
+  }
+
+  const compiled = new Map();
+  let disposed = false;
+
+  function program(name) {
+    if (compiled.has(name)) return compiled.get(name);
+    let effect = null;
+    try {
+      const source = specs.get(name);
+      if (source) effect = CK.RuntimeEffect.Make(source, () => {});
+      if (effect?.getUniformFloatCount() !== PASS_LAYOUT[name][0]) {
+        release(effect);
+        effect = null;
+      }
+    } catch (_error) {
+      release(effect);
+      effect = null;
+    }
+    // There are at most six entries. Bad immutable source stays bad until
+    // the bridge constructs a new materializer.
+    compiled.set(name, effect);
+    return effect;
+  }
+
+  function pass(target, name, uniforms, inputs, live) {
+    if (!live()) return null;
+    const effect = program(name);
+    if (!effect) return null;
+    const children = [];
+    let shader = null;
+    let paint = null;
+    try {
+      for (const { image, filter, mip, matrix } of inputs) {
+        const child = image.makeShaderOptions(CK.TileMode.Clamp, CK.TileMode.Clamp, filter, mip, matrix);
+        if (!child) return null;
+        children.push(child);
+      }
+      shader = children.length
+        ? effect.makeShaderWithChildren(uniforms, children)
+        : effect.makeShader(uniforms);
+      if (!shader || !live()) return null;
+      paint = new CK.Paint();
+      paint.setAlphaf(1);
+      paint.setBlendMode(CK.BlendMode.Src);
+      paint.setShader(shader);
+      // A compatible offscreen starts at identity with a full clip. No
+      // transform, extra half texel, or pixel transfer is required here.
+      target.getCanvas().drawPaint(paint);
+      return live() ? target.makeImageSnapshot() : null;
+    } finally {
+      release(paint);
+      release(shader);
+      for (const child of children) release(child);
+    }
+  }
+
+  function materialize(activeSurface, request) {
+    const surfaces = [];
+    let colorSpace = null;
+    let current = null;
+    let normalized = null;
+    try {
+      const { width, height, analytic, coverage, isContextLost } = request;
+      if (disposed || !activeSurface || !CK.ColorType.RGBA_F16
+          || !Number.isSafeInteger(width) || width < 1 || width > MAX_EDGE
+          || !Number.isSafeInteger(height) || height < 1 || height > MAX_EDGE
+          || (analytic == null) === (coverage == null)) return null;
+      const gpu = activeSurface.reportBackendTypeIsGPU();
+      if (gpu && typeof isContextLost !== 'function') return null;
+      const live = () => !(isContextLost?.() ?? false) && !disposed;
+      if (!live()) return null;
+      const data = analytic == null
+        ? uniformData(coverage.distanceUniforms, 2)
+        : uniformData(analytic, 8);
+      if (!data || (coverage && !(data[0] > 0 && data[1] > 0 && data[1] <= 65504))) return null;
+
+      let mask = null;
+      let sourceWidth = 0;
+      let sourceHeight = 0;
+      if (coverage) {
+        const image = coverage.image;
+        sourceWidth = image.width();
+        sourceHeight = image.height();
+        if (!Number.isSafeInteger(sourceWidth) || sourceWidth <= 0
+            || !Number.isSafeInteger(sourceHeight) || sourceHeight <= 0) return null;
+        mask = {
+          image,
+          filter: CK.FilterMode.Linear,
+          mip: CK.MipmapMode.None,
+          matrix: CK.Matrix.scaled(width / sourceWidth, height / sourceHeight),
+        };
+      }
+
+      const needed = coverage ? ['seed', 'jump', 'distance', 'gaussian', 'scharr'] : ['analytic'];
+      if (!needed.every((name) => program(name))) return null;
+      colorSpace = activeSurface.imageInfo().colorSpace;
+      const info = {
+        width, height, colorSpace,
+        colorType: CK.ColorType.RGBA_F16,
+        alphaType: CK.AlphaType.Premul,
+      };
+      for (let i = 0; i < (coverage ? 2 : 1); i++) {
+        if (!live()) return null;
+        const surface = surfaceFor(activeSurface, CK, info, gpu);
+        if (!surface) return null;
+        surfaces.push(surface);
+      }
+      if (coverage?.mipmapped && (sourceWidth > width || sourceHeight > height)) {
+        if (!live()) return null;
+        const tile = surfaceFor(activeSurface, CK, info, gpu);
+        if (!tile) return null;
+        try {
+          normalized = normalizeCoverage(CK, tile, mask.image, sourceWidth, sourceHeight, width, height, live);
+          if (!normalized) return null;
+          mask = { ...mask, image: normalized, matrix: undefined };
+        } finally { release(tile); }
+      }
+
+      let next = 0;
+      function step(name, uniforms, tail = []) {
+        const inputs = current
+          ? [{ image: current, filter: CK.FilterMode.Nearest, mip: CK.MipmapMode.None }, ...tail]
+          : tail;
+        const image = pass(surfaces[next], name, uniforms, inputs, live);
+        if (!image) return false;
+        release(current);
+        current = image;
+        next ^= 1;
+        return true;
+      }
+
+      if (coverage) {
+        if (!step('seed', new Float32Array([width, height]), [mask])) return null;
+        for (let jump = 1 << (31 - Math.clz32(Math.max(width, height))); jump; jump >>= 1) {
+          if (!step('jump', new Float32Array([jump]))) return null;
+        }
+        if (!step('distance', data, [mask])) return null;
+        release(normalized);
+        normalized = null;
+        if (!step('gaussian', new Float32Array([1, 0]))
+            || !step('gaussian', new Float32Array([0, 1]))
+            || !step('scharr', new Float32Array(0))) return null;
+      } else if (!step('analytic', data)) {
+        return null;
+      }
+      if (!live() || !matchesImageInfo(CK, {
+        ...current.getImageInfo(), colorSpace: current.getColorSpace(),
+      }, info)) return null;
+      const result = current;
+      current = null;
+      return result;
+    } catch (_error) {
+      return null;
+    } finally {
+      release(current);
+      release(normalized);
+      for (const surface of surfaces) release(surface);
+      release(colorSpace);
+    }
+  }
+
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    for (const effect of compiled.values()) release(effect);
+    compiled.clear();
+    specs.clear();
+  }
+
+  return { materialize, dispose };
+}
