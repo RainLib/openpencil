@@ -4,18 +4,22 @@ use super::PaintCx;
 use crate::util::rect_has_finite_area;
 use crate::{ImageBlendMode, Rect};
 
+pub(super) fn paint_mode(mode: ImageBlendMode) -> ImageBlendMode {
+    // Pen's shadow Linear Burn renders as Multiply. Keep its distinct wire
+    // value so the Inspector and imported documents preserve the choice.
+    match mode {
+        ImageBlendMode::LinearBurn => ImageBlendMode::Multiply,
+        mode => mode,
+    }
+}
+
 pub(super) fn paint(
     cx: &mut PaintCx<'_>,
     bounds: Rect,
     mode: ImageBlendMode,
     draw: impl FnOnce(&mut PaintCx<'_>),
 ) {
-    // Pen's shadow Linear Burn renders as Multiply. Keep its distinct wire
-    // value so the Inspector and imported documents preserve the choice.
-    let mode = match mode {
-        ImageBlendMode::LinearBurn => ImageBlendMode::Multiply,
-        mode => mode,
-    };
+    let mode = paint_mode(mode);
     if mode == ImageBlendMode::Normal {
         draw(cx);
     } else if rect_has_finite_area(bounds) {

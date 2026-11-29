@@ -46,8 +46,8 @@ export function setLinearBurnShader(sksl) {
   linearBurnShader = sksl;
 }
 
-export function setTexturePipelineFactory(factory) {
-  createTexturePipeline = factory;
+export function setTexturePipelineFactory(factory, orderedShadowProgram) {
+  createTexturePipeline = (CK, api) => factory(CK, api, orderedShadowProgram);
 }
 
 export function setAdaptiveContrastMaskFactory(factory, blenderSksl) {
@@ -210,6 +210,10 @@ export async function opCkInit(canvasId) {
     target: () => ({surface, canvas}),
     useTarget: (target) => { surface = target.surface; canvas = target.canvas; },
     setColorBlend,
+    makeColorBlender: (code) => {
+      const mode = blendModes[code];
+      return mode == null ? null : { blender: CK.Blender.Mode(mode), additive: mode === CK.BlendMode.Plus };
+    },
     image: (lo, hi) => imageCaches.fullImage(lo, hi),
     shader: (source, names, values, arities, matrix, children) =>
       opCkMakeRuntimeShader(runtimeEffects.get(source), names, values, arities, matrix, children),

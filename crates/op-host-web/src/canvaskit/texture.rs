@@ -6,11 +6,12 @@ use super::ops::flatten_shader_uniforms;
 use super::CanvasKitBackend;
 use op_editor_ui::render_backend::{
     TextureBlend, TextureComposite, TextureFilter, TextureInput, TextureLayer, TextureShader,
+    ORDERED_SHADOW_BLEND_SKSL,
 };
 use op_editor_ui::{Color, Rect, RenderBackend};
 
 pub(super) fn install_factory() {
-    set_texture_pipeline_factory(&texture_pipeline_factory());
+    set_texture_pipeline_factory(&texture_pipeline_factory(), ORDERED_SHADOW_BLEND_SKSL);
 }
 
 impl CanvasKitBackend {
@@ -73,18 +74,19 @@ pub(super) fn draw_shader(ck: &OpCk, pass: &TextureShader<'_>) -> bool {
 }
 
 pub(super) fn apply_filter(ck: &OpCk, b: Rect, filter: TextureFilter) {
-    let (kind, sigma, dx, dy, color) = match filter {
-        TextureFilter::Blur { sigma } => (0, sigma, 0.0, 0.0, Color::TRANSPARENT),
-        TextureFilter::BackdropBlur { sigma } => (1, sigma, 0.0, 0.0, Color::TRANSPARENT),
+    let (kind, sigma, dx, dy, color, mode) = match filter {
+        TextureFilter::Blur { sigma } => (0, sigma, 0.0, 0.0, Color::TRANSPARENT, 0),
+        TextureFilter::BackdropBlur { sigma } => (1, sigma, 0.0, 0.0, Color::TRANSPARENT, 0),
         TextureFilter::Shadow {
             dx,
             dy,
             sigma,
             color,
-        } => (2, sigma, dx, dy, color),
+            blend_mode,
+        } => (2, sigma, dx, dy, color, image_blend_mode_code(blend_mode)),
     };
     ck.filter_texture_layer(
         b.origin.x, b.origin.y, b.size.x, b.size.y, kind, sigma, dx, dy, color.r, color.g, color.b,
-        color.a,
+        color.a, mode,
     );
 }

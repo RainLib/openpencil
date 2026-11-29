@@ -81,11 +81,15 @@ fn apply_stage<'a>(
     options: &PaintNodeOptions<'_, '_>,
     inset: &OnceCell<Option<Silhouette<'a>>>,
 ) {
-    // Coverage-preserving stages only read the backdrop for colour. A new
-    // clip would double-antialias the silhouette and skip authored overflow.
-    let clip = stage.reads_backdrop()
-        && !matches!(stage, SceneEffectStage::Shader(shader)
-            if op_pen_loader::shader_preserves_effect_coverage(shader));
+    // A blended outer shadow needs the parent sampler but must paint
+    // outside the shape. Coverage-preserving shaders already carry a mask.
+    let clip = match stage {
+        SceneEffectStage::Ordinary(Effect::BackgroundBlur { .. }) => true,
+        SceneEffectStage::Shader(shader) => {
+            stage.reads_backdrop() && !op_pen_loader::shader_preserves_effect_coverage(shader)
+        }
+        _ => false,
+    };
     if clip {
         cx.backend.save();
         clip_node_shape(cx, node, options);
@@ -121,6 +125,7 @@ fn apply_stage<'a>(
                     dy: shadow.offset_y * zoom,
                     sigma: shadow.blur.max(0.0) * 0.5 * zoom,
                     color: shadow.color,
+                    blend_mode: shadow_blend::paint_mode(shadow.blend_mode),
                 },
             );
         }

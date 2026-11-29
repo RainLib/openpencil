@@ -62,7 +62,7 @@ pub(in crate::backend) fn set_color_blend(paint: &mut Paint, mode: ImageBlendMod
     paint.set_blender(blender.clone());
 }
 
-fn to_skia_blend_mode(mode: ImageBlendMode) -> Option<BlendMode> {
+pub(in crate::backend) fn to_skia_blend_mode(mode: ImageBlendMode) -> Option<BlendMode> {
     Some(match mode {
         ImageBlendMode::Normal => BlendMode::SrcOver,
         ImageBlendMode::Darken => BlendMode::Darken,

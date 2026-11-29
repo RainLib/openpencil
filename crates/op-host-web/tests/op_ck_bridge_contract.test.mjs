@@ -39,7 +39,7 @@ after(() => { for (const surface of surfaceForId.values()) surface.delete(); });
 const exports = `opCkBuildMeshGradientData:7 opCkCreateRuntimeEffectCache:1 opCkInit:1
   opCkMakeRuntimeShader:4 opCkMakeRuntimeShaderForRect:8 opCkNormalizeFontFamilyName:1
   opCkParseFontFamilyStack:1 opCkQuantizeTextRasterScale:1 opCkResolveRegisteredTypeface:4
-  opCkRuntimeEffectLocalMatrix:7 setAdaptiveContrastMaskFactory:2 setImageCacheFactory:1 setLinearBurnShader:1 setTexturePipelineFactory:1`;
+  opCkRuntimeEffectLocalMatrix:7 setAdaptiveContrastMaskFactory:2 setImageCacheFactory:1 setLinearBurnShader:1 setTexturePipelineFactory:2`;
 const methods = `beginTextureLayer:0 finishTextureLayer:0 drawTextureShader:0 filterTextureLayer:0 tryFillAdaptiveContrastMask:0
   createExportSurface:2 withExportSurface:2 readExportSurface:3 deleteExportSurface:1 encodeFileSvgPng:1 validateFileSvgPng:1
   beginFrame:0 endFrame:0 clear:4 fillRect:8 strokeRect:9 fillRoundRect:9 fillDropShadow:10 fillRoundRectPerCorner:12

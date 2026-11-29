@@ -23,7 +23,8 @@ globalThis.CanvasKitInit = async () => Object.assign(Object.create(CK), {
 });
 globalThis.window = { CanvasKitInit: globalThis.CanvasKitInit };
 bridge.setImageCacheFactory(webImageCacheFactory());
-bridge.setTexturePipelineFactory(createTexturePipeline);
+const orderedShadowProgram = await readFile(new URL('../../op-editor-core/src/ordered_shadow_blend.sksl', import.meta.url), 'utf8');
+bridge.setTexturePipelineFactory(createTexturePipeline, orderedShadowProgram);
 const ck = await bridge.opCkInit('texture-effects');
 
 const src = [0, 0, 0];
@@ -91,4 +92,47 @@ test('ordered texture stages are not commutative and failures preserve prior pix
   assert.deepEqual(stepThenShift(24, 20), [255, 0, 0, 255]);
   assert.deepEqual(shiftThenStep(24, 20), [0, 0, 255, 255]);
   assert.deepEqual(stepThenShift(7, 52), [0, 0, 0, 0]);
+});
+
+test('ordered outer shadows blend against the owned parent without baking in that parent', () => {
+  const area = [16, 18, 62, 44];
+  const ink = [0.82, 0.29, 0.63, 0.62];
+  const shift = 'uniform shader prior; half4 main(float2 p) { return prior.eval(p - float2(5.0, 0.0)); }';
+  const move = 'uniform shader prior; half4 main(float2 p) { return prior.eval(p + float2(10.0, 0.0)); }';
+  const run = (mode, actual, moved = false) => render(() => layer(null, false, () => {
+    ck.fillRect(23, 25, 26, 42, 0.22, 0.62, 0.76, 0.55);
+    ck.fillRect(49, 25, 23, 42, 0.47, 0.42, 0.21, 1.0);
+    if (actual) {
+      layer(area, true, () => {
+        ck.fillRect(23, 30, 12, 15, ...green);
+        assert.ok(draw(area, shift, src));
+        ck.filterTextureLayer(...area, 2, 0, 15, 0, ...ink, mode);
+        assert.ok(draw(area, moved ? move : copy, src));
+      });
+    } else {
+      ck.pushCompositeLayer(43, 30, 12, 15, 1, mode);
+      ck.fillRect(43, 30, 12, 15, ...ink);
+      ck.restore();
+      ck.fillRect(28, 30, 12, 15, ...green);
+    }
+  }));
+  const normal = run(0, true);
+  for (const mode of [0, 2, 3, 8, 13, 17]) {
+    const actual = run(mode, true);
+    const expected = run(mode, false);
+    for (const [x,y] of [[46,35],[51,35],[32,35],[41,35],[67,35],[18,59]]) {
+      const color = actual(x,y);
+      const oracle = expected(x,y);
+      assert(color.every((v,c)=>Math.abs(v-oracle[c])<=3),
+        `mode ${mode} at (${x},${y}): ${color} versus ${oracle}`);
+    }
+    if (mode) assert.notDeepEqual(actual(51,35),normal(51,35),'no silent Normal fallback');
+  }
+  const moved = run(2, true, true);
+  // p+10 would read inside the parent if we flattened the whole backdrop.
+  // The new object begins at x=18, but the row at y=55 must stay transparent.
+  assert.deepEqual(moved(18,55),[0,0,0,0]);
+  assert.deepEqual(moved(20,35),[0,255,0,255],'later shader can still reposition the object');
+  assert.equal(moved(36,35)[3],Math.round((0.55+0.62*(1-0.55))*255),
+    'standard blend retains shadow coverage for a later shader');
 });

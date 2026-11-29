@@ -34,3 +34,6 @@ pub const ADAPTIVE_CONTRAST_BLENDER_SKSL: &str = include_str!("adaptive_contrast
 
 /// Premultiplied Linear Burn for non-shadow paint modes on both Skia hosts.
 pub const LINEAR_BURN_SKSL: &str = include_str!("linear_burn.sksl");
+
+/// Keep ordered shadow output as a source texture, without its backdrop.
+pub const ORDERED_SHADOW_BLEND_SKSL: &str = include_str!("ordered_shadow_blend.sksl");

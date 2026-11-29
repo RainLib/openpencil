@@ -301,7 +301,7 @@ impl NativeBackend {
         &mut self,
         source: &str,
         uniforms: &[(&str, &[f32])],
-        children: Vec<(&str, skia_safe::Shader)>,
+        children: Vec<(&str, skia_safe::runtime_effect::ChildPtr)>,
         local: &skia_safe::Matrix,
     ) -> Option<skia_safe::Shader> {
         let effect = self.shader_cache.get_or_compile(source)?;
@@ -315,10 +315,7 @@ impl NativeBackend {
             return None;
         }
         let data = super::runtime_uniforms::pack(&effect, uniforms);
-        let children: Vec<_> = children
-            .into_iter()
-            .map(|(_, shader)| shader.into())
-            .collect();
+        let children: Vec<_> = children.into_iter().map(|(_, child)| child).collect();
         effect.make_shader(data, &children, local)
     }
 }

@@ -73,7 +73,7 @@ mod gradient;
 mod image;
 mod image_diagnostics;
 mod layer;
-pub(super) use layer::set_color_blend;
+pub(super) use layer::{set_color_blend, to_skia_blend_mode};
 mod path;
 mod runtime_uniforms;
 mod shaped_text;

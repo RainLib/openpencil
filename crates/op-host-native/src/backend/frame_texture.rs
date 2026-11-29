@@ -8,11 +8,14 @@ use super::{
 use op_editor_ui::render_backend::{
     TextureBlend, TextureComposite, TextureFilter, TextureInput, TextureLayer, TextureShader,
 };
-use op_editor_ui::{Rect, RenderBackend};
+use op_editor_ui::{ImageBlendMode, Rect, RenderBackend};
 use skia_safe::{
     image_filters, BlendMode, Color, Color4f, ColorFilter, FilterMode, IPoint, IRect, Image,
     ImageInfo, Matrix, MipmapMode, Paint, RoundOut, SamplingOptions, Surface, TileMode,
 };
+
+#[path = "frame_texture_shadow.rs"]
+mod shadow;
 
 pub(super) struct TextureTarget {
     // Skia's ref-counted handle to the surface that owns this frame's canvas.
@@ -246,7 +249,7 @@ impl NativeFrameBackend<'_> {
             ) else {
                 return false;
             };
-            children.push((*name, shader));
+            children.push((*name, shader.into()));
         }
         let Some(shader) =
             self.inner
@@ -299,19 +302,39 @@ impl NativeFrameBackend<'_> {
                 dy,
                 sigma,
                 color,
-            } => (
-                image_filters::drop_shadow(
-                    ctm.map_vector((dx, dy)),
-                    sigmas(sigma),
-                    Color4f::new(color.r, color.g, color.b, color.a),
-                    None,
-                    None,
-                    None,
-                ),
-                target.snapshot(),
-                (0.0, 0.0),
-                BlendMode::Src,
-            ),
+                blend_mode,
+            } => {
+                let offset = ctm.map_vector((dx, dy));
+                let sigma = sigmas(sigma);
+                let ink = Color4f::new(color.r, color.g, color.b, color.a);
+                let source = target.snapshot();
+                if blend_mode != ImageBlendMode::Normal
+                    && source.as_ref().is_some_and(|source| {
+                        shadow::blend(
+                            self.inner,
+                            self.canvas,
+                            bounds,
+                            target,
+                            source,
+                            shadow::ShadowSpec {
+                                offset,
+                                sigma,
+                                ink,
+                                blend_mode,
+                            },
+                        )
+                        .is_some()
+                    })
+                {
+                    return;
+                }
+                (
+                    image_filters::drop_shadow(offset, sigma, ink, None, None, None),
+                    source,
+                    (0.0, 0.0),
+                    BlendMode::Src,
+                )
+            }
             TextureFilter::BackdropBlur { sigma } => (
                 image_filters::blur(sigmas(sigma), TileMode::Decal, None, None),
                 target.parent_pixels.clone(),

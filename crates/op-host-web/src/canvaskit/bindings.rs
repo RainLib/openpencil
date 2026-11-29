@@ -15,7 +15,10 @@ extern "C" {
     #[wasm_bindgen(js_name = setImageCacheFactory)]
     pub(super) fn set_image_cache_factory(factory: &js_sys::Function);
     #[wasm_bindgen(js_name = setTexturePipelineFactory)]
-    pub(super) fn set_texture_pipeline_factory(factory: &js_sys::Function);
+    pub(super) fn set_texture_pipeline_factory(
+        factory: &js_sys::Function,
+        ordered_shadow_sksl: &str,
+    );
     #[wasm_bindgen(js_name = setLinearBurnShader)]
     pub(super) fn set_linear_burn_shader(sksl: &str);
     #[wasm_bindgen(js_name = setAdaptiveContrastMaskFactory)]
@@ -75,6 +78,7 @@ extern "C" {
         g: f32,
         b: f32,
         a: f32,
+        mode: u8,
     );
     #[cfg(target_arch = "wasm32")]
     #[wasm_bindgen(method, catch, js_name = createExportSurface)]

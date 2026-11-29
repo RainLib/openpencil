@@ -1,7 +1,7 @@
 // CanvasKit offscreens always come from the active surface. This shares its
 // GrDirectContext under WebGL (and stays raster during offline raster export).
 // No browser canvas, readPixels, or texture upload is used for scene captures.
-export function createTexturePipeline(CK, api) {
+export function createTexturePipeline(CK, api, orderedShadowProgram) {
   const stack = [];
   const top = () => stack.at(-1);
   const rgba = (r, g, b, a) => CK.Color4f(r, g, b, a);
@@ -12,6 +12,10 @@ export function createTexturePipeline(CK, api) {
   const snapshot = (target) => target && !target.legacy.length
     ? target.surface.makeImageSnapshot()
     : null;
+  const compatibleSurface = (surface, width, height) => surface.makeSurface({
+    width, height, colorType: CK.ColorType.RGBA_8888, alphaType: CK.AlphaType.Premul,
+    colorSpace: CK.ColorSpace.SRGB,
+  });
   function inDeviceSpace(canvas, draw) {
     const inverse = CK.Matrix.invert(canvas.getTotalMatrix());
     if (!inverse) return false;
@@ -21,6 +25,14 @@ export function createTexturePipeline(CK, api) {
       draw();
     } finally { canvas.restore(); }
     return true;
+  }
+
+  function clippedInDeviceSpace(canvas, clip, draw) {
+    canvas.save();
+    try {
+      canvas.clipRect(clip, CK.ClipOp.Intersect, false);
+      return inDeviceSpace(canvas, draw);
+    } finally { canvas.restore(); }
   }
 
   function begin(bounded, x, y, w, h, backdrop) {
@@ -44,10 +56,7 @@ export function createTexturePipeline(CK, api) {
     let surface = null;
     let parentPixels = null;
     try {
-      surface = parent.surface.makeSurface({
-        width, height, colorType: CK.ColorType.RGBA_8888, alphaType: CK.AlphaType.Premul,
-        colorSpace: CK.ColorSpace.SRGB,
-      });
+      surface = compatibleSurface(parent.surface, width, height);
       if (!surface) return false;
       if (backdrop) parentPixels = snapshot(top());
       const canvas = surface.getCanvas();
@@ -148,7 +157,55 @@ export function createTexturePipeline(CK, api) {
     }
   }
 
-  function filter(x, y, w, h, kind, sigma, dx, dy, r, g, b, a) {
+  function blendedShadow(target, source, clip, offsetX, offsetY, sx, sy, ink, mode) {
+    let blender = null, filter = null, scratch = null, shadow = null, program = null, paint = null;
+    const children = [];
+    try {
+      if (!orderedShadowProgram || !target.parentPixels) return false;
+      const blend = api.makeColorBlender(mode);
+      if (!blend?.blender) return false;
+      // Bind the built-in mode as a real SkBlender child. Reading the mask
+      // and parent in device pixels prevents resampling shifted content.
+      blender = blend.blender;
+      filter = CK.ImageFilter.MakeDropShadowOnly(offsetX, offsetY, sx, sy, ink, null);
+      if (!filter) return false;
+      const width = source.width(), height = source.height();
+      scratch = compatibleSurface(target.surface, width, height);
+      if (!scratch) return false;
+      const shadowCanvas = scratch.getCanvas();
+      shadowCanvas.clear(CK.TRANSPARENT);
+      paint = new CK.Paint();
+      paint.setImageFilter(filter);
+      shadowCanvas.drawImage(source, 0, 0, paint);
+      shadow = scratch.makeImageSnapshot();
+      if (!shadow) return false;
+      for (const [image, matrix] of [[source, null], [shadow, null], [target.parentPixels, origin(-target.x, -target.y)]]) {
+        const child = image.makeShaderOptions(CK.TileMode.Decal, CK.TileMode.Decal,
+          CK.FilterMode.Nearest, CK.MipmapMode.None, matrix);
+        if (!child) return false;
+        children.push(child);
+      }
+      program = api.shader(orderedShadowProgram, ['additive'], Float32Array.of(blend.additive ? 1 : 0),
+        Uint32Array.of(1), null, [...children, blender]);
+      if (!program) return false;
+      paint.setImageFilter(null);
+      paint.setShader(program);
+      paint.setBlendMode(CK.BlendMode.Src);
+      return clippedInDeviceSpace(target.canvas, clip, () => target.canvas.drawRect(rect(0, 0, width, height), paint));
+    } catch (_error) {
+      return false;
+    } finally {
+      paint?.delete();
+      program?.delete();
+      for (const child of children) child.delete();
+      blender?.delete();
+      shadow?.delete();
+      scratch?.delete();
+      filter?.delete();
+    }
+  }
+
+  function filter(x, y, w, h, kind, sigma, dx, dy, r, g, b, a, mode = 0) {
     const target = top();
     if (!target || target.legacy.length) return;
     const { canvas, parentPixels } = target;
@@ -160,19 +217,18 @@ export function createTexturePipeline(CK, api) {
     let filter = null;
     let paint = null;
     try {
+      const offsetX = m[0] * dx + m[1] * dy, offsetY = m[3] * dx + m[4] * dy;
+      const clip = rect(x, y, w, h);
+      if (kind === 2 && mode && blendedShadow(target, source, clip, offsetX, offsetY, sx, sy, rgba(r, g, b, a), mode)) return;
       filter = kind === 2
-        ? CK.ImageFilter.MakeDropShadow(m[0] * dx + m[1] * dy, m[3] * dx + m[4] * dy, sx, sy, rgba(r, g, b, a), null)
+        ? CK.ImageFilter.MakeDropShadow(offsetX, offsetY, sx, sy, rgba(r, g, b, a), null)
         : CK.ImageFilter.MakeBlur(sx, sy, CK.TileMode.Decal, null);
       if (!filter) return;
       paint = new CK.Paint();
       paint.setImageFilter(filter);
       paint.setBlendMode(kind === 1 ? CK.BlendMode.DstOver : CK.BlendMode.Src);
-      canvas.save();
-      try {
-        canvas.clipRect(rect(x, y, w, h), CK.ClipOp.Intersect, false);
-        inDeviceSpace(canvas, () => canvas.drawImage(source,
-          kind === 1 ? -target.x : 0, kind === 1 ? -target.y : 0, paint));
-      } finally { canvas.restore(); }
+      clippedInDeviceSpace(canvas, clip, () => canvas.drawImage(source,
+        kind === 1 ? -target.x : 0, kind === 1 ? -target.y : 0, paint));
     } finally {
       paint?.delete();
       filter?.delete();
