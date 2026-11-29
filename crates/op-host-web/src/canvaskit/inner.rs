@@ -108,12 +108,13 @@ impl CkInner {
         self.backend.begin_frame();
         #[cfg(target_arch = "wasm32")]
         self.goodies_video.paint(|| {
-            if self.host.is_preview_active() {
-                self.host.paint_dyn(&mut self.backend, w, h);
-            } else {
-                self.backend
-                    .paint_mounted_editor(|backend| self.host.paint_dyn(backend, w, h));
-            }
+            super::play_canvas::paint_mounted_host(
+                &mut self.backend,
+                &mut self.host,
+                self.mode,
+                w,
+                h,
+            );
         });
         #[cfg(not(target_arch = "wasm32"))]
         self.host.paint_dyn(&mut self.backend, w, h);

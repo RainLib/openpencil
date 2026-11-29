@@ -174,6 +174,8 @@ mod paint_rail;
 mod paint_topmost_overlays;
 #[cfg(test)]
 mod pan_tests;
+#[cfg(all(test, target_arch = "wasm32", feature = "canvaskit"))]
+mod pen_play_canvas_browser_tests;
 mod pen_press;
 #[cfg(test)]
 mod pen_press_tests;

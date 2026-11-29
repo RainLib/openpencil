@@ -2,13 +2,14 @@
 //! paint-only scene data so the authoring/loader gates stay closed.
 
 use super::*;
-use crate::canvaskit::init_backend;
+use crate::canvaskit::{init_backend, play_canvas::WebPlayCanvasTarget};
 use jian_ops_schema::style::PenShaderSource;
 use js_sys::Uint8Array;
 use op_editor_ui::layout_scene::{NodeKind, SceneFillLayer, SceneNode};
 use op_editor_ui::widgets::{canvas_viewport_paint::paint_node, PaintCx};
 use op_editor_ui::{Color, ImageBlendMode, Point2D, Rect};
 use op_pen_loader::payload::{PenShaderStage, ShaderPayload};
+use op_preview_core::canvas_stage::PlayCanvasSceneTarget;
 use wasm_bindgen_test::wasm_bindgen_test;
 use web_sys::HtmlCanvasElement;
 
@@ -160,6 +161,26 @@ async fn pen_generated_fill_editor_painter_on_canvas_kit() {
             [0, 255, 0, 255],
             "analytic root"
         );
+
+        // The full Play host has a separate authored-file fixture. Use the
+        // same scene target for this paint-only generated Fill, with admission closed.
+        backend.begin_frame();
+        backend.ck.clear(0.0, 0.0, 0.0, 1.0);
+        backend.paint_mounted_editor(|root| {
+            let mut stage = WebPlayCanvasTarget(root);
+            let clip = Rect::xywh(0.0, 0.0, 151.0, HEIGHT as f32);
+            stage.backend_mut().save();
+            stage.backend_mut().clip_rect(clip);
+            stage.paint_scene_content(0.75, &mut |active| {
+                let mut cx = PaintCx { backend: active };
+                paint_node(&mut cx, &analytic, Point2D::new(50.0, 40.0), 0.75, clip);
+            });
+            stage.backend_mut().restore();
+        });
+        backend.end_frame();
+        let play = frame_rgba(&id, width, height).to_vec();
+        assert_eq!(pixel(&play, dpr, 144, 125), [0, 255, 0, 255]);
+        assert_eq!(pixel(&play, dpr, 155, 125), [0, 0, 0, 255]);
         canvas.remove();
     }
 }

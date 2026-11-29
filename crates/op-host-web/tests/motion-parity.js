@@ -79,3 +79,7 @@ export function frameRgba(id, width, height) {
     image.delete();
   }
 }
+
+export function frameIsGpu(id) {
+  return surfaces.get(id)?.surface.reportBackendTypeIsGPU() === true;
+}

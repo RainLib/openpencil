@@ -300,7 +300,7 @@ impl WidgetHost {
             if self.device_mode_active() {
                 self.paint_device_frame(backend, shell.stage);
             } else {
-                self.paint_editor_play_stage(backend, shell.stage, self.preview_canvas_camera());
+                self.paint_ordinary_play_canvas(backend, shell.stage);
             }
             self.paint_preview_switcher(backend, shell.stage);
             self.paint_screen_switcher(backend, shell.stage);
@@ -314,6 +314,31 @@ impl WidgetHost {
             fullscreen,
             ui.theme_mode == op_editor_core::ThemeMode::Dark,
         );
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn is_ordinary_play_canvas(&self) -> bool {
+        self.is_preview_active()
+            && !self.editor_state.is_bundled_library()
+            && !self.preview_slideshow_active()
+            && !self.device_mode_active()
+    }
+
+    fn paint_ordinary_play_canvas(
+        &self,
+        backend: &mut dyn op_editor_ui::RenderBackend,
+        stage: op_editor_ui::Rect,
+    ) {
+        let camera = self.preview_canvas_camera();
+        #[cfg(target_arch = "wasm32")]
+        if !self.editor_state.is_bundled_library() {
+            if let Some(session) = self.play_session() {
+                let mut target = crate::canvaskit::play_canvas::WebPlayCanvasTarget(backend);
+                session.paint_editor_canvas_scene(&mut target, stage, camera, self.play_now_ms());
+            }
+            return;
+        }
+        self.paint_editor_play_stage(backend, stage, camera);
     }
 
     pub(in crate::widget_host) fn browser_is_fullscreen(&self) -> bool {
