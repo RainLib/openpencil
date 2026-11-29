@@ -514,7 +514,10 @@ pub fn focus_chat_input(state: &mut EditorState, now_ms: u64) {
 /// Activate a tool from the hidden a11y toolbar — mirrors the painted
 /// toolbar's `ToolbarHit::Tool` arm (tool write + shape-picker close).
 pub fn set_tool(state: &mut EditorState, tool: op_editor_core::Tool) {
-    state.tool = tool;
+    if !state.editor_ui.collab.allows_canvas_tool(tool) {
+        return;
+    }
+    op_editor_core::host_keyboard_transitions::set_active_tool(state, tool);
     state.editor_ui.shape_picker.open = false;
     state.editor_ui.shape_picker.hover = None;
     state.editor_ui.shape_picker.pressed = None;

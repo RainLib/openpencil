@@ -126,7 +126,7 @@ impl WidgetHostNative {
         let toolbar_rect = self.toolbar_rect(viewport_width, viewport_height);
         let toolbar = Toolbar::for_editor(&self.editor_state);
         if !self.editor_state.editor_ui.touch_chrome()
-            && (toolbar_rect).contains(Point2D::new(x, y))
+            && toolbar.consumes_press(toolbar_rect, Point2D::new(x, y))
         {
             if let Some(hit) = toolbar.hit_test(toolbar_rect, Point2D::new(x, y)) {
                 match hit {

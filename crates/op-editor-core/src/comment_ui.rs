@@ -336,6 +336,22 @@ pub fn apply_comment_ui_command(
     Ok(state.apply(command))
 }
 
+/// The editable document's feedback is not the hosted snapshot's threads.
+/// Paint and draft placement follow the same write rule as the command.
+pub fn can_edit_comments(state: &EditorState) -> bool {
+    use crate::{CollabDocumentMutation, CollabGateAction, CollabUnsupportedFeature};
+    state
+        .editor_ui
+        .collab
+        .gate(
+            CollabGateAction::Document(CollabDocumentMutation::Unsupported(
+                CollabUnsupportedFeature::RootMetadata,
+            )),
+            CollabEditSource::User,
+        )
+        .is_ok()
+}
+
 /// The signed-in display name, or an empty name the UI shows as "You".
 fn user_author(state: &EditorState) -> CommentAuthor {
     let name = match &state.editor_ui.account {

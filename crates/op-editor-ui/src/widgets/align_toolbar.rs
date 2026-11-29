@@ -79,6 +79,7 @@ impl AlignToolbar {
     /// Paint, hover, and press all use this gate so Scale leaves no hit target.
     pub fn for_canvas_region(canvas_region: Rect, state: &EditorState) -> Option<Self> {
         if state.tool == Tool::Scale
+            || state.editor_ui.collab.read_only_canvas()
             || state.selection.len() < 2
             || super::property_panel::move_alignment::supported(state)
         {

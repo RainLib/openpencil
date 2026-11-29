@@ -330,6 +330,7 @@ fn apply_state<C: RepaintContext + 'static>(inner: &Rc<RefCell<C>>, wire: &Colla
     // Everything lands through the projection's own `set_*` API, which
     // re-runs each sanitising constructor — the wire is data, not state.
     wire.apply_to(&mut state.editor_ui.collab, now_ms);
+    state.reconcile_read_only_canvas_tool();
     APPLIED_SEQ.set(Some(wire.collab_seq));
     SESSION_LIVE.set(state.editor_ui.collab.phase != CollabConnectionPhase::Idle);
     sync_id_allocation(context.host_mut(), wire);

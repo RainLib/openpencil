@@ -713,10 +713,8 @@ pub fn over_canvas(state: &EditorState, x: f32, y: f32, viewport_w: f32, viewpor
         return true;
     }
     if toolbar_fits(rect.size.x)
-        && crate::widgets::Toolbar::owns_surface(
-            toolbar_rect_for(state, viewport_w, viewport_h),
-            point,
-        )
+        && crate::widgets::Toolbar::for_editor(state)
+            .owns_surface(toolbar_rect_for(state, viewport_w, viewport_h), point)
         || status_bar_rect(state, viewport_w, viewport_h).is_some_and(|r| r.contains(point))
         || super::editor_panel_chrome::collapsed_inspector_header(state, viewport_w, viewport_h)
             .is_some_and(|r| r.contains(point))

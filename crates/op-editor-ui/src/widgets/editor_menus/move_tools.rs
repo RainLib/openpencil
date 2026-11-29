@@ -16,11 +16,16 @@ const HEIGHT: f32 = 66.0;
 pub(super) const TOOLS: [Tool; 2] = [Tool::Select, Tool::Scale];
 
 pub fn open(state: &EditorState) -> bool {
-    state.editor_ui.editor_menus.move_tools_open && !state.editor_ui.touch_chrome()
+    state.editor_ui.editor_menus.move_tools_open
+        && !state.editor_ui.touch_chrome()
+        && !state.editor_ui.collab.read_only_canvas()
 }
 
 pub fn toggle(state: &mut EditorState, now: u64) {
-    if state.editor_ui.touch_chrome() || super::higher_surface(state, now) {
+    if state.editor_ui.touch_chrome()
+        || state.editor_ui.collab.read_only_canvas()
+        || super::higher_surface(state, now)
+    {
         return;
     }
     let ui = &mut state.editor_ui;

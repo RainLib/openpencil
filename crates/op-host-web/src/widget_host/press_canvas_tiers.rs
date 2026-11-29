@@ -35,7 +35,7 @@ impl WidgetHost {
             self.mark_dirty();
             return Some(true);
         }
-        if matches!(self.editor_state.tool, op_editor_core::Tool::Hand) || self.space_pan {
+        if core_press::canvas_pans_on_press(&self.editor_state, self.space_pan) {
             self.drag = Some(DragState {
                 last_x: x,
                 last_y: y,

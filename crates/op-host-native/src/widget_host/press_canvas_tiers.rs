@@ -56,7 +56,7 @@ impl WidgetHostNative {
             return Some(true);
         }
         self.refresh_layout_scene();
-        if matches!(self.editor_state.tool, Tool::Hand) || self.space_pan {
+        if core_press::canvas_pans_on_press(&self.editor_state, self.space_pan) {
             self.drag = Some(DragState {
                 last_x: x,
                 last_y: y,

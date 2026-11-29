@@ -91,7 +91,7 @@ impl WidgetHost {
             ctx.viewport_height,
         );
         let toolbar = Toolbar::for_editor(&self.editor_state);
-        if (toolbar_rect).contains(Point2D::new(x, y)) {
+        if toolbar.consumes_press(toolbar_rect, Point2D::new(x, y)) {
             if let Some(hit) = toolbar.hit_test(toolbar_rect, Point2D::new(x, y)) {
                 match hit {
                     op_editor_ui::widgets::ToolbarHit::Tool(tool) => {

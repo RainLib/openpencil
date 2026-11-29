@@ -252,7 +252,12 @@ pub fn paint(backend: &mut dyn RenderBackend, state: &EditorState, view: (f32, f
         );
         text(&mut cx, label(state, EMPTY), title, c.ink, 12.0, 500, true);
         if ui.list_filter == Filter::Open {
-            let hint_text = translate(state.editor_ui.effective_locale(), "comments.sidebar.hint");
+            let key = if comment_ui::can_edit_comments(state) {
+                "comments.sidebar.hint"
+            } else {
+                "collab.gate.readOnly"
+            };
+            let hint_text = translate(state.editor_ui.effective_locale(), key);
             text(&mut cx, hint_text, hint, c.muted_ink, 11.0, 400, true);
         }
     } else {

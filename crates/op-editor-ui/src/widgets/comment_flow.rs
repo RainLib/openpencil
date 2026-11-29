@@ -81,6 +81,9 @@ pub fn press_canvas(
         return CommentPress::consumed(true);
     }
     if state.editor_ui.comments.mode {
+        if !comment_ui::can_edit_comments(state) {
+            return CommentPress::consumed(comment_ui::close_comment_popover(state));
+        }
         let doc = canvas_doc_point_unclamped(state, point.x, point.y);
         let node = scene
             .node_path_at_doc_point(doc, state.viewport.zoom)

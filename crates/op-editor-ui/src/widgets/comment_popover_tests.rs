@@ -82,6 +82,44 @@ fn a_thread_that_vanished_closes_the_popover() {
 }
 
 #[test]
+fn viewer_reads_the_existing_thread_without_draft_or_write_controls() {
+    let mut s = state_with_thread();
+    s.editor_ui.locale = op_i18n::Locale::EnUs;
+    s.editor_ui.collab.set_authenticated_session(
+        op_editor_core::CollabConnectionPhase::Active,
+        op_editor_core::AuthenticatedCollabSession {
+            session_name: "Read-only test".into(),
+            role: op_editor_core::CollabUiRole::Viewer,
+            share_endpoint: None,
+        },
+        Vec::new(),
+    );
+    comment_ui::toggle_comment_mode(&mut s);
+    let before = s.doc.clone();
+    let press = crate::widgets::comment_flow::press_canvas(
+        &mut s,
+        &scene(),
+        Point2D::new(900.0, 430.0),
+        1440.0,
+        900.0,
+    );
+    assert!(press.consumed);
+    assert!(s.editor_ui.comments.open.is_none());
+    comment_ui::open_comment_thread(&mut s, "c1");
+    let trace = paint(&mut s);
+    assert!(trace
+        .texts
+        .iter()
+        .any(|(text, _)| text == "Padding updated"));
+    assert_eq!(s.editor_ui.comments.popover_hits.len(), 1);
+    assert_eq!(
+        s.editor_ui.comments.popover_hits[0].0,
+        CommentPopoverHit::Close
+    );
+    assert_eq!(s.doc, before);
+}
+
+#[test]
 fn archived_threads_offer_only_reopen() {
     assert_eq!(
         status_actions(CommentStatus::Archived),

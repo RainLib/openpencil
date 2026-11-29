@@ -98,10 +98,11 @@ impl ChromeButton {
                 buttons.push(play);
             }
         }
-        if toolbar.size.y > 0.0 {
+        let sidebar_rect = Toolbar::for_editor(state).sidebar_button_rect(toolbar);
+        if sidebar_rect.size.y > 0.0 {
             let mut sidebar = Self::new(
                 ChromeControl::Sidebar,
-                Toolbar::for_editor(state).sidebar_button_rect(toolbar),
+                sidebar_rect,
                 t("editorRail.sidebar"),
             );
             sidebar.expanded = ui.sidebar_open;

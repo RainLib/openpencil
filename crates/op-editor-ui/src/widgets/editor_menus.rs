@@ -36,6 +36,7 @@ pub fn shape_open(state: &EditorState) -> bool {
     state.editor_ui.shape_picker.open
         && state.editor_ui.editor_menus.shape_shelf
         && !state.editor_ui.touch_chrome()
+        && !state.editor_ui.collab.read_only_canvas()
 }
 
 pub fn layer_open(state: &EditorState) -> bool {
@@ -211,7 +212,9 @@ pub fn higher_surface(state: &EditorState, now: u64) -> bool {
 }
 
 pub fn toggle_shape(state: &mut EditorState, now: u64) {
-    if state.editor_ui.touch_chrome() {
+    if state.editor_ui.collab.read_only_canvas() {
+        return;
+    } else if state.editor_ui.touch_chrome() {
         op_editor_core::host_press_transitions::toggle_shape_picker(&mut state.editor_ui);
     } else if !higher_surface(state, now) {
         let ui = &mut state.editor_ui;

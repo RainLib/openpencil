@@ -391,6 +391,37 @@ impl CollabUiState {
     ) -> Result<(), CollabGateReason> {
         CollabGatePolicy::from(self).check(action, source)
     }
+
+    /// A bound canvas without document write authority gets review chrome.
+    /// A queued edit or a pre-authentication spinner is not a review role.
+    pub fn read_only_canvas(&self) -> bool {
+        self.phase.is_authenticated()
+            && self.gate(
+                CollabGateAction::Document(CollabDocumentMutation::BasicNodeInsert),
+                CollabEditSource::User,
+            ) == Err(CollabGateReason::ReadOnly)
+    }
+
+    pub fn allows_canvas_tool(&self, tool: crate::Tool) -> bool {
+        matches!(tool, crate::Tool::Select | crate::Tool::Hand) || !self.read_only_canvas()
+    }
+}
+
+impl EditorState {
+    /// Update editor-local tool state when a real session becomes a viewer
+    /// or is frozen. The remote artwork and camera are not changed.
+    pub fn reconcile_read_only_canvas_tool(&mut self) {
+        if !self.editor_ui.collab.read_only_canvas() {
+            return;
+        }
+        self.editor_ui.escape_shape_picker();
+        self.editor_ui.editor_menus.reset_move_tools();
+        if !matches!(self.tool, crate::Tool::Select | crate::Tool::Hand) {
+            self.editor_ui.canvas_hover_node = None;
+            self.editor_ui.inspector_alignment_focus = None;
+            self.tool = crate::Tool::Select;
+        }
+    }
 }
 
 impl EditorCommand {

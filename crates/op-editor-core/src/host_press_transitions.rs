@@ -104,6 +104,12 @@ pub fn close_export_quick_menu(ui: &mut EditorUiState) {
 
 // ─── Canvas ────────────────────────────────────────────────────────────
 
+/// The Comment tool replaces the selected canvas tool until it is closed.
+/// Space still gives the viewer a temporary pan without dismissing it.
+pub fn canvas_pans_on_press(state: &EditorState, space_pan: bool) -> bool {
+    space_pan || (state.tool == crate::Tool::Hand && !state.editor_ui.comments.mode)
+}
+
 /// Blank-canvas press with the Select tool: clear the selection and
 /// step out of the entered container (the clearing-exits rule). No-op
 /// while `shift_held` — a shift press starts an additive marquee.

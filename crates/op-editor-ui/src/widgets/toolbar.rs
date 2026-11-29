@@ -25,11 +25,14 @@ const TOOL_COUNT: usize = 9;
 const COLUMN_HEIGHT: f32 =
     INSET * 2.0 + TOOL_COUNT as f32 * BUTTON + (TOOL_COUNT - 1) as f32 * INSET + DISCLOSURE * 2.0;
 const HEIGHT: f32 = TOOLBAR_WIDTH * 2.0 + GAP * 2.0 + COLUMN_HEIGHT;
-const BANDS: [(f32, f32); 3] = [
+const EDIT_BANDS: [(f32, f32); 3] = [
     (0.0, TOOLBAR_WIDTH),
     (TOOLBAR_WIDTH + GAP, COLUMN_HEIGHT),
     (HEIGHT - TOOLBAR_WIDTH, TOOLBAR_WIDTH),
 ];
+const REVIEW_COLUMN: f32 = 164.0;
+const REVIEW_HEIGHT: f32 = REVIEW_COLUMN + GAP + TOOLBAR_WIDTH;
+const REVIEW_BANDS: [(f32, f32); 2] = [(0.0, REVIEW_COLUMN), (REVIEW_COLUMN + GAP, TOOLBAR_WIDTH)];
 pub(super) const LIGHT_OUTLINE: Color = Color::rgb_u8(228, 228, 231);
 pub(super) const LIGHT_SELECTED_HOVER: Color = Color::rgb_u8(244, 244, 245);
 
@@ -44,6 +47,7 @@ pub enum ToolbarHit {
 pub struct Toolbar<'a> {
     ui: &'a EditorUiState,
     active: Tool,
+    read_only_canvas: bool,
     theme: Theme,
     hover: Option<ToolbarHover>,
     pressed: Option<ToolbarHover>,
@@ -66,9 +70,15 @@ impl Slot {
 impl<'a> Toolbar<'a> {
     pub fn for_editor(state: &'a EditorState) -> Self {
         let ui = &state.editor_ui;
+        let read_only_canvas = ui.collab.read_only_canvas();
         Self {
             ui,
-            active: state.tool,
+            active: if read_only_canvas && state.tool != Tool::Hand {
+                Tool::Select
+            } else {
+                state.tool
+            },
+            read_only_canvas,
             theme: theme_for(ui),
             hover: ui.toolbar_hover,
             pressed: match ui.pressed_button {
@@ -95,9 +105,25 @@ impl<'a> Toolbar<'a> {
 
     /// Preserve the slot order in a short window, with smaller gaps and
     /// targets instead of sending the bottom button out of the viewport.
-    fn band(rect: Rect, x: f32, y: f32, w: f32, h: f32) -> Rect {
-        let scale = rect.size.y / HEIGHT;
+    fn band(&self, rect: Rect, x: f32, y: f32, w: f32, h: f32) -> Rect {
+        let scale = rect.size.y / self.intrinsic_height();
         Rect::xywh(rect.origin.x + x, rect.origin.y + y * scale, w, h * scale)
+    }
+
+    fn intrinsic_height(&self) -> f32 {
+        if self.read_only_canvas {
+            REVIEW_HEIGHT
+        } else {
+            HEIGHT
+        }
+    }
+
+    fn bands(&self) -> &[(f32, f32)] {
+        if self.read_only_canvas {
+            &REVIEW_BANDS
+        } else {
+            &EDIT_BANDS
+        }
     }
 
     // One copy for paint, hit-test and accessibility in the Web bundle.
@@ -105,6 +131,27 @@ impl<'a> Toolbar<'a> {
     fn slots(&self, rect: Rect) -> [Slot; TOOL_COUNT + 4] {
         use ToolbarAction::*;
         use ToolbarHit::{Action, ToggleMoveTools, ToggleShapePicker};
+        let slot = |hit, y, h| Slot {
+            hit,
+            rect: self.band(rect, INSET, y, BUTTON, h),
+        };
+        if self.read_only_canvas {
+            let review_tools = [
+                ToolbarHit::Tool(Tool::Select),
+                ToolbarHit::Tool(Tool::Hand),
+                Action(ToggleComments),
+                Action(ToggleVariablesPanel),
+                Action(FindLayers),
+            ];
+            return std::array::from_fn(|i| match i {
+                0..=4 => slot(review_tools[i], INSET + i as f32 * (BUTTON + INSET), BUTTON),
+                5 => slot(Action(CommandPalette), REVIEW_COLUMN + GAP + INSET, BUTTON),
+                _ => Slot {
+                    hit: ToolbarHit::Tool(Tool::Select),
+                    rect: Rect::ZERO,
+                },
+            });
+        }
         let shape = main_shape_tool(self.ui);
         let tools = [
             ToolbarHit::Tool(self.ui.editor_menus.selection_tool(self.active)),
@@ -117,10 +164,6 @@ impl<'a> Toolbar<'a> {
             Action(ToggleVariablesPanel),
             Action(FindLayers),
         ];
-        let slot = |hit, y, h| Slot {
-            hit,
-            rect: Self::band(rect, INSET, y, BUTTON, h),
-        };
         let top = TOOLBAR_WIDTH + GAP + INSET;
         std::array::from_fn(|i| match i {
             0 => slot(Action(ToggleSidebar), INSET, BUTTON),
@@ -160,28 +203,46 @@ impl<'a> Toolbar<'a> {
     }
 
     pub fn primitives_disclosure_rect(&self, rect: Rect) -> Rect {
-        self.slots(rect)[4].rect
+        if self.read_only_canvas {
+            Rect::ZERO
+        } else {
+            self.slots(rect)[4].rect
+        }
     }
 
     pub fn main_shape_rect(&self, rect: Rect) -> Rect {
-        self.slots(rect)[3].rect
+        if self.read_only_canvas {
+            Rect::ZERO
+        } else {
+            self.slots(rect)[3].rect
+        }
     }
 
     pub fn move_disclosure_rect(&self, rect: Rect) -> Rect {
-        self.slots(rect)[2].rect
+        if self.read_only_canvas {
+            Rect::ZERO
+        } else {
+            self.slots(rect)[2].rect
+        }
     }
 
     pub fn sidebar_button_rect(&self, rect: Rect) -> Rect {
-        self.slots(rect)[0].rect
+        if self.read_only_canvas {
+            Rect::ZERO
+        } else {
+            self.slots(rect)[0].rect
+        }
     }
 
     pub fn hit_test(&self, rect: Rect, point: Point2D) -> Option<ToolbarHit> {
         let slots = self.slots(rect);
         // At the split seam the chevron owns its top edge, including in
         // compressed windows where the scaled offsets can round differently.
-        for slot in [slots[2], slots[4]] {
-            if slot.contains(point) {
-                return Some(slot.hit);
+        if !self.read_only_canvas {
+            for slot in [slots[2], slots[4]] {
+                if slot.contains(point) {
+                    return Some(slot.hit);
+                }
             }
         }
         slots
@@ -213,6 +274,7 @@ impl<'a> Toolbar<'a> {
     ) -> impl Iterator<Item = (MenuFocus, ToolbarHit, Rect)> {
         self.slots(rect)
             .into_iter()
+            .filter(|slot| slot.rect.size.y > 0.0)
             .filter_map(|slot| Some((Self::menu_focus(slot.hit)?, slot.hit, slot.rect)))
     }
 
@@ -223,10 +285,18 @@ impl<'a> Toolbar<'a> {
             .map(|slot| slot.rect)
     }
 
-    pub fn owns_surface(rect: Rect, point: Point2D) -> bool {
-        BANDS
-            .into_iter()
-            .any(|(y, h)| Self::band(rect, 0.0, y, TOOLBAR_WIDTH, h).contains(point))
+    pub fn owns_surface(&self, rect: Rect, point: Point2D) -> bool {
+        self.bands()
+            .iter()
+            .any(|&(y, h)| self.band(rect, 0.0, y, TOOLBAR_WIDTH, h).contains(point))
+    }
+
+    pub fn consumes_press(&self, rect: Rect, point: Point2D) -> bool {
+        if self.read_only_canvas {
+            self.owns_surface(rect, point)
+        } else {
+            rect.contains(point)
+        }
     }
 
     pub(super) fn active_slot(&self, hit: ToolbarHit) -> bool {
@@ -327,7 +397,7 @@ impl Widget for Toolbar<'_> {
 
     fn layout(&self, _cx: &LayoutCx) -> LayoutBox {
         LayoutBox {
-            rect: Rect::xywh(0.0, 0.0, TOOLBAR_WIDTH, HEIGHT),
+            rect: Rect::xywh(0.0, 0.0, TOOLBAR_WIDTH, self.intrinsic_height()),
         }
     }
 
@@ -357,8 +427,8 @@ impl Widget for Toolbar<'_> {
                 Color::rgb_u8(63, 63, 70),
             )
         };
-        for (y, h) in BANDS {
-            let band = Self::band(rect, 0.0, y, TOOLBAR_WIDTH, h);
+        for &(y, h) in self.bands() {
+            let band = self.band(rect, 0.0, y, TOOLBAR_WIDTH, h);
             let radius = band.size.min_element() / 2.0;
             cx.backend.fill_round_rect(band, radius, surface);
             paint_hairline(cx.backend, band, radius, border);
@@ -366,6 +436,9 @@ impl Widget for Toolbar<'_> {
 
         let mut tooltip_slot = None;
         for slot in self.slots(rect) {
+            if slot.rect.size.y <= 0.0 {
+                continue;
+            }
             let target = toolbar_hover(slot.hit);
             let hovered = self.hover == Some(target);
             let pressed = self.pressed == Some(target);
@@ -467,6 +540,10 @@ impl Widget for Toolbar<'_> {
 #[cfg(test)]
 #[path = "toolbar_light_tests.rs"]
 mod light_tests;
+
+#[cfg(test)]
+#[path = "toolbar_viewer_tests.rs"]
+mod viewer_tests;
 
 #[cfg(test)]
 mod tests {
@@ -640,7 +717,7 @@ mod tests {
                     }
                 }
                 let disclosure = Point2D::new(rail_x + 18.0, rail_y + 82.0);
-                assert!(Toolbar::owns_surface(rail, disclosure));
+                assert!(toolbar.owns_surface(rail, disclosure));
                 assert_eq!(
                     toolbar.hit_test(rail, disclosure),
                     Some(ToolbarHit::ToggleMoveTools)

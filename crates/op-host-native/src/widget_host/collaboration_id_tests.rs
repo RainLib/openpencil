@@ -1,10 +1,13 @@
 use super::WidgetHostNative;
 use jian_ops_schema::PenDocument;
+use op_editor_core::comment_ui::{comment_anchor_at, CommentPopover};
+use op_editor_core::comments::{CommentAuthor, CommentAuthorKind, CommentCommand};
 use op_editor_core::{
     AuthenticatedCollabSession, CollabAvailability, CollabConnectionPathUi, CollabConnectionPhase,
     CollabInviteCode, CollabNoticeKind, CollabRelayRegion, CollabShareEndpoint, CollabUiRole,
-    EditOrigin, PeerNamespace, Tool,
+    EditOrigin, EditorCommand, PeerNamespace, Tool,
 };
+use op_editor_ui::widgets::{comment_pins, host_canvas_geometry};
 use op_editor_ui::widgets::{CollabPanel, TopBar, TOP_BAR_HEIGHT};
 use op_editor_ui::{Point2D, Rect};
 
@@ -38,6 +41,66 @@ fn document_with_rect(id: &str) -> PenDocument {
         }]
     }))
     .expect("valid test document")
+}
+
+#[test]
+fn authenticated_viewer_uses_the_short_rail_but_still_pans_and_reads_comments() {
+    let mut host = WidgetHostNative::new();
+    let state = host.editor_state_mut();
+    state.editor_ui.home.hide();
+    state.editor_ui.sidebar_open = true;
+    state.tool = Tool::Frame;
+    let doc_pin = host_canvas_geometry::canvas_doc_point_unclamped(state, 720.0, 580.0);
+    assert!(state.apply(EditorCommand::Comment(CommentCommand::Add {
+        id: "review-test".into(),
+        anchor: comment_anchor_at(state, None, doc_pin.to_array()),
+        author: CommentAuthor {
+            kind: CommentAuthorKind::User,
+            name: "Owner".into(),
+        },
+        text: "Keep this open".into(),
+        at_ms: 1,
+    })));
+    let before = state.doc.clone();
+    set_active_role(&mut host, CollabUiRole::Viewer);
+    host.editor_state_mut().reconcile_read_only_canvas_tool();
+    assert_eq!(host.editor_state().tool, Tool::Select);
+    let size = (1280.0, 1130.0);
+    let rail = host_canvas_geometry::toolbar_rect_for(host.editor_state(), size.0, size.1);
+    assert_eq!(rail, Rect::xywh(394.0, 461.0, 36.0, 208.0));
+    let (cx, y) = (rail.origin.x + 18.0, rail.origin.y);
+    assert!(host.apply_press(cx, y + 50.0, size.0, size.1));
+    host.apply_release_with_viewport(size.0, size.1);
+    assert_eq!(host.editor_state().tool, Tool::Hand);
+    host.apply_set_tool(Tool::Frame);
+    assert_eq!(host.editor_state().tool, Tool::Hand);
+    let mut expected_camera = host.editor_state().viewport;
+    expected_camera.pan(30.0, 40.0);
+    // The bool is a repaint signal. A Hand press can start a drag without
+    // moving anything until the first cursor event.
+    host.apply_press(670.0, 600.0, size.0, size.1);
+    assert!(host.drag.is_some());
+    assert!(host.apply_cursor_move(700.0, 640.0));
+    host.apply_release_with_viewport(size.0, size.1);
+    assert_eq!(host.editor_state().viewport, expected_camera);
+    assert!(host.apply_press(cx, y + 82.0, size.0, size.1));
+    host.apply_release_with_viewport(size.0, size.1);
+    assert!(host.editor_state().editor_ui.comments.mode);
+    assert!(host.apply_press(650.0, 590.0, size.0, size.1));
+    assert!(host.editor_state().editor_ui.comments.open.is_none());
+    assert!(
+        host.drag.is_none(),
+        "a stale Hand tool must not capture Comment presses"
+    );
+    let tip = comment_pins::doc_to_screen(host.editor_state(), doc_pin);
+    assert!(host.apply_press(tip.x + 10.0, tip.y - 10.0, size.0, size.1));
+    assert_eq!(
+        host.editor_state().editor_ui.comments.open,
+        Some(CommentPopover::Thread {
+            id: "review-test".into()
+        })
+    );
+    assert_eq!(host.editor_state().doc, before);
 }
 
 fn expected_pen_rejection(role: CollabUiRole) -> CollabNoticeKind {

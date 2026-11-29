@@ -191,10 +191,12 @@ pub(super) fn set_guest_ui(
     phase: CollabConnectionPhase,
 ) {
     let (session, participants) = guest_ui(actor);
-    host.editor_state_mut()
+    let state = host.editor_state_mut();
+    state
         .editor_ui
         .collab
         .set_authenticated_session(phase, session, participants);
+    state.reconcile_read_only_canvas_tool();
     host.mark_editor_state_dirty();
 }
 

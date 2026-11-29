@@ -28,6 +28,9 @@ impl WidgetHost {
     /// path (TS `onToolChange`, `skia-pen-tool.ts:38-50`), clears the canvas
     /// hover outline, and syncs the toolbar shape slot for shape variants.
     pub(crate) fn apply_set_tool(&mut self, tool: op_editor_core::Tool) {
+        if !self.editor_state.editor_ui.collab.allows_canvas_tool(tool) {
+            return;
+        }
         self.cancel_move_selection();
         self.cancel_scale_gesture();
         self.exit_image_crop_edit();

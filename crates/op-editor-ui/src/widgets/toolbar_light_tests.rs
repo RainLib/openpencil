@@ -49,7 +49,7 @@ fn r86_light_rail_paints_selected_and_quiet_regions_without_moving_the_slots() {
             (Rect::xywh(8.0, 248.0, 36.0, 36.0), 18.0, body)
         );
         for xy in [Point2D::new(26.0, 338.0), Point2D::new(10.0, 310.0)] {
-            assert!(Toolbar::owns_surface(rail, xy));
+            assert!(bar.owns_surface(rail, xy));
             assert_eq!(bar.hit_test(rail, xy), None);
         }
         let glyph_ink = Color::rgb_u8(39, 39, 42);
