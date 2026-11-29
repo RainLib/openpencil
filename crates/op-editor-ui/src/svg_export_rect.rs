@@ -1,11 +1,27 @@
 //! Rectangle emission helpers for the SVG serializer.
 
 use super::{
-    color_to_rgb, fill_attrs, fill_stroke_attrs, node_stroke_attrs, normalize_rect, xml_escape,
-    CanvasStrokeGeometry,
+    append_stroke_pattern, color_to_rgb, fill_attrs, fill_stroke_attrs, node_stroke_attrs,
+    normalize_rect, stroke_attrs, xml_escape, CanvasStrokeGeometry,
 };
 use crate::layout_scene::{NodeKind, SceneNode};
+use crate::rect_dash_fit::FittedRectStroke;
+use crate::{Color, Point2D};
 use std::fmt::Write as _;
+
+impl FittedRectStroke {
+    /// Emit the opted-in stroke as a vector overlay. The caller emits the
+    /// editable shape's fill and children in their existing paint order.
+    pub fn append_svg_stroke(&self, out: &mut String, origin: Point2D, color: Color) {
+        let mut attrs = stroke_attrs(color, self.width);
+        append_stroke_pattern(&mut attrs, &self.pattern, 1.0);
+        let _ = write!(
+            out,
+            r#"<path d="{}" transform="translate({} {})" fill="none"{attrs}/>"#,
+            self.path.d, origin.x, origin.y,
+        );
+    }
+}
 
 pub(super) fn emit_rect(out: &mut String, node: &SceneNode) {
     if node.fill.is_none()

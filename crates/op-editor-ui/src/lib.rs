@@ -52,6 +52,7 @@ pub mod goodies_video;
 pub mod pen_effect_painter;
 pub mod pen_sdf;
 pub mod pen_sdf_painter;
+pub mod rect_dash_fit;
 pub mod scene_bounds;
 pub mod shader_clock;
 pub mod svg_export;
