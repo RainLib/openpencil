@@ -103,6 +103,9 @@ impl CommentUiState {
 
 /// Toggle comment mode. Leaving it drops an unposted draft.
 pub fn toggle_comment_mode(state: &mut EditorState) {
+    if !state.document_comments_available() {
+        return;
+    }
     let before = state.inspector_presentation();
     let ui = &mut state.editor_ui.comments;
     ui.mode = !ui.mode;
@@ -322,10 +325,7 @@ pub fn apply_comment_ui_command(
     cmd: CommentCommand,
 ) -> Result<bool, CollabGateReason> {
     let command = EditorCommand::Comment(cmd);
-    state
-        .editor_ui
-        .collab
-        .gate(command.collab_gate_action(), CollabEditSource::User)?;
+    state.gate_document_action(command.collab_gate_action(), CollabEditSource::User)?;
     let EditorCommand::Comment(cmd) = &command else {
         return Ok(false);
     };
@@ -341,9 +341,7 @@ pub fn apply_comment_ui_command(
 pub fn can_edit_comments(state: &EditorState) -> bool {
     use crate::{CollabDocumentMutation, CollabGateAction, CollabUnsupportedFeature};
     state
-        .editor_ui
-        .collab
-        .gate(
+        .gate_document_action(
             CollabGateAction::Document(CollabDocumentMutation::Unsupported(
                 CollabUnsupportedFeature::RootMetadata,
             )),

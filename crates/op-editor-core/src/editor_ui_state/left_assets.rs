@@ -120,8 +120,8 @@ pub fn linked_library_pick_allowed(state: &crate::EditorState) -> bool {
                 | CollabUiAction::JoinAddress { .. }
                 | CollabUiAction::Retry
         )
-    ) && collab
-        .gate(
+    ) && state
+        .gate_document_action(
             CollabGateAction::Document(CollabDocumentMutation::Unsupported(
                 CollabUnsupportedFeature::ExternalAssets,
             )),

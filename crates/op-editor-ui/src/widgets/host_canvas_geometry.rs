@@ -390,7 +390,11 @@ pub fn motion_timeline_shown(state: &EditorState) -> bool {
 /// docked workspace.
 pub fn motion_timeline_available(state: &EditorState) -> bool {
     let ui = &state.editor_ui;
-    !ui.preview.mode && !ui.touch_chrome() && !ui.works_reader_visible() && !workspace_docked(state)
+    !state.is_bundled_library()
+        && !ui.preview.mode
+        && !ui.touch_chrome()
+        && !ui.works_reader_visible()
+        && !workspace_docked(state)
 }
 
 /// The panel's height inside a canvas area `full_h` tall: its own height,

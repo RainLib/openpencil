@@ -81,9 +81,7 @@ fn allows_unsupported_context_mutation(
     feature: CollabUnsupportedFeature,
 ) -> bool {
     state
-        .editor_ui
-        .collab
-        .gate(
+        .gate_document_action(
             CollabGateAction::Document(CollabDocumentMutation::Unsupported(feature)),
             CollabEditSource::User,
         )

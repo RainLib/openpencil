@@ -86,9 +86,11 @@ impl EditorState {
     }
 
     /// Whether `id` resolves to an editable node on the active page.
-    /// Hidden (`visible == Some(false)`) + locked nodes are not
-    /// editable; everything else is.
+    /// Read-only libraries, hidden nodes and locked nodes are not editable.
     pub fn is_editable(&self, id: &NodeId) -> bool {
+        if self.is_bundled_library() {
+            return false;
+        }
         if self.instance_write_virtual_anchor.as_ref() == Some(id) {
             return true;
         }
@@ -116,7 +118,8 @@ impl EditorState {
     /// every-descendant-visible rule made every imported frame
     /// permanently undeletable and immovable.
     pub fn is_subtree_unlocked(&self, id: &NodeId) -> bool {
-        find_node(self.active_children(), id).is_some_and(subtree_unlocked)
+        !self.is_bundled_library()
+            && find_node(self.active_children(), id).is_some_and(subtree_unlocked)
     }
 
     /// Largest editor-minted `n{N}` id suffix anywhere in the

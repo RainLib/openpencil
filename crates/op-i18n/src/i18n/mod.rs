@@ -352,6 +352,27 @@ pub fn translate(locale: Locale, key: &'static str) -> &'static str {
 /// the importer's warning codes — use this instead and supply their own
 /// fallback text when it returns `None`.
 pub fn translate_dynamic(locale: Locale, key: &str) -> Option<&'static str> {
+    match (locale, key) {
+        (Locale::ZhCn, "bundledLibrary.open") => return Some("打开内置组件库"),
+        (_, "bundledLibrary.open") => return Some("Open bundled library"),
+        (Locale::ZhCn, "bundledLibrary.title") => return Some("OpenPencil 入门库（只读）"),
+        (_, "bundledLibrary.title") => return Some("OpenPencil Starter (read-only)"),
+        (Locale::ZhCn, "bundledLibrary.copyName") => return Some("OpenPencil 入门库副本.op"),
+        (_, "bundledLibrary.copyName") => return Some("OpenPencil Starter Copy.op"),
+        (Locale::ZhCn, "bundledLibrary.readOnly") => {
+            return Some("此组件库为只读。请使用“另存为”创建可编辑副本。")
+        }
+        (_, "bundledLibrary.readOnly") => {
+            return Some("This library is read-only. Use Save As to make an editable copy.")
+        }
+        (Locale::ZhCn, "bundledLibrary.copySaved") => {
+            return Some("已保存可编辑副本，可从最近文件中打开。")
+        }
+        (_, "bundledLibrary.copySaved") => {
+            return Some("Editable copy saved. Open it from Recent Files.")
+        }
+        _ => {}
+    }
     if let Some(copy) = linked_pen_copy(locale, key) {
         return Some(copy);
     }

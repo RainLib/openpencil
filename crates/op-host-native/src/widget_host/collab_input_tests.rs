@@ -9,6 +9,9 @@ use op_editor_ui::widgets::{
 };
 use op_editor_ui::{Point2D, Rect};
 
+#[path = "bundled_library_tests.rs"]
+mod bundled_library_tests;
+
 const TWO_RECTS: &str = r#"{"version":"1.0.0","children":[
   {"type":"rectangle","id":"n1","name":"One","x":10,"y":20,"width":100,"height":50},
   {"type":"rectangle","id":"n2","name":"Two","x":200,"y":20,"width":100,"height":50}

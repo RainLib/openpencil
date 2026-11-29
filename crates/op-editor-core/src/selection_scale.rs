@@ -242,9 +242,7 @@ fn scale_write_allowed(state: &EditorState) -> bool {
         CollabDocumentMutation, CollabEditSource, CollabGateAction, CollabUnsupportedFeature,
     };
     state
-        .editor_ui
-        .collab
-        .gate(
+        .gate_document_action(
             CollabGateAction::Document(CollabDocumentMutation::Unsupported(
                 CollabUnsupportedFeature::BulkWrite,
             )),

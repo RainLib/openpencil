@@ -270,6 +270,14 @@ fn command_rows(state: &EditorState, view: View) -> Vec<Row> {
         if !crate::widgets::TopBar::for_editor_ui(&state.editor_ui).file_controls_visible() {
             rows.retain(|row| row.action != Dashboard);
         }
+        if state.is_bundled_library() {
+            rows.retain(|row| match &row.action {
+                Tool(tool) => state.allows_canvas_tool(*tool),
+                Toolbar(ToggleComments) => state.document_comments_available(),
+                Duplicate | Delete | Toolbar(Undo | Redo) | MotionTimeline => false,
+                _ => true,
+            });
+        }
     }
     rows
 }

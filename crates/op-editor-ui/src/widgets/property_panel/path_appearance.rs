@@ -41,7 +41,11 @@ pub(super) fn for_state(state: &EditorState) -> Option<PathAppearance> {
     if base.locked == Some(true) || ui.touch_chrome() {
         return None;
     }
-    let allowed = |action| ui.collab.gate(action, CollabEditSource::User).is_ok();
+    let allowed = |action| {
+        state
+            .gate_document_action(action, CollabEditSource::User)
+            .is_ok()
+    };
     let editable = state.is_editable(anchor);
     Some(PathAppearance {
         hidden: base.visible == Some(false),

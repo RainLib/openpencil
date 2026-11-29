@@ -67,9 +67,7 @@ fn drop_center(
         )
         .is_some_and(|toolbar| toolbar.rect().contains(point))
         || state
-            .editor_ui
-            .collab
-            .gate(
+            .gate_document_action(
                 CollabGateAction::Document(CollabDocumentMutation::Unsupported(
                     CollabUnsupportedFeature::Components,
                 )),

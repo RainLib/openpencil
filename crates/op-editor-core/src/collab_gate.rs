@@ -412,10 +412,9 @@ impl CollabUiState {
 }
 
 impl EditorState {
-    /// Update editor-local tool state when a real session becomes a viewer
-    /// or is frozen. The remote artwork and camera are not changed.
+    /// Reset authoring tools when the mounted document is read-only.
     pub fn reconcile_read_only_canvas_tool(&mut self) {
-        if !self.editor_ui.collab.read_only_canvas() {
+        if !self.read_only_canvas() {
             return;
         }
         self.editor_ui.escape_shape_picker();
@@ -580,7 +579,9 @@ impl EditorState {
         policy: CollabGatePolicy,
         source: CollabEditSource,
     ) -> Result<bool, CollabGateReason> {
-        policy.check_command(&command, source)?;
+        let action = command.collab_gate_action();
+        self.check_document_provenance(action)?;
+        policy.check(action, source)?;
         Ok(self.apply(command))
     }
 
@@ -594,8 +595,11 @@ impl EditorState {
         source: CollabEditSource,
         allocator: &mut dyn IdAllocator,
     ) -> Result<bool, CollabApplyError> {
+        let action = command.collab_gate_action();
+        self.check_document_provenance(action)
+            .map_err(CollabApplyError::Gate)?;
         policy
-            .check_command(&command, source)
+            .check(action, source)
             .map_err(CollabApplyError::Gate)?;
         self.apply_with_allocator(command, allocator)
             .map_err(CollabApplyError::IdAllocation)

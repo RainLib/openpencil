@@ -63,7 +63,7 @@ impl EditorState {
         x: f64,
         y: f64,
     ) -> Option<NodeId> {
-        if !x.is_finite() || !y.is_finite() {
+        if self.is_bundled_library() || !x.is_finite() || !y.is_finite() {
             return None;
         }
         let mut allocator = SequentialIdAllocator::for_document(&self.doc, 1).ok()?;

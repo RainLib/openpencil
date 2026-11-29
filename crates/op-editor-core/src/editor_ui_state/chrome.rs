@@ -77,6 +77,8 @@ pub enum FileAction {
     #[cfg(not(target_arch = "wasm32"))]
     CloseDocumentTab(super::document_tabs::DocumentTabId),
     Open,
+    #[cfg(not(target_arch = "wasm32"))]
+    OpenBundledLibrary,
     LinkProjectAssets,
     Save,
     SaveAs,

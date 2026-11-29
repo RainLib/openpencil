@@ -17,6 +17,8 @@ impl FileMenu<'_> {
             NewFile => "new",
             NewFromTemplate => "newFromTemplate",
             OpenFile => "open",
+            #[cfg(not(target_arch = "wasm32"))]
+            OpenBundledLibrary => "openBundledLibrary",
             Save => "save",
             SaveAs => "saveAs",
             SaveAsTemplate => "saveAsTemplate",
@@ -39,6 +41,8 @@ fn glyph(choice: FileMenuChoice) -> (Icon, &'static str) {
         Home | NewFromTemplate => (Icon::LayoutDashboard, ""),
         NewFile => (Icon::Plus, "⌘N"),
         OpenFile => (Icon::FolderOpen, "⌘O"),
+        #[cfg(not(target_arch = "wasm32"))]
+        OpenBundledLibrary => (Icon::Package, ""),
         Save => (Icon::Save, "⌘S"),
         SaveAs => (Icon::Save, "⌘⇧S"),
         SaveAsTemplate => (Icon::Package, ""),

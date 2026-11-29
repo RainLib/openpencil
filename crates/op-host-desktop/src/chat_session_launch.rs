@@ -57,6 +57,8 @@ mod launch_refine;
 use launch_modify::launch_direct_modify_turn;
 #[path = "chat_session_launch_workspace.rs"]
 mod launch_workspace;
+#[path = "chat_session_launch_plain.rs"]
+mod plain_chat;
 // Studio's side-by-side design directions, split out at the cap.
 #[path = "chat_session_launch_variants.rs"]
 pub(crate) mod launch_variants;
@@ -117,6 +119,14 @@ fn launch_if_pending_inner(
     let Some(turn) = host.editor_state_mut().chat.take_pending_turn() else {
         return false;
     };
+    if host.editor_state().is_bundled_library() {
+        host.editor_state_mut().chat.launch_route = op_editor_core::LaunchRoute::Auto;
+        host.mark_editor_state_dirty();
+        *current_design = None;
+        let text = resolve_turn_user_text(host.editor_state(), &turn.prompt);
+        let history = chat_panel_history(host.editor_state());
+        return plain_chat::launch(host, current_chat, text, history);
+    }
     let composer_versions =
         op_editor_core::agent_team::pin_composer_team_route(host.editor_state_mut());
     // Consume the pinned route (resetting it to `Auto`) — Home and the
@@ -312,11 +322,7 @@ fn launch_if_pending_inner(
     // the TS sliding-window policy. `begin_send` already pushed this
     // turn's user message + empty assistant bubble — the transcript
     // mapper excludes both.
-    let history = trim_chat_history(
-        &chat_history_from_transcript(&host.editor_state().chat.messages),
-        DEFAULT_MAX_MESSAGES,
-        DEFAULT_MAX_CHARS,
-    );
+    let history = chat_panel_history(host.editor_state());
     // Builtin (API-key) providers run the tool-executing agent loop
     // (GAP #32): canvas tool defs ride the request and the UI thread
     // executes each call via the session's tool channel.
@@ -353,74 +359,19 @@ fn launch_if_pending_inner(
         );
         return true;
     }
-    let Some(provider) = chat_provider_for_selected_model(host) else {
-        // Selected agent has no `ChatProvider` bridge (all fixed CLI
-        // agents are wired today, so this is a stale-index / not-ready
-        // builtin/ACP guard). Surface that honestly in the assistant
-        // bubble instead of silently running a different agent (codex
-        // stop-gate: silent reroute to Claude misled the user about
-        // which CLI answered).
-        //
-        // Drop any in-flight session FIRST — otherwise the next
-        // `pump` keeps streaming the previous agent's deltas into
-        // this fresh error bubble (codex stop-gate: stale session
-        // overwrote the unwired-agent error text).
-        super::finalize_design_session_if_needed(host, current_chat, "teardown-backstop");
-        *current_chat = None;
-        let name = selected_provider_label(host);
-        let chat = &mut host.editor_state_mut().chat;
-        if let Some(msg) = chat.messages.last_mut() {
-            msg.content = format!(
-                "error: {name} chat is not available — no transport \
-                 could be built for this selection. Pick another agent \
-                 via the model chip."
-            );
-            // The turn is aborted — `begin_send` created this bubble
-            // as `streaming`; clear it so the panel doesn't keep
-            // animating a stream that will never arrive.
-            msg.streaming = false;
-        }
-        // This turn consumed the staged attachments (they are already
-        // copied into the user message); drop them so they don't leak
-        // into the next send.
-        chat.pending_attachments.clear();
-        host.mark_editor_state_dirty();
-        // No session started; report the transcript change so the
-        // caller repaints the error.
-        return true;
-    };
-    // Thread the per-turn knobs the chat panel carries into the
-    // request, then clear the staged attachments — they belong to
-    // this turn only. Every turn now carries the context-rich chat
-    // system prompt (TS buildChatSystemPrompt port) — CLI transports
-    // fold it (plus a history digest) into their prompt string.
-    let system_prompt = build_chat_system_prompt(host.editor_state(), &effective_user_text);
-    let model = selected_cli_model_id(host);
-    let chat = &mut host.editor_state_mut().chat;
-    let thinking = chat.thinking_mode;
-    let effort = chat.effort_level;
-    let attachments = std::mem::take(&mut chat.pending_attachments);
-    let req = ChatRequest {
-        system_prompt,
-        user_message: effective_user_text,
-        history,
-        max_output_tokens: 4096,
-        thinking,
-        effort,
-        attachments,
-        model,
-    };
-    super::finalize_design_session_if_needed(host, current_chat, "teardown-backstop");
-    *current_chat = Some(ChatSession::start(provider, req));
-    true
+    plain_chat::launch(host, current_chat, effective_user_text, history)
 }
 
-fn resolve_turn_user_text(state: &EditorState, user_text: &str) -> String {
-    let history = trim_chat_history(
+fn chat_panel_history(state: &EditorState) -> Vec<(op_ai::chat_provider::ChatHistoryRole, String)> {
+    trim_chat_history(
         &chat_history_from_transcript(&state.chat.messages),
         DEFAULT_MAX_MESSAGES,
         DEFAULT_MAX_CHARS,
-    );
+    )
+}
+
+fn resolve_turn_user_text(state: &EditorState, user_text: &str) -> String {
+    let history = chat_panel_history(state);
     op_host_services::chat_intent::resolve_retry_instruction(user_text, &history)
 }
 
@@ -778,10 +729,10 @@ pub(crate) fn active_page_is_blank_starter_frame(state: &EditorState) -> bool {
 
 #[path = "chat_session_launch_providers.rs"]
 mod providers;
+use providers::chat_provider_for_selected_model;
 pub(crate) use providers::{
     builtin_provider_with_tools, provider_for_selected_model, selected_cli_model_id,
 };
-use providers::{chat_provider_for_selected_model, selected_provider_label};
 
 #[cfg(test)]
 #[path = "chat_session_launch_tests.rs"]

@@ -1,0 +1,45 @@
+{"version":"1.0.0","name":"OpenPencil Starter","variables":{"starter-accent":{"type":"color","value":"#175B52"},"starter-card-radius":{"type":"number","value":16}},"children":[
+  {"type":"frame","id":"starter-overview","name":"OpenPencil Starter / Field notes","x":0,"y":0,"width":1078,"height":710,"layout":"none","cornerRadius":0,"fill":[{"type":"solid","color":"#EDF2EF"}],"children":[
+    {"type":"text","id":"starter-overline","name":"OPENPENCIL STARTER  /  PATTERN LIBRARY","content":"OPENPENCIL STARTER  /  PATTERN LIBRARY","x":36,"y":36,"width":650,"height":21,"fontFamily":"Inter","fontSize":15,"fontWeight":700,"textGrowth":"fixed-width-height","fill":[{"type":"solid","color":"#175B52"}]},
+    {"type":"text","id":"starter-title","name":"Field notes","content":"Field notes","x":32,"y":67,"width":570,"height":87,"fontFamily":"Inter","fontSize":64,"fontWeight":750,"textGrowth":"fixed-width-height","fill":[{"type":"solid","color":"#152D33"}]},
+    {"type":"text","id":"starter-deck","name":"Reusable patterns for keeping a small team in sync.","content":"Reusable patterns for keeping a small team in sync.","x":36,"y":145,"width":785,"height":29,"fontFamily":"Inter","fontSize":21,"fontWeight":400,"textGrowth":"fixed-width-height","fill":[{"type":"solid","color":"#46625F"}]},
+    {"type":"frame","id":"starter-table","name":"Records / Table","x":34,"y":193,"width":500,"height":323,"layout":"none","cornerRadius":16,"fill":[{"type":"solid","color":"#FFFFFF"}],"children":[
+      {"type":"text","id":"starter-table-title","name":"Field log","content":"Field log","x":20,"y":20,"width":280,"height":36,"fontFamily":"Inter","fontSize":26,"fontWeight":700,"textGrowth":"fixed-width-height","fill":[{"type":"solid","color":"#152D33"}]},
+      {"type":"text","id":"starter-h-owner","name":"OWNER","content":"OWNER","x":257,"y":60,"width":85,"height":17,"fontFamily":"Inter","fontSize":12,"fontWeight":700,"textGrowth":"fixed-width-height","fill":[{"type":"solid","color":"#46625F"}]},
+      {"type":"text","id":"starter-h-status","name":"STATUS","content":"STATUS","x":352,"y":60,"width":115,"height":17,"fontFamily":"Inter","fontSize":12,"fontWeight":700,"textGrowth":"fixed-width-height","fill":[{"type":"solid","color":"#46625F"}]},
+      {"type":"frame","id":"starter-row","name":"Record row","x":0,"y":80,"width":500,"height":69,"layout":"none","cornerRadius":0,"fill":[{"type":"solid","color":"#FFFFFF"}],"reusable":true,"children":[
+        {"type":"text","id":"starter-row-title","name":"Trail inventory","content":"Trail inventory","x":20,"y":20,"width":215,"height":25,"fontFamily":"Inter","fontSize":18,"fontWeight":600,"textGrowth":"fixed-width-height","fill":[{"type":"solid","color":"#152D33"}]},
+        {"type":"text","id":"starter-row-owner","name":"Rowan","content":"Rowan","x":257,"y":22,"width":80,"height":22,"fontFamily":"Inter","fontSize":16,"fontWeight":400,"textGrowth":"fixed-width-height","fill":[{"type":"solid","color":"#46625F"}]},
+        {"type":"frame","id":"starter-status","name":"Status pill","x":340,"y":16,"width":132,"height":36,"layout":"none","cornerRadius":18,"fill":[{"type":"solid","color":"#DAF2E8"}],"reusable":true,"children":[
+          {"type":"text","id":"starter-status-label","name":"Ready","content":"Ready","x":32,"y":7,"width":89,"height":22,"fontFamily":"Inter","fontSize":16,"fontWeight":650,"textGrowth":"fixed-width-height","fill":[{"type":"solid","color":"#175B52"}]},
+          {"type":"rectangle","id":"starter-status-dot","name":"State dot","x":14,"y":14,"width":8,"height":8,"cornerRadius":4,"fill":[{"type":"solid","color":"#175B52"}]}
+        ]},
+        {"type":"rectangle","id":"starter-row-rule","name":"Row divider","x":20,"y":67,"width":460,"height":1,"cornerRadius":0,"fill":[{"type":"solid","color":"#D2DFD9"}]}
+      ]},
+      {"type":"ref","id":"starter-row-harbor","name":"Harbor survey","ref":"starter-row","x":0,"y":149,"descendants":{"starter-row-title":{"content":"Harbor survey"},"starter-row-owner":{"content":"Casey"},"starter-status":{"fill":[{"type":"solid","color":"#FBE9D1"}]},"starter-status-label":{"content":"Review","fill":[{"type":"solid","color":"#803B24"}]},"starter-status-dot":{"fill":[{"type":"solid","color":"#803B24"}]}}},
+      {"type":"ref","id":"starter-row-wetlands","name":"Wetlands photo set","ref":"starter-row","x":0,"y":218,"descendants":{"starter-row-title":{"content":"Wetlands photo set"},"starter-row-owner":{"content":"Jules"},"starter-status-label":{"content":"Queued"}}},
+      {"type":"text","id":"starter-table-footer","name":"3 records · Updated just now","content":"3 records · Updated just now","x":20,"y":297,"width":370,"height":19,"fontFamily":"Inter","fontSize":14,"fontWeight":400,"textGrowth":"fixed-width-height","fill":[{"type":"solid","color":"#46625F"}]}
+    ]},
+    {"type":"frame","id":"starter-form","name":"New record / Form card","x":552,"y":193,"width":492,"height":254,"layout":"none","cornerRadius":16,"fill":[{"type":"solid","color":"#FFFFFF"}],"children":[
+      {"type":"text","id":"starter-form-title","name":"New record","content":"New record","x":30,"y":22,"width":370,"height":37,"fontFamily":"Inter","fontSize":27,"fontWeight":700,"textGrowth":"fixed-width-height","fill":[{"type":"solid","color":"#152D33"}]},
+      {"type":"text","id":"starter-form-caption","name":"Use a short, recognizable name.","content":"Use a short, recognizable name.","x":30,"y":57,"width":420,"height":23,"fontFamily":"Inter","fontSize":17,"fontWeight":400,"textGrowth":"fixed-width-height","fill":[{"type":"solid","color":"#46625F"}]},
+      {"type":"frame","id":"starter-field","name":"Text field","x":30,"y":90,"width":432,"height":64,"layout":"none","cornerRadius":10,"fill":[{"type":"solid","color":"#F9FAF6"}],"reusable":true,"children":[
+        {"type":"text","id":"starter-field-label","name":"Record title","content":"Record title","x":14,"y":9,"width":370,"height":19,"fontFamily":"Inter","fontSize":14,"fontWeight":650,"textGrowth":"fixed-width-height","fill":[{"type":"solid","color":"#46625F"}]},
+        {"type":"text","id":"starter-field-value","name":"Coastal route","content":"Coastal route","x":14,"y":31,"width":370,"height":26,"fontFamily":"Inter","fontSize":19,"fontWeight":500,"textGrowth":"fixed-width-height","fill":[{"type":"solid","color":"#152D33"}]}
+      ]},
+      {"type":"frame","id":"starter-button","name":"Action button","x":30,"y":178,"width":166,"height":46,"layout":"none","cornerRadius":10,"fill":[{"type":"solid","color":"#175B52"}],"reusable":true,"children":[
+        {"type":"text","id":"starter-button-label","name":"Create record","content":"Create record","x":20,"y":11,"width":140,"height":25,"fontFamily":"Inter","fontSize":18,"fontWeight":650,"textGrowth":"fixed-width-height","fill":[{"type":"solid","color":"#FFFFFF"}]}
+      ]}
+    ]},
+    {"type":"frame","id":"starter-dialog","name":"Confirmation dialog","x":552,"y":468,"width":492,"height":209,"layout":"none","cornerRadius":16,"fill":[{"type":"solid","color":"#FFFFFF"}],"reusable":true,"children":[
+      {"type":"text","id":"starter-dialog-title","name":"Publish this field log?","content":"Publish this field log?","x":30,"y":28,"width":420,"height":34,"fontFamily":"Inter","fontSize":25,"fontWeight":700,"textGrowth":"fixed-width-height","fill":[{"type":"solid","color":"#152D33"}]},
+      {"type":"text","id":"starter-dialog-detail","name":"The crew can read the current records.","content":"The crew can read the current records.","x":30,"y":77,"width":425,"height":23,"fontFamily":"Inter","fontSize":17,"fontWeight":400,"textGrowth":"fixed-width-height","fill":[{"type":"solid","color":"#46625F"}]},
+      {"type":"text","id":"starter-dialog-cancel","name":"Keep draft","content":"Keep draft","x":33,"y":145,"width":160,"height":25,"fontFamily":"Inter","fontSize":18,"fontWeight":600,"textGrowth":"fixed-width-height","fill":[{"type":"solid","color":"#46625F"}]},
+      {"type":"ref","id":"starter-dialog-publish","name":"Publish action","ref":"starter-button","x":294,"y":135,"descendants":{"starter-button-label":{"content":"Publish log"}}}
+    ]},
+    {"type":"text","id":"starter-component-title","name":"BUILDING BLOCKS","content":"BUILDING BLOCKS","x":36,"y":546,"width":400,"height":19,"fontFamily":"Inter","fontSize":14,"fontWeight":700,"textGrowth":"fixed-width-height","fill":[{"type":"solid","color":"#175B52"}]},
+    {"type":"ref","id":"starter-form-sample","name":"Empty text field","ref":"starter-field","x":34,"y":579,"descendants":{"starter-field-value":{"content":"Add a name…","fill":[{"type":"solid","color":"#46625F"}]}}},
+    {"type":"ref","id":"starter-button-sample","name":"Button / Add note","ref":"starter-button","x":34,"y":657,"descendants":{"starter-button-label":{"content":"Add a note"}}},
+    {"type":"ref","id":"starter-status-sample","name":"Status / Ready","ref":"starter-status","x":217,"y":662}
+  ]}
+]}

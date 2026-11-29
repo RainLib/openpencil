@@ -15,9 +15,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use jian_ops_schema::node::PenNode;
 use op_editor_core::pen_node_ext::PenNodeExt;
-use op_editor_core::{
-    CollabEditSource, CollabGateAction, CollabGatePolicy, EditorCommand, EditorState,
-};
+use op_editor_core::{CollabEditSource, CollabGateAction, EditorCommand, EditorState};
 
 pub mod error;
 #[cfg(feature = "mcp-debug-tools")]
@@ -131,8 +129,7 @@ enum UiRequest {
     /// is parsed/loaded OFF the UI thread (so a large document never pins the
     /// UI thread, and the stateful lock is held only for the swap); the UI pump
     /// just swaps the already-loaded document into the live `EditorState`. The
-    /// The bool ack is false when the current collaboration session rejects
-    /// whole-document replacement.
+    /// The bool ack is false when the mounted document rejects replacement.
     ReplaceDocument {
         doc: Box<jian_ops_schema::PenDocument>,
         editor_meta: op_pen_loader::EditorMeta,
@@ -142,7 +139,7 @@ enum UiRequest {
     /// identical whole document as an undoable replacement.
     UpdateEditorMeta {
         patch: crate::mcp_serve::DocumentViewPatch,
-        ack: SyncSender<()>,
+        ack: SyncSender<bool>,
     },
     GenerateDesignMd {
         request: PendingDesignMdRequest,
@@ -261,11 +258,11 @@ impl McpLiveServer {
                     cmd,
                     ack,
                 }) => {
-                    if let Err(reason) = CollabGatePolicy::from(&state.editor_ui.collab)
-                        .check_command(&cmd, CollabEditSource::Mcp)
+                    if let Err(reason) =
+                        state.gate_document_action(cmd.collab_gate_action(), CollabEditSource::Mcp)
                     {
-                        state.editor_ui.collab.set_notice(
-                            reason.notice_kind(),
+                        state.notify_document_rejection(
+                            reason,
                             crate::design_agent_tools::reveal_now_millis(),
                         );
                         let _ = ack.send(ApplyAck { applied: false });
@@ -302,11 +299,12 @@ impl McpLiveServer {
                     editor_meta,
                     ack,
                 }) => {
-                    if let Err(reason) = CollabGatePolicy::from(&state.editor_ui.collab)
-                        .check(CollabGateAction::ReplaceDocument, CollabEditSource::Mcp)
-                    {
-                        state.editor_ui.collab.set_notice(
-                            reason.notice_kind(),
+                    if let Err(reason) = state.gate_document_action(
+                        CollabGateAction::ReplaceDocument,
+                        CollabEditSource::Mcp,
+                    ) {
+                        state.notify_document_rejection(
+                            reason,
                             crate::design_agent_tools::reveal_now_millis(),
                         );
                         let _ = ack.send(false);
@@ -325,8 +323,12 @@ impl McpLiveServer {
                     outcome.document_replaced = true;
                 }
                 Ok(UiRequest::UpdateEditorMeta { patch, ack }) => {
+                    if state.is_bundled_library() {
+                        let _ = ack.send(false);
+                        continue;
+                    }
                     patch.apply(state);
-                    let _ = ack.send(());
+                    let _ = ack.send(true);
                     outcome.repaint = true;
                     outcome.layout_dirty = true;
                 }

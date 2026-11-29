@@ -61,10 +61,9 @@ pub(crate) struct CanvasClipboardPlacement {
 /// editor-only state layered on top of it.
 #[derive(Debug, Clone)]
 pub struct EditorState {
-    /// The canonical `.op` document — node tree + pages + variables +
-    /// themes. The single source of truth for everything that
-    /// serializes to a file.
+    /// The canonical document serialized to a file.
     pub doc: jian_ops_schema::PenDocument,
+    pub(crate) document_provenance: crate::document_authority::DocumentProvenance,
     /// Render-only bindings for this document's relative image sources.
     pub project_images: crate::project_images::ProjectImages,
     /// Selected node id(s) + anchor. Page-scoped (the active page
@@ -149,16 +148,13 @@ pub struct EditorState {
 }
 
 impl EditorState {
-    /// Build an editor state around an existing canonical document.
-    /// Selection / history / tool / viewport / ui all start fresh —
-    /// the transient state is not part of the `.op` file, so a freshly
-    /// loaded document always opens with an empty selection, the
-    /// Select tool, the identity viewport and page 0 active.
+    /// Build an editable state with fresh selection, history and viewport.
     pub fn from_document(doc: jian_ops_schema::PenDocument) -> Self {
         let components = ComponentLibrary::from_document(&doc);
         jian_ops_schema::image_thumbs::activate_for_document(&doc);
         Self {
             doc,
+            document_provenance: Default::default(),
             project_images: Default::default(),
             selection: SelectionState::empty(),
             tool: Tool::default(),
@@ -185,10 +181,7 @@ impl EditorState {
         }
     }
 
-    /// Build an editor state around an empty single-page document.
-    /// `version` is set to the current Cargo package version;
-    /// `children` is empty (no nodes) and `pages` is left `None` so
-    /// the document uses the default single-page fallback.
+    /// Build an editable state around the empty single-page fallback.
     pub fn new() -> Self {
         Self::from_document(empty_document())
     }
@@ -217,6 +210,9 @@ impl EditorState {
     /// layers/guides/in-progress property edits, all keyed by old node ids) are
     /// cleared via [`EditorUiState::clear_document_derived`].
     pub fn replace_document(&mut self, doc: jian_ops_schema::PenDocument) {
+        if self.is_bundled_library() {
+            return;
+        }
         self.project_images = Default::default();
         self.components = ComponentLibrary::from_document(&doc);
         let old_doc = std::mem::replace(&mut self.doc, doc);
@@ -251,6 +247,9 @@ impl EditorState {
     /// [`snapshot_for_history`](Self::snapshot_for_history) path every
     /// local edit uses, so it can't resurrect mid-edit drafts.
     pub fn replace_document_with_undo(&mut self, doc: jian_ops_schema::PenDocument) {
+        if self.is_bundled_library() {
+            return;
+        }
         self.project_images = Default::default();
         let snap = self.snapshot_for_history();
         self.components = ComponentLibrary::from_document(&doc);

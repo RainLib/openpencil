@@ -61,6 +61,9 @@ impl EditorState {
         overrides_json: Option<&str>,
         allocator: &mut dyn IdAllocator,
     ) -> Result<Option<NodeId>, IdAllocError> {
+        if self.is_bundled_library() {
+            return Ok(None);
+        }
         if parent_id.is_real() {
             match walkers::find_node(self.active_children(), parent_id) {
                 Some(parent) if parent.is_container() => {}

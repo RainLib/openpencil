@@ -220,9 +220,7 @@ fn allowed(state: &EditorState, edit: &Edit) -> bool {
     };
     !state.editor_ui.preview.mode
         && state
-            .editor_ui
-            .collab
-            .gate(
+            .gate_document_action(
                 CollabGateAction::Document(CollabDocumentMutation::Unsupported(feature)),
                 CollabEditSource::User,
             )

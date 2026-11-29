@@ -1,7 +1,7 @@
 //! Selection-owned edits to the first Linear fill. Color stops and explicit
 //! box-space endpoints are independent gestures in the same Inspector session.
 
-use crate::collab_gate::{CollabEditSource, CollabGateAction, CollabGatePolicy};
+use crate::collab_gate::{CollabEditSource, CollabGateAction};
 use crate::fills::{node_fills, node_fills_mut};
 use crate::walkers::find_node_mut;
 use crate::{EditorSnapshot, EditorState, NodeId, PropertyFocus};
@@ -71,8 +71,8 @@ pub fn available(state: &EditorState) -> bool {
         && state.tool != crate::Tool::Scale
         && state.is_editable(&state.selection.anchor)
         && stops(state).is_some()
-        && CollabGatePolicy::from(&state.editor_ui.collab)
-            .check(
+        && state
+            .gate_document_action(
                 CollabGateAction::Document(
                     PropertyFocus::LinearGradient(GradientField::Hex(0)).collab_document_mutation(),
                 ),

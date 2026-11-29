@@ -25,6 +25,7 @@ pub enum MenuAction {
     Home,
     New,
     Open,
+    OpenBundledLibrary,
     /// Open the recent-file at this index into `editor_ui.recent_files`
     /// (the File ▸ Open Recent submenu is rebuilt in sync with that list,
     /// so the index is valid at click time).
@@ -85,6 +86,7 @@ mod backend {
     const ID_NEW: &str = "new";
     const ID_HOME: &str = "home";
     const ID_OPEN: &str = "open";
+    const ID_OPEN_BUNDLED_LIBRARY: &str = "open-bundled-library";
     const ID_CLOSE_DOCUMENT_TAB: &str = "close-document-tab";
     const ID_SAVE: &str = "save";
     const ID_SAVE_AS: &str = "save-as";
@@ -121,6 +123,7 @@ mod backend {
             ID_HOME => MenuAction::Home,
             ID_NEW => MenuAction::New,
             ID_OPEN => MenuAction::Open,
+            ID_OPEN_BUNDLED_LIBRARY => MenuAction::OpenBundledLibrary,
             ID_CLOSE_DOCUMENT_TAB => MenuAction::CloseDocumentTab,
             ID_SAVE => MenuAction::Save,
             ID_SAVE_AS => MenuAction::SaveAs,
@@ -221,6 +224,11 @@ mod backend {
                 &item(ID_HOME, tr(locale, "fileMenu.home"), None),
                 &item(ID_NEW, tr(locale, "menu.new"), Some(accel(Code::KeyN))),
                 &item(ID_OPEN, tr(locale, "menu.open"), Some(accel(Code::KeyO))),
+                &item(
+                    ID_OPEN_BUNDLED_LIBRARY,
+                    tr(locale, "bundledLibrary.open"),
+                    None,
+                ),
                 &recent_submenu,
                 &item(
                     ID_CLOSE_DOCUMENT_TAB,
@@ -366,6 +374,7 @@ mod backend {
             for id in [
                 ID_NEW,
                 ID_OPEN,
+                ID_OPEN_BUNDLED_LIBRARY,
                 ID_CLOSE_DOCUMENT_TAB,
                 ID_SAVE,
                 ID_SAVE_AS,

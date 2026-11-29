@@ -120,7 +120,13 @@ pub(super) fn request_update_editor_meta(
             )
         })?;
     wake_ui();
-    recv_with_timeout(ack_rx.recv_timeout(UI_ACK_TIMEOUT), "metadata-sync")
+    if recv_with_timeout(ack_rx.recv_timeout(UI_ACK_TIMEOUT), "metadata-sync")? {
+        Ok(())
+    } else {
+        Err(McpLiveError::UiThread(
+            "the mounted document rejected MCP metadata sync".to_string(),
+        ))
+    }
 }
 
 pub(super) fn recv_with_timeout<T>(

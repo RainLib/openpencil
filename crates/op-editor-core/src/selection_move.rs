@@ -135,9 +135,7 @@ fn canvas_active(state: &EditorState) -> bool {
 fn allowed(state: &EditorState, resize_mutation: Mutation) -> bool {
     [Mutation::NodeMove, resize_mutation].into_iter().all(|m| {
         state
-            .editor_ui
-            .collab
-            .gate(CollabGateAction::Document(m), CollabEditSource::User)
+            .gate_document_action(CollabGateAction::Document(m), CollabEditSource::User)
             .is_ok()
     })
 }

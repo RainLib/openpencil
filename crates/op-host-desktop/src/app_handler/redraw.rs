@@ -82,12 +82,20 @@ impl DesktopApp {
                     | op_editor_core::CollabUiAction::Retry
             )
         );
-        let collaboration_transition_ready = if collaboration_transition_pending {
-            self.settle_document_io_before_collaboration();
-            self.settle_git_before_collaboration_transition()
-        } else {
-            true
-        };
+        let collaboration_transition_ready =
+            if collaboration_transition_pending && self.host.editor_state().is_bundled_library() {
+                self.host.editor_state_mut().editor_ui.collab.pending_action = None;
+                self.host.gate_collaboration_action(
+                    op_editor_core::CollabGateAction::ReplaceDocument,
+                    op_editor_core::CollabEditSource::User,
+                );
+                false
+            } else if collaboration_transition_pending {
+                self.settle_document_io_before_collaboration();
+                self.settle_git_before_collaboration_transition()
+            } else {
+                true
+            };
         // A press that queues an action also opens the gesture's local-edit
         // capture, and the session's document actor refuses to activate a
         // peer (or run any other document transition) while that capture is
@@ -154,6 +162,7 @@ impl DesktopApp {
             self.host.editor_state().editor_ui.pending_file_action,
             Some(
                 op_editor_core::FileAction::New
+                    | op_editor_core::FileAction::OpenBundledLibrary
                     | op_editor_core::FileAction::ActivateDocumentTab(_)
                     | op_editor_core::FileAction::CloseDocumentTab(_)
             )

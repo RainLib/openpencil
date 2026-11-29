@@ -71,9 +71,7 @@ pub(crate) fn tab_enabled(panel: &PropertyPanel, state: &EditorState) -> bool {
 pub(super) fn allowed(state: &EditorState) -> bool {
     let action = CollabGateAction::Document(PropertyFocus::StrokeWidth.collab_document_mutation());
     state
-        .editor_ui
-        .collab
-        .gate(action, CollabEditSource::User)
+        .gate_document_action(action, CollabEditSource::User)
         .is_ok()
 }
 

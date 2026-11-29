@@ -251,6 +251,9 @@ impl EditorState {
 
     /// Undo the last change. Returns false when the undo stack is empty.
     pub fn undo(&mut self) -> bool {
+        if self.is_bundled_library() {
+            return false;
+        }
         crate::inner_shadow::finish_picker(self);
         let Some(previous) = self.history.past.pop_back() else {
             return false;
@@ -262,6 +265,9 @@ impl EditorState {
 
     /// Redo the last undone change. Returns false when redo is empty.
     pub fn redo(&mut self) -> bool {
+        if self.is_bundled_library() {
+            return false;
+        }
         crate::inner_shadow::finish_picker(self);
         let Some(next) = self.history.future.pop_back() else {
             return false;

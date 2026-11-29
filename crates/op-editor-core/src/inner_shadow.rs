@@ -143,9 +143,7 @@ fn inspector_context(state: &EditorState) -> bool {
 
 pub(crate) fn effect_edits_allowed(state: &EditorState) -> bool {
     state
-        .editor_ui
-        .collab
-        .gate(
+        .gate_document_action(
             CollabGateAction::Document(CollabDocumentMutation::Unsupported(
                 CollabUnsupportedFeature::Effects,
             )),

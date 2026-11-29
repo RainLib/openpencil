@@ -84,6 +84,7 @@ pub mod compositing;
 pub mod conversion;
 pub mod design_md;
 pub mod design_md_button_state;
+mod document_authority;
 pub mod document_install;
 pub mod drag_mutators;
 pub mod edit_transaction;

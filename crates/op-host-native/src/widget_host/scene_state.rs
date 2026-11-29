@@ -358,7 +358,7 @@ impl WidgetHostNative {
         &mut self,
         state: Box<op_editor_core::EditorState>,
     ) -> Result<Box<op_editor_core::EditorState>, Box<op_editor_core::EditorState>> {
-        if !self.collab_allows_user_action(op_editor_core::CollabGateAction::ReplaceDocument) {
+        if !self.gate_document_tab_exchange() {
             return Err(state);
         }
         // A release or coalesced move from the old tab must not finish a
@@ -392,6 +392,7 @@ impl WidgetHostNative {
             .editor_menus
             .layer_png_copy_available;
         state.editor_ui.exit_preview();
+        state.reconcile_read_only_canvas_tool();
         let previous = std::mem::replace(&mut self.editor_state, state);
         self.document_epoch = self.document_epoch.wrapping_add(1);
         self.layout_transition = None;

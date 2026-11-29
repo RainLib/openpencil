@@ -670,7 +670,7 @@ impl WidgetHostNative {
     /// DISCARDS any in-flight pen path (TS `onToolChange` resets the
     /// pen preview without committing, `skia-pen-tool.ts:38-50`).
     pub fn apply_set_tool(&mut self, tool: op_editor_core::Tool) {
-        if !self.editor_state.editor_ui.collab.allows_canvas_tool(tool) {
+        if !self.editor_state.allows_canvas_tool(tool) {
             return;
         }
         self.cancel_move_selection();

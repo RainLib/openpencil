@@ -30,6 +30,7 @@ fn t(ui: &EditorUiState, key: &str) -> &'static str {
         "new" => "fileMenu.newFile",
         "newFromTemplate" => "fileMenu.newFromTemplate",
         "open" => "fileMenu.openFile",
+        "openBundledLibrary" => "bundledLibrary.open",
         "save" => "fileMenu.save",
         "saveAs" => "fileMenu.saveAs",
         "saveAsTemplate" => "menu.saveAsTemplate",
@@ -93,6 +94,8 @@ pub enum FileMenuChoice {
     /// Open the Scene Template Center to start from a finished document.
     NewFromTemplate,
     OpenFile,
+    #[cfg(not(target_arch = "wasm32"))]
+    OpenBundledLibrary,
     Save,
     SaveAs,
     /// Persist the current document into the desktop user's template library.
@@ -129,6 +132,8 @@ impl FileMenuChoice {
             Self::Home => FileAction::Home,
             Self::NewFile => FileAction::New,
             Self::OpenFile => FileAction::Open,
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::OpenBundledLibrary => FileAction::OpenBundledLibrary,
             Self::LinkProjectAssets => FileAction::LinkProjectAssets,
             Self::Save => FileAction::Save,
             Self::SaveAs => FileAction::SaveAs,
@@ -235,6 +240,18 @@ impl<'a> FileMenu<'a> {
         export_menu_rows::deck_export_available(self.ui)
     }
 
+    fn first_save_row(&self) -> usize {
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.ui.document_tabs.is_some() {
+            return 5;
+        }
+        4
+    }
+
+    fn first_export_row(&self) -> usize {
+        self.first_save_row() + 2 + usize::from(self.has_save_as_template_row())
+    }
+
     /// Whether the Share row is offered: the host can write the page.
     fn has_share_row(&self) -> bool {
         self.ui.deck_html_export_supported
@@ -251,14 +268,14 @@ impl<'a> FileMenu<'a> {
     /// Row index of the Share row — the last row of the export section.
     /// Only meaningful when [`FileMenu::has_share_row`] holds.
     fn share_row(&self) -> usize {
-        6 + usize::from(self.has_save_as_template_row()) + self.export_rows() - 1
+        self.first_export_row() + self.export_rows() - 1
     }
 
     /// Row index of the deck-slideshow row — directly under whichever
     /// export rows precede it. Only meaningful when
     /// [`FileMenu::has_deck_export_rows`] holds.
     fn deck_html_row(&self) -> usize {
-        7 + usize::from(self.has_save_as_template_row()) + usize::from(self.has_export_all_row())
+        self.first_export_row() + 1 + usize::from(self.has_export_all_row())
     }
 
     /// Row index of the PowerPoint row, directly under the slideshow one.
@@ -269,7 +286,7 @@ impl<'a> FileMenu<'a> {
     /// Row index of the first recent-file entry. Everything after the
     /// export section shifts with [`FileMenu::export_rows`].
     fn recent_row_start(&self) -> usize {
-        6 + usize::from(self.has_save_as_template_row())
+        self.first_export_row()
             + self.export_rows()
             + usize::from(self.ui.link_project_assets_supported)
     }
@@ -311,12 +328,13 @@ impl<'a> FileMenu<'a> {
     }
 
     fn items(&self) -> impl Iterator<Item = Item> {
-        let after_save = 6 + usize::from(self.has_save_as_template_row());
+        let first_save = self.first_save_row();
+        let after_save = self.first_export_row();
         let recent = self.recent_row_start();
         let mut items = Vec::with_capacity(recent + self.recent.len() + 9);
-        items.extend((0..4).map(Item::Action));
+        items.extend((0..first_save).map(Item::Action));
         items.push(Item::Divider);
-        items.extend((4..after_save).map(Item::Action));
+        items.extend((first_save..after_save).map(Item::Action));
         items.push(Item::Divider);
         items.extend((after_save..recent).map(Item::Action));
         items.extend([Item::Divider, Item::Header]);
@@ -381,20 +399,22 @@ impl<'a> FileMenu<'a> {
 
     pub fn choice_for_row(&self, row: usize) -> Option<FileMenuChoice> {
         let recent_start = self.recent_row_start();
+        let first_save = self.first_save_row();
+        let first_export = self.first_export_row();
         match row {
             0 => Some(FileMenuChoice::Home),
             1 => Some(FileMenuChoice::NewFile),
             2 => Some(FileMenuChoice::NewFromTemplate),
             3 => Some(FileMenuChoice::OpenFile),
-            4 => Some(FileMenuChoice::Save),
-            5 => Some(FileMenuChoice::SaveAs),
-            6 if self.has_save_as_template_row() => Some(FileMenuChoice::SaveAsTemplate),
-            row if row == 6 + usize::from(self.has_save_as_template_row()) => {
-                Some(FileMenuChoice::ExportImage)
+            #[cfg(not(target_arch = "wasm32"))]
+            4 if first_save == 5 => Some(FileMenuChoice::OpenBundledLibrary),
+            row if row == first_save => Some(FileMenuChoice::Save),
+            row if row == first_save + 1 => Some(FileMenuChoice::SaveAs),
+            row if self.has_save_as_template_row() && row == first_save + 2 => {
+                Some(FileMenuChoice::SaveAsTemplate)
             }
-            row if self.has_export_all_row()
-                && row == 7 + usize::from(self.has_save_as_template_row()) =>
-            {
+            row if row == first_export => Some(FileMenuChoice::ExportImage),
+            row if self.has_export_all_row() && row == first_export + 1 => {
                 Some(FileMenuChoice::ExportAllFrames)
             }
             row if self.has_deck_export_rows() && row == self.deck_html_row() => {

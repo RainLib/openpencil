@@ -43,6 +43,9 @@ impl WidgetHostNative {
                 true
             }
             ToolbarAction::ToggleComments => {
+                if !self.editor_state.document_comments_available() {
+                    return false;
+                }
                 op_editor_core::comment_ui::toggle_comment_mode(&mut self.editor_state);
                 self.mark_dirty();
                 true

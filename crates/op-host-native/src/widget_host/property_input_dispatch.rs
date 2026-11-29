@@ -143,6 +143,8 @@ impl WidgetHostNative {
         use op_editor_ui::widgets::file_menu::FileMenuChoice as Choice;
         let action = match choice {
             Choice::NewFile | Choice::OpenFile | Choice::OpenRecent(_) => Gate::ReplaceDocument,
+            #[cfg(not(target_arch = "wasm32"))]
+            Choice::OpenBundledLibrary => Gate::ReplaceDocument,
             Choice::Save => Gate::SaveShared,
             Choice::SaveAs => Gate::SaveFork,
             // Templates and the other local surfaces gate their actual document
@@ -158,7 +160,12 @@ impl WidgetHostNative {
             | Choice::LinkProjectAssets
             | Choice::ClearRecent => Gate::LocalUi,
         };
-        if !self.collab_allows_user_action(action) {
+        let allowed = if action == Gate::ReplaceDocument {
+            self.gate_document_tab_exchange()
+        } else {
+            self.collab_allows_user_action(action)
+        };
+        if !allowed {
             return;
         }
         let ui = &mut self.editor_state.editor_ui;

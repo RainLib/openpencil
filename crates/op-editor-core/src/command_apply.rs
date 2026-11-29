@@ -57,6 +57,9 @@ impl EditorState {
         cmd: EditorCommand,
         allocator: &mut dyn IdAllocator,
     ) -> Result<bool, IdAllocError> {
+        if !self.allows_bundled_command(&cmd) {
+            return Ok(false);
+        }
         let marks_document_dirty = command_marks_document_dirty(&cmd);
         let revision_before = self.revision;
         let changed = match cmd {
@@ -693,6 +696,9 @@ impl EditorState {
                 let Some(new_tool) = parse_tool(&tool) else {
                     return Ok(false);
                 };
+                if self.is_bundled_library() && !self.allows_canvas_tool(new_tool) {
+                    return Ok(false);
+                }
                 self.tool = new_tool;
                 true
             }

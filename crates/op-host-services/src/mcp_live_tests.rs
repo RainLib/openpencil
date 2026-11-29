@@ -301,6 +301,85 @@ fn pump_marks_layout_dirty_only_for_layout_affecting_commands() {
     );
 }
 
+#[test]
+fn bundled_desktop_mcp_pump_allows_navigation_but_rejects_document_writes() {
+    let (req_tx, req_rx) = mpsc::channel();
+    let (stop_tx, _stop_rx) = mpsc::channel();
+    let mut server = McpLiveServer {
+        port: 0,
+        token: "test-token".into(),
+        quit_flag: Arc::new(AtomicBool::new(false)),
+        req_rx,
+        stop_tx,
+        client_identity: Arc::new(Mutex::new(None)),
+        last_mcp_epoch: 0,
+        pending_design_md: VecDeque::new(),
+    };
+    let mut state = EditorState::starter().into_bundled_library();
+    let before = state.doc.clone();
+    let (nav_tx, nav_rx) = mpsc::sync_channel(1);
+    req_tx
+        .send(UiRequest::Apply {
+            tool_name: "set_viewport".into(),
+            cmd: EditorCommand::SetViewport {
+                pan_x: Some(42),
+                pan_y: None,
+                zoom_percent: None,
+            },
+            ack: nav_tx,
+        })
+        .unwrap();
+    let (write_tx, write_rx) = mpsc::sync_channel(1);
+    req_tx
+        .send(UiRequest::Apply {
+            tool_name: "insert_node".into(),
+            cmd: EditorCommand::InsertNode {
+                kind: "rect".into(),
+                name: "Denied".into(),
+                x: 0,
+                y: 0,
+                width: 10,
+                height: 10,
+                fill_hex: None,
+                target_parent: op_editor_core::NodeId::NONE,
+                page_id: None,
+            },
+            ack: write_tx,
+        })
+        .unwrap();
+    let (replace_tx, replace_rx) = mpsc::sync_channel(1);
+    req_tx
+        .send(UiRequest::ReplaceDocument {
+            doc: Box::new(EditorState::new().doc),
+            editor_meta: op_pen_loader::EditorMeta::default(),
+            ack: replace_tx,
+        })
+        .unwrap();
+    let patch = crate::mcp_serve::parse_document_sync_request(
+        r#"{"document":{"version":"1.0","children":[]},"preserveAuthoredGeometry":true,"metadataOnly":true}"#,
+    )
+    .unwrap()
+    .view_patch();
+    let (meta_tx, meta_rx) = mpsc::sync_channel(1);
+    state.editor_ui.preserve_authored_geometry = false;
+    req_tx
+        .send(UiRequest::UpdateEditorMeta {
+            patch,
+            ack: meta_tx,
+        })
+        .unwrap();
+
+    let result = server.pump(&mut state);
+    assert!(!result.document_replaced && !result.layout_dirty);
+    assert!(nav_rx.try_recv().unwrap().applied);
+    assert!(!write_rx.try_recv().unwrap().applied);
+    assert!(!replace_rx.try_recv().unwrap());
+    assert!(!meta_rx.try_recv().unwrap());
+    assert_eq!(state.viewport.pan_x, 42.0);
+    assert!(!state.editor_ui.preserve_authored_geometry);
+    assert_eq!(state.doc, before);
+}
+
 /// `ReplaceDocument` swaps in a whole new `EditorState` and resets
 /// `document_revision()` back to 0 (see `EditorState::replace_document`).
 /// Callers that key a cache off `document_revision()` (the desktop

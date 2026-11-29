@@ -92,9 +92,7 @@ impl EditorState {
     pub fn quiver_svg_allowed(&self) -> bool {
         self.svg_generation.quiver_available
             && self
-                .editor_ui
-                .collab
-                .gate(
+                .gate_document_action(
                     CollabGateAction::Document(CollabDocumentMutation::Unsupported(
                         CollabUnsupportedFeature::ExternalAssets,
                     )),

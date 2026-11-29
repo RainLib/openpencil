@@ -414,7 +414,7 @@ impl crate::DesktopApp {
     /// Queue canonical Cmd+S work. A bounded linked Pen save uses its own
     /// synchronous compare-and-replace path and never queues a typed snapshot.
     pub(crate) fn request_background_save(&mut self) -> bool {
-        let gate = if self.current_path.is_some() {
+        let gate = if self.current_path.is_some() || self.host.editor_state().is_bundled_library() {
             op_editor_core::CollabGateAction::SaveShared
         } else {
             op_editor_core::CollabGateAction::SaveFork
@@ -458,6 +458,13 @@ impl crate::DesktopApp {
     /// Show the native picker synchronously, then queue only the expensive
     /// snapshot serialization and disk write.
     pub(crate) fn request_background_save_as(&mut self) -> bool {
+        self.request_background_save_as_with(crate::persistence::pick_save_as_path)
+    }
+
+    pub(crate) fn request_background_save_as_with(
+        &mut self,
+        pick: impl FnOnce(&EditorState) -> Option<PathBuf>,
+    ) -> bool {
         if !self.host.gate_collaboration_action(
             op_editor_core::CollabGateAction::SaveFork,
             op_editor_core::CollabEditSource::User,
@@ -473,7 +480,7 @@ impl crate::DesktopApp {
         }
         let collaboration_bound =
             crate::persistence::requires_background_save_as_fork(self.host.editor_state());
-        let Some(path) = crate::persistence::pick_save_as_path(self.host.editor_state()) else {
+        let Some(path) = pick(self.host.editor_state()) else {
             return false;
         };
         if self.save_target_belongs_to_other_tab(&path) {
@@ -581,12 +588,18 @@ impl crate::DesktopApp {
             let Some(completion) = self.save_session.wait_next() else {
                 break;
             };
-            latest_ok = self.apply_save_completion(completion);
+            // Do not open a copy recursively while a tab switch or close is
+            // synchronously settling this writer for the departing tab.
+            latest_ok = self.apply_save_completion_mode(completion, false);
         }
         latest_ok
     }
 
     fn apply_save_completion(&mut self, completion: SaveCompletion) -> bool {
+        self.apply_save_completion_mode(completion, true)
+    }
+
+    fn apply_save_completion_mode(&mut self, completion: SaveCompletion, open_copy: bool) -> bool {
         // The worker just dropped its save snapshot or source mapping. Ask the
         // allocator-relief worker to return retained free pages after its
         // trailing debounce; this never scans on the UI thread.
@@ -633,6 +646,10 @@ impl crate::DesktopApp {
             // The old snapshot did reach its requested path. It simply has no
             // authority over the document that is now open, so treat the job
             // as completed without rebinding or changing the live baseline.
+            return true;
+        }
+        if set_current_path && self.host.editor_state().is_bundled_library() {
+            self.finish_bundled_library_copy(path, open_copy);
             return true;
         }
 

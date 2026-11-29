@@ -13,9 +13,7 @@ const FIRST: u64 = 2030;
 
 pub(super) fn mutation_allowed(state: &EditorState) -> bool {
     state
-        .editor_ui
-        .collab
-        .gate(
+        .gate_document_action(
             CollabGateAction::Document(CollabDocumentMutation::NodePropertyBatch),
             CollabEditSource::User,
         )

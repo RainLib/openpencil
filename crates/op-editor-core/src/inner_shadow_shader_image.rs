@@ -125,9 +125,7 @@ pub fn can_choose_shader_image(state: &EditorState, slot: usize) -> bool {
     state.editor_ui.shader_image_file_picker_supported
         && shader_texture_mode(state, slot) == Some(ShaderTextureMode::Image)
         && state
-            .editor_ui
-            .collab
-            .gate(
+            .gate_document_action(
                 CollabGateAction::Document(CollabDocumentMutation::Unsupported(
                     CollabUnsupportedFeature::ExternalAssets,
                 )),

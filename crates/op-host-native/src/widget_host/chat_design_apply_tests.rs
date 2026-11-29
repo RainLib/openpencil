@@ -81,3 +81,21 @@ fn clicking_apply_design_block_inserts_nodes_once_like_ts() {
         1
     );
 }
+
+#[test]
+fn bundled_library_denies_the_same_chat_apply_control() {
+    let mut host = WidgetHostNative::new();
+    let mut library = host.editor_state().clone().into_bundled_library();
+    library.editor_ui.enter_chat_tab();
+    library.chat.messages.push(expanded_design_message());
+    assert!(host.exchange_document_tab_state(Box::new(library)).is_ok());
+    let before = host.editor_state().doc.clone();
+    let rect = host.ai_chat_rect(1200.0, 800.0).unwrap();
+    let panel = AIChatPlaceholder::from_editor(host.editor_state()).owned_by(host.chat_panel_owner);
+    let Point2D { x, y } = apply_button_point(&panel, rect);
+    assert!(host.apply_click(x, y, 1200.0, 800.0));
+    assert_eq!(host.editor_state().doc, before);
+    assert!(!host.editor_state().chat.messages[0]
+        .content
+        .contains("<!-- APPLIED -->"));
+}

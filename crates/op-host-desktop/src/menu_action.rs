@@ -106,6 +106,7 @@ impl DesktopApp {
             }
             A::New => self.new_document_tab(),
             A::Open => self.pick_document_tab(),
+            A::OpenBundledLibrary => self.open_bundled_library(),
             A::OpenRecent(i) => self
                 .dispatch_document_tab_action(op_editor_core::FileAction::OpenRecent(i))
                 .unwrap_or(false),

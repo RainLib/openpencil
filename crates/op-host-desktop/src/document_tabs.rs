@@ -6,12 +6,14 @@ use std::path::{Path, PathBuf};
 use op_editor_core::editor_ui_state::document_tabs::{
     DocumentTab, DocumentTabId, DocumentTabStrip,
 };
-use op_editor_core::{CollabEditSource, CollabGateAction, EditorState, FileAction};
+use op_editor_core::{EditorState, FileAction};
 use op_host_services::doc_io::linked_pen::{LinkedPenSession, LinkedPenSessionError};
 use op_host_services::doc_io::{preserve_app_preferences, set_file_name_display, ErrorKind};
 
 use crate::{message_dialog, persistence, DesktopApp};
 
+#[path = "bundled_library.rs"]
+mod bundled_library;
 #[path = "document_tabs/linked_library_picker.rs"]
 mod linked_library_picker;
 #[path = "document_tabs/linked_pen.rs"]
@@ -197,6 +199,7 @@ impl DesktopApp {
         Some(match action {
             FileAction::New => self.new_document_tab(),
             FileAction::Open => self.pick_document_tab(),
+            FileAction::OpenBundledLibrary => self.open_bundled_library(),
             FileAction::OpenRecent(i) => self.open_recent_document_tab(i),
             FileAction::ActivateDocumentTab(id) => self.activate_document_tab(id),
             FileAction::CloseDocumentTab(id) => self.close_document_tab(id),
@@ -208,20 +211,10 @@ impl DesktopApp {
     /// leave a generation session displaying Running in a parked document
     /// while its host-epoch guard drops every result after the switch.
     fn prepare_document_tab_exchange(&mut self) -> bool {
-        if !self
-            .host
-            .gate_collaboration_action(CollabGateAction::ReplaceDocument, CollabEditSource::User)
-        {
+        if !self.host.gate_document_tab_exchange() {
             return false;
         }
-        if self.current_chat.is_some()
-            || self.current_design.is_some()
-            || self.current_codegen.is_some()
-            || self.current_design_md.is_some()
-            || self.current_figma_import.is_some()
-            || self.current_html_import.is_some()
-            || self.voiceover_job.is_some()
-        {
+        if self.active_tab_has_background_work() {
             message_dialog::alert(
                 op_editor_ui::PRODUCT_NAME,
                 "Finish or stop this document's background operation before switching tabs.",
@@ -231,6 +224,16 @@ impl DesktopApp {
         }
         self.finish_document_tab_input();
         !self.save_session.is_active() || self.finish_background_saves()
+    }
+
+    fn active_tab_has_background_work(&self) -> bool {
+        self.current_chat.is_some()
+            || self.current_design.is_some()
+            || self.current_codegen.is_some()
+            || self.current_design_md.is_some()
+            || self.current_figma_import.is_some()
+            || self.current_html_import.is_some()
+            || self.voiceover_job.is_some()
     }
 
     pub(crate) fn finish_document_tab_input(&mut self) {

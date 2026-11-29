@@ -58,10 +58,14 @@ pub fn pick_save_as_path(state: &EditorState) -> Option<PathBuf> {
             "dialog.pickerSaveTitle",
         ))
         .add_filter(op_editor_ui::PRODUCT_NAME, DOCUMENT_EXTENSIONS)
-        .set_file_name(format!(
-            "{}.op",
-            op_editor_core::export_name::document_export_stem(state)
-        ))
+        .set_file_name(if state.is_bundled_library() {
+            op_i18n::translate(state.editor_ui.locale, "bundledLibrary.copyName").to_owned()
+        } else {
+            format!(
+                "{}.op",
+                op_editor_core::export_name::document_export_stem(state)
+            )
+        })
         .save_file()
 }
 
@@ -86,14 +90,13 @@ impl SaveActionOutcome {
 }
 
 /// Cmd+S — save to `current_path` if known, else fall through to Save As.
-/// Collaboration-bound Save As returns an explicit background-fork request;
-/// this synchronous residual never detaches a session identity.
+/// Bound and bundled Save As requests return to the background dispatcher.
 pub fn handle_save(
     host: &mut WidgetHostNative,
     current_path: &mut Option<PathBuf>,
     window: Option<&winit::window::Window>,
 ) -> SaveActionOutcome {
-    let action = if current_path.is_some() {
+    let action = if current_path.is_some() || host.editor_state().is_bundled_library() {
         op_editor_core::CollabGateAction::SaveShared
     } else {
         op_editor_core::CollabGateAction::SaveFork
@@ -171,14 +174,15 @@ pub(crate) fn requires_background_save_as_fork(state: &EditorState) -> bool {
     )
 }
 
-/// Legacy synchronous Save As. Standalone documents still use the native
-/// dialog directly; a collaboration identity is routed back to the desktop's
-/// background fork dispatcher before any picker or write can run.
+/// Legacy synchronous Save As for ordinary standalone documents.
 pub fn handle_save_as(
     host: &mut WidgetHostNative,
     current_path: &mut Option<PathBuf>,
     window: Option<&winit::window::Window>,
 ) -> SaveActionOutcome {
+    if host.editor_state().is_bundled_library() {
+        return SaveActionOutcome::BackgroundForkRequired;
+    }
     if host.has_linked_pen_projection() {
         show_error_dialog(
             host,
@@ -449,7 +453,9 @@ pub fn run_action(
 ) -> ActionOutcome {
     use op_editor_core::editor_ui_state::FileAction;
     match action {
-        FileAction::ActivateDocumentTab(_) | FileAction::CloseDocumentTab(_) => ActionOutcome::Noop,
+        FileAction::ActivateDocumentTab(_)
+        | FileAction::CloseDocumentTab(_)
+        | FileAction::OpenBundledLibrary => ActionOutcome::Noop,
         FileAction::New => {
             if !crate::persistence_replace_guard::confirm_replace(host, current_path, window) {
                 return ActionOutcome::Noop;

@@ -78,6 +78,20 @@ fn apply(state: &mut EditorState, action: CatalogAction) -> SourceRequest {
     take_source_request(state).unwrap()
 }
 
+#[test]
+fn bundled_library_does_not_queue_catalogue_writes() {
+    let mut state = scratch(Context::Empty).into_bundled_library();
+    for action in [
+        CatalogAction::UseExample,
+        CatalogAction::AddFill,
+        CatalogAction::ApplyEffect,
+    ] {
+        assert!(!can_activate(&state, TILE, action));
+        assert!(!activate(&mut state, TILE, action, Some(CENTER)));
+    }
+    assert!(take_source_request(&mut state).is_none());
+}
+
 fn assets(example: Option<String>) -> Result<Assets, String> {
     Ok(Assets {
         glsl: GLSL.into(),

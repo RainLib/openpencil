@@ -31,8 +31,11 @@ const EDIT_BANDS: [(f32, f32); 3] = [
     (HEIGHT - TOOLBAR_WIDTH, TOOLBAR_WIDTH),
 ];
 const REVIEW_COLUMN: f32 = 164.0;
-const REVIEW_HEIGHT: f32 = REVIEW_COLUMN + GAP + TOOLBAR_WIDTH;
-const REVIEW_BANDS: [(f32, f32); 2] = [(0.0, REVIEW_COLUMN), (REVIEW_COLUMN + GAP, TOOLBAR_WIDTH)];
+const fn review_bands(h: f32) -> [(f32, f32); 2] {
+    [(0.0, h), (h + GAP, TOOLBAR_WIDTH)]
+}
+const REVIEW_BANDS: [(f32, f32); 2] = review_bands(REVIEW_COLUMN);
+const BUNDLE_BANDS: [(f32, f32); 2] = review_bands(REVIEW_COLUMN - BUTTON - INSET);
 pub(super) const LIGHT_OUTLINE: Color = Color::rgb_u8(228, 228, 231);
 pub(super) const LIGHT_SELECTED_HOVER: Color = Color::rgb_u8(244, 244, 245);
 
@@ -48,6 +51,7 @@ pub struct Toolbar<'a> {
     ui: &'a EditorUiState,
     active: Tool,
     read_only_canvas: bool,
+    comments_available: bool,
     theme: Theme,
     hover: Option<ToolbarHover>,
     pressed: Option<ToolbarHover>,
@@ -70,7 +74,7 @@ impl Slot {
 impl<'a> Toolbar<'a> {
     pub fn for_editor(state: &'a EditorState) -> Self {
         let ui = &state.editor_ui;
-        let read_only_canvas = ui.collab.read_only_canvas();
+        let read_only_canvas = state.read_only_canvas();
         Self {
             ui,
             active: if read_only_canvas && state.tool != Tool::Hand {
@@ -79,6 +83,7 @@ impl<'a> Toolbar<'a> {
                 state.tool
             },
             read_only_canvas,
+            comments_available: state.document_comments_available(),
             theme: theme_for(ui),
             hover: ui.toolbar_hover,
             pressed: match ui.pressed_button {
@@ -111,15 +116,13 @@ impl<'a> Toolbar<'a> {
     }
 
     fn intrinsic_height(&self) -> f32 {
-        if self.read_only_canvas {
-            REVIEW_HEIGHT
-        } else {
-            HEIGHT
-        }
+        self.bands().last().map_or(HEIGHT, |&(y, h)| y + h)
     }
 
     fn bands(&self) -> &[(f32, f32)] {
-        if self.read_only_canvas {
+        if !self.comments_available {
+            &BUNDLE_BANDS
+        } else if self.read_only_canvas {
             &REVIEW_BANDS
         } else {
             &EDIT_BANDS
@@ -143,9 +146,14 @@ impl<'a> Toolbar<'a> {
                 Action(ToggleVariablesPanel),
                 Action(FindLayers),
             ];
+            let count = if self.comments_available { 5 } else { 4 };
             return std::array::from_fn(|i| match i {
-                0..=4 => slot(review_tools[i], INSET + i as f32 * (BUTTON + INSET), BUTTON),
-                5 => slot(Action(CommandPalette), REVIEW_COLUMN + GAP + INSET, BUTTON),
+                i if i < count => {
+                    let index = i + usize::from(!self.comments_available && i >= 2);
+                    let y = INSET + i as f32 * (BUTTON + INSET);
+                    slot(review_tools[index], y, BUTTON)
+                }
+                i if i == count => slot(Action(CommandPalette), self.bands()[1].0 + INSET, BUTTON),
                 _ => Slot {
                     hit: ToolbarHit::Tool(Tool::Select),
                     rect: Rect::ZERO,
