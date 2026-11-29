@@ -22,6 +22,8 @@ use op_editor_core::{
 
 #[path = "mixed_stroke_edge_input.rs"]
 mod input;
+#[cfg(test)]
+pub(super) use input::escape_open_menu;
 pub(crate) use input::{access_action, key, press};
 #[path = "mixed_stroke_edge_accessibility.rs"]
 pub(crate) mod accessibility;

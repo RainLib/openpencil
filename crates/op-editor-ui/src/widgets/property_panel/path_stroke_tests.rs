@@ -229,3 +229,21 @@ fn open_path_stroke_excludes_closed_and_multi_and_shifts_effects_only_with_a_pat
     state.editor_ui.preserve_authored_geometry = true;
     assert!(panel(&state).path_stroke.is_none());
 }
+
+#[test]
+fn inline_path_stroke_menu_escape_releases_selection_without_a_document_edit() {
+    let mut state = fixture();
+    let path = state.selection.anchor.clone();
+    let document = state.doc.clone();
+    edges::focus(&mut state, Edge::Style, Some(2));
+    edges::escape_open_menu(&mut state, Edge::Style, true);
+    assert_eq!(state.selection_count(), 0);
+    assert!(edges::current_focus(&state).is_none());
+    assert_eq!(state.doc, document);
+
+    state.set_single_selection(path.clone());
+    edges::focus(&mut state, Edge::Cap, Some(1));
+    edges::escape_open_menu(&mut state, Edge::Cap, false);
+    assert_eq!(state.selection.anchor, path);
+    assert_eq!(edges::current_focus(&state), Some((Edge::Cap, None)));
+}

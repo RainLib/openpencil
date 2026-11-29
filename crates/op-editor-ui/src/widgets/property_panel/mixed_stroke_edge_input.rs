@@ -47,6 +47,19 @@ fn opening_option(panel: &PropertyPanel, edge: Edge) -> Option<usize> {
     Some(value(panel, edge)?.selected().unwrap_or(0))
 }
 
+pub(in crate::widgets::property_panel) fn escape_open_menu(
+    state: &mut op_editor_core::EditorState,
+    edge: Edge,
+    inline_path: bool,
+) {
+    if inline_path {
+        state.editor_ui.mixed_stroke_edge = None;
+        state.clear_selection();
+    } else {
+        focus(state, edge, None);
+    }
+}
+
 fn apply_choice(host: &mut (impl NavigationHost + ?Sized), edge: Edge, index: usize) {
     // Revalidate after refresh, including ancestry and scope changes that
     // may have arrived while the list was open.
@@ -144,7 +157,11 @@ pub(crate) fn key(
     };
     let option = if option.is_some() && current_menu(&panel, panel.logical_rect(physical)).is_none()
     {
-        focus(host.navigation_state(), edge, None);
+        if key == "Escape" {
+            escape_open_menu(host.navigation_state(), edge, panel.path_stroke.is_some());
+        } else {
+            focus(host.navigation_state(), edge, None);
+        }
         host.navigation_invalidate();
         if key == "Escape" {
             return Some(true);
@@ -175,7 +192,9 @@ pub(crate) fn key(
             }
         }
         (Some(index), "Enter" | " " | "Space") => apply_choice(host, edge, index),
-        (Some(_), "Escape") => focus(host.navigation_state(), edge, None),
+        (Some(_), "Escape") => {
+            escape_open_menu(host.navigation_state(), edge, panel.path_stroke.is_some())
+        }
         (Some(current), "ArrowDown" | "ArrowUp" | "Home" | "End") => {
             let index = match key {
                 "ArrowDown" => (current + 1).min(CHOICES - 1),
