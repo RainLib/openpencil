@@ -491,6 +491,13 @@ impl WidgetHostNative {
         viewport_height: f32,
         zoom_intent: bool,
     ) -> bool {
+        if self.scroll_prototype_link(
+            Point2D::new(x, y),
+            -delta_y,
+            (viewport_width, viewport_height),
+        ) {
+            return true;
+        }
         if self.preview_active() {
             if !self.preview_slideshow_active() {
                 if self.device_mode_active() {

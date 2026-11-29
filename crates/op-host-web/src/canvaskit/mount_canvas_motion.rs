@@ -37,6 +37,10 @@ pub(super) fn install(
                 if evt.buttons() & 1 == 0 && b.host.cancel_component_placement() {
                     crate::repaint_coalescer::request();
                 }
+                if evt.buttons() & 1 == 0 && b.host.lose_prototype_link_capture() {
+                    crate::repaint_coalescer::request();
+                }
+                let link = b.host.prototype_link_captured();
                 let (drag, hover) = if evt.buttons() == 0 {
                     (
                         None,
@@ -44,17 +48,20 @@ pub(super) fn install(
                     )
                 } else {
                     (
-                        node_drag_pointer.moved(evt.time_stamp(), offset, evt.buttons()),
+                        node_drag_pointer.move_point(evt.time_stamp(), offset, evt.buttons(), link),
                         None,
                     )
                 };
                 let drag = drag.map(|(px, py)| b.event_offset_to_logical(px, py));
                 let hover = hover.map(|(px, py)| b.event_offset_to_logical(px, py));
+                let (x, y) = if link { drag.unwrap_or((x, y)) } else { (x, y) };
                 let moved = b.host.apply_cursor_move_with_drag_point(x, y, drag, hover);
                 if moved {
                     crate::repaint_coalescer::request();
                 }
-                let cursor = if b.host.component_placement_captured() {
+                let cursor = if b.host.prototype_link_captured() {
+                    b.host.selection_transform_cursor_css(x, y, hover)
+                } else if b.host.component_placement_captured() {
                     "default"
                 } else {
                     let cursor = b.host.motion_timeline_cursor_css(x, y);
@@ -86,6 +93,11 @@ pub(super) fn install(
             move |e| {
                 if signal.pointer_id() == Some(e.pointer_id()) {
                     if let Ok(mut b) = inner.try_borrow_mut() {
+                        // A regular pointer-up also drops browser capture.
+                        // Leave its compatibility mouseup to use the final point.
+                        if e.buttons() & 1 != 0 && b.host.lose_prototype_link_capture() {
+                            crate::repaint_coalescer::request();
+                        }
                         if effects::finish_shader_gesture(&mut b.host) {
                             crate::repaint_coalescer::request();
                         }
@@ -112,8 +124,9 @@ pub(super) fn install(
         let Ok(mut b) = inner.try_borrow_mut() else {
             return;
         };
-        let mut repaint =
-            b.host.cancel_component_placement() | effects::cancel_shader_gesture(&mut b.host);
+        let mut repaint = b.host.lose_prototype_link_capture()
+            | b.host.cancel_component_placement()
+            | effects::cancel_shader_gesture(&mut b.host);
         if raw
             .dyn_ref::<Event>()
             .is_some_and(|event| event.type_() == "blur")

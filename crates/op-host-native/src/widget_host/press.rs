@@ -115,7 +115,10 @@ impl WidgetHostNative {
     /// Right-click handler — opens the LayerPanel context menu on
     /// a layer row OR page row.
     pub fn apply_right_press(&mut self, x: f32, y: f32, viewport_w: f32, viewport_h: f32) -> bool {
-        if self.linked_library_locate_owns_input() || self.preview_active() {
+        if self.prototype_link_captured()
+            || self.linked_library_locate_owns_input()
+            || self.preview_active()
+        {
             return true;
         }
         if self.dismiss_editor_navigation() {
@@ -234,6 +237,7 @@ impl WidgetHostNative {
         viewport_height: f32,
         allow_touch_panel_defer: bool,
     ) -> bool {
+        self.lose_prototype_link_capture();
         self.last_viewport_w = viewport_width;
         self.last_viewport_h = viewport_height;
         if self.locate_dialog_press(Point2D::new(x, y)) {
@@ -305,6 +309,8 @@ impl WidgetHostNative {
             viewport_height,
             self.now_ms,
         );
+        let canvas_prototype =
+            op_editor_ui::widgets::prototype_link::available(&self.editor_state, self.now_ms);
         // Blur-commit rename + text-edit; track to repaint on click.
         let rename_mutation = self
             .editor_state
@@ -358,6 +364,7 @@ impl WidgetHostNative {
         }
         let mut ctx = PressCtx {
             canvas_gradient: self.canvas_gradient_press_allowed(),
+            canvas_prototype,
             x,
             y,
             viewport_width,

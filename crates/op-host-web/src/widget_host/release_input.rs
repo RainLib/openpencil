@@ -41,7 +41,9 @@ impl WidgetHost {
         if self.release_locate_library() {
             return true;
         }
-        if self.release_selection_edit_gesture() {
+        if self.release_prototype_link((viewport_w, viewport_h))
+            || self.release_selection_edit_gesture()
+        {
             return true;
         }
         // Dispatch preview pointer up if preview is active
@@ -148,7 +150,9 @@ impl WidgetHost {
     /// the viewport-aware `apply_release_with_viewport` instead.
     #[allow(dead_code)]
     pub fn apply_release(&mut self) -> bool {
-        if self.release_selection_edit_gesture() {
+        if self.release_prototype_link((self.last_viewport_w, self.last_viewport_h))
+            || self.release_selection_edit_gesture()
+        {
             return true;
         }
         let pressed_released = self.release_pressed_feedback();

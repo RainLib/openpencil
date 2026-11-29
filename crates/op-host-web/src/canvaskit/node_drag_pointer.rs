@@ -123,20 +123,48 @@ impl NodeDragPointer {
         );
     }
 
-    pub(super) fn moved(&self, time: f64, legacy: [i32; 2], buttons: u16) -> Option<(f32, f32)> {
+    #[cfg(test)]
+    fn moved(&self, time: f64, legacy: [i32; 2], buttons: u16) -> Option<(f32, f32)> {
+        self.move_point(time, legacy, buttons, false)
+    }
+
+    pub(super) fn move_point(
+        &self,
+        time: f64,
+        legacy: [i32; 2],
+        buttons: u16,
+        absolute: bool,
+    ) -> Option<(f32, f32)> {
         let next = self.step.take()?;
         let (start, anchor) = self.origin.get()?;
         if buttons != 1 || next.pointer != start.pointer || !next.matches(time, legacy) {
             return None;
         }
-        Some(relative_to_press(anchor, start.offset, next.offset))
+        Some(if absolute {
+            (next.offset[0] as f32, next.offset[1] as f32)
+        } else {
+            relative_to_press(anchor, start.offset, next.offset)
+        })
     }
 
-    pub(super) fn release_point(
+    #[cfg(test)]
+    fn release_point(
         &self,
         time: f64,
         legacy_client: [i32; 2],
         canvas_origin: [f64; 2],
+    ) -> Option<(f32, f32)> {
+        self.release_sample(time, legacy_client, canvas_origin, false)
+    }
+
+    /// Prototype drop targets use absolute paint coordinates. Move, Scale
+    /// and Gradient keep the existing press-relative fractional travel.
+    pub(super) fn release_sample(
+        &self,
+        time: f64,
+        legacy_client: [i32; 2],
+        canvas_origin: [f64; 2],
+        absolute: bool,
     ) -> Option<(f32, f32)> {
         let end = self.up.take()?;
         let (start, anchor) = self.origin.get()?;
@@ -147,7 +175,11 @@ impl NodeDragPointer {
             end.offset[0] - canvas_origin[0],
             end.offset[1] - canvas_origin[1],
         ];
-        Some(relative_to_press(anchor, start.offset, local))
+        Some(if absolute {
+            (local[0] as f32, local[1] as f32)
+        } else {
+            relative_to_press(anchor, start.offset, local)
+        })
     }
 
     pub(super) fn release(&self) {
@@ -245,5 +277,20 @@ mod tests {
         );
         cursor.release();
         assert_eq!(cursor.release_point(6.0, [0, 0], [0.0, 0.0]), None);
+    }
+
+    #[test]
+    fn prototype_pointer_samples_use_absolute_painted_target_space() {
+        let cursor = NodeDragPointer::default();
+        cursor.down.set(Some(sample(2.0, 1, [10.25, 30.75])));
+        cursor.press(2.0, [10, 31], true);
+        cursor.step.set(Some(sample(3.0, 1, [68.5, 31.5])));
+        let held = cursor.move_point(3.0, [69, 32], 1, true);
+        assert_eq!(held, Some((68.5, 31.5)));
+        cursor.up.set(Some(sample(4.0, 1, [108.5, 83.5])));
+        assert_eq!(
+            cursor.release_sample(4.0, [108, 83], [40.0, 52.0], true),
+            held
+        );
     }
 }

@@ -137,6 +137,7 @@ impl EditorUiState {
     /// only flips the flag + clears any stale warnings so the host
     /// knows to build a fresh runtime. Idempotent.
     pub fn enter_preview(&mut self) {
+        self.prototype_link.cancel();
         self.preview.mode = true;
         self.preview.warnings.clear();
     }
@@ -621,6 +622,7 @@ impl EditorUiState {
     /// agent/MCP config are PRESERVED — they are not document-derived.
     pub fn clear_document_derived(&mut self) {
         self.left_assets.cancel_component_placement();
+        self.prototype_link.cancel();
         #[cfg(not(target_arch = "wasm32"))]
         {
             self.document_tab_page_start = None;

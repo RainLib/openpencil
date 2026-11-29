@@ -279,6 +279,7 @@ impl Default for EditorUiState {
             ui_kits_changed: false,
             component_browser_pending_insert: None,
             comments: Default::default(),
+            prototype_link: Default::default(),
         }
     }
 }

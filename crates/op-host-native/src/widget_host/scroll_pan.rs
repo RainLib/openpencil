@@ -18,7 +18,9 @@ impl WidgetHostNative {
         viewport_width: f32,
         viewport_height: f32,
     ) -> bool {
-        if self.linked_library_locate_owns_input() {
+        if self.scroll_prototype_link(Point2D::new(x, y), -dy, (viewport_width, viewport_height))
+            || self.linked_library_locate_owns_input()
+        {
             return true;
         }
         if self.preview_active() {

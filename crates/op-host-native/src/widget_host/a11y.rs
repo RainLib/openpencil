@@ -83,13 +83,7 @@ impl WidgetHostNative {
             file_menu_trigger: self.editor_file_anchor(viewport_width),
         };
         let layer_panel = self.layer_panel();
-        a11y_regions::editor_tree_update(
-            &self.editor_state,
-            &self.layout_scene,
-            &layer_panel,
-            self.now_ms,
-            placement,
-        )
+        self.editor_tree_with_prototype_link(&layer_panel, placement)
     }
 
     /// Route an accesskit action targeting a known editor region back

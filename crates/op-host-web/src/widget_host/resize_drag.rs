@@ -22,6 +22,14 @@ impl WidgetHost {
         gradient_hover: Option<(f32, f32)>,
     ) -> &'static str {
         let view = (self.last_viewport_w, self.last_viewport_h);
+        let (px, py) = gradient_hover.unwrap_or((x, y));
+        if let Some(cursor) = self.prototype_link_cursor(Point2D::new(px, py), view) {
+            return match cursor {
+                jian_core::CursorHint::Grab => "grab",
+                jian_core::CursorHint::Grabbing => "grabbing",
+                _ => "default",
+            };
+        }
         if self.editor_state.ui.gradient_inspector.is_some()
             && !self.over_topmost_panel(x, y, view.0, view.1)
         {

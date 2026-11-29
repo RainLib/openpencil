@@ -14,6 +14,8 @@ use op_editor_ui::widgets::slides_panel_framing::claim_canvas_press;
 use op_editor_ui::widgets::CanvasViewport;
 use op_editor_ui::{Point2D, Rect};
 
+op_editor_ui::impl_prototype_link_host!(WidgetHost);
+
 impl WidgetHost {
     /// `None` — the press was not over the canvas at all.
     pub(in crate::widget_host) fn press_canvas_tier(&mut self, ctx: &PressCtx) -> Option<bool> {
@@ -55,6 +57,7 @@ impl WidgetHost {
         if self.editor_state.tool.is_selection() {
             return Some(self.press_canvas_select_tier(&CanvasPressCtx {
                 canvas_gradient: ctx.canvas_gradient,
+                canvas_prototype: ctx.canvas_prototype,
                 gradient_point: ctx.gradient_point,
                 x,
                 y,
@@ -116,6 +119,12 @@ impl WidgetHost {
         let points = (ctx.gradient_point, Point2D::new(x, y));
         let view = (viewport_width, viewport_height);
         if ctx.canvas_gradient && self.press_canvas_gradient(points, view, true) {
+            return true;
+        }
+        if ctx.canvas_prototype
+            && !(text_edit_was_active || rename_committed || property_focus_committed)
+            && self.press_prototype_link(points.0, view)
+        {
             return true;
         }
         let (cx0, cy0, cw, ch) = self.canvas_region(viewport_width, viewport_height);

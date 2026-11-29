@@ -20,6 +20,12 @@ use op_editor_ui::widgets::slides_panel_framing::claim_canvas_press;
 use op_editor_ui::widgets::{rotation_corner_at_point, selection_handle_at_point, CanvasViewport};
 use op_editor_ui::{Point2D, Rect};
 
+op_editor_ui::impl_prototype_link_host!(WidgetHostNative);
+
+#[cfg(test)]
+#[path = "prototype_link_input_tests.rs"]
+mod prototype_link_input_tests;
+
 impl WidgetHostNative {
     /// `None` — the press was not over the canvas at all.
     pub(in crate::widget_host) fn press_canvas_tier(&mut self, ctx: &PressCtx) -> Option<bool> {
@@ -82,6 +88,7 @@ impl WidgetHostNative {
         if self.editor_state.tool.is_selection() {
             return Some(self.press_canvas_select_tier(&CanvasPressCtx {
                 canvas_gradient: ctx.canvas_gradient,
+                canvas_prototype: ctx.canvas_prototype,
                 x,
                 y,
                 viewport_width,
@@ -159,6 +166,12 @@ impl WidgetHostNative {
         let point = Point2D::new(x, y);
         let view = (viewport_width, viewport_height);
         if ctx.canvas_gradient && self.press_canvas_gradient((point, point), view, true) {
+            return true;
+        }
+        if ctx.canvas_prototype
+            && !(text_edit_was_active || blurred)
+            && self.press_prototype_link(point, view)
+        {
             return true;
         }
         // The selected anchor's resolved scene node — shared

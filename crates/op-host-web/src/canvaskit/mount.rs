@@ -1,6 +1,4 @@
-//! Body of the `mount_ck` entry point.
-//! Builds the `CkInner` shell and installs the web editor's DOM listeners.
-//! The `#[wasm_bindgen]` export stays in the `canvaskit` spine.
+//! Build the `CkInner` shell and attach the DOM listeners for the wasm entry point.
 
 use wasm_bindgen::prelude::*;
 
@@ -420,7 +418,7 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                 let Ok(mut b) = inner.try_borrow_mut() else {
                     return;
                 };
-                if b.host.component_placement_captured()
+                if (b.host.component_placement_captured() || b.host.prototype_link_captured())
                     && !matches!(action, MousePressAction::PrimaryPress)
                 {
                     return;
@@ -470,9 +468,12 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                     MousePressAction::ContextPress => b.host.apply_right_press(x, y, w, h),
                     MousePressAction::Ignore => false,
                 };
-                let shader_control_pressed = matches!(action, MousePressAction::PrimaryPress)
-                    && op_editor_core::inner_shadow::shader_control_dragging(b.host.editor_state());
-                if shader_control_pressed {
+                let canvas_control_pressed = b.host.prototype_link_captured()
+                    || (matches!(action, MousePressAction::PrimaryPress)
+                        && op_editor_core::inner_shadow::shader_control_dragging(
+                            b.host.editor_state(),
+                        ));
+                if canvas_control_pressed {
                     if let Some(id) = node_drag_pointer.pointer_id() {
                         let _ = b.canvas.set_pointer_capture(id);
                     }
@@ -488,7 +489,7 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                     MousePressAction::PrimaryPress | MousePressAction::ContextPress
                 ) && (rail_menu_was_active
                     || b.host.editor_rail_menu_active());
-                if run_settings_owns_press || rail_menu_owns_press || shader_control_pressed {
+                if run_settings_owns_press || rail_menu_owns_press || canvas_control_pressed {
                     evt.prevent_default();
                 }
                 if consumed {
@@ -547,9 +548,7 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
     add_listener::<web_sys::Event, _, _>(&win_target, "fullscreenchange", &mut listeners, |_| {
         crate::repaint_coalescer::request();
     })?;
-    // Window-level mouseup → release. A text selection or canvas drag can
-    // leave the canvas before the button is released; listening only on the
-    // canvas would strand the drag state until a later in-canvas mouseup.
+    // Window-level mouseup ends captured gestures even outside the canvas.
     {
         let inner = inner.clone();
         add_listener::<MouseEvent, _, _>(&win_target, "mouseup", &mut listeners, move |evt| {
@@ -570,23 +569,26 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
             b.host.set_clocks(now_ms_perf(), now_unix_secs());
             let (w, h) = b.backend.logical_size();
             let white_drag = b.host.gradient_endpoint_drag_captured();
+            let link = b.host.prototype_link_captured();
             let clear_move_cursor =
-                evt.button() == 0 && (b.host.has_escaped_move_resize() || white_drag);
+                evt.button() == 0 && (b.host.has_escaped_move_resize() || white_drag || link);
             if evt.button() == 0 {
                 let bounds = b.canvas.get_bounding_client_rect();
                 let client = [evt.client_x(), evt.client_y()];
                 let origin = [bounds.left(), bounds.top()];
-                let precise = node_drag_pointer.release_point(evt.time_stamp(), client, origin);
+                let precise =
+                    node_drag_pointer.release_sample(evt.time_stamp(), client, origin, link);
                 node_drag_pointer.release();
                 let (x, y) = b.event_offset_to_logical(
                     client[0] as f32 - origin[0] as f32,
                     client[1] as f32 - origin[1] as f32,
                 );
-                if b.host.is_preview_active() {
+                let (sx, sy) = precise.map_or((x, y), |(px, py)| b.event_offset_to_logical(px, py));
+                if link {
+                    b.host.update_prototype_link(sx, sy);
+                } else if b.host.is_preview_active() {
                     b.host.preview_slideshow_release_point(x, y, w, h);
                 } else {
-                    let (sx, sy) =
-                        precise.map_or((x, y), |(px, py)| b.event_offset_to_logical(px, py));
                     if b.host.update_canvas_gradient_drag(sx, sy).is_none()
                         && !b.host.update_move_selection(sx, sy)
                     {
@@ -596,6 +598,7 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                 }
             } else if b.host.is_preview_active()
                 || white_drag
+                || link
                 || b.host.component_placement_captured()
                 || op_editor_core::inner_shadow::shader_control_dragging(b.host.editor_state())
             {

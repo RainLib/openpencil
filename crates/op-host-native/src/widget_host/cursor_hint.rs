@@ -28,6 +28,11 @@ impl WidgetHostNative {
     }
 
     pub fn cursor_hint(&self, x: f32, y: f32, viewport_w: f32, viewport_h: f32) -> CursorHint {
+        if self.prototype_link_captured() {
+            return self
+                .prototype_link_cursor(Point2D::new(x, y), (viewport_w, viewport_h))
+                .unwrap_or(CursorHint::Default);
+        }
         if self.linked_library_locate_owns_input() {
             return if op_editor_ui::widgets::left_assets_panel::locate_dialog::pointer_on_button(
                 &self.editor_state,
@@ -236,6 +241,11 @@ impl WidgetHostNative {
             return CursorHint::Default;
         }
         if let Some(cursor) = self.gradient_endpoint_cursor(x, y, (viewport_w, viewport_h)) {
+            return cursor;
+        }
+        if let Some(cursor) =
+            self.prototype_link_cursor(Point2D::new(x, y), (viewport_w, viewport_h))
+        {
             return cursor;
         }
         let (cx0, cy0, cw, ch) = self.canvas_region(viewport_w, viewport_h);

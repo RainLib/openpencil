@@ -535,6 +535,9 @@ impl WidgetHostNative {
     }
 
     fn apply_cursor_move_inner(&mut self, x: f32, y: f32) -> bool {
+        if let Some(changed) = self.update_prototype_link(x, y) {
+            return changed;
+        }
         if let Some(changed) = self.locate_dialog_hover(Point2D::new(x, y)) {
             return changed;
         }

@@ -41,7 +41,9 @@ impl DesktopApp {
             return true;
         }
         let model_picker_open = self.host.editor_state().editor_ui.chat_model_picker.open;
-        let over_layer_panel = !model_picker_open
+        let link_captured = self.host.prototype_link_captured();
+        let over_layer_panel = !link_captured
+            && !model_picker_open
             && self.host.cursor_over_layer_panel(
                 self.cursor_x,
                 self.cursor_y,
@@ -54,7 +56,7 @@ impl DesktopApp {
             // outer ring, ahead of every panel / canvas hint. macOS keeps
             // its native decorations, so it's left untouched.
             #[cfg(not(target_os = "macos"))]
-            if !self.host.is_dragging_node() && !window.is_maximized() {
+            if !link_captured && !self.host.is_dragging_node() && !window.is_maximized() {
                 let vw = window.inner_size().width as f32 / self.dpi;
                 let vh = window.inner_size().height as f32 / self.dpi;
                 if let Some(dir) = crate::window_resize::window_resize_direction(
@@ -413,7 +415,10 @@ impl DesktopApp {
     }
 
     pub(super) fn on_middle_press(&mut self) {
-        if self.host.gradient_endpoint_drag_captured() || self.host.component_placement_captured() {
+        if self.host.prototype_link_captured()
+            || self.host.gradient_endpoint_drag_captured()
+            || self.host.component_placement_captured()
+        {
             return;
         }
         if self.drain_pending_cursor_move() {
@@ -431,6 +436,7 @@ impl DesktopApp {
             || self.host.linked_library_locate_captured()
             || self.host.gradient_endpoint_drag_captured()
             || self.host.component_placement_captured()
+            || self.host.prototype_link_captured()
         {
             return;
         }
@@ -455,7 +461,8 @@ impl DesktopApp {
         let cancelled_transform = self.host.cancel_canvas_gradient_interaction()
             | self.host.cancel_move_selection()
             | self.host.cancel_scale_gesture()
-            | self.host.cancel_component_placement();
+            | self.host.cancel_component_placement()
+            | self.host.lose_prototype_link_capture();
         if !self.collab_runtime.local_edit_in_flight() {
             if cancelled_transform {
                 self.request_redraw(true);
@@ -467,7 +474,7 @@ impl DesktopApp {
     }
 
     pub(super) fn on_cursor_left(&mut self) {
-        if self.host.cancel_component_placement() {
+        if self.host.cancel_component_placement() | self.host.cancel_prototype_link() {
             self.request_redraw(true);
         }
     }
@@ -510,8 +517,9 @@ impl DesktopApp {
         if self.drain_pending_cursor_move() {
             self.redraw_dirty = true;
         }
-        let clear_move_cursor =
-            self.host.has_escaped_move_resize() || self.host.gradient_endpoint_drag_captured();
+        let clear_move_cursor = self.host.has_escaped_move_resize()
+            || self.host.gradient_endpoint_drag_captured()
+            || self.host.prototype_link_captured();
         let consumed = self
             .host
             .apply_release_with_viewport(self.viewport_width, self.viewport_height);

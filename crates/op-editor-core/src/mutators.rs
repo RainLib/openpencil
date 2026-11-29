@@ -219,6 +219,7 @@ impl EditorState {
             SelectionState::empty()
         };
         if self.selection != next {
+            self.editor_ui.prototype_link.cancel();
             self.editor_ui.image_panel.close_popovers();
             self.editor_ui.image_crop_editing = None;
             self.dismiss_ascii_effect_inspector();
@@ -236,6 +237,7 @@ impl EditorState {
         if !id.is_real() {
             return;
         }
+        self.editor_ui.prototype_link.cancel();
         self.editor_ui.image_panel.close_popovers();
         self.editor_ui.image_crop_editing = None;
         self.dismiss_ascii_effect_inspector();
@@ -254,6 +256,7 @@ impl EditorState {
 
     /// Clear both anchor + set. Idempotent.
     pub fn clear_selection(&mut self) {
+        self.editor_ui.prototype_link.cancel();
         if !self.selection.is_empty() {
             self.editor_ui.image_panel.close_popovers();
         }

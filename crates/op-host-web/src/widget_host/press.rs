@@ -27,7 +27,10 @@ impl WidgetHost {
     /// Right-click handler — opens the LayerPanel context menu on
     /// a layer or page row.
     pub fn apply_right_press(&mut self, x: f32, y: f32, viewport_w: f32, viewport_h: f32) -> bool {
-        if self.locate_library_owns_input() || self.is_preview_active() {
+        if self.locate_library_owns_input()
+            || self.prototype_link_captured()
+            || self.is_preview_active()
+        {
             return true;
         }
         if self.dismiss_editor_navigation() {
@@ -164,6 +167,8 @@ impl WidgetHost {
         viewport_height: f32,
         gradient_point: Option<(f32, f32)>,
     ) -> bool {
+        // A new primary down can follow a platform-swallowed release.
+        self.lose_prototype_link_capture();
         // Cache the viewport dims so `apply_cursor_move(x, y)` (no
         // viewport params in signature) can rebuild the canvas region
         // for the floating align toolbar's hover sync. Mirrors the
@@ -218,6 +223,8 @@ impl WidgetHost {
         // 0-pre. Commit any in-flight rename + canvas text-edit on
         // first press anywhere. Tracked so the final return reports
         // the visible change.
+        let canvas_prototype =
+            op_editor_ui::widgets::prototype_link::available(&self.editor_state, self.now_ms);
         let pick_library = op_editor_ui::widgets::left_assets_panel::link_picker_at(
             &self.editor_state,
             self.document_epoch,
@@ -239,6 +246,7 @@ impl WidgetHost {
         }
         let mut ctx = PressCtx {
             canvas_gradient: self.canvas_gradient_press_allowed(),
+            canvas_prototype,
             gradient_point: gradient_point
                 .map_or(Point2D::new(x, y), |(px, py)| Point2D::new(px, py)),
             x,

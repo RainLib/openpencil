@@ -289,6 +289,7 @@ impl WidgetHost {
             }
         }
 
+        self.paint_prototype_links(backend, (viewport_width, viewport_height));
         op_editor_ui::widgets::left_assets_panel::paint_drop_target(
             self,
             backend,

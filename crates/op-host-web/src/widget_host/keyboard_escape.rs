@@ -23,7 +23,7 @@ impl WidgetHost {
             self.mark_dirty();
             return true;
         }
-        if self.cancel_component_placement() {
+        if self.cancel_prototype_link() || self.cancel_component_placement() {
             return true;
         }
         if self.escape_move_selection() || self.cancel_scale_gesture() {

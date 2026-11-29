@@ -73,6 +73,7 @@ pub use crate::widgets::property_panel::path_context::input::{
 pub use crate::widgets::property_panel_inner_shadow::accessibility::owns_focus as is_effect_inspector_focus;
 /// Canvas region id.
 pub const CANVAS_WIDGET_ID: u64 = 4000;
+
 /// Toolbar region id.
 pub const TOOLBAR_WIDGET_ID: u64 = 3000;
 /// Asset-center entry and dialog IDs shared by native and DOM focus adapters.
@@ -128,6 +129,21 @@ pub struct RegionPlacement {
 /// every dirty frame); the assembler suppresses no-op events on the
 /// adapter side. `layer_panel` is passed in because each host owns its
 /// own row-ownership seed for the panel widget.
+pub fn editor_tree_update_with_prototype_link(
+    state: &EditorState,
+    scene: &LayoutScene,
+    layer_panel: &LayerPanel,
+    now_ms: u64,
+    placement: RegionPlacement,
+    link: Option<&crate::widgets::prototype_link::Layout>,
+) -> accesskit::TreeUpdate {
+    let mut tree = editor_tree_update(state, scene, layer_panel, now_ms, placement);
+    if let Some(link) = link {
+        crate::widgets::prototype_link::extend(&mut tree, state, link);
+    }
+    tree
+}
+
 pub fn editor_tree_update(
     state: &EditorState,
     scene: &LayoutScene,

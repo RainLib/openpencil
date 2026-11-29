@@ -40,7 +40,8 @@ impl WidgetHost {
         (self.last_cursor_x, self.last_cursor_y) = (x, y);
         let (precise_x, precise_y) = node_drag_point.unwrap_or((x, y));
         if let Some(changed) = self
-            .move_shader_or_component_placement(x, y)
+            .update_prototype_link(x, y)
+            .or_else(|| self.move_shader_or_component_placement(x, y))
             .or_else(|| self.update_canvas_gradient_drag(precise_x, precise_y))
             .or_else(|| self.drag_primary_gradient(x, y))
         {
@@ -79,8 +80,7 @@ impl WidgetHost {
         self.rotate_chat_owner_if_session_changed();
         // Every hit-test below needs the current derived geometry.
         self.refresh_layout_scene();
-        // Studio Home owns the cursor while it is up; the overlays it opens
-        // hover first.
+        // Home owns the cursor after its overlays have handled hover.
         if let Some(consumed) = self.cursor_move_home_overlays(x, y) {
             return consumed;
         }

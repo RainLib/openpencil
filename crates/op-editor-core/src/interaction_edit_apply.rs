@@ -197,6 +197,17 @@ fn one_key(action: &Value) -> Option<(&str, &Value)> {
         .map(|(k, v)| (k.as_str(), v))
 }
 
+/// Rewrite the path without losing a `replace` verb or object-form options.
+pub(crate) fn retarget_navigation(verb: &str, body: &Value, path: &str) -> Value {
+    if body.is_object() {
+        let mut body = body.clone();
+        body["path"] = json!(crate::interaction_edit::quote_literal(path));
+        json!({ verb: body })
+    } else {
+        build_action(InteractionActionKind::Navigate, path, Some(verb))
+    }
+}
+
 /// Apply `edit` to an `events` map. Returns `false` when it addressed
 /// nothing (bad index, unchanged). Empty triggers are dropped.
 pub fn apply_interaction_edit(
@@ -258,11 +269,7 @@ pub fn apply_interaction_edit(
             let verb = key.to_string();
             let body = body.clone();
             *slot = match kind {
-                InteractionActionKind::Navigate if body.is_object() => {
-                    let mut body = body;
-                    body["path"] = json!(crate::interaction_edit::quote_literal(value));
-                    json!({ verb: body })
-                }
+                InteractionActionKind::Navigate => retarget_navigation(&verb, &body, value),
                 InteractionActionKind::PlayMotion => {
                     let Some(ids) = ctx.manual_clips.get(value) else {
                         return false;

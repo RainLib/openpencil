@@ -38,7 +38,13 @@ impl WidgetHost {
         delta_mode: u32,
         modifiers: Modifiers,
     ) -> bool {
-        if self.locate_library_owns_input() {
+        if self.locate_library_owns_input()
+            || self.scroll_prototype_link(
+                point,
+                normalize_wheel_delta(delta.y, delta_mode, height),
+                (width, height),
+            )
+        {
             return true;
         }
         let professional = (delta_mode == 0
@@ -589,7 +595,7 @@ impl WidgetHost {
         viewport_width: f32,
         viewport_height: f32,
     ) -> bool {
-        if self.locate_library_owns_input() {
+        if self.locate_library_owns_input() || self.prototype_link_captured() {
             return false;
         }
         #[cfg(feature = "canvaskit")]

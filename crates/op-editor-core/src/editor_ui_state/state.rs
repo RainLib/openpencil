@@ -795,4 +795,6 @@ pub struct EditorUiState {
     pub component_browser_pending_insert: Option<(String, String)>,
     /// Canvas comment mode, open popover, and its input.
     pub comments: crate::comment_ui::CommentUiState,
+    /// Transient canvas prototype-link pointer ownership.
+    pub prototype_link: crate::prototype_link::Pointer,
 }

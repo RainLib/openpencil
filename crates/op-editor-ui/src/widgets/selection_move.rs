@@ -311,6 +311,7 @@ macro_rules! impl_selection_move_gesture {
             /// Keep temporary pan above a pending Move hit.
             pub fn set_space_pan(&mut self, held: bool) {
                 if held {
+                    self.cancel_prototype_link();
                     self.cancel_move_selection();
                 }
                 self.space_pan = held;
