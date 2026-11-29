@@ -39,7 +39,7 @@ Object control, then checks the settled colors and exit to the editor.
 Progress still requires the measured board colors to match, with A's
 bright button surface used to disambiguate nearby progress values.
 
-The deterministic Wasm filter `mounted_play_canvas_binds_pen_per_routed_fade_scene`
+The deterministic Wasm filter `pen_play_canvas_routed_fade_on_canvas_kit`
 uses the [existing CanvasKit runner](../r256-web-pen-play-canvas.md#gpu-wasm-fixtures-on-the-existing-fixed-target).
 It checks the same A and B shader clocks, the stage and authored clips,
 and the unmounted, deck and framed-device paths. The shared

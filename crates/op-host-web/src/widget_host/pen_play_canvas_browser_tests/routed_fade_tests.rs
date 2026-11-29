@@ -81,7 +81,7 @@ fn capture_play_frame(
 }
 
 #[wasm_bindgen_test(async)]
-async fn mounted_play_canvas_binds_pen_per_routed_fade_scene() {
+async fn pen_play_canvas_routed_fade_on_canvas_kit() {
     let _clock = FrameClock::install();
     let (canvas, mut backend) = gpu_surface(ID, DPR).await;
     let mut host = configured_host(route(), &backend, false);
