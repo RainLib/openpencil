@@ -37,13 +37,14 @@ test('probe seams target their owning modules and an overlay serves every source
   const graph = await readBridgeGraph(entryPath, relative);
   const register = "      bundledTypefaces.set(key, { tf, family: String(family || '') });";
   const raster = '    return browserTextCtx.measureText(t).width;';
-  const frame = '    beginFrame() {';
+  const frame = '    beginFrame() {\n      // Discard any leaked save / clip / matrix state';
   assert.equal(bridgeSeamOwner(graph, register).route, relative.replace('.js', '_text.js'));
   assert.equal(bridgeSeamOwner(graph, raster).route, relative.replace('.js', '_raster_text.js'));
   assert.equal(bridgeSeamOwner(graph, frame), graph.entry);
   tapBridge(graph, register, seam => seam + '\n      // Test-only registration tap.');
   assert.deepEqual([...bridgeResponses(graph, base).keys()], [new URL('/pkg/' + relative.replace('.js', '_text.js'), base).href]);
   const overlay = bridgeResponses(graph, base, { overlay: true });
-  assert.equal(overlay.size, 4, 'a monolithic package needs all the overlay responses');
+  assert.deepEqual([...overlay.keys()].sort(), graph.files.map(file =>
+    new URL('/pkg/' + file.route, base).href).sort(), 'a monolithic package needs all the overlay responses');
   for (const file of graph.files) assert.equal(overlay.get(new URL('/pkg/' + file.route, base).href), file.source);
 });

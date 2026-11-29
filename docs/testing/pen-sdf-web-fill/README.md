@@ -78,10 +78,12 @@ detached glyph replay rejects the draw and subsequent capability requests.
 The original [R225 numeric and lifetime fixture](../r225-web-sdf/README.md)
 also passed both GPU DPR lanes. It checks F16 values and allocation rollback,
 including actual loss after seed allocation. The ordinary texture pipeline
-and shader reflection suites passed all five Node tests. The separate package
-probe suite has an inherited failure on the `beginFrame` selector. It matches
-both the bridge and video module in `52634cc0a` as well as this slice. Its
-source-layout/import subtest passed.
+and shader reflection suites passed all five worker Node tests. In
+integration the package probe was narrowed to the actual frame reset,
+not the Goodies video frame callback. The exact bridge contract now
+includes the new optional Fill port and existing Goodies methods. Ten
+contract, texture, and package assertions passed together (one historical
+R112 comparison skipped without its comparison artifact).
 
 ## Narrow coordinator browser test
 
@@ -95,7 +97,27 @@ node opacity. Capture assertions sample the active compiled Wasm painter's
 host canvas. No persisted document, app chrome or authoring gate changes
 are needed to run it.
 
-The Chrome fixture above executed the WebGL bridge, not the new Rust/Wasm
-fixture or a built editor application. Cargo and editor preview were not
-run in this child. Other drivers and a restored loss-and-restart are not
-covered by the bridge result.
+The child covered the JS/WebGL bridge. The coordinator subsequently ran
+the Rust browser fixture at integration commit `dc0de9496`. It passed
+on HeadlessChrome 158 with ANGLE Metal on Apple M5 Pro. The single
+fixture executes both DPR lanes through the **actual compiled shared
+editor painter and compatible surfaces**. It uses an explicit scene
+projection. It does not assert that the normal editor projects this
+effect from saved files or that the Gallery can apply it.
+
+Reproduce with the fixed target. In the first terminal run:
+
+```sh
+NO_HEADLESS=1 WASM_BINDGEN_TEST_ADDRESS=127.0.0.1:0 \
+  CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER=wasm-bindgen-test-runner \
+  bash scripts/cargo-local-verify.sh test --locked \
+  --target wasm32-unknown-unknown -p op-host-web \
+  --no-default-features --features canvaskit --lib \
+  pen_generated_fill_editor_painter_on_canvas_kit -- --nocapture
+```
+
+In a second terminal, run `node docs/testing/pen-sdf-web-fill/replay-wasm.mjs`
+with the printed loopback URL. The helper opens an isolated Chrome,
+requires a one-test browser pass and prints the WebGL renderer. Stop the
+test server afterward. Other drivers and a restored loss-and-restart are
+not covered by these results.

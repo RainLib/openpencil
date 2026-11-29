@@ -61,7 +61,13 @@ checks that neither destination receives a generated draw.
 The worker ran Rustfmt and Git diff checks plus a standalone typed-scope
 lifetime probe with stub backend and canvas types. No Cargo command,
 packaging, preview, Gallery gate or native runtime was run. The new
-raster and Ganesh fixtures and desktop type-check remain integration
-checks. The existing R241 report covers the earlier detached field
-materializer only. These tests are not a shipping, cross-platform
-desktop, or Web parity claim.
+raster and Ganesh fixtures and desktop type-check were then run on the
+integration commit `f0d58cfe5`. Four actual Skia raster tests passed for
+the port, and eight tests passed for the earlier SDF regression group
+(three opt-in). The separate opt-in generated Fill suite passed one test
+on Apple M5 Pro Ganesh GL. The desktop Cargo check passed. All commands
+used the existing `target/`.
+
+The existing R241 report covers the earlier detached field materializer
+only. These tests do not exercise a saved `.pen` document, the gallery,
+regular export, Play, or cross-platform desktop delivery.

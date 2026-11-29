@@ -22,3 +22,28 @@ This worker ran standalone `rustfmt --check` on changed Rust files, `git diff --
 | `op-host-desktop` | `bundled_comment` | Scratch-profile reopen and isolation, rejection and cleanup, failed save/Retry/close behavior, tab parking, and editable Save As without local notes |
 
 For a native window witness, launch the coordinator-built **debug** desktop with an absolute disposable `OPENPENCIL_DEV_PROFILE_DIR`. Do not sign in or use a personal design file. Open the bundled library, set zoom to 40% at 1280×1130, select Hand, and open Comments from the rail. Confirm the local-only label, Chat Sessions and composer are still present, and the real model gate is unchanged. Post a synthetic comment on an instance, reopen its pin, type a reply, focus Chat to test that typing does not alter the reply, then return to the thread, post, and resolve. Read it from Resolved, switch to an ordinary tab to check isolation, Save As to a disposable editable copy, and inspect the copy for absence of local notes. Cold relaunch the same profile to read the resolved thread and a second profile to verify its absence. Use only disposable sidecar corruption or temporary denial of writes to witness load error, dirty preservation, Retry, and close/discard behavior. No claim is made about Pen's reviewer permissions or remote collaboration.
+
+### Integrated native evidence
+
+`117526c99` passed 2 core, 1 shared UI, 1 native host, and 6 desktop
+tests under the same Cargo target and built the debug desktop. The native
+host exercised the full synthetic interaction at 1280 × 1130 and 40%.
+The desktop tests opened a cold profile, exercised failed saves and Retry,
+and confirmed that Save As does not copy local notes.
+
+In the separate real macOS window at 1280 × 1130 and DPR 2, File → Open
+bundled library selected the read-only tab and Chat. The five-tool rail's
+Comment action kept Chat selected and mounted the right dock. Open →
+Resolved → Open switched the actual accessibility tab and empty-state
+label. AXPress delivery was background for those observed actions. The
+real model send button was disabled in the disposable unsigned profile.
+This [window capture](review-25.png) is at **25%**, not the host test's
+40%. No full physical desktop note/relaunch sequence was asserted.
+
+At raw capture row 1100 the right panel interior was RGB 39/39/42 in
+both this witness and the supplied Pen screenshot. The unobstructed
+canvas was RGB 24/24/27 here versus 245/245/245 in the reference. The
+retained starter was one Field notes artboard, unlike the reference
+catalogue. These are side-by-side panel witnesses, not full workspace
+fidelity. The top-right commands, catalogue scale and palette remain
+separate work.
