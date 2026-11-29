@@ -195,6 +195,7 @@ pub(crate) fn paint_node_with_options_hiding_mode<'a>(
         suppress_node_composite_id: None,
         fast_interaction,
         clean_scene: node.uses_shader_textures,
+        detached_effect_source: false,
         child_clips: &child_clips,
     };
     let paint = |cx: &mut PaintCx<'_>| paint_node_inner(cx, node, &options, &mut Vec::new(), false);
@@ -334,6 +335,7 @@ pub(crate) fn paint_scene_nodes_with_options_hiding_mode<'a>(
         suppress_node_composite_id: None,
         fast_interaction,
         clean_scene: nodes.iter().any(|node| node.uses_shader_textures),
+        detached_effect_source: false,
         child_clips: &child_clips,
     };
     let paint = |cx: &mut PaintCx<'_>| {

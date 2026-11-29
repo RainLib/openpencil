@@ -20,7 +20,7 @@ enum ActiveMask<'a> {
     Pixel { node: &'a SceneNode, kind: MaskType },
 }
 
-fn mask_type(node: &SceneNode) -> Option<MaskType> {
+pub(super) fn mask_type(node: &SceneNode) -> Option<MaskType> {
     node.mask_type
         .or_else(|| node.is_mask.then_some(MaskType::Alpha))
 }
@@ -253,6 +253,7 @@ fn paint_mask_source(
         // mask reveals, not just its fidelity.
         fast_interaction: false,
         clean_scene: options.clean_scene,
+        detached_effect_source: options.detached_effect_source,
         child_clips: options.child_clips,
     };
     let _ = paint_node_inner(cx, node, &mask_options, transforms, false);

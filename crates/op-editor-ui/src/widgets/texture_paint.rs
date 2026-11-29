@@ -19,11 +19,13 @@ pub(super) fn with_layer<T>(
 ) -> Option<T> {
     let mut paint = Some(paint);
     let mut result = None;
-    pen_sdf_painter::without_painter(|| {
-        cx.backend.with_texture_layer(layer, &mut |backend| {
-            result = Some(paint.take().expect("texture callback runs once")(
-                &mut PaintCx { backend },
-            ));
+    crate::pen_effect_painter::without_painter(|| {
+        pen_sdf_painter::without_painter(|| {
+            cx.backend.with_texture_layer(layer, &mut |backend| {
+                result = Some(paint.take().expect("texture callback runs once")(
+                    &mut PaintCx { backend },
+                ));
+            });
         });
     });
     result
@@ -77,14 +79,14 @@ fn authored_input(texture: &SceneShaderTexture, is_effect: bool) -> Option<Textu
     }
 }
 
-struct DrawUniforms {
+pub(super) struct DrawUniforms {
     size: [f32; 2],
     zoom: [f32; 1],
     time: [f32; 1],
 }
 
 impl DrawUniforms {
-    fn new(shader: &SceneShader, size: [f32; 2], zoom: f32) -> Self {
+    pub(super) fn new(shader: &SceneShader, size: [f32; 2], zoom: f32) -> Self {
         Self {
             size,
             zoom: [zoom],
@@ -95,7 +97,7 @@ impl DrawUniforms {
         }
     }
 
-    fn bind<'a>(&'a self, shader: &'a SceneShader) -> Vec<(&'a str, &'a [f32])> {
+    pub(super) fn bind<'a>(&'a self, shader: &'a SceneShader) -> Vec<(&'a str, &'a [f32])> {
         let mut uniforms: Vec<_> = shader
             .uniforms
             .iter()

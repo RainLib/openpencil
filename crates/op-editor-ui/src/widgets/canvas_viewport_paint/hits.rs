@@ -2,7 +2,10 @@
 //! for the canvas painter, split out of `canvas_viewport_paint.rs` to
 //! keep that spine under the repository's 800-line cap.
 
-use super::RevealSchedule;
+use super::{
+    content::painted_children, mask::mask_type, node_pivot, node_reaches_painter, node_world_rect,
+    visible_reveal, wireframe_elapsed, RevealSchedule,
+};
 use crate::layout_scene::SceneNode;
 use crate::widgets::canvas_overlay_transform::OverlayTransform;
 use crate::widgets::canvas_viewport::{CanvasPaintDetails, EditCaret};
@@ -45,9 +48,18 @@ pub(super) struct PaintNodeOptions<'a, 'generation> {
     pub(super) fast_interaction: bool,
     /// Suppress editor-only draws that could be observed by child shaders.
     pub(super) clean_scene: bool,
+    /// Full pre-effect paint uses the detached crop, without editor
+    /// LOD or missing-image placeholder marks contributing to alpha.
+    pub(super) detached_effect_source: bool,
     /// Exact child clips to replay on a compatible mask surface. A surface
     /// allocated from the backend only inherits the current device clip AABB.
     pub(super) child_clips: &'generation RefCell<Vec<super::shapes::ChildClip>>,
+}
+
+impl PaintNodeOptions<'_, '_> {
+    pub(super) fn show_image_placeholder(&self) -> bool {
+        !self.mask_source && !self.detached_effect_source
+    }
 }
 
 #[derive(Default)]
@@ -125,6 +137,65 @@ impl<'a> PaintNodeHits<'a> {
         }
         if self.edit_text_chrome.is_none() {
             self.edit_text_chrome = child.edit_text_chrome;
+        }
+    }
+
+    /// Successful shader replacement can paint none or several detached
+    /// copies of a child. Publish the editor hits once, with the original
+    /// cull and overlay transform chain, without painting a second copy.
+    pub(super) fn collect_effect_children(
+        &mut self,
+        node: &'a SceneNode,
+        options: &PaintNodeOptions<'_, '_>,
+        transforms: &mut Vec<OverlayTransform>,
+        is_hovered: bool,
+        dpi: f32,
+    ) {
+        if options.hovered.is_none()
+            && options.selected.is_none()
+            && options.pen.is_none()
+            && options.edit_caret.is_none()
+        {
+            return;
+        }
+        for child in painted_children(node).iter().rev() {
+            // Match the sibling-mask walk's own hit policy. The mask
+            // subtree is not traversed as ordinary visible content.
+            if mask_type(child).is_some() {
+                if !child.hidden && options.hidden != Some(child.id.as_str()) {
+                    self.merge_missing(Self::for_node(child, options, transforms, is_hovered));
+                }
+                continue;
+            }
+            let Some(reveal) = visible_reveal(child, options) else {
+                continue;
+            };
+            let rect = node_world_rect(child, options.viewport_origin, options.zoom);
+            if wireframe_elapsed(options, reveal, rect).is_some()
+                || !node_reaches_painter(child, rect, options, transforms, || dpi)
+            {
+                continue;
+            }
+            let moved = child.flip_x || child.flip_y || child.rotation.abs() > f32::EPSILON;
+            if moved {
+                transforms.push(OverlayTransform {
+                    rotation: child.rotation,
+                    flip_x: child.flip_x,
+                    flip_y: child.flip_y,
+                    pivot: node_pivot(child, options.viewport_origin, options.zoom),
+                });
+            }
+            self.merge_missing(Self::for_node(child, options, transforms, is_hovered));
+            self.collect_effect_children(
+                child,
+                options,
+                transforms,
+                options.hovered == Some(child.id.as_str()),
+                dpi,
+            );
+            if moved {
+                transforms.pop();
+            }
         }
     }
 }

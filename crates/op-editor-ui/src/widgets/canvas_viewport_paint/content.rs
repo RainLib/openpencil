@@ -12,23 +12,36 @@ pub(super) fn paint_contents<'a>(
     hits: &mut PaintNodeHits<'a>,
     ordered: bool,
 ) {
+    let effects = (!ordered).then_some(node.effects.as_slice());
+    paint_contents_with_effects(cx, node, options, transforms, is_hovered, hits, effects);
+}
+
+pub(super) fn paint_contents_with_effects<'a>(
+    cx: &mut PaintCx<'_>,
+    node: &'a SceneNode,
+    options: &PaintNodeOptions<'_, '_>,
+    transforms: &mut Vec<OverlayTransform>,
+    is_hovered: bool,
+    hits: &mut PaintNodeHits<'a>,
+    own_effects: Option<&[Effect]>,
+) {
     let viewport_origin = options.viewport_origin;
     let zoom = options.zoom;
     let edit_caret = &options.edit_caret;
     let world_rect = node_world_rect(node, viewport_origin, zoom);
-    let inset = (!ordered
-        && !options.fast_interaction
-        && !node.effects.is_empty()
-        && matches!(
-            node.kind,
-            NodeKind::Frame
-                | NodeKind::Rect
-                | NodeKind::Ellipse
-                | NodeKind::Polygon
-                | NodeKind::Path
-        ))
-    .then(|| ShadowPass::visible(&node.effects, zoom, cx.backend.dpi_scale()))
-    .flatten();
+    let inset = own_effects
+        .filter(|_| {
+            !options.fast_interaction
+                && matches!(
+                    node.kind,
+                    NodeKind::Frame
+                        | NodeKind::Rect
+                        | NodeKind::Ellipse
+                        | NodeKind::Polygon
+                        | NodeKind::Path
+                )
+        })
+        .and_then(|effects| ShadowPass::visible(effects, zoom, cx.backend.dpi_scale()));
     let inset = inset.as_ref();
     match &node.kind {
         NodeKind::Frame => {
@@ -73,7 +86,7 @@ pub(super) fn paint_contents<'a>(
             paint_container_children(
                 cx,
                 node,
-                widget_children_to_paint(node),
+                painted_children(node),
                 options,
                 transforms,
                 is_hovered,
@@ -97,7 +110,7 @@ pub(super) fn paint_contents<'a>(
             paint_container_children(
                 cx,
                 node,
-                &node.children,
+                painted_children(node),
                 options,
                 transforms,
                 is_hovered,
@@ -128,7 +141,7 @@ pub(super) fn paint_contents<'a>(
             paint_container_children(
                 cx,
                 node,
-                &node.children,
+                painted_children(node),
                 options,
                 transforms,
                 is_hovered,
@@ -214,11 +227,7 @@ pub(super) fn paint_contents<'a>(
         }
         NodeKind::Path => {
             if let Some(d) = node.svg_path.as_deref() {
-                if ordered {
-                    shapes::paint_svg_path(cx, node, world_rect, zoom, d, false);
-                } else {
-                    paint_svg_path_node(cx, node, world_rect, zoom, d);
-                }
+                shapes::paint_svg_path(cx, node, world_rect, zoom, d, own_effects);
                 return;
             }
             // Bezier-aware: when the path carries anchors with control
@@ -356,7 +365,14 @@ fn paint_box(
                 });
                 return;
             }
-            paint_image_node_without_stroke(cx, node, rect, zoom, src, !options.mask_source);
+            paint_image_node_without_stroke(
+                cx,
+                node,
+                rect,
+                zoom,
+                src,
+                options.show_image_placeholder(),
+            );
         } else {
             paint_node_fill(cx, node, rect, zoom, node.fill);
         }
@@ -386,7 +402,14 @@ fn paint_legacy_bitmap<'a>(
         .filter(|_| !options.mask_source)
         .and_then(|inset| shape().map(|shape| (inset, shape)))
     {
-        paint_image_node_without_stroke(cx, node, rect, zoom, source, true);
+        paint_image_node_without_stroke(
+            cx,
+            node,
+            rect,
+            zoom,
+            source,
+            options.show_image_placeholder(),
+        );
         inset.paint(cx, Some(shape));
         if let Some(stroke) = node.stroke {
             let width = stroke.width * zoom;
@@ -402,7 +425,23 @@ fn paint_legacy_bitmap<'a>(
             }
         }
     } else {
-        paint_image_node(cx, node, rect, zoom, source, !options.mask_source);
+        paint_image_node(
+            cx,
+            node,
+            rect,
+            zoom,
+            source,
+            options.show_image_placeholder(),
+        );
+    }
+}
+
+pub(super) fn painted_children(node: &SceneNode) -> &[SceneNode] {
+    match &node.kind {
+        NodeKind::Frame => node.visible_children(),
+        NodeKind::Group | NodeKind::Rect => &node.children,
+        NodeKind::Other(tag) if tag != "icon_font" => &node.children,
+        _ => &[],
     }
 }
 

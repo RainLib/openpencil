@@ -34,6 +34,9 @@ pub(super) fn paint_node_layers<'a>(
     hits: &mut PaintNodeHits<'a>,
 ) {
     if !node.effect_stack.is_empty() {
+        if super::pen_effect_dispatch::paint(cx, node, options, transforms, is_hovered, hits) {
+            return;
+        }
         if let Some(bounds) = layer_bounds::ordered_node_bounds(
             node,
             options.viewport_origin,
@@ -138,7 +141,11 @@ fn apply_stage<'a>(
     }
 }
 
-fn clip_node_shape(cx: &mut PaintCx<'_>, node: &SceneNode, options: &PaintNodeOptions<'_, '_>) {
+pub(super) fn clip_node_shape(
+    cx: &mut PaintCx<'_>,
+    node: &SceneNode,
+    options: &PaintNodeOptions<'_, '_>,
+) {
     let rect = node_world_rect(node, options.viewport_origin, options.zoom);
     match node.kind {
         NodeKind::Ellipse => {

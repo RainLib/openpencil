@@ -49,6 +49,7 @@ pub mod workspace_accessibility;
 pub use jian_scene::{layout_scene, layout_scene_hit};
 pub use op_editor_core::scene_vars;
 pub mod goodies_video;
+pub mod pen_effect_painter;
 pub mod pen_sdf;
 pub mod pen_sdf_painter;
 pub mod scene_bounds;

@@ -26,12 +26,23 @@ pub(super) fn paint_drop_shadows(
     zoom: f32,
     dpi_scale: f32,
 ) {
+    paint_own_drop_shadows(cx, node, world_rect, zoom, dpi_scale, &node.effects);
+}
+
+pub(super) fn paint_own_drop_shadows(
+    cx: &mut PaintCx<'_>,
+    node: &SceneNode,
+    world_rect: Rect,
+    zoom: f32,
+    dpi_scale: f32,
+    effects: &[Effect],
+) {
     let radius = if node.kind == NodeKind::Ellipse {
         world_rect.size.x.min(world_rect.size.y) / 2.0
     } else {
         node.corner_radius * zoom
     };
-    for effect in &node.effects {
+    for effect in effects {
         let Effect::DropShadow(s) = effect else {
             continue;
         };
@@ -289,6 +300,7 @@ pub(super) fn push_clip_content(
     Some(clip)
 }
 
+#[cfg(test)]
 pub(crate) fn paint_svg_path_node(
     cx: &mut PaintCx<'_>,
     node: &SceneNode,
@@ -296,7 +308,7 @@ pub(crate) fn paint_svg_path_node(
     zoom: f32,
     d: &str,
 ) {
-    paint_svg_path(cx, node, world_rect, zoom, d, true);
+    paint_svg_path(cx, node, world_rect, zoom, d, Some(&node.effects));
 }
 
 pub(super) fn paint_svg_path(
@@ -305,7 +317,7 @@ pub(super) fn paint_svg_path(
     world_rect: Rect,
     zoom: f32,
     d: &str,
-    legacy_effects: bool,
+    own_effects: Option<&[Effect]>,
 ) {
     let layered = paint_svg_path_fill_layers(cx, node, world_rect, zoom, d);
     if !layered {
@@ -328,8 +340,8 @@ pub(super) fn paint_svg_path(
     // Inset shadows paint over the fill, clipped to the path
     // silhouette. Outer shadows on paths stay deferred (no shape-mask
     // drop-shadow path for arbitrary vectors yet).
-    if legacy_effects {
-        ShadowPass::authored_svg(&node.effects, zoom)
+    if let Some(effects) = own_effects {
+        ShadowPass::authored_svg(effects, zoom)
             .paint(cx, Some(Silhouette::svg(d, world_rect, node.even_odd_fill)));
     }
     if let Some(stroke) = node.stroke {
