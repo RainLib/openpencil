@@ -234,20 +234,26 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
                 let region = self.empty_state_region(rect);
                 cx.backend.save();
                 cx.backend.clip_rect(region);
-                paint_examples(
-                    cx,
-                    &self.theme,
-                    rect,
-                    &self.label_start_with_ai,
-                    &self.label_tip_select_elements,
-                    &self.examples,
-                    // Examples stay enabled without a connected model (#43) — clicking
-                    // one fills the input; only streaming disables them.
-                    self.is_streaming(),
-                    self.example_hover,
-                    self.example_pressed,
-                    region.origin.y + region.size.y,
-                );
+                let welcome =
+                    super::super::ai_chat_workspace_welcome::Welcome::for_panel(self, rect);
+                if let Some(welcome) = &welcome {
+                    super::super::ai_chat_workspace_welcome::paint(self, cx, welcome);
+                } else {
+                    paint_examples(
+                        cx,
+                        &self.theme,
+                        rect,
+                        &self.label_start_with_ai,
+                        &self.label_tip_select_elements,
+                        &self.examples,
+                        // Examples stay enabled without a connected model (#43) — clicking
+                        // one fills the input; only streaming disables them.
+                        self.is_streaming(),
+                        self.example_hover,
+                        self.example_pressed,
+                        region.origin.y + region.size.y,
+                    );
+                }
                 cx.backend.restore();
             } else {
                 let (body, team_shortcut) = self.transcript_rects(rect);

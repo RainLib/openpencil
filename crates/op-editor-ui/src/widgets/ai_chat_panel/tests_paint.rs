@@ -61,8 +61,6 @@ fn paint_header_uses_auto_generated_chat_title() {
 
 #[test]
 fn paint_quick_action_card_hover_adds_visible_feedback() {
-    // old→new (#33): pills use EXAMPLE_PILL_RADIUS (~20px) not 8px.
-    // old→new (#37): pills now use EXAMPLE_PILL_RADIUS=14px (compact).
     let mut s = EditorState::new();
     // The expanded panel only exists where the conversation lives:
     // the rail's Agent tab. Elsewhere the chat is composer-only.
@@ -71,7 +69,9 @@ fn paint_quick_action_card_hover_adds_visible_feedback() {
     s.editor_ui.chat_example_hover = Some(0);
     let panel = AIChatPlaceholder::from_editor(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
-    let cards = crate::widgets::ai_chat_panel_paint::example_card_rects(rect);
+    let target = crate::widgets::ai_chat_workspace_welcome::Welcome::for_panel(&panel, rect)
+        .expect("the desktop Chat column owns the welcome")
+        .card(0);
     let mut backend = PanelPaintBackend::default();
     let mut cx = PaintCx {
         backend: &mut backend,
@@ -81,18 +81,16 @@ fn paint_quick_action_card_hover_adds_visible_feedback() {
 
     assert!(
         backend.round_rects.iter().any(|(r, radius, color)| {
-            rect_close(*r, cards[0])
-                && *radius >= 12.0
+            rect_close(*r, target)
+                && *radius == 8.0
                 && color_close(*color, panel.theme.button_hover)
         }),
-        "hovered quick-action pill should paint a visible hover wash with large radius"
+        "hovered quick-action card should paint a visible hover wash"
     );
 }
 
 #[test]
 fn paint_quick_action_card_pressed_uses_shared_feedback() {
-    // old→new (#33): pills use EXAMPLE_PILL_RADIUS (~20px) not 8px.
-    // old→new (#37): pills now use EXAMPLE_PILL_RADIUS=14px (compact).
     let mut s = EditorState::new();
     // The expanded panel only exists where the conversation lives:
     // the rail's Agent tab. Elsewhere the chat is composer-only.
@@ -101,7 +99,9 @@ fn paint_quick_action_card_pressed_uses_shared_feedback() {
     s.editor_ui.pressed_button = Some(op_editor_core::ButtonPressTarget::ChatExample(0));
     let panel = AIChatPlaceholder::from_editor(&s);
     let rect = Rect::xywh(0.0, 0.0, AI_CHAT_WIDTH, AI_CHAT_HEIGHT);
-    let cards = crate::widgets::ai_chat_panel_paint::example_card_rects(rect);
+    let target = crate::widgets::ai_chat_workspace_welcome::Welcome::for_panel(&panel, rect)
+        .expect("the desktop Chat column owns the welcome")
+        .card(0);
     let expected = panel
         .theme
         .button_hover
@@ -115,9 +115,9 @@ fn paint_quick_action_card_pressed_uses_shared_feedback() {
 
     assert!(
         backend.round_rects.iter().any(|(r, radius, color)| {
-            rect_close(*r, cards[0]) && *radius >= 12.0 && color_close(*color, expected)
+            rect_close(*r, target) && *radius == 8.0 && color_close(*color, expected)
         }),
-        "pressed quick-action pill should paint the shared pressed feedback token with large radius"
+        "pressed quick-action card should paint the shared pressed feedback token"
     );
 }
 
