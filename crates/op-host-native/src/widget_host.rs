@@ -335,11 +335,11 @@ pub struct WidgetHostNative {
     /// mutate this; paint + the input hit-test read the derived
     /// `layout_scene` rebuilt from it (see `refresh_layout_scene`).
     pub(in crate::widget_host) editor_state: op_editor_core::EditorState,
-    /// Derived paint-only `LayoutScene` of `editor_state` — the
-    /// layout-resolved render tree the `CanvasViewport` paints AND
-    /// the host's canvas hit-test queries. Rebuilt lazily by
-    /// `refresh_layout_scene()` whenever `editor_state_dirty` is set.
+    /// Paint and hit-test scene, rebuilt lazily by `refresh_layout_scene()` when
+    /// its document inputs change.
     pub(in crate::widget_host) layout_scene: op_editor_ui::layout_scene::LayoutScene,
+    /// Optional paint-only input owned by the mounted desktop document tab.
+    linked_pen_projection: Option<scene_state::LinkedPenProjectionSource>,
     /// Paint-only interpolation from the previous layout scene to the
     /// current one. Used by canvas node drag/reorder previews.
     pub(in crate::widget_host) layout_transition:

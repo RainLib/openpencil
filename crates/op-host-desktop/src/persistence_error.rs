@@ -21,6 +21,7 @@
 
 use std::fmt;
 
+use op_host_services::doc_io::linked_pen::LinkedPenSessionError;
 use op_host_services::doc_io::DocIoError;
 
 use crate::figma_import_session::OutputStateError;
@@ -35,6 +36,7 @@ pub(crate) enum DocumentOpenError {
     /// can read" case, and the only one that justifies pruning a stale recent
     /// entry.
     Load(DocIoError),
+    LinkedPen(LinkedPenSessionError),
     /// The consented legacy-schema rewrite failed. The document itself parsed
     /// fine; what failed is persisting it back at the current schema.
     Upgrade(LegacyUpgradeError),
@@ -45,6 +47,7 @@ impl fmt::Display for DocumentOpenError {
         match self {
             DocumentOpenError::OutputState(error) => error.fmt(f),
             DocumentOpenError::Load(error) => error.fmt(f),
+            DocumentOpenError::LinkedPen(error) => error.fmt(f),
             DocumentOpenError::Upgrade(error) => error.fmt(f),
         }
     }
@@ -61,6 +64,12 @@ impl From<OutputStateError> for DocumentOpenError {
 impl From<DocIoError> for DocumentOpenError {
     fn from(error: DocIoError) -> DocumentOpenError {
         DocumentOpenError::Load(error)
+    }
+}
+
+impl From<LinkedPenSessionError> for DocumentOpenError {
+    fn from(error: LinkedPenSessionError) -> Self {
+        Self::LinkedPen(error)
     }
 }
 

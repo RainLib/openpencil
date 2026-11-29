@@ -8,6 +8,9 @@ use op_editor_core::EditorState;
 use op_host_native::WidgetHostNative;
 #[cfg(test)]
 use op_host_services::doc_io::active_page_bbox;
+use op_host_services::doc_io::linked_pen::{
+    guard_canonical_target, LinkedPenSession, LinkedPenSessionError,
+};
 use op_host_services::doc_io::{
     load_editor_state_with_report, preserve_app_preferences, save_to_path, set_file_name_display,
     ActionOutcome, DocIoError, ErrorKind,
@@ -33,8 +36,16 @@ fn save_as_dialog(state: &EditorState) -> Result<Option<PathBuf>, DocIoError> {
     let Some(path) = pick_save_as_path(state) else {
         return Ok(None);
     };
-    save_to_path(state, &path)?;
+    save_canonical_target(state, &path).map_err(|e| DocIoError::Io(e.to_string()))?;
     Ok(Some(path))
+}
+
+pub(crate) fn save_canonical_target(
+    state: &EditorState,
+    path: &std::path::Path,
+) -> Result<(), LinkedPenSessionError> {
+    guard_canonical_target(path)?;
+    Ok(save_to_path(state, path)?)
 }
 
 /// Pop only the native Save-As picker. Every ordinary desktop and close/reload
@@ -91,7 +102,12 @@ pub fn handle_save(
         return SaveActionOutcome::Rejected;
     }
     if let Some(path) = current_path.clone() {
-        match save_to_path(host.editor_state(), &path) {
+        if host.has_linked_pen_projection() {
+            let detail = LinkedPenSessionError::SessionRequired(path.clone());
+            show_error_dialog(host, ErrorKind::Save, Some(&path), &detail.to_string());
+            return SaveActionOutcome::Rejected;
+        }
+        match save_canonical_target(host.editor_state(), &path) {
             Err(e) => {
                 eprintln!("[save] {e}");
                 show_error_dialog(host, ErrorKind::Save, Some(&path), &e.to_string());
@@ -163,6 +179,15 @@ pub fn handle_save_as(
     current_path: &mut Option<PathBuf>,
     window: Option<&winit::window::Window>,
 ) -> SaveActionOutcome {
+    if host.has_linked_pen_projection() {
+        show_error_dialog(
+            host,
+            ErrorKind::Save,
+            current_path.as_deref(),
+            &LinkedPenSessionError::SaveAsUnsupported.to_string(),
+        );
+        return SaveActionOutcome::Rejected;
+    }
     handle_save_as_with(host, current_path, window, save_as_dialog, |host, error| {
         eprintln!("[save as] {error}");
         show_error_dialog(host, ErrorKind::Save, None, &error.to_string());
@@ -214,7 +239,11 @@ fn load_into_host(
         path: bound_path,
         normal_workspace,
         pending_project_assets,
+        linked_pen,
     } = prepare_document_open(host, path)?;
+    if linked_pen.is_some() {
+        return Err(LinkedPenSessionError::SessionRequired(bound_path).into());
+    }
     if !host.replace_editor_state(state) {
         return Ok(None);
     }
@@ -227,6 +256,7 @@ pub(crate) struct PreparedDocumentOpen {
     pub path: PathBuf,
     pub normal_workspace: bool,
     pub pending_project_assets: bool,
+    pub linked_pen: Option<LinkedPenSession>,
 }
 
 /// Prepare the complete replacement before unmounting the active document.
@@ -239,21 +269,30 @@ pub(crate) fn prepare_document_open(
     // same simple view. A hidden workspace can belong to a professional
     // editor, so its existence (or the startup preference) is not the mode.
     let open_in_normal_mode = host.home_visible() || host.workspace_visible();
-    let loaded_source_state = crate::figma_import_session::capture_output_state(path)?;
     let locale = host.editor_state().editor_ui.locale;
-    let loaded = load_editor_state_with_report(path, locale);
-    crate::heap_pressure::schedule_relief("document load parse");
-    let loaded = loaded?;
-    let mut state = loaded.state;
+    let (mut state, linked_pen, legacy) = match LinkedPenSession::open_if_linked(path, locale)? {
+        Some((state, session)) => (state, Some(session), None),
+        None => {
+            let loaded_source_state = crate::figma_import_session::capture_output_state(path)?;
+            let loaded = load_editor_state_with_report(path, locale);
+            crate::heap_pressure::schedule_relief("document load parse");
+            let loaded = loaded?;
+            (
+                loaded.state,
+                None,
+                Some((loaded.report, loaded_source_state)),
+            )
+        }
+    };
     preserve_app_preferences(host.editor_state(), &mut state);
     state.editor_ui.window_fullscreen = host.editor_state().editor_ui.window_fullscreen;
     state.editor_ui.home.hide();
-    let bound_path = crate::legacy_op_upgrade::prompt_and_save(
-        &mut state,
-        path,
-        &loaded.report,
-        loaded_source_state,
-    )?;
+    let bound_path = if let Some(session) = &linked_pen {
+        session.path().to_owned()
+    } else {
+        let (report, source) = legacy.expect("ordinary open retains its load report");
+        crate::legacy_op_upgrade::prompt_and_save(&mut state, path, &report, source)?
+    };
     set_file_name_display(&mut state, Some(&bound_path));
     let pending_project_assets = crate::persistence_project_assets::load_for_open(&mut state, path);
     state.clear_selection();
@@ -266,6 +305,7 @@ pub(crate) fn prepare_document_open(
         path: bound_path,
         normal_workspace: open_in_normal_mode,
         pending_project_assets,
+        linked_pen,
     })
 }
 

@@ -7,11 +7,13 @@ use op_editor_core::editor_ui_state::document_tabs::{
     DocumentTab, DocumentTabId, DocumentTabStrip,
 };
 use op_editor_core::{CollabEditSource, CollabGateAction, EditorState, FileAction};
-use op_host_services::doc_io::{
-    preserve_app_preferences, save_to_path, set_file_name_display, ErrorKind,
-};
+use op_host_services::doc_io::linked_pen::{LinkedPenSession, LinkedPenSessionError};
+use op_host_services::doc_io::{preserve_app_preferences, set_file_name_display, ErrorKind};
 
 use crate::{message_dialog, persistence, DesktopApp};
+
+#[path = "document_tabs/linked_pen.rs"]
+mod linked_pen;
 
 struct ParkedDocument {
     state: Box<EditorState>,
@@ -22,6 +24,8 @@ struct DocumentSlot {
     id: DocumentTabId,
     /// Empty for the active slot, whose state and binding live in DesktopApp.
     parked: Option<ParkedDocument>,
+    /// Native bytes and library bindings never enter editor state or history.
+    linked_pen: Option<LinkedPenSession>,
 }
 
 impl DocumentSlot {
@@ -55,7 +59,11 @@ impl DesktopDocumentTabs {
             .next_id
             .checked_add(1)
             .expect("document tab identity exhausted");
-        self.slots.push(DocumentSlot { id, parked: None });
+        self.slots.push(DocumentSlot {
+            id,
+            parked: None,
+            linked_pen: None,
+        });
         self.active = Some(id);
     }
 
@@ -66,6 +74,15 @@ impl DesktopDocumentTabs {
     fn park_active(&mut self, state: Box<EditorState>, path: Option<PathBuf>) {
         if let Some(slot) = self.active.and_then(|id| self.slot(id)) {
             debug_assert!(slot.parked.is_none());
+            // Other document-replacement routes can leave this slot mounted
+            // while detaching its path (e.g. an import into the workspace).
+            if slot
+                .linked_pen
+                .as_ref()
+                .is_some_and(|pen| Some(pen.path()) != path.as_deref())
+            {
+                slot.linked_pen = None;
+            }
             slot.parked = Some(ParkedDocument { state, path });
         }
     }
@@ -209,7 +226,26 @@ impl DesktopApp {
         }
     }
 
-    fn install_new_document_tab(&mut self, in_state: EditorState, path: Option<PathBuf>) -> bool {
+    /// A Home brief has already mounted a new design. Keep the replaced
+    /// linked document in its real tab with its native binding rather than
+    /// serializing the outgoing canonical shadow into a rescue `.op`.
+    pub(crate) fn park_linked_pen_from_home(&mut self, mut previous: Box<EditorState>) {
+        debug_assert!(self.active_linked_pen().is_some());
+        clear_departed_chrome(&mut previous);
+        self.document_tabs
+            .park_active(previous, self.current_path.take());
+        self.document_tabs.add_active();
+        self.image_search.reset();
+        self.rebind_git_session_for_current_path();
+        self.sync_document_tab_view();
+    }
+
+    fn install_new_document_tab(
+        &mut self,
+        in_state: EditorState,
+        path: Option<PathBuf>,
+        linked_pen: Option<LinkedPenSession>,
+    ) -> bool {
         let Ok(mut previous) = self.host.exchange_document_tab_state(Box::new(in_state)) else {
             return false;
         };
@@ -217,6 +253,7 @@ impl DesktopApp {
         let previous_path = std::mem::replace(&mut self.current_path, path);
         self.document_tabs.park_active(previous, previous_path);
         self.document_tabs.add_active();
+        self.set_active_linked_pen(linked_pen);
         self.pending_initial_blank_frame_fit = false;
         true
     }
@@ -229,7 +266,7 @@ impl DesktopApp {
         preserve_app_preferences(self.host.editor_state(), &mut state);
         state.editor_ui.window_fullscreen = self.host.editor_state().editor_ui.window_fullscreen;
         state.editor_ui.home.hide();
-        if !self.install_new_document_tab(state, None) {
+        if !self.install_new_document_tab(state, None, None) {
             return false;
         }
         self.host
@@ -298,19 +335,33 @@ impl DesktopApp {
         if let Some(already_open) = self.reactivate_open_path(&opened.path) {
             return already_open;
         }
-        if !self.install_new_document_tab(opened.state, Some(opened.path.clone())) {
+        if !self.install_new_document_tab(
+            opened.state,
+            Some(opened.path.clone()),
+            opened.linked_pen,
+        ) {
             return false;
         }
-        persistence::finish_document_open(
-            &mut self.host,
+        self.finish_tab_open(
+            &opened.path,
             opened.normal_workspace,
             opened.pending_project_assets,
         );
+        true
+    }
+
+    fn finish_tab_open(
+        &mut self,
+        path: &Path,
+        normal_workspace: bool,
+        pending_project_assets: bool,
+    ) {
+        persistence::finish_document_open(&mut self.host, normal_workspace, pending_project_assets);
         persistence::fit_loaded_document(&mut self.host, self.window.as_ref());
-        crate::settings_io::touch_recent(&mut self.host, &opened.path);
+        crate::settings_io::touch_recent(&mut self.host, path);
         self.mark_document_saved();
         self.sync_document_tab_view();
-        true
+        self.report_linked_open_issues();
     }
 
     fn path_is_active(&self, path: &Path) -> bool {
@@ -369,6 +420,7 @@ impl DesktopApp {
                 let previous_path = std::mem::replace(&mut self.current_path, path);
                 self.document_tabs.park_active(previous, previous_path);
                 self.document_tabs.active = Some(id);
+                self.mount_active_linked_projection();
                 self.image_search.reset();
                 self.rebind_git_session_for_current_path();
                 self.sync_document_tab_view();
@@ -501,13 +553,17 @@ impl DesktopApp {
             self.report_other_tab_save_target(&path);
             return false;
         }
-        if let Err(error) = save_to_path(&tab.state, &path) {
-            persistence::show_error_dialog_public(
-                &self.host,
-                ErrorKind::Save,
-                Some(&path),
-                &error.to_string(),
-            );
+        let written = self.guard_linked_library_target(&path).and_then(|()| {
+            let slot = self.document_tabs.slot(id).expect("closing known tab");
+            let tab = slot.parked.as_ref().expect("closing parked tab");
+            if let Some(session) = &mut slot.linked_pen {
+                session.save(&tab.state, &path)
+            } else {
+                persistence::save_canonical_target(&tab.state, &path)
+            }
+        });
+        if let Err(error) = written {
+            self.report_linked_save_error(Some(&path), &error);
             return false;
         }
         if let Some(tab) = self
@@ -546,3 +602,7 @@ impl DesktopApp {
 #[cfg(test)]
 #[path = "document_tabs_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "document_tabs/linked_pen_tests.rs"]
+mod linked_pen_tests;

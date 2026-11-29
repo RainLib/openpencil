@@ -329,26 +329,25 @@ impl SaveSession {
                 // Both payloads stream directly: a dirty document serializes
                 // its shared snapshot, while a clean bound OP copies source
                 // bytes and rewrites only editorMeta.
-                let result = match &worker_snapshot.payload {
-                    SavePayload::Canonical(snapshot) => {
-                        op_host_services::doc_io::save_snapshot_to_path(
-                            snapshot.as_ref(),
+                let result = (|| {
+                    use op_host_services::doc_io;
+                    doc_io::linked_pen::guard_canonical_target(&worker_path)
+                        .map_err(|error| SaveError::Write(error.to_string()))?;
+                    let result = match &worker_snapshot.payload {
+                        SavePayload::Canonical(snapshot) => {
+                            doc_io::save_snapshot_to_path(snapshot.as_ref(), &worker_path)
+                        }
+                        SavePayload::CleanBoundOp {
+                            source_path,
+                            editor_meta,
+                        } => doc_io::copy_clean_document_with_editor_meta_to_path(
+                            source_path,
                             &worker_path,
-                        )
-                    }
-                    SavePayload::CleanBoundOp {
-                        source_path,
-                        editor_meta,
-                    } => op_host_services::doc_io::copy_clean_document_with_editor_meta_to_path(
-                        source_path,
-                        &worker_path,
-                        editor_meta.clone(),
-                    ),
-                }
-                // `doc_io` belongs to `op-host-services`, a crate this pass
-                // does not own; carry its message so the dialog text and the
-                // stderr line are unchanged.
-                .map_err(|error| SaveError::Write(error.to_string()));
+                            editor_meta.clone(),
+                        ),
+                    };
+                    result.map_err(|error| SaveError::Write(error.to_string()))
+                })();
                 eprintln!(
                     "[save] {} revision {generation}:{revision} in {:.1} ms",
                     if result.is_ok() { "wrote" } else { "failed" },
@@ -412,7 +411,8 @@ impl crate::DesktopApp {
         crate::html_import_session::cancel(&mut self.host, &mut self.current_html_import);
     }
 
-    /// Queue Cmd+S without running JSON serialization on the winit thread.
+    /// Queue canonical Cmd+S work. A bounded linked Pen save uses its own
+    /// synchronous compare-and-replace path and never queues a typed snapshot.
     pub(crate) fn request_background_save(&mut self) -> bool {
         let gate = if self.current_path.is_some() {
             op_editor_core::CollabGateAction::SaveShared
@@ -425,6 +425,9 @@ impl crate::DesktopApp {
         {
             return false;
         }
+        if let Some(saved) = self.save_current_linked_pen() {
+            return saved;
+        }
         let document_epoch = self.host.document_epoch();
         let path = self
             .save_session
@@ -434,6 +437,10 @@ impl crate::DesktopApp {
         let Some(path) = path else {
             return self.request_background_save_as();
         };
+        if let Err(error) = self.guard_linked_library_target(&path) {
+            self.report_linked_save_error(Some(&path), &error);
+            return false;
+        }
         if can_skip_unchanged_current_save(
             self.host.editor_state(),
             self.current_path.as_deref(),
@@ -457,12 +464,23 @@ impl crate::DesktopApp {
         ) {
             return false;
         }
+        if self.has_active_linked_pen() {
+            self.report_linked_save_error(
+                self.current_path.as_deref(),
+                &op_host_services::doc_io::linked_pen::LinkedPenSessionError::SaveAsUnsupported,
+            );
+            return false;
+        }
         let collaboration_bound =
             crate::persistence::requires_background_save_as_fork(self.host.editor_state());
         let Some(path) = crate::persistence::pick_save_as_path(self.host.editor_state()) else {
             return false;
         };
         if self.save_target_belongs_to_other_tab(&path) {
+            return false;
+        }
+        if let Err(error) = self.guard_linked_library_target(&path) {
+            self.report_linked_save_error(Some(&path), &error);
             return false;
         }
         if collaboration_bound

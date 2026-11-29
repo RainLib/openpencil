@@ -42,13 +42,25 @@ impl WidgetHostNative {
     /// hover outline and dashed direct-child guides.
     pub(in crate::widget_host) fn apply_canvas_node_press(
         &mut self,
-        hit_path: Vec<NodeId>,
+        mut hit_path: Vec<NodeId>,
         x: f32,
         y: f32,
         text_edit_was_active: bool,
         viewport_width: f32,
         viewport_height: f32,
     ) -> bool {
+        if self.has_linked_pen_projection() {
+            // Stop drilling at the real consumer Ref. Its projected children
+            // have no editable source nodes in this document's editor state.
+            if let Some(index) = hit_path.iter().position(|id| {
+                matches!(
+                    op_editor_core::walkers::find_node(self.editor_state.active_children(), id),
+                    Some(jian_ops_schema::node::PenNode::Ref(node)) if node.target.contains(':')
+                )
+            }) {
+                hit_path.truncate(index + 1);
+            }
+        }
         let Some(resolved) = core_drag::resolve_canvas_press(
             &mut self.editor_state,
             &hit_path,

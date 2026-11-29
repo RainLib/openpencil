@@ -22,9 +22,20 @@ impl DesktopApp {
     /// Drain the document the last Home brief replaced. Returns true when
     /// state changed.
     pub(crate) fn drain_replaced_home_document(&mut self) -> bool {
+        self.drain_replaced_home_document_with(rescue_dir)
+    }
+
+    pub(crate) fn drain_replaced_home_document_with(
+        &mut self,
+        rescue_dir: impl FnOnce() -> Option<PathBuf>,
+    ) -> bool {
         let Some(replaced) = self.host.take_replaced_home_document() else {
             return false;
         };
+        if self.has_active_linked_pen() {
+            self.park_linked_pen_from_home(replaced.state);
+            return true;
+        }
         self.current_path = None;
         crate::persistence::refresh_title(&self.current_path, self.window.as_ref());
         if replaced.had_unsaved_changes {

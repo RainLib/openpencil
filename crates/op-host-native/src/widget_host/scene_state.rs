@@ -7,7 +7,44 @@
 
 use super::*;
 
+use op_pen_loader::payload::linked_pen::LinkedPenProjection;
+
+const LINKED_DRAFT_NOTICE: &str =
+    "This change cannot be saved to a linked Pen file. The canvas shows the last saved revision.";
+
+type LinkedPenProjector =
+    dyn Fn(&op_editor_core::EditorState) -> (Option<LinkedPenProjection>, bool);
+
+pub(super) struct LinkedPenProjectionSource {
+    generation: u64,
+    project: Box<LinkedPenProjector>,
+    staged_unsupported_edit: bool,
+}
+
 impl WidgetHostNative {
+    /// Mount paint-only input for the current native Pen document. Canvas and
+    /// hit testing still use the usual scene and the real editor state stays
+    /// authoritative for command targets, selection and undo.
+    pub fn bind_linked_pen_projection(
+        &mut self,
+        project: impl Fn(&op_editor_core::EditorState) -> (Option<LinkedPenProjection>, bool) + 'static,
+    ) {
+        self.linked_pen_projection = Some(LinkedPenProjectionSource {
+            generation: self.editor_state.document_generation(),
+            project: Box::new(project),
+            staged_unsupported_edit: false,
+        });
+        self.scene_cache.invalidate();
+        self.layout_transition = None;
+        self.mark_dirty();
+    }
+
+    pub fn has_linked_pen_projection(&self) -> bool {
+        self.linked_pen_projection
+            .as_ref()
+            .is_some_and(|source| source.generation == self.editor_state.document_generation())
+    }
+
     pub fn canvas_line_boxes(&self) -> &op_editor_core::canvas_line_box::CanvasLineBoxes {
         self.scene_cache.canvas_line_boxes()
     }
@@ -47,9 +84,44 @@ impl WidgetHostNative {
             // marks (hover, scroll, selection, caret drafts, chat streaming)
             // leave them identical, and the scene carries no editor state, so
             // the rebuild would be a no-op.
-            if let Some(scene) = self.scene_cache.maybe_rebuild(&self.editor_state) {
+            let state = &self.editor_state;
+            let generation = state.document_generation();
+            let linked = self
+                .linked_pen_projection
+                .as_ref()
+                .filter(|source| source.generation == generation);
+            let mut staged = None;
+            if let Some(scene) =
+                self.scene_cache
+                    .maybe_rebuild_with_linked_projection(state, || {
+                        let (projection, unsupported) = (linked?.project)(state);
+                        staged = Some(unsupported);
+                        projection
+                    })
+            {
                 self.layout_scene = scene;
                 scene_rebuilt = true;
+                if let (Some(staged), Some(source)) = (staged, self.linked_pen_projection.as_mut())
+                {
+                    if staged != source.staged_unsupported_edit {
+                        source.staged_unsupported_edit = staged;
+                        let ui = &mut self.editor_state.editor_ui;
+                        if staged {
+                            ui.show_toast(
+                                LINKED_DRAFT_NOTICE,
+                                Vec::new(),
+                                op_editor_core::editor_toast::EditorToastLevel::Warn,
+                                self.now_ms,
+                            );
+                        } else if ui
+                            .editor_toast
+                            .as_ref()
+                            .is_some_and(|notice| notice.i18n_key == LINKED_DRAFT_NOTICE)
+                        {
+                            ui.dismiss_toast();
+                        }
+                    }
+                }
                 if let Some(preview) = self.preview.as_mut() {
                     preview.sync_image_assets(
                         &self.editor_state.doc,
@@ -301,6 +373,7 @@ impl WidgetHostNative {
         mut state: op_editor_core::EditorState,
     ) -> op_editor_core::EditorState {
         self.drop_preview_runtime();
+        self.linked_pen_projection = None;
         state.svg_generation.quiver_available = self.editor_state.svg_generation.quiver_available;
         state.editor_ui.editor_menus.layer_png_copy_available = self
             .editor_state
@@ -333,6 +406,7 @@ impl WidgetHostNative {
         }
 
         self.drop_preview_runtime();
+        self.linked_pen_projection = None;
         // `replace_document` deliberately preserves editor chrome and app
         // preferences while clearing every document-scoped draft and stale id.
         self.editor_state.replace_document(document);
@@ -432,6 +506,7 @@ impl WidgetHostNative {
         // replaced; drop it before the shell UI is cloned so the retained
         // `editor_ui` carries no preview-mode state into the import.
         self.drop_preview_runtime();
+        self.linked_pen_projection = None;
         state.svg_generation.quiver_available = self.editor_state.svg_generation.quiver_available;
         let mut preserved = self.editor_state.editor_ui.clone();
         preserved

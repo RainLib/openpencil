@@ -1,0 +1,339 @@
+use std::fs;
+
+use jian_ops_schema::node::PenNode;
+use op_editor_core::NodeId;
+use op_editor_ui::layout_scene::SceneNode;
+use op_pen_loader::payload::linked_pen::LinkedPenIssue;
+use serde_json::{json, Value};
+
+use super::*;
+
+const CONSUMER: &[u8] = include_bytes!("../../../op-pen-loader/fixtures/linked-pen/consumer.pen");
+const V: &[u8] = include_bytes!("../../../op-pen-loader/fixtures/linked-pen/v.lib.pen");
+const ALT: &[u8] = include_bytes!("../../../op-pen-loader/fixtures/linked-pen/kits/alt.lib.pen");
+
+fn fixture(root: &Path) -> PathBuf {
+    fs::create_dir_all(root.join("kits")).unwrap();
+    let path = root.join("consumer.pen");
+    fs::write(&path, CONSUMER).unwrap();
+    fs::write(root.join("v.lib.pen"), V).unwrap();
+    fs::write(root.join("kits/alt.lib.pen"), ALT).unwrap();
+    path
+}
+
+fn app() -> DesktopApp {
+    crate::test_config_root::guard_user_config();
+    DesktopApp::new(None)
+}
+
+fn route(app: &mut DesktopApp, action: FileAction) {
+    app.host.editor_state_mut().editor_ui.pending_file_action = Some(action);
+    assert!(app.drain_editor_file_action());
+}
+
+fn node<'a>(app: &'a mut DesktopApp, id: &str) -> &'a SceneNode {
+    app.host
+        .layout_scene()
+        .active_page()
+        .unwrap()
+        .find(id)
+        .expect(id)
+}
+
+fn rgb(app: &mut DesktopApp, id: &str) -> [u8; 3] {
+    let fill = node(app, id).fill.expect("resolved fill");
+    [fill.r, fill.g, fill.b].map(|value| (value * 255.0).round() as u8)
+}
+
+fn rename_layer(app: &mut DesktopApp, id: &str, label: &str) {
+    let state = app.host.editor_state_mut();
+    assert!(state.start_rename_layer(NodeId::new(id)));
+    state
+        .ui
+        .layer_rename
+        .as_mut()
+        .unwrap()
+        .input
+        .set_text(label);
+    assert!(state.rename_commit());
+    app.host.mark_editor_state_dirty();
+}
+
+fn change_library(root: &Path, fill: &str, font_size: i32) {
+    let mut library: Value = serde_json::from_slice(V).unwrap();
+    library["variables"]["surface"]["value"][2]["value"] = json!(fill);
+    library["variables"]["label-size"]["value"] = json!(font_size);
+    library["children"][0]["children"][0]["children"][0]["content"] = json!("Updated library copy");
+    fs::write(
+        root.join("v.lib.pen"),
+        serde_json::to_vec(&library).unwrap(),
+    )
+    .unwrap();
+}
+
+#[test]
+fn desktop_open_save_reopen_uses_native_consumer_and_live_libraries() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = fixture(tmp.path());
+    let mut app = app();
+    assert!(app.open_document_tab(path.clone()));
+    assert!(app.host.has_linked_pen_projection());
+    assert!(app.active_linked_pen().unwrap().issues().is_empty());
+    assert!(!app.host.editor_state().editor_ui.preserve_authored_geometry);
+    let state = app.host.editor_state();
+    assert_eq!(state.page_count(), 1);
+    for (id, target) in [("v-night", "v:card"), ("alt-card", "alt:card")] {
+        assert!(matches!(
+            op_editor_core::walkers::find_node(state.active_children(), &NodeId::new(id)),
+            Some(PenNode::Ref(reference)) if reference.target == target
+        ));
+    }
+    assert!(op_editor_core::walkers::find_node(
+        state.active_children(),
+        &NodeId::new("v-night__v:caption")
+    )
+    .is_none());
+    assert_eq!(rgb(&mut app, "v-night"), [0x11, 0x22, 0x33]);
+    assert_eq!(rgb(&mut app, "alt-card"), [0xAA, 0x44, 0x00]);
+    assert_eq!(node(&mut app, "v-night__v:caption").font_size, 14.0);
+    assert!(node(&mut app, "v-night__v:caption").bounds.size.x > 0.0);
+    assert_eq!(node(&mut app, "alt-card__alt:caption").font_size, 11.0);
+    route(&mut app, FileAction::Save);
+    assert_eq!(fs::read(&path).unwrap(), CONSUMER);
+    assert!(!path.with_extension("op").exists());
+
+    // The actual native nudge, layer rename and inline typing paths mutate
+    // the editor's shadow. The detached canvas follows them before Save.
+    app.host
+        .editor_state_mut()
+        .set_single_selection(NodeId::new("v-night"));
+    assert!(app.host.apply_nudge(42.5, 8.25));
+    rename_layer(&mut app, "v-night", "Desk instance");
+    let state = app.host.editor_state_mut();
+    assert!(state.start_text_edit(NodeId::new("local-note")));
+    assert!(state.text_edit_select_all_now(100));
+    assert!(state.text_edit_insert("Saved local note", 100));
+    app.host.mark_editor_state_dirty();
+    let bounds = node(&mut app, "v-night").bounds;
+    assert_eq!(
+        (bounds.origin.x, bounds.origin.y, bounds.size.x),
+        (55.0, 18.0, 136.0)
+    );
+    assert_eq!(
+        node(&mut app, "local-note").text.as_deref(),
+        Some("Saved local note")
+    );
+
+    route(&mut app, FileAction::Save);
+    assert!(!app.host.editor_state().is_dirty());
+    let expected = std::str::from_utf8(CONSUMER)
+        .unwrap()
+        .replace(
+            r#""id": "v-night", "ref": "v:card", "x": 12, "y": 10"#,
+            r#""id": "v-night","name":"Desk instance", "ref": "v:card", "x": 54.5, "y": 18.25"#,
+        )
+        .replace(
+            r#""content": "Draft \u006eote""#,
+            r#""content": "Saved local note""#,
+        );
+    assert_eq!(fs::read(&path).unwrap(), expected.as_bytes());
+    assert_eq!(fs::read(tmp.path().join("v.lib.pen")).unwrap(), V);
+    assert_eq!(fs::read(tmp.path().join("kits/alt.lib.pen")).unwrap(), ALT);
+
+    change_library(tmp.path(), "#294A6B", 19);
+    assert_eq!(
+        rgb(&mut app, "v-night"),
+        [0x11, 0x22, 0x33],
+        "mounted sources are stable"
+    );
+    let tab = app.document_tabs.active.unwrap();
+    route(&mut app, FileAction::CloseDocumentTab(tab));
+    assert!(app.open_document_tab(path.clone()));
+    assert_eq!(rgb(&mut app, "v-night"), [0x29, 0x4A, 0x6B]);
+    assert_eq!(rgb(&mut app, "alt-card"), [0xAA, 0x44, 0x00]);
+    let caption = node(&mut app, "v-night__v:caption");
+    assert_eq!(caption.font_size, 19.0);
+    assert_eq!(caption.text.as_deref(), Some("Keep my note"));
+    assert_eq!(rgb(&mut app, "v-night__v:caption"), [0xAB, 0xCD, 0x01]);
+    assert_eq!(
+        node(&mut app, "v-day__v:caption").text.as_deref(),
+        Some("Updated library copy")
+    );
+    assert_eq!(fs::read(&path).unwrap(), expected.as_bytes());
+}
+
+#[test]
+fn linked_tabs_isolate_equal_aliases_and_parked_save_keeps_native_bytes() {
+    let tmp = tempfile::tempdir().unwrap();
+    let left = fixture(&tmp.path().join("left"));
+    let right = fixture(&tmp.path().join("right"));
+    change_library(right.parent().unwrap(), "#4477AA", 20);
+    let mut app = app();
+
+    assert!(app.open_document_tab(left.clone()));
+    let left_tab = app.document_tabs.active.unwrap();
+    rename_layer(&mut app, "v-night", "Parked edit");
+    assert!(app.open_document_tab(right.clone()));
+    let right_tab = app.document_tabs.active.unwrap();
+    assert_ne!(left_tab, right_tab);
+    assert_eq!(rgb(&mut app, "v-night"), [0x44, 0x77, 0xAA]);
+
+    route(&mut app, FileAction::ActivateDocumentTab(left_tab));
+    assert_eq!(rgb(&mut app, "v-night"), [0x11, 0x22, 0x33]);
+    assert!(app.host.editor_state().is_dirty());
+    route(&mut app, FileAction::ActivateDocumentTab(right_tab));
+    assert_eq!(rgb(&mut app, "v-night"), [0x44, 0x77, 0xAA]);
+    assert!(app.confirm_parked_document_close_with(
+        left_tab,
+        |_, _| Some(message_dialog::Choice::Yes),
+        |_| { panic!("linked Save must not open a picker") }
+    ));
+    let left_bytes = fs::read_to_string(&left).unwrap();
+    assert!(left_bytes.contains(r#""id": "v-night","name":"Parked edit", "ref": "v:card""#));
+    assert_eq!(fs::read(&right).unwrap(), CONSUMER);
+    assert_eq!(rgb(&mut app, "v-night"), [0x44, 0x77, 0xAA]);
+    assert_eq!(
+        fs::read(left.parent().unwrap().join("v.lib.pen")).unwrap(),
+        V
+    );
+
+    route(&mut app, FileAction::ActivateDocumentTab(left_tab));
+    assert!(app.host.apply_undo());
+    route(&mut app, FileAction::Save);
+    assert_eq!(
+        fs::read(&left).unwrap(),
+        CONSUMER,
+        "undo restores an absent native name"
+    );
+    assert_eq!(fs::read(&right).unwrap(), CONSUMER);
+}
+
+#[test]
+fn home_replacement_parks_the_linked_tab_instead_of_rescuing_a_canonical_copy() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = fixture(tmp.path());
+    let mut app = app();
+    assert!(app.open_document_tab(path.clone()));
+    let linked_tab = app.document_tabs.active.unwrap();
+    rename_layer(&mut app, "v-night", "Unsaved through Home");
+
+    assert!(app.host.start_fresh_document_for_home());
+    assert!(app.drain_replaced_home_document_with(|| panic!(
+        "linked Home swap must not request an OP rescue directory"
+    )));
+    assert_ne!(app.document_tabs.active, Some(linked_tab));
+    assert!(app.current_path.is_none());
+    assert!(!app.has_active_linked_pen());
+    assert_eq!(fs::read(&path).unwrap(), CONSUMER);
+
+    route(&mut app, FileAction::ActivateDocumentTab(linked_tab));
+    assert!(app.host.editor_state().is_dirty());
+    assert_eq!(rgb(&mut app, "v-night"), [0x11, 0x22, 0x33]);
+    route(&mut app, FileAction::Save);
+    assert!(fs::read_to_string(&path)
+        .unwrap()
+        .contains(r#""id": "v-night","name":"Unsaved through Home", "ref": "v:card""#));
+}
+
+#[test]
+fn linked_save_refuses_unsupported_drafts_external_changes_and_library_targets() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = fixture(tmp.path());
+    let mut app = app();
+    assert!(app.open_document_tab(path.clone()));
+
+    rename_layer(&mut app, "sheet", "Unsupported container name");
+    assert_eq!(rgb(&mut app, "v-night"), [0x11, 0x22, 0x33]);
+    assert!(app
+        .host
+        .editor_state()
+        .editor_ui
+        .editor_toast
+        .as_ref()
+        .is_some_and(|notice| notice.i18n_key.contains("linked Pen")));
+    assert!(!app.request_background_save());
+    assert!(app.host.editor_state().is_dirty());
+    assert_eq!(fs::read(&path).unwrap(), CONSUMER);
+    assert!(app.host.apply_undo());
+    rename_layer(&mut app, "v-night", "Unsaved instance");
+
+    assert!(!app.request_background_save_as());
+    let source = tmp.path().join("v.lib.pen");
+    assert!(matches!(
+        app.save_active_linked_pen_at(&source),
+        Some(Err(LinkedPenSessionError::LibraryTarget(_)))
+    ));
+    assert!(matches!(
+        op_host_services::doc_io::linked_pen::guard_canonical_target(&path),
+        Err(LinkedPenSessionError::SessionRequired(_))
+    ));
+    let external = [CONSUMER, b"\n"].concat();
+    fs::write(&path, &external).unwrap();
+    assert!(!app.request_background_save());
+    assert!(app.host.editor_state().is_dirty());
+    assert_eq!(fs::read(&path).unwrap(), external);
+    assert_eq!(fs::read(&source).unwrap(), V);
+}
+
+#[test]
+fn missing_and_over_budget_libraries_are_distinct_open_diagnostics() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = fixture(tmp.path());
+    fs::remove_file(tmp.path().join("v.lib.pen")).unwrap();
+    let alt_path = tmp.path().join("kits/alt.lib.pen");
+    fs::OpenOptions::new()
+        .write(true)
+        .open(alt_path)
+        .unwrap()
+        .set_len(op_pen_loader::payload::linked_pen::MAX_DOCUMENT_BYTES as u64 + 1)
+        .unwrap();
+    let mut app = app();
+    assert!(app.open_document_tab(path.clone()));
+    let issues = app.active_linked_pen().unwrap().issues();
+    assert!(issues
+        .iter()
+        .any(|issue| matches!(issue, LinkedPenIssue::MissingSource { alias, .. } if alias == "v")));
+    assert!(issues.iter().any(
+        |issue| matches!(issue, LinkedPenIssue::InvalidSource { alias, error, .. }
+        if alias == "alt" && error.contains("byte budget"))
+    ));
+    let page = app.host.layout_scene().active_page().unwrap();
+    assert!(page.find("v-night").is_none() && page.find("alt-card").is_none());
+    assert!(page.find("local-card").is_some());
+    assert_eq!(fs::read(&path).unwrap(), CONSUMER);
+}
+
+#[cfg(unix)]
+#[test]
+fn linked_open_reports_an_escaping_source_without_loading_it_or_a_fallback() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("consumer");
+    let path = fixture(&root);
+    let outside = tmp.path().join("outside.lib.pen");
+    fs::write(&outside, V).unwrap();
+    fs::remove_file(root.join("v.lib.pen")).unwrap();
+    std::os::unix::fs::symlink(&outside, root.join("v.lib.pen")).unwrap();
+    fs::write(root.join("undeclared.lib.pen"), V).unwrap();
+
+    let mut app = app();
+    assert!(app.open_document_tab(path.clone()));
+    assert!(app
+        .active_linked_pen()
+        .unwrap()
+        .issues()
+        .iter()
+        .any(|issue| matches!(
+            issue, LinkedPenIssue::InvalidSource { alias, relative_uri, .. }
+                if alias == "v" && relative_uri == "./v.lib.pen"
+        )));
+    assert!(app
+        .host
+        .layout_scene()
+        .active_page()
+        .unwrap()
+        .find("v-night")
+        .is_none());
+    assert_eq!(rgb(&mut app, "alt-card"), [0xAA, 0x44, 0x00]);
+    assert_eq!(fs::read(&path).unwrap(), CONSUMER);
+    assert_eq!(fs::read(&outside).unwrap(), V);
+}

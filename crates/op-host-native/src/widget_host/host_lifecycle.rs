@@ -43,6 +43,7 @@ impl WidgetHostNative {
         Self {
             editor_state,
             layout_scene,
+            linked_pen_projection: None,
             layout_transition: None,
             scene_cache,
             editor_state_dirty: false,

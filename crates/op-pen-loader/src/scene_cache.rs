@@ -19,6 +19,7 @@ use op_editor_core::canvas_line_box::CanvasLineBoxes;
 use op_editor_core::scene_vars::VariableTable;
 use std::rc::Rc;
 
+use crate::payload::linked_pen::LinkedPenProjection;
 use crate::{CanvasStrokeGeometry, CanvasTextMeasure};
 
 /// The inputs of the last layout-scene build, retained so an unchanged refresh
@@ -83,6 +84,17 @@ impl SceneBuildCache {
     /// or `None` when the inputs are identical (the caller keeps its current
     /// scene).
     pub fn maybe_rebuild(&mut self, state: &op_editor_core::EditorState) -> Option<LayoutScene> {
+        self.maybe_rebuild_with_linked_projection(state, || None)
+    }
+
+    /// Use detached linked Pen roots for this build while keeping all authoring,
+    /// page and layout policy on the real editor state. The caller invalidates
+    /// the cache when it mounts or detaches a set of source bindings.
+    pub fn maybe_rebuild_with_linked_projection(
+        &mut self,
+        state: &op_editor_core::EditorState,
+        project: impl FnOnce() -> Option<LinkedPenProjection>,
+    ) -> Option<LayoutScene> {
         let document_generation = state.document_generation();
         let document_revision = state.document_revision();
         let preserve_authored_geometry = state.editor_ui.preserve_authored_geometry;
@@ -117,14 +129,27 @@ impl SceneBuildCache {
             }
         }
         self.canvas_line_boxes.clear();
+        let projection = project();
+        let paint_roots = projection.as_ref().map(|projection| {
+            let doc = projection.paint_document();
+            match &doc.pages {
+                Some(pages) => pages
+                    .get(active_page_index.min(pages.len().saturating_sub(1)))
+                    .map_or(&[][..], |page| page.children.as_slice()),
+                None => doc.children.as_slice(),
+            }
+        });
         let scene = crate::editor_scene::active_canvas_scene(
             state,
             canvas_text_measure,
             &mut self.canvas_line_boxes,
-            None,
+            paint_roots,
         );
         self.canvas_stroke_geometry = if professional_canvas {
-            CanvasStrokeGeometry::compile(state.active_children(), scene.active_page())
+            CanvasStrokeGeometry::compile(
+                paint_roots.unwrap_or_else(|| state.active_children()),
+                scene.active_page(),
+            )
         } else {
             CanvasStrokeGeometry::default()
         };
