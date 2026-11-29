@@ -1,0 +1,370 @@
+{
+  "wasm": "4511f21a0bccfa344a68c7918af24c1374be82689ca5a6d9f6af40b09b518965",
+  "lanes": [
+    {
+      "viewport": [
+        1298,
+        900
+      ],
+      "steps": [
+        "one empty Shader",
+        {
+          "label": "empty Shader preserves the canvas",
+          "measure": [
+            204,
+            54,
+            104
+          ]
+        },
+        "file chooser installed the raw fragment into the active row",
+        {
+          "label": "real Web shader compilation and changed pixels",
+          "measure": [
+            38,
+            184,
+            107
+          ]
+        },
+        "cancelling the chooser preserves the working source",
+        "compiler rejection did not replace the working effect",
+        "one Undo goes straight back to the empty card",
+        {
+          "label": "file import undone exactly",
+          "measure": [
+            204,
+            54,
+            104
+          ]
+        },
+        "relative path loaded actual .frag from the bound project",
+        {
+          "label": "local path drives real canvas",
+          "measure": [
+            61,
+            115,
+            212
+          ]
+        },
+        "typed Gain changes only the live uniform",
+        {
+          "label": "typed Gain drives the tested rendered pixel",
+          "measure": [
+            140,
+            115,
+            212
+          ]
+        },
+        "one Undo resets the typed Gain to the authored default",
+        {
+          "label": "Gain Undo also restores the exact pixel",
+          "measure": [
+            61,
+            115,
+            212
+          ]
+        },
+        "one Undo returns to empty after the path change",
+        "the official inline effect replaced the empty row",
+        {
+          "label": "original ASCII Echo paper visible",
+          "measure": [
+            0,
+            74,
+            37
+          ]
+        },
+        "inline sample Undo reverts the current row",
+        "Redo restores the exact inline sample",
+        "the re-opened card can undo the restored inline sample",
+        "Gallery uses other variant and replaces the same active row",
+        "release commits the final absolute Rows value",
+        "one Undo restores the entire held gesture",
+        "one Redo restores only the held gesture",
+        "numeric double click and Tab commit the precise draft",
+        "precision edit undo restores the prior range value",
+        "two independent interactions have two undo edges",
+        "midpoint goes to the Shader Gain track",
+        "one Undo resets Gain",
+        "midpoint goes to the Shader Source colour track",
+        "one Undo resets Source colour",
+        "exact authored Rows value",
+        "Rows Undo preserves source and variant",
+        "Object sampler overrides only its declared texture",
+        "Object sampler Undo restores its declared backdrop default",
+        "last shader field receives text rather than the underlying composer",
+        "one Undo restores the last shader field"
+      ],
+      "marker": [
+        70,
+        156
+      ],
+      "empty": [
+        801,
+        471.5,
+        1065,
+        890.25
+      ],
+      "pathInput": {
+        "before": {
+          "id": "op-ime-input",
+          "value": ""
+        },
+        "after": {
+          "id": "op-ime-input",
+          "value": "./linked.frag"
+        }
+      },
+      "loaded": [
+        801,
+        148,
+        1065,
+        890
+      ],
+      "range": {
+        "track": [
+          814,
+          505,
+          238
+        ],
+        "previewReads": [
+          44.52,
+          97.84,
+          111.48
+        ],
+        "released": 111.48,
+        "typed": 42.75125,
+        "midpoints": [
+          {
+            "name": "Gain",
+            "value": 2,
+            "point": [
+              933,
+              569
+            ]
+          },
+          {
+            "name": "Source colour",
+            "value": 0.5,
+            "point": [
+              933,
+              865
+            ]
+          }
+        ]
+      },
+      "overlap": {
+        "title": [
+          933,
+          173
+        ],
+        "last": [
+          1030,
+          865
+        ]
+      },
+      "sourceRequests": 2
+    },
+    {
+      "viewport": [
+        820,
+        760
+      ],
+      "steps": [
+        "one empty Shader",
+        {
+          "label": "empty Shader preserves the canvas",
+          "measure": [
+            204,
+            54,
+            104
+          ]
+        },
+        "file chooser installed the raw fragment into the active row",
+        {
+          "label": "real Web shader compilation and changed pixels",
+          "measure": [
+            38,
+            184,
+            107
+          ]
+        },
+        "cancelling the chooser preserves the working source",
+        "compiler rejection did not replace the working effect",
+        "one Undo goes straight back to the empty card",
+        {
+          "label": "file import undone exactly",
+          "measure": [
+            204,
+            54,
+            104
+          ]
+        },
+        "relative path loaded actual .frag from the bound project",
+        {
+          "label": "local path drives real canvas",
+          "measure": [
+            61,
+            115,
+            212
+          ]
+        },
+        "typed Gain changes only the live uniform",
+        {
+          "label": "typed Gain drives the tested rendered pixel",
+          "measure": [
+            140,
+            115,
+            212
+          ]
+        },
+        "one Undo resets the typed Gain to the authored default",
+        {
+          "label": "Gain Undo also restores the exact pixel",
+          "measure": [
+            61,
+            115,
+            212
+          ]
+        },
+        "one Undo returns to empty after the path change",
+        "the official inline effect replaced the empty row",
+        {
+          "label": "original ASCII Echo paper visible",
+          "measure": [
+            0,
+            74,
+            37
+          ]
+        },
+        "inline sample Undo reverts the current row",
+        "Redo restores the exact inline sample",
+        "the re-opened card can undo the restored inline sample",
+        "Gallery uses other variant and replaces the same active row",
+        "release commits the final absolute Rows value",
+        "one Undo restores the entire held gesture",
+        "one Redo restores only the held gesture",
+        "numeric double click and Tab commit the precise draft",
+        "precision edit undo restores the prior range value",
+        "two independent interactions have two undo edges",
+        "midpoint goes to the Shader Gain track",
+        "one Undo resets Gain",
+        "midpoint goes to the Shader Source colour track",
+        "one Undo resets Source colour",
+        "exact authored Rows value",
+        "Rows Undo preserves source and variant",
+        "Object sampler overrides only its declared texture",
+        "Object sampler Undo restores its declared backdrop default",
+        "last shader field receives text rather than the underlying composer",
+        "one Undo restores the last shader field"
+      ],
+      "marker": [
+        70,
+        156
+      ],
+      "empty": [
+        323,
+        331.5,
+        587,
+        750.25
+      ],
+      "pathInput": {
+        "before": {
+          "id": "op-ime-input",
+          "value": ""
+        },
+        "after": {
+          "id": "op-ime-input",
+          "value": "./linked.frag"
+        }
+      },
+      "loaded": [
+        323,
+        10,
+        587,
+        752
+      ],
+      "range": {
+        "track": [
+          336,
+          367,
+          238
+        ],
+        "previewReads": [
+          44.52,
+          97.84,
+          111.48
+        ],
+        "released": 111.48,
+        "typed": 42.75125,
+        "midpoints": [
+          {
+            "name": "Gain",
+            "value": 2,
+            "point": [
+              455,
+              431
+            ]
+          },
+          {
+            "name": "Source colour",
+            "value": 0.5,
+            "point": [
+              455,
+              727
+            ]
+          }
+        ]
+      },
+      "overlap": {
+        "title": [
+          455,
+          35
+        ],
+        "last": [
+          552,
+          727
+        ]
+      },
+      "sourceRequests": 2
+    }
+  ],
+  "saveStatus": 200,
+  "save": "a02a1db0b9c5f2f8762ba4d40a1e7552292a678a1c3666e600706b5ff14fd3c8",
+  "cold": {
+    "viewport": [
+      820,
+      760
+    ],
+    "steps": [
+      "saved exact embedded program reopened",
+      {
+        "label": "cold-open exact program renders without any shader source request",
+        "measure": [
+          0,
+          74,
+          37
+        ]
+      }
+    ],
+    "marker": [
+      70,
+      156
+    ],
+    "loaded": [
+      323,
+      10,
+      587,
+      752
+    ],
+    "sourceRequests": 0
+  },
+  "native": {
+    "measured": [
+      0,
+      74,
+      37
+    ],
+    "image": "3c631489e01bd661cce80a07ddacc1ad77d526b7f185cbceb37bfc488dd74f42",
+    "desktop": "225a7ef9dee03f712b9d2a9eafdf7699a132844c6139e64d793f2811253d1ad4"
+  }
+}

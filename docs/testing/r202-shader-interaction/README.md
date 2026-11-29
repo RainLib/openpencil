@@ -39,6 +39,11 @@ tested bundle and leaves 4334 untouched.
 
 ## What Pen's numeric bar actually did
 
+The held-move observation below was superseded by the
+[R203 captured pointer replay](../r203-shader-range/README.md). With
+`button: 'left'` throughout, Pen updates the value during the hold.
+The original move omitted the button and caused Chrome to lose capture.
+
 For the same Rows range of 16–140, the 238 px bar displayed 45, 78 and
 111 after pressing at 25%, 50% and 75%. A held press at 25% displayed
 45 before any move. Moving to 65% and 75%, then releasing, still

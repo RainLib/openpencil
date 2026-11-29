@@ -27,6 +27,11 @@ JPEG lazily from its own daemon, while the product only downloads the
 original shader once the user applies it. The editable effect runs on the
 canvas clock. The original fragment is not checked into this repository.
 
+[Independent local preview](http://127.0.0.1:4336/?locale=zh-CN) opens a
+throwaway file with the verified effect applied to `Tube witness`.
+The [R203 production package](../r203-shader-range/README.md#integrated-product-verification)
+also passed the complete Tube replay and is the one served there.
+
 ## Verified results
 
 The production Web replay applied, undid and redid the effect at both

@@ -88,11 +88,32 @@ Gain and Source colour center y coordinates are `569,865` wide and
    colour hit still belongs to the card above the composer. Check that
    ordinary non-ranged fields remain single-click text inputs.
 
-The shared tests cover the math, reflected integers, exact text/Tab/AX,
-temporary scene projection, one undo/redo edge, stale owner rejection and
-net-no-op history. They were added but not run by this worker. Native
-pointer routing, product Web replay, and bundle size remain integration
-verification, not results of the guarded Pen runs.
+## Integrated product verification
+
+All four focused shared tests passed. The staged production package
+replayed 1298 × 900 and 820 × 760 at DPR 2 through real Chrome pointer
+and text input. Both showed 44.52, 97.84 and 111.48 during the held drag
+while the authored file stayed unchanged. Release wrote 111.48. A
+repeated click at that stop added no extra history, and one Undo
+restored 68.08. The actual input received 42.75125, Tab committed it,
+and one Undo restored 111.48 without changing the sibling effect,
+layer or shader. The Gain and Source colour midpoint cases also passed,
+including compact at `(455,727)` over the composer.
+
+The same package passed the previous authoring save/reopen flow and
+the cold compact replay generated no shader-source request. Native
+Skia rendered the saved ASCII Echo paper color `[0,74,37]`. This is
+not a native-window pointer test. The unchanged production gate passed
+at 6,289,046 gzip bytes and zero `env.*` imports.
+[Package measurement](web-english-headroom.md) ·
+[Product receipt](product-receipt.json) ·
+[Held preview](wide-held.png) · [Precise compact edit](compact-precise.png).
+
+```sh
+node docs/testing/r199-shader-authoring/replay.mjs \
+  target/op-range target/web-package-build target/debug/op-host-web-server \
+  --parameters target/debug/openpencil-desktop --anchors --ranges
+```
 
 ## Reproduce the Pen evidence
 
