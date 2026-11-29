@@ -75,7 +75,7 @@ fn pinned_footer_context_and_model_reuse_the_real_draft_at_820() {
         composer_context_a11y as context, composer_model_a11y as model, PINNED_CHAT_EXPAND_ID,
         PINNED_COMPOSER_ACTION_ID,
     };
-    use op_editor_ui::widgets::{editor_navigation_host::NavigationHost, AIChatPlaceholder};
+    use op_editor_ui::widgets::AIChatPlaceholder;
     let (w, h) = (820.0, 900.0);
     let mut host = WidgetHost::new();
     let state = &mut host.editor_state;

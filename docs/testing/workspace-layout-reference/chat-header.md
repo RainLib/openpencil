@@ -56,9 +56,10 @@ node docs/testing/workspace-layout-reference/verify-chat-header.mjs \
   target/chat-layout-review target/web-package-build target/debug/op-host-web-server target/chat-layout.op
 ```
 
-The original Pen document, native window controls, pinned composer footer
-and external component libraries are outside this replay. The editable
-sample is an OpenPencil design with genuine local component sources.
+The original Pen document, native window controls and external component
+libraries are outside this replay. The editable sample is an OpenPencil
+design with genuine local component sources. A newer replay checks the
+[pinned composer footer](pinned-composer.md) separately.
 
 The full Web host suite passed 880 tests. The native full host suite had
 1,109 passing, two ignored and the same 15 failing cases reproduced on
