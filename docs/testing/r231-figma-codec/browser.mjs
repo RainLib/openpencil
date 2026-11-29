@@ -202,7 +202,7 @@ export async function openPicker(ui, file, kind) {
       // the workbench. The proof is the native .fig chooser that opens.
       await b.click(await liveCanvasPoint(ui, 12));
     } else {
-      await ui.fileItem('Open file...');
+      await ui.fileItem('Open file');
     }
     const opened = await until(() => b.events.slice(since).find(event =>
       event.method === 'Page.fileChooserOpened'), 'actual ' + kind + ' picker', 10000);
@@ -239,11 +239,13 @@ export async function dropFile(ui, file) {
 export async function localSave(ui, directory) {
   await mkdir(directory);
   await ui.b.cdp('Browser.setDownloadBehavior', {behavior: 'allow', downloadPath: directory});
-  await ui.fileItem('Save as...');
+  await ui.fileItem('Save as');
   return until(async () => {
     const files = await readdir(directory);
+    // Chromium may configure its own ancillary downloads. Wait for the
+    // actual completed .op file, not unrelated temporary browser files.
     const approved = files.filter(name => name.endsWith('.op'));
-    if (!approved.length || files.some(name => name.endsWith('.crdownload'))) return false;
+    if (!approved.length) return false;
     assert.equal(approved.length, 1);
     const file = join(directory, approved[0]);
     const bytes = await readFile(file);

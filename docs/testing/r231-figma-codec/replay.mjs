@@ -153,7 +153,7 @@ async function run(lab) {
     const save = preserve(await localSave(ui, join(dir, 'save')), lab.source.expected);
     await shot(ui, join(dir, 'after.png'));
     return {input, save, network: networkProof(ui)};
-  }, downloaded);
+  }, Boolean(downloaded));
 
   await lane('offline-drop', 'worker', async ({ui, dir, step, disconnect}) => {
     step('ready before first Figma operation and deny network');
