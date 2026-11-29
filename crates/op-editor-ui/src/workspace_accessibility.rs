@@ -25,6 +25,9 @@ pub(crate) struct ChromeButton {
 pub const TOP_BAR_PLAY_ID: u64 = 1_021;
 pub const COMPONENTS_TAB_ID: u64 = 1_013;
 pub const LIBRARIES_TAB_ID: u64 = 1_014;
+pub const TOP_BAR_SIDEBAR_ID: u64 = 1_022;
+pub const TOP_BAR_NEW_FILE_ID: u64 = 1_023;
+pub const TOP_BAR_BROWSER_ID: u64 = 1_024;
 
 impl ChromeButton {
     pub fn controls(state: &EditorState, w: f32, h: f32, rail: Rect, toolbar: Rect) -> Vec<Self> {
@@ -39,10 +42,29 @@ impl ChromeButton {
             && !ui.scene_template_center.open
             && !ui.home.dashboard.interactive()
         {
-            if let Some(rect) = TopBar::for_editor_ui(ui).button_rect(
-                editor_workspace::top_bar_rect(w),
-                TopBarButton::TogglePreview,
-            ) {
+            let bar = TopBar::for_editor(state);
+            let top = editor_workspace::top_bar_rect(w);
+            for button in [
+                TopBarButton::ToggleSidebar,
+                TopBarButton::NewFile,
+                TopBarButton::PresentBrowser,
+            ] {
+                if button == TopBarButton::PresentBrowser
+                    && !op_editor_core::browser_layer::can_present_selected(state)
+                {
+                    continue;
+                }
+                if let Some(rect) = bar.button_rect(top, button) {
+                    buttons.push(Self {
+                        control: ChromeControl::TopBar(button),
+                        rect,
+                        label: top_bar_tooltip::tooltip_for(ui, button).label,
+                        expanded: button == TopBarButton::ToggleSidebar && ui.sidebar_open,
+                        shortcut: None,
+                    });
+                }
+            }
+            if let Some(rect) = bar.button_rect(top, TopBarButton::TogglePreview) {
                 buttons.push(Self {
                     control: ChromeControl::Play,
                     rect,
@@ -98,6 +120,9 @@ impl ChromeButton {
 pub fn control_for_id(target: u64) -> Option<ChromeControl> {
     Some(match target {
         TOP_BAR_PLAY_ID => ChromeControl::Play,
+        TOP_BAR_SIDEBAR_ID => ChromeControl::TopBar(TopBarButton::ToggleSidebar),
+        TOP_BAR_NEW_FILE_ID => ChromeControl::TopBar(TopBarButton::NewFile),
+        TOP_BAR_BROWSER_ID => ChromeControl::TopBar(TopBarButton::PresentBrowser),
         3010 => ChromeControl::Sidebar,
         2010 => ChromeControl::Inspector,
         1010 => ChromeControl::WorkspaceTab(LeftPanelTab::Chat),
@@ -112,6 +137,10 @@ pub fn control_for_id(target: u64) -> Option<ChromeControl> {
 fn control_id(control: ChromeControl) -> WidgetId {
     WidgetId::new(match control {
         ChromeControl::Play => TOP_BAR_PLAY_ID,
+        ChromeControl::TopBar(TopBarButton::ToggleSidebar) => TOP_BAR_SIDEBAR_ID,
+        ChromeControl::TopBar(TopBarButton::NewFile) => TOP_BAR_NEW_FILE_ID,
+        ChromeControl::TopBar(TopBarButton::PresentBrowser) => TOP_BAR_BROWSER_ID,
+        ChromeControl::TopBar(_) => unreachable!("unregistered top-bar semantic control"),
         ChromeControl::Sidebar => 3010,
         ChromeControl::Inspector => 2010,
         ChromeControl::WorkspaceTab(LeftPanelTab::Chat) => 1010,
@@ -139,7 +168,10 @@ impl Widget for ChromeButton {
             node.set_keyboard_shortcut(shortcut);
         } else if self.control == ChromeControl::Inspector {
             node.set_expanded(self.expanded);
-        } else {
+        } else if !matches!(
+            self.control,
+            ChromeControl::TopBar(TopBarButton::NewFile | TopBarButton::PresentBrowser)
+        ) {
             node.set_toggled(if self.expanded {
                 accesskit::Toggled::True
             } else {
@@ -150,14 +182,16 @@ impl Widget for ChromeButton {
     }
 }
 
-pub fn clear_play_focus(state: &mut EditorState, target: u64, is_focus: bool) -> bool {
+pub fn clear_top_bar_focus(state: &mut EditorState, target: u64, is_focus: bool) -> bool {
     is_focus
-        && target != TOP_BAR_PLAY_ID
         && state
             .editor_ui
             .editor_chrome_motion
             .keyboard_focus
-            .take_if(|c| *c == ChromeControl::Play)
+            .take_if(|c| {
+                matches!(*c, ChromeControl::Play | ChromeControl::TopBar(_))
+                    && control_for_id(target) != Some(*c)
+            })
             .is_some()
 }
 

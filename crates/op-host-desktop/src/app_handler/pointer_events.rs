@@ -188,9 +188,7 @@ impl DesktopApp {
             }
             // A press on the bar that hits none of the app's
             // own buttons is a window-drag grab.
-            if self.cursor_y < op_editor_ui::widgets::TOP_BAR_HEIGHT
-                && tb.hit_test(tb_rect, p).is_none()
-            {
+            if self.host.workspace_titlebar_drag_at(tb_rect, p) {
                 if let Some(w) = self.window.as_ref() {
                     let _ = w.drag_window();
                 }

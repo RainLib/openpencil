@@ -20,6 +20,7 @@ pub enum ChromeHover {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChromeControl {
     Play,
+    TopBar(TopBarButton),
     Sidebar,
     Inspector,
     WorkspaceTab(LeftPanelTab),

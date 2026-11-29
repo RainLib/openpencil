@@ -90,15 +90,7 @@ impl WidgetHostNative {
         out
     }
 
-    /// Width (px) of the agent chip's text at the paint font size (11),
-    /// measured with the shared measure-only backend so `TopBar`'s
-    /// agent-chip hit area matches the painted chip exactly instead of a
-    /// char-count estimate that overran into the file-name gap.
-    ///
-    /// Family-aware, and it has to stay that way: `top_bar_paint` sizes the
-    /// painted chip through `op_editor_ui::widgets::text_metrics`, so a
-    /// family-blind number here would resolve the bundled Roboto and hand
-    /// back a hit rect narrower than the chip the user can see.
+    #[cfg(test)]
     pub(in crate::widget_host) fn topbar_chip_text_w(
         &self,
         top_bar: &op_editor_ui::widgets::TopBar,
@@ -120,6 +112,17 @@ impl WidgetHostNative {
     ) -> Option<op_editor_ui::widgets::TopBarHit> {
         self.with_measure_only(|backend| {
             top_bar.hit_test_with_measure(rect, point, |text, size| {
+                backend.measure_text_family(text, size, "system-ui")
+            })
+        })
+    }
+
+    /// The desktop shell uses the same measured geometry before offering
+    /// blank header presses to the OS window-drag handler.
+    pub fn workspace_titlebar_drag_at(&self, rect: Rect, point: Point2D) -> bool {
+        let bar = op_editor_ui::widgets::TopBar::for_editor(&self.editor_state);
+        self.with_measure_only(|backend| {
+            bar.window_drag_at(rect, point, |text, size| {
                 backend.measure_text_family(text, size, "system-ui")
             })
         })

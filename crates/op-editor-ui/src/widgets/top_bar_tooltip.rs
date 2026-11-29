@@ -67,6 +67,8 @@ pub fn tooltip_for(ui: &EditorUiState, button: TopBarButton) -> TopBarTooltip {
         TopBarButton::ToggleFileMenu => (translate(ui, "tooltip.topbar.file"), None),
         TopBarButton::OpenImportMenu => (translate(ui, "tooltip.topbar.import"), None),
         TopBarButton::Home => (translate(ui, "fileMenu.home"), None),
+        TopBarButton::FileTitle => (translate(ui, "common.untitled"), None),
+        TopBarButton::NewFile => (translate(ui, "fileMenu.newFile"), None),
         TopBarButton::ToggleTheme => (
             // The glyph shows the destination, so the label must too: a
             // Sun in dark mode means "go light".
@@ -117,6 +119,7 @@ pub fn tooltip_for(ui: &EditorUiState, button: TopBarButton) -> TopBarTooltip {
             }),
         ),
         TopBarButton::ReplayMotion => (translate(ui, "tooltip.topbar.replayMotion"), None),
+        TopBarButton::PresentBrowser => (translate(ui, "editorRail.presentBrowser"), None),
         TopBarButton::OpenAccount => (translate(ui, "tooltip.topbar.account"), None),
     };
     TopBarTooltip { label, shortcut }
@@ -144,6 +147,9 @@ pub fn suppressed(ui: &EditorUiState, button: TopBarButton) -> bool {
         // open no surface that could cover or repeat the tooltip.
         TopBarButton::ToggleSidebar
         | TopBarButton::Home
+        | TopBarButton::FileTitle
+        | TopBarButton::NewFile
+        | TopBarButton::PresentBrowser
         | TopBarButton::ToggleTheme
         | TopBarButton::ToggleFullscreen
         | TopBarButton::TogglePreview
@@ -243,6 +249,10 @@ fn paint_button(
         crate::widgets::text_metrics::measure_chrome(cx.backend, text, size)
     })?;
     let TopBarTooltip { label, shortcut } = tooltip_for(ui, button);
+    let label = match button {
+        TopBarButton::FileTitle => top_bar.file_name.as_str(),
+        _ => label,
+    };
     if label.is_empty() {
         return None;
     }
@@ -258,11 +268,13 @@ fn paint_button(
 }
 
 /// Every button the bar can hover, for exhaustive coverage checks.
-pub const ALL_TOP_BAR_BUTTONS: [TopBarButton; 15] = [
+pub const ALL_TOP_BAR_BUTTONS: [TopBarButton; 18] = [
     TopBarButton::ToggleSidebar,
     TopBarButton::ToggleFileMenu,
     TopBarButton::OpenImportMenu,
     TopBarButton::Home,
+    TopBarButton::FileTitle,
+    TopBarButton::NewFile,
     TopBarButton::ToggleTheme,
     TopBarButton::ToggleLocale,
     TopBarButton::OpenExportMenu,
@@ -272,6 +284,7 @@ pub const ALL_TOP_BAR_BUTTONS: [TopBarButton; 15] = [
     TopBarButton::ToggleGitPanel,
     TopBarButton::ToggleFullscreen,
     TopBarButton::TogglePreview,
+    TopBarButton::PresentBrowser,
     TopBarButton::ReplayMotion,
     TopBarButton::OpenAccount,
 ];

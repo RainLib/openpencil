@@ -294,14 +294,36 @@ fn the_tooltip_hangs_below_its_button_and_stays_in_the_viewport() {
 
 #[test]
 fn the_rightmost_button_clamps_its_tooltip_inside_the_viewport() {
-    // Fullscreen is the rightmost button, so an uncentred tooltip would
-    // run off the window's right edge.
-    let ui = hovering(TopBarButton::ToggleFullscreen, 0);
+    // Play is the rightmost button without an available Browser presenter.
+    let ui = hovering(TopBarButton::TogglePreview, 0);
     let rect = paint_at(&ui, TOOLTIP_DWELL_MS + FADE_MS).expect("dwell elapsed");
     assert!(
         rect.origin.x + rect.size.x <= VIEWPORT_W,
         "tooltip {rect:?} escaped the {VIEWPORT_W}px viewport"
     );
+}
+
+#[test]
+fn title_tooltip_reveals_the_live_basename_without_changing_the_document() {
+    let mut ui = hovering(TopBarButton::FileTitle, 0);
+    let full = "a-long-synthetic-workspace-title-for-tooltip-testing.op";
+    ui.file_name_display = Some(full.into());
+    let bar = TopBar::for_editor_ui(&ui);
+    let mut backend = CaptureBackend::default();
+    let mut cx = PaintCx {
+        backend: &mut backend,
+    };
+    let painted = paint_top_bar_tooltip(
+        &mut cx,
+        &ui,
+        &bar,
+        top_bar_rect(),
+        VIEWPORT_W,
+        TOOLTIP_DWELL_MS + FADE_MS,
+    );
+    assert!(painted.is_some());
+    assert!(backend.texts.iter().any(|(label, _)| label == full));
+    assert!(ui.pending_file_action.is_none());
 }
 
 #[test]

@@ -174,7 +174,7 @@ impl WidgetHostNative {
         }
         // 2. TopBar — painted only on the desktop; mobile layout replaces
         //    it with the floating action cluster below.
-        let top_bar = TopBar::for_editor_ui(&self.editor_state.editor_ui);
+        let top_bar = TopBar::for_editor(&self.editor_state);
         let top_bar_rect = op_editor_ui::widgets::editor_workspace::top_bar_rect(viewport_width);
         let floating = op_editor_ui::widgets::editor_workspace::active(&self.editor_state);
         if !floating && !self.editor_state.editor_ui.touch_chrome() && !workspace_visible {

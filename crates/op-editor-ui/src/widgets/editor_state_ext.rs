@@ -300,6 +300,8 @@ pub fn topbar_button_hover(
         W::ToggleFileMenu => O::ToggleFileMenu,
         W::OpenImportMenu => O::OpenImportMenu,
         W::Home => O::Home,
+        W::FileTitle => O::FileTitle,
+        W::NewFile => O::NewFile,
         W::ToggleTheme => O::ToggleTheme,
         W::ToggleLocale => O::ToggleLocale,
         W::OpenExportMenu => O::OpenExportMenu,
@@ -309,6 +311,7 @@ pub fn topbar_button_hover(
         W::ToggleGitPanel => O::ToggleGitPanel,
         W::ToggleFullscreen => O::ToggleFullscreen,
         W::TogglePreview => O::TogglePreview,
+        W::PresentBrowser => O::PresentBrowser,
         W::ReplayMotion => O::ReplayMotion,
         W::Account => O::OpenAccount,
     }

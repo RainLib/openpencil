@@ -1,149 +1,181 @@
-//! Workspace/file group geometry and the real Studio and Import targets.
+//! Geometry and paint against the three floating workspace groups.
 
 use super::{test_capture_backend::CaptureBackend, top_bar::*};
-use crate::theme::Theme;
-use crate::widgets::{icons::Icon, PaintCx};
+use crate::widgets::{icons::Icon, top_bar_tooltip::ALL_TOP_BAR_BUTTONS, PaintCx};
 use crate::{Color, Point2D, Rect};
-use op_editor_core::{ThemeMode, TopBarButton};
+use op_editor_core::{EmbedHost, TopBarButton as B};
+
+fn capture(bar: &TopBar, top: Rect) -> CaptureBackend {
+    let mut backend = CaptureBackend::default();
+    bar.paint_chrome(
+        &mut PaintCx {
+            backend: &mut backend,
+        },
+        top,
+    );
+    backend
+}
 
 #[test]
-fn file_group_keeps_studio_and_import_separate_in_both_host_chromes() {
-    for width in [820.0, 1298.0] {
-        let rect = super::editor_workspace::top_bar_rect(width);
-        for (native, fullscreen) in [(false, false), (true, false), (true, true)] {
-            let mut bar = TopBar::new("untitled.op").with_traffic_controls(native);
+fn the_three_capsules_leave_the_host_background_in_the_gaps() {
+    let top = super::editor_workspace::top_bar_rect(1280.0);
+    let bar = TopBar::new("fixture.op");
+    let panels = bar.workspace_bars(top);
+    if cfg!(target_os = "macos") {
+        assert_eq!(panels.identity, Rect::xywh(8.0, 7.0, 199.0, 38.0));
+        assert_eq!(panels.files, Rect::xywh(215.0, 7.0, 827.0, 38.0));
+    }
+    assert_eq!(panels.commands, Rect::xywh(1050.0, 7.0, 222.0, 38.0));
+
+    let trace = capture(&bar, top);
+    for panel in [panels.identity, panels.files, panels.commands] {
+        assert!(trace
+            .round_fills
+            .contains(&(panel, 19.0, Color::rgb_u8(24, 24, 27))));
+    }
+    let left_gap = Point2D::new(panels.files.origin.x - BAR_INSET / 2.0, 26.0);
+    let right_gap = Point2D::new(panels.commands.origin.x - BAR_INSET / 2.0, 26.0);
+    for point in [left_gap, right_gap] {
+        assert!(bar.hit_test(top, point).is_none());
+        assert!(bar.window_drag_at(top, point, super::top_bar_geometry::estimated_text_width));
+        assert!(trace.rect_fills.iter().all(|(r, _)| !r.contains(point)));
+    }
+}
+
+#[test]
+fn real_actions_keep_their_own_non_overlapping_targets_in_compact_and_embed() {
+    for width in [760.0, 820.0, 1280.0] {
+        for (native, fullscreen, embed) in [
+            (false, false, EmbedHost::None),
+            (true, false, EmbedHost::None),
+            (true, true, EmbedHost::None),
+            (false, false, EmbedHost::VsCode),
+        ] {
+            let top = super::editor_workspace::top_bar_rect(width);
+            let mut bar = TopBar::new("synthetic-long-name-for-layout-overflow-replay.op")
+                .with_traffic_controls(native);
             bar.fullscreen = fullscreen;
-            let inset = bar.left_inset();
-            let buttons = [
-                (
-                    bar.file_menu_rect_for(rect),
-                    13.0,
-                    40.0,
-                    TopBarHit::ToggleFileMenu,
-                ),
-                (
-                    bar.import_button_rect(rect),
-                    55.0,
-                    40.0,
-                    TopBarHit::OpenImportMenu,
-                ),
-                (bar.home_button_rect(rect), 97.0, 28.0, TopBarHit::Home),
-            ];
-            for (r, x, w, hit) in buttons {
-                assert_eq!(r, Rect::xywh(x + inset, 12.0, w, 28.0));
-                for dx in [0.5, w / 2.0, w - 0.5] {
-                    assert_eq!(
-                        bar.hit_test(rect, r.origin + Point2D::new(dx, 14.0)),
-                        Some(hit)
+            bar.embed = embed;
+            bar.edited = true;
+            bar.label_edited = "— Edited";
+            bar.git_branch = Some("topic/a-long-synthetic-branch-for-layout".into());
+            bar.account_button_visible = true;
+            bar.collab.visible = true;
+            bar.collab.label = "Collaboration".into();
+            bar.browser_available = embed == EmbedHost::None;
+            bar.browser_enabled = bar.browser_available;
+            let panels = bar.workspace_bars(top);
+            let rects: Vec<_> = ALL_TOP_BAR_BUTTONS
+                .into_iter()
+                .filter_map(|b| bar.button_rect(top, b).map(|r| (b, r)))
+                .collect();
+            for (i, &(button, rect)) in rects.iter().enumerate() {
+                let panel = match button {
+                    B::ToggleSidebar | B::ToggleFileMenu => panels.identity,
+                    B::OpenImportMenu | B::Home | B::FileTitle | B::NewFile | B::ToggleGitPanel => {
+                        panels.files
+                    }
+                    _ => panels.commands,
+                };
+                assert!(panel.contains(rect.origin));
+                assert!(
+                    panel.contains(rect.origin + rect.size),
+                    "{width} {button:?}: {rect:?} in {panel:?}"
+                );
+                let point = rect.origin + rect.size / 2.0;
+                let hit = bar.hit_test(top, point).expect("shown control must hit");
+                assert_eq!(super::editor_state_ext::topbar_button_hover(hit), button);
+                assert!(!bar.window_drag_at(
+                    top,
+                    point,
+                    super::top_bar_geometry::estimated_text_width
+                ));
+                for &(other, other_rect) in &rects[i + 1..] {
+                    let end =
+                        (rect.origin.x + rect.size.x).min(other_rect.origin.x + other_rect.size.x);
+                    let start = rect.origin.x.max(other_rect.origin.x);
+                    assert!(
+                        end <= start + 0.001,
+                        "{width} {button:?} overlaps {other:?}"
                     );
                 }
             }
-            let divider = bar.title_divider_rect(rect);
-            assert_eq!(divider, Rect::xywh(133.0 + inset, 18.0, 1.0, 16.0));
-            assert_eq!(bar.title_layout_estimated(rect).file_x, 142.0 + inset);
-            for x in [54.0, 96.0, 133.5, 144.0] {
-                assert_eq!(bar.hit_test(rect, Point2D::new(x + inset, 26.0)), None);
-            }
-            assert_eq!(
-                bar.asset_center_button_rect(rect),
-                Rect::xywh(width - 112.0, 12.0, 28.0, 28.0)
-            );
-            assert_eq!(
-                bar.theme_button_rect(rect),
-                Rect::xywh(width - 80.0, 12.0, 28.0, 28.0)
-            );
-            assert_eq!(
-                bar.preview_button_rect(rect),
-                Rect::xywh(width - 48.0, 12.0, 28.0, 28.0)
-            );
-            assert!(bar.button_rect(rect, TopBarButton::ToggleSidebar).is_none());
-        }
-    }
-}
-
-#[test]
-fn projects_wash_has_distinct_rest_hover_and_press_in_each_theme() {
-    let rect = super::editor_workspace::top_bar_rect(820.0);
-    let mut bar = TopBar::new("untitled.op").with_traffic_controls(false);
-    let projects = bar.home_button_rect(rect);
-    let glyph_origin = projects.origin + Point2D::splat(7.0);
-    for (mode, rest, over, hover_alpha) in [
-        (
-            ThemeMode::Dark,
-            Color::rgb_u8(200, 200, 200),
-            Color::rgb_u8(244, 244, 245),
-            0.10,
-        ),
-        (
-            ThemeMode::Light,
-            Color::rgb_u8(2, 2, 2),
-            Color::rgb_u8(2, 2, 2),
-            0.05,
-        ),
-    ] {
-        bar.theme_mode = mode;
-        bar.theme = if mode == ThemeMode::Dark {
-            Theme::dark()
-        } else {
-            Theme::light()
-        };
-        for (hovered, pressed) in [(false, false), (true, false), (true, true)] {
-            bar.hover = hovered.then_some(TopBarButton::Home);
-            bar.pressed = pressed.then_some(TopBarButton::Home);
-            let mut trace = CaptureBackend::default();
-            bar.paint_chrome(
-                &mut PaintCx {
-                    backend: &mut trace,
-                },
-                rect,
-            );
-            let wash = trace.round_fills.iter().find(|(r, _, _)| *r == projects);
-            if hovered {
-                let (_, radius, color) = wash.expect("paint feedback on actual Projects target");
-                assert_eq!(*radius, 6.0);
-                let alpha = if pressed {
-                    hover_alpha * 1.8
-                } else {
-                    hover_alpha
-                };
-                assert!((color.a - alpha).abs() < 0.001);
+            if embed == EmbedHost::None {
+                let title = bar.title_layout_estimated(top);
+                assert!(title.file_name.ends_with(".op"), "{width}: {title:?}");
+                for control in [
+                    B::Home,
+                    B::FileTitle,
+                    B::NewFile,
+                    B::OpenImportMenu,
+                    B::PresentBrowser,
+                ] {
+                    assert!(
+                        bar.button_rect(top, control).is_some(),
+                        "{width} {control:?}"
+                    );
+                }
             } else {
-                assert!(wash.is_none());
+                assert_eq!(panels.files.size.x, 0.0);
             }
-            let expected = if hovered { over } else { rest };
-            assert!(trace.svg_strokes.iter().any(|(path, origin, _, ink, _)| {
-                Icon::LayoutGrid.paths().contains(&path.as_str())
-                    && *origin == glyph_origin
-                    && *ink == expected
-            }));
         }
     }
 }
 
 #[test]
-fn filename_and_real_edit_status_share_the_title_baseline() {
-    let rect = super::editor_workspace::top_bar_rect(1298.0);
-    let mut bar = TopBar::new("untitled.op").with_traffic_controls(false);
+fn browser_host_capability_is_not_an_invented_command() {
+    let top = super::editor_workspace::top_bar_rect(820.0);
+    let mut bar = TopBar::new("fixture.op");
+    assert!(bar.button_rect(top, B::PresentBrowser).is_none());
+    bar.browser_available = true;
+    let bounds = bar.button_rect(top, B::PresentBrowser).unwrap();
+    let center = bounds.origin + bounds.size / 2.0;
+    assert_eq!(
+        bar.hit_test(top, center),
+        None,
+        "no eligible Browser selection"
+    );
+    assert!(!bar.window_drag_at(top, center, super::top_bar_geometry::estimated_text_width));
+    bar.browser_enabled = true;
+    assert_eq!(bar.hit_test(top, center), Some(TopBarHit::PresentBrowser));
+}
+
+#[test]
+fn home_paints_a_house_and_title_paints_only_real_edit_status() {
+    let top = super::editor_workspace::top_bar_rect(1280.0);
+    let mut bar = TopBar::new("fixture.op").with_traffic_controls(false);
     bar.label_edited = "— Edited";
-    let paint = |bar: &TopBar| {
-        let mut capture = CaptureBackend::default();
-        bar.paint_chrome(
-            &mut PaintCx {
-                backend: &mut capture,
-            },
-            rect,
-        );
-        capture.texts
-    };
-    let clean = paint(&bar);
-    assert!(clean.contains(&("untitled.op".into(), Point2D::new(142.0, 31.0))));
-    assert!(!clean.iter().any(|(label, _)| label.contains("Edited")
-        || label.contains("saved")
-        || label.contains("synced")));
+    let home = bar.home_button_rect(top);
+    let home_glyph_origin = home.origin + Point2D::splat(7.0);
+    let clean = capture(&bar, top);
+    assert!(clean.svg_strokes.iter().any(|(path, origin, _, _, _)| {
+        Icon::Home.paths().contains(&path.as_str()) && *origin == home_glyph_origin
+    }));
+    assert!(clean
+        .texts
+        .iter()
+        .any(|(label, _)| label == crate::PRODUCT_NAME));
+    assert!(
+        !clean.texts.iter().any(|(label, _)| label.contains("Edited")
+            || label.contains("saved")
+            || label.contains("synced")
+            || label == "Free")
+    );
 
     bar.edited = true;
-    let dirty = paint(&bar);
-    let (_, status) = dirty.iter().find(|(label, _)| label == "— Edited").unwrap();
-    assert!(status.x > 142.0);
-    assert_eq!(status.y, 31.0);
+    let dirty = capture(&bar, top);
+    let title = dirty
+        .texts
+        .iter()
+        .find(|(label, _)| label == "fixture.op")
+        .unwrap()
+        .1;
+    let status = dirty
+        .texts
+        .iter()
+        .find(|(label, _)| label == "— Edited")
+        .unwrap()
+        .1;
+    assert_eq!(title.y, status.y);
+    assert!(status.x > title.x);
 }

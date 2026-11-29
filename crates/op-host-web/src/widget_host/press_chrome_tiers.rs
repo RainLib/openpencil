@@ -146,17 +146,6 @@ impl WidgetHost {
                 TopBarPress::Platform => {}
             }
             match hit {
-                // Handled by the shared flow above.
-                TopBarHit::ToggleSidebar
-                | TopBarHit::ToggleTheme
-                | TopBarHit::ToggleLocale
-                | TopBarHit::OpenAgentSettings
-                | TopBarHit::Collaboration
-                | TopBarHit::ToggleFileMenu
-                | TopBarHit::OpenExportMenu
-                | TopBarHit::OpenAssetCenter
-                | TopBarHit::OpenImportMenu
-                | TopBarHit::Home => {}
                 TopBarHit::ToggleGitPanel => {
                     self.editor_state.editor_ui.git_panel.open ^= true;
                 }
@@ -212,6 +201,8 @@ impl WidgetHost {
                         }
                     }
                 }
+                // The shared flow already handled all other hits.
+                _ => {}
             }
             self.mark_dirty();
             return Some(true);

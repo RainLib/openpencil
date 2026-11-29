@@ -137,8 +137,7 @@ impl WidgetHostNative {
             origin: Point2D::new(0.0, 0.0),
             size: Point2D::new(viewport_width, TOP_BAR_HEIGHT),
         };
-        let mut top_bar = TopBar::for_editor_ui(&self.editor_state.editor_ui);
-        top_bar.chip_text_w = Some(self.topbar_chip_text_w(&top_bar));
+        let top_bar = TopBar::for_editor(&self.editor_state);
         // Window-control dots first: they are painted at the bar's left edge
         // and overlap nothing the app owns, so resolving them before the
         // normal hit-test keeps a dot click driving the WINDOW. Desktop
@@ -191,17 +190,6 @@ impl WidgetHostNative {
                 TopBarPress::Platform => {}
             }
             match hit {
-                // Handled by the shared flow above.
-                TopBarHit::ToggleSidebar
-                | TopBarHit::ToggleTheme
-                | TopBarHit::ToggleLocale
-                | TopBarHit::OpenAgentSettings
-                | TopBarHit::Collaboration
-                | TopBarHit::ToggleFileMenu
-                | TopBarHit::OpenExportMenu
-                | TopBarHit::OpenAssetCenter
-                | TopBarHit::OpenImportMenu
-                | TopBarHit::Home => return Some(true),
                 TopBarHit::ToggleFullscreen => {
                     // The widget host doesn't own the winit window — raise
                     // an intent the desktop runner consumes next frame.
@@ -255,6 +243,8 @@ impl WidgetHostNative {
                     }
                     return Some(true);
                 }
+                // The shared flow already handled all other hits.
+                _ => return Some(true),
             }
         }
         if (top_bar_rect).contains(Point2D::new(x, y)) {

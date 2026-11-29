@@ -1,14 +1,13 @@
-//! Professional editor application bar. The document controls and identity
-//! share a left cluster; the application actions retain separate right anchors.
+//! Shared workspace header: identity, files, and commands each float on
+//! their own surface. The host still owns the reserved top layout band.
 
 use super::top_bar_geometry::estimated_text_width;
 use crate::theme::Theme;
 use crate::widgets::collab_ui::CollabTopBarModel;
 use crate::widgets::editor_state_ext::{theme_for, translate};
-use crate::widgets::icons::{draw_icon, draw_import_icon, Icon};
 use crate::widgets::{LayoutBox, LayoutCx, PaintCx, Widget, WidgetId};
 use crate::{Color, Point2D, Rect};
-use op_editor_core::editor_ui_state::EditorUiState;
+use op_editor_core::{editor_ui_state::EditorUiState, EditorState, TopBarButton};
 
 pub const TOP_BAR_HEIGHT: f32 = 52.0;
 // Top-bar glyph size — 14 px (a touch smaller than the old 16 and
@@ -16,22 +15,14 @@ pub const TOP_BAR_HEIGHT: f32 = 52.0;
 // widgets keep their own `ICON_SIZE`.
 pub(super) const ICON_SIZE: f32 = 14.0;
 pub(super) const ICON_BUTTON: f32 = 28.0;
-/// Globe locale-picker button — wider than a normal icon button so a
-/// chevron-down sits next to the globe glyph (signals the dropdown).
-pub(super) const GLOBE_BUTTON_WIDTH: f32 = 44.0;
-/// File and Import are adjacent, independently actionable compound buttons.
-pub(super) const FILE_MENU_BUTTON_WIDTH: f32 = 40.0;
-pub(super) const FILE_GROUP_LEADING: f32 = 13.0;
-pub(super) const FILE_GROUP_GAP: f32 = 2.0;
-pub(super) const ACTION_GAP: f32 = 4.0;
-pub(super) const ACTION_TRAILING: f32 = 20.0;
+pub(super) const BAR_INSET: f32 = 8.0;
+pub(super) const BAR_TOP: f32 = 7.0;
+pub(super) const BAR_HEIGHT: f32 = 38.0;
 pub(super) const GIT_BUTTON_PAD_X: f32 = (ICON_BUTTON - ICON_SIZE) / 2.0;
 pub(super) const PAD: f32 = 12.0;
-/// Top-bar vertical divider geometry (TS `w-px h-3.5 bg-border/60
-/// mx-1`): 1 px wide, 14 px tall, 4 px gap on each side.
+/// Vertical separator beside the Home button.
 pub(super) const DIVIDER_W: f32 = 1.0;
 pub(super) const DIVIDER_H: f32 = 14.0;
-pub(super) const DIVIDER_GAP: f32 = 4.0;
 /// The git button needs a desktop git backend (`op-git` via the
 /// desktop host) to populate + paint the panel; the web/wasm build
 /// has none, so the button is compiled out there — otherwise it would
@@ -78,19 +69,23 @@ pub(super) const TRAFFIC_CLUSTER_W: f32 = if cfg!(target_os = "macos") {
 pub enum TopBarHit {
     /// PanelLeft icon — toggle sidebar (LayerPanel) visibility.
     ToggleSidebar,
-    /// Folder + chevron compound — toggle the file menu dropdown.
+    /// Toggle the file menu dropdown from the OpenPencil identity.
     ToggleFileMenu,
-    /// Figma logo — open the .fig import modal.
+    /// Open the import menu.
     OpenImportMenu,
-    /// House icon — return to the Home surface (制图台).
+    /// House icon — open the existing workspace Dashboard.
     Home,
+    /// Hoverable, non-switching title of the single live document.
+    FileTitle,
+    /// Run the host's New File action.
+    NewFile,
     /// Sun icon — flip theme dark↔light.
     ToggleTheme,
-    /// Globe icon — cycle through UI locales.
+    /// Open the language picker.
     ToggleLocale,
     /// Download icon — toggle the scenario-aware export quick menu.
     OpenExportMenu,
-    /// Palette icon — open the Asset Center (templates + styles).
+    /// Gift icon — open the Asset Center (Goodies).
     OpenAssetCenter,
     /// Agents and MCP chip — open the agent settings modal.
     OpenAgentSettings,
@@ -105,6 +100,8 @@ pub enum TopBarHit {
     ToggleFullscreen,
     /// Play / Stop icon — enter / exit canvas Preview (Play) mode.
     TogglePreview,
+    /// Present the selected Browser layer when the host supports it.
+    PresentBrowser,
     /// Replay the current screen's authored motion.
     ReplayMotion,
     /// User-avatar button — open the sign-in modal (signed out) or the
@@ -153,6 +150,9 @@ pub struct TopBar {
     /// Whether the canvas is in Preview (Play) mode — drives the
     /// Play/Stop toggle glyph (Square when active, Play when idle).
     pub preview_active: bool,
+    pub(super) browser_available: bool,
+    pub(super) browser_enabled: bool,
+    pub(super) new_file_available: bool,
     /// Which chrome button the cursor is over — drives the per-button
     /// `theme.button_hover` wash. `None` = no hover.
     pub hover: Option<op_editor_core::TopBarButton>,
@@ -203,6 +203,9 @@ impl TopBar {
             theme_mode: op_editor_core::ThemeMode::Dark,
             git_branch: None,
             preview_active: false,
+            browser_available: false,
+            browser_enabled: false,
+            new_file_available: true,
             hover: None,
             pressed: None,
             chrome_motion: Default::default(),
@@ -262,6 +265,13 @@ impl TopBar {
             theme_mode: ui.effective_theme_mode(),
             git_branch: ui.git_panel.branch.clone(),
             preview_active: ui.preview.mode,
+            browser_available: ui.embed == op_editor_core::EmbedHost::None
+                && ui.editor_navigation.browser_presentation.available,
+            browser_enabled: false,
+            // Keep the quick action out of a live collaboration session and
+            // do not add an unguarded replacement shortcut for dirty Web files.
+            new_file_available: ui.collab.phase == op_editor_core::CollabConnectionPhase::Idle
+                && (!cfg!(target_arch = "wasm32") || !ui.document_dirty),
             hover: ui.topbar_button_hover,
             pressed: match ui.pressed_button {
                 Some(op_editor_core::ButtonPressTarget::TopBar(button)) => Some(button),
@@ -273,6 +283,12 @@ impl TopBar {
             account_button_visible: ui.account_ui_available,
             embed: ui.embed,
         }
+    }
+
+    pub fn for_editor(state: &EditorState) -> Self {
+        let mut bar = Self::for_editor_ui(&state.editor_ui);
+        bar.browser_enabled = op_editor_core::browser_layer::can_present_selected(state);
+        bar
     }
 
     pub fn with_traffic_controls(mut self, show: bool) -> Self {
@@ -358,108 +374,86 @@ impl TopBar {
             .unwrap_or_else(|| self.label_agents_and_mcp.to_string())
     }
 
-    // Right-cluster rects (`globe_rect` / `theme_button_rect` /
-    // `preview_button_rect` / `account_button_rect`), the file-menu +
-    // git-button rect helpers, and their visibility predicates live in
-    // the `top_bar_geometry` sibling (split for the 800-line cap).
-
-    /// Hit-test a title-bar action, ignoring decorative chrome and gaps.
+    /// Hit-test actual title-bar controls. The file title participates only
+    /// to anchor its tooltip; it never switches to an invented document.
     pub fn hit_test(&self, rect: Rect, point: Point2D) -> Option<TopBarHit> {
-        if !rect.contains(point) {
-            return None;
-        }
-        let git_rect = if GIT_BUTTON_AVAILABLE && self.file_controls_visible() {
-            self.git_button_rect(rect)
-        } else {
-            Rect::xywh(rect.origin.x, rect.origin.y, 0.0, 0.0)
-        };
-        self.hit_test_with_git_rect(rect, point, git_rect)
+        self.hit_test_with_measure(rect, point, estimated_text_width)
     }
 
-    /// Hit-test using the same font-family measurement as paint.
-    ///
-    /// Native hosts use this path for the title group's Git button so
-    /// its hover/press target follows the painted group even when the system
-    /// font's advances differ from the cross-platform fallback estimator.
     pub fn hit_test_with_measure(
         &self,
         rect: Rect,
         point: Point2D,
-        measure: impl FnMut(&str, f32) -> f32,
+        mut measure: impl FnMut(&str, f32) -> f32,
     ) -> Option<TopBarHit> {
         if !rect.contains(point) {
             return None;
         }
-        let git_rect = if GIT_BUTTON_AVAILABLE && self.file_controls_visible() {
-            self.git_button_rect_with_measure(rect, measure)
+        let panels = self.workspace_bars(rect);
+        use TopBarButton as B;
+        let candidates: &[B] = if panels.identity.contains(point) {
+            &[B::ToggleSidebar, B::ToggleFileMenu]
+        } else if panels.files.size.x > 0.0 && panels.files.contains(point) {
+            &[
+                B::Home,
+                B::OpenImportMenu,
+                B::NewFile,
+                B::ToggleGitPanel,
+                B::FileTitle,
+            ]
+        } else if panels.commands.contains(point) {
+            &super::top_bar_geometry::COMMAND_BUTTONS
         } else {
-            Rect::xywh(rect.origin.x, rect.origin.y, 0.0, 0.0)
+            return None;
         };
-        self.hit_test_with_git_rect(rect, point, git_rect)
+        for &button in candidates {
+            if button == B::PresentBrowser && !self.browser_enabled {
+                continue;
+            }
+            if self
+                .button_rect_with_measure(rect, button, &mut measure)
+                .is_some_and(|r| r.contains(point))
+            {
+                return Some(match button {
+                    B::ToggleSidebar => TopBarHit::ToggleSidebar,
+                    B::ToggleFileMenu => TopBarHit::ToggleFileMenu,
+                    B::OpenImportMenu => TopBarHit::OpenImportMenu,
+                    B::Home => TopBarHit::Home,
+                    B::FileTitle => TopBarHit::FileTitle,
+                    B::NewFile => TopBarHit::NewFile,
+                    B::ToggleGitPanel => TopBarHit::ToggleGitPanel,
+                    B::TogglePreview => TopBarHit::TogglePreview,
+                    B::PresentBrowser => TopBarHit::PresentBrowser,
+                    B::ReplayMotion => TopBarHit::ReplayMotion,
+                    B::ToggleFullscreen => TopBarHit::ToggleFullscreen,
+                    B::OpenExportMenu => TopBarHit::OpenExportMenu,
+                    B::OpenAssetCenter => TopBarHit::OpenAssetCenter,
+                    B::ToggleTheme => TopBarHit::ToggleTheme,
+                    B::ToggleLocale => TopBarHit::ToggleLocale,
+                    B::OpenAccount => TopBarHit::Account,
+                    B::OpenCollaboration => TopBarHit::Collaboration,
+                    B::OpenAgentSettings => TopBarHit::OpenAgentSettings,
+                });
+            }
+        }
+        None
     }
 
-    fn hit_test_with_git_rect(
+    /// The blank header band is a native window drag/double-click region,
+    /// including the visible gaps. Never delegate a control's press there.
+    pub fn window_drag_at(
         &self,
         rect: Rect,
         point: Point2D,
-        git_rect: Rect,
-    ) -> Option<TopBarHit> {
-        if !(rect).contains(point) {
-            return None;
-        }
-        use op_editor_core::TopBarButton as B;
-        let buttons = [
-            (B::ToggleSidebar, TopBarHit::ToggleSidebar),
-            (B::ToggleFileMenu, TopBarHit::ToggleFileMenu),
-            (B::OpenImportMenu, TopBarHit::OpenImportMenu),
-            (B::Home, TopBarHit::Home),
-            (B::TogglePreview, TopBarHit::TogglePreview),
-            (B::ReplayMotion, TopBarHit::ReplayMotion),
-            (B::ToggleFullscreen, TopBarHit::ToggleFullscreen),
-            (B::OpenExportMenu, TopBarHit::OpenExportMenu),
-            (B::OpenAssetCenter, TopBarHit::OpenAssetCenter),
-            (B::ToggleTheme, TopBarHit::ToggleTheme),
-            (B::ToggleLocale, TopBarHit::ToggleLocale),
-            (B::OpenAccount, TopBarHit::Account),
-            (B::OpenCollaboration, TopBarHit::Collaboration),
-        ];
-        for (button, hit) in buttons {
-            if self
-                .button_rect_with_measure(rect, button, estimated_text_width)
+        measure: impl FnMut(&str, f32) -> f32,
+    ) -> bool {
+        rect.contains(point)
+            && self.show_traffic_controls
+            && (self.left_inset() == 0.0 || point.x >= self.sidebar_button_rect(rect).origin.x)
+            && !self
+                .button_rect(rect, TopBarButton::PresentBrowser)
                 .is_some_and(|r| r.contains(point))
-            {
-                return Some(hit);
-            }
-        }
-        if git_rect.size.x > 0.0 && git_rect.contains(point) {
-            return Some(TopBarHit::ToggleGitPanel);
-        }
-        // Agent chip hit area — slightly larger than the painted
-        // chip so off-by-a-few-pixels clicks still register. The
-        // exact paint geometry uses skia text measurement which the
-        // hit-test can't replicate without a backend; an over-wide
-        // CJK glyph estimate (12 px / char) plus 8 px padding on
-        // each side keeps the click target slightly looser than
-        // the visible chip so the first press always lands.
-        let status_text = self.chip_status_text();
-        // Prefer the host-measured text width so the hit area matches the
-        // painted chip exactly. Paint and the host both measure through
-        // `text_metrics` at 11 px, in the family the chip is drawn in.
-        // Without a measure backend (wasm) fall back to a ~7 px/char
-        // estimate — close to the 11 px-font advance, never the old
-        // 12 px/char + 16 px slop that ballooned the target into the gap.
-        let text_w = self.chip_text_w.unwrap_or_else(|| {
-            let chip_chars = match &status_text {
-                Some(t) => t.chars().count(),
-                None => self.label_agents_and_mcp.chars().count(),
-            };
-            chip_chars as f32 * 7.0
-        });
-        let chip_rect = self.agent_chip_rect(rect, text_w);
-        if (chip_rect).contains(point) {
-            return Some(TopBarHit::OpenAgentSettings);
-        }
-        None
+            && self.hit_test_with_measure(rect, point, measure).is_none()
     }
 }
 
@@ -502,107 +496,9 @@ pub(super) fn paint_hover_bg(
     crate::widgets::button::paint_ghost_button_feedback(cx.backend, theme, rect, hovered, pressed)
 }
 
-/// Folder / globe compound icon button — a leading glyph + a trailing
-/// chevron-down inside one hit-target. Coloured like the sibling icon buttons
-/// (`muted_foreground` at rest, `foreground` on hover/press) via the shared
-/// ghost feedback, instead of jian `SelectTrigger`'s always-`foreground` icon.
-/// Geometry mirrors `SelectTrigger` (PAD_X = 8, 14px chevron) so the glyphs
-/// don't shift.
-pub(super) fn paint_compound_icon_button(
-    cx: &mut PaintCx<'_>,
-    theme: &Theme,
-    button_rect: Rect,
-    icon: Icon,
-    hovered: bool,
-    pressed: bool,
-) {
-    const PAD_X: f32 = 8.0;
-    const CHEVRON: f32 = 14.0;
-    let color = paint_hover_bg(cx, theme, button_rect, hovered, pressed);
-    // Leading glyph (SelectTrigger sized its icon `font_size + 1`), centred.
-    let glyph = ICON_SIZE + 1.0;
-    draw_icon(
-        cx.backend,
-        icon,
-        Point2D::new(
-            button_rect.origin.x + PAD_X,
-            button_rect.origin.y + (button_rect.size.y - glyph) / 2.0,
-        ),
-        glyph,
-        color,
-        1.5,
-    );
-    // Trailing chevron-down, right-aligned.
-    draw_icon(
-        cx.backend,
-        Icon::ChevronDown,
-        Point2D::new(
-            button_rect.origin.x + button_rect.size.x - PAD_X - CHEVRON,
-            button_rect.origin.y + (button_rect.size.y - CHEVRON) / 2.0,
-        ),
-        CHEVRON,
-        color,
-        1.5,
-    );
-}
-
-pub(super) fn paint_import_button(
-    cx: &mut PaintCx<'_>,
-    theme: &Theme,
-    button_rect: Rect,
-    hovered: bool,
-    pressed: bool,
-) {
-    const PAD_X: f32 = 8.0;
-    const CHEVRON: f32 = 14.0;
-    let color = paint_hover_bg(cx, theme, button_rect, hovered, pressed);
-    let glyph = ICON_SIZE + 1.0;
-    draw_import_icon(
-        cx.backend,
-        Point2D::new(
-            button_rect.origin.x + PAD_X,
-            button_rect.origin.y + (button_rect.size.y - glyph) / 2.0,
-        ),
-        glyph,
-        color,
-    );
-    draw_icon(
-        cx.backend,
-        Icon::ChevronDown,
-        Point2D::new(
-            button_rect.origin.x + button_rect.size.x - PAD_X - CHEVRON,
-            button_rect.origin.y + (button_rect.size.y - CHEVRON) / 2.0,
-        ),
-        CHEVRON,
-        color,
-        1.5,
-    );
-}
-
 /// Top-left y for a glyph of `size` vertically centred on `center_y`.
 /// Every top-bar glyph routes through this so the whole bar shares
 /// one center line.
 pub(super) fn glyph_top(center_y: f32, size: f32) -> f32 {
     center_y - size / 2.0
-}
-
-/// Paint a top-bar vertical divider with its left edge at `x`,
-/// centred on `center_y` (TS `w-px h-3.5 bg-border/60`).
-pub(super) fn paint_divider(cx: &mut PaintCx<'_>, theme: &Theme, x: f32, center_y: f32) {
-    let color = Color {
-        a: theme.border.a * 0.6,
-        ..theme.border
-    };
-    jian_widgets::components::separator::Separator {
-        orientation: jian_widgets::components::separator::Orientation::Vertical,
-        thickness: DIVIDER_W,
-    }
-    .paint(
-        cx.backend,
-        Rect {
-            origin: Point2D::new(x, center_y - DIVIDER_H / 2.0),
-            size: Point2D::new(DIVIDER_W, DIVIDER_H),
-        },
-        color,
-    );
 }

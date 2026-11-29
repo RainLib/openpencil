@@ -18,7 +18,7 @@ fn title_test_width(text: &str, size: f32) -> f32 {
 
 #[test]
 fn long_file_name_middle_elides_and_preserves_extension() {
-    let input = "openpencil-memory-repro (1).op";
+    let input = "oversized-synthetic-workspace-example.op";
     let output = elide_filename_to_width(input, 92.0, |text| title_test_width(text, 13.0));
 
     assert_ne!(output, input);
@@ -32,7 +32,7 @@ fn long_file_name_middle_elides_and_preserves_extension() {
 
 #[test]
 fn long_dirty_title_stays_between_left_and_right_controls() {
-    let mut bar = TopBar::new("openpencil-memory-repro (1).op");
+    let mut bar = TopBar::new("oversized-synthetic-workspace-example.op");
     bar.edited = true;
     bar.label_edited = "— 已编辑";
     bar.agent_count = 0;
@@ -78,7 +78,7 @@ fn title_starts_after_workspace_entry_for_short_and_long_names() {
         bar
     };
     let short = make_bar("test.op");
-    let long = make_bar("openpencil-super-long-project-file-name-for-title-overflow-check (1).op");
+    let long = make_bar("very-long-synthetic-workspace-filename-for-title-overflow.op");
     let rect = Rect {
         origin: Point2D::new(37.0, 0.0),
         size: Point2D::new(1_400.0, TOP_BAR_HEIGHT),
@@ -88,7 +88,7 @@ fn title_starts_after_workspace_entry_for_short_and_long_names() {
 
     assert!(short_layout.git_rect.is_some());
     assert!(long_layout.git_rect.is_some());
-    assert_eq!(short_layout.file_x, short_layout.slot.origin.x);
+    assert!(short_layout.file_x > short_layout.slot.origin.x);
     assert_eq!(long_layout.file_x, short_layout.file_x);
     assert!(long_layout.file_name.contains('…'), "{long_layout:?}");
     assert!(long_layout.file_name.ends_with(".op"));
@@ -125,37 +125,28 @@ fn file_start_is_independent_of_right_cluster_width() {
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn measured_git_hit_tracks_the_painted_file_group() {
-    let bar = TopBar::new("centered-document.op");
-    let rect = Rect {
-        origin: Point2D::ZERO,
-        size: Point2D::new(1_200.0, TOP_BAR_HEIGHT),
-    };
-    let compact_metric = |text: &str, size: f32| text.chars().count() as f32 * size * 0.2;
-    let measured = bar.git_button_rect_with_measure(rect, compact_metric);
-    let estimated = bar.git_button_rect(rect);
-    let point = Point2D::new(
-        measured.origin.x + measured.size.x / 2.0,
-        TOP_BAR_HEIGHT / 2.0,
-    );
-
-    assert!(
-        (measured.origin.x - estimated.origin.x).abs() > ICON_BUTTON,
-        "fixture must distinguish exact and fallback geometry"
-    );
+    let mut bar = TopBar::new("synthetic-document.op");
+    bar.git_branch = Some("topic/synthetic/chrome".into());
+    let top = Rect::xywh(0.0, 0.0, 1200.0, TOP_BAR_HEIGHT);
+    let compact = |text: &str, size: f32| text.chars().count() as f32 * size * 0.2;
+    let measured = bar.title_layout(top, compact).git_rect.unwrap();
+    let estimated = bar.git_button_rect(top);
+    assert!(measured.size.x + 8.0 < estimated.size.x);
+    assert_eq!(measured.origin, estimated.origin);
     assert_eq!(
-        bar.hit_test_with_measure(rect, point, compact_metric),
-        Some(TopBarHit::ToggleGitPanel)
-    );
-    assert_ne!(
-        bar.hit_test(rect, point),
+        bar.hit_test_with_measure(top, measured.origin + measured.size / 2.0, compact),
         Some(TopBarHit::ToggleGitPanel),
-        "fallback geometry intentionally sits elsewhere in this fixture"
+    );
+    let beyond_paint = estimated.origin + Point2D::new(estimated.size.x - 1.0, 14.0);
+    assert_ne!(
+        bar.hit_test_with_measure(top, beyond_paint, compact),
+        Some(TopBarHit::ToggleGitPanel)
     );
 }
 
 #[test]
 fn narrow_dirty_title_drops_git_before_filename_extension_or_status() {
-    let mut bar = TopBar::new("openpencil-memory-repro (1).op");
+    let mut bar = TopBar::new("oversized-synthetic-workspace-example.op");
     bar.edited = true;
     bar.label_edited = "— 已编辑";
     bar.agent_count = 0;
@@ -175,16 +166,15 @@ fn narrow_dirty_title_drops_git_before_filename_extension_or_status() {
 #[test]
 fn short_file_name_remains_unelided_and_keeps_exact_git_gap() {
     let bar = TopBar::new("test.op");
-    let rect = Rect {
-        origin: Point2D::ZERO,
-        size: Point2D::new(1200.0, TOP_BAR_HEIGHT),
-    };
-    let layout = bar.title_layout(rect, title_test_width);
-    let file_w = title_test_width(&layout.file_name, 13.0);
+    let top = Rect::xywh(0.0, 0.0, 1200.0, TOP_BAR_HEIGHT);
+    let layout = bar.title_layout(top, title_test_width);
+    let file = layout.file_rect.unwrap();
+    let new = layout.new_file_rect.unwrap();
     let git = layout.git_rect.expect("wide title bar shows Git");
 
     assert_eq!(layout.file_name, "test.op");
-    assert!(nearly_eq(git.origin.x - (layout.file_x + file_w), 10.0));
+    assert!(nearly_eq(new.origin.x - (file.origin.x + file.size.x), 4.0));
+    assert!(nearly_eq(git.origin.x - (new.origin.x + new.size.x), 4.0));
 }
 
 #[test]
@@ -292,36 +282,29 @@ fn collaboration_chip_is_a_real_hit_target_only_when_available() {
 
 #[test]
 fn agent_chip_hit_area_tracks_measured_text_width() {
-    // Regression: the chip hit area used a 12 px/char estimate (+16 px
-    // slop) that ballooned the target left across the file-name gap.
-    // With a host-measured text width it tracks the painted chip —
-    // narrower text → narrower hit area, anchored to the globe on the
-    // right. A probe well left of a narrow chip's right edge stays
-    // inside a wide chip but falls outside the narrow one.
-    let rect = Rect {
-        origin: Point2D::new(0.0, 0.0),
-        size: Point2D::new(1200.0, TOP_BAR_HEIGHT),
-    };
+    use op_editor_core::TopBarButton as B;
+    let top = Rect::xywh(0.0, 0.0, 2000.0, TOP_BAR_HEIGHT);
     let chip = |text_w: f32| {
-        let mut bar = TopBar::new("food.op");
+        let mut bar = TopBar::new("fixture.op");
         bar.agent_count = 4;
         bar.mcp_count = 2;
         bar.chip_text_w = Some(text_w);
         bar
     };
-    let globe = TopBar::new("food.op").globe_rect(rect);
-    let gap = DIVIDER_GAP * 2.0 + DIVIDER_W;
-    // 150 px left of the chip's right edge (anchored at globe - gap).
-    let probe = Point2D::new(globe.origin.x - gap - 150.0, TOP_BAR_HEIGHT / 2.0);
+    let wide = chip(250.0);
+    let narrow = chip(10.0);
+    let w = wide.button_rect(top, B::OpenAgentSettings).unwrap();
+    let n = narrow.button_rect(top, B::OpenAgentSettings).unwrap();
+    assert!(w.size.x > n.size.x);
+    assert!(nearly_eq(w.origin.x + w.size.x, n.origin.x + n.size.x));
+    let probe = w.origin + Point2D::new(2.0, w.size.y / 2.0);
     assert_eq!(
-        chip(250.0).hit_test(rect, probe),
-        Some(TopBarHit::OpenAgentSettings),
-        "a wide chip still covers the probe",
+        wide.hit_test(top, probe),
+        Some(TopBarHit::OpenAgentSettings)
     );
     assert_ne!(
-        chip(10.0).hit_test(rect, probe),
-        Some(TopBarHit::OpenAgentSettings),
-        "a narrow measured chip must NOT reach 150px left into the gap",
+        narrow.hit_test(top, probe),
+        Some(TopBarHit::OpenAgentSettings)
     );
 }
 
@@ -344,12 +327,15 @@ fn maximize_button_hit_tests_to_toggle_fullscreen() {
 
 #[test]
 fn application_group_has_the_measured_play_and_assets_anchors() {
-    let bar = TopBar::new("Untitled").with_traffic_controls(false);
-    let rect = crate::widgets::editor_workspace::top_bar_rect(1298.0);
+    let mut bar = TopBar::new("Untitled").with_traffic_controls(false);
+    bar.browser_available = true;
+    bar.browser_enabled = true;
+    bar.account_button_visible = true;
+    let rect = crate::widgets::editor_workspace::top_bar_rect(1280.0);
     let play = bar.preview_button_rect(rect);
     let asset_center = bar.asset_center_button_rect(rect);
-    assert_eq!(play, Rect::xywh(1250.0, 12.0, 28.0, 28.0));
-    assert_eq!(asset_center, Rect::xywh(1186.0, 12.0, 28.0, 28.0));
+    assert_eq!(play, Rect::xywh(1210.0, 12.0, 28.0, 28.0));
+    assert_eq!(asset_center, Rect::xywh(1182.0, 12.0, 28.0, 28.0));
     for (r, hit) in [
         (play, TopBarHit::TogglePreview),
         (asset_center, TopBarHit::OpenAssetCenter),
@@ -362,20 +348,24 @@ fn application_group_has_the_measured_play_and_assets_anchors() {
 
 #[test]
 fn embed_closes_the_unused_fullscreen_slot_without_moving_the_primary_controls() {
-    let mut bar = TopBar::new("Untitled");
-    let rect = crate::widgets::editor_workspace::top_bar_rect(1000.0);
-    let non_embed_globe = bar.globe_rect(rect);
-    let export = bar.export_button_rect(rect);
+    use op_editor_core::TopBarButton as B;
+    let mut bar = TopBar::new("Untitled").with_traffic_controls(false);
+    let top = crate::widgets::editor_workspace::top_bar_rect(820.0);
+    let play = bar.preview_button_rect(top);
     bar.embed = op_editor_core::EmbedHost::VsCode;
-    let globe = bar.globe_rect(rect);
-    assert_eq!(bar.export_button_rect(rect), export);
+    assert_eq!(bar.preview_button_rect(top), play);
+    for hidden in [
+        B::ToggleFullscreen,
+        B::Home,
+        B::FileTitle,
+        B::NewFile,
+        B::OpenImportMenu,
+    ] {
+        assert!(bar.button_rect(top, hidden).is_none(), "{hidden:?}");
+    }
+    let globe = bar.globe_rect(top);
     assert_eq!(
-        globe.origin.x - non_embed_globe.origin.x,
-        ICON_BUTTON + ACTION_GAP
-    );
-    assert_eq!(globe.origin.x + globe.size.x + ACTION_GAP, export.origin.x);
-    assert_eq!(
-        bar.hit_test(rect, globe.origin + globe.size / 2.0),
+        bar.hit_test(top, globe.origin + globe.size / 2.0),
         Some(TopBarHit::ToggleLocale)
     );
 }
@@ -458,79 +448,61 @@ fn color_eq(a: Color, b: Color) -> bool {
 }
 
 #[test]
-fn compound_icon_button_grays_at_rest_and_darkens_on_hover() {
-    let theme = Theme::dark();
-    let rect = Rect {
-        origin: Point2D::new(0.0, 0.0),
-        size: Point2D::new(FILE_MENU_BUTTON_WIDTH, ICON_BUTTON),
-    };
-
-    let mut rest = SvgColorCapture::default();
-    paint_compound_icon_button(
-        &mut PaintCx { backend: &mut rest },
-        &theme,
-        rect,
-        Icon::FolderOpen,
-        false,
-        false,
-    );
-    assert!(
-        !rest.svgs.is_empty(),
-        "compound button should stroke glyphs"
-    );
-    assert!(
-        rest.svgs
-            .iter()
-            .all(|c| color_eq(*c, theme.muted_foreground)),
-        "folder + chevron should be muted at rest"
-    );
-
-    let mut hover = SvgColorCapture::default();
-    paint_compound_icon_button(
-        &mut PaintCx {
-            backend: &mut hover,
-        },
-        &theme,
-        rect,
-        Icon::FolderOpen,
-        true,
-        false,
-    );
-    assert!(
-        hover.svgs.iter().all(|c| color_eq(*c, theme.foreground)),
-        "folder + chevron should darken to foreground on hover"
-    );
+fn sidebar_button_inks_its_actual_hover_target() {
+    use op_editor_core::TopBarButton as B;
+    let mut bar = TopBar::new("fixture.op").with_traffic_controls(false);
+    let top = Rect::xywh(0.0, 0.0, 1280.0, TOP_BAR_HEIGHT);
+    let sidebar = bar.button_rect(top, B::ToggleSidebar).unwrap();
+    let glyph = sidebar.origin + Point2D::splat(7.0);
+    for (hover, ink) in [
+        (None, bar.theme.muted_foreground),
+        (Some(B::ToggleSidebar), bar.theme.foreground),
+    ] {
+        bar.hover = hover;
+        let mut trace = super::test_capture_backend::CaptureBackend::default();
+        bar.paint_chrome(
+            &mut PaintCx {
+                backend: &mut trace,
+            },
+            top,
+        );
+        assert!(trace.svg_strokes.iter().any(|(path, origin, _, color, _)| {
+            Icon::PanelLeft.paths().contains(&path.as_str())
+                && *origin == glyph
+                && color_eq(*color, ink)
+        }));
+    }
 }
 
 #[test]
-fn import_button_uses_supplied_filled_svg_and_keeps_dropdown_chevron() {
-    let theme = Theme::dark();
+fn import_button_uses_supplied_filled_svg_in_its_hit_target() {
+    let bar = TopBar::new("fixture.op").with_traffic_controls(false);
+    let top = Rect::xywh(0.0, 0.0, 1280.0, TOP_BAR_HEIGHT);
+    let import = bar.import_button_rect(top);
     let mut capture = SvgColorCapture::default();
-    paint_import_button(
+    bar.paint_chrome(
         &mut PaintCx {
             backend: &mut capture,
         },
-        &theme,
-        Rect::xywh(0.0, 0.0, FILE_MENU_BUTTON_WIDTH, ICON_BUTTON),
-        false,
-        false,
+        top,
     );
 
-    assert_eq!(capture.fills.len(), 2, "the supplied SVG has two paths");
     assert_eq!(
-        capture.svgs.len(),
-        1,
-        "the dropdown chevron remains stroked"
+        capture.fills.len(),
+        2,
+        "the supplied import SVG has two paths"
     );
-    let expected_y = (ICON_BUTTON - (ICON_SIZE + 1.0)) / 2.0
-        + ((ICON_SIZE + 1.0) - (ICON_SIZE + 1.0) * 1024.0 / 1201.0) / 2.0;
+    let expected_y = import.origin.y + (ICON_BUTTON - ICON_SIZE * 1024.0 / 1201.0) / 2.0;
     for (path, origin, size, viewbox, color) in &capture.fills {
         assert!(path.starts_with('M'));
-        assert!(nearly_eq(origin.x, 8.0));
+        assert!(nearly_eq(
+            origin.x,
+            import.origin.x + (ICON_BUTTON - ICON_SIZE) / 2.0
+        ));
         assert!(nearly_eq(origin.y, expected_y));
-        assert!(nearly_eq(*size, ICON_SIZE + 1.0));
+        assert!(nearly_eq(*size, ICON_SIZE));
         assert!(nearly_eq(*viewbox, 1201.0));
-        assert!(color_eq(*color, theme.muted_foreground));
+        assert!(color_eq(*color, bar.theme.muted_foreground));
     }
 }
 
@@ -589,53 +561,31 @@ fn chip_with_only_builtin_agents_reserves_no_icon_cluster() {
 
 #[test]
 fn account_button_gate_off_removes_hit_target_and_layout_slot() {
-    let bar = TopBar::new("Untitled");
+    use op_editor_core::TopBarButton as B;
+    let mut bar = TopBar::new("Untitled");
+    let top = Rect::xywh(0.0, 0.0, 1000.0, TOP_BAR_HEIGHT);
+    assert!(!bar.account_button_visible);
+    assert!(bar.button_rect(top, B::OpenAccount).is_none());
+    let unlinked = bar.button_rect(top, B::OpenAgentSettings).unwrap();
+    bar.account_button_visible = true;
+    assert!(bar.button_rect(top, B::OpenAccount).is_some());
+    let linked = bar.button_rect(top, B::OpenAgentSettings).unwrap();
     assert!(
-        !bar.account_button_visible,
-        "the account button must default to hidden"
+        linked.origin.x < unlinked.origin.x,
+        "the linked account consumes actual space"
     );
-    let rect = Rect {
-        origin: Point2D::new(0.0, 0.0),
-        size: Point2D::new(1000.0, TOP_BAR_HEIGHT),
-    };
-    let account = bar.account_button_rect(rect);
-    let globe = bar.globe_rect(rect);
-    assert!(
-        nearly_eq(account.origin.x + account.size.x, globe.origin.x),
-        "dormant avatar geometry should stay ready for the gated-on state"
-    );
-    assert!(
-        nearly_eq(bar.chip_right_anchor_x(rect), globe.origin.x),
-        "hiding the avatar must also collapse its layout slot"
-    );
-    for x in 0..1000 {
-        let hit = bar.hit_test(rect, Point2D::new(x as f32, TOP_BAR_HEIGHT / 2.0));
-        assert_ne!(
-            hit,
-            Some(TopBarHit::Account),
-            "hidden account control hit at x={x}"
-        );
-    }
 }
 
 #[test]
 fn account_button_gate_on_restores_hit_target_and_layout_slot() {
     let mut bar = TopBar::new("Untitled");
     bar.account_button_visible = true;
-    let rect = Rect {
-        origin: Point2D::new(0.0, 0.0),
-        size: Point2D::new(1000.0, TOP_BAR_HEIGHT),
-    };
+    let rect = Rect::xywh(0.0, 0.0, 1000.0, TOP_BAR_HEIGHT);
     let account = bar.account_button_rect(rect);
-    assert!(
-        nearly_eq(bar.chip_right_anchor_x(rect), account.origin.x),
-        "an enabled avatar must reclaim its layout slot"
+    assert_eq!(
+        bar.hit_test(rect, account.origin + account.size / 2.0),
+        Some(TopBarHit::Account)
     );
-    let center = Point2D::new(
-        account.origin.x + account.size.x / 2.0,
-        account.origin.y + account.size.y / 2.0,
-    );
-    assert_eq!(bar.hit_test(rect, center), Some(TopBarHit::Account));
 }
 
 #[test]

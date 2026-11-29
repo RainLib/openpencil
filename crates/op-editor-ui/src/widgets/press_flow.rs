@@ -400,9 +400,7 @@ pub fn apply_shared_top_bar_hit(
             core_press::toggle_export_quick_menu(&mut state.editor_ui);
             TopBarPress::Handled
         }
-        // Same dismissal set the export button applies: the Asset Center is
-        // a full-size panel, so leaving a dropdown open would float it over
-        // a grid the user can no longer reach past.
+        // The full-size Asset Center supersedes open dropdowns.
         TopBarHit::OpenAssetCenter => {
             core_press::close_export_quick_menu(&mut state.editor_ui);
             core_press::close_locale_picker(&mut state.editor_ui);
@@ -448,14 +446,23 @@ pub fn apply_shared_top_bar_hit(
             TopBarPress::Handled
         }
         TopBarHit::Home => {
-            // The editor's existing grid hit is the Dashboard entry. The
-            // File menu and the modal's Open Studio action still open Home.
+            // The workspace Home button opens Dashboard. File → Studio
+            // still opens the separate Studio surface.
             if !super::dashboard::open(state, now_ms) {
                 state.editor_ui.pending_file_action =
                     Some(op_editor_core::editor_ui_state::FileAction::Home);
                 state.editor_ui.file_menu_open = false;
                 state.editor_ui.file_menu.hover = None;
             }
+            TopBarPress::Handled
+        }
+        TopBarHit::FileTitle => TopBarPress::Handled,
+        TopBarHit::NewFile => {
+            state.editor_ui.pending_file_action = Some(op_editor_core::FileAction::New);
+            TopBarPress::Handled
+        }
+        TopBarHit::PresentBrowser => {
+            op_editor_core::browser_layer::request_presentation(state);
             TopBarPress::Handled
         }
         TopBarHit::ToggleFileMenu => {

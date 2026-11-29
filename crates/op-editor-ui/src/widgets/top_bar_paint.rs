@@ -1,378 +1,381 @@
-//! `TopBar::paint_chrome` — the full top-bar composition pass.
-//!
-//! Split out of `top_bar.rs` to keep that file under the repo's
-//! 800-line cap. `impl Widget for TopBar::paint` delegates straight
-//! here. The geometry / consts / button-rect helpers + the small
-//! free-fn painters live in `top_bar.rs` (re-exported `pub(super)`).
+//! Paint the same floating bounds and actions used by TopBar hit testing.
 
 use super::{
-    top_bar_geometry::estimated_text_width,
+    top_bar_geometry::COMMAND_BUTTONS,
     top_bar_title::{FILE_LABEL_SIZE, FILE_STATUS_SIZE},
 };
 use crate::theme::Theme;
-use crate::widgets::icons::{draw_icon, Icon};
+use crate::widgets::icons::{draw_icon, draw_import_icon, Icon};
 use crate::widgets::text_metrics;
 use crate::widgets::top_bar::*;
 use crate::widgets::top_bar_window_control::paint_window_control_dots;
 use crate::widgets::PaintCx;
 use crate::{Color, Point2D, Rect, TextLayout};
 use op_editor_core::editor_ui_state::editor_chrome_motion::{ChromeControl, ChromeHover};
-use op_editor_core::{ThemeMode, TopBarButton};
+use op_editor_core::{ThemeMode, TopBarButton as B};
+
+const GIFT_PATH: &str = "M4 11h16v10H4z M3 7h18v4H3z M12 7v14 M12 7H7.5a2.5 2.5 0 1 1 2.5-2.5L12 7z M12 7h4.5A2.5 2.5 0 1 0 14 4.5L12 7z";
 
 impl TopBar {
-    fn paint_projects_button(&self, cx: &mut PaintCx<'_>, rect: Rect) {
-        let hovered = self.is_hovered(TopBarButton::Home);
-        let pressed = self.is_pressed(TopBarButton::Home);
-        let base = self.file_title_ink();
-        let (hover_ink, hover_alpha) = match self.theme_mode {
-            ThemeMode::Dark => (Color::rgb_u8(244, 244, 245), 0.10),
-            ThemeMode::Light => (base, 0.05),
-        };
-        if hovered || pressed {
-            let alpha = if pressed {
-                hover_alpha * 1.8
-            } else {
-                hover_alpha
-            };
-            cx.backend
-                .fill_round_rect(rect, 6.0, base.with_alpha(alpha));
-        }
-        draw_icon(
-            cx.backend,
-            Icon::LayoutGrid,
-            rect.origin + (rect.size - Point2D::splat(ICON_SIZE)) * 0.5,
-            ICON_SIZE,
-            if hovered || pressed { hover_ink } else { base },
-            1.4,
-        );
-    }
-
     pub(super) fn paint_chrome(&self, cx: &mut PaintCx<'_>, rect: Rect) {
-        cx.backend.fill_rect(rect, self.theme.canvas_surface);
-
-        let center_y = rect.origin.y + rect.size.y / 2.0;
-        // ── Window-control dots ────────────────────────────────
-        // macOS keeps the *native* traffic-light buttons (the
-        // transparent title bar preserves them), so the custom
-        // dots paint only on Windows / Linux — whose
-        // `decorations(false)` window ships none. The desktop
-        // runner wires custom-dot clicks via `window_control_at`.
+        let bars = self.workspace_bars(rect);
+        let (surface, line, tab) = match self.theme_mode {
+            ThemeMode::Dark => (
+                Color::rgb_u8(24, 24, 27),
+                Color::rgb_u8(44, 44, 48),
+                Color::rgb_u8(42, 42, 46),
+            ),
+            ThemeMode::Light => (
+                self.theme.popover,
+                self.theme.border,
+                self.theme.row_selected,
+            ),
+        };
+        for panel in [bars.identity, bars.files, bars.commands] {
+            if panel.size.x > 0.0 {
+                let radius = panel.size.x.min(panel.size.y) / 2.0;
+                cx.backend.fill_round_rect(panel, radius, surface);
+                if panel == bars.files {
+                    let outline = Rect::xywh(
+                        panel.origin.x + 0.5,
+                        panel.origin.y + 0.5,
+                        (panel.size.x - 1.0).max(0.0),
+                        panel.size.y - 1.0,
+                    );
+                    if outline.size.x > 0.0 {
+                        cx.backend
+                            .stroke_round_rect(outline, (radius - 0.5).max(0.0), line, 1.0);
+                    }
+                }
+            }
+        }
+        // macOS draws its real traffic lights over this surface. Only the
+        // borderless Windows/Linux hosts paint their functioning replacements.
         if self.show_traffic_controls && !cfg!(target_os = "macos") {
             paint_window_control_dots(cx, rect, self.traffic_hover);
         }
-        if self.sidebar_in_header() {
-            paint_icon_button(
-                cx,
-                &self.theme,
-                self.sidebar_button_rect(rect).origin.x,
-                center_y,
-                Icon::PanelLeft,
-                self.is_hovered(TopBarButton::ToggleSidebar),
-                self.is_pressed(TopBarButton::ToggleSidebar),
-            );
+        if let Some(sidebar) = self.button_rect(rect, B::ToggleSidebar) {
+            self.paint_action(cx, sidebar, B::ToggleSidebar, Icon::PanelLeft);
+        }
+        if let Some(identity) = self.button_rect(rect, B::ToggleFileMenu) {
+            self.paint_identity(cx, identity);
+        }
+        if let Some(home) = self.button_rect(rect, B::Home) {
+            self.paint_action(cx, home, B::Home, Icon::Home);
+            let divider = self.title_divider_rect(rect);
+            if bars.files.contains(divider.origin + divider.size / 2.0) {
+                cx.backend.fill_rect(divider, line);
+            }
+        }
+        if let Some(import) = self.button_rect(rect, B::OpenImportMenu) {
+            let ink = self.button_ink(cx, import, B::OpenImportMenu);
+            draw_import_icon(cx.backend, icon_origin(import, ICON_SIZE), ICON_SIZE, ink);
         }
         if self.file_controls_visible() {
-            paint_compound_icon_button(
-                cx,
-                &self.theme,
-                self.file_menu_rect_for(rect),
-                Icon::FolderOpen,
-                self.is_hovered(TopBarButton::ToggleFileMenu),
-                self.is_pressed(TopBarButton::ToggleFileMenu),
-            );
-            paint_import_button(
-                cx,
-                &self.theme,
-                self.import_button_rect(rect),
-                self.is_hovered(TopBarButton::OpenImportMenu),
-                self.is_pressed(TopBarButton::OpenImportMenu),
-            );
-            self.paint_projects_button(cx, self.home_button_rect(rect));
-            cx.backend.fill_rect(
-                self.title_divider_rect(rect),
-                match self.theme_mode {
-                    ThemeMode::Dark => Color::rgb_u8(50, 50, 53),
-                    ThemeMode::Light => Color::rgb_u8(209, 209, 209),
-                },
-            );
-
-            // Reserve the dirty label and optional Git button before eliding
-            // the basename. Use the text runs' own family for hit parity.
-            let title = self.title_layout(rect, |text, size| {
-                cx.backend.measure_text_family(text, size, "system-ui")
-            });
-            if title.slot.size.x > 0.0 {
-                cx.backend.save();
-                cx.backend.clip_rect(title.slot);
-
-                if !title.file_name.is_empty() {
-                    let name = TextLayout::single_run(
-                        &title.file_name,
-                        "system-ui",
-                        FILE_LABEL_SIZE,
-                        self.file_title_ink().to_jian(),
-                        Point2D::new(0.0, 0.0),
-                    );
-                    cx.backend
-                        .draw_text(&name, Point2D::new(title.file_x, center_y + 5.0));
-                }
-
-                if let Some(edited_x) = title.edited_x {
-                    let edited = TextLayout::single_run(
-                        self.label_edited,
-                        "system-ui",
-                        FILE_STATUS_SIZE,
-                        self.file_status_ink().to_jian(),
-                        Point2D::new(0.0, 0.0),
-                    );
-                    cx.backend
-                        .draw_text(&edited, Point2D::new(edited_x, center_y + 5.0));
-                }
-
-                // Git-panel button just right of the file name (TS
-                // GitButton). It may collapse in an exceptionally narrow
-                // window so the dirty marker remains visible.
-                if let Some(git_rect) = title.git_rect {
-                    let git_color = paint_hover_bg(
-                        cx,
-                        &self.theme,
-                        git_rect,
-                        self.is_hovered(TopBarButton::ToggleGitPanel),
-                        self.is_pressed(TopBarButton::ToggleGitPanel),
-                    );
-                    draw_icon(
-                        cx.backend,
-                        Icon::GitBranch,
-                        Point2D::new(
-                            Self::git_icon_left(git_rect),
-                            glyph_top(center_y, ICON_SIZE),
-                        ),
-                        ICON_SIZE,
-                        git_color,
-                        1.4,
-                    );
-                    if let Some(branch) = self.git_branch.as_deref() {
-                        let label = TextLayout::single_run(
-                            branch,
-                            "system-ui",
-                            11.0,
-                            (git_color).to_jian(),
-                            Point2D::new(0.0, 0.0),
-                        );
-                        cx.backend.draw_text(
-                            &label,
-                            Point2D::new(
-                                Self::git_icon_left(git_rect) + ICON_SIZE + 6.0,
-                                center_y + 4.0,
-                            ),
-                        );
-                    }
-                }
-
-                cx.backend.restore();
-            }
+            self.paint_file_strip(cx, rect, tab);
         }
 
-        let theme_icon = match self.theme_mode {
-            op_editor_core::ThemeMode::Dark => Icon::Sun,
-            op_editor_core::ThemeMode::Light => Icon::Moon,
-        };
-        let preview_icon = if self.preview_active {
-            Icon::Square
-        } else {
-            Icon::Play
-        };
-        for (button, icon) in [
-            (TopBarButton::TogglePreview, preview_icon),
-            (TopBarButton::ReplayMotion, Icon::RefreshCw),
-            (TopBarButton::ToggleTheme, theme_icon),
-            (TopBarButton::OpenAssetCenter, Icon::Palette),
-            (TopBarButton::OpenExportMenu, Icon::Download),
-            (TopBarButton::ToggleFullscreen, Icon::Maximize),
-            (TopBarButton::ToggleLocale, Icon::Globe),
-        ] {
-            if let Some(button_rect) =
-                self.button_rect_with_measure(rect, button, estimated_text_width)
-            {
-                let motion = match button {
-                    TopBarButton::OpenAssetCenter => Some(ChromeHover::Assets),
-                    TopBarButton::TogglePreview => Some(ChromeHover::Play),
-                    _ => None,
-                };
-                if let Some(motion) = motion {
-                    let amount = self.chrome_motion.hover(motion);
-                    crate::widgets::button::paint_hover_amount(
-                        cx.backend,
-                        &self.theme,
-                        button_rect,
-                        6.0,
-                        amount,
-                        self.is_pressed(button),
-                    );
-                    draw_icon(
-                        cx.backend,
-                        icon,
-                        button_rect.origin + (button_rect.size - Point2D::splat(ICON_SIZE)) * 0.5,
-                        ICON_SIZE,
-                        crate::widgets::button::hover_foreground(&self.theme, amount),
-                        1.4,
-                    );
-                } else {
-                    paint_icon_button(
-                        cx,
-                        &self.theme,
-                        button_rect.origin.x + (button_rect.size.x - ICON_BUTTON) * 0.5,
-                        center_y,
-                        icon,
-                        self.is_hovered(button),
-                        self.is_pressed(button),
-                    );
-                }
-                if button == TopBarButton::TogglePreview
-                    && self.chrome_motion.keyboard_focus == Some(ChromeControl::Play)
-                {
-                    crate::workspace_accessibility::paint_focus(
-                        cx.backend,
-                        button_rect,
-                        6.0,
-                        &self.theme,
-                    );
-                }
-            }
+        for button in COMMAND_BUTTONS {
+            let Some(bounds) = self.button_rect_with_measure(rect, button, |text, size| {
+                text_metrics::measure_chrome(cx.backend, text, size)
+            }) else {
+                continue;
+            };
+            self.paint_command_action(cx, button, bounds, line);
         }
-        let mut rx = self.globe_rect(rect).origin.x;
-        if self.account_button_visible {
-            rx = self.account_button_rect(rect).origin.x;
-            paint_account_button(
-                cx,
-                &self.theme,
-                &self.account,
-                rx,
-                center_y,
-                self.is_hovered(TopBarButton::OpenAccount),
-                self.is_pressed(TopBarButton::OpenAccount),
-            );
-        }
-        if self.collab.visible {
-            let collab_rect = self.collaboration_chip_rect_estimated(rect);
-            paint_collaboration_chip(
-                cx,
-                &self.theme,
-                &self.collab,
-                collab_rect,
-                self.is_hovered(TopBarButton::OpenCollaboration),
-                self.is_pressed(TopBarButton::OpenCollaboration),
-            );
-            rx = collab_rect.origin.x;
-        }
-        // `rx` now points at the LEFT edge of the chip's anchor —
-        // the chip anchors immediately to its left (small gap).
+    }
 
-        // Agent chip — two states:
-        //   - empty (agent_count == 0): LayoutGrid icon + an
-        //     "Agents and MCP" label. Affordance for "set up agents/MCP".
-        //   - active (≥ 1): one brand icon per connected provider +
-        //     a green dot + "N agent" text.
-        // Anchored just left of the globe icon button (+small gap).
-        let status_text = self.chip_status_text();
-        let show_dot = status_text.is_some();
-        let chip_text: &str = status_text.as_deref().unwrap_or(self.label_agents_and_mcp);
-        let icons_span = self.agent_icons_span();
-        let text_w = text_metrics::measure_chrome(cx.backend, chip_text, 11.0);
-        let chip_rect = self.agent_chip_rect(rect, text_w);
-        // Hover wash behind the whole chip (TS `hover:bg-accent`).
-        let _ = crate::widgets::button::paint_ghost_button_feedback(
+    fn paint_identity(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        let ink = self.button_ink(cx, rect, B::ToggleFileMenu);
+        let mark = Rect::xywh(rect.origin.x + 2.0, rect.origin.y + 5.0, 18.0, 18.0);
+        cx.backend.save();
+        cx.backend.clip_rect(rect);
+        if !super::login_modal::paint_brand_logo_png(cx.backend, mark) {
+            draw_icon(
+                cx.backend,
+                Icon::Pencil,
+                icon_origin(mark, ICON_SIZE),
+                ICON_SIZE,
+                ink,
+                1.4,
+            );
+        }
+        let x = mark.origin.x + mark.size.x + 3.0;
+        let name = text_metrics::fit_chrome(
             cx.backend,
-            &self.theme,
-            chip_rect,
-            self.is_hovered(TopBarButton::OpenAgentSettings),
-            self.is_pressed(TopBarButton::OpenAgentSettings),
+            crate::PRODUCT_NAME,
+            (rect.origin.x + rect.size.x - x - 2.0).max(0.0),
+            11.5,
         );
-        // Leading icons (no border ring — TS empty-state chip has no
-        // outline). The empty state shows the single LayoutGrid
-        // set-up affordance; the active chip stacks one brand logo
-        // per connected provider so the user sees *which* agents
-        // are on.
-        let icons_y = glyph_top(center_y, ICON_SIZE);
+        paint_label(cx, rect, &name, x, 11.5, self.theme.foreground);
+        cx.backend.restore();
+    }
+
+    fn paint_file_strip(&self, cx: &mut PaintCx<'_>, rect: Rect, tab: Color) {
+        let title = self.title_layout(rect, |text, size| {
+            cx.backend.measure_text_family(text, size, "system-ui")
+        });
+        if title.slot.size.x <= 0.0 {
+            return;
+        }
+        if let Some(file) = title.file_rect {
+            cx.backend.fill_round_rect(file, 7.0, tab);
+            cx.backend.save();
+            cx.backend.clip_rect(file);
+            let baseline = jian_widgets::centered_text_baseline_y(file, FILE_LABEL_SIZE);
+            paint_label_at(
+                cx,
+                &title.file_name,
+                title.file_x,
+                baseline,
+                FILE_LABEL_SIZE,
+                self.file_title_ink(),
+            );
+            if let Some(x) = title.edited_x {
+                let label = text_metrics::fit_chrome(
+                    cx.backend,
+                    self.label_edited,
+                    title.edited_width,
+                    FILE_STATUS_SIZE,
+                );
+                paint_label_at(
+                    cx,
+                    &label,
+                    x,
+                    baseline,
+                    FILE_STATUS_SIZE,
+                    self.file_status_ink(),
+                );
+            }
+            cx.backend.restore();
+        }
+        if let Some(new_file) = title.new_file_rect {
+            self.paint_action(cx, new_file, B::NewFile, Icon::Plus);
+        }
+        if let Some(git) = title.git_rect {
+            let ink = self.button_ink(cx, git, B::ToggleGitPanel);
+            let icon_x = Self::git_icon_left(git);
+            let center_y = git.origin.y + git.size.y / 2.0;
+            draw_icon(
+                cx.backend,
+                Icon::GitBranch,
+                Point2D::new(icon_x, glyph_top(center_y, ICON_SIZE)),
+                ICON_SIZE,
+                ink,
+                1.4,
+            );
+            if let Some(branch) = self.git_branch.as_deref() {
+                let text = text_metrics::fit_chrome(
+                    cx.backend,
+                    branch,
+                    (git.size.x - ICON_BUTTON - 6.0).max(0.0),
+                    11.0,
+                );
+                paint_label(cx, git, &text, icon_x + ICON_SIZE + 6.0, 11.0, ink);
+            }
+        }
+    }
+
+    fn paint_command_action(&self, cx: &mut PaintCx<'_>, button: B, rect: Rect, line: Color) {
+        let icon = match button {
+            B::TogglePreview if self.preview_active => Icon::Square,
+            B::TogglePreview => Icon::Play,
+            B::ReplayMotion => Icon::RefreshCw,
+            B::ToggleTheme if self.theme_mode == ThemeMode::Light => Icon::Moon,
+            B::ToggleTheme => Icon::Sun,
+            B::OpenExportMenu => Icon::Download,
+            B::ToggleFullscreen => Icon::Maximize,
+            B::ToggleLocale => Icon::Type,
+            B::PresentBrowser => Icon::Globe,
+            B::OpenAccount => {
+                paint_account_in_rect(
+                    cx,
+                    &self.theme,
+                    &self.account,
+                    rect,
+                    self.is_hovered(button),
+                    self.is_pressed(button),
+                );
+                return;
+            }
+            B::OpenCollaboration if rect.size.x > ICON_BUTTON => {
+                paint_collaboration_chip(
+                    cx,
+                    &self.theme,
+                    &self.collab,
+                    rect,
+                    self.is_hovered(button),
+                    self.is_pressed(button),
+                );
+                return;
+            }
+            B::OpenCollaboration => Icon::Users,
+            B::OpenAgentSettings if rect.size.x > ICON_BUTTON => {
+                self.paint_agent_chip(cx, rect);
+                return;
+            }
+            B::OpenAgentSettings => Icon::Settings,
+            B::OpenAssetCenter => {
+                let center_y = rect.origin.y + rect.size.y / 2.0;
+                cx.backend.fill_rect(
+                    Rect::xywh(rect.origin.x - 3.0, center_y - 8.0, 1.0, 16.0),
+                    line,
+                );
+                let amount = self.chrome_motion.hover(ChromeHover::Assets);
+                crate::widgets::button::paint_hover_amount(
+                    cx.backend,
+                    &self.theme,
+                    rect,
+                    6.0,
+                    amount,
+                    self.is_pressed(button),
+                );
+                cx.backend.stroke_svg_path(
+                    GIFT_PATH,
+                    icon_origin(rect, ICON_SIZE),
+                    ICON_SIZE,
+                    crate::widgets::button::hover_foreground(&self.theme, amount),
+                    1.4,
+                );
+                return;
+            }
+            _ => return,
+        };
+        if button == B::TogglePreview {
+            let amount = self.chrome_motion.hover(ChromeHover::Play);
+            crate::widgets::button::paint_hover_amount(
+                cx.backend,
+                &self.theme,
+                rect,
+                6.0,
+                amount,
+                self.is_pressed(button),
+            );
+            draw_icon(
+                cx.backend,
+                icon,
+                icon_origin(rect, ICON_SIZE),
+                ICON_SIZE,
+                crate::widgets::button::hover_foreground(&self.theme, amount),
+                1.4,
+            );
+            if self.chrome_motion.keyboard_focus == Some(ChromeControl::Play) {
+                crate::workspace_accessibility::paint_focus(cx.backend, rect, 6.0, &self.theme);
+            }
+        } else if button == B::PresentBrowser && !self.browser_enabled {
+            draw_icon(
+                cx.backend,
+                icon,
+                icon_origin(rect, ICON_SIZE),
+                ICON_SIZE,
+                self.theme.muted_foreground.with_alpha(0.4),
+                1.4,
+            );
+        } else {
+            self.paint_action(cx, rect, button, icon);
+        }
+    }
+
+    fn button_ink(&self, cx: &mut PaintCx<'_>, rect: Rect, button: B) -> Color {
+        paint_hover_bg(
+            cx,
+            &self.theme,
+            rect,
+            self.is_hovered(button),
+            self.is_pressed(button),
+        )
+    }
+
+    fn paint_action(&self, cx: &mut PaintCx<'_>, rect: Rect, button: B, icon: Icon) {
+        let ink = self.button_ink(cx, rect, button);
+        draw_icon(
+            cx.backend,
+            icon,
+            icon_origin(rect, ICON_SIZE),
+            ICON_SIZE,
+            ink,
+            1.4,
+        );
+        if self.chrome_motion.keyboard_focus == Some(ChromeControl::TopBar(button)) {
+            crate::workspace_accessibility::paint_focus(cx.backend, rect, 6.0, &self.theme);
+        }
+    }
+
+    fn paint_agent_chip(&self, cx: &mut PaintCx<'_>, rect: Rect) {
+        self.button_ink(cx, rect, B::OpenAgentSettings);
+        let center_y = rect.origin.y + rect.size.y / 2.0;
+        let mut x = rect.origin.x + 8.0;
         if self.agent_count == 0 {
             draw_icon(
                 cx.backend,
                 Icon::LayoutGrid,
-                Point2D::new(chip_rect.origin.x + 8.0, icons_y),
+                Point2D::new(x, glyph_top(center_y, ICON_SIZE)),
                 ICON_SIZE,
                 self.theme.muted_foreground,
                 1.4,
             );
         } else {
-            // Stacked brand chips — one rounded `bg-foreground/10` square per
-            // connected provider, overlapped with a card-coloured ring so each
-            // stays distinct (TS `top-bar.tsx`: `-space-x-1.5 ring-1 ring-card`).
-            let chip_top = center_y - AGENT_ICON_CHIP / 2.0;
-            let step = AGENT_ICON_CHIP - AGENT_ICON_OVERLAP;
-            let logo_inset = (AGENT_ICON_CHIP - AGENT_ICON_LOGO) / 2.0;
-            let mut ix = chip_rect.origin.x + 8.0;
             for (i, provider) in op_editor_core::AgentProvider::ALL.iter().enumerate() {
                 if !self.connected[i] {
                     continue;
                 }
-                let chip_box = Rect {
-                    origin: Point2D::new(ix, chip_top),
-                    size: Point2D::new(AGENT_ICON_CHIP, AGENT_ICON_CHIP),
-                };
-                cx.backend.fill_round_rect(
-                    chip_box,
-                    5.0,
-                    Color {
-                        a: 0.1,
-                        ..self.theme.foreground
-                    },
+                let icon = Rect::xywh(
+                    x,
+                    center_y - AGENT_ICON_CHIP / 2.0,
+                    AGENT_ICON_CHIP,
+                    AGENT_ICON_CHIP,
                 );
                 cx.backend
-                    .stroke_round_rect(chip_box, 5.0, self.theme.card, 1.0);
+                    .fill_round_rect(icon, 5.0, self.theme.foreground.with_alpha(0.1));
+                cx.backend
+                    .stroke_round_rect(icon, 5.0, self.theme.card, 1.0);
                 crate::widgets::ai_chat_model_picker::paint_provider_logo(
                     cx,
                     *provider,
-                    Point2D::new(ix + logo_inset, center_y - AGENT_ICON_LOGO / 2.0),
+                    icon_origin(icon, AGENT_ICON_LOGO),
                     AGENT_ICON_LOGO,
                     self.theme.foreground,
                 );
-                ix += step;
+                x += AGENT_ICON_CHIP - AGENT_ICON_OVERLAP;
             }
         }
-        let mut text_x = chip_rect.origin.x + 8.0 + icons_span;
-        if show_dot {
-            // emerald-500 (#10b981) — matches the TS status dot.
-            let dot_color = Color {
-                r: 0.063,
-                g: 0.725,
-                b: 0.506,
-                a: 1.0,
-            };
-            cx.backend.fill_round_rect(
-                Rect {
-                    origin: Point2D::new(text_x, chip_rect.origin.y + chip_rect.size.y / 2.0 - 3.0),
-                    size: Point2D::new(6.0, 6.0),
-                },
-                3.0,
-                dot_color,
+        let mut x = rect.origin.x + 8.0 + self.agent_icons_span();
+        if self.chip_status_text().is_some() {
+            cx.backend.fill_oval(
+                Rect::xywh(x, center_y - 3.0, 6.0, 6.0),
+                self.theme.status_success,
             );
-            text_x += 6.0 + 6.0;
+            x += 12.0;
         }
-        let chip_label = TextLayout::single_run(
-            chip_text,
-            "system-ui",
+        let text = text_metrics::fit_chrome(
+            cx.backend,
+            &self.chip_text(),
+            (rect.origin.x + rect.size.x - 8.0 - x).max(0.0),
             11.0,
-            (self.theme.muted_foreground).to_jian(),
-            Point2D::new(0.0, 0.0),
         );
-        // 11 px text centred on the bar's center line (ascent ≈ 8 px).
-        cx.backend
-            .draw_text(&chip_label, Point2D::new(text_x, center_y + 4.0));
+        paint_label(cx, rect, &text, x, 11.0, self.theme.muted_foreground);
+    }
+}
 
-        // Divider between the agent chip and the avatar button — groups
-        // the status chip apart from the account/locale/theme/fullscreen
-        // controls.
-        paint_divider(cx, &self.theme, rx - DIVIDER_GAP - DIVIDER_W, center_y);
+fn icon_origin(rect: Rect, size: f32) -> Point2D {
+    rect.origin + (rect.size - Point2D::splat(size)) * 0.5
+}
+
+fn paint_label(cx: &mut PaintCx<'_>, rect: Rect, text: &str, x: f32, size: f32, ink: Color) {
+    paint_label_at(
+        cx,
+        text,
+        x,
+        jian_widgets::centered_text_baseline_y(rect, size),
+        size,
+        ink,
+    );
+}
+
+fn paint_label_at(cx: &mut PaintCx<'_>, text: &str, x: f32, baseline: f32, size: f32, ink: Color) {
+    if !text.is_empty() {
+        let run = TextLayout::single_run(text, "system-ui", size, ink.to_jian(), Point2D::ZERO);
+        cx.backend.draw_text(&run, Point2D::new(x, baseline));
     }
 }
 
@@ -426,9 +429,9 @@ fn paint_collaboration_chip(
         for avatar in &model.avatars {
             let chip = Rect::xywh(
                 x,
-                center_y - COLLAB_AVATAR_CHIP / 2.0,
-                COLLAB_AVATAR_CHIP,
-                COLLAB_AVATAR_CHIP,
+                center_y - COLLAB_avatar_CHIP / 2.0,
+                COLLAB_avatar_CHIP,
+                COLLAB_avatar_CHIP,
             );
             crate::widgets::collab_avatar_paint::paint_collab_avatar(
                 cx,
@@ -438,10 +441,10 @@ fn paint_collaboration_chip(
                 chip.origin.y + 12.0,
             );
             cx.backend
-                .stroke_round_rect(chip, COLLAB_AVATAR_CHIP / 2.0, theme.card, 1.0);
-            x += COLLAB_AVATAR_CHIP - COLLAB_AVATAR_OVERLAP;
+                .stroke_round_rect(chip, COLLAB_avatar_CHIP / 2.0, theme.card, 1.0);
+            x += COLLAB_avatar_CHIP - COLLAB_avatar_OVERLAP;
         }
-        x += COLLAB_AVATAR_OVERLAP;
+        x += COLLAB_avatar_OVERLAP;
         if model.participant_overflow > 0 {
             let overflow = format!("+{}", model.participant_overflow);
             let overflow_layout = TextLayout::single_run(
@@ -495,30 +498,43 @@ pub(crate) fn paint_account_button(
     hovered: bool,
     pressed: bool,
 ) {
-    let button_rect = Rect {
-        origin: Point2D::new(x, center_y - ICON_BUTTON / 2.0),
-        size: Point2D::new(ICON_BUTTON, ICON_BUTTON),
-    };
+    paint_account_in_rect(
+        cx,
+        theme,
+        account,
+        Rect::xywh(x, center_y - ICON_BUTTON / 2.0, ICON_BUTTON, ICON_BUTTON),
+        hovered,
+        pressed,
+    );
+}
+
+fn paint_account_in_rect(
+    cx: &mut PaintCx<'_>,
+    theme: &Theme,
+    account: &op_editor_core::AccountState,
+    button_rect: Rect,
+    hovered: bool,
+    pressed: bool,
+) {
+    let center_y = button_rect.origin.y + button_rect.size.y / 2.0;
+    let center_x = button_rect.origin.x + button_rect.size.x / 2.0;
     let color = paint_hover_bg(cx, theme, button_rect, hovered, pressed);
     match account {
         op_editor_core::AccountState::Anonymous => {
             draw_icon(
                 cx.backend,
                 Icon::User,
-                Point2D::new(
-                    x + (ICON_BUTTON - ICON_SIZE) / 2.0,
-                    glyph_top(center_y, ICON_SIZE),
-                ),
+                Point2D::new(center_x - ICON_SIZE / 2.0, glyph_top(center_y, ICON_SIZE)),
                 ICON_SIZE,
                 color,
                 1.4,
             );
         }
         op_editor_core::AccountState::SignedIn { .. } => {
-            const AVATAR: f32 = 20.0;
+            let avatar = button_rect.size.x.min(20.0);
             let avatar_rect = Rect {
-                origin: Point2D::new(x + (ICON_BUTTON - AVATAR) / 2.0, center_y - AVATAR / 2.0),
-                size: Point2D::new(AVATAR, AVATAR),
+                origin: Point2D::new(center_x - avatar / 2.0, center_y - avatar / 2.0),
+                size: Point2D::new(avatar, avatar),
             };
             cx.backend.fill_oval(avatar_rect, theme.primary);
             let letter = account.initial().to_string();
@@ -533,7 +549,7 @@ pub(crate) fn paint_account_button(
             cx.backend.draw_text(
                 &label,
                 Point2D::new(
-                    avatar_rect.origin.x + (AVATAR - letter_w) / 2.0,
+                    avatar_rect.origin.x + (avatar - letter_w) / 2.0,
                     center_y + 4.0,
                 ),
             );
@@ -544,36 +560,4 @@ pub(crate) fn paint_account_button(
             );
         }
     }
-}
-
-/// An icon button with hover/pressed background + foreground glyph.
-/// (Lives here, next to its only caller `paint_chrome`, to keep
-/// `top_bar.rs` under the 800-line cap.)
-pub(super) fn paint_icon_button(
-    cx: &mut PaintCx<'_>,
-    theme: &Theme,
-    x: f32,
-    center_y: f32,
-    icon: Icon,
-    hovered: bool,
-    pressed: bool,
-) {
-    let button_rect = Rect {
-        origin: Point2D::new(x, center_y - ICON_BUTTON / 2.0),
-        size: Point2D::new(ICON_BUTTON, ICON_BUTTON),
-    };
-    jian_widgets::components::icon_button::IconButton {
-        icon_paths: icon.paths(),
-        hovered,
-        pressed,
-        active: false,
-        enabled: true,
-        icon_size: ICON_SIZE,
-        stroke_width: 1.4,
-    }
-    .paint(
-        cx.backend,
-        button_rect,
-        &crate::widgets::button::tokens_from_theme(theme),
-    );
 }

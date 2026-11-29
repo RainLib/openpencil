@@ -8,7 +8,7 @@ use op_editor_ui::{Point2D, Rect};
 
 impl WidgetHost {
     pub(in crate::widget_host) fn top_bar(&self) -> TopBar {
-        TopBar::for_editor_ui(&self.editor_state.editor_ui).with_traffic_controls(false)
+        TopBar::for_editor(&self.editor_state).with_traffic_controls(false)
     }
 
     pub(in crate::widget_host) fn top_bar_rect(&self, viewport_w: f32) -> Rect {

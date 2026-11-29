@@ -14,12 +14,16 @@
 pub enum TopBarButton {
     /// PanelLeft icon — toggles the sidebar (LayerPanel).
     ToggleSidebar,
-    /// Folder + chevron compound — toggles the file menu.
+    /// OpenPencil identity — toggles the file menu.
     ToggleFileMenu,
     /// Figma logo — opens the .fig import modal.
     OpenImportMenu,
     /// House icon — returns to the Home surface (制图台).
     Home,
+    /// The active file's full name (tooltip only on single-file hosts).
+    FileTitle,
+    /// Create a fresh untitled document using the host's New File action.
+    NewFile,
     /// Sun / Moon icon — flips the theme.
     ToggleTheme,
     /// Globe + chevron — opens the locale picker.
@@ -39,6 +43,8 @@ pub enum TopBarButton {
     ToggleFullscreen,
     /// Play / Stop icon — enters / exits canvas Preview (Play) mode.
     TogglePreview,
+    /// Present the selected Browser layer in the host's real browser surface.
+    PresentBrowser,
     /// Replay the current screen's authored motion.
     ReplayMotion,
     /// User-avatar button — opens the sign-in modal (signed out) or the

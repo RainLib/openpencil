@@ -96,7 +96,7 @@ impl WidgetHostNative {
             self.mark_dirty();
             return true;
         }
-        let play_blurred = op_editor_ui::workspace_accessibility::clear_play_focus(
+        let top_bar_blurred = op_editor_ui::workspace_accessibility::clear_top_bar_focus(
             &mut self.editor_state,
             target,
             is_focus,
@@ -110,7 +110,7 @@ impl WidgetHostNative {
         if let Some(result) = self.numeric_scale_a11y(target, is_focus) {
             return result;
         }
-        if a11y_regions::apply_region_action(self, target, is_focus) || play_blurred {
+        if a11y_regions::apply_region_action(self, target, is_focus) || top_bar_blurred {
             self.mark_editor_state_dirty();
             true
         } else {

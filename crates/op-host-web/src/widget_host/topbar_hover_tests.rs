@@ -24,7 +24,7 @@ fn web_cursor_move_ignores_topbar_traffic_cluster() {
 }
 
 #[test]
-fn web_topbar_file_group_has_no_traffic_gap_and_sidebar_lives_on_rail() {
+fn web_topbar_opens_file_menu_and_folds_sidebar_without_a_traffic_gap() {
     let mut host = WidgetHost::new();
     host.last_viewport_w = 1440.0;
     host.last_viewport_h = 900.0;
@@ -36,21 +36,17 @@ fn web_topbar_file_group_has_no_traffic_gap_and_sidebar_lives_on_rail() {
         .button_rect(topbar, TopBarButton::ToggleFileMenu)
         .unwrap();
     assert!(file.origin.x < TopBar::traffic_cluster_rect(topbar).size.x);
-    assert!(bar
+    let sidebar = bar
         .button_rect(topbar, TopBarButton::ToggleSidebar)
-        .is_none());
-
-    let toolbar = op_editor_ui::widgets::Toolbar::for_editor(&host.editor_state);
-    let sidebar = toolbar.sidebar_button_rect(
-        op_editor_ui::widgets::host_canvas_geometry::toolbar_rect_for(
-            &host.editor_state,
-            1440.0,
-            900.0,
-        ),
-    );
+        .unwrap();
+    assert!(sidebar.origin.x < file.origin.x);
     let p = sidebar.origin + sidebar.size * 0.5;
     assert!(host.apply_press(p.x, p.y, 1440.0, 900.0));
     assert!(!host.editor_state.editor_ui.sidebar_open);
+
+    let p = file.origin + file.size * 0.5;
+    assert!(host.apply_press(p.x, p.y, 1440.0, 900.0));
+    assert!(host.editor_state.editor_ui.file_menu_open);
 }
 
 #[test]

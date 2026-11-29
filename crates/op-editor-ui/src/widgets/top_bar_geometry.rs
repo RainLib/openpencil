@@ -1,18 +1,115 @@
-//! `TopBar` right-cluster + file-menu/git-button geometry helpers — split
-//! out of `top_bar.rs` to keep that file under the repo's 800-line cap.
-//! Paint (`top_bar_paint.rs`) and hit-test (`top_bar.rs::hit_test`) both
-//! route through these so button rects can never drift between the two.
+//! One geometry source for workspace capsules, action targets and popup anchors.
 
 use super::top_bar_title::TopBarTitleLayout;
 use crate::widgets::top_bar::*;
-use crate::{Point2D, Rect};
+use crate::Rect;
+use op_editor_core::{EmbedHost, TopBarButton as B};
+
+const IDENTITY_WIDTH: f32 = 133.0;
+const IDENTITY_PAD: f32 = 10.0;
+const IDENTITY_LABEL_WIDTH: f32 = 88.0;
+const STRIP_PAD: f32 = 6.0;
+const COMMANDS_WIDTH: f32 = 222.0;
+const COMMAND_GROUP_GAP: f32 = 6.0;
+const MIN_COMMAND_WIDTH: f32 = 20.0;
+const FILE_SPACE_BEFORE_DETAIL: f32 = 840.0;
+
+pub(super) const COMMAND_BUTTONS: [B; 11] = [
+    B::PresentBrowser,
+    B::TogglePreview,
+    B::ReplayMotion,
+    B::OpenAssetCenter,
+    B::OpenExportMenu,
+    B::ToggleFullscreen,
+    B::ToggleLocale,
+    B::ToggleTheme,
+    B::OpenAccount,
+    B::OpenCollaboration,
+    B::OpenAgentSettings,
+];
+
+#[derive(Debug, Clone, Copy)]
+pub(super) struct WorkspaceBars {
+    pub identity: Rect,
+    pub files: Rect,
+    pub commands: Rect,
+}
+
+fn end(rect: Rect) -> f32 {
+    rect.origin.x + rect.size.x
+}
+
+fn empty(top: Rect) -> Rect {
+    Rect::xywh(top.origin.x, top.origin.y, 0.0, 0.0)
+}
+
+fn primary(button: B) -> bool {
+    matches!(
+        button,
+        B::PresentBrowser | B::TogglePreview | B::ReplayMotion | B::OpenAssetCenter
+    )
+}
+
+fn within(rect: Rect, container: Rect) -> Rect {
+    let x = rect.origin.x.max(container.origin.x);
+    Rect::xywh(
+        x,
+        rect.origin.y,
+        (end(rect).min(end(container)) - x).max(0.0),
+        rect.size.y,
+    )
+}
 
 impl TopBar {
+    pub(super) fn workspace_bars(&self, top: Rect) -> WorkspaceBars {
+        let margin = BAR_INSET.min(top.size.x * 0.5);
+        let gap = margin;
+        let inner = (top.size.x - 2.0 * margin).max(0.0);
+        let embeds_file = self.file_controls_visible();
+        let available = (inner - gap * if embeds_file { 2.0 } else { 1.0 }).max(0.0);
+        let identity_width = if embeds_file { IDENTITY_WIDTH } else { 48.0 };
+        let identity_w = (identity_width + self.left_inset()).min(available * 0.46);
+        let needed = 2.0 * STRIP_PAD
+            + COMMAND_GROUP_GAP
+            + self
+                .command_buttons()
+                .map(|button| {
+                    if primary(button) {
+                        ICON_BUTTON
+                    } else {
+                        MIN_COMMAND_WIDTH
+                    }
+                })
+                .sum::<f32>();
+        let compact = COMMANDS_WIDTH.max(needed);
+        // When there is plenty of unused file-strip room, let real status
+        // chips grow from icons back to their full labels and avatars.
+        let free = (available - identity_w - compact - FILE_SPACE_BEFORE_DETAIL).max(0.0);
+        let right_w = (compact + free.min(260.0)).min(available * 0.52);
+        let y = top.origin.y + BAR_TOP;
+        let x = top.origin.x + margin;
+
+        WorkspaceBars {
+            identity: Rect::xywh(x, y, identity_w, BAR_HEIGHT),
+            files: Rect::xywh(
+                x + identity_w + gap,
+                y,
+                if embeds_file {
+                    (available - identity_w - right_w).max(0.0)
+                } else {
+                    0.0
+                },
+                BAR_HEIGHT,
+            ),
+            commands: Rect::xywh(x + inner - right_w, y, right_w, BAR_HEIGHT),
+        }
+    }
+
     /// Native file-menu anchor, including the window-control reservation.
-    pub fn file_menu_rect(top_bar_rect: Rect, fullscreen: bool) -> Rect {
-        let mut top_bar = Self::new("");
-        top_bar.fullscreen = fullscreen;
-        top_bar.file_menu_rect_for(top_bar_rect)
+    pub fn file_menu_rect(top: Rect, fullscreen: bool) -> Rect {
+        let mut bar = Self::new("");
+        bar.fullscreen = fullscreen;
+        bar.file_menu_rect_for(top)
     }
 
     pub(super) fn centered_button(top: Rect, x: f32, width: f32) -> Rect {
@@ -25,136 +122,64 @@ impl TopBar {
     }
 
     pub fn file_menu_rect_for(&self, top: Rect) -> Rect {
-        Self::centered_button(
-            top,
-            top.origin.x + FILE_GROUP_LEADING + self.left_inset(),
-            FILE_MENU_BUTTON_WIDTH,
-        )
+        let left = self.workspace_bars(top).identity;
+        let x = left.origin.x + IDENTITY_PAD + self.left_inset() + ICON_BUTTON + 2.0;
+        within(Self::centered_button(left, x, IDENTITY_LABEL_WIDTH), left)
     }
 
     pub fn home_button_rect(&self, top: Rect) -> Rect {
-        let import = self.import_button_rect(top);
-        Self::centered_button(
-            top,
-            import.origin.x + import.size.x + FILE_GROUP_GAP,
-            ICON_BUTTON,
+        let files = self.workspace_bars(top).files;
+        let mut inner = files;
+        inner.origin.x += STRIP_PAD;
+        inner.size.x = (inner.size.x - 2.0 * STRIP_PAD).max(0.0);
+        within(
+            Self::centered_button(files, inner.origin.x, ICON_BUTTON),
+            inner,
         )
     }
 
     pub fn import_button_rect(&self, top: Rect) -> Rect {
-        let file = self.file_menu_rect_for(top);
-        Self::centered_button(
-            top,
-            file.origin.x + file.size.x + FILE_GROUP_GAP,
-            FILE_MENU_BUTTON_WIDTH,
+        let files = self.workspace_bars(top).files;
+        let mut inner = files;
+        inner.origin.x += STRIP_PAD;
+        inner.size.x = (inner.size.x - 2.0 * STRIP_PAD).max(0.0);
+        // Home owns the leading control if the strip is exceptionally narrow.
+        inner.origin.x += ICON_BUTTON;
+        inner.size.x = (inner.size.x - ICON_BUTTON).max(0.0);
+        within(
+            Self::centered_button(files, end(inner) - ICON_BUTTON, ICON_BUTTON),
+            inner,
         )
     }
 
-    pub(super) fn sidebar_in_header(&self) -> bool {
-        self.embed == op_editor_core::EmbedHost::VsCode
-    }
-
     pub(super) fn sidebar_button_rect(&self, top: Rect) -> Rect {
-        Self::centered_button(top, top.origin.x + PAD + self.left_inset(), ICON_BUTTON)
+        let left = self.workspace_bars(top).identity;
+        let x = left.origin.x + IDENTITY_PAD + self.left_inset();
+        within(Self::centered_button(left, x, ICON_BUTTON), left)
     }
 
-    /// Whether the Preview (Play) button paints / hit-tests. Gated only by
-    /// the host capability (`PREVIEW_BUTTON_AVAILABLE`, native and web) —
-    /// preview interaction graduated out of the experimental-features gate
-    /// (widget-config and other experimental items stay gated separately;
-    /// see `EditorUiState::agent_settings.experimental_features_enabled`).
-    /// The right-cluster layout collapses when this is false, so paint,
-    /// hit-test, and the globe-anchored locale picker all key off this one
-    /// predicate.
     pub fn preview_button_visible(&self) -> bool {
         PREVIEW_BUTTON_AVAILABLE
     }
 
-    pub(super) fn replay_motion_visible(&self) -> bool {
-        self.preview_button_visible() && self.preview_active
-    }
-
-    pub(super) fn replay_motion_rect(&self, top_bar_rect: Rect) -> Rect {
-        Self::action_rect(top_bar_rect, 1.0)
-    }
-
-    /// File-scoped chrome (open menu, Figma import, file name):
-    /// hidden inside a VS Code embed — the workbench owns file identity.
     pub(super) fn file_controls_visible(&self) -> bool {
-        self.embed != op_editor_core::EmbedHost::VsCode
+        self.embed == EmbedHost::None
     }
 
-    /// The Maximize toggle is meaningless inside an embed iframe.
-    pub(super) fn fullscreen_button_visible(&self) -> bool {
-        self.embed != op_editor_core::EmbedHost::VsCode
+    pub(super) fn new_file_visible(&self) -> bool {
+        self.file_controls_visible() && self.new_file_available && !self.preview_active
     }
 
-    // Application group, measured from the trailing edge. Keep document
-    // utilities to the left of the three primary, evenly spaced actions.
-    fn action_rect(top: Rect, slot: f32) -> Rect {
-        Self::centered_button(
-            top,
-            top.origin.x + top.size.x
-                - ACTION_TRAILING
-                - ICON_BUTTON
-                - slot * (ICON_BUTTON + ACTION_GAP),
-            ICON_BUTTON,
-        )
-    }
-
-    fn replay_slot(&self) -> f32 {
-        f32::from(self.replay_motion_visible())
-    }
-
-    pub fn asset_center_button_rect(&self, top: Rect) -> Rect {
-        Self::action_rect(top, 2.0 + self.replay_slot())
-    }
-
-    pub fn export_button_rect(&self, top: Rect) -> Rect {
-        Self::action_rect(top, 3.0 + self.replay_slot())
-    }
-
-    pub(super) fn fullscreen_button_rect(&self, top: Rect) -> Rect {
-        Self::action_rect(top, 4.0 + self.replay_slot())
-    }
-
-    pub fn globe_rect(&self, top_bar_rect: Rect) -> Rect {
-        // Globe is the wider GLOBE_BUTTON_WIDTH; it hangs off the theme
-        // button's left edge so the whole cluster shifts as one.
-        let export = self.export_button_rect(top_bar_rect);
-        let anchor = if self.fullscreen_button_visible() {
-            self.fullscreen_button_rect(top_bar_rect)
-        } else {
-            export
-        };
-        Rect {
-            origin: Point2D::new(
-                anchor.origin.x - GLOBE_BUTTON_WIDTH - ACTION_GAP,
-                anchor.origin.y,
-            ),
-            size: Point2D::new(GLOBE_BUTTON_WIDTH, ICON_BUTTON),
-        }
-    }
-
-    /// User-avatar button — anchored directly left of the Globe button,
-    /// between the locale/theme cluster and the agent-status chip's
-    /// divider (TS parity spot: "between the agents chip and the
-    /// globe/theme icons"). Derived from [`Self::globe_rect`] so the two
-    /// can never drift apart.
-    pub fn account_button_rect(&self, top_bar_rect: Rect) -> Rect {
-        let globe = self.globe_rect(top_bar_rect);
-        Rect {
-            origin: Point2D::new(globe.origin.x - ICON_BUTTON, globe.origin.y),
-            size: Point2D::new(ICON_BUTTON, ICON_BUTTON),
-        }
-    }
-
-    fn account_or_globe_anchor_x(&self, top_bar_rect: Rect) -> f32 {
-        if self.account_button_visible {
-            self.account_button_rect(top_bar_rect).origin.x
-        } else {
-            self.globe_rect(top_bar_rect).origin.x
-        }
+    fn command_buttons(&self) -> impl Iterator<Item = B> + '_ {
+        COMMAND_BUTTONS.into_iter().filter(|button| match button {
+            B::PresentBrowser => self.browser_available && !self.preview_active,
+            B::TogglePreview => self.preview_button_visible(),
+            B::ReplayMotion => self.preview_button_visible() && self.preview_active,
+            B::OpenAccount => self.account_button_visible,
+            B::OpenCollaboration => self.collab.visible,
+            B::ToggleFullscreen => self.embed == EmbedHost::None,
+            _ => true,
+        })
     }
 
     pub(super) fn collaboration_avatar_span(&self) -> f32 {
@@ -166,21 +191,9 @@ impl TopBar {
             + (count.saturating_sub(1) as f32) * (COLLAB_AVATAR_CHIP - COLLAB_AVATAR_OVERLAP)
     }
 
-    pub(super) fn collaboration_chip_rect(&self, top_bar_rect: Rect, text_w: f32) -> Rect {
-        if !self.collab.visible {
-            return Rect::xywh(
-                self.account_or_globe_anchor_x(top_bar_rect),
-                top_bar_rect.origin.y,
-                0.0,
-                0.0,
-            );
-        }
-        let avatars = self.collaboration_avatar_span();
-        let leading = if avatars > 0.0 { avatars } else { ICON_SIZE };
-        let avatar_gap = 6.0;
+    fn collaboration_detail_width(&self) -> f32 {
+        let leading = self.collaboration_avatar_span().max(ICON_SIZE);
         let overflow_w = if self.collab.participant_overflow > 0 {
-            // Compact `+N` suffix; exact glyph width is deliberately bounded
-            // because the participant list itself is capped in core state.
             7.0 * format!("+{}", self.collab.participant_overflow)
                 .chars()
                 .count() as f32
@@ -188,245 +201,173 @@ impl TopBar {
         } else {
             0.0
         };
-        // 10 px after the leading cluster accounts for its trailing gap
-        // plus the six-pixel phase dot before the label.
-        let chip_w = 9.0 + leading + overflow_w + avatar_gap + 10.0 + text_w + 10.0;
-        let anchor = self.account_or_globe_anchor_x(top_bar_rect);
-        Rect {
-            origin: Point2D::new(
-                anchor - chip_w - DIVIDER_GAP,
-                top_bar_rect.origin.y + (top_bar_rect.size.y - 26.0) / 2.0,
-            ),
-            size: Point2D::new(chip_w, 26.0),
-        }
+        let label = estimated_text_width(&self.collab.label, 11.0);
+        35.0 + leading + overflow_w + label
     }
 
-    /// Geometry used by hit-test and popup anchoring before a paint backend
-    /// can measure the localized label.
-    pub fn collaboration_chip_rect_estimated(&self, top_bar_rect: Rect) -> Rect {
-        self.collaboration_chip_rect(top_bar_rect, estimated_text_width(&self.collab.label, 11.0))
-    }
-
-    /// Left edge the agent chip's divider hangs off. When collaboration is
-    /// available, its chip sits between the agent launcher and account;
-    /// otherwise the old account/globe anchor remains unchanged.
-    pub(super) fn chip_right_anchor_x(&self, top_bar_rect: Rect) -> f32 {
-        if self.collab.visible {
-            self.collaboration_chip_rect_estimated(top_bar_rect)
-                .origin
-                .x
+    fn command_button_rect(&self, top: Rect, target: B, agent_text_w: f32) -> Option<Rect> {
+        let panel = self.workspace_bars(top).commands;
+        let n = self.command_buttons().count() as f32;
+        let n_primary = self
+            .command_buttons()
+            .filter(|&button| primary(button))
+            .count() as f32;
+        let pad = STRIP_PAD.min(panel.size.x / 8.0);
+        let gap = COMMAND_GROUP_GAP.min(panel.size.x / 8.0);
+        let space = (panel.size.x - 2.0 * pad - gap).max(0.0);
+        let primary_w = if space >= n_primary * ICON_BUTTON + (n - n_primary) * MIN_COMMAND_WIDTH {
+            ICON_BUTTON
         } else {
-            self.account_or_globe_anchor_x(top_bar_rect)
-        }
-    }
-
-    /// Agent-chip bounds for an already measured status-label width.
-    ///
-    /// Paint, hit-test, and the center-title slot all share this geometry so
-    /// a long file name cannot cross underneath the chip.
-    pub(super) fn agent_chip_rect(&self, top_bar_rect: Rect, text_w: f32) -> Rect {
-        let dot_w = if self.chip_status_text().is_some() {
-            6.0 + 6.0
-        } else {
-            0.0
+            (space / n).min(ICON_BUTTON)
         };
-        let chip_w = 8.0 + self.agent_icons_span() + dot_w + text_w + 12.0;
-        Rect {
-            origin: Point2D::new(
-                self.chip_right_anchor_x(top_bar_rect) - chip_w - (DIVIDER_GAP * 2.0 + DIVIDER_W),
-                top_bar_rect.origin.y + (top_bar_rect.size.y - 26.0) / 2.0,
-            ),
-            size: Point2D::new(chip_w, 26.0),
+        let icon_w = ((space - n_primary * primary_w) / (n - n_primary)).clamp(0.0, ICON_BUTTON);
+        let mut spare = (space - n_primary * primary_w - icon_w * (n - n_primary)).max(0.0);
+        let mut x = end(panel) - pad;
+        for button in self.command_buttons() {
+            let desired = match button {
+                B::OpenCollaboration => self.collaboration_detail_width(),
+                B::OpenAgentSettings => {
+                    let status_dot = if self.chip_status_text().is_some() {
+                        12.0
+                    } else {
+                        0.0
+                    };
+                    20.0 + self.agent_icons_span() + status_dot + agent_text_w
+                }
+                _ if primary(button) => primary_w,
+                _ => icon_w,
+            };
+            let icon_w = if primary(button) { primary_w } else { icon_w };
+            let extra = (desired - icon_w).max(0.0);
+            let width = if spare >= extra {
+                icon_w + extra
+            } else {
+                icon_w
+            };
+            spare -= width - icon_w;
+            x -= width;
+            if button == target {
+                return (width > 0.0).then(|| Self::centered_button(panel, x, width));
+            }
+            if button == B::OpenAssetCenter {
+                x -= gap;
+            }
         }
+        None
     }
 
+    fn fixed_command(&self, top: Rect, button: B) -> Rect {
+        // Only the final Agent Settings button depends on its text metric.
+        self.command_button_rect(top, button, 0.0)
+            .filter(|r| r.size.x >= ICON_SIZE + 2.0)
+            .unwrap_or_else(|| empty(top))
+    }
+
+    pub fn asset_center_button_rect(&self, top: Rect) -> Rect {
+        self.fixed_command(top, B::OpenAssetCenter)
+    }
+
+    pub fn export_button_rect(&self, top: Rect) -> Rect {
+        self.fixed_command(top, B::OpenExportMenu)
+    }
+
+    pub fn globe_rect(&self, top: Rect) -> Rect {
+        self.fixed_command(top, B::ToggleLocale)
+    }
+
+    pub fn account_button_rect(&self, top: Rect) -> Rect {
+        self.fixed_command(top, B::OpenAccount)
+    }
+
+    pub fn collaboration_chip_rect_estimated(&self, top: Rect) -> Rect {
+        self.fixed_command(top, B::OpenCollaboration)
+    }
+
+    #[cfg(test)]
+    pub(super) fn fullscreen_button_rect(&self, top: Rect) -> Rect {
+        self.fixed_command(top, B::ToggleFullscreen)
+    }
+
+    #[cfg(test)]
     pub(super) fn preview_button_rect(&self, top: Rect) -> Rect {
-        Self::action_rect(top, 0.0)
+        self.fixed_command(top, B::TogglePreview)
     }
 
+    #[cfg(test)]
     pub(super) fn theme_button_rect(&self, top: Rect) -> Rect {
-        Self::action_rect(top, 1.0 + self.replay_slot())
+        self.fixed_command(top, B::ToggleTheme)
     }
 
-    /// Git-panel toggle button — sits just right of the centred file
-    /// name. Width holds the branch glyph plus an optional branch
-    /// label. Shared by paint + hit-test so they can't drift.
-    pub(super) fn git_button_rect(&self, top_bar_rect: Rect) -> Rect {
-        self.title_layout_estimated(top_bar_rect)
+    #[cfg(test)]
+    pub(super) fn git_button_rect(&self, top: Rect) -> Rect {
+        self.title_layout_estimated(top)
             .git_rect
-            .unwrap_or(Rect {
-                origin: Point2D::new(top_bar_rect.origin.x, top_bar_rect.origin.y),
-                size: Point2D::new(0.0, 0.0),
-            })
-    }
-
-    /// Git-button geometry using caller-provided family-aware text metrics.
-    ///
-    /// Paint and native input both use the system font. Keeping this measured
-    /// variant alongside the deterministic fallback prevents the centered
-    /// title group's variable width from shifting the visible hover target away
-    /// from the button.
-    pub fn git_button_rect_with_measure(
-        &self,
-        top_bar_rect: Rect,
-        measure: impl FnMut(&str, f32) -> f32,
-    ) -> Rect {
-        self.title_layout(top_bar_rect, measure)
-            .git_rect
-            .unwrap_or(Rect {
-                origin: Point2D::new(top_bar_rect.origin.x, top_bar_rect.origin.y),
-                size: Point2D::new(0.0, 0.0),
-            })
+            .unwrap_or_else(|| empty(top))
     }
 
     pub(super) fn git_icon_left(git_button: Rect) -> f32 {
         git_button.origin.x + GIT_BUTTON_PAD_X
     }
 
-    /// Center-x of the Git-panel toggle button when it is shown
-    /// (desktop only — see `GIT_BUTTON_AVAILABLE`). The floating Git
-    /// panel anchors its caret here so it reads as a popover hanging
-    /// off the button (TS parity); `None` when the button is hidden.
-    pub fn git_button_center_x(&self, top_bar_rect: Rect) -> Option<f32> {
-        if !GIT_BUTTON_AVAILABLE || !self.file_controls_visible() {
-            return None;
-        }
-        let r = self.git_button_rect(top_bar_rect);
-        (r.size.x > 0.0).then_some(r.origin.x + r.size.x / 2.0)
+    /// Center of the painted Git button, used for the popup caret.
+    pub fn git_button_center_x(&self, top: Rect) -> Option<f32> {
+        self.git_button_center_x_with_measure(top, estimated_text_width)
     }
 
-    /// Measured counterpart of [`Self::git_button_center_x`] for native
-    /// popover placement.
     pub fn git_button_center_x_with_measure(
         &self,
-        top_bar_rect: Rect,
+        top: Rect,
         measure: impl FnMut(&str, f32) -> f32,
     ) -> Option<f32> {
-        if !GIT_BUTTON_AVAILABLE || !self.file_controls_visible() {
-            return None;
-        }
-        let r = self.git_button_rect_with_measure(top_bar_rect, measure);
-        (r.size.x > 0.0).then_some(r.origin.x + r.size.x / 2.0)
+        let r = self.title_layout(top, measure).git_rect?;
+        Some(r.origin.x + r.size.x / 2.0)
     }
 
-    /// Deterministic title geometry shared by paint, hit-test, and popup
-    /// anchoring. The estimate is intentionally conservative; paint clips to
-    /// the returned slot as a final guard against platform font differences.
-    pub(super) fn title_layout_estimated(&self, top_bar_rect: Rect) -> TopBarTitleLayout {
-        self.title_layout(top_bar_rect, estimated_text_width)
+    pub(super) fn title_layout_estimated(&self, top: Rect) -> TopBarTitleLayout {
+        self.title_layout(top, estimated_text_width)
     }
 
-    /// On-screen rect of one chrome button, or `None` when this build /
-    /// embed doesn't paint it.
-    ///
-    /// The hover tooltip anchors off this. It routes through the same
-    /// helpers `hit_test` and `paint_chrome` use, so a button whose rect
-    /// moves takes its tooltip with it. `measure` supplies the text
-    /// metrics the two variable-width targets need (the centred title
-    /// group's Git button and the agent chip); pass the paint backend's
-    /// measurement so the tooltip centres on what the user actually sees.
+    /// Anchor shared by paint, pointer dispatch, accessibility and tooltips.
     pub fn button_rect_with_measure(
         &self,
-        top_bar_rect: Rect,
-        button: op_editor_core::TopBarButton,
+        top: Rect,
+        button: B,
         mut measure: impl FnMut(&str, f32) -> f32,
     ) -> Option<Rect> {
-        use op_editor_core::TopBarButton as B;
         let rect = match button {
-            B::ToggleSidebar if self.sidebar_in_header() => self.sidebar_button_rect(top_bar_rect),
-            B::ToggleSidebar => return None,
-            B::ToggleFileMenu => {
-                if !self.file_controls_visible() {
-                    return None;
+            B::ToggleSidebar => self.sidebar_button_rect(top),
+            B::ToggleFileMenu if self.file_controls_visible() => self.file_menu_rect_for(top),
+            B::OpenImportMenu if self.file_controls_visible() => self.import_button_rect(top),
+            B::Home if self.file_controls_visible() => self.home_button_rect(top),
+            B::ToggleFileMenu | B::OpenImportMenu | B::Home => return None,
+            B::FileTitle | B::NewFile => {
+                let title = self.title_layout_estimated(top);
+                if button == B::FileTitle {
+                    title.file_rect?
+                } else {
+                    title.new_file_rect?
                 }
-                self.file_menu_rect_for(top_bar_rect)
             }
-            B::OpenImportMenu => {
-                if !self.file_controls_visible() {
-                    return None;
-                }
-                self.import_button_rect(top_bar_rect)
-            }
-            B::Home => {
-                if !self.file_controls_visible() {
-                    return None;
-                }
-                self.home_button_rect(top_bar_rect)
-            }
-            B::ToggleGitPanel => {
-                if !GIT_BUTTON_AVAILABLE || !self.file_controls_visible() {
-                    return None;
-                }
-                // The Git button collapses out of an exceptionally narrow
-                // title group; a zero-width rect means it isn't painted.
-                let git = self.git_button_rect_with_measure(top_bar_rect, &mut measure);
-                if git.size.x <= 0.0 {
-                    return None;
-                }
-                git
-            }
-            B::ToggleFullscreen => {
-                if !self.fullscreen_button_visible() {
-                    return None;
-                }
-                self.fullscreen_button_rect(top_bar_rect)
-            }
-            B::TogglePreview => {
-                if !self.preview_button_visible() {
-                    return None;
-                }
-                self.preview_button_rect(top_bar_rect)
-            }
-            B::ReplayMotion => {
-                if !self.replay_motion_visible() {
-                    return None;
-                }
-                self.replay_motion_rect(top_bar_rect)
-            }
-            B::OpenExportMenu => self.export_button_rect(top_bar_rect),
-            B::OpenAssetCenter => self.asset_center_button_rect(top_bar_rect),
-            B::ToggleTheme => self.theme_button_rect(top_bar_rect),
-            B::ToggleLocale => self.globe_rect(top_bar_rect),
-            B::OpenAccount => {
-                if !self.account_button_visible {
-                    return None;
-                }
-                self.account_button_rect(top_bar_rect)
-            }
-            B::OpenCollaboration => {
-                if !self.collab.visible {
-                    return None;
-                }
-                self.collaboration_chip_rect_estimated(top_bar_rect)
-            }
+            B::ToggleGitPanel => self.title_layout(top, &mut measure).git_rect?,
             B::OpenAgentSettings => {
-                let text_w = measure(&self.chip_text(), 11.0);
-                self.agent_chip_rect(top_bar_rect, text_w)
+                let text_w = self
+                    .chip_text_w
+                    .unwrap_or_else(|| measure(&self.chip_text(), 11.0));
+                self.command_button_rect(top, button, text_w)?
             }
+            _ => self.fixed_command(top, button),
         };
-        Some(rect)
+        // A button too narrow to show its icon is not an invisible hit area.
+        (rect.size.x >= ICON_SIZE + 2.0 && rect.size.y > 0.0).then_some(rect)
     }
 
-    /// [`Self::button_rect_with_measure`] against the backend-free width
-    /// estimator — for callers (tests, hit-test-time probes) with no
-    /// text backend to hand.
-    pub fn button_rect(
-        &self,
-        top_bar_rect: Rect,
-        button: op_editor_core::TopBarButton,
-    ) -> Option<Rect> {
-        self.button_rect_with_measure(top_bar_rect, button, estimated_text_width)
+    pub fn button_rect(&self, top: Rect, button: B) -> Option<Rect> {
+        self.button_rect_with_measure(top, button, estimated_text_width)
     }
 }
 
-/// Backend-free width estimate, deliberately conservative: ASCII is
-/// charged 0.68 em and everything else a full em, so the answer runs a
-/// little wide of what the shaper will produce.
-///
-/// Shared with the left rail's tab row, which needs the SAME number at
-/// paint time and at hit-test time and has no backend at hit-test time
-/// — over-estimating there drops the row to icons a few pixels early
-/// rather than clipping a label.
+/// Backend-free width estimate shared with the left rail's tab row. Used for
+/// stable geometry when both paint and pointer dispatch cannot measure text.
 pub(super) fn estimated_text_width(text: &str, font_size: f32) -> f32 {
     text.chars()
         .map(|c| {

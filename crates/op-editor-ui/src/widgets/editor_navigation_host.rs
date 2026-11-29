@@ -9,7 +9,7 @@ use super::editor_navigation::{self as nav, Action, Outcome};
 use super::file_menu::{self, FileMenu, FileMenuChoice, FileMenuKey, MenuHit};
 use super::press_flow;
 use super::property_panel::{alignment_input, move_alignment, path_inspector};
-use super::LayerPanelHit;
+use super::{LayerPanelHit, TopBarHit};
 use crate::{layout_scene::LayoutScene, Point2D, Rect};
 use op_editor_core::{
     toolbar_state::EditorNavigationView as View, AlignAction, EditorState, Tool, ToolbarAction,
@@ -161,6 +161,16 @@ pub trait NavigationHost {
         if !is_focus {
             match control {
                 ChromeControl::Play => return self.navigation_play(),
+                ChromeControl::TopBar(button) => {
+                    use op_editor_core::TopBarButton as B;
+                    let hit = match button {
+                        B::ToggleSidebar => TopBarHit::ToggleSidebar,
+                        B::NewFile => TopBarHit::NewFile,
+                        B::PresentBrowser => TopBarHit::PresentBrowser,
+                        _ => return false,
+                    };
+                    super::press_flow::apply_shared_top_bar_hit(state, hit, now);
+                }
                 ChromeControl::Sidebar => super::host_canvas_geometry::toggle_editor_sidebar(state),
                 ChromeControl::Inspector => state.toggle_inspector_disclosure(w),
                 ChromeControl::WorkspaceTab(tab) => {
