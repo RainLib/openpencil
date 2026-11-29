@@ -414,6 +414,11 @@ impl EditorState {
                 index,
                 kind,
             } => self.cmd_set_effect_kind(&node_id, index, kind),
+            EditorCommand::SetEffectBlendMode {
+                node_id,
+                index,
+                mode,
+            } => self.cmd_set_effect_blend_mode(&node_id, index, mode),
             EditorCommand::SetEffectParam {
                 node_id,
                 index,

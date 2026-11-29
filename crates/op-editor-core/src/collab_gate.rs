@@ -520,6 +520,7 @@ impl EditorCommand {
             | C::RemoveNodeEffect { .. }
             | C::MoveNodeEffect { .. }
             | C::SetEffectKind { .. }
+            | C::SetEffectBlendMode { .. }
             | C::SetEffectParam { .. }
             | C::SetEffectColor { .. } => A::Document(D::Unsupported(U::Effects)),
 

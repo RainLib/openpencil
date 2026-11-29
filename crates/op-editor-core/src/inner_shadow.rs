@@ -1,7 +1,7 @@
 //! A transient Inspector owner for one canonical effect (no effect IDs in the wire).
 
 use jian_ops_schema::node::PenNode;
-use jian_ops_schema::style::{BlurBody, PenEffect, ShaderEffectBody, ShadowBody};
+use jian_ops_schema::style::{BlendMode, BlurBody, PenEffect, ShaderEffectBody, ShadowBody};
 
 use crate::color_picker::{parse_hex_alpha, parse_hex_rgb, rgb_to_hex};
 use crate::color_picker_snapshot::splice_alpha;
@@ -13,7 +13,8 @@ use crate::{
 
 #[path = "inner_shadow_history.rs"]
 mod history;
-pub(crate) use history::{history_index, EffectKindChange};
+use history::EffectInspectorEdit;
+pub(crate) use history::{history_index, EffectInspectorChange};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ColorField {
@@ -97,6 +98,14 @@ pub enum EffectTypePicker {
     Menu(EffectInspectorKind),
 }
 
+/// Focus/scroll state inside the shadow blend picker. Not part of the effect.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EffectBlendPicker {
+    Idle,
+    Trigger,
+    Menu { highlight: u8, top: u8 },
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct InspectorTarget {
     node: NodeId,
@@ -110,6 +119,7 @@ pub struct InnerShadowInspector {
     target: InspectorTarget,
     revision: u64,
     pub type_picker: EffectTypePicker,
+    pub blend_picker: EffectBlendPicker,
 }
 
 /// The original inner-shadow authoring gate (also used by the legacy add menu).
@@ -188,6 +198,19 @@ pub fn shadow(state: &EditorState) -> Option<&ShadowBody> {
     at(state, index(state)?)
 }
 
+/// The active shadow's authored mode. An omitted mode renders as Normal.
+pub fn blend_mode(state: &EditorState) -> Option<&BlendMode> {
+    shadow(state)?.blend_mode.as_ref()
+}
+
+pub(crate) fn same_blend_mode(current: Option<&BlendMode>, next: &BlendMode) -> bool {
+    current.unwrap_or(&BlendMode::Normal) == next
+}
+
+pub(crate) fn sparse_blend_mode(mode: BlendMode) -> Option<BlendMode> {
+    (mode != BlendMode::Normal).then_some(mode)
+}
+
 pub fn open(state: &mut EditorState, index: usize) -> bool {
     if !inspector_available(state) || effect_at(state, index).is_none() {
         return false;
@@ -210,6 +233,7 @@ pub(crate) fn bind(state: &mut EditorState, index: usize) {
         },
         revision: state.document_revision(),
         type_picker: EffectTypePicker::Idle,
+        blend_picker: EffectBlendPicker::Idle,
     });
     state.chat.focused = false;
 }
@@ -411,11 +435,48 @@ pub fn set_kind(state: &mut EditorState, choice: EffectInspectorKind) -> bool {
     if from == choice || !can_set_kind(state, choice) {
         return false;
     }
+    write_inspected_change(
+        state,
+        EffectInspectorEdit::Kind { from, to: choice },
+        |node_id, index| EditorCommand::SetEffectKind {
+            node_id,
+            index,
+            kind: choice,
+        },
+    )
+}
+
+/// Change only the active shadow's blend mode and record that exact edge.
+pub fn set_blend_mode(state: &mut EditorState, mode: BlendMode) -> bool {
+    let Some(shadow) = shadow(state) else {
+        return false;
+    };
+    if same_blend_mode(shadow.blend_mode.as_ref(), &mode) {
+        return false;
+    }
+    let edit = EffectInspectorEdit::Blend {
+        from: shadow.blend_mode.clone(),
+        to: sparse_blend_mode(mode.clone()),
+    };
+    write_inspected_change(state, edit, |node_id, index| {
+        EditorCommand::SetEffectBlendMode {
+            node_id,
+            index,
+            mode,
+        }
+    })
+}
+
+fn write_inspected_change(
+    state: &mut EditorState,
+    edit: EffectInspectorEdit,
+    command: impl FnOnce(NodeId, u32) -> EditorCommand,
+) -> bool {
     let Some(index) = index(state).and_then(|index| u32::try_from(index).ok()) else {
         return false;
     };
     // Prepare the command's allocator before committing any older picker
-    // draft. A rejected replacement must not create a history entry.
+    // draft. A rejected edit must not create a history entry.
     let Ok(mut allocator) = DocumentIdAllocator::sequential_for_document(&state.doc) else {
         return false;
     };
@@ -424,11 +485,7 @@ pub fn set_kind(state: &mut EditorState, choice: EffectInspectorKind) -> bool {
         return false;
     };
     let before = state.snapshot_for_history();
-    let command = EditorCommand::SetEffectKind {
-        node_id: owner.target.node.clone(),
-        index,
-        kind: choice,
-    };
+    let command = command(owner.target.node.clone(), index);
     if !matches!(
         state.apply_with_allocator(command, &mut allocator),
         Ok(true)
@@ -437,12 +494,19 @@ pub fn set_kind(state: &mut EditorState, choice: EffectInspectorKind) -> bool {
     }
     let index = owner.target.index;
     clear_card_drafts(state, index);
-    if state.editor_ui.focused_ascii_effect(&owner.target.node) == Some(index) {
+    if matches!(&edit, EffectInspectorEdit::Kind { .. })
+        && state.editor_ui.focused_ascii_effect(&owner.target.node) == Some(index)
+    {
         state.dismiss_ascii_effect_inspector();
     }
     state.history_push_past(before);
-    let edge = EffectKindChange::new(owner, from, choice, state.document_revision());
-    state.history.past.back_mut().unwrap().effect_kind_change = Some(edge);
+    let edge = EffectInspectorChange::new(owner, edit, state.document_revision());
+    state
+        .history
+        .past
+        .back_mut()
+        .unwrap()
+        .effect_inspector_change = Some(edge);
     bind(state, index);
     true
 }
@@ -479,3 +543,7 @@ pub fn set_visible(state: &mut EditorState, effect: usize, value: bool) -> bool 
 #[cfg(test)]
 #[path = "inner_shadow_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "inner_shadow_blend_tests.rs"]
+mod blend_tests;

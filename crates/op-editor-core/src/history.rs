@@ -77,8 +77,8 @@ pub struct EditorSnapshot {
     /// latch, so undo / redo must restore it alongside the document snapshot.
     pub preserve_authored_geometry: bool,
     pub(crate) workspace_directions: Option<WorkspaceDirectionsSnapshot>,
-    /// Present only on an inspected kind-conversion edge, not on general snapshots.
-    pub(crate) effect_kind_change: Option<crate::inner_shadow::EffectKindChange>,
+    /// Present only on an inspected kind or blend edge, not on general snapshots.
+    pub(crate) effect_inspector_change: Option<crate::inner_shadow::EffectInspectorChange>,
     /// Document revision at snapshot time. Restoring it lets undo back
     /// to a saved snapshot clear the dirty marker naturally.
     pub revision: u64,
@@ -164,7 +164,7 @@ impl EditorState {
             stroke_refs: self.ui.variables.stroke_refs.clone(),
             preserve_authored_geometry: self.editor_ui.preserve_authored_geometry,
             workspace_directions: self.capture_workspace_directions(anchor),
-            effect_kind_change: None,
+            effect_inspector_change: None,
             revision: self.revision,
         }
     }
@@ -274,8 +274,8 @@ impl EditorState {
         let inspector = crate::inner_shadow::history_index(self, &destination);
         let mut current = self.snapshot_for_history_with_anchor(Some(&destination));
         current
-            .effect_kind_change
-            .clone_from(&destination.effect_kind_change);
+            .effect_inspector_change
+            .clone_from(&destination.effect_inspector_change);
         self.restore(destination);
         if let Some(index) = inspector {
             crate::inner_shadow::bind(self, index);

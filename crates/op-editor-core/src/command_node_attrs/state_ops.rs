@@ -24,7 +24,9 @@ use crate::pen_node_ext::PenNodeExt;
 use crate::state::EditorState;
 use crate::walkers::find_node_mut;
 use jian_ops_schema::node::{BoolOrExpression, FontWeight, PenNode, TextContent};
-use jian_ops_schema::style::{BlurBody, PenEffect, PenStroke, ShadowBody, StrokeThickness};
+use jian_ops_schema::style::{
+    BlendMode, BlurBody, PenEffect, PenStroke, ShadowBody, StrokeThickness,
+};
 
 impl EditorState {
     /// `SetNodeRotation` — write rotation (degrees) on a node.
@@ -515,16 +517,17 @@ impl EditorState {
         true
     }
 
+    fn can_write_indexed_effect(&self, node_id: &NodeId) -> bool {
+        node_id.is_real() && self.is_editable(node_id) && inner_shadow::effect_edits_allowed(self)
+    }
+
     pub(crate) fn cmd_set_effect_kind(
         &mut self,
         node_id: &NodeId,
         index: u32,
         kind: EffectInspectorKind,
     ) -> bool {
-        if !node_id.is_real()
-            || !self.is_editable(node_id)
-            || !inner_shadow::effect_edits_allowed(self)
-        {
+        if !self.can_write_indexed_effect(node_id) {
             return false;
         }
         let Some(node) = find_node_mut(self.active_children_mut(), node_id) else {
@@ -541,6 +544,29 @@ impl EditorState {
             return false;
         };
         *effect = next;
+        true
+    }
+
+    pub(crate) fn cmd_set_effect_blend_mode(
+        &mut self,
+        node_id: &NodeId,
+        index: u32,
+        mode: BlendMode,
+    ) -> bool {
+        if !self.can_write_indexed_effect(node_id) {
+            return false;
+        }
+        let Some(PenEffect::Shadow(shadow)) = find_node_mut(self.active_children_mut(), node_id)
+            .and_then(node_effects_slot)
+            .and_then(Option::as_mut)
+            .and_then(|effects| effects.get_mut(index as usize))
+        else {
+            return false;
+        };
+        if inner_shadow::same_blend_mode(shadow.blend_mode.as_ref(), &mode) {
+            return false;
+        }
+        shadow.blend_mode = inner_shadow::sparse_blend_mode(mode);
         true
     }
 

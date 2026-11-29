@@ -635,7 +635,7 @@ mod tests {
             stroke_refs: std::collections::HashMap::new(),
             preserve_authored_geometry: false,
             workspace_directions: None,
-            effect_kind_change: None,
+            effect_inspector_change: None,
             revision: s.revision,
         });
         s.ui.pen_in_progress = Some(crate::NodeId::new("n7"));

@@ -21,6 +21,7 @@
 use crate::node_id::NodeId;
 use crate::walkers::ReorderDirection;
 use jian_ops_schema::node::PenNode;
+use jian_ops_schema::style::BlendMode;
 use jian_ops_schema::variable::VariableDefinition;
 use jian_ops_schema::DesignMdSpec;
 use std::collections::BTreeMap;
@@ -457,6 +458,12 @@ pub enum EditorCommand {
         node_id: NodeId,
         index: u32,
         kind: crate::inner_shadow::EffectInspectorKind,
+    },
+    /// Set only the blend of the shadow at `index` (Inner or Drop).
+    SetEffectBlendMode {
+        node_id: NodeId,
+        index: u32,
+        mode: BlendMode,
     },
     /// Set one scalar parameter of the effect at `index` on a node.
     SetEffectParam {
