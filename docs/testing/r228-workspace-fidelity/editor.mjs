@@ -228,9 +228,9 @@ async function commentView(ui,out,name) {
   return result;
 }
 
-async function editWidth(ui,id,name,value,out) {
+async function editWidth(ui,id,control,value,out) {
   const {b,click,find}=ui;
-  await click(name,'treeitem');
+  await click(control,'treeitem');
   await until(async()=>(await ui.selection()).selectedIds?.includes(id),'selection of '+id);
   const pane=await find(2000);
   await photo(b,out,id+'-inspector');
@@ -249,11 +249,14 @@ async function editWidth(ui,id,name,value,out) {
 }
 
 export async function exerciseEditor(lab,file,seed) {
-  const {out,hashes}=lab;
+  const {out,hashes,frontDrop}=lab;
   const placed=await withManaged(lab,file,'editor',base=>recordChrome(async b=>{
     const ui=await mounted(b,base,hashes);
     const baseline=await ui.doc();
     const fixture=auditFixture(baseline);
+    // New instances share the origin's visible name. Retain the origin's
+    // stable Layers control before the placement adds another row with it.
+    const sourceControl=(await ui.find(primary,'treeitem')).id;
     const initial=await commentView(ui,out,'editable-chat-comments');
     const proof=paintProof(initial.shot,initial.area);
     await ui.tab(1013);
@@ -285,21 +288,36 @@ export async function exerciseEditor(lab,file,seed) {
       return {ref,changed};
     };
 
-    // R223 appends a drop behind all roots if there is no selection.
-    // Over a board this can hide the new Ref even though the marker works.
-    const hidden=await drop(command);
-    const hiddenPhoto=await photo(b,out,'editable-drop-behind-board');
-    assert.equal(buttonInk(hiddenPhoto,initial.area,[hidden.ref.x,hidden.ref.y],style.blue),null);
-    assert.equal(roots(await ui.doc()).at(-1).id,hidden.ref.id);
+    const first=await drop(command,frontDrop?'editable-drop-marker':undefined);
+    const initialPlacement=await photo(b,out,frontDrop?'editable-no-selection-placed':'editable-drop-behind-board');
+    const ink=buttonInk(initialPlacement,initial.area,[first.ref.x,first.ref.y],style.blue);
+    const place=roots(await ui.doc());
+    if(frontDrop) {
+      assert(ink,'the physical drop must visibly paint the retained Ref above the board');
+      assert.equal(place[0].id,first.ref.id);
+      assert.deepEqual(place.slice(1),roots(baseline),'the other children retain their relative order');
+    } else {
+      assert.equal(ink,null,'historical R223 result, not the repaired expectation');
+      assert.equal(place.at(-1).id,first.ref.id);
+    }
     const mod=await b.js('navigator.platform.includes("Mac") ? 4 : 2');
     await b.key('z','KeyZ',mod);
-    await until(async()=>!editableLink(await ui.doc(),hidden.ref.id),'one Undo removes the hidden drop');
+    await until(async()=>!editableLink(await ui.doc(),first.ref.id),'one Undo removes the drop');
+    assert.deepEqual((await ui.doc()).pages,baseline.pages);
 
-    await ui.tab(1011);
-    await ui.click(overview,'treeitem');
-    await until(async()=>(await ui.selection()).selectedIds?.includes('rd-board'),'real board anchor');
-    await ui.tab(1013);
-    const {ref,changed}=await drop(await ui.find('Insert instance: '+primary,'button'),'editable-drop-marker');
+    let placement=first;
+    if(frontDrop) {
+      await b.key('z','KeyZ',mod|8);
+      await until(async()=>roots(await ui.doc())[0]?.id===first.ref.id,'one Redo restores frontmost authored Ref');
+      assert.deepEqual(editableLink(await ui.doc(),first.ref.id),first.ref);
+    } else {
+      await ui.tab(1011);
+      await ui.click(overview,'treeitem');
+      await until(async()=>(await ui.selection()).selectedIds?.includes('rd-board'),'real board anchor');
+      await ui.tab(1013);
+      placement=await drop(await ui.find('Insert instance: '+primary,'button'),'editable-drop-marker');
+    }
+    const {ref,changed}=placement;
     const coords=[ref.x,ref.y];
     const dropped=await photo(b,out,'editable-placed');
     const inheritedBefore=buttonWidth(dropped,initial.area,coords,style.blue);
@@ -314,7 +332,7 @@ export async function exerciseEditor(lab,file,seed) {
       return selectedSource(d,'rd-button-override')?.width===bench.overrideWidth;
     },'instance-only width override is not a detached frame',10000);
     assert.equal(byId(await ui.doc(),'rd-button').width,bench.sourceWidth);
-    await editWidth(ui,'rd-button',primary,bench.sourceEditedWidth,out);
+    await editWidth(ui,'rd-button',sourceControl,bench.sourceEditedWidth,out);
     const live=await until(async()=>{
       const d=await ui.doc();
       return byId(d,'rd-button').width===bench.sourceEditedWidth&&d;
@@ -345,7 +363,8 @@ export async function exerciseEditor(lab,file,seed) {
     return {browser:(await b.cdp('Browser.getVersion')).product,
       fixture,layout:initial.layout,board:initial.area,paint:proof,ref,
       drop:{screen:aim,document:coords,changedMarkerDevicePixels:changed},
-      noSelectionDrop:{refWasLastRoot:true,paintedFill:false,realUndoRestored:true},
+      noSelectionDrop:{refWasFirstRoot:frontDrop,refWasLastRoot:!frontDrop,paintedFill:!!ink,
+        realUndoRestored:true,realRedoRestored:frontDrop},
       override:{values:byId(live,'rd-button-override').descendants,
         sourceWidth:bench.sourceEditedWidth,inheritedBefore,inheritedAfter,instanceWidth},
       saveHttp:200,savedSha256:sha(saved)};

@@ -1,7 +1,7 @@
 # R228 · Workspace fidelity at 40%
 
 **Highest unresolved visual difference.** The Pen reference shows Chat and
-its composer in the same workspace as the short reviewer rail. R223 opens
+its composer in the same workspace as the short read-only rail. R223 opens
 Chat and Comments on the editable canvas, which still has drawing tools.
 Its authenticated reviewer has the correct short rail but replaces Chat
 with Snapshot details and an access card. These are two verified OpenPencil
@@ -31,8 +31,9 @@ The reviewer’s 40% applies to a published 788 × 1440 raster. Its pictured
 artwork scale parity. Pen's multiple files, account state, origin edit,
 drag and override workflow, permission transition and reviewer actions
 were not replayed. The [Pen toolbar evidence](../workspace-layout-reference/pen-toolbar-mode.md)
-explains the short rail but does not identify how the captured file got
-its permissions. This is not a Pen import, native-window or live
+explains the short rail. [The R235 follow-up](../r235-pen-bundled-mode.md)
+matches the artwork to the bundled HeroUI kit and distinguishes that mode
+from published review. This is not a Pen import, native-window or live
 collaboration comparison.
 
 ## Editable witness
@@ -57,7 +58,7 @@ measured fill from 72 to 93 CSS px. The purple override stayed distinct at
 reopened the same saved file, recovered both relationships and painted
 the 93 and 106 px fills again.
 
-There is also an insertion caveat in this exact build. With no selection,
+There is also an insertion caveat in the historical R223 build. With no selection,
 the same drop appended the new ref **behind the board**. The link existed,
 but its fill was hidden. One Undo removed it. Selecting the board before
 the second drop made it visible. No corresponding Pen drop was observed.
@@ -66,6 +67,27 @@ The separate Owner profile published that saved page (201). The Viewer
 could not download the source (403) or arm a drawing tool. A real pinned
 comment returned 201 while both the published PNG and owner document
 remained unchanged.
+
+## R233 front-drop candidate
+
+With no active selection, component insertion now places the root ref at
+the front of the page. With a selection, it still inserts above the selected
+root. Generic shape placement is unchanged. A regression using Release desk
+fails against the old implementation and passes for both anchor cases.
+
+At the same 1280 × 1130 viewport, DPR 2 and 40% zoom, a trusted drag at
+(832, 987) paints the ref above the board without selecting the board first.
+One Undo removes it and one Redo restores its pixels. The inherited fill
+grows from 72 to 93 CSS px, while the independent override remains 106 px.
+File → Save returns 200, then a fresh daemon and profile paint 93 and 106
+CSS px again. Independent Viewer feedback remains authorized and does not
+modify the published raster or the source. [Candidate receipt](front-drop.json).
+
+The same Wasm and daemon also passed [R220 linked libraries](../r220-linked-web/README.md#front-order-regression)
+and [R221 prototype links](../r221-prototype-link/README.md#same-candidate-regression).
+The candidate had zero `env.*` imports but missed the 6 MiB gzip limit by
+83,982 bytes. It did not replace the stable preview. This is a placement
+and persistence fix, not the bundled Pen layout described above.
 
 ## Disposable replay
 
@@ -81,6 +103,12 @@ dynamic loopback listeners and a copy of the checked-in fixture. The
 replay verifies served Wasm, JS and CanvasKit bytes and checks the parent
 artifacts again at exit. No Cargo, package changes, external browser
 delivery, stable preview participation or user document writes.
+
+For the front-drop assertion, set `OPENPENCIL_R228_FRONT_DROP=1` and
+`OPENPENCIL_R228_EXPECT_WASM` to the exact candidate SHA-256, and pass its
+package path and daemon as positional arguments. Set `OPENPENCIL_R228_OUTPUT`
+for a separate output directory. The candidate captures
+`editable-no-selection-placed.png` instead of the historical hidden drop.
 
 All generated evidence stays in `target/r228-workspace-fidelity`,
 including `editable-chat-comments.png`, `editable-drop-behind-board.png`,

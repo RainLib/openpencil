@@ -21,6 +21,7 @@ const repo = fileURLToPath(new URL('../../../', import.meta.url));
 const bundle = await realpath(packageDir);
 const daemon = await realpath(server || process.env.OPENPENCIL_REPLAY_DAEMON);
 const out = resolve(output);
+const requireFront = process.env.OPENPENCIL_EXPECT_FRONT_REF === '1';
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const wasm = sha(await readFile(join(bundle, 'op_host_web_bg.wasm')));
 const name = 'Saffron sibling badge';
@@ -181,6 +182,7 @@ async function lane(project, file, size, run) {
       await b.click(mid(row.box));
       const ref = await until(async()=>editorRoots((await document()).document)
         .find(row=>row.type==='ref' && row.ref===target),'daemon receives actual authored ref',10000);
+      if (requireFront) assert.equal(editorRoots((await document()).document)[0].id,ref.id);
       assert.equal(ref.name,name);
       assert.equal(ref.children,undefined);
       await b.stable();
@@ -201,6 +203,11 @@ function verifyWrite(opened, written, ref, imports) {
   const rows=nativeRoots(after);
   const index=rows.findIndex(row=>row.id===ref.id);
   assert(index>=0, 'the native Pen file contains the browser-inserted ID');
+  if (requireFront) {
+    // This native Pen format stores siblings from back to front, unlike
+    // the canonical editor projection the replay checks before Save.
+    assert.equal(index,rows.length-1,'the frontmost insertion survives the native byte splice');
+  }
   const [inserted]=rows.splice(index,1);
   assert.equal(inserted.type,'ref');
   assert.equal(inserted.ref,ref.ref);
@@ -233,6 +240,7 @@ for (const size of [[1298,900],[820,760]]) {
       await ui.find(name,'treeitem');
       const coldNode=editorRoots((await ui.document()).document).find(row=>row.id===placed.ref.id);
       assert.deepEqual(coldNode,placed.ref);
+      if (requireFront) assert.equal(editorRoots((await ui.document()).document)[0].id,placed.ref.id);
       assert.equal(sha(await readFile(file)),placed.saved);
       return {rendered:await ui.paint(size[0]+'-cold'),sha:sha(await readFile(file))};
     });

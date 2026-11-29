@@ -122,18 +122,21 @@ impl EditorState {
     /// appending at the page root (back) when nothing is selected. Callers
     /// select the new node afterwards.
     pub(crate) fn insert_node_above_selection(&mut self, node: PenNode) {
-        let sel = self.selection.anchor.clone();
-        if sel.is_real() {
-            if let Some(idx) = self
-                .active_children()
-                .iter()
-                .position(|n| crate::walkers::descendant_contains(n, &sel))
-            {
-                self.active_children_mut().insert(idx, node);
-                return;
-            }
+        if let Some(idx) = self.selection_root_index() {
+            self.active_children_mut().insert(idx, node);
+        } else {
+            self.active_children_mut().push(node);
         }
-        self.active_children_mut().push(node);
+    }
+
+    pub(crate) fn selection_root_index(&self) -> Option<usize> {
+        let sel = &self.selection.anchor;
+        if !sel.is_real() {
+            return None;
+        }
+        self.active_children()
+            .iter()
+            .position(|node| crate::walkers::descendant_contains(node, sel))
     }
 
     /// Insert an Image node centred on the current viewport with a

@@ -11,11 +11,11 @@ import {encode,makeFixture} from './fixture.mjs';
 import {measureReference,originalReference,view} from './raster.mjs';
 import {exerciseReviewer} from './reviewer.mjs';
 
-const parent='/Users/will/orca/workspaces/openpencil/feat-对齐pen.dev';
-const [pkg=join(parent,'target/pen-alignment-workspace/r205-preview/pkg'),
-  binary=join(parent,'target/debug/op-host-web-server'),reference=originalReference]=process.argv.slice(2);
 const repo=fileURLToPath(new URL('../../../',import.meta.url));
-const out=join(repo,'target/r228-workspace-fidelity');
+const [pkg=join(repo,'target/pen-alignment-workspace/r205-preview/pkg'),
+  binary=join(repo,'target/debug/op-host-web-server'),reference=originalReference]=process.argv.slice(2);
+const frontDrop=process.env.OPENPENCIL_R228_FRONT_DROP==='1';
+const out=process.env.OPENPENCIL_R228_OUTPUT??join(repo,'target/r228-workspace-fidelity');
 const kit=join(repo,'crates/op-host-web/assets/canvaskit');
 const bundle=await realpath(pkg),server=await realpath(binary);
 
@@ -33,8 +33,10 @@ async function artifactHashes() {
     .map(async([name,path])=>[name,await hashFile(path)])));
 }
 const hashes=await artifactHashes();
-assert.equal(hashes.wasm,'610dfdd6bf58f46892d4c14f295ca433535f92de9326b49789fba7e750246745',
-  'the immutable R223 bundle named in the comparison');
+const expected=frontDrop?process.env.OPENPENCIL_R228_EXPECT_WASM:
+  '610dfdd6bf58f46892d4c14f295ca433535f92de9326b49789fba7e750246745';
+assert(/^[a-f0-9]{64}$/.test(expected??''),'front-drop mode needs a pinned candidate SHA-256');
+assert.equal(hashes.wasm,expected,'must exercise the exact package named in the comparison');
 const fixture=new URL('release-desk.op',import.meta.url);
 const seed=await readFile(fixture);
 assert.equal(seed.toString(),encode(makeFixture()),'committed editable fixture matches generator');
@@ -45,7 +47,7 @@ try {
   const file=join(scratch,'release-desk.op');
   await writeFile(file,seed,{flag:'wx'});
   const initialSha256=await hashFile(file);
-  const lab={repo,out,scratch,bundle,server,hashes};
+  const lab={repo,out,scratch,bundle,server,hashes,frontDrop};
   const pen=await measureReference(reference);
   const editor=await exerciseEditor(lab,file,seed);
   console.log('Verified the editable 40% canvas, real ref, override and cold reopen');

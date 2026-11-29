@@ -99,3 +99,13 @@ These checks used the release Rust output before the final Binaryen
 optimization. This candidate did not meet the existing 6 MiB package
 limit, was not promoted to the stable preview, and does not establish
 public static Web or cloud library support. [Actual replay](candidate.json).
+
+## Front-order regression
+
+On the R233 candidate the same two widths also passed with
+`OPENPENCIL_EXPECT_FRONT_REF=1`. This verifies the new instance is
+frontmost in the canonical browser snapshot before Save and after cold
+open. The same ref is last in the native Pen 2.26 child array, whose order
+is reversed. Add, Locate, the alias, original precision, and sibling bytes
+are still checked. This candidate also exceeds the release gzip limit and
+has not been promoted. [Same-package receipt](../r228-workspace-fidelity/front-drop.json).

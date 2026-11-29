@@ -27,8 +27,9 @@ impl EditorState {
     }
 
     /// Place a linked instance at a document-space centre on the active page.
-    /// The root is free-positioned, even when the current selection is nested
-    /// in the source or in an auto-layout frame. One insertion, one snapshot.
+    /// The root is free-positioned, above its selected root anchor when
+    /// there is one. Otherwise it is in front, so an existing board never
+    /// hides an unanchored placement. One insertion, one snapshot.
     pub fn insert_component_ref_at(
         &mut self,
         component_id: &NodeId,
@@ -87,7 +88,10 @@ impl EditorState {
             route: None,
         });
         let before = self.snapshot_for_history();
-        self.insert_node_above_selection(node);
+        // With no root anchor, the page's first child paints last. This
+        // differs from generic insertion's append-behind fallback.
+        let index = self.selection_root_index().unwrap_or(0);
+        self.active_children_mut().insert(index, node);
         self.set_single_selection(id.clone());
         self.history_push_past(before);
         Some(id)
@@ -145,6 +149,44 @@ mod tests {
         assert!(!state.undo());
         assert!(state.redo());
         assert_eq!(state.active_children(), reopened.active_children());
+    }
+
+    #[test]
+    fn placed_instances_paint_in_front_of_an_existing_board_without_a_selection() {
+        let seed = include_str!("../../../docs/testing/r228-workspace-fidelity/release-desk.op");
+        for anchor in [None, Some("rd-board")] {
+            let mut state =
+                EditorState::from_document(jian_ops_schema::load_str(seed).unwrap().value);
+            if let Some(anchor) = anchor {
+                state.set_single_selection(NodeId::new(anchor));
+            }
+            let baseline = state.doc.clone();
+            let initial_roots = state.active_children().to_vec();
+            let component = NodeId::new("rd-button");
+            let id = state
+                .insert_component_ref_at(&component, Point2D::new(932.5, 2210.0))
+                .unwrap();
+            let expected = anchor.map_or(0, |anchor| {
+                initial_roots
+                    .iter()
+                    .position(|root| root.id_str() == anchor)
+                    .unwrap()
+            });
+            let PenNode::Ref(reference) = &state.active_children()[expected] else {
+                panic!("the real placed instance must sit in front of the board");
+            };
+            assert_eq!(reference.base.id, id.as_str());
+            assert_eq!(reference.target, component.as_str());
+            assert!(reference.children.is_none() && reference.descendants.is_none());
+            let mut remaining = state.active_children().to_vec();
+            remaining.remove(expected);
+            assert_eq!(remaining, initial_roots);
+            assert_eq!(state.selection.anchor, id);
+            assert!(state.undo());
+            assert_eq!(state.doc, baseline);
+            assert!(state.redo());
+            assert_eq!(state.active_children()[expected].id_str(), id.as_str());
+        }
     }
 
     #[test]

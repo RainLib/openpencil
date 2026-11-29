@@ -1,0 +1,152 @@
+{
+  "artifacts": {
+    "wasm": "92854998166ca0c2028495f6cd528573926ba0fb40de157a44582e699b0c0e2b",
+    "js": "da86b8ede4ab519b24f25f6ac93127f4a52337e00a1cef01388fd51a1104ba8a",
+    "server": "b7c18005a52a5b592a1da9b97a7735c110aff2a75dd8c1638f42c26b59a62b26",
+    "skiaWasm": "2abfa191f92f0aee6e0c8e3ff9612294a7721a40761216867c1c059e7993c9d3"
+  },
+  "releaseGate": {
+    "envImports": 0,
+    "gzipBytes": 6375438,
+    "limitBytes": 6291456,
+    "excessBytes": 83982,
+    "promoted": false
+  },
+  "rustSuites": {
+    "editorCore": 4,
+    "loader": 1,
+    "hostServices": 16
+  },
+  "workspace": {
+    "viewport": [
+      1280,
+      1130,
+      2
+    ],
+    "zoom": "40%",
+    "fixtureSha256": "c7a0ad23e004ffc69cf43f71ba2f997c5c3280b3c5d3df62098a7d7bbb0265cd",
+    "ref": {
+      "type": "ref",
+      "id": "n1",
+      "name": "Button / Release action",
+      "x": 840.5,
+      "y": 2190,
+      "ref": "rd-button"
+    },
+    "drop": {
+      "screen": [
+        832,
+        987
+      ],
+      "document": [
+        840.5,
+        2190
+      ],
+      "changedMarkerDevicePixels": 1984
+    },
+    "noSelection": {
+      "refWasFirstRoot": true,
+      "refWasLastRoot": false,
+      "paintedFill": true,
+      "realUndoRestored": true,
+      "realRedoRestored": true
+    },
+    "inheritedFillCssPx": [
+      72,
+      93
+    ],
+    "overrideFillCssPx": 106,
+    "saveHttp": 200,
+    "cold": {
+      "freshDaemonAndProfile": true,
+      "refId": "n1",
+      "zoom": "40%",
+      "inherited": 93,
+      "instance": 106
+    },
+    "reviewer": {
+      "publishHttp": 201,
+      "downloadHttp": 403,
+      "commentHttp": 201,
+      "drawingShortcutIgnored": true,
+      "unchangedEditableDocument": true,
+      "unchangedPublishedRasterSha256": "4acd26f1ffc4c3ecb0e5e393afc575fb4d328cadc8d0611f924b28fc7bc42aec"
+    }
+  },
+  "linkedLibraries": {
+    "canonicalFrontAndNativeReverseVerified": true,
+    "viewportSamples": [
+      {
+        "size": [
+          1298,
+          900
+        ],
+        "placedFillSamples": 11087,
+        "coldFillSamples": 11468
+      },
+      {
+        "size": [
+          820,
+          760
+        ],
+        "placedFillSamples": 4315,
+        "coldFillSamples": 11468
+      }
+    ],
+    "relocatedUri": "moved/sibling.lib.pen",
+    "relocatedRef": "lib:badge",
+    "relocatedColdFillSamples": 11468
+  },
+  "prototype": [
+    {
+      "viewport": [
+        1100,
+        760,
+        2
+      ],
+      "selectionCases": [
+        "empty-drop",
+        "escape-drop",
+        "wrong-drop",
+        "neutral-capture-cancel"
+      ],
+      "saveHttp": 200,
+      "saveSha256": "9ee42c9a91ba6156176bdfc71b764b9603b965df4cfdeceb89bce644d8c5227c",
+      "play": [
+        "A",
+        "B",
+        "A"
+      ],
+      "coldPlay": [
+        "A",
+        "B",
+        "A"
+      ]
+    },
+    {
+      "viewport": [
+        760,
+        760,
+        2
+      ],
+      "selectionCases": [
+        "empty-drop",
+        "escape-drop",
+        "wrong-drop",
+        "neutral-capture-cancel"
+      ],
+      "saveHttp": 200,
+      "saveSha256": "9ee42c9a91ba6156176bdfc71b764b9603b965df4cfdeceb89bce644d8c5227c",
+      "play": [
+        "A",
+        "B",
+        "A"
+      ],
+      "coldPlay": [
+        "A",
+        "B",
+        "A"
+      ]
+    }
+  ]
+}

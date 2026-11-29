@@ -86,3 +86,14 @@ this fix and passed along with the four existing selection/save tests.
 The browser evidence is for the original candidate daemon, before that
 isolated server fix, not for a newly promoted release. The existing release
 size gate and stable 4336 preview are unchanged.
+
+## Same-candidate regression
+
+The R233 replay ran both widths again with the rebuilt daemon including
+the selection mirror fix. Both widths verified the same selected source
+after the four canceled or invalid attempts, painted the saved link,
+saved identical bytes with HTTP 200, then replayed A → B → A in new
+profiles. This checks the regular browser workflow with the fix present.
+The single coalesced mutation is still covered by the dedicated server
+regression above, since this browser replay deliberately waits for page
+selection to reach the daemon. [Same-package receipt](../r228-workspace-fidelity/front-drop.json).
