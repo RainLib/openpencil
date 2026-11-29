@@ -41,12 +41,16 @@ overrides. Other cases cover source refresh, tab and Home switching,
 missing libraries and file conflicts.
 
 Sixteen format tests, four native file-service tests and thirteen desktop
-tab tests passed. The previous executable opened the consumer by
-command-line argument into one macOS document tab without touching the
-three files. Before this change the real macOS Components list showed
-only the local `card`. The Mac was locked before the new window replay,
-so interaction evidence for these new controls comes from the desktop
-host tests, not a full-size macOS screenshot. [Previous startup receipt](linked-pen-native-receipt.json).
+tab tests passed for the existing-library flow. A fresh macOS window
+then showed both library rows and their separately named cards. Native
+accessibility actions inserted both, opened the real File menu and
+saved `consumer.pen`. Before Save, none of the three files changed.
+After Save only the consumer changed, with two refs. On a cold launch
+both cards appeared in Layers and the saved bytes were unchanged.
+The background capture was only 133 × 154, so this verifies native
+interactions, not full-size pixel parity or system pointer dragging.
+[macOS interaction receipt](linked-pen-native-interaction.json) ·
+[previous startup receipt](linked-pen-native-receipt.json).
 
 The sources are local and consumer-relative. This works with files that
 already declare links. Creating a new link with Libraries +, relinking
