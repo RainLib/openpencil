@@ -24,11 +24,16 @@ rejects changes outside the supported fields rather than losing them.
 
 Desktop router tests cover Open, Save, Reopen, source refresh, tab and Home
 switching, and source or consumer paths that cannot safely be written.
-This is verification through the native host and its actual layout scene,
-not a full-size macOS screenshot comparison. The library source is local
-and consumer-relative. The current support does not include Save As,
-relinking or file watching, library browsing across files, Web authoring
-of those consumers, or faithful Preview/export/share of the linked scene.
+The seven linked cases and five existing document tab cases passed. The
+actual executable also opened the consumer by command-line argument into
+one macOS document tab, without changing any of the three `.pen` files.
+[Native startup receipt](linked-pen-native-receipt.json).
+
+This verifies the native host and its actual layout scene, not a full-size
+macOS screenshot comparison. The library source is local and
+consumer-relative. The current support does not include Save As, relinking
+or file watching, library browsing across files, Web authoring of those
+consumers, or faithful Preview/export/share of the linked scene.
 
 To try it with a spare copy, copy the entire
 `crates/op-pen-loader/fixtures/linked-pen/` directory and open its

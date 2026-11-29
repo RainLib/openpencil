@@ -59,3 +59,13 @@ node docs/testing/workspace-layout-reference/verify-chat-header.mjs \
 The original Pen document, native window controls, pinned composer footer
 and external component libraries are outside this replay. The editable
 sample is an OpenPencil design with genuine local component sources.
+
+The full Web host suite passed 880 tests. The native full host suite had
+1,109 passing, two ignored and the same 15 failing cases reproduced on
+the pre-header comparison commit `e2b7bca78`. Two tests that pressed
+old transcript coordinates were updated to locate the actual rendered
+Apply and hover targets. Both hosts passed those cases after the update.
+
+After the linked Pen changes, the separate staging Wasm measured 6,277,897
+gzip bytes and zero `env.*` imports. It passed the same two-width Chat and
+template replay. The already-running 4330 preview was kept unchanged.
