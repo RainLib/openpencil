@@ -3,7 +3,8 @@
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-use op_editor_core::{EditorState, LeftPanelTab, NodeId, PenNodeExt};
+use op_editor_core::editor_ui_state::left_assets::ComponentOrigin;
+use op_editor_core::{EditorState, LeftPanelTab, PenNodeExt};
 
 use super::{draw_icon, Icon, PaintCx};
 use super::{host_canvas_geometry, sidebar_navigation_chrome as chrome, slides_panel_flow};
@@ -13,6 +14,8 @@ mod input;
 pub use input::{
     blur_pointer, host_action, host_hover, host_key, host_press, host_release, scroll, text,
 };
+#[cfg(not(target_arch = "wasm32"))]
+mod linked;
 mod placement;
 pub use placement::{paint_drop_target, track_component_placement};
 mod semantic;
@@ -65,7 +68,9 @@ fn t(state: &EditorState, key: &'static str) -> &'static str {
 enum Item {
     Heading,
     Caption,
-    Origin(NodeId),
+    Origin(ComponentOrigin),
+    #[cfg(not(target_arch = "wasm32"))]
+    LinkedLibrary(String),
     Kit(String),
     Browse,
     Import,
@@ -77,7 +82,11 @@ impl Item {
             Self::Heading | Self::Caption => return None,
             Self::Browse => BROWSE_ID,
             Self::Import => IMPORT_ID,
-            Self::Origin(id) => row_id(false, id.as_str()),
+            Self::Origin(ComponentOrigin::Document(id)) => row_id(false, id.as_str()),
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Origin(ComponentOrigin::Linked(target)) => linked::row_id(false, target),
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::LinkedLibrary(_) => return None,
             Self::Kit(id) => row_id(true, id),
         })
     }
@@ -86,6 +95,8 @@ impl Item {
         Some(match self {
             Self::Heading | Self::Caption => return None,
             Self::Browse | Self::Kit(_) => Icon::Library,
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::LinkedLibrary(_) => Icon::Library,
             Self::Import => Icon::Upload,
             Self::Origin(_) => Icon::Component,
         })
@@ -224,21 +235,30 @@ impl Panel {
                 .cmp(&right.2)
                 .then_with(|| left.0.as_str().cmp(right.0.as_str()))
         });
-        self.push(Item::Heading, t(state, "leftAssets.document"), None);
-        if origins.is_empty() {
-            let key = if query.is_empty() {
-                "leftAssets.noOrigins"
-            } else {
-                "leftAssets.noMatches"
-            };
-            self.push(Item::Caption, t(state, key), None);
+        let start = self.rows.len();
+        if query.is_empty() || !origins.is_empty() {
+            self.push(Item::Heading, t(state, "leftAssets.document"), None);
+            if origins.is_empty() {
+                self.push(Item::Caption, t(state, "leftAssets.noOrigins"), None);
+            }
         }
         for (id, label, _) in origins {
-            self.push(Item::Origin(id.clone()), label, None);
+            self.push(
+                Item::Origin(ComponentOrigin::Document(id.clone())),
+                label,
+                None,
+            );
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        self.linked_components(state, &terms);
+        if self.rows.len() == start {
+            self.push(Item::Caption, t(state, "leftAssets.noMatches"), None);
         }
     }
 
     fn libraries(&mut self, state: &EditorState) {
+        #[cfg(not(target_arch = "wasm32"))]
+        self.linked_libraries(state);
         self.push(Item::Import, t(state, "leftAssets.import"), None);
         self.push(Item::Browse, t(state, "leftAssets.browse"), None);
         self.push(Item::Caption, t(state, "leftAssets.kitsAreCopies"), None);

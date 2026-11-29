@@ -1,4 +1,5 @@
 use super::*;
+use op_editor_core::NodeId;
 
 const FIXTURE: &str = include_str!("../../../../../docs/testing/fixtures/editor-left-assets.op");
 

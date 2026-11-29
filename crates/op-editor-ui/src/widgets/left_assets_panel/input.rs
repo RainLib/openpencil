@@ -11,11 +11,7 @@ use crate::widgets::editor_navigation_host::NavigationHost;
 
 fn reset_scope(state: &mut EditorState) {
     let scope = state.document_generation();
-    let ui = &mut state.editor_ui.left_assets;
-    if ui.scope != Some(scope) {
-        *ui = Default::default();
-        ui.scope = Some(scope);
-    }
+    state.editor_ui.left_assets.activate_scope(scope);
 }
 
 pub fn blur_pointer(state: &mut EditorState) -> bool {

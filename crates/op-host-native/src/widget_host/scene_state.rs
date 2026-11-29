@@ -28,12 +28,18 @@ impl WidgetHostNative {
     pub fn bind_linked_pen_projection(
         &mut self,
         project: impl Fn(&op_editor_core::EditorState) -> (Option<LinkedPenProjection>, bool) + 'static,
+        libraries: Vec<op_editor_core::editor_ui_state::left_assets::LinkedAssetLibrary>,
     ) {
+        let generation = self.editor_state.document_generation();
         self.linked_pen_projection = Some(LinkedPenProjectionSource {
-            generation: self.editor_state.document_generation(),
+            generation,
             project: Box::new(project),
             staged_unsupported_edit: false,
         });
+        self.editor_state
+            .editor_ui
+            .left_assets
+            .bind_linked(generation, libraries);
         self.scene_cache.invalidate();
         self.layout_transition = None;
         self.mark_dirty();
@@ -374,6 +380,7 @@ impl WidgetHostNative {
     ) -> op_editor_core::EditorState {
         self.drop_preview_runtime();
         self.linked_pen_projection = None;
+        state.editor_ui.left_assets.clear_linked();
         state.svg_generation.quiver_available = self.editor_state.svg_generation.quiver_available;
         state.editor_ui.editor_menus.layer_png_copy_available = self
             .editor_state
@@ -407,6 +414,7 @@ impl WidgetHostNative {
 
         self.drop_preview_runtime();
         self.linked_pen_projection = None;
+        self.editor_state.editor_ui.left_assets.clear_linked();
         // `replace_document` deliberately preserves editor chrome and app
         // preferences while clearing every document-scoped draft and stale id.
         self.editor_state.replace_document(document);
@@ -509,6 +517,7 @@ impl WidgetHostNative {
         self.linked_pen_projection = None;
         state.svg_generation.quiver_available = self.editor_state.svg_generation.quiver_available;
         let mut preserved = self.editor_state.editor_ui.clone();
+        preserved.left_assets.clear_linked();
         preserved
             .editor_navigation
             .browser_presentation

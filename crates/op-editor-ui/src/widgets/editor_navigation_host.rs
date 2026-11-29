@@ -41,7 +41,11 @@ pub trait NavigationHost {
     fn navigation_toolbar(&mut self, action: ToolbarAction);
     fn navigation_duplicate(&mut self);
     fn navigation_delete(&mut self);
-    fn navigation_insert_component_ref(&mut self, id: &op_editor_core::NodeId, center: Point2D);
+    fn navigation_insert_component_ref(
+        &mut self,
+        origin: &op_editor_core::editor_ui_state::left_assets::ComponentOrigin,
+        center: Point2D,
+    );
     fn navigation_document_epoch(&self) -> u64;
     fn navigation_component_drop_covered(&self, point: Point2D, w: f32, h: f32) -> bool;
     fn navigation_play(&mut self) -> bool;

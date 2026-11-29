@@ -40,6 +40,18 @@ pub fn extend(tree: &mut TreeUpdate, state: &EditorState, rail: Rect, now: u64) 
         controls.push((NodeId(SEARCH_ID), search));
     }
     for (row, rect) in panel.visible_rows() {
+        let top = rect.origin.y.max(panel.list.origin.y);
+        let bottom = (rect.origin.y + rect.size.y).min(panel.list.origin.y + panel.list.size.y);
+        let bounds = Rect::xywh(rect.origin.x, top, rect.size.x, bottom - top);
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Item::LinkedLibrary(alias) = &row.item {
+            let text = format!("{} · {}", row.title, row.detail.as_deref().unwrap_or(""));
+            controls.push((
+                NodeId(linked::row_id(true, alias)),
+                node(Role::Label, bounds, &text, false),
+            ));
+            continue;
+        }
         let Some(id) = row.item.id() else {
             continue;
         };
@@ -50,10 +62,13 @@ pub fn extend(tree: &mut TreeUpdate, state: &EditorState, rail: Rect, now: u64) 
             Item::Kit(_) => t(state, "leftAssets.browseKit").replace("{{name}}", &row.title),
             _ => row.title.clone(),
         };
-        let top = rect.origin.y.max(panel.list.origin.y);
-        let bottom = (rect.origin.y + rect.size.y).min(panel.list.origin.y + panel.list.size.y);
-        let bounds = Rect::xywh(rect.origin.x, top, rect.size.x, bottom - top);
-        controls.push((NodeId(id), node(Role::Button, bounds, &label, true)));
+        #[allow(unused_mut)]
+        let mut control = node(Role::Button, bounds, &label, true);
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Item::Origin(ComponentOrigin::Linked(target)) = &row.item {
+            control.set_description(target.as_str());
+        }
+        controls.push((NodeId(id), control));
     }
     let tab = state.editor_ui.slides_panel.tab;
     let labels = slides_panel_flow::tab_row_desc(state);

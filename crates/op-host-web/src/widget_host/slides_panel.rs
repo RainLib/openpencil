@@ -400,10 +400,17 @@ impl WidgetHost {
 
     pub(in crate::widget_host) fn insert_left_component_ref(
         &mut self,
-        id: &op_editor_core::NodeId,
+        origin: &op_editor_core::editor_ui_state::left_assets::ComponentOrigin,
         center: Point2D,
     ) {
-        self.editor_state.insert_component_ref_at(id, center);
+        use op_editor_core::editor_ui_state::left_assets::ComponentOrigin;
+        match origin {
+            ComponentOrigin::Document(id) => {
+                self.editor_state.insert_component_ref_at(id, center);
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            ComponentOrigin::Linked(_) => {}
+        }
     }
 }
 

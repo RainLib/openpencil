@@ -1,10 +1,10 @@
-//! A press on a document origin owns the pointer until release or cancellation.
+//! A press on a component origin owns the pointer until release or cancellation.
 
-use op_editor_core::editor_ui_state::left_assets::LeftAssetPress;
+use op_editor_core::editor_ui_state::left_assets::{ComponentOrigin, LeftAssetPress};
 use op_editor_core::editor_ui_state::slides_panel_state::SlidesReorderScope;
 use op_editor_core::{
     CollabDocumentMutation, CollabEditSource, CollabGateAction, CollabUnsupportedFeature,
-    EditorState, LeftPanelTab, NodeId,
+    EditorState, LeftPanelTab,
 };
 
 use super::{available, host_canvas_geometry, Panel};
@@ -51,7 +51,7 @@ pub fn track_component_placement(
 #[inline(never)]
 fn drop_center(
     host: &(impl NavigationHost + ?Sized),
-    origin: &NodeId,
+    origin: &ComponentOrigin,
     point: Point2D,
     (w, h): (f32, f32),
 ) -> Option<Point2D> {
@@ -59,7 +59,7 @@ fn drop_center(
     let center = host_canvas_geometry::canvas_doc_point(state, point.x, point.y, w, h)?;
     if !center.x.is_finite()
         || !center.y.is_finite()
-        || !state.components.is_document_backed(origin)
+        || !origin.is_available(state)
         || host.navigation_component_drop_covered(point, w, h)
         || AlignToolbar::for_canvas_region(
             host_canvas_geometry::usable_canvas_rect(state, w, h),

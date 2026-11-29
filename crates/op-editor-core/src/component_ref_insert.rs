@@ -2,10 +2,31 @@
 
 use jian_ops_schema::node::{PenNode, PenNodeBase, RefNode};
 
+use crate::editor_ui_state::left_assets::ComponentOrigin;
 use crate::render_backend::Point2D;
 use crate::{EditorState, IdAllocator, NodeId, PenNodeExt, SequentialIdAllocator};
 
 impl EditorState {
+    pub fn insert_component_origin_at(
+        &mut self,
+        origin: &ComponentOrigin,
+        center: Point2D,
+    ) -> Option<NodeId> {
+        match origin {
+            ComponentOrigin::Document(id) => self.insert_component_ref_at(id, center),
+            #[cfg(not(target_arch = "wasm32"))]
+            ComponentOrigin::Linked(target) => {
+                let asset = self
+                    .editor_ui
+                    .left_assets
+                    .linked_component(self.document_generation(), target)?;
+                let x = f64::from(center.x) - asset.width * 0.5;
+                let y = f64::from(center.y) - asset.height * 0.5;
+                self.place_component_ref(target, asset.name.clone(), x, y)
+            }
+        }
+    }
+
     /// Place a linked instance at a document-space centre on the active page.
     /// The root is free-positioned, even when the current selection is nested
     /// in the source or in an auto-layout frame. One insertion, one snapshot.
@@ -32,6 +53,19 @@ impl EditorState {
         let size = |extent: Option<f64>| extent.filter(|v| v.is_finite()).unwrap_or(0.0);
         let x = f64::from(center.x) - size(source.width_px()) * 0.5;
         let y = f64::from(center.y) - size(source.height_px()) * 0.5;
+        self.place_component_ref(component_id.as_str(), name, x, y)
+    }
+
+    fn place_component_ref(
+        &mut self,
+        target: &str,
+        name: String,
+        x: f64,
+        y: f64,
+    ) -> Option<NodeId> {
+        if !x.is_finite() || !y.is_finite() {
+            return None;
+        }
         let mut allocator = SequentialIdAllocator::for_document(&self.doc, 1).ok()?;
         let id = allocator.allocate(&mut self.collect_node_ids()).ok()?;
         let node = PenNode::Ref(RefNode {
@@ -42,7 +76,7 @@ impl EditorState {
                 y: Some(y),
                 ..Default::default()
             },
-            target: component_id.as_str().into(),
+            target: target.into(),
             descendants: None,
             children: None,
             state: None,
@@ -132,7 +166,8 @@ mod tests {
     #[test]
     fn inserted_refs_follow_cross_page_source_edits_except_their_own_overrides() {
         let fixture = include_str!("../../../docs/testing/fixtures/editor-left-assets.op");
-        let mut state = EditorState::from_document(jian_ops_schema::load_str(fixture).unwrap().value);
+        let mut state =
+            EditorState::from_document(jian_ops_schema::load_str(fixture).unwrap().value);
         let master = NodeId::new("primary-cta");
         let plain = state
             .insert_component_ref_at(&master, Point2D::new(200.0, 100.0))

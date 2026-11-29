@@ -19,7 +19,7 @@ impl DesktopApp {
             .active_linked_pen()
             .map(LinkedPenSession::canvas_projector)
         {
-            self.host.bind_linked_pen_projection(project);
+            self.host.bind_linked_pen_projection(project, Vec::new());
         }
     }
 

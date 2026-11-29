@@ -43,6 +43,104 @@ fn click(host: &mut WidgetHostNative, point: Point2D) {
 }
 
 #[test]
+fn linked_libraries_are_distinct_from_kits_and_support_search_tap_and_drag() {
+    use jian_ops_schema::node::PenNode;
+    use op_editor_core::editor_ui_state::left_assets::{LinkedAssetComponent, LinkedAssetLibrary};
+
+    let mut host = host();
+    let library = |alias: &str, available: bool| LinkedAssetLibrary {
+        alias: alias.into(),
+        relative_uri: format!("{alias}.lib.pen"),
+        available,
+        components: if available {
+            vec![LinkedAssetComponent {
+                target: format!("{alias}:card"),
+                name: "Card / Announce".into(),
+                width: 160.0,
+                height: 80.0,
+            }]
+        } else {
+            vec![]
+        },
+    };
+    host.bind_linked_pen_projection(
+        |_| (None, false),
+        vec![
+            library("brand", true),
+            library("other", true),
+            library("gone", false),
+        ],
+    );
+    host.accessibility_tree_update(W, H);
+    assert!(host.apply_a11y_action(LIBRARIES_TAB_ID, false));
+    let (status, _) = target(&mut host, "gone.lib.pen (gone) · Unavailable");
+    assert!(!host.apply_a11y_action(status, false));
+    target(&mut host, "brand.lib.pen (brand) · 1");
+    target(&mut host, "Import UI kit");
+    let before = host.editor_state().doc.clone();
+    assert!(host.apply_a11y_action(COMPONENTS_TAB_ID, false));
+    let (_, search) = target(&mut host, "Search components");
+    click(&mut host, search);
+    assert!(host.apply_ime_commit("BRAND announce"));
+    let matching = host.accessibility_tree_update(W, H);
+    assert!(matching
+        .nodes
+        .iter()
+        .any(|(_, n)| n.description() == Some("brand:card")));
+    assert!(!matching
+        .nodes
+        .iter()
+        .any(|(_, n)| n.description() == Some("other:card")));
+
+    let (row, point) = target(&mut host, "Insert instance: Card / Announce");
+    let center = geometry::canvas_centre_doc_point(host.editor_state(), W, H);
+    assert!(host.apply_a11y_action(row, false));
+    let assert_ref = |host: &WidgetHostNative, center: Point2D| {
+        let PenNode::Ref(reference) = host.editor_state().selected_node().unwrap() else {
+            panic!("the active layer must stay a reference");
+        };
+        assert_eq!(reference.target, "brand:card");
+        assert_eq!(reference.base.name.as_deref(), Some("Card / Announce"));
+        assert_eq!(reference.base.x, Some(f64::from(center.x) - 80.0));
+        assert_eq!(reference.base.y, Some(f64::from(center.y) - 40.0));
+        assert!(reference.children.is_none());
+    };
+    assert_ref(&host, center);
+    assert!(host.apply_undo());
+    assert_eq!(host.editor_state().doc, before);
+    assert!(!host.apply_undo());
+
+    let drop = Point2D::new(510.0, 321.5);
+    let center = geometry::canvas_doc_point(host.editor_state(), drop.x, drop.y, W, H).unwrap();
+    assert!(host.apply_press(point.x, point.y, W, H));
+    assert!(host.apply_cursor_move(drop.x, drop.y));
+    assert_eq!(host.editor_state().doc, before);
+    assert!(host.apply_release_with_viewport(W, H));
+    assert_ref(&host, center);
+    let placed = host.editor_state().doc.clone();
+    assert!(host.apply_undo());
+    assert_eq!(host.editor_state().doc, before);
+    assert!(host.apply_redo());
+    assert_eq!(host.editor_state().doc, placed);
+
+    // Replacing the document is not allowed to mount the old provider rows,
+    // regardless of reused authored IDs or retained app-level kits.
+    let fixture = jian_ops_schema::load_str(FIXTURE).unwrap().value;
+    host.install_open_document(fixture, None, None).unwrap();
+    assert!(!host.has_linked_pen_projection());
+    host.accessibility_tree_update(W, H);
+    assert!(host.apply_a11y_action(COMPONENTS_TAB_ID, false));
+    assert!(!host
+        .accessibility_tree_update(W, H)
+        .nodes
+        .iter()
+        .any(|(_, n)| {
+            n.description() == Some("brand:card")
+                || n.label() == Some("Insert instance: Card / Announce")
+        }));
+}
+
+#[test]
 fn asset_pointer_and_keyboard_routes_insert_only_the_explicit_linked_origin() {
     let mut host = host();
     host.accessibility_tree_update(W, H);

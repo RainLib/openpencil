@@ -66,10 +66,10 @@ macro_rules! impl_professional_editor_host {
 
             fn navigation_insert_component_ref(
                 &mut self,
-                id: &op_editor_core::NodeId,
+                origin: &op_editor_core::editor_ui_state::left_assets::ComponentOrigin,
                 center: $crate::Point2D,
             ) {
-                self.insert_left_component_ref(id, center);
+                self.insert_left_component_ref(origin, center);
             }
 
             fn navigation_document_epoch(&self) -> u64 {

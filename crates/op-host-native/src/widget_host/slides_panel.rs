@@ -488,15 +488,19 @@ impl WidgetHostNative {
 
     pub(in crate::widget_host) fn insert_left_component_ref(
         &mut self,
-        id: &op_editor_core::NodeId,
+        origin: &op_editor_core::editor_ui_state::left_assets::ComponentOrigin,
         center: Point2D,
     ) {
+        use op_editor_core::editor_ui_state::left_assets::ComponentOrigin;
+        if matches!(origin, ComponentOrigin::Linked(_)) && !self.has_linked_pen_projection() {
+            return;
+        }
         if self.collab_allows_document_mutation(
             op_editor_core::CollabDocumentMutation::Unsupported(
                 op_editor_core::CollabUnsupportedFeature::Components,
             ),
         ) {
-            self.editor_state.insert_component_ref_at(id, center);
+            self.editor_state.insert_component_origin_at(origin, center);
         }
     }
 }
