@@ -43,13 +43,23 @@ impl CanvasKitBackend {
 
 pub(super) fn draw_shader(ck: &OpCk, pass: &TextureShader<'_>) -> bool {
     let (names, values, arities) = flatten_shader_uniforms(pass.uniforms);
+    let mut texture_extents = None;
     let inputs: Vec<_> = pass
         .children
         .iter()
-        .flat_map(|(_, input)| match *input {
-            TextureInput::Source => [0, 0, 0],
-            TextureInput::Backdrop => [1, 0, 0],
-            TextureInput::Image(id) => [2, id as u32, (id >> 32) as u32],
+        .enumerate()
+        .flat_map(|(i, (name, input))| {
+            if let Some(extent) = op_editor_core::pen_glsl::texture_extent_uniform(pass.sksl, name)
+            {
+                texture_extents
+                    .get_or_insert_with(js_sys::Array::new)
+                    .set(i as u32, extent.into());
+            }
+            match *input {
+                TextureInput::Source => [0, 0, 0],
+                TextureInput::Backdrop => [1, 0, 0],
+                TextureInput::Image(id) => [2, id as u32, (id >> 32) as u32],
+            }
         })
         .collect();
     let blend = match pass.blend {
@@ -70,6 +80,7 @@ pub(super) fn draw_shader(ck: &OpCk, pass: &TextureShader<'_>) -> bool {
         &inputs,
         pass.opacity,
         blend,
+        texture_extents,
     )
 }
 

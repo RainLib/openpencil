@@ -105,13 +105,15 @@ export function createTexturePipeline(CK, api, orderedShadowProgram) {
     }
   }
 
-  function drawShader(x, y, w, h, zoom, sksl, names, values, arities, inputs, opacity, blend) {
+  function drawShader(x, y, w, h, zoom, sksl, names, values, arities, inputs, opacity, blend, textureExtents = []) {
     const target = top();
     if (!target || target.legacy.length) return false;
     const { canvas, parentPixels } = target;
     const local = [zoom, 0, x, 0, zoom, y, 0, 0, 1];
     const toDevice = product(canvas.getTotalMatrix(), local);
     const children = [];
+    const extentNames = [];
+    const extentValues = [];
     let source = null;
     let shader = null;
     let paint = null;
@@ -132,12 +134,24 @@ export function createTexturePipeline(CK, api, orderedShadowProgram) {
           if (image) matrix = CK.Matrix.scaled(w / (zoom * image.width()), h / (zoom * image.height()));
         }
         if (!image || !matrix) return false;
+        const slot = textureExtents[i / 3];
+        if (slot) {
+          extentNames.push(slot);
+          if (kind === 2) extentValues.push(image.width(), image.height());
+          else extentValues.push(
+            Math.max(1, Math.round(w / zoom * Math.hypot(toDevice[0], toDevice[3]))),
+            Math.max(1, Math.round(h / zoom * Math.hypot(toDevice[1], toDevice[4]))),
+          );
+        }
         const child = image.makeShaderOptions(CK.TileMode.Decal, CK.TileMode.Decal,
           CK.FilterMode.Linear, CK.MipmapMode.None, matrix);
         if (!child) return false;
         children.push(child);
       }
-      shader = api.shader(sksl, names, values, arities, local, children);
+      shader = extentNames.length
+        ? api.shader(sksl, [...names, ...extentNames], Float32Array.from([...values, ...extentValues]),
+            Uint32Array.from([...arities, ...extentNames.map(() => 2)]), local, children)
+        : api.shader(sksl, names, values, arities, local, children);
       if (!shader) return false;
       paint = new CK.Paint();
       paint.setShader(shader);

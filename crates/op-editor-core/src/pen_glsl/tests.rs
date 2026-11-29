@@ -150,6 +150,54 @@ void main() {
 }
 
 #[test]
+fn vector_defines_lower_as_typed_constants_without_becoming_parameters() {
+    let p = compile(
+        r"#version 100
+#define TINT vec3(-0.4, .13, 2e-1) // RGB
+#define TINT vec3( -0.4,.13,2e-1 )
+#define SCALE vec2(2.0)
+void main() { vec2 t = SCALE + vec2(0.1); gl_FragColor = vec4(TINT * t.x, 1.0); }",
+    )
+    .unwrap();
+    assert!(p.parameters.is_empty());
+    assert!(p.sksl.contains("float3 ( -0.4 , .13 , 2e-1 ) * t . x"));
+    assert!(p.sksl.contains("float2 ( 2.0 ) + float2 ( 0.1 )"));
+    for def in [
+        "vec3(0., 1.)",
+        "vec2(0., 1., 2.)",
+        "vec2(1 + 2)",
+        "vec2(other)",
+        "vec2(NaN)",
+    ] {
+        let bad = format!("#define TINT {def}\nvoid main() {{}}");
+        assert!(compile(&bad)
+            .unwrap_err()
+            .message
+            .contains("numeric object-like"));
+    }
+}
+
+#[test]
+fn level_zero_size_is_measured_per_sampler_and_returns_integer_components() {
+    let src = "uniform sampler2D paper; uniform sampler2D ink;\n\
+        void main() { ivec2 p = textureSize(paper, 0); gl_FragColor = texture2D(ink, vec2(p) / 32.0); }";
+    let p = compile(src).unwrap();
+    let slot = texture_extent_uniform(&p.sksl, &p.parameters[0].slot).unwrap();
+    assert!(p.sksl.contains(&format!("int2 p = int2({slot})")));
+    assert!(texture_extent_uniform(&p.sksl, &p.parameters[1].slot).is_none());
+    assert!(texture_extent_uniform("uniform float2 paper_texelExtent;\n", "paper").is_none());
+    for call in [
+        "textureSize(paper, 1)",
+        "textureSize(paper, lod)",
+        "textureSize(paper, 0, 0)",
+        "textureSize(unknown, 0)",
+    ] {
+        let bad = src.replace("textureSize(paper, 0)", call);
+        assert!(compile(&bad).unwrap_err().message.contains("named sampler"));
+    }
+}
+
+#[test]
 fn annotated_clock_is_the_only_automatic_time() {
     let program =
         compile("#version 100\nuniform float time; void main() { gl_FragColor = vec4(time); }")

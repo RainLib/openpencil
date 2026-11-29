@@ -35,8 +35,8 @@ const blue = [0, 0, 1, 1];
 const copy = 'uniform shader srcLayer; half4 main(float2 p) { return srcLayer.eval(p); }';
 const zeroUniforms = [[], new Float32Array(), new Uint32Array()];
 
-function draw(box, sksl, inputs, { zoom = 1, blend = -1, opacity = 1 } = {}) {
-  return ck.drawTextureShader(...box, zoom, sksl, ...zeroUniforms, Uint32Array.from(inputs), opacity, blend);
+function draw(box, sksl, inputs, { zoom = 1, blend = -1, opacity = 1, textureExtents } = {}) {
+  return ck.drawTextureShader(...box, zoom, sksl, ...zeroUniforms, Uint32Array.from(inputs), opacity, blend, textureExtents);
 }
 function layer(box, backdrop, paint, alpha = 1, mask = 0) {
   assert.ok(ck.beginTextureLayer(!!box, ...(box || [0, 0, 0, 0]), backdrop), 'compatible surface');
@@ -75,6 +75,27 @@ test('distinct source and backdrop children respect logical coordinates, zoom, D
   assert.deepEqual(sample(77, 56), [0, 255, 0, 255]);
   assert.deepEqual(sample(115, 56), [0, 0, 255, 255], 'transparent scene backdrop only shows blue at final composite');
   assert.deepEqual(sample(116, 33), [255, 0, 0, 255], 'shader is clipped within the rounded mask');
+});
+
+test('captured sampler extent follows the shader domain, not its parent backing surface', () => {
+  const shader = `uniform shader behind; uniform shader prior; uniform float2 priorSize;
+    half4 main(float2 p) {
+      return half4(priorSize / 255.0, behind.eval(p).g, prior.eval(p).a);
+    }`;
+  const sample = render(() => {
+    ck.scale(2, 2);
+    layer(null, false, () => {
+      ck.fillRect(0, 0, 120, 80, ...green);
+      layer([8, 10, 80, 64], true, () => {
+        ck.fillRect(8, 10, 80, 64, ...red);
+        assert.ok(draw([16, 22, 25, 13], shader, [...bg, ...src], {
+          zoom: 2, textureExtents: [undefined, 'priorSize'],
+        }));
+      });
+    });
+  });
+  assert.deepEqual(sample(56, 53), [50, 26, 255, 255]);
+  assert.deepEqual(sample(70, 79), [255, 0, 0, 255], 'draw stays in the shader rect');
 });
 
 test('ordered texture stages are not commutative and failures preserve prior pixels', () => {

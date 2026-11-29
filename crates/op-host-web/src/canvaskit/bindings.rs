@@ -60,6 +60,7 @@ extern "C" {
         inputs: &[u32],
         opacity: f32,
         blend: i32,
+        texture_extents: Option<js_sys::Array>,
     ) -> bool;
     #[wasm_bindgen(method, js_name = filterTextureLayer)]
     pub(super) fn filter_texture_layer(

@@ -465,7 +465,9 @@ fn failures_keep_original_shader_and_never_insert_example_dependencies() {
     assert_eq!(inner_shadow::index(&state), Some(1));
 
     let request = apply(&mut state, CatalogAction::ApplyEffect);
-    let bad = "uniform sampler2D unavailable; void main(){ gl_FragColor = texture2D(unavailable, vec2(1.0)); }";
+    // A blank optional sampler is legitimate; an authored colour in a
+    // sampler slot is not an image and must not turn into an empty child.
+    let bad = "uniform sampler2D u_paper; void main(){ gl_FragColor = texture2D(u_paper, vec2(1.0)); }";
     assert!(finish_source(
         &mut state,
         request,
@@ -474,7 +476,7 @@ fn failures_keep_original_shader_and_never_insert_example_dependencies() {
             example: None
         }),
         2_000,
-        |_| panic!("missing sampler must be refused before compilation"),
+        |_| panic!("an invalid authored sampler must be refused before compilation"),
         |_| unreachable!(),
     ));
     assert_eq!(state.doc, before);

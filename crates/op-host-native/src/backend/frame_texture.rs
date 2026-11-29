@@ -191,6 +191,7 @@ impl NativeFrameBackend<'_> {
         }
         let mut source = None;
         let mut children = Vec::with_capacity(pass.children.len());
+        let mut extents = Vec::new();
         for (name, input) in pass.children {
             let (image, child_local) = match *input {
                 TextureInput::Source => {
@@ -221,6 +222,26 @@ impl NativeFrameBackend<'_> {
             let (Some(image), Some(child_local)) = (image, child_local) else {
                 return false;
             };
+            if let Some(slot) = op_editor_core::pen_glsl::texture_extent_uniform(pass.sksl, name) {
+                let dims = match input {
+                    TextureInput::Image(_) => [image.width() as f32, image.height() as f32],
+                    // Source and backdrop occupy the shader's normalized
+                    // rect, not the entire (possibly clipped) backing surface.
+                    _ => [
+                        to_device
+                            .map_vector((pass.bounds.size.x / pass.zoom, 0.0))
+                            .length()
+                            .round()
+                            .max(1.0),
+                        to_device
+                            .map_vector((0.0, pass.bounds.size.y / pass.zoom))
+                            .length()
+                            .round()
+                            .max(1.0),
+                    ],
+                };
+                extents.push((slot, dims));
+            }
             #[cfg(feature = "raster-trace")]
             if let Some(trace_id) = target.trace {
                 let (kind, origin) = match *input {
@@ -251,9 +272,25 @@ impl NativeFrameBackend<'_> {
             };
             children.push((*name, shader.into()));
         }
-        let Some(shader) =
-            self.inner
-                .build_texture_shader(pass.sksl, pass.uniforms, children, &local)
+        let bound;
+        let uniforms = if extents.is_empty() {
+            pass.uniforms
+        } else {
+            bound = pass
+                .uniforms
+                .iter()
+                .copied()
+                .chain(
+                    extents
+                        .iter()
+                        .map(|(name, values)| (name.as_str(), values.as_slice())),
+                )
+                .collect::<Vec<_>>();
+            &bound
+        };
+        let Some(shader) = self
+            .inner
+            .build_texture_shader(pass.sksl, uniforms, children, &local)
         else {
             return false;
         };

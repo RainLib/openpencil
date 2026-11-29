@@ -9,7 +9,7 @@ mod project_sources;
 mod texture;
 
 pub use project_sources::materialize_project_sources;
-pub use texture::TextureDefault;
+pub use texture::{texture_extent_uniform, TextureDefault};
 
 use std::fmt::{self, Write};
 
@@ -168,6 +168,7 @@ pub fn compile(source: &str) -> Result<Program, Error> {
     let at = |i: usize| tokens.get(i).map_or("", |t| t.text);
     let mut removed = vec![false; tokens.len()];
     let mut uniforms = Vec::new();
+    let mut extent_queries = std::collections::BTreeSet::new();
     let mut main = None;
     let mut depth = 0u32;
     let mut index = 0;
@@ -223,8 +224,22 @@ pub fn compile(source: &str) -> Result<Program, Error> {
                 }
                 main = Some((index, close + 1));
             }
+            "textureSize" => {
+                if at(index + 1) != "("
+                    || !lexer::identifier(at(index + 2))
+                    || at(index + 3) != ","
+                    || at(index + 4).parse::<i32>() != Ok(0)
+                    || at(index + 5) != ")"
+                {
+                    return Err(error(
+                        line,
+                        "textureSize needs a named sampler and literal level 0",
+                    ));
+                }
+                extent_queries.insert(at(index + 2));
+            }
             "discard" | "gl_FragDepth" | "gl_FragData" | "gl_FrontFacing" | "gl_PointCoord"
-            | "varying" | "attribute" | "textureSize" => {
+            | "varying" | "attribute" => {
                 return Err(error(line, "fragment input or operation is not supported"));
             }
             _ => {}
@@ -243,8 +258,13 @@ pub fn compile(source: &str) -> Result<Program, Error> {
     while tokens.iter().any(|t| t.text.starts_with(&prefix)) {
         prefix.push('_');
     }
+    let extent_header = if extent_queries.is_empty() {
+        ""
+    } else {
+        texture::EXTENT_HEADER
+    };
     let mut program = Program {
-        sksl: format!("uniform float2 size;\nfloat4 {prefix}_pixel;\nfloat4 {prefix}_output;\n"),
+        sksl: format!("{extent_header}uniform float2 size;\nfloat4 {prefix}_pixel;\nfloat4 {prefix}_output;\n"),
         parameters: Vec::new(),
     };
     let sksl = &mut program.sksl;
@@ -283,7 +303,13 @@ pub fn compile(source: &str) -> Result<Program, Error> {
             ParameterKind::Texture { .. } => {
                 let helper = format!("{prefix}_sample{i}");
                 writeln!(sksl, "uniform shader {slot};\nfloat4 {helper}(float2 uv) {{\n  return float4({slot}.eval(float2(uv.x, 1.0 - uv.y) * size));\n}}").unwrap();
-                samplers.insert(name, helper);
+                let extent = extent_queries
+                    .contains(name)
+                    .then(|| texture::extent_name(&slot));
+                if let Some(extent) = &extent {
+                    writeln!(sksl, "uniform float2 {extent};").unwrap();
+                }
+                samplers.insert(name, (helper, extent));
                 slot
             }
             ParameterKind::Integer | ParameterKind::Boolean => {
@@ -336,11 +362,23 @@ pub fn compile(source: &str) -> Result<Program, Error> {
             "gl_FragCoord" => write!(sksl, "{prefix}_pixel ").unwrap(),
             "gl_FragColor" => write!(sksl, "{prefix}_output ").unwrap(),
             "texture2D" if at(i + 1) == "(" && at(i + 3) == "," => {
-                let sample = samplers.get(at(i + 2)).ok_or_else(|| {
+                let (sample, _) = samplers.get(at(i + 2)).ok_or_else(|| {
                     error(token.line, "texture2D must use a named sampler uniform")
                 })?;
                 write!(sksl, "{sample}(").unwrap();
                 i += 3;
+            }
+            "textureSize" => {
+                let extent = samplers
+                    .get(at(i + 2))
+                    .and_then(|(_, extent)| extent.as_deref())
+                    .ok_or_else(|| {
+                        error(token.line, "textureSize must use a named sampler uniform")
+                    })?;
+                // The shared binder carries float slots. Restore GLSL's integer
+                // result here, including use in integer expressions/swizzles.
+                write!(sksl, "int2({extent}) ").unwrap();
+                i += 5;
             }
             "size" | "time" | "resolution" | "zoom" => {
                 write!(sksl, "{} ", authored_name(&prefix, token.text)).unwrap()

@@ -3,6 +3,23 @@
 
 use jian_ops_schema::style::{ShaderTexture, ShaderUniformValue as Value};
 
+pub(super) const EXTENT_HEADER: &str = "// openpencil:pen-texture-extents-v1\n";
+
+pub(super) fn extent_name(child: &str) -> String {
+    format!("{child}_texelExtent")
+}
+
+/// The hosts measure a bound texture after capture or decode. The marker
+/// limits automatic binding to the portable translator's internal names.
+pub fn texture_extent_uniform(sksl: &str, child: &str) -> Option<String> {
+    if !sksl.starts_with(EXTENT_HEADER) {
+        return None;
+    }
+    let name = extent_name(child);
+    let declaration = format!("uniform float2 {name};\n");
+    sksl.contains(&declaration).then_some(name)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TextureDefault {
     Explicit,
@@ -11,6 +28,17 @@ pub enum TextureDefault {
 }
 
 impl TextureDefault {
+    /// A Pen sampler without a selected image binds a clear, 1×1 child.
+    /// A nonempty authored reference is not equivalent to being unbound.
+    pub fn uses_empty_texture(self, authored: Option<&Value>) -> bool {
+        match authored {
+            None => self == Self::Explicit,
+            Some(Value::Color(value)) => value.is_empty(),
+            Some(Value::Texture(ShaderTexture::Image { url })) => url.as_str().is_empty(),
+            _ => false,
+        }
+    }
+
     pub fn resolve(self, authored: Option<&Value>, effect: bool) -> Option<ShaderTexture> {
         use ShaderTexture::{Backdrop, Image, Object, PreviousFill};
         let object = if effect { Object } else { PreviousFill };
@@ -67,5 +95,11 @@ mod tests {
             None
         );
         assert_eq!(TextureDefault::Explicit.resolve(None, true), None);
+        assert!(TextureDefault::Explicit.uses_empty_texture(None));
+        assert!(TextureDefault::Content.uses_empty_texture(Some(&Value::Color(String::new()))));
+        assert!(!TextureDefault::Content.uses_empty_texture(None));
+        assert!(
+            !TextureDefault::Explicit.uses_empty_texture(Some(&Value::Color("./image.png".into())))
+        );
     }
 }

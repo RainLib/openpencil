@@ -3,11 +3,14 @@
 
 use std::collections::BTreeMap;
 
-use jian_ops_schema::style::{PenShaderSource, ShaderUniformValue as Value};
+use jian_ops_schema::style::{PenShaderSource, ShaderTexture, ShaderUniformValue as Value};
 use op_editor_core::pen_glsl::{self, Parameter, ParameterKind as Kind};
 
 use crate::payload::{ShaderPayload, ShaderUniformPayload};
 use crate::style_payload::parse_color;
+
+// One clear RGBA pixel. This is a paint-only child, never an authored URL.
+const EMPTY_PEN_TEXTURE: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=";
 
 pub(super) fn project(
     source: &PenShaderSource,
@@ -22,7 +25,14 @@ pub(super) fn project(
         let value = values.and_then(|values| values.get(&parameter.name));
         match parameter.kind {
             Kind::Texture { default } => {
-                textures.push((parameter.slot, default.resolve(value, effect)?));
+                let input = if default.uses_empty_texture(value) {
+                    ShaderTexture::Image {
+                        url: EMPTY_PEN_TEXTURE.into(),
+                    }
+                } else {
+                    default.resolve(value, effect)?
+                };
+                textures.push((parameter.slot, input));
             }
             _ => {
                 let values = numbers(&parameter, value);
@@ -87,8 +97,6 @@ fn finite_number(text: &str) -> Option<f32> {
 
 #[cfg(test)]
 mod tests {
-    use jian_ops_schema::style::ShaderTexture;
-
     use super::*;
 
     #[test]
@@ -110,6 +118,27 @@ mod tests {
         assert_eq!(
             project(&src, Some(&explicit), true).unwrap().textures[0].1,
             ShaderTexture::Backdrop,
+        );
+    }
+
+    #[test]
+    fn unbound_pen_image_supplies_a_paint_only_child() {
+        let src = PenShaderSource {
+            url: "missing-image.glsl".into(),
+            glsl: Some("uniform sampler2D optionalImage; void main() { gl_FragColor = texture2D(optionalImage, vec2(0.5)); }".into()),
+        };
+        assert_eq!(
+            project(&src, None, true).unwrap().textures[0].1,
+            ShaderTexture::Image {
+                url: EMPTY_PEN_TEXTURE.into()
+            }
+        );
+        let path = BTreeMap::from([("optionalImage".into(), Value::Color("./owned.png".into()))]);
+        assert_eq!(
+            project(&src, Some(&path), true).unwrap().textures[0].1,
+            ShaderTexture::Image {
+                url: "./owned.png".into()
+            }
         );
     }
 }

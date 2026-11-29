@@ -103,10 +103,13 @@ pub(crate) fn validate_inputs(
         let ParameterKind::Texture { default } = parameter.kind else {
             continue;
         };
-        if !matches!(
-            default.resolve(uniforms.get(&parameter.name), effect),
-            Some(ShaderTexture::Backdrop | ShaderTexture::PreviousFill | ShaderTexture::Object)
-        ) {
+        let authored = uniforms.get(&parameter.name);
+        if !default.uses_empty_texture(authored)
+            && !matches!(
+                default.resolve(authored, effect),
+                Some(ShaderTexture::Backdrop | ShaderTexture::PreviousFill | ShaderTexture::Object)
+            )
+        {
             return Err(format!(
                 "The Shader input {} needs an unavailable texture.",
                 parameter.name
