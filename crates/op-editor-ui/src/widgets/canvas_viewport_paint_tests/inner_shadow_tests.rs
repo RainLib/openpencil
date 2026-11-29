@@ -414,7 +414,7 @@ fn native_and_canvaskit_override_the_shared_inset_dispatch() {
     for (source, delegate) in [
         (
             include_str!("../../../../op-host-native/src/backend/frame_backend.rs"),
-            "self.inner.fill_inner_shadow_svg_path_with_fill_rule(",
+            "self.be.rw().fill_inner_shadow_svg_path_with_fill_rule(",
         ),
         (
             include_str!("../../../../op-host-web/src/canvaskit/backend.rs"),

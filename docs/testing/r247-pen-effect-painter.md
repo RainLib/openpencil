@@ -88,3 +88,9 @@ existing integration dependency archives and then removed the binary.
 All 122 selected tests passed (108 canvas-paint, 9 fill-layer, 1
 texture-bridge, and 4 binding tests). Seven are new effect dispatch
 tests. Rustfmt and Git diff checks also passed.
+
+The integration at `c1a19e945` ran all four commands above in the
+existing Cargo target and passed the same 122 tests. The source witness
+for native ordinary inner shadows was updated to follow the R246
+`self.be.rw()` delegate. No existing painter behavior was changed by
+that witness update. Native and Web host bindings are separate lanes.
