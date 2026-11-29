@@ -119,7 +119,27 @@ pub fn activate(
     if action == CatalogAction::CopyFill {
         return clipboard::queue(state, flat_index);
     }
+    let Some((edit, active_shader)) = action_edit(state, action, viewport) else {
+        return false;
+    };
+    queue_source(state, flat_index, edit, true, active_shader)
+}
 
+/// Shared availability for pointer, keyboard and the semantic tree. Document
+/// ownership, validation and dispatch still run again on activation.
+pub fn can_activate(state: &EditorState, flat_index: usize, action: CatalogAction) -> bool {
+    gallery_open(state)
+        && catalog::tile(flat_index).is_some()
+        && (action == CatalogAction::CopyFill
+            || action_edit(state, action, Some(Point2D::ZERO))
+                .is_some_and(|(edit, _)| allowed(state, &edit)))
+}
+
+fn action_edit(
+    state: &EditorState,
+    action: CatalogAction,
+    viewport: Option<Point2D>,
+) -> Option<(Edit, Option<ShaderGalleryScope>)> {
     let active_shader = ShaderGalleryScope::capture(state);
     if state
         .editor_ui
@@ -129,12 +149,10 @@ pub fn activate(
         .is_some_and(|scope| active_shader.as_ref() != Some(scope))
         || (active_shader.is_some() && !inner_shadow::catalog_row_idle(state))
     {
-        return false;
+        return None;
     }
     let edit = if state.selection.is_empty() && !state.selection.anchor.is_real() {
-        let Some(center) = viewport.filter(|center| center.is_finite()) else {
-            return false;
-        };
+        let center = viewport.filter(|center| center.is_finite())?;
         match action {
             CatalogAction::UseExample => Edit::Example(center),
             CatalogAction::AddFill => Edit::Frame {
@@ -145,22 +163,20 @@ pub fn activate(
                 center,
                 effect: true,
             },
-            CatalogAction::CopyFill => unreachable!(),
+            CatalogAction::CopyFill => return None,
         }
     } else if active_shader.is_some() && action == CatalogAction::ApplyEffect {
         Edit::Replace
     } else {
         let effect = action == CatalogAction::ApplyEffect;
-        let Some(ids) = selected_targets(state, effect) else {
-            return false;
-        };
+        let ids = selected_targets(state, effect)?;
         if effect {
             Edit::Effect(ids)
         } else {
             Edit::Fill(ids)
         }
     };
-    queue_source(state, flat_index, edit, true, active_shader)
+    Some((edit, active_shader))
 }
 
 fn gallery_open(state: &EditorState) -> bool {

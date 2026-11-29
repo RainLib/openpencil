@@ -3,6 +3,11 @@
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "effects.shaderNoSource" => "Nenhuma fonte de shader configurada",
+        "shaderCatalog.appliedOne" => "{{name}} foi aplicado a 1 camada",
+        "shaderCatalog.appliedMany" => "{{name}} foi aplicado a {{count}} camadas",
+        "shaderCatalog.failed" => "{{reason}}",
+        "shaderCatalog.copied" => "Preenchimento copiado para a área de transferência",
+        "shaderCatalog.copyFailed" => "Não foi possível copiar o preenchimento de shader como HTML para a área de transferência.",
         "blendMode.linearBurn" => "Superexposição linear",
         "blendMode.linearDodge" => "Subexposição linear",
         "layerMenu.frameSelection" => "Enquadrar seleção",

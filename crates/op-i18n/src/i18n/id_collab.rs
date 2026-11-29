@@ -3,6 +3,11 @@
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "effects.shaderNoSource" => "Sumber shader belum dikonfigurasi",
+        "shaderCatalog.appliedOne" => "{{name}} diterapkan ke 1 lapisan",
+        "shaderCatalog.appliedMany" => "{{name}} diterapkan ke {{count}} lapisan",
+        "shaderCatalog.failed" => "{{reason}}",
+        "shaderCatalog.copied" => "Isian disalin ke papan klip",
+        "shaderCatalog.copyFailed" => "Isian shader tidak dapat disalin ke papan klip sebagai HTML.",
         "blendMode.linearBurn" => "Penggelapan linear",
         "blendMode.linearDodge" => "Pencerahan linear",
         "layerMenu.frameSelection" => "Bingkai pilihan",

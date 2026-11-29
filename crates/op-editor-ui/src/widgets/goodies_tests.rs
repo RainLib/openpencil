@@ -173,7 +173,7 @@ fn goodies_catalog_paint_hit_and_active_roles_share_the_measured_rectangles() {
         assert_eq!(label(&active, HERO).unwrap().1.is_expanded(), Some(true));
         let (_, command) = label(&active, EFFECT).unwrap();
         assert_eq!(command.role(), Role::Button);
-        assert!(command.is_disabled() && !command.supports_action(AccessAction::Click));
+        assert!(!command.is_disabled() && command.supports_action(AccessAction::Click));
         let command_rect =
             catalog::control_rect(layout, catalog::control(0, Some(Action::Effect))).unwrap();
         let bounds = command.bounds().unwrap();
@@ -256,7 +256,7 @@ fn goodies_catalog_wheel_is_fractional_and_reclamps_before_a_resize_round_trip()
 }
 
 #[test]
-fn goodies_catalog_tab_reveals_owned_effect_and_rejects_inactive_role_clicks() {
+fn goodies_catalog_tab_reveals_all_actions_and_rejects_offscreen_role_clicks() {
     let mut state = state();
     let panel = seed_row(&mut state, COMPACT);
     let before = state.doc.clone();
@@ -264,21 +264,23 @@ fn goodies_catalog_tab_reveals_owned_effect_and_rejects_inactive_role_clicks() {
     let update = tree(&state, COMPACT);
     assert_eq!(update.focus, label(&update, HERO).unwrap().0);
     let (effect_id, effect_button) = label(&update, EFFECT).unwrap();
-    let (copy_id, copy_button) = label(&update, COPY).unwrap();
+    let (_, copy_button) = label(&update, COPY).unwrap();
     assert!(
         effect_button.supports_action(AccessAction::Focus)
             && effect_button.supports_action(AccessAction::Click)
     );
-    assert!(copy_button.is_disabled() && !copy_button.supports_action(AccessAction::Focus));
-    assert_eq!(
-        goodies_accessibility::action(&mut state, copy_id.0, false, COMPACT, 1200),
-        Some(false)
-    );
-    assert_eq!(key(&mut state, "Tab", COMPACT), Some(true));
+    assert!(!copy_button.is_disabled() && copy_button.supports_action(AccessAction::Focus));
+    for _ in 0..3 {
+        assert_eq!(key(&mut state, "Tab", COMPACT), Some(true));
+    }
     assert_eq!(tree(&state, COMPACT).focus, *effect_id);
     assert_eq!(key(&mut state, "Enter", COMPACT), Some(true));
-    let request = effect::take_shader_source_request(&mut state).unwrap();
-    assert!(matches!(request.kind, effect::ShaderSourceKind::Catalog(0)));
+    let request =
+        op_editor_core::pen_shader_catalog_actions::take_source_request(&mut state).unwrap();
+    assert_eq!(
+        request.plan().unwrap().glsl_url,
+        pen_shader_catalog::tile(0).unwrap().1.source_url(),
+    );
     assert!(request.is_current(&state));
     let late = Focus::ShaderCatalog(catalog::control(374, None));
     assert!(goodies_keyboard::set_focus(&mut state, late, panel));
@@ -334,10 +336,12 @@ fn goodies_catalog_body_has_the_same_intent_as_example_or_add_fill_not_effect() 
         press_flow::press_scene_template_center(&mut state, panel, midpoint(button), WIDE, 1200),
         Some(true)
     );
-    assert!(matches!(
-        effect::take_shader_source_request(&mut state).unwrap().kind,
-        effect::ShaderSourceKind::Catalog(1)
-    ));
+    let request =
+        op_editor_core::pen_shader_catalog_actions::take_source_request(&mut state).unwrap();
+    assert_eq!(
+        request.plan().unwrap().glsl_url,
+        pen_shader_catalog::tile(1).unwrap().1.source_url()
+    );
     assert_eq!(state.doc, before);
     // Ordinary Goodies opened while a Shader row is active keeps its scope.
     let close = SceneTemplatePanel::for_editor(&state)

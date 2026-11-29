@@ -16,7 +16,7 @@ I18N_DIR = REPO_ROOT / "crates" / "op-i18n" / "src" / "i18n"
 LOCALE_FILE = I18N_DIR.parent / "locale.rs"
 # Mirrors CANONICAL_KEY_COUNT in `crates/op-i18n/src/i18n/runtime.rs`.
 # The Rust integrity test and the startup zh-CN validator use that count.
-EXPECTED_KEY_COUNT = 2373
+EXPECTED_KEY_COUNT = 2378;
 TABLE_SUFFIXES = ("", "_git", "_panel", "_collab")
 
 # Module stem, Locale variant, and the exact value returned by Locale::code().

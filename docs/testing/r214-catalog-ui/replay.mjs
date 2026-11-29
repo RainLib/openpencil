@@ -90,6 +90,11 @@ for (const r of reference.filter(r => !requestedLane || r.lane === requestedLane
     };
     const remote = () => allRequests().filter(([,host]) => host === mediaHost).map(([, ,path]) => path);
     await b.size(...r.view);
+    // This replay checks the actual poster and static geometry. The motion
+    // replay separately enables AV1 and checks its clipping and lifetime.
+    await b.cdp('Emulation.setEmulatedMedia',{features:[
+      {name:'prefers-color-scheme',value:'dark'},{name:'prefers-reduced-motion',value:'reduce'},
+    ]});
     await b.cdp('Emulation.setFocusEmulationEnabled', {enabled:true});
     await b.cdp('Page.addScriptToEvaluateOnNewDocument', {source:'('+recordInput+')()'});
     await b.cdp('Page.navigate', {url:base+'/?theme=dark&locale=en-US'});

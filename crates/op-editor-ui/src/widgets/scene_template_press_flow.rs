@@ -61,7 +61,7 @@ pub fn press_scene_template_center(
 pub(super) fn apply_scene_template_hit(
     state: &mut EditorState,
     hit: SceneTemplateHit,
-    _viewport: (f32, f32),
+    viewport: (f32, f32),
     now_ms: u64,
 ) -> bool {
     match hit {
@@ -118,7 +118,9 @@ pub(super) fn apply_scene_template_hit(
                 | focus_gallery_control(state, AssetCenterFocus::Tab(tab))
                 | state.editor_ui.scene_template_center.select_tab(tab)
         }
-        SceneTemplateHit::ShaderCatalog(control) => goodies_catalog::activate(state, control),
+        SceneTemplateHit::ShaderCatalog(control) => {
+            goodies_catalog::activate(state, control, viewport)
+        }
         SceneTemplateHit::AddTemplateToCanvas(id) => {
             state.editor_ui.scene_template_center.request_open(id);
             true

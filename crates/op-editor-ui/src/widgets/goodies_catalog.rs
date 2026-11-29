@@ -4,11 +4,14 @@ use op_editor_core::{
     editor_ui_state::{
         AssetCenterFocus as Focus, ShaderCatalogAction as Action, ShaderCatalogControl as Control,
     },
-    inner_shadow, pen_shader_catalog, AssetCenterTab, EditorState,
+    inner_shadow,
+    pen_shader_catalog::{self, CatalogAction},
+    AssetCenterTab, EditorState,
 };
 
 use super::goodies_pen_catalog_layout::{Action as LayoutAction, CatalogLayout, FamilyRects, Tile};
 use super::SceneTemplatePanel;
+use crate::widgets::{editor_workspace, host_canvas_geometry as geometry, TOOLBAR_WIDTH};
 use crate::{Point2D, Rect};
 
 const HOVER_BASE: usize = 100_000;
@@ -62,26 +65,53 @@ pub(super) fn resolved_action(state: &EditorState, c: Control) -> Action {
     c.resolve(state.selection_count() != 0)
 }
 
-/// The existing source broker already supports scoped replacement. Ordinary
-/// writes and clipboard are deliberately gated here until the core dispatcher
-/// can carry them. The disabled buttons still use the measured geometry.
+fn model_action(state: &EditorState, c: Control) -> CatalogAction {
+    match resolved_action(state, c) {
+        Action::Example => CatalogAction::UseExample,
+        Action::AddFill => CatalogAction::AddFill,
+        Action::Effect => CatalogAction::ApplyEffect,
+        Action::CopyFill => CatalogAction::CopyFill,
+    }
+}
+
 pub(super) fn enabled(state: &EditorState, c: Control) -> bool {
-    state.editor_ui.scene_template_center.open
-        && state.editor_ui.scene_template_center.tab == AssetCenterTab::Shaders
-        && resolved_action(state, c) == Action::Effect
-        && pen_shader_catalog::tile(c.entry).is_some_and(|(_, tile)| !tile.has_bitmaps)
-        && state
-            .editor_ui
-            .scene_template_center
-            .shader_effect_scope
-            .as_ref()
-            .is_some_and(|scope| scope.is_current(state))
+    pen_shader_catalog::can_activate(state, c.entry, model_action(state, c))
 }
 
 /// The only catalogue dispatch point. Pointer, keyboard, and accessibility
 /// pass the same control; the host source broker owns the validated write.
-pub(in crate::widgets) fn activate(state: &mut EditorState, c: Control) -> bool {
-    enabled(state, c) && inner_shadow::apply_shader_catalog_entry(state, c.entry)
+pub(in crate::widgets) fn activate(
+    state: &mut EditorState,
+    c: Control,
+    viewport: (f32, f32),
+) -> bool {
+    let action = model_action(state, c);
+    let centre = (state.selection_count() == 0)
+        .then(|| example_center(state, viewport))
+        .flatten();
+    pen_shader_catalog::activate(state, c.entry, action, centre)
+}
+
+fn example_center(state: &EditorState, (w, h): (f32, f32)) -> Option<Point2D> {
+    let canvas = geometry::usable_canvas_rect(state, w, h);
+    if canvas.size.x <= 0.0 || canvas.size.y <= 0.0 {
+        return None;
+    }
+    Some(if editor_workspace::active(state) {
+        let tools = if geometry::toolbar_fits(canvas.size.x) {
+            TOOLBAR_WIDTH + 2.0 * geometry::TOOLBAR_INSET_X
+        } else {
+            0.0
+        };
+        let stage = geometry::canvas_rect(state, w, h);
+        geometry::canvas_doc_point_unclamped(
+            state,
+            canvas.origin.x + (canvas.size.x + tools) * 0.5,
+            stage.origin.y + stage.size.y * 0.5,
+        )
+    } else {
+        geometry::canvas_centre_doc_point(state, w, h)
+    })
 }
 
 pub(in crate::widgets) fn open_goodies_from_trigger(state: &mut EditorState, now_ms: u64) {

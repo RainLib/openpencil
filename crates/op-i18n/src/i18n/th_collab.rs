@@ -3,6 +3,11 @@
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "effects.shaderNoSource" => "ยังไม่ได้ตั้งค่าซอร์สของเชดเดอร์",
+        "shaderCatalog.appliedOne" => "ใช้ {{name}} กับ 1 เลเยอร์แล้ว",
+        "shaderCatalog.appliedMany" => "ใช้ {{name}} กับ {{count}} เลเยอร์แล้ว",
+        "shaderCatalog.failed" => "{{reason}}",
+        "shaderCatalog.copied" => "คัดลอกสีเติมไปยังคลิปบอร์ดแล้ว",
+        "shaderCatalog.copyFailed" => "ไม่สามารถคัดลอกสีเติมของเชดเดอร์เป็น HTML ไปยังคลิปบอร์ดได้",
         "blendMode.linearBurn" => "เพิ่มความเข้มเชิงเส้น",
         "blendMode.linearDodge" => "เพิ่มความสว่างเชิงเส้น",
         "layerMenu.frameSelection" => "จัดกรอบสิ่งที่เลือก",

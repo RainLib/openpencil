@@ -3,6 +3,11 @@
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "effects.shaderNoSource" => "No se ha configurado el código del shader",
+        "shaderCatalog.appliedOne" => "{{name}} se aplicó a 1 capa",
+        "shaderCatalog.appliedMany" => "{{name}} se aplicó a {{count}} capas",
+        "shaderCatalog.failed" => "{{reason}}",
+        "shaderCatalog.copied" => "Se copió el relleno al portapapeles",
+        "shaderCatalog.copyFailed" => "No se pudo copiar el relleno de shader como HTML al portapapeles.",
         "blendMode.linearBurn" => "Subexposición lineal",
         "blendMode.linearDodge" => "Sobreexposición lineal",
         "layerMenu.frameSelection" => "Enmarcar selección",

@@ -3,6 +3,11 @@
 english_shard! {
     match key {
         "effects.shaderNoSource" => "No shader source configured",
+        "shaderCatalog.appliedOne" => "Applied {{name}} to 1 layer",
+        "shaderCatalog.appliedMany" => "Applied {{name}} to {{count}} layers",
+        "shaderCatalog.failed" => "{{reason}}",
+        "shaderCatalog.copied" => "Fill copied to clipboard",
+        "shaderCatalog.copyFailed" => "Could not write Shader Fill as clipboard HTML.",
         "blendMode.linearBurn" => "Linear Burn",
         "blendMode.linearDodge" => "Linear Dodge",
         "layerMenu.frameSelection" => "Frame selection",

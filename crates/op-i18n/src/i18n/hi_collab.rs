@@ -3,6 +3,11 @@
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "effects.shaderNoSource" => "कोई शेडर स्रोत कॉन्फ़िगर नहीं किया गया है",
+        "shaderCatalog.appliedOne" => "{{name}} को 1 लेयर पर लागू किया गया",
+        "shaderCatalog.appliedMany" => "{{name}} को {{count}} लेयर पर लागू किया गया",
+        "shaderCatalog.failed" => "{{reason}}",
+        "shaderCatalog.copied" => "फ़िल क्लिपबोर्ड पर कॉपी हो गया",
+        "shaderCatalog.copyFailed" => "शेडर फ़िल को HTML के रूप में क्लिपबोर्ड पर कॉपी नहीं किया जा सका।",
         "blendMode.linearBurn" => "लीनियर बर्न",
         "blendMode.linearDodge" => "लीनियर डॉज",
         "layerMenu.frameSelection" => "चयन को फ़्रेम में रखें",

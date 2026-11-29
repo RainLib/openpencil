@@ -3,6 +3,11 @@
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "effects.shaderNoSource" => "Aucune source de shader configurée",
+        "shaderCatalog.appliedOne" => "{{name}} appliqué à 1 calque",
+        "shaderCatalog.appliedMany" => "{{name}} appliqué à {{count}} calques",
+        "shaderCatalog.failed" => "{{reason}}",
+        "shaderCatalog.copied" => "Remplissage copié dans le presse-papiers",
+        "shaderCatalog.copyFailed" => "Impossible de copier le remplissage du shader au format HTML.",
         "blendMode.linearBurn" => "Densité linéaire +",
         "blendMode.linearDodge" => "Densité linéaire −",
         "layerMenu.frameSelection" => "Encadrer la sélection",

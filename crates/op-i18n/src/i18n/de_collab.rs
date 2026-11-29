@@ -3,6 +3,11 @@
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "effects.shaderNoSource" => "Keine Shader-Quelle eingerichtet",
+        "shaderCatalog.appliedOne" => "{{name}} auf 1 Ebene angewendet",
+        "shaderCatalog.appliedMany" => "{{name}} auf {{count}} Ebenen angewendet",
+        "shaderCatalog.failed" => "{{reason}}",
+        "shaderCatalog.copied" => "Füllung in die Zwischenablage kopiert",
+        "shaderCatalog.copyFailed" => "Die Shader-Füllung konnte nicht als HTML in die Zwischenablage geschrieben werden.",
         "blendMode.linearBurn" => "Linear nachbelichten",
         "blendMode.linearDodge" => "Linear abwedeln",
         "layerMenu.frameSelection" => "Auswahl in Rahmen fassen",

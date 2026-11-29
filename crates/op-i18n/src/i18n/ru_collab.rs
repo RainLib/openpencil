@@ -3,6 +3,11 @@
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "effects.shaderNoSource" => "Источник шейдера не настроен",
+        "shaderCatalog.appliedOne" => "{{name}} применён к 1 слою",
+        "shaderCatalog.appliedMany" => "{{name}} применён к слоям ({{count}})",
+        "shaderCatalog.failed" => "{{reason}}",
+        "shaderCatalog.copied" => "Заливка скопирована в буфер обмена",
+        "shaderCatalog.copyFailed" => "Не удалось скопировать заливку шейдером в буфер обмена в формате HTML.",
         "blendMode.linearBurn" => "Линейное затемнение",
         "blendMode.linearDodge" => "Линейное осветление",
         "layerMenu.frameSelection" => "Поместить выбранное во фрейм",

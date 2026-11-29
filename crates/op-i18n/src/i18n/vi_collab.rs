@@ -3,6 +3,11 @@
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "effects.shaderNoSource" => "Chưa thiết lập nguồn shader",
+        "shaderCatalog.appliedOne" => "Đã áp dụng {{name}} cho 1 lớp",
+        "shaderCatalog.appliedMany" => "Đã áp dụng {{name}} cho {{count}} lớp",
+        "shaderCatalog.failed" => "{{reason}}",
+        "shaderCatalog.copied" => "Đã sao chép màu tô vào bộ nhớ tạm",
+        "shaderCatalog.copyFailed" => "Không thể sao chép màu tô shader dưới dạng HTML vào bộ nhớ tạm.",
         "blendMode.linearBurn" => "Đốt tuyến tính",
         "blendMode.linearDodge" => "Làm sáng tuyến tính",
         "layerMenu.frameSelection" => "Đặt vùng chọn vào khung",

@@ -6,7 +6,7 @@ use std::{collections::BTreeMap, sync::OnceLock};
 use jian_ops_schema::style::ShaderUniformValue;
 use serde::Deserialize;
 
-pub use crate::pen_shader_catalog_actions::{activate, CatalogAction};
+pub use crate::pen_shader_catalog_actions::{activate, can_activate, CatalogAction};
 
 pub const ROUTE: &str = "/pkg/assets/pen-shader-catalog-v1.json";
 const APP: &str = "https://app.pen.dev/goodies/shader-library";

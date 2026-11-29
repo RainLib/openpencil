@@ -3,6 +3,11 @@
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "effects.shaderNoSource" => "尚未設定著色器來源",
+        "shaderCatalog.appliedOne" => "已將 {{name}} 套用至 1 個圖層",
+        "shaderCatalog.appliedMany" => "已將 {{name}} 套用至 {{count}} 個圖層",
+        "shaderCatalog.failed" => "{{reason}}",
+        "shaderCatalog.copied" => "已將填色複製到剪貼簿",
+        "shaderCatalog.copyFailed" => "無法將著色器填色以 HTML 格式寫入剪貼簿。",
         "blendMode.linearBurn" => "線性加深",
         "blendMode.linearDodge" => "線性減淡",
         "layerMenu.frameSelection" => "將選取項目放入畫框",

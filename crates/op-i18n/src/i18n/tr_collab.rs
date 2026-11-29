@@ -3,6 +3,11 @@
 pub fn lookup(key: &str) -> Option<&'static str> {
     Some(match key {
         "effects.shaderNoSource" => "Gölgelendirici kaynağı ayarlanmadı",
+        "shaderCatalog.appliedOne" => "{{name}} 1 katmana uygulandı",
+        "shaderCatalog.appliedMany" => "{{name}} {{count}} katmana uygulandı",
+        "shaderCatalog.failed" => "{{reason}}",
+        "shaderCatalog.copied" => "Dolgu panoya kopyalandı",
+        "shaderCatalog.copyFailed" => "Gölgelendirici dolgusu panoya HTML olarak kopyalanamadı.",
         "blendMode.linearBurn" => "Doğrusal yakma",
         "blendMode.linearDodge" => "Doğrusal soldurma",
         "layerMenu.frameSelection" => "Seçimi çerçeveye al",
