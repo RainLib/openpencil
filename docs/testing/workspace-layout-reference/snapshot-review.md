@@ -40,8 +40,40 @@ bash scripts/cargo-local-verify.sh build --locked -p op-host-web-server --bin op
 node tools/fixtures/snapshot-review/verify-thread-api.mjs target/debug/op-host-web-server "$receipt_file"
 ```
 
-These results prove the local service, not the new short toolbar or
-browser feedback gestures. The interactive short rail and feedback dock
-are being built on this contract. The route still uses a raster of the
-active page. No production sharing, public access, asset packaging,
-mobile client, or applying feedback with an agent was verified here.
+## R165 browser review workspace
+
+The authenticated review now uses floating editor chrome, a short rail
+for Move, Hand, Comment, Variables and Find, a separate More button and
+zoom control, and a right Comments dock. The left panel shows the
+published page and its version, not editable layers or an AI chat.
+
+The local service and two separate Chrome profiles exercised the real
+publish page and the resulting reviewer link at 1280 × 1130 and 820 × 760
+CSS px, both at 2×. The wide tool group measured 36 × 164 at (394, 461),
+with More 8 px below. The wide Comments dock measured 280 × 1066 at
+(992, 56). The viewer panned by exactly (25, 32) px and the cursor and
+comment pin each drifted less than 0.04 CSS px during zoom. Find located
+the visible payment total but did not find the hidden memo. The Variables
+panel read the published paint token.
+
+The reviewer cancelled a draft, posted a point comment, hid and restored
+the pin, reopened the thread from the canvas and added a reply. The owner
+resolved and reopened it. After republishing, the old thread remained in
+the list without a pin on the new image. Comment and source-download
+permission changes were observed independently, and revocation removed
+the image from the original reviewer link. Feedback did not change the
+owner's editable document. No external requests were delivered and the
+profiles reported no Content Security Policy violations.
+
+[Wide reviewer view](snapshot-review-wide.png) ·
+[Compact threaded comment](snapshot-review-narrow-thread.png) ·
+[Browser receipt](snapshot-review-browser-receipt.json).
+
+```sh
+node tools/fixtures/snapshot-review/verify-browser.mjs target/debug/op-host-web-server target/snapshot-review-browser
+```
+
+The route remains an opt-in, loopback-only snapshot of the active page.
+These replays do not establish public sharing, live synchronization,
+complete review metadata, mobile-client parity or responding to feedback
+with an agent.

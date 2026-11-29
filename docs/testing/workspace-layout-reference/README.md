@@ -129,9 +129,13 @@ state. Two equally named files on separate paths were switched and saved
 through the actual desktop action router. The Web gallery remains as a
 single editing session.
 
-## R164 authenticated snapshot feedback
+## R164–R165 authenticated snapshot review
 
 [The read-only review contract](snapshot-review.md) records the real
 snapshot route, normalized pins, replies, owner resolution, and safe
-inspection data. It is separate from the editable Web preview. The
-interactive short rail is being integrated on that route.
+inspection data. Two isolated browser profiles then verified the
+floating short rail, anchored zoom and threaded Comments on that route
+at both wide and compact sizes. It is separate from the editable Web
+preview and does not turn the editable Comment tool into a viewer role.
+[Review screenshot](snapshot-review-wide.png) ·
+[Thread screenshot](snapshot-review-narrow-thread.png).
