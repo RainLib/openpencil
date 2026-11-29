@@ -72,7 +72,7 @@ pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> St
             .and_then(|effect| effect.shader_inputs.get(row))
             .map_or_else(String::new, |parameter| parameter.draft()),
         // The scoped Shader card seeds this draft from its live reflection.
-        F::ShaderEffectParameter(..) => String::new(),
+        F::ShaderEffectParameter(..) | F::ShaderEffectColor(..) => String::new(),
         F::EffectRadius(index) => panel
             .snapshot
             .effects
@@ -507,10 +507,7 @@ pub fn commit_property_focus(
         op_editor_core::inner_shadow::commit_color(state, field, &draft);
         return true;
     }
-    if let PropertyFocus::ShaderEffectParameter(effect, row) = focus {
-        if op_editor_core::inner_shadow::index(state) == Some(effect) {
-            op_editor_core::inner_shadow::set_shader_parameter(state, row, &draft);
-        }
+    if super::property_panel_inner_shadow::shader_input::commit_draft(state, focus, &draft) {
         return true;
     }
     if let PropertyFocus::LinearGradient(field) = focus {

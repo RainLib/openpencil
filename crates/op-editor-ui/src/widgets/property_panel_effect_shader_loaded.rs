@@ -139,8 +139,11 @@ impl View {
                     }
                     Kind::Texture { .. } => {}
                     Kind::Color(_) => {
-                        add(Part::Label);
-                        add(Part::Value);
+                        elements.extend([
+                            Element::Parameter(i, Part::Label),
+                            Element::Swatch(i),
+                            Element::Parameter(i, Part::Value),
+                        ]);
                     }
                     _ => add(Part::Value),
                 }
@@ -176,6 +179,9 @@ impl View {
     pub(super) fn control(&self, element: Element) -> Rect {
         match element {
             Element::Parameter(i, part) => self.parameter_rect(&self.rows[i], part),
+            Element::Swatch(i) => {
+                super::shader_color::swatch(self.parameter_rect(&self.rows[i], Part::Value))
+            }
             Element::SourceStatus if self.parameter_top.is_some() => self.body.row(144.0, 34.0),
             _ => self.body.control(element),
         }
@@ -295,6 +301,7 @@ pub(super) fn value(state: &EditorState, i: usize) -> String {
 fn slider_value(state: &EditorState, i: usize) -> Option<String> {
     model::shader_range_value(state, i)
         .map(|value| value.to_string())
+        .or_else(|| model::shader_color_draft(state, i))
         .or_else(|| model::shader_parameter_draft(state, i))
 }
 
@@ -311,12 +318,7 @@ pub(super) fn input_rect(view: &View, element: Element) -> Option<Rect> {
     match (view.parameter(i).kind, part) {
         (Kind::Boolean, _) => None,
         (_, Part::ImageReference) => Some(full),
-        (Kind::Color(_), Part::Value) => Some(Rect::xywh(
-            full.origin.x + 24.0,
-            full.origin.y,
-            full.size.x - 24.0,
-            full.size.y,
-        )),
+        (Kind::Color(_), Part::Value) => Some(super::shader_color::hex_field(full)),
         (kind, Part::Value) => {
             let width = full.size.x
                 * if matches!(kind, Kind::Vector(_)) {
@@ -516,12 +518,17 @@ pub(super) fn paint(
                 return;
             };
             if matches!(param.kind, Kind::Color(_)) {
-                if let Some(color) = crate::util::parse_hex_color(&draft) {
-                    cx.backend.fill_round_rect(
-                        Rect::xywh(r.origin.x + 4.0, r.origin.y + 4.0, 16.0, 16.0),
-                        4.0,
-                        color,
-                    );
+                let swatch = super::shader_color::swatch(r);
+                if let Some(color) = slider_value(state, i)
+                    .as_deref()
+                    .and_then(crate::util::parse_hex_color)
+                {
+                    cx.backend.fill_round_rect(swatch, 4.0, color);
+                }
+                if shader_card::focused(state, Element::Swatch(i))
+                    && model::shader_color(state).is_none()
+                {
+                    crate::workspace_accessibility::paint_focus(cx.backend, swatch, 4.0, theme);
                 }
             } else if part == Part::Value {
                 let caption = Rect::xywh(

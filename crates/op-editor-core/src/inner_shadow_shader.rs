@@ -20,6 +20,9 @@ use super::{
 #[path = "inner_shadow_shader_parameters.rs"]
 mod parameters;
 pub use parameters::*;
+#[path = "inner_shadow_shader_color.rs"]
+mod color;
+pub use color::*;
 #[path = "inner_shadow_shader_range.rs"]
 mod range;
 pub use range::*;
@@ -36,6 +39,7 @@ pub struct ShaderPicker {
     pub scroll: f32,
     pub(super) parameters: Vec<Parameter>,
     range_drag: Option<range::Drag>,
+    color: Option<ShaderColorPicker>,
     identity: Option<Arc<()>>,
     ticket: Option<Arc<()>>,
     pending: Option<ShaderSourceRequest>,

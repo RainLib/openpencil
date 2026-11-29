@@ -75,6 +75,8 @@ pub enum PropertyFocus {
     ShaderEffectSource(usize),
     /// One annotated input on the inspected Shader Effect row.
     ShaderEffectParameter(usize, usize),
+    /// A channel or format draft in the Shader Effect's swatch-owned picker.
+    ShaderEffectColor(usize, crate::primary_gradient::GradientField),
     /// Number draft in the selection-bound ASCII Motion pane.
     AsciiMotion(crate::ascii_motion::Field),
     /// Primary image fill's Figma TILE scale.
@@ -216,6 +218,7 @@ impl PropertyFocus {
                 | PropertyFocus::ShaderEffectTexture(..)
                 | PropertyFocus::ShaderEffectSource(..)
                 | PropertyFocus::ShaderEffectParameter(..)
+                | PropertyFocus::ShaderEffectColor(..)
                 | PropertyFocus::AsciiMotion(_)
                 | PropertyFocus::InteractionParam(..)
                 | PropertyFocus::MotionField(_, crate::motion_summary::MotionField::Id)

@@ -14,6 +14,7 @@ pub use endpoints::{
     endpoint_preview_roots, endpoints_available, finish_endpoint_drag, update_endpoint_drag,
     LinearEndpoint, LinearEndpointPreview,
 };
+pub(crate) use formats::{color_value, edit_color};
 pub use formats::{GradientField, StopColorFormat};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -548,7 +549,7 @@ pub fn rgba(value: &str) -> [u8; 4] {
         .unwrap_or([0, 0, 0, 255])
 }
 
-fn hex([r, g, b, a]: [u8; 4]) -> String {
+pub(crate) fn hex([r, g, b, a]: [u8; 4]) -> String {
     if a == 255 {
         format!("#{r:02x}{g:02x}{b:02x}")
     } else {

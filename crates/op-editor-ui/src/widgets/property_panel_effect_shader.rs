@@ -89,6 +89,7 @@ impl Element {
             Self::Parameter(i, Part::ImageChooseFile) => (1usize << (usize::BITS - 2)) | (i * 2),
             Self::Parameter(i, Part::ImageLocate) => (1usize << (usize::BITS - 2)) | (i * 2 + 1),
             Self::Parameter(i, part) => 16 + i * 8 + part.slot(),
+            Self::Swatch(i) => 2048 + i,
         }
     }
 
@@ -133,6 +134,7 @@ impl Element {
             Self::Parameter(_, Part::ImageChooseFile) => super::shader_image::choose_label(state),
             Self::Parameter(_, Part::ImageLocate) => super::shader_image::locate_label(state),
             Self::Parameter(i, _) => loaded::name(view.parameter(i)),
+            Self::Swatch(i) => loaded::name(view.parameter(i)),
         }
     }
 
@@ -499,10 +501,12 @@ pub(super) fn paint(
                 text_focused(state, element),
                 now,
             ),
+            Element::Swatch(_) => continue,
         }
         if focused(state, element) {
             crate::workspace_accessibility::paint_focus(cx.backend, r, RADIUS, theme);
         }
     }
     cx.backend.restore();
+    shader_color::draw(cx, state, theme, layout, &body, now);
 }

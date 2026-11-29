@@ -242,6 +242,7 @@ impl PropertyFocus {
             P::ShaderEffectTexture(..)
             | P::ShaderEffectSource(..)
             | P::ShaderEffectParameter(..)
+            | P::ShaderEffectColor(..)
             | P::AsciiMotion(_) => D::Unsupported(U::Effects),
             P::ImageTileScale => D::Unsupported(U::ExternalAssets),
             P::GradientAngle

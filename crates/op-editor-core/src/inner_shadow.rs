@@ -284,7 +284,7 @@ pub fn close(state: &mut EditorState) -> bool {
 }
 
 pub fn escape(state: &mut EditorState) -> bool {
-    finish_picker(state) || discard(state)
+    close_shader_color(state) || finish_picker(state) || discard(state)
 }
 
 pub(crate) fn discard(state: &mut EditorState) -> bool {
@@ -313,7 +313,8 @@ fn clear_card_drafts(state: &mut EditorState, index: usize) {
         Some(PropertyFocus::EffectRadius(row)
             | PropertyFocus::ShaderEffectTexture(row, _)
             | PropertyFocus::ShaderEffectSource(row)
-            | PropertyFocus::ShaderEffectParameter(row, _))
+            | PropertyFocus::ShaderEffectParameter(row, _)
+            | PropertyFocus::ShaderEffectColor(row, _))
             if row == index
     ) {
         crate::host_escape_transitions::escape_property_focus(state);

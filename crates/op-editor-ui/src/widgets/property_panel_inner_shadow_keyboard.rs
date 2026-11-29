@@ -63,6 +63,9 @@ pub(crate) fn key(
     key: &str,
     (modified, backward, alt): (bool, bool, bool),
 ) -> Option<bool> {
+    if model::shader_color(host.navigation_state()).is_some() {
+        return shader_color::key(host, key, (modified, backward, alt));
+    }
     if key == "Escape" && !modified && !alt && shader_range::cancel(host) {
         return Some(true);
     }

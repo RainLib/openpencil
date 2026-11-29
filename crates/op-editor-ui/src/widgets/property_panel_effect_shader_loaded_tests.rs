@@ -5,6 +5,8 @@ use accesskit::Toggled;
 use op_editor_core::inner_shadow::ShaderTextureMode as Mode;
 use shader_geometry::Part;
 
+#[path = "property_panel_effect_shader_color_tests.rs"]
+mod color;
 #[path = "property_panel_effect_shader_image_tests.rs"]
 mod image;
 #[path = "property_panel_effect_shader_range_tests.rs"]

@@ -20,6 +20,8 @@ pub(crate) mod blend_picker;
 mod keyboard;
 #[path = "property_panel_effect_shader.rs"]
 pub(crate) mod shader_card;
+#[path = "property_panel_effect_shader_color.rs"]
+pub(crate) mod shader_color;
 #[path = "property_panel_effect_shader_geometry.rs"]
 mod shader_geometry;
 #[path = "property_panel_effect_shader_image.rs"]
@@ -30,8 +32,9 @@ pub(crate) mod shader_input;
 mod shader_loaded;
 #[path = "property_panel_effect_shader_range.rs"]
 pub(crate) mod shader_range;
-pub use shader_range::{
-    cancel as cancel_shader_range, finish as finish_shader_range, moved as move_shader_range,
+pub use shader_color::{
+    cancel_shader_gesture, covers as shader_color_covers, finish_shader_gesture,
+    move_shader_gesture,
 };
 #[path = "property_panel_effect_shader_source.rs"]
 mod shader_source;
@@ -360,8 +363,9 @@ pub(crate) fn hover(host: &mut (impl NavigationHost + ?Sized), point: Point2D) -
     let (w, h, now) = host.navigation_metrics();
     let state = host.navigation_state();
     let layout = shader_layout_at(state, (w, h), now)?;
-    let changed = shader_card::hover(state, layout, point);
-    if layout.bounds.contains(point) {
+    let over_color = shader_color::covers(state, (w, h), point, now);
+    let changed = !over_color && shader_card::hover(state, layout, point);
+    if over_color || layout.bounds.contains(point) {
         Some(changed)
     } else {
         if changed {
@@ -392,7 +396,7 @@ pub(crate) fn shader_covers_chrome(
     shader_layout_at(state, size, now).is_some_and(|layout| {
         layout.bounds.contains(point)
             || type_picker::open_menu(state, layout).is_some_and(|menu| menu.bounds.contains(point))
-    })
+    }) || shader_color::covers(state, size, point, now)
 }
 
 pub(crate) fn scroll_shader(
@@ -403,11 +407,15 @@ pub(crate) fn scroll_shader(
     now: u64,
 ) -> Option<bool> {
     let layout = shader_layout_at(state, size, now)?;
+    if shader_color::covers(state, size, point, now) {
+        return Some(false);
+    }
     if !layout.bounds.contains(point) {
         return None;
     }
     Some(
-        delta.is_finite()
+        model::shader_color(state).is_none()
+            && delta.is_finite()
             && type_picker::open_menu(state, layout).is_none()
             && shader_card::scroll(state, layout, delta),
     )
@@ -415,7 +423,7 @@ pub(crate) fn scroll_shader(
 
 /// Shared host wheel tier must not scroll the canvas through the list.
 pub fn type_menu_covers(state: &EditorState, size: (f32, f32), point: Point2D, now: u64) -> bool {
-    type_picker::covers(state, size, point, now)
+    type_picker::covers(state, size, point, now) || shader_color::covers(state, size, point, now)
 }
 
 pub fn requests_add(action: &A) -> bool {
@@ -641,6 +649,10 @@ pub fn press(
         return None;
     }
     let (_, _, now) = host.navigation_metrics();
+    if shader_color::press(host.navigation_state(), size, point, now) {
+        host.navigation_invalidate();
+        return Some(PropertyOverlayPress::Swallow);
+    }
     let state = host.navigation_state();
     let panel = PropertyPanel::for_selection(state)?;
     let rail = property_panel_rect(state, size.0, size.1);
@@ -721,7 +733,8 @@ pub(crate) fn ime_rect(state: &EditorState, w: f32, h: f32) -> Option<Rect> {
     let kind = model::kind(state)?;
     let layout = layout_at(state, (w, h))?;
     if kind == Kind::Shader {
-        return shader_card::ime_rect(state, layout);
+        return shader_color::ime_rect(state, layout)
+            .or_else(|| shader_card::ime_rect(state, layout));
     }
     let field = fields(kind)
         .iter()

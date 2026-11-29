@@ -31,7 +31,7 @@ pub(super) fn install(
                 b.host.set_clocks(now_ms_perf(), now_unix_secs());
                 let offset = [evt.offset_x(), evt.offset_y()];
                 let (x, y) = b.event_offset_to_logical(offset[0] as f32, offset[1] as f32);
-                if evt.buttons() & 1 == 0 && effects::finish_shader_range(&mut b.host) {
+                if evt.buttons() & 1 == 0 && effects::finish_shader_gesture(&mut b.host) {
                     crate::repaint_coalescer::request();
                 }
                 if evt.buttons() & 1 == 0 && b.host.cancel_component_placement() {
@@ -86,7 +86,7 @@ pub(super) fn install(
             move |e| {
                 if signal.pointer_id() == Some(e.pointer_id()) {
                     if let Ok(mut b) = inner.try_borrow_mut() {
-                        if effects::finish_shader_range(&mut b.host) {
+                        if effects::finish_shader_gesture(&mut b.host) {
                             crate::repaint_coalescer::request();
                         }
                     }
@@ -113,7 +113,7 @@ pub(super) fn install(
             return;
         };
         let mut repaint =
-            b.host.cancel_component_placement() | effects::cancel_shader_range(&mut b.host);
+            b.host.cancel_component_placement() | effects::cancel_shader_gesture(&mut b.host);
         if raw
             .dyn_ref::<Event>()
             .is_some_and(|event| event.type_() == "blur")

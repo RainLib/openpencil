@@ -347,13 +347,6 @@ fn paint_nested(
     let g = layout.nested(i);
     let [r, gc, b, a] = model::rgba(&stop.color).map(|v| f32::from(v) / 255.0);
     let (h, s, v) = op_editor_core::rgb_to_hsv((r, gc, b));
-    let (hr, hg, hb) = op_editor_core::hsv_to_rgb(h, 1.0, 1.0);
-    let hue_color = Color {
-        r: hr,
-        g: hg,
-        b: hb,
-        a: 1.0,
-    };
     let solid = Color {
         r,
         g: gc,
@@ -361,27 +354,7 @@ fn paint_nested(
         a: 1.0,
     };
     frame(cx, theme, g.frame);
-    cx.backend.fill_round_rect_linear_gradient(
-        g.sv,
-        6.0,
-        &[(0.0, Color::WHITE), (1.0, hue_color)],
-        90.0,
-        1.0,
-    );
-    cx.backend.fill_round_rect_linear_gradient(
-        g.sv,
-        6.0,
-        &[(0.0, Color::BLACK), (1.0, Color::BLACK.with_alpha(0.0))],
-        0.0,
-        1.0,
-    );
-    let spectrum: Vec<_> = (0..=6)
-        .map(|i| {
-            let (r, g, b) = op_editor_core::hsv_to_rgb(i as f32 * 60.0, 1.0, 1.0);
-            (i as f32 / 6.0, Color { r, g, b, a: 1.0 })
-        })
-        .collect();
-    gradient(cx, g.hue, 7.0, &spectrum, 1.0);
+    crate::widgets::color_picker::paint_hsv(cx, g.sv, g.hue, [h, s, v], 6.0, 5.0);
     gradient(
         cx,
         g.alpha,
@@ -389,17 +362,7 @@ fn paint_nested(
         &[(0.0, solid.with_alpha(0.0)), (1.0, solid)],
         1.0,
     );
-    for (rect, tx, ty, color) in [
-        (g.sv, s, 1.0 - v, solid),
-        (g.hue, (h / 360.0).rem_euclid(1.0), 0.5, hue_color),
-        (g.alpha, a, 0.5, solid),
-    ] {
-        let x = rect.origin.x + rect.size.x * tx;
-        let y = rect.origin.y + rect.size.y * ty;
-        let dot = Rect::xywh(x - 5.0, y - 5.0, 10.0, 10.0);
-        cx.backend.fill_round_rect(dot, 5.0, color);
-        cx.backend.stroke_round_rect(dot, 5.0, Color::WHITE, 2.0);
-    }
+    crate::widgets::color_picker::color_handle(cx, g.alpha, a, 0.5, solid, 5.0);
     cx.backend.fill_round_rect(g.format, 6.0, theme.muted);
     if ui.format_focus && ui.format_menu.is_none() {
         cx.backend

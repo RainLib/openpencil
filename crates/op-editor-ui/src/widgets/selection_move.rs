@@ -364,12 +364,15 @@ macro_rules! impl_selection_move_gesture {
             }
 
             fn move_shader_or_component_placement(&mut self, x: f32, y: f32) -> Option<bool> {
-                $crate::widgets::property_panel_inner_shadow::move_shader_range(self, x)
-                    .or_else(|| self.track_component_placement(x, y))
+                $crate::widgets::property_panel_inner_shadow::move_shader_gesture(
+                    self,
+                    $crate::Point2D::new(x, y),
+                )
+                .or_else(|| self.track_component_placement(x, y))
             }
 
             fn release_selection_edit_gesture(&mut self) -> bool {
-                $crate::widgets::property_panel_inner_shadow::finish_shader_range(self)
+                $crate::widgets::property_panel_inner_shadow::finish_shader_gesture(self)
                     || self.release_primary_gradient()
                     || self.release_move_selection()
                     || self.release_scale_gesture()

@@ -52,6 +52,7 @@ pub(super) enum Element {
     SourceCaption,
     SourceReference,
     Parameter(usize, Part),
+    Swatch(usize),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -133,7 +134,9 @@ impl Body {
             Element::SourceStatus => Rect::xywh(x, y + 94.0, width, 80.0),
             Element::SourceCaption => self.row(94.0, 18.0),
             Element::SourceReference => self.row(116.0, CONTROL_HEIGHT),
-            Element::Parameter(..) => unreachable!("reflected geometry owns parameter rows"),
+            Element::Parameter(..) | Element::Swatch(_) => {
+                unreachable!("reflected geometry owns parameter rows")
+            }
         }
     }
 

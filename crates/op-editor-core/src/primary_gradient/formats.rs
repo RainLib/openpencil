@@ -87,7 +87,7 @@ impl GradientField {
     }
 }
 
-pub(super) fn color_value(field: GradientField, [r, g, b, a]: [u8; 4]) -> String {
+pub(crate) fn color_value(field: GradientField, [r, g, b, a]: [u8; 4]) -> String {
     use GradientField as F;
     match field {
         F::Hex(_) | F::PickerHex(_) => format!("{r:02X}{g:02X}{b:02X}"),
@@ -114,7 +114,7 @@ fn finite(text: &str) -> Option<f64> {
     text.parse::<f64>().ok().filter(|n| n.is_finite())
 }
 
-pub(super) fn edit_color(field: GradientField, mut bytes: [u8; 4], draft: &str) -> Option<[u8; 4]> {
+pub(crate) fn edit_color(field: GradientField, mut bytes: [u8; 4], draft: &str) -> Option<[u8; 4]> {
     use GradientField as F;
     match field {
         F::Hex(_) | F::PickerHex(_) => {

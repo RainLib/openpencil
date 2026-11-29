@@ -31,7 +31,7 @@ impl Host {
 
     fn click(&mut self, point: Point2D) {
         self.down(point);
-        shader_range::finish(self);
+        finish_shader_gesture(self);
     }
 
     fn down(&mut self, point: Point2D) {
@@ -130,7 +130,11 @@ impl NavigationHost for Host {
         commit_effect_param_focus(&mut self.state);
         if matches!(
             self.state.ui.property_focus,
-            Some(PropertyFocus::ShaderEffectSource(_) | PropertyFocus::ShaderEffectParameter(..))
+            Some(
+                PropertyFocus::ShaderEffectSource(_)
+                    | PropertyFocus::ShaderEffectParameter(..)
+                    | PropertyFocus::ShaderEffectColor(..)
+            )
         ) {
             assert!(
                 crate::widgets::property_panel_commit::commit_property_focus(

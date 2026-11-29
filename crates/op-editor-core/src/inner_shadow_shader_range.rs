@@ -102,20 +102,27 @@ pub fn cancel_shader_range(state: &mut EditorState) -> bool {
 
 /// One ephemeral value for the interactive scene cache, never for save/export.
 #[derive(Debug, Clone, PartialEq)]
-pub struct ShaderRangePreview {
+pub struct ShaderParameterPreview {
     node: NodeId,
     effect: usize,
     name: String,
     value: Option<Value>,
 }
 
-pub fn shader_range_preview(state: &EditorState) -> Option<ShaderRangePreview> {
+pub fn shader_range_preview(state: &EditorState) -> Option<ShaderParameterPreview> {
+    let drag = live_owner(state)?.shader_picker.range_drag?;
+    parameter_preview(state, drag.row, Value::Float(drag.value))
+}
+
+pub(super) fn parameter_preview(
+    state: &EditorState,
+    row: usize,
+    value: Value,
+) -> Option<ShaderParameterPreview> {
     let owner = live_owner(state)?;
-    let drag = owner.shader_picker.range_drag?;
-    let param = parameter(state, drag.row)?;
-    let value = Value::Float(drag.value);
+    let param = parameter(state, row)?;
     let default = default_value(param);
-    (authored(state, param).unwrap_or(&default) != &value).then(|| ShaderRangePreview {
+    (authored(state, param).unwrap_or(&default) != &value).then(|| ShaderParameterPreview {
         node: owner.target.node.clone(),
         effect: owner.target.index,
         name: param.name.clone(),
@@ -123,7 +130,7 @@ pub fn shader_range_preview(state: &EditorState) -> Option<ShaderRangePreview> {
     })
 }
 
-impl ShaderRangePreview {
+impl ShaderParameterPreview {
     /// Project the draft only into the exact effect on the disposable paint tree.
     pub fn apply(&self, state: &EditorState, roots: &mut [PenNode]) -> bool {
         if state.selection.anchor != self.node || super::index(state) != Some(self.effect) {

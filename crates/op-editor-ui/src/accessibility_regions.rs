@@ -506,7 +506,9 @@ pub fn editor_control_action<H: crate::widgets::slides_panel_accessibility::Host
         ai_chat_team_navigation as team, ai_chat_workspace_header as header,
         slides_panel_accessibility as slides,
     };
-    if effects::blend_picker::owns_accessibility(host) {
+    if effects::blend_picker::owns_accessibility(host)
+        || effects::shader_color::accessibility::owns(host)
+    {
         return Some(effects::accessibility::host_action(host, id, focus).unwrap_or(false));
     }
     crate::widgets::ai_chat_pinned_composer::input::host_action(host, id, focus)

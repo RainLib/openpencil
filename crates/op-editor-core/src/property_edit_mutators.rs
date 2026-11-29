@@ -427,6 +427,7 @@ impl EditorState {
             | PropertyFocus::ShaderEffectTexture(..)
             | PropertyFocus::ShaderEffectSource(..)
             | PropertyFocus::ShaderEffectParameter(..)
+            | PropertyFocus::ShaderEffectColor(..)
             | PropertyFocus::AsciiMotion(_)
             | PropertyFocus::Scale(_)
             | PropertyFocus::NodeName

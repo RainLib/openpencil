@@ -8,7 +8,7 @@ use crate::theme::Theme;
 use crate::widgets::editor_state_ext::theme_for;
 use crate::widgets::icons::Icon;
 use crate::widgets::{PaintCx, Widget, WidgetId};
-use crate::{Point2D, Rect};
+use crate::{Color, Point2D, Rect};
 use jian_widgets::components::color_picker::ColorPicker as JianColorPicker;
 use op_editor_core::ui_draft::{ColorPickerDrag, ColorPickerState, ColorTarget};
 use op_editor_core::EditorState;
@@ -147,6 +147,68 @@ pub fn drag_for_hit(hit: ColorPickerHit) -> Option<ColorPickerDrag> {
         ColorPickerHit::HueSlider => Some(ColorPickerDrag::HueSlider),
         _ => None,
     }
+}
+
+/// Shared surfaces of the two Pen-style contextual color editors.
+pub(crate) fn paint_hsv(
+    cx: &mut PaintCx<'_>,
+    sv: Rect,
+    hue: Rect,
+    [h, s, v]: [f32; 3],
+    plane_radius: f32,
+    handle_radius: f32,
+) {
+    let color = |h, s, v| {
+        let (r, g, b) = op_editor_core::hsv_to_rgb(h, s, v);
+        Color { r, g, b, a: 1.0 }
+    };
+    let base = color(h, 1.0, 1.0);
+    cx.backend.fill_round_rect_linear_gradient(
+        sv,
+        plane_radius,
+        &[(0.0, Color::WHITE), (1.0, base)],
+        90.0,
+        1.0,
+    );
+    cx.backend.fill_round_rect_linear_gradient(
+        sv,
+        plane_radius,
+        &[(0.0, Color::BLACK), (1.0, Color::BLACK.with_alpha(0.0))],
+        0.0,
+        1.0,
+    );
+    let spectrum: [(f32, Color); 7] =
+        std::array::from_fn(|i| (i as f32 / 6.0, color(i as f32 * 60.0, 1.0, 1.0)));
+    cx.backend
+        .fill_round_rect_linear_gradient(hue, 7.0, &spectrum, 90.0, 1.0);
+    color_handle(cx, sv, s, 1.0 - v, color(h, s, v), handle_radius);
+    color_handle(
+        cx,
+        hue,
+        (h / 360.0).clamp(0.0, 1.0),
+        0.5,
+        base,
+        handle_radius,
+    );
+}
+
+pub(crate) fn color_handle(
+    cx: &mut PaintCx<'_>,
+    r: Rect,
+    x: f32,
+    y: f32,
+    color: Color,
+    radius: f32,
+) {
+    let dot = Rect::xywh(
+        r.origin.x + r.size.x * x - radius,
+        r.origin.y + r.size.y * y - radius,
+        2.0 * radius,
+        2.0 * radius,
+    );
+    cx.backend.fill_round_rect(dot, radius, color);
+    cx.backend
+        .stroke_round_rect(dot, radius, Color::WHITE, radius * 0.4);
 }
 
 pub fn target_label(t: ColorTarget) -> &'static str {

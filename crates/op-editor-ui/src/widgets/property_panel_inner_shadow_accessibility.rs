@@ -49,7 +49,7 @@ fn scoped_id(state: &EditorState, class: u8, index: usize) -> NodeId {
     scoped_hash(state, class, index)
 }
 
-fn scoped_hash(state: &EditorState, class: u8, index: impl Hash) -> NodeId {
+pub(super) fn scoped_hash(state: &EditorState, class: u8, index: impl Hash) -> NodeId {
     let mut hash = DefaultHasher::new();
     (
         state.document_generation(),
@@ -237,7 +237,7 @@ fn card_entries(
     entries
 }
 
-fn node(role: Role, name: String, rect: Rect) -> Node {
+pub(super) fn node(role: Role, name: String, rect: Rect) -> Node {
     let mut node = Node::new(role);
     node.set_label(name);
     let end = rect.origin + rect.size;
@@ -286,6 +286,12 @@ pub(crate) fn extend(
     }
     if let Some(layout) = layout {
         children.push(extend_card(tree, state, layout, menu));
+        if layout.kind == Kind::Shader && model::shader_color(state).is_some() {
+            let view = shader_card::body(state, layout);
+            children.extend(shader_color::accessibility::extend(
+                tree, state, layout, &view,
+            ));
+        }
     }
     if let Some((_, root)) = tree.nodes.iter_mut().find(|(id, _)| id.0 == panel.id.0) {
         let mut existing = root.children().to_vec();
@@ -433,7 +439,15 @@ fn extend_card(
                     _ if element.interactive() => Role::Button,
                     _ => Role::Label,
                 };
-                let mut control = node(role, label, bounds);
+                let mut control = if let ShaderElement::Swatch(i) = element {
+                    let mut swatch = node(Role::Button, format!("{label} swatch"), bounds);
+                    swatch.set_has_popup(HasPopup::Dialog);
+                    swatch
+                        .set_expanded(model::shader_color(state).is_some_and(|p| p.parameter == i));
+                    swatch
+                } else {
+                    node(role, label, bounds)
+                };
                 if element.interactive() {
                     control.add_action(Action::Click);
                     control.add_action(Action::Focus);
@@ -548,6 +562,15 @@ pub(crate) fn host_action(
     }
     let rail = property_panel_rect(state, w, h);
     let layout = Layout::for_panel(state, &panel, rail, (w, h));
+    if model::shader_color(state).is_some() {
+        let changed = layout.is_some_and(|layout| {
+            shader_color::accessibility::action(state, layout, id, focus_only, now)
+        });
+        if changed {
+            host.navigation_invalidate();
+        }
+        return Some(changed);
+    }
     let menu = layout.and_then(|layout| menu_at(state, layout));
     let target = menu
         .is_none()

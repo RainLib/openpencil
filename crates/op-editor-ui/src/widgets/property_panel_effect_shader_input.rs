@@ -184,6 +184,7 @@ pub(super) fn activate(
     let state = host.navigation_state();
     match element {
         Element::Source => {}
+        Element::Swatch(row) => shader_color::open(state, row),
         Element::Parameter(i, Part::Value | Part::ImageReference) => {
             let view = body(state, layout);
             if view.parameter(i).kind == ParameterKind::Boolean {
@@ -220,6 +221,21 @@ pub(super) fn hit(state: &EditorState, layout: Layout, point: Point2D) -> Option
         .iter()
         .copied()
         .find(|&el| el.interactive() && view.at(el, point))
+}
+
+pub(crate) fn commit_draft(state: &mut EditorState, focus: PropertyFocus, draft: &str) -> bool {
+    match focus {
+        PropertyFocus::ShaderEffectColor(effect, field) => {
+            model::set_shader_color_field(state, effect, field, draft);
+        }
+        PropertyFocus::ShaderEffectParameter(effect, row) => {
+            if model::index(state) == Some(effect) {
+                model::set_shader_parameter(state, row, draft);
+            }
+        }
+        _ => return false,
+    }
+    true
 }
 
 fn input_box(view: &shader_loaded::View, element: Element) -> Option<(Rect, f32, f32)> {
