@@ -95,6 +95,7 @@ async function privateBrowser({bundle, fixture, viewport, dir, wasm, run, phase}
     await b.size(...viewport);
     await b.cdp('Network.enable', {maxTotalBufferSize: 128 * 1024 ** 2, maxResourceBufferSize: 64 * 1024 ** 2});
     await b.cdp('Network.setCacheDisabled', {cacheDisabled: true});
+    await b.cdp('Runtime.enable');
     await b.cdp('Emulation.setFocusEmulationEnabled', {enabled: true});
     const boot = localBoot(base);
     const net = await guardNetwork(b, (url, method) => boot(url, method)
@@ -118,10 +119,17 @@ async function privateBrowser({bundle, fixture, viewport, dir, wasm, run, phase}
       };
       await id('4000', 'mounted editor canvas');
       await id('43540', 'mounted editor File menu');
+      const loaded = JSON.parse(await responseBody(b, base + DOC));
+      assert.deepEqual(loaded.document.pages.map(p => p.id), [PAGE_ID], 'initial pull delivered this fixture to Chrome');
+      await b.stable();
       await work({b, base, file, dom, lookup, find, id, click, dir, viewport, run});
     } catch (error) {
       // Negative runs retain actual evidence, but never acquire a passing receipt.
       await b.shot().then(data => png(dir, phase + '-failed', data)).catch(() => {});
+      const exceptions = b.events.filter(e => e.method === 'Runtime.exceptionThrown');
+      if (exceptions.length && run.browsers[phase]) {
+        run.browsers[phase].exceptionCount = exceptions.length;
+      }
       throw error;
     } finally {
       const {delivered, blocked} = net.result();
@@ -185,7 +193,7 @@ function controls(ui) {
 
 function fieldGeometry({dialog, fields}, inspector, viewport, reference) {
   const [x, y, w, h] = xywh(dialog.box);
-  assert.deepEqual([w, h], reference.popup.box.slice(2), 'Pen-matched 262 × 157 card');
+  assert.deepEqual([w, h], reference.panels.popup.box.slice(2), 'Pen-matched 262 × 157 card');
   assert(x >= 8 && y >= 8 && x + w <= viewport[0] - 8 && y + h <= viewport[1] - 8, 'card inside viewport');
   assert(x + w <= inspector.box[0], 'starts left of the Inspector');
   const [hex, alpha, dx, dy, blur] = fields.map(f => f.box);
@@ -260,13 +268,17 @@ async function author(ui, reference, blankSha) {
   annotate(run, 'draw-rectangle');
   await c.sidebar(false);
   const drag = viewport[0] === reference.view[0] ? reference.rect : [[100, 180], [332, 380]];
-  const start = [drag[0][0] - 15, drag[0][1]];
   // On the compact workspace the toggle updates before its rail has slid off.
-  const canvas = await find(e => e.id === '4000' && [start, ...drag].every(p => contains(e.box, p)),
+  const canvas = await find(e => e.id === '4000' && drag.every(p => contains(e.box, p)),
     'unobstructed canvas includes the rectangle gesture after sidebar close');
-  await b.click(start);
-  await b.key('r', 'KeyR');
+  const tool = await find(e => e.role === 'button' && e.label === 'Rectangle' && e.box[0] < 28,
+    'visible Rectangle tool after the rail transition');
+  await click(tool);
+  await b.stable();
+  run.toolAfterClick = (await ui.dom()).filter(e => e.id === tool.id);
   await b.drag(...drag);
+  run.pointerTargets = await b.js('window.r183Trusted.filter(e=>e.type==="pointerdown").map(e=>e.point)');
+  run.nodesAfterDrag = projection(await httpDocument(base)).map(({shape}) => shape.type);
   ({shape} = await until(async () => {
     const nodes = projection(await httpDocument(base));
     return nodes.length === 1 && nodes[0].shape.type === 'rectangle' && nodes[0];
@@ -291,7 +303,7 @@ async function author(ui, reference, blankSha) {
   const choice = e => e.role === 'button' && e.label === EFFECT && e.expanded === null && e.pressed === null;
   // A short real scroll can reveal the final menu rows on the compact Inspector.
   await click(await c.goToEffects(choice, 'Inner Shadow add-menu choice', 118));
-  const values = reference.popup.inputs.map(input => input.value);
+  const values = reference.panels.popup.inputs.map(input => input.value);
   const first = await c.panel(values); // The chooser click itself must open the card.
   const inspector = await id('2000', 'Inspector adjacent to detail');
   run.defaultCard = fieldGeometry(first, inspector, viewport, reference);
