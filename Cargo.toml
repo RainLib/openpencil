@@ -76,8 +76,3 @@ codegen-units = 1
 # size-opt levels measurably slow it. panic = "abort" is also intentionally NOT
 # set yet — it needs a thread-isolation audit of the chat/codegen workers, some
 # of which rely on unwinding to contain a panicking task.
-
-[profile.release.package.op-codegen]
-# Export and code-generation requests are cold paths. Leave the canvas,
-# layout and input crates at the normal release optimization level.
-opt-level = "z"
