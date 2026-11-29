@@ -70,3 +70,13 @@ OPENPENCIL_REPLAY_DAEMON="$PWD/target/debug/op-host-web-server" \
   node docs/testing/r268-agent-conversations/provider-logos.mjs \
   target/web-package-build target/pen-alignment-workspace/r268-provider-logos
 ```
+
+The [optimized package receipt](release-result.json) ties all browser
+observations to one served Wasm fingerprint. The editor passed the unchanged
+6 MiB limit at 6,288,007 gzip bytes, with 3,449 bytes to spare and no
+`env.*` imports in either Wasm module. On that package, each completed serial
+member exposed nine of its own progress lines. The active parallel member
+grew from four lines to nine without showing its sibling's narration. The
+same build passed the two Web entry points, the read-only component library
+with review, and the mounted Canvas Play fade. The two existing preview
+ports kept their previous fingerprints.
