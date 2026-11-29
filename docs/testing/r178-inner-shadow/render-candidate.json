@@ -1,0 +1,272 @@
+{
+  "mode": "candidate",
+  "wasm": "c90da347f0a81d4c21635fe185384a737804a6b0c972a07be70117b4b023d271",
+  "desktop": "9863393e5364d2d9555c6c2e4f9d2ddfbb98e037a1b82e78e8ae068220edebfb",
+  "fixtures": {
+    "before": "8c364478e2a0ba9e2e1289e9f3d46726060cf734acf05f610d5b0ce8d2508ffa",
+    "inset": "77fa8ab2fa769c53f28b20b59aa20c7d7b9a5a11f0ad73f2dcd93602e9a796c0"
+  },
+  "web": {
+    "820": {
+      "bounds": {
+        "x": 836,
+        "y": 152,
+        "w": 464,
+        "h": 400
+      },
+      "effectiveZoom": 1,
+      "edgeChange": 39,
+      "profile": [
+        {
+          "y": 0,
+          "before": 204,
+          "after": 153
+        },
+        {
+          "y": 1,
+          "before": 204,
+          "after": 153
+        },
+        {
+          "y": 2,
+          "before": 204,
+          "after": 155
+        },
+        {
+          "y": 3,
+          "before": 204,
+          "after": 165
+        },
+        {
+          "y": 4,
+          "before": 204,
+          "after": 183
+        },
+        {
+          "y": 5,
+          "before": 204,
+          "after": 198
+        },
+        {
+          "y": 6,
+          "before": 204,
+          "after": 203
+        },
+        {
+          "y": 8,
+          "before": 204,
+          "after": 204
+        },
+        {
+          "y": 10,
+          "before": 204,
+          "after": 204
+        },
+        {
+          "y": 14,
+          "before": 204,
+          "after": 204
+        }
+      ],
+      "exteriorPixels": 19580,
+      "penEdgeMaxDelta": 8
+    },
+    "1280": {
+      "bounds": {
+        "x": 836,
+        "y": 152,
+        "w": 464,
+        "h": 400
+      },
+      "effectiveZoom": 1,
+      "edgeChange": 39,
+      "profile": [
+        {
+          "y": 0,
+          "before": 204,
+          "after": 153
+        },
+        {
+          "y": 1,
+          "before": 204,
+          "after": 153
+        },
+        {
+          "y": 2,
+          "before": 204,
+          "after": 155
+        },
+        {
+          "y": 3,
+          "before": 204,
+          "after": 165
+        },
+        {
+          "y": 4,
+          "before": 204,
+          "after": 183
+        },
+        {
+          "y": 5,
+          "before": 204,
+          "after": 198
+        },
+        {
+          "y": 6,
+          "before": 204,
+          "after": 203
+        },
+        {
+          "y": 8,
+          "before": 204,
+          "after": 204
+        },
+        {
+          "y": 10,
+          "before": 204,
+          "after": 204
+        },
+        {
+          "y": 14,
+          "before": 204,
+          "after": 204
+        }
+      ],
+      "exteriorPixels": 19580,
+      "penEdgeMaxDelta": 8
+    }
+  },
+  "native": {
+    "bounds": {
+      "x": 128,
+      "y": 112,
+      "w": 464,
+      "h": 400
+    },
+    "effectiveZoom": 1,
+    "edgeChange": 39,
+    "profile": [
+      {
+        "y": 0,
+        "before": 204,
+        "after": 153
+      },
+      {
+        "y": 1,
+        "before": 204,
+        "after": 153
+      },
+      {
+        "y": 2,
+        "before": 204,
+        "after": 155
+      },
+      {
+        "y": 3,
+        "before": 204,
+        "after": 165
+      },
+      {
+        "y": 4,
+        "before": 204,
+        "after": 183
+      },
+      {
+        "y": 5,
+        "before": 204,
+        "after": 198
+      },
+      {
+        "y": 6,
+        "before": 204,
+        "after": 203
+      },
+      {
+        "y": 8,
+        "before": 204,
+        "after": 204
+      },
+      {
+        "y": 10,
+        "before": 204,
+        "after": 204
+      },
+      {
+        "y": 14,
+        "before": 204,
+        "after": 204
+      }
+    ],
+    "exteriorPixels": 19580,
+    "penEdgeMaxDelta": 8
+  },
+  "pen": {
+    "zoom": "100%",
+    "profile": [
+      {
+        "y": 2,
+        "color": [
+          162,
+          162,
+          162
+        ]
+      },
+      {
+        "y": 3,
+        "color": [
+          171,
+          171,
+          171
+        ]
+      },
+      {
+        "y": 4,
+        "color": [
+          181,
+          181,
+          181
+        ]
+      },
+      {
+        "y": 5,
+        "color": [
+          190,
+          190,
+          190
+        ]
+      },
+      {
+        "y": 6,
+        "color": [
+          197,
+          197,
+          197
+        ]
+      },
+      {
+        "y": 8,
+        "color": [
+          203,
+          203,
+          203
+        ]
+      },
+      {
+        "y": 10,
+        "color": [
+          204,
+          204,
+          204
+        ]
+      },
+      {
+        "y": 14,
+        "color": [
+          204,
+          204,
+          204
+        ]
+      }
+    ]
+  }
+}

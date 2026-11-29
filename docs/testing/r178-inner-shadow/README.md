@@ -27,13 +27,47 @@ plain rectangle at 100%, not grouped nodes, mixed shaders or text.
 [Before the effect](pen-before.png) · [After, including the real settings](pen-after.png) ·
 [Measurements](reference.json).
 
-In the existing OpenPencil implementation, loaded SVG paths could
-paint inset shadows, while ordinary rectangular and elliptic geometry
-could drop them. The Effects + menu also lacked the separate choice.
-R177 and R179 track the renderer and authoring changes independently.
-This document is reference evidence, not a claim that the two
-applications already produce the same pixels or popup interactions.
+## Integrated renderer result
+
+Previously, OpenPencil could paint inset shadows on loaded SVG paths but
+could drop them on ordinary rectangles and ellipses. R177 now renders
+closed rectangles, rounded frames, full ellipses, polygons and supported
+closed SVG paths. The ordinary content pass paints the inset over the fill
+and below the stroke. R179 separately tracks creating and editing the
+effect from the Inspector, which this rendering test does not exercise.
+
+The replay opened two `.op` fixtures that differ only by the default
+shadow. Chrome rendered the unselected rectangle through the production
+CanvasKit editor at 1280 × 900 and 820 × 760. The macOS CLI snapshot
+rendered the same `.op` files with native Skia. Each lane used zoom 100%
+and 2× output. Values below show the grey channel at each distance in CSS
+pixels from the upper inside edge, 80 CSS px from the left edge.
+
+| Lane | +2 | +3 | +4 | +5 | +6 | +8 | +10 | +14 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Pen | 162 | 171 | 181 | 190 | 197 | 203 | 204 | 204 |
+| OpenPencil before R177 | 204 | 204 | 204 | 204 | 204 | 204 | 204 | 204 |
+| OpenPencil after R177, all three lanes | 155 | 165 | 183 | 198 | 203 | 204 | 204 | 204 |
+
+The two OpenPencil hosts match the sampled ramp. The largest deviation
+from Pen at the eight shared points is 8 out of 255. All 19,580 checked
+exterior RGBA pixels were unchanged in every lane, and the center
+remained 204. The remaining soft-edge difference is measurable. This
+replay does not establish whole-image parity, other zooms and blur
+values, text and open arcs, imported spread, or the interaction and
+paint order of mixed shader stacks.
+
+[OpenPencil Web](openpencil-web.png) · [Native Skia snapshot](openpencil-native.png) ·
+[Missing-effect baseline](render-baseline.json) · [Integrated replay](render-candidate.json).
+
+The integrated replay used `6c47d2c31`. Its optimized Wasm had no
+`env.*` imports and passed the 6 MiB gzip ceiling at 6,287,905 bytes.
+The two receipts identify the exact Web and desktop binaries by SHA-256.
 
 ```sh
 node docs/testing/r178-inner-shadow/pen.mjs target/pen-alignment-workspace/r178-pen-shadow
+node docs/testing/r178-inner-shadow/render.mjs \
+  target/pen-alignment-workspace/r178-render-candidate \
+  target/web-package-build target/debug/op-host-web-server \
+  target/debug/openpencil-desktop candidate
 ```
