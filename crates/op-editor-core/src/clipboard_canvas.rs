@@ -58,7 +58,7 @@ fn copy_bounds(
                     .container
                     .corner_radius
                     .as_ref()
-                    .is_none_or(|radius| radius.as_quad_px() == Some([0.0; 4]))
+                    .is_none_or(|radius| radius.corners_px() == Some([0.0; 4]))
             {
                 // For a turned plain rectangle the layout envelope is measured.
                 // No extrapolation to paint outsets or nonrectangular corners.
