@@ -28,7 +28,7 @@ fn label(
 ) {
     let text = super::super::text_metrics::fit_chrome(backend, text, width, size);
     backend.draw_text(
-        &TextLayout::single_run(text, "system-ui", size, color.to_jian(), Point2D::ZERO),
+        &TextLayout::single_run(&text, "system-ui", size, color.to_jian(), Point2D::ZERO),
         origin,
     );
 }
