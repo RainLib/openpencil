@@ -141,9 +141,48 @@ Normal, Darken, Multiply and Screen, with further rows below the window.
 Escape closed the card in both attempts. This signed-out run went
 offline before drawing and did not select an alternate type or blend.
 
-OpenPencil's first authoring card has a static type title and no blend
-affordance, so this area is not at parity. The next behavioral evidence
-should verify how replacement and blend affect the existing effect row,
-its fields and its Undo step, before adding those controls.
+OpenPencil's verified authoring card has a static type title and no blend
+affordance, so this area is not at parity.
 [Type menu](pen-type-select.png) · [Blend menu](pen-blend-select.png) ·
 [Pointer reference](reference-header.json).
+
+## Pen type replacement and blend behavior
+
+R189 used the same signed-out Chrome viewport and a fresh rectangle, then
+changed actual fields and chose menu items after going offline. The authored
+values were `E23F74`, opacity 65%, X 6, Y 13 and Blur 8. Reselecting Inner
+Shadow changed neither its fields nor its pixels. The next Undo restored the
+preceding blur edit, so selecting the current type had not added a history step.
+
+| Action on Inner Shadow | Observed result |
+| --- | --- |
+| Change to Drop Shadow | Same list position, black at 25%, X 0, Y 4, Blur 4 |
+| Change to Layer Blur | Same list position, editable radius 4 |
+| Change to Background Blur | Same list position, editable radius 4 |
+| Change to Shader | Same list position, empty source field and preset suggestions, no prior inset pixels |
+| Change blend to Multiply or Screen | Same shadow fields, different pixels over the fill |
+
+The card stayed open through each type change and its Undo. One Undo restored
+all five authored values and the exact sampled pixels. In a three-row check
+with two inner shadows, switching the first row left the layer blur and second
+inner shadow in place. One Undo restored the original list and pixel samples.
+The test establishes indexed replacement, not what every Effects + action
+does in all the possible list states.
+
+At x 470, three CSS pixels inside the top edge of the `#CCCCCC` rectangle,
+Normal was RGB (218, 113, 147), Multiply (189, 105, 132) and Screen
+(233, 212, 219). The selected blend did not change the center. One Undo and
+Redo restored each mode's exact sampled ramp. This demonstrates compositing,
+not just a displayed mode. It does not cover every blend mode, transparent
+backdrops, hidden effects or shader source import. Pen documents `blendMode`
+on shadows and `shader` as its own effect type. [Pen format](https://docs.pen.dev/for-developers/the-pen-format).
+
+[Authored Normal](pen-action-normal.png) · [Multiply](pen-action-multiply.png) ·
+[Drop Shadow after switching](pen-action-drop-shadow.png) ·
+[Empty Shader after switching](pen-action-shader.png) ·
+[Interaction and pixel receipt](effect-actions.json).
+
+```sh
+node docs/testing/r178-inner-shadow/pen.mjs \
+  target/pen-alignment-workspace/r189-pen-effect-actions 2 --exercise-header
+```

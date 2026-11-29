@@ -7,8 +7,9 @@ import {withChrome, until} from '../../../tools/replay-layer-tree-browser.mjs';
 import {screenPng} from '../../../tools/replay-editor-pixels.mjs';
 import {guardNetwork, publicPenBoot} from '../r118-model-picker/network.mjs';
 import {center, sha} from '../r124-gradient-inspector/browser.mjs';
+import {exerciseEffectHeader} from './pen-effect-actions.mjs';
 
-assert(process.argv[2], 'Usage: node pen.mjs OUTPUT [1|2] [--inspect-header]');
+assert(process.argv[2], 'Usage: node pen.mjs OUTPUT [1|2] [--inspect-header] [--exercise-header]');
 const out = resolve(process.argv[2]);
 await mkdir(out, {recursive: true});
 const origin = 'https://app.pen.dev';
@@ -58,13 +59,22 @@ function inspect() {
       && e.innerText.includes('Color') && e.innerText.includes('Offset') && e.innerText.includes('Blur')
       && all('input',e).length >= 5;
   }).sort((a,b) => box(a)[3] - box(b)[3])[0];
+  const kinds = /^(?:Drop Shadow|Inner Shadow|Layer Blur|Background Blur|Shader)$/;
+  const effectCard = all('div,[role=dialog]').filter(e => {
+    const [x,,w,h] = box(e);
+    return x+w < innerWidth-220 && w >= 240 && w < 310 && h > 40 && h < 420
+      && all('[role=combobox]',e).some(c => kinds.test(map(c).label));
+  }).sort((a,b) => box(b)[3] - box(a)[3])[0];
   return {buttons: all('button,input,[role^=menuitem],[role=option],[role=combobox]').map(map),
     effectControls: owner ? all('button',owner).map(map) : [], popup: popup && {
       box: box(popup), labels: popup.innerText.trim(),
       inputs: all('input',popup).map(map).sort((a,b) => a.box[1]-b.box[1] || a.box[0]-b.box[0]),
       controls: all('button,[role=button],[role=combobox]',popup).map(map),
     },
-    effectSection: owner?.innerText.trim(), body: document.body.innerText.trim().slice(0,4500)};
+    effectCard: effectCard && {box:box(effectCard), labels:effectCard.innerText.trim(),
+      inputs:all('input',effectCard).map(map).sort((a,b) => a.box[1]-b.box[1] || a.box[0]-b.box[0]),
+      controls:all('button,[role=button],[role=combobox]',effectCard).map(map)},
+    effectSection: owner?.innerText.trim(), body: document.body?.innerText.trim().slice(0,4500) ?? ''};
 }
 
 await withChrome(async b => {
@@ -81,7 +91,7 @@ await withChrome(async b => {
     await writeFile(join(out,name+'.png'), Buffer.from(png,'base64'));
     return png;
   };
-  await until(() => b.js('/Sign In/.test(document.body.innerText)&&/untitled[.]pen/i.test(document.body.innerText)&&!!document.querySelector("canvas")'), 'fresh anonymous pen.dev',26000);
+  await until(() => b.js('!!document.body&&/Sign In/.test(document.body.innerText)&&/untitled[.]pen/i.test(document.body.innerText)&&!!document.querySelector("canvas")'), 'fresh anonymous pen.dev',26000);
   await find('toolbar ready', /^Command palette$/);
   await gate.freeze();
   const tool = await find('actual Rectangle tool', /^Rectangle$/);
@@ -138,6 +148,9 @@ await withChrome(async b => {
     }
   }
   const mod = await b.js('navigator.platform.includes("Mac")?4:2');
+  if (process.argv.includes('--exercise-header')) {
+    await exerciseEffectHeader({b,state,shot,mod,start,end,dpr,width:view[0],out});
+  }
   await b.click([end[0]-50,start[1]+60]);
   await b.key('c','KeyC',mod);
   const html = await until(() => b.js('testPenCopies.at(-1)'), 'rich app clipboard of this test shape',3500).catch(() => null);
