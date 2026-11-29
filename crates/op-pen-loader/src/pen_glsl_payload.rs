@@ -18,9 +18,18 @@ pub(super) fn project(
     effect: bool,
 ) -> Option<ShaderPayload> {
     let program = pen_glsl::compile(source.glsl.as_deref()?).ok()?;
+    program
+        .validate_runtime_inputs(
+            values
+                .into_iter()
+                .flat_map(BTreeMap::keys)
+                .map(String::as_str),
+        )
+        .ok()?;
     let mut uniforms = Vec::new();
     let mut textures = Vec::new();
-    // Program order is the declaration order of SkSL child slots.
+    // With generated slots gated out, editable texture order still matches
+    // the emitted child declarations exactly.
     for parameter in program.parameters {
         let value = values.and_then(|values| values.get(&parameter.name));
         match parameter.kind {
@@ -98,6 +107,31 @@ fn finite_number(text: &str) -> Option<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn generated_sdf_never_projects_as_a_regular_or_clear_texture() {
+        let src = PenShaderSource {
+            url: "distance.glsl".into(),
+            glsl: Some(
+                "/** @content */ uniform sampler2D art; /** @sdf */ uniform sampler2D field; \
+                 void main() { gl_FragColor = texture2D(art, vec2(0.5)) + texture2D(field, vec2(0.5)); }"
+                    .into(),
+            ),
+        };
+        for effect in [false, true] {
+            assert!(project(&src, None, effect).is_none());
+            for value in [
+                Value::Color("pencil:object".into()),
+                Value::Color(String::new()),
+                Value::Texture(ShaderTexture::Image {
+                    url: "./owned.png".into(),
+                }),
+            ] {
+                let authored = BTreeMap::from([("field".into(), value)]);
+                assert!(project(&src, Some(&authored), effect).is_none());
+            }
+        }
+    }
 
     #[test]
     fn sparse_pen_content_projects_to_the_right_canvas_stage() {

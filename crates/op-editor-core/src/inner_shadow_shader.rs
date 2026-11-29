@@ -55,6 +55,7 @@ impl ShaderPicker {
             .pen_shader
             .as_ref()
             .and_then(|source| pen_glsl::compile(source.glsl.as_deref()?).ok())
+            .filter(|program| program.generated_slots().next().is_none())
             .map_or_else(Vec::new, |p| p.parameters);
         Self {
             parameters,
@@ -408,6 +409,7 @@ pub fn finish_shader_source(
         .ticket = None;
     let result = result.and_then(|file| {
         let program = pen_glsl::compile(&file.glsl).map_err(|error| error.to_string())?;
+        program.validate_runtime_inputs(std::iter::empty::<&str>())?;
         validate(&program.sksl)?;
         Ok(file)
     });

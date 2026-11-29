@@ -12,7 +12,7 @@ use jian_ops_schema::style::{PenEffect, PenFill, ShaderTexture, ShaderUniformVal
 use jian_ops_schema::PenDocument;
 use serde_json::Value;
 
-use crate::PenNodeExt;
+use crate::{pen_glsl, PenNodeExt};
 
 pub const MAX_PROJECT_IMAGE_BYTES: usize = 8 * 1024 * 1024;
 const MAX_WIRE_IMAGE_BYTES: usize = MAX_PROJECT_IMAGE_BYTES.div_ceil(3) * 4 + 64;
@@ -283,7 +283,19 @@ fn widget_states(node: &PenNode) -> Option<&WidgetStates> {
 fn visit_shader_fills<'a>(fills: impl Iterator<Item = &'a PenFill>, add: &mut impl FnMut(&str)) {
     for fill in fills {
         if let PenFill::Shader(body) = fill {
-            visit_texture_uniforms(body.uniforms.as_ref(), add);
+            let Some(uniforms) = body.uniforms.as_ref().filter(|uniforms| {
+                uniforms.values().any(|value| {
+                    matches!(
+                        value,
+                        ShaderUniformValue::Texture(ShaderTexture::Image { .. })
+                    )
+                })
+            }) else {
+                continue;
+            };
+            let program = pen_glsl::catalog_fill::embedded_source(body)
+                .and_then(|(source, _)| pen_glsl::compile(source.glsl.as_deref()?).ok());
+            visit_texture_uniforms(uniforms, program.as_ref(), add);
         }
     }
 }
@@ -291,23 +303,17 @@ fn visit_shader_fills<'a>(fills: impl Iterator<Item = &'a PenFill>, add: &mut im
 fn visit_shader_effects(effects: &[PenEffect], add: &mut impl FnMut(&str)) {
     for effect in effects {
         if let PenEffect::Shader(body) = effect {
-            visit_texture_uniforms(body.uniforms.as_ref(), add);
-            let Some(source) = body
-                .pen_shader
-                .as_ref()
-                .and_then(|source| source.glsl.as_deref())
-            else {
-                continue;
-            };
             let Some(uniforms) = body.uniforms.as_ref() else {
                 continue;
             };
-            if let Ok(program) = crate::pen_glsl::compile(source) {
+            let program = body
+                .pen_shader
+                .as_ref()
+                .and_then(|source| pen_glsl::compile(source.glsl.as_deref()?).ok());
+            visit_texture_uniforms(uniforms, program.as_ref(), add);
+            if let Some(program) = program {
                 for parameter in program.parameters {
-                    if matches!(
-                        parameter.kind,
-                        crate::pen_glsl::ParameterKind::Texture { .. }
-                    ) {
+                    if matches!(parameter.kind, pen_glsl::ParameterKind::Texture { .. }) {
                         if let Some(ShaderUniformValue::Color(url)) = uniforms.get(&parameter.name)
                         {
                             if !url.starts_with(['#', '$']) {
@@ -322,12 +328,15 @@ fn visit_shader_effects(effects: &[PenEffect], add: &mut impl FnMut(&str)) {
 }
 
 fn visit_texture_uniforms(
-    uniforms: Option<&BTreeMap<String, ShaderUniformValue>>,
+    uniforms: &BTreeMap<String, ShaderUniformValue>,
+    program: Option<&pen_glsl::Program>,
     add: &mut impl FnMut(&str),
 ) {
-    for uniform in uniforms.into_iter().flat_map(BTreeMap::values) {
+    for (name, uniform) in uniforms {
         if let ShaderUniformValue::Texture(ShaderTexture::Image { url }) = uniform {
-            add(url.as_str());
+            if program.is_none_or(|p| p.generated_slot_for_override(name).is_none()) {
+                add(url.as_str());
+            }
         }
     }
 }
@@ -468,6 +477,70 @@ mod tests {
         .map(str::to_owned)
         .collect();
         assert_eq!(relative_image_sources(&doc), expected);
+    }
+
+    #[test]
+    fn generated_sampler_overrides_are_not_discovered_as_project_images() {
+        use jian_ops_schema::style::PenShaderSource;
+
+        let source = PenShaderSource {
+            url: "shaders/distance.glsl".into(),
+            glsl: Some(
+                "/** @sdf */ uniform sampler2D field; uniform sampler2D art; void main() { }"
+                    .into(),
+            ),
+        };
+        let program = crate::pen_glsl::compile(source.glsl.as_deref().unwrap()).unwrap();
+        let fill = crate::pen_glsl::catalog_fill::make(
+            &source,
+            &program,
+            BTreeMap::from([
+                (
+                    "field".into(),
+                    ShaderUniformValue::Texture(ShaderTexture::Image {
+                        url: "./fake-fill.png".into(),
+                    }),
+                ),
+                (
+                    "art".into(),
+                    ShaderUniformValue::Texture(ShaderTexture::Image {
+                        url: "./independent-fill.png".into(),
+                    }),
+                ),
+            ]),
+        );
+        let doc: PenDocument = serde_json::from_value(serde_json::json!({
+            "version": "1.1",
+            "children": [{
+                "id": "shape", "type": "rectangle", "width": 64, "height": 64,
+                "fill": [fill, {"type": "image", "url": "./ordinary.png"}],
+                "effects": [{
+                    "type": "shader", "penShader": source,
+                    "uniforms": {
+                        "field": {"source": "image", "url": "./fake-effect.png"},
+                        "art": "./independent-effect.png"
+                    }
+                }, {
+                    "type": "shader", "penShader": {
+                        "url": "plain.glsl", "glsl": "uniform sampler2D art; void main() { }"
+                    },
+                    "uniforms": {"art": "./regular-shader.png"}
+                }]
+            }]
+        }))
+        .unwrap();
+        assert_eq!(
+            relative_image_sources(&doc),
+            [
+                "./ordinary.png",
+                "./regular-shader.png",
+                "./independent-fill.png",
+                "./independent-effect.png"
+            ]
+            .into_iter()
+            .map(str::to_owned)
+            .collect::<BTreeSet<_>>()
+        );
     }
 
     #[test]

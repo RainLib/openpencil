@@ -290,3 +290,32 @@ fn compiler_failure_preserves_previous_shader_but_a_missing_reference_is_stored(
     assert!(state.undo());
     assert_eq!(body(&state), Some(&good));
 }
+
+#[test]
+fn sdf_source_does_not_reach_the_host_compiler_or_replace_a_working_effect() {
+    let mut state = editor();
+    assert!(add_shader(&mut state));
+    let initial = start(&mut state, ShaderSourceKind::File);
+    assert!(finish_shader_source(
+        &mut state,
+        initial,
+        Ok(file()),
+        |_| Ok(())
+    ));
+    let old = body(&state).unwrap().clone();
+    let undo_edges = state.history.past.len();
+    let request = start(&mut state, ShaderSourceKind::File);
+    assert!(finish_shader_source(&mut state, request, Ok(ShaderSourceFile {
+        name: "distance.glsl".into(),
+        glsl: "/** @sdf */ uniform sampler2D field; void main() { gl_FragColor = texture2D(field, vec2(0.5)); }".into(),
+    }), |_| panic!("compiler-only SDF must not enter the authoring validator")));
+    assert_eq!(body(&state), Some(&old));
+    assert_eq!(state.history.past.len(), undo_edges);
+    assert!(state
+        .editor_ui
+        .shader_effect_notice
+        .as_ref()
+        .unwrap()
+        .message
+        .contains("@sdf"));
+}

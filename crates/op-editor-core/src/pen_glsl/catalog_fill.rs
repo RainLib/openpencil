@@ -99,6 +99,7 @@ pub(crate) fn validate_inputs(
     uniforms: &BTreeMap<String, ShaderUniformValue>,
     effect: bool,
 ) -> Result<(), String> {
+    program.validate_runtime_inputs(uniforms.keys().map(String::as_str))?;
     for parameter in &program.parameters {
         let ParameterKind::Texture { default } = parameter.kind else {
             continue;

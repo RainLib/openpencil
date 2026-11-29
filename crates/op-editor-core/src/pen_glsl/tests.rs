@@ -79,13 +79,163 @@ fn recognizes_content_as_a_texture_default_without_conflating_sdf() {
             default: TextureDefault::Content,
         }
     );
-    for annotation in ["@sdf", "@content @backdrop"] {
-        let invalid = shader.replace("@content", annotation);
+    assert_eq!(
+        compile(&shader.replace("@content", "@content @backdrop"))
+            .unwrap_err()
+            .message,
+        "unsupported uniform type or annotation"
+    );
+}
+
+const MIXED_SAMPLERS: &str = r"
+/** @content */ uniform sampler2D underneath;
+/** @sdf @label(Field on a layer) */ uniform sampler2D field;
+uniform float strength;
+/** @backdrop */ uniform sampler2D room;
+/** @sdf() */ uniform sampler2D bevel;
+void main() {
+    ivec2 extent = textureSize(field, 0) + textureSize(underneath, 0);
+    vec2 uv = gl_FragCoord.xy / vec2(extent);
+    gl_FragColor = texture2D(underneath, uv) + texture2D(field, uv) * strength
+        + texture2D(room, uv) + texture2D(bevel, uv);
+}
+";
+
+#[test]
+fn automatic_sdf_slots_keep_declaration_order_and_base_level_extents() {
+    let program = compile(MIXED_SAMPLERS).unwrap();
+    let children = program.child_slots();
+    use ChildKind::{GeneratedSdf, Texture};
+    assert_eq!(
+        children
+            .iter()
+            .map(|child| (child.name.as_str(), child.kind))
+            .collect::<Vec<_>>(),
+        [
+            (
+                "underneath",
+                Texture {
+                    default: TextureDefault::Content
+                }
+            ),
+            ("field", GeneratedSdf),
+            (
+                "room",
+                Texture {
+                    default: TextureDefault::Backdrop
+                }
+            ),
+            ("bevel", GeneratedSdf),
+        ]
+    );
+    assert_eq!(
+        program
+            .parameters
+            .iter()
+            .map(|parameter| parameter.name.as_str())
+            .collect::<Vec<_>>(),
+        ["underneath", "strength", "room"]
+    );
+    assert_eq!(
+        program.generated_slots().collect::<Vec<_>>(),
+        [&children[1], &children[3]]
+    );
+    let actual_declarations: Vec<_> = program
+        .sksl
+        .lines()
+        .filter_map(|line| line.strip_prefix("uniform shader "))
+        .map(|line| line.strip_suffix(';').unwrap())
+        .collect();
+    assert_eq!(
+        actual_declarations,
+        children
+            .iter()
+            .map(|child| child.slot.as_str())
+            .collect::<Vec<_>>()
+    );
+    for child in &children[..2] {
+        let extent = child.extent_uniform.as_ref().unwrap();
         assert_eq!(
-            compile(&invalid).unwrap_err().message,
-            "unsupported uniform type or annotation"
+            texture_extent_uniform(&program.sksl, &child.slot).as_ref(),
+            Some(extent)
         );
+        assert!(program.sksl.contains(&format!("int2({extent})")));
     }
+    assert!(children[2..]
+        .iter()
+        .all(|child| child.extent_uniform.is_none()));
+    assert!(!program.sksl.contains("texture2D"));
+    assert!(
+        compile(&MIXED_SAMPLERS.replace("textureSize(field, 0)", "textureSize(field, 1)"))
+            .unwrap_err()
+            .message
+            .contains("literal level 0")
+    );
+}
+
+#[test]
+fn sdf_accepts_only_an_automatic_sampler_binding() {
+    for directive in [
+        "@sdf 1",
+        "@sdf( )",
+        "@sdf(1)",
+        "@sdf(",
+        "@sdf() extra",
+        "@sdf @sdf",
+        "@sdf @default",
+        "@sdf @default path.png",
+        "@sdf @mipmap(false)",
+        "@sdf @color",
+        "@sdf @min 0",
+        "@sdf @max 1",
+        "@sdf @range 0,1",
+        "@content @sdf",
+        "@sdf @backdrop",
+        "@sdf @time",
+        "@sdf @resolution",
+        "@sdf @mouse",
+        "@sdf @unknown",
+        "@sdf @label",
+        "Misplaced @sdf",
+    ] {
+        let source = format!("/** {directive} */ uniform sampler2D shape; void main() {{ }}");
+        let err = compile(&source).unwrap_err();
+        assert_eq!(err.line, 1);
+        assert!(err.message.contains("@sdf"), "{directive}: {err}");
+    }
+    for ty in ["float", "vec2", "samplerCube"] {
+        let source = format!("\n/** @sdf */ uniform {ty} field; void main() {{ }}");
+        let err = compile(&source).unwrap_err();
+        assert_eq!(err.line, 2);
+        assert_eq!(err.message, "@sdf requires sampler2D");
+    }
+}
+
+#[test]
+fn sparse_overrides_cannot_supply_a_generated_child_or_extent() {
+    let program = compile(MIXED_SAMPLERS).unwrap();
+    let field = program.generated_slots().next().unwrap();
+    assert!(program
+        .reject_generated_overrides(["underneath", "strength", "room"])
+        .is_ok());
+    for key in [
+        field.name.as_str(),
+        field.slot.as_str(),
+        field.extent_uniform.as_deref().unwrap(),
+    ] {
+        let err = program.reject_generated_overrides([key]).unwrap_err();
+        assert!(err.contains("field") && err.contains("cannot be overridden"));
+    }
+    assert!(program
+        .validate_runtime_inputs(["field"])
+        .unwrap_err()
+        .contains("cannot be overridden"));
+    assert!(program
+        .validate_runtime_inputs(["underneath"])
+        .unwrap_err()
+        .contains("not yet supported"));
+    let regular = compile("uniform sampler2D atlas; void main() { }").unwrap();
+    assert!(regular.validate_runtime_inputs(["atlas"]).is_ok());
 }
 
 #[test]

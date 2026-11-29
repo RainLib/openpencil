@@ -6,6 +6,7 @@ pub mod catalog_fill;
 mod defines;
 mod lexer;
 mod project_sources;
+mod sdf_annotation;
 mod texture;
 
 pub use project_sources::materialize_project_sources;
@@ -37,10 +38,84 @@ pub struct Parameter {
     pub range: Option<[f32; 2]>,
 }
 
+/// A portable sampler binding, not a document texture or an authored override.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChildKind {
+    Texture { default: TextureDefault },
+    GeneratedSdf,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChildSlot {
+    /// The identifier in the authored GLSL.
+    pub name: String,
+    /// The child declaration in the emitted SkSL.
+    pub slot: String,
+    pub kind: ChildKind,
+    /// Present only when this child is queried with `textureSize(..., 0)`.
+    pub extent_uniform: Option<String>,
+}
+
 #[derive(Debug, PartialEq)]
 pub struct Program {
     pub sksl: String,
     pub parameters: Vec<Parameter>,
+    child_slots: Vec<ChildSlot>,
+}
+
+impl Program {
+    /// All child shaders in declaration order, including automatic ones.
+    pub fn child_slots(&self) -> &[ChildSlot] {
+        &self.child_slots
+    }
+
+    /// Paint-time resources a renderer must produce, never editable inputs.
+    pub fn generated_slots(&self) -> impl Iterator<Item = &ChildSlot> {
+        self.child_slots
+            .iter()
+            .filter(|child| child.kind == ChildKind::GeneratedSdf)
+    }
+
+    pub(crate) fn generated_slot_for_override(&self, name: &str) -> Option<&ChildSlot> {
+        self.generated_slots().find(|child| {
+            child.name == name
+                || child.slot == name
+                || child.extent_uniform.as_deref() == Some(name)
+        })
+    }
+
+    /// The sparse uniform map can override ordinary authored inputs only.
+    /// Keep this check when a renderer gains support for generated children.
+    pub fn reject_generated_overrides<'a>(
+        &self,
+        authored_keys: impl IntoIterator<Item = &'a str>,
+    ) -> Result<(), String> {
+        if self.generated_slots().next().is_none() {
+            return Ok(());
+        }
+        for name in authored_keys {
+            if let Some(child) = self.generated_slot_for_override(name) {
+                return Err(format!(
+                    "The automatic @sdf input {} cannot be overridden.",
+                    child.name
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// Lowering alone does not authorize rendering or authoring. The two
+    /// generated producers must land before lifting this runtime gate.
+    pub fn validate_runtime_inputs<'a>(
+        &self,
+        authored_keys: impl IntoIterator<Item = &'a str>,
+    ) -> Result<(), String> {
+        self.reject_generated_overrides(authored_keys)?;
+        if self.generated_slots().next().is_some() {
+            return Err("Generated @sdf textures are not yet supported by the renderer.".into());
+        }
+        Ok(())
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -62,6 +137,7 @@ enum Binding {
     Resolution,
     Time,
     Input(ParameterKind),
+    Sampler(ChildKind),
 }
 
 struct Uniform<'a> {
@@ -91,14 +167,39 @@ fn range(description: &str) -> Option<[f32; 2]> {
     (min.is_finite() && max.is_finite() && min <= max).then_some([min, max])
 }
 
-fn binding(ty: &str, description: &str) -> Option<Binding> {
+fn binding(ty: &str, description: &str) -> Result<Binding, &'static str> {
+    const UNSUPPORTED: &str = "unsupported uniform type or annotation";
+    if sdf_annotation::is_sdf(description)? {
+        return (ty == "sampler2D")
+            .then_some(Binding::Sampler(ChildKind::GeneratedSdf))
+            .ok_or("@sdf requires sampler2D");
+    }
+    // An attached comment that the old adapter rejected must not become
+    // a normal image input just because the directive is misplaced.
+    if ty == "sampler2D" && annotation(description, "sdf").is_some() {
+        return Err("misplaced @sdf annotation");
+    }
     if annotation(description, "resolution").is_some() {
-        return (ty == "vec2").then_some(Binding::Resolution);
+        return (ty == "vec2")
+            .then_some(Binding::Resolution)
+            .ok_or(UNSUPPORTED);
     }
     if annotation(description, "time").is_some() {
-        return (ty == "float").then_some(Binding::Time);
+        return (ty == "float").then_some(Binding::Time).ok_or(UNSUPPORTED);
     }
-    Some(Binding::Input(match ty {
+    if ty == "sampler2D" {
+        let default = match (
+            annotation(description, "backdrop").is_some(),
+            annotation(description, "content").is_some(),
+        ) {
+            (true, false) => TextureDefault::Backdrop,
+            (false, true) => TextureDefault::Content,
+            (false, false) => TextureDefault::Explicit,
+            (true, true) => return Err(UNSUPPORTED),
+        };
+        return Ok(Binding::Sampler(ChildKind::Texture { default }));
+    }
+    Ok(Binding::Input(match ty {
         "float" => ParameterKind::Float,
         "int" => ParameterKind::Integer,
         "bool" => ParameterKind::Boolean,
@@ -108,18 +209,7 @@ fn binding(ty: &str, description: &str) -> Option<Binding> {
         }
         "vec3" => ParameterKind::Vector(3),
         "vec4" => ParameterKind::Vector(4),
-        "sampler2D" if annotation(description, "sdf").is_none() => ParameterKind::Texture {
-            default: match (
-                annotation(description, "backdrop").is_some(),
-                annotation(description, "content").is_some(),
-            ) {
-                (true, false) => TextureDefault::Backdrop,
-                (false, true) => TextureDefault::Content,
-                (false, false) => TextureDefault::Explicit,
-                (true, true) => return None,
-            },
-        },
-        _ => return None,
+        _ => return Err(UNSUPPORTED),
     }))
 }
 
@@ -202,8 +292,7 @@ pub fn compile(source: &str) -> Result<Program, Error> {
                     ));
                 }
                 let annotation = token.annotation;
-                let binding = binding(ty, annotation)
-                    .ok_or_else(|| error(line, "unsupported uniform type or annotation"))?;
+                let binding = binding(ty, annotation).map_err(|message| error(line, message))?;
                 uniforms.push(Uniform {
                     name,
                     ty,
@@ -266,6 +355,7 @@ pub fn compile(source: &str) -> Result<Program, Error> {
     let mut program = Program {
         sksl: format!("{extent_header}uniform float2 size;\nfloat4 {prefix}_pixel;\nfloat4 {prefix}_output;\n"),
         parameters: Vec::new(),
+        child_slots: Vec::new(),
     };
     let sksl = &mut program.sksl;
     let mut setup = String::new();
@@ -282,7 +372,7 @@ pub fn compile(source: &str) -> Result<Program, Error> {
         let authored = authored_name(&prefix, name);
         let slot = format!("{prefix}_u{i}");
         let ty = sksl_type(ty);
-        let kind = match binding {
+        let (slot, kind) = match binding {
             Binding::Resolution => {
                 writeln!(sksl, "float2 {authored};").unwrap();
                 writeln!(setup, "{authored} = size;").unwrap();
@@ -297,10 +387,7 @@ pub fn compile(source: &str) -> Result<Program, Error> {
                 writeln!(setup, "{authored} = time;").unwrap();
                 continue;
             }
-            Binding::Input(kind) => kind,
-        };
-        let slot = match kind {
-            ParameterKind::Texture { .. } => {
+            Binding::Sampler(kind) => {
                 let helper = format!("{prefix}_sample{i}");
                 writeln!(sksl, "uniform shader {slot};\nfloat4 {helper}(float2 uv) {{\n  return float4({slot}.eval(float2(uv.x, 1.0 - uv.y) * size));\n}}").unwrap();
                 let extent = extent_queries
@@ -309,10 +396,19 @@ pub fn compile(source: &str) -> Result<Program, Error> {
                 if let Some(extent) = &extent {
                     writeln!(sksl, "uniform float2 {extent};").unwrap();
                 }
+                program.child_slots.push(ChildSlot {
+                    name: name.into(),
+                    slot: slot.clone(),
+                    kind,
+                    extent_uniform: extent.clone(),
+                });
                 samplers.insert(name, (helper, extent));
-                slot
+                let ChildKind::Texture { default } = kind else {
+                    continue;
+                };
+                (slot, ParameterKind::Texture { default })
             }
-            ParameterKind::Integer | ParameterKind::Boolean => {
+            Binding::Input(kind @ (ParameterKind::Integer | ParameterKind::Boolean)) => {
                 // The shared runtime binder deliberately accepts only float
                 // slots. Convert once, retaining GLSL int and bool semantics.
                 writeln!(sksl, "uniform float {slot};\n{ty} {authored};").unwrap();
@@ -322,11 +418,11 @@ pub fn compile(source: &str) -> Result<Program, Error> {
                     format!("{slot} != 0.0")
                 };
                 writeln!(setup, "{authored} = {convert};").unwrap();
-                slot
+                (slot, kind)
             }
-            _ => {
+            Binding::Input(kind) => {
                 writeln!(sksl, "uniform {ty} {authored};").unwrap();
-                authored
+                (authored, kind)
             }
         };
         program.parameters.push(Parameter {

@@ -342,7 +342,12 @@ pub fn finish_source(
     let prepared = result.and_then(|assets| {
         request.plan()?;
         let program = pen_glsl::compile(&assets.glsl).map_err(|err| err.to_string())?;
-        if !matches!(request.edit, Edit::Example(_)) {
+        if matches!(request.edit, Edit::Example(_)) {
+            // The example's sparse inputs are checked separately while
+            // preparing the tree. Do not send a compiler-only program to
+            // the host as a renderable catalogue item in the meantime.
+            program.validate_runtime_inputs(std::iter::empty::<&str>())?;
+        } else {
             let effect = matches!(
                 request.edit,
                 Edit::Effect(_) | Edit::Replace | Edit::Frame { effect: true, .. }

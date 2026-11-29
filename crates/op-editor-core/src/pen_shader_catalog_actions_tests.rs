@@ -437,6 +437,42 @@ fn stale_document_row_tab_revision_and_drafts_never_author() {
 }
 
 #[test]
+fn generated_sdf_cannot_author_a_tile_or_example() {
+    for action in [
+        CatalogAction::AddFill,
+        CatalogAction::ApplyEffect,
+        CatalogAction::UseExample,
+    ] {
+        let mut state = scratch(Context::Empty);
+        let before = state.doc.clone();
+        let request = apply(&mut state, action);
+        let example = request
+            .plan()
+            .unwrap()
+            .example_url
+            .map(|_| fixture_example().to_string());
+        assert!(finish_source(
+            &mut state,
+            request,
+            Ok(Assets {
+                glsl: GLSL.replace("@backdrop", "@sdf"),
+                example,
+            }),
+            0,
+            |_| panic!("generated SDF must be gated before the host validator"),
+            |_| panic!("generated SDF must be gated before example insertion"),
+        ));
+        assert_eq!(state.doc, before);
+        assert!(state.history.past.is_empty());
+        assert!(gallery_open(&state));
+        assert_eq!(
+            state.editor_ui.editor_toast.as_ref().unwrap().i18n_key,
+            "shaderCatalog.failed"
+        );
+    }
+}
+
+#[test]
 fn failures_keep_original_shader_and_never_insert_example_dependencies() {
     let mut state = scratch(Context::Targeted);
     let node = &mut state.active_children_mut()[0];
@@ -467,7 +503,8 @@ fn failures_keep_original_shader_and_never_insert_example_dependencies() {
     let request = apply(&mut state, CatalogAction::ApplyEffect);
     // A blank optional sampler is legitimate; an authored colour in a
     // sampler slot is not an image and must not turn into an empty child.
-    let bad = "uniform sampler2D u_paper; void main(){ gl_FragColor = texture2D(u_paper, vec2(1.0)); }";
+    let bad =
+        "uniform sampler2D u_paper; void main(){ gl_FragColor = texture2D(u_paper, vec2(1.0)); }";
     assert!(finish_source(
         &mut state,
         request,
