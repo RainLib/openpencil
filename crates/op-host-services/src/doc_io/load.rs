@@ -103,8 +103,10 @@ pub fn load_editor_state_from_source(
 pub(super) fn load_linked_editor_shadow(
     src: &str,
     locale: op_editor_core::Locale,
+    local_source_path: Option<&std::path::Path>,
 ) -> Result<EditorState, DocIoError> {
-    let (state, embedded_meta, _) = parse_editor_state_source(src, locale, false, None)?;
+    let (state, embedded_meta, _) =
+        parse_editor_state_source(src, locale, false, local_source_path)?;
     Ok(finish_loaded_state(state, embedded_meta))
 }
 

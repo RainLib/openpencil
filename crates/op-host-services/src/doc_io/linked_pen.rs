@@ -1,4 +1,4 @@
-//! File-backed sessions for native Pen consumers with declared libraries.
+//! File-backed sessions for native Pen variants and library consumers.
 //! The canonical document is a shadow for editor commands and undo, never a
 //! serializer for the consumer or storage for the projected library nodes.
 
@@ -38,8 +38,9 @@ pub struct LinkedPenSession {
 }
 
 impl LinkedPenSession {
-    /// Probe a desktop Pen file before canonical Open can drop its manifest.
-    /// Native consumers retain the exact bytes used to construct the shadow.
+    /// Probe a desktop Pen file before canonical Open can drop its wire data.
+    /// Consumers with a library manifest or variant set retain their exact
+    /// authored bytes and open an editable canonical shadow.
     /// A malformed or oversized candidate is an error, not a canonical fallback.
     pub fn open_if_linked(
         path: &Path,
@@ -64,7 +65,16 @@ impl LinkedPenSession {
             .map_err(|error| DocIoError::InvalidUtf8Document(error.to_string()))?;
         let bindings = files::bind_libraries(&path, authored.imports());
         let (catalogue, issues) = inspect_bindings(&authored, &bindings)?;
-        let state = super::load::load_linked_editor_shadow(src, locale)?;
+        let state = super::load::load_linked_editor_shadow(
+            src,
+            locale,
+            authored
+                .imports()
+                .declarations()
+                .next()
+                .is_none()
+                .then_some(path.as_path()),
+        )?;
         let raw: Arc<[u8]> = bytes.into();
         let canvas = Arc::new(LinkedPenCanvas::new(
             Arc::clone(&raw),
@@ -98,6 +108,10 @@ impl LinkedPenSession {
     /// flag in its dirty check even if canvas Undo restores a saved revision.
     pub fn has_pending_library_links(&self) -> bool {
         self.pending_library_links
+    }
+
+    pub fn has_external_libraries(&self) -> bool {
+        !self.canvas.catalogue.libraries().is_empty()
     }
 
     /// Metadata cached for this consumer's bound source bytes. Browsing has

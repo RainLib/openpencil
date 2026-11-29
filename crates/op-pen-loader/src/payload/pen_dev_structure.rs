@@ -3,7 +3,9 @@
 //! flat strokes can be interpreted using the original layer kind.
 
 use super::compatibility::drop_json_value_iteratively;
+use super::pen_dev_variants;
 use super::{PenDevImportDiagnostic, PenDevImportIssue};
+use op_editor_core::component_variants::ComponentVariantSet;
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
@@ -109,7 +111,7 @@ fn loose_page_id(pages: &[Value], loose: &[Value]) -> String {
 
 /// Include unnamed selections: a ref to a variant set with no `variant`
 /// field would still select a default in pen.dev, not show the whole frame.
-fn variant_sets(root: &Map<String, Value>) -> HashSet<String> {
+fn variant_sets(root: &Map<String, Value>) -> HashMap<String, Option<ComponentVariantSet>> {
     let root_list = |key| {
         root.get(key)
             .and_then(Value::as_array)
@@ -118,7 +120,12 @@ fn variant_sets(root: &Map<String, Value>) -> HashSet<String> {
     };
     layer_tree(root_list("children").chain(root_list("pages")))
         .filter(|node| node.get("type").and_then(Value::as_str) == Some("variants"))
-        .filter_map(|node| node.get("id").and_then(Value::as_str).map(str::to_owned))
+        .filter_map(|node| {
+            Some((
+                node.get("id")?.as_str()?.to_owned(),
+                pen_dev_variants::decode(node),
+            ))
+        })
         .collect()
 }
 
@@ -134,7 +141,7 @@ fn layer_tree<'a>(roots: impl Iterator<Item = &'a Value>) -> impl Iterator<Item 
 }
 
 struct LayerRepair<'a> {
-    variants: HashSet<String>,
+    variants: HashMap<String, Option<ComponentVariantSet>>,
     imports: HashMap<String, String>,
     diagnostics: &'a mut Vec<PenDevImportDiagnostic>,
     changed: bool,
@@ -221,10 +228,18 @@ impl LayerRepair<'_> {
     }
 
     fn repair_layer(&mut self, map: &mut Map<String, Value>, path: &str, scope: LayerScope) {
+        let native_group = map.get("type").and_then(Value::as_str) == Some("variants")
+            && map
+                .get("id")
+                .and_then(Value::as_str)
+                .and_then(|id| self.variants.get(id))
+                .and_then(Option::as_ref)
+                .is_some_and(|set| pen_dev_variants::convert_group(map, set));
+        self.changed |= native_group;
         let kind = map.get("type").and_then(Value::as_str);
         // Keep the native kind, not a Frame synthesized for an unsupported
         // layer. Linked overrides arrive here after the component is resolved.
-        let fit_box = matches!(kind, Some("rectangle" | "frame"));
+        let fit_box = native_group || matches!(kind, Some("rectangle" | "frame"));
         let issue = match kind {
             Some("script") => Some(PenDevImportIssue::ScriptFrame),
             Some("browser") => Some(PenDevImportIssue::BrowserFrame),
@@ -256,8 +271,16 @@ impl LayerRepair<'_> {
         }
         let kind = map.get("type").and_then(Value::as_str);
         if kind == Some("ref") {
-            if let Some(target) = map.get("ref").and_then(Value::as_str) {
-                if map.contains_key("variant") || self.variants.contains(target) {
+            let retargeted = map
+                .get("ref")
+                .and_then(Value::as_str)
+                .and_then(|target| self.variants.get(target))
+                .and_then(Option::as_ref)
+                .is_some_and(|set| pen_dev_variants::retarget(map, set).is_some());
+            if retargeted {
+                self.changed = true;
+            } else if let Some(target) = map.get("ref").and_then(Value::as_str) {
+                if map.contains_key("variant") || self.variants.contains_key(target) {
                     self.warn(
                         map,
                         path,

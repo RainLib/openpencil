@@ -12,6 +12,8 @@ use super::*;
 mod relocation;
 #[path = "stage_tests.rs"]
 mod stage;
+#[path = "variant_tests.rs"]
+mod variants;
 
 const CONSUMER: &[u8] =
     include_bytes!("../../../../op-pen-loader/fixtures/linked-pen/consumer.pen");

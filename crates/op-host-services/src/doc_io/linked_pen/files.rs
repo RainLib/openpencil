@@ -69,7 +69,12 @@ pub(super) fn read_pen_candidate(path: &Path) -> Result<Option<(PathBuf, Vec<u8>
 
 pub(super) fn parse_linked_consumer(bytes: &[u8]) -> Result<Option<LinkedPenDocument<'_>>, Error> {
     match LinkedPenDocument::parse(bytes) {
-        Ok(document) if document.imports().declarations().next().is_some() => Ok(Some(document)),
+        Ok(document)
+            if document.imports().declarations().next().is_some()
+                || document.has_variant_sets() =>
+        {
+            Ok(Some(document))
+        }
         Ok(_) => Ok(None),
         Err(LinkedPenError::NotNativePen) => {
             // A manifest on an unsupported wire version cannot safely fall

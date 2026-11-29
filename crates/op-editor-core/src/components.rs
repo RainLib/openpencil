@@ -247,33 +247,31 @@ impl ComponentLibrary {
             path: &mut Vec<usize>,
             lib: &mut ComponentLibrary,
             positions: &mut HashMap<NodeId, usize>,
+            native_variants: Option<&crate::component_variants::ComponentVariantSet>,
         ) {
             for (index, node) in nodes.iter().enumerate() {
                 path.push(index);
-                if let PenNode::Frame(frame) = node {
-                    if frame.reusable == Some(true) {
-                        let id = NodeId::new(frame.base.id.clone());
-                        let name = frame
-                            .base
-                            .name
-                            .clone()
-                            .unwrap_or_else(|| frame.base.id.clone());
-                        lib.insert_document_backed_indexed(
-                            Component {
-                                id,
-                                name,
-                                root: shallow_root(node),
-                            },
-                            DocumentNodeLocation {
-                                page_index,
-                                child_path: path.clone().into_boxed_slice(),
-                            },
-                            positions,
-                        );
-                    }
+                if matches!(node, PenNode::Frame(frame) if frame.reusable == Some(true))
+                    || native_variants.is_some_and(|set| set.member(node.id_str()).is_some())
+                {
+                    let base = node.base();
+                    lib.insert_document_backed_indexed(
+                        Component {
+                            id: NodeId::new(base.id.clone()),
+                            name: base.name.clone().unwrap_or_else(|| base.id.clone()),
+                            root: shallow_root(node),
+                        },
+                        DocumentNodeLocation {
+                            page_index,
+                            child_path: path.clone().into_boxed_slice(),
+                        },
+                        positions,
+                    );
                 }
                 if let Some(children) = node.children() {
-                    walk(children, page_index, path, lib, positions);
+                    let native = crate::component_variants::ComponentVariantSet::from_group(node)
+                        .filter(crate::component_variants::ComponentVariantSet::native_order);
+                    walk(children, page_index, path, lib, positions, native.as_ref());
                 }
                 path.pop();
             }
@@ -290,10 +288,18 @@ impl ComponentLibrary {
                     &mut path,
                     &mut lib,
                     &mut positions,
+                    None,
                 );
             }
         }
-        walk(&doc.children, None, &mut path, &mut lib, &mut positions);
+        walk(
+            &doc.children,
+            None,
+            &mut path,
+            &mut lib,
+            &mut positions,
+            None,
+        );
         add_conversion_components(doc, &mut lib, &mut positions);
         lib
     }

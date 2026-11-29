@@ -22,6 +22,7 @@ mod paint_payloads;
 mod pen_dev_compat;
 mod pen_dev_diagnostics;
 mod pen_dev_structure;
+mod pen_dev_variants;
 mod video_alias;
 
 // Re-exported so every `crate::payload::…` import path stays stable across

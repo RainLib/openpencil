@@ -86,6 +86,7 @@ impl EditorState {
         };
         let mut set = ComponentVariantSet {
             version: VERSION,
+            native_order: false,
             axes: vec![VariantAxis {
                 name: if single { "variant" } else { "Variant" }.into(),
                 values: names,

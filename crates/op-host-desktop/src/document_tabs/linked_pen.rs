@@ -15,7 +15,10 @@ impl DesktopApp {
     }
 
     pub(super) fn mount_active_linked_projection(&mut self) {
-        let Some(session) = self.active_linked_pen() else {
+        let Some(session) = self
+            .active_linked_pen()
+            .filter(|session| session.has_external_libraries())
+        else {
             return;
         };
         let project = session.canvas_projector();

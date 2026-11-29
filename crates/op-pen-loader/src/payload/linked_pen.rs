@@ -194,6 +194,12 @@ impl<'a> LinkedPenDocument<'a> {
         &self.imports
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn has_variant_sets(&self) -> bool {
+        projection::layers(&self.body)
+            .any(|node| node.get("type").and_then(Value::as_str) == Some("variants"))
+    }
+
     /// Exact no-edit round trip, including whitespace, imported links, and
     /// unrecognized authoring fields. Never serialize the paint projection in
     /// place of these bytes.

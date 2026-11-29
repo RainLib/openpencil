@@ -1,8 +1,7 @@
 //! Component variant metadata carried by an ordinary authored Group.
 //!
 //! Like the generator marker, the versioned descriptor uses the existing
-//! `explain` extension slot on the newly created wrapper only. Every
-//! variant is a canonical reusable Frame. A linked instance is a canonical
+//! `explain` extension slot on the wrapper. A linked instance is a canonical
 //! Ref to its current variant, with normal descendant overrides. Readers
 //! that do not know the descriptor still resolve, render and edit that Ref.
 
@@ -53,11 +52,44 @@ pub struct ComponentVariant {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ComponentVariantSet {
     version: u8,
+    #[serde(default, skip_serializing_if = "is_false")]
+    native_order: bool,
     pub axes: Vec<VariantAxis>,
     pub members: Vec<ComponentVariant>,
 }
 
+fn is_false(value: &bool) -> bool {
+    !value
+}
+
 impl ComponentVariantSet {
+    /// Pen files use authored rule order, including an earlier wildcard
+    /// beating a later exact match. Do not change existing `.op` sets.
+    pub fn from_native_axes(
+        axes: Vec<VariantAxis>,
+        members: Vec<(String, Vec<usize>)>,
+    ) -> Option<Self> {
+        let set = Self {
+            version: VERSION,
+            native_order: true,
+            axes,
+            members: members
+                .into_iter()
+                .map(|(component_id, choices)| ComponentVariant {
+                    component_id,
+                    choices,
+                    links: BTreeMap::new(),
+                })
+                .collect(),
+        };
+        set.validate()?;
+        Some(set)
+    }
+
+    pub fn native_order(&self) -> bool {
+        self.native_order
+    }
+
     /// Decode a descriptor only on an authored group and expose surviving
     /// direct component children. A deleted/unlinked member cannot become a
     /// switch target, and a stale copy cannot point back into another set.
@@ -72,8 +104,9 @@ impl ComponentVariantSet {
         let mut set: Self = serde_json::from_str(raw).ok()?;
         set.validate()?;
         let children = group.children.as_deref().unwrap_or_default();
+        let native = set.native_order;
         set.members
-            .retain(|member| direct_origin(children, &member.component_id).is_some());
+            .retain(|member| variant_origin(children, &member.component_id, native).is_some());
         (!set.members.is_empty()).then_some(set)
     }
 
@@ -90,11 +123,11 @@ impl ComponentVariantSet {
     pub fn default_member(&self) -> Option<&ComponentVariant> {
         let defaults = [0; MAX_VARIANT_AXES];
         self.matching(defaults.get(..self.axes.len())?)
-            .or_else(|| self.members.first())
+            .or_else(|| (!self.native_order).then(|| self.members.first()).flatten())
     }
 
-    /// Resolve a concrete selection against a sparse set. More specific
-    /// rules win, with authored member order breaking equal-specificity ties.
+    /// Resolve a concrete selection against a sparse set. Native Pen uses
+    /// first match, while canonical `.op` prefers the more specific rule.
     pub fn matching(&self, choices: &[usize]) -> Option<&ComponentVariant> {
         if choices.len() != self.axes.len()
             || choices
@@ -114,11 +147,15 @@ impl ComponentVariantSet {
                     .all(|(a, b)| *a == ANY_VARIANT_VALUE || a == b)
             })
             .min_by_key(|member| {
-                member
-                    .choices
-                    .iter()
-                    .filter(|v| **v == ANY_VARIANT_VALUE)
-                    .count()
+                if self.native_order {
+                    0
+                } else {
+                    member
+                        .choices
+                        .iter()
+                        .filter(|v| **v == ANY_VARIANT_VALUE)
+                        .count()
+                }
             })
     }
 
@@ -187,7 +224,7 @@ impl ComponentVariantSet {
         Some(())
     }
 
-    fn marker(&self) -> Option<String> {
+    pub fn marker(&self) -> Option<String> {
         self.validate()?;
         let json = serde_json::to_string(self).ok()?;
         (json.len() <= MAX_SPEC_BYTES).then(|| format!("{PREFIX}{json}"))
@@ -208,7 +245,7 @@ pub fn set_for_component<'a>(
             let Some(children) = node.children() else {
                 continue;
             };
-            if direct_origin(children, component_id).is_some() {
+            if children.iter().any(|child| child.id_str() == component_id) {
                 if let Some(set) = ComponentVariantSet::from_group(node) {
                     if set.member(component_id).is_some() {
                         return Some((node, set));
@@ -235,6 +272,11 @@ pub(crate) fn remap_variant_overrides(
 ) -> Option<DescendantOverrides> {
     let overrides = reference.descendants.as_ref()?;
     let (wrapper, set) = set_for_component(doc, &reference.target)?;
+    if set.native_order {
+        // Native descendants are authored against actual source IDs. Keep
+        // entries for inactive rules rather than guessing equivalent layers.
+        return None;
+    }
     let from = set.member(&reference.target)?;
     let to = set.member(target)?;
     let siblings = wrapper.children()?;
@@ -271,8 +313,16 @@ fn descendant_by_id<'a>(node: &'a PenNode, id: &str) -> Option<&'a PenNode> {
 }
 
 fn direct_origin<'a>(children: &'a [PenNode], id: &str) -> Option<&'a PenNode> {
+    variant_origin(children, id, false)
+}
+
+fn variant_origin<'a>(children: &'a [PenNode], id: &str, native: bool) -> Option<&'a PenNode> {
     children.iter().find(|node| {
-        node.id_str() == id && matches!(node, PenNode::Frame(frame) if frame.reusable == Some(true))
+        node.id_str() == id
+            && match node {
+                PenNode::Frame(frame) => frame.reusable == Some(true),
+                _ => native,
+            }
     })
 }
 

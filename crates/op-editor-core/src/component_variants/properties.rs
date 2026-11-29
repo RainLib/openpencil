@@ -12,6 +12,16 @@ pub enum VariantProperty {
 }
 
 impl ComponentVariantSet {
+    /// Persist a native instance's requested choice even if it resolved to
+    /// a member with wildcard axes.
+    pub fn native_instance_marker(
+        explain: Option<&str>,
+        resolved: &ComponentVariant,
+        chosen: &[usize],
+    ) -> Option<String> {
+        instance_marker(explain, resolved, chosen)
+    }
+
     /// The concrete values chosen on an instance, independent of the rule
     /// that happened to resolve it. Exact legacy references require no marker.
     pub fn instance_values(&self, reference: &RefNode) -> Option<Vec<usize>> {
@@ -402,7 +412,10 @@ fn update_refs(nodes: &mut [PenNode], updates: &mut BTreeMap<String, RefUpdate>)
                 apply_ref_update(reference, update);
             }
         }
-        if let Some(children) = node.children_mut() {
+        // A traversal must not turn an omitted child list into a new
+        // authored empty list (notably on a plain Ref).
+        if node.children().is_some() {
+            let children = node.children_mut().expect("existing child list");
             update_refs(children, updates);
         }
     }

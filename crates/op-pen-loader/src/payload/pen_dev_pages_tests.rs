@@ -215,20 +215,10 @@ fn unsupported_layers_are_diagnosed_at_source_indices_without_losing_neighbors()
             .find(|issue| issue.node_id.as_deref() == Some(id))
             .unwrap()
     };
-    assert_eq!(issues.len(), 10);
+    assert_eq!(issues.len(), 5);
     assert_eq!(at("chart").issue, ScriptFrame);
     assert_eq!(at("chart").path, "/children/0/children/1");
     assert_eq!(at("live").issue, BrowserFrame);
-    assert_eq!(at("buttons").issue, VariantsFrame);
-    assert_eq!(at("small").issue, VariantMemberAxesIgnored);
-    assert_eq!(at("large").issue, VariantMemberAxesIgnored);
-    assert_eq!(
-        at("wide").issue,
-        VariantSelectionIgnored {
-            target: "buttons".into()
-        }
-    );
-    assert_eq!(at("default").issue, at("wide").issue);
     assert_eq!(
         at("external").issue,
         ExternalComponentNotLoaded {
@@ -279,7 +269,8 @@ fn unsupported_layers_are_diagnosed_at_source_indices_without_losing_neighbors()
     assert_eq!(value("future")["children"][0]["content"], "Keep me");
     assert_eq!(value("buttons")["children"][0]["reusable"], true);
     assert_eq!(value("buttons")["children"][1]["id"], "large");
-    assert_eq!(value("wide")["ref"], "buttons");
+    assert_eq!(value("wide")["ref"], "large");
+    assert_eq!(value("default")["ref"], "small");
     assert_eq!(value("external")["ref"], "ui:master");
     let resolved = op_editor_core::ref_resolve::resolve_refs_for_canvas(&doc);
     let wide = resolved.pages.unwrap()[0]
@@ -288,11 +279,11 @@ fn unsupported_layers_are_diagnosed_at_source_indices_without_losing_neighbors()
         .find(|node| node.id_str() == "wide")
         .unwrap()
         .clone();
-    assert_eq!(
-        ids(wide.children().unwrap()),
-        ["wide__small", "wide__large"],
-        "a variant ref shows the static set without claiming selection"
+    assert!(
+        matches!(wide, PenNode::Rectangle(_)),
+        "the selected native shape retains its kind"
     );
+    assert!(wide.children().is_none_or(Vec::is_empty));
 }
 
 #[test]

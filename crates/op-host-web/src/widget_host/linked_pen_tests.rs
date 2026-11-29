@@ -36,6 +36,7 @@ fn host(pending_save: bool) -> WidgetHost {
         binding_id: "synthetic-test-binding".into(),
         picker: true,
         pending_save,
+        native_save: false,
         canvas: Some(canvas.snapshot(&LinkedPenSavedRevision::opening(raw))),
     }));
     host

@@ -36,7 +36,7 @@ impl fmt::Display for PenDevImportDiagnostic {
                 "browser imported as a static frame; only placement and authored layers are kept, and the page is not loaded",
             ),
             PenDevImportIssue::VariantsFrame => f.write_str(
-                "variants imported as a static frame with its layers; variant axes are not supported",
+                "could not import the variant rules; their source layers are kept in a static frame",
             ),
             PenDevImportIssue::VariantMemberAxesIgnored => {
                 f.write_str("variant member imported without axis values")

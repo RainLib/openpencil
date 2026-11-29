@@ -20,6 +20,8 @@ pub(crate) struct WebPenSnapshot {
     pub binding_id: String,
     picker: bool,
     pending_save: bool,
+    #[serde(default)]
+    native_save: bool,
     canvas: Option<LinkedPenCanvasSnapshot>,
 }
 
@@ -74,7 +76,7 @@ impl WidgetHost {
                 generation,
                 ticket: self.web_pen_picker_ticket,
             };
-            let native_save = snapshot.canvas.is_some();
+            let native_save = snapshot.native_save || snapshot.canvas.is_some();
             let draft = match snapshot
                 .canvas
                 .map(LinkedPenCanvasSnapshot::mount)

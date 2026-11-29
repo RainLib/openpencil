@@ -15,6 +15,10 @@ use super::{
     LinkedPenDocument, LinkedPenReferenceInsertion, MAX_DOCUMENT_BYTES, MAX_IMPORTS,
 };
 
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "variant_authoring.rs"]
+pub(super) mod variant_authoring;
+
 /// A staged declaration and the original native bytes with only that
 /// declaration inserted. No source file is opened or written here.
 pub struct LinkedPenImportAddition {
@@ -190,7 +194,7 @@ impl<'a> LinkedPenDocument<'a> {
         if edits.is_empty() && insertions.is_empty() {
             return Ok(Cow::Borrowed(self.authored));
         }
-        if self.imports.0.is_empty() {
+        if !self.has_authoring_session() {
             return Err(LinkedPenEditError::NotLinkedConsumer);
         }
         let layers = if edits.is_empty() {
@@ -265,7 +269,7 @@ impl<'a> LinkedPenDocument<'a> {
         &self,
         ids: impl IntoIterator<Item = &'id str>,
     ) -> Result<BTreeMap<&'id str, RawLayer<'a>>, LinkedPenEditError> {
-        if self.imports.0.is_empty() {
+        if !self.has_authoring_session() {
             return Err(LinkedPenEditError::NotLinkedConsumer);
         }
         let mut matches = BTreeMap::new();
@@ -312,6 +316,14 @@ impl<'a> LinkedPenDocument<'a> {
             })
             .collect()
     }
+
+    fn has_authoring_session(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.imports.0.is_empty() && self.has_variant_sets() {
+            return true;
+        }
+        !self.imports.0.is_empty()
+    }
 }
 
 // Read only structural and editable fields. Keep values as borrowed slices
@@ -339,6 +351,12 @@ struct RawLayer<'a> {
     kind: Option<&'a RawValue>,
     #[serde(borrow, rename = "ref")]
     target: Option<&'a RawValue>,
+    #[cfg(not(target_arch = "wasm32"))]
+    #[serde(borrow, default, deserialize_with = "present")]
+    variant: Option<&'a RawValue>,
+    #[cfg(not(target_arch = "wasm32"))]
+    #[serde(borrow, default, deserialize_with = "present")]
+    reusable: Option<&'a RawValue>,
     #[serde(borrow)]
     children: Option<&'a RawValue>,
     #[serde(borrow, default, deserialize_with = "present")]
@@ -547,7 +565,7 @@ pub enum LinkedPenEditError {
 impl fmt::Display for LinkedPenEditError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NotLinkedConsumer => f.write_str("expected an authored Pen import manifest"),
+            Self::NotLinkedConsumer => f.write_str("expected a writable native Pen session"),
             Self::InvalidImportUri => f.write_str("expected a downward relative Pen library path"),
             Self::DuplicateImportUri(uri) => write!(f, "Pen library {uri:?} is already declared"),
             Self::UnknownImportAlias(alias) => {

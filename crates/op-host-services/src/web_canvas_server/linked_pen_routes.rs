@@ -38,6 +38,7 @@ pub(super) struct PenSnapshot<'a> {
     binding_id: &'a str,
     picker: bool,
     pending_save: bool,
+    native_save: bool,
     canvas: Option<LinkedPenCanvasSnapshot>,
 }
 
@@ -87,7 +88,10 @@ pub(super) fn snapshot(state: &WebCanvasState) -> Option<PenSnapshot<'_>> {
         binding_id: &bound.binding_id,
         picker: cfg!(unix) && !state.collab_session_is_active(),
         pending_save: session.is_some_and(LinkedPenSession::has_pending_library_links),
-        canvas: session.map(LinkedPenSession::canvas_snapshot),
+        native_save: session.is_some(),
+        canvas: session
+            .filter(|s| s.has_external_libraries())
+            .map(LinkedPenSession::canvas_snapshot),
     })
 }
 

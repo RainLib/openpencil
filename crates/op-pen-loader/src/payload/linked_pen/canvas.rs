@@ -142,21 +142,50 @@ impl LinkedPenCanvas {
                 insertions: Vec::new(),
             });
         }
+        let authored = LinkedPenDocument::parse(&self.raw)?;
+        #[cfg(not(target_arch = "wasm32"))]
+        let patch = canvas_edits::authored_diff(
+            &self.baseline,
+            doc,
+            authored.imports().declarations().next().is_none() && authored.has_variant_sets(),
+        )?;
+        #[cfg(target_arch = "wasm32")]
         let patch = canvas_edits::authored_diff(&self.baseline, doc)?;
         saved.layout.validate(&patch.insertions)?;
         self.admitted
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .validate(&patch.insertions)?;
-        let authored = LinkedPenDocument::parse(&self.raw)?;
         let bytes =
             authored.apply_authored_changes(&patch.fields, &patch.insertions, &self.catalogue)?;
-        if !patch.insertions.is_empty() {
+        #[cfg(not(target_arch = "wasm32"))]
+        let (bytes, edited_variants) = if patch.variant_edits.is_empty() {
+            (bytes, false)
+        } else {
+            let raw = LinkedPenDocument::parse(bytes.as_ref())?;
+            (
+                Cow::Owned(raw.apply_native_variant_edits(&patch.variant_edits)?),
+                true,
+            )
+        };
+        #[cfg(target_arch = "wasm32")]
+        let edited_variants = false;
+        if edited_variants || !patch.insertions.is_empty() {
             // Verify root order and native page mapping against the importer.
             let source =
                 std::str::from_utf8(&bytes).map_err(|_| LinkedPenCanvasError::UnsupportedEdit)?;
-            let shadow = crate::load_canonical(source).map_err(LinkedPenError::Schema)?;
-            if &shadow.value != doc {
+            let shadow = crate::load_canonical(source)
+                .map_err(LinkedPenError::Schema)?
+                .value;
+            #[cfg(not(target_arch = "wasm32"))]
+            let shadow = {
+                let mut shadow = shadow;
+                if edited_variants {
+                    super::authoring::variant_authoring::align_instance_markers(&mut shadow, doc);
+                }
+                shadow
+            };
+            if &shadow != doc {
                 return Err(LinkedPenCanvasError::UnsupportedEdit);
             }
         }

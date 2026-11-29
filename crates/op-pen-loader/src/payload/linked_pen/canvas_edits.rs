@@ -15,14 +15,21 @@ use op_editor_core::{collect_document_ids, NodeId, PenNodeExt};
 pub(super) struct Patch<'a> {
     pub(super) fields: Vec<LinkedPenEdit<'a>>,
     pub(super) insertions: Vec<LinkedPenReferenceInsertion<'a>>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) variant_edits: Vec<super::authoring::variant_authoring::NativeVariantEdit<'a>>,
 }
 
 pub(super) fn authored_diff<'a>(
     baseline: &PenDocument,
     live: &'a PenDocument,
+    #[cfg(not(target_arch = "wasm32"))] standalone_variants: bool,
 ) -> Result<Patch<'a>, Error> {
     let mut expected = baseline.clone();
     let mut patch = Patch::default();
+    #[cfg(not(target_arch = "wasm32"))]
+    if standalone_variants {
+        patch.variant_edits = super::authoring::variant_authoring::reconcile(&mut expected, live);
+    }
     let mut taken = collect_document_ids(baseline);
     if baseline.pages.as_ref().is_none_or(Vec::is_empty) {
         reconcile_root_list(

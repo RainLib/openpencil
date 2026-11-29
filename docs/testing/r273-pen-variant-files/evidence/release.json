@@ -1,0 +1,208 @@
+{
+  "editorSha256": "0ec75411b4aa7b544660b6c43974f33b71104aed7392646bcee76240038fbb02",
+  "gzipBytes": 6290467,
+  "gzipLimit": 6291456,
+  "remaining": 989,
+  "envImports": {
+    "editor": 0,
+    "figma": 0
+  },
+  "figmaPreparedFingerprint": "e0b08455f29dba23a6b89259fe9b3679f4b583a81ef67f18c32c695df9f14010",
+  "checks": {
+    "loader": 95,
+    "canonicalVariants": 6,
+    "nativeFileAndLinkedRoutes": 19,
+    "webHost": 2,
+    "desktopBuildCheck": true,
+    "wasmStubBuildCheck": true
+  },
+  "sameBundle": {
+    "product": "product.json",
+    "canonicalVariants": {
+      "editorSha256": "0ec75411b4aa7b544660b6c43974f33b71104aed7392646bcee76240038fbb02",
+      "viewports": [
+        {
+          "w": 1298,
+          "h": 1029,
+          "dark": true,
+          "scale": 1,
+          "dpr": 2
+        },
+        {
+          "w": 820,
+          "h": 760,
+          "dark": true,
+          "scale": 1,
+          "dpr": 2
+        }
+      ],
+      "origins": [
+        "small-default",
+        "n2"
+      ],
+      "sparseRules": {
+        "small-default": [
+          255,
+          255
+        ],
+        "n2": [
+          255,
+          1
+        ]
+      },
+      "userChoices": [
+        "Regular",
+        "Compact",
+        "Loose"
+      ],
+      "compactSource": "n2",
+      "looseSource": "small-default",
+      "overrideText": "Continue",
+      "saveStatus": 200,
+      "looseSelectionSurvivedColdReopen": true,
+      "escapeMadeNoEdit": true
+    },
+    "crossPageCard": {
+      "editorSha256": "0ec75411b4aa7b544660b6c43974f33b71104aed7392646bcee76240038fbb02",
+      "viewports": [
+        {
+          "w": 1298,
+          "h": 1029,
+          "dark": true,
+          "scale": 1,
+          "dpr": 2
+        },
+        {
+          "w": 820,
+          "h": 760,
+          "dark": true,
+          "scale": 1,
+          "dpr": 2
+        }
+      ],
+      "firstCardBounds": [
+        20,
+        270.5,
+        173,
+        193
+      ],
+      "variantCardBounds": [
+        20,
+        471.5,
+        173,
+        193
+      ],
+      "offPageBeforeVisitingSha256": "b12ff4ceb6fdfe055f75ee69ff9df3446408d1c08a0e8f9e97728da08dcbaca0",
+      "sourcePageSha256": "b12ff4ceb6fdfe055f75ee69ff9df3446408d1c08a0e8f9e97728da08dcbaca0",
+      "autoLayoutPreviewSha256": "5fe03ab1517a87da203257ad47c358f7a7d52e12ef703a1744fcdeee65d8e97c",
+      "sourceEditSha256": "b82caecbec8e974bdb3c54a3896abd998852fb41e005908035f8f86fbbab52d8",
+      "coldNarrowCardBounds": [
+        20,
+        471.5,
+        173,
+        175.5
+      ],
+      "coldNarrowSha256": "b82caecbec8e974bdb3c54a3896abd998852fb41e005908035f8f86fbbab52d8",
+      "nestedRefImageAndTextPainted": true,
+      "inserted": "n1",
+      "target": "default-body",
+      "savedStatus": 200
+    },
+    "linkedPen": {
+      "wasm": "0ec75411b4aa7b544660b6c43974f33b71104aed7392646bcee76240038fbb02",
+      "daemon": "e397871dfe9794f64b68fffce6ed341380602a558783100dd38170f6b526a58b",
+      "prelinked": [
+        {
+          "size": [
+            1298,
+            900
+          ],
+          "source": "608af3acbe14c02705173d641b729b7de2fa7f05dd5483a3b0ae121e1c13ac0f",
+          "placed": {
+            "ref": {
+              "type": "ref",
+              "id": "n1",
+              "name": "Saffron sibling badge",
+              "x": 387,
+              "y": 381,
+              "ref": "nav:badge"
+            },
+            "rendered": 11087,
+            "saved": "819b2afcb24e2d7d8b64f2dd94e8ac31e4d6c79a70ef0d96ae73bcf93040899b"
+          },
+          "cold": {
+            "rendered": 11468,
+            "sha": "819b2afcb24e2d7d8b64f2dd94e8ac31e4d6c79a70ef0d96ae73bcf93040899b"
+          }
+        },
+        {
+          "size": [
+            820,
+            760
+          ],
+          "source": "608af3acbe14c02705173d641b729b7de2fa7f05dd5483a3b0ae121e1c13ac0f",
+          "placed": {
+            "ref": {
+              "type": "ref",
+              "id": "n1",
+              "name": "Saffron sibling badge",
+              "x": 148,
+              "y": 311,
+              "ref": "nav:badge"
+            },
+            "rendered": 4315,
+            "saved": "d56da5cd6478fe8ea1eede51a7331914a5760b190818889f44c1994caeab9302"
+          },
+          "cold": {
+            "rendered": 11468,
+            "sha": "d56da5cd6478fe8ea1eede51a7331914a5760b190818889f44c1994caeab9302"
+          }
+        }
+      ],
+      "repair": {
+        "added": {
+          "ref": {
+            "type": "ref",
+            "id": "n1",
+            "name": "Saffron sibling badge",
+            "x": 387,
+            "y": 381,
+            "ref": "lib:badge"
+          },
+          "sha": "5fdcf2008f309d6c10d2379627394c8c4fb9c87bb2184f3293386e28be22c84e"
+        },
+        "repaired": {
+          "sha": "a1ce1d76e6a3b13b8b80fc1e0a1f8debdad5a82c31e1b9090a82c6fb9eba8ca8",
+          "uri": "moved/sibling.lib.pen"
+        },
+        "reopened": {
+          "rendered": 11468,
+          "ref": {
+            "type": "ref",
+            "id": "n1",
+            "name": "Saffron sibling badge",
+            "x": 387,
+            "y": 381,
+            "ref": "lib:badge"
+          }
+        },
+        "source": "608af3acbe14c02705173d641b729b7de2fa7f05dd5483a3b0ae121e1c13ac0f"
+      }
+    }
+  },
+  "unchangedPreviews": {
+    "4329": "dcebf4f0014d0cd867198021b71202874a391bbb86f10782aa9c93f3d46d80a5",
+    "4336": "254c383f47343ac9083e62d0c2a84a88ba4921a98f195931ddaaefdcb273c1e0"
+  },
+  "buildPaths": {
+    "cargo": "target",
+    "wasmPackage": "target/web-package-build"
+  },
+  "worktreeCount": 27,
+  "penReference": {
+    "publishedFormat": "https://docs.pen.dev/for-developers/the-pen-format",
+    "webInspector": "reference.json",
+    "desktopReopenVerified": false,
+    "desktopReopenLimit": "Mac session remained locked"
+  }
+}
