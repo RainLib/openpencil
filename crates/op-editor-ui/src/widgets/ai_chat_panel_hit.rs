@@ -343,15 +343,17 @@ impl<'a> AIChatPlaceholder<'a> {
                     resolved =
                         crate::widgets::ai_chat_transcript_cache::cached_canonical_transcript_owned(
                             self.owner,
-                            &self.state.messages,
+                            self.state.transcript_messages(),
                             body,
                             self.locale,
                         );
                     &resolved
                 }
             };
-            if team_shortcut.is_some_and(|shortcut| shortcut.contains(point)) {
-                return super::ai_chat_team_navigation::jump_hit(canonical, body);
+            if let Some(hit) = team_shortcut.and_then(|bar| {
+                super::ai_chat_team_navigation::pointer_hit(self, canonical, body, bar, point)
+            }) {
+                return Some(hit);
             }
             let scroll_offset = crate::widgets::ai_chat_transcript::effective_offset_of(
                 canonical,
@@ -360,7 +362,7 @@ impl<'a> AIChatPlaceholder<'a> {
                 self.state.transcript_pinned,
             );
             if let Some(hit) = crate::widgets::ai_chat_transcript::transcript_text_offset_at(
-                &self.state.messages,
+                self.state.transcript_messages(),
                 canonical,
                 body,
                 point,
@@ -473,7 +475,7 @@ impl<'a> AIChatPlaceholder<'a> {
                 resolved =
                     crate::widgets::ai_chat_transcript_cache::cached_canonical_transcript_owned(
                         self.owner,
-                        &self.state.messages,
+                        self.state.transcript_messages(),
                         body,
                         self.locale,
                     );
@@ -520,7 +522,7 @@ impl<'a> AIChatPlaceholder<'a> {
         let body = self.body_rect(rect);
         let canonical = crate::widgets::ai_chat_transcript_cache::cached_canonical_transcript_owned(
             self.owner,
-            &self.state.messages,
+            self.state.transcript_messages(),
             body,
             self.locale,
         );

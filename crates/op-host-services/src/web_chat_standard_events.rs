@@ -3,7 +3,7 @@
 use std::io::Write;
 
 use op_ai::chat_provider::{ChatDelta, StopReason};
-use op_editor_core::agent_team::TeamEvent;
+use op_editor_core::agent_team::{TeamEvent, TeamMemberId, AGENT_TEAM_WIRE_VERSION};
 use op_orchestrator::Progress;
 
 pub(super) fn write_team_event<W: Write>(out: &mut W, event: &TeamEvent) -> std::io::Result<()> {
@@ -23,6 +23,51 @@ pub(super) fn write_thinking_event<W: Write>(out: &mut W, text: &str) -> std::io
     out.write_all(
         crate::ai_proxy::delta_to_sse(&ChatDelta::Thinking(text.to_string())).as_bytes(),
     )?;
+    out.flush()
+}
+
+fn narration_member(progress: &Progress) -> Option<&TeamMemberId> {
+    let Progress::WorkerScoped(worker) = progress else {
+        return None;
+    };
+    // Deliberately exclude planner prompt/skill budgets, provider errors and
+    // any unscoped text. Terminal, staging and commit details come from receipts.
+    match worker.event.as_ref() {
+        Progress::Planning
+        | Progress::Planned { .. }
+        | Progress::ScaffoldDone
+        | Progress::SubtaskStarted { .. }
+        | Progress::SubtaskDone { .. }
+        | Progress::SubtaskNodes { .. }
+        | Progress::GeometryEcho { .. }
+        | Progress::CleanupDone
+        | Progress::ValidationStarted
+        | Progress::ValidationPreCheckDone { .. }
+        | Progress::ValidationRoundStarted { .. }
+        | Progress::ValidationRoundDone { .. }
+        | Progress::ValidationDone { .. } => worker.member.as_ref(),
+        _ => None,
+    }
+}
+
+pub fn variant_member_narration(progress: &Progress) -> Option<(&TeamMemberId, String)> {
+    Some((narration_member(progress)?, progress_label(progress)))
+}
+
+pub(super) fn write_variant_thinking<W: Write>(
+    out: &mut W,
+    progress: &Progress,
+) -> std::io::Result<()> {
+    let text = format!("\n{}", progress_label(progress));
+    let Some(member) = narration_member(progress) else {
+        return write_thinking_event(out, &text);
+    };
+    // Existing readers still get the very same aggregate thinking fragment.
+    let payload = serde_json::json!({
+        "thinking": text,
+        "teamNarration": { "v": AGENT_TEAM_WIRE_VERSION, "member": member },
+    });
+    out.write_all(format!("data: {payload}\n\n").as_bytes())?;
     out.flush()
 }
 

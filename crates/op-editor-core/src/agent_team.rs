@@ -163,11 +163,16 @@ pub struct MemberRecord {
     pub status: MemberStatus,
     pub results: Vec<MemberResult>,
     pub detail: Option<String>,
+    pub narration: String,
     pub stop_requested: bool,
     pub controllable: bool,
 }
 
 impl MemberRecord {
+    pub fn has_conversation(&self) -> bool {
+        self.kind == TeamKind::WholeDesignVariants && self.parent.is_none()
+    }
+
     pub fn can_stop(&self) -> bool {
         self.controllable
             && !self.stop_requested
@@ -189,6 +194,7 @@ pub fn record_event(records: &mut Vec<MemberRecord>, event: TeamEvent, controlla
                 status: MemberStatus::Queued,
                 results: Vec::new(),
                 detail: None,
+                narration: String::new(),
                 stop_requested: false,
                 controllable,
             });
@@ -227,10 +233,7 @@ pub fn record_event(records: &mut Vec<MemberRecord>, event: TeamEvent, controlla
 }
 
 impl crate::ChatState {
-    /// The current user's turn owns the roster even when it also has worker
-    /// transcript bubbles. The host has already resolved the bound chat tab.
-    pub fn record_team_event(&mut self, event: TeamEvent) -> bool {
-        let controllable = self.team_stop_available;
+    fn current_team_message_mut(&mut self) -> Option<&mut crate::ChatMessage> {
         let start = self
             .messages
             .iter()
@@ -239,10 +242,45 @@ impl crate::ChatState {
         self.messages[start..]
             .iter_mut()
             .find(|msg| msg.role == crate::ChatRole::Assistant)
-            .is_some_and(|msg| record_event(&mut msg.team_members, event, controllable))
+    }
+
+    /// The current user's turn owns the roster even when it also has worker
+    /// transcript bubbles. The host has already resolved the bound chat tab.
+    pub fn record_team_event(&mut self, event: TeamEvent) -> bool {
+        let controllable = self.team_stop_available;
+        let changed = self
+            .current_team_message_mut()
+            .is_some_and(|msg| record_event(&mut msg.team_members, event, controllable));
+        if changed {
+            self.refresh_team_conversation();
+        }
+        changed
+    }
+
+    pub fn record_team_narration(&mut self, id: &TeamMemberId, text: &str) -> bool {
+        let text = text.trim();
+        if text.is_empty() {
+            return false;
+        }
+        let Some(member) = self.current_team_message_mut().and_then(|message| {
+            message.team_members.iter_mut().find(|member| {
+                &member.id == id
+                    && member.has_conversation()
+                    && !matches!(member.status, MemberStatus::Finished(_))
+            })
+        }) else {
+            return false;
+        };
+        if !member.narration.is_empty() {
+            member.narration.push('\n');
+        }
+        member.narration.push_str(text);
+        self.refresh_team_conversation();
+        true
     }
 
     pub fn toggle_member_record(&mut self, message: usize, id: TeamMemberId) -> bool {
+        let message = self.transcript_source_index(message);
         let Some(message) = self.messages.get_mut(message) else {
             return false;
         };
@@ -254,6 +292,7 @@ impl crate::ChatState {
         } else {
             Some(id)
         };
+        self.refresh_team_conversation();
         true
     }
 
@@ -275,6 +314,7 @@ impl crate::ChatState {
         }
         member.stop_requested = true;
         self.pending_team_stops.push(id.clone());
+        self.refresh_team_conversation();
         true
     }
 
@@ -287,6 +327,7 @@ impl crate::ChatState {
             .find(|member| &member.id == id && !matches!(member.status, MemberStatus::Finished(_)))
         {
             member.stop_requested = false;
+            self.refresh_team_conversation();
         }
     }
 
@@ -303,6 +344,7 @@ impl crate::ChatState {
             }
         }
         self.pending_team_stops.clear();
+        self.refresh_team_conversation();
     }
 }
 

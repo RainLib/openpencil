@@ -342,12 +342,12 @@ where
             return;
         }
         let label = plans.get(slot).map(VariantPlan::label).unwrap_or_default();
-        on_progress(scope_variant_progress(
-            index,
-            &label,
-            &identities[slot % identities.len()],
-            event,
-        ));
+        let mut progress =
+            scope_variant_progress(index, &label, &identities[slot % identities.len()], event);
+        if let Progress::WorkerScoped(worker) = &mut progress {
+            worker.member = Some(members[slot].id.clone());
+        }
+        on_progress(progress);
     };
 
     let (tx, mut rx) = mpsc::unbounded::<(usize, Progress)>();

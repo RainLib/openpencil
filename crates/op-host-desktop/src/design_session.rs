@@ -171,11 +171,7 @@ pub fn pump_progress(
         changed |= quality::fold_quality_progress(host.editor_state_mut(), &poll.progress);
         changed |= variants::fold_variant_progress(host.editor_state_mut(), &poll.progress);
         let chat = host.editor_state_mut().chat.run_tab_mut(running_tab);
-        for event in &poll.progress {
-            if let Progress::Team(event) = event {
-                changed |= chat.record_team_event(event.clone());
-            }
-        }
+        changed |= workers::record_team_progress(chat, &poll.progress);
         changed |=
             workers::apply_progress_to_transcript(&mut chat.messages, &poll.progress, locale);
         if changed {

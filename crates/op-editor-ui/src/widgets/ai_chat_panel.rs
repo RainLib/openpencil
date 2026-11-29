@@ -591,7 +591,7 @@ impl<'a> AIChatPlaceholder<'a> {
         // cursor-shape hint matching between wheel events and paints.
         (crate::widgets::ai_chat_transcript_cache::cached_canonical_transcript_owned(
             self.owner,
-            &self.state.messages,
+            self.state.transcript_messages(),
             body,
             self.locale,
         )

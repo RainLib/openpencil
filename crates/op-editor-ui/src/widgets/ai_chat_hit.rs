@@ -132,6 +132,8 @@ pub enum AIChatHit {
     RetrySubtask(usize, usize),
     ToggleMemberRecord(usize, op_editor_core::agent_team::TeamMemberId),
     StopMember(op_editor_core::agent_team::TeamMemberId),
+    ToggleTeamConversationMenu,
+    ChooseTeamConversation(Option<op_editor_core::agent_team::TeamMemberId>),
     /// Return to the latest admitted team at this whole-CSS-pixel transcript offset.
     JumpToTeam(u32),
 }
@@ -203,6 +205,9 @@ impl From<super::ai_chat_transcript::TranscriptHit> for AIChatHit {
                 Self::ToggleMemberRecord(index, id)
             }
             super::ai_chat_transcript::TranscriptHit::StopMember(id) => Self::StopMember(id),
+            super::ai_chat_transcript::TranscriptHit::OpenTeamConversation(id) => {
+                Self::ChooseTeamConversation(Some(id))
+            }
         }
     }
 }

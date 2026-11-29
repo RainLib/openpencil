@@ -7,7 +7,7 @@ not from an authenticated Pen window. The guide also describes sequential
 exploration in which each iteration builds on the previous result. That is
 a separate contract from independently generating complete versions in order.
 
-The OpenPencil probe presses the real composer controls on an isolated Web
+The baseline probe presses the real composer controls on an isolated Web
 workspace, runs the existing two loopback models and opens the latest roster.
 Both versions reach the live document. The roster can open execution receipts
 and stop an individual member, but offers no selector for that member's
@@ -22,16 +22,34 @@ lifecycle events, and zero typed member associations in 24 narration frames.
 
 The desktop classic pump has separate screen-group bubbles, but a screen
 group number alone does not address an execution across turns or nested
-directions. The variant scheduler already knows the exact parent member at
-`variants_run::run_variants_inner`. The eventual conversation view should
-carry that identity before formatting or merging progress. It should reuse
-the current Chat records and preserve all-agents reading, stopped results and
-the initiating stream's Stop capability. It must not present a local
-execution ID as a provider conversation ID, or introduce provider-private
-reasoning into the transcript.
+directions. The whole-design scheduler now stamps the admitting member ID
+before host formatting and merging. The Web stream adds versioned
+`teamNarration` to allowlisted public milestones without changing the
+aggregate text or lifecycle frames. Desktop uses the same attribution and
+applies it in receipt order. Unscoped, unsupported, and terminal narration
+cannot populate an individual conversation.
+
+The Chat selector opens the submitted brief and only that member's real
+progress and receipts. **All agents** returns to the previous aggregate
+position. An expanded member record opens a conversation from an older run
+in the same Chat. Selecting a member is read-only and does not start a new
+provider chat, discard the draft, change the design, or alter Stop authority.
+The desktop build is checked separately. The browser replay exercises a real
+managed loopback daemon, not signed-in Pen or a hosted-account policy.
 
 ```sh
 PYTHONDONTWRITEBYTECODE=1 python3 docs/testing/r268-agent-conversations/probe.py \
   --daemon target/debug/op-host-web-server --bundle target/web-package-build \
   --out target/pen-alignment-workspace/r268-team-baseline
+```
+
+Run the positive replay against a current bundle and daemon from the same
+source. It covers pointer and keyboard selection, two viewports, a settled
+older conversation, independent simultaneous providers with live updates,
+and a queued member stopped via the real HTTP control and terminal receipt.
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 python3 docs/testing/r268-agent-conversations/replay.py \
+  --daemon target/debug/op-host-web-server --bundle target/web-package-build \
+  --out target/pen-alignment-workspace/r268-team-conversation-replay
 ```

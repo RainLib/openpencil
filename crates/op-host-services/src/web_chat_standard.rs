@@ -32,6 +32,7 @@ use error::WebChatStandardError;
 
 #[path = "web_chat_standard_events.rs"]
 mod events;
+pub use events::variant_member_narration;
 use events::write_error_event;
 
 #[path = "web_chat_standard_reference.rs"]

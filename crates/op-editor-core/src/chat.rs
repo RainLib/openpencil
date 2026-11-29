@@ -28,6 +28,7 @@ pub mod message;
 mod messages;
 pub mod models;
 mod session;
+mod team_conversation;
 #[cfg(test)]
 mod tests;
 mod variant_models;
@@ -267,6 +268,8 @@ pub struct ChatState {
     pub team_stop_available: bool,
     /// Opaque UI control identity in this tab's team roster. Never sent to the host.
     pub team_keyboard_focus: Option<u64>,
+    pub team_conversation_menu_open: bool,
+    pub(crate) team_conversation: team_conversation::TeamConversation,
     /// Raised when the user clicks a transcript copy affordance; hosts
     /// drain this into the platform clipboard.
     pub pending_copy_text: Option<String>,
@@ -382,6 +385,8 @@ impl Default for ChatState {
             pending_team_stops: Vec::new(),
             team_stop_available: true,
             team_keyboard_focus: None,
+            team_conversation_menu_open: false,
+            team_conversation: Default::default(),
             pending_copy_text: None,
             launch_route: LaunchRoute::Auto,
             discovered_models: Vec::new(),

@@ -282,7 +282,7 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
                 let canonical =
                     crate::widgets::ai_chat_transcript_cache::cached_canonical_transcript_owned(
                         self.owner,
-                        &self.state.messages,
+                        self.state.transcript_messages(),
                         body,
                         self.locale,
                     );
@@ -296,7 +296,7 @@ impl<'a> Widget for AIChatPlaceholder<'a> {
                     cx,
                     &self.theme,
                     body,
-                    &self.state.messages,
+                    self.state.transcript_messages(),
                     &canonical,
                     self.now_ms,
                     self.design_hover,

@@ -19,6 +19,7 @@ pub enum TranscriptHit {
     RetrySubtask(usize, usize),
     ToggleMemberRecord(usize, op_editor_core::agent_team::TeamMemberId),
     StopMember(op_editor_core::agent_team::TeamMemberId),
+    OpenTeamConversation(op_editor_core::agent_team::TeamMemberId),
 }
 
 pub(crate) fn transcript_hit(

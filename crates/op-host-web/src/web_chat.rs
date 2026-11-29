@@ -523,6 +523,9 @@ pub(crate) fn apply_event_to_chat(chat: &mut ChatState, evt: &AiEvent) -> bool {
     if team::apply_event(chat, evt) {
         return false;
     }
+    if let AiEvent::TeamNarration { member, text } = evt {
+        chat.record_team_narration(member, text);
+    }
     let Some(msg) = chat.messages.iter_mut().rev().find(|m| m.streaming) else {
         return terminal;
     };
@@ -532,7 +535,9 @@ pub(crate) fn apply_event_to_chat(chat: &mut ChatState, evt: &AiEvent) -> bool {
             msg.agent_color = Some(color.clone());
         }
         AiEvent::Delta(text) => msg.content.push_str(text),
-        AiEvent::Thinking(text) => msg.thinking.push_str(text),
+        AiEvent::Thinking(text) | AiEvent::TeamNarration { text, .. } => {
+            msg.thinking.push_str(text)
+        }
         AiEvent::Error(e) => {
             msg.content = format!("error: {e}");
             msg.streaming = false;

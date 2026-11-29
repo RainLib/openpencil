@@ -18,6 +18,7 @@ const LINE: f32 = 15.0;
 pub(crate) struct TeamRecords {
     title: String,
     stop_label: String,
+    open_label: &'static str,
     pub(super) origin: Point2D,
     pub(super) rows: Vec<MemberRow>,
 }
@@ -25,6 +26,7 @@ pub(crate) struct TeamRecords {
 pub(super) struct MemberRow {
     pub(super) header: Rect,
     pub(super) stop: Option<Rect>,
+    pub(super) conversation: Option<Rect>,
     pub(super) id: TeamMemberId,
     pub(super) status: String,
     pub(super) name: String,
@@ -69,6 +71,13 @@ impl TeamRecords {
                 if open {
                     *y += details.len() as f32 * LINE + 6.0;
                 }
+                let conversation =
+                    (open && member.has_conversation() && width >= 100.0).then(|| {
+                        let rect =
+                            Rect::xywh(header.origin.x + 10.0, *y, (width - 20.0).min(148.0), 24.0);
+                        *y += 28.0;
+                        rect
+                    });
                 let kind = match member.kind {
                     TeamKind::ScreenSplit => "ai.team.screenSplit",
                     TeamKind::WholeDesignVariants => "ai.team.wholeVariant",
@@ -88,6 +97,7 @@ impl TeamRecords {
                 MemberRow {
                     header,
                     stop,
+                    conversation,
                     id: member.id.clone(),
                     status: op_i18n::translate(locale, status_key(member)).into(),
                     name: member.assignment.name.clone(),
@@ -101,12 +111,20 @@ impl TeamRecords {
         Some(Self {
             title: op_i18n::translate(locale, "ai.team.title").into(),
             stop_label: op_i18n::translate(locale, "ai.team.stop").into(),
+            open_label: op_i18n::translate(locale, "ai.team.openConversation"),
             origin,
             rows,
         })
     }
 
     pub(crate) fn hit(&self, msg_index: usize, point: Point2D) -> Option<TranscriptHit> {
+        if let Some(row) = self
+            .rows
+            .iter()
+            .find(|row| row.conversation.is_some_and(|rect| rect.contains(point)))
+        {
+            return Some(TranscriptHit::OpenTeamConversation(row.id.clone()));
+        }
         let row = self.rows.iter().find(|row| row.header.contains(point))?;
         if row.stop.is_some_and(|stop| stop.contains(point)) {
             return Some(TranscriptHit::StopMember(row.id.clone()));
@@ -185,6 +203,19 @@ impl TeamRecords {
                     theme.muted_foreground,
                     x + 10.0,
                     y + ROW_HEIGHT + 16.0 + LINE * index as f32,
+                );
+            }
+            if let Some(target) = row.conversation {
+                cx.backend.fill_round_rect(target, 5.0, theme.muted);
+                let label =
+                    fit_footer_label(cx.backend, self.open_label, 11.0, target.size.x - 16.0);
+                draw_label(
+                    cx,
+                    &label,
+                    11.0,
+                    theme.foreground,
+                    target.origin.x + 8.0,
+                    target.origin.y + 16.0,
                 );
             }
         }

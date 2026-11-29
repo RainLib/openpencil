@@ -17,6 +17,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+use op_editor_core::agent_team::{TeamMemberId, AGENT_TEAM_WIRE_VERSION};
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::JsCast;
 
@@ -35,6 +36,10 @@ pub enum AiEvent {
     /// A reasoning fragment (`{"thinking":"…"}`) — the chat transcript
     /// renders these in the message's collapsible thinking block.
     Thinking(String),
+    TeamNarration {
+        member: TeamMemberId,
+        text: String,
+    },
     /// The finished design run's audited quality report
     /// (`{"qualityReport":…}`), sent once ahead of `done` when the run
     /// reported quality checks. The Studio workspace shows it as its chip.
@@ -294,9 +299,27 @@ pub(crate) fn parse_event(payload: &str) -> Option<AiEvent> {
         return Some(AiEvent::Delta(delta));
     }
     if let Some(thinking) = nonempty_str(obj, "thinking") {
+        if let Some(member) = obj.get("teamNarration").and_then(narration_member) {
+            return Some(AiEvent::TeamNarration {
+                member,
+                text: thinking,
+            });
+        }
         return Some(AiEvent::Thinking(thinking));
     }
     None
+}
+
+fn narration_member(value: &serde_json::Value) -> Option<TeamMemberId> {
+    let scope = value.as_object()?;
+    if scope.len() != 2 || scope.get("v")?.as_u64()? != u64::from(AGENT_TEAM_WIRE_VERSION) {
+        return None;
+    }
+    let member = scope.get("member")?.as_object()?;
+    Some(TeamMemberId {
+        session_id: nonempty_str(member, "sessionId")?,
+        index: member.get("index")?.as_u64()?.try_into().ok()?,
+    })
 }
 
 /// Read `obj[key]` as a non-empty `String`. The empty string is treated as
@@ -425,6 +448,32 @@ mod tests {
             }
         );
         assert!(parse_event(&payload.replace(r#""v":1"#, r#""v":8"#)).is_none());
+    }
+
+    #[test]
+    fn parse_event_attributes_only_versioned_member_narration() {
+        use op_editor_core::agent_team::TeamMemberId;
+        let payload = r#"{"thinking":"A is planning","teamNarration":{"v":1,"member":{"sessionId":"run-1","index":2}}}"#;
+        assert_eq!(
+            parse_event(payload),
+            Some(AiEvent::TeamNarration {
+                member: TeamMemberId {
+                    session_id: "run-1".into(),
+                    index: 2
+                },
+                text: "A is planning".into(),
+            })
+        );
+        for unscoped in [
+            r#"{"thinking":"A is planning"}"#.into(),
+            payload.replace(r#""v":1"#, r#""v":2"#),
+            payload.replace(r#""sessionId":"run-1","#, ""),
+        ] {
+            assert_eq!(
+                parse_event(&unscoped),
+                Some(AiEvent::Thinking("A is planning".into()))
+            );
+        }
     }
 
     #[test]

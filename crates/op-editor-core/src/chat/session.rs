@@ -91,6 +91,7 @@ impl ChatState {
         });
         self.auto_title_from_prompt(&trimmed);
         self.expand();
+        self.select_team_conversation(None);
         // A turn still in flight is interrupted by this new send — its
         // assistant bubble will never reach `Done`. Clear every
         // `streaming` flag so a stale bubble doesn't animate forever;
@@ -236,6 +237,7 @@ impl ChatState {
     /// in-flight worker tied to the previous conversation.
     pub fn new_chat(&mut self) {
         self.runtime_instance = ChatInstanceId::default();
+        self.select_team_conversation(None);
         self.messages.clear();
         self.title = DEFAULT_CHAT_TITLE.to_string();
         self.set_input_text("");
@@ -277,7 +279,10 @@ impl ChatState {
         if selection.is_collapsed() {
             return None;
         }
-        let text = &self.messages.get(selection.message_index)?.content;
+        let text = &self
+            .transcript_messages()
+            .get(selection.message_index)?
+            .content;
         if text.is_empty() {
             return None;
         }

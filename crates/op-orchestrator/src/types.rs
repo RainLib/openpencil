@@ -550,6 +550,8 @@ pub struct WorkerEvent {
     pub group_idx: usize,
     pub screen: String,
     pub identity: crate::agent_identity::AgentIdentity,
+    /// Actual editor execution identity when a user-facing team scope owns it.
+    pub member: Option<op_editor_core::agent_team::TeamMemberId>,
     pub event: Box<Progress>,
 }
 
@@ -565,6 +567,7 @@ impl Progress {
             group_idx,
             screen: screen.into(),
             identity,
+            member: None,
             event: Box::new(event),
         })
     }

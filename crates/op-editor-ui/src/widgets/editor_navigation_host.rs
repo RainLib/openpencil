@@ -262,6 +262,7 @@ pub trait NavigationHost {
             return true;
         }
         let composer = self.navigation_composer(w, h);
+        super::ai_chat_team_navigation::dismiss_selector_on_press(self, composer, point, now);
         pinned_chat::dismiss_on_press(self, composer, point);
         if std::mem::take(
             &mut self
@@ -634,7 +635,8 @@ pub trait NavigationHost {
                 }
                 return Some(handled);
             }
-            if let Some(handled) = pinned_composer::input::key(self, composer, key, modifiers, now)
+            if let Some(handled) = super::ai_chat_team_navigation::menu_key(self, key)
+                .or_else(|| pinned_composer::input::key(self, composer, key, modifiers, now))
                 .or_else(|| pinned_chat::key(self, composer, key, modifiers, now))
             {
                 return Some(handled);

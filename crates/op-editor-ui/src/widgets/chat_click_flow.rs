@@ -136,7 +136,23 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
                 ChatClickStep::Clean
             }
         }
+        AIChatHit::ToggleTeamConversationMenu => {
+            state.chat.team_conversation_menu_open ^= true;
+            state.chat.blur_input(now_ms);
+            state.chat.team_keyboard_focus = Some(super::ai_chat_team_conversation::TRIGGER);
+            ChatClickStep::Dirty
+        }
+        AIChatHit::ChooseTeamConversation(member) => {
+            if state.chat.select_team_conversation(member) {
+                state.chat.blur_input(now_ms);
+                state.chat.team_keyboard_focus = Some(super::ai_chat_team_conversation::TRIGGER);
+                ChatClickStep::Dirty
+            } else {
+                ChatClickStep::Clean
+            }
+        }
         AIChatHit::JumpToTeam(offset) => {
+            state.chat.team_conversation_menu_open = false;
             state.chat.blur_input(now_ms);
             state.chat.transcript_pinned = false;
             state.chat.transcript_scroll.offset = offset as f32;

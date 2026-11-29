@@ -378,6 +378,7 @@ pub(crate) mod ai_chat_pinned_composer;
 pub mod ai_chat_run_settings;
 pub mod ai_chat_style_card;
 pub(crate) mod ai_chat_style_receipt;
+mod ai_chat_team_conversation;
 pub mod ai_chat_team_navigation;
 mod ai_chat_team_records;
 pub(crate) mod ai_chat_thinking_toggle;

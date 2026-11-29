@@ -24,7 +24,8 @@ use op_orchestrator::variants_run::VariantSchedule;
 use op_orchestrator::{AbortFlag, DesignRequest, Progress};
 
 use super::events::{
-    progress_label, write_delta_event, write_done_event, write_error_event, write_team_event,
+    write_delta_event, write_done_event, write_error_event, write_team_event,
+    write_variant_thinking,
 };
 use super::{CanvasWriteTarget, WebDesignDocSink};
 use crate::chat_provider_llm::ChatProviderLlmClient;
@@ -124,7 +125,7 @@ pub(super) fn stream_variants_route<W: Write>(
         let mut on_progress = move |event: Progress| {
             let mut written = match &event {
                 Progress::Team(receipt) => write_team_event(out_ref, receipt),
-                _ => write_thinking(out_ref, &event),
+                _ => write_variant_thinking(out_ref, &event),
             };
             if let Some(wire) = variant_wire_for(&event) {
                 *landed_ref += usize::from(wire.to_workspace_variant().is_some());
@@ -171,10 +172,6 @@ pub(super) fn stream_variants_route<W: Write>(
         }
         Err(error) => write_error_event(out, &error.to_string()),
     }
-}
-
-fn write_thinking<W: Write>(out: &mut W, event: &Progress) -> std::io::Result<()> {
-    super::events::write_thinking_event(out, &format!("\n{}", progress_label(event)))
 }
 
 #[cfg(test)]

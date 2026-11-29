@@ -132,6 +132,33 @@ fn native_models_cross_slots_then_stop_one_member_without_losing_prior_edits() {
     result(&host, 1, EMBER, "Ember Library", "#8C4937");
     let first = host.editor_state().doc.clone();
     assert_ne!(first, before);
+    {
+        let variants: Vec<_> = records(&host)
+            .iter()
+            .filter(|record| record.has_conversation())
+            .cloned()
+            .collect();
+        let [first_member, second_member] = variants.as_slice() else {
+            panic!("two real whole-design conversations expected");
+        };
+        assert!(first_member.narration.contains("Planning"));
+        assert!(second_member.narration.contains("Planning"));
+        let chat = &mut host.editor_state_mut().chat;
+        assert!(chat.select_team_conversation(Some(second_member.id.clone())));
+        let messages = chat.transcript_messages();
+        assert_eq!(messages[0].content, BRIEF);
+        assert_eq!(messages[1].content, second_member.narration);
+        assert!(!messages[1]
+            .content
+            .contains(&format!("• {} ·", first_member.assignment.name)));
+        assert!(messages[1]
+            .team_members
+            .iter()
+            .all(|record| record.id == second_member.id
+                || record.parent.as_ref() == Some(&second_member.id)));
+        assert!(chat.select_team_conversation(None));
+    }
+    assert_eq!(host.editor_state().doc, first);
     let previous_roots = host.editor_state().active_children().to_vec();
 
     let row = row(host.editor_state(), EMBER);
