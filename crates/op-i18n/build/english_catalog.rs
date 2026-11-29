@@ -43,26 +43,29 @@ pub(super) fn write() {
         assert_ne!(pair[0].0, pair[1].0, "duplicate English translation key");
     }
 
-    // See src/i18n/en_packed.rs for the layout. Keeping the text pool separate
-    // lets include_str! validate UTF-8 at compile time, not during lookup.
+    // Index the first key of each small block. Storing separate key and
+    // value pools keeps block searches from touching the localized values.
+    // See src/i18n/en_packed.rs for the layout.
     let mut offsets = Vec::new();
-    append_u32(&mut offsets, entries.len());
-    let mut key_lengths = Vec::new();
-    let mut text = Vec::new();
-    for (key, value) in entries {
-        append_u32(&mut offsets, text.len());
-        key_lengths
-            .push(u8::try_from(key.len()).expect("English translation key exceeds 255 bytes"));
-        text.extend_from_slice(key.as_bytes());
-        text.extend_from_slice(value.as_bytes());
+    let mut keys = Vec::new();
+    let mut values = Vec::new();
+    for block in entries.chunks(16) {
+        append_u32(&mut offsets, keys.len());
+        append_u32(&mut offsets, values.len());
+        for (key, value) in block {
+            assert!(!key.is_empty() && !key.contains('\0') && !value.contains('\0'));
+            keys.extend_from_slice(key.as_bytes());
+            keys.push(0);
+            values.extend_from_slice(value.as_bytes());
+            values.push(0);
+        }
     }
-    append_u32(&mut offsets, text.len());
-    offsets.extend_from_slice(&key_lengths);
 
     let out = env::var_os("OUT_DIR").expect("Cargo supplies OUT_DIR");
     let out = Path::new(&out);
     fs::write(out.join("en-US.idx"), offsets).expect("write English fallback index");
-    fs::write(out.join("en-US.txt"), text).expect("write English fallback text");
+    fs::write(out.join("en-US.keys"), keys).expect("write English fallback keys");
+    fs::write(out.join("en-US.values"), values).expect("write English fallback values");
 }
 
 fn append_u32(output: &mut Vec<u8>, number: usize) {

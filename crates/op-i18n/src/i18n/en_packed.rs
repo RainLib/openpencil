@@ -1,43 +1,51 @@
 //! Synchronous English fallback for the slim Web bundle. No initial fetch,
 //! parse, allocation or locale-state dependency is needed on first paint.
 //!
-//! The index stores a little-endian count, `count + 1` u32 offsets into a
-//! sorted pool of `key || value` UTF-8 pairs, and `count` one-byte key lengths.
-//! Offsets include an end sentinel so values may be empty.
-
-use std::cmp::Ordering;
+//! Keys and values are separate NUL-terminated UTF-8 pools, in sorted key
+//! order. Each index record stores the two little-endian u32 offsets for
+//! a block of up to sixteen pairs. Search only the block-leading keys,
+//! then scan the matched block without allocating or decoding the values.
 
 const INDEX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/en-US.idx"));
-const TEXT: &str = include_str!(concat!(env!("OUT_DIR"), "/en-US.txt"));
+const KEYS: &str = include_str!(concat!(env!("OUT_DIR"), "/en-US.keys"));
+const VALUES: &str = include_str!(concat!(env!("OUT_DIR"), "/en-US.values"));
+const RECORD_BYTES: usize = 8;
+const BLOCKS: usize = INDEX.len() / RECORD_BYTES;
 
 fn integer(at: usize) -> usize {
     u32::from_le_bytes(INDEX[at..at + 4].try_into().expect("built catalogue index")) as usize
 }
 
-fn entry(index: usize, count: usize) -> (usize, usize, usize) {
-    let offset = 4 + 4 * index;
-    let start = integer(offset);
-    let key_end = start + usize::from(INDEX[8 + 4 * count + index]);
-    (start, key_end, offset + 4)
+fn block_text(pool: &'static str, index: usize, field: usize) -> &'static str {
+    let at = RECORD_BYTES * index + field;
+    let end = if index + 1 == BLOCKS {
+        pool.len()
+    } else {
+        integer(at + RECORD_BYTES)
+    };
+    &pool[integer(at)..end]
 }
 
 // Keep one lookup body for the editor's labels and locale-key validation.
 #[inline(never)]
 pub(super) fn lookup(key: &str) -> Option<&'static str> {
-    let count = integer(0);
-    let (mut low, mut high) = (0, count);
+    let (mut low, mut high) = (0, BLOCKS);
     while low < high {
         let index = low + (high - low) / 2;
-        let (start, key_end, next_offset) = entry(index, count);
-        match TEXT.as_bytes()[start..key_end].cmp(key.as_bytes()) {
-            Ordering::Less => low = index + 1,
-            Ordering::Greater => high = index,
-            Ordering::Equal => {
-                return TEXT.get(key_end..integer(next_offset));
-            }
+        let first = block_text(KEYS, index, 0).split('\0').next()?;
+        if first > key {
+            high = index;
+        } else {
+            low = index + 1;
         }
     }
-    None
+    let block = low.checked_sub(1)?;
+    let position = block_text(KEYS, block, 0)
+        .split_terminator('\0')
+        .position(|candidate| candidate == key)?;
+    block_text(VALUES, block, 4)
+        .split_terminator('\0')
+        .nth(position)
 }
 
 #[cfg(test)]
@@ -46,17 +54,22 @@ mod tests {
 
     #[test]
     fn packed_english_matches_every_canonical_value() {
-        let count = integer(0);
-        assert_eq!(count, super::super::runtime::CANONICAL_KEY_COUNT);
+        let mut count = 0;
         let mut previous = "";
-        for index in 0..count {
-            let (start, key_end, _) = entry(index, count);
-            let key = &TEXT[start..key_end];
-            assert!(previous < key, "keys must be sorted and distinct: {key}");
-            let original = super::super::en::lookup(key).expect("canonical English key");
-            assert_eq!(lookup(key), Some(original), "packed copy changed for {key}");
-            previous = key;
+        for index in 0..BLOCKS {
+            let keys = block_text(KEYS, index, 0).split_terminator('\0');
+            let values = block_text(VALUES, index, 4).split_terminator('\0');
+            assert_eq!(keys.clone().count(), values.clone().count());
+            for (key, value) in keys.zip(values) {
+                assert!(previous < key, "keys must be sorted and distinct: {key}");
+                let original = super::super::en::lookup(key).expect("canonical English key");
+                assert_eq!(value, original);
+                assert_eq!(lookup(key), Some(original), "packed copy changed for {key}");
+                previous = key;
+                count += 1;
+            }
         }
+        assert_eq!(count, super::super::runtime::CANONICAL_KEY_COUNT);
     }
 
     #[test]
