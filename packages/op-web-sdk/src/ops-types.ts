@@ -58,15 +58,9 @@ disabledEvents: Array<string> | null,
  */
 interactionOrder: Array<string> | null, } & ({ [key in string]?: JsonValue });
 
-export type AudioTrack = { id: string, name: string,
-/**
- * Embedded audio data URI. No dependency on the importing machine's path.
- */
-source: string, durationMs: bigint, startMs: bigint, trimStartMs: bigint, volume: number, muted: boolean, trigger: MotionTrigger, clipId: string | null, narration: Narration | null, };
-
 export type AxisLock = "auto" | "horizontal" | "vertical";
 
-export type BlendMode = "normal" | "darken" | "multiply" | "screen" | "overlay" | "lighten" | "difference" | "hue" | "saturation" | "color" | "luminosity" | "soft_light" | "color_dodge" | "color_burn" | "hard_light" | "exclusion" | "linear_burn" | "linear_dodge";
+export type BlendMode = "normal" | "darken" | "multiply" | "screen" | "overlay" | "lighten" | "difference" | "hue" | "saturation" | "color" | "luminosity" | "soft_light" | "color_dodge" | "color_burn" | "hard_light" | "exclusion";
 
 export type BlurBody = { radius: number, visible: boolean | null, };
 
@@ -79,23 +73,6 @@ export type BoolOrExpression = boolean | string;
  * Inclusive viewport-width range for a responsive screen variant.
  */
 export type BreakpointRange = { minWidth: number | null, maxWidth: number | null, };
-
-/**
- * One comment thread.
- */
-export type CanvasComment = {
-/**
- * Stable thread id, unique within the document.
- */
-id: string, status: CommentStatus, anchor: CommentAnchor,
-/**
- * The opening message followed by its replies, oldest first.
- */
-messages: Array<CommentMessage>,
-/**
- * Unix epoch milliseconds of the last change (message or status).
- */
-updatedAt?: number | null, };
 
 export type Capability = "storage" | "network" | "camera" | "microphone" | "location" | "notifications" | "clipboard" | "biometric" | "file_system" | "haptic";
 
@@ -117,45 +94,7 @@ maskType?: MaskType | null,
  * Composite this node's complete rendered subtree with the backdrop.
  * Absence is the source-over default; pass-through groups also stay absent.
  */
-blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
-
-/**
- * Where a thread is pinned.
- *
- * With `nodeId`, the pin follows that node and `x` / `y` are an offset
- * from the node's top-left corner (absent ⇒ the node's top-right
- * corner). Without `nodeId`, `x` / `y` are absolute document
- * coordinates on `pageId` (absent ⇒ the document's first page).
- */
-export type CommentAnchor = { pageId?: string | null, nodeId?: string | null, x?: number | null, y?: number | null, };
-
-/**
- * Who wrote a message.
- */
-export type CommentAuthor = { kind: CommentAuthorKind,
-/**
- * Display name — a person's name or an agent's name.
- */
-name: string, };
-
-/**
- * Whether a message came from a person (GUI) or an agent (MCP).
- */
-export type CommentAuthorKind = "user" | "agent";
-
-/**
- * One message in a thread.
- */
-export type CommentMessage = { author: CommentAuthor, text: string,
-/**
- * Unix epoch milliseconds.
- */
-createdAt: number, };
-
-/**
- * Review state of a thread.
- */
-export type CommentStatus = "pending" | "addressed" | "archived";
+blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
 
 /**
  * Figma-style per-axis anchoring for absolutely positioned nodes.
@@ -187,7 +126,7 @@ export type ConversionKind = "token" | "component" | "screen";
  */
 export type ConversionSpec = { entries: Array<ConversionEntry>, };
 
-export type CornerRadius = number | [number, number, number, number] | string;
+export type CornerRadius = number | [number, number, number, number];
 
 /**
  * One named colour from the design-md colour palette.
@@ -226,11 +165,6 @@ export type DesignMdTypography = { fontFamily: string | null, headings: string |
  */
 scale: string | null, };
 
-/**
- * CSS/Material-style easing names accepted by document motion declarations.
- */
-export type Easing = "linear" | "ease" | "easeIn" | "easeOut" | "easeInOut" | "standard" | "emphasized" | "emphasizedDecelerate" | "emphasizedAccelerate" | { "cubicBezier": [number, number, number, number] };
-
 export type EllipseNode = { width: SizingBehavior | null, height: SizingBehavior | null, cornerRadius: number | null, innerRadius: number | null, startAngle: number | null, sweepAngle: number | null, fill: Array<PenFill> | null, stroke: PenStroke | null, effects: Array<PenEffect> | null, state: { [key in string]?: StateEntry } | null, bindings: { [key in string]?: Expression } | null, events: EventHandlers | null, lifecycle: NodeLifecycleHooks | null, semantics: SemanticsMeta | null, gestures: GestureOverrides | null, route: NavigationRoute | null, id: string, name: string | null, role: string | null, explain: string | null, x: number | null, y: number | null, rotation: number | null, constraints: Constraints | null, opacity: NumberOrExpression | null, enabled: BoolOrExpression | null, visible: boolean | null, locked: boolean | null,
 /**
  * Keep this node at its authored viewport position while its nearest
@@ -245,7 +179,7 @@ maskType?: MaskType | null,
  * Composite this node's complete rendered subtree with the backdrop.
  * Absence is the source-over default; pass-through groups also stay absent.
  */
-blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
+blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
 
 /**
  * All supported event hook keys. Note: input events (`onChange`, `onSubmit`, `onFocus`,
@@ -305,11 +239,7 @@ maskType?: MaskType | null,
  * Composite this node's complete rendered subtree with the backdrop.
  * Absence is the source-over default; pass-through groups also stay absent.
  */
-blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null,
-/**
- * Embedded soundtracks on this container's motion timeline.
- */
-audioTracks: Array<AudioTrack> | null, width: SizingBehavior | null, height: SizingBehavior | null, layout: LayoutMode | null, gap: NumberOrExpression | null, padding: Padding | null, justifyContent: JustifyContent | null, alignItems: AlignItems | null, clipContent: boolean | null,
+blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, width: SizingBehavior | null, height: SizingBehavior | null, layout: LayoutMode | null, gap: NumberOrExpression | null, padding: Padding | null, justifyContent: JustifyContent | null, alignItems: AlignItems | null, clipContent: boolean | null,
 /**
  * Direct child ids that remain pinned while this container scrolls.
  */
@@ -388,11 +318,7 @@ maskType?: MaskType | null,
  * Composite this node's complete rendered subtree with the backdrop.
  * Absence is the source-over default; pass-through groups also stay absent.
  */
-blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null,
-/**
- * Embedded soundtracks on this container's motion timeline.
- */
-audioTracks: Array<AudioTrack> | null, width: SizingBehavior | null, height: SizingBehavior | null, layout: LayoutMode | null, gap: NumberOrExpression | null, padding: Padding | null, justifyContent: JustifyContent | null, alignItems: AlignItems | null, clipContent: boolean | null,
+blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, width: SizingBehavior | null, height: SizingBehavior | null, layout: LayoutMode | null, gap: NumberOrExpression | null, padding: Padding | null, justifyContent: JustifyContent | null, alignItems: AlignItems | null, clipContent: boolean | null,
 /**
  * Direct child ids that remain pinned while this container scrolls.
  */
@@ -417,7 +343,7 @@ maskType?: MaskType | null,
  * Composite this node's complete rendered subtree with the backdrop.
  * Absence is the source-over default; pass-through groups also stay absent.
  */
-blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
+blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
 
 export type ImageFillBody = { url: string, mode: ImageFillMode | null, originalSize: ImageOriginalSize | null, transform: ImageTransform | null,
 /**
@@ -450,19 +376,13 @@ maskType?: MaskType | null,
  * Composite this node's complete rendered subtree with the backdrop.
  * Absence is the source-over default; pass-through groups also stay absent.
  */
-blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
+blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
 
 export type ImageOriginalSize = { width: number, height: number, };
 
 export type ImageTransform = { m00: number, m01: number, m02: number, m10: number, m11: number, m12: number, };
 
 export type JustifyContent = "start" | "center" | "end" | "space_between" | "space_around";
-
-/**
- * A keyframe stop map. Values use the same JSON value representation as the
- * action layer so colors and numbers keep their existing wire shape.
- */
-export type Keyframe = { offset: number, values: { [key in string]?: JsonValue }, } & ({ [key in string]?: JsonValue });
 
 export type LayoutMode = "none" | "vertical" | "horizontal";
 
@@ -480,7 +400,7 @@ maskType?: MaskType | null,
  * Composite this node's complete rendered subtree with the backdrop.
  * Absence is the source-over default; pass-through groups also stay absent.
  */
-blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null, };
+blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, };
 
 /**
  * Normalized center and endpoint distance. The fill's angle determines
@@ -528,39 +448,10 @@ export type MeshGradientBody = { rows: number, cols: number, stops: Array<MeshVe
 export type MeshVertexStop = { row: number, col: number, color: string, };
 
 /**
- * The document's authored motion preference. A host may reduce further.
- */
-export type MotionPreference = "full" | "reduced";
-
-/**
- * What starts a node animation: the screen mounting, the node scrolling into
- * view, or an interaction (`play_motion`) naming the animation's `id`.
- */
-export type MotionTrigger = "mount" | "inView" | "manual";
-
-export type Narration = { text: string, provider: string | null, voice: string | null, rate: number, };
-
-/**
  * Declarative per-node navigation: clicking the node pushes/replaces/pops a route.
  * Equivalent to `events.on_tap = [{"push": "..."}]` but more editor-discoverable.
  */
 export type NavigationRoute = { "push": string } | { "replace": string } | { "pop": null };
-
-/**
- * One time-based node animation declaration.
- */
-export type NodeAnimation = { trigger: MotionTrigger,
-/**
- * Names the animation for `play_motion`. Required for `manual`, unique
- * within one node, and shared across nodes to form one sequence.
- */
-id: string | null, keyframes: Array<Keyframe>, durationMs: bigint, delayMs: bigint, easing: Easing, iterations: number | "infinite", fillMode: NodeAnimationFillMode, once: boolean, } & ({ [key in string]?: JsonValue });
-
-/**
- * Fill policy for a node declaration. P1 intentionally keeps only the CSS
- * policies needed by mount/inView recipes.
- */
-export type NodeAnimationFillMode = "forwards" | "none";
 
 export type NodeLifecycleHooks = { onMount: Array<Action> | null, onUnmount: Array<Action> | null,
 /**
@@ -607,7 +498,7 @@ maskType?: MaskType | null,
  * Composite this node's complete rendered subtree with the backdrop.
  * Absence is the source-over default; pass-through groups also stay absent.
  */
-blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
+blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
 
 /**
  * Opacity can be a number or a `$variable` reference string.
@@ -655,7 +546,7 @@ maskType?: MaskType | null,
  * Composite this node's complete rendered subtree with the backdrop.
  * Absence is the source-over default; pass-through groups also stay absent.
  */
-blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
+blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
 
 export type PenDocument = {
 /**
@@ -693,17 +584,9 @@ designMd: DesignMdSpec | null,
 /**
  * Code-to-design conversion ledger.
  */
-conversion: ConversionSpec | null,
-/**
- * Authored document motion preference. Hosts may reduce further.
- */
-motion: MotionPreference | null,
-/**
- * Review comment threads pinned to nodes or canvas points.
- */
-comments: Array<CanvasComment> | null, };
+conversion: ConversionSpec | null, };
 
-export type PenEffect = { "type": "blur" } & BlurBody | { "type": "background_blur" } & BlurBody | { "type": "shadow" } & ShadowBody | { "type": "shader" } & ShaderEffectBody;
+export type PenEffect = { "type": "blur" } & BlurBody | { "type": "background_blur" } & BlurBody | { "type": "shadow" } & ShadowBody;
 
 export type PenFill = { "type": "solid" } & SolidFillBody | { "type": "linear_gradient" } & LinearGradientBody | { "type": "radial_gradient" } & RadialGradientBody | { "type": "mesh_gradient" } & MeshGradientBody | { "type": "shader" } & ShaderFillBody | { "type": "image" } & ImageFillBody;
 
@@ -726,17 +609,6 @@ export type PenPathHandle = { x: number, y: number, };
 
 export type PenPathPointType = "corner" | "mirrored" | "independent";
 
-export type PenShaderSource = {
-/**
- * The authored Pen URL or project-relative file, not a filesystem grant.
- */
-url: string,
-/**
- * Source materialized by an explicit project import. Its absence
- * represents an unresolved reference rather than a default program.
- */
-glsl?: string | null, };
-
 export type PenStroke = { thickness: StrokeThickness, align: StrokeAlign | null, join: StrokeJoin | null, cap: StrokeCap | null, dashPattern: Array<number> | null, dashOffset: number | null, dashPlacement?: StrokeDashPlacement | null, fill: Array<PenFill> | null, };
 
 export type PolygonNode = { polygonCount: number, width: SizingBehavior | null, height: SizingBehavior | null, cornerRadius: number | null, fill: Array<PenFill> | null, stroke: PenStroke | null, effects: Array<PenEffect> | null, state: { [key in string]?: StateEntry } | null, bindings: { [key in string]?: Expression } | null, events: EventHandlers | null, lifecycle: NodeLifecycleHooks | null, semantics: SemanticsMeta | null, gestures: GestureOverrides | null, route: NavigationRoute | null, id: string, name: string | null, role: string | null, explain: string | null, x: number | null, y: number | null, rotation: number | null, constraints: Constraints | null, opacity: NumberOrExpression | null, enabled: BoolOrExpression | null, visible: boolean | null, locked: boolean | null,
@@ -753,7 +625,7 @@ maskType?: MaskType | null,
  * Composite this node's complete rendered subtree with the backdrop.
  * Absence is the source-over default; pass-through groups also stay absent.
  */
-blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
+blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
 
 export type PrimitiveType = "int" | "float" | "number" | "string" | "bool" | "array" | "object" | "date";
 
@@ -778,7 +650,7 @@ maskType?: MaskType | null,
  * Composite this node's complete rendered subtree with the backdrop.
  * Absence is the source-over default; pass-through groups also stay absent.
  */
-blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
+blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
 
 /**
  * A unit circle mapped into the node's normalized box by two radius
@@ -814,7 +686,7 @@ maskType?: MaskType | null,
  * Composite this node's complete rendered subtree with the backdrop.
  * Absence is the source-over default; pass-through groups also stay absent.
  */
-blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
+blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
 
 export type RectangleNode = { children: Array<PenNode> | null, state: { [key in string]?: StateEntry } | null, bindings: { [key in string]?: Expression } | null, events: EventHandlers | null, lifecycle: NodeLifecycleHooks | null, semantics: SemanticsMeta | null, gestures: GestureOverrides | null, route: NavigationRoute | null, id: string, name: string | null, role: string | null, explain: string | null, x: number | null, y: number | null, rotation: number | null, constraints: Constraints | null, opacity: NumberOrExpression | null, enabled: BoolOrExpression | null, visible: boolean | null, locked: boolean | null,
 /**
@@ -830,11 +702,7 @@ maskType?: MaskType | null,
  * Composite this node's complete rendered subtree with the backdrop.
  * Absence is the source-over default; pass-through groups also stay absent.
  */
-blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null,
-/**
- * Embedded soundtracks on this container's motion timeline.
- */
-audioTracks: Array<AudioTrack> | null, width: SizingBehavior | null, height: SizingBehavior | null, layout: LayoutMode | null, gap: NumberOrExpression | null, padding: Padding | null, justifyContent: JustifyContent | null, alignItems: AlignItems | null, clipContent: boolean | null,
+blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, width: SizingBehavior | null, height: SizingBehavior | null, layout: LayoutMode | null, gap: NumberOrExpression | null, padding: Padding | null, justifyContent: JustifyContent | null, alignItems: AlignItems | null, clipContent: boolean | null,
 /**
  * Direct child ids that remain pinned while this container scrolls.
  */
@@ -854,7 +722,7 @@ maskType?: MaskType | null,
  * Composite this node's complete rendered subtree with the backdrop.
  * Absence is the source-over default; pass-through groups also stay absent.
  */
-blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null, };
+blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, };
 
 export type RouteSpec = { pageId: string, preload: boolean | null, guards: Array<Action> | null,
 /**
@@ -897,7 +765,7 @@ maskType?: MaskType | null,
  * Composite this node's complete rendered subtree with the backdrop.
  * Absence is the source-over default; pass-through groups also stay absent.
  */
-blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
+blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
 
 /**
  * A single dropdown option: the persisted `value` and its display `label`.
@@ -938,19 +806,9 @@ aiHidden: boolean | null,
 aiAliases: Array<string> | null, };
 
 /**
- * Post-process the rendered node and its descendants. In the ordered plan,
- * an `object` binding reads the output of the previous enabled effect.
- */
-export type ShaderEffectBody = { visible?: boolean | null, preset?: string | null, sksl?: string | null, uniforms?: { [key in string]?: ShaderUniformValue } | null,
-/**
- * A Pen WebGL fragment, with its original source reference retained.
- */
-penShader?: PenShaderSource | null, };
-
-/**
  * Native SkSL shader fill (v1). Authors may provide RAW source in `sksl`
  * or ask the loader to expand a built-in source through `preset`. The
- * loader recognizes noise and motion-graphics presets; a recognized preset
+ * loader currently recognizes only `"turbulence"`; a recognized preset
  * wins when both fields are present, so the authored `sksl` is ignored at
  * render time. Unknown preset strings remain on the wire for forward
  * compatibility and are treated by the loader as if no preset were set.
@@ -966,10 +824,10 @@ penShader?: PenShaderSource | null, };
  */
 export type ShaderFillBody = {
 /**
- * Loader-expanded source selector. Expansion is runtime-only and is
- * never serialized into `sksl`.
+ * Loader-expanded source selector. Only `"turbulence"` is recognized
+ * in v1; expansion is runtime-only and is never serialized into `sksl`.
  */
-preset?: "turbulence" | "candlesticks_3d" | "spark_burst" | "iridescent_glass" | null,
+preset?: "turbulence" | null,
 /**
  * Optional RAW SkSL source. Entrypoint: `half4 main(float2 fragCoord)`.
  */
@@ -981,12 +839,6 @@ sksl?: string | null,
 uniforms: { [key in string]?: ShaderUniformValue } | null, explain: string | null, opacity: number | null, blendMode: BlendMode | null, };
 
 /**
- * Logical source of a runtime shader's child texture. These are not GPU
- * handles and do not change when a document is moved between hosts.
- */
-export type ShaderTexture = { "source": "previousFill" } | { "source": "object" } | { "source": "backdrop" } | { "source": "image", url: string, };
-
-/**
  * One named uniform value bound into an SkSL shader fill via
  * `RuntimeShaderBuilder` at paint time. `untagged` so the wire form is
  * the bare JSON scalar/array the author wrote — a number is a `float`,
@@ -994,9 +846,9 @@ export type ShaderTexture = { "source": "previousFill" } | { "source": "object" 
  * `color` mapped to a `vec4` (premultiplied RGBA). The named-uniforms
  * map on `ShaderFillBody` is optional; a shader may take none.
  */
-export type ShaderUniformValue = number | boolean | Array<number> | string | ShaderTexture;
+export type ShaderUniformValue = number | Array<number> | string;
 
-export type ShadowBody = { inner: boolean | null, visible: boolean | null, blendMode?: BlendMode | null, offsetX: number, offsetY: number, blur: number, spread: number, color: string, };
+export type ShadowBody = { inner: boolean | null, visible: boolean | null, offsetX: number, offsetY: number, blur: number, spread: number, color: string, };
 
 export type SidedThickness = { top: number | null, right: number | null, bottom: number | null, left: number | null, };
 
@@ -1025,7 +877,7 @@ maskType?: MaskType | null,
  * Composite this node's complete rendered subtree with the backdrop.
  * Absence is the source-over default; pass-through groups also stay absent.
  */
-blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
+blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
 
 export type SolidFillBody = { color: string, explain: string | null, opacity: number | null, blendMode: BlendMode | null, };
 
@@ -1073,7 +925,7 @@ maskType?: MaskType | null,
  * Composite this node's complete rendered subtree with the backdrop.
  * Absence is the source-over default; pass-through groups also stay absent.
  */
-blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
+blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
 
 /**
  * Tabbed panel switcher. Unlike the leaf widgets this is a CONTAINER:
@@ -1107,7 +959,7 @@ maskType?: MaskType | null,
  * Composite this node's complete rendered subtree with the backdrop.
  * Absence is the source-over default; pass-through groups also stay absent.
  */
-blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
+blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
 
 export type TextAlign = "left" | "center" | "right" | "justify";
 
@@ -1151,7 +1003,7 @@ maskType?: MaskType | null,
  * Composite this node's complete rendered subtree with the backdrop.
  * Absence is the source-over default; pass-through groups also stay absent.
  */
-blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
+blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
 
 export type TextContent = string | Array<StyledTextSegment>;
 
@@ -1209,13 +1061,9 @@ maskType?: MaskType | null,
  * Composite this node's complete rendered subtree with the backdrop.
  * Absence is the source-over default; pass-through groups also stay absent.
  */
-blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
+blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
 
-export type TextNode = { width: SizingBehavior | null, height: SizingBehavior | null, content: TextContent, fontFamily: string | null,
-/**
- * A number, or a `$variable` reference resolved at render time.
- */
-fontSize: NumberOrExpression | null, fontWeight: FontWeight | null, fontStyle: FontStyleKind | null, letterSpacing: number | null, lineHeight: number | null, textAlign: TextAlign | null, textAlignVertical: TextAlignVertical | null, textGrowth: TextGrowth | null, underline: boolean | null, strikethrough: boolean | null, fill: Array<PenFill> | null, effects: Array<PenEffect> | null, state: { [key in string]?: StateEntry } | null, bindings: { [key in string]?: Expression } | null, events: EventHandlers | null, lifecycle: NodeLifecycleHooks | null, semantics: SemanticsMeta | null, gestures: GestureOverrides | null, route: NavigationRoute | null, id: string, name: string | null, role: string | null, explain: string | null, x: number | null, y: number | null, rotation: number | null, constraints: Constraints | null, opacity: NumberOrExpression | null, enabled: BoolOrExpression | null, visible: boolean | null, locked: boolean | null,
+export type TextNode = { width: SizingBehavior | null, height: SizingBehavior | null, content: TextContent, fontFamily: string | null, fontSize: number | null, fontWeight: FontWeight | null, fontStyle: FontStyleKind | null, letterSpacing: number | null, lineHeight: number | null, textAlign: TextAlign | null, textAlignVertical: TextAlignVertical | null, textGrowth: TextGrowth | null, underline: boolean | null, strikethrough: boolean | null, fill: Array<PenFill> | null, effects: Array<PenEffect> | null, state: { [key in string]?: StateEntry } | null, bindings: { [key in string]?: Expression } | null, events: EventHandlers | null, lifecycle: NodeLifecycleHooks | null, semantics: SemanticsMeta | null, gestures: GestureOverrides | null, route: NavigationRoute | null, id: string, name: string | null, role: string | null, explain: string | null, x: number | null, y: number | null, rotation: number | null, constraints: Constraints | null, opacity: NumberOrExpression | null, enabled: BoolOrExpression | null, visible: boolean | null, locked: boolean | null,
 /**
  * Keep this node at its authored viewport position while its nearest
  * scrollable ancestor moves ordinary content.
@@ -1229,14 +1077,11 @@ maskType?: MaskType | null,
  * Composite this node's complete rendered subtree with the backdrop.
  * Absence is the source-over default; pass-through groups also stay absent.
  */
-blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, transition: Transition | null, animations: Array<NodeAnimation> | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
+blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
 
 export type ThemedValue = { value: VariableScalar, theme: { [key in string]?: string } | null, };
 
-/**
- * A node-level transition applied to runtime paint changes.
- */
-export type Transition = { durationMs: bigint, easing: Easing, properties: Array<string> | null, } & ({ [key in string]?: JsonValue });
+export type Transition = "push" | "fade" | "modal" | "none";
 
 /**
  * Vertical anchoring for an absolutely positioned node.

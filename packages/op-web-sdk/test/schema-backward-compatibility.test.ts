@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ImageFillBody, ImageNode, PathNode, PenPage } from '../src/ops-types.js';
+import type { ImageFillBody, ImageNode, PathNode, PenPage, PenStroke } from '../src/ops-types.js';
 
 type IsOptional<T, K extends keyof T> = {} extends Pick<T, K> ? true : false;
 
@@ -29,6 +29,16 @@ const legacyTileFill: ImageFillBody = {
   shadows: null,
 };
 
+const legacyStroke: PenStroke = {
+  thickness: 4,
+  align: 'center',
+  join: 'round',
+  cap: 'none',
+  dashPattern: [12, 8],
+  dashOffset: null,
+  fill: null,
+};
+
 const newFieldsStayOptional: [
   IsOptional<PenPage, 'backgroundColor'>,
   IsOptional<ImageFillBody, 'tileScale'>,
@@ -36,12 +46,14 @@ const newFieldsStayOptional: [
   IsOptional<ImageNode, 'blendMode'>,
   IsOptional<PathNode, 'fillRule'>,
   IsOptional<PathNode, 'mask'>,
-] = [true, true, true, true, true, true];
+  IsOptional<PenStroke, 'dashPlacement'>,
+] = [true, true, true, true, true, true, true];
 
 describe('generated schema backward compatibility', () => {
   it('accepts pre-upgrade page and image-fill object literals', () => {
     expect(legacyPage.name).toBe('Page 1');
     expect(legacyTileFill.mode).toBe('tile');
-    expect(newFieldsStayOptional).toEqual([true, true, true, true, true, true]);
+    expect(legacyStroke.dashPlacement).toBeUndefined();
+    expect(newFieldsStayOptional).toEqual([true, true, true, true, true, true, true]);
   });
 });
