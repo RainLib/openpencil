@@ -1,0 +1,55 @@
+{
+  "version": "1.1",
+  "formatVersion": "1.1",
+  "name": "R212 Multilingual Preview",
+  "id": "test.r212.preview",
+  "app": { "id": "test.r212.preview", "name": "R212 Multilingual Preview", "version": "1" },
+  "state": { "count": { "type": "int", "default": 2 } },
+  "children": [
+    {
+      "type": "frame",
+      "id": "board",
+      "name": "R212 Preview",
+      "width": 400,
+      "height": 220,
+      "layout": "none",
+      "fill": [{ "type": "solid", "color": "#FFFFFF" }],
+      "children": [
+        {
+          "type": "text",
+          "id": "count",
+          "x": 24,
+          "y": 24,
+          "width": 180,
+          "height": 24,
+          "fontSize": 18,
+          "content": "Count: -",
+          "fill": [{ "type": "solid", "color": "#191919" }],
+          "bindings": { "content": "\"Count: \" + $app.count" }
+        },
+        {
+          "type": "switch",
+          "id": "switch-cjk",
+          "name": "Switch CJK",
+          "x": 24,
+          "y": 72,
+          "width": 44,
+          "height": 24,
+          "semantics": { "label": "登录 送信ボタン 로그인" },
+          "events": { "onTap": [{ "set": { "$app.count": "$app.count + 1" } }] }
+        },
+        {
+          "type": "switch",
+          "id": "switch-mixed",
+          "name": "Switch mixed",
+          "x": 24,
+          "y": 124,
+          "width": 44,
+          "height": 24,
+          "semantics": { "label": "Café Ελληνικά العربية ☃中 国" },
+          "events": { "onTap": [{ "set": { "$app.count": "$app.count + 10" } }] }
+        }
+      ]
+    }
+  ]
+}
