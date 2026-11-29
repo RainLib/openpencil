@@ -115,10 +115,11 @@ impl DesktopApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use jian_ops_schema::node::{PenNode, RefNode};
     use op_config_store::ConfigStore;
     use op_editor_core::{
-        comment_ui, BundledCommentStatus, CollabConnectionPhase, EditorCommand, FileAction, NodeId,
-        PenNodeExt,
+        comment_ui, comments::CommentLookup, component_variants::ComponentVariantSet, walkers,
+        BundledCommentStatus, CollabConnectionPhase, EditorCommand, FileAction, NodeId, PenNodeExt,
     };
 
     fn open_in_profile(app: &mut DesktopApp, root: &std::path::Path) -> bool {
@@ -131,6 +132,73 @@ mod tests {
         comment_ui::begin_comment_draft(state, anchor);
         comment_ui::comment_insert_str(state, text, 1);
         assert_eq!(comment_ui::comment_submit(state, 1), Some(Ok(true)));
+    }
+
+    fn catalog_button(state: &EditorState) -> &RefNode {
+        let node =
+            walkers::find_node(state.active_children(), &NodeId::new("cat-action-demo")).unwrap();
+        let PenNode::Ref(reference) = node else {
+            panic!("the editable demonstration must remain a Ref");
+        };
+        assert!(reference.children.is_none());
+        reference
+    }
+
+    #[test]
+    fn bundled_catalog_exposes_document_masters_and_resolves_real_instances() {
+        let library = load_starter_library(Locale::EnUs).unwrap();
+        assert!(library.validate().is_ok());
+        assert_eq!(library.active_page_background_color(), Some("#F2F2F2"));
+        assert_eq!(library.active_children()[0].id_str(), "starter-overview");
+        assert_eq!(library.active_children()[1].id_str(), "starter-catalog");
+        assert_eq!(library.comment_page_of_node("starter-row-harbor"), Some(0));
+
+        let origins: Vec<_> = library.components.document_origins(&library.doc).collect();
+        assert_eq!(origins.len(), 27);
+        for (id, name) in [
+            ("cat-table", "Tables / Records table"),
+            ("cat-card", "Cards / Record summary"),
+            ("cat-field", "Forms / Text field"),
+            ("cat-modal", "Dialogs / Form modal"),
+        ] {
+            assert!(origins.iter().any(|(origin, node)| {
+                origin.as_str() == id
+                    && node.base().name.as_deref() == Some(name)
+                    && matches!(node, PenNode::Frame(frame) if frame.reusable == Some(true))
+            }));
+        }
+        for (id, axis) in [
+            ("cat-surface-set", "Treatment"),
+            ("cat-alert-set", "Tone"),
+            ("cat-action-set", "Style"),
+        ] {
+            let group = walkers::find_node(library.active_children(), &NodeId::new(id)).unwrap();
+            let set = ComponentVariantSet::from_group(group).unwrap();
+            assert_eq!(set.axes[0].name, axis);
+            assert!(set.members.iter().all(|member| library
+                .components
+                .is_document_backed(&NodeId::new(&member.component_id))));
+        }
+
+        let map =
+            walkers::find_node(library.active_children(), &NodeId::new("cat-record-map")).unwrap();
+        assert!(matches!(map, PenNode::Ref(reference) if reference.target == "cat-record-row"));
+        let resolved = op_editor_core::ref_resolve::resolve_refs_for_canvas_roots_with_components(
+            library.active_children(),
+            &library.components,
+            &library.doc,
+        );
+        for (id, expected) in [
+            ("cat-record-map", ["Route map", "Review"]),
+            ("cat-record-row", ["Dock survey", "Ready"]),
+        ] {
+            let node = walkers::find_node(&resolved, &NodeId::new(id)).unwrap();
+            let json = serde_json::to_value(node).unwrap();
+            assert_eq!(json["children"][0]["content"], expected[0]);
+            assert_eq!(json["children"][1]["content"], expected[1]);
+        }
+        assert_eq!(catalog_button(&library).target, "cat-action-primary");
+        assert!(!library.is_editable(&NodeId::new("cat-action-demo")));
     }
 
     #[test]
@@ -230,6 +298,14 @@ mod tests {
         assert!(state.review_comments().is_empty());
         assert!(state.editor_ui.comments.input.text().is_empty());
         assert_eq!(state.doc.comments, pristine.comments);
+        // Only the mounted copy can switch the authored variant. Its label
+        // override should follow the paired descendant into the new master.
+        assert!(state
+            .components
+            .is_document_backed(&NodeId::new("cat-action-primary")));
+        assert_eq!(catalog_button(state).target, "cat-action-primary");
+        state.set_single_selection(NodeId::new("cat-action-demo"));
+        assert!(state.set_instance_variant_axis(0, 1));
         assert!(state.apply(EditorCommand::SetNodeName {
             node_id: NodeId::new("starter-overview"),
             name: "My field notes".into(),
@@ -247,6 +323,15 @@ mod tests {
             reopened.active_children()[0].base().name.as_deref(),
             Some("My field notes")
         );
+        assert_eq!(reopened.active_page_background_color(), Some("#F2F2F2"));
+        let button = catalog_button(&reopened);
+        assert_eq!(button.target, "cat-action-outline");
+        let overrides = button.descendants.as_ref().unwrap();
+        assert_eq!(
+            overrides["cat-action-outline-label"]["content"],
+            "Add record"
+        );
+        assert!(!overrides.contains_key("cat-action-primary-label"));
 
         assert_eq!(
             app.dispatch_document_tab_action(FileAction::OpenBundledLibrary),
