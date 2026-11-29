@@ -146,10 +146,11 @@ pub(crate) fn display_effects(
 
 fn newest_first(effects: &[EffectSummary]) -> bool {
     effects.iter().any(|effect| {
-        matches!(
-            effect.kind,
-            EffectKind::ShaderAscii | EffectKind::ShaderAsciiMotion
-        )
+        effect.shader_source_name.is_some()
+            || matches!(
+                effect.kind,
+                EffectKind::ShaderAscii | EffectKind::ShaderAsciiMotion
+            )
     })
 }
 
@@ -434,7 +435,10 @@ fn paint_effect_row(
     );
     let label = match effect.kind {
         EffectKind::Shadow => labels.effects_drop_shadow,
-        EffectKind::ShaderCustom => labels.effects_shader_kind,
+        EffectKind::ShaderCustom => effect
+            .shader_source_name
+            .as_deref()
+            .unwrap_or(labels.effects_shader_kind),
         _ => effect_label(labels, effect.kind),
     };
     let [up, down] = effect_order_rects(rects);

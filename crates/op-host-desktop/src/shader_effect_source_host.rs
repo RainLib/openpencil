@@ -98,32 +98,49 @@ fn start_download(app: &mut DesktopApp, request: ShaderSourceRequest, url: Strin
 }
 
 fn download(url: &str) -> ResultFile {
-    let response = reqwest::blocking::Client::builder()
-        .timeout(Duration::from_secs(12))
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
-        .and_then(|client| client.get(url).send())
-        .map_err(|error| error.to_string())?;
-    if !response.status().is_success() {
-        return Err("Shader source could not be loaded.".into());
-    }
     read(
-        response,
+        download_response(url)?,
         url.rsplit('/').next().unwrap_or("shader.glsl").into(),
     )
 }
 
+pub(crate) fn download_text(url: &str, limit: usize) -> Result<String, String> {
+    read_text(
+        download_response(url)?,
+        limit,
+        "Shader catalogue resource is too large.",
+    )
+}
+
+fn download_response(url: &str) -> Result<reqwest::blocking::Response, String> {
+    let response = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(12))
+        .https_only(true)
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .and_then(|client| client.get(url).send())
+        .map_err(|_| "Shader source could not be loaded.".to_string())?;
+    if !response.status().is_success() {
+        return Err("Shader source could not be loaded.".into());
+    }
+    Ok(response)
+}
+
 fn read(reader: impl Read, name: String) -> ResultFile {
+    let glsl = read_text(reader, MAX_SOURCE_BYTES, "Shader exceeds 32 KiB.")?;
+    Ok(ShaderSourceFile { name, glsl })
+}
+
+fn read_text(reader: impl Read, limit: usize, too_large: &str) -> Result<String, String> {
     let mut bytes = Vec::new();
     reader
-        .take(MAX_SOURCE_BYTES as u64 + 1)
+        .take(limit as u64 + 1)
         .read_to_end(&mut bytes)
         .map_err(|error| error.to_string())?;
-    if bytes.len() > MAX_SOURCE_BYTES {
-        return Err("Shader exceeds 32 KiB.".into());
+    if bytes.len() > limit {
+        return Err(too_large.into());
     }
-    let glsl = String::from_utf8(bytes).map_err(|_| "Shader file is not readable UTF-8.")?;
-    Ok(ShaderSourceFile { name, glsl })
+    String::from_utf8(bytes).map_err(|_| "Shader file is not readable UTF-8.".into())
 }
 
 fn finish(app: &mut DesktopApp, request: ShaderSourceRequest, result: ResultFile) -> bool {

@@ -442,6 +442,7 @@ pub struct UiDraftState {
     /// Floating editor for the selected node's first Linear fill.
     pub gradient_inspector: Option<crate::primary_gradient::GradientInspector>,
     pub inner_shadow_inspector: Option<crate::inner_shadow::InnerShadowInspector>,
+    pub(crate) shader_catalog: crate::pen_shader_catalog_actions::Draft,
     /// Draft, caret, selection, and blink state for the focused
     /// property-panel input.
     pub property_input: jian_core::text_input::TextInputState,

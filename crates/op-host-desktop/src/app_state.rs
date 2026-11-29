@@ -183,6 +183,8 @@ impl DesktopApp {
             clock_start: Instant::now(),
             rotate_cursor: None,
             current_path: None,
+            shader_catalog_job: None,
+            shader_catalog_clipboard: None,
             shader_source_job: None,
             shader_image_job: None,
             document_tabs,

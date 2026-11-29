@@ -502,9 +502,8 @@ fn fill_layers_to_scene(
             .collect();
     }
 
-    fills
-        .iter()
-        .enumerate()
+    use op_editor_core::pen_glsl::catalog_fill as catalog;
+    catalog::stack_order(fills, catalog::is_catalog)
         .filter_map(|(index, fill)| {
             let blend_mode = fill_blend_mode_to_scene(fill);
             // Override only the primary paint; retain its compositing metadata

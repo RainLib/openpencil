@@ -45,11 +45,24 @@ export async function awaitShaderCompiler() {
 // credentials or follow a cross-origin redirect with a shader request.
 export async function fetchShaderSource(url, limit) {
   if (new URL(url).protocol !== "https:") throw new Error("A shader URL must use HTTPS.");
+  return fetchShaderText(url, limit, "Shader exceeds 32 KiB.");
+}
+
+// Only Rust's validated tile plan reaches this entry point. Also reject
+// other hosts, paths, query strings and fragments before entering fetch.
+export async function fetchShaderCatalogAsset(url, limit) {
+  const asset = /^https:\/\/app\.pen\.dev\/goodies\/shader-library\/(?:assets\/[a-z0-9][a-z0-9_-]{0,95}\.glsl|examples\/[a-z0-9][a-z0-9_-]{0,95}\.pen\.json)$/i;
+  if (asset.exec(url)?.[0] !== url) throw new Error("Invalid Shader catalogue asset.");
+  return fetchShaderText(url, limit, "Shader catalogue resource is too large.");
+}
+
+async function fetchShaderText(url, limit, tooLarge) {
   const response = await fetch(url, {
-    credentials: "omit", redirect: "error", signal: AbortSignal.timeout(12000),
+    method: "GET", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
+    signal: AbortSignal.timeout(12000),
   });
   if (!response.ok) throw new Error("Shader source could not be loaded.");
-  if (Number(response.headers.get("content-length")) > limit) throw new Error("Shader exceeds 32 KiB.");
+  if (Number(response.headers.get("content-length")) > limit) throw new Error(tooLarge);
   const reader = response.body.getReader();
   const decoder = new TextDecoder("utf-8", {fatal: true, ignoreBOM: true});
   let remaining = limit;
@@ -59,10 +72,27 @@ export async function fetchShaderSource(url, limit) {
       const {value, done} = await reader.read();
       if (done) return text + decoder.decode();
       remaining -= value.byteLength;
-      if (remaining < 0) throw new Error("Shader exceeds 32 KiB.");
+      if (remaining < 0) throw new Error(tooLarge);
       text += decoder.decode(value, {stream: true});
     }
   } finally {
     await reader.cancel().catch(() => {});
   }
+}
+
+export function mintShaderClipboardScope() {
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+// Submit synchronously in the trusted click/key handler. Some hosts deny
+// rich clipboard access altogether. Do not substitute a plain-text copy.
+export function writeShaderCatalogFill(html) {
+  const clipboard = globalThis.navigator?.clipboard;
+  if (!globalThis.isSecureContext || !globalThis.navigator?.userActivation?.isActive
+      || typeof clipboard?.write !== "function" || typeof globalThis.ClipboardItem !== "function") {
+    throw new Error("Clipboard HTML requires an active trusted gesture and rich clipboard access.");
+  }
+  const type = "text/html";
+  return clipboard.write([new globalThis.ClipboardItem({[type]: new Blob([html], {type})})]);
 }

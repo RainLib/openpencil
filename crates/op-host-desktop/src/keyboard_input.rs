@@ -579,6 +579,14 @@ impl DesktopApp {
             return true;
         }
         if let Some(html) = payload.html.take() {
+            let now = self.host.now_ms();
+            if op_editor_core::pen_shader_catalog_actions::paste_property(
+                self.host.editor_state_mut(),
+                &html,
+                now,
+            ) {
+                return true;
+            }
             if let Some(result) = self.try_figma_clipboard_paste(html.clone()) {
                 return result;
             }

@@ -295,6 +295,7 @@ pub struct EffectSummary {
     /// blur kinds don't have a colour field and use transparent.
     pub color: Color,
     pub(crate) shader_inputs: Vec<super::super::property_panel_shader_model::ShaderParameter>,
+    pub(crate) shader_source_name: Option<String>,
     pub(crate) shader_notice: Option<op_editor_core::ui_draft::ShaderFillNotice>,
 }
 
@@ -335,6 +336,7 @@ impl EffectSummary {
                     a: 0.25,
                 }),
                 shader_inputs: Vec::new(),
+                shader_source_name: None,
                 shader_notice: None,
             },
             PenEffect::Blur(b) => EffectSummary {
@@ -347,6 +349,7 @@ impl EffectSummary {
                 spread: 0.0,
                 color: Color::TRANSPARENT,
                 shader_inputs: Vec::new(),
+                shader_source_name: None,
                 shader_notice: None,
             },
             PenEffect::BackgroundBlur(b) => EffectSummary {
@@ -359,6 +362,7 @@ impl EffectSummary {
                 spread: 0.0,
                 color: Color::TRANSPARENT,
                 shader_inputs: Vec::new(),
+                shader_source_name: None,
                 shader_notice: None,
             },
             PenEffect::Shader(s) => EffectSummary {
@@ -377,6 +381,12 @@ impl EffectSummary {
                 spread: 0.0,
                 color: Color::TRANSPARENT,
                 shader_inputs: super::super::property_panel_shader_model::effect_parameters(s),
+                shader_source_name: s
+                    .pen_shader
+                    .as_ref()
+                    .filter(|source| source.glsl.is_some())
+                    .and_then(|source| source.url.strip_prefix("shaders/"))
+                    .map(str::to_owned),
                 shader_notice: None,
             },
         }

@@ -106,7 +106,7 @@ pub(super) fn display_path(reference: &str) -> Option<String> {
 
 #[derive(Debug, Default, Clone)]
 pub(super) struct ImagePicker {
-    ticket: Option<Arc<()>>,
+    pub(super) ticket: Option<Arc<()>>,
     pending: Option<ShaderImageRequest>,
     error: Option<(usize, ShaderImageError)>,
 }

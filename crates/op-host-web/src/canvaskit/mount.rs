@@ -494,6 +494,8 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                 if consumed {
                     crate::repaint_coalescer::request();
                 }
+                #[cfg(target_arch = "wasm32")]
+                crate::web_shader_catalog::submit_copy(&inner, b.host.editor_state_mut());
                 // Release the borrow before draining: a Send / Stop / New Chat
                 // button press raised a chat flag; an icon-picker Load-more
                 // press queued a remote search. Both drains re-borrow `inner`
@@ -508,6 +510,8 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                 crate::codegen_web::drain_codegen_flags(&inner);
                 crate::web_design_md::drain_design_md_action(&inner);
                 crate::web_style_import::drain_pending_style_import(&inner);
+                #[cfg(target_arch = "wasm32")]
+                crate::web_shader_catalog::drain_source(&inner);
                 #[cfg(target_arch = "wasm32")]
                 crate::web_shader_effect_source::drain(&inner);
                 #[cfg(target_arch = "wasm32")]

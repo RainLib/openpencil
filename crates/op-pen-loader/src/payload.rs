@@ -373,6 +373,20 @@ pub fn load_canonical(
     load_canonical_with_compatibility(src).map(|result| result.loaded)
 }
 
+/// Catalogue actions supply a checked, single-root Pen fragment. Use the
+/// regular importer for clips, paint metadata, text, and sibling paint order.
+pub fn load_catalog_shader_example(src: &str) -> Result<jian_ops_schema::node::PenNode, String> {
+    let canonical = load_canonical_with_compatibility(src).map_err(|err| err.to_string())?;
+    let mut doc = canonical.loaded.value;
+    if !canonical.compatibility.pen_dev_diagnostics.is_empty()
+        || doc.pages.is_some()
+        || doc.children.len() != 1
+    {
+        return Err("The editable example cannot be imported without losing layers.".into());
+    }
+    Ok(doc.children.pop().unwrap())
+}
+
 /// Load a canonical document and report compatibility repairs and any pen.dev
 /// features that could not be imported as authored.
 pub fn load_canonical_with_compatibility(

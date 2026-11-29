@@ -105,6 +105,7 @@ mod save_session;
 mod scene_template_generate;
 mod scene_template_open;
 mod settings_io;
+mod shader_catalog_host;
 mod shader_effect_image_host;
 mod shader_effect_source_host;
 mod single_instance;
@@ -244,6 +245,8 @@ struct DesktopApp {
     rotate_cursor: Option<winit::window::CustomCursor>,
     /// Path of the currently-open .pen/.op document; None when unsaved.
     current_path: Option<PathBuf>,
+    shader_catalog_job: Option<shader_catalog_host::Job>,
+    shader_catalog_clipboard: Option<arboard::Clipboard>,
     shader_source_job: Option<shader_effect_source_host::Job>,
     shader_image_job: Option<shader_effect_image_host::Job>,
     document_tabs: document_tabs::DesktopDocumentTabs,

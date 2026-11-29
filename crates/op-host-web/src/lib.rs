@@ -140,6 +140,8 @@ mod web_model_catalog;
 #[cfg(feature = "canvaskit")]
 mod web_settings;
 #[cfg(all(feature = "canvaskit", target_arch = "wasm32"))]
+mod web_shader_catalog;
+#[cfg(all(feature = "canvaskit", target_arch = "wasm32"))]
 mod web_shader_effect_image;
 #[cfg(all(feature = "canvaskit", target_arch = "wasm32"))]
 mod web_shader_effect_source;

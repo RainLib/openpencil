@@ -6,7 +6,7 @@
 use crate::widgets::property_panel::{
     shape::ShapeLayout, shape_style, EffectSummary, FillSummary, PropertyPanelAction,
 };
-use crate::widgets::property_panel_fill::{fill_head_rects, fill_row_body_height};
+use crate::widgets::property_panel_fill::{display_fills, fill_head_rects, fill_row_body_height};
 use crate::widgets::property_panel_inputs::{
     COLOR_VARIABLE_BUTTON_W, COLOR_VARIABLE_GAP, INPUT_HEIGHT, PAD_X, SECTION_GAP,
     SECTION_HEADER_HEIGHT,
@@ -300,7 +300,7 @@ pub fn editable_input_rects_with_interactions(
         }
         y += SECTION_HEADER_HEIGHT;
         let primary_stop_count = visible.gradient_stop_count;
-        for (fi, fill) in fills.iter().enumerate() {
+        for (fi, fill) in display_fills(fills) {
             let is_primary = fi == 0;
             let fill_type = fill.fill_type;
             // Head row: per-fill opacity input (the `%` box).
@@ -509,7 +509,7 @@ pub(crate) fn push_fill_action_rects(
     y += SECTION_HEADER_HEIGHT;
     let primary_stop_count = visible.gradient_stop_count;
     // One row per fill — mirror `paint_one_fill`'s y-walk.
-    for (fi, fill) in fills.iter().enumerate() {
+    for (fi, fill) in display_fills(fills) {
         let is_primary = fi == 0;
         let fill_type = fill.fill_type;
         // Head row: type dropdown + opacity + adjacent reorder / remove controls.

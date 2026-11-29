@@ -607,6 +607,10 @@ fn handle_paste_event<C: RepaintContext + 'static>(
         return;
     }
     let html = dt.get_data("text/html").unwrap_or_default();
+    #[cfg(target_arch = "wasm32")]
+    if crate::web_shader_catalog::paste(inner, evt, &html) {
+        return;
+    }
     if !html.is_empty() && op_figma::is_figma_clipboard_html(&html) {
         evt.prevent_default();
         if let Some(data) = op_figma::extract_figma_clipboard_data(&html) {

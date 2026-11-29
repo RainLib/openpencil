@@ -2,6 +2,7 @@
 //! documents. Skia still validates and compiles the translated program.
 //! This is not a GLSL preprocessor or a replacement WebGL implementation.
 
+pub mod catalog_fill;
 mod defines;
 mod lexer;
 mod project_sources;

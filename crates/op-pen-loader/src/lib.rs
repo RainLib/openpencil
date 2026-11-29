@@ -139,9 +139,9 @@ pub use library::{
     merge_library_into_state, merge_library_src_into_state, LibraryMergeError, LibraryMergeReport,
 };
 pub use payload::{
-    load_canonical, load_canonical_with_compatibility, normalize_video_alias,
-    write_normalized_source_with_current_schema, DocPayload, NodePayload, NormalizedWriteError,
-    PagePayload, PenDevImportDiagnostic, PenDevImportIssue, StrokePayload,
+    load_canonical, load_canonical_with_compatibility, load_catalog_shader_example,
+    normalize_video_alias, write_normalized_source_with_current_schema, DocPayload, NodePayload,
+    NormalizedWriteError, PagePayload, PenDevImportDiagnostic, PenDevImportIssue, StrokePayload,
 };
 pub use variables::{var_table_from_payload, var_table_to_payload, VarTablePayload};
 

@@ -173,6 +173,7 @@ impl ShaderParameter {
 pub(crate) struct ShaderFillSummary {
     pub(crate) choice: Option<ShaderSourceChoice>,
     pub(crate) source: String,
+    pub(crate) catalog_name: Option<String>,
     pub(crate) parameters: Vec<ShaderParameter>,
     pub(crate) info: Option<[&'static str; 2]>,
     pub(crate) notice: Option<op_editor_core::ui_draft::ShaderFillNotice>,
@@ -182,6 +183,9 @@ impl ShaderFillSummary {
     pub(crate) fn of(body: &ShaderFillBody) -> Self {
         let known = ShaderSourceChoice::known_preset(body);
         let source = body.sksl.clone().unwrap_or_default();
+        let catalog_name = op_editor_core::pen_glsl::catalog_fill::reference(body)
+            .and_then(|reference| reference.strip_prefix("shaders/"))
+            .map(str::to_owned);
         let choice = known.or_else(|| body.preset.is_none().then_some(ShaderSourceChoice::Custom));
         let (parameters, legacy_values) = match known {
             Some(preset) => preset_parameters(preset, body),
@@ -204,6 +208,7 @@ impl ShaderFillSummary {
         Self {
             choice,
             source,
+            catalog_name,
             parameters,
             info,
             notice: None,

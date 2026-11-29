@@ -391,14 +391,14 @@ pub enum AssetCenterFocus {
 
 /// Grouped state for the Asset Center dialog.
 ///
-/// Deliberately smaller than [`PromptCenterState`]: the panel opens existing
-/// templates and delegates host-owned persistence through one-shot requests.
-/// There is no template authoring form in this state.
+/// The panel opens existing assets and delegates host-owned persistence
+/// through one-shot requests.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SceneTemplateCenterState {
     /// Apply Effect may replace this still-owned Shader row. It does not
     /// change the destination of the fill, example or clipboard actions.
     pub shader_effect_scope: Option<crate::inner_shadow::ShaderGalleryScope>,
+    pub(crate) shader_catalog_ticket: Option<std::sync::Arc<()>>,
     /// Whether this host can persist the open document into the user's local
     /// template library. Unsupported hosts omit the File-menu action.
     pub save_current_supported: bool,
@@ -490,6 +490,7 @@ impl Default for SceneTemplateCenterState {
     fn default() -> Self {
         Self {
             shader_effect_scope: None,
+            shader_catalog_ticket: None,
             save_current_supported: false,
             pending_save_current: false,
             open: false,
@@ -529,6 +530,7 @@ impl SceneTemplateCenterState {
     pub fn open(&mut self, now_ms: u64, focus_search: bool) {
         self.open = true;
         self.shader_effect_scope = None;
+        self.shader_catalog_ticket = None;
         self.entrance_started_ms = None;
         self.chrome_focus = AssetCenterFocus::Editor;
         self.hover = None;
@@ -563,6 +565,7 @@ impl SceneTemplateCenterState {
     pub fn close(&mut self) {
         self.open = false;
         self.shader_effect_scope = None;
+        self.shader_catalog_ticket = None;
         self.entrance_started_ms = None;
         if self.chrome_focus != AssetCenterFocus::Trigger {
             self.chrome_focus = AssetCenterFocus::Editor;
@@ -584,6 +587,7 @@ impl SceneTemplateCenterState {
             return false;
         }
         self.tab = tab;
+        self.shader_catalog_ticket = None;
         self.scroll.offset = 0.0;
         self.hover = None;
         true

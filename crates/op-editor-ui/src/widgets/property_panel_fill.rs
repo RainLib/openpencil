@@ -233,20 +233,26 @@ pub fn fill_row_height(
         + fill_row_body_height(fill, is_primary, primary_stop_count, primary_linear_editor)
 }
 
-/// Vertical offset (px) of fill `index`'s head row relative to the
-/// first fill's head row — the sum of every prior fill row's height.
-/// `0.0` for `index == 0`. Used to anchor a fill row's type-picker
-/// overlay below its own dropdown.
+/// Catalogue fills are front-most, but all Inspector actions still name
+/// the authored array index. Paint and both hit walkers share this order.
+pub(crate) fn display_fills(fills: &[FillSummary]) -> impl Iterator<Item = (usize, &FillSummary)> {
+    op_editor_core::pen_glsl::catalog_fill::stack_order(fills, |fill| {
+        fill.shader
+            .as_ref()
+            .is_some_and(|shader| shader.catalog_name.is_some())
+    })
+}
+
+/// Vertical offset (px) of an authored fill index's head row. Used to
+/// anchor the type picker below its own dropdown in display order.
 pub fn fill_row_offset(
     fills: &[crate::widgets::property_panel_snapshot::FillSummary],
     index: usize,
     primary_stop_count: usize,
     primary_linear_editor: bool,
 ) -> f32 {
-    fills
-        .iter()
-        .take(index)
-        .enumerate()
+    display_fills(fills)
+        .take_while(|(fi, _)| *fi != index)
         .map(|(i, f)| fill_row_height(f, i == 0, primary_stop_count, primary_linear_editor))
         .sum()
 }
@@ -276,7 +282,7 @@ pub fn paint_fill_section(
         paint_fill_rule_control(cx, theme, labels, rule, x, header_y, width);
     }
     let primary_stop_count = snapshot.gradient_stops.len();
-    for (index, fill) in snapshot.fills.iter().enumerate() {
+    for (index, fill) in display_fills(&snapshot.fills) {
         y = paint_one_fill(
             cx,
             theme,
@@ -513,7 +519,10 @@ fn paint_one_fill(
     // `text_metrics::fit_select_trigger_label`.
     let fill_label = crate::widgets::text_metrics::fit_select_trigger_label(
         cx.backend,
-        fill_type_label(locale, fill_type),
+        fill.shader
+            .as_ref()
+            .and_then(|shader| shader.catalog_name.as_deref())
+            .unwrap_or_else(|| fill_type_label(locale, fill_type)),
         dropdown_rect,
         12.0,
     );

@@ -258,6 +258,39 @@ impl ShaderGalleryScope {
     }
 }
 
+/// A catalogue request cannot take ownership of an in-progress card edit.
+pub(crate) fn catalog_row_idle(state: &EditorState) -> bool {
+    let Some(owner) = live_owner(state) else {
+        return false;
+    };
+    let picker = &owner.shader_picker;
+    body(state).is_some()
+        && picker.ticket.is_none()
+        && picker.image.ticket.is_none()
+        && picker.range_drag.is_none()
+        && picker.color.is_none()
+        && !matches!(
+            state.ui.property_focus,
+            Some(
+                crate::PropertyFocus::ShaderEffectSource(_)
+                    | crate::PropertyFocus::ShaderEffectParameter(..)
+                    | crate::PropertyFocus::ShaderEffectTexture(..)
+                    | crate::PropertyFocus::ShaderEffectColor(..)
+            )
+        )
+}
+
+pub(crate) fn replace_catalog_shader(state: &mut EditorState, mut next: ShaderEffectBody) -> bool {
+    if !catalog_row_idle(state) {
+        return false;
+    }
+    let Some(old) = body(state) else {
+        return false;
+    };
+    next.visible = old.visible;
+    old == &next || replace(state, next, false)
+}
+
 pub fn apply_shader_gallery_sample(state: &mut EditorState, sample: ShaderSample) -> bool {
     apply_scoped_shader_source(state, ShaderSourceKind::Sample(sample))
 }

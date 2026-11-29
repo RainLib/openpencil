@@ -124,6 +124,8 @@ pub(super) fn register_keyboard_listeners(
                 dom_text,
             ) {
                 if consumed {
+                    #[cfg(target_arch = "wasm32")]
+                    crate::web_shader_catalog::submit_copy(&inner, b.host.editor_state_mut());
                     if overlay_owned_enter {
                         overlay_enter.set(true);
                     }

@@ -338,6 +338,10 @@ pub(super) fn dispatch_a11y_dom_event(
     let handled = b.host.apply_a11y_action(node_id.0, is_focus);
     if handled {
         crate::repaint_coalescer::request();
+        #[cfg(target_arch = "wasm32")]
+        if !is_focus {
+            crate::web_shader_catalog::submit_copy(inner, b.host.editor_state_mut());
+        }
     }
     #[cfg(target_arch = "wasm32")]
     if handled

@@ -30,6 +30,8 @@ pub(super) fn install(inner: &Rc<RefCell<CkInner>>) {
                 // Canvas, keyboard, and mirrored controls all reach this frame drain.
                 crate::web_svg_generation::drain(&inner_for_paint);
                 #[cfg(target_arch = "wasm32")]
+                crate::web_shader_catalog::drain_source(&inner_for_paint);
+                #[cfg(target_arch = "wasm32")]
                 crate::web_shader_effect_source::drain(&inner_for_paint);
                 #[cfg(target_arch = "wasm32")]
                 crate::web_shader_effect_image::drain(&inner_for_paint);
