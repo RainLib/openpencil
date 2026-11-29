@@ -1,0 +1,101 @@
+# CanvasKit generated Pen Fill
+
+This is the Web host for the R240 paint-only port (`52634cc0a`). It reuses
+the R236 detached compatible capture (`7527e2184`), the shared R224 kernel
+descriptors, and the R225 F16 materializer. It does not enable generated
+shader authoring, normal document projection, Gallery, or subtree effects.
+
+## Target and draw contract
+
+`CanvasKitBackend` installs the R240 port only around mounted design-editor
+paint and around each compatible child color target. It keeps the original
+camera DPR for the child. A token represents the exact live CanvasKit surface,
+canvas and context generation. Parent tokens cannot address a compatible
+child. Raster, export, Play, detached coverage and explicit mask targets have
+no scope. The JS bridge also rejects masking saveLayers and any color child
+inside one, even though `saveLayer` can keep the same Canvas object.
+
+On a non-analytic draw, the Rust callback paints the shared vector/glyph
+recipe over transparent, using the plan's exact per-axis map. The bridge
+temporarily addresses that canvas and restores the prior target in `finally`.
+There is no readback of the field or active scene, no coverage from PreviousFill
+ink, no inherited viewport clip, and no output opacity in the detached alpha.
+Existing host glyph rasterization still applies when a font uses a browser
+text fallback. The analytic lane skips coverage replay entirely.
+
+The materializer returns one signed F16 image tagged like its receiving
+surface, with alpha 1. All GeometrySdf children share that image, bound
+with the separate field-to-fragment matrix and clamp/linear/no mip. The
+ordinary texture binder independently resolves PreviousFill, Backdrop and
+resident image handles, including their ordinary extents. The R240-generated
+extent is reused. The bridge checks declaration order, reflection and
+required children before one draw into the already installed output clip.
+Fill alpha and blend apply there. The enclosing stack still composites
+its own opacity and blend. Failure returns false without committing a
+partial stage. Coverage, field, snapshot and child references release on
+all exits. Only compiled effects are cached. Loss and resize invalidate that
+cache and prior scopes. This does not recover an abandoned WebGL context
+for the whole editor. Opt-in needs a fresh surface after loss.
+
+## Real Chrome WebGL2 fixture
+
+```sh
+node docs/testing/r225-web-sdf/check.mjs --generated-fill
+```
+
+The runner serves the actual unbundled bridge, vendored CanvasKit and the
+R224 SkSL from a disposable loopback origin. It removes its temporary Chrome
+profiles and does not contact Pen or use the editor preview. `R225_CHROME`
+and `R225_CHROME_ARGS` override the executable and flags, respectively.
+
+The observed run used HeadlessChrome 158, vendored CanvasKit 0.40, and
+WebGL2 on ANGLE Metal (Apple M5 Pro). The fixture refuses a raster target.
+These are 8-bit output pixels after a GPU consumer samples the signed field,
+not raw F16 values. The sign probe encodes R around 0.5 with gain 0.04 and
+G/B around 0.5 with gain 0.4.
+
+| Output probe | 1× | 2× |
+| --- | --- | --- |
+| Negative distance, positive G (left) | 112/229/128/255 | 115/178/128/255 |
+| Negative distance, negative G (right) | 102/25/128/255 | 99/77/128/255 |
+| Positive inside distance | 194/229/128/255 | 196/178/128/255 |
+| Negative B (top) | 112/128/25/255 | 115/128/77/255 |
+| Positive B (bottom) | 71/128/229/255 | 69/128/178/255 |
+| Mixed shader outside the even-odd hole | 14/32/159/255 | 14/32/159/255 |
+| Hole retains the prior layer | 32/32/159/255 | 32/32/159/255 |
+| Positive / negative `O` glyph sample counts | 331 / 475 | 323 / 483 |
+
+The mixed case uses a fractional 64.25 × 48.5 shape at 1.25× zoom, two
+generated slots, PreviousFill, Backdrop, a resident bitmap, Multiply,
+0.75 fill alpha and 0.5 outer alpha. It checks separate field/ordinary
+extents and allows ±3 byte values against the composited reference.
+The fixture rejects a wrong/stale target, mask targets, missing children,
+reordered children, invalid SkSL/uniforms, and throwing replay. Failed
+draws leave the destination unchanged and the next ordinary draw reaches
+the original target. Resize rejects the prior token. Real WebGL loss during
+detached glyph replay rejects the draw and subsequent capability requests.
+
+The original [R225 numeric and lifetime fixture](../r225-web-sdf/README.md)
+also passed both GPU DPR lanes. It checks F16 values and allocation rollback,
+including actual loss after seed allocation. The ordinary texture pipeline
+and shader reflection suites passed all five Node tests. The separate package
+probe suite has an inherited failure on the `beginFrame` selector. It matches
+both the bridge and video module in `52634cc0a` as well as this slice. Its
+source-layout/import subtest passed.
+
+## Narrow coordinator browser test
+
+Run the `op-host-web` Wasm unit test `pen_generated_fill_editor_painter_on_canvas_kit`
+with the `canvaskit` feature and the existing `wasm-bindgen-test-runner`
+Chrome setup. It uses an explicit in-memory `ShaderPayload::from_pen_shader`
+projection through the real R240 shared editor `paint_node` and the Web
+port. At both DPRs it compares no-scope paint with an analytic root rect and a
+1.5× zoomed even-odd path in an ordinary nested PreviousFill capture under
+node opacity. Capture assertions sample the active compiled Wasm painter's
+host canvas. No persisted document, app chrome or authoring gate changes
+are needed to run it.
+
+The Chrome fixture above executed the WebGL bridge, not the new Rust/Wasm
+fixture or a built editor application. Cargo and editor preview were not
+run in this child. Other drivers and a restored loss-and-restart are not
+covered by the bridge result.

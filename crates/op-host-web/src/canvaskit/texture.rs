@@ -31,6 +31,12 @@ impl CanvasKitBackend {
         ) {
             return false;
         }
+        #[cfg(all(feature = "canvaskit", target_arch = "wasm32"))]
+        self.paint_pen_color_target(
+            matches!(layer.composite, TextureComposite::Color { .. }),
+            paint,
+        );
+        #[cfg(not(all(feature = "canvaskit", target_arch = "wasm32")))]
         paint(self);
         let (opacity, mode, mask) = match layer.composite {
             TextureComposite::Color { opacity, mode } => (opacity, image_blend_mode_code(mode), 0),

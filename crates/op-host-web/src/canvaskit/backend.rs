@@ -776,6 +776,8 @@ pub async fn init_backend(
     set_image_cache_factory(&image_cache_factory);
     super::bindings::set_linear_burn_shader(LINEAR_BURN_SKSL);
     super::texture::install_factory();
+    #[cfg(all(feature = "canvaskit", target_arch = "wasm32"))]
+    super::pen_sdf::install_factory();
     set_adaptive_contrast_mask_factory(
         &adaptive_contrast_mask_factory(),
         ADAPTIVE_CONTRAST_BLENDER_SKSL,

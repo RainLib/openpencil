@@ -38,33 +38,47 @@ export function opCkCreateRuntimeEffectCache(CK) {
       entries.set(source, entry);
       return entry;
     },
+    clear() {
+      for (const entry of entries.values()) {
+        try { entry?.effect.delete(); } catch (_error) {}
+      }
+      entries.clear();
+    },
   };
 }
 
 // Bind the caller's name/value slices against CanvasKit's reflected uniform
 // slots. Unknown names and arity mismatches are ignored like native Skia.
-export function opCkMakeRuntimeShader(entry, uniformNames, uniforms, uniformArities, localMatrix = null, children = []) {
+export function opCkMakeRuntimeShader(entry, uniformNames, uniforms, uniformArities, localMatrix = null, children = [], strict = false) {
   if (!entry) return null;
   try {
     const data = new Float32Array(entry.floatCount);
+    const bound = strict ? new Set() : null;
     let cursor = 0;
     for (let index = 0; index < uniformNames.length; index++) {
       const rawArity = Number(uniformArities[index]);
       const arity = Number.isSafeInteger(rawArity) && rawArity >= 0 ? rawArity : 0;
       const valuesStart = cursor;
       cursor += arity;
-      const info = entry.reflected.get(String(uniformNames[index]));
+      const name = String(uniformNames[index]);
+      const info = entry.reflected.get(name);
       const expected = info ? Number(info.columns) * Number(info.rows) : 0;
       const slot = info ? Number(info.slot) : -1;
       if (!info || info.isInteger || expected !== arity
           || !Number.isSafeInteger(slot) || slot < 0
           || slot + arity > data.length || valuesStart + arity > uniforms.length) {
+        if (strict && info) return null;
         continue;
       }
+      if (strict && bound.has(name)) return null;
       for (let value = 0; value < arity; value++) {
-        data[slot + value] = uniforms[valuesStart + value];
+        const scalar = uniforms[valuesStart + value];
+        if (strict && !Number.isFinite(scalar)) return null;
+        data[slot + value] = scalar;
       }
+      bound?.add(name);
     }
+    if (strict && (cursor !== uniforms.length || bound.size !== entry.reflected.size)) return null;
     return (children.length
       ? entry.effect.makeShaderWithChildren(data, children, localMatrix)
       : entry.effect.makeShader(data, localMatrix)) || null;

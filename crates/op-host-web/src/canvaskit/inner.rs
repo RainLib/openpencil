@@ -109,8 +109,14 @@ impl CkInner {
             .is_some_and(|query| query.matches());
         self.backend.begin_frame();
         #[cfg(target_arch = "wasm32")]
-        self.goodies_video
-            .paint(|| self.host.paint_dyn(&mut self.backend, w, h));
+        self.goodies_video.paint(|| {
+            if self.host.is_preview_active() {
+                self.host.paint_dyn(&mut self.backend, w, h);
+            } else {
+                self.backend
+                    .paint_editor_with_pen_fills(|backend| self.host.paint_dyn(backend, w, h));
+            }
+        });
         #[cfg(not(target_arch = "wasm32"))]
         self.host.paint_dyn(&mut self.backend, w, h);
         self.backend.end_frame();

@@ -40,8 +40,10 @@ function copyBytes(u8) {
 
 let createWebImageCaches = null;
 let createTexturePipeline = null;
+let createPenSdfFill = null;
 let createAdaptiveContrastMask = null;
 let linearBurnShader = null;
+const disposePenFillListener = new WeakMap();
 
 export function setLinearBurnShader(sksl) {
   linearBurnShader = sksl;
@@ -49,6 +51,10 @@ export function setLinearBurnShader(sksl) {
 
 export function setTexturePipelineFactory(factory, orderedShadowProgram) {
   createTexturePipeline = (CK, api) => factory(CK, api, orderedShadowProgram);
+}
+
+export function setPenSdfFillFactory(factory, kernels) {
+  createPenSdfFill = (CK, api) => factory(CK, api, kernels);
 }
 
 export function setAdaptiveContrastMaskFactory(factory, blenderSksl) {
@@ -182,7 +188,7 @@ export async function opCkInit(canvasId) {
     CK.BlendMode.Plus,
   ];
   let linearBurn;
-  const setColorBlend = (paint, mode) => {
+  const setColorBlend = (paint, mode, strict = false) => {
     if (mode === 16) {
       if (linearBurn === undefined) {
         const effect = linearBurnShader && CK.RuntimeEffect.MakeForBlender(linearBurnShader);
@@ -194,10 +200,12 @@ export async function opCkInit(canvasId) {
       }
       if (linearBurn) {
         paint.setBlender(linearBurn);
-        return;
+        return true;
       }
     }
+    if (strict && !blendModes[mode]) return false;
     paint.setBlendMode(blendModes[mode] || CK.BlendMode.SrcOver);
+    return true;
   };
 
   const drawImageRectLinear = (image, src, dst, paint) => {
@@ -208,22 +216,60 @@ export async function opCkInit(canvasId) {
     }
   };
 
-  const textures = createTexturePipeline?.(CK, {
+  const targets = {
     target: () => ({surface, canvas}),
     useTarget: (target) => { surface = target.surface; canvas = target.canvas; },
+  };
+  // A legacy DstIn saveLayer changes the draw destination without replacing
+  // its CanvasKit Canvas. Keep it ineligible, including any color children.
+  const inkMasks = [];
+  let penRootLost = false;
+  const penEffects = createPenSdfFill && opCkCreateRuntimeEffectCache(CK);
+  const textures = createTexturePipeline?.(CK, {
+    ...targets,
     setColorBlend,
     makeColorBlender: (code) => {
       const mode = blendModes[code];
       return mode == null ? null : { blender: CK.Blender.Mode(mode), additive: mode === CK.BlendMode.Plus };
     },
     image: (lo, hi) => imageCaches.fullImage(lo, hi),
-    shader: (source, names, values, arities, matrix, children) =>
-      opCkMakeRuntimeShader(runtimeEffects.get(source), names, values, arities, matrix, children),
+    shader: (source, names, values, arities, matrix, children, generated) =>
+      opCkMakeRuntimeShader((generated ? penEffects : runtimeEffects).get(source),
+        names, values, arities, matrix, children, generated),
   });
+  const penFills = textures && createPenSdfFill?.(CK, {
+    ...targets,
+    hasColorTarget: () => !penRootLost && !inkMasks.length,
+    context: () => el.getContext('webgl2') || el.getContext('webgl'),
+    clearShaders: () => {
+      penEffects?.clear();
+      try { linearBurn?.delete(); } catch (_error) {}
+      linearBurn = undefined;
+    },
+    draw: (p, field) => textures.drawShader(...p.bounds, p.zoom, p.sksl, p.names,
+      p.values, p.arities, p.inputs, p.opacity, p.blend, p.textureExtents, field),
+  });
+  disposePenFillListener.get(el)?.();
+  if (penFills) {
+    const lost = () => {
+      // A restored browser GL object is not proof that the old SkSurface is
+      // usable. Only a new bridge surface (resize/remount) can opt in again.
+      penRootLost = true;
+      inkMasks.length = 0;
+      penFills.invalidate();
+    };
+    el.addEventListener('webglcontextlost', lost);
+    disposePenFillListener.set(el, () => {
+      el.removeEventListener('webglcontextlost', lost);
+      penFills.dispose();
+    });
+  }
   return {
     beginTextureLayer(...args) { return textures?.begin(...args) ?? false; },
     finishTextureLayer(...args) { textures?.finish(...args); },
     drawTextureShader(...args) { return textures?.drawShader(...args) ?? false; },
+    penFillTarget() { return penFills?.target() ?? null; },
+    drawGeneratedFill(token, pass, replay) { return penFills?.draw(token, pass, replay) ?? false; },
     filterTextureLayer(...args) { textures?.filter(...args); },
     tryFillAdaptiveContrastMask(...args) {
       return paintAdaptiveContrastMask?.(canvas, ...args) ?? false;
@@ -301,11 +347,13 @@ export async function opCkInit(canvasId) {
       // repaints and corrupt z-order / clipping (e.g. a frame fill bleeding
       // over later layers).
       while (canvas.getSaveCount() > 1) canvas.restore();
+      inkMasks.length = 0;
       canvas.save();
       goodiesMovies?.beginFrame();
     },
     endFrame() {
       while (canvas.getSaveCount() > 1) canvas.restore();
+      inkMasks.length = 0;
       surface.flush();
       if (goodiesMovies && !goodiesMovies.endFrame()) {
         goodiesMovies.dispose();
@@ -493,6 +541,7 @@ export async function opCkInit(canvasId) {
       if (luma) paint.setColorFilter(luma);
       canvas.saveLayer(paint);
       textures?.legacyLayer();
+      if (penFills) inkMasks.push({canvas, depth: canvas.getSaveCount()});
       paint.delete();
       if (luma && luma.delete) luma.delete();
     },
@@ -521,17 +570,26 @@ export async function opCkInit(canvasId) {
       textures?.legacyLayer();
       if (filter.delete) filter.delete();
     },
-    restore() { textures?.beforeRestore(); canvas.restore(); },
+    restore() {
+      const mask = inkMasks.at(-1);
+      if (mask?.canvas === canvas && mask.depth === canvas.getSaveCount()) inkMasks.pop();
+      textures?.beforeRestore();
+      canvas.restore();
+    },
     translate(x, y) { canvas.translate(x, y); },
     scale(sx, sy) { canvas.scale(sx, sy); },
     rotate(deg, px, py) { canvas.rotate(deg, px, py); },
 
     resize(w, h) {
       goodiesMovies?.resetTextures();
+      penFills?.invalidate();
+      penRootLost = true;
+      inkMasks.length = 0;
       el.width = w; el.height = h;
       try { surface.delete(); } catch (e) {}
       surface = CK.MakeWebGLCanvasSurface(canvasId);
       canvas = surface.getCanvas();
+      penRootLost = false;
     },
     setDpr: raster.setDpr,
   };

@@ -318,3 +318,152 @@ export function createPenSdfMaterializer(CK, descriptors) {
 
   return { materialize, dispose };
 }
+
+// The generated Fill packet extends the ordinary positional texture ABI.
+// CanvasKit cannot reflect child names, so check the translated declarations
+// before constructing any positional child shader. Numeric uniforms are
+// checked again against the reflected effect by the shared shader binder.
+function fillPacket(pass) {
+  if (!pass || typeof pass.sksl !== 'string' || !Number.isFinite(pass.zoom) || pass.zoom <= 0
+      || !Number.isFinite(pass.opacity) || !Number.isInteger(pass.blend) || pass.blend < 0 || pass.blend > 17
+      || !(pass.tile instanceof Uint32Array) || pass.tile.length !== 2
+      || !pass.tile.every((axis) => axis > 0 && axis <= MAX_EDGE)) return false;
+  const bounds = uniformData(pass.bounds, 4);
+  const map = uniformData(pass.fieldToFragment, 4);
+  if (!bounds || bounds[2] <= 0 || bounds[3] <= 0 || !map || map[0] <= 0 || map[1] <= 0) return false;
+  if (!Array.isArray(pass.slots) || !Array.isArray(pass.textureExtents)
+      || !(pass.inputs instanceof Uint32Array) || pass.inputs.length !== pass.slots.length * 3
+      || pass.textureExtents.length !== pass.slots.length) return false;
+  const emitted = pass.sksl.replace(/\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/g, ' ');
+  const declared = Array.from(emitted.matchAll(/\buniform\s+shader\s+([A-Za-z_]\w*)\s*;/g), (m) => m[1]);
+  if (declared.length !== pass.slots.length || !declared.every((slot, i) => slot === pass.slots[i])) return false;
+  if (!Array.isArray(pass.names) || !(pass.values instanceof Float32Array)
+      || !(pass.arities instanceof Uint32Array) || pass.arities.length !== pass.names.length
+      || !pass.values.every(Number.isFinite)) return false;
+  const uniforms = new Map();
+  let cursor = 0;
+  for (const [i, name] of pass.names.entries()) {
+    const count = pass.arities[i];
+    if (typeof name !== 'string' || uniforms.has(name) || !count || cursor + count > pass.values.length) return false;
+    uniforms.set(name, pass.values.subarray(cursor, cursor + count));
+    cursor += count;
+  }
+  if (cursor !== pass.values.length) return false;
+  const size = uniforms.get('size');
+  const coverageMap = uniformData(pass.paintToCapture, 4);
+  const near = (a, b) => Math.abs(a - b) <= 1e-5 * Math.max(1, Math.abs(b));
+  if (size?.length !== 2 || !size.every((length, axis) => length > 0
+      && near(length * pass.zoom, bounds[axis + 2]) && near(map[axis] * pass.tile[axis], length))
+      || !coverageMap || !size.every((length, axis) => coverageMap[axis] > 0
+        && near(coverageMap[axis] * length, pass.tile[axis]))) return false;
+  let generated = false;
+  for (const [i, slot] of pass.slots.entries()) {
+    const kind = pass.inputs[3 * i];
+    const extent = pass.textureExtents[i];
+    if (kind > 3 || (extent != null && extent !== `${slot}_texelExtent`)) return false;
+    if (kind === 3) {
+      generated = true;
+      // A fill's full logical and visual rects coincide. R240 supplies the
+      // realized field dimensions, never those of a clipped color target.
+      if (extent != null) {
+        const named = uniforms.get(extent);
+        if (named?.length !== 2 || !named.every((size, axis) => size === pass.tile[axis])) return false;
+      }
+    }
+  }
+  return generated;
+}
+
+// Mounted bridge integration. A token is valid only for the exact live
+// surface/canvas on which it was minted. Replay briefly switches the same
+// bridge so Rust's real vector/text Painter methods address the new target.
+export function createPenSdfFillRenderer(CK, api, descriptors) {
+  const targets = new WeakMap();
+  let materializer = null;
+  let context = null;
+  let epoch = 0;
+  let replaying = false;
+  let disposed = false;
+
+  function invalidate() {
+    epoch++;
+    materializer?.dispose();
+    materializer = null;
+    context = null;
+    api.clearShaders();
+  }
+
+  function target() {
+    if (disposed || replaying || !api.hasColorTarget()) return null;
+    const gl = api.context();
+    const active = api.target();
+    if (!gl || gl.isContextLost()) {
+      if (context) invalidate();
+      return null;
+    }
+    if (!CK.ColorType.RGBA_F16 || !active.surface?.reportBackendTypeIsGPU()) return null;
+    if (context && context !== gl) invalidate();
+    context = gl;
+    const token = {};
+    targets.set(token, { ...active, gl, epoch });
+    return token;
+  }
+
+  function draw(token, pass, replay) {
+    const saved = targets.get(token);
+    if (!saved || disposed || replaying) return false;
+    const contextLive = () => saved.epoch === epoch && saved.gl === context && !saved.gl.isContextLost();
+    const live = () => {
+      const active = api.target();
+      return contextLive() && api.hasColorTarget()
+        && active.surface === saved.surface && active.canvas === saved.canvas;
+    };
+    let coverage = null;
+    let field = null;
+    try {
+      if (!live() || !fillPacket(pass)) return false;
+      const [width, height] = pass.tile;
+      const request = { width, height, isContextLost: () => !contextLive() };
+      if (pass.analytic != null) {
+        request.analytic = pass.analytic;
+      } else {
+        if (typeof replay !== 'function') return false;
+        coverage = capturePenContent(CK, saved.surface, {
+          ...request, paintToCapture: pass.paintToCapture,
+        }, (canvas, surface) => {
+          replaying = true;
+          try {
+            api.useTarget({ surface, canvas });
+            return replay();
+          } finally {
+            api.useTarget(saved);
+            replaying = false;
+          }
+        });
+        if (!coverage || !live()) return false;
+        request.coverage = { image: coverage, distanceUniforms: pass.distanceUniforms };
+      }
+      materializer ??= createPenSdfMaterializer(CK, descriptors);
+      field = materializer.materialize(saved.surface, request);
+      if (!field || !live()) return false;
+      const [sx, sy, tx, ty] = pass.fieldToFragment;
+      const matrix = [sx, 0, tx, 0, sy, ty, 0, 0, 1];
+      return api.draw(pass, { image: field, matrix, live });
+    } catch (_error) {
+      return false;
+    } finally {
+      release(field);
+      release(coverage);
+      if (saved.epoch === epoch && saved.gl.isContextLost()) invalidate();
+    }
+  }
+
+  function dispose() {
+    disposed = true;
+    invalidate();
+  }
+
+  return { target, draw, invalidate, dispose };
+}
+
+export function penSdfFillFactory() { return createPenSdfFillRenderer; }

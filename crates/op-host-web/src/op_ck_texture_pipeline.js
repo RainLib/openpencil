@@ -37,25 +37,24 @@ export function createTexturePipeline(CK, api, orderedShadowProgram) {
 
   function begin(bounded, x, y, w, h, backdrop) {
     const parent = api.target();
-    const matrix = parent.canvas.getTotalMatrix();
-    const [left, topEdge, right, bottom] = parent.canvas.getDeviceClipBounds();
-    let clip = [left, topEdge, right, bottom];
-    if (bounded) {
-      if (!(w > 0 && h > 0) || ![x, y, w, h].every(Number.isFinite)) return false;
-      const points = CK.Matrix.mapPoints(matrix, [x, y, x + w, y, x + w, y + h, x, y + h]);
-      if (!points.every(Number.isFinite)) return false;
-      const xs = [points[0], points[2], points[4], points[6]];
-      const ys = [points[1], points[3], points[5], points[7]];
-      clip = [Math.max(left, Math.floor(Math.min(...xs))), Math.max(topEdge, Math.floor(Math.min(...ys))),
-        Math.min(right, Math.ceil(Math.max(...xs))), Math.min(bottom, Math.ceil(Math.max(...ys)))];
-    }
-    const width = clip[2] - clip[0];
-    const height = clip[3] - clip[1];
-    if (!(width > 0 && height > 0) || width * height > 16_777_216) return false;
-
     let surface = null;
     let parentPixels = null;
     try {
+      const matrix = parent.canvas.getTotalMatrix();
+      const [left, topEdge, right, bottom] = parent.canvas.getDeviceClipBounds();
+      let clip = [left, topEdge, right, bottom];
+      if (bounded) {
+        if (!(w > 0 && h > 0) || ![x, y, w, h].every(Number.isFinite)) return false;
+        const points = CK.Matrix.mapPoints(matrix, [x, y, x + w, y, x + w, y + h, x, y + h]);
+        if (!points.every(Number.isFinite)) return false;
+        const xs = [points[0], points[2], points[4], points[6]];
+        const ys = [points[1], points[3], points[5], points[7]];
+        clip = [Math.max(left, Math.floor(Math.min(...xs))), Math.max(topEdge, Math.floor(Math.min(...ys))),
+          Math.min(right, Math.ceil(Math.max(...xs))), Math.min(bottom, Math.ceil(Math.max(...ys)))];
+      }
+      const width = clip[2] - clip[0];
+      const height = clip[3] - clip[1];
+      if (!(width > 0 && height > 0) || width * height > 16_777_216) return false;
       surface = compatibleSurface(parent.surface, width, height);
       if (!surface) return false;
       if (backdrop) parentPixels = snapshot(top());
@@ -67,8 +66,9 @@ export function createTexturePipeline(CK, api, orderedShadowProgram) {
       api.useTarget(capture);
       return true;
     } catch (_error) {
-      parentPixels?.delete();
-      surface?.delete();
+      for (const owned of [parentPixels, surface]) {
+        try { owned?.delete(); } catch (_error) {}
+      }
       return false;
     }
   }
@@ -96,19 +96,25 @@ export function createTexturePipeline(CK, api, orderedShadowProgram) {
         api.setColorBlend(paint, blend);
       }
       inDeviceSpace(parent.canvas, () => parent.canvas.drawImage(image, x, y, paint));
+    } catch (_error) {
+      // A lost capture has no pixels to composite. Subsequent operations
+      // still address the parent target restored above.
     } finally {
-      paint?.delete();
-      luma?.delete();
-      image?.delete();
-      parentPixels?.delete();
-      surface.delete();
+      for (const owned of [paint, luma, image, parentPixels, surface]) {
+        try { owned?.delete(); } catch (_error) {}
+      }
     }
   }
 
-  function drawShader(x, y, w, h, zoom, sksl, names, values, arities, inputs, opacity, blend, textureExtents = []) {
-    const target = top();
-    if (!target || target.legacy.length) return false;
-    const { canvas, parentPixels } = target;
+  function drawShader(x, y, w, h, zoom, sksl, names, values, arities, inputs, opacity, blend, textureExtents = [], field = null) {
+    const active = api.target();
+    const candidate = top();
+    const target = candidate && candidate.canvas === active.canvas && candidate.surface === active.surface
+      && !candidate.legacy.length ? candidate : null;
+    // The ordinary entry point still requires a texture layer. A generated
+    // field (with optional bitmap children) does not sample the destination.
+    if ((!field && !target) || (field && !field.live())) return false;
+    const { canvas } = active;
     const local = [zoom, 0, x, 0, zoom, y, 0, 0, 1];
     const toDevice = product(canvas.getTotalMatrix(), local);
     const children = [];
@@ -122,20 +128,26 @@ export function createTexturePipeline(CK, api, orderedShadowProgram) {
         const [kind, lo, hi] = inputs.subarray(i, i + 3);
         let image;
         let matrix;
-        if (kind === 0) {
+        if (kind === 3 && field) {
+          image = field.image;
+          matrix = field.matrix;
+        } else if (kind === 0) {
+          if (!target) return false;
           source ??= snapshot(target);
           image = source;
           matrix = CK.Matrix.invert(toDevice);
         } else if (kind === 1) {
-          image = parentPixels;
+          if (!target) return false;
+          image = target.parentPixels;
           matrix = CK.Matrix.invert(product(origin(target.x, target.y), toDevice));
-        } else {
+        } else if (kind === 2) {
           image = api.image(lo, hi);
           if (image) matrix = CK.Matrix.scaled(w / (zoom * image.width()), h / (zoom * image.height()));
-        }
+        } else return false;
         if (!image || !matrix) return false;
         const slot = textureExtents[i / 3];
-        if (slot) {
+        // The shared FieldBinding already supplies its virtual extent.
+        if (slot && kind !== 3) {
           extentNames.push(slot);
           if (kind === 2) extentValues.push(image.width(), image.height());
           else extentValues.push(
@@ -143,31 +155,36 @@ export function createTexturePipeline(CK, api, orderedShadowProgram) {
             Math.max(1, Math.round(h / zoom * Math.hypot(toDevice[1], toDevice[4]))),
           );
         }
-        const child = image.makeShaderOptions(CK.TileMode.Decal, CK.TileMode.Decal,
+        // R224 allocates the signed F16 field with the target's color-space
+        // metadata. CanvasKit has no raw shader entry point, so an identical
+        // color space and opaque alpha are essential to preserving the data.
+        const tile = kind === 3 ? CK.TileMode.Clamp : CK.TileMode.Decal;
+        const child = image.makeShaderOptions(tile, tile,
           CK.FilterMode.Linear, CK.MipmapMode.None, matrix);
         if (!child) return false;
         children.push(child);
       }
       shader = extentNames.length
         ? api.shader(sksl, [...names, ...extentNames], Float32Array.from([...values, ...extentValues]),
-            Uint32Array.from([...arities, ...extentNames.map(() => 2)]), local, children)
-        : api.shader(sksl, names, values, arities, local, children);
+            Uint32Array.from([...arities, ...extentNames.map(() => 2)]), local, children, !!field)
+        : api.shader(sksl, names, values, arities, local, children, !!field);
       if (!shader) return false;
       paint = new CK.Paint();
       paint.setShader(shader);
       paint.setAlphaf(alpha(opacity));
       paint.setAntiAlias(true);
       if (blend < 0) paint.setBlendMode(CK.BlendMode.Src);
-      else api.setColorBlend(paint, blend);
+      else if (api.setColorBlend(paint, blend, !!field) === false) return false;
+      if (field && !field.live()) return false;
       canvas.drawRect(rect(x, y, w, h), paint);
       return true;
     } catch (_error) {
       return false;
     } finally {
-      paint?.delete();
-      shader?.delete();
-      for (const child of children) child.delete();
-      source?.delete();
+      // Loss on one JS handle must not prevent releasing the others.
+      for (const owned of [paint, shader, ...children, source]) {
+        try { owned?.delete(); } catch (_error) {}
+      }
     }
   }
 

@@ -47,6 +47,8 @@ mod mount_keyboard;
 #[cfg(feature = "canvaskit")]
 mod node_drag_pointer;
 mod ops;
+#[cfg(all(feature = "canvaskit", target_arch = "wasm32"))]
+mod pen_sdf;
 #[cfg(test)]
 mod tests;
 mod texture;

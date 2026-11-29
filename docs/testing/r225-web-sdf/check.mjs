@@ -13,8 +13,9 @@ const chrome = process.env.R225_CHROME || (process.platform === 'darwin'
 const extraArgs = JSON.parse(process.env.R225_CHROME_ARGS || '[]');
 assert.ok(Array.isArray(extraArgs) && extraArgs.every((arg) => typeof arg === 'string'));
 const repo = new URL('../../../', import.meta.url);
+const generatedFill = process.argv.includes('--generated-fill');
 const routes = new Map([
-  ['/fixture.mjs', new URL('fixture.mjs', import.meta.url)],
+  ['/fixture.mjs', new URL(generatedFill ? '../pen-sdf-web-fill/fixture.mjs' : 'fixture.mjs', import.meta.url)],
   ['/offset-capture.mjs', new URL('offset-capture.mjs', import.meta.url)],
   ['/op_ck_pen_sdf.js', new URL('crates/op-host-web/src/op_ck_pen_sdf.js', repo)],
   ['/witness.json', new URL('../r224-sdf-kernels/witness.json', import.meta.url)],
@@ -23,6 +24,13 @@ const routes = new Map([
   ...['analytic', 'coordinates', 'seed', 'jump', 'distance', 'gaussian', 'scharr'].map((name) =>
     [`/sksl/${name}`, new URL(`crates/op-editor-ui/src/pen_sdf/${name}.sksl`, repo)]),
 ]);
+if (generatedFill) {
+  for (const file of ['bridge', 'bridge_geometry', 'bridge_text', 'bridge_raster_text',
+    'bridge_font_style', 'bridge_video', 'image_cache', 'texture_pipeline', 'pen_sdf']) {
+    const name = `op_ck_${file}.js`;
+    routes.set(`/host/${name}`, new URL(`crates/op-host-web/src/${name}`, repo));
+  }
+}
 const types = {
   js: 'text/javascript', mjs: 'text/javascript', wasm: 'application/wasm', json: 'application/json',
 };
