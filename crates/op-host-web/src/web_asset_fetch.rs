@@ -297,8 +297,10 @@ fn fetch_asset_with_timeout(
     on_settled: impl FnOnce(bool) + 'static,
 ) {
     let is_style_catalogue = route == op_editor_ui::web_style_guides::STYLE_GUIDES_ROUTE;
-    let is_catalogue = is_style_catalogue || route == op_editor_core::pen_shader_catalog::ROUTE;
-    // Static catalogue indexes use the page origin, even with a remote daemon.
+    let is_catalogue = is_style_catalogue
+        || route == op_editor_core::pen_shader_catalog::ROUTE
+        || route == op_editor_ui::widgets::brand_icons::PROVIDER_LOGO_ROUTE;
+    // Static catalogue assets use the page origin, even with a remote daemon.
     let url = if is_catalogue {
         route.clone()
     } else {

@@ -70,6 +70,7 @@ copy_dir "${UI_ASSETS}/scene_template_previews" "scene_template_previews"
 copy_file "${UI_ASSETS}/home_examples/coffee-demo.jpg" "home_examples/coffee-demo.jpg"
 # Home and sign-in share this mark. Keep the native and browser pixels identical.
 copy_file "${UI_ASSETS}/brand-logo-128.png" "brand-logo-128.png"
+copy_file "${UI_ASSETS}/provider-logos-v1.txt" "provider-logos-v1.txt"
 for shader in iridescent_glass spark_burst candlesticks_3d turbulence; do
   copy_file "${UI_ASSETS}/shader_gallery/${shader}.png" "shader_gallery/${shader}.png"
 done

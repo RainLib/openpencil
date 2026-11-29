@@ -34,8 +34,10 @@ progress and receipts. **All agents** returns to the previous aggregate
 position. An expanded member record opens a conversation from an older run
 in the same Chat. Selecting a member is read-only and does not start a new
 provider chat, discard the draft, change the design, or alter Stop authority.
-The desktop build is checked separately. The browser replay exercises a real
-managed loopback daemon, not signed-in Pen or a hosted-account policy.
+The Desktop regression runs the real host and loopback models, including
+selecting a settled member before a second turn and cancellation. It does
+not open a macOS system window. The browser replay exercises a real managed
+loopback daemon, not signed-in Pen or a hosted-account policy.
 
 ```sh
 PYTHONDONTWRITEBYTECODE=1 python3 docs/testing/r268-agent-conversations/probe.py \
@@ -52,4 +54,19 @@ and a queued member stopped via the real HTTP control and terminal receipt.
 PYTHONDONTWRITEBYTECODE=1 python3 docs/testing/r268-agent-conversations/replay.py \
   --daemon target/debug/op-host-web-server --bundle target/web-package-build \
   --out target/pen-alignment-workspace/r268-team-conversation-replay
+```
+
+The first optimized candidate measured 6,295,895 gzip bytes and failed the
+original 6 MiB limit by 4,439 bytes. The browser now fetches the six original
+provider SVG paths as one fixed same-origin asset only when the first provider
+mark is drawn. Native embeds the exact same paths. The provider test checks
+no fetch during anonymous startup, one successful asset request for the
+model chooser, and CanvasKit drawing the original Anthropic and OpenAI
+paths even when the first fetch is delayed. Neither the authored document
+nor its disk file changes.
+
+```sh
+OPENPENCIL_REPLAY_DAEMON="$PWD/target/debug/op-host-web-server" \
+  node docs/testing/r268-agent-conversations/provider-logos.mjs \
+  target/web-package-build target/pen-alignment-workspace/r268-provider-logos
 ```
