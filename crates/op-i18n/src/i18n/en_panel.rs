@@ -714,11 +714,10 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "editorRail.zoomFit" => "Zoom to fit",
         "editorRail.zoomSelection" => "Zoom to selection",
         "topbar.home" => "Home",
-        #[cfg(not(target_arch = "wasm32"))]
+        // The controls are native-only, but the browser's runtime catalog
+        // validator uses the complete English key set.
         "topbar.documentTabs" => "Document tabs",
-        #[cfg(not(target_arch = "wasm32"))]
         "topbar.moreDocumentTabs" => "Show more document tabs",
-        #[cfg(not(target_arch = "wasm32"))]
         "topbar.nextDocumentTab" => "Switch to next document",
         "leftPanel.tab.chat" => "Chat",
         "leftPanel.tab.components" => "Components",

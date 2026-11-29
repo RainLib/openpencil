@@ -48,6 +48,7 @@ CONST_DECLARATION = re.compile(
 )
 IDENTIFIER = re.compile(r"[A-Z][A-Z0-9_]*")
 LOCALE_CODE_ARM = re.compile(r'Locale::([A-Za-z][A-Za-z0-9]*)\s*=>\s*"([^"]+)"')
+CONDITIONAL_ATTRIBUTE = re.compile(r"(?m)^[ \t]*#\s*!?\s*\[\s*cfg(?:_attr)?\s*\(")
 
 
 class CatalogError(ValueError):
@@ -247,6 +248,13 @@ def load_catalogs(i18n_dir: Path = I18N_DIR) -> dict[str, dict[str, str]]:
         for suffix in TABLE_SUFFIXES:
             source_path = i18n_dir / f"{stem}{suffix}.rs"
             source = source_path.read_text(encoding="utf-8")
+            if stem == "en" and (attribute := CONDITIONAL_ATTRIBUTE.search(source)):
+                # The browser validates every exported key via en::lookup.
+                # A native-only English arm would reject a valid full asset.
+                raise CatalogError(
+                    f"{_location(str(source_path), source, attribute.start())}: "
+                    "English catalog must be unconditional for Web validation"
+                )
             shard = parse_locale_source(source, str(source_path))
             duplicates = catalog.keys() & shard.keys()
             if duplicates:
