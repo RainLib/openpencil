@@ -7,8 +7,8 @@ use serde_json::{Map, Value};
 use super::projection::{layers, probe_component, Budget};
 use super::styles::{ScopedStyles, StyleScope};
 use super::{
-    decode_paint_body, default_theme, valid_id, LinkedPenDocument, LinkedPenError,
-    LinkedReferenceProblem,
+    decode_paint_body, default_theme, qualified_target, valid_id, LinkedPenDocument,
+    LinkedPenError, LinkedPenInsertionIdentity, LinkedReferenceProblem,
 };
 
 #[derive(Clone, Debug, PartialEq)]
@@ -31,11 +31,55 @@ pub struct LinkedPenComponentAsset {
 /// Insertion allowlist produced from bound source bytes. UI metadata is a
 /// view, so fabricated asset rows cannot authorize a native edit.
 #[derive(Default)]
-pub struct LinkedPenCatalogue(Vec<LinkedPenLibraryAsset>);
+pub struct LinkedPenCatalogue {
+    libraries: Vec<LinkedPenLibraryAsset>,
+    // Native refs already admitted by this editing session, not placeable
+    // assets. A relocated file need not still contain all their origins.
+    replay: BTreeMap<String, (String, String)>,
+}
 
 impl LinkedPenCatalogue {
     pub fn libraries(&self) -> &[LinkedPenLibraryAsset] {
-        &self.0
+        &self.libraries
+    }
+
+    /// Transfer existing replay rights and admit specific, previously
+    /// validated reference IDs for a replaced binding. Use only accepted
+    /// editor revisions here. The old catalogue still has to know the
+    /// authored target and label. No old component is exposed for placement.
+    pub fn retain_insertion_history<'a>(
+        &mut self,
+        previous: &Self,
+        relocated: Option<&str>,
+        admitted: impl IntoIterator<Item = LinkedPenInsertionIdentity<'a>>,
+    ) {
+        self.replay = previous.replay.clone();
+        let Some(alias) = relocated else { return };
+        let old = previous
+            .libraries
+            .iter()
+            .find(|library| library.available && library.alias == alias);
+        let targets: BTreeMap<_, _> = old
+            .into_iter()
+            .flat_map(|library| &library.components)
+            .map(|asset| (asset.target.as_str(), asset.name.as_str()))
+            .collect();
+        for row in admitted {
+            if qualified_target(row.target).is_some_and(|(owner, _)| owner == alias)
+                && (targets.get(row.target) == Some(&row.name) || previous.permits_replay(row))
+            {
+                self.replay
+                    .insert(row.instance_id.into(), (row.target.into(), row.name.into()));
+            }
+        }
+    }
+
+    /// Allows a fully-authored historical insert to keep its reference
+    /// even if its new source no longer supplies the origin on canvas.
+    pub fn permits_replay(&self, row: LinkedPenInsertionIdentity<'_>) -> bool {
+        self.replay
+            .get(row.instance_id)
+            .is_some_and(|(target, name)| target == row.target && name == row.name)
     }
 }
 
@@ -136,6 +180,9 @@ impl LinkedPenDocument<'_> {
             }
             libraries.push(library);
         }
-        Ok(LinkedPenCatalogue(libraries))
+        Ok(LinkedPenCatalogue {
+            libraries,
+            replay: BTreeMap::new(),
+        })
     }
 }

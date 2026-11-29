@@ -9,7 +9,7 @@ mod styles;
 
 pub use authoring::{LinkedPenEdit, LinkedPenEditError, LinkedPenImportAddition};
 pub use catalogue::{LinkedPenCatalogue, LinkedPenComponentAsset, LinkedPenLibraryAsset};
-pub use insertion::{LinkedPenReferenceInsertion, LinkedPenRootList};
+pub use insertion::{LinkedPenInsertionIdentity, LinkedPenReferenceInsertion, LinkedPenRootList};
 
 use std::collections::BTreeMap;
 use std::fmt;

@@ -8,7 +8,7 @@ use serde_json::Value;
 use super::authoring::{array, EditOutput, RawTree};
 use super::catalogue::{component_name, unique_layers};
 use super::{
-    qualified_target, LinkedPenDocument, LinkedPenEditError as Error, LinkedPenLibraryAsset,
+    qualified_target, LinkedPenCatalogue, LinkedPenDocument, LinkedPenEditError as Error,
     MAX_DOCUMENT_BYTES,
 };
 
@@ -32,13 +32,31 @@ pub struct LinkedPenReferenceInsertion<'a> {
     pub position: (f64, f64),
 }
 
+#[derive(Clone, Copy)]
+pub struct LinkedPenInsertionIdentity<'a> {
+    pub instance_id: &'a str,
+    pub target: &'a str,
+    pub name: &'a str,
+}
+
+impl<'a> LinkedPenReferenceInsertion<'a> {
+    pub fn identity(&self) -> LinkedPenInsertionIdentity<'a> {
+        LinkedPenInsertionIdentity {
+            instance_id: self.instance_id,
+            target: self.target,
+            name: self.name,
+        }
+    }
+}
+
 pub(super) fn splice_insertions<'a>(
     document: &LinkedPenDocument<'a>,
     insertions: &[LinkedPenReferenceInsertion<'_>],
-    catalogue: &[LinkedPenLibraryAsset],
+    catalogue: &LinkedPenCatalogue,
     output: &mut EditOutput<'a>,
 ) -> Result<(), Error> {
     let mut targets = catalogue
+        .libraries()
         .iter()
         .filter(|library| {
             library.available
@@ -76,13 +94,22 @@ pub(super) fn splice_insertions<'a>(
         if reserved.contains(id) || !occupied.insert(id) {
             return Err(Error::InsertIdInUse { id: id.into() });
         }
-        let name = targets
-            .get(insertion.target)
-            .ok_or_else(|| Error::UnknownInsertTarget {
-                target: insertion.target.into(),
-            })?;
-        if *name != insertion.name {
-            return Err(Error::InvalidInsertName { id: id.into() });
+        let replay = catalogue.permits_replay(insertion.identity())
+            && qualified_target(insertion.target).is_some_and(|(alias, _)| {
+                catalogue.libraries().iter().any(|library| {
+                    library.alias == alias
+                        && document.imports.source(alias) == Some(library.relative_uri.as_str())
+                })
+            });
+        if !replay {
+            let name = targets
+                .get(insertion.target)
+                .ok_or_else(|| Error::UnknownInsertTarget {
+                    target: insertion.target.into(),
+                })?;
+            if *name != insertion.name {
+                return Err(Error::InvalidInsertName { id: id.into() });
+            }
         }
         if !insertion.position.0.is_finite() || !insertion.position.1.is_finite() {
             return Err(Error::InvalidPosition { id: id.into() });

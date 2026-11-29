@@ -7,7 +7,7 @@ use jian_ops_schema::node::{PenNode, PenNodeBase, RefNode, TextContent};
 use jian_ops_schema::PenDocument;
 use op_editor_core::{collect_document_ids, NodeId, PenNodeExt};
 use op_pen_loader::payload::linked_pen::{
-    LinkedPenEdit, LinkedPenReferenceInsertion, LinkedPenRootList,
+    LinkedPenEdit, LinkedPenInsertionIdentity, LinkedPenReferenceInsertion, LinkedPenRootList,
 };
 
 use super::LinkedPenSessionError as Error;
@@ -216,7 +216,16 @@ fn reconcile_layer<'a>(
 /// rows, but rows retained across revisions cannot change parent or order.
 #[derive(Clone, Default)]
 pub(super) struct InsertLayout {
-    rows: HashMap<String, (LinkedPenRootList, usize, usize, String)>,
+    rows: HashMap<String, AdmittedRow>,
+}
+
+#[derive(Clone)]
+struct AdmittedRow {
+    list: LinkedPenRootList,
+    before: usize,
+    index: usize,
+    target: String,
+    name: String,
 }
 
 impl InsertLayout {
@@ -228,16 +237,27 @@ impl InsertLayout {
                 .map(|(index, insertion)| {
                     (
                         insertion.instance_id.into(),
-                        (
-                            insertion.list,
-                            insertion.before,
+                        AdmittedRow {
+                            list: insertion.list,
+                            before: insertion.before,
                             index,
-                            insertion.target.into(),
-                        ),
+                            target: insertion.target.into(),
+                            name: insertion.name.into(),
+                        },
                     )
                 })
                 .collect(),
         }
+    }
+
+    pub(super) fn identities(&self) -> impl Iterator<Item = LinkedPenInsertionIdentity<'_>> {
+        self.rows
+            .iter()
+            .map(|(id, row)| LinkedPenInsertionIdentity {
+                instance_id: id,
+                target: &row.target,
+                name: &row.name,
+            })
     }
 
     pub(super) fn validate(
@@ -246,17 +266,18 @@ impl InsertLayout {
     ) -> Result<(), Error> {
         let mut previous = None;
         for insertion in insertions {
-            let Some((list, before, index, target)) = self.rows.get(insertion.instance_id) else {
+            let Some(row) = self.rows.get(insertion.instance_id) else {
                 continue;
             };
-            if insertion.list != *list
-                || insertion.before != *before
-                || insertion.target != target.as_str()
-                || previous.is_some_and(|previous| previous >= *index)
+            if insertion.list != row.list
+                || insertion.before != row.before
+                || insertion.target != row.target
+                || insertion.name != row.name
+                || previous.is_some_and(|previous| previous >= row.index)
             {
                 return Err(Error::UnsupportedEdit);
             }
-            previous = Some(*index);
+            previous = Some(row.index);
         }
         Ok(())
     }

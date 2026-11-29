@@ -125,7 +125,7 @@ pub(super) type Sources = BTreeMap<String, Rc<[u8]>>;
 #[derive(Clone, Default)]
 pub(super) struct Bindings {
     pub(super) sources: Sources,
-    pub(super) paths: Vec<PathBuf>,
+    pub(super) paths: BTreeMap<String, Vec<PathBuf>>,
     pub(super) issues: Vec<LinkedPenIssue>,
     pub(super) invalid_aliases: BTreeSet<String>,
 }
@@ -137,14 +137,26 @@ impl Bindings {
         alias: String,
         source: &Path,
     ) -> Result<(), Error> {
-        let used: usize = self.sources.values().map(|bytes| bytes.len()).sum();
+        // Relocation replaces this alias's snapshot; it does not consume
+        // the quota for the retired and selected files simultaneously.
+        let used: usize = self
+            .sources
+            .iter()
+            .filter(|(bound, _)| bound.as_str() != alias)
+            .map(|(_, bytes)| bytes.len())
+            .sum();
         let available = MAX_BOUND_BYTES.saturating_sub(used).min(MAX_DOCUMENT_BYTES);
         if available == 0 {
             return Err(LinkedPenError::SizeLimit("total bound library bytes").into());
         }
         let bytes = read_bounded(directory(consumer), source, available)
             .map_err(|error| file_error(source, error))?;
-        self.paths.push(source.to_owned());
+        self.paths.insert(alias.clone(), vec![source.to_owned()]);
+        self.invalid_aliases.remove(&alias);
+        self.issues.retain(|issue| {
+            !matches!(issue,
+            LinkedPenIssue::InvalidSource { alias: invalid, .. } if invalid == &alias)
+        });
         self.sources.insert(alias, bytes.into());
         Ok(())
     }
@@ -158,11 +170,12 @@ pub(super) fn bind_libraries(consumer: &Path, imports: &PenImportManifest) -> Bi
         // The manifest parser already excludes schemes, traversal, escapes and
         // absolute paths. Checking the canonical result also contains symlinks.
         let declared = root.join(relative_uri);
+        let mut paths = Vec::new();
         if is_library_name(&declared) {
-            bindings.paths.push(declared.clone());
+            paths.push(declared.clone());
         }
         let source = library_path(root, consumer, &declared).and_then(|canonical| {
-            bindings.paths.push(canonical.clone());
+            paths.push(canonical.clone());
             if available == 0 {
                 return Err(io::Error::new(
                     io::ErrorKind::InvalidData,
@@ -171,6 +184,9 @@ pub(super) fn bind_libraries(consumer: &Path, imports: &PenImportManifest) -> Bi
             }
             read_bounded(root, &canonical, available.min(MAX_DOCUMENT_BYTES))
         });
+        if !paths.is_empty() {
+            bindings.paths.insert(alias.into(), paths);
+        }
         match source {
             Ok(bytes) => {
                 available -= bytes.len();
@@ -198,7 +214,8 @@ pub(super) fn select_library(
     consumer: &Path,
     source: &Path,
     imports: &PenImportManifest,
-    bound_paths: &[PathBuf],
+    bindings: Option<&Bindings>,
+    relocating: Option<&str>,
 ) -> Result<(PathBuf, String), Error> {
     let root = directory(consumer);
     let canonical =
@@ -218,10 +235,16 @@ pub(super) fn select_library(
                 .canonicalize()
                 .is_ok_and(|resolved| resolved == canonical)
     };
-    if bound_paths.iter().any(|path| same_source(path))
-        || imports
-            .declarations()
-            .any(|(_, uri)| same_source(&root.join(uri)))
+    if bindings.is_some_and(|bound| {
+        bound
+            .paths
+            .iter()
+            .filter(|(alias, _)| Some(alias.as_str()) != relocating)
+            .flat_map(|(_, paths)| paths)
+            .any(|path| same_source(path))
+    }) || imports
+        .declarations()
+        .any(|(alias, uri)| Some(alias) != relocating && same_source(&root.join(uri)))
     {
         return Err(Error::LibraryAlreadyLinked(canonical));
     }

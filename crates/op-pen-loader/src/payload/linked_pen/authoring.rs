@@ -57,20 +57,7 @@ impl<'a> LinkedPenDocument<'a> {
         &self,
         relative_uri: &str,
     ) -> Result<LinkedPenImportAddition, LinkedPenEditError> {
-        if relative_uri.len() > MAX_DOCUMENT_BYTES {
-            return Err(LinkedPenEditError::SizeLimit);
-        }
-        if !portable_uri(relative_uri) {
-            return Err(LinkedPenEditError::InvalidImportUri);
-        }
-        let downward = relative_uri.strip_prefix("./").unwrap_or(relative_uri);
-        if self
-            .imports
-            .declarations()
-            .any(|(_, previous)| previous.strip_prefix("./").unwrap_or(previous) == downward)
-        {
-            return Err(LinkedPenEditError::DuplicateImportUri(relative_uri.into()));
-        }
+        self.validate_import_uri(relative_uri, None)?;
         if self.imports.0.len() >= MAX_IMPORTS {
             return Err(LinkedPenEditError::ImportLimit);
         }
@@ -121,6 +108,47 @@ impl<'a> LinkedPenDocument<'a> {
             alias,
             bytes: output.finish()?.into_owned(),
         })
+    }
+
+    /// Change one declared alias's URI, replacing only its top-level JSON
+    /// string value. This neither opens the source nor changes any refs.
+    pub fn relocate_library_import(
+        &self,
+        alias: &str,
+        relative_uri: &str,
+    ) -> Result<Cow<'a, [u8]>, LinkedPenEditError> {
+        let unknown_alias = || LinkedPenEditError::UnknownImportAlias(alias.into());
+        let old = self.imports.source(alias).ok_or_else(unknown_alias)?;
+        self.validate_import_uri(relative_uri, Some(alias))?;
+        if downward_uri(old) == downward_uri(relative_uri) {
+            return Ok(Cow::Borrowed(self.authored));
+        }
+        let RawImports { imports } = serde_json::from_slice(self.authored)?;
+        let raw = imports.ok_or_else(unknown_alias)?;
+        let values: BTreeMap<String, &'a RawValue> = serde_json::from_str(raw.get())?;
+        let value = values.get(alias).copied().ok_or_else(unknown_alias)?;
+        let mut output = EditOutput::new(self.authored);
+        output.push(output.span(value), serde_json::to_vec(relative_uri)?)?;
+        output.finish()
+    }
+
+    fn validate_import_uri(
+        &self,
+        relative_uri: &str,
+        relocating: Option<&str>,
+    ) -> Result<(), LinkedPenEditError> {
+        if relative_uri.len() > MAX_DOCUMENT_BYTES {
+            return Err(LinkedPenEditError::SizeLimit);
+        }
+        if !portable_uri(relative_uri) {
+            return Err(LinkedPenEditError::InvalidImportUri);
+        }
+        if self.imports.declarations().any(|(alias, previous)| {
+            Some(alias) != relocating && downward_uri(previous) == downward_uri(relative_uri)
+        }) {
+            return Err(LinkedPenEditError::DuplicateImportUri(relative_uri.into()));
+        }
+        Ok(())
     }
 
     /// Read a unique authored instance's exact qualified target. This validates
@@ -210,7 +238,7 @@ impl<'a> LinkedPenDocument<'a> {
             }
         }
         if !insertions.is_empty() {
-            insertion::splice_insertions(self, insertions, catalogue.libraries(), &mut output)?;
+            insertion::splice_insertions(self, insertions, catalogue, &mut output)?;
         }
         output.finish()
     }
@@ -332,6 +360,10 @@ fn present<'de: 'a, 'a, D: Deserializer<'de>>(
 
 fn string(raw: Option<&RawValue>) -> Option<String> {
     serde_json::from_str(raw?.get()).ok()
+}
+
+fn downward_uri(uri: &str) -> &str {
+    uri.strip_prefix("./").unwrap_or(uri)
 }
 
 pub(super) fn array(raw: Option<&RawValue>) -> Result<Vec<&RawValue>, serde_json::Error> {
@@ -456,6 +488,7 @@ pub enum LinkedPenEditError {
     NotLinkedConsumer,
     InvalidImportUri,
     DuplicateImportUri(String),
+    UnknownImportAlias(String),
     ImportLimit,
     InvalidLayerId {
         id: String,
@@ -517,6 +550,9 @@ impl fmt::Display for LinkedPenEditError {
             Self::NotLinkedConsumer => f.write_str("expected an authored Pen import manifest"),
             Self::InvalidImportUri => f.write_str("expected a downward relative Pen library path"),
             Self::DuplicateImportUri(uri) => write!(f, "Pen library {uri:?} is already declared"),
+            Self::UnknownImportAlias(alias) => {
+                write!(f, "Pen library alias {alias:?} is not declared")
+            }
             Self::ImportLimit => f.write_str("linked Pen library declaration limit exceeded"),
             Self::InvalidLayerId { id } => write!(f, "invalid authored layer id {id:?}"),
             Self::DuplicateEdit { id } => write!(f, "more than one edit for Pen layer {id:?}"),

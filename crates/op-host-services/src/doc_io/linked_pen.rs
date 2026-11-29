@@ -27,7 +27,7 @@ use super::DocIoError;
 
 pub use files::guard_canonical_target;
 pub use op_pen_loader::payload::linked_pen::{LinkedPenComponentAsset, LinkedPenLibraryAsset};
-pub use stage::stage_library_link;
+pub use stage::{stage_library_link, stage_library_relocation};
 
 pub struct LinkedPenSession {
     path: PathBuf,
@@ -104,7 +104,7 @@ impl LinkedPenSession {
 
     pub fn protects_library_target(&self, path: &Path) -> bool {
         let target = files::path_identity(path);
-        self.canvas.bindings.paths.iter().any(|source| {
+        self.canvas.bindings.paths.values().flatten().any(|source| {
             source == path
                 || target.as_deref() == Some(source.as_path())
                 || target
@@ -250,6 +250,7 @@ impl CanvasInputs {
             let inserted: HashSet<_> = revision
                 .insertions
                 .iter()
+                .filter(|row| !self.catalogue.permits_replay(row.identity()))
                 .map(|row| row.instance_id)
                 .collect();
             let blocking = projection.diagnostics.iter().position(|issue| {
@@ -309,16 +310,23 @@ fn inspect_bindings(
 ) -> Result<(LinkedPenCatalogue, Vec<LinkedPenIssue>), LinkedPenError> {
     let sources = source_slices(&bindings.sources);
     let catalogue = authored.library_catalogue(&sources)?;
-    let mut diagnostics = authored
+    let diagnostics = authored
         .project_for_canvas(&sources, &BTreeMap::new())?
         .diagnostics;
+    Ok((catalogue, binding_issues(bindings, diagnostics)))
+}
+
+fn binding_issues(
+    bindings: &files::Bindings,
+    mut diagnostics: Vec<LinkedPenIssue>,
+) -> Vec<LinkedPenIssue> {
     diagnostics.retain(|issue| {
         !matches!(issue, LinkedPenIssue::MissingSource { alias, .. }
             if bindings.invalid_aliases.contains(alias))
     });
     let mut issues = bindings.issues.clone();
     issues.extend(diagnostics);
-    Ok((catalogue, issues))
+    issues
 }
 
 #[derive(Debug)]

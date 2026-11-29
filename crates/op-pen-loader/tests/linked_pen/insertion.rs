@@ -5,6 +5,56 @@ use op_pen_loader::payload::linked_pen::{
 };
 
 #[test]
+fn relocated_insertion_history_is_not_a_catalogue_or_a_new_insert_permit() {
+    let original = LinkedPenDocument::parse(CONSUMER).unwrap();
+    let old = original.library_catalogue(&both(V)).unwrap();
+    let bytes = original
+        .relocate_library_import("v", "kits/recovered.lib.pen")
+        .unwrap();
+    let moved = LinkedPenDocument::parse(&bytes).unwrap();
+    let different_library = br#"{"version":"2.26","children":[]}"#;
+    let sources = both(different_library);
+    let mut new = moved.library_catalogue(&sources).unwrap();
+    let remembered = insertion(LinkedPenRootList::Page(0), 0, "n31");
+    new.retain_insertion_history(&old, Some("v"), [remembered.identity()]);
+    assert!(new.libraries()[1].available && new.libraries()[1].components.is_empty());
+    for novel in [
+        LinkedPenReferenceInsertion {
+            instance_id: "n32",
+            ..remembered
+        },
+        LinkedPenReferenceInsertion {
+            name: "Fabricated name",
+            ..remembered
+        },
+        LinkedPenReferenceInsertion {
+            target: "v:other",
+            ..remembered
+        },
+    ] {
+        assert!(matches!(
+            moved.apply_authored_changes(&[], &[novel], &new),
+            Err(LinkedPenEditError::UnknownInsertTarget { .. })
+        ));
+    }
+    let bytes = moved
+        .apply_authored_changes(&[], &[remembered], &new)
+        .unwrap();
+    let doc = LinkedPenDocument::parse(&bytes).unwrap();
+    assert_eq!(doc.authored_reference_target("n31").unwrap(), "v:card");
+    let projection = doc.project_for_canvas(&sources, &BTreeMap::new()).unwrap();
+    assert!(projection.diagnostics.iter().any(|issue| matches!(issue,
+        LinkedPenIssue::UnresolvedReference { instance_id, reason: LinkedReferenceProblem::MissingReusableComponent, .. }
+            if instance_id == "n31"
+    )));
+    assert!(scene(&projection)
+        .active_page()
+        .unwrap()
+        .find("n31")
+        .is_none());
+}
+
+#[test]
 fn catalogue_contains_only_bound_unique_reusable_components_with_exact_aliases() {
     let consumer = LinkedPenDocument::parse(CONSUMER).unwrap();
     let catalogue = consumer.library_catalogue(&both(V)).unwrap();

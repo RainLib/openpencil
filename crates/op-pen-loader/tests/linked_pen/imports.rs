@@ -4,6 +4,56 @@ use op_pen_loader::payload::linked_pen::{
 use serde_json::{json, Value};
 
 #[test]
+fn relocation_replaces_only_the_decoded_alias_value_span() {
+    let bytes = br#"{
+      "version":"2.26","impor\u0074s" : { "\u0076": "\u002e/v.lib.pen", "alt":"kits/\u0061lt.lib.pen", "still":"missing.lib.pen" },
+      "unknown":{"v":"\u002e/v.lib.pen","ref":"v:card","precision":0.123456789012345678901},
+      "children":[{"type":"ref","id":"card","ref":"v:card","x":64.25,"y":83,
+       "descendants":{"v:caption":{"content":"My \u0074itle","theme":{"v:Mode":"Night"}}}}]
+    }"#;
+    let authored = LinkedPenDocument::parse(bytes).unwrap();
+    let expected = std::str::from_utf8(bytes).unwrap().replacen(
+        r#""\u002e/v.lib.pen""#,
+        r#""kits/recovered.lib.pen""#,
+        1,
+    );
+    let replaced = authored
+        .relocate_library_import("v", "kits/recovered.lib.pen")
+        .unwrap();
+    assert_eq!(replaced.as_ref(), expected.as_bytes());
+    assert_eq!(authored.authored_bytes(), bytes);
+    let reopened = LinkedPenDocument::parse(&replaced).unwrap();
+    assert_eq!(
+        reopened.authored_reference_target("card").unwrap(),
+        "v:card"
+    );
+    assert_eq!(
+        reopened.imports().declarations().collect::<Vec<_>>(),
+        [
+            ("alt", "kits/alt.lib.pen"),
+            ("still", "missing.lib.pen"),
+            ("v", "kits/recovered.lib.pen")
+        ]
+    );
+    assert!(matches!(
+        authored.relocate_library_import("v", "v.lib.pen").unwrap(),
+        std::borrow::Cow::Borrowed(unchanged) if unchanged == bytes
+    ));
+    assert!(matches!(
+        authored.relocate_library_import("V", "new.lib.pen"),
+        Err(LinkedPenEditError::UnknownImportAlias(alias)) if alias == "V"
+    ));
+    assert!(matches!(
+        authored.relocate_library_import("v", "./kits/alt.lib.pen"),
+        Err(LinkedPenEditError::DuplicateImportUri(_))
+    ));
+    assert!(matches!(
+        authored.relocate_library_import("v", "../new.lib.pen"),
+        Err(LinkedPenEditError::InvalidImportUri)
+    ));
+}
+
+#[test]
 fn adding_the_first_declaration_only_splices_the_root_member_or_empty_object() {
     let absent = br#"
   {"version":"2.26","future":{"imports":{"example":"do not edit"}},
