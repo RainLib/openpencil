@@ -5,6 +5,7 @@ use op_editor_core::{
 use op_editor_ui::widgets::account_menu::AccountMenu;
 use op_editor_ui::widgets::login_modal::LoginModal;
 use op_editor_ui::widgets::top_bar::TopBar;
+use op_editor_ui::widgets::touch_overlay_geometry::account_menu_rect;
 use op_editor_ui::widgets::TOP_BAR_HEIGHT;
 use op_editor_ui::{Point2D, Rect};
 use std::sync::{Mutex, MutexGuard, OnceLock};
@@ -17,6 +18,13 @@ fn top_bar_rect() -> Rect {
         origin: Point2D::new(0.0, 0.0),
         size: Point2D::new(VW, TOP_BAR_HEIGHT),
     }
+}
+
+fn signed_in_menu(host: &WidgetHostNative) -> (AccountMenu<'_>, Rect) {
+    let state = host.editor_state();
+    let menu = AccountMenu::for_editor_ui(&state.editor_ui).expect("signed in");
+    let rect = account_menu_rect(state, &menu, VW);
+    (menu, rect)
 }
 
 /// `cargo test` runs a crate's tests on multiple threads by default, but
@@ -141,10 +149,7 @@ fn stale_account_menu_state_does_not_dispatch_while_release_gate_is_hidden() {
     host.editor_state_mut().editor_ui.account = signed_in.clone();
     host.editor_state_mut().editor_ui.account_menu_open = true;
 
-    let top_bar = TopBar::for_editor_ui(&host.editor_state().editor_ui);
-    let anchor = top_bar.account_button_rect(top_bar_rect());
-    let menu = AccountMenu::for_editor_ui(&host.editor_state().editor_ui).expect("signed in");
-    let menu_rect = menu.rect_at(anchor);
+    let (_, menu_rect) = signed_in_menu(&host);
     let sign_out_point = Point2D::new(
         menu_rect.origin.x + 20.0,
         menu_rect.origin.y + menu_rect.size.y - 8.0,
@@ -239,10 +244,7 @@ fn account_menu_settings_row_opens_settings_on_account_tab() {
     };
     host.editor_state_mut().editor_ui.account_menu_open = true;
 
-    let top_bar = TopBar::for_editor_ui(&host.editor_state().editor_ui);
-    let anchor = top_bar.account_button_rect(top_bar_rect());
-    let menu = AccountMenu::for_editor_ui(&host.editor_state().editor_ui).expect("signed in");
-    let menu_rect = menu.rect_at(anchor);
+    let (menu, menu_rect) = signed_in_menu(&host);
     let settings_point = Point2D::new(
         menu_rect.origin.x + 20.0,
         menu_rect.origin.y + menu_rect.size.y - 40.0,
@@ -276,13 +278,15 @@ fn account_menu_settings_row_releases_hidden_property_input_owner() {
         state.ui.property_input.set_text("123");
     }
 
-    let top_bar = TopBar::for_editor_ui(&host.editor_state().editor_ui);
-    let anchor = top_bar.account_button_rect(top_bar_rect());
-    let menu = AccountMenu::for_editor_ui(&host.editor_state().editor_ui).expect("signed in");
-    let menu_rect = menu.rect_at(anchor);
+    let (menu, menu_rect) = signed_in_menu(&host);
     let settings_point = Point2D::new(
         menu_rect.origin.x + 20.0,
         menu_rect.origin.y + menu_rect.size.y - 40.0,
+    );
+
+    assert_eq!(
+        menu.hit_test(menu_rect, settings_point),
+        Some(AccountMenuRow::Settings)
     );
 
     host.dispatch_account_menu_press(settings_point.x, settings_point.y, VW, VH);
@@ -303,10 +307,7 @@ fn account_menu_sign_out_row_clears_account() {
     };
     host.editor_state_mut().editor_ui.account_menu_open = true;
 
-    let top_bar = TopBar::for_editor_ui(&host.editor_state().editor_ui);
-    let anchor = top_bar.account_button_rect(top_bar_rect());
-    let menu = AccountMenu::for_editor_ui(&host.editor_state().editor_ui).expect("signed in");
-    let menu_rect = menu.rect_at(anchor);
+    let (menu, menu_rect) = signed_in_menu(&host);
     let sign_out_point = Point2D::new(
         menu_rect.origin.x + 20.0,
         menu_rect.origin.y + menu_rect.size.y - 8.0,
