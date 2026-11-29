@@ -10,6 +10,7 @@
 
 mod frame_backend;
 mod frame_offscreen;
+pub mod frame_pen_sdf;
 mod frame_texture;
 pub mod skia;
 
