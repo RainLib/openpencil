@@ -37,7 +37,7 @@ class StarterCatalogTest(unittest.TestCase):
     def test_legacy_board_geometry_and_anchors_remain_on_page_one(self):
         self.assertEqual(self.page["name"], "Components")
         self.assertEqual(self.page["id"], "starter-components")
-        self.assertEqual(self.page["backgroundColor"], "#F2F2F2")
+        self.assertEqual(self.page["backgroundColor"], "#F5F5F5")
         self.assertEqual(self.doc["children"], [])
         self.assertNotIn("comments", self.doc)
         legacy = {key: value for key, value in self.doc.items() if key != "pages"}
@@ -52,7 +52,7 @@ class StarterCatalogTest(unittest.TestCase):
         masters = {node["id"]: node for node in self.catalog_nodes if node.get("reusable")}
         refs = [node for node in self.catalog_nodes if node["type"] == "ref"]
         self.assertEqual(len(masters), 22)
-        self.assertEqual(len(refs), 19)
+        self.assertEqual(len(refs), 20)
         for node in self.node_list:
             if node["type"] != "ref":
                 continue
@@ -116,24 +116,41 @@ class StarterCatalogTest(unittest.TestCase):
                 visit(child, node, nx, ny)
 
         visit(self.catalog)
-        self.assertEqual(absolute["starter-catalog"], (0, 800, 1280, 3140))
+        self.assertEqual(absolute["starter-catalog"], (0, 800, 1652, 3140))
         left_x, _, left_w, _ = absolute["cat-data"]
         right_x, _, right_w, _ = absolute["cat-forms"]
         self.assertLess(left_x + left_w, right_x)
-        self.assertLessEqual(right_x + right_w, 1280)
-        for key in ("cat-table", "cat-card", "cat-surface-set", "cat-field",
-                    "cat-choice", "cat-alert-caution", "cat-alert-review"):
+        self.assertLessEqual(right_x + right_w, self.catalog["width"])
+        pan_x, pan_y = 438.4, -339.1
+        for key in ("cat-table", "cat-card", "cat-surface-set"):
             with self.subTest(node=key):
                 x, y, w, h = absolute[key]
-                self.assertGreater(440 + 0.4 * x, 430, "clear the tool rail")
-                self.assertLess(440 + 0.4 * (x + w), 992, "clear the comments dock")
-                self.assertGreater(-248 + 0.4 * y, 52, "clear the header")
-                self.assertLess(-248 + 0.4 * (y + h), 1130, "above the initial fold")
+                self.assertGreater(pan_x + 0.4 * x, 430, "clear the tool rail")
+                self.assertLess(pan_x + 0.4 * (x + w), 992, "clear the comments dock")
+                self.assertGreater(pan_y + 0.4 * y, 52, "clear the header")
+                self.assertLess(pan_y + 0.4 * (y + h), 1130, "above the initial fold")
+        x, y, w, h = absolute["cat-table"]
+        for got, expected in zip((pan_x + x * 0.4, pan_y + y * 0.4, w * 0.4, h * 0.4),
+                                 (456, 298.5, 278.4, 152)):
+            self.assertAlmostEqual(got, expected)
+        self.assertAlmostEqual(pan_x + right_x * 0.4, 886.4)
+        for key in ("cat-search", "cat-select", "cat-code", "cat-choice", "cat-alert-caution"):
+            x, y, w, h = absolute[key]
+            self.assertLess(pan_x + 0.4 * x, 992, "show the start of the form")
+            self.assertGreater(pan_x + 0.4 * (x + w), 992, "comments cover the right edge")
+            self.assertLess(pan_x + 0.4 * (x + w), 1280, "fit the form with comments closed")
+            self.assertGreater(pan_y + 0.4 * y, 52)
+            self.assertLess(pan_y + 0.4 * (y + h), 1130)
         _, y, _, h = absolute["cat-modal-example"]
-        self.assertGreater(-248 + 0.4 * (y + h), 1130, "vertical navigation has more specimens")
+        self.assertGreater(pan_y + 0.4 * (y + h), 1130, "vertical navigation has more specimens")
         for node in self.catalog_nodes:
-            self.assertIn(node["type"], {"frame", "group", "rectangle", "ellipse", "text", "ref"})
+            self.assertIn(node["type"], {"frame", "group", "rectangle", "ellipse", "text", "ref", "path"})
             self.assertFalse({"events", "bindings", "state", "image", "imageSearchQuery"} & node.keys())
+        slot = self.index["cat-table-scaffold-slot"]
+        self.assertTrue(slot["clipContent"])
+        hatch, = slot["children"]
+        self.assertEqual(hatch["type"], "path")
+        self.assertGreater(hatch["d"].count("M"), 100)
 
 
 if __name__ == "__main__":

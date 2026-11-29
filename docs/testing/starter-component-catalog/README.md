@@ -1,101 +1,92 @@
 # Editable starter component catalog
 
-The R244 native workspace showed a single small Field notes board between
-Chat and Local Comments. The supplied Pen view at 40% instead has two long
-lanes of examples. One stacks a pager, table parts and rows, cards and
-surfaces. The other stacks varied fields, choice controls and dialogs. The
-new starter uses that division and density, with original inventory content,
-an independent palette and authored OpenPencil layers. It contains no reference
-pixels, imported kit or proprietary source.
+Open **File → Open bundled library** in the macOS editor. A fresh mount
+lands at 40% in the wide review workspace. Select the Comment tool to
+show Chat and Local Comments together. The four-diamond Components tab
+lists the actual document origins. Use **File → Save As** for an editable
+copy where those origins can be placed as linked instances.
 
-## What is in the asset
+- [Real macOS review workspace at 40%](native-review-40.png)
+- [Real macOS Components and Local Comments at 40%](native-components-40.png)
+- [Editable catalog source](../../../crates/op-host-desktop/assets/starter-library.op)
 
-- `starter-components` is the first and only explicit page, named **Components**.
-  Its authored infinite-canvas background is `#F2F2F2`. The catalog frame is
-  transparent and does not substitute for the page background.
-- The original `starter-overview` board is still the first root at (0, 0).
-  All 35 old authored nodes, original variables and document metadata are
-  unchanged. R244 node pins can still resolve by the old IDs. Old page-less
-  point anchors also remain on page one at the same coordinates. Local
-  Comments storage, read-only policy and Save As authority are unchanged.
-- The new catalog adds 175 authored nodes with 22 reusable Frame masters,
-  19 canonical Ref instances and three real variant groups. Component names
-  carry the searchable prefixes Tables, Cards, Surfaces, Forms, Dialogs and
-  Actions. The Layers tree has separate Data & surfaces and Fields & dialogs
-  columns. No new kit or library registration is needed.
-- The six-row inventory table has reusable row and pager origins. Five rows
-  are linked instances with independent label, owner, date and status
-  overrides. Cards and dialogs have nested action refs. Surface Treatment,
-  Alert Tone and Button Style use the existing variant descriptor and
-  paired text descendants. These are editable design specimens, not a
-  running form or simulated pagination interaction.
+## Authored and reusable
 
-## Camera handoff
+The first explicit page, **Components**, uses an authored `#F5F5F5` canvas
+background rather than a light app-theme override. The new catalog
+contains 162 authored nodes, 22 reusable Frame masters, 20 Ref instances
+and three variant groups. The five original origins and all 35 original
+Field notes nodes stay on page one without changed IDs or coordinates.
+Existing profile notes and point anchors still belong to the library, not
+to a saved copy.
 
-At **1280 × 1130** with settled default-width Chat and Local Comments, the
-professional usable band is x=386–992 and y=52–1130. The professional stage
-origin is (0, 0). At **40%**, use `pan_x=440`, `pan_y=-248` to put
-`starter-catalog` at logical screen (440, 72). This clears the tool rail
-and fits both columns before the Comments dock. For other aperture sizes,
-anchor catalog world (0, 800) at (usable left + 54, usable top + 20) if
-there is room. Narrow windows can pan horizontally at the same zoom.
-Do not fit the full page to height to frame this intentionally tall canvas.
-The initial camera remains host-owned.
+The seven-row table uses one reusable origin plus six linked examples,
+with independent labels, owners, dates and statuses. The lavender slot
+uses an editable clipped vector Path. Cards and dialogs bind nested
+action refs. Surface Treatment, Alert Tone and Button Style use the real
+variant descriptor and paired text descendants. These are design
+specimens, not running form controls or application pagination.
 
-Coordinates are **absolute document x, y, width, height**. Screen origins
-under the recommended camera are logical px.
+## Matched review aperture
 
-| Specimen / layer ID | Document bounds | Screen origin |
+The real macOS foreground-independent capture is 1280 × 1130 logical,
+DPR 2, dark chrome, English and 40%. File and Comment actions used the
+product's accessibility controls in the isolated test window. Chat stayed
+selected when Comments opened. A second capture selected Components
+while the right dock remained open. It exposed the search field and the
+real table and form origins.
+
+| Sample | Supplied Pen reference | OpenPencil |
 | --- | --- | --- |
-| Catalog `starter-catalog` | 0, 800, 1280, 3140 | 440, 72 |
-| Data lane `cat-data` | 44, 1044, 660, 2570 | 457.6, 169.6 |
-| Fields lane `cat-forms` | 748, 1044, 488, 2810 | 739.2, 169.6 |
-| Pager master `cat-pagination` | 264, 1203, 440, 46 | 545.6, 233.2 |
-| Table scaffold `cat-table-scaffold` | 44, 1335, 660, 150 | 457.6, 286 |
-| Inventory table `cat-table` | 44, 1594, 660, 459 | 457.6, 389.6 |
-| Row master `cat-record-row` | 44, 1693, 660, 48 | 457.6, 429.2 |
-| Route map instance `cat-record-map` | 44, 1741, 660, 48 | 457.6, 448.4 |
-| Card master `cat-card` | 44, 2177, 318, 230 | 457.6, 622.8 |
-| Surface variants `cat-surface-set` | 44, 2548, 660, 342 | 457.6, 771.2 |
-| Text field `cat-field` | 748, 1203, 488, 129 | 739.2, 233.2 |
-| Verification code `cat-code` | 748, 1670, 488, 106 | 739.2, 420 |
-| Choice controls `cat-choice` | 748, 2026, 488, 202 | 739.2, 562.4 |
-| Alert variants `cat-alert-set` | 748, 2334, 488, 492 | 739.2, 685.6 |
-| Form modal `cat-modal` | 748, 3178, 488, 273 | 739.2, 1023.2 |
-| Button instance `cat-action-demo` | 44, 3494, 194, 55 | 457.6, 1149.6 |
-| Modal instance `cat-modal-example` | 748, 3488, 488, 273 | 739.2, 1147.2 |
+| Canvas sample (780, 550) | RGB 245/245/245 | RGB 245/245/245 |
+| Right panel sample (1020, 530) | RGB 39/39/42 | RGB 39/39/42 |
+| Records table outline, x/y/w/h | 456 / 298.5 / 278.5 / 152 | 456 / 298.5 / 278.5 / 152 |
+| Purple slot envelope, x/y/w/h | 459.5 / 156.5 / 271 / 112 | 459.5 / 156.5 / 271.5 / 112 |
+| White stepper region, clipped at right | 886.5 / 62.5 / 103.5 / 14 | 886.5 / 64 / 103.5 / 13.5 |
 
-Keep the zoom and horizontal pan and move `pan_y` to **-420** to see the
-bottom specimens. Return toward `pan_y=72` for the original Field notes at
-world (0, 0), or select it in Layers.
+These [raster measurements](raster-receipt.json) use selected color
+bounds from both 2560 × 2260 images. They do not measure overall pixel
+identity. The supplied raster is not distributed. The measured aperture
+uses a first data-lane anchor at (456, 78.5), computed from the actual
+usable band and the authored lane, not a forced camera after every paint.
+At 1280 wide the emitted pan is (438.4, −339.1). The Comments dock covers
+the right edge of the forms like the reference. The full form is visible
+with the dock closed. Narrow windows fit only the first lane. Reopening
+a parked library restores the user's camera, and Fit and panning remain
+available. Pan upward for the original Field notes and catalogue title.
 
-## Verify masters, instances and an editable copy
+## Interaction and regression evidence
 
-1. Open **File → Open bundled library** and frame the catalog using the
-   camera above. It should leave Chat and Local Comments independent.
-   Both lanes should be visible at 40% without changing the user’s profile,
-   left tab or installed UI kit.
-2. Use **File → Save As** to a disposable `.op`. In the copy, open the
-   sidebar’s **Components** tab and search `records table` or `text field`
-   under the document components. Drag an origin onto the canvas. The new
-   authored node should be a `ref`, not another reusable master. The separate
-   Libraries / UI-kit picker is not the source for these origins.
-3. Compare `cat-record-row` and `cat-record-map` in Layers or the saved source.
-   The former is a reusable Frame with editable descendants. The latter
-   targets it by ID and keeps Route map / Review as overrides. The master
-   remains Dock survey / Ready. Select **Sample / Add record** lower on the
-   canvas and switch its Style to Outline. The Ref retargets to
-   `cat-action-outline` and moves “Add record” onto its paired label.
-4. Save and reopen the copy. Verify that the variant and label persist,
-   page color remains `#F2F2F2`, and no profile-local review threads are in
-   the copy. Returning to the bundled source should still show its original
-   component and review sidecar.
+The fixed Cargo target built the native app. Eleven desktop tests include
+a live catalogue registry and ref resolution, narrow/wide opening
+camera, parked navigation, variant remapping in a Save As copy and disk
+reopen, and unchanged local note isolation. Six native `bundled_` tests
+passed, including read-only insertion denial and actual Comments rail
+state. There were also five deterministic no-build catalogue tests.
 
-No-build checks are `python3 tools/generate-starter-catalog.py --check` and
-`python3 tools/test_starter_catalog.py -v`. The fixture verifies the legacy data
-checksum, unique IDs, local Ref targets and override keys, live variant links,
-and the 40% aperture. The existing desktop bundled-library test now also
-switches a variant in the actual Save As copy and reloads it. The new native
-schema/project test checks the component registry and ref-resolved text.
-Neither Rust test nor a native product window was run in the child. No Cargo,
-preview, viewport default, installed source or user files were modified.
+For local verification:
+
+```sh
+python3 tools/test_starter_catalog.py -v
+bash scripts/cargo-local-verify.sh test --locked -p op-host-desktop --bin openpencil-desktop bundled_
+bash scripts/cargo-local-verify.sh test --locked -p op-host-native --features gl-host --lib bundled_
+```
+
+The Web replay opens a scratch copy of the same source as a normal
+editable file. It uses the actual component search, pointer input and
+Save menu with a disposable Chrome and daemon. No separate Web read-only
+catalogue mount or cloud identity is introduced by this work.
+Two runs passed on the exact optimized R245 package. The user gesture
+placed a root `ref` targeting `cat-table`, with no cloned children.
+An actual Save returned 200 and a fresh browser and daemon recovered
+the same linked instance from disk. The source asset was not changed.
+[Web receipt](web-receipt.json).
+
+```sh
+node docs/testing/starter-component-catalog/replay-web.mjs "$EVIDENCE" "$BUNDLE" "$WEB_SERVER"
+```
+
+The top-right account/command cluster, complete copy/hover and animation
+comparison, Web built-in entry, and signed-in review behavior are
+separate gaps. This is a first-screen and editable-component result,
+not a full Pen product or panel-interaction match.

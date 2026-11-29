@@ -104,8 +104,13 @@ impl DesktopApp {
             .expect("active library slot")
             .bundled_comments = Some(comments);
         crate::persistence::finish_document_open(&mut self.host, false, false);
-        self.host
-            .fit_content_to_viewport(self.viewport_width, self.viewport_height);
+        if !self
+            .host
+            .focus_bundled_catalog(self.viewport_width, self.viewport_height)
+        {
+            self.host
+                .fit_content_to_viewport(self.viewport_width, self.viewport_height);
+        }
         self.mark_document_saved();
         self.sync_document_tab_view();
         true
@@ -148,7 +153,7 @@ mod tests {
     fn bundled_catalog_exposes_document_masters_and_resolves_real_instances() {
         let library = load_starter_library(Locale::EnUs).unwrap();
         assert!(library.validate().is_ok());
-        assert_eq!(library.active_page_background_color(), Some("#F2F2F2"));
+        assert_eq!(library.active_page_background_color(), Some("#F5F5F5"));
         assert_eq!(library.active_children()[0].id_str(), "starter-overview");
         assert_eq!(library.active_children()[1].id_str(), "starter-catalog");
         assert_eq!(library.comment_page_of_node("starter-row-harbor"), Some(0));
@@ -228,6 +233,40 @@ mod tests {
             panic!("the Harbor example must remain an instance");
         };
         assert_eq!(node.target, "starter-row");
+    }
+
+    #[test]
+    fn bundled_catalog_camera_frames_the_lane_and_keeps_parked_navigation() {
+        crate::test_config_root::guard_user_config();
+        let profile = tempfile::tempdir().unwrap();
+        let mut app = DesktopApp::new(None);
+        app.viewport_width = 1280.0;
+        app.viewport_height = 1130.0;
+        assert!(open_in_profile(&mut app, profile.path()));
+        let opened = app.host.editor_state().viewport;
+        assert_eq!(opened.zoom, 0.4);
+        assert!((opened.pan_x - 438.4).abs() < 0.01, "{opened:?}");
+        assert!((opened.pan_y + 339.1).abs() < 0.01, "{opened:?}");
+        assert!(!app.host.editor_state().is_dirty());
+        let navigated = op_editor_core::Viewport {
+            pan_x: 275.0,
+            pan_y: -528.0,
+            zoom: 0.55,
+        };
+        app.host.editor_state_mut().viewport = navigated;
+        app.host.mark_editor_state_dirty();
+        assert!(app.new_document_tab());
+        assert!(open_in_profile(&mut app, profile.path()));
+        assert_eq!(app.host.editor_state().viewport, navigated);
+
+        let other_profile = tempfile::tempdir().unwrap();
+        let mut narrow = DesktopApp::new(None);
+        narrow.viewport_width = 640.0;
+        narrow.viewport_height = 760.0;
+        assert!(open_in_profile(&mut narrow, other_profile.path()));
+        let small = narrow.host.editor_state().viewport;
+        assert!((0.20..0.4).contains(&small.zoom), "{small:?}");
+        assert!((small.pan_x + 740.0 * small.zoom - 628.0).abs() < 0.02);
     }
 
     #[test]
@@ -323,7 +362,7 @@ mod tests {
             reopened.active_children()[0].base().name.as_deref(),
             Some("My field notes")
         );
-        assert_eq!(reopened.active_page_background_color(), Some("#F2F2F2"));
+        assert_eq!(reopened.active_page_background_color(), Some("#F5F5F5"));
         let button = catalog_button(&reopened);
         assert_eq!(button.target, "cat-action-outline");
         let overrides = button.descendants.as_ref().unwrap();

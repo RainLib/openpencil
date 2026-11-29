@@ -47,3 +47,6 @@ retained starter was one Field notes artboard, unlike the reference
 catalogue. These are side-by-side panel witnesses, not full workspace
 fidelity. The top-right commands, catalogue scale and palette remain
 separate work.
+
+For the later wide first-screen capture with the real component catalogue,
+see [R249 at exact 40%](../starter-component-catalog/README.md).

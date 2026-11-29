@@ -10,17 +10,18 @@ from pathlib import Path
 ASSET = Path(__file__).resolve().parents[1] / "crates/op-host-desktop/assets/starter-library.op"
 PAGE = "starter-components"
 CATALOG = "starter-catalog"
-PAPER = "#F2F2F2"
+DATA_X, DATA_WIDTH = 44, 696
+FORMS_X, FORMS_WIDTH = 1120, 488
+CATALOG_WIDTH = FORMS_X + FORMS_WIDTH + DATA_X
+PAPER = "#F5F5F5"
 WHITE = "#FFFFFF"
 INK = "#202A35"
 MUTED = "#536272"
 LINE = "#D5DDE3"
 SOFT = "#E8EDF0"
 WASH = "#F8FAFB"
-ACCENT = "#245C7B"
-ACCENT_SOFT = "#DCECF6"
-TEAL = "#245E56"
-TEAL_SOFT = "#DCECE6"
+ACCENT = "#0086F5"
+ACCENT_SOFT = "#DFEEFF"
 AMBER = "#754714"
 AMBER_SOFT = "#F8E9CF"
 
@@ -120,17 +121,22 @@ def section(key, value, y, width):
     return txt(key, value, 0, y, width, 28, weight=690)
 
 
-def column_heading(key, index, value, caption, width):
-    return [
-        txt(f"{key}-index", index, 0, 7, 48, 21, weight=700, color=ACCENT),
-        txt(f"{key}-heading", value, 58, 0, width - 58, 38, weight=720),
-        txt(f"{key}-caption", caption, 0, 60, width, 23, color=MUTED),
-    ]
+def hatched_slot(key, x, y, w, h):
+    lines = []
+    for offset in range(-h + 1, w, 7):
+        left, top = max(offset, 0), max(-offset, 0)
+        run = min(w - left, h - top)
+        lines.append(f"M{left},{top}l{run},{run}")
+    ink = node("path", f"{key}-hatch", "Slot guide strokes", 0, 0, w, h, d=" ".join(lines),
+               closed=False, stroke={"align": "center", "thickness": 1.2, "fill": fill("#D783FF")})
+    wrapper = frame(key, "Editable content slot", x, y, w, h, [ink],
+                    color="#F7EFFE", edge="#D57BFF", radius=12)
+    return dict(wrapper, clipContent=True)
 
 
 def pagination():
     key = "cat-pagination"
-    return frame(key, "Tables / Pagination", 220, 159, 440, 46, [
+    return frame(key, "Tables / Pagination", 0, 103, 440, 46, [
         txt(f"{key}-previous", "‹  Prev", 5, 0, 90, 21, color=MUTED, h=46),
         txt(f"{key}-current", "1", 102, 0, 46, 22, weight=700, color=ACCENT,
             align="center", h=46),
@@ -144,56 +150,53 @@ def pagination():
 
 def table_scaffold():
     key = "cat-table-scaffold"
-    bands = [("Header", 12), ("Row group", 58), ("Footer", 104)]
-    return frame(key, "Tables / Scaffold", 0, 291, 660, 150, [
-        *(txt(f"{key}-label-{i}", label, 28, y + 2, 564, 19, color=MUTED, weight=590)
-          for i, (label, y) in enumerate(bands)),
-        *(rectangle(f"{key}-band-{i}", label, 12, y, 636, 34, bg, 6)
-          for i, ((label, y), bg) in enumerate(zip(bands, [SOFT, WASH, SOFT]))),
-    ], color=WHITE, radius=16, edge=LINE, reusable=True)
+    return frame(key, "Tables / Scaffold", 0, 185, DATA_WIDTH, 300, [
+        hatched_slot(f"{key}-slot", 9, 10, DATA_WIDTH - 18, 280),
+    ], color="#EFEFF0", radius=21, reusable=True)
 
 
 def records_table():
     row = "cat-record-row"
-    columns = [(24, 203), (243, 116), (370, 120), (512, 120)]
+    columns = [(20, 156), (192, 123), (365, 148), (537, 145)]
     name_x, name_width = columns[0]
+    row_h = 41
     headers = [
-        txt(f"cat-table-h-{i}", label, x, 61, w, 18, weight=700, color=MUTED)
+        txt(f"cat-table-h-{i}", label, x, 9, w, 13, weight=510, color=MUTED)
         for i, (label, (x, w)) in enumerate(zip(("RECORD", "STATUS", "OWNER", "UPDATED"), columns))
     ]
-    example = frame(row, "Tables / Record row", 0, 99, 660, 48, [
-        txt(f"{row}-name", "Dock survey", name_x, 0, name_width, 22,
-            weight=610, h=48),
-        txt(f"{row}-status", "Ready", 246, 9, 104, 18, weight=650, color=TEAL,
-            align="center", h=30),
-        rectangle(f"{row}-tag", "Status background", 246, 9, 104, 30, TEAL_SOFT, 15),
-        txt(f"{row}-owner", "Morgan", 370, 0, 120, 21, color=MUTED, h=48),
-        txt(f"{row}-updated", "21 Nov", 512, 0, 120, 21, color=MUTED, h=48),
-        rule(f"{row}-rule", 0, 46, 660),
+    example = frame(row, "Tables / Record row", 0, 35, DATA_WIDTH, row_h, [
+        txt(f"{row}-name", "Dock survey", name_x, 0, name_width, 15,
+            weight=480, h=row_h),
+        txt(f"{row}-status", "Ready", 192, 12, 54, 12, weight=650, color=WHITE,
+            align="center", h=17),
+        rectangle(f"{row}-tag", "Status background", 192, 12, 54, 17, ACCENT, 9),
+        txt(f"{row}-owner", "Morgan", 365, 0, 148, 15, h=row_h),
+        txt(f"{row}-updated", "21 Nov", 537, 0, 145, 15, color=MUTED, h=row_h),
+        rule(f"{row}-rule", 10, row_h - 2, DATA_WIDTH - 20),
     ], reusable=True)
     data = [
-        ("map", "Route map", "Review", "Sam", "20 Nov", AMBER, AMBER_SOFT),
-        ("markers", "Marker inventory", "Ready", "Riley", "19 Nov", TEAL, TEAL_SOFT),
-        ("checklist", "Safety checklist", "Queued", "Jo", "18 Nov", ACCENT, ACCENT_SOFT),
-        ("access", "Access survey", "Ready", "Avery", "17 Nov", TEAL, TEAL_SOFT),
-        ("photos", "Photo batch", "Review", "Casey", "16 Nov", AMBER, AMBER_SOFT),
+        ("map", "Route map", "Review", "Sam", "20 Nov", "#271A05", "#F8A52C"),
+        ("markers", "Marker inventory", "Ready", "Riley", "19 Nov", WHITE, ACCENT),
+        ("checklist", "Safety checklist", "Queued", "Jo", "18 Nov", WHITE, ACCENT),
+        ("access", "Access survey", "Ready", "Avery", "17 Nov", WHITE, ACCENT),
+        ("photos", "Photo batch", "Review", "Casey", "16 Nov", "#271A05", "#F8A52C"),
+        ("signage", "Trail signage", "Ready", "Eli", "15 Nov", WHITE, ACCENT),
     ]
     instances = [
-        ref(f"cat-record-{slug}", name, row, 0, 147 + 48 * i, {
+        ref(f"cat-record-{slug}", name, row, 0, 35 + row_h * (i + 1), {
             f"{row}-name": {"content": name}, f"{row}-owner": {"content": owner},
             f"{row}-updated": {"content": date}, f"{row}-tag": {"fill": fill(bg)},
             f"{row}-status": {"content": status, "fill": fill(ink)},
         })
         for i, (slug, name, status, owner, date, ink, bg) in enumerate(data)
     ]
-    return frame("cat-table", "Tables / Records table", 0, 550, 660, 459, [
-        txt("cat-table-title", "Inventory log", 24, 12, 420, 29, weight=720),
-        txt("cat-table-batch", "NOV / 06", 511, 16, 117, 20, color=MUTED, align="right"),
-        *headers, rectangle("cat-table-header", "Column header band", 0, 55, 660, 44, SOFT),
+    return frame("cat-table", "Tables / Records table", 0, 550, DATA_WIDTH, 380, [
+        *headers,
         example, *instances,
-        txt("cat-table-total", "1–6 of 24", 24, 400, 160, 21, color=MUTED, h=46),
-        ref("cat-table-pager", "Inventory pagination", "cat-pagination", 197, 400),
-    ], color=WHITE, radius=19, edge=LINE, reusable=True)
+        rectangle("cat-table-rows", "Table body", 5, 35, DATA_WIDTH - 10, 7 * row_h, WHITE, 13),
+        txt("cat-table-total", "1–7 of 24", 20, 328, 160, 15, color=MUTED, h=46),
+        ref("cat-table-pager", "Inventory pagination", "cat-pagination", 235, 327),
+    ], color="#EDEDEE", radius=19, reusable=True)
 
 
 def card():
@@ -224,7 +227,7 @@ def surface_set():
             ], color=bg, radius=20, edge=LINE, reusable=True, raised=raised,
         )))
     return variant_set("cat-surface-set", "Surfaces / Treatment variants",
-                       0, 1504, 660, 342, "Treatment", masters, ("label", "caption"))
+                       0, 1442, 660, 342, "Treatment", masters, ("label", "caption"))
 
 
 def action_set():
@@ -247,24 +250,24 @@ def action_set():
 
 
 def data_column():
-    width = 660
-    return frame("cat-data", "01 · Data & surfaces", 44, 244, width, 2570, [
-        *column_heading("cat-data", "01", "Data & surfaces",
-                        "Lists, cards and reusable layout parts.", width),
-        section("cat-pager-caption", "Pagination & footer", 114, width),
-        txt("cat-pager-count", "1–6 of 24 records", 0, 161, 210, 21, color=MUTED, h=44),
+    width = DATA_WIDTH
+    return frame("cat-data", "01 · Data & surfaces", DATA_X, 244, width, 2570, [
+        txt("cat-data-label", "Table footer", 0, 0, width, 13, color=MUTED),
+        txt("cat-pager-count", "1–7 of 24", 15, 30, 210, 15, color=MUTED),
+        txt("cat-pager-caption", "Pagination", 0, 87, width, 13, color=MUTED),
         pagination(),
-        section("cat-scaffold-caption", "Table structure", 248, width), table_scaffold(),
-        section("cat-table-caption", "Table example", 503, width), records_table(),
-        section("cat-card-caption", "Cards", 1071, width),
+        txt("cat-scaffold-caption", "Table container (slot)", 0, 165, width, 13, color=MUTED),
+        table_scaffold(),
+        txt("cat-table-caption", "Table example", 0, 522, width, 13, color=MUTED),
+        records_table(),
+        section("cat-card-caption", "Cards", 1098, width),
         card(),
         ref("cat-card-team", "Record summary / Shared routes", "cat-card", 342, 1133, {
             "cat-card-tag": {"content": "WORKSPACE"},
             "cat-card-title": {"content": "Shared routes"},
             "cat-card-body": {"content": "Three routes in review."},
         }),
-        section("cat-surface-caption", "Surfaces", 1420, width),
-        txt("cat-surface-deck", "Four treatments from one variant family.", 0, 1458, width, 22, color=MUTED),
+        txt("cat-surface-caption", "Surface treatments", 0, 1420, width, 13, color=MUTED),
         surface_set(),
         section("cat-assembly-caption", "Surface in context", 1916, width),
         ref("cat-surface-preview", "Raised surface / Collection intro", "cat-surface-raised", 0, 1975, {
@@ -299,14 +302,14 @@ def field(key, name, label, value, x, y, width, *, hint=None, tail=None, ink=MUT
 
 def stepper():
     key = "cat-stepper"
-    return frame(key, "Forms / Number stepper", 0, 328, 211, 99, [
-        txt(f"{key}-label", "Quantity", 0, 0, 211, 21, weight=640),
-        txt(f"{key}-minus", "−", 0, 37, 49, 22, color=MUTED, align="center", h=50),
-        txt(f"{key}-number", "3", 51, 37, 109, 22, align="center", h=50),
-        txt(f"{key}-plus", "+", 162, 37, 49, 23, weight=650, align="center", h=50),
-        rectangle(f"{key}-minus-rule", "Divider", 48, 44, 2, 36, LINE),
-        rectangle(f"{key}-plus-rule", "Divider", 161, 44, 2, 36, LINE),
-        rectangle(f"{key}-box", "Input outline", 0, 37, 211, 50, WHITE, 11, LINE),
+    return frame(key, "Forms / Number stepper", 0, 0, 270, 74, [
+        txt(f"{key}-label", "Quantity", 0, 0, 270, 16, weight=640),
+        txt(f"{key}-minus", "−", 0, 20, 49, 19, color=MUTED, align="center", h=38),
+        txt(f"{key}-number", "3", 51, 20, 168, 19, h=38),
+        txt(f"{key}-plus", "+", 221, 20, 49, 20, weight=650, align="center", h=38),
+        rectangle(f"{key}-minus-rule", "Divider", 48, 23, 2, 32, LINE),
+        rectangle(f"{key}-plus-rule", "Divider", 220, 23, 2, 32, LINE),
+        rectangle(f"{key}-box", "Input surface", 0, 20, 270, 38, WHITE, 11),
     ], reusable=True)
 
 
@@ -314,7 +317,7 @@ def code_input():
     key = "cat-code"
     digits = ["5", "8", "2", "", "", ""]
     cells = [(i * 78 + (12 if i > 2 else 0), digit) for i, digit in enumerate(digits)]
-    return frame(key, "Forms / Verification code", 0, 626, 488, 106, [
+    return frame(key, "Forms / Verification code", 0, 486, 488, 106, [
         txt(f"{key}-label", "Verification code", 0, 0, 488, 21, weight=640),
         *(txt(f"{key}-digit-{i}", digit, x, 34, 59, 23, weight=680, align="center", h=55)
           for i, (x, digit) in enumerate(cells) if digit),
@@ -326,7 +329,7 @@ def code_input():
 
 def slider():
     key = "cat-slider"
-    return frame(key, "Forms / Slider", 0, 767, 488, 107, [
+    return frame(key, "Forms / Slider", 0, 655, 488, 107, [
         txt(f"{key}-label", "Reminder volume", 0, 0, 388, 21, weight=640),
         txt(f"{key}-value", "64%", 410, 0, 78, 21, weight=650, align="right"),
         rectangle(f"{key}-thumb", "Thumb", 286, 45, 39, 27, WHITE, 13, ACCENT),
@@ -338,15 +341,15 @@ def slider():
 def choice_controls():
     key = "cat-choice"
     mark, mode = f"{key}-mark", f"{key}-switch"
-    return frame(key, "Forms / Choice controls", 0, 982, 488, 202, [
+    return frame(key, "Forms / Choice controls", 0, 820, 488, 370, [
         txt(f"{key}-day", "Daily", 41, 7, 150, 21, h=35),
         dot(f"{key}-picked", 9, 20, 13, ACCENT),
         rectangle(f"{key}-radio-day", "Selected radio", 0, 11, 31, 31, WHITE, 15, ACCENT),
         txt(f"{key}-week", "Weekly", 282, 7, 165, 21, h=35),
         rectangle(f"{key}-radio-week", "Unselected radio", 241, 11, 31, 31, WHITE, 15, LINE),
-        txt(f"{mark}-tick", "✓", 0, 74, 31, 19, color=WHITE, weight=700, align="center", h=31),
-        rectangle(f"{mark}-box", "Checked", 0, 74, 31, 31, ACCENT, 8),
-        txt(f"{mark}-label", "Include archived", 42, 72, 398, 21, h=35),
+        txt(f"{mark}-tick", "✓", 0, 331, 31, 19, color=WHITE, weight=700, align="center", h=31),
+        rectangle(f"{mark}-box", "Checked", 0, 331, 31, 31, ACCENT, 8),
+        txt(f"{mark}-label", "Include archived", 42, 329, 398, 21, h=35),
         txt(f"{mode}-label", "Send reminders", 75, 145, 344, 21, h=35),
         dot(f"{mode}-thumb", 33, 146, 28, WHITE),
         rectangle(f"{mode}-track", "Switch on", 0, 142, 66, 36, ACCENT, 18),
@@ -383,29 +386,27 @@ def modal():
 
 
 def forms_column():
-    width = 488
+    width = FORMS_WIDTH
     caution = alert("cat-alert-caution", "Caution", "Archive this collection?",
                     "It leaves the active inventory.", AMBER, AMBER_SOFT, 0)
     notice = alert("cat-alert-notice", "Notice", "Continue without a draft?",
                    "Unpublished changes stay on this device.", ACCENT, ACCENT_SOFT, 264)
-    return frame("cat-forms", "02 · Fields & dialogs", 748, 244, width, 2810, [
-        *column_heading("cat-forms", "02", "Fields & dialogs", "Inputs, choices and feedback.", width),
-        section("cat-input-caption", "Field specimens", 114, width),
-        field("cat-field", "Text field", "Batch name", "Harbor views", 0, 159, width,
-              hint="Use a recognizable name.", ink=INK),
-        stepper(), field("cat-search", "Search field", "Search", "Find a record", 235, 328, 253),
-        field("cat-select", "Select field", "Region", "Coast", 0, 468, width,
+    return frame("cat-forms", "02 · Fields & dialogs", FORMS_X, 184, width, 2810, [
+        stepper(), field("cat-search", "Search field", "Search", "Find a record", 0, 166, width),
+        field("cat-select", "Select field", "Region", "Coast", 0, 317, width,
               hint="Choose an inventory region.", tail="⌄", ink=INK),
         code_input(), slider(),
-        section("cat-choice-caption", "Choice controls", 916, width), choice_controls(),
-        section("cat-alert-caption", "Alert dialogs", 1238, width),
-        variant_set("cat-alert-set", "Dialogs / Alert variants", 0, 1290, width, 492, "Tone",
+        choice_controls(),
+        field("cat-field", "Text field", "Batch name", "Harbor views", 0, 1200, width,
+              hint="Use a recognizable name.", ink=INK),
+        txt("cat-alert-caption", "Alert dialog", 0, 1350, width, 13, color=MUTED),
+        variant_set("cat-alert-set", "Dialogs / Alert variants", 0, 1370, width, 492, "Tone",
                     [("Caution", caution), ("Notice", notice)], ("title", "body")),
-        ref("cat-alert-review", "Alert / Publish review", "cat-alert-notice", 0, 1818, {
+        ref("cat-alert-review", "Alert / Publish review", "cat-alert-notice", 0, 1886, {
             "cat-alert-notice-title": {"content": "Send the inventory?"},
             "cat-alert-notice-body": {"content": "The field team gets the current version."},
         }),
-        section("cat-modal-caption", "Modal", 2070, width),
+        txt("cat-modal-caption", "Modal", 0, 2114, width, 13, color=MUTED),
         modal(),
         ref("cat-modal-example", "Form modal / Add a route", "cat-modal", 0, 2444, {
             "cat-modal-title": {"content": "Add a route"},
@@ -417,17 +418,18 @@ def forms_column():
 
 
 def catalog():
-    return frame(CATALOG, "OpenPencil Starter / Component catalog", 0, 800, 1280, 3140, [
-        txt("cat-kicker", "OPENPENCIL STARTER   /   DOCUMENT COMPONENTS", 44, 28, 930, 22,
+    intro_width = CATALOG_WIDTH - 2 * DATA_X
+    return frame(CATALOG, "OpenPencil Starter / Component catalog", 0, 800, CATALOG_WIDTH, 3140, [
+        txt("cat-kicker", "OPENPENCIL STARTER   /   DOCUMENT COMPONENTS", DATA_X, 28, 930, 22,
             color=ACCENT, weight=710),
-        txt("cat-title", "Component catalog", 44, 61, 1192, 60, weight=760),
-        txt("cat-subtitle", "Editable patterns for inventory, collection and review.", 44, 144, 1192, 26,
+        txt("cat-title", "Component catalog", DATA_X, 61, intro_width, 60, weight=760),
+        txt("cat-subtitle", "Editable patterns for inventory, collection and review.", DATA_X, 126, intro_width, 26,
             color=MUTED),
-        rule("cat-intro-rule", 44, 205, 1192),
+        rule("cat-intro-rule", DATA_X, 205, intro_width),
         data_column(), forms_column(),
-        rule("cat-end-rule", 44, 3001, 660),
-        txt("cat-outro", "END OF CATALOG", 44, 3020, 440, 18, weight=710, color=ACCENT),
-        txt("cat-outro-note", "Save As to edit or insert document components.", 44, 3060, 660, 23,
+        rule("cat-end-rule", DATA_X, 3001, DATA_WIDTH),
+        txt("cat-outro", "END OF CATALOG", DATA_X, 3020, 440, 18, weight=710, color=ACCENT),
+        txt("cat-outro-note", "Save As to edit or insert document components.", DATA_X, 3060, DATA_WIDTH, 23,
             color=MUTED),
     ])
 
