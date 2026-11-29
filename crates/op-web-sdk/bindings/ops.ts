@@ -649,7 +649,17 @@ maskType?: MaskType | null,
  */
 blendMode?: BlendMode | null, theme: { [key in string]?: string } | null, minWidth: number | null, maxWidth: number | null, minHeight: number | null, maxHeight: number | null, };
 
-export type RadialGradientBody = { cx: number | null, cy: number | null, radius: number | null, stops: Array<GradientStop>, explain: string | null, opacity: number | null, blendMode: BlendMode | null, };
+/**
+ * A unit circle mapped into the node's normalized box by two radius
+ * vectors and a centre. The axes need not be orthogonal or kept in bounds.
+ */
+export type RadialBoxGeometry = { center: [number, number], axes: [[number, number], [number, number]], };
+
+export type RadialGradientBody = { cx: number | null, cy: number | null, radius: number | null,
+/**
+ * When present, supersedes the legacy centre and circular radius.
+ */
+boxGeometry?: RadialBoxGeometry | null, stops: Array<GradientStop>, explain: string | null, opacity: number | null, blendMode: BlendMode | null, };
 
 /**
  * Single-choice radio group. Renders one radio per `option`; the
