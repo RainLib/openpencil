@@ -186,7 +186,11 @@ pub struct SceneShader {
     pub sample_time: Option<f32>,
     pub sksl: String,
     pub uniforms: Vec<SceneShaderUniform>,
+    /// Authored samplers only, in relative declaration order. Asset and
+    /// backdrop discovery use this view. Binding uses `child_slots()`.
     pub textures: Vec<SceneShaderTexture>,
+    /// Paint-time producers, ordered by position in the full child list.
+    pub generated_textures: Vec<SceneGeneratedShaderTexture>,
     pub opacity: f32,
     /// Visible solid colour painted when the backend can't run the
     /// program (first `color` uniform, else mid-gray).
@@ -199,6 +203,54 @@ pub struct SceneShaderTexture {
     pub input: jian_ops_schema::style::ShaderTexture,
     /// Nonzero stable content id for an image source.
     pub image_id: u64,
+}
+
+/// Automatic field sources have no authored texture URL or image-cache ID.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GeneratedShaderInput {
+    /// The fill's own vector geometry, independent of the node's ink.
+    GeometrySdf,
+    /// The composited target subtree's alpha before the receiving effect.
+    SubtreeSdf,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SceneGeneratedShaderTexture {
+    /// Zero-based SkSL child position, counting authored children too.
+    pub position: usize,
+    pub name: String,
+    pub input: GeneratedShaderInput,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum SceneShaderChild<'a> {
+    Authored(&'a SceneShaderTexture),
+    Generated(&'a SceneGeneratedShaderTexture),
+}
+
+impl SceneShader {
+    pub fn has_children(&self) -> bool {
+        !self.textures.is_empty() || !self.generated_textures.is_empty()
+    }
+
+    /// Iterate both input kinds in SkSL declaration order.
+    pub fn child_slots(&self) -> impl Iterator<Item = SceneShaderChild<'_>> {
+        let mut authored = self.textures.iter();
+        let mut generated = self.generated_textures.iter().peekable();
+        (0..self.textures.len() + self.generated_textures.len()).filter_map(move |position| {
+            if generated
+                .peek()
+                .is_some_and(|child| child.position <= position)
+            {
+                generated.next().map(SceneShaderChild::Generated)
+            } else {
+                authored
+                    .next()
+                    .map(SceneShaderChild::Authored)
+                    .or_else(|| generated.next().map(SceneShaderChild::Generated))
+            }
+        })
+    }
 }
 
 /// One stage in the authored execution order of a shader-enabled node.
