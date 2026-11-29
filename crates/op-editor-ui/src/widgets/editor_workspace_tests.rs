@@ -59,6 +59,38 @@ fn measured_wide_geometry_and_nonoverlap_at_narrow_widths() {
 }
 
 #[test]
+fn compact_comments_and_expanded_chat_leave_canvas_and_zoom_reachable() {
+    let mut state = selected_editor();
+    state.editor_ui.enter_chat_tab();
+    let (w, h) = (820.0, 760.0);
+    let origin = geometry::canvas_origin(&state);
+    let camera = state.viewport;
+    let preferred = state.editor_ui.editor_sidebar_width;
+    op_editor_core::comment_ui::toggle_comment_mode(&mut state);
+
+    let regular = EditorWorkspaceLayout::new(&state, w, h);
+    assert_eq!(regular.sidebar.size.x, 300.0);
+    assert_eq!(regular.canvas.size.x, 224.0);
+    let zoom = geometry::status_bar_rect(&state, w, h).unwrap();
+    state.editor_ui.pinned_chat_header.expanded = true;
+    let expanded = EditorWorkspaceLayout::new(&state, w, h);
+    assert!(expanded.sidebar.size.x > regular.sidebar.size.x + 45.0);
+    assert_eq!(geometry::status_bar_rect(&state, w, h), Some(zoom));
+    assert!(expanded.canvas.contains(zoom.origin));
+    assert!(geometry::over_canvas(&state, 500.0, 320.0, w, h));
+    assert_eq!(geometry::canvas_origin(&state), origin);
+    assert_eq!(state.viewport, camera);
+
+    state.editor_ui.pinned_chat_header.expanded = false;
+    op_editor_core::comment_ui::toggle_comment_mode(&mut state);
+    assert_eq!(state.editor_ui.editor_sidebar_width, preferred);
+    assert_eq!(
+        EditorWorkspaceLayout::new(&state, w, h).sidebar.size.x,
+        preferred
+    );
+}
+
+#[test]
 fn compact_inspector_routes_reserve_header_and_fields_without_moving_selection() {
     use crate::accessibility_regions::chrome_control_present;
     use crate::widgets::PropertyPanel;

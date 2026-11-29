@@ -17,6 +17,7 @@ const DEFAULT_INSPECTOR_WIDTH: f32 = 221.0;
 const BASE_INSPECTOR_PREFERENCE: f32 = 228.0;
 // At the measured clamp the tools take 8 + 36 px and leave 12 px trailing.
 const MIN_CANVAS_WIDTH: f32 = 56.0;
+const COMPACT_REVIEW_CANVAS_WIDTH: f32 = 224.0;
 const COMPOSER_MAX_WIDTH: f32 = 639.0;
 const COMPOSER_FLOAT_MARGIN: f32 = 20.0;
 pub(super) const COMPOSER_MIN_SIDE_HEIGHT: f32 = 91.0;
@@ -189,7 +190,8 @@ impl EditorWorkspaceLayout {
             + DEFAULT_INSPECTOR_WIDTH)
             .max(176.0)
             .min(width_limit);
-        let right = if super::comment_sidebar::active(state) {
+        let comments = super::comment_sidebar::active(state);
+        let right = if comments {
             (w - super::comment_sidebar::width(w) - INSET).max(0.0)
         } else if state.inspector_presentation_at(w) == InspectorPresentation::Full {
             (w - inspector_w - INSET).max(0.0)
@@ -198,13 +200,24 @@ impl EditorWorkspaceLayout {
         };
         // Clamp the painted edge, not the user's width. If a full Inspector
         // is present its existing reserve still limits the working band.
+        let reserve = if comments {
+            // The two docks share smaller windows. Keep more than the tool
+            // rail's own width available to the artwork and zoom controls.
+            (right * 0.5)
+                .min(COMPACT_REVIEW_CANVAS_WIDTH)
+                .max(MIN_CANVAS_WIDTH)
+        } else {
+            MIN_CANVAS_WIDTH
+        };
         let mut sidebar_right =
-            (INSET + ui.editor_sidebar_width.max(0.0)).min((right - MIN_CANVAS_WIDTH).max(0.0));
+            (INSET + ui.editor_sidebar_width.max(0.0)).min((right - reserve).max(0.0));
         if chat_expanded(state) {
             // Widen the actual dock and leave a canvas band on its right.
             // Stage geometry and the user's ordinary sidebar width stay fixed.
             let available = (right - INSET * 2.0 - sidebar_right).max(0.0);
-            sidebar_right += (available * 0.75).floor();
+            let zoom_reserve = super::status_bar::status_bar_width(state) + INSET * 2.0 + 1.0;
+            let growth = (right - sidebar_right - zoom_reserve).max(0.0);
+            sidebar_right += (available * 0.75).floor().min(growth);
         }
         (sidebar_right, inspector_w, right)
     }
