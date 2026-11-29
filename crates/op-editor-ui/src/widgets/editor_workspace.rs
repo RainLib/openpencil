@@ -7,11 +7,12 @@ use op_editor_core::{
 
 use super::host_canvas_geometry::motion_timeline_height;
 use super::{AIChatPlaceholder, TOP_BAR_HEIGHT};
-use crate::Rect;
+use crate::{Color, Rect, RenderBackend, Theme};
 
 pub const INSET: f32 = 8.0;
 pub const PANEL_RADIUS: f32 = 20.0;
 pub const INSPECTOR_RADIUS: f32 = 14.0;
+const SIDEBAR_TOP_GAP: f32 = 4.0;
 const DEFAULT_INSPECTOR_WIDTH: f32 = 221.0;
 const BASE_INSPECTOR_PREFERENCE: f32 = 228.0;
 // At the measured clamp the tools take 8 + 36 px and leave 12 px trailing.
@@ -76,6 +77,33 @@ pub fn active(state: &EditorState) -> bool {
 
 pub fn top_bar_rect(width: f32) -> Rect {
     Rect::xywh(0.0, 0.0, width.max(0.0), TOP_BAR_HEIGHT)
+}
+
+pub(super) fn capsule_colors(theme: &Theme) -> (Color, Color) {
+    if theme.background.r < 0.5 {
+        (Color::rgb_u8(24, 24, 27), Color::rgb_u8(49, 49, 54))
+    } else {
+        (theme.popover, theme.border)
+    }
+}
+
+pub(super) fn paint_capsule(backend: &mut dyn RenderBackend, rect: Rect, fill: Color, edge: Color) {
+    let radius = rect.size.min_element() / 2.0;
+    if radius <= 0.5 {
+        return;
+    }
+    backend.fill_round_rect(rect, radius, fill);
+    backend.stroke_round_rect(
+        Rect::xywh(
+            rect.origin.x + 0.5,
+            rect.origin.y + 0.5,
+            rect.size.x - 1.0,
+            rect.size.y - 1.0,
+        ),
+        radius - 0.5,
+        edge,
+        1.0,
+    );
 }
 
 pub fn canvas_composer_rect(state: &EditorState, w: f32, h: f32) -> Option<Rect> {
@@ -238,6 +266,7 @@ impl EditorWorkspaceLayout {
         let h = h.max(0.0);
         let top = TOP_BAR_HEIGHT.min(h);
         let bottom = (h - INSET).max(top);
+        let sidebar_top = (top + SIDEBAR_TOP_GAP).min(bottom);
         let stage = Self::stage(state, w, h);
         let stage_h = stage.size.y;
         let frac = sidebar_fraction(state);
@@ -287,9 +316,9 @@ impl EditorWorkspaceLayout {
             canvas,
             sidebar: Rect::xywh(
                 canvas.origin.x - sidebar_w,
-                top,
+                sidebar_top,
                 sidebar_w,
-                (sidebar_bottom - top).max(0.0),
+                (sidebar_bottom - sidebar_top).max(0.0),
             ),
             inspector: Self::inspector(state, w, h),
             sidebar_open,

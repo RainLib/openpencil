@@ -1,6 +1,7 @@
 //! Paint the same floating bounds and actions used by TopBar hit testing.
 
 use super::{
+    editor_workspace::{capsule_colors, paint_capsule},
     top_bar_geometry::COMMAND_BUTTONS,
     top_bar_title::{FILE_LABEL_SIZE, FILE_STATUS_SIZE},
 };
@@ -19,35 +20,13 @@ const GIFT_PATH: &str = "M4 11h16v10H4z M3 7h18v4H3z M12 7v14 M12 7H7.5a2.5 2.5 
 impl TopBar {
     pub(super) fn paint_chrome(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         let bars = self.workspace_bars(rect);
-        let (surface, line, tab) = match self.theme_mode {
-            ThemeMode::Dark => (
-                Color::rgb_u8(24, 24, 27),
-                Color::rgb_u8(44, 44, 48),
-                Color::rgb_u8(42, 42, 46),
-            ),
-            ThemeMode::Light => (
-                self.theme.popover,
-                self.theme.border,
-                self.theme.row_selected,
-            ),
+        let (surface, line) = capsule_colors(&self.theme);
+        let tab = match self.theme_mode {
+            ThemeMode::Dark => Color::rgb_u8(42, 42, 46),
+            ThemeMode::Light => self.theme.row_selected,
         };
         for panel in [bars.identity, bars.files, bars.commands] {
-            if panel.size.x > 0.0 {
-                let radius = panel.size.x.min(panel.size.y) / 2.0;
-                cx.backend.fill_round_rect(panel, radius, surface);
-                if panel == bars.files {
-                    let outline = Rect::xywh(
-                        panel.origin.x + 0.5,
-                        panel.origin.y + 0.5,
-                        (panel.size.x - 1.0).max(0.0),
-                        panel.size.y - 1.0,
-                    );
-                    if outline.size.x > 0.0 {
-                        cx.backend
-                            .stroke_round_rect(outline, (radius - 0.5).max(0.0), line, 1.0);
-                    }
-                }
-            }
+            paint_capsule(cx.backend, panel, surface, line);
         }
         // macOS draws its real traffic lights over this surface. Only the
         // borderless Windows/Linux hosts paint their functioning replacements.
@@ -61,7 +40,19 @@ impl TopBar {
             self.paint_identity(cx, identity);
         }
         if let Some(home) = self.button_rect(rect, B::Home) {
-            self.paint_action(cx, home, B::Home, Icon::Home);
+            let ink = self.button_ink(cx, home, B::Home);
+            let icon = Rect::xywh(home.origin.x, home.origin.y, ICON_BUTTON, home.size.y);
+            draw_icon(
+                cx.backend,
+                Icon::Home,
+                icon_origin(icon, ICON_SIZE),
+                ICON_SIZE,
+                ink,
+                1.4,
+            );
+            let width = (home.size.x - ICON_BUTTON - 2.0).max(0.0);
+            let label = text_metrics::fit_chrome(cx.backend, self.label_home, width, 12.0);
+            paint_label(cx, home, &label, home.origin.x + ICON_BUTTON, 12.0, ink);
             let divider = self.title_divider_rect(rect);
             if bars.files.contains(divider.origin + divider.size / 2.0) {
                 cx.backend.fill_rect(divider, line);

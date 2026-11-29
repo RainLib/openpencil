@@ -33,9 +33,9 @@ fn workbench_navigation_keeps_tab_hit_regions_fixed_when_the_body_switches() {
         let selection = state.selection.clone();
         let rail = EditorWorkspaceLayout::new(&state, w, h).sidebar;
         let layers = flow::tab_row(&state, rail).unwrap();
-        assert_eq!(layers.row, Rect::xywh(8.0, 52.0, 378.0, 43.0));
-        assert_eq!(layers.layers, Rect::xywh(255.0, 64.0, 29.0, 29.0));
-        assert_eq!(layers.slides, Rect::xywh(285.0, 64.0, 29.0, 29.0));
+        assert_eq!(layers.row, Rect::xywh(8.0, 56.0, 378.0, 43.0));
+        assert_eq!(layers.layers, Rect::xywh(255.0, 68.0, 29.0, 29.0));
+        assert_eq!(layers.slides, Rect::xywh(285.0, 68.0, 29.0, 29.0));
         let row = || SidebarPointerSurface::Tabs(&layers);
         let slides = center(layers.slides);
         assert_eq!(row().hover(&mut state, slides), (true, true));
@@ -71,8 +71,8 @@ fn workbench_navigation_keeps_tab_hit_regions_fixed_when_the_body_switches() {
         let layout = flow::layout(&state, &chips, &LayoutScene::default(), rail, h).unwrap();
         assert_eq!(layout.tabs.layers, layers.layers);
         assert_eq!(layout.tabs.slides, layers.slides);
-        assert_eq!(layout.title, Rect::xywh(8.0, 95.0, 378.0, 48.0));
-        assert_eq!(layout.row_rect(0), Rect::xywh(20.0, 155.0, 354.0, 160.0));
+        assert_eq!(layout.title, Rect::xywh(8.0, 99.0, 378.0, 48.0));
+        assert_eq!(layout.row_rect(0), Rect::xywh(20.0, 159.0, 354.0, 160.0));
         assert_eq!(
             layout.hit(center(layout.actions.present)),
             Some(SlidesPanelTarget::Present)
@@ -100,22 +100,22 @@ fn workbench_navigation_layer_chips_and_hit_bands_keep_separate_insets() {
             content,
             regions.layers_rows_top + panel.metrics.layer_row_height,
         );
-        assert_eq!(root, Rect::xywh(9.0, 149.0, 376.0, 28.0));
-        let root_chip = Rect::xywh(15.0, 149.0, 364.0, 28.0);
-        let child_chip = Rect::xywh(15.0, 177.0, 364.0, 28.0);
+        assert_eq!(root, Rect::xywh(9.0, 153.0, 376.0, 28.0));
+        let root_chip = Rect::xywh(15.0, 153.0, 364.0, 28.0);
+        let child_chip = Rect::xywh(15.0, 181.0, 364.0, 28.0);
         assert_eq!(layer_row_chip(root, panel.metrics), root_chip);
         assert_eq!(layer_row_chip(child, panel.metrics), child_chip);
         let collapse = collapse_target(root, panel.metrics.row_pad_x, 0.0, panel.metrics);
-        assert_eq!(collapse, Rect::xywh(19.0, 149.0, 16.0, 28.0));
+        assert_eq!(collapse, Rect::xywh(19.0, 153.0, 16.0, 28.0));
         assert_eq!(
             panel.hit_test(content, center(collapse)),
             Some(LayerPanelHit::ToggleCollapsed(NodeId::new("stack-a")))
         );
         assert_eq!(
-            panel.hit_test(content, Point2D::new(12.0, 191.0)),
+            panel.hit_test(content, Point2D::new(12.0, 195.0)),
             Some(LayerPanelHit::Layer(nested))
         );
-        assert_eq!(panel.hit_test(content, Point2D::new(150.0, 142.5)), None);
+        assert_eq!(panel.hit_test(content, Point2D::new(150.0, 146.5)), None);
         let palette = SidebarColors::new(&panel.theme);
         let mut backend = CaptureBackend::default();
         panel.paint(
@@ -126,7 +126,7 @@ fn workbench_navigation_layer_chips_and_hit_bands_keep_separate_insets() {
         );
         assert!(backend
             .rect_fills
-            .contains(&(Rect::xywh(8.0, 142.0, 378.0, 1.0), palette.divider)));
+            .contains(&(Rect::xywh(8.0, 146.0, 378.0, 1.0), palette.divider)));
         assert!(backend
             .round_fills
             .contains(&(root_chip, 4.0, palette.row_hover)));

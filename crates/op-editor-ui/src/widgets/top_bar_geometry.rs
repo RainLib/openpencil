@@ -9,6 +9,7 @@ const IDENTITY_WIDTH: f32 = 133.0;
 const IDENTITY_PAD: f32 = 10.0;
 const IDENTITY_LABEL_WIDTH: f32 = 88.0;
 const STRIP_PAD: f32 = 6.0;
+const HOME_BUTTON_WIDTH: f32 = 65.0;
 const COMMANDS_WIDTH: f32 = 222.0;
 const COMMAND_GROUP_GAP: f32 = 6.0;
 const MIN_COMMAND_WIDTH: f32 = 20.0;
@@ -132,8 +133,15 @@ impl TopBar {
         let mut inner = files;
         inner.origin.x += STRIP_PAD;
         inner.size.x = (inner.size.x - 2.0 * STRIP_PAD).max(0.0);
+        // Keep the file extension, dirty state and New reachable in narrow
+        // windows. Home stays a real icon target when its label must yield.
+        let width = if inner.size.x >= 250.0 {
+            HOME_BUTTON_WIDTH
+        } else {
+            ICON_BUTTON
+        };
         within(
-            Self::centered_button(files, inner.origin.x, ICON_BUTTON),
+            Self::centered_button(files, inner.origin.x, width),
             inner,
         )
     }
@@ -144,8 +152,9 @@ impl TopBar {
         inner.origin.x += STRIP_PAD;
         inner.size.x = (inner.size.x - 2.0 * STRIP_PAD).max(0.0);
         // Home owns the leading control if the strip is exceptionally narrow.
-        inner.origin.x += ICON_BUTTON;
-        inner.size.x = (inner.size.x - ICON_BUTTON).max(0.0);
+        let home_width = self.home_button_rect(top).size.x;
+        inner.origin.x += home_width;
+        inner.size.x = (inner.size.x - home_width).max(0.0);
         within(
             Self::centered_button(files, end(inner) - ICON_BUTTON, ICON_BUTTON),
             inner,

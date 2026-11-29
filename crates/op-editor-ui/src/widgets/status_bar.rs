@@ -31,6 +31,7 @@ pub struct StatusBar {
     pub hover: Option<StatusBarButton>,
     pub pressed: Option<StatusBarButton>,
     pub timeline: Option<bool>,
+    workspace_capsule: bool,
     zoom_menu_open: bool,
     zoom_hover_amount: f32,
 }
@@ -88,6 +89,7 @@ impl StatusBar {
             hover: None,
             pressed: None,
             timeline: None,
+            workspace_capsule: false,
             zoom_menu_open: false,
             zoom_hover_amount: 0.0,
         }
@@ -111,6 +113,7 @@ impl StatusBar {
             },
             timeline: super::host_canvas_geometry::motion_timeline_available(state)
                 .then_some(state.editor_ui.motion_timeline.open),
+            workspace_capsule: super::editor_workspace::active(state),
             zoom_menu_open: matches!(
                 state.editor_ui.editor_navigation.view,
                 Some(op_editor_core::toolbar_state::EditorNavigationView::Zoom)
@@ -180,6 +183,16 @@ impl Widget for StatusBar {
 
     fn paint(&self, cx: &mut PaintCx<'_>, rect: Rect) {
         use StatusBarButton::*;
+        if self.workspace_capsule {
+            let (surface, edge) = super::editor_workspace::capsule_colors(&self.theme);
+            let bounds = Rect::xywh(
+                rect.origin.x + rect.size.x - STATUS_BAR_WIDTH,
+                rect.origin.y,
+                STATUS_BAR_WIDTH,
+                rect.size.y,
+            );
+            super::editor_workspace::paint_capsule(cx.backend, bounds, surface, edge);
+        }
         for (button, slot) in self.slots(rect) {
             let active = (button == ZoomMenu && self.zoom_menu_open)
                 || (button == Timeline && self.timeline == Some(true));

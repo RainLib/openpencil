@@ -151,6 +151,7 @@ fn home_paints_a_house_and_title_paints_only_real_edit_status() {
     assert!(clean.svg_strokes.iter().any(|(path, origin, _, _, _)| {
         Icon::Home.paths().contains(&path.as_str()) && *origin == home_glyph_origin
     }));
+    assert!(clean.texts.iter().any(|(label, _)| label == "Home"));
     assert!(clean
         .texts
         .iter()

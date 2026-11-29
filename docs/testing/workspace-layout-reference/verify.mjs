@@ -14,6 +14,7 @@ assert(url&&output&&file&&bundle,'Usage: node verify.mjs LOCAL_URL OUTPUT FIXTUR
 const base=new URL(url).origin;
 assert.equal(new URL(base).hostname,'127.0.0.1');
 const out=resolve(output), initial=await hashFile(file);
+const polished=process.env.OPENPENCIL_VERIFY_POLISHED==='1';
 const wasm=await hashFile(join(bundle,'op_host_web_bg.wasm'));
 await mkdir(out,{recursive:true});
 const flatten=nodes=>nodes.flatMap(n=>[n,...flatten(n.children??[])]);
@@ -95,6 +96,10 @@ function welcomeRows(png) {
 for(const [name,w,h] of [['wide',1280,1130],['compact',820,760]]){
   await withChrome(async b=>{
     const ui=await open(b,base,w,h), r=report.views[name]={size:[w,h,2]};
+    if(polished) {
+      assert.equal((await ui.find(1010)).name,'Chat');
+      assert.equal((await ui.find(1000)).box[1],99,'sidebar starts at 56, tabs take 43');
+    }
     const camera=() => ui.find(43510).then(e=>e.name);
     await b.key('!','Digit1',8);
     await b.stable();
@@ -126,6 +131,17 @@ for(const [name,w,h] of [['wide',1280,1130],['compact',820,760]]){
     r.comments=(await ui.find('Comments','group')).box;
     await ui.find('No comments yet');
     const picture=await photo(b,name+'-chat-comments');
+    if(polished&&name==='wide'){
+      const edge=([red,green,blue])=>red>=46&&red<=51&&green===red&&blue-red===5;
+      const countTop=x=>count(picture,[(x-20)*2,14,(x+20)*2,17],edge);
+      r.outlinePixels=[74,570,1160].map(countTop);
+      assert(r.outlinePixels.every(n=>n>30),'all three top capsules have a visible edge');
+      assert(!edge(picture.pixel(145*2,14)),'capsule gap has no border');
+      const [x,y,width]= (await ui.find(6000)).box;
+      const center=x+width-56;
+      r.zoomOutlinePixels=count(picture,[(center-20)*2,y*2,(center+20)*2,y*2+3],edge);
+      assert(r.zoomOutlinePixels>30,'zoom pill has its own visible edge');
+    }
     r.blueCanvasSamples=count(picture,[444*2,140*2,(r.comments[0]-8)*2,(h-95)*2],
       ([red,green,blue])=>red<60&&green>=110&&green<155&&blue>=237);
     if(name==='wide'){

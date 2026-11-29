@@ -125,6 +125,7 @@ pub struct TopBar {
     /// Sanitized collaboration status and epoch-local participant avatars.
     pub collab: CollabTopBarModel,
     pub theme: Theme,
+    pub label_home: &'static str,
     pub label_edited: &'static str,
     pub label_agents_and_mcp: &'static str,
     pub label_agent_singular: &'static str,
@@ -193,6 +194,7 @@ impl TopBar {
             mcp_count: 0,
             collab: CollabTopBarModel::default(),
             theme: Theme::dark(),
+            label_home: "Home",
             label_edited: "",
             label_agents_and_mcp: "Agents & MCP",
             label_agent_singular: "agent",
@@ -251,6 +253,7 @@ impl TopBar {
             mcp_count,
             collab: CollabTopBarModel::for_editor_ui(ui),
             theme: theme_for(ui),
+            label_home: translate(ui, "topbar.home"),
             label_edited: translate(ui, "topbar.edited"),
             label_agents_and_mcp: if ui.embed == op_editor_core::EmbedHost::VsCode {
                 translate(ui, "topbar.mcp")

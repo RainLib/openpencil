@@ -71,3 +71,33 @@ Open differences include simultaneous document tabs, linked `.lib.pen`
 libraries, drag placement and a grouped variant-axis picker. The Web
 host intentionally has no simulated window controls. The newest Web
 layout does not establish native window and OS-gesture parity.
+
+## R158 polished view
+
+[Local preview on 4328](http://127.0.0.1:4328/) resolves a visibility
+problem in the earlier captures. On a dark canvas the end capsules
+previously shared the background color with no visible boundary. The
+three edges and the independent zoom control now keep their outlines.
+The left dock starts at y 56, Chat uses its translated label, and Home
+has a label when the file strip has room.
+
+The exact served build is
+`d5ee02c4e15e6763bce358884b36268b716f65d9a01f34cf0be517a097b09e68`,
+6,287,770 gzip bytes with zero `env.*` imports. The wide replay sampled
+all four outline edges and the transparent header gap. Home, Goodies,
+the sidebar toggle and New were exercised again. Components and
+Comments passed their saved-document and cold-open replays again on
+this same build. 2,261 shared widget unit tests, 14 targeted Native
+host tests and the desktop New persistence test passed. Rust reused
+the coordinator's existing target. Earlier preview binaries and
+documents were not replaced.
+
+[Polished screenshot](polished-workspace.png) ·
+[Polished Components screenshot](polished-components.png) ·
+[Layout receipt](polished-layout-receipt.json) ·
+[Linked-instance receipt](polished-assets-receipt.json).
+
+A real read-only studio is distinct from the editable sample.
+[Pen toolbar evidence](pen-toolbar-mode.md) explains why its controls
+were fewer. [The library-file reference](linked-library-reference.md)
+records where the real external-link workflow still differs.

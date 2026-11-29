@@ -22,7 +22,7 @@ fn measured_wide_geometry_and_nonoverlap_at_narrow_widths() {
         .unwrap()
         .rect(&AIChatPlaceholder::from_editor(&state));
     assert_eq!(wide.stage, Rect::xywh(0.0, 0.0, 1298.0, 1029.0));
-    assert_eq!(wide.sidebar, Rect::xywh(8.0, 52.0, 378.0, 870.0));
+    assert_eq!(wide.sidebar, Rect::xywh(8.0, 56.0, 378.0, 866.0));
     assert_eq!(composer, Rect::xywh(8.0, 930.0, 378.0, 91.0));
     assert_eq!(wide.inspector.origin, Point2D::new(1069.0, 52.0));
     assert_eq!(wide.inspector.size.x, 221.0);

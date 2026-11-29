@@ -66,7 +66,7 @@ pub fn tooltip_for(ui: &EditorUiState, button: TopBarButton) -> TopBarTooltip {
         ),
         TopBarButton::ToggleFileMenu => (translate(ui, "tooltip.topbar.file"), None),
         TopBarButton::OpenImportMenu => (translate(ui, "tooltip.topbar.import"), None),
-        TopBarButton::Home => (translate(ui, "fileMenu.home"), None),
+        TopBarButton::Home => (translate(ui, "topbar.home"), None),
         TopBarButton::FileTitle => (translate(ui, "common.untitled"), None),
         TopBarButton::NewFile => (translate(ui, "fileMenu.newFile"), None),
         TopBarButton::ToggleTheme => (

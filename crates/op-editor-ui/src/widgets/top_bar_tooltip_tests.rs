@@ -202,11 +202,11 @@ fn every_open_surface_suppresses_exactly_its_own_button() {
 }
 
 #[test]
-fn home_button_tooltip_reuses_file_menu_home_label() {
+fn home_button_tooltip_names_home_instead_of_the_drafting_table() {
     let ui = EditorUiState::default();
     assert_eq!(
         top_bar_tooltip::tooltip_for(&ui, TopBarButton::Home).label,
-        translate(&ui, "fileMenu.home"),
+        translate(&ui, "topbar.home"),
     );
 }
 
