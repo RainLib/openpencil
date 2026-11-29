@@ -1,10 +1,10 @@
-//! Concurrent driver for side-by-side design directions ("variants").
+//! Driver for side-by-side design directions ("variants").
 //!
-//! Each direction is a complete, ordinary [`Orchestrator::run`] — planning,
+//! Each independent direction is a complete [`Orchestrator::run`] — planning,
 //! scaffold, sub-agents, cleanup, validation — so every model tier goes
-//! through the same pipeline a single design does (weak models included:
-//! there is no separate raw path for variants). What this module adds is
-//! the fan-out around it:
+//! through the same pipeline a single design does. Sequential exploration
+//! uses that pipeline for its first successful board, then edits a private
+//! copy of the last committed result in the user-selected mode.
 //!
 //! - **Isolation.** Every direction runs against its own private
 //!   [`EditorState`] (a [`LocalVariantSink`]), never the live document:
@@ -34,6 +34,7 @@ use futures::future::{select, Either};
 use futures::stream::{FuturesUnordered, StreamExt};
 use jian_ops_schema::node::PenNode;
 use op_editor_core::agent_team::{TeamKind, TeamOutcome, TeamUpdate};
+use op_editor_core::chat::IterationMode;
 use op_editor_core::{EditorCommand, EditorState, NodeId, PenNodeExt, WorkspaceVariant};
 
 use crate::agent_identity::assign_agent_identities;
@@ -49,6 +50,9 @@ use crate::variants::{
     translate_roots, variant_request, variant_roots_for_merge, VariantPlan, VARIANT_GAP,
 };
 
+#[path = "variants_iteration.rs"]
+mod iteration;
+
 /// One direction, ready to run: its plan, its request and the private
 /// document it builds into.
 #[derive(Debug, Clone)]
@@ -58,6 +62,7 @@ pub struct VariantJob {
     pub brief: String,
     pub request: DesignRequest,
     pub state: EditorState,
+    iteration: Option<iteration::Iteration>,
 }
 
 /// What a direction's run hands back: its private document plus the
@@ -68,7 +73,16 @@ pub type VariantResult = Result<(EditorState, RunSummary), OrchestratorError>;
 pub enum VariantSchedule {
     #[default]
     Parallel,
-    Sequential,
+    Sequential(IterationMode),
+}
+
+impl VariantSchedule {
+    pub const fn iteration_mode(self) -> Option<IterationMode> {
+        match self {
+            Self::Parallel => None,
+            Self::Sequential(mode) => Some(mode),
+        }
+    }
 }
 
 /// A direction's progress channel. Cheap to clone; events are forwarded
@@ -141,6 +155,7 @@ pub fn variant_jobs(
             brief: base.prompt.clone(),
             request: variant_request(base, plan, plans.len()),
             state: blank.clone(),
+            iteration: None,
         })
         .collect()
 }
@@ -154,6 +169,9 @@ pub async fn run_variant_job(
     abort: &AbortFlag,
     providers: &ValidationProviders<'_>,
 ) -> VariantResult {
+    if let Some(step) = job.iteration {
+        return iteration::run(job, step, tap, llm, abort).await;
+    }
     let mut sink = LocalVariantSink { state: job.state };
     let mut on_progress = |event: Progress| tap.emit(event);
     // No shared canvas indicator may reference private staging ids.
@@ -226,9 +244,16 @@ pub async fn run_routed_design_variants(
     let mut jobs = variant_jobs(request, plans, base_state);
     let backend = |index| backends.get(index).and_then(Option::as_ref);
     for job in &mut jobs {
-        if schedule == VariantSchedule::Sequential {
+        if schedule.iteration_mode().is_some() {
             // Do not turn a serial direction into parallel screen groups.
             job.request.concurrency = 1;
+            if schedule.iteration_mode() == Some(IterationMode::Layout) {
+                if let Some(base) = plans.first() {
+                    job.plan.style_guide.clone_from(&base.style_guide);
+                    job.plan.style_label.clone_from(&base.style_label);
+                    job.request.pinned_style_guide = Some(base.style_guide.clone());
+                }
+            }
         }
         if let Some(target) = backend(job.plan.index) {
             job.request.model = Some(target.model.to_owned());
@@ -352,7 +377,8 @@ where
 
     let (tx, mut rx) = mpsc::unbounded::<(usize, Progress)>();
     let mut running = FuturesUnordered::new();
-    let serial = schedule == VariantSchedule::Sequential;
+    let iteration_mode = schedule.iteration_mode();
+    let serial = iteration_mode.is_some();
     let start = |slot: usize, job: VariantJob, tap: VariantTap| {
         let member = &members[slot];
         let run_one = &run_one;
@@ -399,14 +425,22 @@ where
     let mut landed: Vec<WorkspaceVariant> = Vec::new();
     let mut summaries: Vec<(usize, RunSummary)> = Vec::new();
     let mut errors: Vec<OrchestratorError> = Vec::new();
+    let mut predecessor: Option<(usize, EditorState)> = None;
 
     while !running.is_empty() || !queued.is_empty() {
         if running.is_empty() {
-            let (slot, job, tap) = queued.pop_front().expect("a pending direction");
+            let (slot, mut job, tap) = queued.pop_front().expect("a pending direction");
             if !tap.abort.is_set() {
                 // Deliver the boundary before a provider is polled. The
                 // sink for progress can synchronously stop a disconnected turn.
                 on_progress(members[slot].progress(TeamUpdate::Started));
+                if let (Some(mode), Some((previous, design))) = (iteration_mode, &predecessor) {
+                    job.state = design.clone();
+                    job.iteration = Some(iteration::Iteration {
+                        predecessor: *previous,
+                        mode,
+                    });
+                }
             }
             running.push(start(slot, job, tap));
         }
@@ -445,8 +479,8 @@ where
                 sink,
                 abort: member_abort,
             };
-            merge_variant(&mut guarded, plan, &state)
-                .map(|variant| {
+            land_variant(&mut guarded, plan, &state, serial)
+                .map(|(variant, roots_for_next)| {
                     if let (Some(epoch), Some(before)) = (indicator_epoch, before) {
                         for id in &variant.root_ids {
                             op_editor_core::agent_indicators::add_frame(
@@ -462,6 +496,9 @@ where
                             Some(epoch),
                             reveal_now_millis(),
                         );
+                    }
+                    if let Some(roots) = roots_for_next {
+                        predecessor = Some((index, iteration::committed_copy(state, roots)));
                     }
                     (variant, summary)
                 })
@@ -550,10 +587,22 @@ pub fn merge_variant(
     plan: &VariantPlan,
     state: &EditorState,
 ) -> Option<WorkspaceVariant> {
+    land_variant(sink, plan, state, false).map(|(variant, _)| variant)
+}
+
+fn land_variant(
+    sink: &mut dyn DocSink,
+    plan: &VariantPlan,
+    state: &EditorState,
+    keep_seed: bool,
+) -> Option<(WorkspaceVariant, Option<Vec<PenNode>>)> {
     let mut roots = variant_roots_for_merge(state);
     if roots.is_empty() {
         return None;
     }
+    // Capture exactly the prepared canvas content, without the live board
+    // prefix or positioning. Installing the seed waits for the guarded write.
+    let seed = keep_seed.then(|| roots.clone());
     let prefix = plan.name_prefix();
     prefix_root_names(&mut roots, &prefix);
     let (min_x, min_y, _, _) = roots_bounds(&roots)?;
@@ -566,7 +615,7 @@ pub fn merge_variant(
     if root_ids.is_empty() {
         return None;
     }
-    Some(WorkspaceVariant {
+    let variant = WorkspaceVariant {
         index: plan.index,
         name: plan.name.clone(),
         style_guide: plan.style_guide.clone(),
@@ -575,7 +624,8 @@ pub fn merge_variant(
         root_ids,
         variables: state.doc.variables.clone(),
         themes: state.doc.themes.clone(),
-    })
+    };
+    Some((variant, seed))
 }
 
 /// Re-flow the landed directions into slot order once all settled —

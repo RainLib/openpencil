@@ -44,6 +44,33 @@ fn standard_body_with_credential_at(api_key: &str, base_url: &str) -> String {
 }
 
 #[test]
+fn variation_mode_is_typed_and_only_applies_to_sequential_routes() {
+    use op_editor_core::{chat::IterationMode, LaunchRoute};
+
+    let mut body = serde_json::json!({
+        "model": "test-model", "user": "Design a dashboard",
+        "launchRoute": "sequentialVariants", "variantCount": 6,
+    });
+    let parse = |body: &serde_json::Value| parse_standard_turn_body(&body.to_string());
+    let parsed = parse(&body).unwrap();
+    assert_eq!(parsed.launch_route, LaunchRoute::SequentialVariants(6));
+    assert_eq!(parsed.iteration_mode, IterationMode::Layout);
+    for (value, mode) in [
+        ("style", IterationMode::Style),
+        ("creative", IterationMode::Creative),
+    ] {
+        body["iterationMode"] = value.into();
+        assert_eq!(parse(&body).unwrap().iteration_mode, mode);
+    }
+    body["iterationMode"] = "whatever".into();
+    assert!(parse(&body).is_none());
+    body["launchRoute"] = "variants".into();
+    let parsed = parse(&body).unwrap();
+    assert_eq!(parsed.launch_route, LaunchRoute::Variants(6));
+    assert_eq!(parsed.iteration_mode, IterationMode::Layout);
+}
+
+#[test]
 fn transient_credential_is_applied_only_to_the_turn_snapshot() {
     let body = standard_body_with_credential("sk-transient");
     let req = parse_standard_turn_body(&body).expect("request parses");
@@ -248,6 +275,7 @@ fn stream_chat_route_passes_history_and_attachments_to_provider() {
         attachments: attachments.clone(),
         transient_builtin: None,
         launch_route: op_editor_core::LaunchRoute::Auto,
+        iteration_mode: Default::default(),
         variant_models: Vec::new(),
         locale: None,
     };

@@ -368,11 +368,7 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
             ChatClickStep::Dirty
         }
         AIChatHit::SetParallelAgents(n) => {
-            let separate =
-                state.chat.team_build_separate && !state.editor_ui.home.variants_unavailable;
-            if (separate && (2..=u32::from(op_editor_core::MAX_VARIANT_COUNT)).contains(&n))
-                || (!separate && (1..=6).contains(&n))
-            {
+            if (1..=u32::from(op_editor_core::MAX_VARIANT_COUNT)).contains(&n) {
                 state.set_agent_team_size(n);
             }
             ChatClickStep::Dirty
@@ -385,7 +381,7 @@ pub fn apply_chat_hit(state: &mut EditorState, hit: AIChatHit, now_ms: u64) -> C
                         state
                             .chat
                             .agent_team_size
-                            .clamp(2, op_editor_core::MAX_VARIANT_COUNT.into()),
+                            .clamp(1, op_editor_core::MAX_VARIANT_COUNT.into()),
                     );
                 }
             }

@@ -92,20 +92,20 @@ fn root(backend: &mut dyn RenderBackend, state: &EditorState, layout: &RunLayout
     for row in &layout.rows {
         root_row(&mut cx, state, theme, *row);
     }
+    let explore = layout.find(Control::Explore);
+    let ey = explore.map_or(y, |row| row.rect.origin.y - 150.0 * d);
     cx.backend.stroke_line(
-        Point2D::new(x, y + 132.5 * d),
-        Point2D::new(x + w, y + 132.5 * d),
+        Point2D::new(x, ey + 132.5 * d),
+        Point2D::new(x + w, ey + 132.5 * d),
         theme.input,
         1.0,
     );
-    let span = layout
-        .find(Control::Explore)
-        .map_or(w, |r| (r.rect.origin.x - x - 6.0).max(0.0));
+    let span = explore.map_or(w, |r| (r.rect.origin.x - x - 6.0).max(0.0));
     heading(
         &mut cx,
         tr(state, "ai.team.sequential"),
         theme.foreground,
-        Point2D::new(x, y + 156.0 * d),
+        Point2D::new(x, ey + 156.0 * d),
         span,
     );
     let count = state.chat.sequential_exploration_count();
@@ -114,46 +114,22 @@ fn root(backend: &mut dyn RenderBackend, state: &EditorState, layout: &RunLayout
     } else {
         super::exploration_allowed(state, 2)
     };
-    if !available {
-        label(
-            &mut cx,
-            tr(state, "ai.team.sequentialUnavailable"),
-            11.0,
-            theme.muted_foreground,
-            x,
-            y + 175.5 * d,
-            w,
-        );
-    }
-    let chip_w = (w - 8.0) / 3.0;
-    for (i, key) in [
-        "textLayout.title",
-        "ai.team.exploreStyle",
-        "ai.team.exploreCreative",
-    ]
-    .iter()
-    .enumerate()
-    {
-        let chip = Rect::xywh(
-            x + i as f32 * (chip_w + 4.0),
-            y + 188.0 * d,
-            chip_w,
-            27.5 * d,
-        );
-        cx.backend.stroke_round_rect(chip, 8.0, theme.input, 1.0);
-        center(&mut cx, tr(state, key), 11.0, theme.muted_foreground, chip);
-    }
-    if layout.find(Control::Version(0)).is_some() {
-        label(
-            &mut cx,
-            tr(state, "ai.team.versionModels"),
-            12.0,
-            theme.foreground,
-            x,
-            y + 246.0 * d,
-            (w - 103.0).max(0.0),
-        );
-    }
+    label(
+        &mut cx,
+        tr(
+            state,
+            if available {
+                "ai.team.explorationHint"
+            } else {
+                "ai.team.sequentialUnavailable"
+            },
+        ),
+        11.0,
+        theme.muted_foreground,
+        x,
+        ey + 175.5 * d,
+        span,
+    );
     cx.backend.restore();
 }
 
@@ -173,20 +149,28 @@ fn root_row(cx: &mut PaintCx<'_>, state: &EditorState, theme: &Theme, row: Row) 
     let run = &state.editor_ui.run_settings;
     let has_child = run.child.is_some_and(|c| c.kind.opener() == control);
     let current = whole_versions(state);
-    let selected = state.chat.sequential_exploration_count() == 0
-        && match control {
+    let selected = match control {
+        Control::Iteration(mode) => enabled && state.chat.iteration_mode == mode,
+        _ if state.chat.sequential_exploration_count() != 0 => false,
+        _ => match control {
             Control::Count(n) => n == state.chat.agent_team_size,
             Control::SplitScreens => !current,
             Control::WholeVersions => current,
             _ => false,
-        };
+        },
+    };
     let color = if enabled {
         theme.foreground
     } else {
         theme.muted_foreground.with_alpha(0.65)
     };
-    let combobox = matches!(control, Control::Explore | Control::Version(_));
-    if selected || (enabled && run.hover == Some(control)) || has_child || combobox {
+    let model_row = matches!(control, Control::Version(_));
+    let hovered = enabled && run.hover == Some(control);
+    if selected
+        || hovered
+        || has_child
+        || matches!(control, Control::Explore | Control::ResetModels)
+    {
         cx.backend.fill_round_rect(
             rect,
             8.0,
@@ -199,16 +183,18 @@ fn root_row(cx: &mut PaintCx<'_>, state: &EditorState, theme: &Theme, row: Row) 
             },
         );
     }
-    cx.backend.stroke_round_rect(
-        rect,
-        8.0,
-        if selected {
-            theme.muted
-        } else {
-            theme.border.with_alpha(if enabled { 1.0 } else { 0.55 })
-        },
-        1.0,
-    );
+    if !model_row {
+        cx.backend.stroke_round_rect(
+            rect,
+            8.0,
+            if selected {
+                theme.muted
+            } else {
+                theme.border.with_alpha(if enabled { 1.0 } else { 0.55 })
+            },
+            1.0,
+        );
+    }
     let mid = rect.origin + rect.size * 0.5;
     match control {
         Control::Count(n) => {
@@ -289,7 +275,9 @@ fn root_row(cx: &mut PaintCx<'_>, state: &EditorState, theme: &Theme, row: Row) 
                 mid.y + 4.0,
                 rect.size.x - 25.0,
             );
-            if rect.size.x > 24.0 {
+            if rect.size.x > 24.0
+                && (!model_row || hovered || has_child || run.focus == Some(control))
+            {
                 draw_icon(
                     cx.backend,
                     Icon::ChevronDown,
@@ -300,7 +288,18 @@ fn root_row(cx: &mut PaintCx<'_>, state: &EditorState, theme: &Theme, row: Row) 
                 );
             }
         }
-        Control::ResetModels => center(cx, tr(state, "ai.team.resetShort"), 10.0, color, rect),
+        Control::ResetModels => {
+            label(
+                cx,
+                tr(state, "ai.team.resetVersionModels"),
+                11.0,
+                color,
+                rect.origin.x + 8.0,
+                mid.y + 4.0,
+                (rect.size.x - 16.0).max(0.0),
+            );
+        }
+        Control::Iteration(mode) => center(cx, tr(state, mode.key()), 11.0, color, rect),
         _ => {}
     }
     if run.keyboard_focus && run.focus == Some(control) {
@@ -336,7 +335,9 @@ fn menu(
     {
         let center_y = rect.origin.y + rect.size.y * 0.5;
         let marked = match control {
-            Control::ExploreOption(n) => n == state.chat.sequential_exploration_count(),
+            Control::ExploreOption(n) => {
+                n == state.chat.sequential_exploration_count().saturating_sub(1)
+            }
             Control::Model(index) => selected == Some(index),
             _ => false,
         };

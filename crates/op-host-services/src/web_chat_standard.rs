@@ -79,6 +79,7 @@ pub struct WebStandardTurnRequest {
     transient_builtin: Option<BuiltinAgentConfig>,
     /// Browser-pinned route (Studio Home / draft refine); `Auto` classifies as before.
     launch_route: op_editor_core::LaunchRoute,
+    iteration_mode: op_editor_core::chat::IterationMode,
     variant_models: Vec<Option<BuiltinVariantModel>>,
     /// The browser's UI locale (`"locale"`, BCP-47): a variants run stamps
     /// localized direction names (`方案 A`) on the boards it lands.
@@ -124,6 +125,14 @@ pub fn parse_standard_turn_body(body: &str) -> Option<WebStandardTurnRequest> {
         Some(value) => Some(crate::web_credentials::parse_transient_builtin(value)?),
     };
     let launch_route = parse_launch_route(obj);
+    let iteration_mode = if launch_route.is_sequential_variants() {
+        match obj.get("iterationMode") {
+            None => Default::default(),
+            Some(value) => serde_json::from_value(value.clone()).ok()?,
+        }
+    } else {
+        Default::default()
+    };
     let variant_models = variant_models::parse(obj.get("variantModels"), launch_route)?;
     let locale = obj
         .get("locale")
@@ -132,6 +141,7 @@ pub fn parse_standard_turn_body(body: &str) -> Option<WebStandardTurnRequest> {
     Some(WebStandardTurnRequest {
         ai,
         launch_route,
+        iteration_mode,
         variant_models,
         locale,
         document_json,
@@ -367,7 +377,10 @@ pub fn stream_standard_turn<W: Write>(
             count,
             locale: req.locale.unwrap_or(snapshot.editor_ui.locale),
             models,
-            sequential: req.launch_route.is_sequential_variants(),
+            iteration_mode: req
+                .launch_route
+                .is_sequential_variants()
+                .then_some(req.iteration_mode),
         };
         return variants::stream_variants_route(out, run, snapshot, provider, target);
     }

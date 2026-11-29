@@ -13,7 +13,49 @@ import time
 AZURE = "r14-azure"
 EMBER = "r14-ember"
 BRIEF = "Design one 390×844 mobile dashboard for a neighborhood library"
-CASES = ("serial", "queued", "cancel", "parallel")
+CASES = ("serial", "queued", "cancel", "parallel", "layout", "style", "creative",
+         "skip", "failed", "five", "six")
+
+
+def lineage_from_prompt(prompt):
+    match = re.search(r"Variation ([A-F]), predecessor ([A-F]) \(the last committed result\)", prompt)
+    if not match:
+        return None
+    mode = re.search(r"Iteration mode: (layout|style|creative)\.", prompt).group(1)
+    roots, _ = json.JSONDecoder().raw_decode(prompt.split("Predecessor layers (editable IDs):\n", 1)[1])
+    return match[1], match[2], mode, roots
+
+
+def find_named(nodes, name):
+    for node in nodes:
+        if node.get("name") == name:
+            return node
+        child = find_named(node.get("children", []), name)
+        if child:
+            return child
+    return None
+
+
+def iteration_reply(lineage, planner, family, case, title, color):
+    slot, _, mode, roots = lineage
+    if planner:
+        return json.dumps({"summary": f"Edit the inherited Library Overview using {mode}",
+                           "inspiration": "museum wayfinding" if mode == "creative" else None})
+    section = find_named(roots, "Library Overview")
+    assert section and section["id"], roots
+    if case == "failed" and slot == "B":
+        return f'D({json.dumps(roots[0]["id"])});'
+    if mode == "layout":
+        node = section
+        fields = {"gap": 31 + (ord(slot) - 65) * 7}
+    elif mode == "style":
+        node = section
+        fields = {"fill": "#E18966" if slot == "B" else color}
+    else:
+        node = find_named(roots, "Title")
+        fields = {"content": f"{title} {case} {slot}" if family == "14"
+                  else f'{node["content"]} → exhibit {slot}'}
+    return f'U({json.dumps(node["id"])}, {json.dumps(fields)});'
 
 
 class Trace:
@@ -75,20 +117,25 @@ def server_for(trace, model, title, color, observe=None):
             size = int(self.headers["Content-Length"])
             body = json.loads(self.rfile.read(size))
             prompt = "\n".join(m.get("content","") for m in body["messages"] if isinstance(m.get("content"), str))
-            label = re.search(r"R14-(serial|queued|cancel|parallel)\b", prompt)
-            direction = re.search(r"This is ONE independent design direction \(Direction ([A-D])\)", prompt)
-            if self.path != "/v1/chat/completions" or body["model"] != model or not label or not direction:
+            label = re.search(r"R(14|269)-([a-z]+)\b", prompt)
+            direction = re.search(r"This is ONE independent design direction \(Direction ([A-F])\)", prompt)
+            lineage = lineage_from_prompt(prompt)
+            if (self.path != "/v1/chat/completions" or body["model"] != model or not label
+                    or label[2] not in CASES or not (direction or lineage)):
                 self.send_error(400, "Unexpected local fixture request")
                 return
-            case, slot = label[1], direction[1]
-            planner = "PLAN OUTPUT SHAPE" in prompt
+            family, case = label[1], label[2]
+            slot = lineage[0] if lineage else direction[1]
+            planner = "PLAN OUTPUT SHAPE" in prompt or "Plan one variation of the editable predecessor" in prompt
             if observe is not None:
                 observe(case, slot, model, "planner" if planner else "generator", prompt)
             req = trace.start(case, slot, model, "planner" if planner else "generator")
             outcome = "response-complete"
             self.close_connection = True
             try:
-                if planner:
+                if lineage:
+                    text = iteration_reply(lineage, planner, family, case, title, color)
+                elif planner:
                     text = json.dumps({
                         "rootFrame":{"id":"root", "name":"Library", "width":390, "height":844,
                                      "layout":"vertical", "fill":[{"type":"solid","color":"#FFFFFF"}]},

@@ -2,7 +2,7 @@
 
 use accesskit::{Action, Node, NodeId, Role, Toggled, TreeUpdate};
 use op_editor_core::editor_ui_state::run_settings::{RunChildKind, RunControl as Control};
-use op_editor_core::EditorState;
+use op_editor_core::{chat::IterationMode, EditorState, MAX_VARIANT_COUNT};
 
 use super::layout::{self, Row};
 use super::{
@@ -23,6 +23,7 @@ const EXPLORE: u64 = 43_022;
 const RESET: u64 = 43_023;
 const EXPLORE_OPTIONS: u64 = 43_030;
 const VERSION: u64 = 43_040;
+const ITERATION: u64 = 43_050;
 const MODEL: u64 = 44_000;
 const LAST: u64 = MODEL + 20_000;
 
@@ -35,6 +36,7 @@ pub fn control_id(control: Control) -> u64 {
         Control::WholeVersions => VERSIONS,
         Control::Explore => EXPLORE,
         Control::ExploreOption(n) => EXPLORE_OPTIONS + u64::from(n),
+        Control::Iteration(mode) => ITERATION + mode.index() as u64,
         Control::Version(slot) => VERSION + slot as u64,
         Control::ResetModels => RESET,
         Control::Model(index) => MODEL + index as u64,
@@ -49,10 +51,15 @@ fn target(id: u64) -> Option<Control> {
         SPLIT => Control::SplitScreens,
         VERSIONS => Control::WholeVersions,
         EXPLORE => Control::Explore,
-        n if (EXPLORE_OPTIONS..EXPLORE_OPTIONS + 6).contains(&n) => {
+        n if (EXPLORE_OPTIONS..EXPLORE_OPTIONS + u64::from(MAX_VARIANT_COUNT)).contains(&n) => {
             Control::ExploreOption((n - EXPLORE_OPTIONS) as u8)
         }
-        n if (VERSION..VERSION + 4).contains(&n) => Control::Version((n - VERSION) as usize),
+        n if (VERSION..VERSION + u64::from(MAX_VARIANT_COUNT)).contains(&n) => {
+            Control::Version((n - VERSION) as usize)
+        }
+        n if (ITERATION..ITERATION + 3).contains(&n) => {
+            Control::Iteration(IterationMode::ALL[(n - ITERATION) as usize])
+        }
         RESET => Control::ResetModels,
         n if (MODEL..LAST).contains(&n) => Control::Model((n - MODEL) as usize),
         _ => return None,
@@ -93,6 +100,7 @@ fn control(state: &EditorState, row: Row, projected: Rect, child: Option<RunChil
         ),
         Control::ExploreOption(0) => (Role::ListBoxOption, tr(state, "ai.team.off").into()),
         Control::ExploreOption(n) => (Role::ListBoxOption, n.to_string()),
+        Control::Iteration(mode) => (Role::Button, tr(state, mode.key()).into()),
         Control::Version(slot) => (
             Role::ComboBox,
             format!(
@@ -153,8 +161,12 @@ fn control(state: &EditorState, row: Row, projected: Rect, child: Option<RunChil
             None
         }
         Control::ExploreOption(index) => {
-            n.set_selected(index == state.chat.sequential_exploration_count());
+            n.set_selected(index == state.chat.sequential_exploration_count().saturating_sub(1));
             None
+        }
+        Control::Iteration(mode) => {
+            n.set_description(tr(state, "ai.team.iterationMode"));
+            Some(enabled && state.chat.iteration_mode == mode)
         }
         Control::Model(index) => {
             let selected = match child {

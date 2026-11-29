@@ -222,7 +222,7 @@ pub fn drive_design_variants(
         models,
         schedule,
     } = run;
-    let serial = schedule == VariantSchedule::Sequential;
+    let serial = schedule.iteration_mode().is_some();
     let vision_enabled = !serial && vision_validation_enabled();
     let default_vision = vision_provider
         .filter(|_| vision_enabled)

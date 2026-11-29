@@ -28,6 +28,8 @@ english_shard! {
         "layerMenu.copyAsSvg" => "Copy as SVG",
         "ai.team.sequential" => "Explore multiple variations one by one",
         "ai.team.sequentialUnavailable" => "Sequential exploration is not available",
+        "ai.team.explorationHint" => "Could result in a deeper exploration",
+        "ai.team.iterationMode" => "Iteration mode",
         "ai.team.exploreStyle" => "Style",
         "ai.team.exploreCreative" => "Creative",
         "ai.team.versionModels" => "Models by version",

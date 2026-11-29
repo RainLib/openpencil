@@ -1,11 +1,10 @@
 //! Resolve both popup layers for paint, input and the accessibility tree.
 
+use op_editor_core::chat::IterationMode;
 use op_editor_core::editor_ui_state::run_settings::{RunChildKind, RunControl as Control};
 use op_editor_core::{EditorState, MAX_VARIANT_COUNT};
 
-use super::ai_chat_run_settings::{
-    exploration_allowed, model_scope, models, version_count, whole_versions,
-};
+use super::ai_chat_run_settings::{exploration_allowed, model_scope, models, version_count};
 use super::AIChatPlaceholder;
 use crate::{Point2D, Rect};
 
@@ -125,7 +124,6 @@ pub(super) fn resolve(
         return None;
     }
     let trigger = trigger(state, composer)?;
-    let whole = whole_versions(state);
     let version_count = if model_scope(state).is_some() {
         usize::from(version_count(state))
     } else {
@@ -134,7 +132,7 @@ pub(super) fn resolve(
     let model_height = if version_count == 0 {
         0.0
     } else {
-        31.0 + (version_count.div_ceil(2) as f32) * 31.0
+        32.0 + version_count as f32 * 31.0
     };
     let full_height = ROOT_H + model_height;
     let density = ((h - 2.0 * EDGE) / full_height).min(1.0);
@@ -172,7 +170,7 @@ pub(super) fn resolve(
         push(
             Control::Count(n),
             content(padding + i as f32 * (cell + 4.0), 36.5, cell, 28.0),
-            !whole || (2..=u32::from(MAX_VARIANT_COUNT)).contains(&n),
+            true,
         );
     }
     let card = (inside - 4.0) / 2.0;
@@ -186,41 +184,49 @@ pub(super) fn resolve(
         content(padding + card + 4.0, 72.5, card, 47.0),
         !ui.home.variants_unavailable,
     );
-    let combo_width = 56.0_f32.min(inside * 0.4);
-    push(
-        Control::Explore,
-        content(
-            width - padding - combo_width - 0.95,
-            150.0,
-            combo_width,
-            24.0,
-        ),
-        true,
-    );
     if version_count > 0 {
-        let reset_width = 95.0_f32.min(inside * 0.48);
+        for i in 0..version_count {
+            push(
+                Control::Version(i),
+                content(padding, 124.0 + i as f32 * 31.0, inside, 28.0),
+                true,
+            );
+        }
         push(
             Control::ResetModels,
-            content(width - padding - reset_width, 231.0, reset_width, 22.0),
+            content(padding, 125.0 + version_count as f32 * 31.0, inside, 28.0),
             state
                 .chat
                 .version_models(MAX_VARIANT_COUNT)
                 .iter()
                 .any(Option::is_some),
         );
-        let cell = (inside - 6.0) / 2.0;
-        for i in 0..version_count {
-            push(
-                Control::Version(i),
-                content(
-                    padding + (i % 2) as f32 * (cell + 6.0),
-                    257.0 + (i / 2) as f32 * 31.0,
-                    cell,
-                    26.0,
-                ),
-                true,
-            );
-        }
+    }
+    let combo_width = 56.0_f32.min(inside * 0.4);
+    push(
+        Control::Explore,
+        content(
+            width - padding - combo_width - 0.95,
+            150.0 + model_height,
+            combo_width,
+            24.0,
+        ),
+        true,
+    );
+    let total = state.chat.sequential_exploration_count();
+    let enabled = total != 0 && exploration_allowed(state, total);
+    let chip_w = (inside - 8.0) / 3.0;
+    for mode in IterationMode::ALL {
+        push(
+            Control::Iteration(mode),
+            content(
+                padding + mode.index() as f32 * (chip_w + 4.0),
+                188.0 + model_height,
+                chip_w,
+                27.5,
+            ),
+            enabled,
+        );
     }
     let child = run.child.and_then(|child| {
         let opener = rows.iter().find(|row| row.control == child.kind.opener())?;
@@ -258,11 +264,11 @@ pub(super) fn resolve(
         match child.kind {
             RunChildKind::Explore => {
                 let each = (height - 8.0) / 6.0;
-                for i in 0..6 {
+                for i in 0..MAX_VARIANT_COUNT {
                     rows.push(Row {
                         control: Control::ExploreOption(i),
                         rect: Rect::xywh(x + 4.0, y + 4.0 + f32::from(i) * each, width - 8.0, each),
-                        enabled: exploration_allowed(state, i),
+                        enabled: i == 0 || exploration_allowed(state, i + 1),
                     });
                 }
             }

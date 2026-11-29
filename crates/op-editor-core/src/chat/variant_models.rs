@@ -5,6 +5,44 @@ use super::{AgentProvider, ChatState, ModelEntry};
 
 const DAEMON_PREFIX: &str = "daemon-builtin:";
 
+/// What to change when exploring from the last committed design.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum IterationMode {
+    #[default]
+    Layout,
+    Style,
+    Creative,
+}
+
+impl IterationMode {
+    pub const ALL: [Self; 3] = [Self::Layout, Self::Style, Self::Creative];
+
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Layout => "textLayout.title",
+            Self::Style => "ai.team.exploreStyle",
+            Self::Creative => "ai.team.exploreCreative",
+        }
+    }
+
+    pub const fn index(self) -> usize {
+        match self {
+            Self::Layout => 0,
+            Self::Style => 1,
+            Self::Creative => 2,
+        }
+    }
+
+    pub const fn wire_id(self) -> &'static str {
+        match self {
+            Self::Layout => "layout",
+            Self::Style => "style",
+            Self::Creative => "creative",
+        }
+    }
+}
+
 /// Exact built-in identity on `/api/ai/standard`, composed from the
 /// existing model catalog. Server code must still check its own catalog.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]

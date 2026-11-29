@@ -505,6 +505,9 @@ pub(crate) fn prepare_turn(state: &mut EditorState) -> Option<PreparedTurn> {
     if !version_models.is_empty() {
         body["variantModels"] = serde_json::json!(version_models);
     }
+    if sequential {
+        body["iterationMode"] = state.chat.iteration_mode.wire_id().into();
+    }
     Some(PreparedTurn {
         endpoint: "/api/ai/standard",
         body_json: serde_json::to_string(&body).unwrap_or_else(|_| "{}".to_string()),

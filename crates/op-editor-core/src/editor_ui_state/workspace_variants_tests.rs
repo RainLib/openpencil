@@ -77,7 +77,7 @@ fn the_count_is_clamped_and_letters_follow_slots() {
     assert_eq!(clamp_variant_count(9), MAX_VARIANT_COUNT);
     assert_eq!(variant_letter(0), 'A');
     assert_eq!(variant_letter(3), 'D');
-    assert_eq!(LaunchRoute::Variants(9).variant_count(), Some(4));
+    assert_eq!(LaunchRoute::Variants(9).variant_count(), Some(6));
     assert_eq!(LaunchRoute::Orchestrator.variant_count(), None);
     assert!(LaunchRoute::Variants(3).bypasses_design_agent_loop());
     assert!(LaunchRoute::Variants(3).implies_design_intent());

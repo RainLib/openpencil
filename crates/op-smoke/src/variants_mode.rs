@@ -14,7 +14,7 @@ use op_orchestrator::{
 };
 
 /// Upper bound on directions, matching what the product offers.
-pub(crate) const MAX_VARIANTS: usize = 4;
+pub(crate) const MAX_VARIANTS: usize = op_editor_core::MAX_VARIANT_COUNT as usize;
 
 /// The smoke's positional arguments after `--variants` parsing.
 #[derive(Debug, Clone, PartialEq, Eq)]

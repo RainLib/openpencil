@@ -145,6 +145,7 @@ fn run_settings_search_commit_and_reset_use_the_real_tab_scoped_model_catalog() 
         click(&mut state, Control::Trigger, WIDE, 1);
         click(&mut state, Control::WholeVersions, WIDE, 2);
         assert!(state.chat.team_build_separate);
+        click(&mut state, Control::Count(2), WIDE, 2);
         assert_eq!(state.chat.agent_team_size, 2);
         click(&mut state, Control::Version(1), WIDE, 3);
         assert!(search_active(&state));
@@ -187,4 +188,57 @@ fn run_settings_search_commit_and_reset_use_the_real_tab_scoped_model_catalog() 
         assert!(state.history.past.is_empty());
         assert!(!state.is_dirty());
     }
+}
+
+#[test]
+fn count_is_additional_and_all_modes_and_six_slots_are_reachable() {
+    use op_editor_core::chat::IterationMode;
+    let mut state = EditorState::new();
+    state.editor_ui.reduced_motion = true;
+    state.editor_ui.agent_settings.web_served_models = true;
+    let mut entry = ModelEntry::builtin(
+        AgentProvider::CodexCli,
+        "daemon-builtin:local",
+        "builtin:local:fixture",
+        "Fixture",
+    );
+    entry.local_sequential = true;
+    state.chat.available_models = vec![entry];
+    click(&mut state, Control::Trigger, WIDE, 1);
+    let root = layout::resolve(&state, composer(WIDE), WIDE, 1).unwrap();
+    assert!(
+        !root
+            .find(Control::Iteration(IterationMode::Style))
+            .unwrap()
+            .enabled
+    );
+    click(&mut state, Control::Explore, WIDE, 2);
+    click(&mut state, Control::ExploreOption(1), WIDE, 3);
+    assert_eq!(version_count(&state), 2);
+    assert_eq!(exploration_label(&state, version_count(&state)), "1");
+    click(
+        &mut state,
+        Control::Iteration(IterationMode::Style),
+        WIDE,
+        4,
+    );
+    assert_eq!(state.chat.iteration_mode, IterationMode::Style);
+    click(&mut state, Control::Explore, WIDE, 5);
+    click(&mut state, Control::ExploreOption(5), WIDE, 6);
+    assert_eq!(version_count(&state), 6);
+    click(
+        &mut state,
+        Control::Iteration(IterationMode::Creative),
+        WIDE,
+        7,
+    );
+    assert_eq!(state.chat.iteration_mode, IterationMode::Creative);
+    let root = layout::resolve(&state, composer(WIDE), WIDE, 7).unwrap();
+    assert!(root.find(Control::Version(5)).unwrap().enabled);
+    click(&mut state, Control::WholeVersions, WIDE, 8);
+    click(&mut state, Control::Count(5), WIDE, 9);
+    assert_eq!(state.chat.sequential_exploration_count(), 0);
+    assert_eq!(version_count(&state), 5);
+    click(&mut state, Control::Count(6), WIDE, 10);
+    assert_eq!(version_count(&state), 6);
 }

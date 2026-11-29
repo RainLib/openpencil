@@ -22,7 +22,7 @@ use crate::EditorState;
 pub const DEFAULT_VARIANT_COUNT: u8 = 3;
 /// The most directions one run may ask for. Every direction is a full
 /// orchestrator run, so this is a cost ceiling as much as a layout one.
-pub const MAX_VARIANT_COUNT: u8 = 4;
+pub const MAX_VARIANT_COUNT: u8 = 6;
 
 /// Clamp a requested direction count into `[2, MAX_VARIANT_COUNT]` —
 /// one direction is an ordinary run, not a comparison.

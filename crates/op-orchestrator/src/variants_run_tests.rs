@@ -102,6 +102,60 @@ fn summary(nodes: usize) -> RunSummary {
 }
 
 #[test]
+fn sequential_continues_from_the_last_commit_after_a_failed_edit() {
+    let mut sink = blank_sink();
+    let source = Cell::new(None);
+    let mut terminal = Vec::new();
+    let result = block_on(run_variants_inner(
+        jobs(3),
+        &mut sink,
+        &mut |event| {
+            if let Progress::Team(event) = event {
+                if let TeamUpdate::Finished { outcome, .. } = event.update {
+                    terminal.push((event.member.index, outcome));
+                }
+            }
+        },
+        &AbortFlag::new(),
+        None,
+        VariantSchedule::Sequential(IterationMode::Layout),
+        |mut job, _| {
+            let call = match job.plan.index {
+                0 => {
+                    assert!(job.iteration.is_none());
+                    Ok((finished_state(job.state, 0, 1), summary(2)))
+                }
+                1 => {
+                    assert_eq!(job.iteration.unwrap().predecessor, 0);
+                    assert_eq!(job.state.active_children().len(), 1);
+                    job.state.active_children_mut().clear();
+                    Err(OrchestratorError::NoContent)
+                }
+                2 => {
+                    source.set(job.iteration.map(|step| step.predecessor));
+                    assert_eq!(job.state.active_children().len(), 1);
+                    Ok((job.state, summary(2)))
+                }
+                _ => unreachable!(),
+            };
+            std::future::ready(call)
+        },
+        |_| std::future::ready(()),
+    ));
+    assert_eq!(source.get(), Some(0));
+    assert!(result.is_ok());
+    assert_eq!(sink.state.active_children().len(), 2);
+    assert_eq!(
+        terminal,
+        [
+            (0, TeamOutcome::Completed),
+            (1, TeamOutcome::Failed),
+            (2, TeamOutcome::Completed)
+        ]
+    );
+}
+
+#[test]
 fn stop_wakes_a_silent_direction_without_erasing_a_landed_sibling() {
     let mut sink = blank_sink();
     let abort = AbortFlag::new();

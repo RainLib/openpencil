@@ -26,6 +26,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "layerMenu.copyAsSvg" => "SVG としてコピー",
         "ai.team.sequential" => "バリエーションを一つずつ探索",
         "ai.team.sequentialUnavailable" => "順次探索は利用できません",
+        "ai.team.explorationHint" => "デザインをさらに深く探求できます",
+        "ai.team.iterationMode" => "反復モード",
         "ai.team.exploreStyle" => "スタイル",
         "ai.team.exploreCreative" => "クリエイティブ",
         "ai.team.versionModels" => "バージョン別モデル",

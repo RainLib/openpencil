@@ -26,6 +26,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "layerMenu.copyAsSvg" => "SVG로 복사",
         "ai.team.sequential" => "여러 변형을 하나씩 탐색",
         "ai.team.sequentialUnavailable" => "순차 탐색은 사용할 수 없습니다",
+        "ai.team.explorationHint" => "디자인을 더 깊이 탐색할 수 있습니다",
+        "ai.team.iterationMode" => "반복 모드",
         "ai.team.exploreStyle" => "스타일",
         "ai.team.exploreCreative" => "창의성",
         "ai.team.versionModels" => "버전별 모델",

@@ -381,6 +381,18 @@ fn sequential_real_standard_route_keeps_models_and_lands_before_starting_next() 
         let output = http_exchange(&state, "POST", "/api/ai/standard", &body.to_string());
         azure.assert_transport(AZURE);
         ember.assert_transport(EMBER);
+        let (first_model, next_model) = if mode == ServeMode::Local {
+            (&azure, &ember)
+        } else {
+            (&ember, &azure)
+        };
+        assert!(first_model
+            .calls()
+            .iter()
+            .all(|call| !call.uses_predecessor));
+        assert!(next_model.calls().iter().all(|call| {
+            call.uses_predecessor && call.inherits_azure_content == (mode == ServeMode::Local)
+        }));
         let events = direction_events(&output);
         let find = |index, test: fn(&TeamUpdate) -> bool| {
             events

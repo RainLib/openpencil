@@ -14,7 +14,9 @@ pub enum RunControl {
     SplitScreens,
     WholeVersions,
     Explore,
+    /// Extra iterations displayed after the first version. Zero is Off.
     ExploreOption(u8),
+    Iteration(crate::chat::IterationMode),
     Version(usize),
     ResetModels,
     Search,

@@ -7,14 +7,15 @@ from pathlib import Path
 import shutil
 from urllib.request import urlopen
 
-from editor_menus_replay import FILE_SAVE, NARROW, WIDE, MenusReplay
+from editor_menus_replay import NARROW, WIDE, MenusReplay
 from editor_navigation_replay import all_nodes
-from goodies_asset_center_replay import ROOT, preview_pixels, until
+from goodies_asset_center_replay import FILE_MENU, FILE_TRIGGER, ROOT, preview_pixels, until
 from sequential_model_fixture import AZURE, EMBER, BRIEF, local_models
 
 
 RUN, PARENT, CHILD, SEARCH, WHOLE, EXPLORE, SLOT_B = 43000, 43001, 43002, 43003, 43021, 43022, 43041
 OFF, TWO, THREE, FOUR = 43030, 43032, 43033, 43034
+LAYOUT, STYLE, CREATIVE = 43050, 43051, 43052
 
 PROBE = r"""(() => {
   const audit = window.r14 = { turns:[], receipts:[], stops:[], ime:[],
@@ -52,7 +53,7 @@ PROBE = r"""(() => {
     const path = this.r14Path;
     if (path === '/api/ai/standard') {
       const obj = JSON.parse(body);
-      const turn = { user:obj.user, route:obj.launchRoute, count:obj.variantCount,
+      const turn = { user:obj.user, route:obj.launchRoute, count:obj.variantCount, mode:obj.iterationMode,
         model:obj.model, models:obj.variantModels, idle:false, frames:[], at:performance.now() };
       audit.turns.push(turn);
       let parsed = 0;
@@ -120,6 +121,33 @@ class SequentialReplay(MenusReplay):
     def focus(self, ident, label):
         return self.update(label, lambda u: u["focusId"] == str(ident))
 
+    def focus_button(self, ident):
+        assert self.js(f"""(() => {{
+          const e = document.querySelector('[data-op-a11y-id="{ident}"]');
+          e.focus(); return document.activeElement === e;
+        }})()""")
+
+    def keyboard_file_save(self):
+        self.focus_button(FILE_TRIGGER)
+        self.key("Enter")
+        self.focus(FILE_MENU, "file-menu-focus")
+        save_id = self.js(f"""[...document.querySelector('[data-op-a11y-id="{FILE_MENU}"]')
+            .querySelectorAll('[role="menuitem"]')].find(e => e.ariaLabel === 'Save')?.dataset.opA11yId""")
+        assert save_id, "File menu did not offer an actual Save"
+        # The bundled-library row changes the numeric Save ID. Follow the
+        # visible semantic label using the real menu's keyboard navigation.
+        self.key("Home")
+        active = until(lambda: self.keyboard_active(FILE_MENU), bool,
+                       "File menu did not focus its first keyboard choice")
+        for _ in range(10):
+            if active == save_id:
+                self.key("Enter")
+                return
+            self.key("ArrowDown")
+            active = until(lambda: self.keyboard_active(FILE_MENU),
+                           lambda row: row and row != active, "File menu arrow did not move focus")
+        raise AssertionError("Could not reach Save using the real menu's arrow keys")
+
     def absent(self, ident):
         until(self.ui, lambda u: str(ident) not in u["ids"], f"{ident} did not disappear")
 
@@ -146,10 +174,20 @@ class SequentialReplay(MenusReplay):
 
     def choose_count(self, ident):
         self.open_explore()
-        assert self.option(ident)["disabled"] is None
-        self.click_id(ident)
+        has_modes = self.option(LAYOUT) is not None
+        option = ident - 1 if has_modes and ident != OFF else ident
+        assert self.option(option)["disabled"] is None
+        self.click_id(option)
         self.absent(CHILD)
-        assert self.option(EXPLORE)["label"].endswith("Off" if ident == OFF else str(ident-OFF))
+        assert self.option(EXPLORE)["label"].endswith("Off" if option == OFF else str(option-OFF))
+        if has_modes and ident != OFF:
+            # The historical R14 fixtures intentionally distinguish every
+            # authored title. Creative permits that copy change while still
+            # exercising editing of the real predecessor in newer releases.
+            self.focus_button(CREATIVE)
+            self.key("Enter")
+            until(lambda: self.option(CREATIVE), lambda row: row and row['pressed'] == 'true',
+                  'Creative mode did not select')
 
     def send_case(self, case):
         self.key("Escape")
@@ -250,11 +288,13 @@ class SequentialReplay(MenusReplay):
         self.open_run()
         self.open_explore()
         self.focus(OFF,"off-initially-focused")
-        assert self.option(43031)["disabled"] == self.option(43035)["disabled"] == "true"
+        has_modes = self.option(LAYOUT) is not None
+        expected = None if has_modes else "true"
+        assert self.option(43031)["disabled"] == self.option(43035)["disabled"] == expected
         assert all(self.option(i)["disabled"] is None for i in (TWO,THREE,FOUR))
         self.shot("01-supported-explore",WIDE)
         self.key("ArrowDown")
-        self.focus(TWO,"move-focus-without-submitting")
+        self.focus(TWO - int(has_modes),"move-focus-without-submitting")
         self.key("Escape")
         self.absent(CHILD)
         self.focus(EXPLORE,"first-escape-returns-to-combobox")
@@ -316,7 +356,7 @@ class SequentialReplay(MenusReplay):
         self.send_case("cancel")
         until(lambda:trace.starts("cancel"),lambda rows:any(r["phase"]=="generator" and r["slot"]=="B" for r in rows),
               "B never reached the provider before whole-run stop")
-        self.absent(RUN)
+        assert not self.turn("cancel")["idle"], "B was not live before Stop"
         self.shot("06-cancel-while-b-runs",WIDE)
         x,y,w,h = self.ui()["ids"]["7000"]["box"]
         # Actual dock's rightmost footer circle uses the existing 16+14 px inset.
@@ -339,6 +379,7 @@ class SequentialReplay(MenusReplay):
         self.update("whole-switches-serial-off", lambda u:
                     u["ids"].get(str(EXPLORE),{}).get("name","").endswith("Off")
                     and u["ids"].get(str(WHOLE),{}).get("pressed") == "true")
+        self.click_id(43012)
         assert self.js("(r14.holdPull = true)")
         trace.hold("parallel","A","B")
         self.send_case("parallel")
@@ -356,8 +397,7 @@ class SequentialReplay(MenusReplay):
         assert markers(landed["document"]) == expected
         assert landed["version"] > browser_base["version"]
         until(lambda: self.js("!!r14.pendingPull"),bool,"parallel result pull did not reach the hold")
-        self.open_file_menu()
-        self.click_id(FILE_SAVE)
+        self.keyboard_file_save()
         refused = until(lambda: self.js("r14.saves.at(-1) ?? null"),bool,"no stale Save receipt")
         assert refused == {"baseVersion":browser_base["version"], "version":landed["version"],
                            "status":409, "titles":before_parallel}, refused
@@ -372,8 +412,7 @@ class SequentialReplay(MenusReplay):
               lambda r: r and r == {"version":landed["version"],"titles":expected},
               "the browser did not catch up to the protected seven designs")
         self.shot("07-parallel-landed",WIDE)
-        self.open_file_menu()
-        self.click_id(FILE_SAVE)
+        self.keyboard_file_save()
         self.receipts["save"] = until(lambda:self.js("r14.receipts"),lambda rows:
              {"path":"/api/file/save","status":200} in rows, "File Save did not write a real daemon file")
         accepted = self.js("r14.saves.at(-1)")

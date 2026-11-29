@@ -35,7 +35,7 @@ pub(super) fn version_count(state: &EditorState) -> u8 {
     let serial = state.chat.sequential_exploration_count();
     if serial != 0 {
         serial
-    } else if whole_versions(state) {
+    } else if whole_versions(state) && state.chat.agent_team_size >= 2 {
         state
             .chat
             .agent_team_size
@@ -55,7 +55,7 @@ fn exploration_label(state: &EditorState, count: u8) -> String {
     if count == 0 {
         tr(state, "ai.team.off").into()
     } else {
-        count.to_string()
+        count.saturating_sub(1).to_string()
     }
 }
 
@@ -292,7 +292,7 @@ fn activate(state: &mut EditorState, control: Control, now: u64) {
         Control::Explore => {
             let count = state.chat.sequential_exploration_count();
             let focus = if exploration_allowed(state, count) {
-                count
+                count.saturating_sub(1)
             } else {
                 0
             };
@@ -302,12 +302,23 @@ fn activate(state: &mut EditorState, control: Control, now: u64) {
                 now,
             );
         }
-        Control::ExploreOption(count) => {
+        Control::ExploreOption(extra) => {
+            let count = if extra == 0 {
+                0
+            } else {
+                extra.saturating_add(1)
+            };
             if exploration_allowed(state, count)
                 && state.set_sequential_exploration(count, model_scope(state).unwrap_or(false))
             {
                 let reduced = state.editor_ui.reduced_motion;
                 state.editor_ui.run_settings.close_child(now, reduced);
+            }
+        }
+        Control::Iteration(mode) => {
+            let count = state.chat.sequential_exploration_count();
+            if count != 0 && exploration_allowed(state, count) {
+                state.chat.iteration_mode = mode;
             }
         }
         Control::Version(slot) => {

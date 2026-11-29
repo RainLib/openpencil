@@ -83,7 +83,10 @@ pub(super) fn launch_variants_turn(
     let llm =
         ChatProviderLlmClient::new(provider_arc.clone()).with_model(selected_cli_model_id(host));
     let (llm, schedule) = if serial {
-        (llm.with_joined_calls(), VariantSchedule::Sequential)
+        (
+            llm.with_joined_calls(),
+            VariantSchedule::Sequential(host.editor_state().chat.iteration_mode),
+        )
     } else {
         (llm, VariantSchedule::Parallel)
     };

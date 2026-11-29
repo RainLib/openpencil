@@ -300,3 +300,21 @@ fn native_sequential_route_skips_a_queued_direction_and_lands_the_others_in_orde
         std::fs::write(path, &evidence).unwrap();
     }
 }
+
+#[test]
+fn native_style_exploration_uses_the_previous_committed_layers_on_the_override() {
+    let (mut host, azure, ember) = setup();
+    assert!(host.editor_state_mut().set_sequential_exploration(2, false));
+    host.editor_state_mut().chat.iteration_mode = op_editor_core::chat::IterationMode::Style;
+    let mut design = start(&mut host);
+    pump_until(&mut host, &mut design, |_, design| design.is_none());
+    result(&host, 0, AZURE, "Azure Library", "#37538C");
+    result(&host, 1, EMBER, "Azure Library", "#8C4937");
+    assert!(azure.calls().iter().all(|call| !call.uses_predecessor));
+    let calls = ember.calls();
+    assert!(calls.iter().any(|call| call.planner));
+    assert!(calls.iter().any(|call| !call.planner));
+    assert!(calls
+        .iter()
+        .all(|call| call.uses_predecessor && call.inherits_azure_content));
+}

@@ -28,6 +28,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "layerMenu.copyAsSvg" => "复制为 SVG",
         "ai.team.sequential" => "逐一探索多种方案",
         "ai.team.sequentialUnavailable" => "暂不支持串行探索",
+        "ai.team.explorationHint" => "进一步探索设计方案",
+        "ai.team.iterationMode" => "迭代模式",
         "ai.team.exploreStyle" => "样式",
         "ai.team.exploreCreative" => "创意",
         "ai.team.versionModels" => "方案模型",

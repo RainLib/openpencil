@@ -28,6 +28,8 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "layerMenu.copyAsSvg" => "Sao chép dưới dạng SVG",
         "ai.team.sequential" => "Khám phá từng biến thể",
         "ai.team.sequentialUnavailable" => "Không hỗ trợ khám phá tuần tự",
+        "ai.team.explorationHint" => "Khám phá thiết kế sâu hơn",
+        "ai.team.iterationMode" => "Chế độ lặp",
         "ai.team.exploreStyle" => "Phong cách",
         "ai.team.exploreCreative" => "Sáng tạo",
         "ai.team.versionModels" => "Mô hình theo phiên bản",

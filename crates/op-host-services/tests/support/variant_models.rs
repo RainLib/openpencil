@@ -29,6 +29,8 @@ pub struct ModelCall {
     pub model: String,
     pub planner: bool,
     pub has_brief: bool,
+    pub uses_predecessor: bool,
+    pub inherits_azure_content: bool,
 }
 
 pub struct LoopbackModel {
@@ -164,14 +166,44 @@ fn respond(
         .filter_map(|message| message["content"].as_str())
         .collect::<Vec<_>>()
         .join("\n");
-    let planner = prompt.contains("PLAN OUTPUT SHAPE");
+    let predecessor = prompt
+        .split_once("Predecessor layers (editable IDs):\n")
+        .and_then(|(_, nodes)| {
+            serde_json::Deserializer::from_str(nodes)
+                .into_iter::<Value>()
+                .next()
+        })
+        .and_then(Result::ok);
+    let planner = prompt.contains("PLAN OUTPUT SHAPE")
+        || prompt.contains("Plan one variation of the editable predecessor");
     calls.lock().unwrap().push(ModelCall {
         path,
         model: body["model"].as_str().unwrap().into(),
         planner,
         has_brief: prompt.contains(BRIEF),
+        uses_predecessor: predecessor.is_some(),
+        inherits_azure_content: predecessor
+            .as_ref()
+            .is_some_and(|nodes| nodes.to_string().contains("Azure Library")),
     });
-    let content = if planner {
+    let content = if let Some(nodes) = predecessor {
+        if planner {
+            json!({"summary":"Change the inherited Library Overview","inspiration":"a museum exhibit"}).to_string()
+        } else if prompt.contains("Iteration mode: style.") {
+            let section = named(&nodes, "Library Overview").expect("existing section");
+            format!("U({}, {});", section["id"], json!({"fill":color}))
+        } else if prompt.contains("Iteration mode: creative.") {
+            let title = named(&nodes, "Overview title").expect("existing title");
+            format!(
+                "U({}, {});",
+                title["id"],
+                json!({"content":format!("Exhibit · {mark}")})
+            )
+        } else {
+            let section = named(&nodes, "Library Overview").expect("existing section");
+            format!("U({}, {});", section["id"], json!({"gap":36}))
+        }
+    } else if planner {
         json!({
             "rootFrame": {"id":"root","name":"Library","width":390,"height":844,
                 "layout":"vertical","fill":[{"type":"solid","color":"#FFFFFF"}]},
@@ -207,4 +239,14 @@ fn respond(
     }
     // The stream may have been intentionally cancelled by the member stop.
     let _ = stream.write_all(sse.as_bytes());
+}
+
+fn named<'a>(forest: &'a Value, name: &str) -> Option<&'a Value> {
+    forest.as_array()?.iter().find_map(|node| {
+        if node["name"] == name {
+            Some(node)
+        } else {
+            named(&node["children"], name)
+        }
+    })
 }

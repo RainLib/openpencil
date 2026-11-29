@@ -136,6 +136,7 @@ class ConversationReplay(r88.TeamReplay):
         self.update("switches-to-separate-versions", lambda u:
                     u["ids"].get(str(EXPLORE), {}).get("name", "").endswith("Off")
                     and u["ids"].get(str(WHOLE), {}).get("pressed") == "true")
+        self.click_id(43012)
         trace.hold("parallel", "A", "B")
         self.send_case("parallel")
         try:

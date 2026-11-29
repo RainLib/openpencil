@@ -37,7 +37,9 @@ pub use draft_layers::{DraftLayerAtom, PendingChatTurn};
 pub use instance::ChatInstanceId;
 pub use message::{ChatImage, ChatMessage, ChatRole, ChatToolCall};
 pub use models::{AgentProvider, ModelEntry};
-pub use variant_models::{BuiltinVariantModel, VariantModelChoice, VersionModelSettings};
+pub use variant_models::{
+    BuiltinVariantModel, IterationMode, VariantModelChoice, VersionModelSettings,
+};
 
 /// Re-export of the chat-request knobs from `op-ai` so callers of
 /// `op-editor-core` get one import path. `ThinkingMode` / `EffortLevel`
@@ -147,7 +149,7 @@ pub enum LaunchRoute {
     /// Like [`Self::Orchestrator`] it is a whole-design request by
     /// construction.
     Variants(u8),
-    /// Independently authored whole designs, in slot order with no overlap.
+    /// The first design followed by edits of the last committed version.
     SequentialVariants(u8),
 }
 
@@ -305,6 +307,7 @@ pub struct ChatState {
     pub team_build_separate: bool,
     /// Composer-only, session-local override. Zero preserves the parallel settings.
     pub(crate) sequential_exploration: u8,
+    pub iteration_mode: IterationMode,
     /// Run Settings belongs to the chat tab, not the document or provider settings.
     pub variant_models: VersionModelSettings,
     /// Agents currently running / total agents in the active design-loop
@@ -397,6 +400,7 @@ impl Default for ChatState {
             agent_team_size: 1,
             team_build_separate: false,
             sequential_exploration: 0,
+            iteration_mode: IterationMode::default(),
             variant_models: Default::default(),
             agents_running: (0, 0),
             pending_attachments: Vec::new(),

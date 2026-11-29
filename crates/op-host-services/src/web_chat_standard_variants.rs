@@ -42,7 +42,7 @@ pub(super) struct WebVariantsRun {
     /// Locale the direction names are written in.
     pub(super) locale: Locale,
     pub(super) models: Vec<Option<VariantModelBackend>>,
-    pub(super) sequential: bool,
+    pub(super) iteration_mode: Option<op_editor_core::chat::IterationMode>,
 }
 
 /// The `variant` frame for a direction-level report; `None` for every
@@ -81,7 +81,7 @@ pub(super) fn stream_variants_route<W: Write>(
         count,
         locale,
         models,
-        sequential,
+        iteration_mode,
     } = run;
     let count = LaunchRoute::Variants(count)
         .variant_count()
@@ -97,8 +97,9 @@ pub(super) fn stream_variants_route<W: Write>(
     // turn's attachments are simply not used here.
     let provider_arc: Arc<dyn ChatProvider> = Arc::from(provider);
     let llm = ChatProviderLlmClient::new(provider_arc.clone()).with_model(request.model.clone());
-    let (llm, schedule) = if sequential {
-        (llm.with_joined_calls(), VariantSchedule::Sequential)
+    let sequential = iteration_mode.is_some();
+    let (llm, schedule) = if let Some(mode) = iteration_mode {
+        (llm.with_joined_calls(), VariantSchedule::Sequential(mode))
     } else {
         (llm, VariantSchedule::Parallel)
     };

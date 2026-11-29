@@ -1,0 +1,607 @@
+{
+  "requests": [
+    {"case":"layout","slot":"A","model":"r14-azure","phase":"planner"},
+    {"case":"layout","slot":"A","model":"r14-azure","phase":"generator"},
+    {"case":"layout","slot":"B","model":"r14-ember","phase":"planner","predecessor":"A","mode":"layout","previous":{"title":"Azure Library layout A","titleId":"n13","gap":12.0,"fill":"#37538C"}},
+    {"case":"layout","slot":"B","model":"r14-ember","phase":"generator","predecessor":"A","mode":"layout","previous":{"title":"Azure Library layout A","titleId":"n13","gap":12.0,"fill":"#37538C"}},
+    {"case":"style","slot":"A","model":"r14-azure","phase":"planner"},
+    {"case":"style","slot":"A","model":"r14-azure","phase":"generator"},
+    {"case":"style","slot":"B","model":"r14-ember","phase":"planner","predecessor":"A","mode":"style","previous":{"title":"Azure Library style A","titleId":"n13","gap":12.0,"fill":"#37538C"}},
+    {"case":"style","slot":"B","model":"r14-ember","phase":"generator","predecessor":"A","mode":"style","previous":{"title":"Azure Library style A","titleId":"n13","gap":12.0,"fill":"#37538C"}},
+    {"case":"creative","slot":"A","model":"r14-azure","phase":"planner"},
+    {"case":"creative","slot":"A","model":"r14-azure","phase":"generator"},
+    {"case":"creative","slot":"B","model":"r14-ember","phase":"planner","predecessor":"A","mode":"creative","previous":{"title":"Azure Library creative A","titleId":"n13","gap":12.0,"fill":"#37538C"}},
+    {"case":"creative","slot":"B","model":"r14-ember","phase":"generator","predecessor":"A","mode":"creative","previous":{"title":"Azure Library creative A","titleId":"n13","gap":12.0,"fill":"#37538C"}},
+    {"case":"creative","slot":"C","model":"r14-azure","phase":"planner","predecessor":"B","mode":"creative","previous":{"title":"Azure Library creative A → exhibit B","titleId":"n13","gap":12.0,"fill":"#37538C"}},
+    {"case":"creative","slot":"C","model":"r14-azure","phase":"generator","predecessor":"B","mode":"creative","previous":{"title":"Azure Library creative A → exhibit B","titleId":"n13","gap":12.0,"fill":"#37538C"}},
+    {"case":"creative","slot":"D","model":"r14-azure","phase":"planner","predecessor":"C","mode":"creative","previous":{"title":"Azure Library creative A → exhibit B → exhibit C","titleId":"n13","gap":12.0,"fill":"#37538C"}},
+    {"case":"creative","slot":"D","model":"r14-azure","phase":"generator","predecessor":"C","mode":"creative","previous":{"title":"Azure Library creative A → exhibit B → exhibit C","titleId":"n13","gap":12.0,"fill":"#37538C"}},
+    {"case":"creative","slot":"E","model":"r14-azure","phase":"planner","predecessor":"D","mode":"creative","previous":{"title":"Azure Library creative A → exhibit B → exhibit C → exhibit D","titleId":"n13","gap":12.0,"fill":"#37538C"}},
+    {"case":"creative","slot":"E","model":"r14-azure","phase":"generator","predecessor":"D","mode":"creative","previous":{"title":"Azure Library creative A → exhibit B → exhibit C → exhibit D","titleId":"n13","gap":12.0,"fill":"#37538C"}},
+    {"case":"creative","slot":"F","model":"r14-azure","phase":"planner","predecessor":"E","mode":"creative","previous":{"title":"Azure Library creative A → exhibit B → exhibit C → exhibit D → exhibit E","titleId":"n13","gap":12.0,"fill":"#37538C"}},
+    {"case":"creative","slot":"F","model":"r14-azure","phase":"generator","predecessor":"E","mode":"creative","previous":{"title":"Azure Library creative A → exhibit B → exhibit C → exhibit D → exhibit E","titleId":"n13","gap":12.0,"fill":"#37538C"}},
+    {"case":"skip","slot":"A","model":"r14-azure","phase":"planner"},
+    {"case":"skip","slot":"A","model":"r14-azure","phase":"generator"},
+    {"case":"skip","slot":"B","model":"r14-ember","phase":"planner","predecessor":"A","mode":"layout","previous":{"title":"Azure Library skip A","titleId":"n13","gap":12.0,"fill":"#37538C"}},
+    {"case":"skip","slot":"B","model":"r14-ember","phase":"generator","predecessor":"A","mode":"layout","previous":{"title":"Azure Library skip A","titleId":"n13","gap":12.0,"fill":"#37538C"}},
+    {"case":"skip","slot":"C","model":"r14-azure","phase":"planner","predecessor":"A","mode":"layout","previous":{"title":"Azure Library skip A","titleId":"n13","gap":12.0,"fill":"#37538C"}},
+    {"case":"skip","slot":"C","model":"r14-azure","phase":"generator","predecessor":"A","mode":"layout","previous":{"title":"Azure Library skip A","titleId":"n13","gap":12.0,"fill":"#37538C"}},
+    {"case":"failed","slot":"A","model":"r14-azure","phase":"planner"},
+    {"case":"failed","slot":"A","model":"r14-azure","phase":"generator"},
+    {"case":"failed","slot":"B","model":"r14-ember","phase":"planner","predecessor":"A","mode":"layout","previous":{"title":"Azure Library failed A","titleId":"n13","gap":12.0,"fill":"#37538C"}},
+    {"case":"failed","slot":"B","model":"r14-ember","phase":"generator","predecessor":"A","mode":"layout","previous":{"title":"Azure Library failed A","titleId":"n13","gap":12.0,"fill":"#37538C"}},
+    {"case":"failed","slot":"B","model":"r14-ember","phase":"generator","predecessor":"A","mode":"layout","previous":{"title":"Azure Library failed A","titleId":"n13","gap":12.0,"fill":"#37538C"}},
+    {"case":"failed","slot":"C","model":"r14-azure","phase":"planner","predecessor":"A","mode":"layout","previous":{"title":"Azure Library failed A","titleId":"n13","gap":12.0,"fill":"#37538C"}},
+    {"case":"failed","slot":"C","model":"r14-azure","phase":"generator","predecessor":"A","mode":"layout","previous":{"title":"Azure Library failed A","titleId":"n13","gap":12.0,"fill":"#37538C"}},
+    {"case":"five","slot":"A","model":"r14-azure","phase":"planner"},
+    {"case":"five","slot":"B","model":"r14-ember","phase":"planner"},
+    {"case":"five","slot":"C","model":"r14-azure","phase":"planner"},
+    {"case":"five","slot":"D","model":"r14-azure","phase":"planner"},
+    {"case":"five","slot":"E","model":"r14-ember","phase":"planner"},
+    {"case":"five","slot":"A","model":"r14-azure","phase":"generator"},
+    {"case":"five","slot":"B","model":"r14-ember","phase":"generator"},
+    {"case":"five","slot":"C","model":"r14-azure","phase":"generator"},
+    {"case":"five","slot":"D","model":"r14-azure","phase":"generator"},
+    {"case":"five","slot":"E","model":"r14-ember","phase":"generator"},
+    {"case":"six","slot":"A","model":"r14-azure","phase":"planner"},
+    {"case":"six","slot":"B","model":"r14-ember","phase":"planner"},
+    {"case":"six","slot":"C","model":"r14-azure","phase":"planner"},
+    {"case":"six","slot":"D","model":"r14-azure","phase":"planner"},
+    {"case":"six","slot":"E","model":"r14-ember","phase":"planner"},
+    {"case":"six","slot":"F","model":"r14-ember","phase":"planner"},
+    {"case":"six","slot":"A","model":"r14-azure","phase":"generator"},
+    {"case":"six","slot":"B","model":"r14-ember","phase":"generator"},
+    {"case":"six","slot":"C","model":"r14-azure","phase":"generator"},
+    {"case":"six","slot":"D","model":"r14-azure","phase":"generator"},
+    {"case":"six","slot":"E","model":"r14-ember","phase":"generator"},
+    {"case":"six","slot":"F","model":"r14-ember","phase":"generator"}
+  ],
+  "runs": {
+    "layout": {
+      "route": "sequentialVariants",
+      "mode": "layout",
+      "count": 2,
+      "models": [
+        null,
+        {
+          "provider": "codex-cli",
+          "builtinProviderId": "r14-ember",
+          "model": "r14-ember"
+        }
+      ],
+      "started": [
+        0,
+        1
+      ],
+      "outcomes": {
+        "0": "completed",
+        "1": "completed"
+      },
+      "roots": {
+        "A": [
+          "n1"
+        ],
+        "B": [
+          "n15"
+        ]
+      },
+      "designs": {
+        "A": {
+          "title": "Azure Library layout A",
+          "titleId": "n13",
+          "gap": 12.0,
+          "fill": "#37538C"
+        },
+        "B": {
+          "title": "Azure Library layout A",
+          "titleId": "n27",
+          "gap": 38.0,
+          "fill": "#37538C"
+        }
+      }
+    },
+    "style": {
+      "route": "sequentialVariants",
+      "mode": "style",
+      "count": 2,
+      "models": [
+        null,
+        {
+          "provider": "codex-cli",
+          "builtinProviderId": "r14-ember",
+          "model": "r14-ember"
+        }
+      ],
+      "started": [
+        0,
+        1
+      ],
+      "outcomes": {
+        "0": "completed",
+        "1": "completed"
+      },
+      "roots": {
+        "A": [
+          "n29"
+        ],
+        "B": [
+          "n43"
+        ]
+      },
+      "designs": {
+        "A": {
+          "title": "Azure Library style A",
+          "titleId": "n41",
+          "gap": 12.0,
+          "fill": "#37538C"
+        },
+        "B": {
+          "title": "Azure Library style A",
+          "titleId": "n55",
+          "gap": 12.0,
+          "fill": "#E18966"
+        }
+      }
+    },
+    "creative": {
+      "route": "sequentialVariants",
+      "mode": "creative",
+      "count": 6,
+      "models": [
+        null,
+        {
+          "provider": "codex-cli",
+          "builtinProviderId": "r14-ember",
+          "model": "r14-ember"
+        }
+      ],
+      "started": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "outcomes": {
+        "0": "completed",
+        "1": "completed",
+        "2": "completed",
+        "3": "completed",
+        "4": "completed",
+        "5": "completed"
+      },
+      "roots": {
+        "A": [
+          "n57"
+        ],
+        "B": [
+          "n71"
+        ],
+        "C": [
+          "n85"
+        ],
+        "D": [
+          "n99"
+        ],
+        "E": [
+          "n113"
+        ],
+        "F": [
+          "n127"
+        ]
+      },
+      "designs": {
+        "A": {
+          "title": "Azure Library creative A",
+          "titleId": "n69",
+          "gap": 12.0,
+          "fill": "#37538C"
+        },
+        "B": {
+          "title": "Azure Library creative A → exhibit B",
+          "titleId": "n83",
+          "gap": 12.0,
+          "fill": "#37538C"
+        },
+        "C": {
+          "title": "Azure Library creative A → exhibit B → exhibit C",
+          "titleId": "n97",
+          "gap": 12.0,
+          "fill": "#37538C"
+        },
+        "D": {
+          "title": "Azure Library creative A → exhibit B → exhibit C → exhibit D",
+          "titleId": "n111",
+          "gap": 12.0,
+          "fill": "#37538C"
+        },
+        "E": {
+          "title": "Azure Library creative A → exhibit B → exhibit C → exhibit D → exhibit E",
+          "titleId": "n125",
+          "gap": 12.0,
+          "fill": "#37538C"
+        },
+        "F": {
+          "title": "Azure Library creative A → exhibit B → exhibit C → exhibit D → exhibit E → exhibit F",
+          "titleId": "n139",
+          "gap": 12.0,
+          "fill": "#37538C"
+        }
+      }
+    },
+    "skip": {
+      "route": "sequentialVariants",
+      "mode": "layout",
+      "count": 3,
+      "models": [
+        null,
+        {
+          "provider": "codex-cli",
+          "builtinProviderId": "r14-ember",
+          "model": "r14-ember"
+        }
+      ],
+      "started": [
+        0,
+        1,
+        2
+      ],
+      "outcomes": {
+        "0": "completed",
+        "1": "stopped",
+        "2": "completed"
+      },
+      "roots": {
+        "A": [
+          "n141"
+        ],
+        "C": [
+          "n155"
+        ]
+      },
+      "designs": {
+        "A": {
+          "title": "Azure Library skip A",
+          "titleId": "n153",
+          "gap": 12.0,
+          "fill": "#37538C"
+        },
+        "C": {
+          "title": "Azure Library skip A",
+          "titleId": "n167",
+          "gap": 45.0,
+          "fill": "#37538C"
+        }
+      }
+    },
+    "failed": {
+      "route": "sequentialVariants",
+      "mode": "layout",
+      "count": 3,
+      "models": [
+        null,
+        {
+          "provider": "codex-cli",
+          "builtinProviderId": "r14-ember",
+          "model": "r14-ember"
+        }
+      ],
+      "started": [
+        0,
+        1,
+        2
+      ],
+      "outcomes": {
+        "0": "completed",
+        "1": "failed",
+        "2": "completed"
+      },
+      "roots": {
+        "A": [
+          "n169"
+        ],
+        "C": [
+          "n183"
+        ]
+      },
+      "designs": {
+        "A": {
+          "title": "Azure Library failed A",
+          "titleId": "n181",
+          "gap": 12.0,
+          "fill": "#37538C"
+        },
+        "C": {
+          "title": "Azure Library failed A",
+          "titleId": "n195",
+          "gap": 45.0,
+          "fill": "#37538C"
+        }
+      }
+    },
+    "five": {
+      "route": "variants",
+      "mode": null,
+      "count": 5,
+      "models": [
+        null,
+        {
+          "provider": "codex-cli",
+          "builtinProviderId": "r14-ember",
+          "model": "r14-ember"
+        },
+        null,
+        null,
+        {
+          "provider": "codex-cli",
+          "builtinProviderId": "r14-ember",
+          "model": "r14-ember"
+        }
+      ],
+      "started": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "outcomes": {
+        "4": "completed",
+        "0": "completed",
+        "2": "completed",
+        "3": "completed",
+        "1": "completed"
+      },
+      "roots": {
+        "E": [
+          "n197"
+        ],
+        "A": [
+          "n211"
+        ],
+        "C": [
+          "n225"
+        ],
+        "D": [
+          "n239"
+        ],
+        "B": [
+          "n253"
+        ]
+      },
+      "designs": {
+        "E": {
+          "title": "Ember Library five E",
+          "titleId": "n209",
+          "gap": 12.0,
+          "fill": "#8C4937"
+        },
+        "A": {
+          "title": "Azure Library five A",
+          "titleId": "n223",
+          "gap": 12.0,
+          "fill": "#37538C"
+        },
+        "C": {
+          "title": "Azure Library five C",
+          "titleId": "n237",
+          "gap": 12.0,
+          "fill": "#37538C"
+        },
+        "D": {
+          "title": "Azure Library five D",
+          "titleId": "n251",
+          "gap": 12.0,
+          "fill": "#37538C"
+        },
+        "B": {
+          "title": "Ember Library five B",
+          "titleId": "n265",
+          "gap": 12.0,
+          "fill": "#8C4937"
+        }
+      }
+    },
+    "six": {
+      "route": "variants",
+      "mode": null,
+      "count": 6,
+      "models": [
+        null,
+        {
+          "provider": "codex-cli",
+          "builtinProviderId": "r14-ember",
+          "model": "r14-ember"
+        },
+        null,
+        null,
+        {
+          "provider": "codex-cli",
+          "builtinProviderId": "r14-ember",
+          "model": "r14-ember"
+        },
+        {
+          "provider": "codex-cli",
+          "builtinProviderId": "r14-ember",
+          "model": "r14-ember"
+        }
+      ],
+      "started": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "outcomes": {
+        "0": "completed",
+        "4": "completed",
+        "2": "completed",
+        "3": "completed",
+        "1": "completed",
+        "5": "completed"
+      },
+      "roots": {
+        "A": [
+          "n267"
+        ],
+        "E": [
+          "n281"
+        ],
+        "C": [
+          "n295"
+        ],
+        "D": [
+          "n309"
+        ],
+        "B": [
+          "n323"
+        ],
+        "F": [
+          "n337"
+        ]
+      },
+      "designs": {
+        "A": {
+          "title": "Azure Library six A",
+          "titleId": "n279",
+          "gap": 12.0,
+          "fill": "#37538C"
+        },
+        "E": {
+          "title": "Ember Library six E",
+          "titleId": "n293",
+          "gap": 12.0,
+          "fill": "#8C4937"
+        },
+        "C": {
+          "title": "Azure Library six C",
+          "titleId": "n307",
+          "gap": 12.0,
+          "fill": "#37538C"
+        },
+        "D": {
+          "title": "Azure Library six D",
+          "titleId": "n321",
+          "gap": 12.0,
+          "fill": "#37538C"
+        },
+        "B": {
+          "title": "Ember Library six B",
+          "titleId": "n335",
+          "gap": 12.0,
+          "fill": "#8C4937"
+        },
+        "F": {
+          "title": "Ember Library six F",
+          "titleId": "n349",
+          "gap": 12.0,
+          "fill": "#8C4937"
+        }
+      }
+    }
+  },
+  "modes": {
+    "layout": {
+      "layout": {
+        "label": "Layout",
+        "disabled": null,
+        "selected": null,
+        "pressed": "true"
+      },
+      "style": {
+        "label": "Style",
+        "disabled": null,
+        "selected": null,
+        "pressed": "false"
+      },
+      "creative": {
+        "label": "Creative",
+        "disabled": null,
+        "selected": null,
+        "pressed": "false"
+      }
+    },
+    "style": {
+      "layout": {
+        "label": "Layout",
+        "disabled": null,
+        "selected": null,
+        "pressed": "false"
+      },
+      "style": {
+        "label": "Style",
+        "disabled": null,
+        "selected": null,
+        "pressed": "true"
+      },
+      "creative": {
+        "label": "Creative",
+        "disabled": null,
+        "selected": null,
+        "pressed": "false"
+      }
+    },
+    "creative": {
+      "layout": {
+        "label": "Layout",
+        "disabled": null,
+        "selected": null,
+        "pressed": "false"
+      },
+      "style": {
+        "label": "Style",
+        "disabled": null,
+        "selected": null,
+        "pressed": "false"
+      },
+      "creative": {
+        "label": "Creative",
+        "disabled": null,
+        "selected": null,
+        "pressed": "true"
+      }
+    }
+  },
+  "liveStop": {
+    "member": {
+      "sessionId": "18ec9de0360bb7b0-4",
+      "index": 1
+    },
+    "status": 202
+  },
+  "peakProviderCalls": {
+    "layout": 1,
+    "style": 1,
+    "creative": 1,
+    "skip": 1,
+    "failed": 1,
+    "five": 5,
+    "six": 6
+  },
+  "editorSha256": "afb8658cd2f3309f504d1fd4ee310b4f0600fe54533d379f0149aa8e4293c407",
+  "viewports": [
+    {
+      "w": 1280,
+      "h": 1130,
+      "dpr": 2,
+      "scale": 1,
+      "dark": true
+    },
+    {
+      "w": 820,
+      "h": 640,
+      "dpr": 2,
+      "scale": 1,
+      "dark": true
+    }
+  ],
+  "save": {
+    "status": 200,
+    "baseVersion": 33,
+    "version": 34
+  },
+  "reopenedVariants": 25
+}
