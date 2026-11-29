@@ -10,7 +10,7 @@ pub(super) const WIDTH: f32 = 264.0;
 pub(super) const EMPTY_HEIGHT: f32 = 418.75;
 pub(super) const SOURCE_HEIGHT: f32 = 193.0;
 pub(super) const RAIL_GAP: f32 = 4.0;
-pub(super) const BOTTOM_MARGIN: f32 = 9.75;
+pub(super) const TOP_MARGIN: f32 = 10.0;
 pub(super) const INSET: f32 = 13.0;
 pub(super) const HEADER: f32 = 49.0;
 pub(super) const SUGGESTION_COUNT: usize = 6;
@@ -18,6 +18,28 @@ pub(super) const MIN_HEIGHT: f32 = 112.0;
 const CONTROL_HEIGHT: f32 = 24.0;
 const SUGGESTION_GAP: f32 = 6.0;
 const SUGGESTION_HEIGHT: f32 = 65.25;
+
+pub(super) fn preferred_bottom(viewport_height: f32, empty: bool) -> f32 {
+    viewport_height - if empty { 9.75 } else { 10.0 }
+}
+
+pub(super) fn place_vertically(
+    row: Rect,
+    viewport_height: f32,
+    content_height: f32,
+    empty: bool,
+) -> Option<(f32, f32)> {
+    let available = viewport_height - TOP_MARGIN - super::EDGE;
+    if available < MIN_HEIGHT {
+        return None;
+    }
+    let height = content_height.min(available);
+    // The compact loaded card can use two more pixels than the preferred
+    // bottom margin permits. Clamp to the top before reducing the body.
+    let maximum_top = (preferred_bottom(viewport_height, empty) - height).max(TOP_MARGIN);
+    let y = (row.origin.y + (row.size.y - height) * 0.5).clamp(TOP_MARGIN, maximum_top);
+    Some((y, height))
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Element {
@@ -165,6 +187,27 @@ impl Body {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn proven_shader_height_uses_the_whole_viewport_in_both_window_sizes() {
+        for (h, empty_y, loaded_y) in [(900.0, 471.5, 148.0), (760.0, 331.5, 10.0)] {
+            let row = Rect::xywh(0.0, h - 94.0, 180.0, 36.0);
+            assert_eq!(
+                place_vertically(row, h, EMPTY_HEIGHT, true),
+                Some((empty_y, 418.75))
+            );
+            assert_eq!(
+                place_vertically(row, h, 742.0, false),
+                Some((loaded_y, 742.0))
+            );
+        }
+        let row = Rect::xywh(0.0, 332.0, 180.0, 36.0);
+        assert_eq!(
+            place_vertically(row, 390.0, 742.0, false),
+            Some((10.0, 372.0))
+        );
+        assert_eq!(place_vertically(row, 116.0, 742.0, false), None);
+    }
 
     #[test]
     fn reference_shader_card_body_uses_the_same_rects_at_both_widths() {

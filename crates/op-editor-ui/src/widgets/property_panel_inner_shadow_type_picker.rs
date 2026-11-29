@@ -64,7 +64,11 @@ impl Menu {
     fn for_card(layout: Layout) -> Option<Self> {
         let trigger = layout.trigger();
         let height = ROW_HEIGHT * KINDS.len() as f32 + 2.0 * MENU_PAD;
-        let top = super::super::TOP_BAR_HEIGHT + EDGE;
+        let top = if layout.kind == Kind::Shader {
+            super::shader_geometry::TOP_MARGIN
+        } else {
+            super::super::TOP_BAR_HEIGHT + EDGE
+        };
         if layout.bottom < top + height {
             return None;
         }

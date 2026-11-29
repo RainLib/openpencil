@@ -51,10 +51,11 @@ impl WidgetHost {
         }
 
         let status = self.status_bar_rect(viewport_width, viewport_height);
-        if self.press_editor_status(
+        if self.press_editor_rail(
             status,
             Point2D::new(x, y),
             (viewport_width, viewport_height),
+            !self.model_picker_overlay_contains(x, y, viewport_width, viewport_height),
         ) {
             return Some(true);
         }

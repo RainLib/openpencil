@@ -22,6 +22,8 @@ mod clipboard;
 mod context;
 #[path = "editor_navigation_host_impl.rs"]
 mod host_impl;
+#[path = "editor_navigation_host_rail.rs"]
+mod rail;
 
 pub use clipboard::{copy_context_layer, copy_document_selection};
 
@@ -216,34 +218,15 @@ pub trait NavigationHost {
         self.navigation_invalidate();
     }
 
-    /// Route the physical zoom/timeline controls under the same composer
-    /// overlap rule in both hosts. Covered controls remain in the AX tree.
-    fn press_editor_status(
+    /// Route the late Inspector before the base zoom and timeline controls.
+    fn press_editor_rail(
         &mut self,
         rect: Option<Rect>,
         point: Point2D,
-        (w, h): (f32, f32),
+        size: (f32, f32),
+        shader_allowed: bool,
     ) -> bool {
-        use super::host_overlay_geometry::{status_bar_zoom, zoom_to_fit};
-        use op_editor_core::StatusBarButton::*;
-        let Some(button) =
-            super::StatusBar::press_editor(self.navigation_state(), rect, point, (w, h))
-        else {
-            return false;
-        };
-        match button {
-            ZoomMenu if nav::available(self.navigation_state()) => {
-                self.toggle_editor_navigation(View::Zoom);
-            }
-            ZoomMenu => {
-                let (state, scene) = self.navigation_scene();
-                zoom_to_fit(state, scene, w, h);
-            }
-            ZoomOut | ZoomIn => status_bar_zoom(self.navigation_state(), button == ZoomIn, w, h),
-            Timeline => self.navigation_state().toggle_motion_timeline(),
-        }
-        self.navigation_invalidate();
-        true
+        rail::press(self, rect, point, size, shader_allowed)
     }
 
     fn press_editor_navigation(&mut self, point: Point2D, w: f32, h: f32) -> bool {
@@ -284,6 +267,16 @@ pub trait NavigationHost {
                 .pinned_composer_action_focused,
         ) {
             self.navigation_invalidate();
+        }
+        if super::property_panel_inner_shadow::shader_covers_chrome(
+            self.navigation_state(),
+            (w, h),
+            point,
+            now,
+        ) {
+            // Do not open a covered composer trigger. The rail tier below
+            // claims this point after higher-priority menus have run.
+            return false;
         }
         if let Some(composer) = composer {
             if add_context::press(self.navigation_state(), composer, point, now) {

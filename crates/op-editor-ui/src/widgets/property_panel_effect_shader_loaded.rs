@@ -47,11 +47,12 @@ fn height(state: &EditorState) -> f32 {
 }
 
 pub(super) fn fit(state: &EditorState, mut layout: Layout, row: Rect) -> Layout {
-    let top = super::super::TOP_BAR_HEIGHT + super::EDGE;
-    let height = height(state).min(layout.bottom - top);
-    layout.bounds.size.y = height;
-    layout.bounds.origin.y =
-        (row.origin.y + (row.size.y - height) * 0.5).clamp(top, layout.bottom - height);
+    if let Some((y, height)) =
+        geometry::place_vertically(row, layout.viewport.1, height(state), false)
+    {
+        layout.bounds.origin.y = y;
+        layout.bounds.size.y = height;
+    }
     layout
 }
 

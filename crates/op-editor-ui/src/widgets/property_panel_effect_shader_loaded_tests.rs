@@ -261,6 +261,35 @@ fn loaded_shader_texture_and_boolean_use_guarded_real_edits() {
 }
 
 #[test]
+fn loaded_shader_claims_covered_chrome_before_the_base_rail() {
+    let mut host = host((820.0, 510.0));
+    host.state.editor_ui.sidebar_open = false;
+    let layout = host.layout();
+    let title = center(layout.trigger());
+    assert!(title.y < crate::widgets::TOP_BAR_HEIGHT);
+    assert!(shader_covers_chrome(&host.state, host.size, title, 40));
+    assert!(!host.press_editor_rail(None, title, host.size, false));
+    assert!(host.press_editor_rail(None, title, host.size, true));
+    assert!(type_picker::open_menu(&host.state, layout).is_some());
+    type_picker::set(&mut host.state, Picker::Idle);
+
+    let bottom = Point2D::new(
+        center(layout.bounds).x,
+        layout.bounds.origin.y + layout.bounds.size.y - 10.0,
+    );
+    let composer = crate::widgets::editor_workspace::canvas_composer_rect(
+        &host.state,
+        host.size.0,
+        host.size.1,
+    )
+    .unwrap();
+    assert!(composer.contains(bottom));
+    assert!(host.press_editor_rail(None, bottom, host.size, true));
+    assert_eq!(model::kind(&host.state), Some(Kind::Shader));
+    assert!(!host.state.chat.focused);
+}
+
+#[test]
 fn loaded_shader_scroll_and_shift_tab_reveal_only_real_controls() {
     let mut host = host((820.0, 760.0));
     let rail = Rect::xywh(591.0, 52.0, 221.0, 330.0);

@@ -180,23 +180,33 @@ impl Layout {
             return None;
         }
         let x = (rail.origin.x - gap - width).clamp(EDGE, w - width - EDGE);
-        let mut bottom = bottom_above_composer(h, composer, x, width);
-        if shader {
-            bottom = bottom.min(h - shader_geometry::BOTTOM_MARGIN);
-        }
-        let height = match kind {
-            Kind::DropShadow | Kind::InnerShadow => SHADOW_HEIGHT,
-            Kind::LayerBlur | Kind::BackgroundBlur => BLUR_HEIGHT,
-            Kind::Shader if bottom - top >= shader_geometry::MIN_HEIGHT => {
-                shader_card::content_height(empty_shader).min(bottom - top)
+        let (bottom, y, height) = if shader {
+            // Unlike the smaller effect cards, the Shader surface paints
+            // above the composer and top chrome in a compact editor.
+            let (y, height) = shader_geometry::place_vertically(
+                row,
+                h,
+                shader_card::content_height(empty_shader),
+                empty_shader,
+            )?;
+            (
+                shader_geometry::preferred_bottom(h, empty_shader),
+                y,
+                height,
+            )
+        } else {
+            let bottom = bottom_above_composer(h, composer, x, width);
+            let height = if has_shadow_fields(kind) {
+                SHADOW_HEIGHT
+            } else {
+                BLUR_HEIGHT
+            };
+            if bottom < top + height {
+                return None;
             }
-            Kind::Shader => return None,
+            let y = (row.origin.y + (row.size.y - height) * 0.5).clamp(top, bottom - height);
+            (bottom, y, height)
         };
-        if bottom < top + height {
-            return None;
-        }
-        // Keep every field outside the pinned composer's separate pointer tier.
-        let y = (row.origin.y + (row.size.y - height) * 0.5).clamp(top, bottom - height);
         Some(Self {
             bounds: Rect::xywh(x, y, width, height),
             kind,
@@ -359,6 +369,23 @@ fn shader_layout_at(state: &EditorState, size: (f32, f32), now: u64) -> Option<L
         return None;
     }
     layout_at(state, size)
+}
+
+/// Visible Shader chrome has first refusal over the base composer, status
+/// pill and top bar, while their open menus keep their existing priority.
+pub(crate) fn shader_covers_chrome(
+    state: &EditorState,
+    size: (f32, f32),
+    point: Point2D,
+    now: u64,
+) -> bool {
+    if state.editor_ui.composer_context_focus.open() || state.editor_ui.chat_model_picker.open {
+        return false;
+    }
+    shader_layout_at(state, size, now).is_some_and(|layout| {
+        layout.bounds.contains(point)
+            || type_picker::open_menu(state, layout).is_some_and(|menu| menu.bounds.contains(point))
+    })
 }
 
 pub(crate) fn scroll_shader(
@@ -596,7 +623,7 @@ fn open_swatch(state: &mut EditorState, layout: Layout) -> bool {
 }
 
 pub fn press(
-    host: &mut impl NavigationHost,
+    host: &mut (impl NavigationHost + ?Sized),
     size: (f32, f32),
     point: Point2D,
 ) -> Option<PropertyOverlayPress> {
