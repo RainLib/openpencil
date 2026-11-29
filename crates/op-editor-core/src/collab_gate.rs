@@ -242,7 +242,9 @@ impl PropertyFocus {
             | P::StrokeLeftWidth => D::NodeProperty(F::Stroke),
 
             P::PageBackgroundHex => D::Unsupported(U::PageBackground),
-            P::ComponentVariantAxes | P::ComponentVariantText(_) => D::Unsupported(U::Components),
+            P::ComponentVariantProperty(_) | P::ComponentVariantText(_) => {
+                D::Unsupported(U::Components)
+            }
             P::EffectRadius(_) | P::InnerShadowColor(_) => D::Unsupported(U::Effects),
             P::ShaderEffectTexture(..)
             | P::ShaderEffectSource(..)
@@ -780,7 +782,6 @@ mod tests {
             CollabNoticeKind::Reject(CollabRejectUiCode::Unsupported)
         );
     }
-
     #[test]
     fn gated_apply_blocks_viewer_before_mutation() {
         let mut state = EditorState::new();

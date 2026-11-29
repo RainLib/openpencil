@@ -17,7 +17,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "componentVariants.insert" => "Verknüpfte Instanz einfügen",
         "componentVariants.text" => "Instanztext",
         "componentVariants.previewTheme" => "Design-Theme in der Vorschau",
-        "componentVariants.format" => "Eigenschaft: Wert, Wert | Eigenschaft: …",
+        "componentVariants.any" => "Beliebig",
         "effects.addAscii" => "ASCII",
         "effects.addDispersion" => "Farbdispersion",
         "effects.addGlass" => "Hintergrundglas",

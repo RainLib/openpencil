@@ -183,6 +183,9 @@ impl EditorUiState {
 
     /// Close the instance component picker.
     pub fn escape_instance_component_picker(&mut self) -> bool {
+        if self.component_variant_menu.take().is_some() {
+            return true;
+        }
         if !self.instance_component_picker_open {
             return false;
         }
@@ -308,6 +311,7 @@ impl EditorUiState {
         self.compositing_picker_target = None;
         self.instance_component_picker_open = false;
         self.instance_component_picker_anchor.clear();
+        self.component_variant_menu = None;
         self.corner_expand_open = false;
         self.effect_add_picker_open = false;
         self.effect_add_menu_hover = None;

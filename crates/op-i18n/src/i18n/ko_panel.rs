@@ -17,7 +17,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "componentVariants.insert" => "연결된 인스턴스 삽입",
         "componentVariants.text" => "인스턴스 텍스트",
         "componentVariants.previewTheme" => "캔버스 테마 미리보기",
-        "componentVariants.format" => "속성: 값, 값 | 속성: …",
+        "componentVariants.any" => "모두",
         "effects.addAscii" => "ASCII",
         "effects.addDispersion" => "색 분산",
         "effects.addGlass" => "배경 유리",

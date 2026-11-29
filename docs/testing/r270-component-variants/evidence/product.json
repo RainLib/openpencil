@@ -1,0 +1,44 @@
+{
+  "editorSha256": "651db1162048ac93cdec689c25bf2060551b66eb0f053b1fd2468894e4141d4b",
+  "viewports": [
+    {
+      "w": 1298,
+      "h": 1029,
+      "dark": true,
+      "scale": 1,
+      "dpr": 2
+    },
+    {
+      "w": 820,
+      "h": 760,
+      "dark": true,
+      "scale": 1,
+      "dpr": 2
+    }
+  ],
+  "origins": [
+    "small-default",
+    "n2"
+  ],
+  "sparseRules": {
+    "small-default": [
+      255,
+      255
+    ],
+    "n2": [
+      255,
+      1
+    ]
+  },
+  "userChoices": [
+    "Regular",
+    "Compact",
+    "Loose"
+  ],
+  "compactSource": "n2",
+  "looseSource": "small-default",
+  "overrideText": "Continue",
+  "saveStatus": 200,
+  "looseSelectionSurvivedColdReopen": true,
+  "escapeMadeNoEdit": true
+}

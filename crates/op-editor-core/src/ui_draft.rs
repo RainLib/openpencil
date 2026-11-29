@@ -153,8 +153,8 @@ pub enum PropertyFocus {
     /// generator's declared `params` list. Free text for every kind; the
     /// commit parses it against the parameter's kind.
     GeneratorParam(usize),
-    /// Ordered component variant axes, one named list per axis.
-    ComponentVariantAxes,
+    /// One concrete field in a component set's property tree.
+    ComponentVariantProperty(crate::component_variants::VariantProperty),
     /// Plain-text field inside a linked variant instance.
     ComponentVariantText(usize),
     /// Interactions-section free-text parameter (toast text, URL, copy
@@ -218,7 +218,7 @@ impl PropertyFocus {
                 | PropertyFocus::WidgetBindKey
                 | PropertyFocus::VideoSrc
                 | PropertyFocus::GeneratorParam(_)
-                | PropertyFocus::ComponentVariantAxes
+                | PropertyFocus::ComponentVariantProperty(_)
                 | PropertyFocus::ComponentVariantText(_)
                 | PropertyFocus::ShaderSource(_)
                 | PropertyFocus::ShaderUniform(..)

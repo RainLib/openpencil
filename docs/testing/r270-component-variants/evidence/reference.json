@@ -1,0 +1,58 @@
+{
+  "view": [
+    1298,
+    1029,
+    2
+  ],
+  "theme": "dark",
+  "reference": "https://app.pen.dev/",
+  "copyPolicy": "No account, personal document or external clipboard.",
+  "initialWhiteFrames": 2,
+  "addProperty": [
+    1252,
+    100,
+    24,
+    24
+  ],
+  "propertyField": [
+    1085,
+    129,
+    163,
+    24
+  ],
+  "afterPropertyWhiteFrames": 2,
+  "addValue": [
+    1252,
+    129,
+    24,
+    24
+  ],
+  "valueField": [
+    1101,
+    184,
+    175,
+    24
+  ],
+  "afterValueWhiteFrames": 2,
+  "memberSelector": [
+    1165,
+    161,
+    111,
+    24
+  ],
+  "options": [
+    {
+      "label": "Any",
+      "selected": true
+    },
+    {
+      "label": "value",
+      "selected": false
+    },
+    {
+      "label": "value-2",
+      "selected": false
+    }
+  ],
+  "siblingUntouched": true
+}

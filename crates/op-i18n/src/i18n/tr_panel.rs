@@ -17,7 +17,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "componentVariants.insert" => "Bağlı örnek ekle",
         "componentVariants.text" => "Örnek metni",
         "componentVariants.previewTheme" => "Tuval teması önizlemesi",
-        "componentVariants.format" => "Özellik: değer, değer | Özellik: …",
+        "componentVariants.any" => "Herhangi biri",
         "effects.addAscii" => "ASCII",
         "effects.addDispersion" => "Renk dağılımı",
         "effects.addGlass" => "Arka plan camı",

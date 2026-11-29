@@ -403,7 +403,7 @@ impl EditorState {
             | PropertyFocus::WidgetBindKey
             | PropertyFocus::VideoSrc
             | PropertyFocus::GeneratorParam(_)
-            | PropertyFocus::ComponentVariantAxes
+            | PropertyFocus::ComponentVariantProperty(_)
             | PropertyFocus::ComponentVariantText(_)
             | PropertyFocus::ShaderSource(_)
             | PropertyFocus::ShaderUniform(..)

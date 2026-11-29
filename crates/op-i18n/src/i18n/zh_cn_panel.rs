@@ -17,7 +17,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "componentVariants.insert" => "插入关联实例",
         "componentVariants.text" => "实例文案",
         "componentVariants.previewTheme" => "画布主题预览",
-        "componentVariants.format" => "属性: 值, 值 | 属性: …",
+        "componentVariants.any" => "任意",
         "effects.addAscii" => "ASCII 字符化",
         "effects.addDispersion" => "色散",
         "effects.addGlass" => "背景玻璃",

@@ -51,6 +51,77 @@ fn display(state: &EditorState, id: &str) -> Value {
 }
 
 #[test]
+fn added_properties_and_values_leave_existing_artboards_and_ids_in_place() {
+    let mut state = buttons();
+    let group = configure(&mut state);
+    let original = state.selected_node().unwrap().children().unwrap().clone();
+    assert!(state.add_variant_property());
+    assert!(state.rename_variant_property(VariantProperty::Axis(2), "Density"));
+    assert!(state.rename_variant_property(VariantProperty::Value(2, 0), "Regular"));
+    assert!(state.add_variant_value(2));
+    assert!(state.rename_variant_property(VariantProperty::Value(2, 1), "Compact"));
+    let selected = state.selected_node().unwrap();
+    assert_eq!(selected.children().unwrap(), &original);
+    let set = ComponentVariantSet::from_group(selected).unwrap();
+    assert_eq!(&set.axes[2].name, "Density");
+    assert_eq!(set.axes[2].values, ["Regular", "Compact"]);
+    assert!(set
+        .members
+        .iter()
+        .all(|member| member.choices[2] == ANY_VARIANT_VALUE));
+    assert!(state.undo());
+    state.set_single_selection(group);
+    assert_eq!(
+        ComponentVariantSet::from_group(state.selected_node().unwrap())
+            .unwrap()
+            .axes[2]
+            .values,
+        ["Regular", "value"]
+    );
+}
+
+#[test]
+fn exact_wins_over_any_and_selected_fallback_values_survive_reopen_and_rule_changes() {
+    let mut state = buttons();
+    let group = configure(&mut state);
+    assert!(state.add_variant_property());
+    assert!(state.add_variant_value(2));
+    assert!(state.add_variant_value(2));
+    state.set_single_selection(NodeId::new("small-disabled"));
+    assert!(state.set_origin_variant_axis(2, 1));
+    assert!(state.set_origin_variant_axis(1, 0));
+
+    let id = "checkout-button";
+    state.set_single_selection(NodeId::new(id));
+    assert!(state.set_instance_variant_axis(2, 1));
+    assert_eq!(reference(&state, id).target, "small-disabled");
+    assert_eq!(display(&state, id)["children"][1]["content"], "Continue");
+    assert!(state.set_instance_variant_axis(2, 2));
+    assert_eq!(reference(&state, id).target, "small-default");
+    let saved = serde_json::to_string(&state.doc).unwrap();
+    let mut state = EditorState::from_document(jian_ops_schema::load_str(&saved).unwrap().value);
+    let (_, set) = set_for_component(&state.doc, "small-default").unwrap();
+    assert_eq!(
+        set.instance_values(reference(&state, id)).unwrap(),
+        [0, 0, 2]
+    );
+
+    state.set_single_selection(NodeId::new("small-disabled"));
+    assert!(state.set_origin_variant_axis(2, 2));
+    assert_eq!(reference(&state, id).target, "small-disabled");
+    assert_eq!(display(&state, id)["children"][1]["content"], "Continue");
+    assert!(state.undo());
+    assert_eq!(reference(&state, id).target, "small-default");
+    state.set_single_selection(group);
+    assert!(state.remove_variant_property(VariantProperty::Value(2, 1)));
+    let (_, set) = set_for_component(&state.doc, "small-default").unwrap();
+    assert_eq!(
+        set.instance_values(reference(&state, id)).unwrap(),
+        [0, 0, 1]
+    );
+}
+
+#[test]
 fn existing_origins_and_overrides_remain_live_across_two_axes_theme_history_and_reopen() {
     let mut state = buttons();
     let group = configure(&mut state);

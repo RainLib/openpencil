@@ -1,5 +1,5 @@
 use super::*;
-use op_editor_core::component_variants::ComponentVariantSet;
+use op_editor_core::component_variants::{ComponentVariantSet, VariantProperty, ANY_VARIANT_VALUE};
 use op_editor_ui::widgets::property_panel_variants::VariantAction;
 
 const BUTTONS: &str = include_str!("../../../../docs/testing/fixtures/component-variants.op");
@@ -9,6 +9,11 @@ fn choose(host: &mut WidgetHostNative, action: VariantAction) {
     let want = PropertyPanelAction::ComponentVariant(action);
     let point = point_for_action(host, |candidate| *candidate == want);
     assert!(host.apply_press(point.x, point.y, VIEWPORT_W, VIEWPORT_H));
+}
+
+fn switch(host: &mut WidgetHostNative, axis: usize, value: usize) {
+    choose(host, VariantAction::ToggleChoice(axis));
+    choose(host, VariantAction::SetValue { axis, value });
 }
 
 #[test]
@@ -28,17 +33,27 @@ fn native_component_variants_run_through_the_property_panel_and_history() {
     state.selection.anchor = NodeId::new("large-disabled");
     choose(&mut host, VariantAction::CreateSet);
     let group = host.editor_state().selection.anchor.clone();
-    let point = point_for_focus(&host, PropertyFocus::ComponentVariantAxes);
+    assert!(host
+        .editor_state_mut()
+        .configure_component_variant_axes(AXES));
+    choose(&mut host, VariantAction::AddProperty);
+    let point = point_for_focus(
+        &host,
+        PropertyFocus::ComponentVariantProperty(VariantProperty::Axis(2)),
+    );
     assert!(host.apply_press(point.x, point.y, VIEWPORT_W, VIEWPORT_H));
     assert!(host.apply_select_all());
-    assert!(host.apply_input_paste(AXES));
+    assert!(host.apply_input_paste("Density"));
     assert!(host.apply_send());
-    assert_eq!(
-        ComponentVariantSet::from_group(host.editor_state().selected_node().unwrap())
-            .unwrap()
-            .definition(),
-        AXES,
-    );
+    choose(&mut host, VariantAction::AddValue(2));
+    let set =
+        ComponentVariantSet::from_group(host.editor_state().selected_node().unwrap()).unwrap();
+    assert_eq!(set.axes[2].name, "Density");
+    assert_eq!(set.axes[2].values, ["value", "value-2"]);
+    assert!(set
+        .members
+        .iter()
+        .all(|m| m.choices[2] == ANY_VARIANT_VALUE));
     choose(&mut host, VariantAction::InsertInstance);
     assert!(matches!(host.editor_state().selected_node(),
         Some(jian_ops_schema::node::PenNode::Ref(r)) if r.target == "small-default"));
@@ -52,8 +67,8 @@ fn native_component_variants_run_through_the_property_panel_and_history() {
         if r.descendants.as_ref().unwrap()["sd-label"]["content"] == "New instance"));
     host.editor_state_mut()
         .set_single_selection(NodeId::new("checkout-button"));
-    choose(&mut host, VariantAction::SetValue { axis: 0, value: 1 });
-    choose(&mut host, VariantAction::SetValue { axis: 1, value: 1 });
+    switch(&mut host, 0, 1);
+    switch(&mut host, 1, 1);
     let check = |host: &WidgetHostNative, target: &str, child_id: &str| {
         let Some(jian_ops_schema::node::PenNode::Ref(r)) = host.editor_state().selected_node()
         else {
@@ -89,6 +104,6 @@ fn native_component_variants_run_through_the_property_panel_and_history() {
         .editor_state_mut()
         .set_single_selection(NodeId::new("checkout-button"));
     check(&reopened, "large-disabled", "lx-label");
-    choose(&mut reopened, VariantAction::SetValue { axis: 0, value: 0 });
+    switch(&mut reopened, 0, 0);
     check(&reopened, "small-disabled", "sx-label");
 }

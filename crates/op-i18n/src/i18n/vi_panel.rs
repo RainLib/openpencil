@@ -17,7 +17,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "componentVariants.insert" => "Chèn bản thể liên kết",
         "componentVariants.text" => "Văn bản của bản thể",
         "componentVariants.previewTheme" => "Xem trước chủ đề canvas",
-        "componentVariants.format" => "Thuộc tính: giá trị, giá trị | Thuộc tính: …",
+        "componentVariants.any" => "Bất kỳ",
         "effects.addAscii" => "ASCII",
         "effects.addDispersion" => "Tán sắc màu",
         "effects.addGlass" => "Kính nền",

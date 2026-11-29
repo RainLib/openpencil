@@ -175,6 +175,7 @@ impl Default for EditorUiState {
             compositing_picker_target: None,
             instance_component_picker_open: false,
             instance_component_picker_anchor: String::new(),
+            component_variant_menu: None,
             corner_expand_open: false,
             effect_add_picker_open: false,
             effect_add_menu_hover: None,

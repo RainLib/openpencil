@@ -17,7 +17,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "componentVariants.insert" => "Вставить связанный экземпляр",
         "componentVariants.text" => "Текст экземпляра",
         "componentVariants.previewTheme" => "Предпросмотр темы холста",
-        "componentVariants.format" => "Свойство: значение, значение | Свойство: …",
+        "componentVariants.any" => "Любое",
         "effects.addAscii" => "ASCII",
         "effects.addDispersion" => "Цветовая дисперсия",
         "effects.addGlass" => "Фоновое стекло",

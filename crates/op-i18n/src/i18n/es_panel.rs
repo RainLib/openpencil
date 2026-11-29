@@ -17,7 +17,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "componentVariants.insert" => "Insertar instancia vinculada",
         "componentVariants.text" => "Texto de la instancia",
         "componentVariants.previewTheme" => "Vista previa del tema del lienzo",
-        "componentVariants.format" => "Propiedad: valor, valor | Propiedad: …",
+        "componentVariants.any" => "Cualquiera",
         "effects.addAscii" => "ASCII",
         "effects.addDispersion" => "Dispersión cromática",
         "effects.addGlass" => "Vidrio de fondo",

@@ -155,7 +155,9 @@ pub fn property_focus_initial(focus: PropertyFocus, panel: &PropertyPanel) -> St
         F::GeneratorParam(index) => {
             crate::widgets::property_panel_generator::param_initial(&panel.snapshot, index)
         }
-        F::ComponentVariantAxes => panel.component_variants.definition().to_owned(),
+        F::ComponentVariantProperty(property) => {
+            panel.component_variants.label(property).to_owned()
+        }
         F::ComponentVariantText(index) => panel.component_variants.text_at(index).to_owned(),
         F::MotionField(..) | F::TransitionDuration | F::MotionKeyframeValue(_) => {
             crate::widgets::property_panel_motion::field_initial(
@@ -415,8 +417,8 @@ pub fn commit_property_focus(
         super::property_panel::mixed::commit(state, focus, &draft);
         return true;
     }
-    if focus == PropertyFocus::ComponentVariantAxes {
-        state.configure_component_variant_axes(&draft);
+    if let PropertyFocus::ComponentVariantProperty(property) = focus {
+        state.rename_variant_property(property, &draft);
         return true;
     }
     if let PropertyFocus::ComponentVariantText(index) = focus {

@@ -17,7 +17,7 @@ english_shard! {
         "componentVariants.insert" => "Insert linked instance",
         "componentVariants.text" => "Instance text",
         "componentVariants.previewTheme" => "Canvas theme preview",
-        "componentVariants.format" => "Property: value, value | Property: …",
+        "componentVariants.any" => "Any",
         "effects.addAscii" => "ASCII",
         "effects.addDispersion" => "Chromatic dispersion",
         "effects.addGlass" => "Backdrop glass",

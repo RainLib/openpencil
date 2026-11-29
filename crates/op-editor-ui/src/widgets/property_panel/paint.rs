@@ -669,8 +669,6 @@ impl Widget for PropertyPanel {
                 self.density_scale > 1.0,
             );
         }
-        // Export-section inline select popups — painted last so the
-        // scale / format dropdown overlays sit above every section.
         if caps.export && (self.export_scale_picker_open || self.export_format_picker_open) {
             sections::paint_export_picker(
                 cx,
@@ -703,6 +701,9 @@ impl Widget for PropertyPanel {
         }
         self.paint_compositing_picker(cx, rect);
         super::mixed_stroke_edges::paint_popup(self, cx, rect);
+        if let Some(menu) = self.variant_dropdown_layout(rect) {
+            menu.paint(cx, &self.theme);
+        }
         cx.backend.restore();
         self.end_card(cx, rect, floating);
     }

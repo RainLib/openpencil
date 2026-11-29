@@ -17,7 +17,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "componentVariants.insert" => "リンクされたインスタンスを挿入",
         "componentVariants.text" => "インスタンスのテキスト",
         "componentVariants.previewTheme" => "キャンバスのテーマプレビュー",
-        "componentVariants.format" => "プロパティ: 値, 値 | プロパティ: …",
+        "componentVariants.any" => "任意",
         "effects.addAscii" => "ASCII",
         "effects.addDispersion" => "色分散",
         "effects.addGlass" => "背景ガラス",

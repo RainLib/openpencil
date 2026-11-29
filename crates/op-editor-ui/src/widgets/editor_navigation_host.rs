@@ -566,6 +566,13 @@ pub trait NavigationHost {
         if let Some(handled) = super::left_assets_panel::locate_dialog::key(self, key, modifiers) {
             return Some(handled);
         }
+        if !modifiers.0
+            && !modifiers.2
+            && super::property_panel_variants::dropdown::key(self.navigation_state(), key)
+        {
+            self.navigation_invalidate();
+            return Some(true);
+        }
         if key == "Escape"
             && !modifiers.0
             && self

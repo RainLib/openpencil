@@ -17,7 +17,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "componentVariants.insert" => "Insérer une instance liée",
         "componentVariants.text" => "Texte de l’instance",
         "componentVariants.previewTheme" => "Aperçu du thème de la toile",
-        "componentVariants.format" => "Propriété: valeur, valeur | Propriété: …",
+        "componentVariants.any" => "N’importe lequel",
         "effects.addAscii" => "ASCII",
         "effects.addDispersion" => "Dispersion chromatique",
         "effects.addGlass" => "Verre d’arrière-plan",

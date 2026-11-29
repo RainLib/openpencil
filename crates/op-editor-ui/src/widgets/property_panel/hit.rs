@@ -13,6 +13,41 @@ use jian_widgets::components::select::SelectHit;
 use op_editor_core::PropertyFocus;
 
 impl PropertyPanel {
+    pub(super) fn variant_dropdown_layout(
+        &self,
+        panel: Rect,
+    ) -> Option<crate::widgets::property_panel_variants::dropdown::Layout<'_>> {
+        if !matches!(
+            self.component_variants,
+            crate::widgets::property_panel_variants::VariantView::Choice { menu: Some(_), .. }
+        ) || self.tab != op_editor_core::PropertyTab::Design
+        {
+            return None;
+        }
+        let visible = self.visible_sections();
+        let scrolled = self.scrolled_rect(panel);
+        let alignment = super::move_alignment::aggregate_section(scrolled, visible);
+        let mut y = super::move_alignment::aggregate_body_y(scrolled, alignment);
+        if visible.create_component {
+            y += crate::widgets::property_panel_inputs::create_component_block_height(
+                visible.component_button,
+            );
+        }
+        let pinned = self.pinned_height();
+        let viewport = Rect::xywh(
+            panel.origin.x,
+            panel.origin.y + pinned,
+            panel.size.x,
+            panel.size.y - pinned,
+        );
+        crate::widgets::property_panel_variants::dropdown::layout(
+            &self.component_variants,
+            Point2D::new(scrolled.origin.x, y),
+            panel.size.x,
+            viewport,
+        )
+    }
+
     /// Whether a physical point is in the Code tab's horizontal framework
     /// strip. Native touch arbitration uses this one bounded query instead of
     /// duplicating the panel's density coordinate mapping.
@@ -80,6 +115,16 @@ impl PropertyPanel {
         panel_rect: Rect,
         point: Point2D,
     ) -> Option<PropertyPanelAction> {
+        if let Some(menu) = self.variant_dropdown_layout(panel_rect) {
+            if panel_rect.contains(point) {
+                if let Some(action) = menu.action_at(point) {
+                    return Some(PropertyPanelAction::ComponentVariant(action));
+                }
+                return (!menu.contains(point)).then_some(PropertyPanelAction::ComponentVariant(
+                    crate::widgets::property_panel_variants::VariantAction::CloseChoice,
+                ));
+            }
+        }
         if let Some(layout) = self.ascii_motion_layout(panel_rect) {
             return layout.action_at(self, point);
         }
@@ -422,6 +467,9 @@ impl PropertyPanel {
     pub fn hit_test(&self, panel_rect: Rect, point: Point2D) -> Option<PropertyFocus> {
         let point = self.logical_point(panel_rect, point);
         let panel_rect = self.logical_rect(panel_rect);
+        if panel_rect.contains(point) && self.variant_dropdown_layout(panel_rect).is_some() {
+            return None;
+        }
         if let Some(layout) = self.ascii_motion_layout(panel_rect) {
             return panel_rect
                 .contains(point)

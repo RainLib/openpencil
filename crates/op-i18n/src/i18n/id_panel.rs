@@ -17,7 +17,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "componentVariants.insert" => "Sisipkan instans tertaut",
         "componentVariants.text" => "Teks instans",
         "componentVariants.previewTheme" => "Pratinjau tema kanvas",
-        "componentVariants.format" => "Properti: nilai, nilai | Properti: …",
+        "componentVariants.any" => "Apa saja",
         "effects.addAscii" => "ASCII",
         "effects.addDispersion" => "Dispersi warna",
         "effects.addGlass" => "Kaca latar",

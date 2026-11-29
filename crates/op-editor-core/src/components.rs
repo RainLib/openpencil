@@ -540,6 +540,7 @@ impl EditorState {
         };
         reference.target.clear();
         reference.target.push_str(component_id.as_str());
+        crate::component_variants::clear_instance_choice(reference);
         if let Some(descendants) = remapped {
             reference.descendants = Some(descendants);
         }

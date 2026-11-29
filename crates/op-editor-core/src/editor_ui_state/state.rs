@@ -456,6 +456,7 @@ pub struct EditorUiState {
     /// Selection anchor that owns the open component-target list.
     /// Scoping prevents a picker opened on one Ref from leaking to the next.
     pub instance_component_picker_anchor: String,
+    pub component_variant_menu: Option<(crate::NodeId, usize, usize)>,
     /// Whether the Position section shows the per-corner 2×2 radius grid.
     pub corner_expand_open: bool,
     /// Whether the Effects section's three-kind "+" add-menu is open.

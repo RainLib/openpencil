@@ -261,7 +261,7 @@ impl EditorState {
         }
         let (group, member_id) = if let Some(set) = ComponentVariantSet::from_group(selected) {
             let default = vec![0; set.axes.len()];
-            let member = set.for_choices(&default).or_else(|| set.members.first())?;
+            let member = set.matching(&default).or_else(|| set.members.first())?;
             (selected, member.component_id.clone())
         } else {
             let (group, _) = set_for_component(&self.doc, selected.id_str())?;
@@ -325,23 +325,6 @@ impl EditorState {
         self.set_single_selection(id.clone());
         self.history_push_past(before);
         Some(id)
-    }
-
-    pub fn set_instance_variant_axis(&mut self, axis: usize, value: usize) -> bool {
-        let instance_id = self.selection.anchor.clone();
-        if self.selection_count() != 1 || !self.is_editable(&instance_id) {
-            return false;
-        }
-        let Some(PenNode::Ref(reference)) = self.selected_node() else {
-            return false;
-        };
-        let Some((_, set)) = set_for_component(&self.doc, &reference.target) else {
-            return false;
-        };
-        let Some(member) = set.axis_target(&reference.target, axis, value) else {
-            return false;
-        };
-        self.set_instance_component(&instance_id, &NodeId::new(&member.component_id))
     }
 
     fn register_variant_origins(&mut self, set: &ComponentVariantSet) {

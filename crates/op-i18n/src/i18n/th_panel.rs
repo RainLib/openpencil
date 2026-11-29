@@ -17,7 +17,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "componentVariants.insert" => "แทรกอินสแตนซ์ที่เชื่อมโยง",
         "componentVariants.text" => "ข้อความอินสแตนซ์",
         "componentVariants.previewTheme" => "ตัวอย่างธีมแคนวาส",
-        "componentVariants.format" => "คุณสมบัติ: ค่า, ค่า | คุณสมบัติ: …",
+        "componentVariants.any" => "ทั้งหมด",
         "effects.addAscii" => "ASCII",
         "effects.addDispersion" => "การกระจายสี",
         "effects.addGlass" => "กระจกพื้นหลัง",

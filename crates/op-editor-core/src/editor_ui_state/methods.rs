@@ -383,7 +383,8 @@ impl EditorUiState {
     }
 
     pub fn close_instance_component_picker(&mut self) -> bool {
-        let was_open = self.instance_component_picker_open;
+        let was_open =
+            self.instance_component_picker_open | self.component_variant_menu.take().is_some();
         self.instance_component_picker_open = false;
         self.instance_component_picker_anchor.clear();
         was_open

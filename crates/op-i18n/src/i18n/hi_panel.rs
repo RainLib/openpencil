@@ -17,7 +17,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "componentVariants.insert" => "लिंक किया गया इंस्टेंस डालें",
         "componentVariants.text" => "इंस्टेंस का टेक्स्ट",
         "componentVariants.previewTheme" => "कैनवास थीम का पूर्वावलोकन",
-        "componentVariants.format" => "गुण: मान, मान | गुण: …",
+        "componentVariants.any" => "कोई भी",
         "effects.addAscii" => "ASCII",
         "effects.addDispersion" => "रंग विक्षेपण",
         "effects.addGlass" => "पृष्ठभूमि काँच",

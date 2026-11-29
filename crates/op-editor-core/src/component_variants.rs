@@ -16,7 +16,10 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 mod edit;
 mod links;
+mod properties;
 mod text;
+pub(crate) use properties::clear_instance_choice;
+pub use properties::VariantProperty;
 pub use text::{instance_text_fields, VariantInstanceText, MAX_INSTANCE_TEXT_FIELDS};
 
 const PREFIX: &str = "op:component-variants ";
@@ -24,6 +27,8 @@ const VERSION: u8 = 1;
 const MAX_SPEC_BYTES: usize = 256 * 1024;
 pub const MAX_VARIANT_AXES: usize = 6;
 pub const MAX_AXIS_VALUES: usize = 8;
+/// A member with this assignment matches all values on the property.
+pub const ANY_VARIANT_VALUE: usize = 255;
 const MAX_VARIANTS: usize = 64;
 const MAX_LABEL_CHARS: usize = 48;
 
@@ -82,6 +87,35 @@ impl ComponentVariantSet {
         self.members.iter().find(|member| member.choices == choices)
     }
 
+    /// Resolve a concrete selection against a sparse set. More specific
+    /// rules win, with authored member order breaking equal-specificity ties.
+    pub fn matching(&self, choices: &[usize]) -> Option<&ComponentVariant> {
+        if choices.len() != self.axes.len()
+            || choices
+                .iter()
+                .zip(&self.axes)
+                .any(|(v, axis)| *v >= axis.values.len())
+        {
+            return None;
+        }
+        self.members
+            .iter()
+            .filter(|member| {
+                member
+                    .choices
+                    .iter()
+                    .zip(choices)
+                    .all(|(a, b)| *a == ANY_VARIANT_VALUE || a == b)
+            })
+            .min_by_key(|member| {
+                member
+                    .choices
+                    .iter()
+                    .filter(|v| **v == ANY_VARIANT_VALUE)
+                    .count()
+            })
+    }
+
     pub fn axis_target(
         &self,
         component_id: &str,
@@ -91,9 +125,14 @@ impl ComponentVariantSet {
         if value >= self.axes.get(axis)?.values.len() {
             return None;
         }
-        let mut choices = self.member(component_id)?.choices.clone();
+        let mut choices = self
+            .member(component_id)?
+            .choices
+            .iter()
+            .map(|v| concrete(*v))
+            .collect::<Vec<_>>();
         *choices.get_mut(axis)? = value;
-        self.for_choices(&choices)
+        self.matching(&choices)
     }
 
     pub fn definition(&self) -> String {
@@ -108,30 +147,32 @@ impl ComponentVariantSet {
         self.axes
             .iter()
             .zip(&member.choices)
-            .map(|(axis, value)| format!("{}: {}", axis.name, axis.values[*value]))
+            .map(|(axis, value)| {
+                format!(
+                    "{}: {}",
+                    axis.name,
+                    axis.values.get(*value).map_or("Any", String::as_str)
+                )
+            })
             .collect::<Vec<_>>()
             .join(" · ")
     }
 
     fn validate(&self) -> Option<()> {
-        if self.version != VERSION
-            || self.members.is_empty()
-            || self.members.len() > variant_count(&self.axes)?
-        {
+        if self.version != VERSION || self.members.is_empty() || self.members.len() > MAX_VARIANTS {
             return None;
         }
+        variant_count(&self.axes)?;
         let mut ids = HashSet::new();
-        let mut combinations = HashSet::new();
         for member in &self.members {
             NodeId::new_opt(&member.component_id)?;
             if !ids.insert(&member.component_id)
-                || !combinations.insert(&member.choices)
                 || member.choices.len() != self.axes.len()
                 || member
                     .choices
                     .iter()
                     .zip(&self.axes)
-                    .any(|(index, axis)| *index >= axis.values.len())
+                    .any(|(index, axis)| *index != ANY_VARIANT_VALUE && *index >= axis.values.len())
                 || member.links.values().collect::<HashSet<_>>().len() != member.links.len()
             {
                 return None;
@@ -233,9 +274,15 @@ fn is_label(s: &str) -> bool {
     !s.is_empty()
         && s.trim() == s
         && s.chars().count() <= MAX_LABEL_CHARS
-        && !s
-            .chars()
-            .any(|ch| ch.is_control() || matches!(ch, ':' | ',' | '|'))
+        && !s.chars().any(char::is_control)
+}
+
+fn concrete(index: usize) -> usize {
+    if index == ANY_VARIANT_VALUE {
+        0
+    } else {
+        index
+    }
 }
 
 fn variant_count(axes: &[VariantAxis]) -> Option<usize> {
@@ -261,9 +308,6 @@ fn variant_count(axes: &[VariantAxis]) -> Option<usize> {
             return None;
         }
         total *= axis.values.len();
-        if total > MAX_VARIANTS {
-            return None;
-        }
     }
     Some(total)
 }
@@ -279,8 +323,7 @@ fn parse_axes(input: &str) -> Option<Vec<VariantAxis>> {
             })
         })
         .collect::<Option<Vec<_>>>()?;
-    variant_count(&axes)?;
-    Some(axes)
+    (variant_count(&axes)? <= MAX_VARIANTS).then_some(axes)
 }
 
 fn combinations(axes: &[VariantAxis]) -> Vec<Vec<usize>> {
