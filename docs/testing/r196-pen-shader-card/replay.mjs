@@ -6,8 +6,8 @@ import {setTimeout as delay} from 'node:timers/promises';
 
 const [repoArg, outArg, lane='wide', mode='offline', reviewedArg, scope='all', catalogSample] = process.argv.slice(2);
 assert(repoArg && outArg && ['wide','compact'].includes(lane) && ['offline','reviewed-static'].includes(mode)
-  && ['all','gallery-fields','geometry-input','range-input','texture-controls','catalog'].includes(scope),
-  'Usage: node replay.mjs REPO OUTPUT wide|compact offline|reviewed-static [REVIEWED_STATIC_JSON] [gallery-fields|geometry-input|range-input|texture-controls|catalog SAMPLE]');
+  && ['all','gallery-fields','geometry-input','range-input','texture-controls','catalog','catalog-layout'].includes(scope),
+  'Usage: node replay.mjs REPO OUTPUT wide|compact offline|reviewed-static [REVIEWED_STATIC_JSON] [gallery-fields|geometry-input|range-input|texture-controls|catalog SAMPLE|catalog-layout]');
 const repo=resolve(repoArg), out=resolve(outArg);
 const from=p=>import(pathToFileURL(join(repo,p)));
 const {withChrome,until}=await from('tools/replay-layer-tree-browser.mjs');
@@ -420,6 +420,13 @@ await withChrome(async b=>{
     await find(s=>goodDialog(s),'actual Goodies gallery');
     const galleryOpen=await record('gallery-open');
     report.galleryState={opened:true,dialog:goodDialog(galleryOpen.s).box};
+    if(scope==='catalog-layout') {
+      const {observePenGallery}=await from('docs/testing/r208-goodies-gallery/observe-pen.mjs');
+      report.catalogLayout=await observePenGallery({b,out,settle,until});
+      await gate.offline();
+      report.complete=true;
+      return;
+    }
     const family=scope==='catalog'?catalogSample:'ASCII Echo';
     const byFamily=s=>{
       const known=x=>exact(x,'Use shader example: '+family+' — Shader only');
