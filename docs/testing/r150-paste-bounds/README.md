@@ -104,6 +104,18 @@ bash tools/check-widget-boundary.sh
 ```
 
 R150 is based on `fd039ef47`. Keep the integrated R147 authored-child-list
-clone fix `81ad2cecf` when applying this commit. This branch ran no Cargo,
-Wasm or native build. The candidate Web replay and focused Rust tests
-are integrator checks.
+clone fix `81ad2cecf` when applying the worker commit.
+
+## Integrated result
+
+Actual Chrome at both widths passed all eight expanded placements and
+both unturned-Rectangle controls. The browser replay registered the
+painted canvas and verified the intended origin to within 0.51 CSS px.
+For each case it verified the cloned authored fields, fresh root and
+child IDs, relative child geometry, front stacking, intact originals,
+and one Undo. Neither browser lane read the operating system clipboard.
+The fixed-target Rust tree passed 1,680 editor-core tests and all 30
+native Skia host editor-menu tests. These host tests do not establish
+OS-window pointer fidelity. The actual measure differs from Pen's wire
+coordinates for rotation because OpenPencil stores the center-pivot pose.
+[Integrated two-width receipt](web-release.json)
