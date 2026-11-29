@@ -63,5 +63,7 @@ pub enum TextureFilter {
         dy: f32,
         sigma: f32,
         color: Color,
+        /// Composite the shadow with the owned parent, behind the source.
+        blend_mode: ImageBlendMode,
     },
 }

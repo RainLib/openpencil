@@ -217,6 +217,9 @@ impl SceneEffectStage {
                 .iter()
                 .any(|t| matches!(t.input, jian_ops_schema::style::ShaderTexture::Backdrop)),
             Self::Ordinary(Effect::BackgroundBlur { .. }) => true,
+            Self::Ordinary(Effect::DropShadow(shadow)) => {
+                !shadow.inner && shadow.blend_mode != ImageBlendMode::Normal
+            }
             Self::Ordinary(_) => false,
         }
     }
