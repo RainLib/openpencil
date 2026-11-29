@@ -358,22 +358,6 @@ pub fn ingest_op_source(
     Ok(IngestedDoc::new(state, warnings))
 }
 
-/// Parse a binary Figma `.fig` export into a fresh `EditorState`.
-/// Mirrors the desktop's `figma_import_session::parse_path` body
-/// (Preserve layout mode + `preserve_authored_geometry`); the wasm32
-/// build has no worker threads, so the caller runs this on the main
-/// thread after the async `FileReader` read completes.
-pub fn ingest_figma_bytes(
-    bytes: &[u8],
-    file_name: &str,
-) -> Result<IngestedDoc, DocumentIngestError> {
-    let import = op_figma::parse_fig_binary(bytes, file_name, op_figma::FigLayoutMode::Preserve)
-        .map_err(|e| DocumentIngestError::FigmaParse(e.to_string()))?;
-    let mut state = EditorState::from_document(import.document);
-    state.editor_ui.preserve_authored_geometry = true;
-    Ok(IngestedDoc::new(state, import.warnings))
-}
-
 /// Install payload returned by the isolated Figma import Worker.
 ///
 /// `source` is a complete, ordinary canonical `.op` document (including the
@@ -385,11 +369,30 @@ pub fn ingest_figma_temp_source(
     source: &str,
     worker_warnings_json: &str,
 ) -> Result<IngestedDoc, DocumentIngestError> {
+    ingest_figma_source(source, worker_warnings_json, true)
+}
+
+/// The former direct converter reported the Figma warnings only. Keep that
+/// behavior while restoring image and thumbnail tables from the companion.
+pub(crate) fn ingest_figma_fallback_source(
+    source: &str,
+    warnings_json: &str,
+) -> Result<IngestedDoc, DocumentIngestError> {
+    ingest_figma_source(source, warnings_json, false)
+}
+
+fn ingest_figma_source(
+    source: &str,
+    warnings_json: &str,
+    report_load_warnings: bool,
+) -> Result<IngestedDoc, DocumentIngestError> {
     let loaded = op_pen_loader::load_canonical(source)
         .map_err(|error| DocumentIngestError::LoadCanonical(error.to_string()))?;
-    let mut warnings: Vec<String> = serde_json::from_str(worker_warnings_json)
+    let mut warnings: Vec<String> = serde_json::from_str(warnings_json)
         .map_err(|error| DocumentIngestError::WorkerWarningsParse(error.to_string()))?;
-    warnings.extend(loaded.warnings.iter().map(|warning| format!("{warning:?}")));
+    if report_load_warnings {
+        warnings.extend(loaded.warnings.iter().map(|warning| format!("{warning:?}")));
+    }
     let mut state = EditorState::from_document(loaded.value);
     state.editor_ui.preserve_authored_geometry = true;
     Ok(IngestedDoc::new(state, warnings))

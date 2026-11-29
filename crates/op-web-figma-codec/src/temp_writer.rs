@@ -1,7 +1,7 @@
 //! Worker-side Figma conversion payload.
 //!
-//! The browser launches a second copy of the web WASM module inside a module
-//! Worker and constructs [`FigmaTempWriter`] there. Expensive Kiwi decoding and
+//! The browser instantiates the companion inside a module Worker and
+//! constructs [`FigmaTempWriter`] there. Expensive Kiwi decoding and
 //! Figma-to-OP conversion therefore grow the Worker's linear memory, which is
 //! released when the Worker terminates instead of becoming the editor's
 //! permanent WASM high-water mark.
@@ -160,12 +160,7 @@ struct FigmaTempPayload {
 impl FigmaTempPayload {
     fn from_import(import: op_figma::FigImport) -> Result<Self, FigmaTempError> {
         let op_figma::FigImport { document, warnings } = import;
-        let mut document = serde_json::to_value(document)
-            .map_err(|error| FigmaTempError::SerializeDocument(error.to_string()))?;
-        // This also snapshots the Worker's thumbnail registry into
-        // `imageThumbs`, so loading the returned canonical JSON on the main
-        // thread restores blur-up thumbnails through the normal loader path.
-        jian_ops_schema::image_table::externalize_images(&mut document);
+        let document = externalized_document(document)?;
         Ok(Self { document, warnings })
     }
 
@@ -213,6 +208,17 @@ impl FigmaTempPayload {
         serde_json::to_string(&self.warnings)
             .map_err(|error| FigmaTempError::Serialize(error.to_string()))
     }
+}
+
+/// Transfer the codec instance's image and thumbnail registries with the
+/// canonical document instead of relying on shared Wasm memory.
+pub(super) fn externalized_document(
+    document: impl Serialize,
+) -> Result<serde_json::Value, FigmaTempError> {
+    let mut document = serde_json::to_value(document)
+        .map_err(|error| FigmaTempError::SerializeDocument(error.to_string()))?;
+    jian_ops_schema::image_table::externalize_images(&mut document);
+    Ok(document)
 }
 
 /// Incremental read surface used by `figma_temp_worker.js`.
@@ -341,6 +347,7 @@ mod tests {
     #[test]
     fn complete_json_remains_a_legacy_compatible_canonical_document() {
         let (document, source) = two_page_image_document();
+        let expected = document.clone();
         let payload = FigmaTempPayload::from_import(op_figma::FigImport {
             document,
             warnings: Vec::new(),
@@ -351,6 +358,7 @@ mod tests {
             &payload.full_document_json().expect("full document JSON"),
         )
         .expect("canonical loader accepts worker output");
+        assert_eq!(loaded.value, expected);
         let pages = loaded.value.pages.expect("pages");
         assert_eq!(pages.len(), 2);
         assert_eq!(pages[0].children.len(), 1);

@@ -13,8 +13,6 @@ pub enum DocumentIngestError {
     LinkedPenNeedsFileBinding,
     /// The canonical `.op` / `.pen` loader rejected the source.
     LoadCanonical(String),
-    /// The Figma `.fig` binary parser rejected the bytes.
-    FigmaParse(String),
     /// The isolated Figma Worker's warning array is not valid JSON.
     WorkerWarningsParse(String),
     /// The HTML project importer rejected the file set.
@@ -30,7 +28,6 @@ impl std::fmt::Display for DocumentIngestError {
                 "Open this .pen file with a managed, file-bound OpenPencil editor to use its linked libraries. The browser file picker cannot access sibling sources.",
             ),
             DocumentIngestError::LoadCanonical(error) => write!(f, "{error}"),
-            DocumentIngestError::FigmaParse(error) => write!(f, "{error}"),
             DocumentIngestError::WorkerWarningsParse(error) => {
                 write!(f, "decode Figma Worker warnings failed: {error}")
             }

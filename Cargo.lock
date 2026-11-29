@@ -4831,7 +4831,6 @@ dependencies = [
  "op-editor-core",
  "op-editor-host-core",
  "op-editor-ui",
- "op-figma",
  "op-host-native",
  "op-html",
  "op-i18n",
@@ -5103,6 +5102,18 @@ dependencies = [
 [[package]]
 name = "op-util"
 version = "0.8.6"
+
+[[package]]
+name = "op-web-figma-codec"
+version = "0.8.6"
+dependencies = [
+ "jian-ops-schema",
+ "op-figma",
+ "op-pen-loader",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+]
 
 [[package]]
 name = "op-web-sdk"

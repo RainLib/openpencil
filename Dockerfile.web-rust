@@ -110,9 +110,8 @@ COPY . .
 RUN cargo build -p op-host-web-server --features pinned-skia-binaries --release --locked
 
 # Build the canvaskit wasm bundle in-image, UNLESS WEB_BUNDLE_SOURCE=copy.
-# Mirrors `tools/check-wasm-bundle.sh` exactly (cargo build --features canvaskit
-# -> wasm-bindgen --target web -> 0-env-import assert -> converged wasm-opt -Oz -> gzip
-# size gate). The script reads the locked wasm-bindgen-cli version requirement
+# Builds the CanvasKit editor and matching Figma companion with the shared
+# recipe and unchanged editor gzip gate. The recipe reads the locked wasm-bindgen-cli requirement
 # from Cargo.lock so the CLI matches the linked runtime.
 RUN if [ "$WEB_BUNDLE_SOURCE" = "build" ]; then \
       rustup target add wasm32-unknown-unknown && \
@@ -141,6 +140,7 @@ RUN mkdir -p /out/web-bundle && \
       cp -R web-bundle/. /out/web-bundle/ ; \
     fi && \
     node tools/check-canvaskit-bridge-modules.mjs --layout-only /out/web-bundle && \
+    node tools/figma-codec-package.mjs verify /out/web-bundle && \
     echo "assembled web-bundle:" && find /out/web-bundle -maxdepth 2 -type f | sort && \
     # The browser fetches these from `/pkg/assets/…` at run time (see
     # `op_editor_core::web_assets`); without them previews fall back to

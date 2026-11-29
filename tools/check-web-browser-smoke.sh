@@ -193,7 +193,11 @@ wait_for_health "$BASE_URL/api/mcp/server" || {
 health="$TMP_DIR/health.json"
 curl -fsS "$BASE_URL/api/mcp/server" >"$health"
 assert_contains "$health" '"mode":"web-canvas"' "daemon health should report web-canvas mode"
-curl -fsS "$BASE_URL/pkg/op_host_web.js" >/dev/null
+curl -fsS "$BASE_URL/pkg/op_host_web.js" >"$TMP_DIR/web-entry.js"
+if grep -q opPrepareFigmaCodec "$TMP_DIR/web-entry.js"; then
+  curl -fsS "$BASE_URL/pkg/op_web_figma_codec.js" >/dev/null
+  curl -fsS "$BASE_URL/pkg/op_web_figma_codec_bg.wasm" >/dev/null
+fi
 curl -fsS "$BASE_URL/canvaskit/canvaskit.js" >/dev/null
 curl -fsS "$BASE_URL/assets/iconify-catalog-brands.json" >/dev/null
 

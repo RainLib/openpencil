@@ -67,6 +67,26 @@ fn figma_worker_canonical_source_installs_all_pages_eagerly() {
 }
 
 #[test]
+fn figma_local_fallback_keeps_precise_geometry_and_its_own_warnings() {
+    let source = r#"{"version":"1","futureHeader":true,"children":[
+        {"type":"rectangle","id":"box","x":3.000000000000001,"width":25.2}
+    ]}"#;
+    let worker = ingest_figma_temp_source(source, r#"["conversion"]"#).unwrap();
+    let fallback = ingest_figma_fallback_source(source, r#"["conversion"]"#).unwrap();
+    assert_eq!(worker.state.doc, fallback.state.doc);
+    assert!(fallback.state.editor_ui.preserve_authored_geometry);
+    assert_eq!(
+        fallback.state.active_children()[0].base().x,
+        Some(3.000000000000001)
+    );
+    assert_eq!(fallback.warnings, ["conversion"]);
+    assert!(worker
+        .warnings
+        .iter()
+        .any(|warning| warning.contains("futureHeader")));
+}
+
+#[test]
 fn app_preferences_preserve_runtime_font_availability() {
     let mut previous = EditorState::new();
     previous.editor_ui.font_import_supported = true;

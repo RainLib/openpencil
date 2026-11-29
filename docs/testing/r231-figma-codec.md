@@ -1,0 +1,126 @@
+# R231 · Browser-local Figma companion
+
+The editor no longer links `op-figma` or exports `FigmaTempWriter`. Its
+existing `pkg/` also contains `op_web_figma_codec.js` and
+`op_web_figma_codec_bg.wasm`, with no separate target directory, daemon
+conversion request, or document format changes. The new crate builds under
+the original workspace release profile. The editor's 6,291,456-byte gzip
+gate and zero `env.*` import guard are unchanged. The companion also
+requires zero `env.*` imports.
+
+## Preparation and offline boundary
+
+The first editor paint and ordinary Open do not await Figma. The adapter
+starts a nonblocking preparation after mount. Preparation imports the glue
+and holds matched Wasm bytes in the live tab, without compiling or
+instantiating the codec. The staged editor entry pins a versioned import of
+its Figma adapter. That adapter checks its own pin, the companion glue's
+build ID and the Wasm's length and version footer before advertising
+`<html data-op-figma-codec="ready">`. Staging validates the full SHA-256
+of the glue and Wasm input and the generated Worker source. The runtime
+footer is a package-version check, not a signature or a trust boundary.
+
+After readiness, the normal Worker uses the prepared standalone glue and a
+copy of its bytes. It makes no asset request and retains the existing
+IndexedDB pending/committed lease, pages, skeleton, image tables, receipt,
+cleanup, and termination order. If Worker creation or storage fails, the
+same prepared module runs on the main thread. That lane accepts zero page
+records as the old direct converter did, restores image tables through the
+existing canonical loader, and reports the original conversion warnings.
+The editor Wasm never receives raw `.fig` bytes in either path.
+
+Figma paste still claims recognized markup only after preview/text and
+Shader paste routing. Malformed Figma markup is swallowed. Valid pastes
+are installed individually in order, using the existing canvas paste
+transaction. Deferred results are dropped when ownership is lost to a
+document replacement, page change, preview or text focus.
+
+The offline promise starts at **ready for an already mounted tab**, even
+if that tab has never imported or pasted Figma. A disconnect before
+preparation completes or a fully offline reload is not claimed. Covering
+the earlier instant would require delaying initial readiness or installing
+an offline app package with the editor and companion already present.
+There is no first-use-only fetch disguised as offline support. If boot
+preparation fails, Figma can retry the same pinned release on explicit
+use, with ordinary Open still available.
+
+## Build-owner handoff
+
+Use the same original-profile baseline, required tool versions, existing
+single Cargo target and fixed staging location for both measurements.
+Deploy or copy the whole staged package, not a file from each run. Do not
+override the gzip ceiling.
+
+```sh
+CARGO_TARGET_DIR="$FIXED_TARGET" OPENPENCIL_WASM_PKG_DIR="$EXISTING_PKG" \
+  bash tools/check-wasm-bundle.sh
+node tools/figma-codec-package.mjs verify "$EXISTING_PKG"
+
+bash scripts/cargo-local-verify.sh test --locked -p op-web-figma-codec
+bash scripts/cargo-local-verify.sh test --locked -p op-host-web \
+  --no-default-features --features canvaskit --test figma_temp_worker_contract
+bash scripts/cargo-local-verify.sh test --locked -p op-host-web \
+  --no-default-features --features canvaskit --lib figma
+OPENPENCIL_FIGMA_TEST_FIXTURE_OUT="$EXISTING_EVIDENCE_DIR" \
+  bash scripts/cargo-local-verify.sh test --locked -p op-figma --lib \
+  browser_codec_fixture_matches_the_direct_preserve_converter
+```
+
+The optional fixture test emits new synthetic `fixture.fig`,
+`fixture-zipped.fig`, `fixture-clipboard.html`, `fixture-expected.op`
+and `fixture-warnings.json` into the existing evidence directory. It
+refuses to overwrite files. The expected document is from the direct
+Preserve converter, not the new browser transport.
+
+The gate logs editor gzip and the additional companion JS and Wasm gzip
+sizes. Record the editor delta and its margin separately from the
+prepared total and measured network transfer. Preparation does add
+download/memory cost compared with an editor that never prepares an
+importer. It does not prove the Figma user downloads fewer bytes in total.
+The size attribution model is not a measurement of the optimized candidate.
+
+## Disposable browser checks
+
+Use a new loopback instance/profile and only the fixture or a disposable
+copy. In Network, note the editor and two versioned companion responses.
+To read the adapter's diagnostics without loading another module instance,
+use the exact loaded resource URL.
+
+```js
+const driver = performance.getEntriesByType('resource')
+  .find(r => new URL(r.name).pathname.endsWith('/figma_temp_worker.js')).name
+const status = (await import(driver)).opFigmaCodecStatus
+status()
+```
+
+1. Open a fresh editor. Wait for the ready marker without using Figma and
+   require `preparedWasmBytes > 0` and both instance counts zero. Also
+   force companion preparation to fail in a separate run and verify File
+   → Open of an ordinary `.op` remains functional.
+2. In separate fresh profiles, use the actual Figma picker and an actual
+   file drop. Check the exact Preserve document (including page order,
+   Box at (10, 20) with 100 × 50 dimensions, and warning parity) using
+   `fixture-expected.op`. Verify one Worker instance, no main instance,
+   the completed archive receipt and deleted session. Repeat with the
+   ZIP-wrapped fixture and check real Save and cold reopen.
+3. After the ready marker, block all network before the first Figma
+   operation. Import the fixture and require successful Worker
+   conversion with no new asset fetch. In another profile block just the
+   `openpencil-figma-import` Worker constructor. Preparation must still
+   finish and the offline fallback should create one main codec instance.
+4. Force a real IndexedDB failure by creating
+   `openpencil-figma-temp` at version 2 in a fresh profile before the first
+   import (the current Worker opens version 1). Verify fallback and file
+   parity, then discard the profile. Delay a conversion and open a
+   different file. The old result must neither install nor start a
+   stale fallback.
+5. Paste real fixture HTML twice with the editor canvas owning paste.
+   The nodes must be editable with fresh IDs, and one Undo must remove
+   just the second paste. Verify malformed Figma HTML inserts nothing,
+   text focus claims plain text, and ordinary rich HTML paste still works.
+   Repeat the valid paste offline after readiness. In a hosted/static
+   profile deny all daemon API routes and verify Figma file and paste
+   still work locally. No Figma payload should appear in an HTTP request.
+6. Record first paint and pan/drag timings against the same original-profile
+   baseline. Run the existing R220 and R221 Chrome replays on the same
+   candidate. Those checks are independent of the codec and size gate.

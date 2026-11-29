@@ -32,6 +32,7 @@ use crate::repaint_ctx::RepaintContext;
 mod browser_files;
 mod document_io;
 mod drop_entries;
+mod figma_clipboard;
 mod figma_import;
 mod html_directory_session;
 mod html_zip_session;
@@ -560,6 +561,7 @@ pub(crate) fn register_io_listeners<C: RepaintContext + 'static>(
             },
         )?;
     }
+    crate::figma_temp_bridge::prepare();
     Ok(())
 }
 
@@ -613,21 +615,11 @@ fn handle_paste_event<C: RepaintContext + 'static>(
     if crate::web_shader_catalog::paste(inner, evt, &html) {
         return;
     }
-    if !html.is_empty() && op_figma::is_figma_clipboard_html(&html) {
+    if figma_clipboard::recognizes(&html) {
         evt.prevent_default();
-        if let Some(data) = op_figma::extract_figma_clipboard_data(&html) {
-            let result = op_figma::figma_clipboard_to_nodes(&data.buffer, Some(&html));
-            if !result.nodes.is_empty() {
-                let mut b = inner.borrow_mut();
-                let (w, h) = b.viewport_size();
-                if b.host_mut().paste_figma_nodes(result.nodes, w, h) {
-                    let _ = b.repaint();
-                }
-                return;
-            }
-        }
-        // Recognized Figma HTML but nothing usable decoded — swallow
-        // the paste rather than dumping raw HTML text (native parity).
+        // Even invalid Figma markup is owned here and never falls through
+        // to the ordinary HTML or internal clipboard.
+        figma_clipboard::queue(inner, &html);
         return;
     }
     if !html.is_empty() {

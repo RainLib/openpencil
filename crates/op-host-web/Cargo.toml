@@ -56,12 +56,8 @@ op-ai = { path = "../op-ai", optional = true }
 jian-ops-schema = { path = "../../vendor/jian/crates/jian-ops-schema", optional = true }
 serde = { workspace = true, features = ["derive"], optional = true }
 serde_json = { workspace = true, optional = true }
-# Browser file-IO P0: Figma `.fig` parsing + clipboard-HTML decoding for the
-# web shell. Pure-Rust (flate2/miniz_oxide + ruzstd + base64 — wasm32-clean,
-# no C toolchain), so the same crate the desktop host uses compiles for the
-# browser bundle. Optional + behind `canvaskit` with the rest of the document
-# pipeline deps so the wasm32-clean stub baseline never pulls it.
-op-figma = { path = "../op-figma", optional = true }
+# Figma conversion is packaged independently as op-web-figma-codec. The
+# production shell only imports the browser-local transport.
 op-html = { path = "../op-html" }
 # Step 1b §3.6: handwritten DOM mirror consumes accesskit::TreeUpdate (0.24).
 accesskit = "0.24"
@@ -204,7 +200,6 @@ canvaskit = [
   # streaming (web_chat/web_ai_transport), live-sync, codegen, Figma/file IO.
   # All are pure web_sys/serde logic — no skia-safe.
   "dep:serde_json",
-  "dep:op-figma",
   # Codegen pipeline (codegen_web/codegen_bundle) — pure AI/code-generation
   # logic crates, no skia.
   "dep:op-codegen",

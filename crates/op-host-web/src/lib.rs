@@ -84,13 +84,7 @@ mod file_actions;
 pub mod identity_epoch;
 #[cfg(all(test, feature = "canvaskit"))]
 mod prompt_center_file_actions_tests;
-// Short-lived Worker-side Figma converter. The exported class is instantiated
-// only in a module Worker by `figma_temp_worker.js`; the main editor never
-// retains it.
-#[cfg(feature = "canvaskit")]
-mod figma_temp_writer;
-#[cfg(feature = "canvaskit")]
-pub use figma_temp_writer::FigmaTempWriter;
+// Browser-local transport to the independently packaged Figma codec.
 #[cfg(feature = "canvaskit")]
 mod figma_temp_bridge;
 #[cfg(feature = "canvaskit")]
