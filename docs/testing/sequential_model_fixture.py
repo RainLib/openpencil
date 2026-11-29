@@ -64,7 +64,7 @@ class Trace:
         return [row for row in self.snapshot()["events"] if row["case"] == case and row["event"] == "start"]
 
 
-def server_for(trace, model, title, color):
+def server_for(trace, model, title, color, observe=None):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
@@ -82,6 +82,8 @@ def server_for(trace, model, title, color):
                 return
             case, slot = label[1], direction[1]
             planner = "PLAN OUTPUT SHAPE" in prompt
+            if observe is not None:
+                observe(case, slot, model, "planner" if planner else "generator", prompt)
             req = trace.start(case, slot, model, "planner" if planner else "generator")
             outcome = "response-complete"
             self.close_connection = True
@@ -135,9 +137,9 @@ def server_for(trace, model, title, color):
 
 
 @contextmanager
-def local_models():
+def local_models(observe=None):
     trace = Trace()
-    servers, configs = zip(*(server_for(trace, model, title, color) for model,title,color in [
+    servers, configs = zip(*(server_for(trace, model, title, color, observe) for model,title,color in [
         (AZURE,"Azure Library","#37538C"), (EMBER,"Ember Library","#8C4937"),
     ]))
     workers = [threading.Thread(target=server.serve_forever, daemon=True) for server in servers]
