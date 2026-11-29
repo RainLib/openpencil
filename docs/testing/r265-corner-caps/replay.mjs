@@ -133,6 +133,11 @@ try {
       await until(async()=>(await readStroke()).dashPattern[1]===8,'one undo restores Gap');
       await b.key('z','KeyZ',2);
       await until(async()=>(await readStroke()).dashPattern[0]===13,'second undo restores Dash');
+      // History restores the edited selection. Compare paint without its
+      // selection outline on top, as in the Pen captures.
+      await b.click(screenPoint(snapshot.origin,154,449));
+      await until(async()=>!JSON.stringify(await readRoute(base,'selection')).includes(JSON.stringify(original.id)),
+        'clear the selection restored by Undo');
       const restored=await until(()=>canvas(b,'corner-cases-undo'),'restored witness grid');
       exact(receipt.web,'trusted-undo',compare(original,restored.image,crop(restored,original)));
       const network=gate.result();

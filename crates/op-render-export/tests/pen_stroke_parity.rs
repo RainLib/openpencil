@@ -246,6 +246,51 @@ fn caps_keep_true_join_shape_through_convex_and_concave_turns() {
 }
 
 #[test]
+fn plus_changes_only_the_shared_stroke_mask_color_and_reopens_editably() {
+    use op_editor_core::path_stroke::{Edit, PaintEdit};
+    use op_editor_core::{EditorState, NodeId};
+
+    let input = json!({"version":"1.1","children":[{
+        "type":"path","id":"painted-path","x":10,"y":10,"width":45,"height":29,
+        "d":"M0 0H45V29H0Z",
+        "stroke":{"thickness":4,"align":"center","cap":"none","join":"miter",
+            "fill":[{"type":"solid","color":"#6419e6"}]}
+    }]});
+    let original = doc(&input.to_string());
+    let mut state = EditorState::from_document(original.clone());
+    state.set_single_selection(NodeId::new("painted-path"));
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/testing/r264-stroke-paints/reference");
+    let compare = |state: &EditorState, name: &str, ink| {
+        let resolved = scene(&state.doc);
+        let image = png(&resolved, [65, 49]);
+        let reference = std::fs::read(path.join(format!("{name}.png"))).unwrap();
+        let expected = rgb_mask(&reference, ink);
+        let actual = rgb_mask(image.as_bytes(), ink);
+        assert_eq!(expected.iter().filter(|v| **v).count(), 2368);
+        assert!(actual == expected, "shared mask or color changed at {name}");
+        capture(&format!("stroke-stack-{name}-native.png"), image.as_bytes());
+        let vector = svg(resolved);
+        assert_eq!(vector.matches("stroke-width=").count(), 1);
+        capture(&format!("stroke-stack-{name}.svg"), vector.as_bytes());
+    };
+    compare(&state, "before-plus", [100, 25, 230]);
+    assert!(state.edit_selected_path_stroke(Edit::Add));
+    compare(&state, "after-plus", [80, 20, 184]);
+    assert!(state.edit_selected_path_stroke(Edit::Paint(0, PaintEdit::Color("2fe39c".into()))));
+    compare(&state, "added-color", [89, 65, 215]);
+    let saved = serde_json::to_string(&state.doc).unwrap();
+    let reopened = EditorState::from_document(doc(&saved));
+    assert_eq!(reopened.doc, state.doc);
+    compare(&reopened, "added-color", [89, 65, 215]);
+    assert!(state.undo());
+    compare(&state, "undo-color", [80, 20, 184]);
+    assert!(state.undo());
+    compare(&state, "undo-plus", [100, 25, 230]);
+    assert_eq!(state.doc, original);
+}
+
+#[test]
 fn native_boxes_match_measured_pen_intervals_on_all_straight_edges() {
     let original = doc(NATIVE_BOXES);
     let canonical = serde_json::to_string(&original).unwrap();
