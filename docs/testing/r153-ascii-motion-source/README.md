@@ -126,3 +126,25 @@ The Rows 24/112, Tab to Key, canceled 39 and second Escape, exact
 screenshots use registered DPR crops and no setter hook or fake time
 freeze. The full Chromium replay is authored, not yet run on the
 updated bundle.
+
+## Integrated Web release
+
+The fixed target produced the normal release package at 6,257,707 gzip
+bytes and zero `env.*` imports. The actual managed Chrome replay completed
+at 1298 and 760 CSS px, using identical WASM bytes in both lanes. At
+Speed 0 the independently registered paper, glyph and vector regions
+changed 15,727 pixels wide and 15,125 compact across the sampled frames.
+All 9,800 sampled exterior pixels were byte-identical in each comparison.
+Changing the reference had more effect than the residual clock. The
+linked Image stayed linked after restart, and its cold raster was much
+closer to warm Image than to Object.
+
+Both user-facing Save actions returned HTTP 200 per lane. The raw-image
+reference was stored as a relative path. The independent File picker
+saved Rows 42.75 as the exact same document bytes after cold open. No
+remaining Pen-specific program, raw-image upload, or native animation
+verification is implied. The shared core passed 1,681 Rust tests, along
+with the loader, Inspector and production CanvasKit checks.
+
+[Actual two-width receipt](web-release.json) · [Background](narrow-background.png)
+· [Object](narrow-object.png) · [Linked image](narrow-image.png).

@@ -1,0 +1,628 @@
+{
+  "wide": {
+    "view": [
+      1298,
+      1029,
+      2
+    ],
+    "digests": {
+      "daemon": "d79f17d2ed16fb86303e8579e5dd13175c4da993958b1eecbe7d99d58de3c7bd",
+      "wasm": "0b5612e665b6ca4526603a46492d86c8e1d1f4b4cba5174b0cd3c8019a381f7d"
+    },
+    "phase": "complete",
+    "imageSha256": "715f0752515af468495e4dbac533d7d97f5adb641a8b8c670afd005d0ab64fe7",
+    "paint": {
+      "idle": {
+        "paper": {
+          "changed": 3471,
+          "max": 53,
+          "energy": 229417,
+          "sampled": 9728
+        },
+        "glyph": {
+          "changed": 11523,
+          "max": 48,
+          "energy": 726069,
+          "sampled": 34176
+        },
+        "vector": {
+          "changed": 8006,
+          "max": 48,
+          "energy": 516814,
+          "sampled": 22360
+        },
+        "outside": {
+          "changed": 0,
+          "max": 0,
+          "energy": 0,
+          "sampled": 9800
+        }
+      },
+      "residual": {
+        "paper": {
+          "changed": 2427,
+          "max": 8,
+          "energy": 40307,
+          "sampled": 9728
+        },
+        "glyph": {
+          "changed": 7757,
+          "max": 8,
+          "energy": 127901,
+          "sampled": 34176
+        },
+        "vector": {
+          "changed": 5543,
+          "max": 8,
+          "energy": 90127,
+          "sampled": 22360
+        },
+        "outside": {
+          "changed": 0,
+          "max": 0,
+          "energy": 0,
+          "sampled": 9800
+        }
+      },
+      "object": {
+        "paper": {
+          "changed": 9480,
+          "max": 123,
+          "energy": 1448915,
+          "sampled": 9728
+        },
+        "glyph": {
+          "changed": 34176,
+          "max": 192,
+          "energy": 4919716,
+          "sampled": 34176
+        },
+        "vector": {
+          "changed": 22360,
+          "max": 180,
+          "energy": 2998895,
+          "sampled": 22360
+        },
+        "outside": {
+          "changed": 0,
+          "max": 0,
+          "energy": 0,
+          "sampled": 9800
+        }
+      },
+      "image": {
+        "paper": {
+          "changed": 9728,
+          "max": 114,
+          "energy": 910643,
+          "sampled": 9728
+        },
+        "glyph": {
+          "changed": 34176,
+          "max": 240,
+          "energy": 4641639,
+          "sampled": 34176
+        },
+        "vector": {
+          "changed": 22360,
+          "max": 206,
+          "energy": 4790001,
+          "sampled": 22360
+        },
+        "outside": {
+          "changed": 0,
+          "max": 0,
+          "energy": 0,
+          "sampled": 9800
+        }
+      },
+      "rows": {
+        "paper": {
+          "changed": 6242,
+          "max": 164,
+          "energy": 1381199,
+          "sampled": 9728
+        },
+        "glyph": {
+          "changed": 24366,
+          "max": 160,
+          "energy": 4727659,
+          "sampled": 34176
+        },
+        "vector": {
+          "changed": 13385,
+          "max": 134,
+          "energy": 3008648,
+          "sampled": 22360
+        },
+        "outside": {
+          "changed": 0,
+          "max": 0,
+          "energy": 0,
+          "sampled": 9800
+        }
+      },
+      "uncommitted": {
+        "paper": {
+          "changed": 595,
+          "max": 5,
+          "energy": 22147,
+          "sampled": 9728
+        },
+        "glyph": {
+          "changed": 1876,
+          "max": 4,
+          "energy": 72148,
+          "sampled": 34176
+        },
+        "vector": {
+          "changed": 1318,
+          "max": 4,
+          "energy": 47853,
+          "sampled": 22360
+        },
+        "outside": {
+          "changed": 0,
+          "max": 0,
+          "energy": 0,
+          "sampled": 9800
+        }
+      },
+      "key": {
+        "paper": {
+          "changed": 8618,
+          "max": 136,
+          "energy": 961388,
+          "sampled": 9728
+        },
+        "glyph": {
+          "changed": 30991,
+          "max": 150,
+          "energy": 3287058,
+          "sampled": 34176
+        },
+        "vector": {
+          "changed": 19760,
+          "max": 150,
+          "energy": 2189703,
+          "sampled": 22360
+        },
+        "outside": {
+          "changed": 0,
+          "max": 0,
+          "energy": 0,
+          "sampled": 9800
+        }
+      },
+      "cold": {
+        "paper": {
+          "changed": 3286,
+          "max": 49,
+          "energy": 213912,
+          "sampled": 9728
+        },
+        "glyph": {
+          "changed": 12162,
+          "max": 43,
+          "energy": 700782,
+          "sampled": 34176
+        },
+        "vector": {
+          "changed": 8206,
+          "max": 43,
+          "energy": 488854,
+          "sampled": 22360
+        },
+        "outside": {
+          "changed": 0,
+          "max": 0,
+          "energy": 0,
+          "sampled": 9800
+        }
+      },
+      "restoredImage": {
+        "paper": {
+          "changed": 3068,
+          "max": 13,
+          "energy": 69665,
+          "sampled": 9728
+        },
+        "glyph": {
+          "changed": 9967,
+          "max": 13,
+          "energy": 221783,
+          "sampled": 34176
+        },
+        "vector": {
+          "changed": 4346,
+          "max": 13,
+          "energy": 81077,
+          "sampled": 22360
+        },
+        "outside": {
+          "changed": 0,
+          "max": 0,
+          "energy": 0,
+          "sampled": 9800
+        }
+      },
+      "coldVersusObject": {
+        "paper": {
+          "changed": 9728,
+          "max": 110,
+          "energy": 890056,
+          "sampled": 9728
+        },
+        "glyph": {
+          "changed": 34176,
+          "max": 239,
+          "energy": 4596932,
+          "sampled": 34176
+        },
+        "vector": {
+          "changed": 22360,
+          "max": 206,
+          "energy": 4790360,
+          "sampled": 22360
+        },
+        "outside": {
+          "changed": 0,
+          "max": 0,
+          "energy": 0,
+          "sampled": 9800
+        }
+      }
+    },
+    "imageSave": {
+      "status": 200,
+      "sha256": "11f2b360a39ec0225193b21490677d8afea280b37555c837fe359625f8690f50",
+      "effect": {
+        "type": "shader",
+        "preset": "ascii_motion",
+        "uniforms": {
+          "rows": 68.08,
+          "sampleInput": {
+            "source": "image",
+            "url": "r153-swatches.png"
+          },
+          "speed": 0
+        }
+      }
+    },
+    "saved": {
+      "status": 200,
+      "sha256": "9b00f92741410c06defea8e3ea5b8e6a66f9aca1b32b822dba05ee076966fb56",
+      "effect": {
+        "type": "shader",
+        "preset": "ascii_motion",
+        "uniforms": {
+          "rows": 42.75
+        }
+      }
+    },
+    "coldSaved": {
+      "name": "saved.op",
+      "sha256": "9b00f92741410c06defea8e3ea5b8e6a66f9aca1b32b822dba05ee076966fb56",
+      "effect": {
+        "type": "shader",
+        "preset": "ascii_motion",
+        "uniforms": {
+          "rows": 42.75
+        }
+      }
+    }
+  },
+  "narrow": {
+    "view": [
+      760,
+      760,
+      2
+    ],
+    "digests": {
+      "daemon": "d79f17d2ed16fb86303e8579e5dd13175c4da993958b1eecbe7d99d58de3c7bd",
+      "wasm": "0b5612e665b6ca4526603a46492d86c8e1d1f4b4cba5174b0cd3c8019a381f7d"
+    },
+    "phase": "complete",
+    "imageSha256": "715f0752515af468495e4dbac533d7d97f5adb641a8b8c670afd005d0ab64fe7",
+    "paint": {
+      "idle": {
+        "paper": {
+          "changed": 3595,
+          "max": 40,
+          "energy": 210431,
+          "sampled": 9728
+        },
+        "glyph": {
+          "changed": 11455,
+          "max": 44,
+          "energy": 665475,
+          "sampled": 34176
+        },
+        "vector": {
+          "changed": 7873,
+          "max": 43,
+          "energy": 469941,
+          "sampled": 22360
+        },
+        "outside": {
+          "changed": 0,
+          "max": 0,
+          "energy": 0,
+          "sampled": 9800
+        }
+      },
+      "residual": {
+        "paper": {
+          "changed": 2275,
+          "max": 8,
+          "energy": 38171,
+          "sampled": 9728
+        },
+        "glyph": {
+          "changed": 7555,
+          "max": 7,
+          "energy": 120083,
+          "sampled": 34176
+        },
+        "vector": {
+          "changed": 5295,
+          "max": 7,
+          "energy": 85128,
+          "sampled": 22360
+        },
+        "outside": {
+          "changed": 0,
+          "max": 0,
+          "energy": 0,
+          "sampled": 9800
+        }
+      },
+      "object": {
+        "paper": {
+          "changed": 9458,
+          "max": 124,
+          "energy": 1448706,
+          "sampled": 9728
+        },
+        "glyph": {
+          "changed": 34176,
+          "max": 191,
+          "energy": 4921788,
+          "sampled": 34176
+        },
+        "vector": {
+          "changed": 22360,
+          "max": 180,
+          "energy": 2999450,
+          "sampled": 22360
+        },
+        "outside": {
+          "changed": 0,
+          "max": 0,
+          "energy": 0,
+          "sampled": 9800
+        }
+      },
+      "image": {
+        "paper": {
+          "changed": 9728,
+          "max": 114,
+          "energy": 910487,
+          "sampled": 9728
+        },
+        "glyph": {
+          "changed": 34176,
+          "max": 240,
+          "energy": 4642862,
+          "sampled": 34176
+        },
+        "vector": {
+          "changed": 22360,
+          "max": 205,
+          "energy": 4790413,
+          "sampled": 22360
+        },
+        "outside": {
+          "changed": 0,
+          "max": 0,
+          "energy": 0,
+          "sampled": 9800
+        }
+      },
+      "rows": {
+        "paper": {
+          "changed": 6261,
+          "max": 164,
+          "energy": 1380947,
+          "sampled": 9728
+        },
+        "glyph": {
+          "changed": 24374,
+          "max": 161,
+          "energy": 4727844,
+          "sampled": 34176
+        },
+        "vector": {
+          "changed": 13440,
+          "max": 135,
+          "energy": 3009591,
+          "sampled": 22360
+        },
+        "outside": {
+          "changed": 0,
+          "max": 0,
+          "energy": 0,
+          "sampled": 9800
+        }
+      },
+      "uncommitted": {
+        "paper": {
+          "changed": 34,
+          "max": 4,
+          "energy": 18486,
+          "sampled": 9728
+        },
+        "glyph": {
+          "changed": 211,
+          "max": 4,
+          "energy": 60504,
+          "sampled": 34176
+        },
+        "vector": {
+          "changed": 99,
+          "max": 4,
+          "energy": 40129,
+          "sampled": 22360
+        },
+        "outside": {
+          "changed": 0,
+          "max": 0,
+          "energy": 0,
+          "sampled": 9800
+        }
+      },
+      "key": {
+        "paper": {
+          "changed": 8618,
+          "max": 137,
+          "energy": 961582,
+          "sampled": 9728
+        },
+        "glyph": {
+          "changed": 30991,
+          "max": 150,
+          "energy": 3286636,
+          "sampled": 34176
+        },
+        "vector": {
+          "changed": 19760,
+          "max": 150,
+          "energy": 2189260,
+          "sampled": 22360
+        },
+        "outside": {
+          "changed": 0,
+          "max": 0,
+          "energy": 0,
+          "sampled": 9800
+        }
+      },
+      "cold": {
+        "paper": {
+          "changed": 3704,
+          "max": 49,
+          "energy": 217102,
+          "sampled": 9728
+        },
+        "glyph": {
+          "changed": 11739,
+          "max": 44,
+          "energy": 685379,
+          "sampled": 34176
+        },
+        "vector": {
+          "changed": 7874,
+          "max": 43,
+          "energy": 473564,
+          "sampled": 22360
+        },
+        "outside": {
+          "changed": 0,
+          "max": 0,
+          "energy": 0,
+          "sampled": 9800
+        }
+      },
+      "restoredImage": {
+        "paper": {
+          "changed": 2812,
+          "max": 10,
+          "energy": 51883,
+          "sampled": 9728
+        },
+        "glyph": {
+          "changed": 9224,
+          "max": 10,
+          "energy": 164741,
+          "sampled": 34176
+        },
+        "vector": {
+          "changed": 3859,
+          "max": 10,
+          "energy": 60137,
+          "sampled": 22360
+        },
+        "outside": {
+          "changed": 0,
+          "max": 0,
+          "energy": 0,
+          "sampled": 9800
+        }
+      },
+      "coldVersusObject": {
+        "paper": {
+          "changed": 9728,
+          "max": 112,
+          "energy": 898298,
+          "sampled": 9728
+        },
+        "glyph": {
+          "changed": 34176,
+          "max": 238,
+          "energy": 4613699,
+          "sampled": 34176
+        },
+        "vector": {
+          "changed": 22360,
+          "max": 205,
+          "energy": 4790390,
+          "sampled": 22360
+        },
+        "outside": {
+          "changed": 0,
+          "max": 0,
+          "energy": 0,
+          "sampled": 9800
+        }
+      }
+    },
+    "imageSave": {
+      "status": 200,
+      "sha256": "11f2b360a39ec0225193b21490677d8afea280b37555c837fe359625f8690f50",
+      "effect": {
+        "type": "shader",
+        "preset": "ascii_motion",
+        "uniforms": {
+          "rows": 68.08,
+          "sampleInput": {
+            "source": "image",
+            "url": "r153-swatches.png"
+          },
+          "speed": 0
+        }
+      }
+    },
+    "saved": {
+      "status": 200,
+      "sha256": "9b00f92741410c06defea8e3ea5b8e6a66f9aca1b32b822dba05ee076966fb56",
+      "effect": {
+        "type": "shader",
+        "preset": "ascii_motion",
+        "uniforms": {
+          "rows": 42.75
+        }
+      }
+    },
+    "coldSaved": {
+      "name": "saved.op",
+      "sha256": "9b00f92741410c06defea8e3ea5b8e6a66f9aca1b32b822dba05ee076966fb56",
+      "effect": {
+        "type": "shader",
+        "preset": "ascii_motion",
+        "uniforms": {
+          "rows": 42.75
+        }
+      }
+    }
+  }
+}

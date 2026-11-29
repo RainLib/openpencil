@@ -119,3 +119,7 @@ native Skia host editor-menu tests. These host tests do not establish
 OS-window pointer fidelity. The actual measure differs from Pen's wire
 coordinates for rotation because OpenPencil stores the center-pivot pose.
 [Integrated two-width receipt](web-release.json)
+
+The later combined package, which also ships Browser presentation and
+ASCII Motion reference sources, passed the same expanded placements and
+Rectangle controls at both widths. [Combined package receipt](combined-release.json).

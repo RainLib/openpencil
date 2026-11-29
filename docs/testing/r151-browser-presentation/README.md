@@ -70,3 +70,7 @@ browser behavior, not a native window or exact Pen toolbar verification.
 [Older bundle](before.json) · [Integrated receipt](release.json)
 · [Narrow presentation](narrow-stage.png) · [Site response](narrow-receipt.png)
 · [Returned to design](narrow-returned.png).
+
+The final combined Web package also passed both lanes from the normal
+staging pipeline, with the expanded Paste here and ASCII Motion source
+changes installed. [Combined package receipt](combined-release.json).
