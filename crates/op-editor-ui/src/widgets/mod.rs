@@ -90,6 +90,7 @@ mod asset_center_tab_tests;
 mod asset_center_template_cards;
 mod panel_control_metrics;
 mod panel_controls;
+pub mod pen_sdf_fill;
 #[cfg(test)]
 mod prompt_center_shared_flow_tests;
 pub mod property_panel;

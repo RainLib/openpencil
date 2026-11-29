@@ -117,7 +117,7 @@ pub(super) fn paint_ellipse(
     paint_ellipse_shape(cx, node, world_rect, zoom, None, inset);
 }
 
-pub(super) fn is_full_oval(node: &SceneNode) -> bool {
+pub(crate) fn is_full_oval(node: &SceneNode) -> bool {
     let inner = node.arc_inner_radius.unwrap_or(0.0).clamp(0.0, 1.0);
     let has_arc = node.arc_start_angle.is_some() || node.arc_sweep_angle.is_some() || inner > 0.001;
     !has_arc || (node.arc_sweep_angle.unwrap_or(360.0).abs() >= 359.9 && inner <= 0.001)

@@ -343,6 +343,25 @@ enum GlyphPaint {
     Normal,
     InheritedCoverage,
     ExplicitColors,
+    GeometryCoverage,
+}
+
+/// Replay the same glyph geometry, including explicit-color runs, without
+/// their ink or any editing chrome. The field is independent of run color.
+pub(super) fn paint_sdf_glyph_coverage(
+    backend: &mut dyn RenderBackend,
+    node: &SceneNode,
+    layout: &TextEditLayout,
+    local_rect: Rect,
+) {
+    paint_glyphs(
+        backend,
+        node,
+        layout,
+        local_rect,
+        Color::WHITE,
+        GlyphPaint::GeometryCoverage,
+    );
 }
 
 fn paint_glyphs(
@@ -419,6 +438,10 @@ fn paint_glyphs(
                     !explicit
                 }
                 GlyphPaint::ExplicitColors => explicit,
+                GlyphPaint::GeometryCoverage => {
+                    style.color = Color::WHITE;
+                    true
+                }
             };
             let (next_x, glyph_end) = draw_slice(
                 backend,

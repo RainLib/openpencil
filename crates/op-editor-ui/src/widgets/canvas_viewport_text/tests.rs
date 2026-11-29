@@ -239,6 +239,74 @@ fn text_shader_masks_the_fill_stack_once_and_keeps_run_overrides() {
 }
 
 #[test]
+fn pen_sdf_text_replays_local_glyphs_without_ink_or_editing_chrome() {
+    use crate::widgets::pen_sdf_fill::FillSdfPlan;
+    let mut node = text_node("OX");
+    node.bounds.origin = Point2D::new(91.0, -37.0);
+    node.fill = Some(Color::RED.with_alpha(0.3));
+    node.opacity = 0.0;
+    node.composite_opacity = 0.0;
+    let mut override_run = run(0, 1);
+    override_run.fill = Some(Color::BLUE.with_alpha(0.0));
+    override_run.italic = true;
+    node.text_runs.push(override_run);
+
+    let mut backend = CaptureBackend::default();
+    let layout = text_edit_layout_with_line_box(&mut backend, &node, None);
+    let plan = FillSdfPlan::for_text(&node, &layout, 2.0).unwrap();
+    assert!(plan.analytic().is_none());
+    assert_eq!(plan.binding().tile().pixels(), [400, 160]);
+    plan.paint_coverage(&mut backend);
+    assert_eq!(backend.paint_order, ["glyph", "glyph"]);
+    assert_eq!(backend.contents, ["O", "X"]);
+    assert_eq!(backend.italics, [true, false]);
+    assert_eq!(backend.glyph_colors, [Color::WHITE.to_jian(); 2]);
+    assert_eq!(
+        backend.origins,
+        [Point2D::new(0.0, 16.0), Point2D::new(10.0, 16.0)]
+    );
+}
+
+#[test]
+fn unbound_pen_sdf_text_does_not_use_the_text_box_as_coverage() {
+    use crate::layout_scene::{GeneratedShaderInput, SceneGeneratedShaderTexture};
+    let mut node = text_node("OX");
+    node.fill = Some(Color::BLUE);
+    node.fill_layers = vec![SceneFillLayer::Shader {
+        shader: SceneShader {
+            sample_time: None,
+            sksl: "uniform shader field; half4 main(float2 p) { return field.eval(p); }".into(),
+            uniforms: Vec::new(),
+            textures: Vec::new(),
+            generated_textures: vec![SceneGeneratedShaderTexture {
+                position: 0,
+                name: "field".into(),
+                input: GeneratedShaderInput::GeometrySdf,
+            }],
+            opacity: 1.0,
+            fallback: Color::RED,
+        },
+        blend_mode: ImageBlendMode::Normal,
+    }];
+    let mut backend = CaptureBackend {
+        pixel_masks: true,
+        ..Default::default()
+    };
+    paint_text_node(
+        &mut PaintCx {
+            backend: &mut backend,
+        },
+        &node,
+        node.bounds,
+        1.0,
+        &None,
+    );
+    assert_eq!(backend.paint_order, ["glyph"]);
+    assert_eq!(backend.contents, ["OX"]);
+    assert_eq!(backend.glyph_colors, [Color::BLUE.to_jian()]);
+}
+
+#[test]
 fn tiny_on_screen_text_greeks_to_a_bar_instead_of_shaping() {
     // 20 px font at 5% zoom is a ~1 px smudge on screen: the full
     // layout (CJK wrap measuring, per-run typeface segmentation)

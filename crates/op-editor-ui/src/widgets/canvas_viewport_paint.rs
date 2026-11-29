@@ -102,9 +102,8 @@ pub use reveal::RevealSchedule;
 pub(crate) use reveal::REVEAL_POP_MS;
 use reveal::{reveal_paint_state, RevealPaintState};
 pub(crate) use reveal::{reveal_pop_scale, REVEAL_WIREFRAME_MS};
-#[cfg(test)]
-pub(crate) use shapes::arc_polygon;
 pub(crate) use shapes::paint_svg_path_node;
+pub(crate) use shapes::{arc_polygon, is_full_oval};
 use shapes::{paint_drop_shadows, paint_ellipse, push_clip_content};
 
 /// Effects whose zoom-scaled footprint stays under this many device

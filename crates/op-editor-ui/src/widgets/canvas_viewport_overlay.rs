@@ -467,6 +467,10 @@ pub(crate) fn paint_shader_rect(
     corner_radius: f32,
     corner_radii: Option<[f32; 4]>,
 ) {
+    if !shader.generated_textures.is_empty() {
+        // The childless legacy primitive cannot produce automatic fields.
+        return;
+    }
     // A `time` uniform reads the frame clock (0 for exports), overriding
     // any authored value — see `crate::shader_clock`.
     let clock = shader.uniforms.iter().find(|u| u.name == "motionClock");

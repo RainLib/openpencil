@@ -80,6 +80,7 @@ pub(super) fn paint_text_shader_fills(
         .fill_layers
         .iter()
         .any(|layer| matches!(layer, SceneFillLayer::Shader { .. }))
+        || available_fill_layers(node).next().is_none()
         || !cx.backend.supports_pixel_masks()
         || !bounds.size.is_finite()
         || bounds.size.min_element() <= 0.0
@@ -100,6 +101,17 @@ pub(super) fn paint_text_shader_fills(
 type ShapeClip<'a> = &'a dyn Fn(&mut dyn crate::RenderBackend);
 type CoverageMask<'a> = &'a mut dyn FnMut(&mut PaintCx<'_>);
 
+fn available_fill_layers(
+    node: &SceneNode,
+) -> impl DoubleEndedIterator<Item = &SceneFillLayer> + Clone {
+    // Until a backend accepts the geometry-only FillSdfPlan, skip the whole
+    // stage. Even a mixed shader must not open a color/backdrop capture or
+    // run the ordinary raw SkSL fallback with missing children.
+    node.fill_layers.iter().filter(|layer| {
+        !matches!(layer, SceneFillLayer::Shader { shader, .. } if !shader.generated_textures.is_empty())
+    })
+}
+
 fn paint_fill_stack(
     cx: &mut PaintCx<'_>,
     node: &SceneNode,
@@ -111,7 +123,13 @@ fn paint_fill_stack(
     if node.fill_layers.is_empty() {
         return false;
     }
-    let textured = |layer: &SceneFillLayer| matches!(layer, SceneFillLayer::Shader { shader, .. } if !shader.textures.is_empty());
+    let layers = available_fill_layers(node);
+    if layers.clone().next().is_none() {
+        // A resolved stack is still authoritative. Do not fall through to
+        // the legacy first-fill projection when it cannot paint any layer.
+        return true;
+    }
+    let textured = |layer: &SceneFillLayer| matches!(layer, SceneFillLayer::Shader { shader, .. } if shader.has_children());
     let mut draw =
         |cx: &mut PaintCx<'_>,
          captured: bool,
@@ -124,15 +142,14 @@ fn paint_fill_stack(
             let isolate_stack = !captured
                 && (mask.is_some()
                     || node.opacity < 1.0
-                    || node
-                        .fill_layers
-                        .iter()
+                    || layers
+                        .clone()
                         .any(|layer| layer.blend_mode() != ImageBlendMode::Normal));
             if isolate_stack {
                 cx.backend
                     .push_composite_layer(world_rect, node.opacity, ImageBlendMode::Normal);
             }
-            for layer in node.fill_layers.iter().rev() {
+            for layer in layers.clone().rev() {
                 let mode = layer.blend_mode();
                 let isolated = mode != ImageBlendMode::Normal && !(captured && textured(layer));
                 if isolated {
@@ -171,13 +188,13 @@ fn paint_fill_stack(
                 cx.backend.restore();
             }
         };
-    if node.fill_layers.iter().any(textured) {
-        for layer in &node.fill_layers {
+    if layers.clone().any(textured) {
+        for layer in layers.clone() {
             if let SceneFillLayer::Shader { shader, .. } = layer {
                 prepare_images(cx, shader, world_rect);
             }
         }
-        let backdrop = node.fill_layers.iter().any(|layer| match layer {
+        let backdrop = layers.clone().any(|layer| match layer {
             SceneFillLayer::Shader { shader, .. } => shader
                 .textures
                 .iter()
@@ -494,13 +511,18 @@ pub(super) fn paint_svg_path_gradient(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::layout_scene::{NodeKind, SceneStroke, SceneStrokeAlign};
+    use crate::layout_scene::{
+        GeneratedShaderInput, NodeKind, SceneGeneratedShaderTexture, SceneShaderTexture,
+        SceneStroke, SceneStrokeAlign,
+    };
     use crate::{Color, Point2D, RenderBackend, TextLayout};
 
     #[derive(Debug, PartialEq)]
     enum Op {
         Composite(Rect, f32, ImageBlendMode),
         Fill(u8),
+        TextureAttempt,
+        RawShader,
         Stroke,
         Restore,
     }
@@ -520,6 +542,25 @@ mod tests {
             self.ops.push(Op::Stroke);
         }
         fn draw_text(&mut self, _: &TextLayout, _: Point2D) {}
+        fn with_texture_layer(
+            &mut self,
+            _: TextureLayer,
+            _: &mut dyn FnMut(&mut dyn RenderBackend),
+        ) -> bool {
+            self.ops.push(Op::TextureAttempt);
+            false
+        }
+        fn fill_round_rect_shader(
+            &mut self,
+            _: Rect,
+            _: f32,
+            _: &str,
+            _: &[(&str, &[f32])],
+            _: f32,
+            _: Color,
+        ) {
+            self.ops.push(Op::RawShader);
+        }
         fn clip_rect(&mut self, _: Rect) {}
         fn stroke_line(&mut self, _: Point2D, _: Point2D, _: Color, _: f32) {
             self.ops.push(Op::Stroke);
@@ -626,5 +667,64 @@ mod tests {
         ));
 
         assert_eq!(backend.ops, vec![Op::Fill(7)]);
+    }
+
+    #[test]
+    fn unbound_geometry_stage_keeps_lower_paint_without_a_color_capture() {
+        let mut node = SceneNode::leaf("automatic-fill", NodeKind::Rect);
+        let bounds = Rect::xywh(30.0, 40.0, 20.0, 20.0);
+        node.bounds = bounds;
+        for mixed in [false, true] {
+            let shader = SceneShader {
+                sksl: "half4 main(float2 p) { return half4(1, 0, 1, 1); }".into(),
+                sample_time: None,
+                uniforms: Vec::new(),
+                textures: mixed
+                    .then(|| SceneShaderTexture {
+                        name: "backdrop".into(),
+                        input: ShaderTexture::Backdrop,
+                        image_id: 0,
+                    })
+                    .into_iter()
+                    .collect(),
+                generated_textures: vec![SceneGeneratedShaderTexture {
+                    position: 0,
+                    name: "field".into(),
+                    input: GeneratedShaderInput::GeometrySdf,
+                }],
+                opacity: 1.0,
+                fallback: Color::RED,
+            };
+            node.fill_layers = vec![
+                SceneFillLayer::Shader {
+                    shader: shader.clone(),
+                    blend_mode: ImageBlendMode::Multiply,
+                },
+                solid(17, ImageBlendMode::Normal),
+            ];
+            let mut backend = CaptureBackend::default();
+            let mut cx = PaintCx {
+                backend: &mut backend,
+            };
+            assert!(paint_fill_layers(&mut cx, &node, bounds, 1.0));
+            // The legacy mirrored shader cannot run childless either.
+            paint_shader_rect(&mut cx, &shader, bounds, 0.0, None);
+            assert_eq!(backend.ops, [Op::Fill(17)]);
+
+            node.fill_layers.pop();
+            let mut backend = CaptureBackend::default();
+            assert!(paint_fill_layers(
+                &mut PaintCx {
+                    backend: &mut backend
+                },
+                &node,
+                bounds,
+                1.0
+            ));
+            assert!(
+                backend.ops.is_empty(),
+                "a generated-only stack must not fall through"
+            );
+        }
     }
 }
