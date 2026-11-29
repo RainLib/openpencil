@@ -5,6 +5,9 @@ use accesskit::Toggled;
 use op_editor_core::inner_shadow::ShaderTextureMode as Mode;
 use shader_geometry::Part;
 
+#[path = "property_panel_effect_shader_range_tests.rs"]
+mod range;
+
 // The typed R197 witness's sampler/boolean/integer model, with additional
 // original declarations for the numeric, colour, vector and clock branches.
 const PROGRAM: &str = r#"#version 100
@@ -50,6 +53,10 @@ fn host(size: (f32, f32)) -> Host {
             }}]
         }]
     });
+    host_with_doc(size, doc, 0)
+}
+
+fn host_with_doc(size: (f32, f32), doc: serde_json::Value, effect: usize) -> Host {
     let mut host = Host::new(size);
     host.state =
         EditorState::from_document(jian_ops_schema::load_str(&doc.to_string()).unwrap().value);
@@ -59,7 +66,7 @@ fn host(size: (f32, f32)) -> Host {
     host.state
         .set_single_selection(op_editor_core::NodeId::new("r"));
     host.state.sync_inspector_viewport(size.0);
-    assert!(model::open(&mut host.state, 0));
+    assert!(model::open(&mut host.state, effect));
     reveal(&mut host.state, size);
     assert!(!host.layout().empty_shader);
     host
@@ -74,7 +81,9 @@ fn at(host: &Host, element: Element) -> Point2D {
 }
 
 fn click(host: &mut Host, element: Element) {
-    host.click(at(host, element));
+    let view = shader_card::body(&host.state, host.layout());
+    let point = shader_range::number_rect(&view, element).map_or_else(|| at(host, element), center);
+    host.click(point);
 }
 
 #[test]
@@ -110,11 +119,13 @@ fn loaded_shader_parameters_follow_reflection_and_share_ax_geometry() {
         ];
         for (i, label, role) in all {
             let (_, node) = Host::node(&tree, role, label);
-            assert_eq!(
-                node.bounds(),
-                view.visible(Element::Parameter(i, Part::Value))
-                    .map(ax_rect)
-            );
+            let element = Element::Parameter(i, Part::Value);
+            let bounds = if let Some(number) = shader_range::number_rect(&view, element) {
+                view.visible_box(number)
+            } else {
+                view.visible(element)
+            };
+            assert_eq!(node.bounds(), bounds.map(ax_rect));
             assert!(node.supports_action(Action::Focus));
             assert!(node.supports_action(Action::Click));
         }

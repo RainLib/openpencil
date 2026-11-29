@@ -30,6 +30,11 @@ impl Host {
     }
 
     fn click(&mut self, point: Point2D) {
+        self.down(point);
+        shader_range::finish(self);
+    }
+
+    fn down(&mut self, point: Point2D) {
         let size = self.size;
         match press(self, size, point) {
             Some(PropertyOverlayPress::Action(action)) => self.navigation_property_action(action),

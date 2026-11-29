@@ -32,6 +32,7 @@ impl WidgetHostNative {
         let mut cancelled = self.agent_settings_touch_gesture.take().is_some();
         cancelled |= self.cancel_touch_panel_gesture();
         cancelled |= self.cancel_component_placement();
+        cancelled |= op_editor_ui::widgets::property_panel_inner_shadow::cancel_shader_range(self);
 
         cancelled |= self.editor_state.editor_ui.pressed_button.take().is_some();
         cancelled |= self

@@ -6,8 +6,8 @@ import {setTimeout as delay} from 'node:timers/promises';
 
 const [repoArg, outArg, lane='wide', mode='offline', reviewedArg, scope='all', catalogSample] = process.argv.slice(2);
 assert(repoArg && outArg && ['wide','compact'].includes(lane) && ['offline','reviewed-static'].includes(mode)
-  && ['all','gallery-fields','geometry-input','texture-controls','catalog'].includes(scope),
-  'Usage: node replay.mjs REPO OUTPUT wide|compact offline|reviewed-static [REVIEWED_STATIC_JSON] [gallery-fields|geometry-input|texture-controls|catalog SAMPLE]');
+  && ['all','gallery-fields','geometry-input','range-input','texture-controls','catalog'].includes(scope),
+  'Usage: node replay.mjs REPO OUTPUT wide|compact offline|reviewed-static [REVIEWED_STATIC_JSON] [gallery-fields|geometry-input|range-input|texture-controls|catalog SAMPLE]');
 const repo=resolve(repoArg), out=resolve(outArg);
 const from=p=>import(pathToFileURL(join(repo,p)));
 const {withChrome,until}=await from('tools/replay-layer-tree-browser.mjs');
@@ -318,7 +318,8 @@ await withChrome(async b=>{
       await press(opt);
       await openShader();
     };
-    const probe=scope==='geometry-input'?await from('docs/testing/r202-shader-interaction/inspect-pen.mjs'):null;
+    const probe=scope==='range-input'?await from('docs/testing/r203-shader-range/inspect-pen.mjs'):
+      scope==='geometry-input'?await from('docs/testing/r202-shader-interaction/inspect-pen.mjs'):null;
     if(probe) report.emptyAnchor=await probe.inspectAnchor(b,empty.s.card.box);
     if(scope==='all'){
     const candidates=async()=>(await waitForCard()).controls.filter(x=>x.hit&&!x.disabled&&/^Apply .* shader$/i.test(x.label));
@@ -510,7 +511,7 @@ await withChrome(async b=>{
         if(probe) {
           const populated=await find(s=>s.card?.controls.some(c=>c.fieldContext==='Rows')&&s.card,'loaded shader with Rows',6500);
           report.loadedAnchor=await probe.inspectAnchor(b,populated.box);
-          report.scrub=await probe.inspectScrub({b,settle,record,waitForCard,undo,mod});
+          report.scrub=await probe.inspectScrub({b,settle,record,waitForCard,undo,mod,copy});
           report.geometryAndInputComplete=true;
           report.complete=true;
           return;

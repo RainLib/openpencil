@@ -37,7 +37,7 @@ impl WidgetHost {
         (self.last_cursor_x, self.last_cursor_y) = (x, y);
         let (precise_x, precise_y) = node_drag_point.unwrap_or((x, y));
         if let Some(changed) = self
-            .track_component_placement(x, y)
+            .move_shader_or_component_placement(x, y)
             .or_else(|| self.update_canvas_gradient_drag(precise_x, precise_y))
             .or_else(|| self.drag_primary_gradient(x, y))
         {

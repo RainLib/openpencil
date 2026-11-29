@@ -3,7 +3,8 @@
 //! [`editor_state_to_active_page_layout_scene`](crate::editor_state_to_active_page_layout_scene)
 //! is a pure function of just the document, the authored-geometry latch, the
 //! active page index, normal table reading posture, and the resolved variable table (which folds the active
-//! theme and the transient fill / stroke ref caches). It drops every other piece
+//! theme and the transient fill / stroke ref caches). The interactive cache also
+//! projects a held Shader range draft onto detached paint roots. It drops every other piece
 //! of editor state — selection, hover, chat, viewport, history. Yet the host
 //! marks the scene dirty on nearly every interaction: hover (each mouse-move),
 //! scroll / zoom, selection / marquee, caret + uncommitted-text drafts (each
@@ -54,6 +55,7 @@ struct BuiltInputs {
     /// stale (fallback-font) layout after an import.
     font_generation: u64,
     project_images: op_editor_core::project_images::ProjectImages,
+    shader_range: Option<op_editor_core::inner_shadow::ShaderRangePreview>,
 }
 
 impl SceneBuildCache {
@@ -113,6 +115,7 @@ impl SceneBuildCache {
         // per refresh purely for the comparison.
         let var_table = crate::editor_state_var_table(state);
         let font_generation = crate::current_font_generation();
+        let shader_range = op_editor_core::inner_shadow::shader_range_preview(state);
         if let Some(last) = &self.last {
             if last.document_generation == document_generation
                 && last.document_revision == document_revision
@@ -124,6 +127,7 @@ impl SceneBuildCache {
                 && last.font_generation == font_generation
                 && last.project_images.same_snapshot(&state.project_images)
                 && last.var_table == var_table
+                && last.shader_range == shader_range
             {
                 return None;
             }
@@ -139,6 +143,13 @@ impl SceneBuildCache {
                 None => doc.children.as_slice(),
             }
         });
+        let range_roots = shader_range.as_ref().and_then(|range| {
+            let mut roots = paint_roots
+                .unwrap_or_else(|| state.active_children())
+                .to_vec();
+            range.apply(state, &mut roots).then_some(roots)
+        });
+        let paint_roots = range_roots.as_deref().or(paint_roots);
         let scene = crate::editor_scene::active_canvas_scene(
             state,
             canvas_text_measure,
@@ -164,6 +175,7 @@ impl SceneBuildCache {
             var_table,
             font_generation,
             project_images: state.project_images.clone(),
+            shader_range,
         });
         Some(scene)
     }

@@ -170,6 +170,7 @@ pub(super) fn activate(
     element: Element,
     focus_only: bool,
 ) -> bool {
+    shader_range::cancel(host);
     if !focus(host, layout, element) {
         return false;
     }
@@ -210,7 +211,7 @@ pub(super) fn activate(
     true
 }
 
-fn hit(state: &EditorState, layout: Layout, point: Point2D) -> Option<Element> {
+pub(super) fn hit(state: &EditorState, layout: Layout, point: Point2D) -> Option<Element> {
     let view = body(state, layout);
     view.elements()
         .iter()
@@ -260,6 +261,12 @@ pub(super) fn press_focused(
     else {
         return false;
     };
+    let view = body(state, layout);
+    if shader_range::number_rect(&view, element).is_some()
+        && !input_box(&view, element).is_some_and(|(rect, _, _)| rect.contains(point))
+    {
+        return false;
+    }
     position_caret(state, layout, element, point, now);
     true
 }
@@ -267,10 +274,16 @@ pub(super) fn press_focused(
 pub(super) fn press(
     host: &mut (impl NavigationHost + ?Sized),
     layout: Layout,
+    before_blur: Option<Element>,
     point: Point2D,
     now: u64,
 ) {
-    if let Some(element) = hit(host.navigation_state(), layout, point) {
+    let state = host.navigation_state();
+    if let Some(element) = before_blur.filter(|&el| hit(state, layout, point) == Some(el)) {
+        let view = body(state, layout);
+        if shader_range::press(state, &view, element, point) {
+            return;
+        }
         if activate(host, layout, element, false) && element == Element::Source {
             position_caret(host.navigation_state(), layout, element, point, now);
         }

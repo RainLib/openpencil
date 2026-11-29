@@ -101,6 +101,10 @@ impl NodeDragPointer {
         Some((x as f32, y as f32))
     }
 
+    pub(super) fn pointer_id(&self) -> Option<i32> {
+        self.origin.get().map(|(sample, _)| sample.pointer)
+    }
+
     pub(super) fn gradient_hover(&self, time: f64, legacy: [i32; 2]) -> Option<(f32, f32)> {
         let sample = self
             .step

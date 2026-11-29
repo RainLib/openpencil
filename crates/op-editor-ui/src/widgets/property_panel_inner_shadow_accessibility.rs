@@ -201,7 +201,10 @@ fn card_entries(
                     scoped_hash(state, 76, (effect, element.key()))
                 },
                 target: Control::Shader(layout, element),
-                bounds: body.visible(element)?,
+                bounds: match shader_range::number_rect(body, element) {
+                    Some(number) => body.visible_box(number)?,
+                    None => body.visible(element)?,
+                },
                 label: element.label(state, body).into(),
             })
         }));
@@ -587,6 +590,9 @@ pub(crate) fn host_action(
     let shader_target = shader_action
         .then(|| shader_input::BlurScope::capture(state))
         .flatten();
+    if shader_action {
+        shader_range::cancel(host);
+    }
     host.navigation_blur();
     if shader_action && !shader_target.is_some_and(|target| target.allows(host.navigation_state()))
     {

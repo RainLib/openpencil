@@ -26,6 +26,11 @@ mod shader_geometry;
 pub(crate) mod shader_input;
 #[path = "property_panel_effect_shader_loaded.rs"]
 mod shader_loaded;
+#[path = "property_panel_effect_shader_range.rs"]
+pub(crate) mod shader_range;
+pub use shader_range::{
+    cancel as cancel_shader_range, finish as finish_shader_range, moved as move_shader_range,
+};
 #[path = "property_panel_effect_shader_source.rs"]
 mod shader_source;
 pub use shader_source::*;
@@ -627,6 +632,7 @@ pub fn press(
     size: (f32, f32),
     point: Point2D,
 ) -> Option<PropertyOverlayPress> {
+    shader_range::finish(host);
     host.navigation_state().ui.inner_shadow_inspector.as_ref()?;
     if model::discard_if_stale(host.navigation_state()) {
         host.navigation_invalidate();
@@ -650,6 +656,9 @@ pub fn press(
         host.navigation_invalidate();
         return Some(PropertyOverlayPress::Swallow);
     }
+    let shader_hit = (layout.kind == Kind::Shader)
+        .then(|| shader_input::hit(state, layout, point))
+        .flatten();
     let shader_target = (layout.kind == Kind::Shader)
         .then(|| shader_input::BlurScope::capture(state))
         .flatten();
@@ -670,7 +679,7 @@ pub fn press(
     }
     if layout.bounds.contains(point) {
         if layout.kind == Kind::Shader {
-            shader_card::press(host, layout, point, now);
+            shader_card::press(host, layout, shader_hit, point, now);
             host.navigation_invalidate();
             return Some(PropertyOverlayPress::Swallow);
         }

@@ -420,7 +420,9 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                     return;
                 }
                 if matches!(action, MousePressAction::MiddlePan)
-                    && b.host.gradient_endpoint_drag_captured()
+                    && (b.host.gradient_endpoint_drag_captured()
+                        || op_editor_core::inner_shadow::shader_range_track(b.host.editor_state())
+                            .is_some())
                 {
                     return;
                 }
@@ -461,6 +463,14 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                     MousePressAction::ContextPress => b.host.apply_right_press(x, y, w, h),
                     MousePressAction::Ignore => false,
                 };
+                let shader_track_pressed = matches!(action, MousePressAction::PrimaryPress)
+                    && op_editor_core::inner_shadow::shader_range_track(b.host.editor_state())
+                        .is_some();
+                if shader_track_pressed {
+                    if let Some(id) = node_drag_pointer.pointer_id() {
+                        let _ = b.canvas.set_pointer_capture(id);
+                    }
+                }
                 // Modal controls own focus, including an ignored press on a
                 // disabled row. Canvas' default mousedown would blur the
                 // semantic option or the search IME without a state change.
@@ -472,7 +482,7 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                     MousePressAction::PrimaryPress | MousePressAction::ContextPress
                 ) && (rail_menu_was_active
                     || b.host.editor_rail_menu_active());
-                if run_settings_owns_press || rail_menu_owns_press {
+                if run_settings_owns_press || rail_menu_owns_press || shader_track_pressed {
                     evt.prevent_default();
                 }
                 if consumed {
@@ -575,6 +585,7 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
             } else if b.host.is_preview_active()
                 || white_drag
                 || b.host.component_placement_captured()
+                || op_editor_core::inner_shadow::shader_range_track(b.host.editor_state()).is_some()
             {
                 return; // middle-button release does not end a captured primary gesture
             }

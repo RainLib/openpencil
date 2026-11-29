@@ -6,6 +6,7 @@ use op_editor_core::pen_glsl::{Parameter, ParameterKind as Kind};
 
 use super::shader_card::{self, copy};
 use super::shader_geometry::{self as geometry, Body, Element, Part};
+use super::shader_range::Range;
 use super::{label, model, EditorState, Layout, PaintCx, PropertyFocus};
 use crate::widgets::{property_panel_text_input, text_metrics};
 use crate::{Color, Point2D, Rect, Theme};
@@ -286,8 +287,14 @@ pub(super) fn value(state: &EditorState, i: usize) -> String {
     {
         state.ui.property_input.text().to_owned()
     } else {
-        model::shader_parameter_draft(state, i).unwrap_or_default()
+        slider_value(state, i).unwrap_or_default()
     }
+}
+
+fn slider_value(state: &EditorState, i: usize) -> Option<String> {
+    model::shader_range_value(state, i)
+        .map(|value| value.to_string())
+        .or_else(|| model::shader_parameter_draft(state, i))
 }
 
 pub(super) fn checked(state: &EditorState, i: usize) -> bool {
@@ -357,16 +364,18 @@ fn display_value(parameter: &Parameter, value: &str) -> String {
             };
             value.to_ascii_uppercase()
         }
-        Kind::Float => value
-            .parse::<f64>()
-            .ok()
-            .filter(|v| v.is_finite())
-            .map_or_else(
-                || value.to_owned(),
-                // The compiler currently reflects no display precision. Numeric edit
-                // focus always seeds the actual unrounded value from the model.
-                |v| format!("{v:.2}"),
-            ),
+        Kind::Float | Kind::Integer => {
+            let Some(number) = value.parse::<f64>().ok().filter(|v| v.is_finite()) else {
+                return value.to_owned();
+            };
+            if let Some(range) = Range::new(parameter) {
+                range.display(number)
+            } else if parameter.kind == Kind::Float {
+                format!("{number:.2}")
+            } else {
+                value.to_owned()
+            }
+        }
         _ => value.to_owned(),
     }
 }
@@ -475,9 +484,9 @@ pub(super) fn paint(
         }
         Part::Value | Part::ImageReference => {
             let draft = value(state, i);
-            let rate = param.range.and_then(|[min, max]| {
-                let n: f32 = model::shader_parameter_draft(state, i)?.parse().ok()?;
-                (n.is_finite() && max > min).then(|| ((n - min) / (max - min)).clamp(0.0, 1.0))
+            let rate = Range::new(param).and_then(|range| {
+                let n: f64 = slider_value(state, i)?.parse().ok()?;
+                n.is_finite().then(|| range.fraction(n))
             });
             cx.backend.fill_round_rect(
                 r,

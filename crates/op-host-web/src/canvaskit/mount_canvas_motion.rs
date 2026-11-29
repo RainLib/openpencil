@@ -1,9 +1,10 @@
 //! Canvas drag motion, retained tool cursors and window-focus cancellation.
 use super::{inner::CkInner, node_drag_pointer::NodeDragPointer};
 use crate::listener::{add_listener, now_ms_perf, now_unix_secs, Listener};
+use op_editor_ui::widgets::property_panel_inner_shadow as effects;
 use std::{cell::RefCell, rc::Rc};
 use wasm_bindgen::{closure::Closure, JsCast, JsValue};
-use web_sys::{Event, EventTarget, MouseEvent};
+use web_sys::{Event, EventTarget, MouseEvent, PointerEvent};
 
 pub(super) fn install(
     inner: &Rc<RefCell<CkInner>>,
@@ -30,6 +31,9 @@ pub(super) fn install(
                 b.host.set_clocks(now_ms_perf(), now_unix_secs());
                 let offset = [evt.offset_x(), evt.offset_y()];
                 let (x, y) = b.event_offset_to_logical(offset[0] as f32, offset[1] as f32);
+                if evt.buttons() & 1 == 0 && effects::finish_shader_range(&mut b.host) {
+                    crate::repaint_coalescer::request();
+                }
                 if evt.buttons() & 1 == 0 && b.host.cancel_component_placement() {
                     crate::repaint_coalescer::request();
                 }
@@ -74,6 +78,24 @@ pub(super) fn install(
     }
     {
         let inner = Rc::clone(inner);
+        let signal = Rc::clone(node_drag_pointer);
+        add_listener::<PointerEvent, _, _>(
+            canvas_target,
+            "lostpointercapture",
+            listeners,
+            move |e| {
+                if signal.pointer_id() == Some(e.pointer_id()) {
+                    if let Ok(mut b) = inner.try_borrow_mut() {
+                        if effects::finish_shader_range(&mut b.host) {
+                            crate::repaint_coalescer::request();
+                        }
+                    }
+                }
+            },
+        )?;
+    }
+    {
+        let inner = Rc::clone(inner);
         add_listener::<MouseEvent, _, _>(canvas_target, "mouseleave", listeners, move |_| {
             if let Ok(mut b) = inner.try_borrow_mut() {
                 if b.host.clear_canvas_gradient_hover() | b.host.cancel_component_placement() {
@@ -90,7 +112,8 @@ pub(super) fn install(
         let Ok(mut b) = inner.try_borrow_mut() else {
             return;
         };
-        let mut repaint = b.host.cancel_component_placement();
+        let mut repaint =
+            b.host.cancel_component_placement() | effects::cancel_shader_range(&mut b.host);
         if raw
             .dyn_ref::<Event>()
             .is_some_and(|event| event.type_() == "blur")

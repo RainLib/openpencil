@@ -63,7 +63,11 @@ pub(crate) fn key(
     key: &str,
     (modified, backward, alt): (bool, bool, bool),
 ) -> Option<bool> {
+    if key == "Escape" && !modified && !alt && shader_range::cancel(host) {
+        return Some(true);
+    }
     if key == "Tab" && !modified && !alt {
+        shader_range::cancel(host);
         return tab(host, backward).then_some(true);
     }
     let (w, h, now) = host.navigation_metrics();

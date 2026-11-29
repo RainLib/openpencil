@@ -20,6 +20,9 @@ use super::{
 #[path = "inner_shadow_shader_parameters.rs"]
 mod parameters;
 pub use parameters::*;
+#[path = "inner_shadow_shader_range.rs"]
+mod range;
+pub use range::*;
 
 /// A core card owns its reflection and asynchronous requests. Returning to
 /// the same layer after dismissing the card is a new ownership session.
@@ -29,6 +32,7 @@ pub struct ShaderPicker {
     pub hover: Option<usize>,
     pub scroll: f32,
     pub(super) parameters: Vec<Parameter>,
+    range_drag: Option<range::Drag>,
     identity: Option<Arc<()>>,
     ticket: Option<Arc<()>>,
     pending: Option<ShaderSourceRequest>,

@@ -15,11 +15,11 @@ pub fn shader_parameters(state: &EditorState) -> Vec<Parameter> {
     live_owner(state).map_or_else(Vec::new, |owner| owner.shader_picker.parameters.clone())
 }
 
-fn parameter(state: &EditorState, index: usize) -> Option<&Parameter> {
+pub(super) fn parameter(state: &EditorState, index: usize) -> Option<&Parameter> {
     live_owner(state)?.shader_picker.parameters.get(index)
 }
 
-fn authored<'a>(state: &'a EditorState, param: &Parameter) -> Option<&'a Value> {
+pub(super) fn authored<'a>(state: &'a EditorState, param: &Parameter) -> Option<&'a Value> {
     body(state)?.uniforms.as_ref()?.get(&param.name)
 }
 
@@ -91,21 +91,32 @@ pub fn set_shader_parameter(state: &mut EditorState, row: usize, draft: &str) ->
     };
     let draft = draft.trim();
     let value = if param.kind == Kind::Float || param.kind == Kind::Integer {
-        let Some(mut number) = finite(draft) else {
+        let Some(number) = finite(draft) else {
             return false;
         };
-        if let Some([min, max]) = param.range {
-            number = number.clamp(min, max);
-        }
-        if param.kind == Kind::Integer {
-            number = number.trunc();
-        }
-        Value::Float(number)
+        Value::Float(bounded_scalar(param, number))
     } else {
         let Some(value) = parse(param.kind, draft) else {
             return false;
         };
         value
+    };
+    set_parameter_value(state, row, value)
+}
+
+pub(super) fn bounded_scalar(param: &Parameter, mut number: f32) -> f32 {
+    if let Some([min, max]) = param.range {
+        number = number.clamp(min, max);
+    }
+    if param.kind == Kind::Integer {
+        number = number.trunc();
+    }
+    number
+}
+
+pub(super) fn set_parameter_value(state: &mut EditorState, row: usize, value: Value) -> bool {
+    let Some(param) = parameter(state, row) else {
+        return false;
     };
     let default = default_value(param);
     if authored(state, param).unwrap_or(&default) == &value {
@@ -115,7 +126,7 @@ pub fn set_shader_parameter(state: &mut EditorState, row: usize, draft: &str) ->
     write(state, param.name.clone(), value)
 }
 
-fn default_value(param: &Parameter) -> Value {
+pub(super) fn default_value(param: &Parameter) -> Value {
     param
         .default
         .as_deref()
@@ -164,16 +175,7 @@ fn write(state: &mut EditorState, key: String, value: Option<Value>) -> bool {
     let Some(mut next) = body(state).cloned() else {
         return false;
     };
-    if let Some(value) = value {
-        next.uniforms
-            .get_or_insert_with(Default::default)
-            .insert(key, value);
-    } else if let Some(values) = &mut next.uniforms {
-        values.remove(&key);
-        if values.is_empty() {
-            next.uniforms = None;
-        }
-    }
+    write_uniform(&mut next, key, value);
     let (focus, scroll) = {
         let picker = &live_owner(state).unwrap().shader_picker;
         (picker.focus, picker.scroll)
@@ -190,4 +192,17 @@ fn write(state: &mut EditorState, key: String, value: Option<Value>) -> bool {
     picker.focus = focus;
     picker.scroll = scroll;
     true
+}
+
+pub(super) fn write_uniform(body: &mut super::ShaderEffectBody, key: String, value: Option<Value>) {
+    if let Some(value) = value {
+        body.uniforms
+            .get_or_insert_with(Default::default)
+            .insert(key, value);
+    } else if let Some(values) = &mut body.uniforms {
+        values.remove(&key);
+        if values.is_empty() {
+            body.uniforms = None;
+        }
+    }
 }
