@@ -105,16 +105,41 @@ fn replace(state: &mut EditorState, next: ShaderEffectBody, close_on_redo: bool)
     true
 }
 
-/// The two tested variants share their source and carry distinct authored inputs.
+/// Verified Goodies variants, with the source reference and authored inputs
+/// as observed on the layer in Pen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShaderSample {
     AsciiEchoAlternate,
     AsciiEchoShaderOnly,
+    TubeRealUsage,
 }
 
 impl ShaderSample {
-    pub const URL: &'static str =
+    const ASCII_SOURCE: &'static str =
         "https://app.pen.dev/goodies/shader-library/assets/ascii-echo.glsl";
+    const TUBE_SOURCE: &'static str = "https://app.pen.dev/goodies/shader-library/assets/tube.glsl";
+
+    pub const fn source_url(self) -> &'static str {
+        match self {
+            Self::AsciiEchoAlternate | Self::AsciiEchoShaderOnly => Self::ASCII_SOURCE,
+            Self::TubeRealUsage => Self::TUBE_SOURCE,
+        }
+    }
+
+    pub fn verified_source_url(url: &str) -> Option<&'static str> {
+        match url {
+            Self::ASCII_SOURCE => Some(Self::ASCII_SOURCE),
+            Self::TUBE_SOURCE => Some(Self::TUBE_SOURCE),
+            _ => None,
+        }
+    }
+
+    const fn document_reference(self) -> &'static str {
+        match self {
+            Self::AsciiEchoAlternate | Self::AsciiEchoShaderOnly => "shaders/ascii-echo.glsl",
+            Self::TubeRealUsage => "shaders/tube.glsl",
+        }
+    }
 
     pub fn from_id(id: &str) -> Option<Self> {
         match id {
@@ -128,6 +153,9 @@ impl ShaderSample {
         let ink = match self {
             Self::AsciiEchoAlternate => "#ff5763ff",
             Self::AsciiEchoShaderOnly => "#57f7ffff",
+            Self::TubeRealUsage => {
+                return tube_uniforms();
+            }
         };
         BTreeMap::from([
             ("u_rows".into(), Value::Float(68.08)),
@@ -135,6 +163,33 @@ impl ShaderSample {
             ("u_ink".into(), Value::Color(ink.into())),
         ])
     }
+}
+
+fn tube_uniforms() -> BTreeMap<String, Value> {
+    let mut uniforms = BTreeMap::new();
+    for (key, number) in [
+        ("u_hueSpread", 1.0),
+        ("u_hueShadow", 1.0),
+        ("u_thickness", 0.45),
+        ("u_posY", 0.0),
+        ("u_tilt", 0.0),
+        ("u_curveAmt", 0.0),
+        ("u_curveScale", 0.25),
+        ("u_curvePhase", -1.0),
+        ("u_loopDur", 7.3),
+        ("u_sweepWidth", 0.28),
+        ("u_bloomAmt", 0.75),
+        ("u_flexAmt", 0.0),
+        ("u_focusX", 0.0),
+        ("u_focusY", 0.0),
+        ("u_focusSize", 0.46),
+        ("u_softness", 1.6),
+        ("u_glowSpill", 0.58),
+    ] {
+        uniforms.insert(key.into(), Value::Float(number));
+    }
+    uniforms.insert("u_key".into(), Value::Color("#ffffffff".into()));
+    uniforms
 }
 
 #[derive(Debug, Clone)]
@@ -190,7 +245,7 @@ impl ShaderGalleryScope {
     }
 }
 
-pub fn apply_shader_gallery_sample(state: &mut EditorState) -> bool {
+pub fn apply_shader_gallery_sample(state: &mut EditorState, sample: ShaderSample) -> bool {
     if !state
         .editor_ui
         .scene_template_center
@@ -200,11 +255,7 @@ pub fn apply_shader_gallery_sample(state: &mut EditorState) -> bool {
     {
         return false;
     }
-    start_shader_source(
-        state,
-        ShaderSourceKind::Sample(ShaderSample::AsciiEchoShaderOnly),
-        true,
-    )
+    start_shader_source(state, ShaderSourceKind::Sample(sample), true)
 }
 
 /// Record a source action only when the current card still owns the shader.
@@ -306,7 +357,7 @@ pub fn finish_shader_source(
                 ShaderSourceKind::Reference(reference) => (reference, None),
                 ShaderSourceKind::File => (file.name, None),
                 ShaderSourceKind::Sample(sample) => {
-                    ("shaders/ascii-echo.glsl".into(), Some(sample.uniforms()))
+                    (sample.document_reference().into(), Some(sample.uniforms()))
                 }
             };
             // A re-picked identical file should not erase parameter edits.

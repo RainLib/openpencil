@@ -74,7 +74,19 @@ fn refuses_unsupported_shader_structure_explicitly() {
             "#version 300 es\nvoid main() {}",
             "only GLSL ES version 100",
         ),
-        ("#define X 1\nvoid main() {}", "preprocessor"),
+        ("#define X (1 + 2)\nvoid main() {}", "numeric object-like"),
+        ("#define T(X) 0.2\nvoid main() {}", "numeric object-like"),
+        ("#define X NaN\nvoid main() {}", "numeric object-like"),
+        (
+            "#define T 0.2\n#define T 0.4\nvoid main() {}",
+            "conflicting",
+        ),
+        ("#if 0\n#endif\nvoid main() {}", "numeric object-like"),
+        (
+            "#define X 1\n#version 100\nvoid main() {}",
+            "only GLSL ES version 100",
+        ),
+        ("float a; #define M 0.2\nvoid main() {}", "begin its line"),
         ("uniform float field[2]; void main() {}", "unique scalar"),
         ("void main() { discard; }", "not supported"),
         (
@@ -88,6 +100,32 @@ fn refuses_unsupported_shader_structure_explicitly() {
             "{source}"
         );
     }
+}
+
+#[test]
+fn numeric_defines_expand_as_authored_constants_without_new_uniforms() {
+    let source = r"#version 100
+#define BRIGHTNESS .9550000000000001 // fixed scalar
+/** @label Gain @default 0.5 */
+uniform float gain;
+float shade(float LIGHT_A) { return LIGHT_A; }
+#define LIGHT_A -0.73
+#define LIMIT 3
+#define BOOST 2e-2
+void main() {
+    float x = -LIGHT_A + BRIGHTNESS + gain;
+    for (int i = 0; i < LIMIT; i++) x += BOOST;
+    gl_FragColor = vec4(shade(x), 0., 0., 1.);
+}
+";
+    let program = compile(source).unwrap();
+    assert_eq!(program.parameters.len(), 1);
+    assert_eq!(program.parameters[0].label.as_deref(), Some("Gain"));
+    assert!(program.sksl.contains("shade ( float LIGHT_A )"));
+    assert!(program.sksl.contains("- -0.73 + .9550000000000001 + gain"));
+    assert!(program.sksl.contains("i < 3"));
+    assert!(program.sksl.contains("x += 2e-2"));
+    assert!(!program.sksl.contains('#'));
 }
 
 #[test]

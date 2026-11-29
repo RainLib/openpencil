@@ -231,6 +231,75 @@ fn pointer_and_keyboard_apply_only_the_selected_effect_stack_and_undo_once() {
 }
 
 #[test]
+fn tube_button_routes_only_to_a_live_scoped_shader_effect() {
+    use goodies_shaders::TUBE;
+    use op_editor_core::editor_ui_state::AssetShaderCategory;
+    use op_editor_core::inner_shadow::{self as model, ShaderSample, ShaderSourceKind};
+    let mut state = witness();
+    let panel = gallery(&mut state, WIDE);
+    let switch = |state: &mut EditorState| {
+        goodies_keyboard::activate(
+            state,
+            Focus::Category(AssetShaderCategory::Motion),
+            WIDE,
+            210,
+        )
+    };
+    assert!(switch(&mut state));
+    assert!(SceneTemplatePanel::for_editor(&state)
+        .unwrap()
+        .shader_layout(panel)
+        .action_rect(TUBE)
+        .is_none());
+    assert!(model::add_shader(&mut state));
+    state.editor_ui.scene_template_center.shader_effect_scope =
+        model::ShaderGalleryScope::capture(&state);
+    assert!(goodies_keyboard::set_focus(
+        &mut state,
+        Focus::AddShader(TUBE),
+        panel
+    ));
+    let layout = SceneTemplatePanel::for_editor(&state)
+        .unwrap()
+        .shader_layout(panel);
+    let preview = layout
+        .cards
+        .iter()
+        .find(|c| c.index == TUBE)
+        .unwrap()
+        .previews[0];
+    let button = layout.action_rect(TUBE).unwrap();
+    assert_ne!(
+        hit(&state, panel, preview.origin + Point2D::new(10.0, 4.0)),
+        Some(SceneTemplateHit::ActivateShader(TUBE))
+    );
+    assert!(is_accessible(
+        &state,
+        WIDE,
+        "Apply Shader Effect · Tube — Real usage scene"
+    ));
+    let pointer = button.origin + button.size * 0.5;
+    assert_eq!(
+        hit(&state, panel, pointer),
+        Some(SceneTemplateHit::ActivateShader(TUBE))
+    );
+    let before = state.doc.clone();
+    assert_eq!(
+        press_flow::press_scene_template_center(&mut state, panel, pointer, WIDE, 210),
+        Some(true)
+    );
+    assert!(state.editor_ui.scene_template_center.open);
+    assert_eq!(state.doc, before);
+    let request = model::take_shader_source_request(&mut state).unwrap();
+    assert!(matches!(
+        request.kind,
+        ShaderSourceKind::Sample(ShaderSample::TubeRealUsage)
+    ));
+    state.set_single_selection(NodeId::new("r144-text"));
+    assert!(!request.is_current(&state));
+}
+
+#[test]
 fn unsupported_selection_never_falls_back_to_fill_or_mutates_the_anchor() {
     for target in [
         "mixed",

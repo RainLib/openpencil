@@ -11,7 +11,9 @@ use op_editor_core::AssetCenterTab;
 
 use super::scene_template_card_actions::SCENE_TEMPLATE_BASIS_CHIP_HOVER;
 use super::scene_template_panel::goodies_shader_effect as ascii;
-use super::scene_template_panel::goodies_shaders::{action_for, category_hover, preview_hover, ASCII};
+use super::scene_template_panel::goodies_shaders::{
+    action_for, category_hover, preview_hover, ASCII, TUBE,
+};
 use super::scene_template_panel::{
     filter_hover_token, tab_hover_token, SceneTemplateHit, SceneTemplatePanel,
     GENERATE_INPUT_PAD_X, GENERATE_TEXT_SIZE, SCENE_TEMPLATE_CLOSE_HOVER,
@@ -161,7 +163,12 @@ impl SceneTemplatePanel<'_> {
                     if menu.controls().next().is_some() {
                         return Some(SceneTemplateHit::FocusAsciiPreview);
                     }
-                } else if action_for(self.state).is_some() {
+                } else if action_for(self.state, index).is_some()
+                    && (index != TUBE
+                        || gallery
+                            .action_rect(index)
+                            .is_some_and(|r| r.contains(point)))
+                {
                     return Some(SceneTemplateHit::ActivateShader(index));
                 }
             }

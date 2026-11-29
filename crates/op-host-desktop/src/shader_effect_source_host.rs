@@ -60,11 +60,15 @@ pub(crate) fn drain(app: &mut DesktopApp) -> bool {
                 finish(app, request, result);
             }
         }
-        ShaderSourceKind::Sample(_) => start_download(app, request),
-        ShaderSourceKind::Reference(source) if source == ShaderSample::URL => {
-            start_download(app, request);
+        ShaderSourceKind::Sample(sample) => {
+            let url = sample.source_url();
+            start_download(app, request, url);
         }
         ShaderSourceKind::Reference(source) => {
+            if let Some(url) = ShaderSample::verified_source_url(source) {
+                start_download(app, request, url);
+                return true;
+            }
             let result = app
                 .current_path
                 .as_deref()
@@ -80,25 +84,28 @@ pub(crate) fn drain(app: &mut DesktopApp) -> bool {
     true
 }
 
-fn start_download(app: &mut DesktopApp, request: ShaderSourceRequest) {
+fn start_download(app: &mut DesktopApp, request: ShaderSourceRequest, url: &'static str) {
     let (send, receive) = mpsc::channel();
     std::thread::spawn(move || {
-        let _ = send.send(download());
+        let _ = send.send(download(url));
     });
     app.shader_source_job = Some(Job { request, receive });
 }
 
-fn download() -> ResultFile {
+fn download(url: &str) -> ResultFile {
     let response = reqwest::blocking::Client::builder()
         .timeout(Duration::from_secs(12))
         .redirect(reqwest::redirect::Policy::none())
         .build()
-        .and_then(|client| client.get(ShaderSample::URL).send())
+        .and_then(|client| client.get(url).send())
         .map_err(|error| error.to_string())?;
     if !response.status().is_success() {
         return Err("Shader source could not be loaded.".into());
     }
-    read(response, "ascii-echo.glsl".into())
+    read(
+        response,
+        url.rsplit('/').next().unwrap_or("shader.glsl").into(),
+    )
 }
 
 fn read(reader: impl Read, name: String) -> ResultFile {

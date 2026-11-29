@@ -72,7 +72,10 @@ pub(super) fn apply_scene_template_hit(
     {
         match hit {
             SceneTemplateHit::ApplyAsciiEffect => {
-                return op_editor_core::inner_shadow::apply_shader_gallery_sample(state);
+                return goodies_shader_effect::apply(state);
+            }
+            SceneTemplateHit::ActivateShader(index) => {
+                return goodies_shaders::apply_scoped(state, index);
             }
             SceneTemplateHit::Close
             | SceneTemplateHit::FocusAsciiPreview

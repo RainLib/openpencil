@@ -4,9 +4,10 @@ import {join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
 
-const [repoArg, outArg, lane='wide', mode='offline', reviewedArg, scope='all'] = process.argv.slice(2);
-assert(repoArg && outArg && ['wide','compact'].includes(lane) && ['offline','reviewed-static'].includes(mode) && ['all','gallery-fields','geometry-input'].includes(scope),
-  'Usage: node replay.mjs REPO OUTPUT wide|compact offline|reviewed-static [REVIEWED_STATIC_JSON] [gallery-fields|geometry-input]');
+const [repoArg, outArg, lane='wide', mode='offline', reviewedArg, scope='all', catalogSample] = process.argv.slice(2);
+assert(repoArg && outArg && ['wide','compact'].includes(lane) && ['offline','reviewed-static'].includes(mode)
+  && ['all','gallery-fields','geometry-input','catalog'].includes(scope),
+  'Usage: node replay.mjs REPO OUTPUT wide|compact offline|reviewed-static [REVIEWED_STATIC_JSON] [gallery-fields|geometry-input|catalog SAMPLE]');
 const repo=resolve(repoArg), out=resolve(outArg);
 const from=p=>import(pathToFileURL(join(repo,p)));
 const {withChrome,until}=await from('tools/replay-layer-tree-browser.mjs');
@@ -17,6 +18,7 @@ const origin='https://app.pen.dev';
 const view=lane==='wide'?[1298,900,2]:[820,760,2];
 const [start,end]=lane==='wide'?[[460,230],[692,430]]:[[105,174],[330,350]];
 const reviewed=reviewedArg?JSON.parse(await readFile(reviewedArg,'utf8')):[];
+if(scope==='catalog')assert(mode==='reviewed-static'&&reviewed.some(a=>a.sample===catalogSample),'reviewed sample required');
 for(const {origin:host,path,type} of reviewed) {
   const official=host===origin||host==='https://hctfc8iexhqk0x3o.public.blob.vercel-storage.com';
   assert(official && path.startsWith('/goodies/shader-library/') && !path.includes('?') &&
@@ -413,19 +415,42 @@ await withChrome(async b=>{
     await find(s=>goodDialog(s),'actual Goodies gallery');
     const galleryOpen=await record('gallery-open');
     report.galleryState={opened:true,dialog:goodDialog(galleryOpen.s).box};
-    const tileName='ASCII Echo — Shader only';
-    const tileLabel='Use shader example: '+tileName;
-    const actionLabel='Apply Shader Effect: '+tileName;
+    const family=scope==='catalog'?catalogSample:'ASCII Echo';
+    const byFamily=s=>{
+      const known=x=>exact(x,'Use shader example: '+family+' — Shader only');
+      return s.buttons.find(known)??(scope==='catalog'?s.buttons.find(x=>x.label.startsWith('Use shader example: '+family+' —')&&x.hit):null);
+    };
+    let tileName, tileLabel, actionLabel;
     const modelGallery=async()=>{
-      let cur=await read(), tile=cur.buttons.find(x=>exact(x,tileLabel)), dialog=goodDialog(cur);
+      let cur=await read(), tile=byFamily(cur), dialog=goodDialog(cur);
       assert(dialog,'Goodies remains open');
-      for(let i=0;i<12&&(!tile||!tile.hit);i++){
+      if(scope==='catalog'&&!tile?.hit) {
+        const target=await b.js(`(()=>{
+          const prefix=${JSON.stringify('Use shader example: '+family+' —')};
+          const all=[...document.querySelectorAll('[role=dialog] button[aria-label]')];
+          const matches=all.filter(e=>e.getAttribute('aria-label').startsWith(prefix));
+          const match=matches.find(e=>e.getAttribute('aria-label')===prefix+'Shader only')??matches[0];
+          if(!match)return {catalogButtons:all.length,endLabels:all.slice(-20).map(e=>e.getAttribute('aria-label'))};
+          const b=match.getBoundingClientRect();
+          return {label:match.getAttribute('aria-label'),box:[b.x,b.y,b.width,b.height]};
+        })()`);
+        report.catalogTarget=target;
+        if(target.box) {
+          const [x,y,w,h]=dialog.box;
+          await wheel([x+w*.57,y+h*.73],target.box[1]-y-200);
+          cur=await read();tile=byFamily(cur);dialog=goodDialog(cur);
+        }
+      }
+      for(let i=0;i<(scope==='catalog'?56:12)&&(!tile||!tile.hit);i++){
         const [x,y,w,h]=dialog.box;
         await wheel([Math.round(x+w*.57),Math.round(y+h*.73)],tile&&tile.box[1]<y+100?-280:430);
-        cur=await read();tile=cur.buttons.find(x=>exact(x,tileLabel));dialog=goodDialog(cur);
+        cur=await read();tile=byFamily(cur);dialog=goodDialog(cur);
         if(!dialog)break;
       }
-      assert(tile?.hit,'real known ASCII tile is visible and hittable');
+      assert(tile?.hit,'real '+family+' tile is visible and hittable');
+      tileLabel=tile.label;
+      tileName=tileLabel.slice('Use shader example: '.length);
+      actionLabel='Apply Shader Effect: '+tileName;
       const [x,y,w,h]=tile.box;
       await b.move([x+w*.55,y+h*.17]);await settle();
       let action=await find(s=>s.buttons.find(x=>x.hit&&!x.disabled&&exact(x,actionLabel)),actionLabel,2400).catch(()=>null);
@@ -448,7 +473,7 @@ await withChrome(async b=>{
       const hover=await record('gallery-hover');
       report.galleryState.hoverActions=hover.s.buttons.filter(x=>x.hit&&x.label.includes(tileName)).map(x=>x.label);
       report.galleryState.tileMedia=hover.s.media.filter(m=>m.label===tileLabel);
-      if(mode==='reviewed-static')await gate.reviewed([reviewed.find(a=>a.sample==='ASCII Echo')]);
+      if(mode==='reviewed-static')await gate.reviewed([reviewed.find(a=>a.sample===family)]);
       await press(action);
       await settle(900);
       const galleryApplied=await record('gallery-apply');
@@ -456,6 +481,23 @@ await withChrome(async b=>{
       if(report.galleryState.closedAfterApply) {
         if(mode==='reviewed-static')await gate.offline();
         report.galleryDelta=diff(empty.shot,galleryApplied.shot);
+        if(scope==='catalog') {
+          const later=await record('catalog-later');
+          const fields=(galleryApplied.s.card?.controls??[]).filter(x=>x.inputType==='text');
+          // The loaded card owns focus. Return to the selected scratch
+          // rectangle so clipboard shortcuts cannot edit an inspector input.
+          await b.key('Escape');
+          await b.key('v','KeyV');
+          await b.click([start[0]+31,start[1]+35]);
+          await settle();
+          report.catalog={sample:tileName,applied:report.galleryState.closedAfterApply,
+            reference:fields.find(x=>x.placeholder==='Shader path or URL')?.value,
+            fields:fields.filter(x=>x.placeholder!=='Shader path or URL')
+              .map(x=>({name:x.fieldContext??x.label??'',value:x.value})),
+            motion:diff(galleryApplied.shot,later.shot),wire:await copy('catalog-applied')};
+          report.complete=true;
+          return;
+        }
         if(probe) {
           const populated=await find(s=>s.card?.controls.some(c=>c.fieldContext==='Rows')&&s.card,'loaded shader with Rows',6500);
           report.loadedAnchor=await probe.inspectAnchor(b,populated.box);
@@ -510,6 +552,7 @@ await withChrome(async b=>{
       await b.key('Escape');await record('gallery-escape');
     }
     if(mode==='reviewed-static')await gate.offline();
+    assert(scope!=='catalog','the reviewed catalog sample was not applied');
     report.complete=true;
   } catch(error) {
     report.error=error.message;

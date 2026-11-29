@@ -1,0 +1,279 @@
+{
+  "reference": "shaders/tube.glsl",
+  "sourceHash": "1dfb0cd0022670a6b8051ff56bb10f87b187e24b3169c40ab315484d92fe484c",
+  "wasm": "b931fca7c19569861ec983c991273e6b329f754ccc1b2712c7882ada72d509bc",
+  "pen": [
+    {
+      "view": [
+        1298,
+        900,
+        2
+      ],
+      "uniforms": {
+        "u_key": "#ffffffff",
+        "u_hueSpread": 1,
+        "u_hueShadow": 1,
+        "u_thickness": 0.45,
+        "u_posY": 0,
+        "u_tilt": 0,
+        "u_curveAmt": 0,
+        "u_curveScale": 0.25,
+        "u_curvePhase": -1,
+        "u_loopDur": 7.3,
+        "u_sweepWidth": 0.28,
+        "u_bloomAmt": 0.75,
+        "u_flexAmt": 0,
+        "u_focusX": 0,
+        "u_focusY": 0,
+        "u_focusSize": 0.46,
+        "u_softness": 1.6,
+        "u_glowSpill": 0.58
+      },
+      "motion": {
+        "inside": {
+          "changed": 15464,
+          "count": 25584,
+          "largestChannelDelta": 104
+        },
+        "outside": {
+          "changed": 0,
+          "count": 1152,
+          "largestChannelDelta": 0
+        }
+      },
+      "apply": {
+        "inside": {
+          "changed": 25573,
+          "count": 25584,
+          "largestChannelDelta": 151
+        },
+        "outside": {
+          "changed": 0,
+          "count": 1152,
+          "largestChannelDelta": 0
+        }
+      },
+      "dialog": [
+        16,
+        66,
+        1266,
+        768
+      ],
+      "tile": {
+        "label": "Use shader example: Tube — Real usage scene",
+        "tag": "IMG",
+        "naturalWidth": 0,
+        "src": "https://hctfc8iexhqk0x3o.public.blob.vercel-storage.com/goodies/shader-library/images/f245f8ee663f7a5bba7b.webp"
+      },
+      "fields": [
+        "Key Color",
+        "Hue Lit",
+        "Hue Shadow",
+        "Thickness",
+        "Pos Y",
+        "Tilt",
+        "Curve Amount",
+        "Curve Scale",
+        "Curve Phase",
+        "Loop Duration",
+        "Sweep Width",
+        "Bloom",
+        "Flex Amount",
+        "Focus X",
+        "Focus Y",
+        "Focus Size",
+        "Softness",
+        "Glow Spill"
+      ]
+    },
+    {
+      "view": [
+        820,
+        760,
+        2
+      ],
+      "uniforms": {
+        "u_key": "#ffffffff",
+        "u_hueSpread": 1,
+        "u_hueShadow": 1,
+        "u_thickness": 0.45,
+        "u_posY": 0,
+        "u_tilt": 0,
+        "u_curveAmt": 0,
+        "u_curveScale": 0.25,
+        "u_curvePhase": -1,
+        "u_loopDur": 7.3,
+        "u_sweepWidth": 0.28,
+        "u_bloomAmt": 0.75,
+        "u_flexAmt": 0,
+        "u_focusX": 0,
+        "u_focusY": 0,
+        "u_focusSize": 0.46,
+        "u_softness": 1.6,
+        "u_glowSpill": 0.58
+      },
+      "motion": {
+        "inside": {
+          "changed": 12572,
+          "count": 20724,
+          "largestChannelDelta": 89
+        },
+        "outside": {
+          "changed": 0,
+          "count": 1152,
+          "largestChannelDelta": 0
+        }
+      },
+      "apply": {
+        "inside": {
+          "changed": 20716,
+          "count": 20724,
+          "largestChannelDelta": 150
+        },
+        "outside": {
+          "changed": 1152,
+          "count": 1152,
+          "largestChannelDelta": 231
+        }
+      },
+      "dialog": [
+        16,
+        66,
+        788,
+        628
+      ],
+      "tile": {
+        "label": "Use shader example: Tube — Real usage scene",
+        "tag": "IMG",
+        "naturalWidth": 0,
+        "src": "https://hctfc8iexhqk0x3o.public.blob.vercel-storage.com/goodies/shader-library/images/f245f8ee663f7a5bba7b.webp"
+      },
+      "fields": [
+        "Key Color",
+        "Hue Lit",
+        "Hue Shadow",
+        "Thickness",
+        "Pos Y",
+        "Tilt",
+        "Curve Amount",
+        "Curve Scale",
+        "Curve Phase",
+        "Loop Duration",
+        "Sweep Width",
+        "Bloom",
+        "Flex Amount",
+        "Focus X",
+        "Focus Y",
+        "Focus Size",
+        "Softness",
+        "Glow Spill"
+      ]
+    }
+  ],
+  "web": [
+    {
+      "viewport": [
+        1298,
+        900
+      ],
+      "cold": false,
+      "marker": [
+        65,
+        165
+      ],
+      "motion": {
+        "inside": {
+          "changed": 2086,
+          "count": 6004
+        },
+        "outside": {
+          "changed": 0,
+          "count": 250
+        },
+        "tones": 52
+      },
+      "apply": {
+        "inside": {
+          "changed": 6004,
+          "count": 6004
+        },
+        "outside": {
+          "changed": 0,
+          "count": 250
+        }
+      },
+      "sourceRequests": 1
+    },
+    {
+      "viewport": [
+        820,
+        760
+      ],
+      "cold": false,
+      "marker": [
+        65,
+        165
+      ],
+      "motion": {
+        "inside": {
+          "changed": 2090,
+          "count": 6004
+        },
+        "outside": {
+          "changed": 0,
+          "count": 250
+        },
+        "tones": 53
+      },
+      "apply": {
+        "inside": {
+          "changed": 6004,
+          "count": 6004
+        },
+        "outside": {
+          "changed": 0,
+          "count": 250
+        }
+      },
+      "sourceRequests": 1
+    },
+    {
+      "viewport": [
+        820,
+        760
+      ],
+      "cold": true,
+      "marker": [
+        65,
+        165
+      ],
+      "motion": {
+        "inside": {
+          "changed": 5804,
+          "count": 6004
+        },
+        "outside": {
+          "changed": 0,
+          "count": 250
+        },
+        "tones": 82
+      },
+      "sourceRequests": 0
+    }
+  ],
+  "saveStatus": 200,
+  "saved": "509ba088008bef6e90284804a45d16eb3f94429473d9e2e24c0d1d9301a9cc71",
+  "native": {
+    "inside": {
+      "changed": 6004,
+      "count": 6004
+    },
+    "outside": {
+      "changed": 0,
+      "count": 250
+    },
+    "tones": 46,
+    "desktop": "2a5cd9a24f1c091cff4fa09f12ddad8ae2259ee66ab079ee9cf1eb72ce057bb3",
+    "image": "126f813992b7727e04c30e4c78fbf59116c9b5bb3cd1515a918101c3dab578dc"
+  }
+}

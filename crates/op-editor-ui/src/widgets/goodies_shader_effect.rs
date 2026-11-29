@@ -64,7 +64,10 @@ pub(crate) fn apply(state: &mut EditorState) -> bool {
         .shader_effect_scope
         .is_some()
     {
-        return op_editor_core::inner_shadow::apply_shader_gallery_sample(state);
+        return op_editor_core::inner_shadow::apply_shader_gallery_sample(
+            state,
+            op_editor_core::inner_shadow::ShaderSample::AsciiEchoShaderOnly,
+        );
     }
     can_apply(state) && state.add_selected_shader_effect("shader_ascii")
 }

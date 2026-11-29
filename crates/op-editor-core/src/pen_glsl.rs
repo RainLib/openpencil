@@ -2,6 +2,7 @@
 //! documents. Skia still validates and compiles the translated program.
 //! This is not a GLSL preprocessor or a replacement WebGL implementation.
 
+mod defines;
 mod lexer;
 mod project_sources;
 
@@ -152,7 +153,7 @@ pub fn compile(source: &str) -> Result<Program, Error> {
     if source.len() > MAX_SOURCE_BYTES {
         return Err(error(1, "shader exceeds 32 KiB"));
     }
-    let tokens = lexer::tokens(source.trim_start_matches('\u{feff}'))?;
+    let tokens = defines::expand(lexer::tokens(source.trim_start_matches('\u{feff}'))?)?;
     let at = |i: usize| tokens.get(i).map_or("", |t| t.text);
     let mut removed = vec![false; tokens.len()];
     let mut uniforms = Vec::new();
@@ -210,21 +211,6 @@ pub fn compile(source: &str) -> Result<Program, Error> {
                     return Err(error(line, "expected one void main() entry point"));
                 }
                 main = Some((index, close + 1));
-            }
-            directive if directive.starts_with('#') => {
-                let words: Vec<_> = directive[1..]
-                    .split("//")
-                    .next()
-                    .unwrap_or("")
-                    .split_whitespace()
-                    .collect();
-                if words.as_slice() != ["version", "100"] || index != 0 {
-                    return Err(error(
-                        line,
-                        "only GLSL ES version 100 without preprocessor directives is supported",
-                    ));
-                }
-                index += 1;
             }
             "discard" | "gl_FragDepth" | "gl_FragData" | "gl_FrontFacing" | "gl_PointCoord"
             | "varying" | "attribute" | "textureSize" => {

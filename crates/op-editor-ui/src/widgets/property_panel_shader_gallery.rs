@@ -156,10 +156,19 @@ pub(crate) fn paint(
 }
 
 fn paint_thumbnail(cx: &mut PaintCx<'_>, rect: Rect, row: usize, choice: ShaderSourceChoice) {
-    let image_id = 0x388f_d617_9ab7_10d2 + row as u64;
     let Some(encoded) = thumbnail(choice) else {
         return;
     };
+    paint_encoded_thumbnail(cx, rect, 0x388f_d617_9ab7_10d2 + row as u64, encoded, 4.0);
+}
+
+fn paint_encoded_thumbnail(
+    cx: &mut PaintCx<'_>,
+    rect: Rect,
+    image_id: u64,
+    encoded: &'static [u8],
+    radius: f32,
+) {
     if !has_cached_image_bytes(image_id) {
         store_remote_image_bytes(image_id, encoded.to_vec());
     }
@@ -170,7 +179,7 @@ fn paint_thumbnail(cx: &mut PaintCx<'_>, rect: Rect, row: usize, choice: ShaderS
     }
     if ready || cx.backend.image_resident(image_id) {
         cx.backend.save();
-        cx.backend.clip_round_rect(rect, 4.0);
+        cx.backend.clip_round_rect(rect, radius);
         cx.backend
             .draw_image_with_mode(rect, image_id, encoded, ImageDrawMode::Fill);
         cx.backend.restore();
@@ -205,5 +214,11 @@ fn thumbnail(choice: ShaderSourceChoice) -> Option<&'static [u8]> {
         Candlesticks => thumbnail_asset!("candlesticks_3d.png"),
         Turbulence => thumbnail_asset!("turbulence.png"),
         Custom => None,
+    }
+}
+
+pub(crate) fn paint_tube_thumbnail(cx: &mut PaintCx<'_>, rect: Rect) {
+    if let Some(encoded) = thumbnail_asset!("tube_real_usage.jpg") {
+        paint_encoded_thumbnail(cx, rect, 0x388f_d617_9ab7_10e0, encoded, 6.0);
     }
 }

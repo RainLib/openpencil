@@ -5,9 +5,7 @@ use std::{cell::RefCell, rc::Rc};
 use wasm_bindgen::prelude::*;
 
 use op_editor_core::{
-    inner_shadow::{
-        self as model, ShaderSample, ShaderSourceFile, ShaderSourceKind, ShaderSourceRequest,
-    },
+    inner_shadow::{self as model, ShaderSourceFile, ShaderSourceKind, ShaderSourceRequest},
     pen_glsl::MAX_SOURCE_BYTES,
 };
 
@@ -76,7 +74,7 @@ pub(crate) fn drain<C: RepaintContext + 'static>(inner: &Inner<C>) {
         }
         _ => {
             let url = match &request.kind {
-                ShaderSourceKind::Sample(_) => ShaderSample::URL.into(),
+                ShaderSourceKind::Sample(sample) => sample.source_url().into(),
                 ShaderSourceKind::Reference(url) => url.clone(),
                 ShaderSourceKind::File => unreachable!(),
             };

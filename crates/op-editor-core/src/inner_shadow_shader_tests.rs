@@ -120,6 +120,48 @@ fn inline_sample_undo_keeps_the_card_and_redo_closes_it_without_losing_source() 
 }
 
 #[test]
+fn scoped_tube_keeps_the_owner_and_commits_the_reference_and_typed_inputs_together() {
+    let mut state = editor();
+    let sample = ShaderSample::TubeRealUsage;
+    assert_eq!(
+        ShaderSample::verified_source_url(sample.source_url()),
+        Some(sample.source_url())
+    );
+    assert_eq!(
+        ShaderSample::verified_source_url("https://example.test/tube.glsl"),
+        None
+    );
+    assert!(add_shader(&mut state));
+    assert!(!apply_shader_gallery_sample(&mut state, sample));
+    state.editor_ui.scene_template_center.shader_effect_scope = ShaderGalleryScope::capture(&state);
+    let before = state.doc.clone();
+    assert!(apply_shader_gallery_sample(&mut state, sample));
+    let request = take_shader_source_request(&mut state).unwrap();
+    assert!(matches!(
+        request.kind,
+        ShaderSourceKind::Sample(ShaderSample::TubeRealUsage)
+    ));
+    assert!(finish_shader_source(
+        &mut state,
+        request,
+        Ok(file()),
+        |_| Ok(())
+    ));
+    let effect = body(&state).unwrap();
+    let source = effect.pen_shader.as_ref().unwrap();
+    let values = effect.uniforms.as_ref().unwrap();
+    assert_eq!(source.url, "shaders/tube.glsl");
+    assert_eq!(source.glsl.as_deref(), Some(GLSL));
+    assert_eq!(values.len(), 18);
+    assert_eq!(values["u_key"], Value::Color("#ffffffff".into()));
+    assert_eq!(values["u_loopDur"], Value::Float(7.3));
+    assert_eq!(state.history.past.len(), 2);
+    assert!(state.undo());
+    assert_eq!(state.doc, before);
+    assert_eq!(index(&state), Some(2));
+}
+
+#[test]
 fn expired_results_finishing_after_another_pick_or_card_reopen_cannot_write() {
     let mut state = editor();
     assert!(add_shader(&mut state));

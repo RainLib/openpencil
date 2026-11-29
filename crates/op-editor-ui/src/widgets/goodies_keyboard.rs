@@ -6,7 +6,9 @@ use op_editor_core::{
     EditorState,
 };
 
-use super::{goodies_shader_effect as ascii, goodies_shaders, SceneTemplateHit, SceneTemplatePanel};
+use super::{
+    goodies_shader_effect as ascii, goodies_shaders, SceneTemplateHit, SceneTemplatePanel,
+};
 use crate::widgets::scene_template_press_flow::{apply_scene_template_hit, focus_gallery_control};
 use crate::Rect;
 
@@ -25,15 +27,13 @@ impl SceneTemplatePanel<'_> {
                     .iter()
                     .map(|&(rect, kind)| (Focus::Category(kind), rect)),
             );
-            if goodies_shaders::action_for(self.state).is_some() {
-                controls.extend(
-                    gallery
-                        .cards
-                        .iter()
-                        .filter(|card| card.index != goodies_shaders::ASCII)
-                        .map(|card| (Focus::AddShader(card.index), card.action())),
-                );
-            }
+            controls.extend(
+                gallery
+                    .cards
+                    .iter()
+                    .filter(|card| goodies_shaders::action_for(self.state, card.index).is_some())
+                    .map(|card| (Focus::AddShader(card.index), card.action())),
+            );
             if let Some(preview) = gallery.ascii_preview() {
                 let menu = ascii::Menu::new(self.state, preview, panel.size.x);
                 if menu.controls().next().is_some() {
@@ -81,11 +81,7 @@ pub(crate) fn set_focus(state: &mut EditorState, focus: Focus, panel: Rect) -> b
         if let Some(view) = SceneTemplatePanel::for_editor(state) {
             let layout = view.shader_layout(panel);
             let bounds = if let Focus::AddShader(index) = focus {
-                layout
-                    .cards
-                    .iter()
-                    .find(|c| c.index == index)
-                    .map(|card| card.action())
+                layout.action_rect(index)
             } else {
                 layout.ascii_preview()
             };

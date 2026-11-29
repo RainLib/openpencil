@@ -6,7 +6,9 @@ use op_editor_core::{
     EditorState,
 };
 
-use super::{goodies_keyboard, goodies_shader_effect as ascii, goodies_shaders, SceneTemplatePanel};
+use super::{
+    goodies_keyboard, goodies_shader_effect as ascii, goodies_shaders, SceneTemplatePanel,
+};
 use crate::accessibility_regions::{GOODIES_DIALOG_ID, GOODIES_TRIGGER_ID};
 use crate::widgets::{host_overlay_geometry, press_flow, TopBarHit};
 use crate::Rect;
@@ -90,9 +92,6 @@ pub(crate) fn extend(
         );
         let mut tab_ids = Vec::new();
         let mut body_ids = Vec::new();
-        let shader_action = (view.tab() == AssetCenterTab::Shaders)
-            .then(|| goodies_shaders::action_for(state))
-            .flatten();
         let shader_viewport =
             (view.tab() == AssetCenterTab::Shaders).then(|| view.shader_layout(panel).viewport);
         for (focus, bounds) in view.goodies_controls(panel) {
@@ -120,7 +119,7 @@ pub(crate) fn extend(
                     control
                 }
                 Focus::AddShader(index) => {
-                    let Some(action) = shader_action else {
+                    let Some(action) = goodies_shaders::action_for(state, index) else {
                         continue;
                     };
                     if !shader_viewport
@@ -134,7 +133,11 @@ pub(crate) fn extend(
                         format!(
                             "{} · {}",
                             action.label(),
-                            goodies_shaders::preset_name(index)
+                            if index == goodies_shaders::TUBE {
+                                "Tube — Real usage scene"
+                            } else {
+                                goodies_shaders::preset_name(index)
+                            }
                         ),
                         bounds,
                     )
@@ -256,7 +259,7 @@ pub(crate) fn action(
             let index = raw.checked_sub(ADD)? as usize;
             if index == goodies_shaders::ASCII
                 || !goodies_shaders::preset_in_category(index, center.shader_category)
-                || goodies_shaders::action_for(state).is_none()
+                || goodies_shaders::action_for(state, index).is_none()
             {
                 return None;
             }
