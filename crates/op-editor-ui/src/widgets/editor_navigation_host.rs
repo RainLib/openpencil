@@ -39,6 +39,8 @@ pub trait NavigationHost {
     fn navigation_duplicate(&mut self);
     fn navigation_delete(&mut self);
     fn navigation_insert_component_ref(&mut self, id: &op_editor_core::NodeId, center: Point2D);
+    fn navigation_document_epoch(&self) -> u64;
+    fn navigation_component_drop_covered(&self, point: Point2D, w: f32, h: f32) -> bool;
     fn navigation_play(&mut self) -> bool;
     fn navigation_menu_effect(&mut self, effect: super::editor_menus::Effect) -> bool;
     fn apply_editor_menu_a11y(&mut self, _: u64, _: bool) -> Option<bool> {
@@ -526,6 +528,16 @@ pub trait NavigationHost {
         modifiers: (bool, bool, bool),
         dom_text: bool,
     ) -> Option<bool> {
+        if key == "Escape"
+            && !modifiers.0
+            && self
+                .navigation_state()
+                .editor_ui
+                .left_assets
+                .cancel_component_placement()
+        {
+            return Some(true);
+        }
         let (w, h, now) = self.navigation_metrics();
         if let Some(handled) =
             super::dashboard::key(self.navigation_state(), key, modifiers, w, h, now)

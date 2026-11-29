@@ -13,6 +13,8 @@ mod input;
 pub use input::{
     blur_pointer, host_action, host_hover, host_key, host_press, host_release, scroll, text,
 };
+mod placement;
+pub use placement::{paint_drop_target, track_component_placement};
 mod semantic;
 pub use semantic::{extend, is_asset_control};
 

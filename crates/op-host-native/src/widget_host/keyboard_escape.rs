@@ -12,6 +12,9 @@ impl WidgetHostNative {
     /// Escape — priority cascade: rename → property → pickers →
     /// chat → selection. One layer per press.
     pub fn apply_escape(&mut self) -> bool {
+        if self.cancel_component_placement() {
+            return true;
+        }
         if self.escape_move_selection() || self.cancel_scale_gesture() {
             return true;
         }

@@ -30,6 +30,16 @@ impl DesktopApp {
     pub(super) fn on_cursor_moved(&mut self, position: PhysicalPosition<f64>) -> bool {
         self.cursor_x = position.x as f32 / self.dpi;
         self.cursor_y = position.y as f32 / self.dpi;
+        // Preserve slop crossings even if the cursor comes back before the next frame.
+        if let Some(changed) = self
+            .host
+            .track_component_placement(self.cursor_x, self.cursor_y)
+        {
+            if changed {
+                self.request_redraw(true);
+            }
+            return true;
+        }
         let model_picker_open = self.host.editor_state().editor_ui.chat_model_picker.open;
         let over_layer_panel = !model_picker_open
             && self.host.cursor_over_layer_panel(
@@ -365,6 +375,9 @@ impl DesktopApp {
     }
 
     pub(super) fn on_right_press(&mut self) {
+        if self.host.component_placement_captured() {
+            return;
+        }
         if self.drain_pending_cursor_move() {
             self.redraw_dirty = true;
         }
@@ -381,7 +394,7 @@ impl DesktopApp {
     }
 
     pub(super) fn on_middle_press(&mut self) {
-        if self.host.gradient_endpoint_drag_captured() {
+        if self.host.gradient_endpoint_drag_captured() || self.host.component_placement_captured() {
             return;
         }
         if self.drain_pending_cursor_move() {
@@ -395,7 +408,7 @@ impl DesktopApp {
     }
 
     pub(super) fn on_middle_release(&mut self) {
-        if self.host.gradient_endpoint_drag_captured() {
+        if self.host.gradient_endpoint_drag_captured() || self.host.component_placement_captured() {
             return;
         }
         if self.drain_pending_cursor_move() {
@@ -418,7 +431,8 @@ impl DesktopApp {
     pub(super) fn on_focus_lost(&mut self) {
         let cancelled_transform = self.host.cancel_canvas_gradient_interaction()
             | self.host.cancel_move_selection()
-            | self.host.cancel_scale_gesture();
+            | self.host.cancel_scale_gesture()
+            | self.host.cancel_component_placement();
         if !self.collab_runtime.local_edit_in_flight() {
             if cancelled_transform {
                 self.request_redraw(true);
@@ -427,6 +441,12 @@ impl DesktopApp {
         }
         self.collab_runtime.finish_local_edit(&mut self.host);
         self.request_redraw(true);
+    }
+
+    pub(super) fn on_cursor_left(&mut self) {
+        if self.host.cancel_component_placement() {
+            self.request_redraw(true);
+        }
     }
 
     /// First time the window is actually visible: re-arm the Home

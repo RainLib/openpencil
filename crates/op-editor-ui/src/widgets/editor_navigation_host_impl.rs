@@ -69,6 +69,21 @@ macro_rules! impl_professional_editor_host {
                 self.insert_left_component_ref(id, center);
             }
 
+            fn navigation_document_epoch(&self) -> u64 {
+                self.document_epoch
+            }
+
+            fn navigation_component_drop_covered(
+                &self,
+                point: $crate::Point2D,
+                w: f32,
+                h: f32,
+            ) -> bool {
+                self.over_topmost_panel(point.x, point.y, w, h)
+                    || self.over_dropdown_overlay(point.x, point.y, w, h)
+                    || self.model_picker_overlay_contains(point.x, point.y, w, h)
+            }
+
             fn navigation_play(&mut self) -> bool {
                 self.activate_top_bar_play()
             }
@@ -228,6 +243,27 @@ macro_rules! impl_professional_editor_host {
         }
 
         impl $host {
+            pub fn component_placement_captured(&self) -> bool {
+                self.editor_state
+                    .editor_ui
+                    .left_assets
+                    .component_placement_captured()
+            }
+
+            pub fn track_component_placement(&mut self, x: f32, y: f32) -> Option<bool> {
+                $crate::widgets::left_assets_panel::track_component_placement(
+                    self,
+                    $crate::Point2D::new(x, y),
+                )
+            }
+
+            pub fn cancel_component_placement(&mut self) -> bool {
+                self.editor_state
+                    .editor_ui
+                    .left_assets
+                    .cancel_component_placement()
+            }
+
             pub fn editor_rail_menu_active(&self) -> bool {
                 use $crate::widgets::editor_menus::{layer_open, shape_open};
                 shape_open(&self.editor_state) || layer_open(&self.editor_state)

@@ -306,6 +306,12 @@ impl WidgetHostNative {
             }
         }
 
+        op_editor_ui::widgets::left_assets_panel::paint_drop_target(
+            self,
+            frame,
+            viewport_width,
+            viewport_height,
+        );
         if !workspace_visible {
             self.paint_comment_pins_layer(&mut *frame, viewport_width, viewport_height);
         }

@@ -1,7 +1,9 @@
 //! One event route for the native and CanvasKit asset panels.
 
 use op_editor_core::editor_ui_state::{
-    editor_chrome_motion::ChromeControl, slides_panel_state::SlidesReorderScope,
+    editor_chrome_motion::ChromeControl,
+    left_assets::{ComponentPlacement, LeftAssetPress},
+    slides_panel_state::SlidesReorderScope,
 };
 
 use super::*;
@@ -47,6 +49,7 @@ pub fn host_press(
     h: f32,
 ) -> bool {
     let (_, _, now) = host.navigation_metrics();
+    let document_epoch = host.navigation_document_epoch();
     let state = host.navigation_state();
     if !available(state, now) || !owns_point(state, point, w, h) {
         return false;
@@ -56,6 +59,16 @@ pub fn host_press(
         return false;
     };
     let target = panel.hit(point);
+    let component = target.and_then(|id| match visible_item(&panel, id)? {
+        Item::Origin(origin) => Some(ComponentPlacement {
+            origin,
+            document_epoch,
+            press_point: point,
+            point,
+            dragging: false,
+        }),
+        _ => None,
+    });
     host.navigation_blur();
     let state = host.navigation_state();
     reset_scope(state);
@@ -65,8 +78,11 @@ pub fn host_press(
         if target == SEARCH_ID {
             focus(state, target, false, now);
         } else {
-            state.editor_ui.left_assets.pressed =
-                Some((target, SlidesReorderScope::current(state)));
+            state.editor_ui.left_assets.pressed = Some(LeftAssetPress {
+                row: target,
+                scope: SlidesReorderScope::current(state),
+                component,
+            });
         }
         state.editor_ui.left_assets.hover = Some(target);
     }
@@ -101,14 +117,22 @@ pub fn host_hover(
 pub fn host_release(host: &mut (impl NavigationHost + ?Sized), w: f32, h: f32) -> bool {
     let (_, _, now) = host.navigation_metrics();
     let state = host.navigation_state();
-    let Some((id, scope)) = state.editor_ui.left_assets.pressed.take() else {
+    let Some(press) = state.editor_ui.left_assets.pressed.take() else {
         return false;
     };
-    if state.editor_ui.left_assets.hover == Some(id)
-        && scope == SlidesReorderScope::current(state)
+    if press.component.is_some() {
+        if placement::finish_component_placement(host, press, (w, h)) {
+            host.navigation_invalidate();
+        }
+        return true;
+    }
+    if state.editor_ui.left_assets.hover == Some(press.row)
+        && press.scope == SlidesReorderScope::current(state)
         && available(state, now)
     {
-        if let Some(item) = Panel::resolve(state, w, h).and_then(|panel| visible_item(&panel, id)) {
+        if let Some(item) =
+            Panel::resolve(state, w, h).and_then(|panel| visible_item(&panel, press.row))
+        {
             activate(host, item, w, h);
         }
     }
@@ -124,6 +148,11 @@ pub fn scroll(
     h: f32,
     now: u64,
 ) -> Option<bool> {
+    // The armed pointer owns its source until release, including wheel/trackpad input
+    // routed through this panel. Do not scroll the row out from under it.
+    if state.editor_ui.left_assets.component_placement_captured() {
+        return Some(false);
+    }
     if !available(state, now) {
         return None;
     }

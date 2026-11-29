@@ -445,6 +445,11 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                 let Ok(mut b) = inner.try_borrow_mut() else {
                     return;
                 };
+                if b.host.component_placement_captured()
+                    && !matches!(action, MousePressAction::PrimaryPress)
+                {
+                    return;
+                }
                 if matches!(action, MousePressAction::MiddlePan)
                     && b.host.gradient_endpoint_drag_captured()
                 {
@@ -596,7 +601,10 @@ pub(super) async fn mount_ck(canvas_id: String) -> Result<(), JsValue> {
                     }
                     b.host.update_slides_release_point(x, y, w, h);
                 }
-            } else if b.host.is_preview_active() || white_drag {
+            } else if b.host.is_preview_active()
+                || white_drag
+                || b.host.component_placement_captured()
+            {
                 return; // middle-button release does not end a captured primary gesture
             }
             let was_middle = evt.button() == 1;

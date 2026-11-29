@@ -31,6 +31,7 @@ impl WidgetHostNative {
     fn cancel_native_touch_gestures_inner(&mut self) -> bool {
         let mut cancelled = self.agent_settings_touch_gesture.take().is_some();
         cancelled |= self.cancel_touch_panel_gesture();
+        cancelled |= self.cancel_component_placement();
 
         cancelled |= self.editor_state.editor_ui.pressed_button.take().is_some();
         cancelled |= self

@@ -539,6 +539,9 @@ impl WidgetHostNative {
     }
 
     fn route_cursor_move(&mut self, x: f32, y: f32) -> bool {
+        if let Some(changed) = self.track_component_placement(x, y) {
+            return changed;
+        }
         if let Some(changed) = self.drag_primary_gradient(x, y) {
             return changed;
         }

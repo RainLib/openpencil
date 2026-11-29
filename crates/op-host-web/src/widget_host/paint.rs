@@ -284,6 +284,12 @@ impl WidgetHost {
             }
         }
 
+        op_editor_ui::widgets::left_assets_panel::paint_drop_target(
+            self,
+            backend,
+            viewport_width,
+            viewport_height,
+        );
         if floating {
             top_bar.paint(
                 &mut PaintCx {

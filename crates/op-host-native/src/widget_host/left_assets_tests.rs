@@ -1,6 +1,7 @@
 use super::WidgetHostNative;
-use op_editor_core::{EditorState, Locale, NodeId, PenNodeExt};
+use op_editor_core::{EditorState, Locale, NodeId, PenNodeExt, Viewport};
 use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
+use op_editor_ui::widgets::host_canvas_geometry as geometry;
 use op_editor_ui::workspace_accessibility::{COMPONENTS_TAB_ID, LIBRARIES_TAB_ID};
 use op_editor_ui::Point2D;
 
@@ -91,6 +92,12 @@ fn asset_pointer_and_keyboard_routes_insert_only_the_explicit_linked_origin() {
         "stale origin id cannot act in Libraries"
     );
     let (_, kit) = target(&mut host, "Browse kit: OpenPencil Starter");
+    assert!(host.apply_press(kit.x, kit.y, W, H));
+    assert!(!host.component_placement_captured(), "kit rows remain taps");
+    host.apply_cursor_move(510.0, 321.5);
+    host.apply_release_with_viewport(W, H);
+    assert!(!host.editor_state().editor_ui.component_browser_open);
+    assert_eq!(host.editor_state().doc, old_doc);
     click(&mut host, kit);
     assert!(host.editor_state().editor_ui.component_browser_open);
     assert_eq!(
@@ -122,4 +129,175 @@ fn preview_never_routes_a_prior_asset_control_to_the_document() {
     host.apply_press(point.x, point.y, W, H);
     host.apply_release_with_viewport(W, H);
     assert_eq!(host.editor_state().doc, before);
+}
+
+fn primary_origin(host: &mut WidgetHostNative) -> Point2D {
+    host.accessibility_tree_update(W, H);
+    assert!(host.apply_a11y_action(COMPONENTS_TAB_ID, false));
+    target(host, "Insert instance: Button / Primary").1
+}
+
+fn assert_instance_center(host: &WidgetHostNative, center: Point2D) {
+    use jian_ops_schema::node::PenNode;
+    let state = host.editor_state();
+    let PenNode::Ref(reference) = state.selected_node().expect("select the placed instance") else {
+        panic!("must select an authored Ref");
+    };
+    assert_eq!(reference.target, "primary-cta");
+    assert_eq!(reference.base.x, Some(f64::from(center.x) - 63.0));
+    assert_eq!(reference.base.y, Some(f64::from(center.y) - 21.0));
+    assert!(reference.children.is_none());
+    assert_eq!(
+        state
+            .active_children()
+            .iter()
+            .filter(|node| matches!(node, PenNode::Ref(_)))
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn component_drag_places_at_the_pointer_with_pan_and_zoom_but_tap_stays_centered() {
+    let mut host = host();
+    let origin = primary_origin(&mut host);
+    let viewport = Viewport {
+        pan_x: -113.5,
+        pan_y: 73.5,
+        zoom: 2.0,
+    };
+    host.editor_state_mut().viewport = viewport;
+    let before = host.editor_state().doc.clone();
+    let drop = Point2D::new(510.0, 321.5);
+    assert!(geometry::over_canvas(
+        host.editor_state(),
+        drop.x,
+        drop.y,
+        W,
+        H
+    ));
+    assert!(host.apply_press(origin.x, origin.y, W, H));
+    assert!(host.apply_cursor_move(drop.x, drop.y));
+    assert_eq!(host.editor_state().doc, before);
+    assert_eq!(host.editor_state().viewport, viewport);
+
+    assert!(host.apply_release_with_viewport(W, H));
+    assert_instance_center(&host, Point2D::new(311.75, 124.0));
+    assert_eq!(host.editor_state().viewport, viewport);
+    assert_eq!(
+        host.editor_state().doc.pages.as_ref().unwrap()[1],
+        before.pages.as_ref().unwrap()[1]
+    );
+    let save = serde_json::to_string(&host.editor_state().doc).unwrap();
+    let reopened = jian_ops_schema::load_str(&save).unwrap().value;
+    assert_eq!(
+        reopened.pages.as_ref().unwrap()[0].children.as_slice(),
+        host.editor_state().active_children()
+    );
+    assert!(
+        !host.apply_release_with_viewport(W, H),
+        "release cannot insert twice"
+    );
+    assert!(host.apply_undo());
+    assert_eq!(host.editor_state().doc, before);
+    assert!(!host.apply_undo());
+
+    let center = geometry::canvas_centre_doc_point(host.editor_state(), W, H);
+    assert!(host.apply_press(origin.x, origin.y, W, H));
+    host.apply_cursor_move(origin.x + 2.0, origin.y + 1.0);
+    assert!(host.apply_release_with_viewport(W, H));
+    assert_instance_center(&host, center);
+}
+
+#[test]
+fn component_drag_cancellation_preserves_document_history_selection_and_camera() {
+    let mut host = host();
+    let origin = primary_origin(&mut host);
+    let state = host.editor_state_mut();
+    state.set_single_selection(NodeId::new("board"));
+    let before = state.doc.clone();
+    let selection = state.selection.clone();
+    let camera = state.viewport;
+    let canvas = Point2D::new(510.0, 321.5);
+    let toolbar = geometry::toolbar_rect_for(state, W, H);
+    let inspector = geometry::property_panel_rect(state, W, H);
+    let status = geometry::status_bar_rect(state, W, H).map(|r| r.origin + r.size * 0.5);
+    for point in [
+        origin,
+        Point2D::new(W * 0.5, 5.0),
+        toolbar.origin + Point2D::splat(14.0),
+        inspector.origin + Point2D::splat(14.0),
+        Point2D::new(W + 25.0, canvas.y),
+    ]
+    .into_iter()
+    .chain(status)
+    {
+        assert!(!geometry::over_canvas(
+            host.editor_state(),
+            point.x,
+            point.y,
+            W,
+            H
+        ));
+        assert!(host.apply_press(origin.x, origin.y, W, H));
+        assert!(host.apply_cursor_move(canvas.x, canvas.y));
+        assert!(host.apply_cursor_move(point.x, point.y));
+        assert!(host.apply_release_with_viewport(W, H));
+        assert_eq!(host.editor_state().doc, before);
+    }
+
+    for escape in [true, false] {
+        assert!(host.apply_press(origin.x, origin.y, W, H));
+        assert!(host.apply_cursor_move(canvas.x, canvas.y));
+        if escape {
+            assert_eq!(
+                host.apply_editor_navigation_key(
+                    "Escape",
+                    "Escape",
+                    None,
+                    (false, false, false),
+                    false
+                ),
+                Some(true)
+            );
+        } else {
+            assert!(host.cancel_native_touch_gestures());
+        }
+        host.apply_release_with_viewport(W, H);
+        assert_eq!(host.editor_state().doc, before);
+        assert_eq!(host.editor_state().selection, selection);
+        assert_eq!(host.editor_state().viewport, camera);
+        assert!(!host.apply_undo());
+    }
+}
+
+#[test]
+fn component_drag_cannot_survive_sidebar_tab_page_or_document_replacement() {
+    let mut host = host();
+    let before = host.editor_state().doc.clone();
+    let drop = Point2D::new(510.0, 321.5);
+    for loss in 0..3 {
+        let origin = primary_origin(&mut host);
+        assert!(host.apply_press(origin.x, origin.y, W, H));
+        assert!(host.apply_cursor_move(drop.x, drop.y));
+        match loss {
+            0 => {
+                assert!(host.apply_a11y_action(LIBRARIES_TAB_ID, false));
+                assert!(host.apply_a11y_action(COMPONENTS_TAB_ID, false));
+            }
+            1 => {
+                assert!(host.editor_state_mut().set_active_page(1));
+                assert!(host.editor_state_mut().set_active_page(0));
+            }
+            _ => {
+                // The import keeps shell UI and reuses page index and revision 0.
+                let replacement = EditorState::from_document(before.clone());
+                assert!(host.install_imported_state(replacement));
+            }
+        }
+        host.apply_release_with_viewport(W, H);
+        assert_eq!(host.editor_state().doc, before);
+        assert!(!host.component_placement_captured());
+        assert!(!host.apply_undo());
+    }
 }

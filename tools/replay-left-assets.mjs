@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Disposable CanvasKit + Chromium for R155. Real pointer/key events and a
-// fresh daemon check the same linked Ref after a physical file save/reopen.
+// Disposable CanvasKit + Chromium for R155/R159. Real pointer/key events
+// and a fresh daemon check the dropped Ref after file save/reopen.
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {createInterface} from 'node:readline';
@@ -102,7 +102,7 @@ for (const [width, height] of [[1298, 1029], [820, 760]]) {
   try {
     await copyFile(fixture, file);
     await withDaemon(file, base => withChrome(async browser => {
-      const {cdp, click, key, stable, shot, events} = browser;
+      const {cdp, click, down, up, move, key, stable, shot, events} = browser;
       const ui = editor(browser, base);
       async function capture(name) {
         await stable();
@@ -135,8 +135,41 @@ for (const [width, height] of [[1298, 1029], [820, 760]]) {
       assert.deepEqual((await ui.document()).pages, before.pages);
 
       await click(ui.point(await ui.byName('Insert instance: Button / Primary')));
-      savedRef = await until(async () => refs(await ui.document())[0], 'pointer-linked instance');
+      const tapped = await until(async () => refs(await ui.document())[0], 'pointer-linked instance');
+      assert.equal(tapped.ref, 'primary-cta');
+      await key('z', 'KeyZ', mod);
+      await until(async () => refs(await ui.document()).length === 0, 'undo tap before drag');
+
+      const drop = [Math.round(width * 0.63), Math.round(height * 0.46)];
+      async function armDrag() {
+        const row = ui.point(await ui.byName('Insert instance: Button / Primary'));
+        await move(row);
+        await down(row);
+        await move(drop, {buttons: 1});
+        await stable();
+        return row;
+      }
+      await up(await armDrag()); // Crossing slop then returning to the row is not a tap.
+      await armDrag();
+      await up([drop[0], 5]); // Final release, with no final cursor-move event.
+      await armDrag();
+      await key('Escape');
+      await up(drop);
+      await armDrag();
+      await browser.js("window.dispatchEvent(new PointerEvent('pointercancel', {isPrimary: true}))");
+      await up(drop);
+      // The daemon mirror is asynchronous. Allow its push cadence before asserting nothing changed.
+      await delay(2200);
+      assert.deepEqual((await ui.document()).pages, before.pages);
+
+      await armDrag();
+      await capture('component-drop-target');
+      await up(drop);
+      savedRef = await until(async () => refs(await ui.document())[0], 'dropped linked instance');
       assert.equal(savedRef.ref, 'primary-cta');
+      assert.equal(savedRef.children, undefined);
+      assert.notDeepEqual([savedRef.x, savedRef.y], [tapped.x, tapped.y]);
+      assert.deepEqual(refs(await ui.document()), [savedRef]);
       assert.deepEqual((await ui.document()).pages[1], before.pages[1]);
 
       await ui.selectTab(1014);

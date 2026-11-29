@@ -30,6 +30,9 @@ pub(super) fn install(
                 b.host.set_clocks(now_ms_perf(), now_unix_secs());
                 let offset = [evt.offset_x(), evt.offset_y()];
                 let (x, y) = b.event_offset_to_logical(offset[0] as f32, offset[1] as f32);
+                if evt.buttons() & 1 == 0 && b.host.cancel_component_placement() {
+                    crate::repaint_coalescer::request();
+                }
                 let (drag, hover) = if evt.buttons() == 0 {
                     (
                         None,
@@ -47,11 +50,15 @@ pub(super) fn install(
                 if moved {
                     crate::repaint_coalescer::request();
                 }
-                let cursor = b.host.motion_timeline_cursor_css(x, y);
-                let cursor = if cursor.is_empty() {
-                    b.host.selection_transform_cursor_css(x, y, hover)
+                let cursor = if b.host.component_placement_captured() {
+                    "default"
                 } else {
-                    cursor
+                    let cursor = b.host.motion_timeline_cursor_css(x, y);
+                    if cursor.is_empty() {
+                        b.host.selection_transform_cursor_css(x, y, hover)
+                    } else {
+                        cursor
+                    }
                 };
                 let style = b.canvas.style();
                 if style.get_property_value("cursor").ok().as_deref() != Some(cursor) {
@@ -69,7 +76,7 @@ pub(super) fn install(
         let inner = Rc::clone(inner);
         add_listener::<MouseEvent, _, _>(canvas_target, "mouseleave", listeners, move |_| {
             if let Ok(mut b) = inner.try_borrow_mut() {
-                if b.host.clear_canvas_gradient_hover() {
+                if b.host.clear_canvas_gradient_hover() | b.host.cancel_component_placement() {
                     crate::repaint_coalescer::request();
                 }
             }
@@ -82,11 +89,40 @@ pub(super) fn install(
                 if b.host.cancel_canvas_gradient_interaction()
                     | b.host.cancel_move_selection()
                     | b.host.cancel_scale_gesture()
+                    | b.host.cancel_component_placement()
                 {
                     crate::repaint_coalescer::request();
                 }
             }
         })?;
     }
+    for (target, event) in [
+        (win_target.clone(), "pointercancel"),
+        (win_target.clone(), "pagehide"),
+    ] {
+        let inner = Rc::clone(inner);
+        add_listener::<web_sys::Event, _, _>(&target, event, listeners, move |_| {
+            cancel_component_placement(&inner);
+        })?;
+    }
+    if let Some(document) = web_sys::window().and_then(|window| window.document()) {
+        let inner = Rc::clone(inner);
+        add_listener::<web_sys::Event, _, _>(
+            &document,
+            "visibilitychange",
+            listeners,
+            move |_| {
+                cancel_component_placement(&inner);
+            },
+        )?;
+    }
     Ok(())
+}
+
+fn cancel_component_placement(inner: &Rc<RefCell<CkInner>>) {
+    if let Ok(mut b) = inner.try_borrow_mut() {
+        if b.host.cancel_component_placement() {
+            crate::repaint_coalescer::request();
+        }
+    }
 }

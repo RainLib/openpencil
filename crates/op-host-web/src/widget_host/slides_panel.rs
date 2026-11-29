@@ -286,6 +286,9 @@ impl WidgetHost {
 
     /// Mouseup may arrive before a final move (including outside the canvas).
     pub(crate) fn update_slides_release_point(&mut self, x: f32, y: f32, w: f32, h: f32) {
+        if self.track_component_placement(x, y).is_some() {
+            return;
+        }
         if self.editor_state.editor_ui.slides_panel.drag.is_some()
             || self.editor_state.editor_ui.left_assets.pressed.is_some()
         {
