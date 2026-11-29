@@ -95,3 +95,22 @@ With a scale-aware package, run `render.mjs` with `scale-aware 1`
 and `scale-aware 2` as the last two arguments. It requires both Web
 widths and native Skia to match the chosen device scale and stay within
 two levels of that scale's recorded Pen ramp.
+
+## Header controls still to match
+
+The real Pen card has two comboboxes in its 24 CSS px header row.
+At 1298 × 900 the type control starts at `(814, 632.5)` and is 210 px
+wide. The blend control starts at `(1028, 632.5)` and is a 24 px square.
+Clicking type exposed Drop Shadow, Inner Shadow, Layer Blur, Background
+Blur and Shader, with a check on the current Inner Shadow. Clicking the
+droplet beside it opened a separate blend list. The visible rows include
+Normal, Darken, Multiply and Screen, with further rows below the window.
+Escape closed the card in both attempts. This signed-out run went
+offline before drawing and did not select an alternate type or blend.
+
+OpenPencil's first authoring card has a static type title and no blend
+affordance, so this area is not at parity. The next behavioral evidence
+should verify how replacement and blend affect the existing effect row,
+its fields and its Undo step, before adding those controls.
+[Type menu](pen-type-select.png) · [Blend menu](pen-blend-select.png) ·
+[Pointer reference](reference-header.json).

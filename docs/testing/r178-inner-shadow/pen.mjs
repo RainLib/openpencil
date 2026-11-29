@@ -8,12 +8,13 @@ import {screenPng} from '../../../tools/replay-editor-pixels.mjs';
 import {guardNetwork, publicPenBoot} from '../r118-model-picker/network.mjs';
 import {center, sha} from '../r124-gradient-inspector/browser.mjs';
 
-assert(process.argv[2], 'Usage: node pen.mjs OUTPUT [1|2]');
+assert(process.argv[2], 'Usage: node pen.mjs OUTPUT [1|2] [--inspect-header]');
 const out = resolve(process.argv[2]);
 await mkdir(out, {recursive: true});
 const origin = 'https://app.pen.dev';
 const dpr = Number(process.argv[3] ?? 2);
 assert([1, 2].includes(dpr), 'device pixel ratio must be 1 or 2');
+const inspectHeader = process.argv.includes('--inspect-header');
 const view = [1298, 900, dpr];
 const start = [390, 260], end = [622, 460];
 const allow = (url, method, type) => publicPenBoot(url, method, type) || (
@@ -61,6 +62,7 @@ function inspect() {
     effectControls: owner ? all('button',owner).map(map) : [], popup: popup && {
       box: box(popup), labels: popup.innerText.trim(),
       inputs: all('input',popup).map(map).sort((a,b) => a.box[1]-b.box[1] || a.box[0]-b.box[0]),
+      controls: all('button,[role=button],[role=combobox]',popup).map(map),
     },
     effectSection: owner?.innerText.trim(), body: document.body.innerText.trim().slice(0,4500)};
 }
@@ -110,6 +112,31 @@ await withChrome(async b => {
   const opened = await until(async () => (await state()).popup, 'automatically opened Inner Shadow inspector');
   assert.deepEqual(opened.inputs.map(input => input.value), ['000000','25','0','4','4']);
   const after = await shot('after');
+  const headerProbe = [];
+  if (inspectHeader) {
+    let card = opened;
+    for (const [index, label] of ['Inner Shadow','normal'].entries()) {
+      const button = card.controls.find(c => c.role==='combobox' && c.label===label);
+      assert(button, 'header combobox ' + label);
+      await b.click(center(button.box));
+      await b.stable();
+      const choiceState = await state();
+      const image = await shot('header-'+index);
+      headerProbe.push({button, screenshot:sha(Buffer.from(image,'base64')),
+        overlayControls:choiceState.buttons.filter(c => /option|menuitem/.test(c.role ?? '')),
+        popupLabels:choiceState.popup?.labels});
+      await b.key('Escape');
+      await b.stable();
+      const afterDismiss = await state();
+      headerProbe.at(-1).escapeClosedOuterCard = !afterDismiss.popup;
+      if (!afterDismiss.popup && index===0) {
+        const row = await until(async () => (await state()).buttons.find(c =>
+          c.label==='Inner Shadow' && c.box[0] > view[0]-225 && c.tag==='BUTTON'), 'actual Inspector row reopens card');
+        await b.click(center(row.box));
+        card = await until(async () => (await state()).popup, 'reopened Inner Shadow card');
+      } else if (afterDismiss.popup) card = afterDismiss.popup;
+    }
+  }
   const mod = await b.js('navigator.platform.includes("Mac")?4:2');
   await b.click([end[0]-50,start[1]+60]);
   await b.key('c','KeyC',mod);
@@ -126,7 +153,7 @@ await withChrome(async b => {
   assert(net.delivered.every(([method]) => method === 'GET'));
   await writeFile(join(out,'reference.json'), JSON.stringify({view,route,tool:tool.label, choice:choice.label,
     rect:[start,end], node: node && {type:node.type,fill:node.fill,stroke:node.stroke,effect:node.effect},
-    panels: {before:afterAdd.effectSection,after:(await state()).effectSection,popup:opened},
+    panels: {before:afterAdd.effectSection,after:(await state()).effectSection,popup:opened,headerProbe},
     samples: {topInner:sample(x+80,y+3), center:sample(x+80,y+60), leftOuter:sample(x-6,y+20), profile},
     screenshot:sha(Buffer.from(after,'base64')), publicAssetGets:net.delivered.length,
     browser:(await b.cdp('Browser.getVersion')).product, offlineBeforeDrawing:true},null,2)+'\n');
