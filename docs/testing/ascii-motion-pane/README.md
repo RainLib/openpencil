@@ -1,5 +1,9 @@
 # ASCII Motion · typed effect pane
 
+This records the original Object-only slice at `9ae6a9c76`. For the
+current three-source pane, live Speed 0, updated CanvasKit checks and
+managed Chromium replay, see [R153](../r153-ascii-motion-source/README.md).
+
 OpenPencil now has an original animated **ASCII Motion** effect. Add it
 through **Effects → + → ASCII Motion** to an editable layer. The
 selected-layer badge or the effect's row label opens its parameters in

@@ -391,8 +391,8 @@ impl PropertyPanel {
     }
 
     fn logical_content_height(&self, panel_rect: Rect) -> f32 {
-        if self.ascii_motion.is_some() {
-            return ascii_motion::HEIGHT;
+        if let Some(values) = &self.ascii_motion {
+            return values.height();
         }
         if let Some(layout) = self.scale_layout(panel_rect) {
             return layout.height();

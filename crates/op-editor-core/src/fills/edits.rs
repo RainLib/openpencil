@@ -18,20 +18,48 @@ impl crate::EditorState {
         let Some(next) = field.clamp(value) else {
             return false;
         };
-        if !crate::ascii_motion::can_edit(self) {
-            return false;
-        }
-        let Some(effect) = self
-            .selected_node()
-            .and_then(|node| node_effects(node).get(index))
-            .and_then(crate::ascii_motion::body)
-            .filter(|body| body.visible != Some(false))
-        else {
+        let Some(effect) = self.selected_ascii_motion_effect(index) else {
             return false;
         };
         if field.value(effect) == next {
             return false;
         }
+        let value = (next != field.default_value()).then_some(ShaderUniformValue::Float(next));
+        self.write_ascii_motion_uniform(index, field.uniform(), value)
+    }
+
+    /// Switch just the reference sampler, keeping Object as the coverage input.
+    /// Asset references may only reuse an image already resolved for this document.
+    pub fn set_selected_ascii_motion_source(
+        &mut self,
+        index: usize,
+        source: jian_ops_schema::style::ShaderTexture,
+    ) -> bool {
+        use jian_ops_schema::style::{ShaderTexture, ShaderUniformValue};
+
+        let Some(effect) = self.selected_ascii_motion_effect(index) else {
+            return false;
+        };
+        let value = match &source {
+            ShaderTexture::Backdrop => None,
+            ShaderTexture::Object => Some(ShaderUniformValue::Texture(source.clone())),
+            ShaderTexture::Image { url } if self.project_images.get(url.as_str()).is_some() => {
+                Some(ShaderUniformValue::Texture(source.clone()))
+            }
+            _ => return false,
+        };
+        if crate::ascii_motion::source(effect) == source {
+            return false;
+        }
+        self.write_ascii_motion_uniform(index, crate::ascii_motion::SAMPLE_INPUT, value)
+    }
+
+    fn write_ascii_motion_uniform(
+        &mut self,
+        index: usize,
+        uniform: &str,
+        value: Option<jian_ops_schema::style::ShaderUniformValue>,
+    ) -> bool {
         let before = self.snapshot_for_history();
         let id = self.selection.anchor.clone();
         let Some(PenEffect::Shader(effect)) =
@@ -41,13 +69,13 @@ impl crate::EditorState {
         else {
             return false;
         };
-        if next != field.default_value() {
+        if let Some(value) = value {
             effect
                 .uniforms
                 .get_or_insert_with(Default::default)
-                .insert(field.uniform().into(), ShaderUniformValue::Float(next));
+                .insert(uniform.into(), value);
         } else if let Some(uniforms) = &mut effect.uniforms {
-            uniforms.remove(field.uniform());
+            uniforms.remove(uniform);
             if uniforms.is_empty() {
                 effect.uniforms = None;
             }
@@ -56,17 +84,24 @@ impl crate::EditorState {
         true
     }
 
-    pub fn focused_ascii_motion_effect(
+    fn selected_ascii_motion_effect(
         &self,
-    ) -> Option<(usize, &jian_ops_schema::style::ShaderEffectBody)> {
+        index: usize,
+    ) -> Option<&jian_ops_schema::style::ShaderEffectBody> {
         if !crate::ascii_motion::can_edit(self) {
             return None;
         }
+        let effect = crate::ascii_motion::body(node_effects(self.selected_node()?).get(index)?)?;
+        (effect.visible != Some(false)).then_some(effect)
+    }
+
+    pub fn focused_ascii_motion_effect(
+        &self,
+    ) -> Option<(usize, &jian_ops_schema::style::ShaderEffectBody)> {
         let index = self
             .editor_ui
             .focused_ascii_effect(&self.selection.anchor)?;
-        let effect = crate::ascii_motion::body(node_effects(self.selected_node()?).get(index)?)?;
-        (effect.visible != Some(false)).then_some((index, effect))
+        Some((index, self.selected_ascii_motion_effect(index)?))
     }
 
     /// Update one authored effect child without replacing or reordering the

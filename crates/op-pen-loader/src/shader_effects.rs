@@ -12,6 +12,14 @@ use jian_scene::layout_scene::{
 use op_editor_core::ascii_motion::{self, Field};
 use std::collections::BTreeMap;
 
+const ASCII_MOTION: &str = include_str!("ascii_motion.sksl");
+
+/// These built-in pixels already use the composed Object's exact coverage.
+/// A backdrop read alone does not require a second silhouette clip for them.
+pub fn shader_preserves_effect_coverage(shader: &SceneShader) -> bool {
+    shader.sksl == ASCII_MOTION
+}
+
 /// CanvasKit binds children positionally and cannot reflect their names.
 /// Walk simple declarations in source order, ignoring comments. Building
 /// fewer children than the compiler requires fails closed in both hosts.
@@ -82,13 +90,11 @@ pub(crate) fn project(effects: &[PenEffect]) -> Vec<SceneEffectStage> {
             PenEffect::Shader(shader) if shader.visible != Some(false) => {
                 let body = effect_program(shader)?;
                 let payload = crate::style_payload::shader_payload(&PenFill::Shader(body))?;
-                let mut scene = payload_shader_to_scene(&payload, 1.0, [0.0, 0.0]);
-                if shader.preset.as_deref() == Some(ascii_motion::PRESET)
-                    && Field::Speed.value(shader) == 0.0
-                {
-                    scene.sample_time = Some(0.0);
-                }
-                Some(SceneEffectStage::Shader(scene))
+                Some(SceneEffectStage::Shader(payload_shader_to_scene(
+                    &payload,
+                    1.0,
+                    [0.0, 0.0],
+                )))
             }
             PenEffect::Blur(body) if body.visible != Some(false) => {
                 crate::effects::blur_effect_from_payload(Some(body.radius))
@@ -135,9 +141,14 @@ pub(crate) fn texture_flags(
     let uses_shader_textures = !effect_stack.is_empty()
         || fill_textures.clone().next().is_some()
         || children.iter().any(|c| c.uses_shader_textures);
-    let needs_shader_backdrop = effect_stack
-        .iter()
-        .any(jian_scene::layout_scene::SceneEffectStage::reads_backdrop)
+    // Keep the sampleable ancestor surfaces stable across ASCII Motion
+    // source changes. Switching between a saveLayer and a compatible
+    // surface can quantize fractional crop edges differently. Only an
+    // actual Backdrop child asks the stage for a lower-scene snapshot.
+    let needs_shader_backdrop = effect_stack.iter().any(|stage| {
+        stage.reads_backdrop()
+            || matches!(stage, SceneEffectStage::Shader(shader) if shader_preserves_effect_coverage(shader))
+    })
         || fill_textures
             .clone()
             .any(|t| matches!(t.input, jian_ops_schema::style::ShaderTexture::Backdrop))
@@ -195,7 +206,13 @@ fn effect_program(body: &ShaderEffectBody) -> Option<ShaderFillBody> {
     use ShaderTexture::{Backdrop, Object};
     use ShaderUniformValue::Texture;
     if body.preset.as_deref() == Some(ascii_motion::PRESET) {
-        let mut uniforms = BTreeMap::from([("object".into(), Texture(Object))]);
+        let mut uniforms = BTreeMap::from([
+            ("object".into(), Texture(Object)),
+            (
+                ascii_motion::SAMPLE_INPUT.into(),
+                Texture(ascii_motion::source(body)),
+            ),
+        ]);
         uniforms.extend(Field::ALL.map(|field| {
             (
                 field.uniform().into(),
@@ -203,7 +220,7 @@ fn effect_program(body: &ShaderEffectBody) -> Option<ShaderFillBody> {
             )
         }));
         return Some(ShaderFillBody {
-            sksl: Some(include_str!("ascii_motion.sksl").into()),
+            sksl: Some(ASCII_MOTION.into()),
             uniforms: Some(uniforms),
             preset: None,
             explain: None,
@@ -280,7 +297,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ascii_motion_projects_typed_object_only_and_fixed_ascii_stays_unchanged() {
+    fn ascii_motion_projects_separate_coverage_and_reference_while_fixed_ascii_stays_unchanged() {
         let decode = |value: &str| serde_json::from_str::<PenEffect>(value).unwrap();
         let old = decode(r#"{"type":"shader","preset":"ascii"}"#);
         let new = decode(
@@ -296,10 +313,19 @@ mod tests {
         };
         assert_eq!(legacy.sksl, ASCII);
         assert_eq!(legacy.sample_time, None);
-        assert_eq!(motion.sksl, include_str!("ascii_motion.sksl"));
-        assert_eq!(motion.sample_time, Some(0.0));
-        assert_eq!(motion.textures.len(), 1);
+        assert!(!shader_preserves_effect_coverage(legacy));
+        assert!(shader_preserves_effect_coverage(motion));
+        assert_eq!(
+            motion.sample_time, None,
+            "Speed zero still has live shimmer"
+        );
+        assert_eq!(motion.textures.len(), 2);
+        assert_eq!(motion.textures[0].name, "object");
         assert!(matches!(&motion.textures[0].input, ShaderTexture::Object));
+        assert_eq!(motion.textures[1].name, ascii_motion::SAMPLE_INPUT);
+        assert_eq!(motion.textures[1].input, ShaderTexture::Backdrop);
+        assert!(!stages[0].reads_backdrop());
+        assert!(stages[1].reads_backdrop());
         let value = |name: &str| {
             motion
                 .uniforms
@@ -315,8 +341,68 @@ mod tests {
             None,
             "clock is transient, not an authored override"
         );
-        let stages = project(&[decode(r#"{"type":"shader","preset":"ascii_motion"}"#)]);
-        assert!(matches!(&stages[..], [SceneEffectStage::Shader(s)] if s.sample_time.is_none()));
+        let object = decode(
+            r#"{"type":"shader","preset":"ascii_motion","uniforms":{
+            "sampleInput":{"source":"object"}
+        }}"#,
+        );
+        let image = decode(
+            r#"{"type":"shader","preset":"ascii_motion","uniforms":{
+            "sampleInput":{"source":"image","url":"witness.png"}
+        }}"#,
+        );
+        let stages = project(&[object, image]);
+        assert!(!stages.iter().any(SceneEffectStage::reads_backdrop));
+        for stage in &stages {
+            assert_eq!(texture_flags(std::slice::from_ref(stage), &[], &[]), (true, true),
+                "switching sources keeps the same sampleable ancestor surfaces");
+        }
+        let [SceneEffectStage::Shader(object), SceneEffectStage::Shader(image)] = &stages[..]
+        else {
+            panic!("Object and Image project");
+        };
+        assert_eq!(object.textures[1].input, ShaderTexture::Object);
+        assert!(
+            matches!(&image.textures[1].input, ShaderTexture::Image { url }
+            if url.as_str() == "witness.png")
+        );
+        assert_ne!(image.textures[1].image_id, 0);
+    }
+
+    #[test]
+    fn ascii_motion_project_image_binding_rewrites_only_the_paint_input() {
+        let document = jian_ops_schema::load_str(
+            r#"{"version":"1.1","children":[{
+            "type":"frame","id":"f","width":160,"height":120,
+            "effects":[{"type":"shader","preset":"ascii_motion","uniforms":{
+                "sampleInput":{"source":"image","url":"pattern.png"}
+            }}]
+        }]}"#,
+        )
+        .unwrap()
+        .value;
+        let mut state = op_editor_core::EditorState::from_document(document);
+        let image = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO9nQioAAAAASUVORK5CYII=";
+        state.project_images = op_editor_core::project_images::ProjectImages::from_wire(
+            serde_json::json!({"pattern.png": image}),
+        );
+        let scene = crate::editor_state_to_active_page_layout_scene(&state);
+        let [SceneEffectStage::Shader(stage)] =
+            &scene.active_page().unwrap().children[0].effect_stack[..]
+        else {
+            panic!("ASCII Motion projected")
+        };
+        assert_eq!(stage.textures[0].input, ShaderTexture::Object);
+        assert!(
+            matches!(&stage.textures[1].input, ShaderTexture::Image { url } if url.as_str() == image)
+        );
+        assert_eq!(stage.textures[1].image_id, stable_image_source_id(image));
+        assert!(serde_json::to_string(&state.doc)
+            .unwrap()
+            .contains("\"pattern.png\""));
+        assert!(!serde_json::to_string(&state.doc)
+            .unwrap()
+            .contains("data:image"));
     }
 
     #[test]

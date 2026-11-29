@@ -67,6 +67,7 @@ pub fn collab_gate_action(action: &PropertyPanelAction) -> op_editor_core::Colla
             G::Document(D::Unsupported(U::VariablesThemes))
         }
         A::AddEffect(_)
+        | A::SetAsciiMotionSource(_)
         | A::SetEffectVisible(_, _)
         | A::RemoveEffect(_)
         | A::MoveEffect { .. }

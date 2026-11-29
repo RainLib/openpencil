@@ -109,6 +109,7 @@ pub use layout_scene::{
     pen_document_to_layout_scene_with_geometry_mode,
 };
 pub use open_segment_cap::OpenSegmentOutline;
+pub use shader_effects::shader_preserves_effect_coverage;
 /// Skips the layout-scene rebuild when the document / active theme / active page
 /// are unchanged — the hosts hold one and drive `refresh_layout_scene` through it.
 pub use scene_cache::SceneBuildCache;

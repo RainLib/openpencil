@@ -10,6 +10,7 @@ import {get,withDaemon} from '../r60-slides-rail/harness.mjs';
 import {guardNetwork} from '../r118-model-picker/network.mjs';
 import {center,chooser,sha} from '../r124-gradient-inspector/browser.mjs';
 import {cropOrigin,dpr,firstMark,fixture,frame,node,page,register} from '../r144-goodies-effect/model.mjs';
+import {png} from '../r149-ascii-echo-reference/png.mjs';
 
 const [outArg,pkgArg,serverArg,choice='both']=process.argv.slice(2);
 assert(outArg&&pkgArg&&serverArg&&['wide','narrow','both'].includes(choice),
@@ -25,7 +26,19 @@ const source=join(out,'registered-witness.op'), landing=join(out,'landing.op');
 const raw=JSON.parse(await readFile(new URL('../r144-goodies-effect-reference/witness.op',import.meta.url),'utf8'));
 const witness=fixture(raw);
 const active=doc=>node(doc,frame).effects[1];
-node(witness,frame).effects.push({type:'shader',preset:'ascii_motion',uniforms:{rows:68.08}});
+const target=node(witness,frame);
+target.effects.push({type:'shader',preset:'ascii_motion',uniforms:{rows:68.08}});
+const reference='r153-swatches.png', imageMode='Image · '+reference;
+const colours=[[244,211,61],[150,47,190],[64,23,112],[240,114,42]];
+const referenceBytes=png(32,32,(x,y)=>colours[Number(x>=16)+2*Number(y>=16)]);
+const stageAssets=scratch=>writeFile(join(scratch,reference),referenceBytes);
+// Paint order is topmost first. Keep the authored stripes below the owner.
+for(const [i,colour] of ['#098974BF','#AE395FBF'].entries())page(witness).children.push({
+  type:'rectangle',id:'r153-underlay-'+i,x:target.x+15+i*147,y:target.y+5,width:147,height:274,
+  fill:[{type:'solid',color:colour}],
+});
+// An existing project reference lets the ordinary loader resolve the PNG.
+page(witness).children.push({type:'image',id:'r153-image-seed',src:reference,width:32,height:32,visible:false});
 await write(source,witness);
 await write(landing,{version:'1.0.0',pages:[{id:'cold',name:'Unrelated landing',children:[
   {type:'rectangle',id:'landing',name:'ASCII cold landing',width:72,height:60},
@@ -44,7 +57,7 @@ function mirror(){
     if(!(r>x&&b>y))return [];
     return [{id:Number(e.dataset.opA11yId),name:e.getAttribute('aria-label'),
       value:e.getAttribute('aria-description'),role:e.getAttribute('role'),
-      expanded:e.getAttribute('aria-expanded'),box:[x,y,r-x,b-y]}];
+      expanded:e.getAttribute('aria-expanded'),pressed:e.getAttribute('aria-pressed'),box:[x,y,r-x,b-y]}];
   });
 }
 
@@ -55,22 +68,25 @@ function delta(first,second) {
     outside:[-48,104,25,98],
   })){
     const [x,y,w,h]=rect.map(v=>v*dpr);
-    let max=0,changed=0;
+    let max=0,changed=0,energy=0;
     for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){
       const a=first.image.pixel(first.origin[0]+i,first.origin[1]+j);
       const z=second.image.pixel(second.origin[0]+i,second.origin[1]+j);
-      const diff=Math.max(...a.slice(0,3).map((v,k)=>Math.abs(v-z[k])));
+      const channels=Array.from(a.slice(0,3),(v,k)=>Math.abs(v-z[k]));
+      const diff=Math.max(...channels);
       max=Math.max(max,diff);changed+=diff>3;
+      energy+=channels.reduce((i,j)=>i+j,0);
     }
-    result[name]={changed,max,sampled:w*h};
+    result[name]={changed,max,energy,sampled:w*h};
   }
   assert.equal(result.outside.max,0,'outside registration is exact');
   return result;
 }
 const inside=r=>r.paper.changed+r.glyph.changed+r.vector.changed;
+const energy=r=>r.paper.energy+r.glyph.energy+r.vector.energy;
 const change=(doc,key,value)=>{
   const next=structuredClone(doc);
-  if(key==='speed'&&value===1 || key==='keyLevel'&&value===1)delete active(next).uniforms[key];
+  if(key==='speed'&&value===1 || key==='keyLevel'&&value===1 || value===null)delete active(next).uniforms[key];
   else active(next).uniforms[key]=value;
   return next;
 };
@@ -118,7 +134,7 @@ async function open(base,b,view,folder,r,bound) {
     if(name){
       await writeFile(join(folder,name+'.png'),bytes);
       r.frames[name]={sha256:sha(bytes),origin:point,ui:(await b.js(`(${mirror})()`))
-        .filter(e=>[2000,43590,43592,43593,43594,43595].includes(e.id))};
+        .filter(e=>[2000,43590,43592,43593,43594,43595,43596,43597,93000].includes(e.id))};
     }
     return {image,origin:point};
   }
@@ -150,6 +166,7 @@ async function open(base,b,view,folder,r,bound) {
   }
   const value=async(name,want)=>until(async()=>(await getNode(name))?.value===want,
     name+' shows '+want,5000);
+  const pressed=name=>until(async()=>(await getNode(name))?.pressed==='true',name+' is active',5000);
   const activeField=()=>b.js(`({id:document.activeElement?.id,value:document.activeElement?.value,
     selection:[document.activeElement?.selectionStart,document.activeElement?.selectionEnd]})`);
   async function pane() {
@@ -161,6 +178,8 @@ async function open(base,b,view,folder,r,bound) {
     assert.deepEqual(row.box,[view[0]-213,166,191,24]);
     assert.deepEqual((await find('Key')).box,[row.box[0],198,191,24]);
     assert.deepEqual((await find('Speed')).box,[row.box[0],230,191,24]);
+    assert.deepEqual((await find('Background')).box,[view[0]-154,132,79,22]);
+    assert.deepEqual((await find('Object')).box,[view[0]-73,132,51,22]);
     assert.equal((await find(badge)).expanded,'true');
   }
   async function edit(name,text,submit='Enter') {
@@ -210,15 +229,15 @@ async function open(base,b,view,folder,r,bound) {
     assert.deepEqual(page(JSON.parse(bytes)),page(expected));
     return {name,sha256:sha(bytes),effect:active(JSON.parse(bytes))};
   }
-  return {click,find,showLayers,position,photo,pane,edit,activeField,value,key,mod,doc,match,selection,openFile,save,saveAs,
+  return {click,find,showLayers,position,photo,pane,edit,activeField,value,pressed,key,mod,doc,match,selection,openFile,save,saveAs,
     trace:()=>b.js('motionInput'),routes:()=>gate.result().delivered};
 }
 
 async function lane(name,view) {
   const folder=join(out,name);await mkdir(folder);
-  const r={view,digests,frames:{},paint:{},phase:'bound mount'};
-  const saved=join(folder,'saved.op');
-  let expected;
+  const r={view,digests,imageSha256:sha(referenceBytes),frames:{},paint:{},phase:'bound mount'};
+  const saved=join(folder,'saved.op'), savedImage=join(folder,'saved-image.op');
+  let expected, expectedImage, warmModes;
   try{
     await withDaemon(pkg,false,(base,file)=>withChrome(async b=>{
       const s=await open(base,b,view,folder,r,true);
@@ -231,29 +250,52 @@ async function lane(name,view) {
       assert(inside(r.paint.idle)>150,'actual canvas animation with no input');
       await s.match(start,'animation does not author time or mutate file');
 
-      r.phase='freeze for independent parameter evidence';
+      r.phase='Speed 0 remains live';
       await s.pane();await s.value('Rows','68');
+      await s.pressed('Background');
       await s.edit('Rows',null);
       await s.match(start,'unchanged rounded display retains exact 68.08');
       await s.edit('Speed','0');await s.value('Speed','0.00');
-      const frozen=change(start,'speed',0);
-      await s.match(frozen,'only Speed authored');
-      const still=await s.photo('03-frozen');await pause(430);
-      r.paint.freeze=delta(still,await s.photo('04-frozen-later'));
-      assert.equal(inside(r.paint.freeze),0,'local zero freezes the wave');
+      const slow=change(start,'speed',0);
+      await s.match(slow,'only Speed authored');
+      const background=await s.photo('03-speed-zero-background');await pause(430);
+      r.paint.residual=delta(background,await s.photo('04-speed-zero-later'));
+      assert(inside(r.paint.residual)>30,'Speed 0 retains real motion');
+
+      r.phase='real Object and linked Image sources';
+      const object=change(slow,'sampleInput',{source:'object'});
+      await s.click('Object');await s.pressed('Object');
+      await s.match(object,'Object changes only the reference binding');
+      const objectPixels=await s.photo('05-object');
+      r.paint.object=delta(background,objectPixels);
+      assert(energy(r.paint.object)>2*energy(r.paint.residual),'Object changes more than the residual clock');
+      expectedImage=change(slow,'sampleInput',{source:'image',url:reference});
+      await s.click(imageMode);await s.pressed(imageMode);
+      await s.match(expectedImage,'Image authors the linked project reference only');
+      const imagePixels=await s.photo('06-project-image');
+      r.paint.image=delta(objectPixels,imagePixels);
+      assert(energy(r.paint.image)>2*energy(r.paint.residual),'the real image changes the raster');
+      r.imageSave=await s.save(file,savedImage,expectedImage);
+      warmModes={objectPixels,imagePixels};
+      await s.key('z','KeyZ',s.mod);await s.match(object,'one Undo restores Object');
+      await s.pane();await s.pressed('Object');
+      await s.click('Background');await s.pressed('Background');
+      await s.match(slow,'return to Background deletes only the source override');
+      await s.key('z','KeyZ',s.mod);await s.match(object,'one Undo restores its Object binding');
+      await s.pane();await s.click('Background');await s.match(slow,'implicit Background restored');
 
       r.phase='Rows 24 then Rows 112, Tab to Key';
       await s.edit('Rows','24');await s.value('Rows','24');
-      const small=change(frozen,'rows',24);
+      const small=change(slow,'rows',24);
       await s.match(small,'Rows 24, otherwise exact authoring');
-      const image24=await s.photo('05-rows-24');
+      const image24=await s.photo('07-rows-24');
       await s.edit('Rows','112','Tab');
       await s.value('Key','1.00');
       r.tab=await s.activeField();
       assert([43_593, 'op-ime-input'].some(id=>String(r.tab.id).includes(String(id))),'Tab is in the Key control');
-      const dense=change(frozen,'rows',112);
+      const dense=change(slow,'rows',112);
       await s.match(dense,'Rows 112, otherwise exact authoring');
-      const image112=await s.photo('06-rows-112-tab-key');
+      const image112=await s.photo('08-rows-112-tab-key');
       await b.cdp('Input.insertText',{text:'0.25'});
       await s.value('Key','0.25');
       await s.key('Escape');await s.value('Key','1.00');
@@ -263,33 +305,34 @@ async function lane(name,view) {
 
       r.phase='scoped draft Escape, then pane Escape, two independent Undo steps';
       await s.edit('Rows','39',null);
-      assert.equal(inside(delta(image112,await s.photo('07-uncommitted-39'))),0);
+      r.paint.uncommitted=delta(image112,await s.photo('09-uncommitted-39'));
+      await s.match(dense,'uncommitted input changed no model field despite continuing motion');
       await s.key('Escape');await s.value('Rows','112');
       await s.match(dense,'first Escape discards draft');
-      await s.photo('08-escape-draft');
+      await s.photo('10-escape-draft');
       await s.key('Escape');
       await until(async()=>!(await b.js(`(${mirror})()`)).some(n=>n.name===close),'second Escape closed pane');
       await s.selection();
       await s.key('z','KeyZ',s.mod);await s.match(small,'first Undo restores Rows 24');
-      await s.key('z','KeyZ',s.mod);await s.match(frozen,'second Undo restores exact Rows 68.08');
+      await s.key('z','KeyZ',s.mod);await s.match(slow,'second Undo restores exact Rows 68.08');
       await s.pane();await s.edit('Key','0.25');
-      const keyed=change(frozen,'keyLevel',0.25);
+      const keyed=change(slow,'keyLevel',0.25);
       await s.match(keyed,'Key is a real typed override');
-      r.paint.key=delta(still,await s.photo('09-key-025'));
-      assert(inside(r.paint.key)>150,'Key changes pixels with time frozen');
-      await s.key('z','KeyZ',s.mod);await s.match(frozen,'one Undo restores Key');
+      r.paint.key=delta(background,await s.photo('11-key-025'));
+      assert(energy(r.paint.key)>2*energy(r.paint.residual),'Key exceeds the residual-motion change');
+      await s.key('z','KeyZ',s.mod);await s.match(slow,'one Undo restores Key');
 
       r.phase='exact fractional Save';
       await s.pane();await s.edit('Rows','42.75');await s.value('Rows','43');
       await s.edit('Speed','1');await s.value('Speed','1.00');
-      expected=change(change(frozen,'rows',42.75),'speed',1);
+      expected=change(change(slow,'rows',42.75),'speed',1);
       await s.match(expected,'Rows fraction retained, runtime clock not serialized');
       await s.selection();
       r.saved=await s.save(file,saved,expected);
       r.boundInput=await s.trace();
       assert(r.boundInput.some(e=>e.kind==='pointerdown'&&e.tag==='CANVAS'),'trusted canvas press');
       r.boundRoutes=s.routes();
-    }),source);
+    }),source,stageAssets);
     r.phase='cold File Open';
     await withDaemon(pkg,false,(base,file)=>withChrome(async b=>{
       const s=await open(base,b,view,folder,r,false);
@@ -303,14 +346,29 @@ async function lane(name,view) {
       assert.equal(unbind.params.response.status,200);
       await s.find('R144 Frame');
       await s.position(true);await s.pane();await s.value('Rows','43');
-      const first=await s.photo('10-cold-rows-43');await pause(430);
-      r.paint.cold=delta(first,await s.photo('11-cold-motion'));
+      await s.pressed('Background');
+      const first=await s.photo('12-cold-rows-43');await pause(430);
+      r.paint.cold=delta(first,await s.photo('13-cold-motion'));
       assert(inside(r.paint.cold)>150,'cold paint still animates');
       r.coldSaved=await s.saveAs(expected);
       assert.equal(r.coldSaved.sha256,r.saved.sha256,'cold reopen preserves authored bytes');
       assert.equal(await artifact(file),before,'prior managed file is untouched');
       r.coldRoutes=s.routes();
     }),landing);
+    r.phase='cold managed project binding';
+    await withDaemon(pkg,false,(base,file)=>withChrome(async b=>{
+      const s=await open(base,b,view,folder,r,true);
+      const before=await artifact(file);
+      await s.position();await s.pane();await s.pressed(imageMode);
+      await s.match(expectedImage,'cold managed document resolved the authored relative Image');
+      const coldImage=await s.photo('14-cold-linked-image');
+      r.paint.restoredImage=delta(warmModes.imagePixels,coldImage);
+      r.paint.coldVersusObject=delta(warmModes.objectPixels,coldImage);
+      assert(energy(r.paint.coldVersusObject)>2*energy(r.paint.restoredImage),
+        'cold resolved image matches its captured source more closely than Object');
+      assert.equal(await artifact(file),before,'cold selection did not write its bound document');
+      r.coldImageRoutes=s.routes();
+    }),savedImage,stageAssets);
     r.phase='complete';
   } catch(error) {
     r.error=error.message;

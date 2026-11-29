@@ -81,8 +81,7 @@ impl PropertyPanel {
         point: Point2D,
     ) -> Option<PropertyPanelAction> {
         if let Some(layout) = self.ascii_motion_layout(panel_rect) {
-            return (panel_rect.contains(point) && layout.close().contains(point))
-                .then_some(PropertyPanelAction::CloseAsciiMotionPane);
+            return layout.action_at(self, point);
         }
         // Design / Code tab strip — clickable on either tab, incl. multi-select.
         if let Some(tab) = self.tab_at_logical(panel_rect, point) {

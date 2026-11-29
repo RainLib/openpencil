@@ -73,7 +73,11 @@ fn apply_stage(
     bounds: Rect,
     options: &PaintNodeOptions<'_, '_>,
 ) {
-    let clip = stage.reads_backdrop();
+    // Coverage-preserving stages only read the backdrop for colour. A new
+    // clip would double-antialias the silhouette and skip authored overflow.
+    let clip = stage.reads_backdrop()
+        && !matches!(stage, SceneEffectStage::Shader(shader)
+            if op_pen_loader::shader_preserves_effect_coverage(shader));
     if clip {
         cx.backend.save();
         clip_node_shape(cx, node, options);

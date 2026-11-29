@@ -17,7 +17,7 @@ use crate::PenNodeExt;
 pub const MAX_PROJECT_IMAGE_BYTES: usize = 8 * 1024 * 1024;
 const MAX_WIRE_IMAGE_BYTES: usize = MAX_PROJECT_IMAGE_BYTES.div_ceil(3) * 4 + 64;
 const MAX_PROJECT_BYTES: usize = 32 * 1024 * 1024;
-const MAX_PROJECT_IMAGES: usize = 1024;
+pub const MAX_PROJECT_IMAGES: usize = 1024;
 
 #[derive(Clone, Debug, Default)]
 pub struct ProjectImages(Option<Arc<BTreeMap<String, ImageSrc>>>);

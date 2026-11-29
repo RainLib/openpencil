@@ -68,7 +68,6 @@ impl InstanceLifecycleOutcome {
     };
 }
 
-/// Host-owned state borrowed disjointly from `&mut EditorState`.
 pub struct PropertyActionContext<'a> {
     pub now_ms: u64,
     /// Fill/Hug pixel size read off the real layout scene BEFORE the
@@ -123,6 +122,7 @@ pub fn apply_instance_lifecycle_action(
     match action {
         A::OpenAsciiMotionPane(_)
         | A::CloseAsciiMotionPane
+        | A::SetAsciiMotionSource(_)
         | A::AddEffect(super::property_panel::EffectKind::ShaderAsciiMotion) => {
             super::property_panel::ascii_motion::apply(state, action);
             InstanceLifecycleOutcome::STAY
@@ -194,7 +194,7 @@ pub fn apply_property_action(
             op_editor_core::primary_gradient::open(state);
             Handled
         }
-        A::OpenAsciiMotionPane(_) | A::CloseAsciiMotionPane => {
+        A::OpenAsciiMotionPane(_) | A::CloseAsciiMotionPane | A::SetAsciiMotionSource(_) => {
             super::property_panel::ascii_motion::apply(state, action);
             Handled
         }

@@ -9,7 +9,10 @@ use crate::widgets::property_panel_sections::EditContext;
 use crate::widgets::{text_metrics, PaintCx};
 use crate::{Point2D, Rect};
 use accesskit::{Action, Node, NodeId, Role, TreeUpdate};
+use jian_ops_schema::style::ShaderTexture;
 use op_editor_core::{ascii_motion::Field, EditorState, PropertyFocus as F};
+
+mod sources;
 
 const INSET: f32 = 16.0;
 const RIGHT_INSET: f32 = 14.0;
@@ -23,16 +26,26 @@ pub(super) const HEIGHT: f32 = 218.0;
 const ROW_ID: u64 = 43_592;
 const CLOSE_ID: u64 = ROW_ID + Field::ALL.len() as u64;
 
-pub(super) struct Values([f32; 3]);
+pub(super) struct Values {
+    fields: [f32; 3],
+    sources: sources::Sources,
+}
 
 impl Values {
     pub(super) fn for_editor(state: &EditorState) -> Option<Self> {
         let (_, effect) = state.focused_ascii_motion_effect()?;
-        Some(Self(Field::ALL.map(|field| field.value(effect))))
+        Some(Self {
+            fields: Field::ALL.map(|field| field.value(effect)),
+            sources: sources::Sources::for_editor(state, effect),
+        })
     }
 
     fn display(&self, field: Field) -> String {
-        field.display(self.0[field as usize])
+        field.display(self.fields[field as usize])
+    }
+
+    pub(super) fn height(&self) -> f32 {
+        HEIGHT + self.sources.extra_height()
     }
 }
 
@@ -51,7 +64,7 @@ impl Layout {
         )
     }
 
-    pub(super) fn close(&self) -> Rect {
+    fn close(&self) -> Rect {
         let header = Self::band(self.panel, 46.0, ROW_H);
         Rect::xywh(
             header.origin.x + header.size.x - ROW_H,
@@ -59,6 +72,28 @@ impl Layout {
             ROW_H,
             ROW_H,
         )
+    }
+
+    fn source_layout(&self) -> sources::Layout {
+        sources::Layout::new(
+            Self::band(self.scrolled, 80.0, 22.0),
+            Self::band(self.scrolled, HEIGHT - 4.0, ROW_H),
+            self.panel.origin.y + ROW_CLIP_TOP,
+            self.panel.origin.y + self.panel.size.y,
+        )
+    }
+
+    pub(super) fn action_at(&self, panel: &PropertyPanel, point: Point2D) -> Option<A> {
+        if !self.panel.contains(point) {
+            return None;
+        }
+        if self.close().contains(point) {
+            return Some(A::CloseAsciiMotionPane);
+        }
+        let values = panel.ascii_motion.as_ref()?;
+        self.source_layout()
+            .hit(&values.sources, point)
+            .map(A::SetAsciiMotionSource)
     }
 
     pub(crate) fn fields(&self) -> impl Iterator<Item = (F, Rect)> + '_ {
@@ -117,16 +152,9 @@ impl Layout {
             body.size.x,
             (self.panel.size.y - ROW_CLIP_TOP).max(0.0),
         ));
-        let source = Self::band(self.scrolled, 80.0, 22.0);
-        shape_paint::text(cx, source, "Source", 0.0, FONT, theme.muted_foreground);
-        let object = Rect::xywh(
-            source.origin.x + source.size.x - 51.0,
-            source.origin.y,
-            51.0,
-            22.0,
-        );
-        shape_paint::surface(cx, theme, object);
-        shape_paint::text(cx, object, "Object", 7.0, FONT, theme.foreground);
+        if let Some(values) = &panel.ascii_motion {
+            self.source_layout().paint(cx, &values.sources, theme);
+        }
         for (focus, row) in self.fields() {
             let F::AsciiMotion(field) = focus else {
                 continue;
@@ -168,7 +196,7 @@ pub fn text_focus(id: u64) -> bool {
 }
 
 pub fn owns_focus(id: u64) -> bool {
-    text_focus(id) || id == CLOSE_ID
+    text_focus(id) || id == CLOSE_ID || sources::owns_focus(id)
 }
 
 pub(crate) fn extend(tree: &mut TreeUpdate, panel: &PropertyPanel, rect: Rect) {
@@ -221,6 +249,11 @@ pub(crate) fn extend(tree: &mut TreeUpdate, panel: &PropertyPanel, rect: Rect) {
         children.push(id);
         tree.nodes.push((id, node));
     }
+    if let Some(values) = &panel.ascii_motion {
+        layout
+            .source_layout()
+            .extend(tree, &values.sources, panel, logical, &mut children);
+    }
     if let Some((_, root)) = tree.nodes.iter_mut().find(|(id, _)| id.0 == panel.id.0) {
         root.set_label("ASCII Motion settings");
         root.set_children(children);
@@ -235,7 +268,7 @@ pub(crate) fn access_action(
     if !owns_focus(id) {
         return None;
     }
-    let (w, _, now) = host.navigation_metrics();
+    let (w, h, now) = host.navigation_metrics();
     let (state, _) = host.navigation_cached_scene();
     if state.inspector_presentation_at(w)
         != op_editor_core::editor_ui_state::inspector_presentation::InspectorPresentation::Full
@@ -243,7 +276,19 @@ pub(crate) fn access_action(
     {
         return Some(false);
     }
-    if id == CLOSE_ID {
+    if sources::owns_focus(id) {
+        let panel = PropertyPanel::for_selection(state)?;
+        let rect = crate::widgets::host_canvas_geometry::property_panel_rect(state, w, h);
+        let layout = panel.ascii_motion_layout(panel.logical_rect(rect))?;
+        let values = panel.ascii_motion.as_ref()?;
+        let Some(source) = layout.source_layout().by_id(&values.sources, id) else {
+            return Some(false);
+        };
+        if !is_focus {
+            host.navigation_blur();
+            commit_source(host.navigation_state(), source);
+        }
+    } else if id == CLOSE_ID {
         if !is_focus {
             host.navigation_blur();
             host.navigation_state().dismiss_ascii_effect_inspector();
@@ -272,6 +317,13 @@ pub(crate) fn commit_field(state: &mut EditorState, field: Field, draft: &str) {
     }
 }
 
+fn commit_source(state: &mut EditorState, source: ShaderTexture) -> bool {
+    let Some((index, _)) = state.focused_ascii_motion_effect() else {
+        return false;
+    };
+    state.set_selected_ascii_motion_source(index, source)
+}
+
 pub(crate) fn apply(state: &mut EditorState, action: &A) {
     match action {
         A::OpenAsciiMotionPane(index) => {
@@ -279,6 +331,9 @@ pub(crate) fn apply(state: &mut EditorState, action: &A) {
         }
         A::CloseAsciiMotionPane => {
             state.dismiss_ascii_effect_inspector();
+        }
+        A::SetAsciiMotionSource(source) => {
+            commit_source(state, source.clone());
         }
         A::AddEffect(super::EffectKind::ShaderAsciiMotion) => {
             state.add_selected_shader_effect(op_editor_core::ascii_motion::ADD_KIND);
@@ -312,8 +367,9 @@ pub(crate) fn step_tab(
     let scroll = panel.effective_scroll(logical);
     let min = row.origin.y + row.size.y - (logical.origin.y + logical.size.y);
     let max = row.origin.y - (logical.origin.y + ROW_CLIP_TOP);
+    let height = panel.ascii_motion.as_ref()?.height();
     let offset = (scroll + min.max(0.0).min(max.max(0.0)) + max.min(0.0))
-        .clamp(0.0, (HEIGHT - logical.size.y).max(0.0));
+        .clamp(0.0, (height - logical.size.y).max(0.0));
     state.editor_ui.property_panel_scroll.offset = panel.physical_length(offset);
     commit::seed_workspace_input(state, focus, panel.ascii_motion_display(field), now);
     Some(Some(InspectorTabStop::Input(focus)))
@@ -326,6 +382,62 @@ mod tests {
     use crate::widgets::property_panel_test_support::{state_from, CountingBackend};
     use crate::widgets::Widget;
     use op_editor_core::host_keyboard_transitions::property_input_text;
+
+    #[test]
+    fn ascii_motion_source_choices_have_real_hits_and_hide_unlinked_images() {
+        let mut state = state_from(
+            r#"{"version":"1.1","children":[
+          {"id":"f","type":"frame","width":318,"height":275,
+           "effects":[{"type":"shader","preset":"ascii_motion"}]}]}"#,
+        );
+        state.set_single_selection(op_editor_core::NodeId::new("f"));
+        assert!(state.open_ascii_motion_pane(0));
+        let rail = Rect::xywh(531.0, 52.0, 221.0, 700.0);
+        let panel = PropertyPanel::for_selection(&state).unwrap();
+        assert_eq!(panel.content_height(rail), HEIGHT);
+        for (x, input) in [
+            (642.0, ShaderTexture::Backdrop),
+            (706.0, ShaderTexture::Object),
+        ] {
+            assert_eq!(
+                panel.hit_test_action(rail, Point2D::new(x, 143.0)),
+                Some(A::SetAsciiMotionSource(input))
+            );
+        }
+        let image_hit = Point2D::new(642.0, 305.0);
+        assert!(panel.hit_test_action(rail, image_hit).is_none());
+        let object = panel
+            .hit_test_action(rail, Point2D::new(706.0, 143.0))
+            .unwrap();
+        apply(&mut state, &object);
+        assert_eq!(
+            op_editor_core::ascii_motion::source(state.focused_ascii_motion_effect().unwrap().1),
+            ShaderTexture::Object
+        );
+        state.project_images = op_editor_core::project_images::ProjectImages::from_wire(
+            serde_json::json!({"tiles.png":
+              "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO9nQioAAAAASUVORK5CYII="}),
+        );
+        let panel = PropertyPanel::for_selection(&state).unwrap();
+        let choose_image = panel.hit_test_action(rail, image_hit).unwrap();
+        assert_eq!(
+            choose_image,
+            A::SetAsciiMotionSource(ShaderTexture::Image {
+                url: "tiles.png".into()
+            })
+        );
+        apply(&mut state, &choose_image);
+        assert!(matches!(
+            op_editor_core::ascii_motion::source(state.focused_ascii_motion_effect().unwrap().1),
+            ShaderTexture::Image { url } if url.as_str() == "tiles.png"
+        ));
+        assert!(state.undo());
+        assert!(state.open_ascii_motion_pane(0));
+        assert_eq!(
+            op_editor_core::ascii_motion::source(state.focused_ascii_motion_effect().unwrap().1),
+            ShaderTexture::Object
+        );
+    }
 
     #[test]
     fn typed_pane_owns_shared_rects_tab_and_two_escape_levels() {

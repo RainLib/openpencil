@@ -1,4 +1,5 @@
 uniform shader object;
+uniform shader sampleInput;
 uniform float2 size;
 uniform float time;
 uniform float rows;
@@ -12,12 +13,21 @@ half4 main(float2 p) {
     float pitch = max(size.y, 1.0) / clamp(rows, 16.0, 140.0);
     float2 cell = floor(p / pitch);
     float2 center = min((cell + 0.5) * pitch, max(size - 0.5, 0.0));
-    half4 source = object.eval(center);
-    if (source.a <= 0.001) source = pixel;
-    float3 rgb = clamp(float3(source.rgb) / float(source.a), 0.0, 1.0);
+    half4 reference = sampleInput.eval(center);
+    // A transparent reference contributes no colour. Use Object wherever
+    // there is no lower paint or the selected image itself is translucent.
+    float3 rgb = float3(reference.rgb);
+    if (reference.a < 1.0) {
+        half4 local = object.eval(center);
+        if (local.a <= 0.001) local = pixel;
+        rgb += (float3(local.rgb) / float(local.a)) * (1.0 - float(reference.a));
+    }
+    rgb = clamp(rgb, 0.0, 1.0);
     float luma = dot(rgb, float3(0.2126, 0.7152, 0.0722));
 
-    // A staggered wave changes the ink intensity, not the layer's coverage.
+    // The slow shimmer persists at Speed 0. Only the travelling wave uses
+    // the authored rate. Both derive from the same explicit host clock.
+    float shimmer = sin(cell.x * 1.37 - cell.y * 0.83 + time * 1.7);
     float wave = sin(cell.x * 0.71 + cell.y * 0.49 - time * speed * 4.0);
     float density = clamp(luma * 0.75 + keyLevel * 0.5 - 0.12, 0.0, 1.0);
     float2 mark = floor(fract(p / pitch) * float2(5.0, 7.0));
@@ -29,6 +39,6 @@ half4 main(float2 p) {
         || (density > 0.75 && cap);
 
     float3 paper = rgb * (0.19 + density * 0.21);
-    float3 stroke = mix(rgb, float3(1.0), 0.17 + 0.14 * wave);
+    float3 stroke = mix(rgb, float3(1.0), 0.28) * (0.84 + 0.035 * shimmer + 0.10 * wave);
     return half4((ink ? stroke : paper) * float(pixel.a), pixel.a);
 }

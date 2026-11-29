@@ -1,12 +1,27 @@
-//! Canonical typed inputs for the original, object-only ASCII Motion effect.
+//! Canonical typed inputs for the original ASCII Motion effect.
 //! The older fixed ASCII preset is intentionally separate.
 
-use jian_ops_schema::style::{PenEffect, ShaderEffectBody, ShaderUniformValue};
+use jian_ops_schema::style::{PenEffect, ShaderEffectBody, ShaderTexture, ShaderUniformValue};
 
 use crate::{EditorState, PenNodeExt};
 
 pub const PRESET: &str = "ascii_motion";
 pub const ADD_KIND: &str = "shader_ascii_motion";
+pub const SAMPLE_INPUT: &str = "sampleInput";
+
+/// The composed object always provides coverage. This independent sampler
+/// controls the reference colour. The implicit reference is the lower scene.
+pub fn source(body: &ShaderEffectBody) -> ShaderTexture {
+    match body.uniforms.as_ref().and_then(|map| map.get(SAMPLE_INPUT)) {
+        Some(ShaderUniformValue::Texture(ShaderTexture::Object)) => ShaderTexture::Object,
+        Some(ShaderUniformValue::Texture(ShaderTexture::Image { url }))
+            if crate::project_images::is_relative_source(url.as_str()) =>
+        {
+            ShaderTexture::Image { url: url.clone() }
+        }
+        _ => ShaderTexture::Backdrop,
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Field {
@@ -138,6 +153,73 @@ mod tests {
 
     fn rows(state: &EditorState) -> f32 {
         Field::Rows.value(body(&crate::node_effects(state.selected_node().unwrap())[2]).unwrap())
+    }
+
+    #[test]
+    fn ascii_motion_source_is_an_independent_undoable_project_binding() {
+        use crate::project_images::{relative_image_sources, ProjectImages};
+        use ShaderTexture::{Backdrop, Image, Object, PreviousFill};
+
+        let mut state = witness();
+        let before = state.doc.clone();
+        let image = || Image {
+            url: "assets/swatches.png".into(),
+        };
+        assert!(!state.set_selected_ascii_motion_source(2, Backdrop));
+        assert!(!state.set_selected_ascii_motion_source(2, image()));
+        assert!(!state.set_selected_ascii_motion_source(2, PreviousFill));
+        assert!(
+            !state.set_selected_ascii_motion_source(1, Object),
+            "fixed ASCII stays fixed"
+        );
+        assert!(
+            !state.undo(),
+            "none of the no-op/unsupported changes enter history"
+        );
+
+        state.project_images = ProjectImages::from_wire(serde_json::json!({
+            "assets/swatches.png":
+                "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg=="
+        }));
+        assert!(state.open_ascii_motion_pane(2));
+        assert_eq!(
+            source(state.focused_ascii_motion_effect().unwrap().1),
+            Backdrop
+        );
+        assert!(state.set_selected_ascii_motion_source(2, Object));
+        let object = state.doc.clone();
+        assert_eq!(
+            source(state.focused_ascii_motion_effect().unwrap().1),
+            Object
+        );
+        assert!(!state.set_selected_ascii_motion_source(2, Object));
+        assert!(state.set_selected_ascii_motion_source(2, image()));
+        assert_eq!(
+            source(state.focused_ascii_motion_effect().unwrap().1),
+            image()
+        );
+        assert_eq!(rows(&state), 68.08);
+        assert!(relative_image_sources(&state.doc).contains("assets/swatches.png"));
+        let json = serde_json::to_string(&state.doc).unwrap();
+        assert!(!json.contains("data:image/"));
+        let mut reopened =
+            EditorState::from_document(jian_ops_schema::load_str(&json).unwrap().value);
+        reopened.set_single_selection(NodeId::new("f"));
+        assert!(reopened.open_ascii_motion_pane(2));
+        assert_eq!(
+            source(reopened.focused_ascii_motion_effect().unwrap().1),
+            image()
+        );
+        assert!(state.undo());
+        assert_eq!(state.doc, object);
+        assert!(state.redo());
+        assert!(state.set_selected_ascii_motion_source(2, Backdrop));
+        assert_eq!(
+            state.doc, before,
+            "only the source override was added and removed"
+        );
+        assert!(state.undo());
+        assert!(relative_image_sources(&state.doc).contains("assets/swatches.png"));
     }
 
     #[test]

@@ -15,7 +15,7 @@ export const get = async (base,path) => {
   assert(r.ok,path+' '+r.status);
   return r.json();
 };
-export async function withDaemon(bundlePath, longer, run, source = fixture) {
+export async function withDaemon(bundlePath, longer, run, source = fixture, stageAssets) {
   const bundle = await realpath(bundlePath);
   const daemon = resolve(process.env.OPENPENCIL_REPLAY_DAEMON ?? 'target/debug/op-host-web-server');
   const scratch = await mkdtemp(join(tmpdir(),'op-r60-deck-'));
@@ -23,6 +23,7 @@ export async function withDaemon(bundlePath, longer, run, source = fixture) {
   let child;
   try {
     await copyFile(source,file);
+    await stageAssets?.(scratch);
     if (longer) {
       const doc = JSON.parse(await readFile(file));
       const {children} = doc.pages[0];
