@@ -150,6 +150,7 @@ pub(super) fn paint_ellipse_shape(
             cx,
             node,
             world_rect,
+            zoom,
             |backend| {
                 if let Some(poly) = arc.as_deref() {
                     backend.clip_polygon(poly);

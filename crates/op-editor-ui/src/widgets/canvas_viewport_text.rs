@@ -561,6 +561,7 @@ fn paint_text_parts(
             cx,
             paint_node,
             world_rect,
+            &layout,
             |cx| draw(cx, GlyphPaint::InheritedCoverage),
         );
         if !masked {

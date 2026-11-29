@@ -1,12 +1,18 @@
 //! Multi-layer fill painter for layout-scene nodes.
 
 use crate::layout_scene::{SceneFillLayer, SceneGradient, SceneNode, SceneShader};
+use crate::pen_sdf_painter;
 use crate::render_backend::{TextureBlend, TextureComposite, TextureLayer};
+use crate::widgets::canvas_text_edit::TextEditLayout;
 use crate::widgets::canvas_viewport_image::paint_image_node;
 use crate::widgets::canvas_viewport_overlay::{
     paint_gradient_rect, paint_node_stroke, paint_shader_rect, scaled_non_uniform_corner_radii,
 };
-use crate::widgets::texture_paint::{paint_shader, prepare_images, with_layer};
+use crate::widgets::pen_sdf_fill::FillSdfPlan;
+use crate::widgets::texture_paint::{
+    accepts_fill_geometry, generated_fill_uses_capture, paint_generated_fill, paint_shader,
+    prepare_images, with_layer,
+};
 use crate::widgets::PaintCx;
 use crate::{ImageBlendMode, Rect};
 use jian_ops_schema::style::ShaderTexture;
@@ -36,21 +42,16 @@ pub(super) fn paint_fill_layers(
     world_rect: Rect,
     zoom: f32,
 ) -> bool {
-    paint_fill_layers_with(cx, node, world_rect, |cx, layer| {
+    let target = FillTarget {
+        bounds: world_rect,
+        zoom,
+        clip: None,
+        text: None,
+    };
+    paint_fill_stack(cx, node, target, None, |cx, layer| {
         paint_rect_fill_layer(cx, node, layer, world_rect, zoom);
     })
-}
-
-/// Paint the complete front-to-back fill stack through a shape-specific
-/// callback. Ordering, node opacity, and per-layer blend isolation stay shared
-/// while callers choose the geometry used for each layer.
-pub(super) fn paint_fill_layers_with(
-    cx: &mut PaintCx<'_>,
-    node: &SceneNode,
-    world_rect: Rect,
-    paint_layer: impl FnMut(&mut PaintCx<'_>, &SceneFillLayer),
-) -> bool {
-    paint_fill_stack(cx, node, world_rect, None, None, paint_layer)
+    .is_some()
 }
 
 /// Install the shape clip on the actual fill target, including the texture
@@ -60,10 +61,17 @@ pub(super) fn paint_clipped_fill_layers_with(
     cx: &mut PaintCx<'_>,
     node: &SceneNode,
     world_rect: Rect,
+    zoom: f32,
     clip: impl Fn(&mut dyn crate::RenderBackend),
     paint_layer: impl FnMut(&mut PaintCx<'_>, &SceneFillLayer),
 ) -> bool {
-    paint_fill_stack(cx, node, world_rect, Some(&clip), None, paint_layer)
+    let target = FillTarget {
+        bounds: world_rect,
+        zoom,
+        clip: Some(&clip),
+        text: None,
+    };
+    paint_fill_stack(cx, node, target, None, paint_layer).is_some()
 }
 
 /// Paint a text fill stack in its local box, then clip the assembled paint
@@ -74,13 +82,13 @@ pub(super) fn paint_text_shader_fills(
     cx: &mut PaintCx<'_>,
     node: &SceneNode,
     bounds: Rect,
+    layout: &TextEditLayout,
     mut glyphs: impl FnMut(&mut PaintCx<'_>),
 ) -> bool {
     if !node
         .fill_layers
         .iter()
         .any(|layer| matches!(layer, SceneFillLayer::Shader { .. }))
-        || available_fill_layers(node).next().is_none()
         || !cx.backend.supports_pixel_masks()
         || !bounds.size.is_finite()
         || bounds.size.min_element() <= 0.0
@@ -93,48 +101,84 @@ pub(super) fn paint_text_shader_fills(
         cx.backend.restore();
     };
     // Text is already drawn through the viewport's doc-space transform.
-    paint_fill_stack(cx, node, bounds, None, Some(&mut mask), |cx, layer| {
+    let target = FillTarget {
+        bounds,
+        zoom: 1.0,
+        clip: None,
+        text: Some(layout),
+    };
+    paint_fill_stack(cx, node, target, Some(&mut mask), |cx, layer| {
         paint_rect_fill_layer(cx, node, layer, bounds, 1.0);
     })
+    .unwrap_or(false)
 }
 
 type ShapeClip<'a> = &'a dyn Fn(&mut dyn crate::RenderBackend);
 type CoverageMask<'a> = &'a mut dyn FnMut(&mut PaintCx<'_>);
 
-fn available_fill_layers(
-    node: &SceneNode,
-) -> impl DoubleEndedIterator<Item = &SceneFillLayer> + Clone {
-    // Until a backend accepts the geometry-only FillSdfPlan, skip the whole
-    // stage. Even a mixed shader must not open a color/backdrop capture or
-    // run the ordinary raw SkSL fallback with missing children.
-    node.fill_layers.iter().filter(|layer| {
-        !matches!(layer, SceneFillLayer::Shader { shader, .. } if !shader.generated_textures.is_empty())
-    })
+#[cfg(test)]
+mod generated_tests;
+
+struct FillTarget<'a> {
+    bounds: Rect,
+    zoom: f32,
+    clip: Option<ShapeClip<'a>>,
+    text: Option<&'a TextEditLayout>,
 }
 
+/// `None` selects the legacy painter. `Some(false)` is a resolved stack
+/// that did not draw, so only text uses its ordinary glyph fallback.
 fn paint_fill_stack(
     cx: &mut PaintCx<'_>,
     node: &SceneNode,
-    world_rect: Rect,
-    clip: Option<ShapeClip<'_>>,
+    target: FillTarget<'_>,
     mut mask: Option<CoverageMask<'_>>,
     mut paint_layer: impl FnMut(&mut PaintCx<'_>, &SceneFillLayer),
-) -> bool {
+) -> Option<bool> {
     if node.fill_layers.is_empty() {
-        return false;
+        return None;
     }
-    let layers = available_fill_layers(node);
+    let FillTarget {
+        bounds: world_rect,
+        zoom,
+        clip,
+        text,
+    } = target;
+    let can_plan = node.fill_layers.iter().any(|layer| {
+        matches!(layer, SceneFillLayer::Shader { shader, .. } if accepts_fill_geometry(shader))
+    });
+    let plan = can_plan
+        .then(|| pen_sdf_painter::current(cx.backend))
+        .flatten()
+        .and_then(|scope| match text {
+            Some(layout) => FillSdfPlan::for_text(node, layout, scope.camera_dpr),
+            None => FillSdfPlan::for_vector(node, scope.camera_dpr),
+        });
+    let layers = node.fill_layers.iter().filter(|layer| match layer {
+        SceneFillLayer::Shader { shader, .. } if !shader.generated_textures.is_empty() => {
+            plan.is_some() && accepts_fill_geometry(shader)
+        }
+        _ => true,
+    });
     if layers.clone().next().is_none() {
-        // A resolved stack is still authoritative. Do not fall through to
-        // the legacy first-fill projection when it cannot paint any layer.
-        return true;
+        return Some(false);
     }
-    let textured = |layer: &SceneFillLayer| matches!(layer, SceneFillLayer::Shader { shader, .. } if shader.has_children());
+    let needs_capture = |layer: &SceneFillLayer| match layer {
+        SceneFillLayer::Shader { shader, .. } if !shader.generated_textures.is_empty() => {
+            generated_fill_uses_capture(shader)
+        }
+        SceneFillLayer::Shader { shader, .. } => shader.has_children(),
+        _ => false,
+    };
+    // A generated stage supplies its own exact output silhouette, so it
+    // must not also inherit the legacy winding clip of editable paths.
+    let stack_clip = clip.filter(|_| plan.is_none());
+    let ordinary_clip = clip.filter(|_| plan.is_some());
     let mut draw =
         |cx: &mut PaintCx<'_>,
          captured: bool,
          paint_layer: &mut dyn FnMut(&mut PaintCx<'_>, &SceneFillLayer)| {
-            if let Some(clip) = clip {
+            if let Some(clip) = stack_clip {
                 cx.backend.save();
                 clip(cx.backend);
             }
@@ -149,9 +193,26 @@ fn paint_fill_stack(
                 cx.backend
                     .push_composite_layer(world_rect, node.opacity, ImageBlendMode::Normal);
             }
+            let mut drew = false;
             for layer in layers.clone().rev() {
                 let mode = layer.blend_mode();
-                let isolated = mode != ImageBlendMode::Normal && !(captured && textured(layer));
+                if let SceneFillLayer::Shader { shader, .. } = layer {
+                    if !shader.generated_textures.is_empty() {
+                        if let Some(plan) =
+                            plan.as_ref().filter(|_| captured || !needs_capture(layer))
+                        {
+                            drew |= paint_generated_fill(cx, shader, world_rect, zoom, mode, plan);
+                        }
+                        // No raw fallback, even for mixed generated/ordinary children.
+                        continue;
+                    }
+                }
+                if let Some(clip) = ordinary_clip {
+                    cx.backend.save();
+                    clip(cx.backend);
+                }
+                let isolated =
+                    mode != ImageBlendMode::Normal && !(captured && needs_capture(layer));
                 if isolated {
                     cx.backend.push_composite_layer(world_rect, 1.0, mode);
                 }
@@ -177,23 +238,30 @@ fn paint_fill_stack(
                 if isolated {
                     cx.backend.restore();
                 }
+                if ordinary_clip.is_some() {
+                    cx.backend.restore();
+                }
+                drew = true;
             }
-            if let Some(mask) = mask.as_deref_mut() {
-                mask(cx);
+            if drew {
+                if let Some(mask) = mask.as_deref_mut() {
+                    mask(cx);
+                }
             }
             if isolate_stack {
                 cx.backend.restore();
             }
-            if clip.is_some() {
+            if stack_clip.is_some() {
                 cx.backend.restore();
             }
+            drew
         };
-    if layers.clone().any(textured) {
-        for layer in layers.clone() {
-            if let SceneFillLayer::Shader { shader, .. } = layer {
-                prepare_images(cx, shader, world_rect);
-            }
+    for layer in layers.clone() {
+        if let SceneFillLayer::Shader { shader, .. } = layer {
+            prepare_images(cx, shader, world_rect);
         }
+    }
+    if layers.clone().any(needs_capture) {
         let backdrop = layers.clone().any(|layer| match layer {
             SceneFillLayer::Shader { shader, .. } => shader
                 .textures
@@ -209,12 +277,11 @@ fn paint_fill_stack(
                 mode: ImageBlendMode::Normal,
             },
         };
-        if with_layer(cx, layer, |cx| draw(cx, true, &mut paint_layer)).is_some() {
-            return true;
+        if let Some(drew) = with_layer(cx, layer, |cx| draw(cx, true, &mut paint_layer)) {
+            return Some(drew);
         }
     }
-    draw(cx, false, &mut paint_layer);
-    true
+    Some(draw(cx, false, &mut paint_layer))
 }
 
 fn paint_shader_fill(
@@ -410,6 +477,7 @@ pub(super) fn paint_svg_path_fill_layers(
         cx,
         node,
         world_rect,
+        zoom,
         |backend| backend.clip_svg_path_in_rect(d, world_rect, node.even_odd_fill),
         |cx, layer| match layer {
             SceneFillLayer::Solid { color, .. } => {

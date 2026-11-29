@@ -150,6 +150,47 @@ impl<'a> FillSdfPlan<'a> {
         Some((path.as_ref(), *fit, *even_odd))
     }
 
+    /// Match the generated draw to the same intrinsic outline used by the
+    /// field. The caller scopes the clip and does not also apply the legacy
+    /// node outline. Text keeps the receiving stack's single glyph mask.
+    pub(super) fn clip_output(&self, painter: &mut dyn RenderBackend, bounds: Rect, zoom: f32) {
+        match &self.shape {
+            FillShape::Rect => painter.clip_rect(bounds),
+            FillShape::RoundRect(radius) => painter.clip_round_rect(bounds, radius * zoom),
+            FillShape::PerCorner(radii) => {
+                painter.clip_round_rect_per_corner(bounds, radii.map(|r| r * zoom));
+            }
+            FillShape::Oval => painter.clip_oval(bounds),
+            FillShape::Polygon(points) => {
+                let placed: Vec<_> = points.iter().map(|&p| bounds.origin + p * zoom).collect();
+                painter.clip_polygon(&placed);
+            }
+            FillShape::SvgPath {
+                path,
+                fit,
+                even_odd,
+            } => {
+                let fit = if *fit == self.local_rect {
+                    bounds
+                } else {
+                    Rect {
+                        origin: bounds.origin + fit.origin * zoom,
+                        size: fit.size * zoom,
+                    }
+                };
+                painter.clip_svg_path_in_rect(path, fit, *even_odd);
+            }
+            FillShape::Glyphs { .. } => {}
+        }
+        if let Some(clip) = self.clip {
+            painter.translate(bounds.origin);
+            painter.scale(Point2D::splat(zoom), Point2D::ZERO);
+            clip(painter);
+            painter.scale(Point2D::splat(zoom.recip()), Point2D::ZERO);
+            painter.translate(-bounds.origin);
+        }
+    }
+
     /// Both the source geometry for Native and its validated uniforms for
     /// CanvasKit. If ineligible, replay `paint_coverage` into the field tile.
     pub fn analytic(&self) -> Option<(Geometry, AnalyticField)> {

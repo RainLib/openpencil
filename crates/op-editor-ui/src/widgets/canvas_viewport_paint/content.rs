@@ -163,6 +163,7 @@ pub(super) fn paint_contents<'a>(
                 cx,
                 node,
                 world_rect,
+                zoom,
                 |backend| backend.clip_polygon(&pts),
                 |cx, layer| {
                     if !paint_clipped_shape_rich_fill_layer(cx, node, layer, world_rect, zoom) {
@@ -236,6 +237,7 @@ pub(super) fn paint_contents<'a>(
                     cx,
                     node,
                     world_rect,
+                    zoom,
                     |backend| backend.clip_polygon(world.as_slice()),
                     |cx, layer| {
                         if !paint_clipped_shape_rich_fill_layer(cx, node, layer, world_rect, zoom) {
