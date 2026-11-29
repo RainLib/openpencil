@@ -4,7 +4,11 @@
 //! caching by geometry or capture generation. This module never reads the
 //! parent pixels, substitutes another mask, or draws to the active canvas.
 
-use op_editor_ui::pen_sdf::{self, ContentCapture, FieldBinding, FieldTile, Geometry, Kernel};
+use super::NativeFrameBackend;
+use op_editor_ui::pen_sdf::{
+    self, ContentCapture, FieldBinding, FieldTile, Geometry, Kernel, ScaleTranslate,
+};
+use op_editor_ui::widgets::pen_sdf_fill::FillSdfPlan;
 use skia_safe::runtime_effect::{uniform::Type, ChildPtr, ChildType};
 use skia_safe::{
     AlphaType, BlendMode, Canvas, Color, ColorType, Data, FilterMode, IRect, Image, ImageInfo,
@@ -116,7 +120,16 @@ pub fn capture_content(
     let map = plan
         .painter_to_capture(logical_origin, zoom)
         .ok_or(PenSdfError::ContentCapture)?;
-    let [w, h] = plan.pixels().map(|n| n as i32);
+    capture_mapped(active, plan.pixels(), map, paint)
+}
+
+fn capture_mapped(
+    active: &Canvas,
+    pixels: [u32; 2],
+    map: ScaleTranslate,
+    paint: impl FnOnce(&Canvas),
+) -> Result<Image, PenSdfError> {
+    let [w, h] = pixels.map(|n| n as i32);
     let info = ImageInfo::new(
         (w, h),
         ColorType::RGBA8888,
@@ -141,6 +154,33 @@ pub fn capture_content(
         .image_snapshot_with_bounds(IRect::from_size(info.dimensions()))
         .filter(|image| image.image_info() == &info)
         .ok_or(PenSdfError::ContentCapture)
+}
+
+impl NativeFrameBackend<'_> {
+    /// Materialize the field for one vector or glyph fill from its own
+    /// analytic geometry or a detached replay of the real AA painter.
+    /// Never sample already painted color, an ancestor clip or the camera
+    /// transform. The calling compositor still owns the output clip.
+    pub fn materialize_pen_fill(
+        &mut self,
+        plan: &FillSdfPlan<'_>,
+        effects: &mut PenSdfEffects,
+    ) -> Result<PenSdfField, PenSdfError> {
+        let tile = plan.binding().tile();
+        if let Some((geometry, _)) = plan.analytic() {
+            return materialize(self.canvas, tile, PenSdfInput::Analytic(geometry), effects);
+        }
+        let alpha = capture_mapped(
+            self.canvas,
+            tile.pixels(),
+            plan.coverage_to_pixels(),
+            |canvas| {
+                let mut coverage = NativeFrameBackend::new(self.inner, canvas);
+                plan.paint_coverage(&mut coverage);
+            },
+        )?;
+        materialize(self.canvas, tile, PenSdfInput::Coverage(&alpha), effects)
+    }
 }
 
 #[derive(Clone, Copy)]

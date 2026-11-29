@@ -211,3 +211,39 @@ fn r222_analytic_and_coverage_in_offscreen_ganesh_gl() {
         PenSdfError::IncompatibleCoverage
     );
 }
+
+#[test]
+#[ignore = "requires accelerated macOS OpenGL for a real texture-backed witness"]
+fn pen_fill_plan_coverage_is_texture_backed_in_offscreen_ganesh_gl() {
+    let _cgl = CurrentCgl::new();
+    let interface = gpu::gl::Interface::new_native().expect("native GL interface");
+    let mut ctx = gpu::direct_contexts::make_gl(interface, None).expect("Ganesh GL context");
+    let info = ImageInfo::new_n32_premul((32, 24), ColorSpace::new_srgb());
+    let mut surface = gpu::surfaces::render_target(
+        &mut ctx,
+        gpu::Budgeted::Yes,
+        &info,
+        0,
+        gpu::SurfaceOrigin::TopLeft,
+        None,
+        false,
+        false,
+    )
+    .expect("active texture-backed surface");
+    let canvas = surface.canvas();
+    canvas.scale((3.0, 0.5));
+    canvas.clip_rect(Rect::from_xywh(1.0, 1.0, 2.0, 2.0), None, Some(false));
+    let matrix = canvas.local_to_device_as_3x3();
+    let clip = canvas.device_clip_bounds();
+    let node = authored_fill_node();
+    let mut inner = NativeBackend::with_dpi(1.25);
+    let mut frame = NativeFrameBackend::new(&mut inner, canvas);
+    let mut effects = PenSdfEffects::default();
+    for dpr in [1.0, 2.0] {
+        let plan = FillSdfPlan::for_vector(&node, dpr).unwrap();
+        let field = frame.materialize_pen_fill(&plan, &mut effects).unwrap();
+        assert_authored_ring_field(&plan, &read_gpu(field.image(), &mut ctx));
+    }
+    assert_eq!(canvas.local_to_device_as_3x3(), matrix);
+    assert_eq!(canvas.device_clip_bounds(), clip);
+}

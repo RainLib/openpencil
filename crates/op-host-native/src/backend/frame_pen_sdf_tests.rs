@@ -3,6 +3,8 @@
 //! ImageInfo, to distinguish signed data from clamped or color-managed RGB.
 
 use super::*;
+use crate::backend::NativeBackend;
+use op_editor_ui::layout_scene::{NodeKind, SceneNode};
 use op_editor_ui::pen_sdf::LocalRect;
 use serde_json::Value;
 use skia_safe::image::CachingHint;
@@ -169,6 +171,77 @@ impl Pixels {
             );
         }
     }
+}
+
+fn authored_fill_node() -> SceneNode {
+    let mut node = SceneNode::leaf("authored-ring", NodeKind::Path);
+    node.bounds = op_editor_ui::Rect::xywh(91.0, -37.0, 64.25, 48.5);
+    // The two SVG contours have the same winding. Only the actual even-odd
+    // painter treats the interior as empty.
+    node.svg_path = Some("M0 0 H64.25 V48.5 H0 Z M15.5 12.25 H48.25 V36.75 H15.5 Z".into());
+    node.even_odd_fill = true;
+    node.composite_opacity = 0.02;
+    node.fill = None;
+    node
+}
+
+fn assert_authored_ring_field(plan: &FillSdfPlan<'_>, pixels: &Pixels) {
+    let placement = plan.coverage_to_pixels();
+    let sample = |x: f32, y: f32| {
+        pixels.at([
+            (x * placement.scale[0]).floor() as usize,
+            (y * placement.scale[1]).floor() as usize,
+        ])
+    };
+    let left_band = sample(9.5, 24.5);
+    let right_band = sample(55.5, 24.5);
+    let hole = sample(31.5, 24.5);
+    assert!(left_band[0] > 3.0 && right_band[0] > 3.0 && hole[0] < -8.0,
+        "the actual authored ring, not the bounds, ink or destination clip: {left_band:?}, {right_band:?}, {hole:?}");
+    assert!(sample(13.5, 24.5)[0] > 0.0 && sample(17.5, 24.5)[0] < 0.0);
+}
+
+#[test]
+fn pen_fill_plan_raster_uses_the_real_compound_path_and_exact_local_scale() {
+    let mut target = active();
+    let canvas = target.canvas();
+    canvas.clear(Color::MAGENTA);
+    canvas.translate((2.0, -3.0)).rotate(29.0, None);
+    canvas.clip_rect(Rect::from_xywh(1.0, 1.0, 2.0, 2.0), None, Some(true));
+    let matrix = canvas.local_to_device_as_3x3();
+    let clip = canvas.device_clip_bounds();
+    let mut inner = NativeBackend::with_dpi(3.0);
+    let mut frame = NativeFrameBackend::new(&mut inner, canvas);
+    let mut effects = PenSdfEffects::default();
+    let node = authored_fill_node();
+    for (dpr, expected) in [(1.0, [65, 49]), (2.0, [129, 97])] {
+        let plan = FillSdfPlan::for_vector(&node, dpr).unwrap();
+        assert!(plan.analytic().is_none());
+        assert_ne!(
+            plan.coverage_to_pixels().scale[0],
+            plan.coverage_to_pixels().scale[1]
+        );
+        let field = frame.materialize_pen_fill(&plan, &mut effects).unwrap();
+        assert_eq!(field.tile().pixels(), expected);
+        assert_authored_ring_field(&plan, &Pixels::read(field.image()));
+    }
+    let mut rect = node.clone();
+    rect.kind = NodeKind::Rect;
+    rect.svg_path = None;
+    let plan = FillSdfPlan::for_vector(&rect, 2.0).unwrap();
+    assert!(plan.analytic().is_some());
+    let field = frame.materialize_pen_fill(&plan, &mut effects).unwrap();
+    assert!(Pixels::read(field.image()).at([63, 47])[0] > 20.0);
+    assert_eq!(canvas.local_to_device_as_3x3(), matrix);
+    assert_eq!(canvas.device_clip_bounds(), clip);
+    assert_eq!(
+        target
+            .image_snapshot()
+            .peek_pixels()
+            .unwrap()
+            .get_color((3, 3)),
+        Color::MAGENTA
+    );
 }
 
 #[test]
