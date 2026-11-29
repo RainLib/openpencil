@@ -177,11 +177,19 @@ fn pinned_footer_paint_hit_and_ax_share_one_row_at_desktop_and_820() {
             if mode == 0 {
                 top = card.origin.y;
                 assert_eq!(card.size.y, 91.0);
+                let copy = "Describe what you want to design or change…";
+                assert_eq!(panel.label_input_placeholder, copy);
                 let (_, size, _, origin) = painted
                     .texts
                     .iter()
-                    .find(|(label, ..)| label == "Describe what you want to design or change…")
-                    .expect("uses the real localized prompt copy, with no shortcut claim");
+                    .find(|(label, size, _, at)| {
+                        *size == 13.0
+                            && card.contains(*at)
+                            && label.starts_with("Describe what")
+                            && (label == copy || label.ends_with('…'))
+                            && copy.starts_with(label.trim_end_matches('…'))
+                    })
+                    .expect("the localized prompt fits or elides inside the real card");
                 assert_eq!((*size, origin.x), (13.0, dock.origin.x + 11.0));
             } else if mode == 2 {
                 assert!(card.origin.y < top);
