@@ -1,6 +1,7 @@
-use crate::{test_measure, PreviewSession};
+use crate::{test_measure, PlayCanvasSceneTarget, PreviewSession};
 use jian_core::widget_state::WidgetState;
 use jian_ops_schema::motion::MotionPreference;
+use op_editor_core::Viewport;
 use op_editor_ui::shader_clock::{animated_shader_on_screen, begin_frame};
 use op_editor_ui::{Color, ImageBlendMode, Point2D, Rect, RenderBackend, TextLayout};
 
@@ -219,4 +220,88 @@ fn reduced_motion_uses_the_shader_poster_and_skips_the_route_transition() {
         168.0,
         "vector uses its terminal pose"
     );
+}
+
+#[derive(Default)]
+struct PlainCanvasTarget {
+    pixels: PaintSample,
+    settled_zooms: Vec<f32>,
+}
+
+impl PlayCanvasSceneTarget for PlainCanvasTarget {
+    fn backend_mut(&mut self) -> &mut dyn RenderBackend {
+        &mut self.pixels
+    }
+
+    fn paint_scene_content(&mut self, zoom: f32, paint: &mut dyn FnMut(&mut dyn RenderBackend)) {
+        self.settled_zooms.push(zoom);
+        paint(&mut self.pixels);
+    }
+}
+
+#[derive(Default)]
+struct FadeCanvasTarget {
+    canvas: PlainCanvasTarget,
+    layers: Vec<(f32, Vec<f32>, Vec<f32>)>,
+}
+
+impl PlayCanvasSceneTarget for FadeCanvasTarget {
+    fn backend_mut(&mut self) -> &mut dyn RenderBackend {
+        self.canvas.backend_mut()
+    }
+
+    fn paint_scene_content(&mut self, zoom: f32, paint: &mut dyn FnMut(&mut dyn RenderBackend)) {
+        self.canvas.paint_scene_content(zoom, paint);
+    }
+
+    fn paint_fade_scene_content(
+        &mut self,
+        zoom: f32,
+        paint: &mut dyn FnMut(&mut dyn RenderBackend),
+    ) {
+        let pixels = &mut self.canvas.pixels;
+        let (shader_start, fade_start) = (pixels.shaders.len(), pixels.fades.len());
+        paint(pixels);
+        self.layers.push((
+            zoom,
+            pixels.shaders[shader_start..].to_vec(),
+            pixels.fades[fade_start..].to_vec(),
+        ));
+    }
+}
+
+#[test]
+fn routed_shader_clock_canvas_fade_scope_is_per_layer_and_opt_in() {
+    let camera = Viewport {
+        pan_x: 19.0,
+        pan_y: 11.0,
+        zoom: 0.75,
+    };
+    for kind in ["fade", "slideLeft"] {
+        let fixture = DOCUMENT.replace(r#""kind": "fade""#, &format!(r#""kind": "{kind}""#));
+        let doc = jian_ops_schema::load_str(&fixture).unwrap().value;
+        let mut play = enter(&doc);
+        play.begin_lifecycle(50_220);
+        tap(&mut play, "go-b", 50_720);
+        assert!(play.reconcile(50_720).switched);
+        play.set_now_ms(50_920);
+        assert!(play.transition_active());
+
+        let _frame = begin_frame(50_920);
+        let mut scoped = FadeCanvasTarget::default();
+        play.paint_editor_canvas_scene(&mut scoped, VIEWPORT, camera, 50_920);
+        let mut bare = PlainCanvasTarget::default();
+        play.paint_editor_canvas_scene(&mut bare, VIEWPORT, camera, 50_920);
+        assert!(scoped.canvas.settled_zooms.is_empty());
+        assert!(bare.settled_zooms.is_empty(), "no implicit opt-in");
+        assert_eq!(scoped.canvas.pixels, bare.pixels);
+        if kind == "fade" {
+            assert_eq!(
+                scoped.layers,
+                [(0.75, vec![0.5], vec![0.75]), (0.75, vec![0.2], vec![0.25])]
+            );
+        } else {
+            assert!(scoped.layers.is_empty(), "Slide remains bare");
+        }
+    }
 }

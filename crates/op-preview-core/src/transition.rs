@@ -20,6 +20,7 @@
 //! second transition ever waits in line.
 
 use super::PreviewSession;
+use crate::canvas_stage::{BareTarget, PlayCanvasSceneTarget};
 pub(crate) use jian_core::motion::screen_transition::NavigationKind as TransitionKind;
 use jian_core::motion::screen_transition::{
     ResolvedScreenTransition, ScreenTransitionSpec, TransitionEffect, TransitionScreen,
@@ -224,7 +225,7 @@ fn fade_scene_node(node: &mut SceneNode, factor: f32) {
     node.composite_opacity = authored_opacity * factor;
 }
 
-/// Placement shared by the device and bare-canvas transition painters.
+/// Placement shared by the Canvas and device transition painters.
 pub(crate) struct TransitionViewport {
     pub(crate) clip: Rect,
     pub(crate) origin: Point2D,
@@ -235,7 +236,7 @@ pub(crate) struct TransitionViewport {
 /// Paint one layer (all roots or the selected device root), optionally
 /// faded, inside the preview viewport.
 fn paint_content_layer(
-    backend: &mut dyn RenderBackend,
+    target: &mut dyn PlayCanvasSceneTarget,
     page: &ScenePage,
     only_root: Option<&str>,
     viewport: &TransitionViewport,
@@ -256,9 +257,10 @@ fn paint_content_layer(
         }
         None => page,
     };
+    let backend = target.backend_mut();
     backend.save();
     backend.clip_rect(viewport.clip);
-    {
+    let mut draw = |backend: &mut dyn RenderBackend| {
         let mut cx = PaintCx { backend };
         paint_scene_page_with(
             &mut cx,
@@ -271,8 +273,13 @@ fn paint_content_layer(
                 skip_node: None,
             },
         );
+    };
+    if fade.is_some() {
+        target.paint_fade_scene_content(viewport.fit, &mut draw);
+    } else {
+        draw(target.backend_mut());
     }
-    backend.restore();
+    target.backend_mut().restore();
 }
 
 impl PreviewSession {
@@ -284,7 +291,7 @@ impl PreviewSession {
 
     pub(crate) fn paint_screen_transition(
         &self,
-        backend: &mut dyn RenderBackend,
+        target: &mut dyn PlayCanvasSceneTarget,
         transition: &ScreenTransition,
         entering_page: &ScenePage,
         entering_root: Option<&str>,
@@ -306,7 +313,7 @@ impl PreviewSession {
             };
             let fade =
                 (transition.resolved.effect == TransitionEffect::Fade).then_some(layer.alpha);
-            paint_content_layer(backend, page, root, viewport, (layer.dx, layer.dy), fade);
+            paint_content_layer(target, page, root, viewport, (layer.dx, layer.dy), fade);
         }
     }
 
@@ -373,7 +380,7 @@ impl PreviewSession {
         };
 
         self.paint_screen_transition(
-            backend,
+            &mut BareTarget(&mut *backend),
             transition,
             entering_page,
             Some(only_root),

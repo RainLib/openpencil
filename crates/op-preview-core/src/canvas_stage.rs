@@ -5,20 +5,33 @@ use crate::PreviewSession;
 use op_editor_core::Viewport;
 use op_editor_ui::{Rect, RenderBackend};
 
-/// Paint the untransitioned Canvas content with the camera selected by
-/// Preview. Any scoped capability is limited to the content pass. The
-/// clip, focus caret and transition path use `backend_mut` outside that scope.
+/// Paint Canvas content with the camera selected by Preview. The clip and
+/// focus caret use `backend_mut` outside any host content scope.
 pub trait PlayCanvasSceneTarget {
     fn backend_mut(&mut self) -> &mut dyn RenderBackend;
 
-    /// Invoke `paint` exactly once on the same target as `backend_mut`, with
-    /// the stage clip already installed. `zoom` does not include device DPR.
+    /// For settled Canvas content, invoke `paint` exactly once on the same
+    /// target as `backend_mut`, with the stage clip already installed.
+    /// `zoom` does not include device DPR.
     fn paint_scene_content(&mut self, _zoom: f32, paint: &mut dyn FnMut(&mut dyn RenderBackend)) {
+        paint(self.backend_mut());
+    }
+
+    /// Opt in to a scope for one routed Canvas Fade layer at its actual fit
+    /// (before DPR). As with settled content, invoke `paint` exactly once on
+    /// the same target with its clip already installed. Each layer owns its
+    /// shader clock sample. The default intentionally keeps the bare Fade
+    /// behavior even if the host has opted in to settled content.
+    fn paint_fade_scene_content(
+        &mut self,
+        _zoom: f32,
+        paint: &mut dyn FnMut(&mut dyn RenderBackend),
+    ) {
         paint(self.backend_mut());
     }
 }
 
-struct BareTarget<'a>(&'a mut dyn RenderBackend);
+pub(crate) struct BareTarget<'a>(pub(crate) &'a mut dyn RenderBackend);
 
 impl PlayCanvasSceneTarget for BareTarget<'_> {
     fn backend_mut(&mut self) -> &mut dyn RenderBackend {

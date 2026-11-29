@@ -137,10 +137,10 @@ impl PreviewSession {
             ),
         };
         if let Some(transition) = self.active_screen_transition() {
-            // Transition snapshots own their clips and possibly different
-            // cameras. The ordinary Canvas content scope does not cover them.
+            // Transition snapshots own their clips and shader samples. Only
+            // the individual layers can request a host capability.
             self.paint_screen_transition(
-                target.backend_mut(),
+                target,
                 transition,
                 page,
                 None,
