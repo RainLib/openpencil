@@ -15,10 +15,14 @@ use op_editor_core::{
     toolbar_state::EditorNavigationView as View, AlignAction, EditorState, Tool, ToolbarAction,
 };
 
+#[path = "editor_navigation_host_clipboard.rs"]
+mod clipboard;
 #[path = "editor_navigation_host_context.rs"]
 mod context;
 #[path = "editor_navigation_host_impl.rs"]
 mod host_impl;
+
+pub use clipboard::{copy_context_layer, copy_document_selection};
 
 pub trait NavigationHost {
     fn navigation_state(&mut self) -> &mut EditorState;

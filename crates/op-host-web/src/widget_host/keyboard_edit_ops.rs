@@ -388,7 +388,7 @@ impl WidgetHost {
             self.editor_state.chat.queue_copy_text(text);
             return true;
         }
-        if self.editor_state.copy_selected() {
+        if op_editor_ui::widgets::editor_navigation_host::copy_document_selection(self) {
             self.mark_dirty();
             return true;
         }

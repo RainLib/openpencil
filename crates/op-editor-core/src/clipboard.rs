@@ -63,6 +63,16 @@ impl EditorState {
     /// `Cmd+C`: deep-clone the selected nodes (ids preserved) into
     /// the clipboard. True iff anything was copied.
     pub fn copy_selected(&mut self) -> bool {
+        self.copy_selected_with_canvas_bounds(|_| None)
+    }
+
+    /// Document-local Copy with a host's current layout for Paste here.
+    /// The resolver is only used for supported roots that need a scene box.
+    /// It cannot alter the ordinary clipboard payload.
+    pub fn copy_selected_with_canvas_bounds(
+        &mut self,
+        resolved: impl FnMut(&PenNode) -> Option<crate::DocRect>,
+    ) -> bool {
         if self.selection.set.is_empty() {
             return false;
         }
@@ -76,9 +86,9 @@ impl EditorState {
         if sources.is_empty() {
             return false;
         }
-        let canvas_roots = canvas::copied_root_ids(roots, &sources);
+        let canvas_placement = canvas::capture(roots, &sources, resolved);
         let buf = sources.into_iter().cloned().collect();
-        self.clipboard_canvas_roots = canvas_roots;
+        self.clipboard_canvas_placement = canvas_placement;
         self.clipboard = buf;
         true
     }
@@ -87,12 +97,12 @@ impl EditorState {
     /// failed delete restores the prior clipboard.
     pub fn cut_selected(&mut self) -> bool {
         let saved = std::mem::take(&mut self.clipboard);
-        let saved_roots = self.clipboard_canvas_roots.take();
+        let saved_placement = self.clipboard_canvas_placement.take();
         if self.copy_selected() && self.delete_selected() {
             return true;
         }
         self.clipboard = saved;
-        self.clipboard_canvas_roots = saved_roots;
+        self.clipboard_canvas_placement = saved_placement;
         false
     }
 

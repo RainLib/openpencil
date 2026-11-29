@@ -84,7 +84,7 @@ impl WidgetHostNative {
             return true;
         }
         // Clipboard is transient editor state — no paint change.
-        self.editor_state.copy_selected()
+        op_editor_ui::widgets::editor_navigation_host::copy_document_selection(self)
     }
 
     /// Cmd/Ctrl+X — copy then delete the selection.

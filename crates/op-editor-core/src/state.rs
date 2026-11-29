@@ -51,6 +51,12 @@ use crate::ui_draft::UiDraftState;
 use crate::viewport::Viewport;
 use jian_ops_schema::node::PenNode;
 
+#[derive(Debug, Clone)]
+pub(crate) struct CanvasClipboardPlacement {
+    pub roots: Vec<NodeId>,
+    pub bounds: crate::DocRect,
+}
+
 /// The editor's runtime state — the canonical document plus the
 /// editor-only state layered on top of it.
 #[derive(Debug, Clone)]
@@ -92,9 +98,8 @@ pub struct EditorState {
     /// clones it (so repeated paste works). Not part of the
     /// `.op` file — transient editor state.
     pub clipboard: Vec<jian_ops_schema::node::PenNode>,
-    /// Clipboard provenance for canvas placement. Copied roots already
-    /// use document coordinates, unlike nodes copied out of a container.
-    pub(crate) clipboard_canvas_roots: Option<Vec<NodeId>>,
+    /// Copy-time document-space bounds and provenance for Paste here.
+    pub(crate) clipboard_canvas_placement: Option<CanvasClipboardPlacement>,
     /// Transient UI state — draft buffers, focus, active page index,
     /// rebuilt-on-load variable/theme caches.
     pub ui: UiDraftState,
@@ -165,7 +170,7 @@ impl EditorState {
             document_generation: 0,
             history_push_count: 0,
             clipboard: Vec::new(),
-            clipboard_canvas_roots: None,
+            clipboard_canvas_placement: None,
             ui: UiDraftState::new(),
             editor_ui: EditorUiState::new(),
             chat: ChatSessions::default(),

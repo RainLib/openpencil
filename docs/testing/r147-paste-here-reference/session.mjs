@@ -103,9 +103,10 @@ export const menuItems=ui=>ui.menus.flatMap(menu=>menu.items);
 export const itemName=e=>e.label?.split('\n')[0];
 export const bounds=n=>[n.x??0,n.y??0,n.width,n.height];
 
-export async function openGuest(b,view) {
+export async function openGuest(b,view,{extraPublicBoot=()=>false,beforeFreeze}={}) {
   await b.size(...view);
-  const gate=await guardNetwork(b,allow);
+  const permitted=(...args)=>allow(...args)||extraPublicBoot(...args);
+  const gate=await guardNetwork(b,permitted);
   await b.cdp('Page.addScriptToEvaluateOnNewDocument',{source:'('+witness+')()'});
   assert(!(await b.cdp('Page.navigate',{url:origin+'/'})).errorText);
   await until(()=>b.js(`/Sign In/.test(document.body?.innerText)&&/untitled[.]pen/i.test(document.body?.innerText)
@@ -119,11 +120,12 @@ export async function openGuest(b,view) {
   const start=await read();
   assert.deepEqual(start.rows,[],'empty guest canvas');
   assert.deepEqual(start.clipboard,[],'empty in-page clipboard');
+  await beforeFreeze?.({read,button,settled});
   await gate.freeze();
   assert(!(await b.js('navigator.onLine')));
   const network=()=>{
     const {delivered,blocked}=gate.result();
-    assert(delivered.every(([m,o,p,t])=>allow(new URL(o+p),m,t)));
+    assert(delivered.every(([m,o,p,t])=>permitted(new URL(o+p),m,t)));
     return {publicGets:delivered.length,pageScripts:delivered.map(e=>e[2]).filter(p=>/\/page-[a-f0-9]+\.js$/.test(p)),
       blocked:blocked.length,applicationOrProviderRequestsDelivered:0};
   };

@@ -119,7 +119,13 @@ macro_rules! impl_professional_editor_host {
                         {
                             return true;
                         }
-                        self.dispatch_layer_context_action(action, target);
+                        if let (LayerContextAction::Copy, LayerContextTarget::Layer(id)) =
+                            (action, &target)
+                        {
+                            $crate::widgets::editor_navigation_host::copy_context_layer(self, id);
+                        } else {
+                            self.dispatch_layer_context_action(action, target);
+                        }
                         let ui = &mut self.editor_state.editor_ui;
                         if !action.restores_context_focus()
                             || !op_editor_core::editor_ui_state::editor_menus::dismiss(

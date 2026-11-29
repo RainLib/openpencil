@@ -1,0 +1,85 @@
+{
+  "mode": "baseline",
+  "wasm": "d4a1a14e7c2c3872aec8e176b49694843b166e93648da32be4936cae374c0f0c",
+  "daemon": "d79f17d2ed16fb86303e8579e5dd13175c4da993958b1eecbe7d99d58de3c7bd",
+  "lanes": {
+    "760": {
+      "view": [
+        760,
+        760,
+        2
+      ],
+      "origin": [
+        386,
+        52
+      ],
+      "point": [
+        662,
+        585
+      ],
+      "cases": {
+        "note": {
+          "declined": true
+        },
+        "board": {
+          "declined": true
+        },
+        "turn": {
+          "declined": true
+        },
+        "note,board,turn": {
+          "declined": true
+        },
+        "rectangle-control": {
+          "poses": [
+            [
+              "rectangle",
+              276,
+              533
+            ]
+          ],
+          "undo": true
+        }
+      }
+    },
+    "1298": {
+      "view": [
+        1298,
+        1029,
+        2
+      ],
+      "origin": [
+        386,
+        52
+      ],
+      "point": [
+        945,
+        625
+      ],
+      "cases": {
+        "note": {
+          "declined": true
+        },
+        "board": {
+          "declined": true
+        },
+        "turn": {
+          "declined": true
+        },
+        "note,board,turn": {
+          "declined": true
+        },
+        "rectangle-control": {
+          "poses": [
+            [
+              "rectangle",
+              559,
+              573
+            ]
+          ],
+          "undo": true
+        }
+      }
+    }
+  }
+}
