@@ -3,7 +3,7 @@
 
 use super::*;
 
-/// Merge inherited SVG paint with the element's own presentation.
+/// Inherit the parent's paint where the element has no effective attribute.
 pub(super) fn merge_style_ctx(parent: &StyleCtx, attrs: &[(String, String)]) -> StyleCtx {
     StyleCtx {
         fill: extract_style_or_attr(attrs, "fill").or_else(|| parent.fill.clone()),
@@ -24,26 +24,10 @@ pub(super) fn parse_svg_fill_rule(raw: &str) -> Option<PathFillRule> {
     }
 }
 
-/// Look up `name` in an inline `style="..."` first, then fall back
-/// to the named attribute. Mirrors `extractStyleOrAttr` from the TS
-/// regex parser.
+/// A presentation value after the document-local and inline CSS have been
+/// folded into the attributes by the stylesheet pass.
 pub(super) fn extract_style_or_attr(attrs: &[(String, String)], name: &str) -> Option<String> {
-    if let Some(style) = attrs.iter().find(|(k, _)| k == "style").map(|(_, v)| v) {
-        // Naive CSS-ish split — values can't contain `;` because
-        // SVG inline styles forbid it.
-        for pair in style.split(';') {
-            let trimmed = pair.trim();
-            if let Some((k, v)) = trimmed.split_once(':') {
-                if k.trim().eq_ignore_ascii_case(name) {
-                    return Some(v.trim().to_string());
-                }
-            }
-        }
-    }
-    attrs
-        .iter()
-        .find(|(k, _)| k == name)
-        .map(|(_, v)| v.to_string())
+    affine::attr(attrs, name).map(str::to_owned)
 }
 
 pub(super) fn resolve_svg_fill_hex(ctx: &StyleCtx) -> Option<String> {

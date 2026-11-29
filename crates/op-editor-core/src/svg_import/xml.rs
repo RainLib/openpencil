@@ -2,35 +2,47 @@
 //! root scale + inherited style context, and the recursive element
 //! tree walk.
 
+use super::stylesheet::Stylesheet;
 use super::*;
 
 /// Pull the root `<svg …>` open tag from a document. Returns the
 /// body between `<svg …>` and `</svg>` plus the parsed root attrs.
-/// `None` when the document lacks a balanced `<svg>` element — fed
-/// to the regex-equivalent walker the way `parseSvgRegex` does in
-/// the TS port.
 pub(super) fn extract_svg_root(svg: &str) -> Option<(&str, Vec<(String, String)>)> {
-    let lower: String = svg.chars().map(|c| c.to_ascii_lowercase()).collect();
-    let open = lower.find("<svg")?;
-    let after_open = open + 4;
-    let bytes = svg.as_bytes();
-    let close_of_open = find_tag_end(bytes, after_open)?;
-    let body_start = close_of_open + 1;
-    // Closing tag is the last `</svg>` in the document.
-    let close_marker = lower.rfind("</svg>")?;
-    if close_marker < body_start {
-        return None;
+    let mut i = 0;
+    while let Some(rel) = svg[i..].find('<') {
+        let start = i + rel;
+        if let Some(len) = special_markup_len(&svg[start..]) {
+            i = start + len;
+            continue;
+        }
+        let end = find_tag_end(svg.as_bytes(), start + 1)?;
+        let inner = svg[start + 1..end].trim();
+        let name = inner
+            .split(|c: char| c.is_whitespace() || c == '/')
+            .next()?;
+        if name.eq_ignore_ascii_case("svg") {
+            let attrs = parse_attrs(&inner[name.len()..]);
+            if inner.ends_with('/') {
+                return Some(("", attrs));
+            }
+            let close = find_matching_close(svg, end + 1, "svg")?;
+            return Some((&svg[end + 1..close], attrs));
+        }
+        i = end + 1;
     }
-    let attrs_str = &svg[after_open..close_of_open].trim_end_matches('/');
-    let attrs = parse_attrs(attrs_str);
-    Some((&svg[body_start..close_marker], attrs))
+    None
 }
 
 /// Recursive tree walker — depth-tracking version of
 /// `parse_svg_elements`. Each opening tag pairs with its matching
 /// `</tag>` so `<g>` children land under the right parent. Skip
-/// tags (`defs` / `style` / …) are filtered out before recursion.
-pub(super) fn parse_svg_tree(body: &str, depth: u8) -> Option<Vec<SvgTree>> {
+/// tags are filtered out before recursion. Stylesheets are collected in
+/// document order but never appear as drawable children.
+pub(super) fn parse_svg_tree(
+    body: &str,
+    depth: u8,
+    stylesheet: &mut Stylesheet,
+) -> Option<Vec<SvgTree>> {
     if depth == 0 && !body.trim().is_empty() {
         return None;
     }
@@ -42,12 +54,8 @@ pub(super) fn parse_svg_tree(body: &str, depth: u8) -> Option<Vec<SvgTree>> {
             i += 1;
             continue;
         }
-        // Skip comments.
-        if body[i..].starts_with("<!--") {
-            match body[i..].find("-->") {
-                Some(rel) => i += rel + 3,
-                None => break,
-            }
+        if let Some(len) = special_markup_len(&body[i..]) {
+            i += len;
             continue;
         }
         // Prolog / DOCTYPE / stray closing tag — advance to `>`.
@@ -70,9 +78,20 @@ pub(super) fn parse_svg_tree(body: &str, depth: u8) -> Option<Vec<SvgTree>> {
                 continue;
             }
         };
+        if tag_lower == "style" {
+            let start = open_end + 1;
+            i = if self_closing {
+                start
+            } else if let Some(close) = find_matching_close(body, start, "style") {
+                stylesheet.add(&attrs, &body[start..close]);
+                find_tag_end(bytes, close + 1).map_or(body.len(), |end| end + 1)
+            } else {
+                body.len()
+            };
+            continue;
+        }
         if SKIP_TAGS.iter().any(|t| *t == tag_lower) {
-            // Skip its body too so child shapes inside `<defs>` don't
-            // leak into the import.
+            // Neither shapes nor styles inside unsupported subtrees leak.
             i = if self_closing {
                 open_end + 1
             } else {
@@ -95,7 +114,7 @@ pub(super) fn parse_svg_tree(body: &str, depth: u8) -> Option<Vec<SvgTree>> {
         out.push(SvgTree {
             tag: tag_lower,
             attrs,
-            children: parse_svg_tree(inner_body, depth.saturating_sub(1))?,
+            children: parse_svg_tree(inner_body, depth.saturating_sub(1), stylesheet)?,
         });
         // Advance past the close tag itself.
         i = match body[body_end..].find('>') {
@@ -106,7 +125,7 @@ pub(super) fn parse_svg_tree(body: &str, depth: u8) -> Option<Vec<SvgTree>> {
     Some(out)
 }
 
-/// Index just past the `</tag>` that closes the given open tag at
+/// Index of the `</tag>` that closes the given open tag at
 /// `from`. Handles nested same-name tags so a `<g>` inside a `<g>`
 /// pairs with its own close. Returns `None` when no matching close
 /// exists (malformed SVG); the caller treats the rest of the body
@@ -117,8 +136,8 @@ fn find_matching_close(body: &str, from: usize, tag: &str) -> Option<usize> {
     let mut i = from;
     while i < bytes.len() {
         let start = i + body[i..].find('<')?;
-        if body[start..].starts_with("<!--") {
-            i = start + 4 + body[start + 4..].find("-->")? + 3;
+        if let Some(len) = special_markup_len(&body[start..]) {
+            i = start + len;
             continue;
         }
         let end = find_tag_end(bytes, start + 1)?;
@@ -139,6 +158,19 @@ fn find_matching_close(body: &str, from: usize, tag: &str) -> Option<usize> {
             }
         }
         i = end + 1;
+    }
+    None
+}
+
+// XML comments, processing instructions and CDATA cannot contribute tags.
+fn special_markup_len(markup: &str) -> Option<usize> {
+    for (open, close) in [("<!--", "-->"), ("<?", "?>"), ("<![CDATA[", "]]>")] {
+        if let Some(tail) = markup.strip_prefix(open) {
+            return Some(
+                tail.find(close)
+                    .map_or(markup.len(), |i| open.len() + i + close.len()),
+            );
+        }
     }
     None
 }

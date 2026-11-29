@@ -2,8 +2,9 @@
 //!
 //! The SVG current transform is baked into geometry. Axis-aligned shapes stay
 //! parametric, and compound paths, local paint servers, and source paint order
-//! survive import. Named file imports use a fixed, transparent viewport frame.
-//! Generated SVGs and MCP inserts keep the ordinary group and caller anchor.
+//! survive import. A small document-local CSS paint cascade is baked into the
+//! same editable fields as presentation attributes. Named file imports use a
+//! fixed viewport frame. Generated SVGs and MCP inserts keep the group and anchor.
 //!
 //! This is a bounded vector importer, not an SVG browser. External assets,
 //! code, animation, filters, and local clip-path references are not executed.
@@ -15,8 +16,11 @@ mod nodes;
 mod shapes;
 mod stroke;
 mod style;
+mod stylesheet;
 mod xml;
 
+#[cfg(test)]
+mod css_tests;
 #[cfg(test)]
 mod placement_tests;
 #[cfg(test)]
@@ -73,7 +77,6 @@ impl SvgTree {
 
 /// Unsupported or non-shape subtrees discarded before conversion.
 const SKIP_TAGS: &[&str] = &[
-    "style",
     "title",
     "desc",
     "metadata",
@@ -185,9 +188,14 @@ impl EditorState {
         group_name: Option<&str>,
         placement: SvgLinearPlacement,
     ) -> Result<usize, IdAllocError> {
-        let Some((body, root_attrs)) = extract_svg_root(svg) else {
+        let Some((body, mut root_attrs)) = extract_svg_root(svg) else {
             return Ok(0);
         };
+        let mut stylesheet = stylesheet::Stylesheet::default();
+        let Some(mut tree) = parse_svg_tree(body, 64, &mut stylesheet) else {
+            return Ok(0);
+        };
+        stylesheet.apply("svg", &mut root_attrs);
         if extract_style_or_attr(&root_attrs, "display").as_deref() == Some("none") {
             return Ok(0);
         }
@@ -196,9 +204,7 @@ impl EditorState {
         let Some(view) = affine::root_viewport(&root_attrs, local) else {
             return Ok(0);
         };
-        let Some(tree) = parse_svg_tree(body, 64) else {
-            return Ok(0);
-        };
+        stylesheet.apply_tree(&mut tree);
         let style = merge_style_ctx(&StyleCtx::default(), &root_attrs);
         let root = affine::transform(extract_style_or_attr(&root_attrs, "transform").as_deref());
         let origin = glam::DAffine2::from_translation(glam::DVec2::new(local.0, local.1));
