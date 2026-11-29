@@ -14,13 +14,14 @@
 //!      builds, vendored sources).
 //!
 //! The chosen source string is hashed with two FNV-1a rounds (different
-//! offset bases) to produce 16 bytes. Same algorithm family as the
-//! runtime `short_hash` (`naming.rs`), so we keep dependencies at zero —
-//! no `blake3` etc. needed during the build script.
+//! offset bases) to produce 16 bytes, as in runtime `short_hash`.
 
 use std::env;
 use std::path::PathBuf;
 use std::process::Command;
+
+#[path = "build/slug_table.rs"]
+mod slug_table;
 
 const FNV_OFFSET_A: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_OFFSET_B: u64 = 0x1234_5678_9abc_def0;
@@ -100,12 +101,13 @@ fn main() {
     let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR set by cargo"));
     let dest = out_dir.join("build_salt.rs");
     std::fs::write(&dest, generated).expect("write build_salt.rs");
+    slug_table::write(&out_dir).expect("write action slug tables");
 
-    // Re-run when the override env var or git HEAD changes. We deliberately
-    // do NOT `rerun-if-changed=src/` etc. — the salt only depends on these
-    // two inputs, and over-broad rerun directives slow incremental builds.
+    // Watch only the generator inputs and the salt override/git HEAD.
     println!("cargo:rerun-if-env-changed=JIAN_BUILD_SALT");
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=build/slug_table.rs");
+    println!("cargo:rerun-if-changed=src/action_surface/slug_table/hangul.rs");
     emit_git_rerun_directives();
 }
 

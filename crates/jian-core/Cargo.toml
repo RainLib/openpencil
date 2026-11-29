@@ -34,12 +34,18 @@ base64          = "0.22"
 sha2            = "0.10"
 url             = "2.5"
 libc            = "0.2"
-# Transliterate Unicode strings to ASCII for slug normalisation
-# (spec §3.3 — Chinese/Japanese/Korean/etc → English-ish).
-deunicode       = "1.6"
 unicode-segmentation = "1.13"
 
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# Native action names keep the upstream transliterator.
+deunicode = "1.6"
+
+[build-dependencies]
+# Generate the lossless Wasm table from the same data as native.
+deunicode = { version = "1.6", default-features = false }
+
 [dev-dependencies]
+deunicode = "1.6"
 insta     = { workspace = true }
 criterion = { version = "0.5", features = ["html_reports"] }
 proptest  = "1.5"

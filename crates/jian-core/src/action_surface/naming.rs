@@ -18,6 +18,10 @@
 
 use serde_json::Value;
 
+#[cfg(any(target_arch = "wasm32", test))]
+#[path = "slug_table.rs"]
+mod slug_table;
+
 /// Compute the slug source for a node JSON view, in spec §3.3 priority
 /// order. Returns the *raw* string; callers run `normalize_slug`.
 pub fn slug_source(node: &Value) -> String {
@@ -133,9 +137,22 @@ pub fn normalize_slug(raw: &str) -> String {
     let ascii_input: String = if raw.is_ascii() {
         raw.to_owned()
     } else {
-        deunicode::deunicode(raw)
+        slug_ascii_input(raw)
     };
+    normalize_ascii_slug(&ascii_input)
+}
 
+#[cfg(not(target_arch = "wasm32"))]
+fn slug_ascii_input(raw: &str) -> String {
+    deunicode::deunicode(raw)
+}
+
+#[cfg(target_arch = "wasm32")]
+fn slug_ascii_input(raw: &str) -> String {
+    slug_table::ascii_for_slug(raw)
+}
+
+fn normalize_ascii_slug(ascii_input: &str) -> String {
     let mut out = String::with_capacity(ascii_input.len());
     let mut last_underscore = false;
 
