@@ -27,7 +27,17 @@ Adjacent regression filters are `pen_effect_editor_painter_on_canvas_kit` and `s
 
 ## Real file-bound browser replay
 
-Once the coordinator has built the integrated Web bundle and server on the existing targets, run the following from the integration worktree. The runner uses a copy of the three authored files, an ephemeral daemon address and a disposable Chrome profile. It starts the regular editor, presses Ctrl+Enter, selects Canvas, wheels to a measured non-unit zoom, checks the padded and inside pixels at DPR 1 and 2, then exits and checks the editor zoom is restored. It writes screenshots and JSON with the exact served editor Wasm hash. The deterministic clip and bare controls are in the Wasm fixture above.
+Once the integrated Web bundle and server are built on the existing targets, run
+the following from the integration worktree. The runner uses a copy of the three
+authored files, an ephemeral daemon address and a disposable Chrome profile.
+Its guarded GLSL records the real virtual Object extent as a color rather than
+only checking that the two cuts remain pink. It presses Ctrl+Enter, selects
+Canvas, wheels below 48%, then exits and checks the editor zoom is restored.
+On both 1× and 2× displays, the mounted 2× painter floor produces a
+`128 × 88` virtual extent in the editor and `64 × 44` below 48% in Play.
+The earlier-cut pixels under and outside the Object bounds are checked in
+both states. The deterministic stage clip and bare negative are in the Wasm
+fixture above.
 
 ```sh
 out=$(mktemp -d /tmp/openpencil-r256.XXXXXX)
@@ -38,3 +48,11 @@ node docs/testing/pen-effect-web/authored-cut/replay.mjs \
 ## Worker verification
 
 Rustfmt and whitespace, line-cap and JS module/syntax checks passed. The Node bridge and texture suite passed 24 tests with one pre-existing skip. `node docs/testing/r225-web-sdf/check.mjs --pen-effect` passed on vendored CanvasKit in Chrome WebGL 2 via Apple M5 Pro Metal at DPR 1 and 2. Both lanes preserved padded `[136,80,119,255]`, shifted `[136,80,119,255]`, and clipped `[64,128,191,255]` probes, checked both signed derivative directions and passed context-loss rejection. That is direct evidence for the reused Web ports, not execution of the new Rust Play binding. No Rust/Wasm build or mounted product replay was run in the child worktree.
+
+## Integration
+
+The new Rust Play regression passed in Chrome 158 on Apple Metal WebGL 2.
+It verified both raw painter densities, the inset stage, clip restoration
+and the bare negative. The guarded file-bound product replay also passed on
+both display DPRs. Slide, routed Web Fade, deck and framed device Play are
+not part of this result.

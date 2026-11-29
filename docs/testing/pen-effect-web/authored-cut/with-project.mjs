@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {once} from 'node:events';
-import {copyFile, mkdir, mkdtemp, readFile, rm} from 'node:fs/promises';
+import {copyFile, mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {createInterface} from 'node:readline';
@@ -11,17 +11,13 @@ import {setTimeout as delay} from 'node:timers/promises';
 
 export const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
-export async function withAuthoredProject(server, pkg, use) {
+export async function withManagedProject(server, pkg, use, prepare) {
   const root = await mkdtemp(join(tmpdir(), 'openpencil-authored-cut-'));
   const project = join(root, 'project'), profile = join(root, 'profile');
-  const file = join(project, 'reference.pen');
-  const sources = ['prepare.glsl', 'read-cut.glsl'];
   let child, closed, lines;
   try {
     await mkdir(project);
-    for (const name of ['reference.pen', ...sources]) {
-      await copyFile(new URL(name, import.meta.url), join(project, name));
-    }
+    const {file, ...extra} = await prepare(project);
     child = spawn(resolve(server), ['--serve-web', '--managed', '--host', '127.0.0.1', '--port', '0',
       '--file', file, '--config-root', profile], {
       env: {...process.env, OPENPENCIL_DEV_PROFILE_DIR: profile, OPENPENCIL_WEB_BUNDLE_DIR: resolve(pkg),
@@ -37,7 +33,7 @@ export async function withAuthoredProject(server, pkg, use) {
       delay(12_000, null, {ref: false}).then(() => { throw new Error('managed handshake timed out'); }),
     ]);
     assert.ok(port > 0);
-    return await use({base: 'http://127.0.0.1:' + port, file, sources, project});
+    return await use({base: 'http://127.0.0.1:' + port, file, project, ...extra});
   } finally {
     lines?.close();
     if (child?.pid && child.exitCode === null && !child.signalCode) {
@@ -50,6 +46,20 @@ export async function withAuthoredProject(server, pkg, use) {
     }
     await rm(root, {recursive: true, force: true});
   }
+}
+
+export async function withAuthoredProject(server, pkg, use, cutSource) {
+  return withManagedProject(server, pkg, use, async project => {
+    const sources = ['prepare.glsl', 'read-cut.glsl'];
+    for (const name of ['reference.pen', ...sources]) {
+      await copyFile(new URL(name, import.meta.url), join(project, name));
+    }
+    if (cutSource) {
+      const cut = join(project, 'read-cut.glsl');
+      await writeFile(cut, cutSource(await readFile(cut, 'utf8')));
+    }
+    return {file:join(project,'reference.pen'), sources};
+  });
 }
 
 export async function pullAuthoredDocument({base, project, sources}) {

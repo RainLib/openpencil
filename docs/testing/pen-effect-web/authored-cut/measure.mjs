@@ -7,7 +7,10 @@ export function measureAuthoredCut(base64) {
   const png = screenPng(base64);
   function landmark(expected) {
     let nx = 0, ny = 0, count = 0;
-    for (let y = 110; y < png.height - 40; y++) {
+    // The editor's first marker sits at about 72 CSS px at DPR 1.
+    // These two fixture colours are unique, so do not discard top rows
+    // with a fixed pixel cutoff borrowed from the original DPR 2 replay.
+    for (let y = 0; y < png.height; y++) {
       for (let x = 0; x < png.width; x++) {
         const rgb = png.pixel(x, y);
         if (!near(rgb, expected)) continue;
@@ -16,7 +19,7 @@ export function measureAuthoredCut(base64) {
         count++;
       }
     }
-    assert.ok(count > 40, 'exact authored landmark missing: ' + expected);
+    assert.ok(count > 9, 'exact authored landmark missing: ' + expected);
     return [nx / count, ny / count];
   }
   const first = landmark([250, 219, 30]);
@@ -36,9 +39,9 @@ export function measureAuthoredCut(base64) {
   return {raster: [png.width, png.height], devicePixelsPerDocumentUnit: [sx, sy], samples};
 }
 
-export function assertAuthoredCut({samples}) {
+export function assertAuthoredCut({samples}, green = 51) {
   for (const name of ['padded', 'inside']) {
-    assert.ok(near(samples[name], [255, 51, 191]), name + ' must sample the earlier green cut: ' + samples[name]);
+    assert.ok(near(samples[name], [255, green, 191]), name + ' must sample the earlier cut and expected extent: ' + samples[name]);
   }
   for (const name of ['emptyLeft', 'emptyAbove']) {
     assert.ok(near(samples[name], [16, 21, 35]), name + ' must retain the original canvas: ' + samples[name]);

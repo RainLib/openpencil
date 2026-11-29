@@ -9,7 +9,7 @@ use op_editor_ui::layout_scene::{NodeKind, SceneFillLayer, SceneNode};
 use op_editor_ui::widgets::{canvas_viewport_paint::paint_node, PaintCx};
 use op_editor_ui::{Color, ImageBlendMode, Point2D, Rect};
 use op_pen_loader::payload::{PenShaderStage, ShaderPayload};
-use op_preview_core::canvas_stage::PlayCanvasSceneTarget;
+use op_preview_core::PlayCanvasSceneTarget;
 use wasm_bindgen_test::wasm_bindgen_test;
 use web_sys::HtmlCanvasElement;
 

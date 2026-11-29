@@ -1,7 +1,7 @@
 //! Bind the mounted CanvasKit frame to the ordinary Play scene, not its chrome.
 
 use op_editor_ui::RenderBackend;
-use op_preview_core::canvas_stage::PlayCanvasSceneTarget;
+use op_preview_core::PlayCanvasSceneTarget;
 
 use super::{paint_editor_canvas_with_pen, CanvasKitBackend};
 use crate::{bundled_library::Mode, widget_host::WidgetHost};

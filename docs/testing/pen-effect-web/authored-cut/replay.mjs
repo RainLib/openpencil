@@ -16,6 +16,19 @@ const pkg = resolve(pkgArg), server = resolve(serverArg), out = resolve(outArg);
 const editorHash = digest(await readFile(join(pkg, 'op_host_web_bg.wasm')));
 await mkdir(out, {recursive: true});
 
+// The old fallback can match the original pink color in an unguarded
+// shader. Encode the actual virtual Object extent in the green channel.
+function playCut(source) {
+  return source.replace('gl_FragColor = vec4(throughPrior, 0.2, 0.75, src.a);', `
+    ivec2 extent = textureSize(previousCut, 0);
+    float mark = extent.x == 32 && extent.y == 22 ? 0.5
+      : extent.x == 64 && extent.y == 44 ? 0.2
+      : extent.x == 128 && extent.y == 88 ? 1.0 : 0.0;
+    if (viewportSize.x != 64.0 || viewportSize.y != 44.0) { mark = 0.0; }
+    gl_FragColor = vec4(throughPrior, mark, 0.75, src.a);
+  `);
+}
+
 async function playAtNonUnitZoom(browser, dpr) {
   const isPlaying = () => browser.js(`Boolean(document.querySelector('[aria-label="Exit preview"]'))`);
   const capture = async () => {
@@ -29,20 +42,24 @@ async function playAtNonUnitZoom(browser, dpr) {
   await browser.key('Enter', 'Enter', 2); // Ctrl+Enter, the normal Play shortcut.
   await until(isPlaying, 'ordinary Play controls');
   await browser.click([width / 2 + 72, 22]); // Canvas segment of the device switcher.
-  const before = await until(capture, 'Canvas landmarks');
-  await browser.cdp('Input.dispatchMouseEvent', {
-    type: 'mouseWheel', x: width / 2, y: height / 2, deltaX: 0, deltaY: 150,
-  });
-  const after = await until(async () => {
-    const frame = await capture();
-    return frame && zoom(frame) < 0.90 * zoom(before) && Math.abs(zoom(frame) - 1) > 0.04
-      ? frame : null;
-  }, 'Canvas camera changed to non-unit zoom');
+  let after = await until(capture, 'Canvas landmarks');
+  for (let i = 0; i < 8 && zoom(after) >= 0.48; ++i) {
+    const before = zoom(after);
+    await browser.cdp('Input.dispatchMouseEvent', {
+      type: 'mouseWheel', x: width / 2, y: height / 2, deltaX: 0, deltaY: 110,
+    });
+    after = await until(async () => {
+      const frame = await capture();
+      return frame && zoom(frame) < before - 0.025 ? frame : null;
+    }, 'Canvas camera zoom changed');
+  }
+  assert.ok(zoom(after) > 0.30 && zoom(after) < 0.48, 'Play reached half-density zoom');
   await writeFile(join(out, `web-canvas-play-${dpr}x.png`), Buffer.from(after.png, 'base64'));
   await writeFile(join(out, `web-canvas-play-${dpr}x.json`), JSON.stringify({
     editorHash, dpr, zoom: zoom(after), ...after.measured,
   }, null, 2) + '\n');
-  assertAuthoredCut(after.measured);
+  // The mounted product uses a 2× painter floor even on the 1× display.
+  assertAuthoredCut(after.measured, 51);
   await browser.key('Escape');
   await until(async () => !(await isPlaying()), 'Play exit to the editor');
   return (await until(capture, 'restored editor landmarks')).measured;
@@ -70,10 +87,11 @@ await withAuthoredProject(server, pkg, async project => {
         try { measured = measureAuthoredCut(image); return measured; }
         catch { return false; }
       }, 'both authored landmarks painted', 10_000);
-      assertAuthoredCut(measured);
+      const editorGreen = canvasPlay ? 255 : 51;
+      assertAuthoredCut(measured, editorGreen);
       if (canvasPlay) {
         const restored = await playAtNonUnitZoom(browser, dpr);
-        assertAuthoredCut(restored);
+        assertAuthoredCut(restored, editorGreen);
         for (const [i, scale] of restored.devicePixelsPerDocumentUnit.entries()) {
           assert.ok(Math.abs(scale - measured.devicePixelsPerDocumentUnit[i]) < 0.02,
             'Play must not change the editor camera zoom');
@@ -87,7 +105,7 @@ await withAuthoredProject(server, pkg, async project => {
     }
     guard.result();
   });
-});
+}, canvasPlay ? playCut : undefined);
 console.log(canvasPlay
   ? 'Mounted Canvas Play displayed both authored cuts and padded output at a changed zoom and DPR 1/2.'
   : 'Actual file-bound .pen materialized both shader siblings and displayed the padded earlier cut.');

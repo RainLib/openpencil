@@ -15,7 +15,11 @@ The stage background, switchers and controls remain outside the scopes. The acti
 
 ## Fixed-target verification
 
-Run in the integration checkout using its existing target. The worker checked Rust formatting, Git whitespace, fixture JSON and the geometry/clock model, but did not invoke Cargo or launch a window.
+Run in the integration checkout using its existing target. The macOS raster
+regression and the three shared routed-clock tests passed. The host test uses
+the visible button's authored location within the mounted board and does not
+depend on a private preview-core test accessor. An OS-level window click
+session remains separate from this deterministic raster verification.
 
 ```sh
 bash scripts/cargo-local-verify.sh test --locked -p op-host-native --features gl-host --lib native_pen_routed_fade -- --nocapture
