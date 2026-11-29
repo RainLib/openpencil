@@ -43,7 +43,7 @@ bash scripts/cargo-local-verify.sh test --locked -p op-editor-ui rect_dash_fit::
 ```
 
 The integrated loader, linked override and editor fitter checks passed 3, 1
-and 8 tests. The production Native Skia painter, the staged live CanvasKit
+and 8 tests. The production Native Skia painter, the optimized CanvasKit
 editor and Chromium loading the actual vector export each matched all
 800, 916 and 820 sampled straight-edge device pixels across the three
 poses at 2×. The live browser also dragged the 137 × 91 rectangle to

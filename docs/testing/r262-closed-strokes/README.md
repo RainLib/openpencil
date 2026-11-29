@@ -92,12 +92,19 @@ misses the 64 reference pixels at the lower-left corner. Compound
 EvenOdd clipping and one half-alpha composite over overlapping caps
 and stem are covered in the same Rust integration tests.
 
-The staged browser candidate was exercised with real canvas clicks and
-Inspector Cap and Position menus, then Undo, Redo and a file-bound Save.
-The browser harness also checks native .pen rectangle resizing and
-cold reopening, and separately rasterizes the actual vector exports in
-Chromium. These are measured stroke lanes, not acceptance of all Pen
-stroke styles, multiple stroke paints or platform UI.
+The optimized 1440 × 960 CanvasKit candidate at 2× was exercised with
+real canvas clicks and Inspector Cap and Position menus, then Undo, Redo,
+file-bound Save and a new process reopening the saved work. Seven
+closed-stroke poses matched every exact-colour pixel. Round Outside
+missed 17 and Square Outside missed 64, localized at the corners.
+Chromium loading the actual exported vectors also had 69 missing
+Round Center pixels. The other differences are recorded explicitly.
+The same optimized candidate passed the separate built-in component
+library and Canvas Play at both 1× and 2×. Its editor Wasm was
+6,285,559 bytes gzip, under the unchanged 6 MiB gate by 5,897 bytes,
+with zero env imports in both modules. These are measured stroke lanes,
+not acceptance of all Pen stroke styles, multiple stroke paints or
+platform UI. [Optimized product receipt](product-receipt.json)
 
 ## Reproduce
 

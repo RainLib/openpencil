@@ -244,11 +244,13 @@ await withManagedProject(server,pkg,({base,file})=>withChrome(async b=>{
     await byId(b,2059);
     await b.key('Escape');
     await until(async()=>!(await nodes(b)).some(n=>n.id==='2059'),'Escape closed the Style menu');
-    receipt.checks.menuEscape={closed:true,clearedSelection:
-      !JSON.stringify(await pull(base,'selection')).includes(JSON.stringify(id))};
-    if (process.env.OPENPENCIL_REQUIRE_STROKE_ESCAPE_CLEAR==='1') {
-      assert(receipt.checks.menuEscape.clearedSelection,'Escape also clears the open Path selection');
-    }
+    const clearedSelection=async()=>!JSON.stringify(await pull(base,'selection')).includes(JSON.stringify(id));
+    receipt.checks.menuEscape={
+      closed:true,
+      clearedSelection:process.env.OPENPENCIL_REQUIRE_STROKE_ESCAPE_CLEAR==='1'
+        ? await until(clearedSelection,'Escape clears the Path selection and syncs to the daemon',5500)
+        : await clearedSelection(),
+    };
     assert.deepEqual(await readStroke(),expected.dash);
     await inspect();
 
