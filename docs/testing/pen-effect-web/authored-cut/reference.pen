@@ -1,0 +1,65 @@
+{
+  "version": "2.26",
+  "children": [
+    {
+      "type": "frame",
+      "id": "board",
+      "name": "Authored Pen Effect cuts",
+      "x": 0,
+      "y": 0,
+      "width": 420,
+      "height": 280,
+      "layout": "none",
+      "fill": "#101523",
+      "children": [
+        {
+          "type": "frame",
+          "id": "cut",
+          "name": "Two ordered Object cuts",
+          "x": 100,
+          "y": 100,
+          "width": 64,
+          "height": 44,
+          "layout": "none",
+          "clipContent": false,
+          "effect": [
+            {"type": "shader", "url": "./prepare.glsl"},
+            {"type": "shader", "url": "./read-cut.glsl"}
+          ],
+          "children": [
+            {
+              "type": "rectangle",
+              "id": "ink",
+              "name": "Red ink overflowing the receiving frame",
+              "x": -18,
+              "y": 12,
+              "width": 38,
+              "height": 24,
+              "fill": "#F12119"
+            }
+          ]
+        },
+        {
+          "type": "rectangle",
+          "id": "landmark-start",
+          "name": "Start landmark",
+          "x": 14,
+          "y": 14,
+          "width": 12,
+          "height": 12,
+          "fill": "#FADB1E"
+        },
+        {
+          "type": "rectangle",
+          "id": "landmark-end",
+          "name": "End landmark",
+          "x": 394,
+          "y": 254,
+          "width": 12,
+          "height": 12,
+          "fill": "#1ED8FA"
+        }
+      ]
+    }
+  ]
+}

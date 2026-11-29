@@ -21,4 +21,14 @@ bash scripts/cargo-local-verify.sh test --locked -p op-editor-ui --lib pen_effec
 
 The worker ran a temporary `rustc --test` harness against read-only integration dependency archives. All five Effect raster tests, the CGL/Ganesh test on Apple M5 Pro, four existing Fill tests and seven existing SDF raster tests passed. No Cargo build or full desktop session ran in the child worktree.
 
-The [R222 observations](pen-sdf-reference-r222.md#evidence-and-replay) informed the slot tiling and replay, but this slice does not implement a whole-document lower-scene re-render outside available color targets. Authored mip preference is not carried by the current shared draw descriptor. No signed-field or content image is retained between frames. Native effect-stack/binding tests do not constitute desktop UI, real user content, mask, Play, export, Web, or Pen pixel-parity evidence.
+Integration `6efb1fd20` was built and checked with the existing Cargo
+target. The native run passed five Effect raster cases, one real Apple
+M5 Pro Ganesh case, four Fill regressions and eight ordinary SDF tests
+(four other opt-in cases). The desktop executable opened a separate
+[authored Pen project](pen-effect-web/authored-cut/reference.pen) from
+disk. Its two relative GLSL sources reached the normal editor painter.
+The real canvas had the same magenta pixel outside and inside the
+receiving frame, with the background intact where the Object was empty.
+The screenshot was converted from Display P3 to sRGB before comparison.
+
+The [R222 observations](pen-sdf-reference-r222.md#evidence-and-replay) informed the slot tiling and replay, but this slice does not implement a whole-document lower-scene re-render outside available color targets. Authored mip preference is not carried by the current shared draw descriptor. No signed-field or content image is retained between frames. The normal editor screenshot and the [separate Web replay](pen-effect-web/README.md#same-authored-file-in-both-editors) are for this synthetic file only. They do not establish arbitrary user content, masks, Play, export, or full Pen pixel parity.

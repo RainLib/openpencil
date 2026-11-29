@@ -117,3 +117,59 @@ lanes, final clipping and opacity. Recheck
 after integrating. The Rust/Wasm suite and size gate were not run here.
 The hardware result is for the JS editor bridge, not the mounted Wasm
 editor binary or other GPU drivers.
+
+## Integrated Rust/Wasm replay
+
+`289a8fa10` plus `f467b6415` passed both browser fixtures above in
+HeadlessChrome 158 using ANGLE Metal on Apple M5 Pro. Each Rust fixture
+exercised both DPR 1 and 2. The CanvasKit source Effect and Fill routes
+also passed in disposable Chrome. The local Node suites finished 10
+current cases with one optional historical comparison skipped. The
+Wasm fixtures call the real scene painter, while still projecting the
+generated children explicitly without opening normal document admission.
+
+## Same authored file in both editors
+
+[The `.pen` fixture](authored-cut/reference.pen) uses two neighboring GLSL
+files and no generated input. The red child extends 18 design units outside a
+non-clipping frame. The [first effect](authored-cut/prepare.glsl) turns the
+child green. The [second effect](authored-cut/read-cut.glsl) can turn it
+magenta only by sampling the green earlier output. Both stages use the normal
+file-bound `@content` binding. The Web replay asserts that `/api/mcp/document`
+materializes both original sources, that the browser receives the exact
+candidate Wasm, and that no remote asset is requested. The desktop capture
+is from the ordinary Skia editor window and was converted from Display P3
+to sRGB before sampling. The frame position is independently recovered from
+two landmarks on each host. This is a paint comparison, not a comparison of
+opening cameras or a screenshot of Pen.
+
+| Document probe | macOS Skia | Chrome WebGL2 |
+| --- | --- | --- |
+| Outside the receiving frame, over the original child | 255/50/191 | 255/51/191 |
+| Inside the frame, over the original child | 255/50/191 | 255/51/191 |
+| Two points with no child coverage | 16/21/35 | 16/21/35 |
+
+See the [native screenshot](authored-cut/native-editor.png) and
+[receipt](authored-cut/native-receipt.json), and the
+[Web screenshot](authored-cut/web-editor.png) and
+[receipt](authored-cut/web-receipt.json). The local sibling-source/reopen
+test, 11 GLSL compiler tests and seven projection tests also passed.
+
+## Optimized candidate
+
+The regular production gate on the fixed `target/web-package-build`
+passed at 6,224,097 gzip bytes for the editor, with 67,359 bytes of headroom
+under the unchanged 6 MiB limit. Both Wasm modules have zero `env.*` imports.
+Figma preparation separately accounts for 382,625 Wasm and 5,147 JS gzip
+bytes. The authored-file replay above used this optimized candidate and the
+[companion boot replay](authored-cut/web-package-boot.json) verified editor
+mount with the companion response held. Neither stable preview was switched.
+
+```sh
+node docs/testing/pen-effect-web/authored-cut/replay.mjs \
+  target/web-package-build target/debug/op-host-web-server \
+  target/pen-alignment-workspace/authored-cut
+```
+
+This fixture does not enable SDF in normal saved files, expose its authoring
+or Gallery flow, or verify Play, export, other platforms or arbitrary GLSL.
