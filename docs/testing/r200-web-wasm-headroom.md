@@ -11,7 +11,8 @@ the unchanged 6,291,456-byte limit. The margin was 5,412 bytes.
   code. The build script uses the same Rust literals as the desktop lookup,
   with no extra dependency or checked-in generated catalog. All 2,352 keys,
   values (including newlines and placeholders), and exact-match semantics are
-  retained. Lookup borrows from the static text without allocating or waiting.
+  retained. The final integration includes 2,373 keys across all 15 catalogs.
+  Lookup borrows from the static text without allocating or waiting.
 - In the R197 bindgen artifact, a 79,406-byte function body (27,022 bytes in
   isolation with gzip level 6) referenced the bulk of the English table's
   value literals across all four shards. The four source files total 181,479
@@ -62,6 +63,25 @@ variable faces, unsorted table directories and malformed duplicate records.
 The last command measures the real converged production Wasm and checks the
 existing JS import/asset packaging. Record the new gzip and margin from that
 output, not the stand-alone measurements above.
+
+| Converged production candidate | Wasm gzip bytes | Margin to the same gate | `env.*` imports |
+| --- | ---: | ---: | ---: |
+| R197 baseline | 6,286,044 | 5,412 | 0 |
+| R199 source authoring and R200 together | 6,274,343 | 17,113 | 0 |
+| R201 controls and shared host integration | 6,285,894 | 5,562 | 0 |
+
+The measured release with all the new authoring controls is 150 bytes
+smaller than R197. The R199/R200 row is an integrated figure, not a claim
+that either optimization saved that amount alone. Native and packed English
+lookup, optional font tables, the full catalog checker, and the 8 exporter
+tests passed. In three actual Chrome boots on the final package, English
+showed Components and Libraries without a catalog request. Explicit
+and default Chinese loaded one catalog each before first exposing 组件 and
+组件库. All three actually opened Components and delivered no outbound traffic.
+The R145 Inter regular and bold editor flow also passed at both widths
+with real Save 200, cold reopen and the same 2.79% Skia ink-coverage delta.
+[Locale trace](r200-locale-release.json) · [Font trace](r200-font-release.json) ·
+[Font replay reference](r145-web-font-weight/README.md).
 
 ### Browser replay on the staged bundle
 
