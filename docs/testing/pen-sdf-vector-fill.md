@@ -91,3 +91,9 @@ offline on Node 26.13.0, with zero error on the measured 1×/2× analytic rect
 samples and an SDF distance of −3.171875 in the cutout. This was a kernel
 check, separate from these unrun Rust fixtures. No Cargo builds, host
 launches, or previews were run in this worktree.
+
+The coordinator imported this patch and ran the targeted `op-editor-ui`
+`pen_sdf`, `canvas_viewport_fill_layers`, and `canvas_viewport_text::tests`
+suites. They passed 15, 3 and 20 tests respectively. No production painter
+dispatch or runtime-fidelity gate was enabled. These changes are newer than
+the R234 staged package and were not part of that browser replay.
