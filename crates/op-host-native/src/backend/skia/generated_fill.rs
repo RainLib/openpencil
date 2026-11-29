@@ -1,5 +1,5 @@
-//! Checked binding for the generated Fill port, separate from the
-//! permissive uniform defaults used by ordinary textures and effects.
+//! Checked child and extent binding for the native Pen ports, separate
+//! from the permissive defaults used by ordinary textures and effects.
 
 use super::{runtime_uniforms, NativeBackend};
 use skia_safe::runtime_effect::{uniform::Type, ChildPtr, ChildType};
@@ -7,6 +7,23 @@ use skia_safe::{Matrix, Shader};
 
 impl NativeBackend {
     pub(in crate::backend) fn build_generated_fill_shader(
+        &mut self,
+        sksl: &str,
+        uniforms: &[(&str, &[f32])],
+        children: Vec<(&str, ChildPtr)>,
+        extents: &[(&str, [f32; 2])],
+        local: &Matrix,
+    ) -> Option<Shader> {
+        if extents
+            .iter()
+            .any(|(_, size)| size.iter().any(|v| *v <= 0.0))
+        {
+            return None;
+        }
+        self.build_checked_pen_shader(sksl, uniforms, children, extents, local)
+    }
+
+    pub(in crate::backend) fn build_checked_pen_shader(
         &mut self,
         sksl: &str,
         uniforms: &[(&str, &[f32])],
@@ -33,7 +50,7 @@ impl NativeBackend {
                 || uniform.is_color()
                 || uniform.size_in_bytes() != std::mem::size_of_val(size)
                 || uniform.offset().checked_add(uniform.size_in_bytes())? > effect.uniform_size()
-                || size.iter().any(|v| !v.is_finite() || *v <= 0.0)
+                || size.iter().any(|v| !v.is_finite() || *v < 0.0)
                 || extents[..i].iter().any(|(existing, _)| existing == name)
             {
                 return None;

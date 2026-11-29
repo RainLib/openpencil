@@ -105,11 +105,11 @@ impl NativeFrameBackend<'_> {
             Rc::new(target)
         };
         {
-            // Actual color captures get their own scope. The mask's
-            // independent source is never an editor Fill target.
+            // Actual color captures rebind the editor Pen scopes. The
+            // mask's independent source is not an editor color target.
             let color = matches!(layer.composite, TextureComposite::Color { .. });
             let mut capture = self.on_compatible_surface(&mut offscreen, Some(target), color);
-            capture.with_generated_fills(|frame| paint(frame));
+            capture.with_inherited_scene_painters(|frame| paint(frame));
             #[cfg(feature = "raster-trace")]
             if let Some(trace_id) = trace_id {
                 crate::raster_trace::canvas(
@@ -171,6 +171,9 @@ impl NativeFrameBackend<'_> {
     }
 
     pub(super) fn note_texture_restore(&mut self) {
+        if let Some(bound) = &self.generated_fill {
+            bound.effect.note_restore(self.canvas.save_count());
+        }
         if let Some(target) = self.texture.as_deref() {
             let mut layers = target.legacy_layers.borrow_mut();
             if layers.last() == Some(&self.canvas.save_count()) {
@@ -409,6 +412,17 @@ impl NativeFrameBackend<'_> {
 }
 
 impl TextureTarget {
+    pub(super) fn detached(surface: &Surface) -> Rc<Self> {
+        Rc::new(Self {
+            surface: RefCell::new(surface.clone()),
+            parent_pixels: None,
+            origin_in_parent: IPoint::new(0, 0),
+            legacy_layers: RefCell::new(Vec::new()),
+            #[cfg(feature = "raster-trace")]
+            trace: None,
+        })
+    }
+
     pub(super) fn snapshot(&self) -> Option<Image> {
         // A Surface snapshot cannot read an outstanding SkCanvas saveLayer.
         // Only sample explicit, owned surfaces, never a lower pending layer.

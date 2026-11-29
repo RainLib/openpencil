@@ -11,6 +11,7 @@
 mod frame_backend;
 mod frame_generated_fill;
 mod frame_offscreen;
+mod frame_pen_effect;
 pub mod frame_pen_sdf;
 mod frame_resources;
 mod frame_texture;

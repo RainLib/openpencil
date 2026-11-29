@@ -107,7 +107,7 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
 
     fn push_mask_source_layer(&mut self, luminance: bool) {
         self.be.rw().push_mask_source_layer(self.canvas, luminance);
-        self.note_non_sampleable_layer();
+        self.note_mask_source_layer();
     }
 
     fn push_blend_layer(&mut self, mode: ImageBlendMode) {
@@ -744,7 +744,7 @@ impl<'a> RenderBackend for NativeFrameBackend<'a> {
     fn resize(&mut self, _width: u32, _height: u32) {}
 
     fn dpi_scale(&self) -> f32 {
-        self.be.read(super::NativeBackend::dpi_scale)
+        self.painter_dpi()
     }
 
     fn measure_text(&mut self, text: &str, font_size: f32) -> f32 {

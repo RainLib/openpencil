@@ -291,3 +291,54 @@ fn native_generated_fill_port_paints_the_editor_ring_in_offscreen_ganesh_gl() {
         Color::from_argb(rgba[i + 3], rgba[i], rgba[i + 1], rgba[i + 2])
     }));
 }
+
+#[test]
+#[ignore = "requires accelerated macOS OpenGL for the shared Pen Effect scene"]
+fn native_pen_effect_shared_scene_in_offscreen_ganesh_gl() {
+    use crate::backend::frame_pen_effect::tests::{
+        assert_fixture, paint_fixture, probes, resources, SIZE,
+    };
+    let _cgl = CurrentCgl::new();
+    let interface = gpu::gl::Interface::new_native().expect("native GL interface");
+    let mut ctx = gpu::direct_contexts::make_gl(interface, None).expect("Ganesh GL context");
+    let info = ImageInfo::new(SIZE, ColorType::RGBA8888, AlphaType::Premul, None);
+    let render = |ctx: &mut gpu::DirectContext, bitmap, scoped| {
+        let mut surface = gpu::surfaces::render_target(
+            ctx,
+            gpu::Budgeted::Yes,
+            &info,
+            0,
+            gpu::SurfaceOrigin::TopLeft,
+            None,
+            false,
+            false,
+        )
+        .expect("active texture-backed surface");
+        paint_fixture(&mut surface, &resources(bitmap), scoped, true);
+        let result = surface.image_snapshot();
+        assert!(result.is_texture_backed());
+        let stride = SIZE.0 as usize * 4;
+        let mut rgba = vec![0_u8; stride * SIZE.1 as usize];
+        assert!(result.read_pixels_with_context(
+            ctx,
+            &info,
+            &mut rgba,
+            stride,
+            (0, 0),
+            CachingHint::Disallow,
+        ));
+        rgba
+    };
+    let pixels = render(&mut ctx, true, true);
+    assert_fixture(
+        probes().map(|(x, y)| {
+            let i = (y as usize * SIZE.0 as usize + x as usize) * 4;
+            Color::from_argb(pixels[i + 3], pixels[i], pixels[i + 1], pixels[i + 2])
+        }),
+        true,
+    );
+    assert_eq!(
+        render(&mut ctx, false, true),
+        render(&mut ctx, false, false)
+    );
+}

@@ -1,4 +1,4 @@
-//! Retained renderer state shared by an opted-in frame and its fill port.
+//! Retained renderer state shared by an opted-in frame and its Pen ports.
 //! Neither this state nor the program caches own a frame surface or image.
 
 use super::{frame_pen_sdf::PenSdfEffects, NativeBackend};
@@ -12,14 +12,14 @@ use std::{
 /// uses the same backend for image installs and all paints between frames.
 pub struct NativeFrameResources {
     pub(super) backend: RefCell<NativeBackend>,
-    pub(super) fill_effects: RefCell<PenSdfEffects>,
+    pub(super) pen_sdf_effects: RefCell<PenSdfEffects>,
 }
 
 impl NativeFrameResources {
     pub fn new(backend: NativeBackend) -> Rc<Self> {
         Rc::new(Self {
             backend: RefCell::new(backend),
-            fill_effects: RefCell::new(PenSdfEffects::default()),
+            pen_sdf_effects: RefCell::new(PenSdfEffects::default()),
         })
     }
 

@@ -2,6 +2,7 @@
 //! independently of the color layer. Only the final draw touches its canvas.
 
 use super::{
+    frame_pen_effect::{EffectTarget, LowerScene},
     frame_resources::{FrameRenderer, NativeFrameResources},
     frame_texture::TextureTarget,
     skia::{set_color_blend, to_sk_rect, to_skia_blend_mode},
@@ -13,6 +14,7 @@ use op_editor_ui::{
         with_typed_generated_fill_painter, FillShaderInput, GeneratedFill, GeneratedFillPainter,
     },
     render_backend::TextureInput,
+    widgets::canvas_viewport_paint::PenEffectScale,
     RenderBackend,
 };
 use skia_safe::{
@@ -27,10 +29,11 @@ use std::{
 pub(super) struct FillTarget {
     // These are safe Skia handles to the surface that owns the scoped
     // frame's Canvas, not pointers derived from its erased Painter.
-    surface: RefCell<Surface>,
-    capture: Option<Rc<TextureTarget>>,
-    resources: Rc<NativeFrameResources>,
-    painting: Cell<bool>,
+    pub(super) surface: RefCell<Surface>,
+    pub(super) capture: Option<Rc<TextureTarget>>,
+    pub(super) resources: Rc<NativeFrameResources>,
+    pub(super) painting: Cell<bool>,
+    pub(super) effect: EffectTarget,
 }
 
 struct RestorePainting<'a>(&'a Cell<bool>, bool);
@@ -46,12 +49,14 @@ impl FillTarget {
         surface: &Surface,
         capture: Option<Rc<TextureTarget>>,
         resources: &Rc<NativeFrameResources>,
+        effect: EffectTarget,
     ) -> Rc<Self> {
         Rc::new(Self {
             surface: RefCell::new(surface.clone()),
             capture,
             resources: Rc::clone(resources),
             painting: Cell::new(false),
+            effect,
         })
     }
 }
@@ -61,7 +66,7 @@ impl<'a> NativeFrameBackend<'a> {
     /// Canvas constructor remains unbound (exports, detached AA, etc.).
     pub fn from_surface(resources: &'a Rc<NativeFrameResources>, surface: &'a mut Surface) -> Self {
         let generated_fill = (surface.image_info().color_type() != ColorType::Unknown)
-            .then(|| FillTarget::bind(surface, None, resources));
+            .then(|| FillTarget::bind(surface, None, resources, EffectTarget::default()));
         Self {
             be: FrameRenderer::Shared(resources),
             canvas: surface.canvas(),
@@ -74,11 +79,17 @@ impl<'a> NativeFrameBackend<'a> {
         &'s mut self,
         surface: &'s mut Surface,
         capture: Option<Rc<TextureTarget>>,
-        allow_generated_fill: bool,
+        color: bool,
     ) -> NativeFrameBackend<'s> {
         let generated_fill = self.generated_fill.as_ref().and_then(|parent| {
-            (allow_generated_fill && parent.painting.get() && compatible(self.canvas, surface))
-                .then(|| FillTarget::bind(surface, capture.clone(), &parent.resources))
+            (color && parent.painting.get() && compatible(self.canvas, surface)).then(|| {
+                FillTarget::bind(
+                    surface,
+                    capture.clone(),
+                    &parent.resources,
+                    parent.effect.child(),
+                )
+            })
         });
         NativeFrameBackend {
             be: self.be.child(),
@@ -94,12 +105,36 @@ impl<'a> NativeFrameBackend<'a> {
         let Some(target) = self.generated_fill.as_ref().map(Rc::clone) else {
             return paint(self);
         };
-        let dpr = self.dpi_scale();
+        let dpr = target.effect.fill_dpr.unwrap_or_else(|| self.dpi_scale());
         if !dpr.is_finite() || dpr <= 0.0 {
             return paint(self);
         }
         let _restore = RestorePainting(&target.painting, target.painting.replace(true));
         with_typed_generated_fill_painter(self, dpr, target.clone(), paint)
+    }
+
+    pub(super) fn effect_source_frame<'s>(
+        target: &'s FillTarget,
+        surface: &'s mut Surface,
+        scale: PenEffectScale,
+        painter_dpi: f32,
+        fill_dpr: f32,
+        lower: Rc<LowerScene>,
+    ) -> NativeFrameBackend<'s> {
+        let capture = TextureTarget::detached(surface);
+        let effect = EffectTarget::detached(scale, painter_dpi, fill_dpr, lower);
+        let generated_fill = Some(FillTarget::bind(
+            surface,
+            Some(capture.clone()),
+            &target.resources,
+            effect,
+        ));
+        NativeFrameBackend {
+            be: FrameRenderer::Shared(&target.resources),
+            canvas: surface.canvas(),
+            texture: Some(capture),
+            generated_fill,
+        }
     }
 }
 
@@ -111,7 +146,7 @@ impl GeneratedFillPainter for FillTarget {
         let (Ok(mut surface), Ok(mut backend), Ok(mut effects)) = (
             self.surface.try_borrow_mut(),
             self.resources.backend.try_borrow_mut(),
-            self.resources.fill_effects.try_borrow_mut(),
+            self.resources.pen_sdf_effects.try_borrow_mut(),
         ) else {
             return false;
         };
@@ -286,7 +321,7 @@ impl FillTarget {
     }
 }
 
-fn texture_context_matches(_canvas: &Canvas, image: &Image) -> bool {
+pub(super) fn texture_context_matches(_canvas: &Canvas, image: &Image) -> bool {
     if !image.is_texture_backed() {
         return true;
     }
@@ -300,7 +335,7 @@ fn texture_context_matches(_canvas: &Canvas, image: &Image) -> bool {
     false
 }
 
-fn compatible(_parent: &Canvas, child: &Surface) -> bool {
+pub(super) fn compatible(_parent: &Canvas, child: &Surface) -> bool {
     if child.image_info().color_type() == ColorType::Unknown {
         return false;
     }

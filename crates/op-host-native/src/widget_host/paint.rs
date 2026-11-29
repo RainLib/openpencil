@@ -206,7 +206,10 @@ impl WidgetHostNative {
             self.now_ms,
         );
         if canvas_w > 0.0 && canvas_h > 0.0 {
-            frame.with_generated_fills(|frame| {
+            let zoom = return_camera
+                .as_ref()
+                .map_or(self.editor_state.viewport.zoom, |c| c.zoom);
+            frame.with_editor_scene_painters(zoom, |frame| {
                 if return_camera.is_none() && self.serve_canvas_from_pan_cache(frame, canvas_rect) {
                     self.degraded_canvas_on_screen =
                         self.pan_cache.as_ref().is_none_or(|c| !c.sharp);

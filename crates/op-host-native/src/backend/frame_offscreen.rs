@@ -81,7 +81,7 @@ impl<'a> NativeFrameBackend<'a> {
         // Only editor pan captures run while the parent scene port is
         // entered. Thumbnail and other bare-canvas callers stay unbound.
         let mut sub = self.on_compatible_surface(surface, None, true);
-        sub.with_generated_fills(f);
+        sub.with_inherited_scene_painters(f);
         sub.canvas.restore_to_count(save);
     }
 
