@@ -79,6 +79,42 @@ download/memory cost compared with an editor that never prepares an
 importer. It does not prove the Figma user downloads fewer bytes in total.
 The size attribution model is not a measurement of the optimized candidate.
 
+## Original-profile coordinator build
+
+The R234 candidate ran from the existing `target/` and
+`target/web-package-build`, with Binaryen 123 and the unmodified
+6,291,456-byte editor limit. The optimized editor Wasm was 6,194,683 gzip
+bytes, leaving 96,773 bytes. The earlier R233 candidate was 6,375,438 gzip
+bytes. R234 also includes the R232 scene projection, so the difference
+between these two candidates is not a controlled Figma-only measurement.
+
+The same gate measured 382,785 gzip bytes for the companion Wasm and
+5,143 for the glue. The three measured files total 6,582,611 gzip bytes.
+This is additional background preparation, not actual transfer or a
+smaller total download. Both Wasm modules have zero `env.*` imports.
+The editor SHA-256 is
+`254c383f47343ac9083e62d0c2a84a88ba4921a98f195931ddaaefdcb273c1e0`
+and the companion SHA-256 is
+`271a2f34055d53fba5e2ebc4c6052af5060bdf192aea5e3bd4ce5ba740d97cc7`.
+The independent `verify` command accepted that matched staged package.
+These measurements alone do not authorize replacing the stable preview.
+
+The same pair passed the 40% [editable workspace](r228-workspace-fidelity/README.md),
+two-width [linked-library](r220-linked-web/README.md) and two-width
+[prototype](r221-prototype-link/README.md) replays. Native tests passed for
+the direct converter fixture, companion, isolated Worker contract and Web
+editor Figma adapters (1, 6, 7 and 11 tests respectively).
+
+A disposable Chrome probe held the companion Wasm request open. The
+editor mounted at 1100 × 760 before the response. After release, preparation
+reported 1,119,427 bytes and zero main-thread or Worker instances before
+first use. This checks the boot dependency, not first-paint latency or
+conversion success. [Same-pair receipt](r234-figma-candidate.json).
+
+```sh
+node docs/testing/figma-companion-boot.mjs "$EXISTING_PKG" "$WEB_SERVER" "$EXISTING_EVIDENCE_DIR"
+```
+
 ## Disposable browser checks
 
 Use a new loopback instance/profile and only the fixture or a disposable

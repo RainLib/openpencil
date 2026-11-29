@@ -27,7 +27,11 @@ fn raw_figma_file_goes_to_an_isolated_module_worker() {
 
 #[test]
 fn indexeddb_commit_marker_is_written_after_pages_and_complete_document() {
-    let js = source("figma_temp_worker.js");
+    let module = source("figma_temp_worker.js");
+    let (_, worker) = module
+        .split_once("function workerSource() {")
+        .expect("isolated Worker source");
+    let (js, _) = worker.split_once("\n`;\n}").expect("end of Worker source");
     let pending_write = js
         .find("await put(db, MANIFESTS_STORE, sessionId, pendingManifest)")
         .expect("pending lease");

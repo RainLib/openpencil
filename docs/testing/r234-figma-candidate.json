@@ -1,0 +1,69 @@
+{
+  "sourceCommit": "66103795d",
+  "artifacts": {
+    "editorWasm": "254c383f47343ac9083e62d0c2a84a88ba4921a98f195931ddaaefdcb273c1e0",
+    "codecWasm": "271a2f34055d53fba5e2ebc4c6052af5060bdf192aea5e3bd4ce5ba740d97cc7",
+    "version": "b8568c6e65e7aeafa8fdeaf378efab0be816da798bf4d608070e4ca200dad7c3",
+    "daemon": "6b7d6ecd7f2ad1834c47eb287c29f86fb28d9d7a62cc17b6e46eb3ae3a6082c1"
+  },
+  "gzipBytes": {
+    "editor": 6194683,
+    "editorLimit": 6291456,
+    "editorRemaining": 96773,
+    "codecWasm": 382785,
+    "codecGlue": 5143,
+    "measuredCombined": 6582611
+  },
+  "bothWasmEnvImports": 0,
+  "nativeTests": {
+    "referenceConverter": 1,
+    "codec": 6,
+    "workerContract": 7,
+    "editorFigma": 11
+  },
+  "chrome": {
+    "mountWhileResponseHeld": {
+      "state": "pending",
+      "preparedWasmBytes": 0,
+      "mainInstances": 0,
+      "workerInstances": 0,
+      "build": "b8568c6e65e7aeafa8fdeaf378efab0be816da798bf4d608070e4ca200dad7c3"
+    },
+    "preparationAfterRelease": {
+      "state": "ready",
+      "preparedWasmBytes": 1119427,
+      "mainInstances": 0,
+      "workerInstances": 0,
+      "build": "b8568c6e65e7aeafa8fdeaf378efab0be816da798bf4d608070e4ca200dad7c3"
+    },
+    "workspaceViewport": [
+      1280,
+      1130,
+      2
+    ],
+    "workspaceZoom": "40%",
+    "linkedLibraryViewports": [
+      [
+        1298,
+        900
+      ],
+      [
+        820,
+        760
+      ]
+    ],
+    "prototypeViewports": [
+      [
+        1100,
+        760,
+        2
+      ],
+      [
+        760,
+        760,
+        2
+      ]
+    ]
+  },
+  "scope": "The same-pair boot and editor regressions passed. This receipt does not cover the new Figma file or clipboard flow or stable promotion."
+}
