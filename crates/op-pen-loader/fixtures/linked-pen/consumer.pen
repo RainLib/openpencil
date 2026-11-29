@@ -1,0 +1,24 @@
+{
+  "version": "2.26",
+  "imports": {"v": "./v.lib.pen", "alt": "kits/alt.lib.pen"},
+  "themes": {"Theme": ["Day", "Night"]},
+  "variables": {
+    "surface": {"type": "color", "value": "#FDF1CA"},
+    "ink": {"type": "color", "value": "#ABCD01"}
+  },
+  "children": [
+    {"type": "page", "id": "review", "name": "Review", "children": [
+      {"type": "frame", "id": "sheet", "width": 420, "height": 180, "layout": "none",
+        "theme": {"v:Theme": "Night", "Theme": "Night"},
+        "children": [
+          {"type": "ref", "id": "v-night", "ref": "v:card", "x": 12, "y": 10, "width": 136,
+            "descendants": {"v:caption": {"content": "Keep my note", "fill": "$ink"}}},
+          {"type": "ref", "id": "alt-card", "ref": "alt:card", "x": 168, "y": 10},
+          {"type": "ref", "id": "v-day", "ref": "v:card", "y": 70, "theme": {"v:Theme": "Day"}},
+          {"type": "frame", "id": "card", "reusable": true, "x": 168, "y": 70,
+            "width": 90, "height": 40, "fill": "$surface"},
+          {"type": "ref", "id": "local-card", "ref": "card", "x": 278, "y": 70}
+        ]}
+    ]}
+  ]
+}

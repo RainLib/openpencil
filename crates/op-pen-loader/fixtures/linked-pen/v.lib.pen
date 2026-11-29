@@ -1,0 +1,22 @@
+{
+  "version": "2.26",
+  "themes": {"Theme": ["Day", "Night"], "Density": ["Regular", "Compact"]},
+  "variables": {
+    "surface": {"type": "color", "value": [
+      {"value": "#DDEEFF"},
+      {"value": "#445566", "theme": {"Theme": "Night"}},
+      {"value": "#112233", "theme": {"Theme": "Night"}}
+    ]},
+    "ink": {"type": "color", "value": "#EEBBAA"},
+    "label-size": {"type": "number", "value": 14}
+  },
+  "children": [
+    {"type": "page", "id": "swatches", "name": "Swatches", "children": [
+      {"type": "frame", "id": "card", "reusable": true, "x": 540, "y": 920,
+        "width": 112, "height": 42, "layout": "vertical", "fill": "$surface", "children": [
+          {"type": "text", "id": "caption", "content": "From the swatch book",
+            "fill": "$ink", "fontSize": "$label-size"}
+        ]}
+    ]}
+  ]
+}

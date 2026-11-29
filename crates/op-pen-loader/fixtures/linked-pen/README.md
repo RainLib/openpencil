@@ -1,0 +1,25 @@
+# R160 linked Pen loader fixture
+
+These are original, asset-free test files. They use the same separation as the official example. The consumer stores aliases, qualified refs, namespaced theme selections and overrides. Each library owns its unqualified component IDs, theme axes and tokens. No Pencil archive or source artwork is included. [Pencil design system example](https://docs.pen.dev/design-systems/build-a-design-system) · [Native Pen file format](https://docs.pen.dev/for-developers/the-pen-format)
+
+The two libraries both define `card`, `caption`, `Theme`, `surface` and `ink`. The consumer has its own `card`, `Theme`, `surface` and `ink`. The integration tests exercise the standard scene adapter with the linked projection and verify distinct fills, qualified theme inheritance, and a retained text and paint override. Editing only the in-memory bytes for `v.lib.pen` changes the inherited fill and font size after reopening the byte-identical consumer. No source page, component definition, or variable is added to the consumer.
+
+## Reuse and verification
+
+Run in the integration worktree with its existing `CARGO_TARGET_DIR`.
+
+```sh
+bash scripts/cargo-local-verify.sh test --locked -p op-pen-loader --no-default-features --test linked_pen
+```
+
+The loader entry point is `op_pen_loader::payload::linked_pen::LinkedPenDocument::parse(consumer_bytes)`. Inspect `imports().declarations()` for exact `(alias, relative_uri)` pairs. Pass only already acquired source bytes as a `BTreeMap<&str, &[u8]>` keyed by **alias** to `project_for_canvas`, along with any transient theme choices. Read `diagnostics` for bad source bindings or unresolved refs and pass `paint_document()` to the existing layout/scene adapter. The paint document has already applied linked theme choices. Do not pass qualified library axes into the normal local variable resolver. Refresh links by supplying updated source bytes and rebuilding the paint projection for that document session.
+
+URI handling is lexical only. Plain downward relative paths and an optional leading `./` are accepted and retained verbatim. Absolute paths, schemes, traversal, backslashes, query/fragment syntax and percent escapes are outside this slice. The core does not join, canonicalize, authorize, read, or fetch anything. The host owns a consumer-relative base, user grants and symlink checks when it chooses how to supply bytes. The working set is capped at 4 MiB per input, 32 declarations, 16 MiB of bound sources and a 32 MiB projection work budget. A linked instance is charged the full size of its source plus generated ID and resolved string bytes. JSON depth is limited by the regular serde parser.
+
+This slice projects one library edge with static reusable source subtrees, direct instance props and partial overrides on qualified descendant IDs. Nested source refs, transitive imports, variants, slot/children replacements, links in local refs' descendant override payloads, source-relative assets and scripts are outside this slice. Unavailable refs in the projected child tree are omitted from paint and reported by instance and target. They are unchanged in the authored bytes. Stale or wrong-alias override keys are reported rather than applied to a same-ID child from another source.
+
+## Remaining host seam
+
+Existing File Open continues through `load_canonical_with_compatibility`. It diagnoses known external refs as `ExternalComponentNotLoaded`, keeps their typed targets and override keys, and the ordinary renderer has no source lookup. The underlying `PenDocument` does not store `imports`, and its `RefNode` cannot retain native direct props such as `width`. The integration test documents both bypasses. This change does not alter typed Save, attach a watcher, or change the desktop/web host paths.
+
+Keep the raw consumer or a lossless authored model separate from the paint document. `authored_bytes()` is only an exact **no-edit** round trip, not a writer for edited links. Future host wiring needs session-scoped sources, invalidation on explicit reload, stable mapping from virtual child IDs to authored override keys, and a save path that retains the consumer's native fields. Never put the paint projection into editor state, undo snapshots, or a saved file. Local kit merge remains a separate, copying operation.

@@ -1,0 +1,319 @@
+//! In-memory projection of linked native Pen libraries. This is separate from
+//! the local design-kit merge and does not change normal File Open/Save.
+
+mod projection;
+mod styles;
+
+use std::collections::BTreeMap;
+use std::fmt;
+
+use jian_ops_schema::{OpsSchemaError, PenDocument};
+use serde::de::{self, MapAccess, Visitor};
+use serde::{Deserialize, Deserializer};
+use serde_json::{Map, Value};
+
+use super::PenDevImportDiagnostic;
+use styles::{StyleScope, Theme};
+
+const MAX_DOCUMENT_BYTES: usize = 4 * 1024 * 1024;
+const MAX_IMPORTS: usize = 32;
+const MAX_BOUND_BYTES: usize = 16 * 1024 * 1024;
+
+/// Exact authored alias-to-relative-URI declarations. URIs are not accessed,
+/// joined, decoded, or normalized by the loader.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct PenImportManifest(BTreeMap<String, String>);
+
+impl PenImportManifest {
+    pub fn declarations(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.0
+            .iter()
+            .map(|(alias, uri)| (alias.as_str(), uri.as_str()))
+    }
+
+    pub fn source(&self, alias: &str) -> Option<&str> {
+        self.0.get(alias).map(String::as_str)
+    }
+}
+
+impl<'de> Deserialize<'de> for PenImportManifest {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct ManifestVisitor;
+
+        impl<'de> Visitor<'de> for ManifestVisitor {
+            type Value = PenImportManifest;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("an object mapping library aliases to relative Pen URIs")
+            }
+
+            fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> Result<Self::Value, M::Error> {
+                let mut imports = BTreeMap::new();
+                while let Some((alias, uri)) = map.next_entry::<String, String>()? {
+                    if imports.len() == MAX_IMPORTS {
+                        return Err(de::Error::custom("too many Pen library declarations"));
+                    }
+                    if !valid_id(&alias) {
+                        return Err(de::Error::custom(format!(
+                            "invalid Pen library alias {alias:?}"
+                        )));
+                    }
+                    if !portable_uri(&uri) {
+                        return Err(de::Error::custom(format!(
+                            "unsupported relative Pen library URI for {alias:?}: {uri:?}"
+                        )));
+                    }
+                    if imports.insert(alias.clone(), uri).is_some() {
+                        return Err(de::Error::custom(format!(
+                            "duplicate Pen library alias {alias:?}"
+                        )));
+                    }
+                }
+                Ok(PenImportManifest(imports))
+            }
+        }
+
+        deserializer.deserialize_map(ManifestVisitor)
+    }
+}
+
+fn valid_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 256
+        && !id.contains([':', '/', '\\'])
+        && !id.chars().any(|ch| ch.is_whitespace() || ch.is_control())
+}
+
+fn portable_uri(uri: &str) -> bool {
+    // Accept a literal downward relative path with optional `./`. Do not
+    // guess at URI decoding, Windows paths, or parent-directory grants.
+    let path = uri.strip_prefix("./").unwrap_or(uri);
+    !path.contains(['\\', ':', '%', '?', '#'])
+        && !path.chars().any(char::is_control)
+        && path
+            .split('/')
+            .all(|part| !part.is_empty() && part.trim() == part && !matches!(part, "." | ".."))
+}
+
+#[derive(Debug, Deserialize)]
+struct PenWire {
+    #[serde(default)]
+    imports: PenImportManifest,
+    #[serde(flatten)]
+    body: Map<String, Value>,
+}
+
+/// An authored Pen file and its import manifest. No canonical typed save
+/// path is implied: the current `PenDocument` has no `imports` field.
+pub struct LinkedPenDocument<'a> {
+    authored: &'a [u8],
+    imports: PenImportManifest,
+    body: Map<String, Value>,
+}
+
+impl<'a> LinkedPenDocument<'a> {
+    /// Read a bounded native Pen 2.x JSON object without resolving any URI.
+    pub fn parse(bytes: &'a [u8]) -> Result<Self, LinkedPenError> {
+        if bytes.len() > MAX_DOCUMENT_BYTES {
+            return Err(LinkedPenError::SizeLimit("one Pen document"));
+        }
+        // The flattened wire struct uses serde_json's normal depth limit.
+        let wire: PenWire = serde_json::from_slice(bytes).map_err(LinkedPenError::Json)?;
+        let body = Value::Object(wire.body);
+        if !super::pen_dev_compat::is_pen_dev_document(&body) {
+            return Err(LinkedPenError::NotNativePen);
+        }
+        let Value::Object(body) = body else {
+            unreachable!()
+        };
+        Ok(Self {
+            authored: bytes,
+            imports: wire.imports,
+            body,
+        })
+    }
+
+    pub fn imports(&self) -> &PenImportManifest {
+        &self.imports
+    }
+
+    /// Exact no-edit round trip, including whitespace, imported links, and
+    /// unrecognized authoring fields. Never serialize the paint projection in
+    /// place of these bytes.
+    pub fn authored_bytes(&self) -> &'a [u8] {
+        self.authored
+    }
+
+    /// Resolve only explicitly supplied bytes, keyed by exact declared alias.
+    /// An undeclared input is ignored. Re-project with updated bytes to refresh
+    /// inheritance. This core neither opens files nor looks up assets.
+    pub fn project_for_canvas(
+        &self,
+        source_bytes: &BTreeMap<&str, &[u8]>,
+        active_theme: &BTreeMap<String, String>,
+    ) -> Result<LinkedPenProjection, LinkedPenError> {
+        let mut diagnostics = Vec::new();
+        let mut sources = BTreeMap::new();
+        let mut bound_bytes = 0;
+        for (alias, uri) in self.imports.declarations() {
+            let Some(bytes) = source_bytes.get(alias).copied() else {
+                diagnostics.push(LinkedPenIssue::MissingSource {
+                    alias: alias.to_owned(),
+                    relative_uri: uri.to_owned(),
+                });
+                continue;
+            };
+            bound_bytes += bytes.len().min(MAX_BOUND_BYTES + 1);
+            if bound_bytes > MAX_BOUND_BYTES {
+                return Err(LinkedPenError::SizeLimit("total bound library bytes"));
+            }
+            match Source::parse(bytes) {
+                Ok(source) => {
+                    sources.insert(alias, source);
+                }
+                Err(error) => diagnostics.push(LinkedPenIssue::InvalidSource {
+                    alias: alias.to_owned(),
+                    relative_uri: uri.to_owned(),
+                    error: error.to_string(),
+                }),
+            }
+        }
+
+        let consumer_styles = StyleScope::parse(&self.body)?;
+        let mut theme = Theme::new();
+        consumer_styles.add_defaults(None, &mut theme);
+        for (&alias, source) in &sources {
+            source.styles.add_defaults(Some(alias), &mut theme);
+        }
+        theme.extend(
+            active_theme
+                .iter()
+                .map(|(key, value)| (key.clone(), value.clone())),
+        );
+
+        let mut body = self.body.clone();
+        projection::project(
+            &mut body,
+            &self.imports,
+            &sources,
+            &consumer_styles,
+            &theme,
+            &mut diagnostics,
+        )?;
+        let projected_source = serde_json::to_string(&body).map_err(LinkedPenError::Json)?;
+        let mut pen_dev_diagnostics = Vec::new();
+        // The same canonical compatibility pass as ordinary Open, without its
+        // version logging. Both inputs were native Pen, so conversion happens
+        // once on the final layer ordering, including projected instances.
+        let loaded = super::load_str_with_preprocess(&projected_source, |value| {
+            super::normalize_legacy_value(value, &mut pen_dev_diagnostics);
+            super::patch_unsupported_version(value);
+        })
+        .map_err(LinkedPenError::Schema)?;
+
+        Ok(LinkedPenProjection {
+            document: loaded.value,
+            diagnostics,
+            pen_dev_diagnostics,
+            schema_warnings: loaded.warnings,
+        })
+    }
+}
+
+struct Source<'a> {
+    wire: LinkedPenDocument<'a>,
+    styles: StyleScope,
+}
+
+impl<'a> Source<'a> {
+    fn parse(bytes: &'a [u8]) -> Result<Self, LinkedPenError> {
+        let wire = LinkedPenDocument::parse(bytes)?;
+        if !wire.imports.0.is_empty() {
+            return Err(LinkedPenError::TransitiveImports);
+        }
+        let styles = StyleScope::parse(&wire.body)?;
+        Ok(Self { wire, styles })
+    }
+}
+
+/// Transient data for layout/render, separate from the authored consumer.
+pub struct LinkedPenProjection {
+    document: PenDocument,
+    pub diagnostics: Vec<LinkedPenIssue>,
+    pub pen_dev_diagnostics: Vec<PenDevImportDiagnostic>,
+    pub schema_warnings: Vec<jian_ops_schema::LoadWarning>,
+}
+
+impl LinkedPenProjection {
+    /// For the normal scene adapter, never for Save or editor state mutation.
+    pub fn paint_document(&self) -> &PenDocument {
+        &self.document
+    }
+}
+
+#[derive(Debug)]
+pub enum LinkedPenError {
+    Json(serde_json::Error),
+    NotNativePen,
+    SizeLimit(&'static str),
+    InvalidTheme,
+    TransitiveImports,
+    Schema(OpsSchemaError),
+}
+
+impl fmt::Display for LinkedPenError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Json(err) => write!(f, "invalid Pen JSON: {err}"),
+            Self::NotNativePen => f.write_str("expected a native Pen 2.x document"),
+            Self::SizeLimit(scope) => write!(f, "linked Pen size limit exceeded for {scope}"),
+            Self::InvalidTheme => f.write_str("expected a Pen layer theme map of axis to string"),
+            Self::TransitiveImports => {
+                f.write_str("transitive Pen library imports are not supported")
+            }
+            Self::Schema(err) => write!(f, "invalid projected Pen schema: {err}"),
+        }
+    }
+}
+
+impl std::error::Error for LinkedPenError {}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum LinkedPenIssue {
+    MissingSource {
+        alias: String,
+        relative_uri: String,
+    },
+    InvalidSource {
+        alias: String,
+        relative_uri: String,
+        error: String,
+    },
+    UnresolvedReference {
+        instance_id: String,
+        target: String,
+        reason: LinkedReferenceProblem,
+    },
+    UnmatchedOverride {
+        instance_id: String,
+        target: String,
+        key: String,
+    },
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum LinkedReferenceProblem {
+    InvalidTarget,
+    UndeclaredAlias,
+    SourceUnavailable,
+    MissingReusableComponent,
+    AmbiguousComponentId,
+    UnsupportedLayer(String),
+    UnsupportedOverride(String),
+    InvalidLayerId,
+    DuplicatePaintId(String),
+    InvalidTheme,
+    UnresolvedToken(String),
+    UnsupportedProperty(String),
+    ProjectionBudget,
+}
