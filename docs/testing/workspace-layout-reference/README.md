@@ -101,3 +101,22 @@ A real read-only studio is distinct from the editable sample.
 [Pen toolbar evidence](pen-toolbar-mode.md) explains why its controls
 were fewer. [The library-file reference](linked-library-reference.md)
 records where the real external-link workflow still differs.
+
+## R159 drag and save
+
+[Local preview on 4329](http://127.0.0.1:4329/) runs an independent editable
+gallery. The four-diamond Components tab lists the original button, input,
+card, toggle and dialog. A drag displays an actual CanvasKit insertion
+marker, then commits a linked instance at that point. The adjacent
+Libraries tab still opens the built-in and imported kit browser.
+
+The exact served package `dcebf4f0014d0cd867198021b71202874a391bbb86f10782aa9c93f3d46d80a5`
+passed the unchanged 6 MiB release gate at 6,289,503 gzip bytes with no
+`env.*` imports. On the same package the wide and compact workspace,
+comment persistence, linked placement and cold reopen all passed. R161
+desktop-only tabs are not part of this Web preview.
+
+[Placement screenshot](component-drop-target.png) ·
+[Workspace layout receipt](drag-layout-receipt.json) ·
+[Saved instance receipt](drag-assets-receipt.json) ·
+[Drag and asset behavior](../editor-left-assets-r155.md#r159-drag-release).

@@ -7,7 +7,7 @@ use op_editor_core::{
     EditorState, LeftPanelTab, NodeId,
 };
 
-use super::{available, contains, host_canvas_geometry, Panel};
+use super::{available, host_canvas_geometry, Panel};
 use crate::widgets::{
     draw_icon, editor_navigation_host::NavigationHost, editor_state_ext, AlignToolbar, Icon,
 };
@@ -48,6 +48,7 @@ pub fn track_component_placement(
     Some(drag.dragging && point != previous)
 }
 
+#[inline(never)]
 fn drop_center(
     host: &(impl NavigationHost + ?Sized),
     origin: &NodeId,
@@ -55,17 +56,16 @@ fn drop_center(
     (w, h): (f32, f32),
 ) -> Option<Point2D> {
     let (state, _) = host.navigation_cached_scene();
-    let canvas = host_canvas_geometry::usable_canvas_rect(state, w, h);
-    if !contains(canvas, point) {
-        return None;
-    }
     let center = host_canvas_geometry::canvas_doc_point(state, point.x, point.y, w, h)?;
     if !center.x.is_finite()
         || !center.y.is_finite()
         || !state.components.is_document_backed(origin)
         || host.navigation_component_drop_covered(point, w, h)
-        || AlignToolbar::for_canvas_region(canvas, state)
-            .is_some_and(|toolbar| toolbar.rect().contains(point))
+        || AlignToolbar::for_canvas_region(
+            host_canvas_geometry::usable_canvas_rect(state, w, h),
+            state,
+        )
+        .is_some_and(|toolbar| toolbar.rect().contains(point))
         || state
             .editor_ui
             .collab

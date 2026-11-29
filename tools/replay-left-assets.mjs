@@ -10,6 +10,7 @@ import {join, resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {fileURLToPath} from 'node:url';
 import {until, withChrome} from './replay-layer-tree-browser.mjs';
+import {screenPng} from './replay-editor-pixels.mjs';
 import {guardNetwork, localBoot} from '../docs/testing/r118-model-picker/network.mjs';
 import {hashFile, sha} from '../docs/testing/r137-linear-box/model.mjs';
 
@@ -98,7 +99,7 @@ async function mount(browser, base, view) {
 for (const [width, height] of [[1298, 1029], [820, 760]]) {
   const scratch = await mkdtemp(join(tmpdir(), 'op-r155-document-'));
   const file = join(scratch, 'assets.op');
-  let savedRef;
+  let savedRef, aimPixels;
   try {
     await copyFile(fixture, file);
     await withDaemon(file, base => withChrome(async browser => {
@@ -162,8 +163,20 @@ for (const [width, height] of [[1298, 1029], [820, 760]]) {
       await delay(2200);
       assert.deepEqual((await ui.document()).pages, before.pages);
 
+      await stable();
+      const clean = screenPng(await shot());
       await armDrag();
       await capture('component-drop-target');
+      const armed = screenPng(await shot());
+      aimPixels = 0;
+      for (let y = drop[1] * 2 - 22; y <= drop[1] * 2 + 22; y++) {
+        for (let x = drop[0] * 2 - 22; x <= drop[0] * 2 + 22; x++) {
+          if (armed.pixel(x, y).some((value, i) => Math.abs(value - clean.pixel(x, y)[i]) > 25)) {
+            aimPixels++;
+          }
+        }
+      }
+      assert(aimPixels > 70, 'the legal drop has a visible CanvasKit aim marker');
       await up(drop);
       savedRef = await until(async () => refs(await ui.document())[0], 'dropped linked instance');
       assert.equal(savedRef.ref, 'primary-cta');
@@ -216,7 +229,7 @@ for (const [width, height] of [[1298, 1029], [820, 760]]) {
       await ui.selectTab(1013);
       await ui.byName('Insert instance: Button / Primary');
       assert.deepEqual(refs(await ui.document()), [savedRef]);
-      receipts.push({width, height, reopened: savedRef, fileSha: await hashFile(file), savedAndReopened: true});
+      receipts.push({width, height, aimPixels, reopened: savedRef, fileSha: await hashFile(file), savedAndReopened: true});
     }));
   } finally {
     await rm(scratch, {recursive: true, force: true});

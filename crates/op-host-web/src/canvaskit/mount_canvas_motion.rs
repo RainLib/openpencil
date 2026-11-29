@@ -2,8 +2,8 @@
 use super::{inner::CkInner, node_drag_pointer::NodeDragPointer};
 use crate::listener::{add_listener, now_ms_perf, now_unix_secs, Listener};
 use std::{cell::RefCell, rc::Rc};
-use wasm_bindgen::JsValue;
-use web_sys::{EventTarget, MouseEvent};
+use wasm_bindgen::{closure::Closure, JsCast, JsValue};
+use web_sys::{Event, EventTarget, MouseEvent};
 
 pub(super) fn install(
     inner: &Rc<RefCell<CkInner>>,
@@ -82,47 +82,34 @@ pub(super) fn install(
             }
         })?;
     }
-    {
-        let inner = Rc::clone(inner);
-        add_listener::<web_sys::Event, _, _>(win_target, "blur", listeners, move |_| {
-            if let Ok(mut b) = inner.try_borrow_mut() {
-                if b.host.cancel_canvas_gradient_interaction()
-                    | b.host.cancel_move_selection()
-                    | b.host.cancel_scale_gesture()
-                    | b.host.cancel_component_placement()
-                {
-                    crate::repaint_coalescer::request();
-                }
-            }
-        })?;
-    }
-    for (target, event) in [
-        (win_target.clone(), "pointercancel"),
-        (win_target.clone(), "pagehide"),
-    ] {
-        let inner = Rc::clone(inner);
-        add_listener::<web_sys::Event, _, _>(&target, event, listeners, move |_| {
-            cancel_component_placement(&inner);
-        })?;
-    }
-    if let Some(document) = web_sys::window().and_then(|window| window.document()) {
-        let inner = Rc::clone(inner);
-        add_listener::<web_sys::Event, _, _>(
-            &document,
-            "visibilitychange",
-            listeners,
-            move |_| {
-                cancel_component_placement(&inner);
-            },
-        )?;
-    }
-    Ok(())
-}
-
-fn cancel_component_placement(inner: &Rc<RefCell<CkInner>>) {
-    if let Ok(mut b) = inner.try_borrow_mut() {
-        if b.host.cancel_component_placement() {
+    // The same callback owns every browser lifecycle cancellation. A blur
+    // still cancels the existing selection gestures. The other signals
+    // also invalidate a held component without ending unrelated gestures.
+    let inner = Rc::clone(inner);
+    let closure: Closure<dyn FnMut(JsValue)> = Closure::new(move |raw: JsValue| {
+        let Ok(mut b) = inner.try_borrow_mut() else {
+            return;
+        };
+        let mut repaint = b.host.cancel_component_placement();
+        if raw
+            .dyn_ref::<Event>()
+            .is_some_and(|event| event.type_() == "blur")
+        {
+            repaint |= b.host.cancel_canvas_gradient_interaction()
+                | b.host.cancel_move_selection()
+                | b.host.cancel_scale_gesture();
+        }
+        if repaint {
             crate::repaint_coalescer::request();
         }
+    });
+    let callback = closure.as_ref().unchecked_ref();
+    for event in ["blur", "pointercancel", "pagehide"] {
+        win_target.add_event_listener_with_callback(event, callback)?;
     }
+    if let Some(document) = web_sys::window().and_then(|window| window.document()) {
+        document.add_event_listener_with_callback("visibilitychange", callback)?;
+    }
+    listeners.push(Listener { closure });
+    Ok(())
 }
