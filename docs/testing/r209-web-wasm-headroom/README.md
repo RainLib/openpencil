@@ -99,3 +99,16 @@ editor select the instance, open Code, select HTML, then go offline. Click
 `views/raw.json`, `views/sanitized.json`, and any image entry with the
 baseline ZIP. Click **Generate** and save the generated HTML, confirming the
 referenced component resolves and the output opens without a service.
+
+## Integrated release result
+
+The prior candidate with the Image and color changes was 6,312,407 gzip
+bytes. With the shared encoder the same unchanged gate recorded 6,290,576
+bytes, 880 bytes below its 6,291,456-byte cap, with zero `env.*` imports.
+The second candidate also stages the catalogue index, which is not inside
+the Wasm. The served Wasm SHA-256 is
+`3e175069456da908544c42c3ebca3103ff7661c97575045d1a7a0ffa51cdfda7`.
+The four focused Rust suites passed 13 tests. A real managed browser opened
+the >2 MiB file, pushed it to the daemon, then returned a 2,120,340-byte
+uncapped VS Code backup with the network disconnected. The document text
+and editor metadata round-tripped. [Browser receipt](release-receipt.json).

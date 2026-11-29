@@ -1,0 +1,11 @@
+{
+  "packageSha256": "3e175069456da908544c42c3ebca3103ff7661c97575045d1a7a0ffa51cdfda7",
+  "offlineSnapshotBytes": 2120340,
+  "verified": [
+    "managed open",
+    "uncapped push",
+    "offline VS Code backup",
+    "editorMeta round-trip"
+  ],
+  "blocked": []
+}

@@ -1,5 +1,8 @@
 // Exercise the shipped CanvasKit editor with a disposable authored file and PNG.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -9,8 +12,8 @@ import { screenPng } from '../../../tools/replay-editor-pixels.mjs';
 import { get, withDaemon } from '../r60-slides-rail/harness.mjs';
 import { guardNetwork, localBoot } from '../r118-model-picker/network.mjs';
 
-const [outArg, bundleArg, daemonArg] = process.argv.slice(2);
-assert(outArg && bundleArg && daemonArg, 'Usage: node replay.mjs OUTPUT EXISTING_BUNDLE EXISTING_SERVER');
+const [outArg, bundleArg, daemonArg, desktopArg] = process.argv.slice(2);
+assert(outArg && bundleArg && daemonArg, 'Usage: node replay.mjs OUTPUT EXISTING_BUNDLE EXISTING_SERVER [EXISTING_DESKTOP]');
 const out = resolve(outArg), bundle = await realpath(bundleArg);
 process.env.OPENPENCIL_REPLAY_DAEMON = await realpath(daemonArg);
 process.env.OPENPENCIL_PERSIST_WEB_CREDENTIALS_SERVER = '0';
@@ -38,7 +41,8 @@ const doc = {version:'1.0.0',pages:[{id:'shader-lab',name:'Shader lab',children:
 ]}]};
 await mkdir(out,{recursive:true});
 await writeFile(fixture,JSON.stringify(doc));
-const receipt={lanes:[]};
+const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+const receipt={wasm:sha(await readFile(join(bundle,'op_host_web_bg.wasm'))),lanes:[]};
 
 function elements() {
   return [...document.querySelectorAll('[data-op-a11y-id][data-op-bounds]')].map(e=>({
@@ -278,10 +282,14 @@ async function lane(view, cold=false) {
         const savedBytes=await readFile(file);
         assert(savedBytes.includes(Buffer.from(texture.url)),'the tiny texture is in the canonical saved bytes');
         await writeFile(saved,savedBytes);
+        receipt.saveStatus=response.params.response.status;
+        receipt.saved=sha(savedBytes);
         receipt.savedCanvas=lane.canvas;
       }
     }
-    assert(network.result().delivered.every(([,origin])=>origin===base),'only the disposable local editor was reached');
+    const delivered=network.result().delivered;
+    assert(delivered.every(([,origin])=>origin===base),'only the disposable local editor was reached');
+    lane.nonlocalRequests=0;
     receipt.lanes.push(lane);
   }),cold?saved:fixture);
 }
@@ -289,4 +297,22 @@ async function lane(view, cold=false) {
 await lane([1298,900]);
 await lane([820,760]);
 await lane([820,760],true);
+if(desktopArg){
+  const desktop=await realpath(desktopArg), shots=join(out,'native');
+  await mkdir(shots,{recursive:true});
+  const sandbox=process.platform==='darwin'&&existsSync('/usr/bin/sandbox-exec')?'/usr/bin/sandbox-exec':null;
+  const args=['--render-shots',saved,shots,String(dpr)];
+  const result=spawnSync(sandbox??desktop,sandbox?['-p','(version 1)(allow default)(deny network*)',desktop,...args]:args,{
+    encoding:'utf8',timeout:60000,stdio:['ignore','ignore','pipe'],
+    env:{...process.env,OPENPENCIL_DEV_PROFILE_DIR:join(out,'native-profile'),
+      OPENPENCIL_RENDER_MARGIN:'32',OPENPENCIL_RENDER_NO_FETCH:'1'},
+  });
+  assert(!result.error&&!result.signal&&result.status===0,result.stderr);
+  const shot=await readFile(join(shots,'artboard.png'));
+  const [x,y]=registration(shot.toString('base64'))??[];
+  assert(x!==undefined&&y!==undefined,'native fixture marker');
+  const canvas=[...screenPng(shot.toString('base64')).pixel((x+86)*dpr,(y+93)*dpr)];
+  assert(near(canvas,receipt.savedCanvas),'same texture on the same saved pixel in native Skia');
+  receipt.native={canvas,image:sha(shot),desktop:sha(await readFile(desktop)),networkDenied:!!sandbox};
+}
 await writeFile(join(out,'receipt.json'),JSON.stringify(receipt,null,2)+'\n');

@@ -22,3 +22,17 @@ node docs/testing/r206-shader-image/replay.mjs "$OUTPUT" "$EXISTING_WEB_BUNDLE" 
 The browser replay drives both R204 viewports at DPR 2. It checks the real single-file browser input, missing path, inert preview and locate, chooser cancellation, a delayed stale decode, failed replacement, Undo/Redo, and Save followed by a fresh profile and loopback-only cold reopen. The PNG and fragment are authored fixtures. The replay compares the loaded card and canvas pixels without staging the picked file beside the cold-opened document.
 
 The Node adapter tests passed, and the local decoder accepted the tiny fixture and rejected its truncated header in disposable Chrome. Rust tests and the full editor replay were not run in the evidence worktree. Native chooser UI, non-PNG platform rendering, external URL loading, and native reveal were not exercised.
+
+## Integrated release replay
+
+The unchanged CanvasKit release gate passed at 6,290,576 gzip bytes and
+zero `env.*` imports. Both 1298 × 900 and 820 × 760 browsers exercised the
+single-file picker, held decoder, stale completion, failure, Undo and Redo.
+Save returned HTTP 200. A fresh 820 × 760 profile opened the saved document
+with no outbound requests and no copy of the source file beside it. The
+CanvasKit wide, compact and cold pixel and the network-denied desktop Skia
+render of the same file all measured RGB `[128, 128, 64]` at the registered
+witness. This does not exercise the native chooser window.
+
+[Wide after picking](wide-image-import.png) · [Compact cold open](compact-cold-open.png) ·
+[Desktop Skia](desktop-skia.png) · [Release receipt](release-receipt.json).
