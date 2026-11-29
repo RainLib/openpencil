@@ -1,0 +1,199 @@
+{
+  "view": [
+    1298,
+    900,
+    1
+  ],
+  "route": "add-menu",
+  "tool": "Rectangle",
+  "choice": "Inner Shadow",
+  "rect": [
+    [
+      390,
+      260
+    ],
+    [
+      622,
+      460
+    ]
+  ],
+  "node": null,
+  "panels": {
+    "before": "Effects",
+    "after": "Effects\nInner Shadow",
+    "popup": {
+      "box": [
+        802,
+        621,
+        262,
+        157
+      ],
+      "labels": "Inner Shadow\nnormal\nColor\n%\nOffset\nX\nY\nBlur",
+      "inputs": [
+        {
+          "label": "",
+          "box": [
+            874,
+            682,
+            121,
+            24
+          ],
+          "tag": "INPUT",
+          "role": null,
+          "value": "000000"
+        },
+        {
+          "label": "",
+          "box": [
+            996,
+            682,
+            56,
+            24
+          ],
+          "tag": "INPUT",
+          "role": null,
+          "value": "25"
+        },
+        {
+          "label": "",
+          "box": [
+            874,
+            712,
+            86,
+            24
+          ],
+          "tag": "INPUT",
+          "role": null,
+          "value": "0"
+        },
+        {
+          "label": "",
+          "box": [
+            966,
+            712,
+            86,
+            24
+          ],
+          "tag": "INPUT",
+          "role": null,
+          "value": "4"
+        },
+        {
+          "label": "",
+          "box": [
+            874,
+            742,
+            178,
+            24
+          ],
+          "tag": "INPUT",
+          "role": null,
+          "value": "4"
+        }
+      ]
+    }
+  },
+  "samples": {
+    "topInner": [
+      173,
+      173,
+      173
+    ],
+    "center": [
+      204,
+      204,
+      204
+    ],
+    "leftOuter": [
+      24,
+      24,
+      27
+    ],
+    "profile": [
+      {
+        "y": 0,
+        "color": [
+          79,
+          153,
+          236
+        ]
+      },
+      {
+        "y": 1,
+        "color": [
+          158,
+          158,
+          158
+        ]
+      },
+      {
+        "y": 2,
+        "color": [
+          165,
+          165,
+          165
+        ]
+      },
+      {
+        "y": 3,
+        "color": [
+          173,
+          173,
+          173
+        ]
+      },
+      {
+        "y": 4,
+        "color": [
+          183,
+          183,
+          183
+        ]
+      },
+      {
+        "y": 5,
+        "color": [
+          193,
+          193,
+          193
+        ]
+      },
+      {
+        "y": 6,
+        "color": [
+          199,
+          199,
+          199
+        ]
+      },
+      {
+        "y": 8,
+        "color": [
+          204,
+          204,
+          204
+        ]
+      },
+      {
+        "y": 10,
+        "color": [
+          204,
+          204,
+          204
+        ]
+      },
+      {
+        "y": 14,
+        "color": [
+          204,
+          204,
+          204
+        ]
+      }
+    ]
+  },
+  "screenshot": "8a892e7d3aeb88d637e6bbe5158890c4e9e02828234fc19f61b518f640b601b6",
+  "publicAssetGets": 48,
+  "browser": "Chrome/158.0.8127.37",
+  "offlineBeforeDrawing": true
+}

@@ -677,8 +677,10 @@ impl NativeBackend {
         cut.set_blend_mode(skia_safe::BlendMode::DstOut);
         let sigma = blur * 0.5;
         if sigma > 0.0 {
+            // The caller applies document zoom. Respect the canvas transform
+            // so the remaining device scale also applies to the blur.
             if let Some(mask) =
-                skia_safe::MaskFilter::blur(skia_safe::BlurStyle::Normal, sigma, false)
+                skia_safe::MaskFilter::blur(skia_safe::BlurStyle::Normal, sigma, true)
             {
                 cut.set_mask_filter(mask);
             }

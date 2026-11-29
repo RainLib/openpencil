@@ -64,6 +64,25 @@ The integrated replay used `6c47d2c31`. Its optimized Wasm had no
 `env.*` imports and passed the 6 MiB gzip ceiling at 6,287,905 bytes.
 The two receipts identify the exact Web and desktop binaries by SHA-256.
 
+## Device-scale correction
+
+A repeat in signed-out Pen used the same 1298 × 900 CSS px viewport,
+100% zoom and default values at 1× and 2×. The soft edge stays nearly
+the same width in logical CSS pixels. In OpenPencil's first renderer
+patch, the mask ignored the canvas transform. With document zoom
+already applied to the blur radius, ignoring the device transform made
+the blur too narrow at 2×. Both Skia and CanvasKit now use the canvas
+transform for this mask, without altering the stored blur value.
+
+In a direct software CanvasKit probe, the maximum deviation at 2×
+dropped from 8 to 1 channel level. The rebuilt native Skia executable
+also measured at most 1 level of deviation at both 1× and 2×, with
+10,076 and 19,580 exterior pixels respectively checked and unchanged.
+The native check was a real render snapshot, not an editor UI replay.
+The production Web package and authoring interaction are separate gates.
+[Pen at 1×](pen-after-dpr1.png) · [Pen 1× receipt](reference-dpr1.json) ·
+[Native device-scale receipt](render-device-scale-native.json).
+
 ```sh
 node docs/testing/r178-inner-shadow/pen.mjs target/pen-alignment-workspace/r178-pen-shadow
 node docs/testing/r178-inner-shadow/render.mjs \
@@ -71,3 +90,8 @@ node docs/testing/r178-inner-shadow/render.mjs \
   target/web-package-build target/debug/op-host-web-server \
   target/debug/openpencil-desktop candidate
 ```
+
+With a scale-aware package, run `render.mjs` with `scale-aware 1`
+and `scale-aware 2` as the last two arguments. It requires both Web
+widths and native Skia to match the chosen device scale and stay within
+two levels of that scale's recorded Pen ramp.

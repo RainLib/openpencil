@@ -8,11 +8,13 @@ import {screenPng} from '../../../tools/replay-editor-pixels.mjs';
 import {guardNetwork, publicPenBoot} from '../r118-model-picker/network.mjs';
 import {center, sha} from '../r124-gradient-inspector/browser.mjs';
 
-assert(process.argv[2], 'Usage: node pen.mjs OUTPUT');
+assert(process.argv[2], 'Usage: node pen.mjs OUTPUT [1|2]');
 const out = resolve(process.argv[2]);
 await mkdir(out, {recursive: true});
 const origin = 'https://app.pen.dev';
-const view = [1298, 900, 2];
+const dpr = Number(process.argv[3] ?? 2);
+assert([1, 2].includes(dpr), 'device pixel ratio must be 1 or 2');
+const view = [1298, 900, dpr];
 const start = [390, 260], end = [622, 460];
 const allow = (url, method, type) => publicPenBoot(url, method, type) || (
   method === 'GET' && url.origin === origin &&
@@ -116,14 +118,16 @@ await withChrome(async b => {
   const node = encoded ? JSON.parse(Buffer.from(encoded,'base64').toString('utf8')).remoteData.nodes[0] : null;
   const sampled = screenPng(after);
   const [x,y] = start;
-  const sample = (px,py) => [...sampled.pixel(px*2,py*2)];
+  assert.deepEqual([sampled.width,sampled.height], view.slice(0,2).map(n => n*dpr));
+  const sample = (px,py) => [...sampled.pixel(px*dpr,py*dpr)];
+  const profile = [0,1,2,3,4,5,6,8,10,14].map(depth => ({y:depth,color:sample(x+80,y+depth)}));
   assert.equal(await b.js('navigator.onLine'),false);
   const net = gate.result();
   assert(net.delivered.every(([method]) => method === 'GET'));
   await writeFile(join(out,'reference.json'), JSON.stringify({view,route,tool:tool.label, choice:choice.label,
     rect:[start,end], node: node && {type:node.type,fill:node.fill,stroke:node.stroke,effect:node.effect},
     panels: {before:afterAdd.effectSection,after:(await state()).effectSection,popup:opened},
-    samples: {topInner:sample(x+80,y+3), center:sample(x+80,y+60), leftOuter:sample(x-6,y+20)},
+    samples: {topInner:sample(x+80,y+3), center:sample(x+80,y+60), leftOuter:sample(x-6,y+20), profile},
     screenshot:sha(Buffer.from(after,'base64')), publicAssetGets:net.delivered.length,
     browser:(await b.cdp('Browser.getVersion')).product, offlineBeforeDrawing:true},null,2)+'\n');
 });

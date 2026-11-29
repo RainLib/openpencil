@@ -622,7 +622,8 @@ export function createGeometry(CK, getCanvas, paints, makeRectShader) {
       let mask = null;
       const sigma = blur * 0.5;
       if (sigma > 0 && CK.MaskFilter && CK.MaskFilter.MakeBlur) {
-        mask = CK.MaskFilter.MakeBlur(CK.BlurStyle.Normal, sigma, false);
+        // Document zoom is already in blur; apply the canvas device scale.
+        mask = CK.MaskFilter.MakeBlur(CK.BlurStyle.Normal, sigma, true);
         if (mask) cut.setMaskFilter(mask);
       }
       getCanvas().drawPath(offsetPath, cut);

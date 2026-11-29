@@ -1,0 +1,99 @@
+{
+  "desktop": "b995d55fb5b626865bfc56fc3d4456f5b60c36d40239ea0f5719d32f55b23d0a",
+  "samples": [
+    {
+      "dpr": 1,
+      "maxDelta": 1,
+      "exterior": 10076,
+      "results": [
+        {
+          "y": 2,
+          "pen": 165,
+          "openpencil": 165
+        },
+        {
+          "y": 3,
+          "pen": 173,
+          "openpencil": 174
+        },
+        {
+          "y": 4,
+          "pen": 183,
+          "openpencil": 183
+        },
+        {
+          "y": 5,
+          "pen": 193,
+          "openpencil": 192
+        },
+        {
+          "y": 6,
+          "pen": 199,
+          "openpencil": 198
+        },
+        {
+          "y": 8,
+          "pen": 204,
+          "openpencil": 203
+        },
+        {
+          "y": 10,
+          "pen": 204,
+          "openpencil": 204
+        },
+        {
+          "y": 14,
+          "pen": 204,
+          "openpencil": 204
+        }
+      ]
+    },
+    {
+      "dpr": 2,
+      "maxDelta": 1,
+      "exterior": 19580,
+      "results": [
+        {
+          "y": 2,
+          "pen": 162,
+          "openpencil": 163
+        },
+        {
+          "y": 3,
+          "pen": 171,
+          "openpencil": 171
+        },
+        {
+          "y": 4,
+          "pen": 181,
+          "openpencil": 181
+        },
+        {
+          "y": 5,
+          "pen": 190,
+          "openpencil": 190
+        },
+        {
+          "y": 6,
+          "pen": 197,
+          "openpencil": 197
+        },
+        {
+          "y": 8,
+          "pen": 203,
+          "openpencil": 203
+        },
+        {
+          "y": 10,
+          "pen": 204,
+          "openpencil": 204
+        },
+        {
+          "y": 14,
+          "pen": 204,
+          "openpencil": 204
+        }
+      ]
+    }
+  ]
+}

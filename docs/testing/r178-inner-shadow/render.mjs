@@ -10,15 +10,16 @@ import {get, withDaemon} from '../r60-slides-rail/harness.mjs';
 import {guardNetwork, localBoot} from '../r118-model-picker/network.mjs';
 import {hashFile, sha} from '../r137-linear-box/model.mjs';
 
-const [output, bundleArg, serverArg, desktopArg, mode] = process.argv.slice(2);
-assert(output && bundleArg && serverArg && desktopArg && ['baseline','candidate'].includes(mode),
-  'Usage: node render.mjs OUTPUT WEB_PACKAGE DAEMON DESKTOP baseline|candidate');
+const [output, bundleArg, serverArg, desktopArg, mode, dprArg] = process.argv.slice(2);
+assert(output && bundleArg && serverArg && desktopArg && ['baseline','candidate','scale-aware'].includes(mode),
+  'Usage: node render.mjs OUTPUT WEB_PACKAGE DAEMON DESKTOP baseline|candidate|scale-aware [1|2]');
 const out = resolve(output);
 const [bundle, server, desktop] = await Promise.all([bundleArg,serverArg,desktopArg].map(path=>realpath(path)));
 process.env.OPENPENCIL_REPLAY_DAEMON = server;
 process.env.OPENPENCIL_PERSIST_WEB_CREDENTIALS_SERVER = '0';
 await mkdir(out, {recursive:true});
-const dpr = 2, width = 232, height = 200;
+const dpr = Number(dprArg ?? 2), width = 232, height = 200;
+assert([1, 2].includes(dpr), 'device pixel ratio must be 1 or 2');
 const shadow = {type:'shadow', inner:true, offsetX:0, offsetY:4, blur:4, spread:0, color:'#00000040'};
 const stages = [['before',false],['inset',true]];
 const title = 'Inner shadow rectangle';
@@ -34,11 +35,12 @@ for (const [label,value] of stages) {
   paths[label] = join(out,label+'.op');
   await writeFile(paths[label], JSON.stringify(fixture(value), null, 2)+'\n');
 }
-const report = {mode, wasm:await hashFile(join(bundle,'op_host_web_bg.wasm')),
+const report = {mode, dpr, wasm:await hashFile(join(bundle,'op_host_web_bg.wasm')),
   desktop:await hashFile(desktop), fixtures:Object.fromEntries(await Promise.all(
     stages.map(async ([n]) => [n,await hashFile(paths[n])]))), web:{}, native:null};
-const reference = JSON.parse(await readFile(new URL('reference.json',import.meta.url),'utf8'));
-const referencePng = await readFile(new URL('pen-after.png',import.meta.url));
+const reference = JSON.parse(await readFile(new URL(dpr===1?'reference-dpr1.json':'reference.json',import.meta.url),'utf8'));
+const referencePng = await readFile(new URL(dpr===1?'pen-after-dpr1.png':'pen-after.png',import.meta.url));
+assert.equal(reference.view[2],dpr);
 assert.equal(sha(referencePng),reference.screenshot);
 const referenceImage = screenPng(referencePng.toString('base64'));
 const rows = [2,3,4,5,6,8,10,14];
@@ -109,13 +111,16 @@ function compare(before,effect,b) {
   assert.deepEqual(sample(effect,b,80,60),[204,204,204]);
   assert.equal(scan.find(s=>s.y===3).before,204);
   const change = scan.find(s=>s.y===3).before-scan.find(s=>s.y===3).after;
-  if (mode==='candidate') {
+  if (mode!=='baseline') {
     assert(change>=15,`visible inset shading, got change=${change}`);
     assert.equal(scan.at(-1).before,scan.at(-1).after,'far interior remains unchanged');
   } else assert.equal(change,0,'the known pre-fix missing rectangle effect');
   const penEdgeMaxDelta = Math.max(...report.pen.profile.map(({y,color}) =>
     Math.abs(sample(effect,b,80,y)[0]-color[0])));
-  if (mode==='candidate') assert(penEdgeMaxDelta<=10,`reference edge delta ${penEdgeMaxDelta} exceeds 10`);
+  if (mode!=='baseline') {
+    const tolerance=mode==='scale-aware'?2:10;
+    assert(penEdgeMaxDelta<=tolerance,`reference edge delta ${penEdgeMaxDelta} exceeds ${tolerance}`);
+  }
   return {bounds:b, effectiveZoom:b.w/(width*dpr), edgeChange:change, profile:scan,
     exteriorPixels, penEdgeMaxDelta};
 }
