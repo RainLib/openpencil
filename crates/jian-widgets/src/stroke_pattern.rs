@@ -18,10 +18,18 @@ pub enum PathStrokeJoin {
     Bevel,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PathDashPlacement {
+    #[default]
+    Continuous,
+    BoxSideFit,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct StrokePattern {
     intervals: Vec<f32>,
     phase: f32,
+    placement: PathDashPlacement,
     pub cap: PathStrokeCap,
     pub join: PathStrokeJoin,
 }
@@ -31,6 +39,7 @@ impl StrokePattern {
         Self {
             intervals: Vec::new(),
             phase: 0.0,
+            placement: PathDashPlacement::Continuous,
             cap,
             join,
         }
@@ -61,6 +70,7 @@ impl StrokePattern {
         Some(Self {
             intervals,
             phase,
+            placement: PathDashPlacement::Continuous,
             cap,
             join,
         })
@@ -72,6 +82,15 @@ impl StrokePattern {
 
     pub fn phase(&self) -> f32 {
         self.phase
+    }
+
+    pub fn with_placement(mut self, placement: PathDashPlacement) -> Self {
+        self.placement = placement;
+        self
+    }
+
+    pub fn placement(&self) -> PathDashPlacement {
+        self.placement
     }
 
     pub fn scaled_intervals(&self, scale: f32) -> Cow<'_, [f32]> {
@@ -109,6 +128,13 @@ mod tests {
         let pattern = make(&[0.0, 2.0, 3.0], -1.0).unwrap();
         assert_eq!(pattern.intervals(), &[0.0, 2.0, 3.0, 0.0, 2.0, 3.0]);
         assert_eq!(pattern.phase(), 9.0);
+        assert_eq!(pattern.placement(), PathDashPlacement::Continuous);
+        let fitted = pattern
+            .clone()
+            .with_placement(PathDashPlacement::BoxSideFit);
+        assert_eq!(fitted.placement(), PathDashPlacement::BoxSideFit);
+        assert_eq!(fitted.intervals(), pattern.intervals());
+        assert_eq!(fitted.phase(), pattern.phase());
         assert_eq!(
             &*pattern.scaled_intervals(2.0),
             &[0.0, 4.0, 6.0, 0.0, 4.0, 6.0]

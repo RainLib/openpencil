@@ -410,6 +410,17 @@ pub enum StrokeCap {
     Square,
 }
 
+/// An explicit dash layout policy. An absent policy leaves the authored
+/// pattern continuous around the contour, including its phase.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[cfg_attr(feature = "export-ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "export-ts", ts(export, export_to = "ops.ts"))]
+#[serde(rename_all = "camelCase")]
+pub enum StrokeDashPlacement {
+    Continuous,
+    BoxSideFit,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[cfg_attr(feature = "export-ts", derive(ts_rs::TS))]
 #[cfg_attr(feature = "export-ts", ts(export, export_to = "ops.ts"))]
@@ -426,6 +437,8 @@ pub struct PenStroke {
     pub dash_pattern: Option<Vec<f32>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dash_offset: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dash_placement: Option<StrokeDashPlacement>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fill: Option<Vec<PenFill>>,
 }
