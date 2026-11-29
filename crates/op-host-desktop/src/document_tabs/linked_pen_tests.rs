@@ -89,6 +89,109 @@ fn command_line_file_binds_the_linked_document_in_the_first_tab() {
 }
 
 #[test]
+fn component_rail_inserts_pointed_library_refs_and_saves_them_without_copying_sources() {
+    use op_editor_ui::widgets::host_canvas_geometry as geometry;
+    use op_editor_ui::workspace_accessibility::{COMPONENTS_TAB_ID, LIBRARIES_TAB_ID};
+    use op_editor_ui::Point2D;
+
+    const W: f32 = 1280.0;
+    const H: f32 = 900.0;
+    let tmp = tempfile::tempdir().unwrap();
+    let path = fixture(tmp.path());
+    let mut app = app();
+    assert!(app.open_document_tab(path.clone()));
+    {
+        let ui = &mut app.host.editor_state_mut().editor_ui;
+        ui.locale = op_editor_core::Locale::EnUs;
+        ui.sidebar_open = true;
+    }
+    app.host.accessibility_tree_update(W, H);
+    assert!(app.host.apply_a11y_action(LIBRARIES_TAB_ID, false));
+    let tree = app.host.accessibility_tree_update(W, H);
+    assert!(tree.nodes.iter().any(|(_, node)| node
+        .label()
+        .is_some_and(|label| label.starts_with("./v.lib.pen (v)"))));
+    assert!(tree.nodes.iter().any(|(_, node)| node
+        .label()
+        .is_some_and(|label| label.starts_with("kits/alt.lib.pen (alt)"))));
+    assert!(app.host.apply_a11y_action(COMPONENTS_TAB_ID, false));
+
+    let tree = app.host.accessibility_tree_update(W, H);
+    let (v, _) = tree
+        .nodes
+        .iter()
+        .find(|(_, node)| node.description() == Some("v:card"))
+        .expect("the Components tab lists the bound source");
+    let alt = &tree
+        .nodes
+        .iter()
+        .find(|(_, node)| node.description() == Some("alt:card"))
+        .expect("the similarly named source keeps its own target")
+        .1;
+    let alt = alt.bounds().unwrap();
+    assert!(app.host.apply_a11y_action(v.0, false));
+    let placed_v = app.host.editor_state().selection.anchor.clone();
+    assert_eq!(rgb(&mut app, placed_v.as_str()), [0xDD, 0xEE, 0xFF]);
+
+    let origin = Point2D::new(
+        ((alt.x0 + alt.x1) * 0.5) as f32,
+        ((alt.y0 + alt.y1) * 0.5) as f32,
+    );
+    let drop_zone = geometry::usable_canvas_rect(app.host.editor_state(), W, H);
+    let drop = drop_zone.origin + drop_zone.size * 0.55;
+    let center = geometry::canvas_doc_point(app.host.editor_state(), drop.x, drop.y, W, H).unwrap();
+    assert!(app.host.apply_press(origin.x, origin.y, W, H));
+    assert!(app.host.apply_cursor_move(drop.x, drop.y));
+    assert!(app.host.apply_release_with_viewport(W, H));
+    let state = app.host.editor_state();
+    let placed_alt = state.selection.anchor.clone();
+    let PenNode::Ref(reference) = state.selected_node().unwrap() else {
+        panic!("expected an authored external reference, not a copied template");
+    };
+    assert_eq!(reference.target, "alt:card");
+    assert_eq!(reference.base.x, Some(f64::from(center.x) - 62.0));
+    assert_eq!(reference.base.y, Some(f64::from(center.y) - 21.0));
+    assert!(reference.children.is_none());
+    assert_eq!(rgb(&mut app, placed_alt.as_str()), [0xAA, 0x44, 0x00]);
+    assert_eq!(fs::read(&path).unwrap(), CONSUMER);
+
+    route(&mut app, FileAction::Save);
+    let bytes = fs::read(&path).unwrap();
+    let written: Value = serde_json::from_slice(&bytes).unwrap();
+    let children = written["children"][0]["children"].as_array().unwrap();
+    for (id, target) in [(&placed_v, "v:card"), (&placed_alt, "alt:card")] {
+        let reference = children
+            .iter()
+            .find(|node| node["id"] == id.as_str())
+            .unwrap();
+        assert_eq!(reference["type"], "ref");
+        assert_eq!(reference["ref"], target);
+        assert!(reference.get("children").is_none());
+    }
+    assert!(std::str::from_utf8(&bytes)
+        .unwrap()
+        .contains(r#""precision": 0.123456789012345678901, "label": "\u00e9""#));
+    assert!(app.host.apply_undo());
+    route(&mut app, FileAction::Save);
+    let undo: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    assert!(!undo["children"][0]["children"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|node| node["id"] == placed_alt.as_str()));
+    assert!(app.host.apply_redo());
+    route(&mut app, FileAction::Save);
+    assert_eq!(fs::read(&path).unwrap(), bytes);
+
+    let mut reopened = DesktopApp::new(None);
+    assert!(reopened.open_document_tab(path));
+    assert_eq!(rgb(&mut reopened, placed_v.as_str()), [0xDD, 0xEE, 0xFF]);
+    assert_eq!(rgb(&mut reopened, placed_alt.as_str()), [0xAA, 0x44, 0x00]);
+    assert_eq!(fs::read(tmp.path().join("v.lib.pen")).unwrap(), V);
+    assert_eq!(fs::read(tmp.path().join("kits/alt.lib.pen")).unwrap(), ALT);
+}
+
+#[test]
 fn desktop_open_save_reopen_uses_native_consumer_and_live_libraries() {
     let tmp = tempfile::tempdir().unwrap();
     let path = fixture(tmp.path());

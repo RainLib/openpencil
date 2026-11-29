@@ -3,7 +3,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
-use serde_json::value::RawValue;
 use serde_json::Value;
 
 use super::authoring::{array, EditOutput, RawTree};
