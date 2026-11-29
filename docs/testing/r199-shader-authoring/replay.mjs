@@ -10,8 +10,9 @@ import {get,withDaemon} from '../r60-slides-rail/harness.mjs';
 import {guardNetwork,localBoot} from '../r118-model-picker/network.mjs';
 import {hashFile,sha} from '../r137-linear-box/model.mjs';
 
-const [outArg,bundleArg,serverArg,feature,desktopArg] = process.argv.slice(2);
-assert(outArg&&bundleArg&&serverArg,'OUTPUT BUNDLE SERVER [--parameters [DESKTOP]]');
+const [outArg,bundleArg,serverArg,feature,desktopArg,...flags] = process.argv.slice(2);
+assert(outArg&&bundleArg&&serverArg,'OUTPUT BUNDLE SERVER [--parameters [DESKTOP] [--anchors]]');
+const anchors=flags.includes('--anchors');
 const out=resolve(outArg), [bundle,server]=await Promise.all([bundleArg,serverArg].map(p=>realpath(p)));
 const nativeProbe = [204,54,104], marker=[255,2,202], dpr=2;
 const samplePath='/goodies/shader-library/assets/ascii-echo.glsl';
@@ -57,6 +58,10 @@ const boxCenter=([x,y,r,b])=>[(x+r)/2,(y+b)/2];
 const named=(role,label)=>e=>e.label===label&&(!role||e.role===role);
 const mode=e=>e.role==='dialog'&&e.label==='Shader';
 const row=e=>e.role==='button'&&e.label==='Shader'&&e.expanded!==null;
+const referenceAnchors={
+  1298:{empty:[801,471.5,1065,890.25],loaded:[801,148,1065,890]},
+  820:{empty:[323,331.5,587,750.25],loaded:[323,10,587,752]},
+};
 const paper=[0,74,37], paperProbes=[[72,84],[92,93],[110,105],[146,118],[181,151]];
 const rgbaMatches=(actual,expected)=>actual.every((v,i)=>Math.abs(v-expected[i])<=2);
 
@@ -207,7 +212,8 @@ async function lane(viewport, cold=false) {
       const loadedEffect=await check('saved exact embedded program reopened',e=>loaded(e,'shaders/ascii-echo.glsl'));
       assert.equal(sha(Buffer.from(loadedEffect.penShader.glsl)),expectedSample);
       assert.equal(await hashFile(file),receipt.save);
-      await openCard();
+      result.loaded=(await openCard()).box;
+      if(anchors) assert.deepEqual(result.loaded,referenceAnchors[viewport[0]].loaded);
       await pixel(paper,'cold-open exact program renders without any shader source request');
       await artifact('cold-open');
       result.sourceRequests=network.result().delivered.filter(([,o])=>o===sampleOrigin).length;
@@ -223,6 +229,7 @@ async function lane(viewport, cold=false) {
     assert.equal(r-l,264,'reference width');
     assert(Math.abs((bot-t)-418.75)<=1,'reference empty-card height '+(bot-t));
     result.empty=dialog.box;
+    if(anchors) assert.deepEqual(result.empty,referenceAnchors[viewport[0]].empty);
     await check('one empty Shader',e=>e.length===2&&e[1].type==='shader'&&!e[1].penShader);
     await pixel(nativeProbe,'empty Shader preserves the canvas');
     await artifact('empty');
@@ -294,6 +301,7 @@ async function lane(viewport, cold=false) {
     await check('Gallery uses other variant and replaces the same active row',
       e=>loaded(e,'shaders/ascii-echo.glsl')&&e[1].uniforms?.u_ink==='#57f7ffff');
     result.loaded=(await find(mode,'successful Gallery apply restores the card')).box;
+    if(anchors) assert.deepEqual(result.loaded,referenceAnchors[viewport[0]].loaded);
     await artifact('gallery-applied');
     if(feature==='--parameters') {
       const rows=named('textbox','Rows');
@@ -319,6 +327,34 @@ async function lane(viewport, cold=false) {
       await key('z','KeyZ',mod);
       await check('Object sampler Undo restores its declared backdrop default',e=>loaded(e,'shaders/ascii-echo.glsl')
         && !e[1]?.uniforms?.u_backdrop && e[1].uniforms.u_ink==='#57f7ffff');
+      if(anchors) {
+        const title=named('combobox','Shader');
+        const trigger=await find(title,'visible shader type trigger over the chrome');
+        await click(trigger);
+        await find(e=>title(e)&&e.expanded==='true','the covered upper chrome lets the shader menu open');
+        await artifact('type-over-chrome');
+        await key('Escape','Escape');
+        await b.stable();
+        await openCard();
+        const lower=await find(named('textbox','Source colour'),'full card exposes the last field');
+        const hit=boxCenter(lower.box);
+        if(viewport[0]===820) {
+          assert(boxCenter(trigger.box)[1]<52,'upper click is in the topbar band');
+          assert(hit[1]>viewport[1]-56&&hit[1]<viewport[1]-12,'lower click is in the composer band');
+        }
+        await click(lower);
+        await b.stable();
+        await key('a','KeyA',mod);
+        await b.cdp('Input.insertText',{text:'0.5'});
+        await key('Enter','Enter');
+        await check('last shader field receives text rather than the underlying composer',
+          e=>loaded(e,'shaders/ascii-echo.glsl')&&e[1]?.uniforms?.u_sourceColour===0.5);
+        await artifact('last-field-over-composer');
+        await key('z','KeyZ',mod);
+        await check('one Undo restores the last shader field',e=>loaded(e,'shaders/ascii-echo.glsl')
+          && !e[1]?.uniforms?.u_sourceColour && e[1].uniforms.u_ink==='#57f7ffff');
+        result.overlap={title:boxCenter(trigger.box),last:hit};
+      }
     }
     if(viewport[0]===1298) {
       await key('Escape','Escape');

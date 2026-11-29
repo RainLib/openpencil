@@ -1,0 +1,654 @@
+[
+  {
+    "lane": "wide",
+    "view": [
+      1298,
+      900,
+      2
+    ],
+    "browser": "Chrome/158.0.8127.37",
+    "route": "Effects + → Shader",
+    "empty": {
+      "box": [
+        801,
+        471.5,
+        264,
+        418.75
+      ],
+      "topOwns": true
+    },
+    "loaded": {
+      "box": [
+        801,
+        148,
+        264,
+        742
+      ],
+      "topOwns": true,
+      "bottom": [
+        {
+          "point": [
+            933,
+            880
+          ],
+          "shaderOwns": true,
+          "hasTextInputBehind": false
+        },
+        {
+          "point": [
+            933,
+            865
+          ],
+          "shaderOwns": true,
+          "hasTextInputBehind": false
+        },
+        {
+          "point": [
+            933,
+            846
+          ],
+          "shaderOwns": true,
+          "hasTextInputBehind": false
+        },
+        {
+          "point": [
+            933,
+            829
+          ],
+          "shaderOwns": true,
+          "hasTextInputBehind": false
+        }
+      ],
+      "scroll": null
+    },
+    "scrub": {
+      "cases": [
+        {
+          "label": "Rows",
+          "from": [
+            933,
+            505
+          ],
+          "to": [
+            957,
+            505
+          ],
+          "modifiers": 0,
+          "before": "68",
+          "during": "78",
+          "after": "78"
+        },
+        {
+          "label": "Rows",
+          "from": [
+            933,
+            505
+          ],
+          "to": [
+            909,
+            505
+          ],
+          "modifiers": 0,
+          "before": "78",
+          "during": "78",
+          "after": "78"
+        },
+        {
+          "label": "Rows",
+          "from": [
+            933,
+            505
+          ],
+          "to": [
+            957,
+            505
+          ],
+          "modifiers": 8,
+          "before": "78",
+          "during": "78",
+          "after": "78"
+        },
+        {
+          "label": "Rows",
+          "from": [
+            933,
+            505
+          ],
+          "to": [
+            933,
+            525
+          ],
+          "modifiers": 0,
+          "before": "78",
+          "during": "78",
+          "after": "78"
+        },
+        {
+          "label": "Gain",
+          "from": [
+            933,
+            569
+          ],
+          "to": [
+            957,
+            569
+          ],
+          "modifiers": 0,
+          "before": "1.30",
+          "during": "2.00",
+          "after": "2.00"
+        },
+        {
+          "label": "Gain",
+          "from": [
+            933,
+            569
+          ],
+          "to": [
+            909,
+            569
+          ],
+          "modifiers": 0,
+          "before": "2.00",
+          "during": "2.00",
+          "after": "2.00"
+        },
+        {
+          "label": "Gain",
+          "from": [
+            933,
+            569
+          ],
+          "to": [
+            957,
+            569
+          ],
+          "modifiers": 8,
+          "before": "2.00",
+          "during": "2.00",
+          "after": "2.00"
+        },
+        {
+          "label": "Gain",
+          "from": [
+            933,
+            569
+          ],
+          "to": [
+            933,
+            589
+          ],
+          "modifiers": 0,
+          "before": "2.00",
+          "during": "2.00",
+          "after": "2.00"
+        },
+        {
+          "label": "Source colour",
+          "from": [
+            933,
+            865
+          ],
+          "to": [
+            909,
+            865
+          ],
+          "modifiers": 0,
+          "before": "1.00",
+          "during": "0.50",
+          "after": "0.50"
+        },
+        {
+          "label": "Rows",
+          "from": [
+            1033.5235,
+            505
+          ],
+          "to": [
+            1009.5235,
+            505
+          ],
+          "modifiers": 0,
+          "before": "78",
+          "during": "131",
+          "after": "131"
+        }
+      ],
+      "held": {
+        "start": [
+          873.5,
+          505
+        ],
+        "movedPoint": [
+          968.7,
+          505
+        ],
+        "end": [
+          992.5,
+          505
+        ],
+        "down": "45",
+        "moved": "45",
+        "farther": "45",
+        "released": "45",
+        "clicked": "111",
+        "doubleClick": {
+          "tag": "INPUT",
+          "label": "Rows",
+          "value": "111"
+        }
+      },
+      "undo": {
+        "loaded": true,
+        "box": [
+          801,
+          148,
+          264,
+          742
+        ],
+        "values": {
+          "Rows": "68",
+          "Key": "1.00",
+          "Gain": "1.30",
+          "Shimmer": "0.50",
+          "Source colour": "1.00"
+        }
+      }
+    },
+    "officialGlSlResponses": [
+      {
+        "origin": "https://app.pen.dev",
+        "path": "/goodies/shader-library/assets/ascii-echo.glsl",
+        "status": 200,
+        "mime": "application/octet-stream",
+        "type": "Fetch"
+      }
+    ],
+    "serviceResponses": 0,
+    "pointerEvents": [
+      {
+        "type": "pointerdown",
+        "key": null,
+        "data": null,
+        "target": null,
+        "point": [
+          933,
+          865
+        ]
+      },
+      {
+        "type": "pointerdown",
+        "key": null,
+        "data": null,
+        "target": null,
+        "point": [
+          1033.5235595703125,
+          505
+        ]
+      },
+      {
+        "type": "keydown",
+        "key": "z",
+        "data": null,
+        "target": null,
+        "point": null
+      },
+      {
+        "type": "pointerdown",
+        "key": null,
+        "data": null,
+        "target": null,
+        "point": [
+          873.5,
+          505
+        ]
+      },
+      {
+        "type": "pointerdown",
+        "key": null,
+        "data": null,
+        "target": null,
+        "point": [
+          992.5,
+          505
+        ]
+      },
+      {
+        "type": "pointerdown",
+        "key": null,
+        "data": null,
+        "target": null,
+        "point": [
+          1033.5235595703125,
+          505
+        ]
+      }
+    ]
+  },
+  {
+    "lane": "compact",
+    "view": [
+      820,
+      760,
+      2
+    ],
+    "browser": "Chrome/158.0.8127.37",
+    "route": "Effects + → Shader",
+    "empty": {
+      "box": [
+        323,
+        331.5,
+        264,
+        418.75
+      ],
+      "topOwns": true
+    },
+    "loaded": {
+      "box": [
+        323,
+        10,
+        264,
+        742
+      ],
+      "topOwns": true,
+      "bottom": [
+        {
+          "point": [
+            455,
+            742
+          ],
+          "shaderOwns": true,
+          "hasTextInputBehind": false
+        },
+        {
+          "point": [
+            455,
+            727
+          ],
+          "shaderOwns": true,
+          "hasTextInputBehind": true
+        },
+        {
+          "point": [
+            455,
+            708
+          ],
+          "shaderOwns": true,
+          "hasTextInputBehind": false
+        },
+        {
+          "point": [
+            455,
+            691
+          ],
+          "shaderOwns": true,
+          "hasTextInputBehind": false
+        }
+      ],
+      "scroll": null
+    },
+    "scrub": {
+      "cases": [
+        {
+          "label": "Rows",
+          "from": [
+            455,
+            367
+          ],
+          "to": [
+            479,
+            367
+          ],
+          "modifiers": 0,
+          "before": "68",
+          "during": "78",
+          "after": "78"
+        },
+        {
+          "label": "Rows",
+          "from": [
+            455,
+            367
+          ],
+          "to": [
+            431,
+            367
+          ],
+          "modifiers": 0,
+          "before": "78",
+          "during": "78",
+          "after": "78"
+        },
+        {
+          "label": "Rows",
+          "from": [
+            455,
+            367
+          ],
+          "to": [
+            479,
+            367
+          ],
+          "modifiers": 8,
+          "before": "78",
+          "during": "78",
+          "after": "78"
+        },
+        {
+          "label": "Rows",
+          "from": [
+            455,
+            367
+          ],
+          "to": [
+            455,
+            387
+          ],
+          "modifiers": 0,
+          "before": "78",
+          "during": "78",
+          "after": "78"
+        },
+        {
+          "label": "Gain",
+          "from": [
+            455,
+            431
+          ],
+          "to": [
+            479,
+            431
+          ],
+          "modifiers": 0,
+          "before": "1.30",
+          "during": "2.00",
+          "after": "2.00"
+        },
+        {
+          "label": "Gain",
+          "from": [
+            455,
+            431
+          ],
+          "to": [
+            431,
+            431
+          ],
+          "modifiers": 0,
+          "before": "2.00",
+          "during": "2.00",
+          "after": "2.00"
+        },
+        {
+          "label": "Gain",
+          "from": [
+            455,
+            431
+          ],
+          "to": [
+            479,
+            431
+          ],
+          "modifiers": 8,
+          "before": "2.00",
+          "during": "2.00",
+          "after": "2.00"
+        },
+        {
+          "label": "Gain",
+          "from": [
+            455,
+            431
+          ],
+          "to": [
+            455,
+            451
+          ],
+          "modifiers": 0,
+          "before": "2.00",
+          "during": "2.00",
+          "after": "2.00"
+        },
+        {
+          "label": "Source colour",
+          "from": [
+            455,
+            727
+          ],
+          "to": [
+            431,
+            727
+          ],
+          "modifiers": 0,
+          "before": "1.00",
+          "during": "0.50",
+          "after": "0.50"
+        },
+        {
+          "label": "Rows",
+          "from": [
+            555.5235,
+            367
+          ],
+          "to": [
+            531.5235,
+            367
+          ],
+          "modifiers": 0,
+          "before": "78",
+          "during": "131",
+          "after": "131"
+        }
+      ],
+      "held": {
+        "start": [
+          395.5,
+          367
+        ],
+        "movedPoint": [
+          490.70000000000005,
+          367
+        ],
+        "end": [
+          514.5,
+          367
+        ],
+        "down": "45",
+        "moved": "45",
+        "farther": "45",
+        "released": "45",
+        "clicked": "111",
+        "doubleClick": {
+          "tag": "INPUT",
+          "label": "Rows",
+          "value": "111"
+        }
+      },
+      "undo": {
+        "loaded": true,
+        "box": [
+          323,
+          10,
+          264,
+          742
+        ],
+        "values": {
+          "Rows": "68",
+          "Key": "1.00",
+          "Gain": "1.30",
+          "Shimmer": "0.50",
+          "Source colour": "1.00"
+        }
+      }
+    },
+    "officialGlSlResponses": [
+      {
+        "origin": "https://app.pen.dev",
+        "path": "/goodies/shader-library/assets/ascii-echo.glsl",
+        "status": 200,
+        "mime": "application/octet-stream",
+        "type": "Fetch"
+      }
+    ],
+    "serviceResponses": 0,
+    "pointerEvents": [
+      {
+        "type": "pointerdown",
+        "key": null,
+        "data": null,
+        "target": null,
+        "point": [
+          455,
+          727
+        ]
+      },
+      {
+        "type": "pointerdown",
+        "key": null,
+        "data": null,
+        "target": null,
+        "point": [
+          555.5234985351562,
+          367
+        ]
+      },
+      {
+        "type": "keydown",
+        "key": "z",
+        "data": null,
+        "target": null,
+        "point": null
+      },
+      {
+        "type": "pointerdown",
+        "key": null,
+        "data": null,
+        "target": null,
+        "point": [
+          395.5,
+          367
+        ]
+      },
+      {
+        "type": "pointerdown",
+        "key": null,
+        "data": null,
+        "target": null,
+        "point": [
+          514.5,
+          367
+        ]
+      },
+      {
+        "type": "pointerdown",
+        "key": null,
+        "data": null,
+        "target": null,
+        "point": [
+          555.5234985351562,
+          367
+        ]
+      }
+    ]
+  }
+]

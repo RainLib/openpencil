@@ -15,6 +15,10 @@ System time and resolution do not appear as editable values.
 
 ## Comparison with the signed-out Pen editor
 
+This table records the R201 release. R202 subsequently matched the empty
+and full loaded anchors at both widths, including the compact top-bar and
+composer overlaps. [New replay](../r202-shader-interaction/README.md).
+
 | CSS viewport and state | Pen R196 card `[x, y, w, h]` | OpenPencil card `[x, y, w, h]` |
 | --- | --- | --- |
 | 1298 × 900, empty | `[801, 471.5, 264, 418.75]` | `[801, 420.25, 264, 418.75]` |

@@ -5,8 +5,8 @@ import {pathToFileURL} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
 
 const [repoArg, outArg, lane='wide', mode='offline', reviewedArg, scope='all'] = process.argv.slice(2);
-assert(repoArg && outArg && ['wide','compact'].includes(lane) && ['offline','reviewed-static'].includes(mode) && ['all','gallery-fields'].includes(scope),
-  'Usage: node replay.mjs REPO OUTPUT wide|compact offline|reviewed-static [REVIEWED_STATIC_JSON] [gallery-fields]');
+assert(repoArg && outArg && ['wide','compact'].includes(lane) && ['offline','reviewed-static'].includes(mode) && ['all','gallery-fields','geometry-input'].includes(scope),
+  'Usage: node replay.mjs REPO OUTPUT wide|compact offline|reviewed-static [REVIEWED_STATIC_JSON] [gallery-fields|geometry-input]');
 const repo=resolve(repoArg), out=resolve(outArg);
 const from=p=>import(pathToFileURL(join(repo,p)));
 const {withChrome,until}=await from('tools/replay-layer-tree-browser.mjs');
@@ -312,7 +312,9 @@ await withChrome(async b=>{
       await press(opt);
       await openShader();
     };
-    if(scope!=='gallery-fields'){
+    const probe=scope==='geometry-input'?await from('docs/testing/r202-shader-interaction/inspect-pen.mjs'):null;
+    if(probe) report.emptyAnchor=await probe.inspectAnchor(b,empty.s.card.box);
+    if(scope==='all'){
     const candidates=async()=>(await waitForCard()).controls.filter(x=>x.hit&&!x.disabled&&/^Apply .* shader$/i.test(x.label));
     const verifiedFor=button=>reviewed.find(r=>r.sample&&button.label.startsWith('Apply '+r.sample+' —'));
     let buttons=await candidates(), sample=buttons.find(verifiedFor);
@@ -454,6 +456,14 @@ await withChrome(async b=>{
       if(report.galleryState.closedAfterApply) {
         if(mode==='reviewed-static')await gate.offline();
         report.galleryDelta=diff(empty.shot,galleryApplied.shot);
+        if(probe) {
+          const populated=await find(s=>s.card?.controls.some(c=>c.fieldContext==='Rows')&&s.card,'loaded shader with Rows',6500);
+          report.loadedAnchor=await probe.inspectAnchor(b,populated.box);
+          report.scrub=await probe.inspectScrub({b,settle,record,waitForCard,undo,mod});
+          report.geometryAndInputComplete=true;
+          report.complete=true;
+          return;
+        }
         await undo();
         const galleryUndone=await record('gallery-undo');
         report.galleryUndo={keptCard:isShader(galleryUndone.s),deltaFromPrior:diff(empty.shot,galleryUndone.shot)};
