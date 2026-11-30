@@ -382,7 +382,7 @@ fn linked_save_refuses_unsupported_drafts_external_changes_and_library_targets()
     assert!(app.host.apply_undo());
     rename_layer(&mut app, "v-night", "Unsaved instance");
 
-    assert!(!app.request_background_save_as());
+    assert!(!app.request_background_save_as_with(|_| None));
     let source = tmp.path().join("v.lib.pen");
     assert!(matches!(
         app.save_active_linked_pen_at(&source),
@@ -403,6 +403,99 @@ fn linked_save_refuses_unsupported_drafts_external_changes_and_library_targets()
     assert!(app.host.editor_state().is_dirty());
     assert_eq!(fs::read(&path).unwrap(), external);
     assert_eq!(fs::read(&source).unwrap(), V);
+}
+
+#[test]
+fn native_variant_save_as_rebinds_the_real_desktop_tab_without_replacing_state() {
+    use op_editor_core::component_variants::set_for_component;
+
+    const NATIVE: &[u8] =
+        include_bytes!("../../../../docs/testing/r273-pen-variant-files/variants.pen");
+    let tmp = tempfile::tempdir().unwrap();
+    let source = tmp.path().join("variants.pen");
+    let output = tmp.path().join("copies");
+    fs::create_dir(&output).unwrap();
+    fs::write(&source, NATIVE).unwrap();
+    let copy = output.join("portable.pen");
+    let mut app = app();
+    assert!(app.open_document_tab(source.clone()));
+    assert!(app.active_linked_pen().is_some());
+    assert!(!app.host.has_linked_pen_projection());
+    {
+        let state = app.host.editor_state_mut();
+        state.set_single_selection(NodeId::new("large-instance"));
+        let (_, set) = set_for_component(&state.doc, "large-fallback").unwrap();
+        let tone = set
+            .axes
+            .iter()
+            .position(|axis| axis.name == "Tone")
+            .unwrap();
+        assert!(state.set_instance_variant_axis(tone, 0));
+        state.chat.input.set_text("Keep this draft");
+    }
+    app.host.editor_state_mut().viewport.pan(17.0, -31.0);
+    let before = app.host.editor_state().doc.clone();
+    let viewport = app.host.editor_state().viewport;
+    let tab_identity = app.document_tabs.active;
+    assert!(app.request_background_save_as_with(|_| Some(copy.clone())));
+    let state = app.host.editor_state();
+    assert!(!state.is_dirty());
+    assert_eq!(state.doc, before);
+    assert_eq!(state.viewport, viewport);
+    assert_eq!(state.selection.anchor.as_str(), "large-instance");
+    assert_eq!(state.chat.input.text(), "Keep this draft");
+    assert_eq!(app.document_tabs.active, tab_identity);
+    assert_eq!(app.current_path, Some(copy.canonicalize().unwrap()));
+    assert_eq!(
+        state.editor_ui.file_name_display.as_deref(),
+        Some("portable.pen")
+    );
+    assert_eq!(fs::read(&source).unwrap(), NATIVE);
+    let mut cold = DesktopApp::new(None);
+    assert!(cold.open_document_tab(copy.clone()));
+    assert_eq!(before, cold.host.editor_state().doc);
+    if let Some(dir) = std::env::var_os("OP_R285_OUTPUT") {
+        let dir = PathBuf::from(dir);
+        fs::create_dir_all(&dir).unwrap();
+        fs::copy(&copy, dir.join("portable-variants.pen")).unwrap();
+    }
+    assert!(app.host.apply_undo());
+    assert!(app.request_background_save());
+    assert_eq!(fs::read(&copy).unwrap(), NATIVE);
+    assert_eq!(fs::read(&source).unwrap(), NATIVE);
+}
+
+#[test]
+fn native_linked_save_as_keeps_the_projection_and_never_overwrites_an_open_tab() {
+    let tmp = tempfile::tempdir().unwrap();
+    let source = fixture(tmp.path());
+    let occupied = tmp.path().join("other.pen");
+    let fork = tmp.path().join("review-copy.pen");
+    fs::write(&occupied, CONSUMER).unwrap();
+    let mut app = app();
+    assert!(app.open_document_tab(occupied.clone()));
+    assert!(app.open_document_tab(source.clone()));
+    rename_layer(&mut app, "v-night", "Copied review card");
+    assert!(!app.request_background_save_as_with(|_| Some(occupied.clone())));
+    assert_eq!(fs::read(&occupied).unwrap(), CONSUMER);
+    assert!(!app.request_background_save_as_with(|_| Some(tmp.path().join("v.lib.pen"))));
+    assert!(app.host.editor_state().is_dirty());
+    let active = app.document_tabs.active;
+
+    assert!(app.request_background_save_as_with(|_| Some(fork.clone())));
+    assert_eq!(active, app.document_tabs.active);
+    assert_eq!(app.current_path, Some(fork.canonicalize().unwrap()));
+    assert!(app.host.has_linked_pen_projection());
+    assert_eq!(rgb(&mut app, "v-night"), [0x11, 0x22, 0x33]);
+    assert!(!app.host.editor_state().is_dirty());
+    let bytes = fs::read_to_string(&fork).unwrap();
+    assert!(bytes.contains("\"name\":\"Copied review card\""));
+    assert_eq!(fs::read(&source).unwrap(), CONSUMER);
+    assert_eq!(fs::read(tmp.path().join("v.lib.pen")).unwrap(), V);
+    assert_eq!(fs::read(tmp.path().join("kits/alt.lib.pen")).unwrap(), ALT);
+    let mut cold = DesktopApp::new(None);
+    assert!(cold.open_document_tab(fork));
+    assert_eq!(rgb(&mut cold, "v-night"), [0x11, 0x22, 0x33]);
 }
 
 #[test]

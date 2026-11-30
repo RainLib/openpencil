@@ -44,6 +44,19 @@ impl DesktopApp {
         self.active_linked_pen().is_some() || self.host.has_linked_pen_projection()
     }
 
+    /// Standalone native variants have a file binding but no detached
+    /// library projection. Only consumers with external sources need it.
+    fn native_save_session(
+        &self,
+        target: &Path,
+    ) -> Result<&LinkedPenSession, LinkedPenSessionError> {
+        self.active_linked_pen()
+            .filter(|session| {
+                !session.has_external_libraries() || self.host.has_linked_pen_projection()
+            })
+            .ok_or_else(|| LinkedPenSessionError::SessionRequired(target.to_owned()))
+    }
+
     pub(crate) fn has_pending_active_library_links(&self) -> bool {
         self.active_linked_pen()
             .is_some_and(LinkedPenSession::has_pending_library_links)
@@ -77,10 +90,8 @@ impl DesktopApp {
         if let Err(error) = self.guard_linked_library_target(target) {
             return Some(Err(error));
         }
-        if self.active_linked_pen().is_none() || !self.host.has_linked_pen_projection() {
-            return Some(Err(LinkedPenSessionError::SessionRequired(
-                target.to_owned(),
-            )));
+        if let Err(error) = self.native_save_session(target) {
+            return Some(Err(error));
         }
         self.finish_document_tab_input();
         let session = self
@@ -115,6 +126,64 @@ impl DesktopApp {
                 false
             }
         })
+    }
+
+    pub(crate) fn pick_native_pen_copy_path(
+        state: &EditorState,
+        source: Option<&Path>,
+    ) -> Option<PathBuf> {
+        let mut dialog = rfd::FileDialog::new()
+            .set_title(op_i18n::translate(
+                state.editor_ui.locale,
+                "dialog.pickerSaveTitle",
+            ))
+            .add_filter("Pen", &["pen"])
+            .set_file_name(format!(
+                "{}.pen",
+                op_editor_core::export_name::document_export_stem(state)
+            ));
+        if let Some(parent) = source.and_then(Path::parent) {
+            dialog = dialog.set_directory(parent);
+        }
+        dialog.save_file()
+    }
+
+    pub(crate) fn save_current_linked_pen_as(
+        &mut self,
+        path: &Path,
+        collaboration_bound: bool,
+    ) -> bool {
+        if collaboration_bound {
+            self.report_linked_save_error(Some(path), &LinkedPenSessionError::SaveAsUnsupported);
+            return false;
+        }
+        if self
+            .current_path
+            .as_deref()
+            .is_some_and(|current| same_path(current, path))
+        {
+            return self.save_current_linked_pen().unwrap_or(false);
+        }
+        self.finish_document_tab_input();
+        let result = self
+            .native_save_session(path)
+            .and_then(|session| session.save_as_native(self.host.editor_state(), path));
+        let session = match result {
+            Ok(session) => session,
+            Err(error) => {
+                self.report_linked_save_error(Some(path), &error);
+                return false;
+            }
+        };
+        let path = session.path().to_owned();
+        self.current_path = Some(path.clone());
+        self.set_active_linked_pen(Some(session));
+        crate::settings_io::touch_recent(&mut self.host, &path);
+        set_file_name_display(self.host.editor_state_mut(), Some(&path));
+        self.mark_document_saved();
+        persistence::refresh_title(&self.current_path, self.window.as_ref());
+        self.sync_document_tab_view();
+        true
     }
 
     pub(crate) fn report_linked_save_error(

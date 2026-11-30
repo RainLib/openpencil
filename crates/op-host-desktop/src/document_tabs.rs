@@ -683,12 +683,12 @@ impl DesktopApp {
     }
 
     fn report_other_tab_save_target(&self, path: &Path) {
-        persistence::show_error_dialog_public(
-            &self.host,
-            ErrorKind::Save,
-            Some(path),
-            "This file is already open in another tab. Choose a different file or close that tab.",
-        );
+        let detail =
+            "This file is already open in another tab. Choose a different file or close that tab.";
+        eprintln!("[save] {}: {detail}", path.display());
+        if self.window.is_some() {
+            persistence::show_error_dialog_public(&self.host, ErrorKind::Save, Some(path), detail);
+        }
     }
 }
 

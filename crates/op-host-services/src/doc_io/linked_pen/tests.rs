@@ -8,6 +8,8 @@ use serde_json::{json, Value};
 
 use super::*;
 
+#[path = "native_copy_tests.rs"]
+mod native_copy;
 #[path = "relocation_tests.rs"]
 mod relocation;
 #[path = "stage_tests.rs"]

@@ -310,7 +310,12 @@ pub(super) fn session_error_reply(error: LinkedPenSessionError) -> WebReply {
         E::LibraryAlreadyLinked(_) => error_reply("400 Bad Request", "This Pen library is already linked."),
         E::LibraryTarget(_) => error_reply("403 Forbidden", "A Pen source library cannot be overwritten here."),
         E::SessionRequired(_) => forbidden(),
-        E::UnsupportedEdit | E::SaveAsUnsupported | E::InsertionProjection { .. } | E::Edit(_) => {
+        E::UnsupportedEdit
+        | E::SaveAsUnsupported
+        | E::NativeCopyTarget(_)
+        | E::NativeCopyDependency { .. }
+        | E::InsertionProjection { .. }
+        | E::Edit(_) => {
             error_reply("400 Bad Request", &error.to_string())
         }
         _ => error_reply(

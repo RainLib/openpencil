@@ -458,7 +458,15 @@ impl crate::DesktopApp {
     /// Show the native picker synchronously, then queue only the expensive
     /// snapshot serialization and disk write.
     pub(crate) fn request_background_save_as(&mut self) -> bool {
-        self.request_background_save_as_with(crate::persistence::pick_save_as_path)
+        let native = self.has_active_linked_pen();
+        let source = self.current_path.clone();
+        self.request_background_save_as_with(|state| {
+            if native {
+                Self::pick_native_pen_copy_path(state, source.as_deref())
+            } else {
+                crate::persistence::pick_save_as_path(state)
+            }
+        })
     }
 
     pub(crate) fn request_background_save_as_with(
@@ -469,13 +477,6 @@ impl crate::DesktopApp {
             op_editor_core::CollabGateAction::SaveFork,
             op_editor_core::CollabEditSource::User,
         ) {
-            return false;
-        }
-        if self.has_active_linked_pen() {
-            self.report_linked_save_error(
-                self.current_path.as_deref(),
-                &op_host_services::doc_io::linked_pen::LinkedPenSessionError::SaveAsUnsupported,
-            );
             return false;
         }
         let collaboration_bound =
@@ -489,6 +490,9 @@ impl crate::DesktopApp {
         if let Err(error) = self.guard_linked_library_target(&path) {
             self.report_linked_save_error(Some(&path), &error);
             return false;
+        }
+        if self.has_active_linked_pen() {
+            return self.save_current_linked_pen_as(&path, collaboration_bound);
         }
         if collaboration_bound
             && !collaboration_fork_target_is_safe(self.current_path.as_deref(), &path)

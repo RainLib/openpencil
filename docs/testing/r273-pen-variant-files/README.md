@@ -1,5 +1,9 @@
 # R273 · Native Pen variant files
 
+[R285](../r285-native-pen-copy/README.md) subsequently added native desktop
+Save As and verified that the copy can continue to Save after Undo. The
+original R273 evidence below covers edits to existing on-disk variant data.
+
 The [Pen 2.26 format](https://docs.pen.dev/for-developers/the-pen-format) defines a variant set as a styled container and its instances as refs to the set. A missing instance axis uses the first authored value. A missing member axis matches any value. The **first** matching member wins, even if a later rule is more specific. The fixture follows that format and deliberately includes an earlier wildcard and a later exact member. It is a synthetic fixture, not a user's document or a Pen desktop export.
 
 OpenPencil now loads the set as an editable container and resolves each native ref to its actual source for rendering. The file's property and rule order are preserved. Descendant overrides remain under their authored IDs, so a different source with different IDs is not given the first source's override by name. Existing `.op` sets retain their more-specific-match policy.

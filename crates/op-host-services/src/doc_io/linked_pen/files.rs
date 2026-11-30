@@ -399,3 +399,54 @@ pub(super) fn replace_consumer(path: &Path, previous: &[u8], bytes: &[u8]) -> Re
     }
     result
 }
+
+/// Stage only the name the desktop picker authorized, never a symlink leaf.
+/// On overwrite the bounded original bytes act as a compare-and-swap receipt.
+pub(super) fn prepare_copy_target(path: &Path) -> Result<(PathBuf, Option<Vec<u8>>), Error> {
+    if is_library_name(path) {
+        return Err(Error::LibraryTarget(path.to_owned()));
+    }
+    let name = path
+        .file_name()
+        .filter(|_| pen_extension(path))
+        .ok_or_else(|| Error::NativeCopyTarget(path.to_owned()))?;
+    let parent = directory(path)
+        .canonicalize()
+        .map_err(|error| file_error(path, error))?;
+    let target = parent.join(name);
+    let found = match fs::symlink_metadata(&target) {
+        Ok(meta) if meta.is_file() => {
+            let canonical = target.canonicalize().map_err(|e| file_error(path, e))?;
+            if canonical.parent() != Some(parent.as_path()) || is_library_name(&canonical) {
+                return Err(Error::NativeCopyTarget(target));
+            }
+            let previous = read_bounded(&parent, &canonical, MAX_DOCUMENT_BYTES)
+                .map_err(|e| file_error(&canonical, e))?;
+            return Ok((canonical, Some(previous)));
+        }
+        Ok(_) => return Err(Error::NativeCopyTarget(target)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) => return Err(file_error(&target, error)),
+    };
+    Ok((target, found))
+}
+
+pub(super) fn write_native_copy(
+    path: &Path,
+    previous: Option<&[u8]>,
+    bytes: &[u8],
+) -> Result<(), Error> {
+    if let Some(previous) = previous {
+        return replace_consumer(path, previous, bytes);
+    }
+    let (temporary, mut file) = create_sibling_temp(path)?;
+    let result = (|| {
+        file.write_all(bytes).map_err(|e| file_error(path, e))?;
+        file.sync_all().map_err(|e| file_error(path, e))?;
+        drop(file);
+        // Link is atomic and does not replace a racing new destination.
+        fs::hard_link(&temporary, path).map_err(|e| file_error(path, e))
+    })();
+    let _ = fs::remove_file(&temporary);
+    result
+}

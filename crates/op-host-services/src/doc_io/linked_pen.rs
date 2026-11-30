@@ -3,6 +3,7 @@
 //! serializer for the consumer or storage for the projected library nodes.
 
 mod files;
+mod native_copy;
 mod stage;
 #[cfg(test)]
 mod tests;
@@ -257,6 +258,11 @@ pub enum LinkedPenSessionError {
     ExternalChange(PathBuf),
     LibraryTarget(PathBuf),
     SaveAsUnsupported,
+    NativeCopyTarget(PathBuf),
+    NativeCopyDependency {
+        path: PathBuf,
+        dependency: String,
+    },
     SessionRequired(PathBuf),
     UnlinkableConsumer(PathBuf),
     ConsumerEdited(PathBuf),
@@ -291,7 +297,17 @@ impl fmt::Display for LinkedPenSessionError {
                 path.display()
             ),
             Self::SaveAsUnsupported => f.write_str(
-                "Save As is not available for linked Pen documents. Save to the original consumer to keep its relative library links.",
+                "This route needs the original file-bound Pen session.",
+            ),
+            Self::NativeCopyTarget(path) => write!(
+                f,
+                "Choose a different regular .pen file for the native copy: {}",
+                path.display()
+            ),
+            Self::NativeCopyDependency { path, dependency } => write!(
+                f,
+                "Saving at {} would change the referenced Pen resource {dependency:?}. Keep the original resource accessible from the new folder.",
+                path.display()
             ),
             Self::SessionRequired(path) => write!(
                 f,
