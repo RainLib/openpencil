@@ -36,7 +36,7 @@ mod tests;
 mod variant_models;
 
 pub use browser_element::BrowserElementReference;
-pub use draft_layers::{DraftLayerAtom, PendingChatTurn};
+pub use draft_layers::{DraftLayerAtom, DraftReference, PendingChatTurn};
 pub use instance::ChatInstanceId;
 pub use message::{ChatImage, ChatMessage, ChatRole, ChatToolCall};
 pub use models::{AgentProvider, ModelEntry};

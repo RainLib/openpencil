@@ -1,5 +1,5 @@
-//! Keep the professional composer's staged context in one compact, wrapping
-//! strip above the draft. Paint, pointer and accessibility share the layout.
+//! Live Browser context and legacy draft references. Professional drafts
+//! render authored file, font, skill and layer references in their text flow.
 
 use super::ai_chat_mention_chips::paint_context_chip;
 use super::ai_chat_panel_controls::ATTACHMENT_ROW_HEIGHT;
@@ -16,11 +16,15 @@ type Chip = (Rect, AIChatHit, String);
 
 impl AIChatPlaceholder<'_> {
     fn context_count(&self) -> usize {
-        self.state.pending_attachments.len()
-            + usize::from(self.state.draft_context.skill.is_some())
-            + self.state.draft_context.font_families.len()
-            + usize::from(self.state.draft_context.browser_element.is_some())
-            + self.inline_layer_labels.len()
+        let context = &self.state.draft_context;
+        usize::from(context.browser_element.is_some())
+            + if self.state.has_inline_layer_context() {
+                0
+            } else {
+                self.state.pending_attachments.len()
+                    + usize::from(context.skill.is_some())
+                    + context.font_families.len()
+            }
     }
 
     fn context_layout(&self, width: f32, mut place: impl FnMut(Rect, AIChatHit, &str)) -> f32 {
@@ -28,6 +32,7 @@ impl AIChatPlaceholder<'_> {
             return 0.0;
         }
         let state = self.state;
+        let inline = state.has_inline_layer_context();
         let context = &state.draft_context;
         let items = context
             .browser_element
@@ -38,12 +43,14 @@ impl AIChatPlaceholder<'_> {
                     .pending_attachments
                     .iter()
                     .enumerate()
+                    .filter(|_| !inline)
                     .map(|(i, att)| (AIChatHit::RemoveAttachment(i), att.name.as_str())),
             )
             .chain(
                 context
                     .skill
                     .iter()
+                    .filter(|_| !inline)
                     .map(|skill| (AIChatHit::RemoveMentionSkill, skill.name())),
             )
             .chain(
@@ -51,14 +58,9 @@ impl AIChatPlaceholder<'_> {
                     .font_families
                     .iter()
                     .enumerate()
+                    .filter(|_| !inline)
                     .map(|(i, name)| (AIChatHit::RemoveMentionFont(i), name.as_str())),
-            )
-            .chain(self.inline_layer_labels.iter().map(|layer| {
-                (
-                    AIChatHit::RemoveDraftLayer(layer.offset),
-                    layer.label.as_str(),
-                )
-            }));
+            );
 
         let count = self.context_count();
         // Fit at least two chips per row at supported narrow dock widths.
@@ -78,7 +80,7 @@ impl AIChatPlaceholder<'_> {
                 .sum();
             let prefix_w = match hit {
                 AIChatHit::RemoveMentionSkill => 6.0,
-                AIChatHit::RemoveBrowserElement | AIChatHit::RemoveDraftLayer(_) => 16.0,
+                AIChatHit::RemoveBrowserElement => 16.0,
                 _ => 0.0,
             };
             let chip_w = (label_w + prefix_w + 27.0)
@@ -138,37 +140,14 @@ impl AIChatPlaceholder<'_> {
 
     pub(super) fn paint_pinned_context(&self, cx: &mut PaintCx<'_>, dock: Rect) {
         for (chip, hit, label) in self.pinned_context_chips(dock) {
-            let (icon, selected) = match hit {
-                AIChatHit::RemoveBrowserElement => (Some(Icon::Globe), false),
-                AIChatHit::RemoveDraftLayer(offset) => {
-                    let (a, b) = self.state.draft_selection().ordered();
-                    let icon = self
-                        .inline_layer_labels
-                        .iter()
-                        .find(|layer| layer.offset == offset)
-                        .map(|l| l.icon);
-                    (icon, self.state.focused && a <= offset && offset < b)
-                }
-                _ => (None, false),
-            };
-            paint_context_chip(cx, &self.theme, chip, &label, icon, selected);
+            let icon = (hit == AIChatHit::RemoveBrowserElement).then_some(Icon::Globe);
+            paint_context_chip(cx, &self.theme, chip, &label, icon, false);
         }
     }
 
     pub(super) fn workbench_context_hit(&self, dock: Rect, point: Point2D) -> Option<AIChatHit> {
         self.pinned_context_chips(dock)
             .into_iter()
-            .find_map(|(chip, hit, _)| {
-                if !chip.contains(point) {
-                    return None;
-                }
-                if let AIChatHit::RemoveDraftLayer(offset) = hit {
-                    let right = chip.origin.x + chip.size.x;
-                    if point.x < right - 20.0 {
-                        return Some(AIChatHit::SelectDraftLayer(offset, offset + 1));
-                    }
-                }
-                Some(hit)
-            })
+            .find_map(|(chip, hit, _)| chip.contains(point).then_some(hit))
     }
 }

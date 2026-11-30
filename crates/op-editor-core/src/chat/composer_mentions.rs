@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
-use super::ChatState;
+use super::{draft_layers::DraftReference, ChatState};
 
 pub const MAX_CHAT_FONT_REFERENCES: usize = 3;
 
@@ -131,7 +131,13 @@ impl ChatState {
         } {
             if let Some(start) = caret.checked_sub(1) {
                 let left = text.get(..start).and_then(|s| s.chars().next_back());
-                if left.is_none_or(|c| c.is_whitespace() || matches!(c, '(' | '[' | '{')) {
+                let adjacent_atom = self
+                    .draft_layer_atoms()
+                    .iter()
+                    .any(|atom| atom.offset + 2 == self.draft_selection().focus);
+                if adjacent_atom
+                    || left.is_none_or(|c| c.is_whitespace() || matches!(c, '(' | '[' | '{'))
+                {
                     self.mention_menu = Some(MentionMenu {
                         kind,
                         start,
@@ -215,9 +221,14 @@ impl ChatState {
         let Some((menu, _)) = self.mention_query() else {
             return false;
         };
+        let mut reference = None;
         match choice {
             MentionChoice::Skill(skill) if menu.kind == MentionKind::Skill => {
-                self.draft_context.skill = Some(skill);
+                if self.has_inline_layer_context() {
+                    reference = Some(DraftReference::Skill(skill));
+                } else {
+                    self.draft_context.skill = Some(skill);
+                }
             }
             MentionChoice::FileChooser if menu.kind == MentionKind::Context => {
                 self.pending_attachment_pick = true;
@@ -236,17 +247,20 @@ impl ChatState {
                 return true;
             }
             MentionChoice::Font(family) if menu.kind == MentionKind::Context => {
-                if !self.draft_context.font_families.contains(&family) {
-                    if self.draft_context.font_families.len() >= MAX_CHAT_FONT_REFERENCES {
-                        return false;
-                    }
+                let present = self.draft_context.font_families.contains(&family);
+                if !present && self.draft_context.font_families.len() >= MAX_CHAT_FONT_REFERENCES {
+                    return false;
+                }
+                if self.has_inline_layer_context() {
+                    reference = Some(DraftReference::Font(family));
+                } else if !present {
                     self.draft_context.font_families.push(family);
                 }
             }
             _ => return false,
         }
         self.close_mention_menu();
-        self.delete_mention_text(menu.start, self.input_caret(), now);
+        self.replace_mention(menu.start, self.input_caret(), reference, now);
         true
     }
 }

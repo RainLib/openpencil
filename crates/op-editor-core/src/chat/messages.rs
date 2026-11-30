@@ -149,12 +149,19 @@ impl ChatState {
         if attachment.data.len() > MAX_ATTACHMENT_BYTES {
             return false;
         }
-        self.pending_attachments.push(attachment);
+        if self.has_inline_layer_context() {
+            self.stage_inline_file(attachment);
+        } else {
+            self.pending_attachments.push(attachment);
+        }
         true
     }
 
     /// Drop the staged attachment at `index`; out-of-range is a no-op.
     pub fn remove_attachment(&mut self, index: usize) {
+        if self.remove_inline_file(index) {
+            return;
+        }
         if index < self.pending_attachments.len() {
             self.pending_attachments.remove(index);
         }

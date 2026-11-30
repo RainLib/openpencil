@@ -21,6 +21,59 @@ fn select(state: &mut EditorState, id: &str) {
 }
 
 #[test]
+fn files_fonts_and_skill_share_the_inline_caret_and_keep_their_turn_payloads() {
+    use crate::chat::composer_mentions::MentionChoice;
+
+    let mut state = editor();
+    state.editor_ui.sidebar_open = true;
+    state.sync_chat_draft_layers(1);
+    let chat = state.chat.active_mut();
+    chat.focus_input_at_end(2);
+    let file = ChatAttachment {
+        name: "officecli-workspace.pen".into(),
+        media_type: "application/json".into(),
+        data: b"{}".to_vec(),
+    };
+    assert!(chat.add_attachment(file.clone()));
+    assert!(chat.insert_input_text("1312\n字1", 3));
+    let before_last_digit = 1 + "1312\n字".len();
+    chat.move_draft_caret_to(before_last_digit, false, 4);
+    assert!(chat.add_attachment(file.clone()));
+    assert_eq!(chat.draft_layer_atoms()[1].offset, before_last_digit);
+    assert_eq!(chat.pending_attachments, [file.clone(), file.clone()]);
+    assert!(chat.backspace_input(5));
+    assert_eq!(chat.pending_attachments, [file.clone()]);
+    assert_eq!(chat.input.text(), "1312\n字1");
+    assert!(chat.undo_draft(false, 6));
+    assert_eq!(chat.pending_attachments, [file.clone(), file]);
+
+    assert!(chat.insert_input_text("@", 7)); // Immediately after the second file.
+    assert!(chat.accept_mention(MentionChoice::Font("Archivo".into()), 8));
+    chat.open_skill_menu(9);
+    let skill = ChatSkillRef::Bundled("dashboard".into());
+    assert!(chat.accept_mention(MentionChoice::Skill(skill.clone()), 10));
+    assert_eq!(
+        chat.draft_layer_atoms()
+            .iter()
+            .map(|atom| atom.offset)
+            .collect::<Vec<_>>(),
+        [
+            0,
+            before_last_digit,
+            before_last_digit + 1,
+            before_last_digit + 2
+        ],
+    );
+    assert!(chat.begin_send());
+    let turn = chat.take_pending_turn().unwrap();
+    assert_eq!(turn.prompt, "1312\n字1");
+    assert_eq!(turn.context.font_families, ["Archivo"]);
+    assert_eq!(turn.context.skill, Some(skill));
+    assert_eq!(chat.pending_attachments.len(), 2);
+    assert!(chat.draft_layer_atoms().is_empty());
+}
+
+#[test]
 fn suppress_same_selection_after_backspace_and_reattach_on_real_change() {
     let mut state = editor();
     let author = serde_json::to_vec(&state.doc).unwrap();

@@ -241,10 +241,12 @@ impl<'a> AIChatPlaceholder<'a> {
                     origin: Point2D::new(input_rect.origin.x, attach_top),
                     size: Point2D::new(input_rect.size.x, attach_h),
                 };
-                if let Some(hit) =
-                    attachment_row_hit(row, point, self.state.pending_attachments.len(), false)
-                {
-                    return Some(hit);
+                if self.file_row_h() > 0.0 && point.y < attach_top + self.file_row_h() {
+                    if let Some(hit) =
+                        attachment_row_hit(row, point, self.state.pending_attachments.len(), false)
+                    {
+                        return Some(hit);
+                    }
                 }
                 return Some(AIChatHit::FocusInput);
             }

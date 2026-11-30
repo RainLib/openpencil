@@ -116,7 +116,7 @@ await withDaemon(bundle, false, async base => {
       await shot('skills');
       // Pointer picks a real catalog item without sending.
       await click(await by('dashboard', 'option'));
-      await by('Remove /dashboard', 'button');
+      await by('/dashboard', 'note');
       await close('Chat skills');
       assert(await isDraftFocused());
 
@@ -128,15 +128,18 @@ await withDaemon(bundle, false, async base => {
       assert.equal(font.parent, 'Chat context');
       await shot('context');
       await click(font);
-      await by(`Remove ${font.label}`, 'button');
+      await by(font.label, 'note');
       await close('Chat context');
+      // A fresh line gives the last reference and its CJK suffix room even
+      // in the narrow dock. Neither is relegated to an attachment shelf.
+      await insert('\n');
       await insert('@');
       await insert('attach');
       await by('Attach file…', 'option');
       await b.key('Enter');
       const chooser = await until(() => b.events.find(e => e.method === 'Page.fileChooserOpened'), 'real picker');
       await b.cdp('DOM.setFileInputFiles', {backendNodeId:chooser.params.backendNodeId, files:[file]});
-      await by('Remove r279-context.md', 'button');
+      await by('r279-context.md', 'note');
       assert.equal(captured.length, 0, 'picker Enter is not Send');
 
       // Escape leaves its marker as ordinary author text, then Backspace
@@ -152,14 +155,18 @@ await withDaemon(bundle, false, async base => {
       await insert('文');
       assert.deepEqual(unexpected, []);
       assert.equal(captured.length, 0);
-      let contextAboveDraft;
+      let inlineContext;
       if (layout === 'pinned') {
         const options = await nodes();
         const y = await b.js(`document.getElementById('op-ime-input').getBoundingClientRect().top`);
-        const chips = options.filter(node => ['Remove r279-context.md', 'Remove /dashboard', 'Remove Archivo'].includes(node.label));
+        const chips = options.filter(node => node.role === 'note' &&
+          ['r279-context.md', '/dashboard', font.label].includes(node.label));
         assert.equal(chips.length, 3);
-        assert(chips.every(chip => chip.parent === 'AI chat' && chip.box[3] <= y), 'real chips share the strip above the draft');
-        contextAboveDraft = {chipBottoms:chips.map(chip => chip.box[3]), caretTop:y};
+        assert(chips.every(chip => chip.parent === 'AI chat'), 'inline references are part of the composer');
+        const last = chips.find(chip => chip.label === 'r279-context.md');
+        assert(last.box[1] <= y + 16 && last.box[3] >= y,
+          'file chip and committed text are on the final line: '+JSON.stringify({box:last.box,caretTop:y}));
+        inlineContext = {chips:chips.map(chip => [chip.label, chip.box]), caretTop:y};
       }
       await shot('composer');
       allowSend = true;
@@ -168,14 +175,14 @@ await withDaemon(bundle, false, async base => {
       await Promise.all(jobs);
       assert.deepEqual(unexpected, []);
       assert.equal(captured.length, 1);
-      assert.equal(body.user, 'Synthetic draft 文');
+      assert.equal(body.user, 'Synthetic draft \n文');
       assert.deepEqual(body.skills, ['dashboard']);
       assert.deepEqual(body.fontFamilies, [font.label]);
       assert.equal(body.attachments[0].name, 'r279-context.md');
       assert.deepEqual(Buffer.from(body.attachments[0].data_base64, 'base64'), bytes);
       assert.deepEqual((await get(base, '/api/mcp/document')).document, before);
       await writeFile(join(out, `receipt-${lane}.json`), JSON.stringify({wasmSha256, user:body.user, skills:body.skills,
-        fontFamilies:body.fontFamilies, attachments:body.attachments, providerCalls:0, contextAboveDraft,
+        fontFamilies:body.fontFamilies, attachments:body.attachments, providerCalls:0, inlineContext,
         stableFocus}, null, 2)+'\n');
     } catch (error) {
       await shot('failure');

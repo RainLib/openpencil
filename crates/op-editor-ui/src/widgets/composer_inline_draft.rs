@@ -1,4 +1,4 @@
-//! Layout for mixed text and layer atoms. It never constructs a marker-filled
+//! Layout for mixed text and reference atoms. It never constructs a marker-filled
 //! string. Every caret, hit, selection and IME anchor reads the same rows.
 
 use super::ai_chat_input_text::{MeasureOnlyBackend, INPUT_MAX_LINES};
@@ -16,8 +16,9 @@ const FONT: f32 = 13.0;
 const FAMILY: &str = "Inter";
 const TOKEN_H: f32 = 16.0;
 const TOKEN_OFFSET_Y: f32 = 1.05;
-const GLYPH_ADVANCE: f32 = 16.0;
-const GROUP_GLYPH_ADVANCE: f32 = 18.5;
+const LABEL_FONT: f32 = 11.25;
+const LABEL_START: f32 = 22.0;
+const LABEL_END: f32 = 7.0;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct LayerLabel {
@@ -26,26 +27,23 @@ pub(super) struct LayerLabel {
     pub(super) icon: Icon,
 }
 
-impl LayerLabel {
-    fn label_x(&self) -> f32 {
-        if self.icon == Icon::Layers {
-            GROUP_GLYPH_ADVANCE
-        } else {
-            GLYPH_ADVANCE
-        }
-    }
-}
-
 pub(super) fn labels(state: &EditorState) -> Vec<LayerLabel> {
     use super::layer_panel_walkers::{icon_for_node, kind_label};
+    use op_editor_core::chat::DraftReference;
     use op_editor_core::walkers::find_node;
 
     state
         .chat
         .draft_layer_atoms()
         .iter()
-        .filter_map(|atom| {
-            let (label, icon) = if let [id] = &atom.ids[..] {
+        .map(|atom| {
+            let (label, icon) = if let Some(reference) = &atom.reference {
+                match reference {
+                    DraftReference::File(file) => (file.name.clone(), Icon::FileText),
+                    DraftReference::Skill(skill) => (format!("/{}", skill.name()), Icon::Zap),
+                    DraftReference::Font(font) => (font.clone(), Icon::Type),
+                }
+            } else if let [id] = &atom.ids[..] {
                 let node = find_node(state.active_children(), id).or_else(|| {
                     state
                         .doc
@@ -71,11 +69,11 @@ pub(super) fn labels(state: &EditorState) -> Vec<LayerLabel> {
                 // Inspector's localized "2 selected" status.
                 (format!("{} nodes", atom.ids.len()), Icon::Layers)
             };
-            Some(LayerLabel {
+            LayerLabel {
                 offset: atom.offset,
                 label,
                 icon,
-            })
+            }
         })
         .collect()
 }
@@ -85,7 +83,6 @@ struct Content {
     owner: u64,
     text: String,
     atoms: Vec<LayerLabel>,
-    layer_chips: bool,
 }
 
 struct Draft {
@@ -120,7 +117,6 @@ impl Draft {
                 owner: panel.state.instance_id(),
                 text: panel.state.input.effective_text(),
                 atoms,
-                layer_chips: panel.workbench,
             },
             selection,
             preedit,
@@ -184,6 +180,10 @@ impl Row {
 
 fn measure(backend: &mut dyn RenderBackend, text: &str) -> f32 {
     backend.measure_text_family_styled(text, FONT, FAMILY, 400, false)
+}
+
+fn measure_label(backend: &mut dyn RenderBackend, text: &str) -> f32 {
+    backend.measure_text_family_styled(text, LABEL_FONT, FAMILY, 400, false)
 }
 
 struct Builder<'a> {
@@ -256,7 +256,8 @@ impl Builder<'_> {
 
     fn atom(&mut self, atom: &LayerLabel, index: usize) {
         self.run = None;
-        let w = (atom.label_x() + measure(self.backend, &atom.label)).min(self.max_width);
+        let w = (LABEL_START + measure_label(self.backend, &atom.label) + LABEL_END)
+            .min(self.max_width);
         let mut x = self.row().last_stop().1;
         if x > 0.0 && x + w > self.max_width {
             self.newline(atom.offset);
@@ -281,16 +282,7 @@ fn build(content: &Content, width: f32, backend: &mut dyn RenderBackend) -> Layo
     for (index, atom) in content.atoms.iter().enumerate() {
         let at = atom.offset - index;
         builder.text(consumed..at, index);
-        if content.layer_chips {
-            // The professional card paints atoms above the draft. Keep
-            // both logical edges for Backspace, selection, undo and IME,
-            // but give the atom no width in the author's text.
-            let row = builder.row();
-            let x = row.last_stop().1;
-            row.stops.push((atom.offset + 1, x));
-        } else {
-            builder.atom(atom, index);
-        }
+        builder.atom(atom, index);
         consumed = at;
     }
     builder.text(consumed..content.text.len(), content.atoms.len());
@@ -514,7 +506,7 @@ impl AIChatPlaceholder<'_> {
         dock: Rect,
     ) {
         use accesskit::{Node, NodeId, Role};
-        if self.workbench || self.inline_layer_labels.is_empty() {
+        if self.inline_layer_labels.is_empty() {
             return;
         }
         let Some(rect) = self.inline_input(self.input_text_rect(dock)) else {
@@ -655,9 +647,7 @@ pub(super) fn paint(
             }
         }
     }
-    if view.draft.content.text.is_empty()
-        && (panel.workbench || view.draft.content.atoms.is_empty())
-    {
+    if view.draft.content.text.is_empty() && view.draft.content.atoms.is_empty() {
         let label =
             crate::util::ellipsize_to_width(&panel.label_input_placeholder, rect.size.x, |text| {
                 measure(cx.backend, text)
@@ -690,51 +680,45 @@ fn paint_layer(
 ) {
     let dark = panel.theme.background.r < 0.5;
     let color = if dark {
-        Color::rgb_u8(200, 200, 200)
+        Color::rgb_u8(161, 161, 170)
     } else {
-        Color::rgb_u8(2, 2, 2)
+        panel.theme.muted_foreground
     };
-    // The layer span's 16px inline box contributes no padding/border to
-    // line layout. Its interior glyph and subtle backing are decoration.
-    let label_x = layer.label_x();
-    if rect.size.x < label_x {
+    if rect.size.x < LABEL_START + LABEL_END {
         return;
     }
     let backing = Rect::xywh(
         rect.origin.x + 2.0,
-        rect.origin.y - 1.5,
+        rect.origin.y - 0.5,
         rect.size.x - 4.0,
-        19.0,
+        18.0,
     );
-    let (fill, stroke) = if dark {
-        (Color::rgb_u8(63, 63, 70), Color::rgb_u8(76, 76, 83))
-    } else {
-        (Color::rgb_u8(244, 244, 245), Color::rgb_u8(228, 228, 231))
-    };
-    cx.backend.fill_round_rect(backing, 4.0, fill);
-    cx.backend.stroke_round_rect(backing, 4.0, stroke, 1.0);
     if selected {
         cx.backend
             .fill_round_rect(backing, 4.0, panel.theme.row_selected_primary);
     }
+    let stroke = if dark {
+        Color::rgb_u8(65, 65, 73)
+    } else {
+        panel.theme.border
+    };
+    cx.backend.stroke_round_rect(backing, 4.0, stroke, 1.0);
     draw_icon(
         cx.backend,
         layer.icon,
-        rect.origin + Point2D::new(3.0, 1.0),
-        14.0,
+        rect.origin + Point2D::new(7.0, 2.5),
+        12.0,
         color,
         1.25,
     );
-    let label = crate::util::ellipsize_to_width(&layer.label, rect.size.x - label_x + 0.01, |s| {
-        measure(cx.backend, s)
-    });
-    paint_run(
-        cx,
-        &label,
-        rect.origin.x + label_x,
-        rect.origin.y - TOKEN_OFFSET_Y,
-        color,
+    let label = crate::util::ellipsize_to_width(
+        &layer.label,
+        rect.size.x - LABEL_START - LABEL_END + 0.01,
+        |s| measure_label(cx.backend, s),
     );
+    let run = TextLayout::single_run(&label, FAMILY, LABEL_FONT, color.to_jian(), Point2D::ZERO);
+    cx.backend
+        .draw_text(&run, rect.origin + Point2D::new(LABEL_START, 12.5));
 }
 
 #[cfg(test)]

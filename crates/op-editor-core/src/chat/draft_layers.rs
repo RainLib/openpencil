@@ -1,11 +1,14 @@
-//! Inline layer atoms for one chat draft. The platform text input contains only
+//! Inline references for one chat draft. The platform text input contains only
 //! authored UTF-8. Draft positions count those bytes and one unit per atom,
 //! so either side of an atom can have the same underlying byte offset.
 
-use super::{ChatState, Selection, TextInputState};
+use super::{
+    composer_mentions::ChatSkillRef, ChatAttachment, ChatState, Selection, TextInputState,
+};
 use crate::{EditorState, EmbedHost, NodeId, SelectionState};
 use jian_core::text_input::{next_char_boundary, prev_char_boundary};
 use std::collections::HashSet;
+use std::sync::Arc;
 
 const HISTORY_LIMIT: usize = 64;
 
@@ -13,7 +16,15 @@ const HISTORY_LIMIT: usize = 64;
 pub struct DraftLayerAtom {
     pub offset: usize,
     pub ids: Vec<NodeId>,
+    pub reference: Option<DraftReference>,
     live: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DraftReference {
+    Skill(ChatSkillRef),
+    Font(String),
+    File(Arc<ChatAttachment>),
 }
 
 #[derive(Clone, Debug, Default)]
@@ -97,12 +108,30 @@ impl InlineSelection {
             self.atoms.push(DraftLayerAtom {
                 offset: end,
                 ids: ids.to_vec(),
+                reference: None,
                 live: true,
             });
             if follows_end {
                 self.range = Selection::caret(end + 1);
             }
         }
+    }
+
+    fn insert_reference(&mut self, at: usize, reference: DraftReference) {
+        let index = self.atoms.partition_point(|item| item.offset < at);
+        for atom in &mut self.atoms[index..] {
+            atom.offset += 1;
+        }
+        self.atoms.insert(
+            index,
+            DraftLayerAtom {
+                offset: at,
+                ids: Vec::new(),
+                reference: Some(reference),
+                live: false,
+            },
+        );
+        self.range = Selection::caret(at + 1);
     }
 }
 
@@ -260,6 +289,7 @@ impl ChatState {
         let (a, b) = (inline.plain_offset(start), inline.plain_offset(end));
         self.input.clear_composition();
         self.input.replace_range(a, b, text, now);
+        let mut removed_reference = false;
         inline.atoms.retain_mut(|atom| {
             if atom.offset < start {
                 true
@@ -267,6 +297,7 @@ impl ChatState {
                 atom.offset = atom.offset - (end - start) + text.len();
                 true
             } else {
+                removed_reference |= atom.reference.is_some();
                 false
             }
         });
@@ -278,14 +309,29 @@ impl ChatState {
         }
         push_history(&mut self.draft_layers.undo, before);
         self.draft_layers.redo.clear();
+        if removed_reference {
+            self.sync_inline_references();
+        }
         true
     }
 
-    pub(super) fn delete_mention_text(&mut self, a: usize, b: usize, now: u64) {
+    pub(super) fn replace_mention(
+        &mut self,
+        a: usize,
+        b: usize,
+        reference: Option<DraftReference>,
+        now: u64,
+    ) {
         if self.has_inline_layer_context() {
             let before = self.draft_snapshot();
             let layers = &mut self.draft_layers;
             let inline = &mut layers.inline;
+            let at = a + inline
+                .atoms
+                .iter()
+                .enumerate()
+                .take_while(|(index, atom)| atom.offset - index <= a)
+                .count();
             // Rebase each atom in plain-byte space. Even an atom inside the
             // token collapses onto the caret rather than being removed.
             for (index, atom) in inline.atoms.iter_mut().enumerate() {
@@ -297,10 +343,29 @@ impl ChatState {
                 } + index;
             }
             self.input.replace_range(a, b, "", now);
-            inline.range = Selection::caret(inline.before_atoms(a));
+            if let Some(reference) = reference {
+                let mut removed = 0;
+                let mut from_left = 0;
+                if matches!(reference, DraftReference::Skill(_)) {
+                    inline.atoms.retain_mut(|atom| {
+                        if matches!(atom.reference, Some(DraftReference::Skill(_))) {
+                            from_left += usize::from(atom.offset < at);
+                            removed += 1;
+                            false
+                        } else {
+                            atom.offset -= removed;
+                            true
+                        }
+                    });
+                }
+                inline.insert_reference(at - from_left, reference);
+            } else {
+                inline.range = Selection::caret(at);
+            }
             inline.sync_text_selection(&mut self.input, now);
             push_history(&mut layers.undo, before);
             layers.redo.clear();
+            self.sync_inline_references();
             return;
         }
         self.input.replace_range(a, b, "", now);
@@ -332,7 +397,97 @@ impl ChatState {
         d.inline = snapshot.inline;
         self.input.set_text(snapshot.text);
         d.inline.sync_text_selection(&mut self.input, now);
+        self.sync_inline_references();
         true
+    }
+
+    pub(super) fn stage_inline_file(&mut self, attachment: ChatAttachment) {
+        let before = self.draft_snapshot();
+        let layers = &mut self.draft_layers;
+        let at = layers.inline.range.focus;
+        layers
+            .inline
+            .insert_reference(at, DraftReference::File(Arc::new(attachment)));
+        let byte = layers.inline.plain_offset(at);
+        if self.input.composition().is_none() && !self.input.selection().is_collapsed() {
+            self.input.set_caret(byte, 0);
+        }
+        let end = self.input.text().len() + layers.inline.atoms.len();
+        if let Some(last) = layers.inline.atoms.last_mut() {
+            last.live &= last.offset + 1 == end;
+        }
+        push_history(&mut layers.undo, before);
+        layers.redo.clear();
+        layers.limit_file_history();
+        self.sync_inline_references();
+    }
+
+    pub(super) fn remove_inline_file(&mut self, index: usize) -> bool {
+        let Some(at) = self
+            .draft_layer_atoms()
+            .iter()
+            .filter(|atom| matches!(atom.reference, Some(DraftReference::File(_))))
+            .nth(index)
+            .map(|atom| atom.offset)
+        else {
+            return false;
+        };
+        self.replace_draft_range(at, at + 1, "", 0)
+    }
+
+    pub(super) fn sync_inline_references(&mut self) {
+        if !self.has_inline_layer_context() {
+            return;
+        }
+        let mut files = Vec::new();
+        let mut fonts = Vec::new();
+        let mut skill = None;
+        for item in &self.draft_layers.inline.atoms {
+            match &item.reference {
+                Some(DraftReference::File(file)) => files.push(file.as_ref()),
+                Some(DraftReference::Font(font)) if !fonts.contains(font) => {
+                    fonts.push(font.clone())
+                }
+                Some(DraftReference::Skill(choice)) => skill = Some(choice.clone()),
+                _ => {}
+            }
+        }
+        if !self.pending_attachments.iter().eq(files.iter().copied()) {
+            self.pending_attachments = files.into_iter().cloned().collect();
+        }
+        self.draft_context.font_families = fonts;
+        self.draft_context.skill = skill;
+    }
+
+    fn migrate_inline_references(&mut self) {
+        let references = self
+            .pending_attachments
+            .iter()
+            .cloned()
+            .map(|file| DraftReference::File(Arc::new(file)))
+            .chain(
+                self.draft_context
+                    .skill
+                    .iter()
+                    .cloned()
+                    .map(DraftReference::Skill),
+            )
+            .chain(
+                self.draft_context
+                    .font_families
+                    .iter()
+                    .cloned()
+                    .map(DraftReference::Font),
+            );
+        let inline = &mut self.draft_layers.inline;
+        let selection = inline.range;
+        for reference in references {
+            let end = self.input.text().len() + inline.atoms.len();
+            inline.insert_reference(end, reference);
+        }
+        if selection.focus < self.input.text().len() || !selection.is_collapsed() {
+            inline.range = selection;
+        }
     }
 
     fn observe_draft_selection(&mut self, selected: &[NodeId], now: u64) {
@@ -368,6 +523,31 @@ impl ChatState {
     }
 }
 
+impl DraftLayers {
+    fn limit_file_history(&mut self) {
+        let files = |inline: &InlineSelection| {
+            inline
+                .atoms
+                .iter()
+                .filter_map(|atom| match &atom.reference {
+                    Some(DraftReference::File(file)) => Some(Arc::as_ptr(file)),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        let mut recent: HashSet<_> = files(&self.inline).into_iter().collect();
+        let mut first = 0;
+        for (index, item) in self.undo.iter().enumerate().rev() {
+            recent.extend(files(&item.inline));
+            if recent.len() > 8 {
+                first = index + 1;
+                break;
+            }
+        }
+        self.undo.drain(..first);
+    }
+}
+
 fn push_history(stack: &mut Vec<DraftSnapshot>, snapshot: DraftSnapshot) {
     if stack.len() == HISTORY_LIMIT {
         stack.remove(0);
@@ -386,24 +566,23 @@ impl EditorState {
     }
 
     /// Observe a settled host selection rather than transient in-gesture sets.
-    /// Only the professional floating draft opts in. It keeps owning its
-    /// context if that draft moves into the sidebar or stages an attachment.
+    /// The floating and docked professional composers edit the same draft.
     pub fn sync_chat_draft_layers(&mut self, now: u64) {
         let ui = &self.editor_ui;
         let professional =
             ui.professional_canvas_visible() && ui.embed != EmbedHost::VsCode && !ui.host_owns_chat;
-        let should_start = professional && ui.editor_chrome_motion.sidebar(ui.sidebar_open) <= 0.0;
         let generation = self.document_generation();
         let chat = self.chat.active_mut();
         if chat.has_inline_layer_context() && chat.draft_layers.generation != Some(generation) {
             chat.reset_layers();
         }
-        if !professional || (!should_start && !chat.has_inline_layer_context()) {
+        if !professional {
             return;
         }
         if !chat.has_inline_layer_context() {
             chat.draft_layers.generation = Some(generation);
             chat.draft_layers.inline.range = chat.input.selection();
+            chat.migrate_inline_references();
         }
         chat.observe_draft_selection(&self.selection.set, now);
     }

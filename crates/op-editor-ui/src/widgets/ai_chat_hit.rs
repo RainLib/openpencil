@@ -16,7 +16,6 @@ pub enum AIChatHit {
     /// uses the second position, the edge nearer the pointer.
     SelectDraftLayer(usize, usize),
     /// Remove one staged reference, leaving the actual canvas selection alone.
-    RemoveDraftLayer(usize),
     /// Click landed on the send affordance.
     Send,
     /// Click landed on the stop affordance shown during a streaming

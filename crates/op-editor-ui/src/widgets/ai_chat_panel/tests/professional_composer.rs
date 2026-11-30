@@ -118,7 +118,7 @@ fn professional_composer_focus_ime_escape_and_wrapping_keep_one_surface() {
 }
 
 #[test]
-fn floating_composer_stages_context_above_text_and_keeps_real_send_stop() {
+fn floating_composer_stages_context_inside_text_and_keeps_real_send_stop() {
     let fixture = jian_ops_schema::load_str(include_str!(
         "../../../../../../docs/testing/r110-draft-context/fixture.op"
     ))
@@ -148,30 +148,29 @@ fn floating_composer_stages_context_above_text_and_keeps_real_send_stop() {
     let panel = AIChatPlaceholder::from_editor(&state);
     assert_eq!(panel.input_text_rect(area), text);
     assert_eq!(targets(&panel, area), buttons);
-    let chips = panel.pinned_context_chips(area);
-    assert_eq!(chips.len(), 2);
-    for (chip, _, _) in &chips {
-        assert!(chip.origin.y + chip.size.y <= text.origin.y);
-    }
-    let (attachment, _, _) = &chips[0];
-    assert_eq!(
-        panel.hit_test(area, center(*attachment)),
-        Some(AIChatHit::RemoveAttachment(0))
+    assert!(panel.pinned_context_chips(area).is_empty());
+    let mut tree = accesskit::TreeUpdate {
+        nodes: vec![],
+        tree: None,
+        tree_id: accesskit::TreeId::ROOT,
+        focus: accesskit::NodeId(0),
+    };
+    panel.append_inline_layers_to_access_tree(&mut tree, area);
+    assert_eq!(tree.nodes.len(), 2);
+    assert_eq!(tree.nodes[1].1.label(), Some("reference.txt"));
+    let layer = tree.nodes[0].1.bounds().unwrap();
+    let point = Point2D::new(
+        (layer.x1 - 2.0) as f32,
+        ((layer.y0 + layer.y1) * 0.5) as f32,
     );
-    let (layer, _, _) = &chips[1];
+    assert!(text.contains(point));
     let offset = state.chat.draft_layer_atoms()[0].offset;
-    assert_eq!(
-        panel.hit_test(area, center(*layer)),
-        Some(AIChatHit::SelectDraftLayer(offset, offset + 1))
-    );
-    let remove = Point2D::new(layer.origin.x + layer.size.x - 9.0, center(*layer).y);
-    let hit = panel.hit_test(area, remove).unwrap();
-    assert_eq!(hit, AIChatHit::RemoveDraftLayer(offset));
-    let caret = state.chat.input.caret();
+    let hit = panel.hit_test(area, point).unwrap();
+    assert_eq!(hit, AIChatHit::SelectDraftLayer(offset, offset + 1));
     apply_chat_hit(&mut state, hit, 1);
+    assert!(state.chat.backspace_input(2));
     assert_eq!(state.chat.input.text(), "Keep this text");
-    assert_eq!(state.chat.input.caret(), caret);
-    assert!(state.chat.draft_layer_atoms().is_empty());
+    assert_eq!(state.chat.draft_layer_atoms().len(), 1);
     assert_eq!(state.selection_count(), 1);
 
     seed_available_model(&mut state);
