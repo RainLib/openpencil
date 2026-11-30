@@ -13,7 +13,7 @@ test('the staged editor module carries the exact synchronous English fallback', 
     const assets = join(directory, 'pkg', 'assets');
     execFileSync('bash', ['tools/stage-web-assets.sh', assets], { cwd });
     const source = await readFile(join(assets, 'editor-text-assets.js'));
-    const { englishFallbackV1, htmlPrototypeRuntime, motionPresetSource, shadcnKitJson } =
+    const { canvasKitShaderSource, englishFallbackV1, htmlPrototypeRuntime, motionPresetSource, shadcnKitJson } =
       await import('data:text/javascript;base64,' + source.toString('base64'));
     const packed = englishFallbackV1();
     assert(packed instanceof Uint8Array, 'wasm-bindgen expects a synchronous Uint8Array');
@@ -52,6 +52,15 @@ test('the staged editor module carries the exact synchronous English fallback', 
       await read('crates/op-codegen/src/codegen_html_prototype.js'));
     for (const [i, name] of ['candlesticks', 'spark_burst', 'iridescent_glass'].entries()) {
       assert.equal(motionPresetSource(i), await read(`crates/op-pen-loader/src/shader_motion/${name}.sksl`));
+    }
+    const sdf = 'crates/op-editor-ui/src/pen_sdf';
+    const coordinates = await read(`${sdf}/coordinates.sksl`);
+    for (const name of ['analytic', 'seed', 'jump', 'distance', 'gaussian', 'scharr']) {
+      const prefix = ['seed', 'jump', 'distance'].includes(name) ? coordinates : '';
+      assert.equal(canvasKitShaderSource(name), prefix + await read(`${sdf}/${name}.sksl`));
+    }
+    for (const name of ['adaptive_contrast', 'linear_burn', 'ordered_shadow_blend']) {
+      assert.equal(canvasKitShaderSource(name), await read(`crates/op-editor-core/src/${name}.sksl`));
     }
   } finally {
     await rm(directory, { recursive: true, force: true });

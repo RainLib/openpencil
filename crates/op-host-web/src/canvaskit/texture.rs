@@ -6,12 +6,14 @@ use super::ops::flatten_shader_uniforms;
 use super::CanvasKitBackend;
 use op_editor_ui::render_backend::{
     TextureBlend, TextureComposite, TextureFilter, TextureInput, TextureLayer, TextureShader,
-    ORDERED_SHADOW_BLEND_SKSL,
 };
 use op_editor_ui::{Color, Rect, RenderBackend};
 
 pub(super) fn install_factory() {
-    set_texture_pipeline_factory(&texture_pipeline_factory(), ORDERED_SHADOW_BLEND_SKSL);
+    set_texture_pipeline_factory(
+        &texture_pipeline_factory(),
+        &super::shader_sources::source("ordered_shadow_blend"),
+    );
 }
 
 impl CanvasKitBackend {

@@ -17,9 +17,7 @@ use super::convert::{
     valid_original_size,
 };
 use super::ops;
-use op_editor_ui::render_backend::{
-    TextureFilter, TextureLayer, TextureShader, ADAPTIVE_CONTRAST_BLENDER_SKSL, LINEAR_BURN_SKSL,
-};
+use op_editor_ui::render_backend::{TextureFilter, TextureLayer, TextureShader};
 
 /// `RenderBackend` over CanvasKit. Paints in logical (CSS) pixels; `begin_frame`
 /// applies the device-pixel-ratio so output matches the native backend.
@@ -783,13 +781,13 @@ pub async fn init_backend(
 ) -> Result<CanvasKitBackend, JsValue> {
     let image_cache_factory = web_image_cache_factory();
     set_image_cache_factory(&image_cache_factory);
-    super::bindings::set_linear_burn_shader(LINEAR_BURN_SKSL);
+    super::bindings::set_linear_burn_shader(&super::shader_sources::source("linear_burn"));
     super::texture::install_factory();
     #[cfg(all(feature = "canvaskit", target_arch = "wasm32"))]
     super::pen_sdf::install_factory();
     set_adaptive_contrast_mask_factory(
         &adaptive_contrast_mask_factory(),
-        ADAPTIVE_CONTRAST_BLENDER_SKSL,
+        &super::shader_sources::source("adaptive_contrast"),
     );
     let promise = op_ck_init(canvas_id)?;
     let ck_val = wasm_bindgen_futures::JsFuture::from(promise).await?;

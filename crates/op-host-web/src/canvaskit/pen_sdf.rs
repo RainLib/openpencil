@@ -4,7 +4,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use js_sys::{Array, Float32Array, Function, Object, Reflect, Uint32Array};
 use op_editor_ui::pen_effect_painter::with_pen_effect_painter;
-use op_editor_ui::pen_sdf::{self, Kernel};
+use op_editor_ui::pen_sdf;
 use op_editor_ui::pen_sdf_painter::{
     with_generated_fill_painter, FillShaderInput, GeneratedFill, GeneratedFillPainter,
 };
@@ -57,30 +57,38 @@ fn set_fields(object: &Object, fields: &[(&str, JsValue)]) -> Option<()> {
     Some(())
 }
 
-fn kernel(desc: Kernel) -> Option<Object> {
-    let children: Array = desc
-        .children
-        .iter()
-        .map(|name| JsValue::from_str(name))
-        .collect();
-    record(&[
-        ("source", desc.source.into()),
-        ("uniformFloats", (desc.uniform_floats() as u32).into()),
-        ("children", children.into()),
-    ])
-}
-
 pub(super) fn install_factory() {
     let kernels = Object::new();
-    for (name, desc) in [
-        ("analytic", pen_sdf::ANALYTIC),
-        ("seed", pen_sdf::SEED),
-        ("jump", pen_sdf::JUMP),
-        ("distance", pen_sdf::DISTANCE),
-        ("gaussian", pen_sdf::GAUSSIAN),
-        ("scharr", pen_sdf::SCHARR),
+    // Project just the native binding metadata. Referencing a whole Kernel
+    // here would link its embedded source into the Web bundle again.
+    macro_rules! binding {
+        ($name:literal, $kernel:ident) => {
+            ($name, pen_sdf::$kernel.uniforms, pen_sdf::$kernel.children)
+        };
+    }
+    for (name, uniforms, children) in [
+        binding!("analytic", ANALYTIC),
+        binding!("seed", SEED),
+        binding!("jump", JUMP),
+        binding!("distance", DISTANCE),
+        binding!("gaussian", GAUSSIAN),
+        binding!("scharr", SCHARR),
     ] {
-        let Some(desc) = kernel(desc) else { return };
+        let children: Array = children
+            .iter()
+            .map(|name| JsValue::from_str(name))
+            .collect();
+        let count: u32 = uniforms.iter().map(|&(_, count)| count as u32).sum();
+        let Some(desc) = record(&[
+            (
+                "source",
+                JsValue::from_str(&super::shader_sources::source(name)),
+            ),
+            ("uniformFloats", count.into()),
+            ("children", children.into()),
+        ]) else {
+            return;
+        };
         if Reflect::set(&kernels, &name.into(), &desc).ok() != Some(true) {
             return;
         }

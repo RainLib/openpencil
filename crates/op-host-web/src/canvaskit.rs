@@ -55,6 +55,7 @@ mod pen_effect;
 mod pen_sdf;
 #[cfg(all(feature = "canvaskit", target_arch = "wasm32"))]
 pub(crate) mod play_canvas;
+mod shader_sources;
 #[cfg(test)]
 mod tests;
 mod texture;

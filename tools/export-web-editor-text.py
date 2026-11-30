@@ -32,6 +32,18 @@ def stage(out):
     codegen = root / "crates/op-codegen/src"
     motion = root / "crates/op-pen-loader/src/shader_motion"
     read = lambda path: path.read_bytes().decode("utf-8")
+    sdf = root / "crates/op-editor-ui/src/pen_sdf"
+    core = root / "crates/op-editor-core/src"
+    coordinates = read(sdf / "coordinates.sksl")
+    canvas_kit_shaders = {
+        name: (coordinates if name in ("seed", "jump", "distance") else "")
+        + read(sdf / f"{name}.sksl")
+        for name in ("analytic", "seed", "jump", "distance", "gaussian", "scharr")
+    }
+    canvas_kit_shaders.update({
+        name: read(core / f"{name}.sksl")
+        for name in ("adaptive_contrast", "linear_burn", "ordered_shadow_blend")
+    })
     assets = {
         "shadcnKitJson": read(root / "crates/op-editor-core/assets/shadcn-kit.json"),
         "htmlPrototypeRuntime": read(codegen / "html_prototype/expression.js")
@@ -48,6 +60,8 @@ def stage(out):
                   for key, value in assets.items())
         + f"const motionPrograms = {json.dumps(programs)};\n"
         + "export function motionPresetSource(index) { return motionPrograms[index]; }\n"
+        + f"const canvasKitShaders = {json.dumps(canvas_kit_shaders)};\n"
+        + "export function canvasKitShaderSource(name) { return canvasKitShaders[name]; }\n"
         + "export function englishFallbackV1() {\n"
         + f"  const header = atob({json.dumps(header)});\n"
         + f"  const bytes = new Uint8Array({byte_length});\n"
