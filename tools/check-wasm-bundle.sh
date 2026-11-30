@@ -8,7 +8,8 @@
 #   2. cargo build → wasm-bindgen → converged wasm-opt -Oz produces the
 #      editor and its matched browser-local Figma companion in one package.
 #      `wasm-opt` uses the core WebAssembly features emitted by current rustc.
-#      The editor's generated import keys are compacted as a matched JS/Wasm pair.
+#      The editor shares similar function bodies and its generated import
+#      keys are compacted as a matched JS/Wasm pair.
 #   3. Post-bindgen bridge snippets match the declared source module graph.
 #   4. Post-bindgen bundle has 0 env.* imports
 #      (i.e. all imports come from `./op_host_web_bg.js`,
@@ -154,7 +155,10 @@ trap 'rm -f -- "$WASM_OPT" "$EDITOR_OPT_JS" "$FIGMA_OPT"' EXIT
 wasm-opt ${WASM_OPT_FEATURES[@]+"${WASM_OPT_FEATURES[@]}"} -Oz --converge "${FIGMA_RAW}" -o "${FIGMA_OPT}" >/dev/null
 mv -f "${FIGMA_OPT}" "${FIGMA_RAW}"
 node tools/figma-codec-package.mjs stamp "${PKG_DIR}"
-wasm-opt ${WASM_OPT_FEATURES[@]+"${WASM_OPT_FEATURES[@]}"} -Oz --converge "${WASM_RAW}" -o "${WASM_OPT}" >/dev/null
+# Share similar editor functions before optimizing to a fixed point. This
+# leaves the Rust release profile and the separately pinned codec unchanged.
+wasm-opt ${WASM_OPT_FEATURES[@]+"${WASM_OPT_FEATURES[@]}"} --merge-similar-functions \
+  -Oz --converge "${WASM_RAW}" -o "${WASM_OPT}" >/dev/null
 node tools/compact-web-wasm-imports.mjs "${WASM_OPT}" "${EDITOR_JS}" "${EDITOR_OPT_JS}"
 gz_bytes="$(gzip -c "${WASM_OPT}" | wc -c | tr -d ' ')"
 figma_wasm_gz="$(gzip -c "${FIGMA_RAW}" | wc -c | tr -d ' ')"
