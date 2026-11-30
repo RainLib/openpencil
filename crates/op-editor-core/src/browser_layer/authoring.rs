@@ -7,7 +7,6 @@ use crate::{
     DocumentIdAllocator, EditorState, IdAllocator, PenNodeExt, Point2D, Tool,
 };
 use jian_core::text_input::TextInputState;
-use jian_ops_schema::node::PenNode;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BrowserField {

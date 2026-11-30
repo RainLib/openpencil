@@ -77,7 +77,7 @@ impl Inspector {
     }
 
     fn rows(&self, rect: Rect) -> [(BrowserField, Rect, String); 3] {
-        let row = |index| {
+        let row = |index: f32| {
             Rect::xywh(
                 rect.origin.x + 10.0,
                 rect.origin.y + 32.0 + 31.0 * index,
