@@ -7,6 +7,9 @@ use op_editor_core::editor_ui_state::editor_menus::{
 use op_editor_core::NodeId;
 use op_editor_ui::layout_scene::LayoutScene;
 
+#[path = "desktop_commands.rs"]
+mod desktop_commands;
+
 impl WidgetHostNative {
     pub(super) fn activate_top_bar_play(&mut self) -> bool {
         self.toggle_preview_with_cached_viewport()

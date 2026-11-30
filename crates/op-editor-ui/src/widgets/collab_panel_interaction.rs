@@ -8,6 +8,25 @@ use super::*;
 use op_editor_core::CollabPanelHover;
 
 impl CollabPanel<'_> {
+    /// The title-bar keyboard path uses only controls that are clickable
+    /// in the current panel. Invite payloads stay scoped to activation.
+    pub fn command_key_targets(&self, panel: Rect) -> Vec<(CollabPanelHover, CollabPanelHit)> {
+        let sign_in = (self.ui.account_ui_available
+            && matches!(&self.model.screen, CollabPanelScreen::SignInRequired))
+        .then(|| self.sign_in_rect(panel, self.body_top(panel)));
+        sign_in
+            .into_iter()
+            .chain(self.invite_copy_rect(panel))
+            .chain(self.share_endpoint_copy_rect(panel))
+            .chain(self.action_rects(panel).into_iter().map(|(rect, _)| rect))
+            .chain(std::iter::once(self.close_rect(panel)))
+            .filter_map(|rect| {
+                let point = rect.origin + rect.size * 0.5;
+                Some((self.hover_at(panel, point)?, self.hit_test(panel, point)?))
+            })
+            .collect()
+    }
+
     pub fn hit_test(&self, panel: Rect, point: Point2D) -> Option<CollabPanelHit> {
         if !panel.contains(point) {
             return None;

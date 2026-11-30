@@ -1,6 +1,6 @@
 //! One geometry source for workspace capsules, action targets and popup anchors.
 
-use super::top_bar_title::TopBarTitleLayout;
+use super::{top_bar_commands, top_bar_title::TopBarTitleLayout};
 use crate::widgets::top_bar::*;
 use crate::Rect;
 use op_editor_core::{EmbedHost, TopBarButton as B};
@@ -82,7 +82,11 @@ impl TopBar {
                     }
                 })
                 .sum::<f32>();
-        let compact = COMMANDS_WIDTH.max(needed);
+        let compact = if self.desktop_commands {
+            self.desktop_command_floor(top.size.x, STRIP_PAD, COMMAND_GROUP_GAP)
+        } else {
+            COMMANDS_WIDTH.max(needed)
+        };
         // Preserve room for an active tab and overflow at the desktop minimum
         // width. Only the product wordmark contracts, not either left action.
         #[cfg(not(target_arch = "wasm32"))]
@@ -192,8 +196,16 @@ impl TopBar {
         self.file_controls_visible() && self.new_file_available && !self.preview_active
     }
 
-    fn command_buttons(&self) -> impl Iterator<Item = B> + '_ {
-        COMMAND_BUTTONS.into_iter().filter(|button| match button {
+    pub(super) fn command_order(&self) -> &'static [B] {
+        if self.desktop_commands {
+            &top_bar_commands::DESKTOP_BUTTONS
+        } else {
+            &COMMAND_BUTTONS
+        }
+    }
+
+    pub(super) fn command_buttons(&self) -> impl DoubleEndedIterator<Item = B> + '_ {
+        self.command_order().iter().copied().filter(|button| match button {
             B::BrowserSidebar => self.browser_available && !self.preview_active,
             B::TogglePreview => self.preview_button_visible(),
             B::ReplayMotion => self.preview_button_visible() && self.preview_active,
@@ -219,7 +231,7 @@ impl TopBar {
             + (count.saturating_sub(1) as f32) * (COLLAB_AVATAR_CHIP - COLLAB_AVATAR_OVERLAP)
     }
 
-    fn collaboration_detail_width(&self) -> f32 {
+    pub(super) fn collaboration_detail_width(&self) -> f32 {
         let leading = self.collaboration_avatar_span().max(ICON_SIZE);
         let overflow_w = if self.collab.participant_overflow > 0 {
             7.0 * format!("+{}", self.collab.participant_overflow)
@@ -233,15 +245,27 @@ impl TopBar {
         35.0 + leading + overflow_w + label
     }
 
+    pub(super) fn agent_detail_width(&self, agent_text_w: f32) -> f32 {
+        let status_dot = if self.chip_status_text().is_some() {
+            12.0
+        } else {
+            0.0
+        };
+        20.0 + self.agent_icons_span() + status_dot + agent_text_w
+    }
+
     fn command_button_rect(&self, top: Rect, target: B, agent_text_w: f32) -> Option<Rect> {
         let panel = self.workspace_bars(top).commands;
+        let pad = STRIP_PAD.min(panel.size.x / 8.0);
+        let gap = COMMAND_GROUP_GAP.min(panel.size.x / 8.0);
+        if self.desktop_commands {
+            return self.desktop_command_rect(top, panel, target, pad, gap);
+        }
         let n = self.command_buttons().count() as f32;
         let n_primary = self
             .command_buttons()
             .filter(|&button| primary(button))
             .count() as f32;
-        let pad = STRIP_PAD.min(panel.size.x / 8.0);
-        let gap = COMMAND_GROUP_GAP.min(panel.size.x / 8.0);
         let space = (panel.size.x - 2.0 * pad - gap).max(0.0);
         let primary_w = if space >= n_primary * ICON_BUTTON + (n - n_primary) * MIN_COMMAND_WIDTH {
             ICON_BUTTON
@@ -254,14 +278,7 @@ impl TopBar {
         for button in self.command_buttons() {
             let desired = match button {
                 B::OpenCollaboration => self.collaboration_detail_width(),
-                B::OpenAgentSettings => {
-                    let status_dot = if self.chip_status_text().is_some() {
-                        12.0
-                    } else {
-                        0.0
-                    };
-                    20.0 + self.agent_icons_span() + status_dot + agent_text_w
-                }
+                B::OpenAgentSettings => self.agent_detail_width(agent_text_w),
                 _ if primary(button) => primary_w,
                 _ => icon_w,
             };
@@ -285,7 +302,7 @@ impl TopBar {
     }
 
     fn fixed_command(&self, top: Rect, button: B) -> Rect {
-        // Only the final Agent Settings button depends on its text metric.
+        // Desktop commands use the same backend-free anchors for the row.
         self.command_button_rect(top, button, 0.0)
             .filter(|r| r.size.x >= ICON_SIZE + 2.0)
             .unwrap_or_else(|| empty(top))
@@ -393,7 +410,7 @@ impl TopBar {
             B::ToggleGitPanel => self.title_layout(top, &mut measure).git_rect?,
             #[cfg(not(target_arch = "wasm32"))]
             B::ActivateDocumentTab(_) | B::CloseDocumentTab(_) => return None,
-            B::OpenAgentSettings => {
+            B::OpenAgentSettings if !self.desktop_commands => {
                 let text_w = self
                     .chip_text_w
                     .unwrap_or_else(|| measure(&self.chip_text(), 11.0));

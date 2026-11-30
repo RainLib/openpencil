@@ -498,6 +498,9 @@ pub mod slides_panel_framing;
 pub mod status_bar;
 pub mod tooltip;
 pub mod top_bar;
+mod top_bar_commands;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod top_bar_commands_tests;
 #[cfg(not(target_arch = "wasm32"))]
 mod top_bar_document_tabs;
 #[cfg(all(test, not(target_arch = "wasm32")))]

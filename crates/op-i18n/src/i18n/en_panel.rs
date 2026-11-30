@@ -773,6 +773,7 @@ english_shard! {
         "tooltip.topbar.import" => "Import",
         "tooltip.topbar.language" => "Language",
         "tooltip.topbar.collaboration" => "Collaboration",
+        "tooltip.topbar.shareLive" => "Share live session",
         "tooltip.topbar.preview" => "Preview",
         "tooltip.topbar.startPresentation" => "Start presentation",
         "tooltip.topbar.exitPreview" => "Exit preview",

@@ -36,7 +36,7 @@ impl WidgetHostNative {
 
     /// Native sign-in arm: dev fake login → real browser pairing →
     /// honest stub, in that order.
-    fn begin_login_from_modal(&mut self) {
+    pub(super) fn begin_login_from_modal(&mut self) {
         if dev_fake_login_enabled() {
             // Dev/demo fast path — exercises the signed-in UI without a
             // backend.
@@ -63,13 +63,13 @@ impl WidgetHostNative {
         viewport_w: f32,
         _viewport_h: f32,
     ) {
-        match account_flow::press_account_menu(
-            &mut self.editor_state,
-            x,
-            y,
-            viewport_w,
-            self.now_ms,
-        ) {
+        let action =
+            account_flow::press_account_menu(&mut self.editor_state, x, y, viewport_w, self.now_ms);
+        self.finish_account_menu_press(action);
+    }
+
+    pub(super) fn finish_account_menu_press(&mut self, action: AccountMenuPress) {
+        match action {
             AccountMenuPress::Vanished => return,
             AccountMenuPress::OpenMcpTokens => {
                 // Desktop never emits this: the "MCP Tokens" row is gated

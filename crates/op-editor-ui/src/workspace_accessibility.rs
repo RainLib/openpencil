@@ -37,6 +37,80 @@ pub const TOP_BAR_SIDEBAR_ID: u64 = 1_022;
 pub const TOP_BAR_NEW_FILE_ID: u64 = 1_023;
 pub const TOP_BAR_BROWSER_ID: u64 = 1_024;
 
+const DESKTOP_COMMANDS: &[(TopBarButton, u64)] = &[
+    (TopBarButton::OpenAccount, 1_025),
+    (TopBarButton::OpenCollaboration, 1_026),
+    (TopBarButton::OpenAgentSettings, 1_027),
+    (TopBarButton::ToggleTheme, 1_028),
+    (TopBarButton::ToggleLocale, 1_029),
+    (TopBarButton::OpenExportMenu, 1_030),
+    (TopBarButton::ToggleFullscreen, 1_031),
+];
+
+pub fn desktop_command_id(button: TopBarButton) -> Option<u64> {
+    DESKTOP_COMMANDS
+        .iter()
+        .find_map(|&(b, id)| (b == button).then_some(id))
+}
+
+pub fn desktop_command_for_id(id: u64) -> Option<TopBarButton> {
+    DESKTOP_COMMANDS
+        .iter()
+        .find_map(|&(b, target)| (target == id).then_some(b))
+}
+
+pub fn desktop_command_focus(button: TopBarButton) -> ChromeControl {
+    if button == TopBarButton::TogglePreview {
+        ChromeControl::Play
+    } else {
+        ChromeControl::TopBar(button)
+    }
+}
+
+/// Same bounds as paint and native pointer hit-testing. A raised dropdown
+/// owns input until it closes, including against stale semantic requests.
+pub fn desktop_command_targets(state: &EditorState, width: f32) -> Vec<(TopBarButton, Rect)> {
+    let bar = TopBar::for_editor(state);
+    desktop_targets(state, &bar, editor_workspace::top_bar_rect(width))
+        .map(|targets| targets.collect())
+        .unwrap_or_default()
+}
+
+fn desktop_targets<'a>(
+    state: &'a EditorState,
+    bar: &'a TopBar,
+    top: Rect,
+) -> Option<impl Iterator<Item = (TopBarButton, Rect)> + 'a> {
+    use TopBarButton as B;
+    let ui = &state.editor_ui;
+    if !crate::widgets::editor_navigation::available(state)
+        || ui.editor_navigation.view.is_some()
+        || ui.home.dashboard.interactive()
+        || ui.scene_template_center.open
+        || ui.file_menu_open
+        || ui.import_menu_open
+    {
+        return None;
+    }
+    let owner = if ui.collab.panel.open {
+        Some(B::OpenCollaboration)
+    } else if ui.account_ui_available && ui.account_menu_open {
+        Some(B::OpenAccount)
+    } else if ui.export_quick_menu_open {
+        Some(B::OpenExportMenu)
+    } else if ui.locale_picker.open {
+        Some(B::ToggleLocale)
+    } else {
+        None
+    };
+    Some(bar.native_command_order()?.filter_map(move |b| {
+        (owner.is_none() || owner == Some(b))
+            .then(|| bar.button_rect(top, b))
+            .flatten()
+            .map(|bounds| (b, bounds))
+    }))
+}
+
 impl ChromeButton {
     fn new(control: ChromeControl, rect: Rect, label: impl Into<ChromeLabel>) -> Self {
         Self {
@@ -64,6 +138,7 @@ impl ChromeButton {
         {
             let bar = TopBar::for_editor(state);
             let top = editor_workspace::top_bar_rect(w);
+            let is_native = bar.native_command_order().is_some();
             for button in [
                 TopBarButton::ToggleSidebar,
                 TopBarButton::NewFile,
@@ -74,7 +149,7 @@ impl ChromeButton {
                     document_tabs::append_controls(&mut buttons, &bar, top, ui);
                 }
                 if button == TopBarButton::BrowserSidebar
-                    && !op_editor_core::browser_layer::can_toggle_sidebar(state)
+                    && (is_native || !op_editor_core::browser_layer::can_toggle_sidebar(state))
                 {
                     continue;
                 }
@@ -94,15 +169,36 @@ impl ChromeButton {
                     buttons.push(control);
                 }
             }
-            if let Some(rect) = bar.button_rect(top, TopBarButton::TogglePreview) {
-                let mut play =
-                    Self::new(ChromeControl::Play, rect, top_bar_tooltip::play_label(ui));
-                play.shortcut = Some(if top_bar_tooltip::play_uses_command_key(ui) {
-                    "Meta+Enter"
-                } else {
-                    "Control+Enter"
-                });
-                buttons.push(play);
+            if let Some(commands) = desktop_targets(state, &bar, top) {
+                for (button, rect) in commands {
+                    if button == TopBarButton::OpenAssetCenter {
+                        continue; // Existing Goodies dialog and trigger own this ID.
+                    }
+                    let mut control = Self::new(
+                        desktop_command_focus(button),
+                        rect,
+                        top_bar_tooltip::command_label(ui, &bar, button),
+                    );
+                    control.expanded = match button {
+                        TopBarButton::BrowserSidebar => {
+                            ui.editor_navigation.browser_presentation.sidebar_open
+                        }
+                        TopBarButton::OpenAccount => ui.account_menu_open,
+                        TopBarButton::OpenCollaboration => ui.collab.panel.open,
+                        TopBarButton::ToggleLocale => ui.locale_picker.open,
+                        TopBarButton::OpenExportMenu => ui.export_quick_menu_open,
+                        _ => false,
+                    };
+                    control.shortcut = command_shortcut(ui, button);
+                    buttons.push(control);
+                }
+            } else if !is_native {
+                if let Some(rect) = bar.button_rect(top, TopBarButton::TogglePreview) {
+                    let mut play =
+                        Self::new(ChromeControl::Play, rect, top_bar_tooltip::play_label(ui));
+                    play.shortcut = command_shortcut(ui, TopBarButton::TogglePreview);
+                    buttons.push(play);
+                }
             }
         }
         let sidebar_rect = Toolbar::for_editor(state).sidebar_button_rect(toolbar);
@@ -147,9 +243,31 @@ impl ChromeButton {
     }
 }
 
+fn command_shortcut(
+    ui: &op_editor_core::EditorUiState,
+    button: TopBarButton,
+) -> Option<&'static str> {
+    match button {
+        TopBarButton::TogglePreview => Some(if top_bar_tooltip::play_uses_command_key(ui) {
+            "Meta+Enter"
+        } else {
+            "Control+Enter"
+        }),
+        TopBarButton::OpenAgentSettings => Some(if cfg!(target_os = "macos") {
+            "Meta+,"
+        } else {
+            "Control+,"
+        }),
+        _ => None,
+    }
+}
+
 pub fn control_for_id(target: u64) -> Option<ChromeControl> {
     #[cfg(not(target_arch = "wasm32"))]
     if let Some(button) = document_tabs::button_for_id(target) {
+        return Some(ChromeControl::TopBar(button));
+    }
+    if let Some(button) = desktop_command_for_id(target) {
         return Some(ChromeControl::TopBar(button));
     }
     Some(match target {
@@ -177,7 +295,9 @@ fn control_id(control: ChromeControl) -> WidgetId {
         ChromeControl::TopBar(TopBarButton::BrowserSidebar) => TOP_BAR_BROWSER_ID,
         #[cfg(not(target_arch = "wasm32"))]
         ChromeControl::TopBar(button) if document_tabs::owns(button) => document_tabs::id(button),
-        ChromeControl::TopBar(_) => unreachable!("unregistered top-bar semantic control"),
+        ChromeControl::TopBar(button) => {
+            desktop_command_id(button).expect("registered top-bar semantic control")
+        }
         ChromeControl::Sidebar => 3010,
         ChromeControl::Inspector => 2010,
         ChromeControl::ChatHistory => CHAT_HISTORY_TAB_ID,
@@ -213,10 +333,22 @@ impl Widget for ChromeButton {
             node.set_keyboard_shortcut(shortcut);
         } else if matches!(
             self.control,
-            ChromeControl::Inspector | ChromeControl::TopBar(TopBarButton::BrowserSidebar)
+            ChromeControl::Inspector
+                | ChromeControl::TopBar(
+                    TopBarButton::BrowserSidebar
+                        | TopBarButton::OpenAccount
+                        | TopBarButton::OpenCollaboration
+                        | TopBarButton::ToggleLocale
+                        | TopBarButton::OpenExportMenu
+                )
         ) {
             node.set_expanded(self.expanded);
-        } else if !matches!(self.control, ChromeControl::TopBar(TopBarButton::NewFile)) {
+        } else if !matches!(
+            self.control,
+            ChromeControl::TopBar(
+                TopBarButton::NewFile | TopBarButton::ToggleTheme | TopBarButton::ToggleFullscreen
+            )
+        ) {
             node.set_toggled(if self.expanded {
                 accesskit::Toggled::True
             } else {

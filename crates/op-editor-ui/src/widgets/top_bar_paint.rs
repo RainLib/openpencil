@@ -2,7 +2,6 @@
 
 use super::{
     editor_workspace::{capsule_colors, paint_capsule},
-    top_bar_geometry::COMMAND_BUTTONS,
     top_bar_title::{FILE_LABEL_SIZE, FILE_STATUS_SIZE},
 };
 use crate::theme::Theme;
@@ -18,6 +17,9 @@ use op_editor_core::editor_ui_state::editor_chrome_motion::{ChromeControl, Chrom
 use op_editor_core::{ThemeMode, TopBarButton as B};
 
 const GIFT_PATH: &str = "M4 11h16v10H4z M3 7h18v4H3z M12 7v14 M12 7H7.5a2.5 2.5 0 1 1 2.5-2.5L12 7z M12 7h4.5A2.5 2.5 0 1 0 14 4.5L12 7z";
+
+#[path = "top_bar_command_paint.rs"]
+mod commands;
 
 impl TopBar {
     pub(super) fn paint_chrome(&self, cx: &mut PaintCx<'_>, rect: Rect) {
@@ -68,7 +70,7 @@ impl TopBar {
             self.paint_file_strip(cx, rect, tab);
         }
 
-        for button in COMMAND_BUTTONS {
+        for &button in self.command_order() {
             let Some(bounds) = self.button_rect_with_measure(rect, button, |text, size| {
                 text_metrics::measure_chrome(cx.backend, text, size)
             }) else {
@@ -343,6 +345,10 @@ impl TopBar {
             B::ToggleFullscreen => Icon::Maximize,
             B::ToggleLocale => Icon::Type,
             B::BrowserSidebar => Icon::Globe,
+            B::OpenAccount if self.desktop_commands => {
+                self.paint_desktop_account(cx, rect);
+                return;
+            }
             B::OpenAccount => {
                 paint_account_in_rect(
                     cx,
@@ -354,6 +360,10 @@ impl TopBar {
                 );
                 return;
             }
+            B::OpenCollaboration if self.desktop_share_label.is_some() => {
+                self.paint_live_share(cx, rect);
+                return;
+            }
             B::OpenCollaboration if rect.size.x > ICON_BUTTON => {
                 paint_collaboration_chip(
                     cx,
@@ -363,11 +373,13 @@ impl TopBar {
                     self.is_hovered(button),
                     self.is_pressed(button),
                 );
+                self.paint_command_focus(cx, button, rect);
                 return;
             }
             B::OpenCollaboration => Icon::Users,
             B::OpenAgentSettings if rect.size.x > ICON_BUTTON => {
                 self.paint_agent_chip(cx, rect);
+                self.paint_command_focus(cx, button, rect);
                 return;
             }
             B::OpenAgentSettings => Icon::Settings,
@@ -393,6 +405,7 @@ impl TopBar {
                     crate::widgets::button::hover_foreground(&self.theme, amount),
                     1.4,
                 );
+                self.paint_command_focus(cx, button, rect);
                 return;
             }
             _ => return,

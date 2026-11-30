@@ -92,6 +92,13 @@ impl DesktopApp {
             self.request_redraw(true);
             return;
         }
+        if self.host.apply_desktop_command_key(
+            navigation_key,
+            (self.zoom_modifier, self.shift_modifier, self.alt_modifier),
+        ) {
+            self.request_redraw(true);
+            return;
+        }
         if !self.zoom_modifier
             && !self.alt_modifier
             && !self.host.input_active_pub()

@@ -74,12 +74,10 @@ impl WidgetHostNative {
             status_bar_rect: (!self.preview_slideshow_active())
                 .then(|| self.status_bar_rect(viewport_width, viewport_height))
                 .flatten(),
-            dashboard_trigger: op_editor_ui::widgets::TopBar::for_editor_ui(
-                &self.editor_state.editor_ui,
-            )
-            .home_button_rect(
-                op_editor_ui::widgets::host_overlay_geometry::top_bar_rect(viewport_width),
-            ),
+            dashboard_trigger: op_editor_ui::widgets::TopBar::for_editor(&self.editor_state)
+                .home_button_rect(op_editor_ui::widgets::host_overlay_geometry::top_bar_rect(
+                    viewport_width,
+                )),
             file_menu_trigger: self.editor_file_anchor(viewport_width),
         };
         let layer_panel = self.layer_panel();
@@ -133,6 +131,9 @@ impl WidgetHostNative {
             target,
             is_focus,
         );
+        if let Some(handled) = self.desktop_command_access(target, is_focus) {
+            return handled;
+        }
         let chat_owner = self.chat_panel_owner;
         if let Some(result) =
             a11y_regions::editor_control_action(self, chat_owner, target, is_focus)

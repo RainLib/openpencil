@@ -705,6 +705,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "tooltip.topbar.import" => "导入",
         "tooltip.topbar.language" => "语言",
         "tooltip.topbar.collaboration" => "协作",
+        "tooltip.topbar.shareLive" => "分享实时协作会话",
         "tooltip.topbar.preview" => "预览",
         "tooltip.topbar.startPresentation" => "开始放映",
         "tooltip.topbar.exitPreview" => "退出预览",

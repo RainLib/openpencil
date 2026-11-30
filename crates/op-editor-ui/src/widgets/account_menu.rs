@@ -55,7 +55,7 @@ impl<'a> AccountMenu<'a> {
             display_name,
             username,
             hover: ui.account_menu_hover,
-            show_mcp_tokens: ui.account_mcp_tokens_entry,
+            show_mcp_tokens: cfg!(target_arch = "wasm32") && ui.account_mcp_tokens_entry,
         })
     }
 

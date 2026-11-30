@@ -124,9 +124,28 @@ pub fn tooltip_for(ui: &EditorUiState, button: TopBarButton) -> TopBarTooltip {
         ),
         TopBarButton::ReplayMotion => (translate(ui, "tooltip.topbar.replayMotion"), None),
         TopBarButton::BrowserSidebar => (translate(ui, "editorRail.browserSidebar"), None),
+        TopBarButton::OpenAccount
+            if super::top_bar_commands::desktop_style(ui) && !ui.account.is_signed_in() =>
+        {
+            (translate(ui, "settings.account.signIn"), None)
+        }
         TopBarButton::OpenAccount => (translate(ui, "tooltip.topbar.account"), None),
     };
     TopBarTooltip { label, shortcut }
+}
+
+pub(crate) fn command_label(
+    ui: &EditorUiState,
+    bar: &TopBar,
+    button: TopBarButton,
+) -> &'static str {
+    match button {
+        TopBarButton::OpenCollaboration if bar.desktop_share_label.is_some() => {
+            translate(ui, "tooltip.topbar.shareLive")
+        }
+        TopBarButton::OpenAgentSettings if bar.desktop_commands => translate(ui, "settings.title"),
+        _ => tooltip_for(ui, button).label,
+    }
 }
 
 /// Whether `button`'s own surface is already open. Its dropdown or modal
@@ -256,7 +275,7 @@ fn paint_button(
     let anchor = top_bar.button_rect_with_measure(top_bar_rect, button, |text, size| {
         crate::widgets::text_metrics::measure_chrome(cx.backend, text, size)
     })?;
-    let TopBarTooltip { label, shortcut } = tooltip_for(ui, button);
+    let shortcut = tooltip_for(ui, button).shortcut;
     let label = match button {
         TopBarButton::FileTitle => top_bar.file_name.as_str(),
         #[cfg(not(target_arch = "wasm32"))]
@@ -268,7 +287,7 @@ fn paint_button(
             .find(|tab| tab.id == id)?
             .title
             .as_str(),
-        _ => label,
+        _ => command_label(ui, top_bar, button),
     };
     if label.is_empty() {
         return None;

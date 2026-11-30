@@ -205,7 +205,12 @@ pub(crate) fn extend(
         let mut children = tree.nodes[0].1.children().to_vec();
         children.insert(1.min(children.len()), trigger_id);
         tree.nodes[0].1.set_children(children);
-        if center.chrome_focus == Focus::Trigger {
+        if center.chrome_focus == Focus::Trigger
+            || state.editor_ui.editor_chrome_motion.keyboard_focus
+                == Some(crate::workspace_accessibility::desktop_command_focus(
+                    op_editor_core::TopBarButton::OpenAssetCenter,
+                ))
+        {
             tree.focus = trigger_id;
         }
     }

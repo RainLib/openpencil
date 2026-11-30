@@ -171,18 +171,15 @@ impl WidgetHostNative {
             ) {
                 self.blur_text_inputs_on_blank_press();
             }
-            if hit == TopBarHit::OpenAgentSettings {
-                // The modal paints above the inspector. Release its complete
-                // input family before the shared flow makes Settings visible.
-                self.release_property_keyboard_owner();
-            }
-            self.close_image_popovers_for_higher_overlay();
-            // A TopBar destination replaces the collaboration Join caret.
-            // Clear even stale focus so reopening Join cannot resurrect it.
-            self.editor_state.editor_ui.blur_collab_join_input();
+            self.prepare_top_bar_hit(hit);
             let pressed = op_editor_ui::widgets::editor_state_ext::topbar_button_hover(hit);
             self.editor_state.editor_ui.pressed_button =
                 Some(op_editor_core::ButtonPressTarget::TopBar(pressed));
+            if let Some(handled) =
+                self.activate_top_bar_command(hit, viewport_width, viewport_height)
+            {
+                return Some(handled);
+            }
             // Arms whose behaviour is identical on both hosts live in
             // the shared flow; only the platform ones fall through.
             match press_flow::apply_shared_top_bar_hit(&mut self.editor_state, hit, self.now_ms) {
@@ -198,27 +195,11 @@ impl WidgetHostNative {
                 TopBarPress::Platform => {}
             }
             match hit {
-                TopBarHit::ToggleFullscreen => {
-                    // The widget host doesn't own the winit window — raise
-                    // an intent the desktop runner consumes next frame.
-                    self.editor_state.editor_ui.pending_fullscreen_toggle = true;
-                    self.mark_dirty();
-                    return Some(true);
-                }
                 TopBarHit::ReplayMotion => {
                     if let Some(preview) = self.preview.as_mut() {
                         preview.replay_motion(self.now_ms);
                     }
                     self.mark_dirty();
-                    return Some(true);
-                }
-                TopBarHit::TogglePreview => {
-                    // Enter / exit canvas Preview (Play) mode. Layout is
-                    // solved per-root from the document; the canvas region
-                    // is passed only for API compatibility (paint transform
-                    // uses the viewport, layout does not).
-                    let (_cx0, _cy0, cw, ch) = self.canvas_region(viewport_width, viewport_height);
-                    self.toggle_preview((cw, ch));
                     return Some(true);
                 }
                 TopBarHit::ToggleGitPanel => {
@@ -245,12 +226,6 @@ impl WidgetHostNative {
                     self.mark_dirty();
                     return Some(true);
                 }
-                TopBarHit::Account => {
-                    if !self.open_account_entry() {
-                        return Some(false);
-                    }
-                    return Some(true);
-                }
                 // The shared flow already handled all other hits.
                 _ => return Some(true),
             }
@@ -263,6 +238,55 @@ impl WidgetHostNative {
             return Some(image_closed || blurred || rename_committed || text_edit_committed);
         }
         None
+    }
+
+    pub(super) fn prepare_top_bar_hit(&mut self, hit: TopBarHit) {
+        if hit == TopBarHit::OpenAgentSettings {
+            // The modal paints above the inspector. Release its complete
+            // input family before the shared flow makes Settings visible.
+            self.release_property_keyboard_owner();
+        }
+        self.close_image_popovers_for_higher_overlay();
+        // A TopBar destination replaces the collaboration Join caret.
+        // Clear even stale focus so reopening Join cannot resurrect it.
+        self.editor_state.editor_ui.blur_collab_join_input();
+    }
+
+    /// The right command row shares the same native effects across input routes.
+    pub(super) fn activate_top_bar_command(
+        &mut self,
+        hit: TopBarHit,
+        viewport_width: f32,
+        viewport_height: f32,
+    ) -> Option<bool> {
+        match hit {
+            TopBarHit::Account => {
+                self.editor_state.editor_ui.dismiss_top_bar_tip();
+                return Some(self.open_account_entry());
+            }
+            TopBarHit::ToggleFullscreen => {
+                self.editor_state.editor_ui.dismiss_top_bar_tip();
+                self.editor_state.editor_ui.pending_fullscreen_toggle = true;
+            }
+            TopBarHit::TogglePreview => {
+                self.editor_state.editor_ui.dismiss_top_bar_tip();
+                let (_, _, cw, ch) = self.canvas_region(viewport_width, viewport_height);
+                self.toggle_preview((cw, ch));
+                return Some(true);
+            }
+            TopBarHit::ToggleTheme
+            | TopBarHit::ToggleLocale
+            | TopBarHit::OpenAssetCenter
+            | TopBarHit::OpenExportMenu
+            | TopBarHit::OpenAgentSettings
+            | TopBarHit::Collaboration
+            | TopBarHit::BrowserSidebar => {
+                press_flow::apply_shared_top_bar_hit(&mut self.editor_state, hit, self.now_ms);
+            }
+            _ => return None,
+        }
+        self.mark_dirty();
+        Some(true)
     }
 
     /// Real Play owns all press routing, before any editor hit-testing.

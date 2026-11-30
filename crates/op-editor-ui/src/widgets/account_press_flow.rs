@@ -111,7 +111,26 @@ pub fn press_account_menu(
         crate::widgets::touch_overlay_geometry::account_menu_rect(state, &menu, viewport_width);
     let point = Point2D::new(x, y);
     match menu.hit_test(menu_rect, point) {
-        Some(AccountMenuRow::Settings) => {
+        Some(row) => activate_account_menu_row(state, row, now_ms),
+        None if menu_rect.contains(point) => AccountMenuPress::Ignored,
+        None => {
+            close_account_menu(state);
+            AccountMenuPress::Dismissed
+        }
+    }
+}
+
+pub fn activate_account_menu_row(
+    state: &mut EditorState,
+    row: AccountMenuRow,
+    now_ms: u64,
+) -> AccountMenuPress {
+    if !state.editor_ui.account_ui_available || !state.editor_ui.account.is_signed_in() {
+        close_account_menu(state);
+        return AccountMenuPress::Vanished;
+    }
+    match row {
+        AccountMenuRow::Settings => {
             close_account_menu(state);
             state.editor_ui.agent_settings_open = true;
             state.editor_ui.agent_settings.tab =
@@ -119,24 +138,19 @@ pub fn press_account_menu(
             state.chat.blur_input(now_ms);
             AccountMenuPress::Handled
         }
-        Some(AccountMenuRow::McpToken) => {
+        AccountMenuRow::McpToken
+            if cfg!(target_arch = "wasm32") && state.editor_ui.account_mcp_tokens_entry =>
+        {
             close_account_menu(state);
             AccountMenuPress::OpenMcpTokens
         }
-        Some(AccountMenuRow::SignOut) => {
+        AccountMenuRow::SignOut => {
             close_account_menu(state);
             state.editor_ui.account = AccountState::Anonymous;
             let _ = crate::collab_avatar_runtime::register_account_avatar_url(None);
             AccountMenuPress::SignOut
         }
-        None => {
-            if menu_rect.contains(point) {
-                AccountMenuPress::Ignored
-            } else {
-                close_account_menu(state);
-                AccountMenuPress::Dismissed
-            }
-        }
+        AccountMenuRow::McpToken => AccountMenuPress::Ignored,
     }
 }
 

@@ -192,6 +192,10 @@ pub struct TopBar {
     /// desktop enables it when an auth backend is linked, web when the
     /// serving daemon reports one over `/api/auth/status`.
     pub account_button_visible: bool,
+    pub(super) desktop_commands: bool,
+    pub(super) desktop_sign_in_label: &'static str,
+    pub(super) desktop_share_label: Option<&'static str>,
+    pub(super) asset_trigger_focused: bool,
     /// Which embedding container the chrome renders inside. `VsCode` hides
     /// the file-scoped chrome (open menu, Figma import, file
     /// name/edited/git cluster) and the Maximize button — the host
@@ -236,6 +240,10 @@ impl TopBar {
             chip_text_w: None,
             account: op_editor_core::AccountState::Anonymous,
             account_button_visible: false,
+            desktop_commands: false,
+            desktop_sign_in_label: "Sign in",
+            desktop_share_label: None,
+            asset_trigger_focused: false,
             embed: op_editor_core::EmbedHost::None,
         }
     }
@@ -316,6 +324,11 @@ impl TopBar {
             chip_text_w: None,
             account: ui.account.clone(),
             account_button_visible: ui.account_ui_available,
+            desktop_commands: super::top_bar_commands::desktop_style(ui),
+            desktop_sign_in_label: translate(ui, "settings.account.signIn"),
+            desktop_share_label: None,
+            asset_trigger_focused: ui.scene_template_center.chrome_focus
+                == op_editor_core::editor_ui_state::AssetCenterFocus::Trigger,
             embed: ui.embed,
         }
     }
@@ -323,6 +336,12 @@ impl TopBar {
     pub fn for_editor(state: &EditorState) -> Self {
         let mut bar = Self::for_editor_ui(&state.editor_ui);
         bar.browser_enabled = op_editor_core::browser_layer::can_toggle_sidebar(state);
+        if bar.desktop_commands {
+            bar.collab.visible &= super::top_bar_commands::collaboration_visible(state);
+            if super::top_bar_commands::can_share_live(state) {
+                bar.desktop_share_label = Some(translate(&state.editor_ui, "share.button"));
+            }
+        }
         bar
     }
 
@@ -447,7 +466,7 @@ impl TopBar {
             };
             buttons
         } else if panels.commands.contains(point) {
-            &super::top_bar_geometry::COMMAND_BUTTONS
+            self.command_order()
         } else {
             return None;
         };

@@ -228,18 +228,7 @@ impl WidgetHostNative {
                     );
                 let point = Point2D::new(x, y);
                 if let Some(hit) = panel.hit_test(panel_rect, point) {
-                    match hit {
-                        op_editor_ui::widgets::CollabPanelHit::CopyInvite(invite)
-                        | op_editor_ui::widgets::CollabPanelHit::CopyShareEndpoint(invite) => {
-                            self.editor_state.chat.queue_copy_text(invite);
-                        }
-                        hit => {
-                            let _ = op_editor_ui::widgets::collab_ui::apply_panel_hit(
-                                &mut self.editor_state.editor_ui,
-                                hit,
-                            );
-                        }
-                    }
+                    self.apply_workspace_collab_hit(hit);
                 } else {
                     self.editor_state.editor_ui.collab.panel.open = false;
                     self.editor_state

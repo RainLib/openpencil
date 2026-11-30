@@ -34,7 +34,7 @@ pub fn account_anchor(state: &EditorState, viewport_w: f32) -> Rect {
         .account;
     }
     let top_bar = Rect::xywh(0.0, 0.0, viewport_w, TOP_BAR_HEIGHT);
-    TopBar::for_editor_ui(&state.editor_ui).account_button_rect(top_bar)
+    TopBar::for_editor(state).account_button_rect(top_bar)
 }
 
 pub fn collaboration_anchor(state: &EditorState, viewport_w: f32) -> Rect {
@@ -43,7 +43,7 @@ pub fn collaboration_anchor(state: &EditorState, viewport_w: f32) -> Rect {
         return MobileAppBar::overflow_rect(bar);
     }
     let top_bar = Rect::xywh(0.0, 0.0, viewport_w, TOP_BAR_HEIGHT);
-    TopBar::for_editor_ui(&state.editor_ui).collaboration_chip_rect_estimated(top_bar)
+    TopBar::for_editor(state).collaboration_chip_rect_estimated(top_bar)
 }
 
 pub fn account_menu_rect(state: &EditorState, menu: &AccountMenu<'_>, viewport_w: f32) -> Rect {

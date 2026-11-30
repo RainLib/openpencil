@@ -181,8 +181,7 @@ pub fn shape_picker_frame(
 /// `(anchor, viewport)` for the top-bar import dropdown, so both chromes
 /// clamp the popup identically.
 pub fn import_menu_anchor(state: &EditorState, viewport_w: f32, viewport_h: f32) -> (Rect, Rect) {
-    let button =
-        TopBar::for_editor_ui(&state.editor_ui).import_button_rect(top_bar_rect(viewport_w));
+    let button = TopBar::for_editor(state).import_button_rect(top_bar_rect(viewport_w));
     let anchor = Rect {
         origin: button.origin,
         size: Point2D::new(IMPORT_MENU_WIDTH, button.size.y),
@@ -218,7 +217,7 @@ pub fn locale_picker_rect(state: &EditorState, viewport_w: f32) -> Rect {
     let globe = if ui.home.visible {
         super::home_surface::layout::language_button_rect(viewport_w, ui.compact_layout())
     } else {
-        TopBar::for_editor_ui(ui).globe_rect(top_bar_rect(viewport_w))
+        TopBar::for_editor(state).globe_rect(top_bar_rect(viewport_w))
     };
     let max_x = (viewport_w - LOCALE_PICKER_WIDTH - 8.0).max(8.0);
     let x = (globe.origin.x + globe.size.x / 2.0 - LOCALE_PICKER_WIDTH / 2.0).clamp(8.0, max_x);
@@ -232,7 +231,7 @@ pub fn locale_picker_rect(state: &EditorState, viewport_w: f32) -> Rect {
 /// button, right-aligned to it and clamped inside the viewport.
 pub fn export_quick_menu_rect(state: &EditorState, viewport_w: f32) -> Rect {
     let bar = top_bar_rect(viewport_w);
-    let anchor = TopBar::for_editor_ui(&state.editor_ui).export_button_rect(bar);
+    let anchor = TopBar::for_editor(state).export_button_rect(bar);
     ExportQuickMenu::for_editor_ui(&state.editor_ui).rect_at(anchor, viewport_w)
 }
 

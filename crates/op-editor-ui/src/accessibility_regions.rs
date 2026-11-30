@@ -176,11 +176,8 @@ pub fn editor_tree_update(
     let ui = &state.editor_ui;
     use crate::widgets::{editor_workspace, host_canvas_geometry as geometry, slides_panel_flow};
 
-    // 1. TopBar — full-width top strip. Built without the host's
-    // traffic-control tweak on purpose: `TopBar::access_node()` is a
-    // fixed `Header` / "Title bar" node, so the platform chrome flag
-    // cannot change what the tree reports.
-    let top_bar = TopBar::for_editor_ui(ui);
+    // The Goodies trigger below uses the same command geometry as paint.
+    let top_bar = TopBar::for_editor(state);
     let top_bar_rect = editor_workspace::top_bar_rect(viewport_width);
 
     // 2. LayerPanel — left rail, only when the sidebar is open.
