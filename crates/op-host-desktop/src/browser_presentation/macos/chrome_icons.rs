@@ -26,6 +26,7 @@ pub(super) enum Icon {
     Warning,
     Dismiss,
     Check,
+    Move,
 }
 
 impl Icon {
@@ -57,6 +58,14 @@ impl Icon {
             let dot = |a, b, d| solid.appendBezierPathWithOvalInRect(r(a, b, d, d));
 
             match self {
+                Self::Move => {
+                    line(&[(8.0, 1.0), (8.0, 15.0)]);
+                    line(&[(1.0, 8.0), (15.0, 8.0)]);
+                    line(&[(5.0, 4.0), (8.0, 1.0), (11.0, 4.0)]);
+                    line(&[(5.0, 12.0), (8.0, 15.0), (11.0, 12.0)]);
+                    line(&[(4.0, 5.0), (1.0, 8.0), (4.0, 11.0)]);
+                    line(&[(12.0, 5.0), (15.0, 8.0), (12.0, 11.0)]);
+                }
                 Self::Pick => {
                     line(&[
                         (6.6, 2.0),

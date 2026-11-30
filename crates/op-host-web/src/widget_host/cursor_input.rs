@@ -9,27 +9,7 @@ use super::WidgetHost;
 use op_editor_ui::widgets::editor_navigation_host::NavigationHost;
 
 impl WidgetHost {
-    #[cfg(test)]
-    pub fn apply_cursor_move(&mut self, x: f32, y: f32) -> bool {
-        self.apply_cursor_move_with_drag_point(x, y, None, None)
-    }
-
-    pub(crate) fn apply_cursor_move_with_drag_point(
-        &mut self,
-        x: f32,
-        y: f32,
-        node_drag_point: Option<(f32, f32)>,
-        gradient_hover: Option<(f32, f32)>,
-    ) -> bool {
-        self.hover_locate_library(Point2D::new(x, y))
-            .unwrap_or_else(|| {
-                self.with_canvas_gradient_hover(|host| {
-                    host.route_cursor_move(x, y, node_drag_point, gradient_hover)
-                })
-            })
-    }
-
-    fn route_cursor_move(
+    pub(super) fn route_cursor_move(
         &mut self,
         x: f32,
         y: f32,

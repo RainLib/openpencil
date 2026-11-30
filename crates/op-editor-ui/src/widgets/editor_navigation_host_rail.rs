@@ -6,6 +6,40 @@ use super::super::{press_flow::PropertyOverlayPress, property_panel_inner_shadow
 use super::{nav, Action, NavigationHost, Outcome, View};
 use crate::{Point2D, Rect};
 
+pub(super) fn browser_enter(
+    host: &mut (impl NavigationHost + ?Sized),
+    key: &str,
+    modifiers: (bool, bool, bool),
+    now: u64,
+) -> bool {
+    if key != "Enter" || modifiers != (false, false, false) {
+        return false;
+    }
+    let state = host.navigation_state();
+    if super::super::browser_canvas::covered(state) {
+        return false;
+    }
+    if op_editor_core::browser_layer::request_inline_preview(state)
+        || state.begin_canvas_browser_entry(now)
+    {
+        host.navigation_invalidate();
+        return true;
+    }
+    false
+}
+
+pub(super) fn finish_file_menu_key(
+    host: &mut (impl NavigationHost + ?Sized),
+    action: super::FileMenuKey,
+) -> bool {
+    if let super::FileMenuKey::Run(choice) = action {
+        super::file_menu::close(&mut host.navigation_state().editor_ui, false);
+        host.navigation_file_choice(choice);
+    }
+    host.navigation_invalidate();
+    true
+}
+
 pub(super) fn finish_navigation(
     host: &mut (impl NavigationHost + ?Sized),
     outcome: Outcome,

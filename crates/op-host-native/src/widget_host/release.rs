@@ -115,6 +115,13 @@ impl WidgetHostNative {
         if self.finish_image_crop_drag() {
             return true;
         }
+        if self.node_drag.as_ref().is_some_and(|drag| drag.moved)
+            || op_editor_ui::widgets::browser_canvas::covered(&self.editor_state)
+        {
+            op_editor_core::browser_layer::clear_canvas_body_press(&mut self.editor_state);
+        } else if op_editor_core::browser_layer::release_canvas_body_press(&mut self.editor_state) {
+            self.mark_dirty();
+        }
         if let Some(drag) = self.node_drag.take() {
             self.canvas_snap = None;
             self.canvas_drop_index = None;

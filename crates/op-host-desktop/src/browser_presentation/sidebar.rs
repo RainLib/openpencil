@@ -1,7 +1,7 @@
 //! Window-scoped Browser sidebar. The editor requests it, but WebKit and the
 //! space reserved beside the editor belong to this desktop window.
 
-use op_editor_core::browser_layer::BrowserSidebarRequest;
+use op_editor_core::browser_layer::{self, BrowserSidebarRequest};
 use winit::event::{ElementState, WindowEvent};
 
 use super::{
@@ -266,8 +266,26 @@ impl DesktopApp {
     pub(crate) fn browser_ui_event(&mut self, id: u64, mode: Mode, action: BrowserAction) {
         match mode {
             Mode::Canvas => {
-                if matches!(action, BrowserAction::Close) {
-                    self.exit_inline_browser(Some(id));
+                if !self
+                    .browser_presentation
+                    .inline
+                    .as_ref()
+                    .is_some_and(|(current, browser)| {
+                        *current == id && browser.native.canvas_live()
+                    })
+                {
+                    return;
+                }
+                match action {
+                    BrowserAction::Close => self.exit_inline_browser(Some(id)),
+                    BrowserAction::PresentCanvas => {
+                        browser_layer::request_presentation(self.host.editor_state_mut());
+                        self.request_redraw(true);
+                    }
+                    BrowserAction::Capture(kind) if self.browser_presentation.sidebar.available => {
+                        self.begin_browser_capture(id, Mode::Canvas, kind);
+                    }
+                    _ => {}
                 }
             }
             Mode::Present => {
@@ -316,14 +334,16 @@ impl DesktopApp {
                             self.request_redraw(true);
                         }
                     }
-                    BrowserAction::Capture(kind) => self.begin_browser_capture(id, kind),
+                    BrowserAction::Capture(kind) => {
+                        self.begin_browser_capture(id, Mode::Sidebar, kind)
+                    }
                     BrowserAction::PickerStarted(token) => {
                         self.begin_browser_chat_context(id, token)
                     }
                     BrowserAction::PickerContextChanged(token) => {
                         self.update_browser_chat_context(id, token)
                     }
-                    BrowserAction::OpenSidebar => {}
+                    BrowserAction::OpenSidebar | BrowserAction::PresentCanvas => {}
                 }
             }
         }

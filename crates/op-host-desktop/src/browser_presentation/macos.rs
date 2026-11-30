@@ -34,8 +34,8 @@ use super::{
     sidebar_layout::{width_after_divider_drag, Partition, Preview, DIVIDER_GAP, GUTTER},
     BrowserAction, BrowserPresentationError as Error, CaptureKind, Mode,
 };
-pub(super) use canvas_view::Placement;
-use controls::{rect, BrowserView, PresentationView, Toolbar};
+pub(super) use canvas_view::{CanvasSurface, Placement};
+use controls::{rect, BrowserView, CanvasPane, PresentationView, Toolbar};
 use delegate::Delegate;
 
 pub(super) use capture::{CaptureData, CaptureError};
@@ -79,15 +79,25 @@ pub(super) fn available(window: &Window) -> bool {
 
 pub(super) fn sidebar_available(window: &Window) -> bool {
     available(window)
-        && [
-            sel!(setPageZoom:),
-            sel!(callAsyncJavaScript:arguments:inFrame:inContentWorld:completionHandler:),
-            sel!(evaluateJavaScript:inFrame:inContentWorld:completionHandler:),
-            sel!(takeSnapshotWithConfiguration:completionHandler:),
-            sel!(createPDFWithConfiguration:completionHandler:),
-        ]
+        && capture_selectors()
+            .into_iter()
+            .all(|selector| WKWebView::class().instance_method(selector).is_some())
+}
+
+fn capture_selectors() -> [objc2::runtime::Sel; 5] {
+    [
+        sel!(setPageZoom:),
+        sel!(callAsyncJavaScript:arguments:inFrame:inContentWorld:completionHandler:),
+        sel!(evaluateJavaScript:inFrame:inContentWorld:completionHandler:),
+        sel!(takeSnapshotWithConfiguration:completionHandler:),
+        sel!(createPDFWithConfiguration:completionHandler:),
+    ]
+}
+
+fn capture_supported(web: &WKWebView) -> bool {
+    capture_selectors()
         .into_iter()
-        .all(|selector| WKWebView::class().instance_method(selector).is_some())
+        .all(|selector| web.respondsToSelector(selector))
 }
 
 pub(super) struct Session {
@@ -100,7 +110,7 @@ pub(super) struct Session {
 
 struct Mount {
     panel: Retained<PresentationView>,
-    content: Option<Retained<NSView>>,
+    content: Option<CanvasPane>,
     monitor: Retained<AnyObject>,
     mode: Mode,
 }
@@ -168,13 +178,9 @@ impl Session {
         let monitor = install_events(&self.attachment, &self.delegate, &panel, mode)?;
         let toolbar = Toolbar::new(mtm, mode, handoff);
         // SAFETY: these children belong to the existing editor NSWindow.
-        let content = unsafe {
-            let content =
-                (mode == Mode::Canvas).then(|| NSView::initWithFrame(mtm.alloc(), NSRect::ZERO));
-            if let Some(content) = &content {
-                content.addSubview(&self.web);
-                panel.addSubview(content);
-            } else {
+        let content = (mode == Mode::Canvas).then(|| CanvasPane::new(mtm, &panel, &self.web));
+        unsafe {
+            if content.is_none() {
                 panel.addSubview(&self.web);
             }
             self.attachment.stage.addSubview_positioned_relativeTo(
@@ -182,8 +188,7 @@ impl Session {
                 NSWindowOrderingMode::NSWindowAbove,
                 None,
             );
-            content
-        };
+        }
         self.delegate.mount(&panel, mode, toolbar);
         unsafe { self.attachment.window.recalculateKeyViewLoop() };
         self.native = Some(Mount {
@@ -208,21 +213,11 @@ impl Session {
             }
         }
         match placement {
-            Placement::Canvas(placement) => {
+            Placement::Canvas(surface) => {
+                native.panel.set_canvas_live(surface.live);
                 if let Some(content) = &native.content {
-                    let (frame, document) = canvas_view::content_frames(placement);
-                    // SAFETY: the wrapper maps document points to the
-                    // clipping panel without resizing the site's viewport.
-                    unsafe {
-                        if content.frame() != frame {
-                            content.setFrame(frame);
-                        }
-                        if content.bounds() != document {
-                            content.setBounds(document);
-                        }
-                    }
                     self.delegate
-                        .layout_with_content(native.panel.bounds(), Some(document));
+                        .layout_with_content(native.panel.bounds(), Some(content.layout(surface)));
                 }
             }
             other => {
@@ -240,8 +235,8 @@ impl Session {
         let bounds = self.attachment.stage.bounds();
         match placement {
             Placement::Present => bounds,
-            Placement::Canvas(placement) => {
-                canvas_view::panel_frame(bounds, self.attachment.stage.isFlipped(), placement.clip)
+            Placement::Canvas(surface) => {
+                canvas_view::panel_frame(bounds, self.attachment.stage.isFlipped(), surface.frame)
             }
             Placement::Sidebar(split) => {
                 let bottom = f64::from(GUTTER);
@@ -265,6 +260,23 @@ impl Session {
         self.native.is_some()
     }
 
+    pub(super) fn canvas_live(&self) -> bool {
+        self.native.as_ref().is_some_and(|native| {
+            native.mode == Mode::Canvas && native.panel.accepts_canvas_input()
+        })
+    }
+
+    pub(super) fn leave_canvas_interaction(&self) {
+        if self.canvas_live() {
+            if self.owns_focus() {
+                self.focus_design();
+            }
+            self.delegate.clear_pick();
+            self.delegate.set_capture_busy(false);
+            self.delegate.status("");
+        }
+    }
+
     pub(super) fn focus(&self, address: bool) {
         if address {
             self.delegate.select_address();
@@ -281,7 +293,8 @@ impl Session {
 
     pub(super) fn owns_focus(&self) -> bool {
         self.native.as_ref().is_some_and(|native| {
-            owns_focus(&self.attachment.window, &native.panel, &self.delegate)
+            native.panel.accepts_canvas_input()
+                && owns_focus(&self.attachment.window, &native.panel, &self.delegate)
         })
     }
 
@@ -289,6 +302,9 @@ impl Session {
         let Some(native) = self.native.as_ref() else {
             return false;
         };
+        if !native.panel.accepts_canvas_input() {
+            return false;
+        }
         // SAFETY: polling the mouse is needed for winit wheel/drop events that
         // do not carry a position, and works even with a stale cursor move.
         let point = unsafe { self.attachment.window.mouseLocationOutsideOfEventStream() };
@@ -460,6 +476,9 @@ fn install_events(
                     | NSEventModifierFlags::NSEventModifierFlagOption
                     | NSEventModifierFlags::NSEventModifierFlagShift);
             if mode == Mode::Canvas {
+                if !panel.accepts_canvas_input() {
+                    return event.as_ptr();
+                }
                 use objc2_app_kit::NSEventType;
                 if key.r#type() == NSEventType::LeftMouseDown
                     && !contains(&panel, key.locationInWindow())
@@ -517,7 +536,8 @@ fn install_events(
                 }
             }
             if mods.is_empty() && key.keyCode() == 53 {
-                if !delegate.clear_pick() {
+                let cleared = delegate.clear_pick();
+                if mode == Mode::Canvas || !cleared {
                     delegate.send(BrowserAction::Close);
                 } else {
                     delegate.status("");
@@ -527,7 +547,7 @@ fn install_events(
             if mods == NSEventModifierFlags::NSEventModifierFlagCommand
                 && key.charactersIgnoringModifiers().is_some_and(|value| {
                     let key = value.to_string();
-                    (mode != Mode::Canvas || key != "l") && delegate.handle_shortcut(&key)
+                    delegate.handle_shortcut(&key)
                 })
             {
                 return ptr::null_mut();

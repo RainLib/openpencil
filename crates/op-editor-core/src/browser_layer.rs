@@ -17,10 +17,12 @@ use jian_ops_schema::sizing::SizingBehavior;
 
 mod authoring;
 mod inline_preview;
-pub use authoring::{draft, BrowserDraft, BrowserField};
+pub use authoring::{creation_bounds, draft, BrowserDraft, BrowserField};
 pub use inline_preview::{
-    can_preview_inline, inline_capable, request_inline_for_canvas_hit, request_inline_preview,
-    set_inline_capability, take_inline_preview_request,
+    arm_canvas_body_press, can_preview_inline, canvas_pointer, clear_canvas_body_press,
+    inline_capable, release_canvas_body_press, request_inline_for_canvas_hit,
+    request_inline_preview, set_canvas_pointer, set_inline_capability,
+    take_inline_preview_activation, take_inline_preview_request, InlineActivation,
 };
 #[cfg(test)]
 #[path = "browser_layer/authoring_tests.rs"]
@@ -231,7 +233,9 @@ pub struct BrowserPresentation {
     pub available: bool,
     pending: Option<BrowserTarget>,
     inline_available: bool,
-    inline_pending: Option<BrowserTarget>,
+    inline_pending: Option<(BrowserTarget, bool)>,
+    inline_body_press: Option<Point2D>,
+    canvas_pointer: Option<Point2D>,
     pub sidebar_available: bool,
     pub sidebar_open: bool,
     pub native_pen_save: bool,
@@ -266,6 +270,8 @@ impl BrowserPresentation {
     pub fn clear_request(&mut self) {
         self.pending = None;
         self.inline_pending = None;
+        self.inline_body_press = None;
+        self.canvas_pointer = None;
         self.sidebar_pending = None;
         self.draft = None;
     }
@@ -274,6 +280,7 @@ impl BrowserPresentation {
     pub(crate) fn selection_changed(&mut self) {
         self.pending = None;
         self.inline_pending = None;
+        self.inline_body_press = None;
         self.draft = None;
         if matches!(self.sidebar_pending, Some(SidebarTarget::Show(_))) {
             self.sidebar_pending = None;
@@ -438,10 +445,15 @@ pub fn selected_slot(state: &EditorState) -> Option<&RectangleNode> {
     if state.selection_count() != 1 || !state.is_editable(&state.selection.anchor) {
         return None;
     }
+    canvas_slot(state, &state.selection.anchor)
+}
+
+/// Only a plain root slot can host a viewport above the editor canvas.
+pub fn canvas_slot<'a>(state: &'a EditorState, id: &NodeId) -> Option<&'a RectangleNode> {
     let PenNode::Rectangle(rect) = state
         .active_children()
         .iter()
-        .find(|n| n.id_str() == state.selection.anchor.as_str())?
+        .find(|n| n.id_str() == id.as_str())?
     else {
         return None;
     };

@@ -17,6 +17,31 @@ use op_editor_ui::{Point2D, Rect};
 op_editor_ui::impl_prototype_link_host!(WidgetHost);
 
 impl WidgetHost {
+    #[cfg(test)]
+    pub fn apply_cursor_move(&mut self, x: f32, y: f32) -> bool {
+        self.apply_cursor_move_with_drag_point(x, y, None, None)
+    }
+
+    pub(crate) fn apply_cursor_move_with_drag_point(
+        &mut self,
+        x: f32,
+        y: f32,
+        node_drag_point: Option<(f32, f32)>,
+        gradient_hover: Option<(f32, f32)>,
+    ) -> bool {
+        let point = Point2D::new(x, y);
+        let browser_changed =
+            op_editor_core::browser_layer::set_canvas_pointer(&mut self.editor_state, point);
+        if browser_changed {
+            self.mark_dirty();
+        }
+        self.hover_locate_library(point).unwrap_or_else(|| {
+            self.with_canvas_gradient_hover(|host| {
+                host.route_cursor_move(x, y, node_drag_point, gradient_hover)
+            })
+        }) || browser_changed
+    }
+
     /// `None` — the press was not over the canvas at all.
     pub(in crate::widget_host) fn press_canvas_tier(&mut self, ctx: &PressCtx) -> Option<bool> {
         let (x, y) = (ctx.x, ctx.y);
@@ -29,6 +54,7 @@ impl WidgetHost {
         if !claim_canvas_press(self, x, y, viewport_width, viewport_height) {
             return None;
         }
+        op_editor_core::browser_layer::clear_canvas_body_press(&mut self.editor_state);
         #[cfg(feature = "canvaskit")]
         if op_preview_core::presentation_handoff::settle_for_canvas_press(
             &mut self.editor_state,
@@ -78,7 +104,7 @@ impl WidgetHost {
             .begin_browser_creation(doc_point, self.now_ms)
         {
             self.blur_text_inputs_on_blank_press();
-            self.mark_dirty();
+            self.mark_editor_state_dirty();
             return Some(true);
         }
         if self.start_create_drag_at(doc_point) {
@@ -174,6 +200,24 @@ impl WidgetHost {
         if ctx.canvas_gradient && self.press_canvas_gradient(points, view, false) {
             return true;
         }
+        let plain = !self.shift_held
+            && !self.alt_held
+            && !self.editor_state.editor_ui.canvas_direct_select_held
+            && !text_edit_was_active;
+        use op_editor_ui::widgets::browser_canvas;
+        if plain
+            && browser_canvas::press_entry(
+                &mut self.editor_state,
+                &self.layout_scene,
+                viewport_width,
+                viewport_height,
+                points.1,
+                self.now_ms,
+            )
+        {
+            self.mark_dirty();
+            return true;
+        }
         if let Some(marquee) = op_editor_ui::widgets::marquee_flow::arm_direct_marquee(
             &mut self.editor_state,
             x,
@@ -188,17 +232,30 @@ impl WidgetHost {
             .layout_scene
             .node_path_at_doc_point(doc_point, self.editor_state.viewport.zoom);
         if let Some(hit_path) = hit_path {
+            let browser_hit = hit_path.last().filter(|_| plain).and_then(|hit| {
+                browser_canvas::prepare_body_press(
+                    &mut self.editor_state,
+                    &self.layout_scene,
+                    viewport_width,
+                    viewport_height,
+                    points.1,
+                    hit,
+                )
+            });
             let hit_path = hit_path
                 .into_iter()
                 .map(op_editor_core::NodeId::new)
                 .collect();
-            return self.apply_canvas_node_press(
-                hit_path,
-                x,
-                y,
-                text_edit_was_active,
-                viewport_height,
-            );
+            let changed =
+                self.apply_canvas_node_press(hit_path, x, y, text_edit_was_active, viewport_height);
+            if let Some(id) = browser_hit {
+                op_editor_core::browser_layer::arm_canvas_body_press(
+                    &mut self.editor_state,
+                    &id,
+                    points.1,
+                );
+            }
+            return changed;
         }
         // Empty within an operable group has a pending tap/translation.
         if !text_edit_was_active && self.start_move_selection(canvas_rect, x, y, true) {

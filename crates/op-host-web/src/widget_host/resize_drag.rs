@@ -104,6 +104,20 @@ impl WidgetHost {
             let (left, top, width, height) = self.canvas_region(w, h);
             let canvas = Rect::xywh(left, top, width, height);
             let point = Point2D::new(x, y);
+            if let Some(cursor) = op_editor_ui::widgets::browser_canvas::canvas_cursor(
+                &self.editor_state,
+                &self.layout_scene,
+                w,
+                h,
+                point,
+            ) {
+                return match cursor {
+                    jian_core::CursorHint::Grab => "grab",
+                    jian_core::CursorHint::Text => "text",
+                    jian_core::CursorHint::Pointer => "pointer",
+                    _ => "",
+                };
+            }
             handle =
                 selection_handle_at_point(canvas, &self.layout_scene, &self.editor_state, point);
             if handle.is_none()

@@ -36,6 +36,7 @@ use objc2_foundation::{
     NSRect, NSSize, NSString,
 };
 use objc2_web_kit::{WKWebView, WKWebViewConfiguration, WKWebsiteDataStore};
+use std::cell::Cell;
 use url::Url;
 
 use self::{canvas_toolbar::CanvasToolbar, sidebar_toolbar::SidebarToolbar};
@@ -43,6 +44,11 @@ use super::{super::sidebar_layout::Device, delegate::Delegate, picker::PickState
 
 const PRESENT_TOOLBAR: f64 = 61.0;
 const LEFT: f64 = 86.0; // Keep the native traffic lights free.
+
+pub(super) struct PanelState {
+    mode: Mode,
+    canvas_live: Cell<bool>,
+}
 
 pub(super) const ZOOMS: &[(&str, f64)] = &[
     ("10%", 0.1),
@@ -63,18 +69,30 @@ declare_class!(
         type Mutability = mutability::MainThreadOnly;
         const NAME: &'static str = "OpenPencilBrowserPresentationView";
     }
-    impl DeclaredClass for PresentationView { type Ivars = Mode; }
+    impl DeclaredClass for PresentationView { type Ivars = PanelState; }
     unsafe impl NSObjectProtocol for PresentationView {}
 
     unsafe impl PresentationView {
         #[method(isOpaque)]
-        fn is_opaque(&self) -> bool { true }
+        fn is_opaque(&self) -> bool { self.ivars().mode != Mode::Canvas }
+
+        #[method_id(hitTest:)]
+        fn hit_test(&self, point: NSPoint) -> Option<Retained<NSView>> {
+            if !self.accepts_canvas_input() {
+                return None;
+            }
+            // SAFETY: AppKit supplies a point in this view's superview.
+            unsafe { msg_send_id![super(self), hitTest: point] }
+        }
 
         #[method(drawRect:)]
         fn draw_rect(&self, dirty: NSRect) {
+            if self.ivars().mode == Mode::Canvas {
+                return;
+            }
             // SAFETY: AppKit supplies this view's drawing context for drawRect.
             unsafe {
-                let background = if *self.ivars() == Mode::Sidebar {
+                let background = if self.ivars().mode == Mode::Sidebar {
                     chrome_widgets::color(chrome_widgets::PAGE)
                 } else {
                     NSColor::controlBackgroundColor()
@@ -88,7 +106,10 @@ declare_class!(
 
 impl PresentationView {
     pub(super) fn new(mtm: MainThreadMarker, frame: NSRect, mode: Mode) -> Retained<Self> {
-        let view = mtm.alloc::<Self>().set_ivars(mode);
+        let view = mtm.alloc::<Self>().set_ivars(PanelState {
+            mode,
+            canvas_live: Cell::new(true),
+        });
         // SAFETY: initialize the allocated NSView subclass on the main thread.
         unsafe {
             let view: Retained<Self> = msg_send_id![super(view), initWithFrame: frame];
@@ -98,6 +119,14 @@ impl PresentationView {
             }
             view
         }
+    }
+
+    pub(super) fn accepts_canvas_input(&self) -> bool {
+        self.ivars().mode != Mode::Canvas || self.ivars().canvas_live.get()
+    }
+
+    pub(super) fn set_canvas_live(&self, live: bool) {
+        self.ivars().canvas_live.set(live);
     }
 
     pub(super) fn set_corner_radius(&self, radius: f64) {
@@ -110,6 +139,79 @@ impl PresentationView {
                 let _: () = msg_send![layer, setMasksToBounds: objc2::runtime::Bool::YES];
             }
         }
+    }
+}
+
+pub(super) struct CanvasPane {
+    clip: Retained<PresentationView>,
+    content: Retained<NSView>,
+    handle: Retained<chrome_widgets::PaintView>,
+    expand: Retained<chrome_widgets::PaintView>,
+}
+
+impl CanvasPane {
+    pub(super) fn new(mtm: MainThreadMarker, parent: &NSView, web: &WKWebView) -> Self {
+        use chrome_icons::Icon;
+        let clip = PresentationView::new(mtm, NSRect::ZERO, Mode::Canvas);
+        clip.set_corner_radius(f64::from(
+            op_editor_ui::widgets::browser_canvas::PREVIEW_RADIUS,
+        ));
+        let handle = chrome_widgets::mark(mtm, Icon::Move, 19.0, 0x3998fb, 18.0, 0xffffff);
+        let expand = chrome_widgets::mark(
+            mtm,
+            Icon::Expand,
+            15.0,
+            chrome_widgets::STRIP,
+            7.0,
+            chrome_widgets::TEXT,
+        );
+        // SAFETY: all children are main-thread views attached to this panel.
+        let content = unsafe {
+            let content = NSView::initWithFrame(mtm.alloc(), NSRect::ZERO);
+            content.addSubview(web);
+            clip.addSubview(&content);
+            parent.addSubview(&clip);
+            parent.addSubview(&handle);
+            parent.addSubview(&expand);
+            content
+        };
+        Self {
+            clip,
+            content,
+            handle,
+            expand,
+        }
+    }
+
+    pub(super) fn layout(
+        &self,
+        surface: super::canvas_view::CanvasSurface,
+    ) -> (NSRect, NSRect, bool) {
+        let (scaled, document) = super::canvas_view::content_frames(surface.page);
+        let page = surface.local(surface.page.clip);
+        // SAFETY: the clip keeps the page viewport distinct from the floating chrome.
+        unsafe {
+            if self.clip.frame() != page {
+                self.clip.setFrame(page);
+            }
+            if self.content.frame() != scaled {
+                self.content.setFrame(scaled);
+            }
+            if self.content.bounds() != document {
+                self.content.setBounds(document);
+            }
+            self.handle
+                .setHidden(surface.live || surface.handle.is_none());
+            if let Some(handle) = surface.handle {
+                self.handle.setFrame(surface.local(handle));
+            }
+            self.expand
+                .setHidden(surface.live || surface.expand.is_none());
+            if let Some(expand) = surface.expand {
+                self.expand.setFrame(surface.local(expand));
+            }
+        }
+        (document, page, surface.live)
     }
 }
 
@@ -213,7 +315,7 @@ enum Extra {
 
 impl Toolbar {
     pub(super) fn new(mtm: MainThreadMarker, mode: Mode, handoff: bool) -> Self {
-        let address = address_field(mtm, mode == Mode::Sidebar);
+        let address = address_field(mtm, mode != Mode::Present);
         if mode == Mode::Sidebar {
             let sidebar = SidebarToolbar::new(mtm);
             return Self {
@@ -224,19 +326,26 @@ impl Toolbar {
                 extra: Extra::Sidebar(Box::new(sidebar)),
             };
         }
+        if mode == Mode::Canvas {
+            use canvas_toolbar::nav_button;
+            use chrome_icons::Icon;
+            return Self {
+                address,
+                back: nav_button(mtm, Icon::Back, "Back"),
+                forward: nav_button(mtm, Icon::Forward, "Forward"),
+                reload: nav_button(mtm, Icon::Reload, "Reload Browser page"),
+                extra: Extra::Canvas(CanvasToolbar::new(mtm)),
+            };
+        }
         let button = |title| button(mtm, title);
         // SAFETY: the Present controls remain standard AppKit controls.
         let status = unsafe {
             NSTextField::labelWithString(&NSString::from_str("Preparing Browser…"), mtm)
         };
-        let extra = if mode == Mode::Canvas {
-            Extra::Canvas(CanvasToolbar::new(mtm, status))
-        } else {
-            Extra::Present {
-                exit: button("Exit to design"),
-                status,
-                sidebar: handoff.then(|| button("Open in sidebar")),
-            }
+        let extra = Extra::Present {
+            exit: button("Exit to design"),
+            status,
+            sidebar: handoff.then(|| button("Open in sidebar")),
         };
         Self {
             address,
@@ -247,14 +356,15 @@ impl Toolbar {
         }
     }
 
-    pub(super) fn layout(&self, bounds: NSRect) -> NSRect {
+    pub(super) fn layout(&self, bounds: NSRect, inline: Option<(NSRect, NSRect, bool)>) -> NSRect {
         let (w, h) = (bounds.size.width, bounds.size.height);
         let y = h - 36.0;
         match &self.extra {
             Extra::Sidebar(sidebar) => sidebar.layout(bounds, &self.address),
             Extra::Canvas(canvas) => {
-                canvas.layout(bounds);
-                bounds
+                let (document, page, live) = inline.unwrap_or((bounds, bounds, false));
+                canvas.layout(bounds, page, self, live);
+                document
             }
             Extra::Present {
                 exit,
@@ -290,7 +400,7 @@ impl Toolbar {
         self.common_target(Some(target));
         match &self.extra {
             Extra::Sidebar(sidebar) => sidebar.attach(panel, &self.address, target),
-            Extra::Canvas(canvas) => canvas.attach(panel, target),
+            Extra::Canvas(canvas) => canvas.attach(panel, self, target),
             Extra::Present {
                 exit,
                 status,
@@ -351,6 +461,7 @@ impl Toolbar {
                 sidebar.show(surface, recent, can_enter, notice, capture_busy)
             }
             Extra::Present { status, .. } | Extra::Canvas(CanvasToolbar { status, .. }) => {
+                let hidden = matches!(&self.extra, Extra::Canvas(canvas) if !canvas.live.get());
                 let text = match surface {
                     Surface::Preparing => "Preparing Browser…",
                     Surface::Start if notice.0.is_empty() => "Enter a URL to browse.",
@@ -361,15 +472,17 @@ impl Toolbar {
                 // SAFETY: update the native Browser status label.
                 unsafe {
                     status.setStringValue(&NSString::from_str(text));
-                    status.setHidden(text.is_empty());
+                    status.setHidden(hidden || text.is_empty());
                 }
             }
         }
     }
 
-    pub(super) fn sync_sidebar(&self, device: Device, pick: PickState, ready: bool) {
-        if let Extra::Sidebar(sidebar) = &self.extra {
-            sidebar.sync(device, pick, ready);
+    pub(super) fn sync_preview(&self, device: Device, zoom: f64, pick: PickState, ready: bool) {
+        match &self.extra {
+            Extra::Sidebar(sidebar) => sidebar.sync(device, pick, ready),
+            Extra::Canvas(canvas) => canvas.sync(device, zoom, pick, ready),
+            _ => {}
         }
     }
 

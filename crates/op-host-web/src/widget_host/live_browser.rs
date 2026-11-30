@@ -2,7 +2,10 @@
 //! The DOM controller owns the input mode and transient iframe.
 
 use super::WidgetHost;
-use op_editor_core::browser_layer::{self, BrowserField, BrowserSidebarRequest, BrowserSource};
+use op_editor_core::{
+    browser_layer::{self, BrowserField, BrowserSidebarRequest, BrowserSource},
+    NodeId,
+};
 use op_editor_ui::widgets::{browser_canvas, host_canvas_geometry as geometry};
 use op_editor_ui::{Point2D, Rect};
 
@@ -37,6 +40,8 @@ pub(crate) struct LiveBrowserView {
     page_zoom: f64,
     rect: BrowserPlacement,
     clip: Option<BrowserPlacement>,
+    move_handle: Option<BrowserPlacement>,
+    expand_button: Option<BrowserPlacement>,
     // Layout the page at document-pixel size. Zoom only changes its display
     // transform, not the embedded site's responsive viewport.
     document_width: f32,
@@ -44,6 +49,7 @@ pub(crate) struct LiveBrowserView {
     logical_width: f32,
     logical_height: f32,
     toolbar_top_limit: f32,
+    toolbar_bottom_limit: f32,
     presentation_requested: bool,
 }
 
@@ -51,22 +57,45 @@ pub(crate) struct LiveBrowserView {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct LiveBrowserSync {
     view: Option<LiveBrowserView>,
+    retained: Option<LiveBrowserView>,
     sidebar_request: Option<&'static str>,
     sidebar_allowed: bool,
     covered: bool,
     play: bool,
     #[serde(skip)]
-    pub(crate) inline_activation: Option<(String, String)>,
+    pub(crate) inline_activation: Option<InlineLaunch>,
+}
+
+pub(crate) struct InlineLaunch {
+    pub(crate) key: String,
+    pub(crate) url: String,
+    pub(crate) camera: Option<browser_canvas::CameraReturn>,
 }
 
 impl WidgetHost {
     pub(crate) fn live_browser_view(&self, w: f32, h: f32) -> Option<LiveBrowserView> {
+        self.live_browser_view_for(w, h, None)
+    }
+
+    fn live_browser_view_for(
+        &self,
+        w: f32,
+        h: f32,
+        retained_id: Option<&NodeId>,
+    ) -> Option<LiveBrowserView> {
         let state = self.editor_state();
         if !browser_layer::design_available(state) || w <= 0.0 || h <= 0.0 {
             return None;
         }
-        let slot = browser_layer::selected_slot(state);
-        let rect = browser_layer::selected_browser(state).or(slot)?;
+        let slot = match retained_id {
+            Some(id) => browser_layer::canvas_slot(state, id)
+                .filter(|slot| browser_layer::is_authored(slot)),
+            None => browser_layer::selected_slot(state),
+        };
+        let rect = match retained_id {
+            Some(_) => slot?,
+            None => browser_layer::selected_browser(state).or(slot)?,
+        };
         let props = browser_layer::properties(rect).unwrap_or_default();
         let authored = browser_layer::is_authored(rect);
         let scene = self
@@ -84,7 +113,7 @@ impl WidgetHost {
         let area = browser_canvas::clear_area(state, w, h);
         let clip = if browser_canvas::covered(state)
             || slot.is_none()
-            || !browser_layer::interactive_canvas_available(state)
+            || (retained_id.is_none() && !browser_layer::interactive_canvas_available(state))
             || (authored && !browser_layer::inline_capable(state))
         {
             None
@@ -97,6 +126,14 @@ impl WidgetHost {
                 }
             })
         };
+        let visible = clip.map(|clip| browser_canvas::Placement {
+            document: scene,
+            projected,
+            clip,
+        });
+        let move_handle = browser_canvas::browsable_handle(state, &self.layout_scene, w, h)
+            .filter(|(id, _)| id.as_str() == rect.base.id)
+            .map(|(_, handle)| handle.into());
         Some(LiveBrowserView {
             key: format!(
                 "{}:{}:{}:{}",
@@ -117,26 +154,35 @@ impl WidgetHost {
             logical_height: h,
             rect: projected.into(),
             clip: clip.map(Into::into),
+            move_handle,
+            expand_button: visible
+                .and_then(browser_canvas::preview_button)
+                .map(Into::into),
             toolbar_top_limit: area.origin.y,
+            toolbar_bottom_limit: area.origin.y + area.size.y,
             presentation_requested: false,
         })
     }
 
-    pub(crate) fn take_live_browser_view(&mut self, w: f32, h: f32) -> LiveBrowserSync {
+    pub(crate) fn take_live_browser_view(
+        &mut self,
+        w: f32,
+        h: f32,
+        retained_key: Option<&str>,
+    ) -> LiveBrowserSync {
         let state = self.editor_state_mut();
         let present = browser_layer::take_presentation_request(state);
         let sidebar = browser_layer::take_sidebar_request(state);
-        let inline = browser_layer::take_inline_preview_request(state);
+        let inline = browser_layer::take_inline_preview_activation(state);
         let sidebar_allowed = browser_layer::can_toggle_sidebar(state);
         let covered = browser_canvas::covered(state);
         let play = state.editor_ui.preview.mode;
         let inline = inline.filter(|_| !covered && present.is_none() && sidebar.is_none());
-        let previous = inline
-            .as_ref()
-            .map(|_| (state.viewport, state.editor_ui.slide_camera.clone()));
-        if previous.is_some() {
-            self.fit_live_browser_camera();
-        }
+        let mut camera = if inline.as_ref().is_some_and(|intent| intent.fit) {
+            self.fit_live_browser_camera(w, h)
+        } else {
+            None
+        };
         let mut view = self.live_browser_view(w, h);
         if let Some(view) = view.as_mut() {
             view.presentation_requested = !covered
@@ -156,17 +202,21 @@ impl WidgetHost {
             }
             _ => None,
         };
-        let inline_activation = inline.and_then(|source| {
+        let inline_activation = inline.as_ref().and_then(|intent| {
             let view = view.as_ref()?;
             view.clip.as_ref()?;
-            (view.url.as_deref() == Some(source.url()))
-                .then(|| (view.key.clone(), source.url().to_owned()))
+            (view.url.as_deref() == Some(intent.source.url())).then(|| InlineLaunch {
+                key: view.key.clone(),
+                url: intent.source.url().to_owned(),
+                camera: camera.take(),
+            })
         });
-        if let Some((pose, slide_camera)) = previous.filter(|_| inline_activation.is_none()) {
+        if inline.is_some() && inline_activation.is_none() {
             let now = self.now_ms;
             let state = self.editor_state_mut();
-            state.viewport = pose;
-            state.editor_ui.slide_camera = slide_camera;
+            if let Some(camera) = camera {
+                camera.restore(state);
+            }
             state.editor_ui.show_toast(
                 "The Browser layer has no visible space on the canvas.",
                 Vec::new(),
@@ -176,8 +226,16 @@ impl WidgetHost {
             view = self.live_browser_view(w, h);
             crate::repaint_coalescer::request();
         }
+        // Resolve only the already-open guest, and only within the same editor
+        // document and page. This metadata path cannot initialize a guest.
+        let retained = retained_key.and_then(|key| {
+            let id = NodeId::new(key.splitn(4, ':').nth(3)?);
+            self.live_browser_view_for(w, h, Some(&id))
+                .filter(|view| view.key == key)
+        });
         LiveBrowserSync {
             view,
+            retained,
             sidebar_request,
             sidebar_allowed,
             covered,
@@ -202,8 +260,12 @@ impl WidgetHost {
         self.blur_text_inputs_on_blank_press();
         match command {
             "focus" => true,
+            "expand" if view.url.as_deref() == Some(value) && view.authored => {
+                browser_layer::request_inline_preview(self.editor_state_mut())
+            }
             "activate" if view.url.as_deref() == Some(value) => {
-                self.fit_live_browser_camera();
+                // Legacy R9 rectangles retain their established activation.
+                self.fit_live_browser_camera(self.last_viewport_w, self.last_viewport_h);
                 true
             }
             "edit" if view.authored && view.authorable => {
@@ -234,16 +296,12 @@ impl WidgetHost {
         }
     }
 
-    fn fit_live_browser_camera(&mut self) {
+    fn fit_live_browser_camera(&mut self, w: f32, h: f32) -> Option<browser_canvas::CameraReturn> {
         let state = self.editor_state();
-        let Some(bounds) = browser_layer::selected_slot(state)
+        let bounds = browser_layer::selected_slot(state)
             .and_then(|slot| self.layout_scene.active_page()?.find(&slot.base.id))
-            .map(|node| node.bounds)
-        else {
-            return;
-        };
-        let (w, h) = (self.last_viewport_w, self.last_viewport_h);
-        browser_canvas::fit(self.editor_state_mut(), bounds, w, h);
+            .map(|node| node.bounds)?;
+        browser_canvas::fit(self.editor_state_mut(), bounds, w, h)
     }
 }
 

@@ -63,6 +63,7 @@ pub(crate) enum CaptureKind {
 pub(crate) enum BrowserAction {
     Close,
     OpenSidebar,
+    PresentCanvas,
     ToggleExpanded,
     Resize(u16),
     Capture(CaptureKind),
@@ -472,7 +473,7 @@ impl DesktopApp {
         browser_layer::set_inline_capability(state, self.browser_presentation.available);
         let source = browser_layer::take_presentation_request(state);
         let sidebar_request = browser_layer::take_sidebar_request(state);
-        let inline_request = browser_layer::take_inline_preview_request(state);
+        let inline_request = browser_layer::take_inline_preview_activation(state);
         #[cfg(target_os = "macos")]
         {
             self.sync_active_browser(source);

@@ -1,14 +1,17 @@
-//! Inline Browser lifecycle. The laid-out design stays editable around the
-//! clipped WebKit view. Moving a guest between surfaces never rebuilds it.
+//! One bound WebKit guest moves between passive canvas, live canvas, Sidebar
+//! and Present. Exiting interaction does not unmount or navigate the guest.
 
-use op_editor_core::browser_layer::{self, BrowserSource};
+use op_editor_core::browser_layer::{self, BrowserSource, InlineActivation};
 use op_editor_ui::{widgets::browser_canvas, Rect};
 use winit::{
     event::{ElementState, WindowEvent},
     keyboard::{Key, NamedKey},
 };
 
-use super::{macos::Placement, take_matching_entry, BrowserPresentationError as Error, DesktopApp};
+use super::{
+    macos::{CanvasSurface, Placement},
+    BrowserPresentationError as Error, DesktopApp, LayerBinding,
+};
 
 impl DesktopApp {
     fn inline_bounds(&mut self) -> Option<Rect> {
@@ -23,34 +26,79 @@ impl DesktopApp {
         Some(self.host.layout_scene().active_page()?.find(&id)?.bounds)
     }
 
-    fn inline_placement(&self, bounds: Rect) -> Option<browser_canvas::Placement> {
-        browser_canvas::placement(
-            self.host.editor_state(),
-            bounds,
-            self.viewport_width,
-            self.viewport_height,
+    fn bound_canvas_bounds(&mut self, binding: &LayerBinding) -> Option<Rect> {
+        let state = self.host.editor_state();
+        if !browser_layer::design_available(state)
+            || browser_canvas::covered(state)
+            || self.browser_presentation.sidebar.covers_canvas()
+            || self.active_page_paint_identity() != binding.page
+            || state.document_generation() != binding.generation
+            || browser_layer::canvas_slot(state, &binding.selection)
+                .and_then(browser_layer::source)
+                .as_ref()
+                != Some(&binding.source)
+        {
+            return None;
+        }
+        Some(
+            self.host
+                .layout_scene()
+                .active_page()?
+                .find(binding.selection.as_str())?
+                .bounds,
         )
     }
 
-    pub(super) fn sync_inline_browser(&mut self, source: Option<BrowserSource>) {
+    fn inline_surface(
+        &mut self,
+        bounds: Rect,
+        live: bool,
+        id: &op_editor_core::NodeId,
+    ) -> Option<CanvasSurface> {
+        let (w, h) = (self.viewport_width, self.viewport_height);
+        let (state, scene) = self.host.editor_state_mut_and_layout_scene();
+        let page = browser_canvas::placement(state, bounds, w, h)?;
+        let frame = if live {
+            page.chrome_bounds(browser_canvas::clear_area(state, w, h))
+        } else {
+            page.clip
+        };
+        let selected = state.selection_count() == 1 && &state.selection.anchor == id;
+        let handle = browser_canvas::browsable_handle(state, scene, w, h)
+            .and_then(|(hover, rect)| (&hover == id).then_some(rect));
+        let expand = selected
+            .then(|| browser_canvas::preview_button(page))
+            .flatten();
+        Some(CanvasSurface {
+            page,
+            frame,
+            live,
+            handle,
+            expand,
+        })
+    }
+
+    pub(super) fn sync_inline_browser(&mut self, activation: Option<InlineActivation>) {
         if let Some((_, browser)) = self.browser_presentation.inline.as_ref() {
             let state = self.host.editor_state();
             let keep = !self.browser_presentation.active()
-                && browser_layer::can_preview_inline(state)
+                && browser_layer::design_available(state)
                 && !browser_canvas::covered(state)
                 && !self.browser_presentation.sidebar.covers_canvas()
                 && !browser.native.modal_is_open()
-                && browser.binding.as_ref().is_some_and(|binding| {
-                    self.browser_layer_binding(&binding.source).as_ref() == Some(binding)
-                })
                 && self.browser_navigation_policy() == browser.policy;
-            if keep {
-                return;
+            let stays_interactive = browser.binding.as_ref().is_some_and(|binding| {
+                self.browser_layer_binding(&binding.source).as_ref() == Some(binding)
+                    && browser_layer::can_preview_inline(state)
+            });
+            if !keep {
+                self.park_inline_browser();
+            } else if browser.native.canvas_live() && !stays_interactive {
+                self.exit_inline_browser(None);
             }
-            self.exit_inline_browser(None);
         }
-        if let Some(source) = source.filter(|_| !self.browser_presentation.active()) {
-            if let Err(error) = self.preview_browser_inline(source) {
+        if let Some(activation) = activation.filter(|_| !self.browser_presentation.active()) {
+            if let Err(error) = self.preview_browser_inline(activation) {
                 tracing::warn!(%error, "could not open the inline Browser");
                 let now = self.host.now_ms();
                 self.host.editor_state_mut().editor_ui.show_toast(
@@ -64,30 +112,53 @@ impl DesktopApp {
         }
     }
 
-    fn preview_browser_inline(&mut self, source: BrowserSource) -> Result<(), Error> {
+    fn preview_browser_inline(&mut self, activation: InlineActivation) -> Result<(), Error> {
+        if self
+            .browser_presentation
+            .inline
+            .as_ref()
+            .is_some_and(|(_, browser)| browser.native.canvas_live())
+        {
+            return Ok(());
+        }
         let bounds = self.inline_bounds().ok_or(Error::CanvasUnavailable)?;
         let (w, h) = (self.viewport_width, self.viewport_height);
-        let state = self.host.editor_state_mut();
-        let pose = state.viewport;
-        let slide_camera = state.editor_ui.slide_camera.clone();
-        browser_canvas::fit(state, bounds, w, h);
-        let result = self.mount_inline_browser(source, bounds);
-        if result.is_err() {
-            let state = self.host.editor_state_mut();
-            state.viewport = pose;
-            state.editor_ui.slide_camera = slide_camera;
+        let camera = activation
+            .fit
+            .then(|| browser_canvas::fit(self.host.editor_state_mut(), bounds, w, h))
+            .flatten();
+        let result = self.mount_inline_browser(activation.source, bounds);
+        if let (Err(_), Some(camera)) = (&result, camera) {
+            camera.restore(self.host.editor_state_mut());
         }
         result
     }
 
     fn mount_inline_browser(&mut self, source: BrowserSource, bounds: Rect) -> Result<(), Error> {
-        let placement = self
-            .inline_placement(bounds)
-            .ok_or(Error::CanvasUnavailable)?;
         let binding = self
             .browser_layer_binding(&source)
             .ok_or(Error::IneligibleSelection)?;
+        let surface = self
+            .inline_surface(bounds, true, &binding.selection)
+            .ok_or(Error::CanvasUnavailable)?;
         let policy = self.browser_navigation_policy();
+        let preview = browser_layer::selected_browser(self.host.editor_state())
+            .and_then(browser_layer::properties)
+            .map_or_else(Default::default, super::sidebar_layout::Preview::from);
+        // The passive guest is already in the same view hierarchy. Update its
+        // layout and input ownership without taking it through the parked pool.
+        if let Some((_, browser)) = self.browser_presentation.inline.as_mut() {
+            if browser.binding.as_ref() == Some(&binding) && browser.policy == policy {
+                browser.update_authored_preview(preview);
+                browser.native.mount(Placement::Canvas(surface), false)?;
+                browser.native.focus(false);
+                self.finish_inline_transition();
+                return Ok(());
+            }
+        }
+        if let Some((id, browser)) = self.browser_presentation.inline.take() {
+            self.browser_presentation.park(id, browser, false);
+        }
         let source_sidebar = self
             .browser_presentation
             .sidebar
@@ -100,7 +171,7 @@ impl DesktopApp {
         browser
             .native
             .set_document_path(self.current_path.as_deref());
-        if let Err(error) = browser.native.mount(Placement::Canvas(placement), false) {
+        if let Err(error) = browser.native.mount(Placement::Canvas(surface), false) {
             if source_sidebar {
                 self.browser_presentation.sidebar.session = Some((id, browser));
             } else {
@@ -113,43 +184,76 @@ impl DesktopApp {
         }
         browser.native.focus(false);
         self.browser_presentation.inline = Some((id, browser));
-        self.pending_cursor_move = None;
-        self.sync_native_ime();
-        self.request_redraw(true);
+        self.finish_inline_transition();
         Ok(())
     }
 
     pub(super) fn layout_inline_browser(&mut self) {
-        if self.browser_presentation.inline.is_none() {
+        let Some((_, browser)) = self.browser_presentation.inline.as_ref() else {
             return;
-        }
-        let placement = self
-            .inline_bounds()
-            .and_then(|bounds| self.inline_placement(bounds));
-        if let Some(placement) = placement {
+        };
+        let live = browser.native.canvas_live();
+        let surface = browser.binding.clone().and_then(|binding| {
+            let bounds = self.bound_canvas_bounds(&binding)?;
+            self.inline_surface(bounds, live, &binding.selection)
+        });
+        if let Some(surface) = surface {
             if let Some((_, browser)) = self.browser_presentation.inline.as_ref() {
-                browser.native.layout(Placement::Canvas(placement));
+                browser.native.layout(Placement::Canvas(surface));
             }
         } else {
-            self.exit_inline_browser(None);
+            self.park_inline_browser();
         }
     }
 
     pub(super) fn exit_inline_browser(&mut self, expected: Option<u64>) {
-        if let Some((id, browser)) =
-            take_matching_entry(&mut self.browser_presentation.inline, expected)
-        {
+        let Some((id, browser)) = self.browser_presentation.inline.as_ref() else {
+            return;
+        };
+        if expected.is_some_and(|expected| *id != expected) || !browser.native.canvas_live() {
+            return;
+        }
+        let (id, binding) = (*id, browser.binding.clone());
+        browser.native.leave_canvas_interaction();
+        self.cancel_inline_capture(id);
+        let surface = binding.and_then(|binding| {
+            let bounds = self.bound_canvas_bounds(&binding)?;
+            self.inline_surface(bounds, false, &binding.selection)
+        });
+        if let Some(surface) = surface {
+            if let Some((_, browser)) = self.browser_presentation.inline.as_ref() {
+                browser.native.layout(Placement::Canvas(surface));
+            }
+        } else {
+            self.park_inline_browser();
+        }
+        self.refresh_design_cursor();
+        self.finish_inline_transition();
+    }
+
+    fn park_inline_browser(&mut self) {
+        if let Some((id, browser)) = self.browser_presentation.inline.take() {
+            browser.native.leave_canvas_interaction();
+            self.cancel_inline_capture(id);
             self.browser_presentation.park(id, browser, true);
             self.refresh_design_cursor();
-            self.sync_native_ime();
-            self.request_redraw(true);
+            self.finish_inline_transition();
         }
+    }
+
+    fn finish_inline_transition(&mut self) {
+        self.pending_cursor_move = None;
+        self.sync_native_ime();
+        self.request_redraw(true);
     }
 
     pub(super) fn browser_inline_filters(&mut self, event: &WindowEvent) -> bool {
         let Some((_, browser)) = self.browser_presentation.inline.as_ref() else {
             return false;
         };
+        if !browser.native.canvas_live() {
+            return false;
+        }
         match event {
             WindowEvent::KeyboardInput { event, .. } => {
                 if event.state == ElementState::Pressed

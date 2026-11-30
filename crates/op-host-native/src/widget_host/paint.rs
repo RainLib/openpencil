@@ -319,12 +319,13 @@ impl WidgetHostNative {
             });
         }
 
-        op_editor_ui::widgets::browser_canvas::paint_native_entry(
+        op_editor_ui::widgets::browser_canvas::paint_chrome(
             frame,
             &self.editor_state,
             &self.layout_scene,
             viewport_width,
             viewport_height,
+            op_editor_core::browser_layer::canvas_pointer(&self.editor_state),
         );
         self.paint_prototype_links(frame, (viewport_width, viewport_height));
         op_editor_ui::widgets::left_assets_panel::paint_drop_target(

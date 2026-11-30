@@ -46,6 +46,7 @@ impl WidgetHostNative {
         if !claim_canvas_press(self, x, y, viewport_width, viewport_height) {
             return None;
         }
+        op_editor_core::browser_layer::clear_canvas_body_press(&mut self.editor_state);
         if op_preview_core::presentation_handoff::settle_for_canvas_press(
             &mut self.editor_state,
             self.now_ms,
@@ -104,6 +105,7 @@ impl WidgetHostNative {
             .editor_state
             .begin_browser_creation(doc_point, self.now_ms)
         {
+            self.refresh_layout_scene();
             self.mark_dirty();
             return Some(true);
         }
@@ -318,18 +320,20 @@ impl WidgetHostNative {
         if ctx.canvas_gradient && self.press_canvas_gradient((point, point), view, false) {
             return true;
         }
-        if !self.shift_held
+        let plain = !self.shift_held
             && !self.alt_held
             && !self.editor_state.editor_ui.canvas_direct_select_held
-            && !text_edit_was_active
-            && op_editor_ui::widgets::browser_canvas::entry(
-                &self.editor_state,
+            && !text_edit_was_active;
+        use op_editor_ui::widgets::browser_canvas;
+        if plain
+            && browser_canvas::press_entry(
+                &mut self.editor_state,
                 &self.layout_scene,
                 viewport_width,
                 viewport_height,
+                point,
+                self.now_ms,
             )
-            .is_some_and(|(button, enabled)| enabled && button.contains(point))
-            && op_editor_core::browser_layer::request_inline_preview(&mut self.editor_state)
         {
             self.mark_dirty();
             return true;
@@ -350,11 +354,21 @@ impl WidgetHostNative {
         {
             // Relative-level selection / one-step drill / drag start —
             // see `canvas_select_drag.rs`.
+            let browser_hit = hit_path.last().filter(|_| plain).and_then(|hit| {
+                browser_canvas::prepare_body_press(
+                    &mut self.editor_state,
+                    &self.layout_scene,
+                    viewport_width,
+                    viewport_height,
+                    point,
+                    hit,
+                )
+            });
             let hit_path = hit_path
                 .into_iter()
                 .map(op_editor_core::NodeId::new)
                 .collect();
-            return self.apply_canvas_node_press(
+            let changed = self.apply_canvas_node_press(
                 hit_path,
                 x,
                 y,
@@ -362,6 +376,14 @@ impl WidgetHostNative {
                 viewport_width,
                 viewport_height,
             );
+            if let Some(id) = browser_hit {
+                op_editor_core::browser_layer::arm_canvas_body_press(
+                    &mut self.editor_state,
+                    &id,
+                    point,
+                );
+            }
+            return changed;
         }
         if !text_edit_was_active && self.start_move_selection(canvas_rect, x, y, true) {
             return true;

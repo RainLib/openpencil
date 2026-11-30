@@ -14,7 +14,9 @@ use super::inner::CkInner;
 extern "C" {
     type BrowserOverlay;
     #[wasm_bindgen(method, structural)]
-    fn browse(this: &BrowserOverlay);
+    fn browse(this: &BrowserOverlay) -> bool;
+    #[wasm_bindgen(method, structural, js_name = retainedKey)]
+    fn retained_key(this: &BrowserOverlay) -> Option<String>;
 }
 
 #[wasm_bindgen(module = "/src/live_browser_overlay.js")]
@@ -147,12 +149,17 @@ impl LiveBrowserOverlay {
     }
 
     pub(super) fn sync(&self, host: &mut crate::widget_host::WidgetHost, w: f32, h: f32) {
-        let mut view = host.take_live_browser_view(w, h);
+        let retained = self.object.retained_key();
+        let mut view = host.take_live_browser_view(w, h, retained.as_deref());
         let payload = serde_json::to_string(&view).unwrap_or_else(|_| "null".to_owned());
         sync(&self.object, &payload);
         if let Some(intent) = view.inline_activation.take() {
-            self.inline_gate.replace(Some(intent));
-            self.object.browse();
+            self.inline_gate.replace(Some((intent.key, intent.url)));
+            if !self.object.browse() {
+                if let Some(camera) = intent.camera {
+                    camera.restore(host.editor_state_mut());
+                }
+            }
             self.inline_gate.take();
             crate::repaint_coalescer::request();
         }

@@ -20,40 +20,56 @@ fn create(state: &mut EditorState, address: &str) -> NodeId {
 }
 
 #[test]
-fn browser_tool_prompt_and_updates_are_independent_single_undo_steps() {
+fn tool_inserts_an_empty_selected_slot_at_the_cursor_and_escape_keeps_it() {
     let mut state = EditorState::new();
     state.editor_ui.home.hide();
     state.tool = Tool::Browser;
-    assert!(state.begin_browser_creation(Point2D::new(29.0, 57.0), 0));
+    let cursor = Point2D::new(29.0, 57.0);
+    assert!(state.begin_browser_creation(cursor, 0));
     assert_eq!(state.tool, Tool::Select);
-    assert!(state.active_children().is_empty());
-    assert!(!state.commit_browser_draft());
-    assert!(draft(&state).unwrap().error.is_some());
-    assert_eq!(state.history_push_count, 0);
+    let bounds = creation_bounds(cursor);
+    let slot = selected_slot(&state).unwrap();
+    assert_eq!(slot.base.x, Some(f64::from(bounds.origin.x)));
+    assert_eq!(slot.base.y, Some(f64::from(bounds.origin.y)));
+    assert_eq!(bounds.origin + bounds.size * 0.5, cursor);
+    assert!(draft(&state).unwrap().canvas_entry);
+    assert!(!has_source(slot));
+    assert_eq!(state.history_push_count, 1);
     assert!(state.cancel_browser_draft());
+    assert_eq!(state.active_children().len(), 1);
+    assert!(state.undo());
+    assert!(state.active_children().is_empty());
+}
+
+#[test]
+fn browser_tool_prompt_and_updates_are_independent_single_undo_steps() {
+    let mut state = EditorState::new();
+    state.editor_ui.home.hide();
 
     let id = create(&mut state, FIRST);
-    assert_eq!(state.history_push_count, 1);
+    assert_eq!(state.history_push_count, 2);
     let selected = selected_browser(&state).unwrap();
     assert!(is_authored(selected));
     assert_eq!(selected.base.name.as_deref(), Some("Browser"));
-    assert_eq!((selected.base.x, selected.base.y), (Some(29.0), Some(57.0)));
     assert_eq!(source(selected).unwrap().url(), FIRST);
     assert_eq!(selected_slot(&state).unwrap().base.id, id.as_str());
     assert!(state.undo());
+    assert!(!has_source(selected_browser(&state).unwrap()));
+    assert!(state.undo());
     assert!(state.active_children().is_empty());
     assert!(state.redo());
+    assert!(state.redo());
     edit(&mut state, BrowserField::Url, SECOND);
-    assert_eq!(state.history_push_count, 2);
+    assert_eq!(state.history_push_count, 3);
     edit(&mut state, BrowserField::Url, SECOND);
-    assert_eq!(state.history_push_count, 2, "same URL is a no-op");
+    assert_eq!(state.history_push_count, 3, "same URL is a no-op");
 
     assert!(state.begin_browser_edit(BrowserField::Device, 3));
     state.browser_draft_mut().unwrap().device_row = 1;
     assert!(state.commit_browser_draft());
-    assert_eq!(state.history_push_count, 3);
-    edit(&mut state, BrowserField::Zoom, "125%");
     assert_eq!(state.history_push_count, 4);
+    edit(&mut state, BrowserField::Zoom, "125%");
+    assert_eq!(state.history_push_count, 5);
     assert!(state.undo());
     let props = |s: &EditorState| properties(selected_browser(s).unwrap()).unwrap();
     assert_eq!(props(&state).page_zoom(), 1.0);
@@ -135,7 +151,11 @@ fn authored_address_denials_and_selection_switch_do_not_write_into_the_document(
     state.browser_draft_mut().unwrap().insert(FIRST, 1);
     assert!(!state.commit_browser_draft());
     assert!(draft(&state).unwrap().error.unwrap().contains("editor"));
-    assert!(!state.history.can_undo());
+    assert!(!has_source(selected_slot(&state).unwrap()));
+    assert_eq!(
+        state.history_push_count, 1,
+        "only the empty layer was inserted"
+    );
 
     set_authoring_denied_origins(&mut state, &[]);
     let first = create(&mut state, FIRST);
@@ -156,6 +176,37 @@ fn authored_address_denials_and_selection_switch_do_not_write_into_the_document(
         source(selected_browser(&state).unwrap()).unwrap().url(),
         SECOND
     );
+}
+
+#[test]
+fn canvas_url_commit_activates_bare_host_but_does_not_accept_unsafe_source() {
+    let mut state = EditorState::new();
+    state.editor_ui.home.hide();
+    set_inline_capability(&mut state, true);
+    state.tool = Tool::Browser;
+    assert!(state.begin_browser_creation(Point2D::ZERO, 0));
+    state
+        .browser_draft_mut()
+        .unwrap()
+        .insert("file:///tmp/a.html", 1);
+    assert!(!state.commit_browser_draft());
+    assert!(take_inline_preview_activation(&mut state).is_none());
+    let draft = state.browser_draft_mut().unwrap();
+    draft.input.select_all();
+    draft.insert("example.org/path", 2);
+    assert!(state.commit_browser_draft());
+    let activation = take_inline_preview_activation(&mut state).unwrap();
+    assert_eq!(activation.source.url(), "https://example.org/path");
+    assert!(activation.fit);
+    let id = state.selection.anchor.clone();
+    let point = Point2D::new(100.0, 100.0);
+    arm_canvas_body_press(&mut state, &id, point);
+    set_canvas_pointer(&mut state, point + Point2D::splat(8.0));
+    assert!(!release_canvas_body_press(&mut state));
+    assert!(take_inline_preview_activation(&mut state).is_none());
+    arm_canvas_body_press(&mut state, &id, point);
+    assert!(release_canvas_body_press(&mut state));
+    assert!(!take_inline_preview_activation(&mut state).unwrap().fit);
 }
 
 #[test]

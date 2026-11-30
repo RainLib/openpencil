@@ -16,6 +16,11 @@ use crate::{Color, Point2D, Rect, RenderBackend, TextLayout, Theme};
 
 use super::editor_navigation::{Action as NavAction, Outcome};
 
+#[path = "browser_layer_entry.rs"]
+mod entry;
+pub(crate) use entry::paint_entry_pill;
+use entry::pill_controls;
+
 const URL_ID: u64 = 74_600;
 const DEVICE_ID: u64 = URL_ID + 1;
 const ZOOM_ID: u64 = URL_ID + 2;
@@ -317,6 +322,7 @@ struct Prompt {
     input: Rect,
     apply: Rect,
     cancel: Rect,
+    inline: bool,
 }
 
 impl Prompt {
@@ -325,20 +331,25 @@ impl Prompt {
         if w < 184.0 || h < 230.0 {
             return None;
         }
+        if draft.canvas_entry {
+            if let Some(card) = super::browser_canvas::input_pill(state, w, h) {
+                let (input, apply) = pill_controls(card);
+                return Some(Self {
+                    card,
+                    input,
+                    apply,
+                    cancel: Rect::ZERO,
+                    inline: true,
+                });
+            }
+        }
         let width = (w - 24.0).min(360.0);
         let height = if draft.field == BrowserField::Device {
             183.0
         } else {
             141.0
         };
-        let desired = draft.origin().map_or(
-            Point2D::new((w - width) * 0.5, (h - height) * 0.43),
-            |point| {
-                let (x, y) = geometry::canvas_origin(state);
-                Point2D::new(x + state.viewport.pan_x, y + state.viewport.pan_y)
-                    + point * state.viewport.zoom
-            },
-        );
+        let desired = Point2D::new((w - width) * 0.5, (h - height) * 0.43);
         let x = desired.x.clamp(12.0, w - width - 12.0);
         let y = desired.y.clamp(52.0, (h - height - 12.0).max(52.0));
         let card = Rect::xywh(x, y, width, height);
@@ -347,6 +358,7 @@ impl Prompt {
             input: Rect::xywh(x + 12.0, y + 37.0, width - 24.0, 31.0),
             apply: Rect::xywh(x + width - 81.0, y + height - 35.0, 69.0, 24.0),
             cancel: Rect::xywh(x + width - 153.0, y + height - 35.0, 63.0, 24.0),
+            inline: false,
         })
     }
 
@@ -361,8 +373,8 @@ impl Prompt {
 }
 
 fn title(draft: &browser::BrowserDraft) -> &'static str {
-    if draft.origin().is_some() {
-        "Add Browser"
+    if draft.canvas_entry {
+        "Enter a URL"
     } else {
         match draft.field {
             BrowserField::Url => "Browser URL",
@@ -383,6 +395,10 @@ pub(crate) fn paint_prompt(
         return false;
     };
     let theme = theme_for(&state.editor_ui);
+    if prompt.inline {
+        paint_entry_pill(backend, &theme, prompt.card, Some(draft), now);
+        return true;
+    }
     let mut cx = PaintCx { backend };
     cx.backend.fill_round_rect(prompt.card, 10.0, theme.popover);
     cx.backend
@@ -459,18 +475,7 @@ pub(crate) fn paint_prompt(
         }
     }
     button(&mut cx, &theme, prompt.cancel, "Cancel", true, false);
-    button(
-        &mut cx,
-        &theme,
-        prompt.apply,
-        if draft.origin().is_some() {
-            "Add"
-        } else {
-            "Apply"
-        },
-        true,
-        true,
-    );
+    button(&mut cx, &theme, prompt.apply, "Apply", true, true);
     true
 }
 
@@ -644,23 +649,16 @@ pub(crate) fn extend_prompt(tree: &mut TreeUpdate, state: &EditorState, w: f32, 
     let mut nodes = vec![
         (
             NodeId(APPLY_ID),
-            control(
-                Role::Button,
-                if draft.origin().is_some() {
-                    "Add"
-                } else {
-                    "Apply"
-                },
-                None,
-                prompt.apply,
-                true,
-            ),
+            control(Role::Button, "Apply", None, prompt.apply, true),
         ),
         (
             NodeId(CANCEL_ID),
             control(Role::Button, "Cancel", None, prompt.cancel, true),
         ),
     ];
+    if prompt.inline {
+        nodes.pop();
+    }
     let focus = if draft.field == BrowserField::Device {
         for (i, name) in std::iter::once("Responsive")
             .chain(BrowserDevice::PRESETS.iter().map(|d| d.name))

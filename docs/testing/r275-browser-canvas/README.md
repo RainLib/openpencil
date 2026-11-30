@@ -1,5 +1,8 @@
 # R275 · Browser layer authoring and Web surfaces
 
+The behavior below records R275. The replays now also cover the centered
+slot, live-to-passive transition and separate move grip added in [R296](../r296-browser-canvas/README.md).
+
 Pen's desktop reference puts a Browser tool in the rail, before Hand.
 Click the canvas with the tool, type the page address, and press Enter.
 The layer's Browser properties show URL, Device and Zoom, with an

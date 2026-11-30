@@ -11,20 +11,20 @@ use picker::Picker;
 
 impl Delegate {
     pub(in crate::browser_presentation::macos) fn layout(&self, bounds: NSRect) {
-        self.layout_with_content(bounds, None);
+        self.layout_with_content(bounds, self.ivars().inline_layout.get());
     }
 
     pub(in crate::browser_presentation::macos) fn layout_with_content(
         &self,
         bounds: NSRect,
-        inline_content: Option<NSRect>,
+        inline: Option<(NSRect, NSRect, bool)>,
     ) {
         self.ivars().bounds.set(bounds);
+        self.ivars().inline_layout.set(inline);
         let (Some(web), Some(toolbar)) = (self.ivars().web.load(), self.toolbar()) else {
             return;
         };
-        let chrome_space = toolbar.layout(bounds);
-        let space = inline_content.unwrap_or(chrome_space);
+        let space = toolbar.layout(bounds, inline);
         let zoom_supported = web.respondsToSelector(sel!(setPageZoom:));
         let (frame, zoom) = if zoom_supported {
             let (w, h, zoom) = self.ivars().device.get().preview(
@@ -94,10 +94,11 @@ impl Delegate {
     pub(in crate::browser_presentation::macos) fn sync_sidebar_controls(&self) {
         let state = self.ivars();
         if let Some(toolbar) = self.toolbar() {
-            toolbar.sync_sidebar(
+            toolbar.sync_preview(
                 state.device.get(),
+                state.zoom.get(),
                 state.picker.state(),
-                self.page_visible() && !state.capture_busy.get(),
+                self.capture_web().is_some() && !state.capture_busy.get(),
             );
         }
     }
@@ -136,8 +137,16 @@ impl Delegate {
     pub(in crate::browser_presentation::macos) fn capture_web(
         &self,
     ) -> Option<Retained<WKWebView>> {
-        self.ivars().web.load().filter(|_| {
-            self.mode() == Some(Mode::Sidebar) && self.page_visible() && self.accepting_navigation()
+        self.ivars().web.load().filter(|web| {
+            let can_capture = self.mode() == Some(Mode::Sidebar)
+                || (self.mode() == Some(Mode::Canvas)
+                    && self
+                        .ivars()
+                        .inline_layout
+                        .get()
+                        .is_some_and(|(_, _, live)| live)
+                    && super::super::capture_supported(web));
+            can_capture && self.page_visible() && self.accepting_navigation()
         })
     }
 }

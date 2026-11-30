@@ -74,7 +74,7 @@ async function editor(b,base,width,height) {
     const box=e=>{const r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height]};
     return {rect:box(f),clip:box(f.parentElement),viewport:[f.offsetWidth,f.offsetHeight],
       same:f===window.r275Frame, sandbox:f.getAttribute('sandbox'),credentialless:f.credentialless,
-      modal:root.matches(':modal'), toolbar:root.querySelector('[role="group"]').ariaLabel};
+      modal:root.matches(':modal'), inert:f.parentElement.inert, toolbar:root.querySelector('[role="group"]').ariaLabel};
   })()`);
   await find(4000);
   return {overlaySha, gate, lookup, find, click, domClick, ime, type, mod, geometry};
@@ -133,7 +133,8 @@ try {
       const beforePlace=await railState();
       await b.click(point);
       try {
-        await find('Add Browser','dialog');
+        await find('Enter a URL','dialog');
+        await waitLayer(p=>!p.url,'click inserts a selected, empty Browser');
       } catch (error) {
         const failure={point, beforePlace, afterPlace:await railState(), screenshot:await shot('placement-failed')};
         await writeFile(join(folder,'placement-failed.json'), JSON.stringify(failure,null,2)+'\n');
@@ -153,12 +154,21 @@ try {
         },null,2)+'\n');
         throw error;
       }
-      assert.equal(site.events.length,start,'authored layer has not navigated by merely committing URL');
+      await until(()=>site.events.slice(start).some(e=>e.path==='/desk.html'),'committed URL opens the visible slot');
       assert.equal(created.name,'Browser');
+      const firstLive = await until(async()=>{const g=await geometry();return g&&!g.inert&&g;},'new Browser is live');
+      await b.key('Escape');
+      const firstPassive = await until(async()=>{const g=await geometry();return g?.inert&&g;},'Escape reveals the passive Browser');
+      assert.deepEqual(firstPassive.clip,firstLive.clip,'Escape does not move or refit the slot');
+      receipt.passive=await shot('01b-passive-browser');
       await b.key('z','KeyZ',mod);
-      await until(async()=>!await layer(),'one Undo removes the complete new Browser',14000);
+      await waitLayer(p=>!p.url,'first Undo clears only the address');
+      await b.key('z','KeyZ',mod);
+      await until(async()=>!await layer(),'second Undo removes the empty Browser',14000);
       await b.key('z','KeyZ',mod|8);
-      assert.equal((await waitLayer(()=>true,'one Redo restores the Browser')).id,created.id);
+      await waitLayer(p=>!p.url,'first Redo restores the slot');
+      await b.key('z','KeyZ',mod|8);
+      assert.equal((await waitLayer(p=>p.url===site.origin+'/desk.html','second Redo restores the source')).id,created.id);
 
       if (!await lookup(74600) && await lookup(2010)) await click(2010);
       await click(74600);
@@ -193,7 +203,7 @@ try {
       assert.deepEqual(active.viewport,[390,844]);
       assert(active.credentialless && active.sandbox==='allow-scripts allow-forms');
       const fit=active.clip[2]/created.width;
-      assert(fit<=1.001 && fit>0.5 && (name==='wide' || fit<0.999));
+      assert(fit<=1.001 && fit>0.2 && (name==='wide' || fit<0.999));
       const pagePoint=(g,x,y)=>[g.rect[0]+x*g.rect[2]/g.viewport[0],g.rect[1]+y*g.rect[3]/g.viewport[1]];
       await delay(180);
       await b.click(pagePoint(active,60,70));

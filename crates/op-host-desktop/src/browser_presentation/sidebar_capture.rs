@@ -18,12 +18,13 @@ use op_editor_ui::{
 
 use super::{
     macos::{CaptureData, CaptureError, CaptureFonts},
-    BrowserAction, CaptureKind, DesktopApp, Mode,
+    ActiveBrowser, BrowserAction, CaptureKind, DesktopApp, Mode,
 };
 use crate::{DesktopEvent, PaintedPageIdentity};
 
 pub(super) struct CaptureJob {
     id: u64,
+    mode: Mode,
     epoch: u64,
     page: PaintedPageIdentity,
     phase: CapturePhase,
@@ -89,14 +90,33 @@ enum Converted {
 }
 
 impl DesktopApp {
-    pub(super) fn begin_browser_capture(&mut self, id: u64, kind: CaptureKind) {
+    pub(super) fn cancel_inline_capture(&mut self, id: u64) {
+        self.browser_presentation
+            .sidebar
+            .capture
+            .take_if(|job| job.id == id && job.mode == Mode::Canvas);
+    }
+
+    fn capture_session(&self, id: u64, mode: Mode) -> Option<&ActiveBrowser> {
+        let (current, browser) = match mode {
+            Mode::Canvas => self
+                .browser_presentation
+                .inline
+                .as_ref()
+                .filter(|(_, browser)| browser.native.canvas_live()),
+            Mode::Sidebar => self.browser_presentation.sidebar.session.as_ref(),
+            Mode::Present => None,
+        }?;
+        (*current == id).then_some(browser)
+    }
+
+    pub(super) fn begin_browser_capture(&mut self, id: u64, mode: Mode, kind: CaptureKind) {
         let page = self.active_page_paint_identity();
         let writable = writable(self.host.editor_state())
             && (kind != CaptureKind::Editable || !self.host.has_linked_pen_projection());
-        let (Some(proxy), Some((_, browser))) = (
-            self.mcp_wake_proxy.as_ref(),
-            self.browser_presentation.sidebar.session.as_ref(),
-        ) else {
+        let (Some(proxy), Some(browser)) =
+            (self.mcp_wake_proxy.as_ref(), self.capture_session(id, mode))
+        else {
             return;
         };
         if self
@@ -104,7 +124,9 @@ impl DesktopApp {
             .sidebar
             .capture
             .as_ref()
-            .is_some_and(|job| job.matches(id, |epoch| browser.native.capture_current(epoch)))
+            .is_some_and(|job| {
+                job.mode == mode && job.matches(id, |epoch| browser.native.capture_current(epoch))
+            })
         {
             return;
         }
@@ -134,6 +156,7 @@ impl DesktopApp {
             }
             self.browser_presentation.sidebar.capture = Some(CaptureJob {
                 id,
+                mode,
                 epoch,
                 page,
                 phase: CapturePhase::Snapshot(receive),
@@ -146,12 +169,12 @@ impl DesktopApp {
         let Some(mut job) = self.browser_presentation.sidebar.capture.take() else {
             return;
         };
-        let Some((id, browser)) = self.browser_presentation.sidebar.session.as_ref() else {
+        let Some(browser) = self.capture_session(job.id, job.mode) else {
             return;
         };
         // The native page resets its busy state on navigation or unmount.
         // An old job must never clear a newer page's status.
-        if !job.matches(*id, |epoch| browser.native.capture_current(epoch)) {
+        if !job.matches(job.id, |epoch| browser.native.capture_current(epoch)) {
             return;
         }
         if job.page != self.active_page_paint_identity() || !writable(self.host.editor_state()) {
@@ -272,7 +295,7 @@ impl DesktopApp {
             }
             Err(error) => error.to_string(),
         };
-        if let Some((_, browser)) = self.browser_presentation.sidebar.session.as_ref() {
+        if let Some(browser) = self.capture_session(job.id, job.mode) {
             browser.native.set_capture_busy(false);
             browser.native.status(&status);
         }

@@ -9,7 +9,29 @@ use super::{rect, Mode, Partition};
 pub(in crate::browser_presentation) enum Placement {
     Present,
     Sidebar(Partition),
-    Canvas(browser_canvas::Placement),
+    Canvas(CanvasSurface),
+}
+
+#[derive(Clone, Copy)]
+pub(in crate::browser_presentation) struct CanvasSurface {
+    pub page: browser_canvas::Placement,
+    pub frame: Rect,
+    pub live: bool,
+    pub handle: Option<Rect>,
+    pub expand: Option<Rect>,
+}
+
+impl CanvasSurface {
+    pub(super) fn local(self, child: Rect) -> NSRect {
+        panel_frame(
+            rect(0.0, 0.0, self.frame.size.x.into(), self.frame.size.y.into()),
+            false,
+            Rect {
+                origin: child.origin - self.frame.origin,
+                size: child.size,
+            },
+        )
+    }
 }
 
 impl Placement {

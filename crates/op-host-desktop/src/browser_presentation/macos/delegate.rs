@@ -99,6 +99,7 @@ pub(super) struct State {
     page_epoch: Cell<u64>,
     font_refetch_epoch: Cell<Option<u64>>,
     bounds: Cell<NSRect>,
+    inline_layout: Cell<Option<(NSRect, NSRect, bool)>>,
     picker: Picker,
 }
 
@@ -176,6 +177,11 @@ declare_class!(
         #[method(openBrowserSidebar:)]
         fn open_sidebar(&self, _sender: Option<&AnyObject>) {
             self.send(BrowserAction::OpenSidebar);
+        }
+
+        #[method(presentBrowserCanvas:)]
+        fn present_canvas(&self, _sender: Option<&AnyObject>) {
+            self.send(BrowserAction::PresentCanvas);
         }
 
         #[method(toggleBrowserExpanded:)]
@@ -508,6 +514,7 @@ impl Delegate {
             page_epoch: Cell::new(0),
             font_refetch_epoch: Cell::new(None),
             bounds: Cell::new(NSRect::ZERO),
+            inline_layout: Cell::new(None),
             picker: Picker::default(),
         });
         // SAFETY: NSObject initialization, after Rust ivars are installed.
@@ -553,6 +560,7 @@ impl Delegate {
     }
 
     pub(super) fn mount(&self, panel: &NSView, mode: Mode, toolbar: Toolbar) {
+        self.ivars().inline_layout.set(None);
         let toolbar = Rc::new(toolbar);
         self.ivars().toolbar.replace(Some((mode, toolbar.clone())));
         toolbar.attach(panel, self);
@@ -565,6 +573,7 @@ impl Delegate {
         // Do not destroy WebKit or stop loading when changing the viewport.
         // Its back/forward list, form inputs and in-memory DOM live in the view.
         self.ivars().capture_busy.set(false);
+        self.ivars().inline_layout.set(None);
         if self.ivars().picker.state() == picker::PickState::Selecting {
             self.clear_pick();
             self.status("");

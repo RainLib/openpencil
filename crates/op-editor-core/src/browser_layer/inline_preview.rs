@@ -1,13 +1,20 @@
 use super::{
     browser_ui, browser_ui_mut, draft, interactive_canvas_available, selected_slot,
-    selected_target, BrowserSource, BrowserTarget, EditorState, NodeId,
+    selected_target, BrowserSource, BrowserTarget, EditorState, NodeId, Point2D, Tool,
 };
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct InlineActivation {
+    pub source: BrowserSource,
+    pub fit: bool,
+}
 
 pub fn set_inline_capability(state: &mut EditorState, available: bool) {
     let ui = browser_ui_mut(state);
     ui.inline_available = available;
     if !available {
         ui.inline_pending = None;
+        ui.inline_body_press = None;
     }
 }
 
@@ -27,12 +34,17 @@ pub fn can_preview_inline(state: &EditorState) -> bool {
     inline_target(state).is_some()
 }
 
-/// Activate only the explicit selection. A single press remains an ordinary
-/// selection/drag gesture and a transient preview never enters undo history.
+/// Explicit expansion may fit the camera. A body click starts browsing in place.
 pub fn request_inline_preview(state: &mut EditorState) -> bool {
-    let target = inline_target(state);
+    request_inline(state, true)
+}
+
+fn request_inline(state: &mut EditorState, fit: bool) -> bool {
+    let target = inline_target(state).map(|target| (target, fit));
     let requested = target.is_some();
-    browser_ui_mut(state).inline_pending = target;
+    let ui = browser_ui_mut(state);
+    ui.inline_pending = target;
+    ui.inline_body_press = None;
     if requested {
         state.editor_ui.last_canvas_click = None;
     }
@@ -44,10 +56,55 @@ pub fn request_inline_for_canvas_hit(state: &mut EditorState, hit: &NodeId) -> b
 }
 
 pub fn take_inline_preview_request(state: &mut EditorState) -> Option<BrowserSource> {
-    let request = browser_ui_mut(state).inline_pending.take()?;
+    Some(take_inline_preview_activation(state)?.source)
+}
+
+pub fn take_inline_preview_activation(state: &mut EditorState) -> Option<InlineActivation> {
+    let (request, fit) = browser_ui_mut(state).inline_pending.take()?;
     if state.editor_ui.editor_navigation.view.is_some() {
         return None;
     }
     inline_target(state)?;
-    request.resolve(state)
+    Some(InlineActivation {
+        source: request.resolve(state)?,
+        fit,
+    })
+}
+
+pub fn clear_canvas_body_press(state: &mut EditorState) {
+    browser_ui_mut(state).inline_body_press = None;
+}
+
+pub fn arm_canvas_body_press(state: &mut EditorState, id: &NodeId, point: Point2D) {
+    if state.tool == Tool::Select
+        && id == &state.selection.anchor
+        && selected_slot(state).is_some_and(super::is_authored)
+        && can_preview_inline(state)
+        && browser_ui(state).inline_pending.is_none()
+    {
+        browser_ui_mut(state).inline_body_press = Some(point);
+    }
+}
+
+pub fn release_canvas_body_press(state: &mut EditorState) -> bool {
+    browser_ui_mut(state).inline_body_press.take().is_some()
+        && state.tool == Tool::Select
+        && request_inline(state, false)
+}
+
+pub fn set_canvas_pointer(state: &mut EditorState, point: Point2D) -> bool {
+    let inserting = state.tool == Tool::Browser;
+    let ui = browser_ui_mut(state);
+    if ui
+        .inline_body_press
+        .is_some_and(|down| (down - point).length_squared() > 16.0)
+    {
+        ui.inline_body_press = None;
+    }
+    let next = (inserting && point.is_finite()).then_some(point);
+    std::mem::replace(&mut ui.canvas_pointer, next) != next
+}
+
+pub fn canvas_pointer(state: &EditorState) -> Option<Point2D> {
+    browser_ui(state).canvas_pointer
 }

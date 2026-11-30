@@ -23,9 +23,12 @@ const editor = createServer((req, res) => {
     <meta charset="utf-8"><style>canvas{position:fixed;inset:0;width:100%;height:100%;background:#e9eef7}</style>
     <canvas id="op" tabindex="0"></canvas><script type="module">
     import {createLiveBrowserOverlay,syncLiveBrowserOverlay} from '/overlay.js';
-    const overlay=createLiveBrowserOverlay(document.querySelector('canvas'),()=>'',location.origin);
-    window.update=(view=null,sidebarRequest=null)=>syncLiveBrowserOverlay(
-      overlay,JSON.stringify({view,sidebarRequest,sidebarAllowed:true,covered:false}));
+    const overlay=createLiveBrowserOverlay(document.querySelector('canvas'),(_key,command)=>{
+      if (command==='expand') overlay.browse();
+      return '';
+    },location.origin);
+    window.update=(view=null,sidebarRequest=null,retained=null)=>syncLiveBrowserOverlay(
+      overlay,JSON.stringify({view,retained,sidebarRequest,sidebarAllowed:true,covered:false}));
     </script>`);
 });
 editor.listen(0,'127.0.0.1');
@@ -47,7 +50,7 @@ try {
       await b.cdp('Page.navigate',{url:editorOrigin+'/'});
       await until(()=>b.js("typeof window.update==='function'"),'actual overlay');
       const root = '[data-op-live-browser]';
-      const sync = (view,req) => b.js(`update(${JSON.stringify(view)},${JSON.stringify(req ?? null)})`);
+      const sync = (view,req,retained) => b.js(`update(${JSON.stringify(view)},${JSON.stringify(req ?? null)},${JSON.stringify(retained ?? null)})`);
       const dom = selector => b.js(`(() => Array.from(document.querySelectorAll(${JSON.stringify(selector)}))
         .map(e=>e.getBoundingClientRect().toJSON()).find(r=>r.width>0&&r.height>0))()`);
       const press = async selector => {
@@ -60,7 +63,7 @@ try {
         const {left,top,width,height}=f.getBoundingClientRect();
         return {left,top,width,height,doc:[f.offsetWidth,f.offsetHeight],src:f.getAttribute('src'),
           same:f===window.leasedFrame,opaque:f.contentDocument===null&&f.credentialless,
-          modal:f.closest('dialog').matches(':modal')};
+          modal:f.closest('dialog').matches(':modal'),inert:f.parentElement.inert,pointer:f.style.pointerEvents};
       })()`);
       await sync(null,'toggle');
       assert.equal(await b.js(`document.activeElement.getAttribute('aria-label')`),'Browser sidebar address');
@@ -72,18 +75,44 @@ try {
       const rect = {left:68,top:142,width:Math.min(720,width-124),height:400};
       const view = {key:'document:0:browser',url:site.origin+'/desk.html',authored:true,
         authorable:true,configured:true,rect,clip:rect,documentWidth:720,documentHeight:450,
-        logicalWidth:width,logicalHeight:height,toolbarTopLimit:65,pageZoom:1,device:null};
+        logicalWidth:width,logicalHeight:height,toolbarTopLimit:65,pageZoom:1,device:null,
+        moveHandle:{left:rect.left+rect.width/2-18,top:rect.top+rect.height/2-18,width:36,height:36}};
       await sync(view);
+      assert.equal(site.events.length,firstEvent,'cold slot does not fetch until activated');
       await press(root+' [data-browser-activate]');
       await until(() => site.events.slice(firstEvent).some(e=>e.path==='/desk.html'),'direct layer activation made GET');
       const initial = await until(frame,'inline frame');
       await delay(180);
       await b.js(`window.leasedFrame=document.querySelector('${root} iframe'); true`);
+      assert.equal(initial.inert,false);
+      assert.equal(await b.js(`document.activeElement.ariaLabel`),'Exit to design');
+      await b.key('Escape');
+      const passive = await until(frame,'visible passive frame after Escape');
+      assert(passive.same && passive.inert && passive.pointer==='none');
+      assert.deepEqual([passive.left,passive.top,passive.width,passive.height],
+        [initial.left,initial.top,initial.width,initial.height]);
+      assert(await dom(root+' [data-browser-move-handle]'));
+      assert.equal(await b.js(`document.elementFromPoint(${rect.left+rect.width/2},${rect.top+rect.height/2}).id`),'op');
+      await sync(null,null,view);
+      assert((await frame()).inert,'the visible last slot remains passive when deselected');
+      await sync(null,null,{...view,clip:null});
+      assert.equal(await frame(),null,'clipped guest is not visible or focusable');
+      await sync(view,null,view);
+      await press(root+' button[data-browser-activate]');
+      assert((await frame()).same);
+      const device = root+' select[aria-label="Browser preview device"]';
+      await b.js(`(()=>{const menu=document.querySelector('${device}');menu.value='1';menu.dispatchEvent(new Event('change'));return true})()`);
+      assert.deepEqual((await frame()).doc,[390,844]);
+      await b.js(`(()=>{const menu=document.querySelector('${device}');menu.value='0';menu.dispatchEvent(new Event('change'));return true})()`);
       const pagePoint = (f,x,y) => [f.left+x*f.width/f.doc[0], f.top+y*f.height/f.doc[1]];
-      await b.click(pagePoint(initial,58,70));
-      await b.click(pagePoint(initial,70,119));
+      // Wait for the out-of-process frame's input surface to settle after
+      // changing its size twice. getBoundingClientRect updates synchronously.
+      await delay(180);
+      const restored = await frame();
+      await b.click(pagePoint(restored,58,70));
+      await b.click(pagePoint(restored,70,119));
       await b.cdp('Input.insertText',{text:'R275-'+name});
-      const [x,y] = pagePoint(initial,170,215);
+      const [x,y] = pagePoint(restored,170,215);
       await b.cdp('Input.dispatchMouseEvent',{type:'mouseWheel',x,y,deltaX:0,deltaY:250});
       await b.stable();
 
@@ -129,7 +158,7 @@ try {
 
       const secure = gate.result();
       assert(secure.delivered.every(([,origin])=>[editorOrigin,site.origin].includes(origin)));
-      report.lanes[name] = {window:[width,height],initial,sidebar,present,resumed,receipt,
+      report.lanes[name] = {window:[width,height],initial,passive,sidebar,present,resumed,receipt,
         deskRequests:1,focusedBlankAddress:true,canvasFocusAfterClose:true,embeddingRefusal:refusal.method};
     });
   }

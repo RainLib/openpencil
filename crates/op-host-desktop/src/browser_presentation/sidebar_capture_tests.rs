@@ -197,6 +197,7 @@ fn duplicate_capture_is_ignored_during_snapshot_and_conversion() {
     let (send, receive) = mpsc::channel();
     let mut job = CaptureJob {
         id: 11,
+        mode: Mode::Sidebar,
         epoch: 7,
         page: PaintedPageIdentity {
             document_epoch: 3,

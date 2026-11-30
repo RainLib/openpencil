@@ -25,6 +25,7 @@ mod host_impl;
 mod rail;
 
 pub use clipboard::{copy_context_layer, copy_document_selection};
+use rail::finish_file_menu_key;
 
 pub trait NavigationHost {
     fn navigation_state(&mut self) -> &mut EditorState;
@@ -768,6 +769,9 @@ pub trait NavigationHost {
         {
             return self.finish_editor_navigation(Outcome::Run(Action::OpenBrowserSidebar), w, h);
         }
+        if rail::browser_enter(self, key, modifiers, now) {
+            return Some(true);
+        }
         if modified && !shift && !alt {
             let view = if key.eq_ignore_ascii_case("p") {
                 Some(View::Commands)
@@ -788,13 +792,4 @@ pub trait NavigationHost {
     fn finish_editor_navigation(&mut self, outcome: Outcome, w: f32, h: f32) -> Option<bool> {
         rail::finish_navigation(self, outcome, w, h)
     }
-}
-
-fn finish_file_menu_key(host: &mut (impl NavigationHost + ?Sized), action: FileMenuKey) -> bool {
-    if let FileMenuKey::Run(choice) = action {
-        file_menu::close(&mut host.navigation_state().editor_ui, false);
-        host.navigation_file_choice(choice);
-    }
-    host.navigation_invalidate();
-    true
 }

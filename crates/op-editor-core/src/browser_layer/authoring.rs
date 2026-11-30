@@ -1,12 +1,23 @@
 use super::{
-    authoring_available, browser_ui, browser_ui_mut, is_authored, properties, selected_browser,
-    BrowserDevice, BrowserProperties, BrowserSource, BROWSER_LAYER_ROLE, MAX_URL_BYTES,
+    authoring_available, browser_ui, browser_ui_mut, is_authored, properties,
+    request_inline_preview, selected_browser, selected_slot, BrowserDevice, BrowserProperties,
+    BrowserSource, BROWSER_LAYER_ROLE, MAX_URL_BYTES,
 };
 use crate::{
     command_node::build_leaf_node, id_allocator::collect_document_ids, walkers::find_node_mut,
-    DocumentIdAllocator, EditorState, IdAllocator, PenNodeExt, Point2D, Tool,
+    DocumentIdAllocator, EditorState, IdAllocator, PenNodeExt, Point2D, Rect, Tool,
 };
 use jian_core::text_input::TextInputState;
+
+const DEFAULT_BROWSER_SIZE: i32 = 1200;
+
+pub fn creation_bounds(center: Point2D) -> Rect {
+    let size = Point2D::splat(DEFAULT_BROWSER_SIZE as f32);
+    Rect {
+        origin: (center - size / 2.0).round(),
+        size,
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BrowserField {
@@ -15,19 +26,15 @@ pub enum BrowserField {
     Zoom,
 }
 
-#[derive(Debug, Clone)]
-enum Target {
-    New(Point2D),
-    Selected(String, BrowserProperties),
-}
-
 /// Uncommitted text/choice input. It never rides in the canonical document
 /// or on the undo stack, including while an invalid address is visible.
 #[derive(Debug, Clone)]
 pub struct BrowserDraft {
     generation: u64,
     page: usize,
-    target: Target,
+    node: String,
+    original: BrowserProperties,
+    pub canvas_entry: bool,
     pub field: BrowserField,
     pub input: TextInputState,
     pub device_row: usize,
@@ -35,23 +42,13 @@ pub struct BrowserDraft {
 }
 
 impl BrowserDraft {
-    pub fn origin(&self) -> Option<Point2D> {
-        match self.target {
-            Target::New(point) => Some(point),
-            _ => None,
-        }
-    }
-
     fn current(&self, state: &EditorState) -> bool {
         authoring_available(state)
             && self.generation == state.document_generation()
             && self.page == state.ui.active_page_index
-            && match &self.target {
-                Target::New(_) => true,
-                Target::Selected(id, original) => selected_browser(state).is_some_and(|rect| {
-                    rect.base.id == *id && properties(rect).as_ref() == Some(original)
-                }),
-            }
+            && selected_browser(state).is_some_and(|rect| {
+                rect.base.id == self.node && properties(rect).as_ref() == Some(&self.original)
+            })
     }
 
     pub fn insert(&mut self, text: &str, now: u64) {
@@ -96,13 +93,26 @@ impl EditorState {
         if self.tool != Tool::Browser || !authoring_available(self) || !point.is_finite() {
             return false;
         }
+        if !self.insert_browser(creation_bounds(point).origin) {
+            return false;
+        }
         self.tool = Tool::Select;
         self.editor_ui.slide_camera = None;
-        self.open_browser_draft(BrowserField::Url, Target::New(point), "", 0, now);
-        true
+        self.begin_canvas_browser_entry(now)
     }
 
     pub fn begin_browser_edit(&mut self, field: BrowserField, now: u64) -> bool {
+        self.begin_browser_draft(field, false, now)
+    }
+
+    pub fn begin_canvas_browser_entry(&mut self, now: u64) -> bool {
+        if !selected_slot(self).is_some_and(|rect| is_authored(rect) && !super::has_source(rect)) {
+            return false;
+        }
+        self.begin_browser_draft(BrowserField::Url, true, now)
+    }
+
+    fn begin_browser_draft(&mut self, field: BrowserField, canvas_entry: bool, now: u64) -> bool {
         if !authoring_available(self) {
             return false;
         }
@@ -119,27 +129,10 @@ impl EditorState {
             .iter()
             .position(|d| props.device_id.as_deref() == Some(d.id))
             .map_or(0, |index| index + 1);
-        self.open_browser_draft(
-            field,
-            Target::Selected(rect.base.id.clone(), props),
-            &value,
-            row,
-            now,
-        );
-        true
-    }
-
-    fn open_browser_draft(
-        &mut self,
-        field: BrowserField,
-        target: Target,
-        value: &str,
-        row: usize,
-        now: u64,
-    ) {
+        let node = rect.base.id.clone();
         self.editor_ui.editor_navigation.close();
         let mut input = TextInputState::default();
-        input.set_text(value);
+        input.set_text(&value);
         input.touch(now);
         if !value.is_empty() {
             input.select_all();
@@ -147,13 +140,16 @@ impl EditorState {
         let draft = BrowserDraft {
             generation: self.document_generation(),
             page: self.ui.active_page_index,
-            target,
+            node,
+            original: props,
+            canvas_entry,
             field,
             input,
             device_row: row,
             error: None,
         };
         browser_ui_mut(self).draft = Some(draft);
+        true
     }
 
     pub fn browser_draft_mut(&mut self) -> Option<&mut BrowserDraft> {
@@ -173,7 +169,12 @@ impl EditorState {
             return false;
         }
         match self.apply_browser_draft(&draft) {
-            Ok(()) => true,
+            Ok(()) => {
+                if draft.canvas_entry && !draft.input.text().trim().is_empty() {
+                    request_inline_preview(self);
+                }
+                true
+            }
             Err(error) => {
                 draft.error = Some(error);
                 browser_ui_mut(self).draft = Some(draft);
@@ -184,17 +185,20 @@ impl EditorState {
 
     fn apply_browser_draft(&mut self, draft: &BrowserDraft) -> Result<(), &'static str> {
         let input = draft.input.text().trim();
-        let mut props = match &draft.target {
-            Target::New(_) => BrowserProperties::default(),
-            Target::Selected(_, props) => props.clone(),
-        };
+        let mut props = draft.original.clone();
         match draft.field {
             BrowserField::Url => {
-                props.url = if input.is_empty() && draft.origin().is_none() {
+                props.url = if input.is_empty() {
                     None
                 } else {
-                    let address = BrowserSource::parse(input)
-                        .ok_or("Use HTTP(S) without credentials, a query, or a fragment.")?;
+                    let address = if input.contains("://") {
+                        BrowserSource::parse(input)
+                    } else if input.starts_with('/') || input.starts_with('\\') {
+                        None
+                    } else {
+                        BrowserSource::parse(&format!("https://{input}"))
+                    }
+                    .ok_or("Use HTTP(S) without credentials, a query, or a fragment.")?;
                     if browser_ui(self)
                         .denied_authoring_origins
                         .contains(&address.origin())
@@ -244,16 +248,12 @@ impl EditorState {
                 }
             }
         }
-        let applied = match draft.target {
-            Target::New(point) => self.insert_browser(point, props),
-            Target::Selected(..) => self.write_browser_properties(props),
-        };
-        applied
+        self.write_browser_properties(props)
             .then_some(())
             .ok_or("Could not write this Browser layer.")
     }
 
-    fn insert_browser(&mut self, point: Point2D, props: BrowserProperties) -> bool {
+    fn insert_browser(&mut self, point: Point2D) -> bool {
         let Ok(mut allocator) = DocumentIdAllocator::sequential_for_document(&self.doc) else {
             return false;
         };
@@ -266,14 +266,14 @@ impl EditorState {
             "Browser",
             point.x.round() as i32,
             point.y.round() as i32,
-            720,
-            450,
+            DEFAULT_BROWSER_SIZE,
+            DEFAULT_BROWSER_SIZE,
         ) else {
             return false;
         };
-        super::super::fills::set_primary_fill_hex(&mut node, "#E9EEF7");
+        super::super::fills::set_primary_fill_hex(&mut node, "#00000000");
         node.base_mut().role = Some(BROWSER_LAYER_ROLE.into());
-        node.base_mut().explain = Some(props.to_explain());
+        node.base_mut().explain = Some(BrowserProperties::default().to_explain());
         self.commit_history();
         self.active_children_mut().insert(0, node);
         self.set_single_selection(id);

@@ -329,6 +329,15 @@ impl WidgetHostNative {
                 if !self.move_layout_is_stable() {
                     return CursorHint::Default;
                 }
+                if let Some(cursor) = op_editor_ui::widgets::browser_canvas::canvas_cursor(
+                    &self.editor_state,
+                    &self.layout_scene,
+                    viewport_w,
+                    viewport_h,
+                    point,
+                ) {
+                    return cursor;
+                }
                 if let Some(handle) = selection_handle_at_point(
                     canvas_rect,
                     &self.layout_scene,

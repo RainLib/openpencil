@@ -535,13 +535,20 @@ impl WidgetHostNative {
     }
 
     fn apply_cursor_move_inner(&mut self, x: f32, y: f32) -> bool {
+        let browser_changed = op_editor_core::browser_layer::set_canvas_pointer(
+            &mut self.editor_state,
+            Point2D::new(x, y),
+        );
+        if browser_changed {
+            self.mark_dirty();
+        }
         if let Some(changed) = self.update_prototype_link(x, y) {
-            return changed;
+            return changed || browser_changed;
         }
         if let Some(changed) = self.locate_dialog_hover(Point2D::new(x, y)) {
             return changed;
         }
-        self.with_canvas_gradient_hover(|host| host.route_cursor_move(x, y))
+        self.with_canvas_gradient_hover(|host| host.route_cursor_move(x, y)) || browser_changed
     }
 
     fn route_cursor_move(&mut self, x: f32, y: f32) -> bool {
