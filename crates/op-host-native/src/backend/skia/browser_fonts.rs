@@ -15,12 +15,17 @@ pub(crate) fn browser_font_manager(fonts: &BrowserFonts) -> Option<FontMgr> {
         let mut provider = TypefaceFontProvider::new();
         for (id, bytes) in fonts.iter() {
             if let Some(face) = system.new_from_data(bytes, None) {
-                provider.register_typeface(face, Some(&format!("{ALIAS_PREFIX}{id}")));
+                let alias = format!("{ALIAS_PREFIX}{id}");
+                provider.register_typeface(face, Some(alias.as_str()));
             }
         }
         let mut ordered = OrderedFontMgr::new();
-        ordered.append(provider);
+        // FontResolver::new asks for the anonymous default face. The
+        // platform manager handles that query; TypefaceFontProvider's
+        // family matcher expects a non-null name. Digest aliases cannot
+        // collide with the platform's conventional family names.
         ordered.append(system);
+        ordered.append(provider);
         Some(ordered.into())
     })
 }

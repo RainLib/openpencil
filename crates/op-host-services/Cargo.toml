@@ -122,6 +122,10 @@ rustix = { version = "1.1", features = ["fs"] }
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# Revalidate document-local faces under the same font lock as the renderer.
+jian-skia = { path = "../../vendor/jian/crates/jian-skia", features = ["textlayout"] }
+
 [dev-dependencies]
 jian-core = { path = "../../vendor/jian/crates/jian-core" }
 op-preview-core = { path = "../op-preview-core", features = ["testing", "gl-host"] }
