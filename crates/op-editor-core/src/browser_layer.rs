@@ -20,8 +20,8 @@ mod inline_preview;
 pub use authoring::{creation_bounds, draft, BrowserDraft, BrowserField};
 pub use inline_preview::{
     arm_canvas_body_press, can_preview_inline, canvas_pointer, clear_canvas_body_press,
-    inline_capable, release_canvas_body_press, request_inline_for_canvas_hit,
-    request_inline_preview, set_canvas_pointer, set_inline_capability,
+    inline_active, inline_capable, release_canvas_body_press, request_inline_for_canvas_hit,
+    request_inline_preview, set_canvas_pointer, set_inline_active, set_inline_capability,
     take_inline_preview_activation, take_inline_preview_request, InlineActivation,
 };
 #[cfg(test)]
@@ -233,6 +233,7 @@ pub struct BrowserPresentation {
     pub available: bool,
     pending: Option<BrowserTarget>,
     inline_available: bool,
+    inline_active: bool,
     inline_pending: Option<(BrowserTarget, bool)>,
     inline_body_press: Option<Point2D>,
     canvas_pointer: Option<Point2D>,
@@ -269,6 +270,7 @@ impl BrowserPresentation {
     /// Whole-state installs may reuse generation numbers and node ids.
     pub fn clear_request(&mut self) {
         self.pending = None;
+        self.inline_active = false;
         self.inline_pending = None;
         self.inline_body_press = None;
         self.canvas_pointer = None;
@@ -279,6 +281,7 @@ impl BrowserPresentation {
     /// A layer request does not survive even a temporary selection change.
     pub(crate) fn selection_changed(&mut self) {
         self.pending = None;
+        self.inline_active = false;
         self.inline_pending = None;
         self.inline_body_press = None;
         self.draft = None;

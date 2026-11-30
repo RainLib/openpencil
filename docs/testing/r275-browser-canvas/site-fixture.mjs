@@ -21,6 +21,10 @@ h1{left:24px;top:5px;font-size:22px}
 const counter=document.getElementById('count'), clicks=document.getElementById('taps');
 counter.onclick=()=>{clicks.value=Number(clicks.value)+1;counter.textContent='Count '+clicks.value};
 document.forms[0].onsubmit=()=>{document.getElementById('scroll').value=Math.round(window.scrollY)};
+addEventListener('message',event=>{
+  if(event.source!==parent||event.data?.type!=='r275:inspect')return;
+  event.source.postMessage({type:'r275:sample',id:event.data.id,scroll:window.scrollY},'*');
+});
 </script>`;
 
 export async function browserSite() {

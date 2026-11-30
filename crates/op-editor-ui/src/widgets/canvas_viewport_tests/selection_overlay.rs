@@ -71,6 +71,39 @@ fn single_selection_has_four_grips_and_white_text_on_its_dimension_chip() {
 }
 
 #[test]
+fn live_browser_canvas_chrome_hides_handles_without_clearing_selection() {
+    use op_editor_core::{browser_layer, NodeId};
+    let doc = jian_ops_schema::load_str(
+        r#"{"version":"1.0.0","children":[
+          {"type":"rectangle","id":"browser","role":"openpencil:browser-layer:v1",
+           "explain":"{\"url\":\"https://example.org/\"}","x":40,"y":40,"width":360,"height":420}
+        ]}"#,
+    )
+    .unwrap()
+    .value;
+    let id = NodeId::new("browser");
+    let mut state = EditorState::from_document(doc);
+    state.editor_ui.home.hide();
+    state.set_single_selection(id.clone());
+    browser_layer::set_inline_capability(&mut state, true);
+    let scene = op_pen_loader::editor_state_to_layout_scene(&state);
+    assert!(CanvasViewport::from_editor(&state, &scene)
+        .selection_label
+        .is_some());
+
+    browser_layer::set_inline_active(&mut state, true);
+    let viewport = CanvasViewport::from_editor(&state, &scene);
+    assert!(viewport.selected_set.is_empty() && viewport.selection_label.is_none());
+    assert!(!viewport.selection_transform_enabled);
+    assert_eq!(state.selection.anchor, id);
+
+    browser_layer::set_inline_active(&mut state, false);
+    assert!(CanvasViewport::from_editor(&state, &scene)
+        .selection_label
+        .is_some());
+}
+
+#[test]
 fn scale_union_uses_live_draft_grips_and_dimensions() {
     use crate::widgets::selection_scale::ScaleGesture;
     use op_editor_core::{EditorState, NodeId, Tool, Viewport};

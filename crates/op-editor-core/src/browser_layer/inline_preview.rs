@@ -13,6 +13,7 @@ pub fn set_inline_capability(state: &mut EditorState, available: bool) {
     let ui = browser_ui_mut(state);
     ui.inline_available = available;
     if !available {
+        ui.inline_active = false;
         ui.inline_pending = None;
         ui.inline_body_press = None;
     }
@@ -20,6 +21,15 @@ pub fn set_inline_capability(state: &mut EditorState, available: bool) {
 
 pub fn inline_capable(state: &EditorState) -> bool {
     browser_ui(state).inline_available
+}
+
+pub fn set_inline_active(state: &mut EditorState, active: bool) {
+    let ui = browser_ui_mut(state);
+    ui.inline_active = active && ui.inline_available;
+}
+
+pub fn inline_active(state: &EditorState) -> bool {
+    browser_ui(state).inline_active
 }
 
 fn inline_target(state: &EditorState) -> Option<BrowserTarget> {

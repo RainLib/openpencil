@@ -34,6 +34,9 @@ impl<'a> CanvasViewport<'a> {
         // is kept (it is the professional canvas's context and the scope
         // of 改这一页) but its outline, handles and size label stay off.
         let reading = state.editor_ui.works_reader_visible();
+        // A live Browser draws its own chrome. Keep the actual selection
+        // for the layer tree and inspector without painting redundant grips.
+        let hide_selection = reading || op_editor_core::browser_layer::inline_active(state);
         let focused_board = {
             let workspace = &state.editor_ui.workspace;
             let index = if reading {
@@ -70,8 +73,9 @@ impl<'a> CanvasViewport<'a> {
         if let Some(id) = focused_board.as_deref() {
             frame_labels.retain(|label| label.id == id);
         }
-        let selection_transform_enabled =
-            !reading && state.tool.is_selection() && super::selection_transform_enabled(state);
+        let selection_transform_enabled = !hide_selection
+            && state.tool.is_selection()
+            && super::selection_transform_enabled(state);
         let selection_scale_geometry = (selection_transform_enabled
             && state.tool == op_editor_core::Tool::Scale)
             .then(|| super::super::selection_scale::capture(state, scene))
@@ -86,12 +90,12 @@ impl<'a> CanvasViewport<'a> {
             viewport,
             scene,
             focused_board,
-            selected: if reading {
+            selected: if hide_selection {
                 String::new()
             } else {
                 state.selection.anchor.as_str().to_string()
             },
-            selected_set: if reading {
+            selected_set: if hide_selection {
                 Default::default()
             } else {
                 state
@@ -101,7 +105,7 @@ impl<'a> CanvasViewport<'a> {
                     .map(|id| id.as_str().to_string())
                     .collect()
             },
-            selection_label: if reading {
+            selection_label: if hide_selection {
                 None
             } else if let Some((b, _)) = selection_scale_geometry {
                 Some(format_dimension_label(b.size.x, b.size.y, true))

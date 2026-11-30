@@ -110,6 +110,7 @@ impl DesktopApp {
                 self.request_redraw(true);
             }
         }
+        self.sync_inline_chrome();
     }
 
     fn preview_browser_inline(&mut self, activation: InlineActivation) -> Result<(), Error> {
@@ -242,9 +243,19 @@ impl DesktopApp {
     }
 
     fn finish_inline_transition(&mut self) {
+        self.sync_inline_chrome();
         self.pending_cursor_move = None;
         self.sync_native_ime();
         self.request_redraw(true);
+    }
+
+    fn sync_inline_chrome(&mut self) {
+        let live = self
+            .browser_presentation
+            .inline
+            .as_ref()
+            .is_some_and(|(_, browser)| browser.native.canvas_live());
+        browser_layer::set_inline_active(self.host.editor_state_mut(), live);
     }
 
     pub(super) fn browser_inline_filters(&mut self, event: &WindowEvent) -> bool {

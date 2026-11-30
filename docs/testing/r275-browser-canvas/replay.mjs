@@ -58,7 +58,7 @@ async function editor(b,base,width,height) {
   const findDom = (selector,label) => until(()=>b.js(`(() => {
     const label=${JSON.stringify(label ?? null)};
     return [...document.querySelectorAll(${JSON.stringify(selector)})]
-      .filter(e=>label===null||e.textContent===label)
+      .filter(e=>label===null||e.textContent===label||e.ariaLabel===label)
       .map(e=>e.getBoundingClientRect().toJSON()).find(r=>r.width>0&&r.height>0)
   })()`),label??selector,12000);
   const domClick = async (selector,label) => {
@@ -76,8 +76,20 @@ async function editor(b,base,width,height) {
       same:f===window.r275Frame, sandbox:f.getAttribute('sandbox'),credentialless:f.credentialless,
       modal:root.matches(':modal'), inert:f.parentElement.inert, toolbar:root.querySelector('[role="group"]').ariaLabel};
   })()`);
+  const pageScroll = () => b.js(`new Promise(resolve=>{
+    const frame=document.querySelector('${browserRoot} iframe')?.contentWindow;
+    if(!frame)return resolve(null);
+    const id=crypto.randomUUID();
+    const receive=event=>{
+      if(event.source===frame&&event.data?.type==='r275:sample'&&event.data.id===id)finish(event.data.scroll);
+    };
+    const finish=value=>{removeEventListener('message',receive);clearTimeout(timer);resolve(value)};
+    const timer=setTimeout(()=>finish(null),350);
+    addEventListener('message',receive);
+    frame.postMessage({type:'r275:inspect',id},'*');
+  })`);
   await find(4000);
-  return {overlaySha, gate, lookup, find, click, domClick, ime, type, mod, geometry};
+  return {overlaySha, gate, lookup, find, click, findDom, domClick, ime, type, mod, geometry, pageScroll};
 }
 
 try {
@@ -89,7 +101,7 @@ try {
     const receipt=report.lanes[name]={window:[w,h]};
     const start=site.events.length;
     await withDaemon(pkg,false,(base,boundFile)=>withChrome(async b=>{
-      const {overlaySha,gate,lookup,find,click,domClick,ime,type,mod,geometry}=await editor(b,base,w,h);
+      const {overlaySha,gate,lookup,find,click,findDom,domClick,ime,type,mod,geometry,pageScroll}=await editor(b,base,w,h);
       receipt.overlaySha256=overlaySha;
       // Chrome can paint the Untitled shell before the daemon's bound
       // document is installed. Interact only once its witness layer exists.
@@ -161,6 +173,28 @@ try {
       const firstPassive = await until(async()=>{const g=await geometry();return g?.inert&&g;},'Escape reveals the passive Browser');
       assert.deepEqual(firstPassive.clip,firstLive.clip,'Escape does not move or refit the slot');
       receipt.passive=await shot('01b-passive-browser');
+
+      if(name==='wide') {
+        await b.js(`window.r275Frame=document.querySelector('${browserRoot} iframe'); true`);
+        const mark=await findDom(browserRoot+' [data-browser-move-handle]');
+        const grip=[mark.left+mark.width/2, mark.top+mark.height/2];
+        await b.click(grip);
+        assert((await geometry()).inert,'clicking the blue move grip does not interact');
+        await b.drag(grip,[grip[0]+54,grip[1]+32],{steps:5});
+        const moved=await waitLayer((_,node)=>node.x!==created.x||node.y!==created.y,'blue grip moves the authored slot');
+        assert((await geometry()).inert,'moving does not interact');
+        await b.key('z','KeyZ',mod);
+        await waitLayer((_,node)=>node.x===created.x&&node.y===created.y,'one Undo reverts the grip move');
+        const [left,top,width,height]=firstPassive.clip;
+        await b.click([left+width*.22,top+height*.25]);
+        const resumed=await until(async()=>{const g=await geometry();return g&&!g.inert&&g;},'body click enters in place');
+        assert(resumed.same);
+        assert.deepEqual(resumed.clip,firstPassive.clip);
+        assert.equal(site.events.slice(start).filter(event=>event.path==='/desk.html').length,1);
+        await b.key('Escape');
+        await until(async()=>(await geometry())?.inert,'same page passive again');
+        receipt.grip={from:[created.x,created.y],to:[moved.x,moved.y],restoredSameGuest:true};
+      }
       await b.key('z','KeyZ',mod);
       await waitLayer(p=>!p.url,'first Undo clears only the address');
       await b.key('z','KeyZ',mod);
@@ -211,6 +245,7 @@ try {
       await type('R275-'+name);
       const [x,y]=pagePoint(active,138,210);
       await b.cdp('Input.dispatchMouseEvent',{type:'mouseWheel',x,y,deltaX:0,deltaY:250});
+      const scroll = receipt.scroll = await until(pageScroll,'wheel scroll reaches the inline page');
       await b.stable();
       receipt.inline={...active,canvasFit:fit,png:await shot('03-inline')};
 
@@ -225,6 +260,7 @@ try {
         return g?.toolbar==='Browser sidebar controls'&&g;
       },'selected layer sidebar');
       assert(side.same&&!side.modal);
+      assert.equal(await pageScroll(),scroll,'sidebar preserves the inline scroll position');
       receipt.sidebar={...side,png:await shot('04-sidebar')};
       await click(1021);
       const exit = await find('Exit preview', 'button');
@@ -239,6 +275,7 @@ try {
         const g=await geometry();
         return g?.same && g.toolbar==='Browser sidebar controls';
       },'exiting ordinary Play restores the same docked iframe');
+      assert.equal(await pageScroll(),scroll,'ordinary Play preserves the docked scroll position');
       await button('Close sidebar');
       await b.key('p','KeyP',mod);
       await ime();
@@ -250,6 +287,7 @@ try {
         return g?.modal&&g;
       },'real Present browser command');
       assert(stage.same);
+      assert.equal(await pageScroll(),scroll,'Present preserves the inline scroll position');
       await b.stable();
       await b.click(pagePoint(stage,64,166));
       const navigation=await until(()=>site.events.slice(start).find(e=>e.path==='/receipt.html'),'actual retained form receipt');

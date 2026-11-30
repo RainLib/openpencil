@@ -15,6 +15,8 @@ extern "C" {
     type BrowserOverlay;
     #[wasm_bindgen(method, structural)]
     fn browse(this: &BrowserOverlay) -> bool;
+    #[wasm_bindgen(method, structural, js_name = browseActive)]
+    fn browse_active(this: &BrowserOverlay) -> bool;
     #[wasm_bindgen(method, structural, js_name = retainedKey)]
     fn retained_key(this: &BrowserOverlay) -> Option<String>;
 }
@@ -136,6 +138,7 @@ impl LiveBrowserOverlay {
     pub(super) fn sync_capabilities(&self, state: &mut EditorState) {
         browser_layer::set_authoring_denied_origins(state, &self.denied_origins);
         browser_layer::set_inline_capability(state, self.sidebar_supported);
+        browser_layer::set_inline_active(state, self.object.browse_active());
         state
             .editor_ui
             .editor_navigation

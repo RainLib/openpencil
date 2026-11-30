@@ -78,11 +78,12 @@ declare_class!(
 
         #[method_id(hitTest:)]
         fn hit_test(&self, point: NSPoint) -> Option<Retained<NSView>> {
-            if !self.accepts_canvas_input() {
-                return None;
+            if self.accepts_canvas_input() {
+                // SAFETY: AppKit supplies a point in this view's superview.
+                unsafe { msg_send_id![super(self), hitTest: point] }
+            } else {
+                None
             }
-            // SAFETY: AppKit supplies a point in this view's superview.
-            unsafe { msg_send_id![super(self), hitTest: point] }
         }
 
         #[method(drawRect:)]

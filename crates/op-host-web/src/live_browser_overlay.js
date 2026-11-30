@@ -230,6 +230,10 @@ class LiveBrowserOverlay {
     this.edit("", "ui", "");
   }
 
+  browseActive() {
+    return this.mode === "browse";
+  }
+
   button(label, run) {
     const button = this.doc.createElement("button");
     button.type = "button";
@@ -630,11 +634,16 @@ class LiveBrowserOverlay {
     const passive = this.mode === "design" && this.session?.authored && !!this.frame
       && [view, this.retained].find((slot) => slot?.clip && this.matchesFrame(slot));
     this.root.hidden = !presenting && !sidebar && !inline && !passive;
-    this.root.style.display = this.root.hidden ? "none" : "block";
+    // A retained guest must stay laid out. Chromium can reset its scroll when
+    // an ancestor becomes display:none, even though the iframe and form live on.
+    this.root.style.display = this.root.hidden && !this.frame ? "none" : "block";
+    this.root.style.visibility = this.root.hidden ? "hidden" : "visible";
     const visible = presenting || sidebar || browsing || passive;
     const interactive = visible && !passive;
     this.activate.hidden = !inline || !view?.authored || !this.resolveAddress(view.url) || this.mode !== "design";
     this.clip.hidden = !visible;
+    this.clip.style.display = this.frame || visible ? "block" : "none";
+    this.clip.style.visibility = visible ? "visible" : "hidden";
     this.clip.inert = !interactive;
     this.clip.style.borderRadius = browsing || passive ? "8px" : "0";
     this.clip.style.boxShadow = browsing ? "0 0 0 2px #52525b, 0 18px 42px #0005" : passive?.moveHandle ? "0 0 0 1px #3998fb" : "none";

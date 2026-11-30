@@ -359,6 +359,7 @@ pub fn paint_chrome(
     let area = clear_area(state, w, h);
     let blue = Color::rgba_u8(57, 152, 251, 1.0);
     let obstructed = covered(state);
+    let live = browser_layer::inline_active(state);
     backend.save();
     backend.clip_rect(area);
     if state.tool == Tool::Browser && !obstructed && browser_layer::authoring_available(state) {
@@ -387,6 +388,9 @@ pub fn paint_chrome(
                 continue;
             };
             let selected = state.selection_count() == 1 && state.selection.anchor.as_str() == id;
+            if selected && live {
+                continue;
+            }
             let hovered = state
                 .editor_ui
                 .canvas_hover_node
@@ -404,7 +408,7 @@ pub fn paint_chrome(
             );
         }
     }
-    if !obstructed && state.tool == Tool::Select {
+    if !obstructed && !live && state.tool == Tool::Select {
         if let Some((_, handle)) = browsable_handle(state, scene, w, h) {
             paint_move_handle(backend, handle, blue);
         }
