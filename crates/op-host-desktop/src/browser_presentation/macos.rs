@@ -29,7 +29,7 @@ use winit::{
 
 use super::{
     policy::NavigationPolicy,
-    sidebar_layout::{Partition, Preview, GUTTER},
+    sidebar_layout::{width_after_divider_drag, Partition, Preview, DIVIDER_GAP, GUTTER},
     BrowserAction, BrowserPresentationError as Error, CaptureKind, Mode,
 };
 use controls::{rect, BrowserView, PresentationView, Toolbar};
@@ -202,16 +202,17 @@ impl Session {
         let bounds = self.attachment.stage.bounds();
         split.map_or(bounds, |split| {
             let bottom = f64::from(GUTTER);
+            let top = f64::from(split.browser_top());
             let y = if self.attachment.stage.isFlipped() {
-                0.0
+                top
             } else {
                 bottom
             };
             rect(
-                bounds.origin.x + f64::from(split.editor),
+                bounds.origin.x + f64::from(split.browser_x()),
                 bounds.origin.y + y,
                 f64::from(split.browser),
-                (bounds.size.height - bottom).max(0.0),
+                (bounds.size.height - top - bottom).max(0.0),
             )
         })
     }
@@ -242,6 +243,8 @@ impl Session {
         // do not carry a position, and works even with a stale cursor move.
         let point = unsafe { self.attachment.window.mouseLocationOutsideOfEventStream() };
         contains(&native.panel, point)
+            || (native.mode == Mode::Sidebar
+                && divider_offset(&self.attachment.stage, &native.panel, point).is_some())
     }
 
     pub(super) fn unmount(&mut self, restore_focus: bool) {
@@ -326,6 +329,19 @@ fn contains(panel: &NSView, point: NSPoint) -> bool {
         && local.y < origin.y + size.height
 }
 
+fn divider_offset(stage: &NSView, panel: &NSView, point: NSPoint) -> Option<f64> {
+    // The expanded Browser begins at the left gutter and has no divider.
+    if panel.frame().origin.x <= stage.bounds().origin.x + f64::from(GUTTER) {
+        return None;
+    }
+    let local = panel.convertPoint_fromView(point, None);
+    let bounds = panel.bounds();
+    let leading = local.x - bounds.origin.x;
+    ((-f64::from(DIVIDER_GAP)..0.0).contains(&leading)
+        && (bounds.origin.y..bounds.origin.y + bounds.size.height).contains(&local.y))
+    .then_some(-leading)
+}
+
 fn install_events(
     attachment: &Attachment,
     delegate: &Delegate,
@@ -337,7 +353,7 @@ fn install_events(
         Weak::new(&*attachment.stage),
     );
     let (delegate, panel) = (Weak::new(delegate), Weak::new(panel));
-    let dragging = Cell::new(false);
+    let dragging = Cell::new(None::<f64>);
     let handler = RcBlock::new(move |event: NonNull<NSEvent>| {
         let Some(mtm) = MainThreadMarker::new() else {
             return event.as_ptr();
@@ -364,9 +380,10 @@ fn install_events(
                 use objc2_app_kit::NSEventType;
                 match key.r#type() {
                     NSEventType::LeftMouseDown => {
-                        let local = panel.convertPoint_fromView(point, None);
-                        if contains(&panel, point) && (0.0..6.0).contains(&local.x) {
-                            dragging.set(true);
+                        if let Some(offset) = divider_offset(&stage, &panel, point) {
+                            // Keep the grab offset so the split does not jump
+                            // when a user catches either edge of the divider.
+                            dragging.set(Some(offset));
                             if key.clickCount() == 2 {
                                 delegate.send(BrowserAction::Resize(
                                     super::sidebar_layout::DEFAULT_WIDTH as u16,
@@ -378,15 +395,20 @@ fn install_events(
                             window.makeFirstResponder(Some(&stage));
                         }
                     }
-                    NSEventType::LeftMouseDragged if dragging.get() => {
-                        let x = stage.convertPoint_fromView(point, None).x;
-                        let width = stage.bounds().size.width - x - f64::from(GUTTER);
-                        delegate.send(BrowserAction::Resize(
-                            width.round().clamp(0.0, 1200.0) as u16
-                        ));
+                    NSEventType::LeftMouseDragged if dragging.get().is_some() => {
+                        let bounds = stage.bounds();
+                        let x = stage.convertPoint_fromView(point, None).x - bounds.origin.x;
+                        let width = width_after_divider_drag(
+                            bounds.size.width,
+                            x,
+                            dragging.get().unwrap_or_default(),
+                        );
+                        delegate.send(BrowserAction::Resize(width));
                         return ptr::null_mut();
                     }
-                    NSEventType::LeftMouseUp if dragging.replace(false) => return ptr::null_mut(),
+                    NSEventType::LeftMouseUp if dragging.take().is_some() => {
+                        return ptr::null_mut()
+                    }
                     NSEventType::KeyDown if owns_focus(&window, &panel, &delegate) => {}
                     _ => return event.as_ptr(),
                 }

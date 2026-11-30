@@ -43,6 +43,7 @@ pub(crate) enum CaptureKind {
 pub(crate) enum BrowserAction {
     Close,
     OpenSidebar,
+    ToggleExpanded,
     Resize(u16),
     Capture(CaptureKind),
 }
@@ -365,6 +366,13 @@ impl DesktopApp {
             self.dpi,
             self.win_maximized,
         )
+    }
+
+    pub(crate) fn browser_divider_center(&self) -> Option<f32> {
+        #[cfg(target_os = "macos")]
+        return self.browser_presentation.sidebar.divider_center();
+        #[cfg(not(target_os = "macos"))]
+        None
     }
 
     pub(crate) fn layout_browser_after_paint(&mut self) {

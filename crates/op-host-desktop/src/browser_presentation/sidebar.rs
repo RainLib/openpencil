@@ -7,7 +7,7 @@ use winit::event::{ElementState, WindowEvent};
 use super::{
     macos::WindowDock,
     sidebar_capture::CaptureJob,
-    sidebar_layout::{preferred_width, Partition, DEFAULT_WIDTH, GUTTER},
+    sidebar_layout::{preferred_width, Partition, DEFAULT_WIDTH, DIVIDER_GAP, GUTTER},
     ActiveBrowser, BrowserAction, BrowserPresentationError as Error, DesktopApp, LayerBinding,
     Mode,
 };
@@ -15,6 +15,7 @@ use super::{
 pub(super) struct Sidebar {
     pub(super) available: bool,
     pub(super) open: bool,
+    expanded: bool,
     pub(super) return_after_present: bool,
     pub(super) session: Option<(u64, ActiveBrowser)>,
     pub(super) capture: Option<CaptureJob>,
@@ -29,6 +30,7 @@ impl Default for Sidebar {
         Self {
             available: false,
             open: false,
+            expanded: false,
             return_after_present: false,
             session: None,
             capture: None,
@@ -40,13 +42,20 @@ impl Default for Sidebar {
     }
 }
 
+impl Sidebar {
+    pub(super) fn divider_center(&self) -> Option<f32> {
+        self.split.and_then(Partition::divider_center)
+    }
+}
+
 impl DesktopApp {
     pub(super) fn sync_sidebar_window_frame(&mut self) -> bool {
         let Some(window) = self.window.as_ref() else {
             return true;
         };
         let sidebar = &mut self.browser_presentation.sidebar;
-        let dock_width = f64::from(preferred_width(sidebar.preferred_width).floor() + GUTTER);
+        let dock_width =
+            f64::from(preferred_width(sidebar.preferred_width).floor() + GUTTER + DIVIDER_GAP);
         let restored = sidebar.dock.sync(
             window,
             sidebar.open || sidebar.return_after_present,
@@ -161,6 +170,7 @@ impl DesktopApp {
         if !std::mem::take(&mut sidebar.open) {
             return;
         }
+        sidebar.expanded = false;
         sidebar.capture.take();
         sidebar.focus_address = None;
         if let Some((_, browser)) = sidebar.session.as_mut() {
@@ -196,7 +206,13 @@ impl DesktopApp {
         let eligible = self.sidebar_eligible();
         let sidebar = &mut self.browser_presentation.sidebar;
         let split = (sidebar.open && !presenting)
-            .then(|| Partition::new(self.window_content_width, sidebar.preferred_width))
+            .then(|| {
+                if sidebar.expanded {
+                    Partition::expanded(self.window_content_width)
+                } else {
+                    Partition::new(self.window_content_width, sidebar.preferred_width)
+                }
+            })
             .filter(|split| split.browser >= 270.0);
         // An editor modal may temporarily take focus away from Browser, but
         // does not widen the editing column or close the separate dock.
@@ -269,9 +285,18 @@ impl DesktopApp {
                 }
                 match action {
                     BrowserAction::Close => self.close_sidebar(),
-                    BrowserAction::Resize(width) => {
-                        self.browser_presentation.sidebar.preferred_width = f32::from(width);
+                    BrowserAction::ToggleExpanded => {
+                        let sidebar = &mut self.browser_presentation.sidebar;
+                        sidebar.expanded = !sidebar.expanded;
+                        self.pending_cursor_move = None;
                         self.request_redraw(true);
+                    }
+                    BrowserAction::Resize(width) => {
+                        let sidebar = &mut self.browser_presentation.sidebar;
+                        if !sidebar.expanded {
+                            sidebar.preferred_width = f32::from(width);
+                            self.request_redraw(true);
+                        }
                     }
                     BrowserAction::Capture(kind) => self.begin_browser_capture(id, kind),
                     BrowserAction::OpenSidebar => {}
@@ -291,8 +316,17 @@ impl DesktopApp {
             WindowEvent::KeyboardInput { .. } | WindowEvent::Ime(_) => browser.native.owns_focus(),
             WindowEvent::CursorMoved { position, .. } => {
                 let x = position.x as f32 / self.dpi;
-                if x < self.viewport_width {
+                let y = position.y as f32 / self.dpi;
+                let Some(split) = self.browser_presentation.sidebar.split else {
                     return false;
+                };
+                if !split.body_hit(x, y, self.viewport_height) {
+                    return false;
+                }
+                if split.divider_hit(x, y, self.viewport_height) {
+                    if let Some(window) = self.window.as_ref() {
+                        window.set_cursor(winit::window::CursorIcon::ColResize);
+                    }
                 }
                 // No underlying content/chrome owns a mouse move inside the
                 // dock. Leave any pending editor release route intact.

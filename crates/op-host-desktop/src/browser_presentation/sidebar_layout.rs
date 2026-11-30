@@ -4,25 +4,83 @@
 pub(super) struct Partition {
     pub(super) editor: f32,
     pub(super) browser: f32,
+    pub(super) expanded: bool,
 }
 
 pub(super) const GUTTER: f32 = 8.0;
 pub(super) const DEFAULT_WIDTH: f32 = 480.0;
+pub(super) const DIVIDER_GAP: f32 = 8.0;
+pub(super) const EXPANDED_TOP: f32 = 56.0;
 
 pub(super) fn preferred_width(width: f32) -> f32 {
     width.clamp(360.0, 1200.0)
+}
+
+pub(super) fn width_after_divider_drag(window: f64, pointer_x: f64, grab_offset: f64) -> u16 {
+    (window - pointer_x - grab_offset - f64::from(GUTTER))
+        .round()
+        .clamp(0.0, 1200.0) as u16
 }
 
 impl Partition {
     pub(super) fn new(width: f32, preferred: f32) -> Self {
         let width = width.max(0.0);
         let browser = preferred_width(preferred)
-            .min((width - 320.0 - GUTTER).max(0.0))
+            .min((width - 320.0 - GUTTER - DIVIDER_GAP).max(0.0))
             .floor();
         Self {
-            editor: width - browser - if browser > 0.0 { GUTTER } else { 0.0 },
+            editor: width
+                - browser
+                - if browser > 0.0 {
+                    GUTTER + DIVIDER_GAP
+                } else {
+                    0.0
+                },
             browser,
+            expanded: false,
         }
+    }
+
+    pub(super) fn expanded(width: f32) -> Self {
+        Self {
+            editor: width,
+            browser: (width - 2.0 * GUTTER).max(0.0),
+            expanded: true,
+        }
+    }
+
+    pub(super) fn browser_x(self) -> f32 {
+        if self.expanded {
+            GUTTER
+        } else {
+            self.editor + DIVIDER_GAP
+        }
+    }
+
+    pub(super) fn browser_top(self) -> f32 {
+        if self.expanded {
+            EXPANDED_TOP
+        } else {
+            GUTTER
+        }
+    }
+
+    pub(super) fn divider_center(self) -> Option<f32> {
+        (!self.expanded && self.browser > 0.0).then_some(self.editor + DIVIDER_GAP * 0.5)
+    }
+
+    pub(super) fn body_hit(self, x: f32, y: f32, height: f32) -> bool {
+        let start = if self.expanded {
+            self.browser_x()
+        } else {
+            self.editor
+        };
+        let end = self.browser_x() + self.browser;
+        (start..end).contains(&x) && (self.browser_top()..height - GUTTER).contains(&y)
+    }
+
+    pub(super) fn divider_hit(self, x: f32, y: f32, height: f32) -> bool {
+        self.divider_center().is_some() && self.body_hit(x, y, height) && x < self.browser_x()
     }
 }
 
@@ -91,13 +149,40 @@ mod tests {
     fn divider_never_overlaps_editor_chrome_even_at_minimum_width() {
         for width in [640.0, 800.5, 1024.0, 1280.0, 1440.0, 2560.0] {
             let split = Partition::new(width, DEFAULT_WIDTH);
-            assert_eq!(split.editor + split.browser + GUTTER, width);
+            assert_eq!(split.editor + split.browser + GUTTER + DIVIDER_GAP, width);
             assert!(split.editor >= 320.0);
             assert!((272.0..=480.0).contains(&split.browser));
         }
         assert_eq!(Partition::new(1440.0, DEFAULT_WIDTH).browser, DEFAULT_WIDTH);
         assert_eq!(Partition::new(300.0, DEFAULT_WIDTH).browser, 0.0);
         assert_eq!(Partition::new(2560.0, 1400.0).browser, 1200.0);
+    }
+
+    #[test]
+    fn divider_is_a_separate_band_and_expanded_browser_leaves_the_titlebar() {
+        let split = Partition::new(1520.0, DEFAULT_WIDTH);
+        assert_eq!(split.editor, 1024.0);
+        assert_eq!(split.divider_center(), Some(1028.0));
+        assert_eq!(split.browser_x(), 1032.0);
+        assert!(split.divider_hit(1028.0, 100.0, 700.0));
+        assert!(!split.divider_hit(1033.0, 100.0, 700.0));
+        assert!(!split.body_hit(1023.0, 100.0, 700.0));
+        let expanded = Partition::expanded(1520.0);
+        assert_eq!(expanded.editor, 1520.0);
+        assert_eq!(expanded.browser, 1504.0);
+        assert_eq!(expanded.divider_center(), None);
+        assert!(!expanded.body_hit(30.0, 55.0, 700.0));
+        assert!(expanded.body_hit(30.0, 57.0, 700.0));
+    }
+
+    #[test]
+    fn divider_drag_preserves_grab_offset_and_moves_the_two_columns() {
+        assert_eq!(width_after_divider_drag(1520.0, 1028.0, 4.0), 480);
+        assert_eq!(width_after_divider_drag(1520.0, 1024.0, 8.0), 480);
+        assert_eq!(width_after_divider_drag(1520.0, 968.0, 4.0), 540);
+        assert_eq!(width_after_divider_drag(1520.0, 1088.0, 4.0), 420);
+        assert_eq!(width_after_divider_drag(1520.0, 10.0, 4.0), 1200);
+        assert_eq!(Partition::new(1520.0, 540.0).editor, 964.0);
     }
 
     #[test]

@@ -333,6 +333,7 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
         self.initialize_browser_presentation();
 
         if self.try_init_render_context(event_loop) {
+            let browser_divider = self.browser_divider_center();
             if let (Some(ctx), Some(backend)) = (self.ctx.as_mut(), self.backend.as_mut()) {
                 frame::paint(
                     ctx,
@@ -341,6 +342,7 @@ impl ApplicationHandler<DesktopEvent> for DesktopApp {
                     self.viewport_width,
                     self.viewport_height,
                     self.dpi,
+                    browser_divider,
                 );
             }
         }

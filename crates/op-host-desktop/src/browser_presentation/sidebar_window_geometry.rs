@@ -63,8 +63,8 @@ mod tests {
     fn extends_to_the_right_without_changing_the_editor_width() {
         let original = frame(100.0, 1100.0);
         let screen = frame(0.0, 1920.0);
-        let expanded = expand(original, screen, 488.0).unwrap();
-        assert_eq!(expanded, frame(100.0, 1588.0));
+        let expanded = expand(original, screen, 496.0).unwrap();
+        assert_eq!(expanded, frame(100.0, 1596.0));
         assert_eq!(
             restore(original, expanded, expanded, Some(screen)),
             original
@@ -75,8 +75,8 @@ mod tests {
     fn automatic_shift_stays_on_the_same_display_and_is_reversed() {
         let original = frame(-1120.0, 1100.0);
         let screen = frame(-1920.0, 1920.0);
-        let expanded = expand(original, screen, 488.0).unwrap();
-        assert_eq!(expanded, frame(-1588.0, 1588.0));
+        let expanded = expand(original, screen, 496.0).unwrap();
+        assert_eq!(expanded, frame(-1596.0, 1596.0));
         assert_eq!(
             restore(original, expanded, expanded, Some(screen)),
             original

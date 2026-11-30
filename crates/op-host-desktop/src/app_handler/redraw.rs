@@ -612,8 +612,8 @@ impl DesktopApp {
         }
         self.sync_document_tab_view();
         let should_paint = self.prepare_redraw();
-        // A queued action may have opened a modal while preparing this frame.
-        // Unmount the dock before painting the modal over the full editor.
+        // A queued action may have changed the dock or hidden its native
+        // content while an editor modal owns the editing column.
         if self.update_browser_viewport() || should_paint {
             self.refresh_host_clock();
             let mut painted = false;
@@ -624,6 +624,7 @@ impl DesktopApp {
             let slow_log = std::env::var_os("OP_SLOW_FRAME_LOG").is_some();
             let frame_start = slow_log.then(Instant::now);
             let stats_before = slow_log.then(|| self.host.pan_cache_stats());
+            let browser_divider = self.browser_divider_center();
             if let (Some(ctx), Some(backend)) = (self.ctx.as_mut(), self.backend.as_mut()) {
                 frame::paint(
                     ctx,
@@ -632,6 +633,7 @@ impl DesktopApp {
                     self.viewport_width,
                     self.viewport_height,
                     self.dpi,
+                    browser_divider,
                 );
                 painted = true;
             }
