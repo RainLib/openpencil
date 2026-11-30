@@ -33,6 +33,10 @@ node docs/testing/r279-chat-mentions/replay.mjs /absolute/path/to/web-package "$
 node docs/testing/r279-chat-mentions/replay.mjs /absolute/path/to/web-package "$scratch/narrow" narrow
 ```
 
-The four focused editor-core tests passed when the actual core source was compiled with direct `rustc` against existing cached dependencies and linked to an isolated test runner. The anonymous Pen probe, changed-file Rust formatting, `git diff --check`, and both replay syntax checks also passed. The widget-boundary script reported existing Web violations on unchanged code. The duplication script could not run here because the Jian submodule is not checked out.
+## Integrated result
 
-The worker did not run Cargo, rebuild candidate app binaries, replace live previews, or launch a real provider. The browser replay is for the compiled candidate, not the baseline package.
+The fixed Cargo target passed 345 chat UI tests and the focused core, daemon, desktop and Web request tests above. With the resulting daemon and the optimized Wasm `0f983005d4151635ff1b5d5b29507a7c593d9988e578fd7524484ef8ca378aa6`, Chromium exercised the **Chat** sidebar at 1280 × 1029 and 820 × 900. It chose `/dashboard`, selected `Archivo` by name, attached the real fixture through the browser file picker, dismissed a second `@` with Escape and committed `文` via IME. No choice sent prematurely. One deliberate Enter sent the selected skill, exact family and original Markdown bytes to the intercepted Standard route. The document was unchanged and no provider was contacted. The daemon test separately resolves the skill to instructions at the runtime boundary. [Wide receipt](receipt-wide.json) · [Narrow receipt](receipt-narrow.json)
+
+The compact captures show the [skill query](skills.png), [font query](font-context.png) and [staged draft](draft.png). They use the synthetic model name `R279 Mock`. Desktop's actual imported Browser family also appears in the native accessibility tree and reaches the pending turn when selected. [Native font and composer verification](../r279-browser-fonts/README.md#integrated-result)
+
+The same optimized bundle passed the 6 MiB gzip gate at 6,277,163 bytes and both Wasm modules have zero `env.*` imports. The Web Browser sidebar and canvas interaction replays passed at both widths. Existing preview instances were not replaced. The two settled R279 worktrees were clean, merged and removed without deleting their branches.

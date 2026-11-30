@@ -2,7 +2,8 @@
 // Replay a compiled candidate in a disposable daemon and Chrome profile.
 // All AI POSTs are intercepted before they can leave the browser.
 import assert from 'node:assert/strict';
-import {mkdir, writeFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {join, resolve} from 'node:path';
 import {until, withChrome} from '../../../tools/replay-layer-tree-browser.mjs';
 import {get, withDaemon} from '../r60-slides-rail/harness.mjs';
@@ -13,11 +14,16 @@ const out = resolve(output);
 await mkdir(out, {recursive: true});
 const fixture = join(out, 'r279-fixture.op');
 const file = join(out, 'r279-context.md');
+const digest = data => createHash('sha256').update(data).digest('hex');
+const wasmSha256 = digest(await readFile(join(bundle, 'op_host_web_bg.wasm')));
 const bytes = Buffer.from('# Synthetic context\nUse the fixture spacing rule.\n');
 await writeFile(fixture, JSON.stringify({version: '1.0.0', pages: [{id: 'r279', name: 'R279 scratch', children: []}]}));
 await writeFile(file, bytes);
 
 await withDaemon(bundle, false, async base => {
+  const wasm = await fetch(base+'/pkg/op_host_web_bg.wasm');
+  assert(wasm.ok);
+  assert.equal(digest(Buffer.from(await wasm.arrayBuffer())), wasmSha256);
   const skills = await get(base, '/api/ai/skills');
   assert(skills.some(s => s.name === 'dashboard' && s.description.length > 0), 'real bundled skill metadata');
   assert(skills.every(s => Object.keys(s).sort().join(',') === 'description,name'), 'web catalog is metadata only');
@@ -52,7 +58,7 @@ await withDaemon(bundle, false, async base => {
       await b.cdp('Fetch.fulfillRequest', {requestId, responseCode:200,
         responseHeaders:[{name:'content-type', value:type}], body:Buffer.from(body).toString('base64')});
     })()));
-    await b.cdp('Page.navigate', {url:base+'/?locale=en-US&theme=dark'});
+    assert(!(await b.cdp('Page.navigate', {url:base+'/?locale=en-US&theme=dark'})).errorText);
 
     const nodes = () => b.js(`Array.from(document.querySelectorAll('[data-op-a11y-id]')).map(e => ({
       id:Number(e.dataset.opA11yId), label:e.getAttribute('aria-label'), role:e.getAttribute('role'),
@@ -64,67 +70,93 @@ await withDaemon(bundle, false, async base => {
     const isDraftFocused = () => b.js(`document.activeElement?.id === 'op-ime-input'`);
     const popup = label => (nodes().then(all => all.some(n => n.role === 'listbox' && n.label === label)));
     const close = label => until(async () => !(await popup(label)), `closed ${label}`);
-    await click(await by('Choose model'));
-    await click(await by('R279 Mock', 'option'));
-    // The pinned input starts at the top of the separate 91 px card.
-    const {box:[x,,right,bottom]} = await by(7000);
-    await b.click([Math.min(x + 48, right - 10), bottom - 66]);
-    await until(isDraftFocused, 'real chat text input');
+    const shot = async name => {
+      let data;
+      if (name === 'failure') {
+        data = await b.shot();
+      } else {
+        const {box:[left,,right,bottom]} = await by(7000);
+        const clip = {x:Math.max(0, left-8), y:bottom-292, width:right-left+16, height:300, scale:1};
+        ({data} = await b.cdp('Page.captureScreenshot', {format:'png', clip}));
+      }
+      await writeFile(join(out, `${name}-${lane}.png`), Buffer.from(data, 'base64'));
+    };
+    try {
+      await click(await by('Chat', 'button'));
+      await click(await by('Choose model', 'button'));
+      await click(await by('R279 Mock', 'option'));
+      await until(() => b.events.some(event => event.method === 'Network.responseReceived'
+        && event.params.response.url === base+'/pkg/op_host_web_bg.wasm'
+        && event.params.response.status === 200), 'Chromium loaded candidate Wasm');
+      // The pinned input starts at the top of the separate 91 px card.
+      const {box:[x,,right,bottom]} = await by(7000);
+      await b.click([Math.min(x + 48, right - 10), bottom - 66]);
+      await until(isDraftFocused, 'real chat text input');
 
-    await insert('Synthetic draft ');
-    await insert('/');
-    await by('Chat skills', 'listbox');
-    await insert('dashboard');
-    await by('dashboard', 'option');
-    // Pointer picks a real catalog item without sending.
-    await click(await by('dashboard', 'option'));
-    await by('Remove /dashboard', 'button');
-    await close('Chat skills');
-    assert(await isDraftFocused());
+      await insert('Synthetic draft ');
+      await insert('/');
+      await by('Chat skills', 'listbox');
+      await insert('dashboard');
+      await by('dashboard', 'option');
+      await shot('skills');
+      // Pointer picks a real catalog item without sending.
+      await click(await by('dashboard', 'option'));
+      await by('Remove /dashboard', 'button');
+      await close('Chat skills');
+      assert(await isDraftFocused());
 
-    await insert('@');
-    await by('Local document files are desktop-only');
-    await insert('font');
-    const font = await until(async () => (await nodes()).find(n => n.role === 'option' && n.parent === 'Chat context' && n.label), 'an editor font');
-    await click(font);
-    await by(`Remove ${font.label}`, 'button');
-    await close('Chat context');
-    await insert('@');
-    await insert('attach');
-    await by('Attach file…', 'option');
-    await b.key('Enter');
-    const chooser = await until(() => b.events.find(e => e.method === 'Page.fileChooserOpened'), 'real picker');
-    await b.cdp('DOM.setFileInputFiles', {backendNodeId:chooser.params.backendNodeId, files:[file]});
-    await by('Remove r279-context.md', 'button');
-    assert.equal(captured.length, 0, 'picker Enter is not Send');
+      await insert('@');
+      await by('Local document files are desktop-only');
+      await insert('archivo');
+      const font = await by('Archivo', 'option');
+      assert.equal(font.parent, 'Chat context');
+      await shot('context');
+      await click(font);
+      await by(`Remove ${font.label}`, 'button');
+      await close('Chat context');
+      await insert('@');
+      await insert('attach');
+      await by('Attach file…', 'option');
+      await b.key('Enter');
+      const chooser = await until(() => b.events.find(e => e.method === 'Page.fileChooserOpened'), 'real picker');
+      await b.cdp('DOM.setFileInputFiles', {backendNodeId:chooser.params.backendNodeId, files:[file]});
+      await by('Remove r279-context.md', 'button');
+      assert.equal(captured.length, 0, 'picker Enter is not Send');
 
-    // Escape leaves its marker as ordinary author text, then Backspace
-    // removes only the marker. A committed IME candidate remains in the turn.
-    await insert('@');
-    await by('Chat context', 'listbox');
-    await b.key('Escape');
-    await close('Chat context');
-    assert(await isDraftFocused());
-    await b.cdp('Input.dispatchKeyEvent', {type:'rawKeyDown', key:'Backspace', code:'Backspace', windowsVirtualKeyCode:8});
-    await b.cdp('Input.dispatchKeyEvent', {type:'keyUp', key:'Backspace', code:'Backspace', windowsVirtualKeyCode:8});
-    await b.cdp('Input.imeSetComposition', {text:'文', selectionStart:1, selectionEnd:1});
-    await insert('文');
-    assert.deepEqual(unexpected, []);
-    assert.equal(captured.length, 0);
-    await writeFile(join(out, `composer-${lane}.png`), Buffer.from(await b.shot(),'base64'));
-    allowSend = true;
-    await b.key('Enter');
-    const body = await until(() => captured[0], 'intercepted Standard request');
-    await Promise.all(jobs);
-    assert.deepEqual(unexpected, []);
-    assert.equal(captured.length, 1);
-    assert.equal(body.user, 'Synthetic draft 文');
-    assert.deepEqual(body.skills, ['dashboard']);
-    assert.deepEqual(body.fontFamilies, [font.label]);
-    assert.equal(body.attachments[0].name, 'r279-context.md');
-    assert.deepEqual(Buffer.from(body.attachments[0].data_base64, 'base64'), bytes);
-    assert.deepEqual((await get(base, '/api/mcp/document')).document, before);
-    await writeFile(join(out, `receipt-${lane}.json`), JSON.stringify({user:body.user, skills:body.skills,
-      fontFamilies:body.fontFamilies, attachments:body.attachments, providerCalls:0}, null, 2)+'\n');
+      // Escape leaves its marker as ordinary author text, then Backspace
+      // removes only the marker. A committed IME candidate remains in the turn.
+      await insert('@');
+      await by('Chat context', 'listbox');
+      await b.key('Escape');
+      await close('Chat context');
+      assert(await isDraftFocused());
+      await b.cdp('Input.dispatchKeyEvent', {type:'rawKeyDown', key:'Backspace', code:'Backspace', windowsVirtualKeyCode:8});
+      await b.cdp('Input.dispatchKeyEvent', {type:'keyUp', key:'Backspace', code:'Backspace', windowsVirtualKeyCode:8});
+      await b.cdp('Input.imeSetComposition', {text:'文', selectionStart:1, selectionEnd:1});
+      await insert('文');
+      assert.deepEqual(unexpected, []);
+      assert.equal(captured.length, 0);
+      await shot('composer');
+      allowSend = true;
+      await b.key('Enter');
+      const body = await until(() => captured[0], 'intercepted Standard request');
+      await Promise.all(jobs);
+      assert.deepEqual(unexpected, []);
+      assert.equal(captured.length, 1);
+      assert.equal(body.user, 'Synthetic draft 文');
+      assert.deepEqual(body.skills, ['dashboard']);
+      assert.deepEqual(body.fontFamilies, [font.label]);
+      assert.equal(body.attachments[0].name, 'r279-context.md');
+      assert.deepEqual(Buffer.from(body.attachments[0].data_base64, 'base64'), bytes);
+      assert.deepEqual((await get(base, '/api/mcp/document')).document, before);
+      await writeFile(join(out, `receipt-${lane}.json`), JSON.stringify({wasmSha256, user:body.user, skills:body.skills,
+        fontFamilies:body.fontFamilies, attachments:body.attachments, providerCalls:0}, null, 2)+'\n');
+    } catch (error) {
+      await shot('failure');
+      await writeFile(join(out, `failure-${lane}.json`), JSON.stringify({nodes:await nodes(), unexpected,
+        page:await b.js('({url:location.href, text:document.body.innerText.slice(0,1000)})'),
+        exceptions:b.events.filter(event => event.method === 'Runtime.exceptionThrown')}, null, 2)+'\n');
+      throw error;
+    }
   });
 }, fixture);

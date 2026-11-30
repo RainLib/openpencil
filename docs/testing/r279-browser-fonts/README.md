@@ -17,6 +17,10 @@ The optional split smoke uses an **already-built debug** desktop binary with iso
 
 For the build owner, the Rust tests matching `browser_font_capture` exercise the new capture wire binding and actual profile write, duplicate-import reuse, save/reopen and a real Skia family/weight resolution assertion. They use the recorded synthetic WKWebView payloads (`picked.wire` and `full.wire`, with only per-capture marker IDs canonicalized). No Rust build was run for the no-build verification above. `packed.woff2` is also original and can be regenerated with `make_fonts.py <scratch-dir> --woff2` if the optional Brotli CLI is already present.
 
+## Integrated result
+
+The fixed build target passed all 36 Browser presentation tests, including three `browser_font_capture` tests. The real capture adapter was rerun in a nonpersistent WKWebView and returned two picked faces and five full-page faces. The production Rust importer used those fixture payloads to write the profile index, reused byte-identical faces without adding files, saved editable text, reopened it, and verified that Skia resolved real 400 and 700 faces instead of fallback or synthesized bold. The test then chose the installed family through the native composer's real accessibility tree after an `@` query and verified its exact reference in the next queued turn. No actual model request was made. Rendering with the rebuilt desktop binary also preserved the earlier TrueType, WOFF and WOFF2 raster checks. The replay does not claim interactive coverage of arbitrary external sites or document portability.
+
 ## Format and site boundaries
 
 - The native parser is Jian/Skia's CoreGraphics-backed `FontMgr::new_from_data`. Single-face TTF/OTF and bounded WOFF/WOFF2 go through that parser unmodified. On a macOS version whose parser rejects a format, the text keeps its CSS stack and the Browser reports unavailable fonts. The CanvasKit import path first gates on `ttf_parser::RawFace` before its FreeType typeface call, so native compressed-font acceptance is not evidence that the Web font store can ingest these files.
